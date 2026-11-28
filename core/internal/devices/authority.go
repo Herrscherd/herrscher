@@ -35,6 +35,7 @@ const (
 	serverKeyFile      = "server-key.pem"
 	serialBytes        = 16
 	authorityLockFile  = "authority.lock"
+	temporarySuffix    = ".tmp-"
 	serialTopBitMask   = 0x7f
 	clockSkew          = time.Minute
 	pemECKey           = "EC PRIVATE KEY"
@@ -51,7 +52,8 @@ type Authority struct {
 
 // AuthorityGate serialises the creation and loading of the authority across the goroutines of one process, so
 // two approvals that race on a missing authority cannot each write a key and a certificate that do not match.
-// It is separate from the state lock, so the disk work does not hold the registry. Its zero value is ready to use.
+// It does not replace the state lock: a caller that enrolls a device loads the authority while it holds the
+// registry, so other state operations wait for that disk work. Its zero value is ready to use.
 type AuthorityGate struct {
 	once sync.Once
 	turn chan struct{}
@@ -77,7 +79,23 @@ func (g *AuthorityGate) LoadOrCreate(ctx context.Context, stateDir string, now t
 		return nil, fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
 	defer release()
+	if err := sweepTemporaries(dir); err != nil {
+		return nil, err
+	}
 	return loadOrCreateAuthority(dir, now, rnd, enrolled)
+}
+
+func sweepTemporaries(dir string) error {
+	leftovers, err := filepath.Glob(filepath.Join(dir, "*"+temporarySuffix+"*"))
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
+	}
+	for _, leftover := range leftovers {
+		if err := removeTemporary(leftover); err != nil {
+			return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
+		}
+	}
+	return nil
 }
 
 func secretDir(stateDir string) string {
@@ -326,7 +344,7 @@ func writePair(certPath, keyPath string, der []byte, key *ecdsa.PrivateKey) erro
 }
 
 func writePrivate(path string, data []byte) error {
-	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+temporarySuffix+"*")
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}

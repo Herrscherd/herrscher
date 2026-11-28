@@ -151,11 +151,13 @@ authenticate, and the signed certificate is not handed to anyone yet.
   than Ed25519 because the Secure Enclave and the platform keystores of phones
   sign with P-256 keys, and the Go TLS stack accepts P-256 for client
   certificates. Its files live in a `devices` subdirectory of the state directory,
-  created with mode 0700. Creating the authority takes an exclusive lock file,
+  created with mode 0700 (POSIX modes; on Windows the ACL of the user profile
+  applies instead). Creating the authority takes an exclusive lock file,
   `devices/authority.lock`, so a one-off command run while the daemon is up cannot
   write a key and a certificate that do not match. The state directory's own mode
   is left as it is. Each key file has mode 0600 and is written through a fresh
-  exclusive temporary file, then renamed, and the directory is synced. The key is
+  exclusive temporary file, then renamed, and the directory is synced. A temporary file left by an
+  interrupted write is removed under the lock at the next load. The key is
   written before the certificate. A partial pair is rebuilt when no device has
   been enrolled under it. Once devices are paired, a partial or absent authority
   is refused with a message and nothing is rebuilt, since replacing it would

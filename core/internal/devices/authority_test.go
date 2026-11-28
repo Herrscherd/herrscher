@@ -60,6 +60,23 @@ func TestAPartialAuthorityIsRebuiltWhenNoDeviceWasEnrolled(t *testing.T) {
 	}
 }
 
+func TestATemporaryKeyLeftByAnInterruptedWriteIsSwept(t *testing.T) {
+	stateDir := t.TempDir()
+	if _, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false); err != nil {
+		t.Fatal(err)
+	}
+	leftover := filepath.Join(stateDir, "devices", "authority-key.pem.tmp-123")
+	if err := os.WriteFile(leftover, []byte("half a key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the temporary key left by an interrupted write must be removed, stat: %v", err)
+	}
+}
+
 func TestAPartialAuthorityIsRefusedOnceADeviceWasEnrolled(t *testing.T) {
 	stateDir := t.TempDir()
 	if _, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false); err != nil {

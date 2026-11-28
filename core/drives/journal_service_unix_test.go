@@ -411,8 +411,8 @@ func TestAPruneRemovesItsTargetAloneAndIsJournaled(t *testing.T) {
 
 func countOp(entries []Entry, op Op) int {
 	count := 0
-	for _, entry := range entries {
-		if entry.Op == op {
+	for index := range entries {
+		if entries[index].Op == op {
 			count++
 		}
 	}

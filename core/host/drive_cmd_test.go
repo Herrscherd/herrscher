@@ -437,7 +437,11 @@ func operatorUsageRig(t *testing.T) (driveVerbs, drives.Catalog) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, sess := range []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}} {
+	for _, name := range []string{"lead", "worker"} {
+		sess := state.Session{Name: name}
+		if name == "worker" {
+			sess.Parent = "lead"
+		}
 		if addErr := st.AddSession(sess); addErr != nil {
 			t.Fatal(addErr)
 		}

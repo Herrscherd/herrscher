@@ -1,12 +1,12 @@
 package runner
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"os/exec"
 	"regexp"
 	"strconv"
+	"sync"
 )
 
 const (
@@ -17,33 +17,58 @@ const (
 
 var sshVersionPattern = regexp.MustCompile(`OpenSSH[A-Za-z_]*?(\d+)\.(\d+)`)
 
-func knownHostsCommandOff(ctx context.Context) []string {
-	if !sshAtLeast(ctx, knownHostsCommandMajor, knownHostsCommandMinor) {
-		slog.Warn("ssh is older than OpenSSH 8.5: a KnownHostsCommand in ~/.ssh/config cannot be switched off for herrscher's connections")
+// SSHVersion is what the installed ssh can do, read by running ssh -V once. Build one per process with
+// NewSSHVersion and hand it to every SSH value and scan of that process. A nil SSHVersion reads the banner on each use.
+type SSHVersion struct {
+	knownHostsCommand func() bool
+}
+
+// NewSSHVersion returns a memo that reads the ssh banner on first use and keeps the answer, and the warning about it, for good.
+func NewSSHVersion() *SSHVersion {
+	return &SSHVersion{knownHostsCommand: sync.OnceValue(readKnownHostsCommand)}
+}
+
+func (v *SSHVersion) knownHostsCommandOff() []string {
+	supported := readKnownHostsCommand
+	if v != nil {
+		supported = v.knownHostsCommand
+	}
+	if !supported() {
 		return nil
 	}
 	return []string{"-o", "KnownHostsCommand=none"}
 }
 
-func sshAtLeast(ctx context.Context, major, minor int) bool {
-	out, err := exec.CommandContext(ctx, "ssh", "-V").CombinedOutput()
+func readKnownHostsCommand() bool {
+	banner, err := exec.Command("ssh", "-V").CombinedOutput()
 	if err != nil {
+		slog.Warn("ssh -V failed: a KnownHostsCommand in ~/.ssh/config is left as it is for herrscher's connections", "err", err)
 		return false
 	}
-	return versionAtLeast(out, major, minor)
+	atLeast, readable := versionAtLeast(banner, knownHostsCommandMajor, knownHostsCommandMinor)
+	switch {
+	case !readable:
+		slog.Warn("ssh -V printed no OpenSSH version: a KnownHostsCommand in ~/.ssh/config is left as it is for herrscher's connections")
+		return false
+	case !atLeast:
+		slog.Warn("ssh is older than OpenSSH 8.5: a KnownHostsCommand in ~/.ssh/config cannot be switched off for herrscher's connections")
+		return false
+	default:
+		return true
+	}
 }
 
-func versionAtLeast(banner []byte, major, minor int) bool {
+func versionAtLeast(banner []byte, major, minor int) (atLeast, readable bool) {
 	match := sshVersionPattern.FindSubmatch(banner)
 	if match == nil {
-		return false
+		return false, false
 	}
 	gotMajor, errMajor := strconv.Atoi(string(match[1]))
 	gotMinor, errMinor := strconv.Atoi(string(match[2]))
 	if errMajor != nil || errMinor != nil {
-		return false
+		return false, false
 	}
-	return gotMajor > major || (gotMajor == major && gotMinor >= minor)
+	return gotMajor > major || (gotMajor == major && gotMinor >= minor), true
 }
 
 // IsTransportFailure reports whether err is ssh itself failing to reach or log into the target, which is a fault

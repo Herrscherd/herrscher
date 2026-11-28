@@ -52,6 +52,30 @@ func (h *HostSlot) releaseLocked() {
 	}
 }
 
+// ResumeSessionInSlot unarchives name and gives slot back in the same step: the place the resume took becomes the
+// session's own, since an archived session holds none. A save that fails restores the archived flag, and the place is
+// given back all the same, so a failed resume takes nothing.
+func (s *State) ResumeSessionInSlot(name string, slot *HostSlot) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	slot.releaseLocked()
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Name != name {
+			continue
+		}
+		if !s.Sessions[idx].Archived {
+			return nil
+		}
+		s.Sessions[idx].Archived = false
+		if err := s.saveLocked(); err != nil {
+			s.Sessions[idx].Archived = true
+			return err
+		}
+		return nil
+	}
+	return nil
+}
+
 // AddSessionInSlot records sess and converts slot into the session's own place in the same step, so the count never
 // dips or doubles while the record is written. A nil slot records the session without one.
 func (s *State) AddSessionInSlot(sess Session, slot *HostSlot) error {

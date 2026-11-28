@@ -51,21 +51,22 @@ type SSH struct {
 	ControlPath string
 	KnownHosts  string
 	Forwards    []Forward
+	Version     *SSHVersion
 }
 
 // Describe names the SSH runner for logs and status.
 func (s SSH) Describe() string { return s.Target }
 
-func (s SSH) options(ctx context.Context) []string {
+func (s SSH) options() []string {
 	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
-	opts = append(opts, s.hostKeyPolicy(ctx)...)
+	opts = append(opts, s.hostKeyPolicy()...)
 	return append(opts, s.multiplex()...)
 }
 
 const batchModeOption = "BatchMode=yes"
 
-func (s SSH) hostKeyPolicy(ctx context.Context) []string {
-	policy := knownHostsCommandOff(ctx)
+func (s SSH) hostKeyPolicy() []string {
+	policy := s.Version.knownHostsCommandOff()
 	if s.KnownHosts == "" {
 		return policy
 	}
@@ -89,7 +90,7 @@ func (s SSH) multiplex() []string {
 
 // Command builds the SSH command that runs argv in dir, bound to ctx.
 func (s SSH) Command(ctx context.Context, dir string, argv ...string) *exec.Cmd {
-	args := s.options(ctx)
+	args := s.options()
 	for _, f := range s.Forwards {
 		args = append(args, "-R", f.Remote+":"+f.Local)
 	}
@@ -118,14 +119,14 @@ func (s SSH) PrepareForwards(ctx context.Context) *exec.Cmd {
 	for _, f := range s.Forwards {
 		argv = append(argv, f.Remote)
 	}
-	bare := SSH{Target: s.Target, ControlPath: s.ControlPath, KnownHosts: s.KnownHosts}
-	return s.command(ctx, "ssh", append(bare.options(ctx), "--", bare.Target, script("", argv))...)
+	bare := SSH{Target: s.Target, ControlPath: s.ControlPath, KnownHosts: s.KnownHosts, Version: s.Version}
+	return s.command(ctx, "ssh", append(bare.options(), "--", bare.Target, script("", argv))...)
 }
 
 // Copy puts a local file at dst on the target, over the same multiplexed
 // connection the commands use.
 func (s SSH) Copy(ctx context.Context, src, dst string) *exec.Cmd {
-	args := append([]string{"-o", batchModeOption}, s.hostKeyPolicy(ctx)...)
+	args := append([]string{"-o", batchModeOption}, s.hostKeyPolicy()...)
 	args = append(args, s.multiplex()...)
 	return s.command(ctx, "scp", append(args, "--", src, s.Target+":"+dst)...)
 }

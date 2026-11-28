@@ -66,7 +66,7 @@ func ParseHostKey(line string) (HostKey, error) {
 // ScanHostKey connects to target once and returns the key its server presented. The connection learns the key into a
 // throwaway file, never into the operator's known_hosts, and the login that follows is allowed to fail: the key is
 // already known by then.
-func ScanHostKey(ctx context.Context, target string) (HostKey, error) {
+func ScanHostKey(ctx context.Context, target string, version *SSHVersion) (HostKey, error) {
 	if err := CheckTarget(target); err != nil {
 		return HostKey{}, err
 	}
@@ -86,7 +86,7 @@ func ScanHostKey(ctx context.Context, target string) (HostKey, error) {
 		"-o", "ControlMaster=no",
 		"-o", "ControlPath=none",
 	}
-	cmd := exec.CommandContext(ctx, "ssh", append(append(args, knownHostsCommandOff(ctx)...), "--", target, "true")...)
+	cmd := exec.CommandContext(ctx, "ssh", append(append(args, version.knownHostsCommandOff()...), "--", target, "true")...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	runErr := cmd.Run()
@@ -127,6 +127,40 @@ func PinHostKey(path string, key HostKey) error {
 		return err
 	}
 	return atomicfile.Write(path, []byte(key.Line+"\n"), pinnedFilePerm)
+}
+
+// StagePinHostKey writes key to a fresh file beside path and returns its name. The pin is not live until CommitPin
+// renames it over path, so a caller that fails before recording the pin leaves the file at path untouched.
+func StagePinHostKey(path string, key HostKey) (string, error) {
+	if err := os.MkdirAll(filepath.Dir(path), scratchDirPerm); err != nil {
+		return "", err
+	}
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.staging")
+	if err != nil {
+		return "", err
+	}
+	staged := file.Name()
+	if err := file.Close(); err != nil {
+		DiscardPin(staged)
+		return "", err
+	}
+	if err := PinHostKey(staged, key); err != nil {
+		DiscardPin(staged)
+		return "", err
+	}
+	return staged, nil
+}
+
+// CommitPin puts a staged pin in place of the known_hosts file at path.
+func CommitPin(staged, path string) error {
+	return os.Rename(staged, path)
+}
+
+// DiscardPin removes a staged pin that was never committed. It is safe on a name that is already gone.
+func DiscardPin(staged string) {
+	if err := os.Remove(staged); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("remove staged known_hosts", "file", staged, "err", err)
+	}
 }
 
 // CheckKnownHostsPath rejects a path that cannot sit between the quotes of an ssh option.

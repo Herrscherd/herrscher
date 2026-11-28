@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 )
@@ -9,7 +10,7 @@ func TestHostsRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
 	h := Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/home/me/.herrscher/bin/herrscher", Version: "abc1234", GOOS: "linux", GOARCH: "arm64"}
-	if err := s.PutHost(h); err != nil {
+	if err := s.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
 	back, err := LoadState(path)
@@ -25,22 +26,22 @@ func TestHostsRoundTrip(t *testing.T) {
 	}
 }
 
-func TestPutHostReplacesByName(t *testing.T) {
+func TestAddHostRefusesANameAlreadyTaken(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := s.PutHost(Host{Name: "build1", SSH: "me@old"}); err != nil {
+	if err := s.AddHost(Host{Name: "build1", SSH: "me@old"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutHost(Host{Name: "build1", SSH: "me@new"}); err != nil {
-		t.Fatal(err)
+	if err := s.AddHost(Host{Name: "build1", SSH: "me@new"}); !errors.Is(err, ErrHostExists) {
+		t.Fatalf("a second add of the name must be refused, got %v", err)
 	}
-	if got := s.SnapshotHosts(); len(got) != 1 || got[0].SSH != "me@new" {
-		t.Fatalf("hosts = %+v", got)
+	if got := s.SnapshotHosts(); len(got) != 1 || got[0].SSH != "me@old" {
+		t.Fatalf("the registered host must stay as it was, got %+v", got)
 	}
 }
 
 func TestRemoveHostReportsWhetherItWasThere(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := s.PutHost(Host{Name: "build1"}); err != nil {
+	if err := s.AddHost(Host{Name: "build1"}); err != nil {
 		t.Fatal(err)
 	}
 	found, err := s.RemoveHost("build1")

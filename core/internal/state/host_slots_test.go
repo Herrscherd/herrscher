@@ -2,6 +2,7 @@ package state
 
 import (
 	"errors"
+	"path/filepath"
 	"sync"
 	"testing"
 )
@@ -137,5 +138,25 @@ func TestAddHostRefusesAnExistingName(t *testing.T) {
 	}
 	if got, _ := st.FindHost("build1"); got.SSH != "me@one" {
 		t.Fatalf("the first record must stand, got %q", got.SSH)
+	}
+}
+
+func TestResumeSessionInSlotConvertsThePlaceIntoTheSession(t *testing.T) {
+	st := NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSession(Session{Name: "parked", Host: "build1", Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	slot, err := st.ReserveHostSlot("build1", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ResumeSessionInSlot("parked", slot); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.SessionsOn("build1"); got != 1 {
+		t.Fatalf("the resumed session holds its place once, got %d", got)
+	}
+	if _, err := st.ReserveHostSlot("build1", 1); !errors.Is(err, ErrHostFull) {
+		t.Fatalf("the place must now count as the session's, not as free, got %v", err)
 	}
 }

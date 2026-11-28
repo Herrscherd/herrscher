@@ -102,21 +102,6 @@ func (s *State) FindHost(name string) (Host, bool) {
 	return Host{}, false
 }
 
-// PutHost adds or replaces a host, by name. A command that edits a host it read earlier must use UpdateHost instead:
-// PutHost writes the whole record back and drops whatever another command wrote since it was read.
-func (s *State) PutHost(host Host) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for idx := range s.Hosts {
-		if s.Hosts[idx].Name == host.Name {
-			s.Hosts[idx] = host
-			return s.saveLocked()
-		}
-	}
-	s.Hosts = append(s.Hosts, host)
-	return s.saveLocked()
-}
-
 // AddHost registers a new host. It refuses a name that is already taken, so two adds cannot overwrite each other.
 func (s *State) AddHost(host Host) error {
 	s.mu.Lock()

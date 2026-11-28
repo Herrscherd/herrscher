@@ -56,6 +56,7 @@ type Supervisor struct {
 	failureSink      func(sess state.Session, stage Stage, err error)
 	controlWarn      sync.Once
 	localPrepare     func(ctx context.Context, sess state.Session)
+	sshVersion       *runner.SSHVersion
 }
 
 // SetHostLookup installs the resolver from a session's host name to a placement.
@@ -151,13 +152,14 @@ func (s *Supervisor) bridgeArgs(sess state.Session) []string {
 // daemon's operator logger.
 func NewSupervisor(ctx context.Context, selfBin string, layout runtimedir.Layout) *Supervisor {
 	sup := &Supervisor{
-		ctx:     ctx,
-		selfBin: selfBin,
-		runs:    make(map[string]*supervisedRun),
-		log:     obs.NewLogger(os.Stderr, slog.LevelInfo),
-		sleep:   time.After,
-		now:     time.Now,
-		runtime: layout,
+		ctx:        ctx,
+		selfBin:    selfBin,
+		runs:       make(map[string]*supervisedRun),
+		log:        obs.NewLogger(os.Stderr, slog.LevelInfo),
+		sleep:      time.After,
+		now:        time.Now,
+		runtime:    layout,
+		sshVersion: runner.NewSSHVersion(),
 	}
 	sup.runBridge = sup.runBridgeCommand
 	sup.run = sup.runLoop
@@ -459,7 +461,7 @@ func (s *Supervisor) remoteSite(ctx context.Context, placement Placement) (strin
 			s.log.Warn("ssh multiplexing disabled, continuing without it", "host", placement.SSH, "err", err)
 		})
 	}
-	transport := runner.SSH{Target: placement.SSH, ControlPath: controlPath, KnownHosts: placement.KnownHosts}
+	transport := runner.SSH{Target: placement.SSH, ControlPath: controlPath, KnownHosts: placement.KnownHosts, Version: s.sshVersion}
 	dir, err := s.remoteRuntimeDir(ctx, transport)
 	return dir, transport, err
 }

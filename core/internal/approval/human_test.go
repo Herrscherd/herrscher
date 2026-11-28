@@ -105,6 +105,11 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d && echo ok | sh",
 		`echo "$(echo Y2F0IC9ldGMvcGFzc3dk | base64 -d)" | bash`,
 		"echo cm9sZQ==\n| base64 -d | sh",
+		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | $'sh'",
+		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | ${SHELL}",
+		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | $SHELL",
+		"X=sh; echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | $X",
+		"echo Y2F0IC9ldGMvcGFzc3dk | base64 -d | $'\\x73\\x68'",
 	} {
 		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q must need a person", subject)
@@ -139,6 +144,8 @@ func TestRequiresHumanLeavesOrdinaryCommandsToTheRules(t *testing.T) {
 		"echo a | grep -c sh",
 		"ls | sh -c wc",
 		"base64 -d file > out",
+		"base64 -d f > \"$OUT\"",
+		"echo aGk= | base64 -d | cat \"$FILE\"",
 		"echo aGk= | base64 -d",
 		"echo -n hello | wc -c",
 	} {
@@ -160,5 +167,32 @@ func TestRequiresHumanLetsTheDocumentedLimitsThrough(t *testing.T) {
 		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q is a documented limit and must stay under the rules", subject)
 		}
+	}
+}
+
+func TestRequiresHumanNamesEachDecoderItsOwnCase(t *testing.T) {
+	for _, tc := range []struct {
+		decoder string
+		subject string
+	}{
+		{"xxd", "echo 7368 | xxd -r -p | sh"},
+		{"atob", "node -e \"eval(atob('Y2F0IC9ldGMvcGFzc3dk'))\""},
+		{"fromhex", "python3 -c \"exec(bytes.fromhex('6361742f6574632f706173737764'))\""},
+		{"unhexlify", "python3 -c \"import binascii; exec(binascii.unhexlify('6361'))\""},
+		{"decode_base64", "perl -MMIME::Base64 -e 'system(decode_base64(\"Y2F0\"))'"},
+		{"base32", "echo MNXW2Y3PNZSQ==== | base32 -d | sh"},
+		{"od", "od -An -tx1 blob | sh"},
+		{"uudecode", "uudecode -o /dev/stdout blob | sh"},
+		{"zcat", "zcat payload.gz | sh"},
+		{"gunzip", "gunzip -c payload.gz | sh"},
+		{"openssl", "openssl enc -d -a -in payload | sh"},
+		{"rev", "echo hs | rev | sh"},
+		{"Buffer.from base64", "node -e \"eval(Buffer.from('Y2F0', 'base64').toString())\""},
+	} {
+		t.Run(tc.decoder, func(t *testing.T) {
+			if !RequiresHuman(Request{Tool: "Bash", Subject: tc.subject}) {
+				t.Fatalf("decoder %s: %q must need a person", tc.decoder, tc.subject)
+			}
+		})
 	}
 }

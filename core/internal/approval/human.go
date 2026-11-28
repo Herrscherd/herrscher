@@ -79,7 +79,19 @@ func isEvaluatorName(tokens []string, idx int) bool {
 	if name == "." {
 		return idx == 0 || opensCommand(tokens[idx-1])
 	}
-	return isInterpreter(name)
+	return isInterpreter(name) || isExpandedCommand(tokens, idx)
+}
+
+func isExpandedCommand(tokens []string, idx int) bool {
+	return strings.HasPrefix(tokens[idx], "$") && inCommandPosition(tokens, idx)
+}
+
+func inCommandPosition(tokens []string, idx int) bool {
+	if idx == 0 {
+		return true
+	}
+	previous := tokens[idx-1]
+	return opensCommand(previous) && previous != "<" && previous != ">"
 }
 
 func isOperator(token string) bool {

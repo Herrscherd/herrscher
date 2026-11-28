@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -96,7 +98,34 @@ func TestTheAttemptIsRecordedBeforeTheMessageLeaves(t *testing.T) {
 	}
 }
 
-func TestAFailureBeyondTheCheckPagesSendsNothing(t *testing.T) {
+func TestAFailureBeyondTheCheckPagesIsAnnouncedOnceAndNotReread(t *testing.T) {
+	h := newCIHarness(t)
+	pages := make([][]contracts.Check, ciChecksPageLimit+1)
+	pages[0] = []contracts.Check{{Name: "unit", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}}
+	for i := 1; i < len(pages); i++ {
+		pages[i] = []contracts.Check{{Name: "lint", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess}}
+	}
+	h.forge.checkPages = pages
+	pull := h.pull("1", contracts.ChecksFailed)
+	h.observe(pull)
+	h.observe(pull)
+
+	want, err := h.loop.messages.Text(i18n.English, clitext.SessionCIUnlocated, clitext.Params{clitext.ParamNumber: pull.Ref.Number()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.seeds.tasks) != 1 || h.seeds.tasks[0] != want {
+		t.Fatalf("messages = %q, want exactly the unlocated notice once", h.seeds.tasks)
+	}
+	if h.nudge().Attempts != 0 {
+		t.Fatalf("attempts = %d, want none spent on an unlocated failure", h.nudge().Attempts)
+	}
+	if h.forge.checkCalls != ciChecksPageLimit {
+		t.Fatalf("check pages read = %d, want %d: the second observation of the head reads nothing", h.forge.checkCalls, ciChecksPageLimit)
+	}
+}
+
+func TestAnIncompleteListingWithoutAVisibleFailureSendsNothing(t *testing.T) {
 	h := newCIHarness(t)
 	pages := make([][]contracts.Check, ciChecksPageLimit+1)
 	for i := range ciChecksPageLimit {
@@ -109,7 +138,7 @@ func TestAFailureBeyondTheCheckPagesSendsNothing(t *testing.T) {
 	h.observe(pull)
 
 	if len(h.seeds.tasks) != 0 || h.nudge().Attempts != 0 {
-		t.Fatalf("messages %d, attempts %d, want none while the listing is incomplete", len(h.seeds.tasks), h.nudge().Attempts)
+		t.Fatalf("messages %d, attempts %d, want none while no failure is visible", len(h.seeds.tasks), h.nudge().Attempts)
 	}
 	if h.forge.checkCalls != 2*ciChecksPageLimit {
 		t.Fatalf("check pages read = %d, want %d", h.forge.checkCalls, 2*ciChecksPageLimit)

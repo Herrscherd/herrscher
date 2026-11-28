@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
+	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -42,12 +43,20 @@ func (c *ciLoop) observe(ctx context.Context, name string, forge contracts.Forge
 	if base.Number != pull.Ref.Number() {
 		base = state.CINudge{Number: pull.Ref.Number()}
 	}
+	reported := base.Head == pull.HeadSHA.String()
+	checks, unlocated := c.readChecks(ctx, name, forge, pull, reported)
 	snapshot := ciloop.Snapshot{
 		State:    pull.State,
 		Draft:    pull.Draft,
-		Checks:   c.prChecks(ctx, name, forge, pull),
+		Checks:   checks,
 		Attempts: ciloop.Attempts(base.Attempts),
-		Reported: base.Head == pull.HeadSHA.String(),
+		Reported: reported,
+	}
+	if unlocated && !snapshot.Reported {
+		c.announce(name, pull, stored, base, clitext.SessionCIUnlocated, clitext.Params{
+			clitext.ParamNumber: pull.Ref.Number(),
+		})
+		return
 	}
 	switch ciloop.Decide(snapshot) {
 	case ciloop.ActionFix:
@@ -59,6 +68,13 @@ func (c *ciLoop) observe(ctx context.Context, name string, forge contracts.Forge
 		})
 	case ciloop.ActionWait, ciloop.ActionIdle, ciloop.ActionHuman:
 	}
+}
+
+func (c *ciLoop) readChecks(ctx context.Context, name string, forge contracts.Forge, pull contracts.PullRequest, reported bool) (contracts.ChecksState, bool) {
+	if reported || prwatch.Ended(pull.State) || pull.Draft {
+		return contracts.ChecksUnknown, false
+	}
+	return c.prChecks(ctx, name, forge, pull)
 }
 
 func (c *ciLoop) fix(ctx context.Context, name string, forge contracts.Forge, pull contracts.PullRequest, stored, base state.CINudge) {

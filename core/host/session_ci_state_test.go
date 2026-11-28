@@ -8,6 +8,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+func (h *ciHarness) checksOf(ctx context.Context, forge contracts.Forge, pull contracts.PullRequest) contracts.ChecksState {
+	state, _ := h.loop.prChecks(ctx, "alpha", forge, pull)
+	return state
+}
+
 type requiredTestForge struct {
 	*ciTestForge
 
@@ -51,14 +56,14 @@ func requiredUnit(t *testing.T) contracts.RequiredCheck {
 func TestAForgeWithoutRequiredChecksIsSummarizedFromItsChecks(t *testing.T) {
 	h := newCIHarness(t)
 	h.forge.checkPages = [][]contracts.Check{{failingCheck("unit")}}
-	if got := h.loop.prChecks(t.Context(), "alpha", h.forge, h.pull("1", contracts.ChecksPassed)); got != contracts.ChecksFailed {
+	if got := h.checksOf(t.Context(), h.forge, h.pull("1", contracts.ChecksPassed)); got != contracts.ChecksFailed {
 		t.Fatalf("state = %v, want failed from the listed checks, not the pull request summary", got)
 	}
 }
 
 func TestAMissingForgeReadsNoChecks(t *testing.T) {
 	h := newCIHarness(t)
-	if got := h.loop.prChecks(t.Context(), "alpha", nil, h.pull("1", contracts.ChecksFailed)); got != contracts.ChecksUnknown {
+	if got := h.checksOf(t.Context(), nil, h.pull("1", contracts.ChecksFailed)); got != contracts.ChecksUnknown {
 		t.Fatalf("state = %v, want unknown without a forge", got)
 	}
 }
@@ -77,7 +82,7 @@ func TestNoRequirementReadsEveryCheck(t *testing.T) {
 			h := newCIHarness(t)
 			h.forge.checkPages = tc.pages
 			forge := &requiredTestForge{ciTestForge: h.forge}
-			if got := h.loop.prChecks(t.Context(), "alpha", forge, h.pull("1", contracts.ChecksPending)); got != tc.want {
+			if got := h.checksOf(t.Context(), forge, h.pull("1", contracts.ChecksPending)); got != tc.want {
 				t.Fatalf("state = %v, want %v", got, tc.want)
 			}
 		})
@@ -95,7 +100,7 @@ func TestAnUnknownRequirementKeepsThePRPending(t *testing.T) {
 			h := newCIHarness(t)
 			h.forge.checkPages = pages
 			forge := &requiredTestForge{ciTestForge: h.forge, required: []contracts.RequiredCheck{requiredUnit(t)}, requiredErr: unknown}
-			if got := h.loop.prChecks(t.Context(), "alpha", forge, h.pull("1", contracts.ChecksPending)); got != contracts.ChecksPending {
+			if got := h.checksOf(t.Context(), forge, h.pull("1", contracts.ChecksPending)); got != contracts.ChecksPending {
 				t.Fatalf("state = %v, want pending while the requirements are unknown", got)
 			}
 		})
@@ -106,7 +111,7 @@ func TestAnUnreadableRequirementIsNeverGreen(t *testing.T) {
 	h := newCIHarness(t)
 	h.forge.checkPages = [][]contracts.Check{{passingCheck("unit")}}
 	forge := &requiredTestForge{ciTestForge: h.forge, requiredErr: errors.New("forge refused the rules")}
-	if got := h.loop.prChecks(t.Context(), "alpha", forge, h.pull("1", contracts.ChecksPending)); got != contracts.ChecksUnknown {
+	if got := h.checksOf(t.Context(), forge, h.pull("1", contracts.ChecksPending)); got != contracts.ChecksUnknown {
 		t.Fatalf("state = %v, want unknown, never passed", got)
 	}
 }
@@ -117,7 +122,7 @@ func TestAnInvalidBaseBranchIsNeverGreen(t *testing.T) {
 	forge := &requiredTestForge{ciTestForge: h.forge, required: []contracts.RequiredCheck{requiredUnit(t)}}
 	pull := h.pull("1", contracts.ChecksPending)
 	pull.Base = ""
-	if got := h.loop.prChecks(t.Context(), "alpha", forge, pull); got != contracts.ChecksUnknown {
+	if got := h.checksOf(t.Context(), forge, pull); got != contracts.ChecksUnknown {
 		t.Fatalf("state = %v, want unknown for a base that names no branch", got)
 	}
 }
@@ -126,7 +131,7 @@ func TestARequiredCheckThatNoCheckReportsIsPending(t *testing.T) {
 	h := newCIHarness(t)
 	h.forge.checkPages = [][]contracts.Check{{passingCheck("lint")}}
 	forge := &requiredTestForge{ciTestForge: h.forge, required: []contracts.RequiredCheck{requiredUnit(t)}}
-	if got := h.loop.prChecks(t.Context(), "alpha", forge, h.pull("1", contracts.ChecksPending)); got != contracts.ChecksPending {
+	if got := h.checksOf(t.Context(), forge, h.pull("1", contracts.ChecksPending)); got != contracts.ChecksPending {
 		t.Fatalf("state = %v, want pending while a required check is missing", got)
 	}
 }
@@ -148,7 +153,7 @@ func TestTheListingIsReadOnlyWhereItServes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := newCIHarness(t)
 			h.forge.checkPages = [][]contracts.Check{{passingCheck("unit")}}
-			h.loop.prChecks(t.Context(), "alpha", tc.forge(h), h.pull("1", contracts.ChecksPending))
+			h.checksOf(t.Context(), tc.forge(h), h.pull("1", contracts.ChecksPending))
 			if h.forge.checkCalls != tc.want {
 				t.Fatalf("checks listed %d times, want %d", h.forge.checkCalls, tc.want)
 			}
@@ -159,7 +164,7 @@ func TestTheListingIsReadOnlyWhereItServes(t *testing.T) {
 func TestAnIncompleteCheckListingIsNeverGreen(t *testing.T) {
 	h := newCIHarness(t)
 	forge := &endlessChecksForge{requiredTestForge{ciTestForge: h.forge, required: []contracts.RequiredCheck{requiredUnit(t)}}}
-	if got := h.loop.prChecks(t.Context(), "alpha", forge, h.pull("1", contracts.ChecksPending)); got != contracts.ChecksUnknown {
+	if got := h.checksOf(t.Context(), forge, h.pull("1", contracts.ChecksPending)); got != contracts.ChecksUnknown {
 		t.Fatalf("state = %v, want unknown when the listing is cut at the page limit", got)
 	}
 }

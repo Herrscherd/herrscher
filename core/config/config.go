@@ -70,6 +70,8 @@ type Config struct {
 
 	SelfTools *SelfToolsConfig `json:"selfTools,omitempty"`
 
+	IssueTriggers map[string]IssueTriggerConfig `json:"issueTriggers,omitempty"`
+
 	ContextDelta *ContextDeltaConfig `json:"contextDelta,omitempty"`
 }
 
@@ -214,6 +216,9 @@ func validateLoaded(cfg Config) error {
 	}
 	if err := validateOutboundFileMaxMB(cfg.OutboundFileMaxMB); err != nil {
 		return fmt.Errorf("outboundFileMaxMB: %w", err)
+	}
+	if err := validateIssueTriggers(cfg.IssueTriggers); err != nil {
+		return fmt.Errorf("issueTriggers: %w", err)
 	}
 	return nil
 }

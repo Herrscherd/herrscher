@@ -1,12 +1,10 @@
 package clitext
 
-// Names of the params the device replies share.
 const (
 	ParamCode        = "Code"
 	ParamFingerprint = "Fingerprint"
 )
 
-// Keys of the replies and help texts of the device commands.
 const (
 	HostDevicePaired                 = "cli.host.device.paired"
 	HostDeviceApproved               = "cli.host.device.approved"

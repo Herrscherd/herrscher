@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,10 +26,6 @@ const (
 )
 
 var instanceIDPattern = regexp.MustCompile(`^e2e-[0-9a-f]{8}$`)
-
-func instanceEntry(instance string) string {
-	return instanceEnv + "=" + instance
-}
 
 type processRef struct {
 	pid   int
@@ -293,18 +288,6 @@ func unkilledError(unkilled []pinned) error {
 	return fmt.Errorf("processes survived SIGKILL: %s", strings.Join(names(unkilled), "; "))
 }
 
-func environOf(root string, pid int) ([]byte, error) {
-	data, err := os.ReadFile(filepath.Join(root, strconv.Itoa(pid), "environ"))
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
-		return nil, nil
-	}
-	return data, err
-}
-
-func carries(environ []byte, entry string) bool {
-	return slices.Contains(strings.Split(string(environ), "\x00"), entry)
-}
-
 const instanceTokenKey = "e2e-instance"
 
 func instanceToken(instance string) string {
@@ -314,8 +297,9 @@ func instanceToken(instance string) string {
 func instanceCommands(instance string) func(padded string) bool {
 	token := " " + instanceToken(instance) + " "
 	terminal := " terminal/" + instance + "__"
+	binary := "/" + instanceDirPrefix + "-" + instance + "/herrscher "
 	return func(padded string) bool {
-		return strings.Contains(padded, token) || strings.Contains(padded, terminal)
+		return strings.Contains(padded, token) || strings.Contains(padded, terminal) || strings.Contains(padded, binary)
 	}
 }
 

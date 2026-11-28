@@ -244,8 +244,7 @@ func (r *replay) spawn(pidFile string) error {
 		return errNoLog
 	}
 	token := rand.Text()
-	child := exec.CommandContext(context.Background(), "sleep", descendantSleepArg)
-	child.Env = append(os.Environ(), DescendantMarker+"="+token)
+	child := exec.CommandContext(context.Background(), "bash", "-c", `exec -a "$0 sleep" sleep "$1"`, DescendantMarker+"="+token, descendantSleepArg) //nolint:gosec // the marker is a random token written to argv, not input
 	if err := child.Start(); err != nil {
 		return fmt.Errorf("cannot start the descendant: %w", err)
 	}

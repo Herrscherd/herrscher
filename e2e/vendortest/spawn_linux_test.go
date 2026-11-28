@@ -15,7 +15,7 @@ import (
 
 func descendantToken(t *testing.T, child *exec.Cmd) string {
 	t.Helper()
-	for _, entry := range child.Env {
+	for _, entry := range child.Args {
 		if value, found := strings.CutPrefix(entry, DescendantMarker+"="); found {
 			return value
 		}

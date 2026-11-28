@@ -37,6 +37,9 @@ func TestOpenRefusesASymbolicLink(t *testing.T) {
 	}
 	link := filepath.Join(dir, ".lock")
 	if err := os.Symlink(target, link); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatalf("symbolic links must be creatable in CI: %v", err)
+		}
 		t.Skipf("symbolic links need a privilege this session lacks: %v", err)
 	}
 	file, err := Open(link)

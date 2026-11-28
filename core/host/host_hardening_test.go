@@ -243,7 +243,7 @@ func TestAllProjectsIsARecordedChoice(t *testing.T) {
 }
 
 func TestHostAddNeedsAProjectChoice(t *testing.T) {
-	if projectsDeclared(contracts.Input{Args: map[string]string{}}) {
+	if projectsDeclared(contracts.Input{Args: make(map[string]string)}) {
 		t.Fatal("host add with no project choice must be refused")
 	}
 	if !projectsDeclared(contracts.Input{Args: map[string]string{paramAllowProject: "app"}}) {

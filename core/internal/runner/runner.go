@@ -57,10 +57,12 @@ type SSH struct {
 func (s SSH) Describe() string { return s.Target }
 
 func (s SSH) options() []string {
-	opts := []string{"-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
+	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
 	opts = append(opts, s.hostKeyPolicy()...)
 	return append(opts, s.multiplex()...)
 }
+
+const batchModeOption = "BatchMode=yes"
 
 func (s SSH) hostKeyPolicy() []string {
 	policy := knownHostsCommandOff()

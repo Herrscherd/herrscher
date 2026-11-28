@@ -77,7 +77,7 @@ func ScanHostKey(ctx context.Context, target string) (HostKey, error) {
 	defer removeScratch(dir)
 	learned := filepath.Join(dir, "known_hosts")
 	args := []string{
-		"-o", "BatchMode=yes",
+		"-o", batchModeOption,
 		"-o", "ConnectTimeout=10",
 		"-o", "PreferredAuthentications=none",
 		"-o", "StrictHostKeyChecking=accept-new",

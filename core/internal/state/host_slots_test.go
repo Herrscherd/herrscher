@@ -8,7 +8,7 @@ import (
 
 func TestConcurrentAdmissionsNeverExceedTheHostCap(t *testing.T) {
 	st := NewState(t.TempDir() + "/state.json")
-	const cap, racers = 1, 40
+	const limit, racers = 1, 40
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	admitted := 0
@@ -16,7 +16,7 @@ func TestConcurrentAdmissionsNeverExceedTheHostCap(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := st.ReserveHostSlot("build1", cap); err != nil {
+			if _, err := st.ReserveHostSlot("build1", limit); err != nil {
 				if !errors.Is(err, ErrHostFull) {
 					t.Error(err)
 				}
@@ -28,8 +28,8 @@ func TestConcurrentAdmissionsNeverExceedTheHostCap(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if admitted != cap {
-		t.Fatalf("a cap of %d must admit exactly %d concurrent creates, admitted %d", cap, cap, admitted)
+	if admitted != limit {
+		t.Fatalf("a cap of %d must admit exactly %d concurrent creates, admitted %d", limit, limit, admitted)
 	}
 }
 
@@ -39,7 +39,7 @@ func TestAHeldSlotCountsUntilItIsConvertedOrReleased(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.ReserveHostSlot("build1", 1); !errors.Is(err, ErrHostFull) {
+	if _, again := st.ReserveHostSlot("build1", 1); !errors.Is(again, ErrHostFull) {
 		t.Fatalf("a held slot must count against the cap, got %v", err)
 	}
 	slot.Release()

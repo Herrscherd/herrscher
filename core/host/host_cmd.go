@@ -69,8 +69,8 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if given == "" {
 		return presentedKey(cliMessages, lang(), host.Name, key), nil
 	}
-	if err := checkGivenKey(given, key); err != nil {
-		return "", err
+	if keyErr := checkGivenKey(given, key); keyErr != nil {
+		return "", keyErr
 	}
 	host.HostKey, host.KnownHosts = key.Fingerprint, hostState.KnownHostsFile(host.Name)
 	if pinErr := runner.PinHostKey(host.KnownHosts, key); pinErr != nil {

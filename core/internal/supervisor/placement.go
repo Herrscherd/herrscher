@@ -10,6 +10,7 @@ import (
 
 var errHostNotPinned = errors.New("pinned without a known_hosts file")
 
+// Placement is what the supervisor needs to know about a host to launch there.
 type Placement struct {
 	SSH        string
 	Bin        string

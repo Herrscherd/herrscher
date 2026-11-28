@@ -50,11 +50,11 @@ func TestTheRecordedBinaryIsVerifiedAtEverySessionLaunch(t *testing.T) {
 		return Placement{SSH: "me@build1", Bin: bin, BinSHA256: digest}, true
 	})
 	sess := state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1", Dir: "/srv/work/proj"}
-	if _, err := s.bridgeCommand(context.Background(), sess); err != nil {
-		t.Fatalf("the recorded binary must launch, got %v", err)
+	if _, launchErr := s.bridgeCommand(context.Background(), sess); launchErr != nil {
+		t.Fatalf("the recorded binary must launch, got %v", launchErr)
 	}
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho tampered\n"), 0o755); err != nil {
-		t.Fatal(err)
+	if writeErr := os.WriteFile(bin, []byte("#!/bin/sh\necho tampered\n"), 0o755); writeErr != nil {
+		t.Fatal(writeErr)
 	}
 	_, err = s.bridgeCommand(context.Background(), sess)
 	if !errors.Is(err, runner.ErrBinaryChanged) {

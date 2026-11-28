@@ -6669,7 +6669,7 @@
   {
     "id": "cli.host.fault.key_format",
     "description": "Message of host key pinning, project allow list or host load: cli.host.fault.key_format",
-    "other": "the host key must be a SHA256 fingerprint, written SHA256:"
+    "other": "the host key must be a SHA256 fingerprint, written as SHA256 then its digest"
   },
   {
     "id": "cli.host.fault.projects_empty",

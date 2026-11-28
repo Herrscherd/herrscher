@@ -113,7 +113,7 @@ func (p hostPlacer) resolve(name string) (state.Host, *worktree.Remote, error) {
 
 func (p hostPlacer) Ready(ctx context.Context, name string) (*state.HostSlot, error) {
 	if name == "" {
-		return nil, nil
+		return state.NoHostSlot(), nil
 	}
 	host, _ := p.st.FindHost(name)
 	if host.WhenFull != state.FullWait {
@@ -167,8 +167,8 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 	if host.HostKey == "" {
 		warnCatalog(p.warn, p.cli, p.lang, clitext.HostWarnUnpinned, clitext.Params{clitext.ParamHost: name})
 	}
-	if err := p.verifyBinary(ctx, host, transport); err != nil {
-		return nil, err
+	if verifyErr := p.verifyBinary(ctx, host, transport); verifyErr != nil {
+		return nil, verifyErr
 	}
 	if p.sourceVersion != nil {
 		if want := p.sourceVersion(); want != "" && host.Version != want {

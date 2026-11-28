@@ -2,6 +2,7 @@ package host
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -334,7 +335,7 @@ func exitControlMaster(t *testing.T, layout RuntimeLayout, target string) {
 		t.Log(err)
 		return
 	}
-	if out, err := exec.Command("ssh", "-O", "exit", "-o", "ControlPath="+path, "--", target).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(context.Background(), "ssh", "-O", "exit", "-o", "ControlPath="+path, "--", target).CombinedOutput(); err != nil {
 		t.Logf("ssh -O exit: %v: %s", err, out)
 	}
 }

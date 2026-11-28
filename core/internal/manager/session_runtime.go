@@ -118,7 +118,7 @@ func (h *Handler) resolveHost(input contracts.Input, agentName string) string {
 
 func (h *Handler) checkHostReady(ctx context.Context, hostName string) (*state.HostSlot, error) {
 	if hostName == "" || h.hs == nil {
-		return nil, nil
+		return state.NoHostSlot(), nil
 	}
 	return h.hs.Ready(ctx, hostName)
 }

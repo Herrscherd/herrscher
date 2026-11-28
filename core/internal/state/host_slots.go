@@ -29,8 +29,10 @@ func (s *State) ReserveHostSlot(name string, limit int) (*HostSlot, error) {
 }
 
 // Release gives the place back. It is safe on a nil slot and after the slot was already released or converted.
+func NoHostSlot() *HostSlot { return &HostSlot{} }
+
 func (h *HostSlot) Release() {
-	if h == nil {
+	if h == nil || h.st == nil {
 		return
 	}
 	h.st.mu.Lock()

@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"regexp"
 	"strconv"
-	"sync"
 )
 
 const (
@@ -16,28 +15,21 @@ const (
 	sshTransportExit       = 255
 )
 
-var sshVersionPattern = regexp.MustCompile(`OpenSSH[\w_]*?(\d+)\.(\d+)`)
-
-var (
-	knownHostsCommandOnce sync.Once
-	knownHostsCommandOK   bool
-)
+var sshVersionPattern = regexp.MustCompile(`OpenSSH[A-Za-z_]*?(\d+)\.(\d+)`)
 
 func knownHostsCommandOff() []string {
-	knownHostsCommandOnce.Do(func() {
-		knownHostsCommandOK = sshAtLeast(knownHostsCommandMajor, knownHostsCommandMinor)
-		if !knownHostsCommandOK {
-			slog.Warn("ssh is older than OpenSSH 8.5: a KnownHostsCommand in ~/.ssh/config cannot be switched off for herrscher's connections")
-		}
-	})
-	if !knownHostsCommandOK {
+	if !sshAtLeast(knownHostsCommandMajor, knownHostsCommandMinor) {
+		slog.Warn("ssh is older than OpenSSH 8.5: a KnownHostsCommand in ~/.ssh/config cannot be switched off for herrscher's connections")
 		return nil
 	}
 	return []string{"-o", "KnownHostsCommand=none"}
 }
 
 func sshAtLeast(major, minor int) bool {
-	out, _ := exec.CommandContext(context.Background(), "ssh", "-V").CombinedOutput()
+	out, err := exec.CommandContext(context.Background(), "ssh", "-V").CombinedOutput()
+	if err != nil {
+		return false
+	}
 	return versionAtLeast(out, major, minor)
 }
 

@@ -30,7 +30,7 @@ var (
 	errHostUnreachable    = errors.New("the host cannot be reached over ssh")
 	errSetConflict        = errors.New("--allow-project and --allow-all-projects cannot be given together")
 	errSetNothing         = errors.New("host set needs at least one change: --allow-project, --allow-all-projects, --max-sessions or --when-full")
-	errHostKeyFormat      = errors.New("the host key must be a SHA256 fingerprint, written SHA256:")
+	errHostKeyFormat      = errors.New("the host key must be a SHA256 fingerprint, written as SHA256 then its digest")
 	errProjectsEmpty      = errors.New("--allow-project needs at least one project name, or pass --allow-all-projects to allow every project")
 	errProjectsRequired   = errors.New("host add needs --allow-project or --allow-all-projects: say which projects the host may run")
 	errProjectName        = errors.New("a project name is not valid: letters, digits, _ . and - only, no comma")

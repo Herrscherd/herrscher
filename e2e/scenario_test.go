@@ -62,11 +62,16 @@ func TestScenarios(t *testing.T) {
 func buildHerrscher(tb testing.TB) string {
 	tb.Helper()
 	binDir := tb.TempDir()
-	build := exec.CommandContext(tb.Context(), "go", "build", "-tags", "e2e", "-o", filepath.Join(binDir, "herrscher"), ".")
+	binary := filepath.Join(binDir, "herrscher-bin")
+	build := exec.CommandContext(tb.Context(), "go", "build", "-tags", "e2e", "-o", binary, ".")
 	build.Dir = ".."
 	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off")
 	if out, err := build.CombinedOutput(); err != nil {
 		tb.Fatalf("go build herrscher: %v\n%s", err, out)
+	}
+	shim := fmt.Sprintf("#!/usr/bin/env bash\nexec -a \"herrscher %s=$%s\" %q \"$@\"\n", instanceTokenKey, instanceEnv, binary)
+	if err := os.WriteFile(filepath.Join(binDir, "herrscher"), []byte(shim), 0o700); err != nil {
+		tb.Fatal(err)
 	}
 	return binDir
 }

@@ -82,12 +82,11 @@ func reapInstanceWith(root, instance string, grace time.Duration, open pidfdOpen
 	if !instanceIDPattern.MatchString(instance) {
 		return nil, nil, fmt.Errorf("refusing to reap %q: it is not an instance id", instance)
 	}
-	entry := instanceEntry(instance)
-	listed, err := scanInstance(root, entry)
+	listed, err := scanInstance(root, instance)
 	if err != nil || len(listed) == 0 {
 		return nil, nil, err
 	}
-	set := newPinSet(root, entry, open)
+	set := newPinSet(root, instance, open)
 	stopped, survivors, reapErr := reapPinned(root, set, listed, grace)
 	return stopped, survivors, errors.Join(reapErr, set.close())
 }
@@ -124,30 +123,30 @@ func reapPinned(root string, set *pinSet, listed []processRef, grace time.Durati
 }
 
 type pinned struct {
-	root  string
-	pid   int
-	fd    int
-	name  string
-	start string
-	entry string
+	root     string
+	pid      int
+	fd       int
+	name     string
+	start    string
+	instance string
 }
 
 type pinSet struct {
-	root  string
-	entry string
-	open  pidfdOpener
-	byPID map[int]pinned
+	root     string
+	instance string
+	open     pidfdOpener
+	byPID    map[int]pinned
 }
 
-func newPinSet(root, entry string, open pidfdOpener) *pinSet {
-	return &pinSet{root: root, entry: entry, open: open, byPID: make(map[int]pinned)}
+func newPinSet(root, instance string, open pidfdOpener) *pinSet {
+	return &pinSet{root: root, instance: instance, open: open, byPID: make(map[int]pinned)}
 }
 
 func (s *pinSet) add(ref processRef) error {
 	if _, known := s.byPID[ref.pid]; known {
 		return nil
 	}
-	p, ok, err := pin(s.root, s.open, ref, s.entry)
+	p, ok, err := pin(s.root, s.open, ref, s.instance)
 	if err != nil || !ok {
 		return err
 	}
@@ -156,7 +155,7 @@ func (s *pinSet) add(ref processRef) error {
 }
 
 func (s *pinSet) collect(root string) error {
-	listed, err := scanInstance(root, s.entry)
+	listed, err := scanInstance(root, s.instance)
 	if err != nil {
 		return err
 	}
@@ -193,7 +192,7 @@ func (p pinned) release() error {
 	return unix.Close(p.fd)
 }
 
-func pin(root string, open pidfdOpener, ref processRef, entry string) (pinned, bool, error) {
+func pin(root string, open pidfdOpener, ref processRef, instance string) (pinned, bool, error) {
 	fd, err := open(ref.pid)
 	if errors.Is(err, syscall.ESRCH) {
 		return pinned{}, false, nil
@@ -201,7 +200,7 @@ func pin(root string, open pidfdOpener, ref processRef, entry string) (pinned, b
 	if err != nil {
 		return pinned{}, false, fmt.Errorf("cannot pin process %d: %w", ref.pid, err)
 	}
-	candidate := pinned{root: root, pid: ref.pid, fd: fd, start: ref.start, entry: entry}
+	candidate := pinned{root: root, pid: ref.pid, fd: fd, start: ref.start, instance: instance}
 	current, err := readStat(root, ref.pid)
 	if gone(err) {
 		return pinned{}, false, candidate.release()
@@ -306,8 +305,22 @@ func carries(environ []byte, entry string) bool {
 	return slices.Contains(strings.Split(string(environ), "\x00"), entry)
 }
 
-func processesIn(root, entry string) ([]int, error) {
-	listed, err := scanInstance(root, entry)
+const instanceTokenKey = "e2e-instance"
+
+func instanceToken(instance string) string {
+	return instanceTokenKey + "=" + instance
+}
+
+func instanceCommands(instance string) func(padded string) bool {
+	token := " " + instanceToken(instance) + " "
+	terminal := " terminal/" + instance + "__"
+	return func(padded string) bool {
+		return strings.Contains(padded, token) || strings.Contains(padded, terminal)
+	}
+}
+
+func processesIn(root, instance string) ([]int, error) {
+	listed, err := scanInstance(root, instance)
 	if err != nil {
 		return nil, err
 	}
@@ -318,14 +331,22 @@ func processesIn(root, entry string) ([]int, error) {
 	return pids, nil
 }
 
-func scanInstance(root, entry string) ([]processRef, error) {
+func scanInstance(root, instance string) ([]processRef, error) {
+	return scanCommandLines(root, instanceCommands(instance))
+}
+
+func scanCommandLines(root string, match func(padded string) bool) ([]processRef, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return nil, fmt.Errorf("cannot list the processes: %w", err)
 	}
 	var listed []processRef
 	for _, dirEntry := range entries {
-		ref, found, err := instanceRef(root, dirEntry.Name(), entry)
+		pid, ok := scannedPid(dirEntry.Name())
+		if !ok {
+			continue
+		}
+		ref, found, err := commandRef(root, pid, match)
 		if err != nil {
 			return nil, err
 		}
@@ -341,27 +362,22 @@ func scannedPid(name string) (int, bool) {
 	return pid, err == nil && pid != os.Getpid()
 }
 
-func instanceRef(root, name, entry string) (processRef, bool, error) {
-	pid, ok := scannedPid(name)
-	if !ok {
+func commandRef(root string, pid int, match func(padded string) bool) (processRef, bool, error) {
+	stat, err := readStat(root, pid)
+	if gone(err) {
 		return processRef{}, false, nil
 	}
-	stat, err := readStat(root, pid)
 	if err != nil {
-		return processRef{}, false, unlistable(pid, err)
+		return processRef{}, false, fmt.Errorf("cannot read process %d: %w", pid, err)
 	}
-	environ, err := os.ReadFile(filepath.Join(root, name, "environ"))
+	line, err := commandLine(root, pid)
+	if gone(err) {
+		return processRef{}, false, nil
+	}
 	if err != nil {
-		return processRef{}, false, unlistable(pid, err)
+		return processRef{}, false, fmt.Errorf("cannot read the command line of %d: %w", pid, err)
 	}
-	return processRef{pid: pid, start: stat.start}, carries(environ, entry), nil
-}
-
-func unlistable(pid int, err error) error {
-	if gone(err) || errors.Is(err, fs.ErrPermission) {
-		return nil
-	}
-	return fmt.Errorf("cannot read process %d: %w", pid, err)
+	return processRef{pid: pid, start: stat.start}, match(" " + line + " "), nil
 }
 
 func describe(root string, pid int) string {

@@ -168,8 +168,10 @@ func readContextDelta(home string) ContextDelta {
 		return ContextDeltaOn
 	case "off", "0", "false", "no":
 		return ContextDeltaOff
+	case "":
+		return ContextDeltaInherit
 	}
-	return ContextDeltaInherit
+	return ContextDeltaUnknown
 }
 
 func readHost(home string) string {

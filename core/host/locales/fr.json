@@ -520,9 +520,19 @@
     "other": "proxy de clés : {{.Detail}}"
   },
   {
+    "id": "serve.context_delta",
+    "description": "The context delta setting in the environment is neither on nor off, Name gives the variable and Value the value received",
+    "other": "herrscher serve : {{.Name}} accepte on ou off, pas \"{{.Value}}\""
+  },
+  {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "résolution de la boîte de sortie des tours impossible : {{.Detail}}"
+  },
+  {
+    "id": "session.context_delta_file",
+    "description": "The agent's context-delta file is neither on nor off, Name gives the agent and Path the file; the session does not start",
+    "other": "agent {{.Name}} : le fichier context-delta {{.Path}} accepte on ou off, la session ne démarre pas"
   },
   {
     "id": "session.since",

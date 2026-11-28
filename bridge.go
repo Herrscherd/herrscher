@@ -96,13 +96,20 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	if rosterRoot == "" {
 		rosterRoot = host.DefaultAgentsRoot()
 	}
+	contextDelta, err := host.AgentContextDelta(hostMessages, rosterRoot, *agent, os.Getenv(host.EnvContextDelta))
+	if err != nil {
+		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+	}
+	compactPercent, contextWindow := host.BridgeCompactSettings(hostMessages, *statePath, *session, cfg)
 	opts := bridge.Options{
 		Channel:          *channel,
 		HubSocket:        *hubSocket,
 		Roster:           host.NewRoster(rosterRoot),
 		Capabilities:     os.Getenv(host.EnvCapabilities),
 		SelfToolsBytes:   selfToolsBytes(),
-		ContextDelta:     host.AgentContextDelta(rosterRoot, *agent, host.ContextDeltaOn(os.Getenv(host.EnvContextDelta))),
+		ContextDelta:     contextDelta,
+		CompactPercent:   compactPercent,
+		ContextWindow:    contextWindow,
 		LaunchProject:    *project,
 		ProjectPinned:    *projectPinned,
 		MemoryAgent:      *agent,

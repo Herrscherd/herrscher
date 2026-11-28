@@ -260,11 +260,12 @@ type Agent struct {
 // ContextDelta is the per-agent setting of the context delta, from <home>/context-delta. Inherit leaves the daemon's default in force.
 type ContextDelta int
 
-// ContextDelta values: Inherit defers to the daemon default, On and Off override it.
+// ContextDelta values: Inherit defers to the daemon default, On and Off override it, and Unknown is a file holding another value, which the session refuses to start with.
 const (
 	ContextDeltaInherit ContextDelta = iota
 	ContextDeltaOn
 	ContextDeltaOff
+	ContextDeltaUnknown
 )
 
 // Materialize provisions the agent into a session worktree by writing the files

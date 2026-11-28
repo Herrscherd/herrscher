@@ -263,16 +263,25 @@ func (e *workerModelsError) Error() string {
 func (e *workerModelsError) render(messages *hostMessages, lang i18n.Language) string {
 	var refused *agent.WorkerModelsError
 	if errors.As(e.Cause, &refused) && refused.Err == nil {
-		return messages.text(lang, workerModelKeys[refused.Reason], map[string]any{nameParam: e.Agent, lineParam: refused.Line})
+		if key, known := workerModelKey(refused.Reason); known {
+			return messages.text(lang, key, map[string]any{nameParam: e.Agent, lineParam: refused.Line})
+		}
 	}
 	return messages.text(lang, "worker_models.unreadable", map[string]any{nameParam: e.Agent, detailParam: errorTextIn(messages, lang, e.Cause)})
 }
 
-var workerModelKeys = map[agent.WorkerModelsReason]string{
-	agent.WorkerModelsMissingSeparator: "worker_models.missing_separator",
-	agent.WorkerModelsInvalidRole:      "worker_models.invalid_role",
-	agent.WorkerModelsInvalidModel:     "worker_models.invalid_model",
-	agent.WorkerModelsDuplicateRole:    "worker_models.duplicate_role",
+func workerModelKey(reason agent.WorkerModelsReason) (string, bool) {
+	switch reason {
+	case agent.WorkerModelsMissingSeparator:
+		return "worker_models.missing_separator", true
+	case agent.WorkerModelsInvalidRole:
+		return "worker_models.invalid_role", true
+	case agent.WorkerModelsInvalidModel:
+		return "worker_models.invalid_model", true
+	case agent.WorkerModelsDuplicateRole:
+		return "worker_models.duplicate_role", true
+	}
+	return "", false
 }
 
 type noRoleError struct {

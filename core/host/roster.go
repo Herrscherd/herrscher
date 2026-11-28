@@ -29,15 +29,15 @@ func (r storeRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]
 	out := make([]contracts.AgentInfo, 0, len(list))
 	var roles map[string]map[string]string
 	for i := range list {
-		a := &list[i]
-		out = append(out, contracts.AgentInfo{Name: a.Name, Backend: a.Backend, Tags: a.Tags})
-		if a.WorkerModelsErr != nil || len(a.WorkerModels) == 0 {
+		entry := &list[i]
+		out = append(out, contracts.AgentInfo{Name: entry.Name, Backend: entry.Backend, Tags: entry.Tags})
+		if entry.WorkerModelsErr != nil || len(entry.WorkerModels) == 0 {
 			continue
 		}
 		if roles == nil {
 			roles = make(map[string]map[string]string)
 		}
-		roles[a.Name] = a.WorkerModels
+		roles[entry.Name] = entry.WorkerModels
 	}
 	return out, roles
 }

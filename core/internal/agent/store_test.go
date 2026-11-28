@@ -365,33 +365,38 @@ func TestWorkerModelsRefusesEachMalformedLineWithItsLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			s := NewStore(root)
-			if _, err := s.Create(CreateSpec{Name: "lead", Soul: "x"}); err != nil {
-				t.Fatalf("create: %v", err)
-			}
-			if err := os.WriteFile(filepath.Join(root, "lead", "worker-models"), []byte(tc.body), 0o644); err != nil {
-				t.Fatalf("write worker-models: %v", err)
-			}
-			a, ok := s.Get("lead")
-			if !ok {
-				t.Fatal("Get lead = !ok")
-			}
-			var refused *WorkerModelsError
-			if !errors.As(a.WorkerModelsErr, &refused) {
-				t.Fatalf("WorkerModelsErr = %v, want a WorkerModelsError", a.WorkerModelsErr)
-			}
-			if refused.Line != tc.line || refused.Reason != tc.reason {
-				t.Fatalf("refused line %d reason %q, want line %d reason %q", refused.Line, refused.Reason, tc.line, tc.reason)
-			}
-			if a.WorkerModels != nil {
-				t.Fatalf("WorkerModels = %v, want none when the file is refused", a.WorkerModels)
-			}
+			assertRefusesWorkerModels(t, tc.body, tc.line, tc.reason)
 		})
 	}
 }
 
-func TestWorkerModelsAbsentYieldsNil(t *testing.T) {
+func assertRefusesWorkerModels(t *testing.T, body string, line int, reason WorkerModelsReason) {
+	t.Helper()
+	root := t.TempDir()
+	s := NewStore(root)
+	if _, err := s.Create(CreateSpec{Name: "lead", Soul: "x"}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "lead", "worker-models"), []byte(body), 0o644); err != nil {
+		t.Fatalf("write worker-models: %v", err)
+	}
+	a, ok := s.Get("lead")
+	if !ok {
+		t.Fatal("Get lead = !ok")
+	}
+	var refused *WorkerModelsError
+	if !errors.As(a.WorkerModelsErr, &refused) {
+		t.Fatalf("WorkerModelsErr = %v, want a WorkerModelsError", a.WorkerModelsErr)
+	}
+	if refused.Line != line || refused.Reason != reason {
+		t.Fatalf("refused line %d reason %q, want line %d reason %q", refused.Line, refused.Reason, line, reason)
+	}
+	if a.WorkerModels != nil {
+		t.Fatalf("WorkerModels = %v, want none when the file is refused", a.WorkerModels)
+	}
+}
+
+func TestWorkerModelsAbsentYieldsNoRoles(t *testing.T) {
 	root := t.TempDir()
 	s := NewStore(root)
 	if _, err := s.Create(CreateSpec{Name: "bare", Soul: "x"}); err != nil {
@@ -401,7 +406,7 @@ func TestWorkerModelsAbsentYieldsNil(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	if len(list) != 1 || list[0].WorkerModels != nil || list[0].WorkerModelsErr != nil {
+	if len(list) != 1 || len(list[0].WorkerModels) != 0 || list[0].WorkerModelsErr != nil {
 		t.Fatalf("absent worker-models = %v / %v, want no roles and no error", list[0].WorkerModels, list[0].WorkerModelsErr)
 	}
 }

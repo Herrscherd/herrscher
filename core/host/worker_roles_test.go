@@ -189,21 +189,24 @@ func TestRosterOmitsWorkerRolesThatCannotBeRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("seed broken agent: %v", err)
 	}
-	if err := os.Mkdir(filepath.Join(broken.Home, "worker-models"), 0o755); err != nil {
+	if err = os.Mkdir(filepath.Join(broken.Home, "worker-models"), 0o755); err != nil {
 		t.Fatalf("make unreadable worker-models: %v", err)
 	}
 	healthy, err := store.Create(agent.CreateSpec{Name: "healthy", Backend: "codex"})
 	if err != nil {
 		t.Fatalf("seed healthy agent: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(healthy.Home, "worker-models"), []byte("research=gpt-mini\n"), 0o644); err != nil {
+	if err = os.WriteFile(filepath.Join(healthy.Home, "worker-models"), []byte("research=gpt-mini\n"), 0o644); err != nil {
 		t.Fatalf("write worker-models: %v", err)
 	}
 
-	roster := NewRoster(root).(interface {
+	workers, ok := NewRoster(root).(interface {
 		AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string)
 	})
-	agents, roles := roster.AgentsWithWorkerRoles()
+	if !ok {
+		t.Fatal("roster does not expose worker roles")
+	}
+	agents, roles := workers.AgentsWithWorkerRoles()
 	if len(agents) != 2 {
 		t.Fatalf("roster lists %d agents, want both: %+v", len(agents), agents)
 	}

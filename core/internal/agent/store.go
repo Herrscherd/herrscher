@@ -148,6 +148,7 @@ func readModel(home string) string {
 // WorkerModelsReason names why a worker-models line is refused.
 type WorkerModelsReason string
 
+// The reasons a worker-models line can be refused.
 const (
 	WorkerModelsMissingSeparator WorkerModelsReason = "missing-separator"
 	WorkerModelsInvalidRole      WorkerModelsReason = "invalid-role"
@@ -179,7 +180,7 @@ func readWorkerModels(home string) (map[string]string, error) {
 	path := filepath.Join(home, workerModelsFile)
 	buf, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return map[string]string{}, nil
 	}
 	if err != nil {
 		return nil, &WorkerModelsError{Path: path, Err: err}

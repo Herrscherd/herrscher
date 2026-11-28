@@ -45,6 +45,7 @@ func (r rolesRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]
 
 type countingRoster struct {
 	stubRoster
+
 	rosterCalls int
 	roles       map[string]map[string]string
 }

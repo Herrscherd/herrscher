@@ -38,6 +38,7 @@ func hostAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang lan
 		Param("workspace", clitext.CmdParamHostAddWorkspace, true).
 		ValueParam(paramHostKey, clitext.CmdParamHostAddHostKey, false).
 		ValueParam(paramAllowProject, clitext.CmdParamHostAddProjects, false).
+		Param(paramAllowAll, clitext.CmdParamHostAddAllowAll, false).
 		ValueParam(paramMaxSessions, clitext.CmdParamHostAddMax, false).
 		ValueParam(paramWhenFull, clitext.CmdParamHostAddWhenFull, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -54,6 +55,9 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if err := checkNewHost(hostState, host); err != nil {
 		return "", err
 	}
+	if !projectsDeclared(input) {
+		return "", errProjectsRequired
+	}
 	if err := applySettings(&host, input); err != nil {
 		return "", err
 	}
@@ -65,8 +69,8 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if given == "" {
 		return presentedKey(cliMessages, lang(), host.Name, key), nil
 	}
-	if given != key.Fingerprint {
-		return "", errHostKeyMismatch
+	if err := checkGivenKey(given, key); err != nil {
+		return "", err
 	}
 	host.HostKey, host.KnownHosts = key.Fingerprint, hostState.KnownHostsFile(host.Name)
 	if pinErr := runner.PinHostKey(host.KnownHosts, key); pinErr != nil {
@@ -81,7 +85,8 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 		logCleanup(os.Remove(host.KnownHosts))
 		return "", err
 	}
-	if err := hostState.PutHost(provisioned); err != nil {
+	if err := hostState.AddHost(provisioned); err != nil {
+		logCleanup(os.Remove(host.KnownHosts))
 		return "", err
 	}
 	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", provisioned.Name, provisioned.SSH, provisioned.GOOS, provisioned.GOARCH, provisioned.Version), nil
@@ -128,6 +133,9 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 		fmt.Fprintf(&body, "- %s: %s, workspace %s, herrscher %s (%s/%s)\n",
 			host.Name, host.SSH, host.Workspace, orAbsent(host.Version), host.GOOS, host.GOARCH)
 		fmt.Fprintf(&body, "%s\n", hostKeyLine(cliMessages, lang, *host, store.SessionsOn(host.Name)))
+		if projectsUnset(*host) {
+			fmt.Fprintf(&body, "  %s\n", projectsUnsetText(cliMessages, lang, host.Name))
+		}
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }
@@ -152,21 +160,32 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 		return "", err
 	}
 	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store))
-	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	if rep.Reachable {
-		var notes []string
-		host, notes = inspectHost(ctx, messages, cliMessages, lang(), host, run, rep.Sessions)
-		rep.Notes = append(rep.Notes, notes...)
-		rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
-		if err := store.PutHost(host); err != nil {
-			return "", err
+		probe := probeHost(ctx, messages, cliMessages, lang(), host, run, store.SessionsOn(name))
+		rep.Notes = append(rep.Notes, probe.notes...)
+		host, err = store.UpdateHost(name, probe.apply)
+		if err != nil {
+			return "", hostLookupError(store, name, err)
 		}
+	}
+	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
+	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
+	if projectsUnset(host) {
+		rep.Notes = append(rep.Notes, projectsUnsetText(cliMessages, lang(), name))
 	}
 	if input.JSON {
 		b, err := json.Marshal(rep)
 		return string(b), err
 	}
 	return formatHostReport(rep), nil
+}
+
+func projectsUnset(host state.Host) bool {
+	return len(host.Projects) == 0 && !host.AllProjects
+}
+
+func projectsUnsetText(cliMessages *clitext.Messages, lang i18n.Language, name string) string {
+	return textOrError(cliMessages.Text(lang, clitext.HostProjectsUnset, clitext.Params{clitext.ParamHost: name}))
 }
 
 func formatHostReport(rep hostReport) string {
@@ -205,10 +224,18 @@ func provisionRegisteredHost(ctx context.Context, messages *hostMessages, cliMes
 	if err != nil {
 		return "", err
 	}
-	if err := store.PutHost(provisioned); err != nil {
-		return "", err
+	if _, err := store.UpdateHost(name, recordProvisioned(provisioned)); err != nil {
+		return "", hostLookupError(store, name, err)
 	}
 	return fmt.Sprintf("provisioned %s with herrscher %s (%s/%s)", provisioned.Name, provisioned.Version, provisioned.GOOS, provisioned.GOARCH), nil
+}
+
+func recordProvisioned(provisioned state.Host) func(*state.Host) error {
+	return func(host *state.Host) error {
+		host.Bin, host.Version = provisioned.Bin, provisioned.Version
+		host.GOOS, host.GOARCH, host.BinSHA256 = provisioned.GOOS, provisioned.GOARCH, provisioned.BinSHA256
+		return nil
+	}
 }
 
 func hostRmVerb(store *state.State) contracts.Cmd {

@@ -56,6 +56,20 @@ value that does not match what the server presents now registers nothing. Once
 confirmed, the key is written to a known_hosts file that only herrscher reads
 for this host, under the state directory. Every connection to the host uses it
 with `StrictHostKeyChecking=yes`, and the user's own known_hosts is not consulted.
+A `KnownHostsCommand` in `~/.ssh/config` is switched off for these connections
+too (`-o KnownHostsCommand=none`, OpenSSH 8.5 and later). An older ssh cannot be
+told to ignore it, so herrscher logs a warning once and connects anyway. The scan
+that learns a key does not log in: it runs with `PreferredAuthentications=none`
+and reads the key during the key exchange, so a server that refuses the login
+still gives its key.
+
+A host whose record holds a pinned key but no known_hosts file is refused, with
+the instruction to run `host trust` again. It never falls back to the user's own
+known_hosts.
+
+`--host-key` takes the fingerprint in the form `SHA256:` followed by the
+base64 digest that `host add` prints. Any other form is refused before the
+comparison.
 
 A key that later differs from the pinned one blocks the host. The connection
 itself is refused, `host check build1` records the key it saw and reports the
@@ -72,6 +86,12 @@ launch of a remote session digests the binary again and refuses to start when it
 differs from the record, in addition to the version check at session create.
 `host check` reports a binary that changed or has no recorded digest.
 
+Admission and launch treat the failures differently. An ssh that cannot reach the
+host is transient: under `--when-full wait` the session keeps waiting for it. A
+binary that is missing, a digest tool that fails, a digest that cannot be read
+and a changed key are definitive and refuse the session at once, because waiting
+does not repair them.
+
 ### Projects, session cap and load
 
 A host can restrict what runs on it and how much:
@@ -83,16 +103,25 @@ herrscher host set build1 --allow-project app
 herrscher host set build1 --allow-all-projects
 ```
 
-- `--allow-project` takes a comma-separated list of project names, as the daemon
-  resolves them in the workspace. A session on another project is refused on that
-  host before anything is cloned. An empty list, the default, allows every
-  project, which is what hosts registered before this change keep doing.
+- `host add` needs a project choice: `--allow-project` with the projects the host
+  may run, or `--allow-all-projects` to allow every project on purpose. Without
+  either, it is refused. `--allow-project` takes a comma-separated list of project
+  names, as the daemon resolves them in the workspace. A project name starts with a
+  letter or digit and goes on with letters, digits, `_`, `.` and `-`, never a comma, and a list with no valid
+  name is refused rather than read as "every project". A session on another
+  project is refused on that host before anything is cloned.
+- A host registered before the project list existed has neither a list nor the
+  flag. It keeps allowing every project, and `host list` and `host check` name it
+  so the operator can choose with `host set`.
 - `--max-sessions` caps the sessions running on the host at once. Zero, the
   default, means no cap.
 - `--when-full refuse` (the default) fails a session that meets a full or
   unreachable host. `--when-full wait` holds it until a slot frees, for at most
-  ten minutes, and then fails it. A session never moves to another host on its
-  own: placing it elsewhere is always the operator's choice.
+  ten minutes, and then fails it. Waiting sessions for a host are admitted in the
+  order they arrived. A session never moves to another host on its own: placing
+  it elsewhere is always the operator's choice.
+- The cap counts live sessions and the creates in progress on the host, under one
+  lock. Two creates started at the same moment cannot both take the last slot.
 - `host check` reads the 1-minute load average on the host and stores it, and
   `host list` shows each host's key state, sessions and last measured load. The
   same figures are in `host list --json`.
@@ -100,9 +129,9 @@ herrscher host set build1 --allow-all-projects
 ### Hosts registered before pinning
 
 A host registered before this change has no pinned key and no binary digest. It
-keeps working with the ssh defaults and with no project or cap limit, and each
-session start on it prints a warning until it is pinned. `host check` shows the
-fingerprint to confirm, and `host trust <name> --host-key SHA256:...` pins it.
+keeps working with the ssh defaults and with no project list or cap limit, and
+each session start on it prints a warning until it is pinned. `host check` shows
+the fingerprint to confirm, and `host trust <name> --host-key SHA256:...` pins it.
 `host provision <name>` records the binary digest.
 
 ## Trust model of remote sessions
@@ -139,6 +168,13 @@ decision. What crosses the network and what stays here:
   the session whose turn asked it, through the asker bound to that turn in the
   daemon (`askerFor` in `core/host/approval_desk.go`), so the name is
   informational on the remote side and never the basis of a grant.
+
+The window between the digest check and the start of the bridge is two ssh
+connections, made in sequence by the same user. A process that runs as that user
+on the host can replace the binary in that window. The user that runs herrscher
+on a host is trusted with that host, so the window is outside the threat model;
+the digest check guards against a binary that changed since provisioning, not
+against that user.
 
 No token reaches a bridge on a remote machine: `remoteEnvBlock` does not carry
 `HERRSCHER_SESSION_TOKEN`, so the bridge's local hook has no credential to present.

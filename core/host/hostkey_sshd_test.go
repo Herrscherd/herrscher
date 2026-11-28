@@ -23,9 +23,10 @@ import (
 const sshdReadyWait = 5 * time.Second
 
 type testSSHD struct {
-	dir  string
-	port int
-	cmd  *exec.Cmd
+	dir        string
+	port       int
+	cmd        *exec.Cmd
+	stopOnExit bool
 }
 
 func requireSSHTools(t *testing.T) {
@@ -164,7 +165,10 @@ func (s *testSSHD) start(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.cmd = cmd
-	t.Cleanup(func() { stopProcess(t, cmd) })
+	if !s.stopOnExit {
+		s.stopOnExit = true
+		t.Cleanup(func() { stopProcess(t, s.cmd) })
+	}
 	deadline := time.Now().Add(sshdReadyWait)
 	var dialer net.Dialer
 	for time.Now().Before(deadline) {
@@ -237,6 +241,18 @@ func TestE2EScannedHostKeyMatchesSshKeygenAndPinsTheConnection(t *testing.T) {
 	}
 }
 
+func TestE2EScanLearnsTheKeyWithoutLoggingIn(t *testing.T) {
+	server := startTestSSHD(t)
+	target := server.target(t)
+	key, err := runner.ScanHostKey(t.Context(), target)
+	if err != nil {
+		t.Fatalf("a scan must learn the key even though it never logs in, got %v", err)
+	}
+	if key.Fingerprint != server.fingerprintOnDisk(t) {
+		t.Fatalf("the scan must read the key the server presents, got %s", key.Fingerprint)
+	}
+}
+
 func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
@@ -261,15 +277,19 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checked, notes := inspectHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, run, 0)
+	probe := probeHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, run, 0)
+	checked := host
+	if err := probe.apply(&checked); err != nil {
+		t.Fatal(err)
+	}
 	if checked.KeyChanged != seen.Fingerprint {
 		t.Fatalf("host check must record the key it saw, got %q", checked.KeyChanged)
 	}
-	if !strings.Contains(strings.Join(notes, "\n"), seen.Fingerprint) {
-		t.Fatalf("host check must say which key replaced the pinned one, notes %q", notes)
+	if !strings.Contains(strings.Join(probe.notes, "\n"), seen.Fingerprint) {
+		t.Fatalf("host check must say which key replaced the pinned one, notes %q", probe.notes)
 	}
 	p := placerWith(t, checked, "")
-	if err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostKeyChanged) {
+	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostKeyChanged) {
 		t.Fatalf("a blocked host must take no new session, got %v", err)
 	}
 }
@@ -278,6 +298,8 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
 	_, pinned := pinFor(t, target)
+	layout := testRuntime(t)
+	t.Cleanup(func() { exitControlMaster(t, layout, target) })
 	bin := filepath.Join(t.TempDir(), "herrscher")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -287,18 +309,32 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Bin: bin, HostKey: server.fingerprintOnDisk(t), KnownHosts: pinned, BinSHA256: digest}
-	p := placerWith(t, host, "")
-	if err = p.Ready(t.Context(), "build1"); err != nil {
+	p := placerWithLayout(t, host, "", layout)
+	slot, err := p.Ready(t.Context(), "build1")
+	if err != nil {
 		t.Fatalf("the recorded binary must be admitted, got %v", err)
 	}
+	slot.Release()
 	if err = os.WriteFile(bin, []byte("#!/bin/sh\necho tampered\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	err = p.Ready(t.Context(), "build1")
+	_, err = p.Ready(t.Context(), "build1")
 	if !errors.Is(err, runner.ErrBinaryChanged) {
 		t.Fatalf("a binary that no longer matches its digest must refuse the launch, got %v", err)
 	}
 	if errors.Is(err, errHostUnreachable) {
 		t.Fatalf("a changed binary is not an unreachable host, it must not be waited for: %v", err)
+	}
+}
+
+func exitControlMaster(t *testing.T, layout RuntimeLayout, target string) {
+	t.Helper()
+	path, err := runner.ControlPathFor(layout, target)
+	if err != nil {
+		t.Log(err)
+		return
+	}
+	if out, err := exec.CommandContext(t.Context(), "ssh", "-O", "exit", "-o", "ControlPath="+path, "--", target).CombinedOutput(); err != nil {
+		t.Logf("ssh -O exit: %v: %s", err, out)
 	}
 }

@@ -20,43 +20,56 @@ func warnCatalog(out io.Writer, cliMessages *clitext.Messages, lang languageSour
 	logWriteFailure(fmt.Fprintln(warningWriter(out), text))
 }
 
-func inspectHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, run hostRunner, running int) (state.Host, []string) {
-	var notes []string
+type hostProbe struct {
+	pinned  string
+	scanned string
+	load    *float64
+	loadAt  time.Time
+	notes   []string
+}
+
+func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, run hostRunner, running int) hostProbe {
+	probe := hostProbe{pinned: host.HostKey}
 	note := func(key clitext.Key, params clitext.Params) {
-		text, err := cliMessages.Text(lang, key, params)
-		if err != nil {
-			text = err.Error()
-		}
-		notes = append(notes, text)
+		probe.notes = append(probe.notes, textOrError(cliMessages.Text(lang, key, params)))
 	}
 	if host.SSH != "" {
 		key, err := runner.ScanHostKey(ctx, host.SSH)
 		switch {
 		case err != nil:
-			notes = append(notes, localizeHostError(messages, cliMessages, lang, err).Error())
+			probe.notes = append(probe.notes, localizeHostError(messages, cliMessages, lang, err).Error())
 		case host.HostKey == "":
 			note(clitext.HostKeyUnpinned, clitext.Params{clitext.ParamHost: host.Name, clitext.ParamFingerprint: key.Fingerprint})
 		case key.Fingerprint != host.HostKey:
-			host.KeyChanged = key.Fingerprint
+			probe.scanned = key.Fingerprint
 			note(clitext.HostKeyChangedNotice, clitext.Params{clitext.ParamHost: host.Name, clitext.ParamPinned: host.HostKey, clitext.ParamFingerprint: key.Fingerprint})
-		default:
-			host.KeyChanged = ""
 		}
 	}
 	if host.Bin != "" {
-		notes = append(notes, binaryNotes(ctx, cliMessages, lang, host, run)...)
+		probe.notes = append(probe.notes, binaryNotes(ctx, cliMessages, lang, host, run)...)
 	}
 	if load, err := measureLoad(ctx, run); err == nil {
-		now := time.Now()
-		host.Load, host.LoadAt = &load, &now
+		probe.load, probe.loadAt = &load, time.Now()
 	}
-	if sessions, err := sessionsText(cliMessages, lang, host, running); err == nil {
-		notes = append(notes, sessions)
+	view := host
+	view.Load = probe.load
+	if sessions, err := sessionsText(cliMessages, lang, view, running); err == nil {
+		probe.notes = append(probe.notes, sessions)
 	}
-	if loadLine, err := loadText(cliMessages, lang, host); err == nil {
-		notes = append(notes, loadLine)
+	if loadLine, err := loadText(cliMessages, lang, view); err == nil {
+		probe.notes = append(probe.notes, loadLine)
 	}
-	return host, notes
+	return probe
+}
+
+func (p hostProbe) apply(host *state.Host) error {
+	if p.scanned != "" && host.HostKey == p.pinned && p.scanned != host.HostKey {
+		host.KeyChanged = p.scanned
+	}
+	if p.load != nil {
+		host.Load, host.LoadAt = p.load, &p.loadAt
+	}
+	return nil
 }
 
 func binaryNotes(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, run hostRunner) []string {

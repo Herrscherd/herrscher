@@ -23,7 +23,7 @@ func placerWithSession(t *testing.T, h state.Host) hostPlacer {
 
 func TestPlacerRefusesAChangedHostKeyBeforeAnyConnection(t *testing.T) {
 	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: "SHA256:old", KnownHosts: "/nowhere", KeyChanged: "SHA256:new"}, "")
-	err := p.Ready(t.Context(), "build1")
+	_, err := p.Ready(t.Context(), "build1")
 	if !errors.Is(err, errHostKeyChanged) {
 		t.Fatalf("a host whose key changed must refuse new sessions, got %v", err)
 	}
@@ -31,14 +31,14 @@ func TestPlacerRefusesAChangedHostKeyBeforeAnyConnection(t *testing.T) {
 
 func TestPlacerRefusesAFullHostUnderRefuse(t *testing.T) {
 	p := placerWithSession(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1})
-	if err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostFull) {
+	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostFull) {
 		t.Fatalf("a host at its cap must refuse under the default policy, got %v", err)
 	}
 }
 
 func TestPlacerAdmitsBelowTheCap(t *testing.T) {
 	p := placerWithSession(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 2})
-	if err := p.Ready(t.Context(), "build1"); err != nil {
+	if _, err := p.Ready(t.Context(), "build1"); err != nil {
 		t.Fatalf("a host below its cap must take a session, got %v", err)
 	}
 }
@@ -53,7 +53,7 @@ func TestPlacerWaitsForARoomWhenAskedTo(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if err := p.Ready(t.Context(), "build1"); err != nil {
+	if _, err := p.Ready(t.Context(), "build1"); err != nil {
 		t.Fatalf("a waiting session must start once a slot frees, got %v", err)
 	}
 }
@@ -62,7 +62,7 @@ func TestPlacerGivesUpWaitingAtTheLimit(t *testing.T) {
 	p := placerWithSession(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait})
 	p.pollInterval = 5 * time.Millisecond
 	p.waitLimit = 30 * time.Millisecond
-	if err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostWaitLimit) || !errors.Is(err, errHostFull) {
+	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostWaitLimit) || !errors.Is(err, errHostFull) {
 		t.Fatalf("a host that stays full must end the wait with the limit and the cause, got %v", err)
 	}
 }
@@ -73,7 +73,7 @@ func TestPlacerWaitStopsWithItsContext(t *testing.T) {
 	p.waitLimit = time.Minute
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
 	defer cancel()
-	if err := p.Ready(ctx, "build1"); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := p.Ready(ctx, "build1"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a cancelled create must stop waiting, got %v", err)
 	}
 }
@@ -153,7 +153,7 @@ func TestHostKeyStateNamesTheBlockedAndUnpinnedHosts(t *testing.T) {
 func TestPlacerNamesAnUnpinnedHostAndStillAdmitsIt(t *testing.T) {
 	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
 	p.warn = io.Discard
-	if err := p.Ready(t.Context(), "build1"); err != nil {
+	if _, err := p.Ready(t.Context(), "build1"); err != nil {
 		t.Fatalf("a host registered before pinning stays usable, got %v", err)
 	}
 }

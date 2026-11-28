@@ -2,7 +2,9 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -20,6 +22,7 @@ const (
 	paramAllowAll     = "allow-all-projects"
 	paramMaxSessions  = "max-sessions"
 	paramWhenFull     = "when-full"
+	sha256Prefix      = "SHA256:"
 )
 
 func hostTrustVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -59,33 +62,53 @@ func trustHost(ctx context.Context, cliMessages *clitext.Messages, lang language
 	if given == "" {
 		return presentedKey(cliMessages, lang(), name, key), nil
 	}
-	if given != key.Fingerprint {
-		return "", errHostKeyMismatch
-	}
-	host.HostKey, host.KnownHosts, host.KeyChanged = key.Fingerprint, store.KnownHostsFile(name), ""
-	if err := runner.PinHostKey(host.KnownHosts, key); err != nil {
+	if err := checkGivenKey(given, key); err != nil {
 		return "", err
 	}
-	if err := store.PutHost(host); err != nil {
+	knownHosts := store.KnownHostsFile(name)
+	if err := runner.PinHostKey(knownHosts, key); err != nil {
 		return "", err
+	}
+	if _, err := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); err != nil {
+		return "", hostLookupError(store, name, err)
 	}
 	return cliMessages.Text(lang(), clitext.HostKeyTrusted, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
 }
 
+func pinKey(fingerprint, knownHosts string) func(*state.Host) error {
+	return func(host *state.Host) error {
+		host.HostKey, host.KnownHosts, host.KeyChanged = fingerprint, knownHosts, ""
+		return nil
+	}
+}
+
+func checkGivenKey(given string, key runner.HostKey) error {
+	if !strings.HasPrefix(given, sha256Prefix) {
+		return errHostKeyFormat
+	}
+	if given != key.Fingerprint {
+		return errHostKeyMismatch
+	}
+	return nil
+}
+
+func hostLookupError(store *state.State, name string, err error) error {
+	if errors.Is(err, state.ErrUnknownHost) {
+		return unknownHost(store, name)
+	}
+	return err
+}
+
 func setHost(cliMessages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
 	name := hostNameOf(input)
-	host, ok := store.FindHost(name)
-	if !ok {
+	if _, ok := store.FindHost(name); !ok {
 		return "", unknownHost(store, name)
 	}
 	if !settingsRequested(input) {
 		return "", errSetNothing
 	}
-	if err := applySettings(&host, input); err != nil {
-		return "", err
-	}
-	if err := store.PutHost(host); err != nil {
-		return "", err
+	if _, err := store.UpdateHost(name, func(host *state.Host) error { return applySettings(host, input) }); err != nil {
+		return "", hostLookupError(store, name, err)
 	}
 	return cliMessages.Text(lang(), clitext.HostSetDone, clitext.Params{clitext.ParamHost: name})
 }
@@ -109,14 +132,19 @@ func settingsRequested(input contracts.Input) bool {
 
 func applySettings(host *state.Host, input contracts.Input) error {
 	projects, hasProjects := input.Lookup(paramAllowProject)
-	if hasProjects && input.Bool(paramAllowAll) {
+	allProjects := input.Bool(paramAllowAll)
+	if hasProjects && allProjects {
 		return errSetConflict
 	}
 	if hasProjects {
-		host.Projects = splitProjects(projects)
+		list, err := parseProjects(projects)
+		if err != nil {
+			return err
+		}
+		host.Projects, host.AllProjects = list, false
 	}
-	if input.Bool(paramAllowAll) {
-		host.Projects = nil
+	if allProjects {
+		host.Projects, host.AllProjects = nil, true
 	}
 	if raw, ok := input.Lookup(paramMaxSessions); ok {
 		limit, err := strconv.Atoi(strings.TrimSpace(raw))
@@ -135,14 +163,29 @@ func applySettings(host *state.Host, input contracts.Input) error {
 	return nil
 }
 
-func splitProjects(raw string) []string {
+var projectNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+
+func parseProjects(raw string) ([]string, error) {
 	var projects []string
 	for _, part := range strings.Split(raw, ",") {
-		if name := strings.TrimSpace(part); name != "" {
-			projects = append(projects, name)
+		name := strings.TrimSpace(part)
+		if name == "" {
+			continue
 		}
+		if !projectNamePattern.MatchString(name) {
+			return nil, withDetail(errProjectName, fmt.Sprintf("%q", name))
+		}
+		projects = append(projects, name)
 	}
-	return projects
+	if len(projects) == 0 {
+		return nil, errProjectsEmpty
+	}
+	return projects, nil
+}
+
+func projectsDeclared(input contracts.Input) bool {
+	_, hasProjects := input.Lookup(paramAllowProject)
+	return hasProjects || input.Bool(paramAllowAll)
 }
 
 func hostKeyStateKey(host state.Host) clitext.Key {

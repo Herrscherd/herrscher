@@ -37,12 +37,3 @@ func BridgeCompactSettings(owner *Messages, statePath, session string, cfg confi
 	limits := contextwindow.NewLimits(os.Getenv(contextwindow.EnvVar()), cfg.ContextLimits)
 	return percent, limits.LimitFor(sess.Vendor, terms.window)
 }
-
-func findSession(st *state.State, name string) (state.Session, bool) {
-	for _, sess := range st.SnapshotSessions() {
-		if sess.Name == name {
-			return sess, true
-		}
-	}
-	return state.Session{}, false
-}

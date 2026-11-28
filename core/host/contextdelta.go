@@ -14,7 +14,7 @@ const EnvContextDelta = "HERRSCHER_CONTEXT_DELTA"
 
 const valueParam = "Value"
 
-var errContextDeltaValue = errors.New("the context delta takes on or off")
+var errContextDeltaValue = errors.New("context-delta-value")
 
 type contextDeltaSwitch int
 

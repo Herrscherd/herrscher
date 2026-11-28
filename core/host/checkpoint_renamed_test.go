@@ -26,7 +26,7 @@ func newCheckpointFixture(t *testing.T) *checkpointFixture {
 	t.Helper()
 	repo := checkpointRepo(t)
 	st := checkpointState(t, repo)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages())
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	var warnings bytes.Buffer
 	h := &hub{st: st, checkpoints: &sessions.checkpoints, persists: newPersistWrites(), messages: newHostMessages(), warnings: &warnings}
 	return &checkpointFixture{t: t, repo: repo, st: st, hub: h, reg: checkpointRegistry(st, sessions), warnings: &warnings}

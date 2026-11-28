@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -34,7 +36,7 @@ func (f *fakeOffer) Offer(target issuetrigger.Target, _ contracts.Issue, _ []str
 }
 
 func newRoutes(targets []issuetrigger.Target, offer issueOffer) issueWebhookRoutes {
-	return issueWebhookRoutes{poller: offer, targets: targets, ctx: context.Background(), opening: &sync.WaitGroup{}, log: slog.New(slog.DiscardHandler)}
+	return issueWebhookRoutes{poller: offer, targets: targets, ctx: context.Background(), opening: &webhookOpenings{}, log: slog.New(slog.DiscardHandler)}
 }
 
 func webhookEvent(t *testing.T, repo string) issuewebhook.Event {
@@ -87,9 +89,55 @@ func TestWebhookRunsTheOpeningOfAListedRepositoryAndWaitsForIt(t *testing.T) {
 	if err := routes.Dispatch(webhookEvent(t, "https://github.com/Herrscherd/herrscher")); err != nil {
 		t.Fatal(err)
 	}
-	routes.opening.Wait()
+	routes.opening.close()
 	if offer.ran.Load() != 1 {
 		t.Fatalf("openings run = %d, want 1", offer.ran.Load())
+	}
+}
+
+func TestWebhookDispatchAfterCloseLaunchesNothing(t *testing.T) {
+	targets, err := issueTriggerTargets(map[string]config.IssueTriggerConfig{
+		"github.com/Herrscherd/herrscher": {Labels: []string{"ready"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := &fakeOffer{}
+	routes := newRoutes(targets, offer)
+	routes.opening.close()
+
+	err = routes.Dispatch(webhookEvent(t, "https://github.com/Herrscherd/herrscher"))
+	if !errors.Is(err, issuewebhook.ErrUnavailable) {
+		t.Fatalf("dispatch error = %v, want ErrUnavailable", err)
+	}
+	if len(offer.repos) != 0 || offer.ran.Load() != 0 {
+		t.Fatalf("a dispatch after close reached the poller (%v) or ran an opening (%d)", offer.repos, offer.ran.Load())
+	}
+}
+
+func TestWebhookServerReadsBodiesWithinTenSeconds(t *testing.T) {
+	cfg, err := issuewebhook.ParseConfig("127.0.0.1:8787", testWebhookSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := newWebhookServer(context.Background(), cfg, newRoutes(nil, &fakeOffer{}), slog.New(slog.DiscardHandler))
+	if srv.ReadTimeout <= 0 || srv.ReadTimeout > 10*time.Second {
+		t.Fatalf("ReadTimeout = %v, want within 10s", srv.ReadTimeout)
+	}
+}
+
+func TestWebhookConfigIsValidatedBeforeTheHubLoadsItsState(t *testing.T) {
+	resetWebhookCapture(t)
+	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "127.0.0.1:8787")
+	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(statePath, []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	options := Options{Runtime: testRuntime(t), StatePath: statePath}
+	err := serveHub(context.Background(), newHostMessages(), nil, nil, nil, options, time.Now, time.Second)
+	if !errors.Is(err, issuewebhook.ErrSecretMissing) {
+		t.Fatalf("error = %v, want ErrSecretMissing before the state is loaded", err)
 	}
 }
 

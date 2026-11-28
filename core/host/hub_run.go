@@ -93,13 +93,14 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
+	webhook, err := hubPreflight(messages, options)
+	if err != nil {
+		return err
+	}
 	ctx, stopHub := context.WithCancelCause(ctx)
 	intake := &issueIntake{}
 	defer intake.wait()
 	defer stopHub(nil)
-	if options.Runtime.Dir() == "" {
-		return errNoRuntimeLayout
-	}
 	log := base.With("component", "serve")
 	monitor := health.NewHealth(time.Now())
 
@@ -200,7 +201,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	if err := intake.start(ctx, stopHub, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); err != nil {
+	if err := intake.start(ctx, stopHub, webhook, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); err != nil {
 		return err
 	}
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)

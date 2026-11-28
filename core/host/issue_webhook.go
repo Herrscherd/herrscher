@@ -23,7 +23,7 @@ const (
 	envWebhookAddr = "WEBHOOK_ADDR"
 
 	webhookReadHeaderTimeout = 5 * time.Second
-	webhookReadTimeout       = 30 * time.Second
+	webhookReadTimeout       = 10 * time.Second
 	webhookWriteTimeout      = 30 * time.Second
 	webhookIdleTimeout       = 60 * time.Second
 	webhookShutdownTimeout   = 5 * time.Second
@@ -35,15 +35,47 @@ type issueOffer interface {
 	Offer(target issuetrigger.Target, issue contracts.Issue, texts []string) (func(context.Context) error, error)
 }
 
+type webhookOpenings struct {
+	mu     sync.Mutex
+	closed bool
+	wg     sync.WaitGroup
+}
+
+func (o *webhookOpenings) isClosed() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.closed
+}
+
+func (o *webhookOpenings) start(run func()) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.closed {
+		return false
+	}
+	o.wg.Go(run)
+	return true
+}
+
+func (o *webhookOpenings) close() {
+	o.mu.Lock()
+	o.closed = true
+	o.mu.Unlock()
+	o.wg.Wait()
+}
+
 type issueWebhookRoutes struct {
 	poller  issueOffer
 	targets []issuetrigger.Target
 	ctx     context.Context
-	opening *sync.WaitGroup
+	opening *webhookOpenings
 	log     *slog.Logger
 }
 
 func (r issueWebhookRoutes) Dispatch(event issuewebhook.Event) error {
+	if r.opening.isClosed() {
+		return issuewebhook.ErrUnavailable
+	}
 	for _, target := range r.targets {
 		if !target.Repo.SameRepo(event.Repo) {
 			continue
@@ -52,7 +84,9 @@ func (r issueWebhookRoutes) Dispatch(event issuewebhook.Event) error {
 		if err != nil || run == nil {
 			return err
 		}
-		r.opening.Go(func() { r.open(run, event) })
+		if !r.opening.start(func() { r.open(run, event) }) {
+			return issuewebhook.ErrUnavailable
+		}
 		return nil
 	}
 	return nil
@@ -72,17 +106,20 @@ func issueWebhookSettings(messages *hostMessages) (issuewebhook.Config, error) {
 	return cfg, nil
 }
 
+func hubPreflight(messages *hostMessages, options Options) (issuewebhook.Config, error) {
+	if options.Runtime.Dir() == "" {
+		return issuewebhook.Config{}, errNoRuntimeLayout
+	}
+	return issueWebhookSettings(messages)
+}
+
 type issueIntake struct {
 	sched      *scheduler
 	background sync.WaitGroup
-	opening    sync.WaitGroup
+	opening    webhookOpenings
 }
 
-func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc, messages *hostMessages, options Options, triggers map[string]config.IssueTriggerConfig, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger) error {
-	webhook, err := issueWebhookSettings(messages)
-	if err != nil {
-		return err
-	}
+func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc, webhook issuewebhook.Config, messages *hostMessages, options Options, triggers map[string]config.IssueTriggerConfig, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger) error {
 	issues, err := newIssueTriggers(messages, options, triggers, store, runningHub, sessions, clock)
 	if err != nil {
 		return err
@@ -130,14 +167,7 @@ func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issueweb
 	if err != nil {
 		return wrapHost(messages, err, "serve.webhook", map[string]any{detailParam: err.Error()})
 	}
-	srv := &http.Server{
-		Handler:           issuewebhook.NewHandler(cfg, dispatch, log, time.Now),
-		ReadHeaderTimeout: webhookReadHeaderTimeout,
-		ReadTimeout:       webhookReadTimeout,
-		WriteTimeout:      webhookWriteTimeout,
-		IdleTimeout:       webhookIdleTimeout,
-		BaseContext:       func(net.Listener) context.Context { return ctx },
-	}
+	srv := newWebhookServer(ctx, cfg, dispatch, log)
 	log.Info("issue webhook listening", "addr", cfg.Addr())
 	intake.background.Add(1)
 	go func() {
@@ -147,7 +177,18 @@ func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issueweb
 	return nil
 }
 
-func serveIssueWebhook(ctx context.Context, srv *http.Server, listener net.Listener, opening *sync.WaitGroup, fail func(error), log *slog.Logger) {
+func newWebhookServer(ctx context.Context, cfg issuewebhook.Config, dispatch issuewebhook.Dispatcher, log *slog.Logger) *http.Server {
+	return &http.Server{
+		Handler:           issuewebhook.NewHandler(cfg, dispatch, log, time.Now),
+		ReadHeaderTimeout: webhookReadHeaderTimeout,
+		ReadTimeout:       webhookReadTimeout,
+		WriteTimeout:      webhookWriteTimeout,
+		IdleTimeout:       webhookIdleTimeout,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+	}
+}
+
+func serveIssueWebhook(ctx context.Context, srv *http.Server, listener net.Listener, opening *webhookOpenings, fail func(error), log *slog.Logger) {
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(listener) }()
 	var serveErr error
@@ -163,7 +204,7 @@ func serveIssueWebhook(ctx context.Context, srv *http.Server, listener net.Liste
 		log.Error("issue webhook stopped", "err", serveErr)
 		fail(serveErr)
 	}
-	opening.Wait()
+	opening.close()
 }
 
 func shutdownIssueWebhook(srv *http.Server, log *slog.Logger) {

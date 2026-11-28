@@ -30,6 +30,8 @@ const (
 	maxDeliveries   = 4096
 )
 
+var ErrUnavailable = errors.New("issue webhook unavailable")
+
 var (
 	errDuplicateDelivery = errors.New("delivery already handled")
 	errDeliveryLogFull   = errors.New("too many deliveries in the last hour")
@@ -71,6 +73,11 @@ func NewHandler(config Config, dispatch Dispatcher, log *slog.Logger, now func()
 }
 
 func (h *handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	digest, wellFormed := signatureDigest(request.Header.Get(signatureHeader))
+	if !wellFormed {
+		response.WriteHeader(http.StatusUnauthorized)
+		return
+	}
 	select {
 	case h.inFlight <- struct{}{}:
 		defer func() { <-h.inFlight }()
@@ -87,7 +94,7 @@ func (h *handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 		response.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if !h.signed(request.Header.Get(signatureHeader), body) {
+	if !h.authentic(digest, body) {
 		response.WriteHeader(http.StatusUnauthorized)
 		return
 	}
@@ -106,20 +113,21 @@ func (h *handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 	}
 }
 
-func (h *handler) signed(header string, body []byte) bool {
+func signatureDigest(header string) ([]byte, bool) {
 	digest, found := strings.CutPrefix(header, signaturePrefix)
-	if !found {
-		return false
+	if !found || len(digest) != hex.EncodedLen(sha256.Size) {
+		return nil, false
 	}
 	got, err := hex.DecodeString(digest)
-	if err != nil {
-		return false
-	}
+	return got, err == nil
+}
+
+func (h *handler) authentic(digest, body []byte) bool {
 	mac := hmac.New(sha256.New, h.secret)
 	if _, err := mac.Write(body); err != nil {
 		return false
 	}
-	return hmac.Equal(got, mac.Sum(nil))
+	return hmac.Equal(digest, mac.Sum(nil))
 }
 
 func (h *handler) handle(response http.ResponseWriter, deliveryID string, body []byte, kind announcement) {
@@ -135,6 +143,10 @@ func (h *handler) handle(response http.ResponseWriter, deliveryID string, body [
 	}
 	if err := h.dispatch.Dispatch(event); err != nil {
 		h.delivered.release(deliveryID)
+		if errors.Is(err, ErrUnavailable) {
+			response.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		h.log.Warn("issue webhook: dispatch failed", "repo", event.Repo.String(), "number", event.Issue.Ref.Number(), "err", err)
 		response.WriteHeader(http.StatusInternalServerError)
 		return

@@ -93,7 +93,7 @@ func deliverAs(t *testing.T, h http.Handler, method, event, deliveryID string, b
 	return rec
 }
 
-func signedDelivery(t *testing.T, h http.Handler, event string, body string) *httptest.ResponseRecorder {
+func signedDelivery(t *testing.T, h http.Handler, event, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	return deliver(t, h, http.MethodPost, event, []byte(body), sign(t, testSecret, []byte(body)))
 }
@@ -343,5 +343,43 @@ func TestOnlyPostOnThePathIsServed(t *testing.T) {
 	res := deliver(t, newTestHandler(t, &recorder{}), http.MethodGet, "issues", nil, "")
 	if res.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET status = %d, want 405", res.Code)
+	}
+}
+
+func TestMalformedOrMissingSignatureNeverTakesAnInFlightSlot(t *testing.T) {
+	dispatcher := &blockingDispatcher{entered: make(chan struct{}, maxInFlight), release: make(chan struct{})}
+	h := newTestHandler(t, dispatcher)
+	body := []byte(openedIssue)
+	signature := sign(t, testSecret, body)
+	var wg sync.WaitGroup
+	for index := range maxInFlight {
+		wg.Go(func() {
+			deliverAs(t, h, http.MethodPost, "issues", "busy-"+strconv.Itoa(index), body, signature)
+		})
+	}
+	for range maxInFlight {
+		<-dispatcher.entered
+	}
+	defer wg.Wait()
+	defer close(dispatcher.release)
+	for _, header := range []string{"", "sha256=", "sha1=" + strings.Repeat("a", 64), "sha256=" + strings.Repeat("a", 63), "sha256=" + strings.Repeat("z", 64)} {
+		res := deliverAs(t, h, http.MethodPost, "issues", "unsigned", body, header)
+		if res.Code != http.StatusUnauthorized {
+			t.Fatalf("signature %q: status = %d, want 401 even with every slot busy", header, res.Code)
+		}
+	}
+}
+
+func TestUnavailableDispatchAnswers503AndReleasesTheDelivery(t *testing.T) {
+	rec := &recorder{fail: ErrUnavailable}
+	h := newTestHandler(t, rec)
+	body := []byte(openedIssue)
+	signature := sign(t, testSecret, body)
+	if res := deliverAs(t, h, http.MethodPost, "issues", "closed-id", body, signature); res.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", res.Code)
+	}
+	rec.fail = nil
+	if res := deliverAs(t, h, http.MethodPost, "issues", "closed-id", body, signature); res.Code != http.StatusAccepted {
+		t.Fatalf("retry status = %d, want 202 once the delivery is released", res.Code)
 	}
 }

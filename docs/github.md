@@ -513,7 +513,9 @@ again on a later read. Replays are bounded on top of the claims:
 - An issue whose `updated_at`, or a comment whose `created_at`, is more than
   one hour old is acknowledged with `202` and ignored.
 - A claim whose session does not exist when herrscher starts is released, so
-  an interrupted start does not lose the issue.
+  an interrupted start does not lose the issue. A restart also releases the
+  claim of a session deleted by hand: if its issue is still in the read window
+  described above, the next read or delivery opens it again.
 
 The session is created in the background after the `202` is sent. If its
 creation fails, the claim is released and the error is logged, and the next
@@ -527,13 +529,17 @@ not pull requests open a session. The answers are:
   because it is a repeat or too old to act on.
 - `204` for a `ping`, for any other event, and for an issue or comment that
   the trigger does not select.
-- `401` when the signature is missing or does not match the secret. Nothing is
-  opened, and the secret is never written in a response or in the log.
+- `401` when the signature is missing, is not `sha256=` followed by 64 hex
+  characters, or does not match the secret. A request with a missing or
+  malformed signature is refused before it takes one of the slots below and
+  before its body is read. Nothing is opened, and the secret is never written
+  in a response or in the log.
 - `400` when the delivery has no `X-GitHub-Delivery` id or is not valid JSON.
-- `413` when the body is larger than 1 MiB.
-- `503` when more than 8 deliveries are handled at once, or when the table of
-  delivery ids is full. GitHub resends the delivery, and the poll covers it
-  meanwhile.
+- `413` when the body is larger than 1 MiB. A body that is not received
+  within 10 seconds of the request start is cut off by the server.
+- `503` when more than 8 deliveries are handled at once, when the table of
+  delivery ids is full, or when the webhook is shutting down. GitHub resends
+  the delivery, and the poll covers it meanwhile.
 - `405` or `404` for any method other than `POST`, or any path other than
   `/webhooks/github`.
 

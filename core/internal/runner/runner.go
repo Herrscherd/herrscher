@@ -63,14 +63,15 @@ func (s SSH) options() []string {
 }
 
 func (s SSH) hostKeyPolicy() []string {
+	policy := knownHostsCommandOff()
 	if s.KnownHosts == "" {
-		return nil
+		return policy
 	}
-	return []string{
+	return append(policy,
 		"-o", "StrictHostKeyChecking=yes",
-		"-o", "UserKnownHostsFile=\"" + s.KnownHosts + "\"",
-		"-o", "GlobalKnownHostsFile=" + os.DevNull,
-	}
+		"-o", "UserKnownHostsFile=\""+s.KnownHosts+"\"",
+		"-o", "GlobalKnownHostsFile="+os.DevNull,
+	)
 }
 
 func (s SSH) multiplex() []string {

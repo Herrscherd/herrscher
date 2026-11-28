@@ -34,6 +34,9 @@ var ErrBinaryChanged = errors.New("the herrscher binary on the host is not the o
 // ErrDigestUnreadable reports a digest command whose output is not a SHA256.
 var ErrDigestUnreadable = errors.New("the binary digest could not be read")
 
+// ErrDigestCommand reports a digest command that failed on the target: the binary is missing or the tool is absent.
+var ErrDigestCommand = errors.New("the binary digest command failed on the host")
+
 // ErrLoadUnreadable reports a load average command whose output has no number.
 var ErrLoadUnreadable = errors.New("the load average could not be read")
 
@@ -73,15 +76,17 @@ func ScanHostKey(ctx context.Context, target string) (HostKey, error) {
 	}
 	defer removeScratch(dir)
 	learned := filepath.Join(dir, "known_hosts")
-	cmd := exec.CommandContext(ctx, "ssh",
+	args := []string{
 		"-o", "BatchMode=yes",
 		"-o", "ConnectTimeout=10",
+		"-o", "PreferredAuthentications=none",
 		"-o", "StrictHostKeyChecking=accept-new",
-		"-o", "UserKnownHostsFile=\""+learned+"\"",
-		"-o", "GlobalKnownHostsFile="+os.DevNull,
+		"-o", "UserKnownHostsFile=\"" + learned + "\"",
+		"-o", "GlobalKnownHostsFile=" + os.DevNull,
 		"-o", "ControlMaster=no",
 		"-o", "ControlPath=none",
-		"--", target, "true")
+	}
+	cmd := exec.CommandContext(ctx, "ssh", append(append(args, knownHostsCommandOff()...), "--", target, "true")...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	runErr := cmd.Run()
@@ -161,11 +166,15 @@ func FileSHA256(path string) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// BinaryDigest returns the SHA256 of bin on the target.
+// BinaryDigest returns the SHA256 of bin on the target. A failure of ssh itself is returned as is, so a caller can
+// tell it from a digest the target could not produce.
 func (s SSH) BinaryDigest(ctx context.Context, bin string) (string, error) {
 	out, err := s.Command(ctx, "", BinaryDigestArgv(bin)...).Output()
 	if err != nil {
-		return "", fmt.Errorf("host %q: %w", s.Target, commandError(err))
+		if IsTransportFailure(err) {
+			return "", fmt.Errorf("host %q: %w", s.Target, commandError(err))
+		}
+		return "", fmt.Errorf("%w: host %q: %w", ErrDigestCommand, s.Target, commandError(err))
 	}
 	return ParseDigest(string(out))
 }

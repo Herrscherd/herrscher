@@ -80,6 +80,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.daemon_events_unreachable":     nil,
 		"cli.host.fault.no_runtime_dir":                nil,
 		"cli.host.fault.issue_webhook_stopped":         nil,
+		"cli.host.fault.orphan_claim_release":          nil,
 		"cli.host.fault.hub_closed":                    nil,
 		"cli.host.fault.still_stopping":                nil,
 		"cli.host.fault.instance_locked":               nil,

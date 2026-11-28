@@ -29,7 +29,10 @@ const (
 	webhookShutdownTimeout   = 5 * time.Second
 )
 
-var errIssueWebhookStopped = errors.New("issue webhook stopped")
+var (
+	errIssueWebhookStopped = errors.New("issue webhook stopped")
+	errOrphanClaimRelease  = errors.New("issue trigger could not release a claim")
+)
 
 type issueOffer interface {
 	Offer(target issuetrigger.Target, issue contracts.Issue, texts []string) (func(context.Context) error, error)
@@ -147,7 +150,7 @@ func releaseOrphanClaims(store *state.State, log *slog.Logger) error {
 			continue
 		}
 		if err := store.ReleaseIssue(claim.Repo, claim.Number); err != nil {
-			return fmt.Errorf("issue trigger %s: release #%d: %w", claim.Repo, claim.Number, err)
+			return fmt.Errorf("%w %s #%d: %w", errOrphanClaimRelease, claim.Repo, claim.Number, err)
 		}
 		log.Info("issue trigger: released a claim whose session never opened", "repo", claim.Repo, "number", claim.Number)
 	}

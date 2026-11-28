@@ -3573,6 +3573,11 @@
     "other": "webhook des issues arrêté"
   },
   {
+    "id": "cli.host.fault.orphan_claim_release",
+    "description": "Le démon n'a pas pu libérer la réservation d'une issue dont la session n'a jamais ouvert",
+    "other": "le déclencheur d'issues n'a pas pu libérer une réservation"
+  },
+  {
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "le démon s'arrête et ne démarre plus de session"

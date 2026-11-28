@@ -309,22 +309,12 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 }
 
 func (h *hub) refuseUnsafeAnswer(principal authz.Principal, role authz.Role, path []string, input contracts.Input) error {
-	if principal.ID == authz.LocalPrincipal || len(path) != 2 || path[0] != "approve" {
+	if principal.ID == authz.LocalPrincipal || len(path) != 2 {
 		return nil
 	}
-	var approvalID string
-	var scope approvalScope
-	switch path[1] {
-	case verbAllow:
-		requested, parsed, err := allowOperands(input)
-		if err != nil {
-			return err
-		}
-		approvalID, scope = requested, parsed
-	case verbDeny:
-		approvalID, scope = firstOf(input.Get("id"), input.Rest), scopeDeny
-	default:
-		return nil
+	approvalID, scope, answers, err := answeredApproval(path, input)
+	if err != nil || !answers {
+		return err
 	}
 	if (scope == scopeSession || scope == scopeAlways) && role != authz.RoleOwner && role != authz.RoleOperator {
 		return h.localized(errScopedAnswerRole)
@@ -336,6 +326,20 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, role authz.Role, pat
 		return h.localized(errHumanAnswerRole)
 	}
 	return nil
+}
+
+func answeredApproval(path []string, input contracts.Input) (string, approvalScope, bool, error) {
+	switch {
+	case path[0] == "approve" && path[1] == verbAllow:
+		approvalID, scope, err := allowOperands(input)
+		return approvalID, scope, err == nil, err
+	case path[0] == "approve" && path[1] == verbDeny:
+		return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
+	case path[0] == nsSession && path[1] == "pick":
+		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
+		return approvalID, answer.scope, ok, nil
+	}
+	return "", 0, false, nil
 }
 
 func (h *hub) localized(err error) error {

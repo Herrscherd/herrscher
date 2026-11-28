@@ -339,6 +339,29 @@ func TestOnlyTheOwnerAnswersARequestAboutDevicesOrRoles(t *testing.T) {
 	}
 }
 
+func TestOnlyTheOwnerPicksTheAnswerOfARequestAboutDevicesOrRoles(t *testing.T) {
+	pending := map[string]approval.Request{"abc": {Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}}
+	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator"}, pending)
+	pick := contracts.New(nsSession, "pick").Help("test verb").
+		Param(paramName, "session name", true).
+		ValueParam("value", "picked value", true).
+		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+			return contracts.DataResult("ran"), nil
+		})
+	if err := h.reg.Add(pick); err != nil {
+		t.Fatal(err)
+	}
+	for _, verdict := range []string{"allow", "deny"} {
+		args := []string{nsSession, "pick", "--name", "revue", "--value", approvalPickPrefix + "abc:" + verdict}
+		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err == nil {
+			t.Fatalf("an operator must not %s a request about herrscher's devices through session pick", verdict)
+		}
+		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
+			t.Fatalf("the owner picks the answer of a request about herrscher's devices: %v", err)
+		}
+	}
+}
+
 func TestAGatewayWithoutARoleTableCannotAnswerOnBehalfOfThePerson(t *testing.T) {
 	h := answerHub(t, nil, nil)
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"approve", "allow", "abc", "--session", "revue"}); err == nil {

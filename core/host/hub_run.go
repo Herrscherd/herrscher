@@ -93,9 +93,14 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
-	if options.Runtime.Dir() == "" {
-		return errNoRuntimeLayout
+	webhook, err := hubPreflight(messages, options)
+	if err != nil {
+		return err
 	}
+	ctx, stopHub := context.WithCancelCause(ctx)
+	intake := &issueIntake{}
+	defer intake.wait()
+	defer stopHub(nil)
 	log := base.With("component", "serve")
 	monitor := health.NewHealth(time.Now())
 
@@ -196,9 +201,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	sched, err := newIssueScheduler(messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick)
-	if err != nil {
-		return err
+	if startErr := intake.start(ctx, stopHub, webhook, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); startErr != nil {
+		return startErr
 	}
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {
@@ -210,8 +214,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		<-ctx.Done()
 		runningHub.stopLive()
 	}()
-	deps.schedSlot.sched = sched
-	go sched.Run(ctx)
+	deps.schedSlot.sched = intake.sched
+	intake.startScheduler(ctx)
 	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify)
 	prWatchStopped := make(chan struct{})
 	go func() {
@@ -237,7 +241,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, sockets, log)
 	<-prWatchStopped
 	<-resumesStopped
-	return stopErr
+	return errors.Join(stopErr, webhookFailure(ctx))
 }
 
 func logResolvedInstance(log *slog.Logger, instID string) {

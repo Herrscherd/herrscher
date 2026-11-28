@@ -45,7 +45,8 @@ func TestPlanDeliversAnUnresolvedThreadOnce(t *testing.T) {
 }
 
 func TestPlanDeliversOnlyTheCommentsNotYetHandedOver(t *testing.T) {
-	threads := []contracts.ReviewThread{thread("t1",
+	threads := []contracts.ReviewThread{thread(
+		"t1",
 		comment(owner(), "first"),
 		comment(member("bob"), "second"),
 		comment(owner(), "third"),
@@ -89,7 +90,8 @@ func TestPlanNeverDeliversUntrustedComments(t *testing.T) {
 }
 
 func TestPlanKeepsTheTrustedCommentsOfAMixedThread(t *testing.T) {
-	threads := []contracts.ReviewThread{thread("t1",
+	threads := []contracts.ReviewThread{thread(
+		"t1",
 		comment(stranger("mallory"), "noise"),
 		comment(owner(), "keep this"),
 	)}

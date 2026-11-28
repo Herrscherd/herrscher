@@ -21,7 +21,8 @@ func (s Session) CINudge() CINudge {
 // lock. It restores prev and returns the error when the state cannot be saved, and reports false
 // when the record no longer holds prev or the recorded head is no longer head.
 func (s *State) ClaimCINudge(name string, prev, next CINudge, head string) (bool, error) {
-	return s.compareAndSetSession(name,
+	return s.compareAndSetSession(
+		name,
 		func(session *Session) bool { return session.CINudge() == prev && session.PullRequestHeadSHA == head },
 		func(session *Session) { setSessionCINudge(session, next) },
 		func(session *Session) { setSessionCINudge(session, prev) },

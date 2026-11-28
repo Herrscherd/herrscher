@@ -53,7 +53,8 @@ func (p ReviewPosition) Equal(other ReviewPosition) bool {
 // it still equals prev, in one step under the state lock. It restores prev and returns the error
 // when the state cannot be saved, and reports false when the record no longer equals prev.
 func (s *State) CompareAndSetReviewPosition(name string, prev, next ReviewPosition) (bool, error) {
-	return s.compareAndSetSession(name,
+	return s.compareAndSetSession(
+		name,
 		func(session *Session) bool { return session.ReviewPosition().Equal(prev) },
 		func(session *Session) { setSessionReviewPosition(session, next) },
 		func(session *Session) { setSessionReviewPosition(session, prev) },

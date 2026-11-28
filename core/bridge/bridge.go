@@ -59,6 +59,11 @@ type Options struct {
 	// turn, for a session whose backend keeps its history across turns. False sends
 	// every block on every turn.
 	ContextDelta bool
+	// CompactPercent and ContextWindow are the session's auto-compaction share and
+	// the window it compacts against. The delta resends everything before the input
+	// can reach that point. Zero for either leaves the fixed fallback floor in force.
+	CompactPercent int
+	ContextWindow  int
 	// Scope decides which memory project a session's conversation is actually
 	// about, on its first prompt. It is injected because the answer lives in the
 	// vault and the bridge package holds no memory of its own, which is also

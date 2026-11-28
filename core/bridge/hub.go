@@ -152,7 +152,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
 	}
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl, eng,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta)}, pin)
+		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta, opts.CompactPercent, opts.ContextWindow)}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -346,7 +346,9 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 		case contracts.BackendKindNotice:
 			aff.ledger.reset()
 		case backendKindUsage:
-			aff.ledger.observeInput(inputSize(event))
+			if event.InTokens > 0 {
+				aff.ledger.observeInput(inputSize(event))
+			}
 		}
 	}
 	out, err := backend.Respond(turnCtx, prompt, onEvent)

@@ -9,13 +9,18 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const compactFloorTokens = 100_000
+const (
+	compactFloorTokens   = 100_000
+	compactSafetyPercent = 90
+)
 
 type blockDigest [sha256.Size]byte
 
 type contextLedger struct {
 	mu          sync.Mutex
 	enabled     bool
+	floor       int
+	reported    bool
 	generation  uint64
 	incarnation string
 	resume      string
@@ -31,8 +36,16 @@ type contextPlan struct {
 	digests     map[contracts.ContextPart]blockDigest
 }
 
-func newContextLedger(enabled bool) *contextLedger {
-	return &contextLedger{enabled: enabled}
+func newContextLedger(enabled bool, compactPercent, contextWindow int) *contextLedger {
+	return &contextLedger{enabled: enabled, floor: compactFloorFor(compactPercent, contextWindow)}
+}
+
+func compactFloorFor(compactPercent, contextWindow int) int {
+	if compactPercent <= 0 || contextWindow <= 0 {
+		return compactFloorTokens
+	}
+	threshold := contextWindow * compactPercent / 100 * compactSafetyPercent / 100
+	return min(compactFloorTokens, threshold)
 }
 
 func digestOf(text string) blockDigest {
@@ -61,7 +74,7 @@ func (l *contextLedger) plan(incarnation string, keeps bool, resume, text string
 	if !keeps || incarnation == "" {
 		return turn, contextPlan{}
 	}
-	if incarnation != l.incarnation || resume != l.resume || l.inputSize >= compactFloorTokens {
+	if incarnation != l.incarnation || resume != l.resume || l.inputSize >= l.floor {
 		l.resetLocked()
 	}
 	digests := make(map[contracts.ContextPart]blockDigest, len(turn.blocks))
@@ -69,7 +82,7 @@ func (l *contextLedger) plan(incarnation string, keeps bool, resume, text string
 		block := &turn.blocks[i]
 		digest := digestOf(block.text)
 		digests[block.part] = digest
-		if known, ok := l.sent[block.part]; ok && known == digest {
+		if known, ok := l.sent[block.part]; ok && known == digest && l.reported {
 			block.omitted = true
 		}
 	}
@@ -82,7 +95,8 @@ func (l *contextLedger) observeInput(size int) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.inputSize > 0 && size < l.inputSize/2 {
+	l.reported = true
+	if l.inputSize > 0 && size < l.inputSize*3/4 {
 		l.resetLocked()
 	}
 	l.inputSize = size

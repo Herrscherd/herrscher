@@ -79,8 +79,8 @@ func runTurnText(t *testing.T, backend contracts.Backend, aff affordances, incar
 }
 
 func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1"}
-	aff := deltaAffordances(newContextLedger(true))
+	backend := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
@@ -200,8 +200,8 @@ func TestContextDeltaResetTriggersResendEverything(t *testing.T) {
 	}
 	for name, trigger := range triggers {
 		t.Run(name, func(t *testing.T) {
-			backend := &ledgerBackend{token: "vendor-1"}
-			aff := deltaAffordances(newContextLedger(true))
+			backend := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
+			aff := deltaAffordances(newContextLedger(true, 0, 0))
 			runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 			trigger(t, backend, aff)
 			runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
@@ -216,7 +216,7 @@ func TestContextDeltaResetTriggersResendEverything(t *testing.T) {
 
 func TestContextDeltaStaysOffWhenTheSwitchIsOff(t *testing.T) {
 	backend := &ledgerBackend{token: "vendor-1"}
-	aff := deltaAffordances(newContextLedger(false))
+	aff := deltaAffordances(newContextLedger(false, 0, 0))
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	contexts := backend.contexts()
@@ -227,7 +227,7 @@ func TestContextDeltaStaysOffWhenTheSwitchIsOff(t *testing.T) {
 
 func TestContextDeltaSendsEverythingToBackendsWithoutHistory(t *testing.T) {
 	backend := &noHistoryBackend{}
-	aff := deltaAffordances(newContextLedger(true))
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	if backend.prompts[0].Context != backend.prompts[1].Context || !strings.Contains(backend.prompts[1].Context, "session: list") {
@@ -237,7 +237,7 @@ func TestContextDeltaSendsEverythingToBackendsWithoutHistory(t *testing.T) {
 
 func TestContextDeltaSendsEverythingWithoutASessionIncarnation(t *testing.T) {
 	backend := &ledgerBackend{token: "vendor-1"}
-	aff := deltaAffordances(newContextLedger(true))
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
 	runTurnWith(t, backend, aff, "", "MEM ONE")
 	runTurnWith(t, backend, aff, "", "MEM ONE")
 	contexts := backend.contexts()
@@ -257,25 +257,16 @@ func TestContextDeltaOneShotRouterWithoutLedgerSendsEverything(t *testing.T) {
 	}
 }
 
-func TestContextDeltaSessionsKeepSeparateDigests(t *testing.T) {
-	var wg sync.WaitGroup
-	results := make([][]string, 2)
-	for i := range results {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			backend := &ledgerBackend{token: "vendor-" + string(rune('a'+i))}
-			aff := deltaAffordances(newContextLedger(true))
-			runTurnWith(t, backend, aff, "inc-"+string(rune('a'+i)), "MEM ONE")
-			runTurnWith(t, backend, aff, "inc-"+string(rune('a'+i)), "MEM ONE")
-			results[i] = backend.contexts()
-		}(i)
-	}
-	wg.Wait()
-	for i, contexts := range results {
-		if !strings.Contains(contexts[0], "session: list") || contexts[1] != "" {
-			t.Fatalf("session %d contexts = %q, want its own first turn full and its second turn delta", i, contexts)
-		}
+func TestContextDeltaSessionsOnOneLedgerNeverReuseAnotherSessionsDigests(t *testing.T) {
+	ledger := newContextLedger(true, 0, 0)
+	alpha := &ledgerBackend{token: "vendor-a", script: usageScript(1000)}
+	beta := &ledgerBackend{token: "vendor-b", script: usageScript(1000)}
+	runTurnWith(t, alpha, deltaAffordances(ledger), "inc-a", "MEM ONE")
+	runTurnWith(t, beta, deltaAffordances(ledger), "inc-b", "MEM ONE")
+	runTurnWith(t, alpha, deltaAffordances(ledger), "inc-a", "MEM ONE")
+	contexts := alpha.contexts()
+	if !strings.Contains(contexts[1], "session: list") || !strings.Contains(contexts[1], "MEM ONE") {
+		t.Fatalf("alpha's second turn after beta spoke = %q, want the full context, since the ledger holds beta's digests", contexts[1])
 	}
 }
 
@@ -299,7 +290,7 @@ func usageScript(sizes ...int) func(turn int, onEvent func(contracts.BackendEven
 
 func TestContextDeltaResendsEverythingOnceTheInputNearsTheCompactionFloor(t *testing.T) {
 	backend := &ledgerBackend{token: "vendor-1", script: usageScript(compactFloorTokens)}
-	aff := deltaAffordances(newContextLedger(true))
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	contexts := backend.contexts()
@@ -310,7 +301,7 @@ func TestContextDeltaResendsEverythingOnceTheInputNearsTheCompactionFloor(t *tes
 
 func TestContextDeltaKeepsTheDeltaWhileTheInputStaysBelowTheFloor(t *testing.T) {
 	backend := &ledgerBackend{token: "vendor-1", script: usageScript(compactFloorTokens-1000, compactFloorTokens-2000)}
-	aff := deltaAffordances(newContextLedger(true))
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
@@ -321,7 +312,7 @@ func TestContextDeltaKeepsTheDeltaWhileTheInputStaysBelowTheFloor(t *testing.T) 
 
 func TestContextDeltaResendsEverythingWhenTheInputDropsSharply(t *testing.T) {
 	backend := &ledgerBackend{token: "vendor-1", script: usageScript(90_000, 30_000)}
-	aff := deltaAffordances(newContextLedger(true))
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
@@ -333,7 +324,7 @@ func TestContextDeltaResendsEverythingWhenTheInputDropsSharply(t *testing.T) {
 
 func TestContextDeltaIgnoresAGrowingOrSlightlyShrinkingInput(t *testing.T) {
 	backend := &ledgerBackend{token: "vendor-1", script: usageScript(60_000, 55_000)}
-	aff := deltaAffordances(newContextLedger(true))
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
@@ -344,7 +335,7 @@ func TestContextDeltaIgnoresAGrowingOrSlightlyShrinkingInput(t *testing.T) {
 
 func TestContextDeltaResendsEverythingAfterASlashTurn(t *testing.T) {
 	backend := &ledgerBackend{token: "vendor-1"}
-	aff := deltaAffordances(newContextLedger(true))
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 	runTurnText(t, backend, aff, "inc-1", "MEM ONE", "/compact")
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
@@ -362,21 +353,110 @@ func TestIsSlashTurnFollowsTheBackendRule(t *testing.T) {
 	}
 }
 
-func TestContextLedgerIsSafeAcrossGoroutines(_ *testing.T) {
-	ledger := newContextLedger(true)
+func TestContextLedgerIsSafeAcrossGoroutines(t *testing.T) {
+	ledger := newContextLedger(true, 0, 0)
+	ledger.observeInput(1000)
 	var wg sync.WaitGroup
-	for i := range 4 {
+	for range 4 {
 		wg.Add(1)
-		go func(i int) {
+		go func() {
 			defer wg.Done()
 			for range 200 {
 				turn := composeTurnContext("MEM", nil, affordances{})
-				_, plan := ledger.plan("inc-"+string(rune('a'+i)), true, "vendor", "hello", turn)
+				_, plan := ledger.plan("inc-1", true, "vendor", "hello", turn)
 				ledger.observeInput(1000)
 				ledger.commit(plan, "vendor")
-				ledger.reset()
 			}
-		}(i)
+		}()
 	}
 	wg.Wait()
+	injected, _ := ledger.plan("inc-1", true, "vendor", "hello", composeTurnContext("MEM", nil, affordances{}))
+	if got := injected.String(); got != "" {
+		t.Fatalf("context after concurrent turns = %q, want the unchanged memory omitted for the session", got)
+	}
+}
+
+func TestContextDeltaSendsEverythingWhileTheBackendNeverReportsUsage(t *testing.T) {
+	backend := &ledgerBackend{token: "vendor-1"}
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	contexts := backend.contexts()
+	for i, text := range contexts {
+		if !strings.Contains(text, "session: list") || !strings.Contains(text, "MEM ONE") {
+			t.Fatalf("turn %d context = %q, want the full context while the backend reports no input usage", i+1, text)
+		}
+	}
+}
+
+func TestContextDeltaOpensOnlyOnAnInputTokenReport(t *testing.T) {
+	backend := &ledgerBackend{token: "vendor-1", script: func(turn int, onEvent func(contracts.BackendEvent)) error {
+		if turn == 1 {
+			onEvent(contracts.BackendEvent{Kind: backendKindUsage, CacheRead: 5000})
+		}
+		return nil
+	}}
+	aff := deltaAffordances(newContextLedger(true, 0, 0))
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	if contexts := backend.contexts(); !strings.Contains(contexts[1], "MEM ONE") {
+		t.Fatalf("second turn context = %q, want the full context after a cache-only usage report with no input tokens", contexts[1])
+	}
+}
+
+func TestCompactFloorFollowsTheSessionShareAndCapsAtTheFallback(t *testing.T) {
+	cases := []struct {
+		name            string
+		percent, window int
+		want            int
+	}{
+		{"a fifth of a 200k window", 20, 200_000, 36_000},
+		{"the default share of a 1M window is capped at the fallback", 92, 1_000_000, compactFloorTokens},
+		{"an unknown window falls back", 20, 0, compactFloorTokens},
+		{"an unknown share falls back", 0, 200_000, compactFloorTokens},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := newContextLedger(true, tc.percent, tc.window).floor; got != tc.want {
+				t.Fatalf("floor = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestContextDeltaResendsBeforeAConfiguredCompactionShareIsReached(t *testing.T) {
+	backend := &ledgerBackend{token: "vendor-1", script: usageScript(38_000)}
+	aff := deltaAffordances(newContextLedger(true, 20, 200_000))
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	if contexts := backend.contexts(); !strings.Contains(contexts[1], "session: list") {
+		t.Fatalf("turn after 38000 input tokens on a 20%% share of 200k = %q, want the full context resent before the vendor compacts at 40000", contexts[1])
+	}
+}
+
+func TestContextDeltaKeepsTheDeltaBelowAConfiguredCompactionShare(t *testing.T) {
+	backend := &ledgerBackend{token: "vendor-1", script: usageScript(35_000, 35_000)}
+	aff := deltaAffordances(newContextLedger(true, 20, 200_000))
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	if contexts := backend.contexts(); contexts[2] != "" {
+		t.Fatalf("third turn context = %q, want the delta kept while the input stays below the configured share", contexts[2])
+	}
+}
+
+func TestContextDeltaResendsAfterACompactionLevelDrop(t *testing.T) {
+	backend := &ledgerBackend{token: "vendor-1", script: usageScript(40_000, 21_000)}
+	aff := deltaAffordances(newContextLedger(true, 20, 200_000))
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	contexts := backend.contexts()
+	if !strings.Contains(contexts[1], "session: list") {
+		t.Fatalf("turn after 40000 input tokens = %q, want the full context before the vendor compacts", contexts[1])
+	}
+	if !strings.Contains(contexts[2], "session: list") {
+		t.Fatalf("turn after the input fell from 40000 to 21000 = %q, want the full context resent after the compaction", contexts[2])
+	}
 }

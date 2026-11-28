@@ -62,21 +62,9 @@ func (s Service) checkRoom(ctx context.Context, caller Caller, now time.Time) er
 	if caller.isOperator() {
 		return nil
 	}
-	journal := s.catalog.Journal()
-	usage, err := s.usage.current(journal, now)
+	usage, err := s.roomAfterCapPrune(ctx, now)
 	if err != nil {
 		return err
-	}
-	if usage.Total > JournalMaxBytes && s.directory != nil {
-		removal, pruneErr := s.catalog.Journal().RemoveGone(ctx, s.directory.Sessions())
-		if removal.Files > 0 || pruneErr != nil {
-			if _, recordErr := s.recordPrune(ctx, "sessions gone from the daemon, at the size cap", removal, pruneErr); recordErr != nil {
-				return recordErr
-			}
-		}
-		if usage, err = s.usage.current(journal, now); err != nil {
-			return err
-		}
 	}
 	if usage.Total > JournalMaxBytes {
 		return ErrJournalFull
@@ -85,16 +73,35 @@ func (s Service) checkRoom(ctx context.Context, caller Caller, now time.Time) er
 		return nil
 	}
 	tree := s.directory.Root(caller.Session)
+	if held := s.treeBytes(usage, tree); held > TreeQuotaBytes {
+		return &TreeQuotaError{Tree: tree, Bytes: held}
+	}
+	return nil
+}
+
+func (s Service) roomAfterCapPrune(ctx context.Context, now time.Time) (Usage, error) {
+	journal := s.catalog.Journal()
+	usage, err := s.usage.current(journal, now)
+	if err != nil || usage.Total <= JournalMaxBytes || s.directory == nil {
+		return usage, err
+	}
+	removal, pruneErr := journal.RemoveGone(ctx, s.directory.Sessions())
+	if removal.Files > 0 || pruneErr != nil {
+		if _, recordErr := s.recordPrune(ctx, "sessions gone from the daemon, at the size cap", removal, pruneErr); recordErr != nil {
+			return Usage{}, recordErr
+		}
+	}
+	return s.usage.current(journal, now)
+}
+
+func (s Service) treeBytes(usage Usage, tree string) int64 {
 	var held int64
 	for _, session := range s.directory.Sessions() {
 		if s.directory.Root(session) == tree {
 			held += usage.Keys[fileKey(session)]
 		}
 	}
-	if held > TreeQuotaBytes {
-		return &TreeQuotaError{Tree: tree, Bytes: held}
-	}
-	return nil
+	return held
 }
 
 // SessionUsage is the journal one session holds, under the root of its tree.

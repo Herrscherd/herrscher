@@ -271,7 +271,7 @@ func (d tree) Root(session string) string {
 	return session
 }
 
-func sparseJournal(t *testing.T, journal Journal, session string, bytes int64) {
+func sparseJournal(t *testing.T, journal Journal, session string, size int64) {
 	t.Helper()
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -280,7 +280,7 @@ func sparseJournal(t *testing.T, journal Journal, session string, bytes int64) {
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(path, bytes); err != nil {
+	if err := os.Truncate(path, size); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -335,7 +335,7 @@ func TestTheTotalCapPrunesTheSessionsGoneAtOnce(t *testing.T) {
 func TestAFullJournalOfLiveTreesRefusesSessionsAndDeletesNothing(t *testing.T) {
 	fake, service, _ := journalRig(t)
 	fake.Put(t, "gdrive", "a.md", "x")
-	directory := tree{}
+	directory := make(tree)
 	for index := range 5 {
 		directory["t"+strconv.Itoa(index)] = ""
 	}
@@ -361,13 +361,19 @@ func TestAFullJournalOfLiveTreesRefusesSessionsAndDeletesNothing(t *testing.T) {
 	}
 }
 
-func TestUsageNamesEachSessionAndTreeAndAPruneIsJournaled(t *testing.T) {
+func usageRig(t *testing.T) (Service, Journal) {
+	t.Helper()
 	_, service, _ := journalRig(t)
 	service = service.Tracking(tree{"root": "", "child": "root"})
 	journal := service.Catalog().Journal()
 	sparseJournal(t, journal, "child", 1000)
 	sparseJournal(t, journal, "root", 10)
 	sparseJournal(t, journal, "ghost", 500)
+	return service, journal
+}
+
+func TestUsageNamesEachSessionAndTree(t *testing.T) {
+	service, _ := usageRig(t)
 	report, err := service.Usage()
 	if err != nil {
 		t.Fatal(err)
@@ -378,31 +384,37 @@ func TestUsageNamesEachSessionAndTreeAndAPruneIsJournaled(t *testing.T) {
 	if report.Sessions[0].Session != "child" || report.Sessions[0].Tree != "root" || !strings.HasPrefix(report.Sessions[1].Session, "unknown") {
 		t.Fatalf("sessions = %+v", report.Sessions)
 	}
-	if _, err := service.PruneSession(t.Context(), ""); !errors.Is(err, ErrOperatorJournal) {
-		t.Fatalf("a prune of the operator: err = %v", err)
+}
+
+func TestAPruneRemovesItsTargetAloneAndIsJournaled(t *testing.T) {
+	service, journal := usageRig(t)
+	if _, operatorErr := service.PruneSession(t.Context(), ""); !errors.Is(operatorErr, ErrOperatorJournal) {
+		t.Fatalf("a prune of the operator: err = %v", operatorErr)
 	}
-	removal, err := service.PruneSession(t.Context(), "child")
-	if err != nil || removal.Bytes != 1000 {
+	if removal, err := service.PruneSession(t.Context(), "child"); err != nil || removal.Bytes != 1000 {
 		t.Fatalf("PruneSession = %+v, %v", removal, err)
 	}
-	removal, err = service.PruneGone(t.Context())
-	if err != nil || removal.Bytes != 500 {
+	if removal, err := service.PruneGone(t.Context()); err != nil || removal.Bytes != 500 {
 		t.Fatalf("PruneGone = %+v, %v", removal, err)
 	}
 	log, err := service.Log(Filter{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	prunes := 0
-	for _, entry := range log.Entries {
-		if entry.Op == OpPrune {
-			prunes++
-		}
-	}
-	if prunes != 2 {
+	if prunes := countOp(log.Entries, OpPrune); prunes != 2 {
 		t.Fatalf("journal holds %d prune entries, want 2: %+v", prunes, log.Entries)
 	}
 	if _, err := os.Stat(filepath.Join(journal.dir, fileKey("root")+activitySuffix+".1")); err != nil {
 		t.Fatalf("a live session was pruned: %v", err)
 	}
+}
+
+func countOp(entries []Entry, op Op) int {
+	count := 0
+	for _, entry := range entries {
+		if entry.Op == op {
+			count++
+		}
+	}
+	return count
 }

@@ -429,7 +429,8 @@ func TestASessionNeverReadsTheUsageNorPrunesTheJournal(t *testing.T) {
 	}
 }
 
-func TestTheOperatorSeesTheUsageAndPrunesAGoneSession(t *testing.T) {
+func operatorUsageRig(t *testing.T) (driveVerbs, drives.Catalog) {
+	t.Helper()
 	drivestest.Install(t)
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -437,46 +438,59 @@ func TestTheOperatorSeesTheUsageAndPrunesAGoneSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sess := range []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}} {
-		if err := st.AddSession(sess); err != nil {
-			t.Fatal(err)
+		if addErr := st.AddSession(sess); addErr != nil {
+			t.Fatal(addErr)
 		}
 	}
 	catalog := drives.Open(DrivesDir(filepath.Join(partDir, "state.json")))
 	for _, session := range []string{"worker", "ghost"} {
-		if err := catalog.Journal().Append(t.Context(), drives.Entry{Time: time.Now(), Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}); err != nil {
-			t.Fatal(err)
+		entry := drives.Entry{Time: time.Now(), Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}
+		if appendErr := catalog.Journal().Append(t.Context(), entry); appendErr != nil {
+			t.Fatal(appendErr)
 		}
 	}
-	verbs := newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir)
-	ctx := withLocalPrincipal(t.Context())
-	res, err := verbs.usage(ctx, contracts.Input{})
+	return newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir), catalog
+}
+
+func resultText(t *testing.T, res contracts.Result, err error) string {
+	t.Helper()
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Text(res, i18n.English)
-	if err != nil {
-		t.Fatal(err)
+	out, textErr := cli.Text(res, i18n.English)
+	if textErr != nil {
+		t.Fatal(textErr)
 	}
+	return out
+}
+
+func TestTheOperatorSeesTheJournalUsage(t *testing.T) {
+	verbs, _ := operatorUsageRig(t)
+	res, err := verbs.usage(withLocalPrincipal(t.Context()), contracts.Input{})
+	out := resultText(t, res, err)
 	for _, want := range []string{"worker  lead", "unknown", "tree lead:", "in all:"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("usage %q lacks %q", out, want)
 		}
 	}
-	if _, err := verbs.prune(ctx, contracts.Input{Args: map[string]string{}}); !errors.Is(err, errDrivePruneTarget) {
+}
+
+func TestTheOperatorPrunesTheSessionsGone(t *testing.T) {
+	verbs, catalog := operatorUsageRig(t)
+	ctx := withLocalPrincipal(t.Context())
+	if _, err := verbs.prune(ctx, contracts.Input{Args: make(map[string]string)}); !errors.Is(err, errDrivePruneTarget) {
 		t.Fatalf("a prune naming nothing: err = %v", err)
 	}
-	res, err = verbs.prune(ctx, contracts.Input{Args: map[string]string{paramDriveGone: "true"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out, _ := cli.Text(res, i18n.English); !strings.Contains(out, "1 journal files removed") {
+	res, err := verbs.prune(ctx, contracts.Input{Args: map[string]string{paramDriveGone: "true"}})
+	out := resultText(t, res, err)
+	if !strings.Contains(out, "1 journal files removed") {
 		t.Fatalf("prune = %q", out)
 	}
-	log, err := catalog.Journal().Read(drives.Filter{}, 0)
-	if err != nil {
-		t.Fatal(err)
+	log, readErr := catalog.Journal().Read(drives.Filter{}, 0)
+	if readErr != nil {
+		t.Fatal(readErr)
 	}
-	var paths []string
+	paths := make([]string, 0, len(log.Entries))
 	for _, entry := range log.Entries {
 		paths = append(paths, entry.Path)
 	}

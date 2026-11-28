@@ -8,7 +8,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var errProjectRefused = errors.New("project refused by host")
+var (
+	errProjectRefused = errors.New("project refused by host")
+	errReadyCalled    = errors.New("ready called for a refused project")
+)
 
 type projectGate struct {
 	*fakeHosts
@@ -25,8 +28,8 @@ func (f *projectGate) CheckProject(name, project string) error {
 }
 
 func (f *projectGate) Ready(context.Context, string) (*state.HostSlot, error) {
-	f.t.Fatal("a session refused for its project must be refused before it waits for a place")
-	return nil, nil
+	f.t.Error("a session refused for its project must be refused before it waits for a place")
+	return nil, errReadyCalled
 }
 
 func TestCreateRefusesAProjectOffTheListBeforeReady(t *testing.T) {

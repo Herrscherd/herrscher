@@ -113,6 +113,8 @@ herrscher host set build1 --allow-all-projects
   names no project is refused the same way on a host that has a project list,
   since such a host runs only the projects on it. Both refusals come before the
   host is asked for a place, so a session that the host would refuse never waits.
+  The same project check runs when an archived session is resumed, so a session
+  whose project the host no longer takes stays archived and never waits either.
 - A host registered before the project list existed has neither a list nor the
   flag. It keeps allowing every project, and `host list` and `host check` name it
   so the operator can choose with `host set`.

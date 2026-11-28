@@ -48,6 +48,7 @@ type hub struct {
 	cliMessages *clitext.Messages
 	sink        *warningSink
 	hosts       manager.Hosts
+	lifetime    context.Context
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
@@ -103,6 +104,10 @@ func withWarnings(w io.Writer) hubOption {
 	return func(h *hub) { h.warnings = w }
 }
 
+func withLifetime(ctx context.Context) hubOption {
+	return func(h *hub) { h.lifetime = ctx }
+}
+
 func withForge(credentials *forgecreds.Credentials) hubOption {
 	return func(h *hub) { h.forge = credentials }
 }
@@ -113,7 +118,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
-	created := &hub{st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
+	created := &hub{st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), lifetime: context.Background()}
 	created.bindSessionState()
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
@@ -407,7 +412,7 @@ func (h *hub) Resume(name string) error {
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
 	}
-	place, err := h.resumeSlot(context.Background(), sess)
+	place, err := h.resumeSlot(h.lifetime, sess)
 	if err != nil {
 		return err
 	}
@@ -427,6 +432,9 @@ func (h *hub) Resume(name string) error {
 func (h *hub) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {
 	if !sess.Archived || sess.Host == "" || h.hosts == nil {
 		return state.NoHostSlot(), nil
+	}
+	if err := h.hosts.CheckProject(sess.Host, sess.Project); err != nil {
+		return nil, err
 	}
 	return h.hosts.Ready(ctx, sess.Host)
 }

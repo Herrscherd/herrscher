@@ -180,7 +180,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.selfTools = selfTools
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx))
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, instID, nil, func() string { return sourceVersionOf(ctx, store) })

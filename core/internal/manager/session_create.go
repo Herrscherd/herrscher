@@ -77,10 +77,14 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {
+	project, _ := input.Lookup("project")
+	return h.checkProjectOn(hostName, project)
+}
+
+func (h *Handler) checkProjectOn(hostName, project string) error {
 	if hostName == "" || h.hs == nil {
 		return nil
 	}
-	project, _ := input.Lookup("project")
 	return h.hs.CheckProject(hostName, project)
 }
 

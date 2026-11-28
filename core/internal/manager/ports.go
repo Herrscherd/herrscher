@@ -72,8 +72,8 @@ type Worktrees interface {
 type Hosts interface {
 	// Ready refuses a host that cannot carry a NEW session, version drift
 	// included, and on success holds a place on it. The caller releases that
-	// place unless it records the session with it. It is asked at create time
-	// only: an existing session must stay closable on a host this daemon would
+	// place unless it records the session with it. It is asked at create and at
+	// resume time only: an existing session must stay closable on a host this daemon would
 	// no longer start one on, and removing a worktree over there needs no
 	// agreement on versions.
 	Ready(ctx context.Context, name string) (*state.HostSlot, error)

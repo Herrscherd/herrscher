@@ -126,6 +126,9 @@ func (h *Handler) resumeSlot(ctx context.Context, sess state.Session) (*state.Ho
 	if !sess.Archived {
 		return state.NoHostSlot(), nil
 	}
+	if err := h.checkProjectOn(sess.Host, sess.Project); err != nil {
+		return nil, err
+	}
 	return h.checkHostReady(ctx, sess.Host)
 }
 

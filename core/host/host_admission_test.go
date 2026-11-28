@@ -249,3 +249,32 @@ func TestAwaitRoomEndsWithoutAFullErrorWhenItNeverReachedTheFront(t *testing.T) 
 		t.Fatalf("a wait that never tried a room must not report the host as full, got %v", err)
 	}
 }
+
+func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
+	server := startTestSSHD(t)
+	target := server.target(t)
+	st := state.NewState(filepath.Join(t.TempDir(), "st[1]*?", "state.json"))
+	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
+		t.Fatal(err)
+	}
+	knownHosts := st.KnownHostsFile("build1")
+	if err := os.MkdirAll(filepath.Dir(knownHosts), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	orphan := knownHosts + ".333.staging"
+	if err := os.WriteFile(orphan, []byte("staged\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(orphan, past, past); err != nil {
+		t.Fatal(err)
+	}
+	reg := hostRegistryAt(t, st, testRuntime(t))
+	fingerprint := server.fingerprintOnDisk(t)
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
+		t.Fatalf("trust with the shown fingerprint: %v", err)
+	}
+	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a staged pin in a state directory with glob characters must still be swept, stat: %v", err)
+	}
+}

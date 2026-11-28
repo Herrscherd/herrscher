@@ -156,16 +156,22 @@ func StagePinHostKey(path string, key HostKey) (string, error) {
 const stalePinAge = time.Hour
 
 func sweepStalePins(path string) {
-	staged, err := filepath.Glob(path + ".*.staging")
+	dir := filepath.Dir(path)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		slog.Warn("list staged known_hosts", "file", path, "err", err)
+		slog.Warn("list staged known_hosts", "dir", dir, "err", err)
 		return
 	}
+	prefix := filepath.Base(path) + "."
 	cutoff := time.Now().Add(-stalePinAge)
-	for _, name := range staged {
-		info, statErr := os.Stat(name)
-		if statErr == nil && info.ModTime().Before(cutoff) {
-			DiscardPin(name)
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".staging") {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr == nil && info.ModTime().Before(cutoff) {
+			DiscardPin(filepath.Join(dir, name))
 		}
 	}
 }

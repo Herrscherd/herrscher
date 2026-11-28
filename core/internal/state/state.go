@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 )
 
@@ -118,6 +119,12 @@ type Session struct {
 	PullRequestMerge        contracts.MergeState       `json:"pullRequestMerge,omitempty"`
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
+	ReviewNumber            int                        `json:"reviewNumber,omitempty"`
+	ReviewSeen              map[string]int             `json:"reviewSeen,omitempty"`
+	ReviewMarks             map[string]reviewloop.Mark `json:"reviewMarks,omitempty"`
+	ReviewOwn               []reviewloop.Own           `json:"reviewOwn,omitempty"`
+	ReviewPending           []reviewloop.Pending       `json:"reviewPending,omitempty"`
+	PullRequestEndNotified  int                        `json:"pullRequestEndNotified,omitempty"`
 
 	// ApprovalRules are the rules that bind this session alone, on top of the daemon's.
 	ApprovalRules []string `json:"approvalRules,omitempty"`
@@ -181,7 +188,8 @@ type State struct {
 	// (each reply folds its resume token back in): putting them here does not
 	// change the write profile, and they inherit the existing mutex and atomic
 	// write. See schedules.go for the accessors.
-	Schedules []schedule.Schedule `json:"schedules,omitempty"`
+	Schedules     []schedule.Schedule `json:"schedules,omitempty"`
+	IssueTriggers []IssueTriggerState `json:"issueTriggers,omitempty"`
 	// Hosts are the registered places a session can run. They live here for the
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic

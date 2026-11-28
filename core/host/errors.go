@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -247,6 +248,31 @@ func (e *unknownWorkerRoleError) Error() string {
 
 func (e *unknownWorkerRoleError) render(messages *hostMessages, lang i18n.Language) string {
 	return messages.text(lang, "delegate.unknown_role", map[string]any{"Agent": e.Agent, roleParam: e.Role})
+}
+
+type workerModelsError struct {
+	messages *hostMessages
+	Agent    string
+	Cause    error
+}
+
+func (e *workerModelsError) Error() string {
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *workerModelsError) render(messages *hostMessages, lang i18n.Language) string {
+	var refused *agent.WorkerModelsError
+	if errors.As(e.Cause, &refused) && refused.Err == nil {
+		return messages.text(lang, workerModelKeys[refused.Reason], map[string]any{nameParam: e.Agent, lineParam: refused.Line})
+	}
+	return messages.text(lang, "worker_models.unreadable", map[string]any{nameParam: e.Agent, detailParam: errorTextIn(messages, lang, e.Cause)})
+}
+
+var workerModelKeys = map[agent.WorkerModelsReason]string{
+	agent.WorkerModelsMissingSeparator: "worker_models.missing_separator",
+	agent.WorkerModelsInvalidRole:      "worker_models.invalid_role",
+	agent.WorkerModelsInvalidModel:     "worker_models.invalid_model",
+	agent.WorkerModelsDuplicateRole:    "worker_models.duplicate_role",
 }
 
 type noRoleError struct {

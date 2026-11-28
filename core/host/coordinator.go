@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -222,6 +223,9 @@ func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateReques
 }
 
 func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, task string, target agent.Agent) (string, error) {
+	if target.WorkerModelsErr != nil {
+		return "", wrapHost(c.messages, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, "delegate.wrap", nil)
+	}
 	model, ok := target.WorkerModels[role]
 	if !ok {
 		return "", wrapHost(c.messages, &unknownWorkerRoleError{Agent: name, Role: role}, "delegate.wrap", nil)
@@ -230,9 +234,13 @@ func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, na
 	if vendor == "" {
 		vendor = from.Vendor
 	}
+	roleParams := map[string]any{nameParam: name, roleParam: role, modelParam: model}
+	if vendor == "" {
+		return "", wrapHost(c.messages, &unknownModelError{Model: model, Policy: string(ResolvePolicy(envx.Getenv))}, "delegate.role", roleParams)
+	}
 	worker, err := c.spawn(ctx, from, name, task, spawnPlan{parent: from.Name, vendor: vendor, model: model})
 	if err != nil {
-		return "", wrapHost(c.messages, err, "delegate.role", map[string]any{nameParam: name, roleParam: role, modelParam: model})
+		return "", wrapHost(c.messages, err, "delegate.role", roleParams)
 	}
 	return worker, nil
 }

@@ -1,0 +1,216 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func leadForRoles() state.Session {
+	return state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "claude"}
+}
+
+func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *testing.T) {
+	cases := []struct {
+		reason agent.WorkerModelsReason
+		en     string
+		fr     string
+	}{
+		{agent.WorkerModelsMissingSeparator, "worker-models of agent scripter, line 2: expected role=model", "worker-models de l'agent scripter, ligne 2 : attendu rôle=modèle"},
+		{agent.WorkerModelsInvalidRole, "worker-models of agent scripter, line 2: a role is lowercase", "worker-models de l'agent scripter, ligne 2 : un rôle est fait de minuscules"},
+		{agent.WorkerModelsInvalidModel, "worker-models of agent scripter, line 2: the model is missing", "worker-models de l'agent scripter, ligne 2 : le modèle est absent"},
+		{agent.WorkerModelsDuplicateRole, "worker-models of agent scripter, line 2: this role is already set above", "worker-models de l'agent scripter, ligne 2 : ce rôle est déjà défini plus haut"},
+	}
+	for _, tc := range cases {
+		cr := &fakeCreator{}
+		var seeded []string
+		target := agent.Agent{
+			Name:            "scripter",
+			Backend:         "codex",
+			WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Line: 2, Reason: tc.reason},
+		}
+		c := newRoleCoordinator(cr, target, leadForRoles(), &seeded)
+
+		_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+			FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
+		})
+		if err == nil {
+			t.Fatalf("reason %s must refuse the delegation", tc.reason)
+		}
+		if cr.spec.Name != "" || len(seeded) != 0 {
+			t.Fatalf("reason %s must create nothing: spec %q seeded %v", tc.reason, cr.spec.Name, seeded)
+		}
+		if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, tc.en) {
+			t.Fatalf("English error for %s = %q, want it to contain %q", tc.reason, got, tc.en)
+		}
+		if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, tc.fr) {
+			t.Fatalf("French error for %s = %q, want it to contain %q", tc.reason, got, tc.fr)
+		}
+	}
+}
+
+func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T) {
+	cr := &fakeCreator{}
+	var seeded []string
+	target := agent.Agent{
+		Name:            "scripter",
+		Backend:         "codex",
+		WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Err: errors.New("permission refusée")},
+	}
+	c := newRoleCoordinator(cr, target, leadForRoles(), &seeded)
+
+	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
+	})
+	if err == nil {
+		t.Fatal("an unreadable worker-models file must refuse the role delegation")
+	}
+	if cr.spec.Name != "" || len(seeded) != 0 {
+		t.Fatalf("unreadable roles must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter cannot be read: ") || !strings.Contains(got, "permission refusée") {
+		t.Fatalf("English error does not name the agent and cause: %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "worker-models de l'agent scripter ne se lit pas : ") || !strings.Contains(got, "permission refusée") {
+		t.Fatalf("French error does not name the agent and cause: %q", got)
+	}
+}
+
+func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) {
+	cr := &fakeCreator{}
+	var seeded []string
+	c := newRoleCoordinator(cr,
+		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead"},
+		&seeded)
+
+	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
+	})
+	if err == nil {
+		t.Fatal("a role model with no resolvable vendor must be refused, not started unchecked")
+	}
+	if cr.spec.Name != "" || len(seeded) != 0 {
+		t.Fatalf("refused role must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, `unknown model "gpt-mini"`) {
+		t.Fatalf("English error does not name the model: %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "modèle inconnu « gpt-mini »") {
+		t.Fatalf("French error does not name the model: %q", got)
+	}
+}
+
+func TestRoleModelOfAnotherBackendIsRefusedByTheRealValidatorBeforeCreating(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	for _, plugin := range fakePlugins() {
+		contracts.Default.Register(plugin)
+	}
+	models := ModelDiscoveryFor(NewMessages(), filepath.Join(t.TempDir(), "state.json"))
+	created := 0
+	h := hubRunning(t, []string{nsSession, "create"}, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+		if err := validateModelChoice(models, in.Args["vendor"], in.Args["model"]); err != nil {
+			return contracts.Result{}, err
+		}
+		created++
+		return contracts.DataResult(in.Args["name"]), nil
+	})
+	var seeded []string
+	c := newRoleCoordinator(h,
+		agent.Agent{Name: "scripter", Backend: "beta", WorkerModels: map[string]string{"research": "a-native"}},
+		leadForRoles(), &seeded)
+
+	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
+	})
+	if err == nil {
+		t.Fatal("a role model of another backend must be refused")
+	}
+	if created != 0 || len(seeded) != 0 {
+		t.Fatalf("refused role must create no session: created %d seeded %v", created, seeded)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, `model "a-native" belongs to backend "alpha"`) {
+		t.Fatalf("English error does not name the owner backend: %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "le modèle « a-native » appartient au backend « alpha »") {
+		t.Fatalf("French error does not name the owner backend: %q", got)
+	}
+}
+
+func TestRoleModelReachesSessionCreationThroughTheHub(t *testing.T) {
+	var got contracts.Input
+	h := hubWith(t, []string{nsSession, "create"}, &got)
+
+	_, err := h.CreateCoordinated(context.Background(), contracts.CreateSession{Name: "lead-scripter", Agent: "scripter", Parent: "lead"}, "codex", "gpt-mini")
+	if err != nil {
+		t.Fatalf("create coordinated: %v", err)
+	}
+	if got.Args["vendor"] != "codex" || got.Args["model"] != "gpt-mini" {
+		t.Fatalf("session creation args vendor/model = %q/%q, want codex/gpt-mini", got.Args["vendor"], got.Args["model"])
+	}
+}
+
+func TestDelegatedRoleWorkerCarriesItsModelThroughTheRealHub(t *testing.T) {
+	var got contracts.Input
+	h := hubWith(t, []string{nsSession, "create"}, &got)
+	var seeded []string
+	c := newRoleCoordinator(h,
+		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		leadForRoles(), &seeded)
+
+	worker, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
+	})
+	if err != nil {
+		t.Fatalf("delegate as role through the hub: %v", err)
+	}
+	if got.Args["name"] != worker || got.Args["vendor"] != "codex" || got.Args["model"] != "gpt-mini" {
+		t.Fatalf("hub received name/vendor/model = %q/%q/%q, want %q/codex/gpt-mini", got.Args["name"], got.Args["vendor"], got.Args["model"], worker)
+	}
+	if got.Args[paramAgent] != "scripter" {
+		t.Fatalf("hub received agent %q, want scripter", got.Args[paramAgent])
+	}
+}
+
+func TestRosterOmitsWorkerRolesThatCannotBeRead(t *testing.T) {
+	root := t.TempDir()
+	store := agent.NewStore(root)
+	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed broken agent: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(broken.Home, "worker-models"), 0o755); err != nil {
+		t.Fatalf("make unreadable worker-models: %v", err)
+	}
+	healthy, err := store.Create(agent.CreateSpec{Name: "healthy", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed healthy agent: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(healthy.Home, "worker-models"), []byte("research=gpt-mini\n"), 0o644); err != nil {
+		t.Fatalf("write worker-models: %v", err)
+	}
+
+	roster := NewRoster(root).(interface {
+		AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string)
+	})
+	agents, roles := roster.AgentsWithWorkerRoles()
+	if len(agents) != 2 {
+		t.Fatalf("roster lists %d agents, want both: %+v", len(agents), agents)
+	}
+	if _, announced := roles["broken"]; announced {
+		t.Fatalf("unreadable worker-models must not be announced: %v", roles)
+	}
+	if roles["healthy"]["research"] != "gpt-mini" {
+		t.Fatalf("healthy roles = %v, want research=gpt-mini", roles["healthy"])
+	}
+}

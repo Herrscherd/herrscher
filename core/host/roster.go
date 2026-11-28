@@ -21,23 +21,28 @@ func NewRoster(root string) contracts.RosterProvider {
 	return storeRoster{store: agent.NewStore(root)}
 }
 
-func (r storeRoster) WorkerModels(name string) map[string]string {
-	found, ok := r.store.Get(name)
-	if !ok {
-		return nil
-	}
-	return found.WorkerModels
-}
-
-func (r storeRoster) Agents() []contracts.AgentInfo {
+func (r storeRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string) {
 	list, err := r.store.List()
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	out := make([]contracts.AgentInfo, 0, len(list))
+	var roles map[string]map[string]string
 	for i := range list {
 		a := &list[i]
 		out = append(out, contracts.AgentInfo{Name: a.Name, Backend: a.Backend, Tags: a.Tags})
+		if a.WorkerModelsErr != nil || len(a.WorkerModels) == 0 {
+			continue
+		}
+		if roles == nil {
+			roles = make(map[string]map[string]string)
+		}
+		roles[a.Name] = a.WorkerModels
 	}
-	return out
+	return out, roles
+}
+
+func (r storeRoster) Agents() []contracts.AgentInfo {
+	agents, _ := r.AgentsWithWorkerRoles()
+	return agents
 }

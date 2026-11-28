@@ -1165,7 +1165,7 @@ func fakeWTCOf(t *testing.T, wt any) *fakeWTC {
 	return f
 }
 
-func newRoleCoordinator(cr *fakeCreator, target agent.Agent, lead state.Session, seeded *[]string) *coordinator {
+func newRoleCoordinator(cr sessionCreator, target agent.Agent, lead state.Session, seeded *[]string) *coordinator {
 	return newCoordinator(newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{target.Name: target}},

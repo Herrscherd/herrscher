@@ -220,6 +220,31 @@
     "other": "le rôle {{.Role}} n'est pas configuré pour l'agent {{.Agent}}"
   },
   {
+    "id": "worker_models.unreadable",
+    "description": "Un fichier worker-models ne se lit pas, Name est l'agent, Detail la cause",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas : {{.Detail}}"
+  },
+  {
+    "id": "worker_models.missing_separator",
+    "description": "Une ligne worker-models n'a pas de signe égal, Name est l'agent, Line le numéro de ligne",
+    "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : attendu rôle=modèle"
+  },
+  {
+    "id": "worker_models.invalid_role",
+    "description": "Un rôle worker-models n'est pas fait de minuscules, chiffres et tirets commençant par une lettre, Name est l'agent, Line le numéro de ligne",
+    "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : un rôle est fait de minuscules, de chiffres et de tirets, et commence par une lettre"
+  },
+  {
+    "id": "worker_models.invalid_model",
+    "description": "Un modèle worker-models est vide ou contient un signe égal ou un espace, Name est l'agent, Line le numéro de ligne",
+    "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : le modèle est absent, ou contient un signe égal ou un espace"
+  },
+  {
+    "id": "worker_models.duplicate_role",
+    "description": "Un rôle worker-models est défini deux fois, Name est l'agent, Line le numéro de ligne",
+    "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : ce rôle est déjà défini plus haut"
+  },
+  {
     "id": "model.unknown",
     "description": "Un modèle que le catalogue n'offre pas sous la politique de route, Model est le modèle, Policy la politique de route",
     "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »)"

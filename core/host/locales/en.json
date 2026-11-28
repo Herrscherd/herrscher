@@ -220,6 +220,31 @@
     "other": "role {{.Role}} is not configured for agent {{.Agent}}"
   },
   {
+    "id": "worker_models.unreadable",
+    "description": "A worker-models file cannot be read, Name is the agent, Detail the cause",
+    "other": "worker-models of agent {{.Name}} cannot be read: {{.Detail}}"
+  },
+  {
+    "id": "worker_models.missing_separator",
+    "description": "A worker-models line has no equal sign, Name is the agent, Line the line number",
+    "other": "worker-models of agent {{.Name}}, line {{.Line}}: expected role=model"
+  },
+  {
+    "id": "worker_models.invalid_role",
+    "description": "A worker-models role is not lowercase letters, digits and dashes starting with a letter, Name is the agent, Line the line number",
+    "other": "worker-models of agent {{.Name}}, line {{.Line}}: a role is lowercase letters, digits and dashes, starting with a letter"
+  },
+  {
+    "id": "worker_models.invalid_model",
+    "description": "A worker-models model is empty or holds an equal sign or a space, Name is the agent, Line the line number",
+    "other": "worker-models of agent {{.Name}}, line {{.Line}}: the model is missing, or holds an equal sign or a space"
+  },
+  {
+    "id": "worker_models.duplicate_role",
+    "description": "A worker-models role is set twice, Name is the agent, Line the line number",
+    "other": "worker-models of agent {{.Name}}, line {{.Line}}: this role is already set above"
+  },
+  {
     "id": "model.unknown",
     "description": "A model the catalog does not offer under the route policy, Model is the model, Policy the route policy",
     "other": "unknown model \"{{.Model}}\" (not offered under route policy \"{{.Policy}}\")"

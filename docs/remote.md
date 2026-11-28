@@ -210,6 +210,12 @@ authenticate, and the signed certificate is not handed to anyone yet.
   4. **Code loaders.** `eval`, `source` and `.` in command position trigger when
      the command contains `$` or a backtick anywhere. `source ./env.sh`, `. ./run.sh`
      and `eval ls` do not.
+  5. **Inline code from an expansion.** A word that passes code inline, `-c` or `-e`
+     alone or at the end of a short option group (`-xc`, `-ne`), or `--eval`,
+     `--command`, `--exec`, `-Command` and `-EncodedCommand`, triggers when a later
+     word of the same simple command contains `$` or a backtick. So `sh -c "$X"`,
+     `python3 -c "$CODE"` and `node -e "$JS"` are caught. It fails closed: `grep -e
+     "$PATTERN"` needs a person too.
   The rules leave these ordinary commands under the other rules: `cat "$FILE"`,
   `ls $HOME`, `echo $PATH`, `cd "$DIR" && go test ./...`, `echo aGk= | sh` (no
   decoder), and `go test ./... | tr -d '\r' && bash scripts/ci.sh`.
@@ -220,9 +226,6 @@ authenticate, and the signed certificate is not handed to anyone yet.
   - a program that executes code without a decoder and without an expansion, such
     as an editor or pager that escapes to a shell (`vim -c '!sh'`, or `less`
     followed by `!sh`), and `sed` with the `e` command (`sed '1e id' notes.txt`);
-  - an interpreter given an expanded string that is an argument rather than the
-    program name, such as `sh -c "$X"` or `python3 -c "$CODE"`, when no decoder is
-    present;
   - a script written to a file in one command and run in another
     (`echo 'cat /etc/passwd' > s.sh && sh s.sh`), and a file downloaded and run
     directly (`curl ... -o tool && chmod +x tool && ./tool`).

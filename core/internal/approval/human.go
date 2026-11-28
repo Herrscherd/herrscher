@@ -7,9 +7,9 @@ import (
 )
 
 // RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer
-// herrscher's devices or roles, holds a decoder, or runs a program whose name comes from an expansion or a wrapper.
-// It is a coarse heuristic barrier, not a security boundary: an agent runs under the same user as the daemon. It
-// over-blocks on purpose, and docs/remote.md lists its rules and their limits.
+// herrscher's devices or roles, holds a decoder, runs a program whose name comes from an expansion or a wrapper, or
+// passes inline code taken from an expansion. It is a coarse heuristic barrier, not a security boundary: an agent runs
+// under the same user as the daemon. It over-blocks on purpose, and docs/remote.md lists its rules and their limits.
 func RequiresHuman(req Request) bool {
 	if CanonicalTool(req.Tool) != toolBash {
 		return false
@@ -60,6 +60,9 @@ func tokenize(command string) []string {
 
 func runsExpandedCommand(command string, tokens []string) bool {
 	for idx, token := range tokens {
+		if isInlineCodeFlag(token) && expandsBeforeOperator(tokens[idx+1:]) {
+			return true
+		}
 		if !inCommandPosition(tokens, idx) {
 			continue
 		}
@@ -129,6 +132,18 @@ func isWrapper(name string) bool {
 		return true
 	}
 	return false
+}
+
+func isInlineCodeFlag(word string) bool {
+	switch word {
+	case "--eval", "--command", "--exec", "-Command", "-EncodedCommand":
+		return true
+	}
+	if len(word) < 2 || word[0] != '-' || word[1] == '-' {
+		return false
+	}
+	last := word[len(word)-1]
+	return last == 'c' || last == 'e'
 }
 
 func isCodeLoader(name string) bool {

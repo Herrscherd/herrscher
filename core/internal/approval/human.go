@@ -124,7 +124,7 @@ func hasDecoder(command string, tokens []string) bool {
 	return strings.Contains(command, "$'") ||
 		hasDecodingWord(tokens) ||
 		hasEchoEscapes(tokens) ||
-		printfWithEscape(command, tokens)
+		hasPrintfEscape(command, tokens)
 }
 
 func hasDecodingWord(tokens []string) bool {
@@ -176,7 +176,7 @@ func isShortOptionGroup(arg string) bool {
 	return strings.Trim(strings.ToLower(arg[1:]), "abcdefghijklmnopqrstuvwxyz") == ""
 }
 
-func printfWithEscape(command string, tokens []string) bool {
+func hasPrintfEscape(command string, tokens []string) bool {
 	return slices.ContainsFunc(tokens, func(token string) bool { return commandName(token) == "printf" }) &&
 		hasEscapeSequence(command)
 }

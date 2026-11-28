@@ -13,6 +13,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 )
 
@@ -116,6 +118,12 @@ type Session struct {
 	PullRequestMerge        contracts.MergeState       `json:"pullRequestMerge,omitempty"`
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
+	ReviewNumber            int                        `json:"reviewNumber,omitempty"`
+	ReviewSeen              map[string]int             `json:"reviewSeen,omitempty"`
+	ReviewMarks             map[string]reviewloop.Mark `json:"reviewMarks,omitempty"`
+	ReviewOwn               []reviewloop.Own           `json:"reviewOwn,omitempty"`
+	ReviewPending           []reviewloop.Pending       `json:"reviewPending,omitempty"`
+	PullRequestEndNotified  int                        `json:"pullRequestEndNotified,omitempty"`
 
 	// ApprovalRules are the rules that bind this session alone, on top of the daemon's.
 	ApprovalRules []string `json:"approvalRules,omitempty"`
@@ -179,7 +187,8 @@ type State struct {
 	// (each reply folds its resume token back in): putting them here does not
 	// change the write profile, and they inherit the existing mutex and atomic
 	// write. See schedules.go for the accessors.
-	Schedules []schedule.Schedule `json:"schedules,omitempty"`
+	Schedules     []schedule.Schedule `json:"schedules,omitempty"`
+	IssueTriggers []IssueTriggerState `json:"issueTriggers,omitempty"`
 	// Hosts are the registered places a session can run. They live here for the
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic
@@ -210,7 +219,12 @@ type RoleAssignment struct {
 }
 
 // NewState returns an empty state bound to path (not yet written).
-func NewState(path string) *State { return &State{path: path, write: os.WriteFile} }
+func NewState(path string) *State { return NewStateWith(path, atomicfile.Write) }
+
+// NewStateWith returns an empty state bound to path whose file writes go through write.
+func NewStateWith(path string, write func(name string, data []byte, perm os.FileMode) error) *State {
+	return &State{path: path, write: write}
+}
 
 // ApplyDefaults seeds declarative config.json values into the in-memory state
 // for any field not already set, WITHOUT persisting. This keeps config.json the
@@ -313,16 +327,12 @@ func (s *State) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := s.writeFile(tmp, buf, privateFileMode); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return s.writeFile(s.path, buf, privateFileMode)
 }
 
 func (s *State) writeFile(name string, data []byte, perm os.FileMode) error {
 	if s.write == nil {
-		return os.WriteFile(name, data, perm)
+		return atomicfile.Write(name, data, perm)
 	}
 	return s.write(name, data, perm)
 }

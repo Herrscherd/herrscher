@@ -150,12 +150,12 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"seed.late_usage":                    {"Name"},
 		"seed.late_resume":                   {"Name"},
 		"serve.instance_id_mismatch":         {"Have", "Want"},
-		"serve.instance_id_mismatch_unused":  {"Have", "Want"},
-		"serve.instance_unset_with_sessions": {"Path"},
 		"serve.instance_persist":             {"Detail"},
 		"serve.load_state":                   {"Detail"},
 		"serve.resolve_instance":             {"Detail"},
 		"serve.compaction":                   {"Detail"},
+		"serve.issue_trigger":                {"Detail"},
+		"serve.issue_task":                   {"Number", "Title", "URL", "Body"},
 		"plugin.kind_reserved":               {"Name"},
 		"serve.registry":                     {"Detail"},
 		"serve.scheduler_clock":              {"Detail"},
@@ -271,6 +271,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"selftools.ran_direct":               {"Subject"},
 		"selftools.failed_direct":            {"Subject", "Detail"},
 		"selftools.restart_resumed":          nil,
+		"serve.instance_id_mismatch_unused":  {"Have", "Want"},
+		"serve.instance_unset_with_sessions": {"Path"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

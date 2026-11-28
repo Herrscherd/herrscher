@@ -14,12 +14,12 @@ func BridgeCompactSettings(owner *Messages, statePath, session string, cfg confi
 	if statePath == "" {
 		return 0, 0
 	}
-	st, err := state.LoadState(statePath)
+	store, err := state.LoadState(statePath)
 	if err != nil {
 		slog.Warn("compaction settings unreadable, the context resend keeps the fallback floor", "err", err)
 		return 0, 0
 	}
-	sess, ok := findSession(st, session)
+	sess, ok := findSession(store, session)
 	if !ok {
 		return 0, 0
 	}

@@ -38,15 +38,14 @@ func parseContextDeltaSwitch(raw string) contextDeltaSwitch {
 }
 
 func resolveContextDelta(owner *hostMessages, raw string, fallback bool, where string) (bool, error) {
-	switch parseContextDeltaSwitch(raw) {
-	case contextDeltaOn:
-		return true, nil
-	case contextDeltaOff:
-		return false, nil
-	case contextDeltaUnknown:
+	parsed := parseContextDeltaSwitch(raw)
+	if parsed == contextDeltaUnknown {
 		return false, wrapHost(owner, errContextDeltaValue, where, map[string]any{nameParam: EnvContextDelta, valueParam: strings.TrimSpace(raw)})
 	}
-	return fallback, nil
+	if parsed == contextDeltaUnset {
+		return fallback, nil
+	}
+	return parsed == contextDeltaOn, nil
 }
 
 func contextDeltaSetting(owner *hostMessages, getenv func(string) string, configured config.Config) (bool, error) {
@@ -63,13 +62,11 @@ func AgentContextDelta(owner *Messages, agentsRoot, name, rawEnv string) (bool, 
 	if !ok {
 		return global, nil
 	}
-	switch found.ContextDelta {
-	case agent.ContextDeltaOn:
-		return true, nil
-	case agent.ContextDeltaOff:
-		return false, nil
-	case agent.ContextDeltaUnknown:
+	if found.ContextDelta == agent.ContextDeltaUnknown {
 		return false, wrapHost(owner.owner, errContextDeltaValue, "session.context_delta_file", map[string]any{nameParam: name, pathParam: filepath.Join(found.Home, "context-delta")})
 	}
-	return global, nil
+	if found.ContextDelta == agent.ContextDeltaInherit {
+		return global, nil
+	}
+	return found.ContextDelta == agent.ContextDeltaOn, nil
 }

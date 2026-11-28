@@ -90,6 +90,14 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 	return obs.NewLogger(warningWriter(warnings), obs.ParseLevel(false, os.Getenv(obs.EnvLevel)))
 }
 
+func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []cli.Spec {
+	specs, err := reg.Specs(lang)
+	if err != nil {
+		log.Warn("command help texts not fully rendered", "err", err)
+	}
+	return specs
+}
+
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
@@ -148,10 +156,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return wrapHost(messages, err, "serve.registry", nil)
 	}
 	kinds := contributedKinds(options.ContributedCommands)
-	specs, specsErr := reg.Specs(options.Language)
-	if specsErr != nil {
-		log.Warn("command help texts not fully rendered", "err", specsErr)
-	}
+	specs := renderedSpecs(reg, options.Language, log)
 	configured := loadedConfig(options.ConfigPath)
 	selfTools := measuredSelfTools(reg, configured, envx.Getenv)
 	measured := selfTools()

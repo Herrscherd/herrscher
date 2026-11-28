@@ -12,6 +12,7 @@ import (
 const (
 	compactFloorTokens   = 100_000
 	compactSafetyPercent = 90
+	percentScale         = 100
 )
 
 type blockDigest [sha256.Size]byte
@@ -44,7 +45,7 @@ func compactFloorFor(compactPercent, contextWindow int) int {
 	if compactPercent <= 0 || contextWindow <= 0 {
 		return compactFloorTokens
 	}
-	threshold := contextWindow * compactPercent / 100 * compactSafetyPercent / 100
+	threshold := contextWindow * compactPercent / percentScale * compactSafetyPercent / percentScale
 	return min(compactFloorTokens, threshold)
 }
 

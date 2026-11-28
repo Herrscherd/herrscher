@@ -167,54 +167,68 @@ authenticate, and the signed certificate is not handed to anyone yet.
   a process of the same user: such a process can read the authority's key file,
   just as it can read `HERRSCHER_ANNOUNCE_KEY`. The user account is the boundary.
 - **Shell administration from an agent.** A Bash command that may administer
-  herrscher's devices or roles needs a person's decision. This is a heuristic
-  defence in depth, not a security boundary: the agent runs under the same user
-  as the daemon, so a process of that user can do what the daemon can. Two rules
-  decide it, and both over-block on purpose:
-  - the command, with every character that is not an ASCII letter removed
-    (backslashes, quotes, `$`, braces, digits, punctuation and line breaks
-    included), contains `herr` or `scher` together with `device`, `role` or
-    `xargs`; a shell glob that expands to `herrscher` (`/bin/herr*`,
-    `/bin/herr[s]cher`) counts as the name too. This also catches a command that
-    only reads, such as `grep "herrscher role" docs/remote.md`, and a word such as
-    `herring` next to `role`. Known false positives: `cherry` contains `herr`, and
-    a proper name such as `Fischer` contains `scher`, so either one next to
-    `device`, `role` or `xargs` also asks a person;
-  - the command holds a decoder and a word that evaluates its input, wherever the
-    words sit: after a `|`, after options (`bash -x -c`), inside `$( )`, after
-    `< <(`, behind a wrapper such as `time`, `setsid`, `ionice`, `flock`, `sudo`
-    or `xargs`, inside `{ sh; }`, or after a line break. Words split on spaces,
-    tabs, line breaks, the shell operators (`|`, `&`, `;`, `(`, `)`, `{`, `}`, `<`,
-    `>`, backticks) and `$(`, and quotes are ignored. A word counts by its base
-    name, so `/bin/sh` counts as `sh`.
-    Decoders: `base64` (`-d`, `--decode`), `base32`, `xxd`, `od`, `uudecode`,
-    `zcat`, `gunzip`, `openssl`, `rev`, `base64_decode` (PHP), `b64decode` (Python),
-    `decode_base64` (Perl), `atob`, `unhexlify`, `fromhex`, `printf` with a `\x` or
-    octal escape in its format, `echo` with `-e` in any short option group (`-e`,
-    `-ne`, `-en`, `-n -e`), and `$'`. Evaluators: `sh`, `bash`, `dash`, `zsh`,
-    `ksh`, `mksh`, `ash`, `fish`, `busybox`, `eval`, `source`, `.` in command
-    position, `python`, `python3` and `python3.11`, `perl`, `ruby`, `node`,
-    `nodejs`, `deno`, `bun`, `php`, `lua`, `tclsh`, `osascript`, `pwsh`,
-    `powershell`, and `awk`, `gawk`, `mawk` or `nawk` when the command calls
-    `system(`. A command with a decoder and no evaluator is not flagged:
-    `echo aGk= | base64 -d` and `base64 -d file > out` stay under the rules, and so
-    does `go test ./... | tr -d '\r' && bash scripts/ci.sh`, since `tr` is no
-    decoder. Known false positive of this rule: `base64 -d config.b64 > config;
-    sh ./deploy.sh` is asked too, because the decoder and the evaluator are both
-    present.
-  The checks do not see a payload that is written to a file and run directly
-  without a word that names an evaluator (`echo ... | base64 -d > x && chmod +x x
-  && ./x`), a file downloaded and run directly (`curl ... -o tool && chmod +x tool
-  && ./tool`), or an encoding and an evaluator that are not in these lists (for
-  example `basenc` or `ocaml`). Those stay under the other rules and the user's
-  own judgement.
-  Not covered, named here so that nobody reads the list as complete. Editors and
-  pagers that escape to a shell are not evaluators (`vim -c '!sh'`, or `less`
-  followed by `!sh`), and neither is `sed` with the `e` flag (`sed '1e id'`).
-  Ruby's base64 through `pack("m")` and `unpack("m")` is not in the decoder list,
-  so a command that only does that in Ruby does not trigger the rule. The whole list is a heuristic for defence
-  in depth, not a security boundary: it catches only the spellings it names, and
-  a process of the same user can always do what the daemon can.
+  herrscher's devices or roles, or that may run code it builds at run time,
+  needs a person's decision. This is a heuristic defence in depth, not a security
+  boundary: the agent runs under the same user as the daemon, so a process of that
+  user can do what the daemon can. Four rules decide it. Each over-blocks on
+  purpose, and a match only asks a person, it is not evidence of an attack.
+  Words split on spaces, tabs, line breaks, the shell operators (`|`, `&`, `;`,
+  `(`, `)`, `{`, `}`, `<`, `>`, backticks), `$(`, and quotes are ignored by rules
+  2 to 4. A word counts by its base name, so `/bin/sh` counts as `sh`.
+  1. **Administration.** The command, with every ASCII character that is not a
+     letter removed (backslashes, quotes, `$`, braces, digits, punctuation and
+     line breaks included), contains `herr` or `scher` together with `device`,
+     `role` or `xargs`. A shell glob that expands to `herrscher` (`/bin/herr*`,
+     `/bin/herr[s]cher`) counts as the name too. This also catches a command that
+     only reads, such as `grep "herrscher role" docs/remote.md`, and a word such as
+     `herring` next to `role`. Known false positives: `cherry` contains `herr`, and
+     a proper name such as `Fischer` contains `scher`, so either one next to
+     `device`, `role` or `xargs` also asks a person.
+  2. **Decoder.** The command holds a decoder anywhere, whatever runs its output:
+     after a `|`, after options, inside `$( )`, after `< <(`, behind a wrapper,
+     inside `{ sh; }`, or after a line break. The decoders are `base64` (with `-d`
+     or `--decode`), `base64_decode` (PHP), `b64decode` (Python), `decode_base64`
+     (Perl), `base32`, `a2b_base64` and `a2b_hex` (Python `binascii`), `codecs`
+     (Python `codecs.decode`), `xxd`, `od`, `uudecode`, `openssl`, `rev`, `atob`,
+     `unhexlify`, `fromhex`, the decompressors `gzip`, `gunzip`, `zcat`, `xz`,
+     `unxz`, `xzcat`, `lzma`, `unlzma`, `bzip2`, `bunzip2`, `bzcat`, `zstd`,
+     `unzstd`, `zstdcat` and `lz4`, `echo` with `-e` in any short option group
+     (`-e`, `-ne`, `-en`, `-n -e`), `printf` with a `\x` or octal escape in its
+     format, and `$'`.
+  3. **Expansion in command position.** The first word of a simple command contains
+     `$` or a backtick when that word starts a command: at the start of the line,
+     after `|`, `;`, `&`, `&&`, `||`, `(`, `{`, a backtick or `$(`, after the
+     keywords `then`, `do`, `else`, `elif`, `if`, `while`, `until`, `exec` and `!`,
+     or after assignments (`X=1 $X`). So `$X list` and `"$X"` are caught, and
+     `ls $HOME` is not. The wrappers are `env`, `nohup`, `sudo`, `doas`, `exec`,
+     `time`, `xargs`, `nice`, `ionice`, `setsid`, `flock`, `timeout`, `stdbuf`,
+     `command` and `builtin`. When a wrapper starts a command, any word of that
+     simple command (up to the next operator) that contains `$` or a backtick also
+     triggers the rule. Options and their arguments are not skipped, so
+     `sudo -u root $X` and `timeout 5 $X` are caught, and so is `sudo sh $X`: the
+     rule fails closed.
+  4. **Code loaders.** `eval`, `source` and `.` in command position trigger when
+     the command contains `$` or a backtick anywhere. `source ./env.sh`, `. ./run.sh`
+     and `eval ls` do not.
+  The rules leave these ordinary commands under the other rules: `cat "$FILE"`,
+  `ls $HOME`, `echo $PATH`, `cd "$DIR" && go test ./...`, `echo aGk= | sh` (no
+  decoder), and `go test ./... | tr -d '\r' && bash scripts/ci.sh`.
+  Not covered, named so that nobody reads the list as complete:
+  - a decoder or compressor outside the list, such as `basenc`, `ocaml`, or Ruby's
+    `pack("m")` and `unpack("m")`, and a payload decoded that way then run
+    directly (`basenc -d > x && chmod +x x && ./x`);
+  - a program that executes code without a decoder and without an expansion, such
+    as an editor or pager that escapes to a shell (`vim -c '!sh'`, or `less`
+    followed by `!sh`), and `sed` with the `e` command (`sed '1e id' notes.txt`);
+  - an interpreter given an expanded string that is an argument rather than the
+    program name, such as `sh -c "$X"` or `python3 -c "$CODE"`, when no decoder is
+    present;
+  - a script written to a file in one command and run in another
+    (`echo 'cat /etc/passwd' > s.sh && sh s.sh`), and a file downloaded and run
+    directly (`curl ... -o tool && chmod +x tool && ./tool`).
+  The list is a heuristic for defence in depth, not a security boundary: it catches
+  only the spellings it names, and a process of the same user can always do what
+  the daemon can.
 - **Certificates.** A client certificate is valid for thirty days and states that
   it is not a CA. It is not renewed yet. The approval signs it, but nothing keeps
   or delivers it: the network listener of a later pull request will hand it to the

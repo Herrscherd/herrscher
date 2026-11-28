@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// RequiresHuman reports whether req is a Bash command that may administer herrscher's devices or roles, which only a
-// person may decide. It is a coarse heuristic barrier, not a security boundary: an agent runs under the same user as
-// the daemon. It over-blocks on purpose: a command naming herrscher with a device, role or xargs word needs a person,
-// and so does a command holding a decoder together with a word that evaluates its input.
+// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer
+// herrscher's devices or roles, holds a decoder, or runs a program whose name comes from an expansion or a wrapper.
+// It is a coarse heuristic barrier, not a security boundary: an agent runs under the same user as the daemon. It
+// over-blocks on purpose, and docs/remote.md lists its rules and their limits.
 func RequiresHuman(req Request) bool {
 	if CanonicalTool(req.Tool) != toolBash {
 		return false
@@ -20,7 +20,8 @@ func RequiresHuman(req Request) bool {
 	if names && verbs {
 		return true
 	}
-	return runsDecodedCode(req.Subject)
+	tokens := tokenize(req.Subject)
+	return hasDecoder(req.Subject, tokens) || runsExpandedCommand(req.Subject, tokens)
 }
 
 func lettersOnly(command string) string {
@@ -57,41 +58,44 @@ func tokenize(command string) []string {
 	return strings.Fields(spaced)
 }
 
-func runsDecodedCode(command string) bool {
-	tokens := tokenize(command)
-	return hasDecoder(command, tokens) && hasEvaluator(command, tokens)
-}
-
-func hasEvaluator(command string, tokens []string) bool {
+func runsExpandedCommand(command string, tokens []string) bool {
 	for idx, token := range tokens {
-		if isOperator(token) {
+		if !inCommandPosition(tokens, idx) {
 			continue
 		}
-		if isEvaluatorName(tokens, idx) || isAwkCallingSystem(command, commandName(token)) {
+		if containsExpansion(token) {
+			return true
+		}
+		name := commandName(token)
+		if isWrapper(name) && expandsBeforeOperator(tokens[idx+1:]) {
+			return true
+		}
+		if isCodeLoader(name) && containsExpansion(command) {
 			return true
 		}
 	}
 	return false
 }
 
-func isEvaluatorName(tokens []string, idx int) bool {
-	name := commandName(tokens[idx])
-	if name == "." {
-		return idx == 0 || opensCommand(tokens[idx-1])
-	}
-	return isInterpreter(name) || isExpandedCommand(tokens, idx)
-}
-
-func isExpandedCommand(tokens []string, idx int) bool {
-	return strings.HasPrefix(tokens[idx], "$") && inCommandPosition(tokens, idx)
-}
-
 func inCommandPosition(tokens []string, idx int) bool {
-	if idx == 0 {
-		return true
+	for idx > 0 && isAssignment(tokens[idx-1]) {
+		idx--
 	}
-	previous := tokens[idx-1]
-	return opensCommand(previous) && previous != "<" && previous != ">"
+	return idx == 0 || opensCommand(tokens[idx-1])
+}
+
+func isAssignment(token string) bool {
+	return !isOperator(token) && strings.Contains(token, "=")
+}
+
+func opensCommand(token string) bool {
+	switch token {
+	case "then", "do", "else", "elif", "if", "while", "until", "exec", "!":
+		return true
+	case "<", ">":
+		return false
+	}
+	return isOperator(token)
 }
 
 func isOperator(token string) bool {
@@ -102,34 +106,41 @@ func isOperator(token string) bool {
 	return false
 }
 
-func opensCommand(token string) bool {
-	switch token {
-	case "then", "do", "else", "!":
+func containsExpansion(word string) bool {
+	return strings.ContainsAny(word, "$`")
+}
+
+func expandsBeforeOperator(words []string) bool {
+	for _, word := range words {
+		if isOperator(word) {
+			return false
+		}
+		if containsExpansion(word) {
+			return true
+		}
+	}
+	return false
+}
+
+func isWrapper(name string) bool {
+	switch name {
+	case "env", "nohup", "sudo", "doas", "exec", "time", "xargs", "nice", "ionice", "setsid", "flock", "timeout",
+		"stdbuf", "command", "builtin":
 		return true
 	}
-	return isOperator(token)
+	return false
+}
+
+func isCodeLoader(name string) bool {
+	switch name {
+	case "eval", "source", ".":
+		return true
+	}
+	return false
 }
 
 func commandName(token string) string {
 	return strings.ToLower(path.Base(token))
-}
-
-func isInterpreter(name string) bool {
-	switch name {
-	case "sh", "bash", "dash", "zsh", "ksh", "mksh", "ash", "fish", "busybox", "eval", "source",
-		"perl", "ruby", "node", "nodejs", "deno", "bun", "php", "lua", "tclsh", "osascript", "pwsh", "powershell":
-		return true
-	}
-	version, isPython := strings.CutPrefix(name, "python")
-	return isPython && strings.Trim(version, "0123456789.") == ""
-}
-
-func isAwkCallingSystem(command, name string) bool {
-	switch name {
-	case "awk", "gawk", "mawk", "nawk":
-		return strings.Contains(strings.Join(strings.Fields(command), ""), "system(")
-	}
-	return false
 }
 
 func hasDecoder(command string, tokens []string) bool {
@@ -153,8 +164,9 @@ func hasDecodingWord(tokens []string) bool {
 
 func isDecoderName(name string) bool {
 	switch name {
-	case "base64", "base64_decode", "b64decode", "decode_base64", "base32", "xxd", "od", "uudecode", "zcat", "gunzip",
-		"openssl", "rev", "atob", "unhexlify", "fromhex":
+	case "base64", "base64_decode", "b64decode", "decode_base64", "base32", "a2b_base64", "a2b_hex", "codecs",
+		"xxd", "od", "uudecode", "zcat", "gunzip", "gzip", "xz", "unxz", "xzcat", "lzma", "unlzma", "bzip2",
+		"bunzip2", "bzcat", "zstd", "unzstd", "zstdcat", "lz4", "openssl", "rev", "atob", "unhexlify", "fromhex":
 		return true
 	}
 	return false

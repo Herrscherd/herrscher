@@ -6730,5 +6730,10 @@
     "id": "cli.host.fault.device_request_too_large",
     "description": "Error of a device command: device_request_too_large",
     "other": "the certificate request is too large"
+  },
+  {
+    "id": "cli.host.fault.device_name",
+    "description": "Error of a device command: device_name",
+    "other": "a device name is at most 64 characters and holds no control or non-printable character"
   }
 ]

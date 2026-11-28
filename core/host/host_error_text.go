@@ -172,6 +172,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrMalformedDeviceID, clitext.DeviceFaultMalformedID},
 		{devices.ErrMalformedCode, clitext.DeviceFaultMalformedCode},
 		{devices.ErrUngrantableRole, clitext.DeviceFaultRole},
+		{devices.ErrInvalidName, clitext.DeviceFaultName},
 		{devices.ErrPairingOpen, clitext.DeviceFaultWindowOpen},
 		{devices.ErrNoPairingWindow, clitext.DeviceFaultNoWindow},
 		{devices.ErrPairingExpired, clitext.DeviceFaultExpired},

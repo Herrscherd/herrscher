@@ -84,6 +84,24 @@ func TestAWindowOpensAgainOnceTheFirstHasExpired(t *testing.T) {
 	}
 }
 
+func TestAWindowRefusesANameThatIsTooLongOrNotPrintable(t *testing.T) {
+	var registry devices.Registry
+	for _, name := range []string{strings.Repeat("n", 65), "phone\x07", "phone\nline", "bad\xff", "tab\there"} {
+		if _, err := registry.OpenWindow(epochInstant(), name, authz.RoleApprover, rand.Reader); !errors.Is(err, devices.ErrInvalidName) {
+			t.Fatalf("OpenWindow(%q) = %v, want ErrInvalidName", name, err)
+		}
+	}
+	if registry.Pairing != nil {
+		t.Fatal("a refused name left a pairing window open")
+	}
+	for _, name := range []string{"", strings.Repeat("n", 64), "Édith's phone"} {
+		var fresh devices.Registry
+		if _, err := fresh.OpenWindow(epochInstant(), name, authz.RoleApprover, rand.Reader); err != nil {
+			t.Fatalf("OpenWindow(%q) = %v, want a window", name, err)
+		}
+	}
+}
+
 func TestAWindowRefusesARoleThatIsNotGrantable(t *testing.T) {
 	var registry devices.Registry
 	if _, err := registry.OpenWindow(epochInstant(), "phone", authz.RoleAgent, rand.Reader); !errors.Is(err, devices.ErrUngrantableRole) {

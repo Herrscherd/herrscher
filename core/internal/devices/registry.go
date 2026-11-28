@@ -116,6 +116,9 @@ func (r *Registry) OpenWindow(now time.Time, name string, role authz.Role, rnd i
 	if !authz.Grantable(string(role)) {
 		return PairingCode{}, ErrUngrantableRole
 	}
+	if !validName(name) {
+		return PairingCode{}, ErrInvalidName
+	}
 	if r.Pairing != nil && now.Before(r.Pairing.ExpiresAt) {
 		return PairingCode{}, ErrPairingOpen
 	}

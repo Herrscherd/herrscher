@@ -64,6 +64,7 @@ const (
 	FaultRoleNeedsLocal              = "cli.host.fault.role_needs_local"
 	DeviceFaultAuthorityMissing      = "cli.host.fault.device_authority_missing"
 	DeviceFaultRequestTooLarge       = "cli.host.fault.device_request_too_large"
+	DeviceFaultName                  = "cli.host.fault.device_name"
 )
 
 func deviceKeys() map[Key][]string {
@@ -124,5 +125,6 @@ func deviceKeys() map[Key][]string {
 		FaultRoleNeedsLocal:              nil,
 		DeviceFaultAuthorityMissing:      nil,
 		DeviceFaultRequestTooLarge:       nil,
+		DeviceFaultName:                  nil,
 	}
 }

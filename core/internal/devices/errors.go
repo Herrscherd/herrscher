@@ -11,6 +11,9 @@ var ErrMalformedCode = errors.New("malformed pairing code")
 // ErrUngrantableRole reports a role that a device may not be given.
 var ErrUngrantableRole = errors.New("a device can only be given a role herrscher grants")
 
+// ErrInvalidName reports a device name longer than sixty-four characters or holding one that is not printable.
+var ErrInvalidName = errors.New("a device name is at most 64 characters and holds no control or non-printable character")
+
 // ErrPairingOpen reports a pairing window that is already open and not yet expired.
 var ErrPairingOpen = errors.New("a pairing window is already open")
 

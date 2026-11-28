@@ -3,8 +3,10 @@ package host
 import (
 	"context"
 	"errors"
-	"os"
+	"log/slog"
+	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -12,18 +14,27 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type fakeOffer struct {
 	mu    sync.Mutex
 	repos []string
+	ran   atomic.Int32
 }
 
-func (f *fakeOffer) Offer(_ context.Context, target issuetrigger.Target, _ contracts.Issue, _ []string) error {
+func (f *fakeOffer) Offer(target issuetrigger.Target, _ contracts.Issue, _ []string) (func(context.Context) error, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.repos = append(f.repos, target.Repo.String())
-	return nil
+	return func(context.Context) error {
+		f.ran.Add(1)
+		return nil
+	}, nil
+}
+
+func newRoutes(targets []issuetrigger.Target, offer issueOffer) issueWebhookRoutes {
+	return issueWebhookRoutes{poller: offer, targets: targets, ctx: context.Background(), opening: &sync.WaitGroup{}, log: slog.New(slog.DiscardHandler)}
 }
 
 func webhookEvent(t *testing.T, repo string) issuewebhook.Event {
@@ -47,16 +58,16 @@ func TestWebhookRoutesIgnoreRepositoriesNotInIssueTriggers(t *testing.T) {
 		t.Fatal(err)
 	}
 	offer := &fakeOffer{}
-	routes := issueWebhookRoutes{poller: offer, targets: targets}
+	routes := newRoutes(targets, offer)
 
-	if err := routes.Dispatch(context.Background(), webhookEvent(t, "https://github.com/Herrscherd/other")); err != nil {
+	if err := routes.Dispatch(webhookEvent(t, "https://github.com/Herrscherd/other")); err != nil {
 		t.Fatal(err)
 	}
 	if len(offer.repos) != 0 {
 		t.Fatalf("an unlisted repository reached the poller: %v", offer.repos)
 	}
 
-	if err := routes.Dispatch(context.Background(), webhookEvent(t, "https://github.com/herrscherd/HERRSCHER")); err != nil {
+	if err := routes.Dispatch(webhookEvent(t, "https://github.com/herrscherd/HERRSCHER")); err != nil {
 		t.Fatal(err)
 	}
 	if len(offer.repos) != 1 || offer.repos[0] != "github.com/Herrscherd/herrscher" {
@@ -64,7 +75,48 @@ func TestWebhookRoutesIgnoreRepositoriesNotInIssueTriggers(t *testing.T) {
 	}
 }
 
+func TestWebhookRunsTheOpeningOfAListedRepositoryAndWaitsForIt(t *testing.T) {
+	targets, err := issueTriggerTargets(map[string]config.IssueTriggerConfig{
+		"github.com/Herrscherd/herrscher": {Labels: []string{"ready"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := &fakeOffer{}
+	routes := newRoutes(targets, offer)
+	if err := routes.Dispatch(webhookEvent(t, "https://github.com/Herrscherd/herrscher")); err != nil {
+		t.Fatal(err)
+	}
+	routes.opening.Wait()
+	if offer.ran.Load() != 1 {
+		t.Fatalf("openings run = %d, want 1", offer.ran.Load())
+	}
+}
+
+func TestStartupReleasesClaimsWhoseSessionNeverOpened(t *testing.T) {
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if _, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 1, "issue-lost-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 2, "issue-kept-2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddSession(state.Session{Name: "issue-kept-2"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := releaseOrphanClaims(store, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatal(err)
+	}
+	if claimed, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 1, "issue-lost-1"); err != nil || !claimed {
+		t.Fatalf("claimed = %v, err = %v; the orphan claim must be released", claimed, err)
+	}
+	if claimed, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 2, "issue-kept-2"); err != nil || claimed {
+		t.Fatalf("claimed = %v, err = %v; a claim with a live session must stay", claimed, err)
+	}
+}
+
 func TestWebhookIsOffByDefault(t *testing.T) {
+	resetWebhookCapture(t)
 	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "")
 	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
 	cfg, err := issueWebhookSettings(newHostMessages())
@@ -74,22 +126,11 @@ func TestWebhookIsOffByDefault(t *testing.T) {
 }
 
 func TestWebhookStartupRefusesAnAddressWithoutSecret(t *testing.T) {
+	resetWebhookCapture(t)
 	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "127.0.0.1:8787")
 	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
 	_, err := issueWebhookSettings(newHostMessages())
 	if !errors.Is(err, issuewebhook.ErrSecretMissing) {
 		t.Fatalf("error = %v, want ErrSecretMissing", err)
-	}
-}
-
-func TestWebhookSecretIsRemovedFromTheEnvironment(t *testing.T) {
-	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "127.0.0.1:8787")
-	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "0123456789abcdef-test")
-	cfg, err := issueWebhookSettings(newHostMessages())
-	if err != nil || !cfg.Enabled() {
-		t.Fatalf("settings = enabled %v, err %v; want enabled", cfg.Enabled(), err)
-	}
-	if _, set := os.LookupEnv("HERRSCHER_WEBHOOK_SECRET"); set {
-		t.Fatal("the secret stays in the environment that child processes inherit")
 	}
 }

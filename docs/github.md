@@ -466,7 +466,7 @@ on a server with a public address, and it is turned on by two variables for
 - `HERRSCHER_WEBHOOK_ADDR`, the address to listen on, for example
   `127.0.0.1:8787`.
 - `HERRSCHER_WEBHOOK_SECRET`, the secret GitHub signs each delivery with. It
-  needs at least 16 characters. An address without a secret stops the start.
+  needs at least 16 bytes. An address without a secret stops the start.
 
 A GitHub App has one webhook URL for all its installations, so herrscher does
 not register the webhook for you. Add it on each repository, or on the
@@ -491,22 +491,58 @@ The webhook follows the same rules as the poll:
 - It opens sessions only for the repositories listed under `issueTriggers`.
   A delivery for any other repository is accepted and ignored.
 - The same labels and mentions select the issues, and the same authors are
-  trusted: an owner, a member or a collaborator.
-- An issue opens at most one session, whether it arrives by webhook, by the
-  poll, or by both. The poll stays on, so a delivery that GitHub lost is read
-  by the next poll.
+  trusted: an owner, a member or a collaborator. For an `issue_comment`, the
+  commenter must also be an owner, a member or a collaborator, judged by the
+  comment's own author association. Any other commenter gets `204`.
+- The poll stays on, so a delivery that GitHub lost is read by the next poll.
+
+The two paths do not select on exactly the same text. The webhook evaluates
+the filter on the payload it receives: the issue body and, for a comment, the
+text of that one comment. The poll asks GitHub for the issues that mention the
+login, which also finds a mention written in an older comment. An issue that
+is mentioned only in an older comment therefore opens through the poll, at
+its next read, and not through the webhook.
+
+Each issue opens at most one session while its claim is kept. A claim is
+kept in the state of herrscher for the 200 most recent issues taken in a
+repository, so an issue whose claim has dropped out of that list can open
+again on a later read. Replays are bounded on top of the claims:
+
+- A delivery is handled once for each `X-GitHub-Delivery` id, for one hour.
+  The record is in memory, so a restart forgets it.
+- An issue whose `updated_at`, or a comment whose `created_at`, is more than
+  one hour old is acknowledged with `202` and ignored.
+- A claim whose session does not exist when herrscher starts is released, so
+  an interrupted start does not lose the issue.
+
+The session is created in the background after the `202` is sent. If its
+creation fails, the claim is released and the error is logged, and the next
+poll or delivery can take the issue again.
 
 Herrscher handles the `issues` events `opened`, `labeled`, `edited` and
 `reopened`, and the `issue_comment` event `created`. Only open issues that are
 not pull requests open a session. The answers are:
 
-- `202` when the delivery is verified and handled, whatever the repository.
-- `204` for a `ping` and for any other event.
+- `202` when the delivery is verified and accepted, or verified and ignored
+  because it is a repeat or too old to act on.
+- `204` for a `ping`, for any other event, and for an issue or comment that
+  the trigger does not select.
 - `401` when the signature is missing or does not match the secret. Nothing is
   opened, and the secret is never written in a response or in the log.
+- `400` when the delivery has no `X-GitHub-Delivery` id or is not valid JSON.
 - `413` when the body is larger than 1 MiB.
+- `503` when more than 8 deliveries are handled at once, or when the table of
+  delivery ids is full. GitHub resends the delivery, and the poll covers it
+  meanwhile.
 - `405` or `404` for any method other than `POST`, or any path other than
   `/webhooks/github`.
+
+The secret is read once when `herrscher serve` starts, and herrscher removes it
+from the environment that it passes to the processes it starts, such as the
+agents. This is not a secrecy boundary: a process running as the same user can
+still read the initial environment of herrscher from `/proc` and the memory of
+the daemon. The real boundary is the isolation of the agents from the user
+that runs herrscher.
 
 ## Troubleshooting
 

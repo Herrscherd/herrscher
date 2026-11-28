@@ -3,6 +3,9 @@ package state
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -56,5 +59,48 @@ func TestReleaseIssueLetsTheNextReadTakeItAgain(t *testing.T) {
 	claimed, err := store.ClaimIssue("github.com/a/b", 5, "issue-a-b-5")
 	if err != nil || !claimed {
 		t.Fatalf("claim after release = %v, %v", claimed, err)
+	}
+}
+
+func TestConcurrentClaimsOfOneIssueHaveOneWinner(t *testing.T) {
+	store := NewState(filepath.Join(t.TempDir(), "state.json"))
+	const contenders = 20
+	var (
+		wins atomic.Int32
+		wg   sync.WaitGroup
+	)
+	for range contenders {
+		wg.Go(func() {
+			claimed, err := store.ClaimIssue("Herrscherd/herrscher", 7, "issue-session-7")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if claimed {
+				wins.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if wins.Load() != 1 {
+		t.Fatalf("winners = %d, want exactly 1", wins.Load())
+	}
+}
+
+func TestIssueClaimsListsEveryTakenIssue(t *testing.T) {
+	store := NewState(filepath.Join(t.TempDir(), "state.json"))
+	if _, err := store.ClaimIssue("Herrscherd/herrscher", 3, "issue-a-3"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ClaimIssue("Herrscherd/other", 4, "issue-b-4"); err != nil {
+		t.Fatal(err)
+	}
+	claims := store.IssueClaims()
+	want := []IssueClaim{
+		{Repo: "Herrscherd/herrscher", Number: 3, Session: "issue-a-3"},
+		{Repo: "Herrscherd/other", Number: 4, Session: "issue-b-4"},
+	}
+	if !slices.Equal(claims, want) {
+		t.Fatalf("claims = %+v, want %+v", claims, want)
 	}
 }

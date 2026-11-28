@@ -17,13 +17,13 @@ var (
 	ErrSecretShort = errors.New("webhook secret is shorter than 16 bytes")
 )
 
-// Config is the webhook listener: an address to listen on and the secret every delivery is signed with. The zero value is disabled.
+// Config is the webhook listener address and the secret that signs its deliveries.
 type Config struct {
 	addr   string
 	secret []byte
 }
 
-// ParseConfig checks the listen address and the secret. An empty address disables the listener and the secret is then not read. An address needs a secret of at least 16 bytes.
+// ParseConfig validates the listen address and the secret, which must be at least 16 bytes.
 func ParseConfig(addr, secret string) (Config, error) {
 	if addr == "" {
 		return Config{}, nil

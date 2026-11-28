@@ -9,8 +9,3 @@ import "os"
 func Get(suffix string) string {
 	return os.Getenv("HERRSCHER_" + suffix)
 }
-
-// Unset removes HERRSCHER_<suffix> from the process environment, so that no child process inherits it.
-func Unset(suffix string) error {
-	return os.Unsetenv("HERRSCHER_" + suffix)
-}

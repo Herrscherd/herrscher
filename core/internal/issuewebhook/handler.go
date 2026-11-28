@@ -1,7 +1,6 @@
 package issuewebhook
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -22,37 +22,63 @@ const Path = "/webhooks/github"
 const (
 	signatureHeader = "X-Hub-Signature-256"
 	eventHeader     = "X-Github-Event"
+	deliveryHeader  = "X-Github-Delivery"
 	signaturePrefix = "sha256="
 	maxBodyBytes    = 1 << 20
+	maxInFlight     = 8
+	maxAge          = time.Hour
+	maxDeliveries   = 4096
 )
 
-// Event is an issue that a verified delivery announces: its repository, the issue, and the texts a mention of a login may sit in.
+var (
+	errDuplicateDelivery = errors.New("delivery already handled")
+	errDeliveryLogFull   = errors.New("too many deliveries in the last hour")
+)
+
+// Event is an issue announced by a verified delivery, with the texts a mention may sit in.
 type Event struct {
 	Repo  contracts.ForgeRepoRef
 	Issue contracts.Issue
 	Texts []string
 }
 
-// Dispatcher receives the events of verified deliveries. It returns an error only when an event could not be handled.
+// Dispatcher receives the events of verified deliveries.
 type Dispatcher interface {
-	Dispatch(ctx context.Context, event Event) error
+	Dispatch(event Event) error
 }
 
 type handler struct {
-	secret   []byte
-	dispatch Dispatcher
-	log      *slog.Logger
+	secret    []byte
+	dispatch  Dispatcher
+	log       *slog.Logger
+	now       func() time.Time
+	inFlight  chan struct{}
+	delivered *deliveryLog
 }
 
-// NewHandler returns the handler of Path. It refuses a delivery whose signature does not match the secret of config, and passes the issue events of the others to dispatch.
-func NewHandler(config Config, dispatch Dispatcher, log *slog.Logger) http.Handler {
+// NewHandler returns the handler of Path that verifies deliveries against the secret of config.
+func NewHandler(config Config, dispatch Dispatcher, log *slog.Logger, now func() time.Time) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("POST "+Path, &handler{secret: config.secret, dispatch: dispatch, log: log})
+	mux.Handle("POST "+Path, &handler{
+		secret:    config.secret,
+		dispatch:  dispatch,
+		log:       log,
+		now:       now,
+		inFlight:  make(chan struct{}, maxInFlight),
+		delivered: newDeliveryLog(now, maxDeliveries, maxAge),
+	})
 	return mux
 }
 
-func (h *handler) ServeHTTP(response http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(http.MaxBytesReader(response, r.Body, maxBodyBytes))
+func (h *handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	select {
+	case h.inFlight <- struct{}{}:
+		defer func() { <-h.inFlight }()
+	default:
+		response.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(response, request.Body, maxBodyBytes))
 	if err != nil {
 		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
 			response.WriteHeader(http.StatusRequestEntityTooLarge)
@@ -61,15 +87,20 @@ func (h *handler) ServeHTTP(response http.ResponseWriter, r *http.Request) {
 		response.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if !h.signed(r.Header.Get(signatureHeader), body) {
+	if !h.signed(request.Header.Get(signatureHeader), body) {
 		response.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	switch r.Header.Get(eventHeader) {
+	deliveryID := request.Header.Get(deliveryHeader)
+	if deliveryID == "" {
+		response.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	switch request.Header.Get(eventHeader) {
 	case "issues":
-		h.handle(response, r, body, opensOnIssueAction, issueTexts)
+		h.handle(response, deliveryID, body, issueAnnouncement())
 	case "issue_comment":
-		h.handle(response, r, body, opensOnCommentAction, commentTexts)
+		h.handle(response, deliveryID, body, commentAnnouncement())
 	default:
 		response.WriteHeader(http.StatusNoContent)
 	}
@@ -91,33 +122,83 @@ func (h *handler) signed(header string, body []byte) bool {
 	return hmac.Equal(got, mac.Sum(nil))
 }
 
-func (h *handler) handle(response http.ResponseWriter, r *http.Request, body []byte, opens func(string) bool, texts func(delivery) []string) {
+func (h *handler) handle(response http.ResponseWriter, deliveryID string, body []byte, kind announcement) {
 	var received delivery
 	if err := json.Unmarshal(body, &received); err != nil {
 		response.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if !opens(received.Action) || received.Issue.State != "open" || received.Issue.isPullRequest() {
-		response.WriteHeader(http.StatusNoContent)
+	event, status := h.accept(deliveryID, received, kind)
+	if status != 0 {
+		response.WriteHeader(status)
 		return
 	}
-	repo, err := contracts.ParseRepoRef(received.Repository.HTMLURL)
-	if err != nil {
-		response.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	ref, err := contracts.NewIssueRef(repo, received.Issue.Number)
-	if err != nil {
-		response.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	event := Event{Repo: repo, Issue: received.issue(ref), Texts: texts(received)}
-	if err := h.dispatch.Dispatch(r.Context(), event); err != nil {
-		h.log.Warn("issue webhook: dispatch failed", "repo", repo.String(), "number", ref.Number(), "err", err)
+	if err := h.dispatch.Dispatch(event); err != nil {
+		h.delivered.release(deliveryID)
+		h.log.Warn("issue webhook: dispatch failed", "repo", event.Repo.String(), "number", event.Issue.Ref.Number(), "err", err)
 		response.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	response.WriteHeader(http.StatusAccepted)
+}
+
+func (h *handler) accept(deliveryID string, received delivery, kind announcement) (Event, int) {
+	if !kind.opens(received.Action) || received.Issue.State != "open" || received.Issue.isPullRequest() || !kind.trusted(received) {
+		return Event{}, http.StatusNoContent
+	}
+	if h.now().Sub(kind.stamp(received)) > maxAge {
+		h.log.Debug("issue webhook: stale delivery ignored", "delivery", deliveryID)
+		return Event{}, http.StatusAccepted
+	}
+	repo, err := contracts.ParseRepoRef(received.Repository.HTMLURL)
+	if err != nil {
+		return Event{}, http.StatusBadRequest
+	}
+	ref, err := contracts.NewIssueRef(repo, received.Issue.Number)
+	if err != nil {
+		return Event{}, http.StatusBadRequest
+	}
+	switch err := h.delivered.reserve(deliveryID); {
+	case errors.Is(err, errDuplicateDelivery):
+		h.log.Debug("issue webhook: repeated delivery ignored", "delivery", deliveryID)
+		return Event{}, http.StatusAccepted
+	case errors.Is(err, errDeliveryLogFull):
+		return Event{}, http.StatusServiceUnavailable
+	}
+	return Event{Repo: repo, Issue: received.issue(ref), Texts: kind.texts(received)}, 0
+}
+
+type announcement struct {
+	opens   func(action string) bool
+	texts   func(delivery) []string
+	stamp   func(delivery) time.Time
+	trusted func(delivery) bool
+}
+
+func issueAnnouncement() announcement {
+	return announcement{
+		opens:   opensOnIssueAction,
+		texts:   issueTexts,
+		stamp:   func(received delivery) time.Time { return received.Issue.UpdatedAt },
+		trusted: func(delivery) bool { return true },
+	}
+}
+
+func commentAnnouncement() announcement {
+	return announcement{
+		opens: opensOnCommentAction,
+		texts: commentTexts,
+		stamp: func(received delivery) time.Time { return received.Comment.CreatedAt },
+		trusted: func(received delivery) bool {
+			return trustedAssociation(associationOf(received.Comment.AuthorAssociation))
+		},
+	}
+}
+
+func trustedAssociation(association contracts.AuthorAssociation) bool {
+	return association == contracts.AssociationOwner ||
+		association == contracts.AssociationMember ||
+		association == contracts.AssociationCollaborator
 }
 
 func opensOnIssueAction(action string) bool {
@@ -138,6 +219,43 @@ func issueTexts(received delivery) []string {
 
 func commentTexts(received delivery) []string {
 	return []string{received.Comment.Body, received.Issue.Body}
+}
+
+type deliveryLog struct {
+	mu   sync.Mutex
+	now  func() time.Time
+	ttl  time.Duration
+	max  int
+	seen map[string]time.Time
+}
+
+func newDeliveryLog(now func() time.Time, limit int, ttl time.Duration) *deliveryLog {
+	return &deliveryLog{now: now, ttl: ttl, max: limit, seen: make(map[string]time.Time)}
+}
+
+func (l *deliveryLog) reserve(deliveryID string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	current := l.now()
+	for id, at := range l.seen {
+		if current.Sub(at) >= l.ttl {
+			delete(l.seen, id)
+		}
+	}
+	if _, repeated := l.seen[deliveryID]; repeated {
+		return errDuplicateDelivery
+	}
+	if len(l.seen) >= l.max {
+		return errDeliveryLogFull
+	}
+	l.seen[deliveryID] = current
+	return nil
+}
+
+func (l *deliveryLog) release(deliveryID string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.seen, deliveryID)
 }
 
 type delivery struct {
@@ -174,7 +292,9 @@ type wireLabel struct {
 }
 
 type wireComment struct {
-	Body string `json:"body"`
+	Body              string    `json:"body"`
+	AuthorAssociation string    `json:"author_association"`
+	CreatedAt         time.Time `json:"created_at"`
 }
 
 func (i wireIssue) isPullRequest() bool {

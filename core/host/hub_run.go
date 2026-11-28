@@ -93,10 +93,10 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
-	webhook, err := issueWebhookSettings(messages)
-	if err != nil {
-		return err
-	}
+	ctx, stopHub := context.WithCancelCause(ctx)
+	intake := &issueIntake{}
+	defer intake.wait()
+	defer stopHub(nil)
 	if options.Runtime.Dir() == "" {
 		return errNoRuntimeLayout
 	}
@@ -200,8 +200,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	sched, webhookStopped, err := startIssueWatch(ctx, messages, webhook, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log)
-	if err != nil {
+	if err := intake.start(ctx, stopHub, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); err != nil {
 		return err
 	}
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
@@ -214,8 +213,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		<-ctx.Done()
 		runningHub.stopLive()
 	}()
-	deps.schedSlot.sched = sched
-	go sched.Run(ctx)
+	deps.schedSlot.sched = intake.sched
+	intake.startScheduler(ctx)
 	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor())
 	prWatchStopped := make(chan struct{})
 	go func() {
@@ -241,8 +240,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, sockets, log)
 	<-prWatchStopped
 	<-resumesStopped
-	<-webhookStopped
-	return stopErr
+	return errors.Join(stopErr, webhookFailure(ctx))
 }
 
 func logResolvedInstance(log *slog.Logger, instID string) {

@@ -3568,6 +3568,11 @@
     "other": "the daemon was started without a runtime directory"
   },
   {
+    "id": "cli.host.fault.issue_webhook_stopped",
+    "description": "Le webhook des issues GitHub est tombé pendant que le démon tournait",
+    "other": "issue webhook stopped"
+  },
+  {
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "the daemon is shutting down and starts no session"

@@ -6,16 +6,24 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const testSecret = "0123456789abcdef-test"
+
+const testDelivery = "72d3162e-cc78-11e3-81ab-4c9d0e5ecb3d"
+
+var testNow = time.Date(2026, 11, 1, 9, 10, 0, 0, time.UTC)
 
 const openedIssue = `{"action":"opened","issue":{"number":7,"title":"t","body":"hello @alice","html_url":"https://github.com/Herrscherd/herrscher/issues/7","state":"open","user":{"login":"bob","id":3,"type":"User"},"author_association":"MEMBER","labels":[{"name":"ready"}],"created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-01T09:00:00Z"},"repository":{"html_url":"https://github.com/Herrscherd/herrscher"}}`
 
@@ -24,18 +32,34 @@ type recorder struct {
 	fail   error
 }
 
-func (r *recorder) Dispatch(_ context.Context, event Event) error {
+func (r *recorder) Dispatch(event Event) error {
 	r.events = append(r.events, event)
 	return r.fail
 }
 
-func newTestHandler(t *testing.T, rec *recorder) http.Handler {
+type blockingDispatcher struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (b *blockingDispatcher) Dispatch(Event) error {
+	b.entered <- struct{}{}
+	<-b.release
+	return nil
+}
+
+func newTestHandler(t *testing.T, dispatcher Dispatcher) http.Handler {
+	t.Helper()
+	return newTestHandlerAt(t, dispatcher, func() time.Time { return testNow })
+}
+
+func newTestHandlerAt(t *testing.T, dispatcher Dispatcher, now func() time.Time) http.Handler {
 	t.Helper()
 	cfg, err := ParseConfig("127.0.0.1:8787", testSecret)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(cfg, rec, slog.New(slog.DiscardHandler))
+	return NewHandler(cfg, dispatcher, slog.New(slog.DiscardHandler), now)
 }
 
 func sign(t *testing.T, secret string, body []byte) string {
@@ -49,21 +73,34 @@ func sign(t *testing.T, secret string, body []byte) string {
 
 func deliver(t *testing.T, h http.Handler, method, event string, body []byte, signature string) *httptest.ResponseRecorder {
 	t.Helper()
+	return deliverAs(t, h, method, event, testDelivery, body, signature)
+}
+
+func deliverAs(t *testing.T, h http.Handler, method, event, deliveryID string, body []byte, signature string) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequestWithContext(context.Background(), method, Path, bytes.NewReader(body))
 	if event != "" {
-		req.Header.Set("X-Github-Event", event)
+		req.Header.Set(eventHeader, event)
+	}
+	if deliveryID != "" {
+		req.Header.Set(deliveryHeader, deliveryID)
 	}
 	if signature != "" {
-		req.Header.Set("X-Hub-Signature-256", signature)
+		req.Header.Set(signatureHeader, signature)
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
 }
 
+func signedDelivery(t *testing.T, h http.Handler, event string, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	return deliver(t, h, http.MethodPost, event, []byte(body), sign(t, testSecret, []byte(body)))
+}
+
 func TestSignedIssueIsDispatched(t *testing.T) {
 	rec := &recorder{}
-	res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), sign(t, testSecret, []byte(openedIssue)))
+	res := signedDelivery(t, newTestHandler(t, rec), "issues", openedIssue)
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
 	}
@@ -122,11 +159,22 @@ func TestOversizedBodyIsRefused(t *testing.T) {
 	}
 }
 
+func TestDeliveryWithoutIDIsRefused(t *testing.T) {
+	rec := &recorder{}
+	res := deliverAs(t, newTestHandler(t, rec), http.MethodPost, "issues", "", []byte(openedIssue), sign(t, testSecret, []byte(openedIssue)))
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", res.Code)
+	}
+	if len(rec.events) != 0 {
+		t.Fatal("a delivery without an id dispatched")
+	}
+}
+
 func TestPingAndUnknownEventsAreAcknowledgedWithoutDispatch(t *testing.T) {
 	for _, event := range []string{"ping", "push", ""} {
 		rec := &recorder{}
-		body := []byte(`{"zen":"keep it logically awesome"}`)
-		res := deliver(t, newTestHandler(t, rec), http.MethodPost, event, body, sign(t, testSecret, body))
+		body := `{"zen":"keep it logically awesome"}`
+		res := signedDelivery(t, newTestHandler(t, rec), event, body)
 		if res.Code != http.StatusNoContent {
 			t.Fatalf("event %q: status = %d, want 204", event, res.Code)
 		}
@@ -144,7 +192,7 @@ func TestIgnoredIssueShapesAreNotDispatched(t *testing.T) {
 	for name, body := range tests {
 		t.Run(name, func(t *testing.T) {
 			rec := &recorder{}
-			res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", []byte(body), sign(t, testSecret, []byte(body)))
+			res := signedDelivery(t, newTestHandler(t, rec), "issues", body)
 			if res.Code != http.StatusNoContent {
 				t.Fatalf("status = %d, want 204", res.Code)
 			}
@@ -155,10 +203,13 @@ func TestIgnoredIssueShapesAreNotDispatched(t *testing.T) {
 	}
 }
 
+func commentDelivery(association, issueExtra string) string {
+	return `{"action":"created","issue":{"number":7,"title":"t","body":"issue body","html_url":"https://github.com/Herrscherd/herrscher/issues/7","state":"open",` + issueExtra + `"user":{"login":"bob","id":3,"type":"User"},"author_association":"COLLABORATOR","labels":[],"created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-01T09:00:00Z"},"comment":{"body":"ping @alice","user":{"login":"carol","id":4,"type":"User"},"author_association":"` + association + `","created_at":"2026-11-01T09:05:00Z"},"repository":{"html_url":"https://github.com/Herrscherd/herrscher"}}`
+}
+
 func TestCreatedCommentCarriesItsTextAndTheIssueBody(t *testing.T) {
-	comment := `{"action":"created","issue":{"number":7,"title":"t","body":"issue body","html_url":"https://github.com/Herrscherd/herrscher/issues/7","state":"open","user":{"login":"bob","id":3,"type":"User"},"author_association":"COLLABORATOR","labels":[],"created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-01T09:00:00Z"},"comment":{"body":"ping @alice"},"repository":{"html_url":"https://github.com/Herrscherd/herrscher"}}`
 	rec := &recorder{}
-	res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issue_comment", []byte(comment), sign(t, testSecret, []byte(comment)))
+	res := signedDelivery(t, newTestHandler(t, rec), "issue_comment", commentDelivery("MEMBER", ""))
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
 	}
@@ -167,11 +218,124 @@ func TestCreatedCommentCarriesItsTextAndTheIssueBody(t *testing.T) {
 	}
 }
 
-func TestDispatchFailureIsReportedWithoutDetail(t *testing.T) {
-	rec := &recorder{fail: context.Canceled}
-	res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), sign(t, testSecret, []byte(openedIssue)))
-	if res.Code != http.StatusInternalServerError {
+func TestCommentFromAnUntrustedAuthorIsNotDispatched(t *testing.T) {
+	rec := &recorder{}
+	res := signedDelivery(t, newTestHandler(t, rec), "issue_comment", commentDelivery("NONE", ""))
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", res.Code)
+	}
+	if len(rec.events) != 0 {
+		t.Fatalf("an untrusted commenter dispatched %d events", len(rec.events))
+	}
+}
+
+func TestCommentOnAPullRequestIsNotDispatched(t *testing.T) {
+	rec := &recorder{}
+	res := signedDelivery(t, newTestHandler(t, rec), "issue_comment", commentDelivery("MEMBER", `"pull_request":{"url":"x"},`))
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", res.Code)
+	}
+	if len(rec.events) != 0 {
+		t.Fatal("a comment on a pull request dispatched")
+	}
+}
+
+func TestStaleIssueIsAcknowledgedWithoutEffect(t *testing.T) {
+	rec := &recorder{}
+	late := func() time.Time { return testNow.Add(time.Hour + time.Second) }
+	res := signedDelivery(t, newTestHandlerAt(t, rec, late), "issues", openedIssue)
+	if res.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want 202", res.Code)
+	}
+	if len(rec.events) != 0 {
+		t.Fatal("a stale issue dispatched")
+	}
+}
+
+func TestStaleCommentIsAcknowledgedWithoutEffect(t *testing.T) {
+	rec := &recorder{}
+	late := func() time.Time { return testNow.Add(time.Hour + time.Minute) }
+	res := signedDelivery(t, newTestHandlerAt(t, rec, late), "issue_comment", commentDelivery("MEMBER", ""))
+	if res.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want 202", res.Code)
+	}
+	if len(rec.events) != 0 {
+		t.Fatal("a stale comment dispatched")
+	}
+}
+
+func TestRepeatedDeliveryIsDispatchedOnce(t *testing.T) {
+	rec := &recorder{}
+	h := newTestHandler(t, rec)
+	body := []byte(openedIssue)
+	signature := sign(t, testSecret, body)
+	first := deliverAs(t, h, http.MethodPost, "issues", "same-id", body, signature)
+	second := deliverAs(t, h, http.MethodPost, "issues", "same-id", body, signature)
+	if first.Code != http.StatusAccepted || second.Code != http.StatusAccepted {
+		t.Fatalf("statuses = %d, %d, want 202, 202", first.Code, second.Code)
+	}
+	if len(rec.events) != 1 {
+		t.Fatalf("events = %d, want 1", len(rec.events))
+	}
+}
+
+func TestFailedDispatchReleasesTheDeliveryForRetry(t *testing.T) {
+	rec := &recorder{fail: errors.New("refused")}
+	h := newTestHandler(t, rec)
+	body := []byte(openedIssue)
+	signature := sign(t, testSecret, body)
+	if res := deliverAs(t, h, http.MethodPost, "issues", "retry-id", body, signature); res.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", res.Code)
+	}
+	rec.fail = nil
+	if res := deliverAs(t, h, http.MethodPost, "issues", "retry-id", body, signature); res.Code != http.StatusAccepted {
+		t.Fatalf("retry status = %d, want 202", res.Code)
+	}
+	if len(rec.events) != 2 {
+		t.Fatalf("events = %d, want the retry dispatched", len(rec.events))
+	}
+}
+
+func TestDeliveryLogForgetsEntriesPastTheirAgeAndRefusesWhenFull(t *testing.T) {
+	current := testNow
+	log := newDeliveryLog(func() time.Time { return current }, 2, time.Hour)
+	if err := log.reserve("a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.reserve("b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.reserve("c"); !errors.Is(err, errDeliveryLogFull) {
+		t.Fatalf("third reserve = %v, want the log full", err)
+	}
+	if err := log.reserve("a"); !errors.Is(err, errDuplicateDelivery) {
+		t.Fatalf("repeat reserve = %v, want a duplicate", err)
+	}
+	current = current.Add(time.Hour)
+	if err := log.reserve("c"); err != nil {
+		t.Fatalf("reserve after the ttl = %v, want room again", err)
+	}
+}
+
+func TestInFlightLimitAnswersServiceUnavailable(t *testing.T) {
+	dispatcher := &blockingDispatcher{entered: make(chan struct{}, maxInFlight), release: make(chan struct{})}
+	h := newTestHandler(t, dispatcher)
+	body := []byte(openedIssue)
+	signature := sign(t, testSecret, body)
+	var wg sync.WaitGroup
+	for index := range maxInFlight {
+		wg.Go(func() {
+			deliverAs(t, h, http.MethodPost, "issues", "busy-"+strconv.Itoa(index), body, signature)
+		})
+	}
+	for range maxInFlight {
+		<-dispatcher.entered
+	}
+	res := deliverAs(t, h, http.MethodPost, "issues", "overflow", body, signature)
+	close(dispatcher.release)
+	wg.Wait()
+	if res.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503 beyond %d requests in flight", res.Code, maxInFlight)
 	}
 }
 

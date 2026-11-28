@@ -60,10 +60,9 @@ const (
 
 // Parameter names of host key pinning and host load replies.
 const (
-	ParamFingerprint = "Fingerprint"
-	ParamPinned      = "Pinned"
-	ParamMax         = "Max"
-	ParamLoad        = "Load"
+	ParamPinned = "Pinned"
+	ParamMax    = "Max"
+	ParamLoad   = "Load"
 )
 
 func hostKeyKeys() map[Key][]string {

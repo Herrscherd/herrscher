@@ -22,6 +22,9 @@ var ErrNotOwned = errors.New("the lock file is not owned by this user")
 // ErrSymlink reports a lock path that is a symbolic link.
 var ErrSymlink = errors.New("the lock file is a symbolic link")
 
+// ErrUnsupportedPlatform reports that this platform has no file lock to take.
+var ErrUnsupportedPlatform = errors.New("this platform has no file lock")
+
 // Acquire waits until the exclusive lock of path is free and returns the
 // function that releases it. It stops with the error of ctx when ctx ends
 // first.

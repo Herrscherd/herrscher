@@ -7,11 +7,9 @@ import (
 )
 
 // RequiresHuman reports whether req is a Bash command that may administer herrscher's devices or roles, which only a
-// person may decide: no rule, no remembered answer and no mode lets it through. It is a coarse text barrier and it
-// over-blocks on purpose. It needs a person when the command, with every character but ASCII letters removed, holds
-// herr or scher together with device, role or xargs, or when it names herrscher through a glob that can expand to it.
-// It also needs a person when the command runs code from a pipe or inline into an interpreter and holds a decoder or
-// an encoding. It does not see a payload that spells none of these letters and passes through no decoder it knows.
+// person may decide. It is a coarse heuristic barrier, not a security boundary: an agent runs under the same user as
+// the daemon. It over-blocks on purpose: a command naming herrscher with a device, role or xargs word needs a person,
+// and so does a command holding a decoder together with a word that evaluates its input.
 func RequiresHuman(req Request) bool {
 	if CanonicalTool(req.Tool) != toolBash {
 		return false
@@ -50,172 +48,148 @@ func namesHerrscherByGlob(command string) bool {
 }
 
 func tokenize(command string) []string {
-	spaced := strings.NewReplacer("<<", " << ", "<(", " <( ", "||", " || ", "&&", " && ", "|&", " | ", "|", " | ", "&", " & ", ";", " ; ", "\n", " ; ", "(", " ( ", ")", " ) ", "`", " ` ", `"`, " ", "'", " ").Replace(command)
+	spaced := strings.NewReplacer(
+		"\n", " ; ",
+		"|", " | ", "&", " & ", ";", " ; ", "(", " ( ", ")", " ) ",
+		"{", " { ", "}", " } ", "<", " < ", ">", " > ", "`", " ` ",
+		`"`, "", "'", "", `\`, "",
+	).Replace(command)
 	return strings.Fields(spaced)
 }
 
 func runsDecodedCode(command string) bool {
 	tokens := tokenize(command)
-	return runsInterpreter(tokens) && hasDecoder(command, tokens)
+	return hasDecoder(command, tokens) && hasEvaluator(command, tokens)
 }
 
-func wrapperValueOptions(name string) ([]string, bool) {
-	switch name {
-	case "xargs":
-		return []string{"-d", "-E", "-I", "-L", "-n", "-P", "-s", "-a", "--delimiter", "--max-args", "--max-procs", "--max-lines", "--max-chars", "--arg-file"}, true
-	case "env":
-		return []string{"-u", "-C", "-S", "--unset", "--chdir", "--split-string"}, true
-	case "nice":
-		return []string{"-n", "--adjustment"}, true
-	case "timeout":
-		return []string{"-s", "-k", "--signal", "--kill-after"}, true
-	case "stdbuf":
-		return []string{"-i", "-o", "-e", "--input", "--output", "--error"}, true
-	case "exec":
-		return []string{"-a"}, true
-	case "sudo":
-		return []string{"-u", "-g", "-C", "-D", "-p", "-r", "-t", "-U", "-T"}, true
-	case "doas":
-		return []string{"-u", "-C"}, true
-	case "command", "nohup", "busybox":
-		return nil, true
-	}
-	return nil, false
-}
-
-func runsInterpreter(tokens []string) bool {
+func hasEvaluator(command string, tokens []string) bool {
 	for idx, token := range tokens {
-		if token == "|" && isInterpreter(tokenAt(tokens, pipedCommand(tokens, idx+1))) {
-			return true
+		if isOperator(token) {
+			continue
 		}
-		if isInterpreter(token) && takesInlineCode(tokens, idx) {
+		if isEvaluatorName(tokens, idx) || isAwkCallingSystem(command, commandName(token)) {
 			return true
 		}
 	}
 	return false
 }
 
-func pipedCommand(tokens []string, idx int) int {
-	for idx < len(tokens) {
-		token := tokens[idx]
-		if token == "(" || token == ")" || token == "`" || token == "$" || isAssignment(token) {
-			idx++
-			continue
-		}
-		name := commandName(token)
-		valueOptions, isWrapper := wrapperValueOptions(name)
-		if !isWrapper {
-			return idx
-		}
-		idx = skipWrapperArguments(tokens, idx+1, valueOptions, name == "timeout")
+func isEvaluatorName(tokens []string, idx int) bool {
+	name := commandName(tokens[idx])
+	if name == "." {
+		return idx == 0 || opensCommand(tokens[idx-1])
 	}
-	return idx
+	return isInterpreter(name)
 }
 
-func skipWrapperArguments(tokens []string, idx int, valueOptions []string, takesDuration bool) int {
-	for idx < len(tokens) && strings.HasPrefix(tokens[idx], "-") {
-		option := tokens[idx]
-		idx++
-		if slices.Contains(valueOptions, option) {
-			idx++
-		}
-	}
-	if takesDuration {
-		idx++
-	}
-	return idx
-}
-
-func isAssignment(token string) bool {
-	name, _, found := strings.Cut(token, "=")
-	if !found || name == "" {
-		return false
-	}
-	for idx, char := range name {
-		isLetter := char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char == '_'
-		isDigit := char >= '0' && char <= '9'
-		if !isLetter && (idx == 0 || !isDigit) {
-			return false
-		}
-	}
-	return true
-}
-
-func takesInlineCode(tokens []string, idx int) bool {
-	args := argumentsAfter(tokens, idx)
-	next := strings.ToLower(tokenAt(args, 0))
-	if commandName(tokens[idx]) == "php" && next == "-r" {
+func isOperator(token string) bool {
+	switch token {
+	case "|", "&", ";", "(", ")", "{", "}", "<", ">", "`":
 		return true
 	}
-	if isInlineCodeOption(next) {
-		return true
-	}
-	if next == "-" && strings.HasPrefix(tokenAt(args, 1), "<<") {
-		return true
-	}
-	return strings.HasPrefix(next, "<<") || strings.HasPrefix(next, "<(")
+	return false
 }
 
-func argumentsAfter(tokens []string, idx int) []string {
-	if idx+1 >= len(tokens) {
-		return nil
-	}
-	return tokens[idx+1:]
-}
-
-func tokenAt(tokens []string, idx int) string {
-	if idx >= len(tokens) {
-		return ""
-	}
-	return tokens[idx]
-}
-
-func isInlineCodeOption(token string) bool {
-	if token == "--eval" || strings.HasPrefix(token, "--eval=") {
+func opensCommand(token string) bool {
+	switch token {
+	case "then", "do", "else", "!":
 		return true
 	}
-	if !strings.HasPrefix(token, "-") || strings.HasPrefix(token, "--") {
-		return false
-	}
-	letters := token[1:]
-	return strings.Trim(letters, "abcdefghijklmnopqrstuvwxyz") == "" && strings.ContainsAny(letters, "ce")
+	return isOperator(token)
 }
 
 func commandName(token string) string {
 	return strings.ToLower(path.Base(token))
 }
 
-func isInterpreter(token string) bool {
-	name := commandName(token)
+func isInterpreter(name string) bool {
 	switch name {
-	case "sh", "bash", "zsh", "dash", "ksh", "fish", "eval", "source", "python", "python2", "python3",
-		"perl", "node", "deno", "bun", "ruby", "php", "lua", "tclsh":
+	case "sh", "bash", "dash", "zsh", "ksh", "mksh", "ash", "fish", "busybox", "eval", "source",
+		"perl", "ruby", "node", "nodejs", "deno", "bun", "php", "lua", "tclsh", "osascript", "pwsh", "powershell":
 		return true
 	}
 	version, isPython := strings.CutPrefix(name, "python")
 	return isPython && strings.Trim(version, "0123456789.") == ""
 }
 
-func isDecoder(name string) bool {
+func isAwkCallingSystem(command, name string) bool {
 	switch name {
-	case "base64", "base64_decode", "base32", "xxd", "od", "uudecode", "zcat", "gunzip", "openssl", "rev", "tr":
-		return true
+	case "awk", "gawk", "mawk", "nawk":
+		return strings.Contains(strings.Join(strings.Fields(command), ""), "system(")
 	}
 	return false
 }
 
 func hasDecoder(command string, tokens []string) bool {
-	for idx, token := range tokens {
-		name := commandName(token)
-		if isDecoder(name) {
-			return true
+	return strings.Contains(command, "$'") ||
+		hasDecodingWord(tokens) ||
+		hasEchoEscapes(tokens) ||
+		printfWithEscape(command, tokens)
+}
+
+func hasDecodingWord(tokens []string) bool {
+	for _, token := range tokens {
+		if isOperator(token) {
+			continue
 		}
-		if name == "printf" && strings.Contains(command, `\`) {
-			return true
-		}
-		if name == "echo" && idx+1 < len(tokens) && strings.EqualFold(tokens[idx+1], "-e") {
+		if slices.ContainsFunc(strings.Split(commandName(token), "."), isDecoderName) {
 			return true
 		}
 	}
-	return strings.Contains(command, "$'")
+	return false
+}
+
+func isDecoderName(name string) bool {
+	switch name {
+	case "base64", "base64_decode", "b64decode", "decode_base64", "base32", "xxd", "od", "uudecode", "zcat", "gunzip",
+		"openssl", "rev", "atob", "unhexlify", "fromhex":
+		return true
+	}
+	return false
+}
+
+func hasEchoEscapes(tokens []string) bool {
+	for idx, token := range tokens {
+		if commandName(token) == "echo" && optionsEnableEscapes(tokens[idx+1:]) {
+			return true
+		}
+	}
+	return false
+}
+
+func optionsEnableEscapes(args []string) bool {
+	for _, arg := range args {
+		if !isShortOptionGroup(arg) {
+			return false
+		}
+		if strings.Contains(arg, "e") {
+			return true
+		}
+	}
+	return false
+}
+
+func isShortOptionGroup(arg string) bool {
+	if !strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "--") || len(arg) < 2 {
+		return false
+	}
+	return strings.Trim(strings.ToLower(arg[1:]), "abcdefghijklmnopqrstuvwxyz") == ""
+}
+
+func printfWithEscape(command string, tokens []string) bool {
+	return slices.ContainsFunc(tokens, func(token string) bool { return commandName(token) == "printf" }) &&
+		hasEscapeSequence(command)
+}
+
+func hasEscapeSequence(command string) bool {
+	for idx := 0; idx+1 < len(command); idx++ {
+		if command[idx] == '\\' && isEscapeIntroducer(command[idx+1]) {
+			return true
+		}
+	}
+	return false
+}
+
+func isEscapeIntroducer(char byte) bool {
+	return char == 'x' || char >= '0' && char <= '7'
 }

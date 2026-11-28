@@ -274,13 +274,25 @@ func TestTheAttemptBudgetStopsTheLoopOnceAndSaysSo(t *testing.T) {
 }
 
 func TestPendingNoneOrUnknownChecksConsumeNoAttempt(t *testing.T) {
-	for _, checks := range []contracts.ChecksState{contracts.ChecksPending, contracts.ChecksNone, contracts.ChecksUnknown, contracts.ChecksPassed} {
-		h := newCIHarness(t)
-		h.failingWithJob()
-		h.observe(h.pull("1", checks))
-		if len(h.seeds.tasks) != 0 || h.nudge().Attempts != 0 {
-			t.Fatalf("checks %v: messages %d, attempts %d, want none", checks, len(h.seeds.tasks), h.nudge().Attempts)
-		}
+	cases := map[string]struct {
+		pages [][]contracts.Check
+		err   error
+	}{
+		"pending": {[][]contracts.Check{{pendingCheck("unit")}}, nil},
+		"none":    {nil, nil},
+		"unknown": {nil, errors.New("forge unreachable")},
+		"passed":  {[][]contracts.Check{{passingCheck("unit")}}, nil},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			h := newCIHarness(t)
+			h.forge.checkPages = tc.pages
+			h.forge.checksErr = tc.err
+			h.observe(h.pull("1", contracts.ChecksFailed))
+			if len(h.seeds.tasks) != 0 || h.nudge().Attempts != 0 {
+				t.Fatalf("messages %d, attempts %d, want none", len(h.seeds.tasks), h.nudge().Attempts)
+			}
+		})
 	}
 }
 
@@ -290,6 +302,7 @@ func TestDraftOrActionRequiredWaitForAPersonWithoutAMessage(t *testing.T) {
 	draft := h.pull("1", contracts.ChecksFailed)
 	draft.Draft = true
 	h.observe(draft)
+	h.forge.checkPages = [][]contracts.Check{{{Name: "deploy", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionActionRequired}}}
 	h.observe(h.pull("2", contracts.ChecksActionRequired))
 
 	if len(h.seeds.tasks) != 0 || h.nudge().Attempts != 0 {

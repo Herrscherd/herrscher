@@ -9,15 +9,19 @@ import (
 )
 
 func (c *ciLoop) prChecks(ctx context.Context, name string, forge contracts.Forge, pull contracts.PullRequest) contracts.ChecksState {
-	ctx, cancel := context.WithTimeout(ctx, c.forgeLimit)
-	defer cancel()
-	checks, complete, err := c.checks(ctx, forge, pull)
-	if err != nil || !complete {
-		slog.Warn("session pull request checks not summarized", "session", name, "complete", complete, "err", err)
+	if forge == nil {
+		slog.Warn("session pull request checks not read, no forge", "session", name)
 		return contracts.ChecksUnknown
 	}
+	ctx, cancel := context.WithTimeout(ctx, c.forgeLimit)
+	defer cancel()
 	source, ok := forge.(contracts.RequiredChecksSource)
 	if !ok {
+		checks, complete, err := c.checks(ctx, forge, pull)
+		if err != nil || !complete {
+			slog.Warn("session pull request checks not summarized", "session", name, "complete", complete, "err", err)
+			return contracts.ChecksUnknown
+		}
 		return contracts.SummarizeChecks(checks)
 	}
 	branch, err := contracts.ParseBranchName(pull.Base)
@@ -29,13 +33,18 @@ func (c *ciLoop) prChecks(ctx context.Context, name string, forge contracts.Forg
 	if requiredErr != nil {
 		slog.Warn("session pull request requirements not read", "session", name, "err", requiredErr)
 	}
+	if errors.Is(requiredErr, contracts.ErrRequiredChecksUnknown) {
+		return contracts.ChecksPending
+	}
+	checks, complete, err := c.checks(ctx, forge, pull)
+	if err != nil || !complete {
+		slog.Warn("session pull request checks not summarized", "session", name, "complete", complete, "err", err)
+		return contracts.ChecksUnknown
+	}
 	return requiredState(checks, required, requiredErr)
 }
 
 func requiredState(checks []contracts.Check, required []contracts.RequiredCheck, requiredErr error) contracts.ChecksState {
-	if errors.Is(requiredErr, contracts.ErrRequiredChecksUnknown) {
-		return contracts.ChecksPending
-	}
 	if requiredErr == nil && len(required) == 0 {
 		return contracts.SummarizeChecks(checks)
 	}

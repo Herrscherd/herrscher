@@ -3,7 +3,6 @@ package host
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -97,7 +96,7 @@ func TestTheAttemptIsRecordedBeforeTheMessageLeaves(t *testing.T) {
 	}
 }
 
-func TestAFailureBeyondTheCheckPagesIsAnnouncedOnceAndNotReread(t *testing.T) {
+func TestAFailureBeyondTheCheckPagesSendsNothing(t *testing.T) {
 	h := newCIHarness(t)
 	pages := make([][]contracts.Check, ciChecksPageLimit+1)
 	for i := range ciChecksPageLimit {
@@ -109,11 +108,11 @@ func TestAFailureBeyondTheCheckPagesIsAnnouncedOnceAndNotReread(t *testing.T) {
 	h.observe(pull)
 	h.observe(pull)
 
-	if len(h.seeds.tasks) != 1 || !strings.Contains(h.seeds.tasks[0], "cannot locate") {
-		t.Fatalf("messages = %q, want one unlocated notice", h.seeds.tasks)
+	if len(h.seeds.tasks) != 0 || h.nudge().Attempts != 0 {
+		t.Fatalf("messages %d, attempts %d, want none while the listing is incomplete", len(h.seeds.tasks), h.nudge().Attempts)
 	}
-	if h.forge.checkCalls != ciChecksPageLimit {
-		t.Fatalf("check pages read = %d, want %d", h.forge.checkCalls, ciChecksPageLimit)
+	if h.forge.checkCalls != 2*ciChecksPageLimit {
+		t.Fatalf("check pages read = %d, want %d", h.forge.checkCalls, 2*ciChecksPageLimit)
 	}
 }
 

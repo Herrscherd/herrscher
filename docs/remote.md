@@ -208,6 +208,13 @@ authenticate, and the signed certificate is not handed to anyone yet.
   && ./tool`), or an encoding and an evaluator that are not in these lists (for
   example `basenc` or `ocaml`). Those stay under the other rules and the user's
   own judgement.
+  Not covered, named here so that nobody reads the list as complete. Editors and
+  pagers that escape to a shell are not evaluators (`vim -c '!sh'`, or `less`
+  followed by `!sh`), and neither is `sed` with the `e` flag (`sed '1e id'`).
+  Ruby's base64 through `pack("m")` and `unpack("m")` is not in the decoder list,
+  so a command that only does that in Ruby does not trigger the rule. The whole list is a heuristic for defence
+  in depth, not a security boundary: it catches only the spellings it names, and
+  a process of the same user can always do what the daemon can.
 - **Certificates.** A client certificate is valid for thirty days and states that
   it is not a CA. It is not renewed yet. The approval signs it, but nothing keeps
   or delivers it: the network listener of a later pull request will hand it to the

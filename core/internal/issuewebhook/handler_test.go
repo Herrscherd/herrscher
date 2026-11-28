@@ -50,7 +50,7 @@ func (b *blockingDispatcher) Dispatch(Event) error {
 
 func newTestHandler(t *testing.T, dispatcher Dispatcher) http.Handler {
 	t.Helper()
-	return newTestHandlerAt(t, dispatcher, func() time.Time { return testNow() })
+	return newTestHandlerAt(t, dispatcher, testNow)
 }
 
 func newTestHandlerAt(t *testing.T, dispatcher Dispatcher, now func() time.Time) http.Handler {

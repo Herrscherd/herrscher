@@ -201,8 +201,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	if err = intake.start(ctx, stopHub, webhook, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); err != nil {
-		return err
+	if startErr := intake.start(ctx, stopHub, webhook, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); startErr != nil {
+		return startErr
 	}
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {

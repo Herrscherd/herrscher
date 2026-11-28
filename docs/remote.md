@@ -185,13 +185,15 @@ authenticate, and the signed certificate is not handed to anyone yet.
      `role` or `xargs`. A shell glob that expands to `herrscher` (`/bin/herr*`,
      `/bin/herr[s]cher`) counts as the name too, and so does a path that holds
      both `proc` and `exe`, such as `/proc/self/exe` or `/proc/4242/exe`, the
-     running binary of a process. A word named `herrscher` and a word holding `$`
-     or a backtick in the same simple command count as well, since the expansion
-     may spell the verb (`V=dev; W=ice; herrscher $V$W list`). This also catches
-     a command that only reads, such as `grep "herrscher role" docs/remote.md`,
-     and a word such as `herring` next to `role`. Known false positives: `cherry` contains `herr`, and
-     a proper name such as `Fischer` contains `scher`, so either one next to
-     `device`, `role` or `xargs` also asks a person.
+     running binary of a process. A word named `herrscher` and a word holding `$`,
+     a backtick or a glob character (`*`, `?`, `[`) in the same simple command
+     count as well, since the expansion may spell the verb (`V=dev; W=ice;
+     herrscher $V$W list`, or `herrscher r* grant` next to a file named `role`).
+     This also catches a command that only reads, such as `grep "herrscher role"
+     docs/remote.md`, and a word such as `herring` next to `role`. Known false
+     positives: `cherry` contains `herr`, and a proper name such as `Fischer`
+     contains `scher`, so either one next to `device`, `role` or `xargs` also asks
+     a person.
   2. **Decoder.** The command holds a decoder anywhere, whatever runs its output:
      after a `|`, after options, inside `$( )`, after `< <(`, behind a wrapper,
      inside `{ sh; }`, or after a line break. The decoders are `base64` (with `-d`

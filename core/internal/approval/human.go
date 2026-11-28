@@ -44,7 +44,7 @@ func passesAnExpansionToHerrscher(tokens []string) bool {
 			continue
 		}
 		namesHerrscher = namesHerrscher || commandName(token) == "herrscher"
-		expands = expands || containsExpansion(token)
+		expands = expands || containsExpansion(token) || strings.ContainsAny(token, "*?[")
 		if namesHerrscher && expands {
 			return true
 		}

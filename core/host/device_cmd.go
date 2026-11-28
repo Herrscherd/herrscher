@@ -265,10 +265,10 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 			clitext.ParamStatus: text.Text(statusKey(device.lifecycle), nil),
 			clitext.ParamWhen:   device.LastSeen.Format(time.RFC3339),
 		})
-		_, _ = body.WriteString("- " + row + "\n")
+		body.WriteString("- " + row + "\n")
 	}
 	if listing.Pending != nil {
-		_, _ = body.WriteString(text.Text(clitext.HostDevicePending, clitext.Params{
+		body.WriteString(text.Text(clitext.HostDevicePending, clitext.Params{
 			clitext.ParamName:        listing.Pending.Name,
 			clitext.ParamRole:        listing.Pending.Role,
 			clitext.ParamFingerprint: listing.Pending.Fingerprint,

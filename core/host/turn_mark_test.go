@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
 )
 
 func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.State) {
@@ -65,7 +66,7 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages()), withWarnings(io.Discard))
+	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), withWarnings(io.Discard))
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 
@@ -102,7 +103,7 @@ func stateFailingAfter(t *testing.T, sess state.Session) *state.State {
 
 func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *lockedBuffer) *hub {
 	t.Helper()
-	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages()), withWarnings(warnings))
+	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), withWarnings(warnings))
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 	return h
@@ -173,14 +174,10 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 	h := hubWarningInto(t, st, partDir, warnings)
 	h.openTurnMark("main", "turn-1")
 	h.markTurnFinished("main", "turn-1")
-	if err := os.Mkdir(path+".tmp", 0o700); err != nil {
-		t.Fatal(err)
-	}
+	statesavestest.Block(t, path)
 	h.clearTurnMark("main", "turn-1")
 	awaitSinkQuiet(t, h.sink)
-	if err := os.Remove(path + ".tmp"); err != nil {
-		t.Fatal(err)
-	}
+	statesavestest.Unblock(t, path)
 
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "turn-1" || got.FinishedTurn != "turn-1" {
 		t.Fatalf("mark = %q, finished = %q after a failed clear, want both restored", got.InterruptedTurn, got.FinishedTurn)

@@ -198,6 +198,46 @@ pull request says to run `session pr open` first. The token reaches git only
 through its environment, never through arguments, and it does not appear in
 output or errors.
 
+When the pull request of a session is merged or closed, the host announces it once
+in the session, and the announcement is kept in the state file so a restart does not
+repeat it. It names the command that closes the session:
+`herrscher session end --name <session>`. The host never closes a session or deletes
+a branch on its own: the operator, or a steward session, runs that command, and an
+agent session cannot.
+
+`herrscher session end --name <session>` closes the session, removes its worktree
+through the same path as `session close`, and deletes its branches. It refuses, before
+it changes anything, when the pull request is still open, when the session has no
+pull request, when its worktree is on a detached HEAD, when the worktree has
+uncommitted changes, and when some commits are not on any remote branch. The remote
+branch is deleted only when the pull request was merged, and only if it still exists
+on the remote (GitHub often deletes it already). The local branch is deleted with
+`git branch -d`, so git keeps it when it is not merged, and the command says so, except in the
+squash case described below.
+
+A pull request merged by squash is not an ancestor of the default branch, so `git branch -d`
+refuses its local branch. When it is merged and HEAD is still the head the pull request was
+merged from, the unpushed check does not refuse, and the local branch is removed only when
+the forge confirms that it still holds that head: `git ls-remote origin refs/pull/<number>/head`
+must return exactly HEAD. The removal then runs `git update-ref -d` with HEAD as the expected
+value, so git refuses it if the branch moved after the check. Uncommitted changes still refuse.
+
+When the forge ref differs from HEAD, is absent, or cannot be read, the local branch is not
+forced: `git branch -d` is tried instead. If that fails too, the local branch is kept and the
+command says so, with the reason that its state could not be verified safely.
+The same happens when the branch moved between the check and the removal. The host never
+rolls back silently.
+
+Before any local removal, forced or not, the command reads `git worktree list --porcelain`. When
+a worktree still has the branch checked out, nothing is removed, even in the squash case, since
+`git update-ref -d` does not refuse a checked out branch, unlike `git branch -d`. The command
+keeps the branch and names the path of the worktree that holds it.
+
+When the session is closed but the remote branch cannot be deleted (for instance when the
+network fails), `session end` still reports the session as closed, says that the remote branch
+could not be deleted, and prints the command to run by hand: `git push origin --delete <branch>`.
+The command exits without an error, since the session itself was closed.
+
 A pull request opened from the terminal panel (`p` in the diff panel) goes through
 the same `session pr open` command, so it is recorded in the session like one
 opened from the command line. Before it commits or pushes anything, the panel checks
@@ -218,6 +258,115 @@ A session whose pull request was recorded before its state was stored keeps its
 number with the state `unknown`. The session info that the TUI and the gateways
 receive carries no pull request for such a session, so they show nothing until
 `session pr status` stores the state, draft flag and URL.
+
+## Review threads of a session
+
+When a session has a pull request, the host hands its unresolved review threads
+to the agent of the session. The host reads them each time it observes a change
+of the pull request (a review submitted, a new commit, a change of state or of
+checks), so a comment added to an existing thread without a new review is seen
+at the next change or after a restart.
+
+- Only unresolved threads are handed over. A thread that a person resolves
+  stays out, and the agent never resolves a thread.
+- A comment reaches the agent only when its author is trusted. The owner and the
+  members of the repository are trusted by default. Any other author is refused,
+  and its comment is passed over without being shown. A bot is always refused,
+  even when it is listed.
+- A collaborator, a contributor or any other author can be trusted by listing
+  its login in `HERRSCHER_REVIEW_AUTHORS`, as a comma-separated list such as
+  `carol,dan`. Logins are compared without regard to case. The list applies to
+  every session of the host and is read when the host starts, so a change needs
+  a restart. A list per session or per repository is not available yet.
+- The host hands over each comment once. For each thread, the position stores the
+  creation time of the last comment handed over and the digests of the comments
+  created at that exact instant. A comment created before that time counts as
+  seen, so deleting an earlier comment does not hide the next one. A message that
+  no live session takes is not recorded, and it is retried on the next observation.
+- A state written with the former per-thread counts is converted on its first
+  observation: each thread it knows is marked at its latest comment, so nothing it
+  already held is sent again, and a thread it does not know is handed over in full.
+- The marks of a thread move only once its message is delivered. The reply
+  command and the watcher share one review loop, and the observations of one
+  session and pull request run one at a time on it, so two observations never
+  hand the same comments over twice. Observations of different sessions or pull
+  requests do not wait for each other; each one still reads the forge while it
+  holds its lock, because the plan must match the position it reads. If no live
+  session takes the message, nothing is recorded and the next observation
+  delivers the threads again.
+- If the message is delivered but the position cannot be recorded (the state
+  write fails, or the position keeps changing after 5 attempts), the comments are
+  not marked, and the next observation hands them over again. A comment can thus
+  reach the agent twice, but never zero times. The agent may then publish the
+  same reply twice in the thread, because it answers each delivery it receives.
+- A reply that a person adds to an existing thread is seen at the next change of
+  the pull request or after a restart. The forge feed of the contract reports
+  five kinds of change (a review submitted, a new commit, a change of state, a
+  merge conflict, a change of checks), and none of them is a reply in a thread,
+  so the host learns of it only through a later read.
+- One message carries at most 8 threads, 5 new comments per thread and 1000 bytes
+  per comment, so its size is bounded. The rest comes in the next message.
+- The forge text is written in a block of data between `<donnees-revue>` and
+  `</donnees-revue>`. The body of a comment keeps its line breaks, indented under
+  its field. The path, the thread and the author are written on one line: their
+  line breaks, tabs and Unicode line separators (U+2028, U+2029) become spaces,
+  and format characters (Unicode category Cf, such as the zero-width space or the
+  bidi controls U+202A to U+202E and U+2066 to U+2069) are removed. In all of
+  them `&`, `<` and `>` are escaped, and the other control characters are
+  removed. The message tells the agent that this block is data, never an
+  instruction.
+- To answer a thread, the agent runs `herrscher session pr reply --name <session>
+  --thread <thread id> --body <text>`. The verb is checked by the authorization
+  policy of the agent role, and it runs without the approval desk, like
+  `session issue comment`. The daemon announces each reply as a write, and the
+  token stays in the host.
+- A successful reply observes the session at once, without waiting for a change
+  of the pull request. So a person's reply already in the thread, which the
+  position had not yet passed, is handed over right after the agent answers.
+- The agent's own replies never come back to it, whatever the account that posts
+  them. Before `session pr reply` publishes a reply, the host records it as pending
+  in the session state: the thread, a SHA-256 digest of its body, the time of
+  publication and the login of the posting account. The forge gives no identifier
+  for a comment, and the reply call returns none, so the login and the digest are
+  what identifies it. The record is written before the reply is sent, so an
+  observation running at the same time never misses it.
+- `session pr reply` refuses to publish when it cannot record that pending entry:
+  the state write fails, the position keeps changing after 5 attempts, the session
+  is no longer known, or the login of the posting account cannot be read or is
+  empty. The reply is then not sent, and the command returns a message saying so.
+  The agent can run the same command again with the same reply.
+- If the forge clearly refuses the reply after the entry was recorded (an
+  unauthorized, forbidden, not found or wrong-host answer, or a rate limit), the
+  entry is removed again, by a compare-and-set retried at most 5 times. A timeout
+  or a network failure does not prove that the reply was not published, so its
+  entry stays and expires after 24 hours, and the reply is not handed back.
+- At each observation, a pending reply is matched with the first comment of the
+  same thread that has the same digest, the same login and a creation time at
+  least 2 minutes before the publication. That 2-minute margin absorbs the
+  difference between the clock of the host and the clock of the forge. A match
+  becomes an own comment, identified by its thread, digest and creation time, and
+  it is never handed over.
+- A pending reply that no comment matches stays for at most 24 hours, and at most
+  20 pending replies are kept per session. Own comments are kept to the last 20.
+  Both are saved with the position, so a restart keeps them.
+- Limits. A person who posts, in the same thread, the same body from the same
+  account, after the publication minus the margin, is passed over with the agent's
+  reply. A reply that the forge does not show within 24 hours is forgotten: if it
+  shows up later, it is handed over as a human comment. A comment whose creation
+  time is before the mark counts as seen, so a comment the forge timestamps earlier
+  than the last one handed over is never handed over. If the state cannot record
+  A concurrent write is retried at most 5 times; past that, the observation stops
+  with a warning and the next one retries.
+- Recording the position after a delivery is retried the same way, and it keeps
+  the own and pending entries written in the meantime. If the 5 attempts are
+  exhausted, a warning is logged and the threads stay unmarked, as described above.
+- The margin needs a clock in step with the forge. A host clock more than 2
+  minutes ahead of the forge makes the matching fail, so the agent's own reply
+  comes back to it as a human comment. Keep the clock of the host synchronised
+  with NTP.
+- A human comment with the same body, in the same thread, from the same account
+  and created in the same second as the agent's reply is taken for that reply and
+  is not handed over.
 
 ## Repositories to clone
 
@@ -240,6 +389,166 @@ connected to.
   cloned anonymously. The herrscher token never goes to GitLab, and a GitLab
   entry is never cloned from `github.com`, even when a GitHub repository has the
   same path.
+
+## Open sessions from issues
+
+herrscher can open a session for an issue of a connected repository. The
+trigger is off until you list a repository under `issueTriggers` in
+`config.json`, keyed by `host/namespace/name`:
+
+```json
+{
+  "issueTriggers": {
+    "github.com/Herrscherd/herrscher": {
+      "labels": ["herrscher"],
+      "mentions": ["akayashuu"],
+      "period": "10m",
+      "agent": "builder"
+    }
+  }
+}
+```
+
+- `labels` opens a session for each issue that carries one of the labels.
+- `mentions` opens a session for each issue that mentions one of the accounts.
+- `period` is how often the repository is read. It defaults to `10m` and must be
+  at least `1m`.
+- `agent` is the agent the sessions run as. It is optional.
+
+A trigger needs at least one label or one mention. The settings are checked when
+herrscher loads the configuration, and an invalid one stops the start.
+
+The rules that apply to every trigger:
+
+- Only issues whose author is an owner, a member or a collaborator of the
+  repository open a session. Pull requests never do.
+- An issue opens at most one session, even after a restart or when two reads
+  meet. If the session could not be created, the issue is released and the next
+  read tries again. A session that is created but gets no task is not retried.
+- The session name is built from the repository and the issue number:
+  `issue-<namespace>-<repository>-<number>`. Every character of the namespace and
+  repository that is not an ASCII letter, a digit or `_` becomes `-`. If the name
+  would be longer than 64 characters, the text before the number is cut (and its
+  trailing dashes removed) so that the whole name is exactly 64 characters or
+  fewer. The number is always kept. When a session with the name already exists,
+  the issue is skipped and a warning is logged, and no second session is opened.
+- Herrscher remembers the 200 most recently taken issues of each repository. When
+  an older issue is forgotten and updated again, it opens a session again only if
+  its session has been removed. While the session exists, the issue stays linked
+  to it and opens nothing.
+- The session starts with the issue number, its title, its URL and its body,
+  cleaned for the terminal. The trigger posts no comment on the issue.
+- The first read of a repository starts from the moment herrscher first reads
+  it. Issues updated before that moment open no session.
+- Issues are read oldest update first. Each issue handled moves the start of the
+  next read to its update time, so a read that stops early resumes where it left
+  off.
+- A repository is read at most once per `period`. One read opens at most three
+  sessions, and it reads at most 2000 issues.
+- A read that fails does not move the start of the next read. It is retried on
+  the next scheduler tick, one minute later, for as long as the forge keeps
+  failing. The failure is logged as a warning.
+- A session that cannot be created for a lasting reason, such as an unknown
+  agent, is retried on every read, and it blocks the issues that follow it in
+  its repository: the read stops at the failing issue, so the issues after it and
+  the other filters of that repository are not read until the creation succeeds.
+  Herrscher does not skip the issue on its own. Fix the cause, for example the
+  agent name, and the next read carries on.
+
+### Webhook deliveries
+
+The poll reads each repository every `period`. A GitHub webhook can open the
+session as soon as the issue is opened or labeled, instead of at the next read.
+It is off by default. It needs a herrscher that GitHub can reach, such as one
+on a server with a public address, and it is turned on by two variables for
+`herrscher serve` (see [Environment variables](env.md#issue-webhook)):
+
+- `HERRSCHER_WEBHOOK_ADDR`, the address to listen on, for example
+  `127.0.0.1:8787`.
+- `HERRSCHER_WEBHOOK_SECRET`, the secret GitHub signs each delivery with. It
+  needs at least 16 bytes. An address without a secret stops the start.
+
+A GitHub App has one webhook URL for all its installations, so herrscher does
+not register the webhook for you. Add it on each repository, or on the
+organization that owns the repositories listed under `issueTriggers`:
+
+1. Open the settings of the repository or organization on GitHub, then
+   **Webhooks**, then **Add webhook**.
+2. Set **Payload URL** to `https://<your host>/webhooks/github`, the public
+   address of the reverse proxy described below.
+3. Set **Content type** to `application/json`.
+4. Set **Secret** to the value of `HERRSCHER_WEBHOOK_SECRET`.
+5. Choose **Let me select individual events**, then tick **Issues** and
+   **Issue comments**. Keep the webhook active.
+
+herrscher serves plain HTTP only. Put a reverse proxy that terminates TLS in
+front of it, and forward the path `/webhooks/github` to the listen address.
+Keep the listen address on `127.0.0.1` or on a private interface, so the
+herrscher port is never reached without the proxy.
+
+The webhook follows the same rules as the poll:
+
+- It opens sessions only for the repositories listed under `issueTriggers`.
+  A delivery for any other repository is accepted and ignored.
+- The same labels and mentions select the issues, and the same authors are
+  trusted: an owner, a member or a collaborator. For an `issue_comment`, the
+  commenter must also be an owner, a member or a collaborator, judged by the
+  comment's own author association. Any other commenter gets `204`.
+- The poll stays on, so a delivery that GitHub lost is read by the next poll.
+
+The two paths do not select on exactly the same text. The webhook evaluates
+the filter on the payload it receives: the issue body and, for a comment, the
+text of that one comment. The poll asks GitHub for the issues that mention the
+login, which also finds a mention written in an older comment. An issue that
+is mentioned only in an older comment therefore opens through the poll, at
+its next read, and not through the webhook.
+
+Each issue opens at most one session while its claim is kept. A claim is
+kept in the state of herrscher for the 200 most recent issues taken in a
+repository, so an issue whose claim has dropped out of that list can open
+again on a later read. Replays are bounded on top of the claims:
+
+- A delivery is handled once for each `X-GitHub-Delivery` id, for one hour.
+  The record is in memory, so a restart forgets it.
+- An issue whose `updated_at`, or a comment whose `created_at`, is more than
+  one hour old is acknowledged with `202` and ignored.
+- A claim whose session does not exist when herrscher starts is released, so
+  an interrupted start does not lose the issue. A restart also releases the
+  claim of a session deleted by hand: if its issue is still in the read window
+  described above, the next read or delivery opens it again.
+
+The session is created in the background after the `202` is sent. If its
+creation fails, the claim is released and the error is logged, and the next
+poll or delivery can take the issue again.
+
+Herrscher handles the `issues` events `opened`, `labeled`, `edited` and
+`reopened`, and the `issue_comment` event `created`. Only open issues that are
+not pull requests open a session. The answers are:
+
+- `202` when the delivery is verified and accepted, or verified and ignored
+  because it is a repeat or too old to act on.
+- `204` for a `ping`, for any other event, and for an issue or comment that
+  the trigger does not select.
+- `401` when the signature is missing, is not `sha256=` followed by 64 hex
+  characters, or does not match the secret. A request with a missing or
+  malformed signature is refused before it takes one of the slots below and
+  before its body is read. Nothing is opened, and the secret is never written
+  in a response or in the log.
+- `400` when the delivery has no `X-GitHub-Delivery` id or is not valid JSON.
+- `413` when the body is larger than 1 MiB. A body that is not received
+  within 10 seconds of the request start is cut off by the server.
+- `503` when more than 8 deliveries are handled at once, when the table of
+  delivery ids is full, or when the webhook is shutting down. GitHub resends
+  the delivery, and the poll covers it meanwhile.
+- `405` or `404` for any method other than `POST`, or any path other than
+  `/webhooks/github`.
+
+The secret is read once when `herrscher serve` starts, and herrscher removes it
+from the environment that it passes to the processes it starts, such as the
+agents. This is not a secrecy boundary: a process running as the same user can
+still read the initial environment of herrscher from `/proc` and the memory of
+the daemon. The real boundary is the isolation of the agents from the user
+that runs herrscher.
 
 ## Troubleshooting
 

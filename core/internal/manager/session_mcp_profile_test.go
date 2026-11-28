@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const sessionProfileMCP = `{"mcpServers": {"alpha": {"command": "alpha-bin"}, "beta": {"command": "beta-bin"}}}`
@@ -19,6 +20,12 @@ const sessionProfileMCP = `{"mcpServers": {"alpha": {"command": "alpha-bin"}, "b
 func profiledSessionHandler(t *testing.T, profiles string) (*Handler, *fakeWT) {
 	t.Helper()
 	h, _, _, wt, _, _ := newTestHandler(t, "")
+	h.agents = profiledStore(t, profiles)
+	return h, wt
+}
+
+func profiledStore(t *testing.T, profiles string) *agent.Store {
+	t.Helper()
 	store := agent.NewStore(t.TempDir())
 	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", MCP: "unused"})
 	if err != nil {
@@ -32,8 +39,26 @@ func profiledSessionHandler(t *testing.T, profiles string) (*Handler, *fakeWT) {
 			t.Fatal(err)
 		}
 	}
-	h.agents = store
-	return h, wt
+	return store
+}
+
+func TestSessionCreateWorkerBannerNamesTheProfile(t *testing.T) {
+	h, d, _, wt, _, st := newTestHandler(t, "category")
+	wt.path = t.TempDir()
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+	h.agents = profiledStore(t, `{"worker": ["alpha"]}`)
+	st.Sessions = []state.Session{{Name: "lead-session"}}
+	if _, err := h.sessionCreateRun(t.Context(), args("name", "child", "parent", "lead-session", "agent", "roblox")); err != nil {
+		t.Fatalf("create failed: %v", err)
+	}
+	if len(d.sent) != 1 {
+		t.Fatalf("expected exactly one banner, got %d", len(d.sent))
+	}
+	if want := "Profile of role worker: loaded alpha, left out beta."; !strings.Contains(d.sent[0].content, want) {
+		t.Fatalf("banner misses %q:\n%s", want, d.sent[0].content)
+	}
 }
 
 func provisionChild(t *testing.T, h *Handler, wt *fakeWT, parent string) (string, agent.MCPSelection, error) {

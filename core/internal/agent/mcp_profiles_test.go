@@ -356,3 +356,42 @@ func readFileOrEmpty(t *testing.T, path string) string {
 	}
 	return string(raw)
 }
+
+func TestMaterializeDroppedServerWithoutCommandDoesNotBlockWorker(t *testing.T) {
+	a := profiledAgent(t, `{"worker": ["alpha"]}`)
+	writeAgentFile(t, a, "mcp.json", `{"mcpServers": {"alpha": {"command": "alpha-bin"}, "broken": {"type": "stdio"}}}`)
+	a.Role = RoleWorker
+	wt := t.TempDir()
+	if err := a.Materialize(t.Context(), wt); err != nil {
+		t.Fatalf("a dropped server without command must not block a worker: %v", err)
+	}
+	mcp, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := serverNames(t, mcp); !slices.Equal(got, []string{"alpha"}) {
+		t.Fatalf(".mcp.json holds %v, want alpha only", got)
+	}
+}
+
+func TestMaterializeKeepsTopLevelKeysAndUnescapedTextInMCPJSON(t *testing.T) {
+	a := profiledAgent(t, `{"worker": ["alpha"]}`)
+	writeAgentFile(t, a, "mcp.json", `{"$schema": "https://example.test/mcp.json", "note": "a<b & c>d", "mcpServers": {"alpha": {"command": "alpha-bin", "args": ["x<y&z"]}, "gamma": {"command": "gamma-bin"}}}`)
+	a.Role = RoleWorker
+	wt := t.TempDir()
+	if err := a.Materialize(t.Context(), wt); err != nil {
+		t.Fatal(err)
+	}
+	mcp, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"$schema": "https://example.test/mcp.json"`, `"note": "a<b & c>d"`, `"x<y&z"`} {
+		if !strings.Contains(string(mcp), want) {
+			t.Fatalf(".mcp.json lost %s:\n%s", want, mcp)
+		}
+	}
+	if strings.Contains(string(mcp), "gamma") {
+		t.Fatalf("dropped server written to .mcp.json:\n%s", mcp)
+	}
+}

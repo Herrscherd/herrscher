@@ -58,6 +58,8 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		`echo "herrscher device list" | sh`,
 		"timeout 5 herrscher device list",
 		"{her,}rscher device list",
+		"/proc/4242/exe device approve ABCDE-FGHJK",
+		"/proc/self/exe role grant dev1 owner",
 		"herr{,}scher device list",
 		"x=scher; herr$x device list",
 		`herr$x"scher" device list`,
@@ -159,6 +161,11 @@ func TestRequiresHumanLeavesOrdinaryCommandsToTheRules(t *testing.T) {
 		"cd \"$DIR\" && go test ./...",
 		"echo a | sort | head -n 1 && source ./env.sh",
 		"sh ./run.sh $ARG",
+		"go test ./core/internal/approval/ -run 'TestRequiresHuman$'",
+		"go test -run '^TestX$' -race ./...",
+		"git grep -e 'foo$'",
+		`rg 'a$|b$' core`,
+		`echo "costs 5$"`,
 	} {
 		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q must stay under the rules", subject)
@@ -219,6 +226,9 @@ func TestRequiresHumanSeesThroughBracesGlobsAndCommandRunners(t *testing.T) {
 		"find . -ok $X ;",
 		"find . -okdir $X ;",
 		"find . -exec sh -c $X {} +",
+		"bash -c '$'X",
+		`bash -c "$"X`,
+		"echo $'\\x68' | sh",
 	} {
 		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q must need a person", subject)

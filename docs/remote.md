@@ -77,7 +77,6 @@ No token reaches a bridge on a remote machine: `remoteEnvBlock` does not carry
 `HERRSCHER_SESSION_TOKEN`, so the bridge's local hook has no credential to present.
 Its approvals go through the asker that the turn attaches (`core/bridge/approval.go`).
 
-
 ## Plugins on another machine
 
 A plugin category can run in a plugin-host on another machine. Name the category
@@ -96,7 +95,6 @@ settings guard it:
   `HERRSCHER_TLS_KEY`). With mTLS configured, the host dials any address an
   authenticated announcement advertises. Without it, the host dials loopback
   addresses only, so plaintext traffic never leaves the machine.
-
 
 ## Trust model of devices
 
@@ -148,20 +146,21 @@ authenticate, and the signed certificate is not handed to anyone yet.
   as the device record, so a device is never registered without its role. If the
   save fails, the daemon's memory goes back to what was saved. `device deny <code>`
   closes the window without granting anything.
-- **Authority.** The authority is an ECDSA P-256 key, created at the first approval attempt that
-  carries a fingerprint, before any signature. P-256 rather than Ed25519 because the Secure Enclave and the
-  platform keystores of phones sign with P-256 keys, and the Go TLS stack accepts
-  P-256 for client certificates. Its files live in a `devices` subdirectory of the
-  state directory, created with mode 0700. Creating the authority takes an
-  exclusive lock file, `devices/authority.lock`, so a one-off command run while
-  the daemon is up cannot write a key and a certificate that do not match. The state
-  directory's own mode is left as it is. Each key file has mode 0600 and is written
-  through a fresh exclusive temporary file, then renamed, and the directory is
-  synced. The key is written before the certificate. A partial pair is rebuilt
-  when no device has been enrolled under it. Once devices are paired, a partial or
-  absent authority is refused with a message and nothing is rebuilt, since
-  replacing it would unpair the devices already signed. The server certificate
-  signed by the authority is not a CA, and clients will pin it later.
+- **Authority.** The authority is an ECDSA P-256 key, created at the first
+  approval attempt that carries a fingerprint, before any signature. P-256 rather
+  than Ed25519 because the Secure Enclave and the platform keystores of phones
+  sign with P-256 keys, and the Go TLS stack accepts P-256 for client
+  certificates. Its files live in a `devices` subdirectory of the state directory,
+  created with mode 0700. Creating the authority takes an exclusive lock file,
+  `devices/authority.lock`, so a one-off command run while the daemon is up cannot
+  write a key and a certificate that do not match. The state directory's own mode
+  is left as it is. Each key file has mode 0600 and is written through a fresh
+  exclusive temporary file, then renamed, and the directory is synced. The key is
+  written before the certificate. A partial pair is rebuilt when no device has
+  been enrolled under it. Once devices are paired, a partial or absent authority
+  is refused with a message and nothing is rebuilt, since replacing it would
+  unpair the devices already signed. The server certificate signed by the
+  authority is not a CA, and clients will pin it later.
 - **Keys are not exposed by the commands, and that is all.** No command prints a
   key, and no log line carries one. This holds against the commands, not against
   a process of the same user: such a process can read the authority's key file,
@@ -170,16 +169,22 @@ authenticate, and the signed certificate is not handed to anyone yet.
   herrscher's devices or roles, or that may run code it builds at run time,
   needs a person's decision. This is a heuristic defence in depth, not a security
   boundary: the agent runs under the same user as the daemon, so a process of that
-  user can do what the daemon can. Four rules decide it. Each over-blocks on
+  user can do what the daemon can. Five rules decide it. Each over-blocks on
   purpose, and a match only asks a person, it is not evidence of an attack.
   Words split on spaces, tabs, line breaks, the shell operators (`|`, `&`, `;`,
   `(`, `)`, `{`, `}`, `<`, `>`, backticks), `$(`, and quotes are ignored by rules
-  2 to 4. A word counts by its base name, so `/bin/sh` counts as `sh`.
+  2 to 5. A word counts by its base name, so `/bin/sh` counts as `sh`. A `$` that
+  cannot start an expansion, because it ends the command or is followed by a
+  character other than a letter, a digit, `_`, `{`, `(` or a special parameter,
+  is a literal and is dropped before rules 2 to 5, so `go test -run 'TestX$'` and
+  `grep -e 'foo$'` are not caught. Outside quotes, `$'` and `$"` stay.
   1. **Administration.** The command, with every ASCII character that is not a
      letter removed (backslashes, quotes, `$`, braces, digits, punctuation and
      line breaks included), contains `herr` or `scher` together with `device`,
      `role` or `xargs`. A shell glob that expands to `herrscher` (`/bin/herr*`,
-     `/bin/herr[s]cher`) counts as the name too. This also catches a command that
+     `/bin/herr[s]cher`) counts as the name too, and so does a path that holds
+     both `proc` and `exe`, such as `/proc/self/exe` or `/proc/4242/exe`, the
+     running binary of a process. This also catches a command that
      only reads, such as `grep "herrscher role" docs/remote.md`, and a word such as
      `herring` next to `role`. Known false positives: `cherry` contains `herr`, and
      a proper name such as `Fischer` contains `scher`, so either one next to
@@ -201,12 +206,13 @@ authenticate, and the signed certificate is not handed to anyone yet.
      after `|`, `;`, `&`, `&&`, `||`, `(`, `{`, a backtick or `$(`, after the
      keywords `then`, `do`, `else`, `elif`, `if`, `while`, `until`, `exec`,
      `coproc` and `!`, or after assignments (`X=1 $X`). So `$X list`, `"$X"`,
-     `/usr/bin/base[6]4` and `{base64,-d}` are caught, and `ls $HOME` is not. The wrappers are `env`, `nohup`, `sudo`, `doas`, `exec`,
-     `time`, `xargs`, `nice`, `ionice`, `setsid`, `flock`, `timeout`, `stdbuf`,
+     `/usr/bin/base[6]4` and `{base64,-d}` are caught, and `ls $HOME` is not.
+     The wrappers are `env`, `nohup`, `sudo`, `doas`, `exec`, `time`, `xargs`,
+     `nice`, `ionice`, `setsid`, `flock`, `timeout`, `stdbuf`,
      `command`, `builtin`, `watch`, `chroot`, `strace`, `ltrace`, `unbuffer`,
      `runuser`, `su`, `parallel`, `taskset`, `chrt`, `nsenter`, `unshare`,
-     `firejail`, `systemd-run` and `script`. When a wrapper starts a command, any word of that
-     simple command (up to the next operator) that contains `$` or a backtick also
+     `firejail`, `systemd-run` and `script`. When a wrapper starts a command, any
+     word of that simple command (up to the next operator) that contains `$` or a backtick also
      triggers the rule. Options and their arguments are not skipped, so
      `sudo -u root $X` and `timeout 5 $X` are caught, and so is `sudo sh $X`: the
      rule fails closed.

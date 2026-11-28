@@ -15,13 +15,77 @@ func RequiresHuman(req Request) bool {
 		return false
 	}
 	letters := lettersOnly(req.Subject)
-	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") || namesHerrscherByGlob(req.Subject)
+	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
+		namesHerrscherByGlob(req.Subject) || namesARunningBinary(letters)
 	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "xargs")
 	if names && verbs {
 		return true
 	}
-	tokens := tokenize(req.Subject)
-	return hasDecoder(req.Subject, tokens) || runsExpandedCommand(req.Subject, tokens)
+	command := dropLiteralDollars(req.Subject)
+	tokens := tokenize(command)
+	return hasDecoder(command, tokens) || runsExpandedCommand(command, tokens)
+}
+
+func namesARunningBinary(letters string) bool {
+	return strings.Contains(letters, "proc") && strings.Contains(letters, "exe")
+}
+
+func dropLiteralDollars(command string) string {
+	var kept strings.Builder
+	quote := rune(0)
+	runes := []rune(command)
+	for idx := 0; idx < len(runes); idx++ {
+		char := runes[idx]
+		switch {
+		case char == '\\' && quote != '\'' && idx+1 < len(runes):
+			kept.WriteRune(char)
+			idx++
+			kept.WriteRune(runes[idx])
+			continue
+		case char == '\'' || char == '"':
+			quote = toggledQuote(quote, char)
+		case char == '$' && isLiteralDollar(runes[idx+1:], quote):
+			continue
+		}
+		kept.WriteRune(char)
+	}
+	return kept.String()
+}
+
+func toggledQuote(quote, char rune) rune {
+	switch quote {
+	case 0:
+		return char
+	case char:
+		return 0
+	}
+	return quote
+}
+
+func isLiteralDollar(rest []rune, quote rune) bool {
+	if len(rest) == 0 {
+		return true
+	}
+	next := rest[0]
+	if startsExpansion(next) {
+		return false
+	}
+	if quote == 0 {
+		return next != '\'' && next != '"'
+	}
+	return next != quote || !gluesToNextWord(rest[1:])
+}
+
+func gluesToNextWord(rest []rune) bool {
+	return len(rest) > 0 && (startsExpansion(rest[0]) || rest[0] == '\'' || rest[0] == '"' || rest[0] == '\\')
+}
+
+func startsExpansion(char rune) bool {
+	switch {
+	case char >= 'a' && char <= 'z', char >= 'A' && char <= 'Z', char >= '0' && char <= '9':
+		return true
+	}
+	return strings.ContainsRune("_{(@*#?$!-", char)
 }
 
 func lettersOnly(command string) string {
@@ -222,7 +286,6 @@ func hasDecodingWord(tokens []string) bool {
 
 func isNameSeparator(char rune) bool {
 	return char == '.' || char == ','
-
 }
 
 func isDecoderName(name string) bool {

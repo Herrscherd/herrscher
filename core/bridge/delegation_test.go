@@ -39,7 +39,39 @@ type rolesRoster struct {
 	roles map[string]map[string]string
 }
 
-func (r rolesRoster) WorkerModels(agent string) map[string]string { return r.roles[agent] }
+func (r rolesRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string) {
+	return r.Agents(), r.roles
+}
+
+type countingRoster struct {
+	stubRoster
+	rosterCalls int
+	roles       map[string]map[string]string
+}
+
+func (r *countingRoster) Agents() []contracts.AgentInfo {
+	r.rosterCalls++
+	return r.stubRoster.Agents()
+}
+
+func (r *countingRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string) {
+	r.rosterCalls++
+	return r.stubRoster.Agents(), r.roles
+}
+
+func TestDelegationBlockReadsTheRosterOnceForRoles(t *testing.T) {
+	r := &countingRoster{
+		stubRoster: stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}, {Name: "scout", Backend: "claude"}}},
+		roles:      map[string]map[string]string{"codex": {"summary": "gpt-mini"}},
+	}
+	got := delegationBlock(r)
+	if r.rosterCalls != 1 {
+		t.Fatalf("roster read %d times, want one pass for agents and roles together", r.rosterCalls)
+	}
+	if !strings.Contains(got, "roles: summary=gpt-mini") {
+		t.Fatalf("block misses the role announced by the single pass:\n%s", got)
+	}
+}
 
 func TestDelegationBlockWithoutRolesIsUnchanged(t *testing.T) {
 	agents := []contracts.AgentInfo{{Name: "codex", Backend: "codex", Tags: []string{"refactor"}}}

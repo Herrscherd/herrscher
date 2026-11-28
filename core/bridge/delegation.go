@@ -25,22 +25,21 @@ const delegationRoleIntro = "Some agents below list worker roles. A role runs it
 	"as in \"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\". Use only the roles listed for that agent."
 
 type workerRoster interface {
-	WorkerModels(agent string) map[string]string
+	AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string)
 }
 
 func delegationBlock(roster contracts.RosterProvider) string {
 	if roster == nil {
 		return ""
 	}
-	agents := roster.Agents()
+	agents, roles := rosterAgents(roster)
 	if len(agents) == 0 {
 		return ""
 	}
-	roles := workerRolesOf(roster, agents)
 	var out strings.Builder
 	out.WriteString("<delegation>\n")
 	out.WriteString(delegationIntro)
-	if len(roles) > 0 {
+	if hasWorkerRoles(roles) {
 		out.WriteString("\n")
 		out.WriteString(delegationRoleIntro)
 	}
@@ -52,23 +51,20 @@ func delegationBlock(roster contracts.RosterProvider) string {
 	return out.String()
 }
 
-func workerRolesOf(roster contracts.RosterProvider, agents []contracts.AgentInfo) map[string]map[string]string {
-	workers, ok := roster.(workerRoster)
-	if !ok {
-		return nil
-	}
-	var roles map[string]map[string]string
-	for _, info := range agents {
-		models := workers.WorkerModels(info.Name)
-		if len(models) == 0 {
-			continue
+func hasWorkerRoles(roles map[string]map[string]string) bool {
+	for _, agentRoles := range roles {
+		if len(agentRoles) > 0 {
+			return true
 		}
-		if roles == nil {
-			roles = make(map[string]map[string]string)
-		}
-		roles[info.Name] = models
 	}
-	return roles
+	return false
+}
+
+func rosterAgents(roster contracts.RosterProvider) ([]contracts.AgentInfo, map[string]map[string]string) {
+	if workers, ok := roster.(workerRoster); ok {
+		return workers.AgentsWithWorkerRoles()
+	}
+	return roster.Agents(), nil
 }
 
 func delegationLine(agent contracts.AgentInfo, roles map[string]string) string {

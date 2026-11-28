@@ -98,14 +98,18 @@ func TestTheAttemptIsRecordedBeforeTheMessageLeaves(t *testing.T) {
 	}
 }
 
-func TestAFailureBeyondTheCheckPagesIsAnnouncedOnceAndNotReread(t *testing.T) {
-	h := newCIHarness(t)
+func incompleteFailingPages(checkDescription string) [][]contracts.Check {
 	pages := make([][]contracts.Check, ciChecksPageLimit+1)
-	pages[0] = []contracts.Check{{Name: "unit", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}}
+	pages[0] = []contracts.Check{{Name: checkDescription, Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}}
 	for i := 1; i < len(pages); i++ {
 		pages[i] = []contracts.Check{{Name: "lint", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess}}
 	}
-	h.forge.checkPages = pages
+	return pages
+}
+
+func TestAFailureBeyondTheCheckPagesIsAnnouncedOnceAndNotReread(t *testing.T) {
+	h := newCIHarness(t)
+	h.forge.checkPages = incompleteFailingPages("unit")
 	pull := h.pull("1", contracts.ChecksFailed)
 	h.observe(pull)
 	h.observe(pull)

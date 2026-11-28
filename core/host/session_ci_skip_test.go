@@ -18,15 +18,6 @@ func unlocatedNotice(t *testing.T, h *ciHarness, pull contracts.PullRequest) str
 	return text
 }
 
-func incompleteFailingPages(checkDescription string) [][]contracts.Check {
-	pages := make([][]contracts.Check, ciChecksPageLimit+1)
-	pages[0] = []contracts.Check{{Name: checkDescription, Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}}
-	for i := 1; i < len(pages); i++ {
-		pages[i] = []contracts.Check{{Name: "lint", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess}}
-	}
-	return pages
-}
-
 func TestAClosedOrMergedPullRequestReadsNoChecks(t *testing.T) {
 	for _, state := range []contracts.PullRequestState{contracts.PullRequestClosed, contracts.PullRequestMerged} {
 		h := newCIHarness(t)
@@ -110,7 +101,7 @@ func TestAUnlocatedNoticeReturnsForEachNewHeadAndKeepsTheAttempts(t *testing.T) 
 	if len(h.seeds.tasks) != 3 || h.seeds.tasks[2] != unlocatedNotice(t, h, third) {
 		t.Fatalf("messages = %d, want the unlocated notice again for the new head 3", len(h.seeds.tasks))
 	}
-	if got := h.nudge(); got.Attempts != 1 {
-		t.Fatalf("attempts = %d after the unlocated notices, want 1", got.Attempts)
+	if got := h.nudge(); got.Attempts != 1 || got.Head != commitOf(t, "3").String() {
+		t.Fatalf("record = %+v, want attempts kept at 1 and head 3 recorded after its notice", got)
 	}
 }

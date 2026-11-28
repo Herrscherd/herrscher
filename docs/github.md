@@ -455,6 +455,59 @@ The rules that apply to every trigger:
   Herrscher does not skip the issue on its own. Fix the cause, for example the
   agent name, and the next read carries on.
 
+### Webhook deliveries
+
+The poll reads each repository every `period`. A GitHub webhook can open the
+session as soon as the issue is opened or labeled, instead of at the next read.
+It is off by default. It needs a herrscher that GitHub can reach, such as one
+on a server with a public address, and it is turned on by two variables for
+`herrscher serve` (see [Environment variables](env.md#issue-webhook)):
+
+- `HERRSCHER_WEBHOOK_ADDR`, the address to listen on, for example
+  `127.0.0.1:8787`.
+- `HERRSCHER_WEBHOOK_SECRET`, the secret GitHub signs each delivery with. It
+  needs at least 16 characters. An address without a secret stops the start.
+
+A GitHub App has one webhook URL for all its installations, so herrscher does
+not register the webhook for you. Add it on each repository, or on the
+organization that owns the repositories listed under `issueTriggers`:
+
+1. Open the settings of the repository or organization on GitHub, then
+   **Webhooks**, then **Add webhook**.
+2. Set **Payload URL** to `https://<your host>/webhooks/github`, the public
+   address of the reverse proxy described below.
+3. Set **Content type** to `application/json`.
+4. Set **Secret** to the value of `HERRSCHER_WEBHOOK_SECRET`.
+5. Choose **Let me select individual events**, then tick **Issues** and
+   **Issue comments**. Keep the webhook active.
+
+herrscher serves plain HTTP only. Put a reverse proxy that terminates TLS in
+front of it, and forward the path `/webhooks/github` to the listen address.
+Keep the listen address on `127.0.0.1` or on a private interface, so the
+herrscher port is never reached without the proxy.
+
+The webhook follows the same rules as the poll:
+
+- It opens sessions only for the repositories listed under `issueTriggers`.
+  A delivery for any other repository is accepted and ignored.
+- The same labels and mentions select the issues, and the same authors are
+  trusted: an owner, a member or a collaborator.
+- An issue opens at most one session, whether it arrives by webhook, by the
+  poll, or by both. The poll stays on, so a delivery that GitHub lost is read
+  by the next poll.
+
+Herrscher handles the `issues` events `opened`, `labeled`, `edited` and
+`reopened`, and the `issue_comment` event `created`. Only open issues that are
+not pull requests open a session. The answers are:
+
+- `202` when the delivery is verified and handled, whatever the repository.
+- `204` for a `ping` and for any other event.
+- `401` when the signature is missing or does not match the secret. Nothing is
+  opened, and the secret is never written in a response or in the log.
+- `413` when the body is larger than 1 MiB.
+- `405` or `404` for any method other than `POST`, or any path other than
+  `/webhooks/github`.
+
 ## Troubleshooting
 
 - **The App is not available for this host.** Either the host has no herrscher

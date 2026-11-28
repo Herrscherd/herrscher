@@ -93,6 +93,10 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
+	webhook, err := issueWebhookSettings(messages)
+	if err != nil {
+		return err
+	}
 	if options.Runtime.Dir() == "" {
 		return errNoRuntimeLayout
 	}
@@ -196,7 +200,12 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	sched, err := newIssueScheduler(messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick)
+	triggers, err := newIssueTriggers(messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock)
+	if err != nil {
+		return err
+	}
+	sched := triggers.scheduler(store, runningHub, sessions, clock, tick)
+	webhookStopped, err := startIssueWebhook(ctx, messages, webhook, issueWebhookRoutes{poller: triggers.poller, targets: triggers.targets}, log)
 	if err != nil {
 		return err
 	}
@@ -237,6 +246,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, sockets, log)
 	<-prWatchStopped
 	<-resumesStopped
+	<-webhookStopped
 	return stopErr
 }
 

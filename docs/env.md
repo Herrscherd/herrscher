@@ -225,6 +225,17 @@ These variables are read by the GitHub forge when no token was saved by
 | `GITHUB_TOKEN` | unset | Used when `GH_TOKEN` is unset, with the same host rule. | Forge credentials |
 | `GH_HOST` | unset | A GitHub host, besides `github.com`, that `GH_TOKEN` and `GITHUB_TOKEN` apply to, for example `ghe.example.com`. Unset, they apply to `github.com` only. Also listed by `herrscher connect status`. | Forge credentials |
 
+## Issue webhook
+
+These variables turn on the GitHub webhook that opens sessions from issues as
+soon as they are announced. Both are read when `herrscher serve` starts. The
+setup is described in [Webhook deliveries](github.md#webhook-deliveries).
+
+| Variable | Default | Meaning | Read by |
+|----------|---------|---------|---------|
+| `HERRSCHER_WEBHOOK_ADDR` | unset (the webhook is off) | The address the webhook listens on, as `host:port`, for example `127.0.0.1:8787`. Bind it to a loopback or private address and put a TLS reverse proxy in front, forwarding `/webhooks/github`. Without a value, `HERRSCHER_WEBHOOK_SECRET` is not read. | Host |
+| `HERRSCHER_WEBHOOK_SECRET` | unset (required with the address) | The secret each GitHub delivery is signed with, at least 16 characters. Set it to the same value in the webhook settings on GitHub. An address without a secret, or a secret shorter than 16 characters, stops the start with a clear message. | Host |
+
 ## Host: logging and env file
 
 | Variable | Default | Meaning | Read by |

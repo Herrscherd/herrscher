@@ -1,11 +1,16 @@
 package rtk
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func fakeRTK(t *testing.T, body string) string {
@@ -97,61 +102,89 @@ func TestHasUserHookIsFalseWithoutFiles(t *testing.T) {
 	}
 }
 
-func TestRewriteAddsThePrefixToASimpleCommand(t *testing.T) {
-	path := fakeRTK(t, `printf 'rtk %s' "$2"`)
-	got, ok := Rewrite(context.Background(), path, "git status")
-	if !ok || got != "rtk git status" {
-		t.Fatalf("Rewrite = %q, %v; want rtk git status, true", got, ok)
+func TestPipeReturnsTheFilteredOutput(t *testing.T) {
+	path := fakeRTK(t, `cat >/dev/null; echo filtered`)
+	got, ok := Pipe(context.Background(), path, "rg", []byte("raw\n"))
+	if !ok || string(got) != "filtered\n" {
+		t.Fatalf("Pipe = %q, %v; want filtered, true", got, ok)
 	}
 }
 
-func TestRewriteAcceptsTheRewrittenExit(t *testing.T) {
-	path := fakeRTK(t, `printf 'rtk %s' "$2"; exit 3`)
-	got, ok := Rewrite(context.Background(), path, "git log -1")
-	if !ok || got != "rtk git log -1" {
-		t.Fatalf("Rewrite = %q, %v; want rtk git log -1, true", got, ok)
+func TestPipePassesTheInputAndTheFilterFlagToRTK(t *testing.T) {
+	path := fakeRTK(t, `echo "$1 $2 $3"; cat`)
+	got, ok := Pipe(context.Background(), path, "git-log", []byte("body\n"))
+	if !ok || string(got) != "pipe -f git-log\nbody\n" {
+		t.Fatalf("Pipe = %q, %v; want the argv and the input back", got, ok)
 	}
 }
 
-func TestRewriteFallsBackWhenAClaudeDenyRuleMatches(t *testing.T) {
-	path := fakeRTK(t, `printf 'rtk %s' "$2"; exit 2`)
-	if got, ok := Rewrite(context.Background(), path, "git status"); ok {
-		t.Fatalf("a deny rule rewrote to %q, the command must run as written", got)
+func TestPipeFallsBackWhenRTKFails(t *testing.T) {
+	path := fakeRTK(t, `cat >/dev/null; exit 1`)
+	if got, ok := Pipe(context.Background(), path, "rg", []byte("raw")); ok {
+		t.Fatalf("a failing rtk filtered to %q", got)
 	}
 }
 
-func TestRewriteRefusesAStructuralChange(t *testing.T) {
-	path := fakeRTK(t, `printf 'rtk git status'`)
-	if got, ok := Rewrite(context.Background(), path, "git status && rm -rf /tmp/x"); ok {
-		t.Fatalf("Rewrite accepted a rewrite that is not a prefix: %q", got)
+func TestPipeFallsBackWhenTheBinaryIsMissing(t *testing.T) {
+	if got, ok := Pipe(context.Background(), filepath.Join(t.TempDir(), "rtk"), "rg", []byte("raw")); ok {
+		t.Fatalf("a missing binary filtered to %q", got)
 	}
 }
 
-func TestRewriteRefusesAChainRewrittenInsideItself(t *testing.T) {
-	path := fakeRTK(t, `printf 'rtk git status && rtk ls'`)
-	if got, ok := Rewrite(context.Background(), path, "git status && ls"); ok {
-		t.Fatalf("Rewrite accepted an inner rewrite: %q", got)
+func TestPipeFallsBackWhenRTKAnswersTooLate(t *testing.T) {
+	path := fakeRTK(t, `cat >/dev/null; sleep 30`)
+	started := time.Now()
+	if got, ok := Pipe(context.Background(), path, "rg", []byte("raw")); ok {
+		t.Fatalf("a slow rtk filtered to %q", got)
+	}
+	if elapsed := time.Since(started); elapsed > 2*pipeWait+time.Second {
+		t.Fatalf("Pipe waited %s, the bound is %s", elapsed, pipeWait)
 	}
 }
 
-func TestRewriteFailsOpenOnNoRewriteExits(t *testing.T) {
-	for _, exit := range []string{"1", "2"} {
-		path := fakeRTK(t, `printf 'rtk %s' "$2"; exit `+exit)
-		if got, ok := Rewrite(context.Background(), path, "git status"); ok {
-			t.Fatalf("exit %s rewrote to %q", exit, got)
+func TestPipeFallsBackWhenRTKAnswersOverTheCap(t *testing.T) {
+	path := fakeRTK(t, `cat >/dev/null; head -c `+strconv.Itoa(maxPipeOutput+1)+` /dev/zero`)
+	if got, ok := Pipe(context.Background(), path, "rg", []byte("raw")); ok {
+		t.Fatalf("an oversized answer was kept: %d bytes", len(got))
+	}
+}
+
+func TestPipeKillsTheWholeGroupOnTimeout(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "grandchild.pid")
+	path := fakeRTK(t, `cat >/dev/null; sleep 30 & echo $! > `+pidFile+`; wait`)
+	if _, ok := Pipe(context.Background(), path, "rg", []byte("raw")); ok {
+		t.Fatal("a slow rtk filtered")
+	}
+	raw, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatalf("the fake rtk did not start its grandchild: %v", err)
+	}
+	pid, err := strconv.Atoi(string(bytes.TrimSpace(raw)))
+	if err != nil {
+		t.Fatalf("grandchild pid %q: %v", raw, err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for syscall.Kill(pid, 0) == nil {
+		if time.Now().After(deadline) {
+			t.Fatalf("grandchild %d survived the timeout of its rtk", pid)
 		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
-func TestRewriteFailsOpenWhenTheBinaryIsMissing(t *testing.T) {
-	if got, ok := Rewrite(context.Background(), filepath.Join(t.TempDir(), "rtk"), "git status"); ok {
-		t.Fatalf("a missing binary rewrote to %q", got)
+func TestPipeStopsWhenTheCallerCancels(t *testing.T) {
+	path := fakeRTK(t, `cat >/dev/null; sleep 30`)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok := Pipe(ctx, path, "rg", []byte("raw")); ok {
+		t.Fatal("a cancelled call filtered")
 	}
 }
 
-func TestRewriteNeverRewritesAnEmptyCommand(t *testing.T) {
-	path := fakeRTK(t, `printf 'rtk '`)
-	if got, ok := Rewrite(context.Background(), path, ""); ok {
-		t.Fatalf("an empty command rewrote to %q", got)
+func TestSettingsPathsCoverTheProjectAndTheHome(t *testing.T) {
+	got := strings.Join(SettingsPaths("/work/agent", "/home/op"), " ")
+	want := "/work/agent/.claude/settings.json /work/agent/.claude/settings.local.json /home/op/.claude/settings.json"
+	if got != want {
+		t.Fatalf("SettingsPaths = %q, want %q", got, want)
 	}
 }

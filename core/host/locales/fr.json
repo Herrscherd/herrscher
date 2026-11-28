@@ -1024,5 +1024,25 @@
     "id": "selftools.failed_direct",
     "description": "Notice: a verb a session ran within its own rights failed",
     "other": "herrscher : la session a lancé {{.Subject}}, et l'appel a échoué : {{.Detail}}"
+  },
+  {
+    "id": "condense.usage",
+    "description": "The condense verb was called without its --filter and -- separators, or without a command after them",
+    "other": "herrscher condense : usage : condense --filter <filtre> -- <commande> [arguments]"
+  },
+  {
+    "id": "condense.no_session",
+    "description": "The condense verb refuses to run when its process carries no session identity, Variable names the environment variable that is missing",
+    "other": "herrscher condense : {{.Variable}} absent de l'environnement, la commande n'est donc pas lancée"
+  },
+  {
+    "id": "condense.failed",
+    "description": "The condense verb could not run the command or keep its complete output, Detail is the cause",
+    "other": "herrscher condense : {{.Detail}}"
+  },
+  {
+    "id": "condense.marker",
+    "description": "The line the condensed output ends with, naming the file that keeps the complete output, Path is that file",
+    "other": "[sortie complète : {{.Path}}]"
   }
 ]

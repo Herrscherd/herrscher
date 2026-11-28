@@ -10,6 +10,15 @@ import (
 
 const hookBlockingExit = 2
 
+const condenseVerb = "condense"
+
+func runCondense(ctx context.Context, hostMessages *host.Messages, args []string) error {
+	if code := host.RunCondense(ctx, hostMessages, os.Stdout, os.Stderr, args); code != 0 {
+		return exitStatusError{code: code}
+	}
+	return nil
+}
+
 func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	if len(args) > 0 && args[0] == "hook" {
 		if err := host.RunApprovalHook(ctx, layout, hostMessages, os.Stdin, os.Stdout, os.Stderr, host.ParseHookOptions(args[1:])); err != nil {

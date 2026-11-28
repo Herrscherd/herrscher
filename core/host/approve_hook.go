@@ -147,7 +147,7 @@ func runPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, ou
 	if err := json.Unmarshal([]byte(answer), &verdict); err != nil || !isDecision(verdict.Decision) {
 		return refuseHook(messages, out, errOut, lang, hookAnswerUnreadable, nil)
 	}
-	return writeHookDecision(messages, out, errOut, lang, verdict.Decision, verdict.Reason, decisionInput(ctx, rewrite, payload, verdict.Decision))
+	return writeHookDecision(messages, out, errOut, lang, verdict.Decision, verdict.Reason, decisionInput(rewrite, payload, verdict.Decision))
 }
 
 func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut io.Writer, lang i18n.Language, socket string, answerWait time.Duration, payload hookInput, rewrite commandRewriter) error {
@@ -176,7 +176,7 @@ func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut 
 		}
 		return writeHookDecision(messages, out, errOut, lang, "deny", answer.Reason, nil)
 	}
-	return writeHookDecision(messages, out, errOut, lang, decisionAllow, answer.Reason, decisionInput(ctx, rewrite, payload, decisionAllow))
+	return writeHookDecision(messages, out, errOut, lang, decisionAllow, answer.Reason, decisionInput(rewrite, payload, decisionAllow))
 }
 
 // RunApprovalHook is RunPermissionHook wired to the operator daemon.

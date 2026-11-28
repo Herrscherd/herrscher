@@ -4,17 +4,22 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 )
 
 const (
-	hookFlagRTK  = "--rtk"
-	toolBash     = "Bash"
-	inputCommand = "command"
+	hookFlagRTK     = "--rtk"
+	toolBash        = "Bash"
+	inputCommand    = "command"
+	condenseVerb    = "condense"
+	condenseFilter  = "--filter"
+	condenseSplit   = "--"
+	shellQuoteEnd   = `'\''`
+	shellQuoteStart = "'"
 )
 
 // HookOptions are the switches the materialized approval hook was written with.
@@ -29,53 +34,73 @@ func ParseHookOptions(args []string) HookOptions {
 
 const decisionAllow = "allow"
 
-type commandRewriter func(ctx context.Context, command string) (string, bool)
+type commandRewriter func(command string) (string, bool)
 
 func rtkRewriter(enabled bool) commandRewriter {
 	if !enabled {
 		return nil
 	}
-	return func(ctx context.Context, command string) (string, bool) {
-		if rtk.HasUserHook(claudeSettingsPaths()...) {
+	return func(command string) (string, bool) {
+		plan, ok := rtk.PlanFor(command)
+		if !ok {
 			return "", false
 		}
-		binary, err := exec.LookPath(rtk.Binary)
+		paths := claudeSettingsPaths()
+		if rtk.HasUserHook(paths...) || rtk.GovernedByRule(command, paths...) {
+			return "", false
+		}
+		if _, err := exec.LookPath(rtk.Binary); err != nil {
+			return "", false
+		}
+		self, err := os.Executable()
 		if err != nil {
 			return "", false
 		}
-		return rtk.Rewrite(ctx, binary, command)
+		return condenseCommand(self, plan), true
 	}
+}
+
+func condenseCommand(self string, plan rtk.Plan) string {
+	words := []string{shellQuote(self), condenseVerb, condenseFilter, shellQuote(plan.Filter), condenseSplit}
+	for _, arg := range plan.Argv {
+		words = append(words, shellQuote(arg))
+	}
+	return strings.Join(words, " ")
+}
+
+func shellQuote(word string) string {
+	return shellQuoteStart + strings.ReplaceAll(word, "'", shellQuoteEnd) + shellQuoteStart
 }
 
 func claudeSettingsPaths() []string {
-	var paths []string
-	if cwd, err := os.Getwd(); err == nil {
-		paths = append(paths, filepath.Join(cwd, ".claude", "settings.json"), filepath.Join(cwd, ".claude", "settings.local.json"))
+	cwd, err := os.Getwd()
+	if err != nil {
+		cwd = ""
 	}
-	return append(paths, homeSettingsPaths()...)
-}
-
-func homeSettingsPaths() []string {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return nil
+		home = ""
 	}
-	return []string{filepath.Join(home, ".claude", "settings.json")}
+	return rtk.SettingsPaths(cwd, home)
 }
 
 func measuredRTK() health.RTK {
-	status := rtk.Probe(context.Background(), exec.LookPath, claudeSettingsPaths()...)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = ""
+	}
+	status := rtk.Probe(context.Background(), exec.LookPath, rtk.SettingsPaths("", home)...)
 	return health.RTK{Present: status.Present, Version: status.Version, UserHook: status.UserHook}
 }
 
-func decisionInput(ctx context.Context, rewrite commandRewriter, payload hookInput, decision string) map[string]any {
+func decisionInput(rewrite commandRewriter, payload hookInput, decision string) map[string]any {
 	if decision != decisionAllow {
 		return nil
 	}
-	return updatedInput(payload, rewriteCommand(ctx, rewrite, payload))
+	return updatedInput(payload, rewriteCommand(rewrite, payload))
 }
 
-func rewriteCommand(ctx context.Context, rewrite commandRewriter, payload hookInput) string {
+func rewriteCommand(rewrite commandRewriter, payload hookInput) string {
 	if rewrite == nil || payload.ToolName != toolBash {
 		return ""
 	}
@@ -83,7 +108,7 @@ func rewriteCommand(ctx context.Context, rewrite commandRewriter, payload hookIn
 	if !isString {
 		return ""
 	}
-	rewritten, ok := rewrite(ctx, command)
+	rewritten, ok := rewrite(command)
 	if !ok {
 		return ""
 	}

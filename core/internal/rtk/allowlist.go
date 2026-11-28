@@ -2,123 +2,74 @@ package rtk
 
 import "strings"
 
-const (
-	shellSyntax = ";&|`$<>()\\\"'*?[]{}~\n\r"
-	ghVerbArgs  = 2
-)
+const shellSyntax = ";&|`$<>()\\\"'*?[]{}~#\n\r"
 
-type argsCheck func(args []string) bool
-
-func readOnlyCheck(program string) (argsCheck, bool) {
-	switch program {
-	case "ls", "cat", "head", "tail", "wc", "grep":
-		return allowAll, true
-	case "rg":
-		return refusing("--pre"), true
-	case "tree":
-		return refusingShortLetters("oR"), true
-	case "find":
-		return refusing("-delete", "-exec", "-ok", "-fprint", "-fls"), true
-	case "git":
-		return gitReadOnly, true
-	case "gh":
-		return ghReadOnly, true
-	}
-	return nil, false
+// Plan is a command that can be condensed: the argv to run as written and the rtk pipe filter that condenses its output.
+type Plan struct {
+	Filter string
+	Argv   []string
 }
 
-func readOnly(command string) bool {
+var gitFilters = map[string]string{
+	"status": "git-status",
+	"log":    "git-log",
+	"diff":   "git-diff",
+}
+
+var (
+	rgRefused   = []string{"--pre", "--pre-glob", "--hostname-bin"}
+	findRefused = []string{"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
+	gitRefused  = []string{"-c", "-C", "-P", "--paginate", "--output", "--ext-diff", "--textconv", "--exec-path"}
+)
+
+// PlanFor returns the condensed plan of a command that is one simple command with no shell syntax, runs a read-only program with none of its refused flags, and has an rtk filter. Anything else returns false and runs as written.
+func PlanFor(command string) (Plan, bool) {
 	if strings.ContainsAny(command, shellSyntax) {
-		return false
+		return Plan{}, false
 	}
 	argv := strings.Fields(command)
 	if len(argv) == 0 {
-		return false
+		return Plan{}, false
 	}
-	check, listed := readOnlyCheck(argv[0])
-	return listed && check(argv[1:])
-}
-
-func allowAll([]string) bool {
-	return true
-}
-
-func refusing(prefixes ...string) argsCheck {
-	return func(args []string) bool {
-		for _, arg := range args {
-			for _, prefix := range prefixes {
-				if strings.HasPrefix(arg, prefix) {
-					return false
-				}
-			}
-		}
-		return true
+	filter, ok := filterFor(argv[0], argv[1:])
+	if !ok {
+		return Plan{}, false
 	}
+	return Plan{Filter: filter, Argv: argv}, true
 }
 
-func refusingShortLetters(letters string) argsCheck {
-	return func(args []string) bool {
-		for _, arg := range args {
-			if !strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "--") {
-				continue
-			}
-			if strings.ContainsAny(arg[1:], letters) {
+func filterFor(program string, args []string) (string, bool) {
+	switch program {
+	case "rg":
+		return "rg", noneOf(args, rgRefused)
+	case "grep":
+		return "grep", true
+	case "find":
+		return "find", noneOf(args, findRefused)
+	case "git":
+		return gitFilter(args)
+	}
+	return "", false
+}
+
+func gitFilter(args []string) (string, bool) {
+	if len(args) == 0 {
+		return "", false
+	}
+	filter, ok := gitFilters[args[0]]
+	if !ok || !noneOf(args[1:], gitRefused) {
+		return "", false
+	}
+	return filter, true
+}
+
+func noneOf(args []string, refused []string) bool {
+	for _, arg := range args {
+		for _, flag := range refused {
+			if arg == flag || strings.HasPrefix(arg, flag+"=") {
 				return false
 			}
 		}
-		return true
-	}
-}
-
-func gitReadOnly(args []string) bool {
-	if len(args) == 0 {
-		return false
-	}
-	switch {
-	case gitReadSubcommand(args[0]):
-		return refusing("--output")(args[1:])
-	case args[0] == "branch":
-		return onlyBranchListing(args[1:])
-	}
-	return false
-}
-
-func gitReadSubcommand(name string) bool {
-	switch name {
-	case "status", "log", "diff", "show":
-		return true
-	}
-	return false
-}
-
-func onlyBranchListing(args []string) bool {
-	for _, arg := range args {
-		if !gitBranchListingFlag(arg) {
-			return false
-		}
 	}
 	return true
-}
-
-func gitBranchListingFlag(flag string) bool {
-	switch flag {
-	case "-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "-l", "--list", "--show-current":
-		return true
-	}
-	return false
-}
-
-func ghReadOnly(args []string) bool {
-	if len(args) < ghVerbArgs {
-		return false
-	}
-	return ghReadVerb(args[0], args[1]) && refusing("--web", "-w", "--watch")(args[ghVerbArgs:])
-}
-
-func ghReadVerb(group, verb string) bool {
-	switch group + " " + verb {
-	case "pr view", "pr list", "pr diff", "pr checks", "issue view", "issue list", "run view", "run list":
-		return true
-	}
-	return false
 }

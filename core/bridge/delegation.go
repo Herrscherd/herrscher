@@ -7,20 +7,22 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/trailer"
 )
 
 const delegationIntro = "You can hand a full mission to another agent. It runs autonomously in its own " +
 	"isolated worktree on its own backend and reports back to you when it is done " +
 	"(async: you keep talking to the human meanwhile). To trigger it, end your reply " +
 	"with ONE trailer line:\n" +
-	"  ⟢ delegate: <agent> \u2014 <mission>   spawn a named worker and get its result back\n" +
+	"  ⟢ delegate: <agent> " + trailer.Separator + " <mission>   spawn a named worker and get its result back\n" +
 	"  ⟢ route: <mission>                let the host pick the best-matching agent\n" +
 	"When a worker's result later lands in your turn, synthesize it for the human. " +
 	"This requires your session to be an isolated, committed worktree."
 
 const delegationRoleIntro = "Some agents below list worker roles. A role runs its worker on a model set " +
 	"for that role, which may be a smaller and cheaper one: name it after the agent with a slash, " +
-	"as in \"⟢ delegate: <agent>/<role> \u2014 <mission>\". Use only the roles listed for that agent."
+	"as in \"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\". Use only the roles listed for that agent."
 
 type workerRoster interface {
 	WorkerModels(agent string) map[string]string

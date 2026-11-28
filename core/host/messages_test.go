@@ -155,6 +155,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.resolve_instance":            {"Detail"},
 		"serve.compaction":                  {"Detail"},
 		"serve.issue_trigger":               {"Detail"},
+		"serve.webhook":                     {"Detail"},
 		"serve.issue_task":                  {"Number", "Title", "URL", "Body"},
 		"plugin.kind_reserved":              {"Name"},
 		"serve.registry":                    {"Detail"},

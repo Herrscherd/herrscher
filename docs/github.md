@@ -455,6 +455,101 @@ The rules that apply to every trigger:
   Herrscher does not skip the issue on its own. Fix the cause, for example the
   agent name, and the next read carries on.
 
+### Webhook deliveries
+
+The poll reads each repository every `period`. A GitHub webhook can open the
+session as soon as the issue is opened or labeled, instead of at the next read.
+It is off by default. It needs a herrscher that GitHub can reach, such as one
+on a server with a public address, and it is turned on by two variables for
+`herrscher serve` (see [Environment variables](env.md#issue-webhook)):
+
+- `HERRSCHER_WEBHOOK_ADDR`, the address to listen on, for example
+  `127.0.0.1:8787`.
+- `HERRSCHER_WEBHOOK_SECRET`, the secret GitHub signs each delivery with. It
+  needs at least 16 bytes. An address without a secret stops the start.
+
+A GitHub App has one webhook URL for all its installations, so herrscher does
+not register the webhook for you. Add it on each repository, or on the
+organization that owns the repositories listed under `issueTriggers`:
+
+1. Open the settings of the repository or organization on GitHub, then
+   **Webhooks**, then **Add webhook**.
+2. Set **Payload URL** to `https://<your host>/webhooks/github`, the public
+   address of the reverse proxy described below.
+3. Set **Content type** to `application/json`.
+4. Set **Secret** to the value of `HERRSCHER_WEBHOOK_SECRET`.
+5. Choose **Let me select individual events**, then tick **Issues** and
+   **Issue comments**. Keep the webhook active.
+
+herrscher serves plain HTTP only. Put a reverse proxy that terminates TLS in
+front of it, and forward the path `/webhooks/github` to the listen address.
+Keep the listen address on `127.0.0.1` or on a private interface, so the
+herrscher port is never reached without the proxy.
+
+The webhook follows the same rules as the poll:
+
+- It opens sessions only for the repositories listed under `issueTriggers`.
+  A delivery for any other repository is accepted and ignored.
+- The same labels and mentions select the issues, and the same authors are
+  trusted: an owner, a member or a collaborator. For an `issue_comment`, the
+  commenter must also be an owner, a member or a collaborator, judged by the
+  comment's own author association. Any other commenter gets `204`.
+- The poll stays on, so a delivery that GitHub lost is read by the next poll.
+
+The two paths do not select on exactly the same text. The webhook evaluates
+the filter on the payload it receives: the issue body and, for a comment, the
+text of that one comment. The poll asks GitHub for the issues that mention the
+login, which also finds a mention written in an older comment. An issue that
+is mentioned only in an older comment therefore opens through the poll, at
+its next read, and not through the webhook.
+
+Each issue opens at most one session while its claim is kept. A claim is
+kept in the state of herrscher for the 200 most recent issues taken in a
+repository, so an issue whose claim has dropped out of that list can open
+again on a later read. Replays are bounded on top of the claims:
+
+- A delivery is handled once for each `X-GitHub-Delivery` id, for one hour.
+  The record is in memory, so a restart forgets it.
+- An issue whose `updated_at`, or a comment whose `created_at`, is more than
+  one hour old is acknowledged with `202` and ignored.
+- A claim whose session does not exist when herrscher starts is released, so
+  an interrupted start does not lose the issue. A restart also releases the
+  claim of a session deleted by hand: if its issue is still in the read window
+  described above, the next read or delivery opens it again.
+
+The session is created in the background after the `202` is sent. If its
+creation fails, the claim is released and the error is logged, and the next
+poll or delivery can take the issue again.
+
+Herrscher handles the `issues` events `opened`, `labeled`, `edited` and
+`reopened`, and the `issue_comment` event `created`. Only open issues that are
+not pull requests open a session. The answers are:
+
+- `202` when the delivery is verified and accepted, or verified and ignored
+  because it is a repeat or too old to act on.
+- `204` for a `ping`, for any other event, and for an issue or comment that
+  the trigger does not select.
+- `401` when the signature is missing, is not `sha256=` followed by 64 hex
+  characters, or does not match the secret. A request with a missing or
+  malformed signature is refused before it takes one of the slots below and
+  before its body is read. Nothing is opened, and the secret is never written
+  in a response or in the log.
+- `400` when the delivery has no `X-GitHub-Delivery` id or is not valid JSON.
+- `413` when the body is larger than 1 MiB. A body that is not received
+  within 10 seconds of the request start is cut off by the server.
+- `503` when more than 8 deliveries are handled at once, when the table of
+  delivery ids is full, or when the webhook is shutting down. GitHub resends
+  the delivery, and the poll covers it meanwhile.
+- `405` or `404` for any method other than `POST`, or any path other than
+  `/webhooks/github`.
+
+The secret is read once when `herrscher serve` starts, and herrscher removes it
+from the environment that it passes to the processes it starts, such as the
+agents. This is not a secrecy boundary: a process running as the same user can
+still read the initial environment of herrscher from `/proc` and the memory of
+the daemon. The real boundary is the isolation of the agents from the user
+that runs herrscher.
+
 ## Troubleshooting
 
 - **The App is not available for this host.** Either the host has no herrscher

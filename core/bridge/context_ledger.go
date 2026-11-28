@@ -74,8 +74,10 @@ func (l *contextLedger) plan(incarnation string, keeps bool, resume, text string
 	if !keeps || incarnation == "" {
 		return turn, contextPlan{}
 	}
-	if incarnation != l.incarnation || resume != l.resume || l.inputSize >= l.floor {
+	if incarnation != l.incarnation || resume != l.resume {
 		l.resetLocked()
+	} else if l.inputSize >= l.floor {
+		l.forgetLocked()
 	}
 	digests := make(map[contracts.ContextPart]blockDigest, len(turn.blocks))
 	for i := range turn.blocks {
@@ -128,6 +130,11 @@ func (l *contextLedger) reset() {
 }
 
 func (l *contextLedger) resetLocked() {
+	l.forgetLocked()
+	l.incarnation, l.resume, l.inputSize = "", "", 0
+}
+
+func (l *contextLedger) forgetLocked() {
 	l.generation++
-	l.incarnation, l.resume, l.sent, l.inputSize = "", "", nil, 0
+	l.sent = nil
 }

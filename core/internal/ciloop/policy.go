@@ -6,7 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 )
 
-// MaxAttempts is the number of fix attempts allowed per pull request and head commit.
+// MaxAttempts is the number of fix attempts allowed per pull request, counted across the head commits of its session.
 const MaxAttempts Attempts = 3
 
 // LogTailBytes bounds the tail of a failing job log sent to a session.

@@ -321,6 +321,24 @@ func (s *State) Save() error {
 	return s.saveLocked()
 }
 
+func (s *State) compareAndSetSession(name string, holds func(*Session) bool, next, restore func(*Session)) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return false, fmt.Errorf("%w: %q", errNoSession, name)
+	}
+	if !holds(&s.Sessions[idx]) {
+		return false, nil
+	}
+	next(&s.Sessions[idx])
+	if err := s.saveLocked(); err != nil {
+		restore(&s.Sessions[idx])
+		return false, err
+	}
+	return true, nil
+}
+
 func (s *State) saveLocked() error {
 	s.ensureSessionIncarnationsLocked()
 	if err := os.MkdirAll(filepath.Dir(s.path), privateDirMode); err != nil {

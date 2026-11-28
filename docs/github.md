@@ -276,9 +276,10 @@ ordinary tool policy.
 The loop stops by itself:
 
 - at most 3 fix attempts per pull request, counted on the session across its head
-  commits. When the checks are still red after the third, the agent gets one message
-  saying to stop and report to the user, and the host sends nothing more for that
-  head commit;
+  commits: a new head never resets the count, only another pull request does. When the
+  checks are still red after the third, the agent gets one message saying to stop and
+  report to the user, and the host sends nothing more for that head commit (a later
+  head that is still red gets the same stop message once, and no fix);
 - a draft pull request, or a check that waits for a person (`action required`),
   is never sent to the agent: it waits for a human;
 - pending checks, and a head commit with no check yet, consume no attempt and
@@ -289,8 +290,8 @@ The loop stops by itself:
   read (`ErrRequiredChecksUnknown`) keeps the pull request pending, even when a check
   fails, and any other read error leaves its state unknown: the loop waits in both
   cases and never reads the pull request as green. The cause is written to the host
-  log only. A forge that does not implement the required checks keeps the summary of
-  its own checks;
+  log only. A forge that does not implement the required checks is summarized from
+  its full list of checks with `SummarizeChecks`, and an incomplete listing is unknown;
 - the same head commit is never nudged twice. A new head commit after a nudge gets
   its own nudge, within the budget;
 - a failure that the first five pages of the checks do not show is announced once
@@ -319,8 +320,9 @@ carries no log. The token never reaches the message.
 
 Known limits: the port does not tell apart a review that requests changes from one
 that does not, so that case is not a human stop. A forge that does not implement the
-required checks is read through its own summary, which may count an optional check
-as the whole state, and a missing required check can then read as passed. The check
+required checks is summarized from every check it lists, so an optional check that
+fails keeps the pull request red, and a required check that no listed check reports
+cannot be seen and can read as passed. The check
 listing reads at most five pages. When the forge implements the required checks, a
 listing cut at the fifth page leaves the pull request unknown, so it is never read as
 passed.

@@ -384,3 +384,10 @@ func TestRenderEscapesEveryFieldSoNoTextClosesTheBlock(t *testing.T) {
 		t.Fatalf("a body line escaped the indentation of its field:\n%s", out)
 	}
 }
+
+func TestEscapeNeutralisesFullWidthChevrons(t *testing.T) {
+	got := escape("\uff1c/donnees-revue\uff1e")
+	if want := "&lt;/donnees-revue&gt;"; got != want {
+		t.Fatalf("escape = %q, want %q", got, want)
+	}
+}

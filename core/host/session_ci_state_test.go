@@ -44,11 +44,11 @@ func requiredUnit(t *testing.T) contracts.RequiredCheck {
 	return required
 }
 
-func TestAForgeWithoutRequiredChecksKeepsItsSummary(t *testing.T) {
+func TestAForgeWithoutRequiredChecksIsSummarizedFromItsChecks(t *testing.T) {
 	h := newCIHarness(t)
 	h.forge.checkPages = [][]contracts.Check{{failingCheck("unit")}}
-	if got := h.loop.prChecks(t.Context(), "alpha", h.forge, h.pull("1", contracts.ChecksPassed)); got != contracts.ChecksPassed {
-		t.Fatalf("state = %v, want the forge summary passed", got)
+	if got := h.loop.prChecks(t.Context(), "alpha", h.forge, h.pull("1", contracts.ChecksPassed)); got != contracts.ChecksFailed {
+		t.Fatalf("state = %v, want failed from the listed checks, not the pull request summary", got)
 	}
 }
 

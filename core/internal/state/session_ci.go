@@ -21,21 +21,11 @@ func (s Session) CINudge() CINudge {
 // lock. It restores prev and returns the error when the state cannot be saved, and reports false
 // when the record no longer holds prev or the recorded head is no longer head.
 func (s *State) ClaimCINudge(name string, prev, next CINudge, head string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	idx, ok := s.sessionIndexLocked(name)
-	if !ok {
-		return false, fmt.Errorf("%w: %q", errNoSession, name)
-	}
-	if s.Sessions[idx].CINudge() != prev || s.Sessions[idx].PullRequestHeadSHA != head {
-		return false, nil
-	}
-	setSessionCINudge(&s.Sessions[idx], next)
-	if err := s.saveLocked(); err != nil {
-		setSessionCINudge(&s.Sessions[idx], prev)
-		return false, err
-	}
-	return true, nil
+	return s.compareAndSetSession(name,
+		func(session *Session) bool { return session.CINudge() == prev && session.PullRequestHeadSHA == head },
+		func(session *Session) { setSessionCINudge(session, next) },
+		func(session *Session) { setSessionCINudge(session, prev) },
+	)
 }
 
 // ReleaseCINudge puts prev back on the named session when it still holds reserved. On error the

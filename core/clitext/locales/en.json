@@ -6287,6 +6287,46 @@
     "other": "disconnect a drive and forget its token or key"
   },
   {
+    "id": "cli.help.cmd.drive.usage",
+    "description": "Help of the command drive usage",
+    "other": "the size of the drive journal per session, per delegation tree and in all; operator only"
+  },
+  {
+    "id": "cli.help.cmd.drive.prune",
+    "description": "Help of the command drive prune",
+    "other": "remove the drive journal of one session, or of every session gone; operator only, never the operator's own journal"
+  },
+  {
+    "id": "cli.help.param.drive.prune_session",
+    "description": "Help of the parameter session of drive prune",
+    "other": "the session whose journal is removed"
+  },
+  {
+    "id": "cli.help.param.drive.prune_gone",
+    "description": "Help of the parameter gone of drive prune",
+    "other": "remove the journal of every session the daemon no longer holds"
+  },
+  {
+    "id": "cli.host.drive.usage_tree",
+    "description": "Line of drive usage for one delegation tree",
+    "other": "tree {{.Name}}: {{.Bytes}} bytes"
+  },
+  {
+    "id": "cli.host.drive.usage_total",
+    "description": "Last line of drive usage",
+    "other": "in all: {{.Bytes}} bytes, of the {{.Limit}} past which sessions are refused"
+  },
+  {
+    "id": "cli.host.drive.pruned",
+    "description": "Reply of drive prune",
+    "other": "{{.Count}} journal files removed, {{.Bytes}} bytes; the removal is in your own journal."
+  },
+  {
+    "id": "cli.host.fault.drive_prune_target",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "name what to prune: --session <name>, or --gone for every session the daemon no longer holds"
+  },
+  {
     "id": "cli.help.param.drive.drive",
     "description": "Help of the parameter drive of the drive verbs",
     "other": "the drive, as `drive list` names it"

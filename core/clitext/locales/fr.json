@@ -6287,6 +6287,46 @@
     "other": "débrancher un drive et oublier son jeton ou sa clé"
   },
   {
+    "id": "cli.help.cmd.drive.usage",
+    "description": "Help of the command drive usage",
+    "other": "la taille du journal des drives par session, par arbre de délégation et en tout ; réservé à l'opérateur"
+  },
+  {
+    "id": "cli.help.cmd.drive.prune",
+    "description": "Help of the command drive prune",
+    "other": "retirer le journal des drives d'une session, ou de toutes les sessions parties ; réservé à l'opérateur, jamais son propre journal"
+  },
+  {
+    "id": "cli.help.param.drive.prune_session",
+    "description": "Help of the parameter session of drive prune",
+    "other": "la session dont le journal est retiré"
+  },
+  {
+    "id": "cli.help.param.drive.prune_gone",
+    "description": "Help of the parameter gone of drive prune",
+    "other": "retirer le journal de toutes les sessions que le démon ne tient plus"
+  },
+  {
+    "id": "cli.host.drive.usage_tree",
+    "description": "Line of drive usage for one delegation tree",
+    "other": "arbre {{.Name}} : {{.Bytes}} octets"
+  },
+  {
+    "id": "cli.host.drive.usage_total",
+    "description": "Last line of drive usage",
+    "other": "en tout : {{.Bytes}} octets, sur les {{.Limit}} au delà desquels les sessions sont refusées"
+  },
+  {
+    "id": "cli.host.drive.pruned",
+    "description": "Reply of drive prune",
+    "other": "{{.Count}} fichiers du journal retirés, {{.Bytes}} octets ; le retrait figure dans ton propre journal."
+  },
+  {
+    "id": "cli.host.fault.drive_prune_target",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "nomme ce qu'il faut retirer : --session <nom>, ou --gone pour toutes les sessions que le démon ne tient plus"
+  },
+  {
     "id": "cli.help.param.drive.drive",
     "description": "Help of the parameter drive of the drive verbs",
     "other": "le drive, tel que `drive list` le nomme"

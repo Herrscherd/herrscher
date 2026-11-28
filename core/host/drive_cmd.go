@@ -33,6 +33,7 @@ const (
 	paramDriveAgent  = "agent"
 	paramDriveAccess = "access"
 	paramDriveLimit  = "limit"
+	paramDriveGone   = "gone"
 	verbDriveLs      = "drive ls"
 	verbDriveRead    = "drive read"
 	verbDriveWrite   = "drive write"
@@ -42,6 +43,7 @@ const (
 
 var (
 	errDriveNameMissing    = errors.New("name a drive (see `drive list`)")
+	errDrivePruneTarget    = errors.New("name what to prune: --session <name>, or --gone for every session the daemon no longer holds")
 	errDriveMixedForms     = errors.New("name the drive and the path once each, either as words or as --drive and --path, and nothing more")
 	errDriveAgentMissing   = errors.New("name an agent, or * for every agent the drive does not name")
 	errDriveLocalForbidden = errors.New("only a session or the operator's own terminal reads into or writes from a local file")
@@ -63,14 +65,36 @@ func driveService(partDir string, store *state.State) drives.Service {
 	if store == nil {
 		return service
 	}
-	return service.Tracking(func() []string {
-		sessions := store.SnapshotSessions()
-		names := make([]string, 0, len(sessions))
-		for index := range sessions {
-			names = append(names, sessions[index].Name)
+	return service.Tracking(stateDirectory{store: store})
+}
+
+type stateDirectory struct {
+	store *state.State
+}
+
+func (d stateDirectory) Sessions() []string {
+	sessions := d.store.SnapshotSessions()
+	names := make([]string, 0, len(sessions))
+	for index := range sessions {
+		names = append(names, sessions[index].Name)
+	}
+	return names
+}
+
+func (d stateDirectory) Root(session string) string {
+	sessions := d.store.SnapshotSessions()
+	parents := make(map[string]string, len(sessions))
+	for index := range sessions {
+		parents[sessions[index].Name] = sessions[index].Parent
+	}
+	for range parents {
+		parent, known := parents[session]
+		if !known || parent == "" {
+			return session
 		}
-		return names
-	})
+		session = parent
+	}
+	return session
 }
 
 type driveVerbs struct {
@@ -122,6 +146,11 @@ func (d driveVerbs) commands() []contracts.Cmd {
 		contracts.New(nsDrive, "remove").Help(clitext.CmdHelpDriveRemove).
 			ValueParam(paramDrive, clitext.CmdParamDriveName, false).
 			Do(d.remove),
+		contracts.New(nsDrive, "usage").Help(clitext.CmdHelpDriveUsage).Reads().Do(d.usage),
+		contracts.New(nsDrive, "prune").Help(clitext.CmdHelpDrivePrune).
+			ValueParam(paramSession, clitext.CmdParamDrivePruneSession, false).
+			Param(paramDriveGone, clitext.CmdParamDrivePruneGone, false).
+			Do(d.prune),
 	}
 }
 
@@ -383,6 +412,43 @@ func (d driveVerbs) grant(ctx context.Context, input contracts.Input) (contracts
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(d.text(clitext.HostDriveGranted, clitext.Params{clitext.ParamDrive: target.drive, clitext.ParamAgent: named, clitext.ParamAccess: access.String()})), nil
+}
+
+func (d driveVerbs) usage(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	report, err := d.service.Usage()
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if input.JSON {
+		return driveJSON(report)
+	}
+	lines := make([]string, 0, len(report.Sessions)+len(report.Trees)+1)
+	for _, session := range report.Sessions {
+		lines = append(lines, fmt.Sprintf("%s  %s  %d", session.Session, session.Tree, session.Bytes))
+	}
+	for _, tree := range slices.Sorted(maps.Keys(report.Trees)) {
+		lines = append(lines, d.text(clitext.HostDriveUsageTree, clitext.Params{clitext.ParamName: tree, clitext.ParamBytes: report.Trees[tree]}))
+	}
+	lines = append(lines, d.text(clitext.HostDriveUsageTotal, clitext.Params{clitext.ParamBytes: report.Total, clitext.ParamLimit: drives.JournalMaxBytes}))
+	return contracts.DataResult(strings.Join(lines, "\n")), nil
+}
+
+func (d driveVerbs) prune(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	session := strings.TrimSpace(input.Get(paramSession))
+	var removal drives.Removal
+	var err error
+	switch {
+	case input.Bool(paramDriveGone) && session == "":
+		removal, err = d.service.PruneGone(ctx)
+	case session != "" && !input.Bool(paramDriveGone):
+		removal, err = d.service.PruneSession(ctx, session)
+	default:
+		return contracts.Result{}, errDrivePruneTarget
+	}
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(d.text(clitext.HostDrivePruned, clitext.Params{clitext.ParamCount: removal.Files, clitext.ParamBytes: removal.Bytes})), nil
 }
 
 func (d driveVerbs) remove(ctx context.Context, input contracts.Input) (contracts.Result, error) {

@@ -128,6 +128,7 @@ func notASessionArgs() map[string]bool {
 		"schedule pause name":   true,
 		"schedule resume name":  true,
 		"drive log session":     true,
+		"drive prune session":   true,
 	}
 }
 

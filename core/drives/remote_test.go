@@ -392,45 +392,6 @@ func TestAClockJumpNeverRemovesTheFilesOfALiveSession(t *testing.T) {
 	}
 }
 
-func TestAFullJournalRefusesSessionsAndDeletesNothing(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
-	now := time.Now()
-	for _, entry := range []Entry{
-		{Time: now, Session: "victim", Drive: "gdrive", Path: "kept.md", Op: OpWrite, Outcome: OutcomeDone},
-		{Time: now, Session: "victim", Drive: "gdrive", Path: "kept.md", Op: OpRead, Outcome: OutcomeDone},
-		{Time: now, Drive: "gdrive", Path: "operator.md", Op: OpRead, Outcome: OutcomeDone},
-	} {
-		if err := journal.Append(t.Context(), entry); err != nil {
-			t.Fatal(err)
-		}
-	}
-	flooders := 15
-	for index := range flooders {
-		name := fileKey("flood"+strconv.Itoa(index)) + activitySuffix
-		touchJournal(t, journal, name, now)
-		if err := os.Truncate(filepath.Join(journal.dir, name), JournalMaxBytes/int64(flooders-2)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := journal.Reserve(t.Context(), "flood0", now); !errors.Is(err, ErrJournalFull) {
-		t.Fatalf("a flooder was let run: %v", err)
-	}
-	if err := journal.Reserve(t.Context(), "victim", now); !errors.Is(err, ErrJournalFull) {
-		t.Fatalf("a session ran past the full journal: %v", err)
-	}
-	if err := journal.Reserve(t.Context(), "", now); err != nil {
-		t.Fatalf("the operator was refused: %v", err)
-	}
-	if err := journal.PruneWhenDue(t.Context(), now, []string{"victim"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{fileKey("victim") + writesSuffix, fileKey("victim") + activitySuffix, operatorFile + activitySuffix} {
-		if _, err := os.Stat(filepath.Join(journal.dir, name)); err != nil {
-			t.Errorf("%s was removed: %v", name, err)
-		}
-	}
-}
-
 func TestAReadFillsItsLimitFromEveryFile(t *testing.T) {
 	journal := Open(t.TempDir()).Journal()
 	now := time.Now()
@@ -450,5 +411,24 @@ func TestAReadFillsItsLimitFromEveryFile(t *testing.T) {
 	last, err := journal.Read(Filter{Drive: "gdrive"}, 3)
 	if err != nil || len(last.Entries) != 3 || last.Entries[2].Path != "s69" || last.Entries[0].Path != "s67" {
 		t.Fatalf("Read limit 3 = %+v, %v, want s67 to s69", last.Entries, err)
+	}
+}
+
+func TestRotatedGenerationsWithoutACurrentFileAreRead(t *testing.T) {
+	journal := Open(t.TempDir()).Journal()
+	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	line := `{"time":"2026-11-28T10:00:00Z","session":"s1","drive":"gdrive","path":"old.md","op":"read","outcome":"done"}` + "\n"
+	for _, name := range []string{fileKey("s1") + activitySuffix + ".1", fileKey("s1") + writesSuffix + ".2"} {
+		if err := os.WriteFile(filepath.Join(journal.dir, name), []byte(line), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, filter := range []Filter{{}, {Session: "s1"}} {
+		log, err := journal.Read(filter, 0)
+		if err != nil || len(log.Entries) != 2 {
+			t.Fatalf("Read %+v = %+v, %v, want both rotated entries", filter, log.Entries, err)
+		}
 	}
 }

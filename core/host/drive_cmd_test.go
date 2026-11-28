@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -418,5 +419,68 @@ func TestAQuestionSubjectQuotesWhatCouldDisguiseIt(t *testing.T) {
 		if strings.ContainsAny(subject, "\n\u202e\u200b") {
 			t.Fatalf("subject %q holds the raw character", subject)
 		}
+	}
+}
+
+func TestASessionNeverReadsTheUsageNorPrunesTheJournal(t *testing.T) {
+	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Default: drives.AccessRead})
+	for _, argv := range [][]string{{"drive", "usage"}, {"drive", "prune", "--gone"}, {"drive", "prune", "--session", "s1"}} {
+		rig.refusedWithoutAQuestion(t, argv...)
+	}
+}
+
+func TestTheOperatorSeesTheUsageAndPrunesAGoneSession(t *testing.T) {
+	drivestest.Install(t)
+	partDir := t.TempDir()
+	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sess := range []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}} {
+		if err := st.AddSession(sess); err != nil {
+			t.Fatal(err)
+		}
+	}
+	catalog := drives.Open(DrivesDir(filepath.Join(partDir, "state.json")))
+	for _, session := range []string{"worker", "ghost"} {
+		if err := catalog.Journal().Append(t.Context(), drives.Entry{Time: time.Now(), Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	verbs := newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir)
+	ctx := withLocalPrincipal(t.Context())
+	res, err := verbs.usage(ctx, contracts.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cli.Text(res, i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"worker  lead", "unknown", "tree lead:", "in all:"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("usage %q lacks %q", out, want)
+		}
+	}
+	if _, err := verbs.prune(ctx, contracts.Input{Args: map[string]string{}}); !errors.Is(err, errDrivePruneTarget) {
+		t.Fatalf("a prune naming nothing: err = %v", err)
+	}
+	res, err = verbs.prune(ctx, contracts.Input{Args: map[string]string{paramDriveGone: "true"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := cli.Text(res, i18n.English); !strings.Contains(out, "1 journal files removed") {
+		t.Fatalf("prune = %q", out)
+	}
+	log, err := catalog.Journal().Read(drives.Filter{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, entry := range log.Entries {
+		paths = append(paths, entry.Path)
+	}
+	if slices.Contains(paths, "from-ghost") || !slices.Contains(paths, "from-worker") {
+		t.Fatalf("journal paths = %v, want the ghost pruned and the worker kept", paths)
 	}
 }

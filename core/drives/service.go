@@ -29,6 +29,8 @@ var (
 	ErrNoWorktree = errors.New("the session has no worktree to hold the file")
 	// ErrLocalPathOutside reports a session path that leaves its worktree, or an operator path that is not absolute.
 	ErrLocalPathOutside = errors.New("a session names a file inside its worktree, the operator an absolute path")
+	// ErrNoDirectory reports a prune of the sessions gone from a service that does not know the daemon's sessions.
+	ErrNoDirectory = errors.New("only the daemon, which knows its sessions, prunes the journal of the sessions gone")
 	// ErrNotRegularFile reports a write source that is not a regular file.
 	ErrNotRegularFile = errors.New("the source is not a regular file")
 )
@@ -64,12 +66,13 @@ type Service struct {
 	catalog   Catalog
 	rclone    Rclone
 	protected []string
-	live      func() []string
+	directory Directory
+	usage     *usageCache
 }
 
 // NewService binds a catalogue to the rclone that reaches its remotes.
 func NewService(catalog Catalog, rclone Rclone) Service {
-	return Service{catalog: catalog, rclone: rclone}
+	return Service{catalog: catalog, rclone: rclone, usage: newUsageCache()}
 }
 
 // Protecting is the service with names, first path segments of a worktree,
@@ -79,10 +82,11 @@ func (s Service) Protecting(names []string) Service {
 	return s
 }
 
-// Tracking is the service with live, the sessions the daemon still holds.
-// Only a service that knows them prunes the journal, and never their files.
-func (s Service) Tracking(live func() []string) Service {
-	s.live = live
+// Tracking is the service with the sessions the daemon holds. Only a service
+// that knows them prunes the journal, never their files, and counts the
+// journal of each delegation tree against TreeQuotaBytes.
+func (s Service) Tracking(directory Directory) Service {
+	s.directory = directory
 	return s
 }
 
@@ -209,7 +213,11 @@ func (s Service) start(ctx context.Context, caller Caller, request Request) (Dri
 }
 
 func (s Service) reserve(ctx context.Context, caller Caller, request Request) error {
-	err := s.catalog.Journal().Reserve(ctx, caller.Session, time.Now().UTC())
+	now := time.Now().UTC()
+	err := s.checkRoom(ctx, caller, now)
+	if err == nil {
+		err = s.catalog.Journal().Reserve(ctx, caller.Session, now)
+	}
 	if err != nil {
 		s.record(ctx, caller, Entry{Drive: request.Drive, Path: request.Path, Op: request.Op, Outcome: OutcomeRefused, Reason: err.Error()})
 	}
@@ -296,7 +304,10 @@ func (s Service) ReadTo(ctx context.Context, caller Caller, name, rawPath, dest 
 	if renameErr := root.Rename(stagingName, local); renameErr != nil {
 		discardStaging(root, stagingName)
 		entry.Outcome, entry.Bytes, entry.Reason = OutcomeFailed, 0, "the copy could not take the place of "+dest+": "+renameErr.Error()
-		s.record(ctx, caller, entry)
+		if appendErr := s.append(ctx, caller, entry); appendErr != nil {
+			slog.Warn("drive journal append failed", "drive", entry.Drive, "path", entry.Path, "session", caller.Session, "op", string(entry.Op), "outcome", string(entry.Outcome), "err", appendErr)
+			return 0, errors.Join(renameErr, &JournalError{Op: OpRead, Cause: appendErr})
+		}
 		return 0, renameErr
 	}
 	return size, nil
@@ -420,11 +431,13 @@ func (s Service) append(ctx context.Context, caller Caller, entry Entry) error {
 		entry.Reason = string(runes[:reasonRunes])
 	}
 	journal := s.catalog.Journal()
-	if err := journal.Append(context.WithoutCancel(ctx), entry); err != nil {
+	written, err := journal.appendSized(context.WithoutCancel(ctx), entry)
+	if err != nil {
 		return err
 	}
-	if s.live != nil {
-		if err := journal.PruneWhenDue(context.WithoutCancel(ctx), entry.Time, s.live()); err != nil {
+	s.usage.add(fileKey(entry.Session), written)
+	if s.directory != nil {
+		if err := journal.PruneWhenDue(context.WithoutCancel(ctx), entry.Time, s.directory.Sessions()); err != nil {
 			slog.Warn("drive journal prune", "err", err)
 		}
 	}

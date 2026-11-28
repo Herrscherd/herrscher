@@ -110,6 +110,8 @@ location itself, `<drive>:<path>`, and passes it after `--`.
 | `drive log [--drive d] [--agent a] [--session s] [--limit n]` | the journal, 50 entries by default | sees its own entries |
 | `drive grant <drive> --agent <name> --access <level>` | sets an access | never |
 | `drive remove <drive>` | disconnects the drive and deletes its token or key | asks you |
+| `drive usage` | the journal per session, per delegation tree and in all | never |
+| `drive prune --session <name>` or `--gone` | removes the journal of a session, or of every session gone | never |
 
 The self tools give `drive list`, `drive ls`, `drive read` and `drive log` a
 tool each (`drive_list`, `drive_ls`, `drive_read`, `drive_log`). `drive write`
@@ -183,7 +185,11 @@ Nothing runs unrecorded. An operation is journaled before its result is given:
   of what it found;
 - a copy is journaled before it takes the place of its target, so a copy whose
   entry cannot be written never reaches the target, which keeps what it held;
-  a rename that then fails is journaled as a failure after the read;
+  a rename that then fails is journaled as a failure after the read, and if
+  that second entry cannot be written either, the copy returns the journal
+  error too. One window stays open: a daemon killed between the entry and the
+  rename leaves a `done` entry for a copy that never landed, and its staging
+  file, removed by the next copy into that folder;
 - a write has already reached the drive when it is journaled, so one whose
   entry cannot be written returns an error saying so, and the daemon's log
   keeps the drive, the path and the session. A write counts as having reached
@@ -198,16 +204,32 @@ and the writes that never left the machine go to `<session>.jsonl`. Each file
 is rotated at 4 MiB and keeps eight previous files (`.1` to `.8`), so a
 session's own pace only ever rotates that session's own oldest entries away.
 
-Nothing is deleted to make room:
+Nothing a session can do deletes another session's record:
 
-- the files of a session are removed only by age, once the daemon no longer
+- the journal a delegation tree holds, its root session and every session it
+  delegated, counts against 128 MiB; past it, the sessions of that tree are
+  refused with an error that names the tree, and every other tree and you keep
+  working;
+- the files of a session are removed by age only once the daemon no longer
   holds that session and none of its files has been written for 30 days; the
   check runs at most once an hour, by the daemon alone, which knows its
   sessions, so a clock that jumps forward never removes a session it still
   holds;
-- your files are never removed;
-- past 512 MiB in all, every session operation is refused with an error that
-  says the journal is full, until you make room; you are never refused.
+- past 512 MiB in all, the files of every session the daemon no longer holds
+  are removed at once, without the 30 days, and the removal is written to your
+  journal; if the journal is still past 512 MiB, every session operation is
+  refused with an error that says it is full;
+- your files are never removed; you are never refused.
+
+The way out of a refusal is yours: `herrscher drive usage` lists the journal
+each session holds, under the root of its tree, with `unknown` for a session
+the daemon no longer holds, and the size of each tree and in all.
+`herrscher drive prune --session <name>` removes the journal of one session,
+and `herrscher drive prune --gone` that of every session the daemon no longer
+holds; each prune is written to your journal, and your own files are never
+pruned. Both verbs are yours alone: a session is never let run them, not even
+with your approval. Measures of the journal's size are trusted for a minute
+and kept up to date as entries are written.
 
 Two caps keep a session from flooding it:
 
@@ -221,6 +243,7 @@ Two caps keep a session from flooding it:
 Every listing and read that runs is recorded with its path, whatever the pace.
 
 `drive log` reads the files from the most recently written, each newest first,
+rotated files included even when the current one is missing,
 until no file left can hold an entry newer than the ones it shows, so it never
 drops an entry within its limit; a filter on a session reads that session's
 files alone. A line it cannot read is counted and said under the listing.

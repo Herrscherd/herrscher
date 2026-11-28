@@ -145,7 +145,7 @@ func definitionOf(role Role) (definition, bool) {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, "approve allow", "approve deny", "drive grant"}
+	return []string{roleFamily, "approve allow", "approve deny", "drive grant", "drive usage", "drive prune"}
 }
 
 func stewardAsks() []string {

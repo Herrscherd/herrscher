@@ -7,8 +7,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -243,10 +246,163 @@ func TestOnlyAServiceThatKnowsTheLiveSessionsPrunes(t *testing.T) {
 	if _, err := os.Stat(stale); err != nil {
 		t.Fatalf("a service blind to the live sessions pruned: %v", err)
 	}
-	if _, err := service.Tracking(func() []string { return []string{"s1"} }).Read(t.Context(), caller, "gdrive", "a.md"); err != nil {
+	if _, err := service.Tracking(tree{"s1": ""}).Read(t.Context(), caller, "gdrive", "a.md"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(stale); err == nil {
 		t.Fatal("the files of a session gone and idle were kept")
+	}
+}
+
+type tree map[string]string
+
+func (d tree) Sessions() []string {
+	return slices.Collect(maps.Keys(d))
+}
+
+func (d tree) Root(session string) string {
+	for range len(d) {
+		parent := d[session]
+		if parent == "" {
+			return session
+		}
+		session = parent
+	}
+	return session
+}
+
+func sparseJournal(t *testing.T, journal Journal, session string, bytes int64) {
+	t.Helper()
+	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(journal.dir, fileKey(session)+activitySuffix+".1")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, bytes); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAFloodingTreeIsRefusedWhileOtherTreesAndTheOperatorWork(t *testing.T) {
+	fake, service, _ := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	directory := tree{"flood": "", "flood-a": "flood", "flood-b": "flood-a", "victim": ""}
+	service = service.Tracking(directory)
+	journal := service.Catalog().Journal()
+	sparseJournal(t, journal, "flood-a", TreeQuotaBytes/2+1)
+	sparseJournal(t, journal, "flood-b", TreeQuotaBytes/2+1)
+
+	_, err := service.Read(t.Context(), Caller{Session: "flood-b", Worktree: t.TempDir()}, "gdrive", "a.md")
+	quota, refused := errors.AsType[*TreeQuotaError](err)
+	if !refused || quota.Tree != "flood" || !strings.Contains(err.Error(), "drive prune") {
+		t.Fatalf("a flooder: err = %v, want a TreeQuotaError naming the tree flood and the prune verb", err)
+	}
+	if _, err := service.Read(t.Context(), Caller{Session: "victim", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
+		t.Fatalf("another tree was refused: %v", err)
+	}
+	if _, err := service.Read(t.Context(), Caller{}, "gdrive", "a.md"); err != nil {
+		t.Fatalf("the operator was refused: %v", err)
+	}
+}
+
+func TestTheTotalCapPrunesTheSessionsGoneAtOnce(t *testing.T) {
+	fake, service, _ := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	service = service.Tracking(tree{"victim": ""})
+	journal := service.Catalog().Journal()
+	for index := range 5 {
+		sparseJournal(t, journal, "gone"+strconv.Itoa(index), JournalMaxBytes/4)
+	}
+	if _, err := service.Read(t.Context(), Caller{Session: "victim", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
+		t.Fatalf("the victim was refused although the sessions gone could be pruned: %v", err)
+	}
+	usage, err := journal.Measure()
+	if err != nil || usage.Total > JournalMaxBytes {
+		t.Fatalf("usage = %d, %v, want the gone sessions pruned", usage.Total, err)
+	}
+	log, err := service.Log(Filter{Session: ""}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pruned := slices.ContainsFunc(log.Entries, func(entry Entry) bool { return entry.Op == OpPrune && entry.Session == "" })
+	if !pruned {
+		t.Fatalf("journal = %+v, want an operator entry for the prune", log.Entries)
+	}
+}
+
+func TestAFullJournalOfLiveTreesRefusesSessionsAndDeletesNothing(t *testing.T) {
+	fake, service, _ := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	directory := tree{}
+	for index := range 5 {
+		directory["t"+strconv.Itoa(index)] = ""
+	}
+	service = service.Tracking(directory)
+	journal := service.Catalog().Journal()
+	for session := range directory {
+		sparseJournal(t, journal, session, JournalMaxBytes/4)
+	}
+	before, err := journal.Measure()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = service.Read(t.Context(), Caller{Session: "t0", Worktree: t.TempDir()}, "gdrive", "a.md")
+	if !errors.Is(err, ErrJournalFull) || !strings.Contains(err.Error(), "drive usage") {
+		t.Fatalf("err = %v, want ErrJournalFull naming drive usage", err)
+	}
+	after, err := journal.Measure()
+	if err != nil || after.Total < before.Total {
+		t.Fatalf("usage went from %d to %d, %v: something was deleted", before.Total, after.Total, err)
+	}
+	if _, err := service.Read(t.Context(), Caller{}, "gdrive", "a.md"); err != nil {
+		t.Fatalf("the operator was refused: %v", err)
+	}
+}
+
+func TestUsageNamesEachSessionAndTreeAndAPruneIsJournaled(t *testing.T) {
+	_, service, _ := journalRig(t)
+	service = service.Tracking(tree{"root": "", "child": "root"})
+	journal := service.Catalog().Journal()
+	sparseJournal(t, journal, "child", 1000)
+	sparseJournal(t, journal, "root", 10)
+	sparseJournal(t, journal, "ghost", 500)
+	report, err := service.Usage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Trees["root"] != 1010 || report.Trees["unknown"] != 500 || report.Total != 1510 {
+		t.Fatalf("report = %+v", report)
+	}
+	if report.Sessions[0].Session != "child" || report.Sessions[0].Tree != "root" || !strings.HasPrefix(report.Sessions[1].Session, "unknown") {
+		t.Fatalf("sessions = %+v", report.Sessions)
+	}
+	if _, err := service.PruneSession(t.Context(), ""); !errors.Is(err, ErrOperatorJournal) {
+		t.Fatalf("a prune of the operator: err = %v", err)
+	}
+	removal, err := service.PruneSession(t.Context(), "child")
+	if err != nil || removal.Bytes != 1000 {
+		t.Fatalf("PruneSession = %+v, %v", removal, err)
+	}
+	removal, err = service.PruneGone(t.Context())
+	if err != nil || removal.Bytes != 500 {
+		t.Fatalf("PruneGone = %+v, %v", removal, err)
+	}
+	log, err := service.Log(Filter{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prunes := 0
+	for _, entry := range log.Entries {
+		if entry.Op == OpPrune {
+			prunes++
+		}
+	}
+	if prunes != 2 {
+		t.Fatalf("journal holds %d prune entries, want 2: %+v", prunes, log.Entries)
+	}
+	if _, err := os.Stat(filepath.Join(journal.dir, fileKey("root")+activitySuffix+".1")); err != nil {
+		t.Fatalf("a live session was pruned: %v", err)
 	}
 }

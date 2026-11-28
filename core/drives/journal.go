@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,10 +42,14 @@ const (
 	suppressedKept = 24 * time.Hour
 	// JournalRetention is how long the files of a session gone from the daemon, and idle as a whole, are kept. The operator's files are never removed.
 	JournalRetention = 30 * 24 * time.Hour
-	// JournalMaxBytes is the size of the whole journal past which every session operation is refused, so that nothing is deleted to make room.
+	// JournalMaxBytes is the size of the whole journal past which the files of the sessions gone from the daemon are pruned at once, then every session operation is refused.
 	JournalMaxBytes = 512 << 20
-	pruneMarker     = "pruned-at"
-	pruneEvery      = time.Hour
+	// TreeQuotaBytes is the journal one delegation tree may hold before its sessions are refused.
+	TreeQuotaBytes = 128 << 20
+	// UsageRefresh is how long a measure of the journal's size is trusted before the files are measured again.
+	UsageRefresh = time.Minute
+	pruneMarker  = "pruned-at"
+	pruneEvery   = time.Hour
 )
 
 // OperationCapError reports a session that ran OperationsPerWindow operations
@@ -59,10 +64,25 @@ func (e *OperationCapError) Error() string {
 	return fmt.Sprintf("this session ran %d drive operations within %s: wait before the next one", e.Limit, e.Window)
 }
 
-// ErrJournalFull reports a journal past JournalMaxBytes: every session
-// operation is refused until the operator makes room, since herrscher never
-// deletes a record to make it.
-var ErrJournalFull = errors.New("the drive journal is full: the operator makes room by removing sessions that ran, or old files of drives/journal, and nothing runs unrecorded until then")
+// ErrOperatorJournal reports a prune asked for the operator's files, which are never removed.
+var ErrOperatorJournal = errors.New("the operator's journal is never pruned")
+
+// ErrJournalFull reports a journal past JournalMaxBytes even after the files
+// of the sessions gone from the daemon were pruned: every session operation is
+// refused, since herrscher never deletes a record on its own to make room.
+var ErrJournalFull = errors.New("the drive journal is full: the operator sees what fills it with `herrscher drive usage` and makes room with `herrscher drive prune --session <name>`")
+
+// TreeQuotaError reports a delegation tree whose sessions hold more than
+// TreeQuotaBytes of journal: its sessions are refused, every other tree and
+// the operator keep working.
+type TreeQuotaError struct {
+	Tree  string
+	Bytes int64
+}
+
+func (e *TreeQuotaError) Error() string {
+	return fmt.Sprintf("the sessions under %q hold %d bytes of drive journal, past their %d: the operator sees them with `herrscher drive usage` and makes room with `herrscher drive prune --session <name>`", e.Tree, e.Bytes, TreeQuotaBytes)
+}
 
 // Op is what a journal entry records.
 type Op string
@@ -74,6 +94,8 @@ const (
 	OpRead Op = "read"
 	// OpWrite is a write of a file.
 	OpWrite Op = "write"
+	// OpPrune is the operator removing the journal of sessions.
+	OpPrune Op = "prune"
 )
 
 // Outcome is how a journaled operation ended.
@@ -179,9 +201,6 @@ func (j Journal) Reserve(ctx context.Context, session string, now time.Time) err
 	if rate.Operations >= OperationsPerWindow {
 		return &OperationCapError{Limit: OperationsPerWindow, Window: Window}
 	}
-	if full, sizeErr := j.full(); sizeErr != nil || full {
-		return errors.Join(sizeErr, ErrJournalFull)
-	}
 	rate.Operations++
 	rates[session] = rate
 	return j.saveRates(prune(rates, session, now))
@@ -190,15 +209,20 @@ func (j Journal) Reserve(ctx context.Context, session string, now time.Time) err
 // Append records one entry. It fails when the entry could not be written, and
 // a caller that ran an operation reports that failure instead of its result.
 func (j Journal) Append(ctx context.Context, entry Entry) error {
+	_, err := j.appendSized(ctx, entry)
+	return err
+}
+
+func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
 	release, err := j.lock(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer release()
 	if entry.carriesNoData() && entry.Session != "" {
 		keep, admitErr := j.admitRefusal(&entry)
 		if admitErr != nil || !keep {
-			return admitErr
+			return 0, admitErr
 		}
 	}
 	target := filepath.Join(j.dir, fileKey(entry.Session)+activitySuffix)
@@ -207,17 +231,17 @@ func (j Journal) Append(ctx context.Context, entry Entry) error {
 	}
 	line, err := json.Marshal(entry)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if rotateErr := rotateWhenFull(target); rotateErr != nil {
-		return rotateErr
+		return 0, rotateErr
 	}
 	file, err := os.OpenFile(filepath.Clean(target), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	_, writeErr := file.Write(append(line, '\n'))
-	return errors.Join(writeErr, file.Close())
+	written, writeErr := file.Write(append(line, '\n'))
+	return int64(written), errors.Join(writeErr, file.Close())
 }
 
 func (j Journal) lock(ctx context.Context) (func(), error) {
@@ -355,15 +379,19 @@ func (j Journal) files(session string) ([]journalFile, error) {
 		return nil, err
 	}
 	key := fileKey(session)
-	var current []journalFile
+	bases := make(map[string]journalFile)
 	for _, file := range found {
-		if !file.current() || (session != "" && file.key() != key) {
+		if session != "" && file.key() != key {
 			continue
 		}
-		current = append(current, file)
+		base := file.base()
+		if known, seen := bases[base]; !seen || file.modified.After(known.modified) {
+			bases[base] = journalFile{path: base, modified: file.modified}
+		}
 	}
-	slices.SortFunc(current, func(left, right journalFile) int { return right.modified.Compare(left.modified) })
-	return current, nil
+	grouped := slices.Collect(maps.Values(bases))
+	slices.SortFunc(grouped, func(left, right journalFile) int { return right.modified.Compare(left.modified) })
+	return grouped, nil
 }
 
 type journalFile struct {
@@ -372,8 +400,13 @@ type journalFile struct {
 	modified time.Time
 }
 
-func (f journalFile) current() bool {
-	return strings.HasSuffix(f.path, activitySuffix)
+func (f journalFile) base() string {
+	if dot := strings.LastIndexByte(f.path, '.'); dot > 0 && !strings.HasSuffix(f.path, activitySuffix) {
+		if _, err := strconv.Atoi(f.path[dot+1:]); err == nil {
+			return f.path[:dot]
+		}
+	}
+	return f.path
 }
 
 func (f journalFile) key() string {
@@ -405,16 +438,78 @@ func (j Journal) journalFiles() ([]journalFile, error) {
 	return files, nil
 }
 
-func (j Journal) full() (bool, error) {
+// Usage is the size of the journal: per file key, a session's hashed name or
+// the operator's, and in all.
+type Usage struct {
+	Keys  map[string]int64
+	Total int64
+}
+
+// Measure sizes every file of the journal.
+func (j Journal) Measure() (Usage, error) {
 	files, err := j.journalFiles()
 	if err != nil {
-		return false, err
+		return Usage{}, err
 	}
-	var total int64
+	usage := Usage{Keys: make(map[string]int64)}
 	for _, file := range files {
-		total += file.size
+		usage.Keys[file.key()] += file.size
+		usage.Total += file.size
 	}
-	return total > JournalMaxBytes, nil
+	return usage, nil
+}
+
+// Removal is what a prune took away: the file keys, the files and their bytes.
+type Removal struct {
+	Keys  []string
+	Files int
+	Bytes int64
+}
+
+// RemoveSession removes every file of session. The operator's files are never removed.
+func (j Journal) RemoveSession(ctx context.Context, session string) (Removal, error) {
+	if session == "" {
+		return Removal{}, ErrOperatorJournal
+	}
+	key := fileKey(session)
+	return j.remove(ctx, func(candidate string) bool { return candidate == key })
+}
+
+// RemoveGone removes every file of the sessions live does not name. The operator's files are never removed.
+func (j Journal) RemoveGone(ctx context.Context, live []string) (Removal, error) {
+	kept := make(map[string]bool, len(live))
+	for _, session := range live {
+		kept[fileKey(session)] = true
+	}
+	return j.remove(ctx, func(candidate string) bool { return !kept[candidate] })
+}
+
+func (j Journal) remove(ctx context.Context, drop func(string) bool) (Removal, error) {
+	release, err := j.lock(ctx)
+	if err != nil {
+		return Removal{}, err
+	}
+	defer release()
+	files, err := j.journalFiles()
+	if err != nil {
+		return Removal{}, err
+	}
+	var removal Removal
+	for _, file := range files {
+		key := file.key()
+		if key == operatorFile || !drop(key) {
+			continue
+		}
+		if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return removal, err
+		}
+		if !slices.Contains(removal.Keys, key) {
+			removal.Keys = append(removal.Keys, key)
+		}
+		removal.Files++
+		removal.Bytes += file.size
+	}
+	return removal, nil
 }
 
 // PruneWhenDue prunes the journal at most once an hour. live lists the

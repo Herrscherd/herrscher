@@ -88,6 +88,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errCacheLockBusy, "cli.host.fault.cache_lock_busy"},
 		{filelock.ErrNotOwned, "cli.host.fault.lock_not_owned"},
 		{filelock.ErrSymlink, "cli.host.fault.lock_symlink"},
+		{filelock.ErrUnsupportedPlatform, "cli.host.fault.lock_unsupported_platform"},
 		{errNoPendingChoice, "cli.host.fault.no_pending_choice"},
 		{errHandoffTargets, "cli.host.fault.handoff_targets"},
 		{errHandoffAgentTargets, "cli.host.fault.handoff_agent_targets"},

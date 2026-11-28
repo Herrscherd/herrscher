@@ -3518,6 +3518,11 @@
     "other": "le fichier de verrou n'appartient pas à cet utilisateur"
   },
   {
+    "id": "cli.host.fault.lock_unsupported_platform",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (lock unsupported on this platform)",
+    "other": "cette plateforme n'a pas de verrou de fichier"
+  },
+  {
     "id": "cli.host.fault.no_pending_choice",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no pending choice)",
     "other": "n'a aucun choix en attente"

@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"os"
 	"strings"
 	"time"
 
@@ -39,19 +40,24 @@ func sessionStopped(ts *testscript.TestScript, neg bool, args []string) {
 }
 
 func sessionProcesses(ts *testscript.TestScript, session, vendorCommand string) []int {
-	pids, err := processesIn(procRoot, instanceEntry(ts.Getenv(instanceEnv)))
+	entries, err := os.ReadDir(procRoot)
 	ts.Check(err)
 	sessionFlag := " --session " + session + " "
 	commandFlag := " --cmd " + vendorCommand + " "
+	terminalName := " terminal/" + ts.Getenv(instanceEnv) + "__" + session + "-"
 	var matched []int
-	for _, pid := range pids {
+	for _, entry := range entries {
+		pid, ok := scannedPid(entry.Name())
+		if !ok {
+			continue
+		}
 		line, err := commandLine(procRoot, pid)
 		if gone(err) {
 			continue
 		}
 		ts.Check(err)
 		padded := " " + line + " "
-		if strings.Contains(padded, sessionFlag) && strings.Contains(padded, commandFlag) {
+		if strings.Contains(padded, sessionFlag) && strings.Contains(padded, commandFlag) && strings.Contains(padded, terminalName) {
 			matched = append(matched, pid)
 		}
 	}

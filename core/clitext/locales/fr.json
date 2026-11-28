@@ -182,7 +182,7 @@
   {
     "id": "cli.process.not_hardened",
     "description": "Avertissement quand le processus ne peut pas empêcher les autres processus de son utilisateur de lire son environnement et sa mémoire",
-    "other": "herrscher : impossible de déclarer le processus non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
+    "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
   },
   {
     "id": "cli.env.continuing",

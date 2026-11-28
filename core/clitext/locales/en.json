@@ -182,7 +182,7 @@
   {
     "id": "cli.process.not_hardened",
     "description": "Warning when the process cannot stop other processes of its user from reading its environment and memory",
-    "other": "herrscher: could not make the process not dumpable, so other processes of this user may read its environment and memory: {{.Err}} (continuing)"
+    "other": "herrscher: could not mark the process as non-dumpable, so other processes of this user may read its environment and memory: {{.Err}} (continuing)"
   },
   {
     "id": "cli.env.continuing",

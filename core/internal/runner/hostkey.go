@@ -86,7 +86,7 @@ func ScanHostKey(ctx context.Context, target string) (HostKey, error) {
 		"-o", "ControlMaster=no",
 		"-o", "ControlPath=none",
 	}
-	cmd := exec.CommandContext(ctx, "ssh", append(append(args, knownHostsCommandOff()...), "--", target, "true")...)
+	cmd := exec.CommandContext(ctx, "ssh", append(append(args, knownHostsCommandOff(ctx)...), "--", target, "true")...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	runErr := cmd.Run()

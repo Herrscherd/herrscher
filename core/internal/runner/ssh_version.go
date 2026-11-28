@@ -17,16 +17,16 @@ const (
 
 var sshVersionPattern = regexp.MustCompile(`OpenSSH[A-Za-z_]*?(\d+)\.(\d+)`)
 
-func knownHostsCommandOff() []string {
-	if !sshAtLeast(knownHostsCommandMajor, knownHostsCommandMinor) {
+func knownHostsCommandOff(ctx context.Context) []string {
+	if !sshAtLeast(ctx, knownHostsCommandMajor, knownHostsCommandMinor) {
 		slog.Warn("ssh is older than OpenSSH 8.5: a KnownHostsCommand in ~/.ssh/config cannot be switched off for herrscher's connections")
 		return nil
 	}
 	return []string{"-o", "KnownHostsCommand=none"}
 }
 
-func sshAtLeast(major, minor int) bool {
-	out, err := exec.CommandContext(context.Background(), "ssh", "-V").CombinedOutput()
+func sshAtLeast(ctx context.Context, major, minor int) bool {
+	out, err := exec.CommandContext(ctx, "ssh", "-V").CombinedOutput()
 	if err != nil {
 		return false
 	}

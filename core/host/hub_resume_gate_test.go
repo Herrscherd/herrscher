@@ -21,6 +21,7 @@ var (
 
 type resumeHosts struct {
 	manager.Hosts
+
 	allowed string
 	ready   bool
 }

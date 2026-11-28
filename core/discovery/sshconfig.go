@@ -31,6 +31,8 @@ var (
 // megabyte, is unavailable.
 type SSHConfig struct {
 	Path string
+
+	open func(path string) (*os.File, error)
 }
 
 // Name returns the label of the ssh configuration source.
@@ -38,10 +40,37 @@ func (SSHConfig) Name() string {
 	return "ssh-config"
 }
 
-// Find reads the configuration file. A missing file is an empty source. The file is
-// opened without blocking, so a named pipe is refused instead of waiting for a writer.
-func (source SSHConfig) Find(_ context.Context) ([]Candidate, error) {
-	file, err := openSSHConfig(source.Path)
+// Find reads the configuration file on its own goroutine and returns when the read
+// ends or when ctx ends, whichever comes first. The file is opened without blocking,
+// so a named pipe is refused instead of waiting for a writer. A read blocked inside
+// a system call, such as a file on a hung network mount, cannot be interrupted: its
+// goroutine stays until the call returns, while Find reports the source unavailable
+// at the deadline without waiting for it.
+func (source SSHConfig) Find(ctx context.Context) ([]Candidate, error) {
+	outcome := make(chan sshConfigOutcome, 1)
+	go func() {
+		found, err := source.read()
+		outcome <- sshConfigOutcome{found: found, err: err}
+	}()
+	select {
+	case result := <-outcome:
+		return result.found, result.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+type sshConfigOutcome struct {
+	found []Candidate
+	err   error
+}
+
+func (source SSHConfig) read() ([]Candidate, error) {
+	open := source.open
+	if open == nil {
+		open = openSSHConfig
+	}
+	file, err := open(source.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const sshConfigFixture = `Host build1
@@ -84,5 +85,24 @@ func TestAnOversizedSSHConfigIsUnavailable(t *testing.T) {
 	_, err := SSHConfig{Path: path}.Find(context.Background())
 	if !errors.Is(err, ErrSSHConfigTooLarge) {
 		t.Fatalf("got %v, want ErrSSHConfigTooLarge", err)
+	}
+}
+
+func TestAnSSHConfigBlockedInTheKernelEndsAtTheDeadline(t *testing.T) {
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	source := SSHConfig{Path: "hung", open: func(string) (*os.File, error) {
+		<-release
+		return nil, errors.New("released after the test")
+	}}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	_, err := source.Find(ctx)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("got %v, want context.DeadlineExceeded", err)
+	}
+	if elapsed := time.Since(started); elapsed > 2*time.Second {
+		t.Fatalf("a read blocked in the kernel held Find for %v past a 100ms deadline", elapsed)
 	}
 }

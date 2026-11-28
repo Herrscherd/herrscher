@@ -426,14 +426,32 @@ history still has a block sent on an earlier turn in front of the model. With th
 on, a block whose content has not changed since it was last sent in the same session is
 left out of the next prompt.
 
-The switch is off by default. It is set per agent, with a file in the agent home, or for
-the whole daemon:
+The switch is off by default. The first setting that is present wins:
 
-- `<home>/context-delta` holds `on` or `off` (or `1`, `true`, `yes`, `0`, `false`, `no`).
-  It wins over the daemon default. A file that is absent, empty or holds another value
-  leaves the daemon default in force.
-- The daemon default is `HERRSCHER_CONTEXT_DELTA=1` (or `true`, `on`, `yes`), which wins
-  over `contextDelta.enabled: true` in `config.json`.
+1. `<home>/context-delta` in the agent home, holding `on` or `off` (or `1`, `true`, `yes`,
+   `0`, `false`, `no`). A file that is absent or empty leaves the next setting in force. A
+   file holding any other value stops the session from starting, with an error that names
+   the file.
+2. `HERRSCHER_CONTEXT_DELTA`, with the same spellings. Unset or empty leaves the next
+   setting in force. Another value stops the daemon from starting, with an error that names
+   the variable.
+3. `contextDelta.enabled` in `config.json`, `true` or `false`. Omitted means off.
+
+The key is written in the sample `config.json` that `herrscher config` prints, beside
+`contextLimits`, so an operator finds it where the other settings are.
+
+### Delta effective only with usage reports
+
+The delta applies to a session only once its backend has reported input tokens during that
+session: a `usage` event with `InTokens` above zero. Until that first report, and for every
+backend that never reports input usage, each turn sends the full context. A backend that
+never reports usage therefore never gets a delta, whatever the switch says.
+
+| Backend | Keeps its own history | Delta effective |
+|---|---|---|
+| claude | yes | only with usage reports |
+| codex (v0.11.1) | yes | no, it reports no input usage today: every turn is full |
+| cursor (v0.9.1) | yes | no, it reports no input usage today: every turn is full |
 
 A bridge process serves one session on one backend, so there is no backend switch inside
 a process to reset for: the ledger is per bridge process and starts empty with it.
@@ -476,10 +494,18 @@ when any of these happens first:
 - a compaction or a history prune ran (`compactwire.EventRequest`, `historywire.EventPrune`);
 - the turn is a slash command (`/...`, after leading spaces): the backend sends a slash
   turn's text without the context, so the model holds nothing new from it;
-- the input size reported by the last `usage` event reached 100 000 tokens before the turn,
-  the vendor may compact the history during it;
-- the input size reported by a `usage` event fell below half of the one before it, which
-  is what a compaction looks like from the stream.
+- the input size reported by the last `usage` event reached the compaction floor before
+  the turn, the vendor may compact the history during it;
+- the input size reported by a `usage` event fell below three quarters of the one before
+  it, which is what a compaction looks like from the stream.
+
+The compaction floor is the session's auto-compaction share of its context window, less a
+10 percent margin, and never more than 100 000 tokens. For a 20 percent share of a 200 000
+window it is 36 000 tokens, so the full context goes out before the vendor can compact at
+40 000. For the default 92 percent of a 1 000 000 window the floor is the 100 000 cap. When
+the window is unknown, the floor is 100 000 tokens. The bridge reads the share and the
+window from the session's state when it starts, so a share changed while the session runs
+takes effect at the next bridge start.
 
 A turn without a session incarnation, and every one-shot path, always sends everything.
 A reset that lands while a turn is in flight is not committed, so a stale digest is never
@@ -491,11 +517,11 @@ another goroutine than the one that runs the turn.
 The claude backend (v0.19.1) does not relay the `compact_boundary` system message to the
 bridge: its parser keeps only the `init` and `api_retry` subtypes. So a compaction the
 vendor runs on its own is seen only through the `usage` events, as described above. The
-100 000 token floor is a fixed, conservative value, not the session's own
-`AutoCompactPercent` times its `ContextWindow`: the bridge does not receive those per
-session. A session that compacts below the floor is caught only after the turn, by the
-drop rule, so that one turn may leave out a block the model no longer holds. This is the
-reason the switch stays off by default. A contracts event for vendor compaction and the
+floor follows the session's own share and window, so a vendor that compacts at a lower
+share than the 100 000 token cap is caught before the turn. A session whose window the
+bridge cannot resolve keeps the fixed 100 000 token floor, and a compaction below that floor
+is caught only after the turn, by the drop rule, so that one turn may leave out a block the
+model no longer holds. This is the reason the switch stays off by default. A contracts event for vendor compaction and the
 explicit omitted flag belong to the contracts lot of #209; when they land, they become
 extra triggers, not replacements.
 

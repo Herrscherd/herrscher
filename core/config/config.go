@@ -318,6 +318,12 @@ func Template(cmd, healthAddr string) string {
   // built-in sizes.
   // "contextLimits": { "codex": 400000 },
 
+  // Context delta, off by default: a backend that keeps its history then gets only
+  // the context blocks that changed since the previous turn, once it has reported
+  // input tokens in the session. Precedence: <home>/context-delta in an agent's
+  // home, then HERRSCHER_CONTEXT_DELTA, then this key.
+  // "contextDelta": { "enabled": true },
+
   // Default session home (category or forum). Uncomment and fill to pin it:
   // "home": { "id": "123456789012345678", "type": "category" },
 

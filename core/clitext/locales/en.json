@@ -6609,7 +6609,7 @@
   {
     "id": "cli.help.param.host.add.allow_project",
     "description": "Help of the --allow-project param of the command host add",
-    "other": "projects allowed on the host, comma separated; empty allows every project"
+    "other": "projects allowed on the host, comma separated (a name cannot contain a comma)"
   },
   {
     "id": "cli.help.param.host.add.max_sessions",
@@ -6644,7 +6644,7 @@
   {
     "id": "cli.help.param.host.set.allow_all_projects",
     "description": "Help of the --allow-all-projects param of the command host set",
-    "other": "clear the project list so every project is allowed"
+    "other": "allow every project on the host, recorded as a choice"
   },
   {
     "id": "cli.help.param.host.set.max_sessions",
@@ -6665,5 +6665,55 @@
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project and --allow-all-projects cannot be given together"
+  },
+  {
+    "id": "cli.host.fault.key_format",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.key_format",
+    "other": "the host key must be a SHA256 fingerprint, written SHA256:"
+  },
+  {
+    "id": "cli.host.fault.projects_empty",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.projects_empty",
+    "other": "--allow-project needs at least one project name, or pass --allow-all-projects to allow every project"
+  },
+  {
+    "id": "cli.host.fault.projects_required",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.projects_required",
+    "other": "host add needs --allow-project or --allow-all-projects: say which projects the host may run"
+  },
+  {
+    "id": "cli.host.fault.project_name",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.project_name",
+    "other": "a project name is not valid: letters, digits, _ . and - only, no comma"
+  },
+  {
+    "id": "cli.host.fault.unknown_host",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.unknown_host",
+    "other": "no such host"
+  },
+  {
+    "id": "cli.host.fault.host_exists",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.host_exists",
+    "other": "the host is already registered"
+  },
+  {
+    "id": "cli.host.fault.digest_command",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.digest_command",
+    "other": "the binary digest command failed on the host"
+  },
+  {
+    "id": "cli.host.fault.load_unreadable",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.load_unreadable",
+    "other": "the load average could not be read"
+  },
+  {
+    "id": "cli.host.projects.unset",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.projects.unset",
+    "other": "{{.Host}} has no project list, so every project is allowed: run host set {{.Host}} --allow-all-projects to say so, or --allow-project to restrict it"
+  },
+  {
+    "id": "cli.help.param.host.add.allow_all_projects",
+    "description": "Message of host key pinning, project allow list or host load: cli.help.param.host.add.allow_all_projects",
+    "other": "allow every project on the host, required unless --allow-project is given"
   }
 ]

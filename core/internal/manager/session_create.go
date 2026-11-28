@@ -30,9 +30,11 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if readyErr := h.checkHostReady(ctx, req.hostName); readyErr != nil {
+	placeSlot, readyErr := h.checkHostReady(ctx, req.hostName)
+	if readyErr != nil {
 		return contracts.Result{}, readyErr
 	}
+	defer placeSlot.Release()
 	place, err := h.placeSession(ctx, input, &req)
 	if err != nil {
 		return contracts.Result{}, err
@@ -53,7 +55,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	}
 	sess.ChannelID, sess.Owned, sess.Type = slot.id, slot.owned, slot.typ
 	sess.Approvals = req.mode
-	if err := h.persisted(func() error { return h.st.AddSession(sess) }); err != nil {
+	if err := h.persisted(func() error { return h.st.AddSessionInSlot(sess, placeSlot) }); err != nil {
 		h.rollbackPlacement(ctx, place, req.name)
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)

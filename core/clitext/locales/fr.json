@@ -6609,7 +6609,7 @@
   {
     "id": "cli.help.param.host.add.allow_project",
     "description": "Help of the --allow-project param of the command host add",
-    "other": "projets autorisés sur l'hôte, séparés par des virgules ; vide autorise tous les projets"
+    "other": "projets autorisés sur l'hôte, séparés par des virgules (un nom ne peut pas contenir de virgule)"
   },
   {
     "id": "cli.help.param.host.add.max_sessions",
@@ -6644,7 +6644,7 @@
   {
     "id": "cli.help.param.host.set.allow_all_projects",
     "description": "Help of the --allow-all-projects param of the command host set",
-    "other": "vide la liste de projets pour autoriser tous les projets"
+    "other": "autoriser tous les projets sur l'hôte, noté comme un choix"
   },
   {
     "id": "cli.help.param.host.set.max_sessions",
@@ -6665,5 +6665,55 @@
     "id": "cli.host.fault.set_conflict",
     "description": "Reply of host set, the two project flags given together",
     "other": "--allow-project et --allow-all-projects ne peuvent pas être donnés ensemble"
+  },
+  {
+    "id": "cli.host.fault.key_format",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.key_format",
+    "other": "la clé d'hôte doit être une empreinte SHA256, écrite SHA256:..."
+  },
+  {
+    "id": "cli.host.fault.projects_empty",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.projects_empty",
+    "other": "--allow-project demande au moins un nom de projet, ou --allow-all-projects pour autoriser tous les projets"
+  },
+  {
+    "id": "cli.host.fault.projects_required",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.projects_required",
+    "other": "host add demande --allow-project ou --allow-all-projects, pour dire quels projets l'hôte peut exécuter"
+  },
+  {
+    "id": "cli.host.fault.project_name",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.project_name",
+    "other": "un nom de projet n'est pas valide (lettres, chiffres, _ . et - seulement, sans virgule)"
+  },
+  {
+    "id": "cli.host.fault.unknown_host",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.unknown_host",
+    "other": "hôte inconnu"
+  },
+  {
+    "id": "cli.host.fault.host_exists",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.host_exists",
+    "other": "l'hôte est déjà enregistré"
+  },
+  {
+    "id": "cli.host.fault.digest_command",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.digest_command",
+    "other": "la commande d'empreinte du binaire a échoué sur l'hôte"
+  },
+  {
+    "id": "cli.host.fault.load_unreadable",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.fault.load_unreadable",
+    "other": "la charge moyenne n'a pas pu être lue"
+  },
+  {
+    "id": "cli.host.projects.unset",
+    "description": "Message of host key pinning, project allow list or host load: cli.host.projects.unset",
+    "other": "{{.Host}} n'a pas de liste de projets, donc tous les projets sont autorisés (host set {{.Host}} --allow-all-projects le confirme, --allow-project le restreint)"
+  },
+  {
+    "id": "cli.help.param.host.add.allow_all_projects",
+    "description": "Message of host key pinning, project allow list or host load: cli.help.param.host.add.allow_all_projects",
+    "other": "autoriser tous les projets sur l'hôte, obligatoire sans --allow-project"
   }
 ]

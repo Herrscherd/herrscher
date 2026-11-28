@@ -158,6 +158,7 @@ type State struct {
 	path         string                                                 `json:"-"`
 	write        func(name string, data []byte, perm os.FileMode) error `json:"-"`
 	openingPR    map[string]bool                                        `json:"-"`
+	hostSlots    map[string]int                                         `json:"-"`
 	Home         HomeRef                                                `json:"home"`
 	Repo         string                                                 `json:"repo,omitempty"`
 	Workspace    string                                                 `json:"workspace,omitempty"`
@@ -343,6 +344,10 @@ func (s *State) FindSession(name string) (Session, bool) {
 func (s *State) AddSession(sess Session) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.addSessionLocked(sess)
+}
+
+func (s *State) addSessionLocked(sess Session) error {
 	for i := range s.Sessions {
 		if s.Sessions[i].Name == sess.Name {
 			return fmt.Errorf("%w: %q", errSessionExists, sess.Name)

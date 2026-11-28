@@ -16,6 +16,15 @@ const LocalHost = "local"
 // ErrUnknownFullPolicy reports a when-full setting that is neither wait nor refuse.
 var ErrUnknownFullPolicy = errors.New("when-full must be wait or refuse")
 
+// ErrUnknownHost reports an update to a host that is not registered.
+var ErrUnknownHost = errors.New("no such host")
+
+// ErrHostExists reports an add of a host name that is already registered.
+var ErrHostExists = errors.New("the host is already registered")
+
+// ErrHostFull reports a host whose live sessions and pending admissions fill its session limit.
+var ErrHostFull = errors.New("the host is at its session limit")
+
 // FullPolicy says what a new session does when its host is full or unreachable.
 type FullPolicy string
 
@@ -57,7 +66,8 @@ type Host struct {
 	// BinSHA256 is the digest of the herrscher binary provisioned on the host, checked at every launch.
 	BinSHA256 string `json:"binsha256,omitempty"`
 	// Projects lists the projects a session may use on this host. Empty allows every project.
-	Projects []string `json:"projects,omitempty"`
+	Projects    []string `json:"projects,omitempty"`
+	AllProjects bool     `json:"allprojects,omitempty"`
 	// MaxSessions caps the sessions running on this host at once. Zero means no cap.
 	MaxSessions int        `json:"maxsessions,omitempty"`
 	WhenFull    FullPolicy `json:"whenfull,omitempty"`
@@ -92,7 +102,8 @@ func (s *State) FindHost(name string) (Host, bool) {
 	return Host{}, false
 }
 
-// PutHost adds or replaces a host, by name.
+// PutHost adds or replaces a host, by name. A command that edits a host it read earlier must use UpdateHost instead:
+// PutHost writes the whole record back and drops whatever another command wrote since it was read.
 func (s *State) PutHost(host Host) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -104,6 +115,39 @@ func (s *State) PutHost(host Host) error {
 	}
 	s.Hosts = append(s.Hosts, host)
 	return s.saveLocked()
+}
+
+// AddHost registers a new host. It refuses a name that is already taken, so two adds cannot overwrite each other.
+func (s *State) AddHost(host Host) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Hosts {
+		if s.Hosts[idx].Name == host.Name {
+			return fmt.Errorf("%w: %q", ErrHostExists, host.Name)
+		}
+	}
+	s.Hosts = append(s.Hosts, host)
+	return s.saveLocked()
+}
+
+// UpdateHost applies change to the stored record of name, under the state lock, and saves the result. change sees
+// the current record, so it changes only the fields its command owns and leaves the others as they are. It must not
+// do I/O: the lock is held while it runs.
+func (s *State) UpdateHost(name string, change func(*Host) error) (Host, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Hosts {
+		if s.Hosts[idx].Name != name {
+			continue
+		}
+		updated := s.Hosts[idx]
+		if err := change(&updated); err != nil {
+			return Host{}, err
+		}
+		s.Hosts[idx] = updated
+		return updated, s.saveLocked()
+	}
+	return Host{}, fmt.Errorf("%w: %q", ErrUnknownHost, name)
 }
 
 // RemoveHost drops a host and reports whether it was there.
@@ -122,10 +166,15 @@ func (s *State) RemoveHost(name string) (bool, error) {
 // SessionsOn counts the live sessions placed on host name. Archived sessions hold
 // no process, so they take no slot.
 func (s *State) SessionsOn(name string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.liveSessionsOnLocked(name)
+}
+
+func (s *State) liveSessionsOnLocked(name string) int {
 	count := 0
-	sessions := s.SnapshotSessions()
-	for idx := range sessions {
-		if sessions[idx].Host == name && !sessions[idx].Archived {
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Host == name && !s.Sessions[idx].Archived {
 			count++
 		}
 	}

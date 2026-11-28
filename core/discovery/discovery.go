@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"unicode"
 )
 
@@ -105,7 +106,9 @@ type Candidate struct {
 // Source is one way of finding candidates, kept behind an interface so that the
 // network and the files it reads can be replaced by fakes in tests. Find returns
 // once its own bound elapses or ctx ends, whichever comes first, and leaves no
-// goroutine running. A Find that cannot stop before its bound says so in its godoc.
+// goroutine running. The one exception is named in the godoc of the source that
+// has it: a read blocked inside a system call cannot be interrupted, so its
+// goroutine stays until the call returns while Find has already returned.
 type Source interface {
 	// Name is the short label of the source, shown when the source is unavailable.
 	Name() string
@@ -125,13 +128,65 @@ func (e OverflowError) Error() string {
 	return fmt.Sprintf("%d candidates dropped beyond the source limit", e.Dropped)
 }
 
-// Report is the outcome of one discovery: the candidates found, sorted, the names
-// of the sources that could not be read, and how many candidates were dropped
-// beyond the limit of their source.
+// Reason names why a source could not be read.
+type Reason uint8
+
+const (
+	// ReasonFailed is a source that failed for a cause that is not named below.
+	ReasonFailed Reason = iota + 1
+	// ReasonDeadline is a source that did not answer before the deadline.
+	ReasonDeadline
+	// ReasonCanceled is a source whose discovery was interrupted by its caller.
+	ReasonCanceled
+	// ReasonRefused is a local socket that refused the connection, left by a stopped daemon.
+	ReasonRefused
+	// ReasonNotRegular is a path that is not a regular file, such as a named pipe.
+	ReasonNotRegular
+	// ReasonTooLarge is a file above the size the source reads.
+	ReasonTooLarge
+	// ReasonStatus is a daemon that answered its status request with a refusal.
+	ReasonStatus
+)
+
+// String returns the lowercase name of the reason, as the operator reads it.
+func (r Reason) String() string {
+	switch r {
+	case ReasonFailed:
+		return "failed"
+	case ReasonDeadline:
+		return "deadline"
+	case ReasonCanceled:
+		return "canceled"
+	case ReasonRefused:
+		return "refused"
+	case ReasonNotRegular:
+		return "not_regular"
+	case ReasonTooLarge:
+		return "too_large"
+	case ReasonStatus:
+		return "status"
+	}
+	return "unknown"
+}
+
+// MarshalText renders the reason by its name, so that JSON output reads as words.
+func (r Reason) MarshalText() ([]byte, error) {
+	return []byte(r.String()), nil
+}
+
+// Unavailable is a source that could not be read, with the typed reason.
+type Unavailable struct {
+	Source string `json:"source"`
+	Reason Reason `json:"reason"`
+}
+
+// Report is the outcome of one discovery: the candidates found, sorted, the sources
+// that could not be read and why, and how many candidates were dropped beyond the
+// limit of their source.
 type Report struct {
-	Candidates  []Candidate `json:"candidates"`
-	Unavailable []string    `json:"unavailable,omitempty"`
-	Dropped     int         `json:"dropped,omitempty"`
+	Candidates  []Candidate   `json:"candidates"`
+	Unavailable []Unavailable `json:"unavailable,omitempty"`
+	Dropped     int           `json:"dropped,omitempty"`
 }
 
 type sourceOutcome struct {
@@ -141,9 +196,11 @@ type sourceOutcome struct {
 }
 
 // Discover asks every source at once and merges what they return. A source that
-// fails or stops answering when SourceDeadline ends is listed as unavailable and
-// does not stop the others. Every source receives that deadline as its context and
-// must return once the context ends: Discover waits for all of them. Candidates
+// fails or stops answering when SourceDeadline ends is listed as unavailable, with
+// the reason it failed, and does not stop the others. Every source receives that
+// deadline as its context and returns once the context ends, except the one whose
+// godoc names an exception: that source returns at the deadline too, and only its
+// own goroutine outlives the call. Candidates
 // that name the same route, the same machine and the same target are listed once;
 // the same machine found on two routes stays twice, since each route leads to its
 // own command.
@@ -161,13 +218,13 @@ func Discover(ctx context.Context, sources []Source) Report {
 	}
 	pending.Wait()
 
-	var report Report
+	report := Report{Candidates: []Candidate{}}
 	for _, outcome := range outcomes {
 		var overflow OverflowError
 		if errors.As(outcome.err, &overflow) {
 			report.Dropped += overflow.Dropped
 		} else if outcome.err != nil {
-			report.Unavailable = append(report.Unavailable, outcome.name)
+			report.Unavailable = append(report.Unavailable, Unavailable{Source: outcome.name, Reason: reasonOf(outcome.err)})
 			continue
 		}
 		for _, candidate := range outcome.found {
@@ -178,6 +235,24 @@ func Discover(ctx context.Context, sources []Source) Report {
 	slices.SortFunc(report.Candidates, compareCandidates)
 	report.Candidates = slices.Compact(report.Candidates)
 	return report
+}
+
+func reasonOf(err error) Reason {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return ReasonDeadline
+	case errors.Is(err, context.Canceled):
+		return ReasonCanceled
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return ReasonRefused
+	case errors.Is(err, ErrTailscaleStatus):
+		return ReasonStatus
+	case errors.Is(err, ErrSSHConfigNotRegular):
+		return ReasonNotRegular
+	case errors.Is(err, ErrSSHConfigTooLarge):
+		return ReasonTooLarge
+	}
+	return ReasonFailed
 }
 
 func normalizeAddress(address string) string {

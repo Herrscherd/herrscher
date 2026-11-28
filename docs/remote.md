@@ -101,8 +101,11 @@ settings guard it:
 
 `herrscher host discover` lists the machines a session could run on. It reads
 three sources and proposes what it finds, without adding anything. Every source
-has the same deadline of two seconds, and a source that does not answer by then
-is listed as unavailable while the others are still shown:
+has the same deadline of two seconds. A source that does not answer by then, or
+that fails, is listed as unavailable with its reason (no answer before the
+deadline, connection refused, not a regular file, file above one megabyte, a
+refused status request, an unknown failure), while the others are still shown.
+The sources:
 
 - **Local network (`lan`):** a DNS-SD browse for `_herrscher._tcp` lasting two
   seconds. It only sends multicast questions and changes nothing on the network.
@@ -110,16 +113,27 @@ is listed as unavailable while the others are still shown:
   when its buffer is full, so a burst of more than 256 answers that the reader
   has not taken yet is lost without a message. The browse keeps at most 256
   announced daemons: each further one is dropped and counted, and the output
-  says how many were ignored.
+  says how many were ignored. No daemon announces itself yet (see below), so
+  this browse finds nothing on a network where no other herrscher publishes.
 - **Tailnet (`tailnet`):** the online peers that tailscaled reports on its local
-  socket, read up to 4 MiB. Without Tailscale on the machine, this source is empty
-  and silent. A socket that accepts and never answers is unavailable, and so is a
-  socket left behind by a tailscaled that stopped, which refuses connections.
+  socket, read up to 4 MiB. This source exists on Linux only: the socket path it
+  reads is the Linux one, and on macOS and Windows the source is not added at
+  all, so no tailnet peer is listed there. Without Tailscale on a Linux machine,
+  this source is empty and silent. A socket that accepts and never answers is
+  unavailable, and so is a socket left behind by a tailscaled that stopped, which
+  refuses connections.
 - **SSH configuration (`ssh`):** the concrete `Host` aliases of `~/.ssh/config`.
   Patterns with wildcards (`*`, `?`) or negations (`!`) are skipped, and files
   named by `Include` directives are not followed. A path that is not a regular
   file, such as a named pipe, is unavailable without being read, and so is a file
-  above one megabyte.
+  above one megabyte. The source is left out when the home directory is unknown.
+
+The deadline holds for every source, including a read of `~/.ssh/config` that
+blocks inside the system call, for instance on a hung network mount. Such a read
+cannot be interrupted: the command reports the source unavailable and returns at
+the deadline, and the blocked read stays in its own goroutine until the system
+call returns. This is the one exception to the rule that a source stops with its
+context. The other sources stop with it.
 
 The browse ends when its two seconds elapse or when the deadline of its context
 comes, whichever is first. A Ctrl-C does not interrupt a browse that is already
@@ -143,35 +157,24 @@ The output shows the route, the fingerprint when one is announced, and the
 proposed only when the name and the target are plain host names (letters, digits,
 `.`, `-`, `_`, `@` and `:`, starting with a letter or a digit), or an IPv6 address
 in square brackets such as `[::1]` or `user@[::1]`, whose content must parse as an
-IPv6 address. Any other name gets no command, only a line that says so. The ssh
+IPv6 address. A name or target that contains square brackets is written between
+single quotes in the proposed command, so that a shell does not read the brackets
+as a glob. Any other name gets no command, only a line that says so. The ssh
 alias and the tailnet name shown are the real ones. The placeholders stay for what
 the operator still has to choose: `NAME` for a daemon found on the local network,
 `USER` when no ssh alias exists, and `PATH_TO_WORKSPACE` for the workspace. They
 are plain upper-case words on purpose: a shell reads `<name>` as a redirection
 when the line is pasted. Nothing is written until the command runs.
 
-### What a daemon announces
+### Announcement of a daemon: not published yet
 
-This is the planned behavior of the announcement. It is not wired yet: no daemon
-publishes it today, and `device pair` does not use it. Once wired, an
-announcement only exists while a pairing window is open, and a window lasts at
-most ten minutes. It is a DNS-SD service instance named `herrscher-<fingerprint>`
-with two TXT fields:
-
-- `proto=1`, the revision of the discovery protocol;
-- `fp=<fingerprint>`, sixteen lowercase hex digits from the daemon's key.
-
-Its SRV target is `herrscher-<fingerprint>.local.`, so the machine's own host name
-is never published. The port and the addresses of the daemon go in the SRV and A
-records, since a client needs them to connect. An announcement without any address
-is refused, because a resolver would then look up the instance by name and learn
-the fingerprint.
-
-The announcement never carries a user name, a session name, a build version, or
-any other TXT field. `TestTheAnnouncementNeverNamesTheMachine` and
-`TestAnAnnouncementPublishesOnlyPresenceAndFingerprint` in `core/discovery` hold
-that rule. When the announcer is wired to `device pair`, it follows the device
-work (#323) and stays behind a config flag that is off by default.
+Nothing announces a daemon today. The DNS-SD browse above is in place, but no
+daemon publishes the service it looks for, and `device pair` does not publish
+anything either. The announcement, its records and its ten-minute window are
+therefore not part of this release. They come back with the wiring to
+`device pair` (#323), behind a config flag that is off by default. Until then,
+a machine on the local network is found only through the ssh configuration, the
+tailnet or an address the operator adds by hand.
 
 ### What discovery never does
 
@@ -179,3 +182,11 @@ work (#323) and stays behind a config flag that is off by default.
   to be paired or added, and its key checked, before a session runs there.
 - It never adds a host, and it never writes the ssh configuration or the tailnet.
 - It never reads the content of a session, a token or a secret from a peer.
+- It never checks a host key. Every ssh command the daemon runs for a host uses
+  `BatchMode=yes` (`core/internal/runner/runner.go`), so ssh refuses an unknown
+  host key instead of asking the operator, and nothing is accepted on first use.
+  The host key must therefore already be in `known_hosts` before the command that
+  uses the host. Pinning a key in the host record is not wired yet.
+- The fingerprint shown with a candidate (`fp`, when a daemon announces one) is
+  informative. Nothing compares it with the key the machine presents, so a
+  matching or a different fingerprint changes nothing for the operator.

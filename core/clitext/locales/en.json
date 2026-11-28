@@ -2075,7 +2075,7 @@
   {
     "id": "cli.discover.source_unavailable",
     "description": "Reply of host discover, a source could not be read",
-    "other": "source {{.Source}} unavailable, its hosts are not listed"
+    "other": "source {{.Source}} unavailable ({{.Reason}}), its hosts are not listed"
   },
   {
     "id": "cli.discover.add_unsafe",
@@ -2086,6 +2086,41 @@
     "id": "cli.discover.dropped",
     "description": "Reply of host discover, candidates dropped beyond the local network limit",
     "other": "{{.Count}} more candidate(s) ignored, the local network limit is reached"
+  },
+  {
+    "id": "cli.discover.reason.failed",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "unknown failure"
+  },
+  {
+    "id": "cli.discover.reason.deadline",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "no answer before the deadline"
+  },
+  {
+    "id": "cli.discover.reason.canceled",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "interrupted"
+  },
+  {
+    "id": "cli.discover.reason.refused",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "connection refused, the daemon may have stopped"
+  },
+  {
+    "id": "cli.discover.reason.not_regular",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "not a regular file"
+  },
+  {
+    "id": "cli.discover.reason.too_large",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "file above one megabyte"
+  },
+  {
+    "id": "cli.discover.reason.status",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "refused its status request"
   },
   {
     "id": "cli.help.param.host.add.name",
@@ -3466,26 +3501,6 @@
     "id": "cli.host.fault.host_name_missing",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (host name missing)",
     "other": "a host needs a name"
-  },
-  {
-    "id": "cli.host.fault.announce_window",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce window)",
-    "other": "announcement window must be positive and at most ten minutes"
-  },
-  {
-    "id": "cli.host.fault.fingerprint_invalid",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (fingerprint invalid)",
-    "other": "fingerprint is not sixteen lowercase hex digits"
-  },
-  {
-    "id": "cli.host.fault.announce_no_address",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no address)",
-    "other": "announcement has no address to publish"
-  },
-  {
-    "id": "cli.host.fault.tailscale_status",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (tailscale status)",
-    "other": "tailscale refused its status request"
   },
   {
     "id": "cli.host.fault.local_host_reserved",

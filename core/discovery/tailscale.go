@@ -25,12 +25,14 @@ var ErrTailscaleStatus = errors.New("tailscale refused its status request")
 // Tailscale lists the online peers of the tailnet through the local API of
 // tailscaled. Without Tailscale on the machine, the socket is missing and the
 // source is empty, not failed. A socket that refuses connections, left behind by a
-// tailscaled that stopped, makes the source unavailable.
+// tailscaled that stopped, makes the source unavailable. The socket path is the
+// Linux one: DefaultSources adds this source on Linux only, since the other
+// systems keep their socket elsewhere and are not read yet.
 type Tailscale struct {
 	Socket string
 }
 
-// NewTailscale returns the source that reads the default socket of tailscaled.
+// NewTailscale returns the source that reads the default Linux socket of tailscaled.
 func NewTailscale() Tailscale {
 	return Tailscale{Socket: tailscaleSocketPath}
 }

@@ -3,6 +3,8 @@ package discovery
 import (
 	"context"
 	"errors"
+	"io"
+	"log"
 	"net"
 	"strings"
 	"time"
@@ -11,7 +13,7 @@ import (
 )
 
 const (
-	// ServiceType is the DNS-SD service a herrscher daemon announces on the local network.
+	// ServiceType is the DNS-SD service that herrscher daemons announce on the local network.
 	ServiceType = "_herrscher._tcp"
 
 	serviceDomain    = "local"
@@ -64,6 +66,7 @@ func (source MDNSSource) Find(ctx context.Context) ([]Candidate, error) {
 		Domain:  serviceDomain,
 		Timeout: window,
 		Entries: entries,
+		Logger:  log.New(io.Discard, "", 0),
 	})
 	close(entries)
 	result := <-collected

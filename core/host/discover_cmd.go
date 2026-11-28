@@ -65,12 +65,33 @@ func formatDiscovery(translator *clitext.Translator, report discovery.Report) st
 		fmt.Fprintf(&body, "\n  %s", addHint(translator, candidate))
 	}
 	for _, source := range report.Unavailable {
-		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverSourceUnavailable, clitext.Params{clitext.ParamSource: source}))
+		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverSourceUnavailable, clitext.Params{
+			clitext.ParamSource: source.Source,
+			clitext.ParamReason: translator.Text(reasonKey(source.Reason), nil),
+		}))
 	}
 	if report.Dropped > 0 {
 		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverDropped, clitext.Params{clitext.ParamCount: report.Dropped}))
 	}
 	return body.String()
+}
+
+func reasonKey(reason discovery.Reason) clitext.Key {
+	switch reason {
+	case discovery.ReasonDeadline:
+		return clitext.DiscoverReasonDeadline
+	case discovery.ReasonCanceled:
+		return clitext.DiscoverReasonCanceled
+	case discovery.ReasonRefused:
+		return clitext.DiscoverReasonRefused
+	case discovery.ReasonNotRegular:
+		return clitext.DiscoverReasonNotRegular
+	case discovery.ReasonTooLarge:
+		return clitext.DiscoverReasonTooLarge
+	case discovery.ReasonStatus:
+		return clitext.DiscoverReasonStatus
+	}
+	return clitext.DiscoverReasonFailed
 }
 
 func addHint(translator *clitext.Translator, candidate discovery.Candidate) string {
@@ -105,7 +126,14 @@ func addCommand(candidate discovery.Candidate) (string, bool) {
 	} else if !isHostToken(target) {
 		return "", false
 	}
-	return fmt.Sprintf("herrscher host add %s --ssh %s --workspace %s", name, target, addHintWorkspace), true
+	return fmt.Sprintf("herrscher host add %s --ssh %s --workspace %s", shellWord(name), shellWord(target), addHintWorkspace), true
+}
+
+func shellWord(text string) string {
+	if strings.ContainsAny(text, "[]") {
+		return "'" + text + "'"
+	}
+	return text
 }
 
 func isHostToken(text string) bool {

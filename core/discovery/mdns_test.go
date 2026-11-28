@@ -113,17 +113,25 @@ func TestAnAlreadyCancelledBrowseReturnsAtOnce(t *testing.T) {
 	}
 }
 
-func TestABrowseEndsAtTheDeadlineOfItsContextEvenWithALongerWindow(t *testing.T) {
-	const deadline = 100 * time.Millisecond
-	ctx, cancel := context.WithTimeout(context.Background(), deadline)
+func TestTheBrowseWindowIsShortenedToTheDeadlineOfItsContext(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	started := time.Now()
-	_, err := MDNSSource{Window: time.Minute}.Find(ctx)
-	elapsed := time.Since(started)
-	if err != nil {
-		t.Skipf("multicast is not available here: %v", err)
+	window := MDNSSource{Window: time.Minute}.browseWindow(ctx)
+	if window <= 0 || window > 100*time.Millisecond {
+		t.Fatalf("window %v, want the 100ms left before the deadline", window)
 	}
-	if elapsed > 2*time.Second {
-		t.Fatalf("the browse ran %v past a %v deadline", elapsed, deadline)
+}
+
+func TestTheBrowseWindowIsTheConfiguredWindowWithoutADeadline(t *testing.T) {
+	if window := (MDNSSource{Window: time.Minute}).browseWindow(context.Background()); window != time.Minute {
+		t.Fatalf("window %v, want the configured minute", window)
+	}
+}
+
+func TestTheBrowseWindowIsEmptyWhenTheDeadlineHasPassed(t *testing.T) {
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	if window := (MDNSSource{Window: time.Minute}).browseWindow(ctx); window > 0 {
+		t.Fatalf("window %v after the deadline, want none", window)
 	}
 }

@@ -40,9 +40,9 @@ func TestTheDiscoveryProposesAnAddCommandForEachCandidate(t *testing.T) {
 }
 
 func TestAnEmptyDiscoveryReportsNothingFoundAndUnavailableSources(t *testing.T) {
-	report := discovery.Report{Unavailable: []string{"dns-sd"}}
+	report := discovery.Report{Unavailable: []discovery.Unavailable{{Source: "dns-sd", Reason: discovery.ReasonDeadline}}}
 	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.French), report)
-	for _, want := range []string{"aucun hôte trouvé", "source dns-sd indisponible"} {
+	for _, want := range []string{"aucun hôte trouvé", "source dns-sd indisponible (pas de réponse avant le délai)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("reply lacks %q:\n%s", want, text)
 		}
@@ -116,5 +116,55 @@ func TestTheDiscoveryReportsTheCandidatesDroppedBeyondTheLimit(t *testing.T) {
 	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report)
 	if !strings.Contains(text, "44 more candidate(s) ignored") {
 		t.Fatalf("the dropped count is not reported:\n%s", text)
+	}
+}
+
+func TestAnUnavailableSourceSaysWhy(t *testing.T) {
+	report := discovery.Report{Unavailable: []discovery.Unavailable{
+		{Source: "ssh-config", Reason: discovery.ReasonNotRegular},
+		{Source: "tailscale", Reason: discovery.ReasonRefused},
+		{Source: "dns-sd", Reason: discovery.ReasonDeadline},
+	}}
+	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report)
+	for _, want := range []string{
+		"source ssh-config unavailable (not a regular file)",
+		"source tailscale unavailable (connection refused, the daemon may have stopped)",
+		"source dns-sd unavailable (no answer before the deadline)",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("reply lacks %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestEveryReasonHasAReplyInBothLanguages(t *testing.T) {
+	messages := clitext.NewMessages()
+	for _, reason := range []discovery.Reason{
+		discovery.ReasonFailed, discovery.ReasonDeadline, discovery.ReasonCanceled, discovery.ReasonRefused,
+		discovery.ReasonNotRegular, discovery.ReasonTooLarge, discovery.ReasonStatus,
+	} {
+		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+			text := replyText(messages, lang).Text(reasonKey(reason), nil)
+			if text == "" || text == string(reasonKey(reason)) {
+				t.Errorf("reason %v has no reply in %v: %q", reason, lang, text)
+			}
+		}
+	}
+}
+
+func TestTheAddCommandQuotesBracketedTargetsForTheShell(t *testing.T) {
+	bracketed := discovery.Candidate{Name: "[::1]", Address: "[::1]", Route: discovery.RouteSSH, SSHTarget: "user@[::1]"}
+	command, ok := addCommand(bracketed)
+	want := "herrscher host add '[::1]' --ssh 'user@[::1]' --workspace PATH_TO_WORKSPACE"
+	if !ok || command != want {
+		t.Fatalf("got %q, ok %v; want %q", command, ok, want)
+	}
+}
+
+func TestTheAddCommandLeavesPlainTargetsUnquoted(t *testing.T) {
+	plain := discovery.Candidate{Name: "build1", Address: "build1", Route: discovery.RouteSSH, SSHTarget: "build1"}
+	command, ok := addCommand(plain)
+	if !ok || strings.Contains(command, "'") {
+		t.Fatalf("got %q, ok %v; want no quoting", command, ok)
 	}
 }

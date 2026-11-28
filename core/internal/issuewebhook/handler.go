@@ -21,7 +21,7 @@ const Path = "/webhooks/github"
 
 const (
 	signatureHeader = "X-Hub-Signature-256"
-	eventHeader     = "X-GitHub-Event"
+	eventHeader     = "X-Github-Event"
 	signaturePrefix = "sha256="
 	maxBodyBytes    = 1 << 20
 )
@@ -51,27 +51,27 @@ func NewHandler(config Config, dispatch Dispatcher, log *slog.Logger) http.Handl
 	return mux
 }
 
-func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+func (h *handler) ServeHTTP(response http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(response, r.Body, maxBodyBytes))
 	if err != nil {
 		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			response.WriteHeader(http.StatusRequestEntityTooLarge)
 			return
 		}
-		w.WriteHeader(http.StatusBadRequest)
+		response.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	if !h.signed(r.Header.Get(signatureHeader), body) {
-		w.WriteHeader(http.StatusUnauthorized)
+		response.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 	switch r.Header.Get(eventHeader) {
 	case "issues":
-		h.handle(w, r, body, opensOnIssueAction, issueTexts)
+		h.handle(response, r, body, opensOnIssueAction, issueTexts)
 	case "issue_comment":
-		h.handle(w, r, body, opensOnCommentAction, commentTexts)
+		h.handle(response, r, body, opensOnCommentAction, commentTexts)
 	default:
-		w.WriteHeader(http.StatusNoContent)
+		response.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -85,37 +85,39 @@ func (h *handler) signed(header string, body []byte) bool {
 		return false
 	}
 	mac := hmac.New(sha256.New, h.secret)
-	mac.Write(body)
+	if _, err := mac.Write(body); err != nil {
+		return false
+	}
 	return hmac.Equal(got, mac.Sum(nil))
 }
 
-func (h *handler) handle(w http.ResponseWriter, r *http.Request, body []byte, opens func(string) bool, texts func(delivery) []string) {
+func (h *handler) handle(response http.ResponseWriter, r *http.Request, body []byte, opens func(string) bool, texts func(delivery) []string) {
 	var received delivery
 	if err := json.Unmarshal(body, &received); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		response.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	if !opens(received.Action) || received.Issue.State != "open" || received.Issue.isPullRequest() {
-		w.WriteHeader(http.StatusNoContent)
+		response.WriteHeader(http.StatusNoContent)
 		return
 	}
 	repo, err := contracts.ParseRepoRef(received.Repository.HTMLURL)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		response.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	ref, err := contracts.NewIssueRef(repo, received.Issue.Number)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		response.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	event := Event{Repo: repo, Issue: received.issue(ref), Texts: texts(received)}
 	if err := h.dispatch.Dispatch(r.Context(), event); err != nil {
 		h.log.Warn("issue webhook: dispatch failed", "repo", repo.String(), "number", ref.Number(), "err", err)
-		w.WriteHeader(http.StatusInternalServerError)
+		response.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	w.WriteHeader(http.StatusAccepted)
+	response.WriteHeader(http.StatusAccepted)
 }
 
 func opensOnIssueAction(action string) bool {

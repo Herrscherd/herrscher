@@ -6,7 +6,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -36,19 +35,23 @@ func newTestHandler(t *testing.T, rec *recorder) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(cfg, rec, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return NewHandler(cfg, rec, slog.New(slog.DiscardHandler))
 }
 
-func sign(secret string, body []byte) string {
+func sign(t *testing.T, secret string, body []byte) string {
+	t.Helper()
 	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write(body)
+	if _, err := mac.Write(body); err != nil {
+		t.Fatal(err)
+	}
 	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
 
-func deliver(h http.Handler, method, event string, body []byte, signature string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, Path, bytes.NewReader(body))
+func deliver(t *testing.T, h http.Handler, method, event string, body []byte, signature string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(context.Background(), method, Path, bytes.NewReader(body))
 	if event != "" {
-		req.Header.Set("X-GitHub-Event", event)
+		req.Header.Set("X-Github-Event", event)
 	}
 	if signature != "" {
 		req.Header.Set("X-Hub-Signature-256", signature)
@@ -60,7 +63,7 @@ func deliver(h http.Handler, method, event string, body []byte, signature string
 
 func TestSignedIssueIsDispatched(t *testing.T) {
 	rec := &recorder{}
-	res := deliver(newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), sign(testSecret, []byte(openedIssue)))
+	res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), sign(t, testSecret, []byte(openedIssue)))
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
 	}
@@ -83,17 +86,17 @@ func TestSignedIssueIsDispatched(t *testing.T) {
 }
 
 func TestBadSignatureIsRefusedWithoutDispatch(t *testing.T) {
-	wrongDigest := sign("another-secret-value", []byte(openedIssue))
+	wrongDigest := sign(t, "another-secret-value", []byte(openedIssue))
 	tests := map[string]string{
 		"missing":         "",
 		"wrong secret":    wrongDigest,
-		"no sha256 tag":   strings.TrimPrefix(sign(testSecret, []byte(openedIssue)), "sha256="),
+		"no sha256 tag":   strings.TrimPrefix(sign(t, testSecret, []byte(openedIssue)), "sha256="),
 		"not hexadecimal": "sha256=zz",
 	}
 	for name, signature := range tests {
 		t.Run(name, func(t *testing.T) {
 			rec := &recorder{}
-			res := deliver(newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), signature)
+			res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), signature)
 			if res.Code != http.StatusUnauthorized {
 				t.Fatalf("status = %d, want 401", res.Code)
 			}
@@ -110,7 +113,7 @@ func TestBadSignatureIsRefusedWithoutDispatch(t *testing.T) {
 func TestOversizedBodyIsRefused(t *testing.T) {
 	body := []byte(strings.Repeat(" ", 1<<20+1))
 	rec := &recorder{}
-	res := deliver(newTestHandler(t, rec), http.MethodPost, "issues", body, sign(testSecret, body))
+	res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", body, sign(t, testSecret, body))
 	if res.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d, want 413", res.Code)
 	}
@@ -123,7 +126,7 @@ func TestPingAndUnknownEventsAreAcknowledgedWithoutDispatch(t *testing.T) {
 	for _, event := range []string{"ping", "push", ""} {
 		rec := &recorder{}
 		body := []byte(`{"zen":"keep it logically awesome"}`)
-		res := deliver(newTestHandler(t, rec), http.MethodPost, event, body, sign(testSecret, body))
+		res := deliver(t, newTestHandler(t, rec), http.MethodPost, event, body, sign(t, testSecret, body))
 		if res.Code != http.StatusNoContent {
 			t.Fatalf("event %q: status = %d, want 204", event, res.Code)
 		}
@@ -141,7 +144,7 @@ func TestIgnoredIssueShapesAreNotDispatched(t *testing.T) {
 	for name, body := range tests {
 		t.Run(name, func(t *testing.T) {
 			rec := &recorder{}
-			res := deliver(newTestHandler(t, rec), http.MethodPost, "issues", []byte(body), sign(testSecret, []byte(body)))
+			res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", []byte(body), sign(t, testSecret, []byte(body)))
 			if res.Code != http.StatusNoContent {
 				t.Fatalf("status = %d, want 204", res.Code)
 			}
@@ -155,7 +158,7 @@ func TestIgnoredIssueShapesAreNotDispatched(t *testing.T) {
 func TestCreatedCommentCarriesItsTextAndTheIssueBody(t *testing.T) {
 	comment := `{"action":"created","issue":{"number":7,"title":"t","body":"issue body","html_url":"https://github.com/Herrscherd/herrscher/issues/7","state":"open","user":{"login":"bob","id":3,"type":"User"},"author_association":"COLLABORATOR","labels":[],"created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-01T09:00:00Z"},"comment":{"body":"ping @alice"},"repository":{"html_url":"https://github.com/Herrscherd/herrscher"}}`
 	rec := &recorder{}
-	res := deliver(newTestHandler(t, rec), http.MethodPost, "issue_comment", []byte(comment), sign(testSecret, []byte(comment)))
+	res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issue_comment", []byte(comment), sign(t, testSecret, []byte(comment)))
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
 	}
@@ -166,14 +169,14 @@ func TestCreatedCommentCarriesItsTextAndTheIssueBody(t *testing.T) {
 
 func TestDispatchFailureIsReportedWithoutDetail(t *testing.T) {
 	rec := &recorder{fail: context.Canceled}
-	res := deliver(newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), sign(testSecret, []byte(openedIssue)))
+	res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), sign(t, testSecret, []byte(openedIssue)))
 	if res.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", res.Code)
 	}
 }
 
 func TestOnlyPostOnThePathIsServed(t *testing.T) {
-	res := deliver(newTestHandler(t, &recorder{}), http.MethodGet, "issues", nil, "")
+	res := deliver(t, newTestHandler(t, &recorder{}), http.MethodGet, "issues", nil, "")
 	if res.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET status = %d, want 405", res.Code)
 	}

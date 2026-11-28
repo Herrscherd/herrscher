@@ -200,12 +200,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	triggers, err := newIssueTriggers(messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock)
-	if err != nil {
-		return err
-	}
-	sched := triggers.scheduler(store, runningHub, sessions, clock, tick)
-	webhookStopped, err := startIssueWebhook(ctx, messages, webhook, issueWebhookRoutes{poller: triggers.poller, targets: triggers.targets}, log)
+	sched, webhookStopped, err := startIssueWatch(ctx, messages, webhook, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log)
 	if err != nil {
 		return err
 	}

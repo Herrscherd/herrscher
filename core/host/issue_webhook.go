@@ -10,9 +10,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -60,7 +62,8 @@ func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issueweb
 		close(stopped)
 		return stopped, nil
 	}
-	listener, err := net.Listen("tcp", cfg.Addr())
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(ctx, "tcp", cfg.Addr())
 	if err != nil {
 		return nil, wrapHost(messages, err, "serve.webhook", map[string]any{detailParam: err.Error()})
 	}
@@ -92,4 +95,16 @@ func serveIssueWebhook(ctx context.Context, srv *http.Server, listener net.Liste
 		logCleanupWith(log, srv.Shutdown(shutdownCtx))
 		<-served
 	}
+}
+
+func startIssueWatch(ctx context.Context, messages *hostMessages, webhook issuewebhook.Config, options Options, triggers map[string]config.IssueTriggerConfig, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger) (*scheduler, <-chan struct{}, error) {
+	issues, err := newIssueTriggers(messages, options, triggers, store, runningHub, sessions, clock)
+	if err != nil {
+		return nil, nil, err
+	}
+	webhookStopped, err := startIssueWebhook(ctx, messages, webhook, issueWebhookRoutes{poller: issues.poller, targets: issues.targets}, log)
+	if err != nil {
+		return nil, nil, err
+	}
+	return issues.scheduler(store, runningHub, sessions, clock, tick), webhookStopped, nil
 }

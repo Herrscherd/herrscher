@@ -167,37 +167,47 @@ authenticate, and the signed certificate is not handed to anyone yet.
   a process of the same user: such a process can read the authority's key file,
   just as it can read `HERRSCHER_ANNOUNCE_KEY`. The user account is the boundary.
 - **Shell administration from an agent.** A Bash command that may administer
-  herrscher's devices or roles needs a person's decision. Two rules decide it,
-  and both over-block on purpose:
+  herrscher's devices or roles needs a person's decision. This is a heuristic
+  defence in depth, not a security boundary: the agent runs under the same user
+  as the daemon, so a process of that user can do what the daemon can. Two rules
+  decide it, and both over-block on purpose:
   - the command, with every character that is not an ASCII letter removed
     (backslashes, quotes, `$`, braces, digits, punctuation and line breaks
     included), contains `herr` or `scher` together with `device`, `role` or
     `xargs`; a shell glob that expands to `herrscher` (`/bin/herr*`,
     `/bin/herr[s]cher`) counts as the name too. This also catches a command that
     only reads, such as `grep "herrscher role" docs/remote.md`, and a word such as
-    `herring` next to `role`;
-  - the command runs code from a pipe or inline into an interpreter (`sh`, `bash`,
-    `zsh`, `dash`, `ksh`, `fish`, `eval`, `source`, `python`, `python3`, `perl`,
-    `node`, `deno`, `bun`, `ruby`, `php`, `lua`, `tclsh`), and it holds a decoder
-    or an encoding (`base64`, `base32`, `xxd`, `od`, `uudecode`, `zcat`, `gunzip`,
-    `openssl`, `rev`, `tr`, `base64_decode`, `printf` with a backslash, `echo -e`,
-    `$'`). The interpreter counts when it is the command word after a `|` or `|&`,
-    once the wrappers `xargs`, `env`, `nice`, `nohup`, `timeout` (with its duration),
-    `stdbuf`, `command`, `exec`, `sudo`, `doas` and `busybox` are skipped together
-    with their options and their `VAR=value` assignments; an opening `(`, a `$` or a
-    backtick before it does not change that. It also counts when it
-    takes inline code: a short option group holding `c` or `e` (`-c`, `-lc`, `-ec`,
-    `-e`), `--eval` or `--eval=...`, `php -r`, a `-` followed by a `<<` or `<<<`
-    heredoc, or a `<<`, `<<<` or `<(` directly after it. A `;`, `&`, `&&`, `||` or
-    line break ends the pipeline, so only the command that follows the pipe counts:
-    `go test ./... | tr -d '\r' && bash scripts/ci.sh` is not flagged.
-  The check does not see a payload that spells none of those letters and passes
-  through no decoder in the list above. That covers a script written to a file and
-  run by a later command, even after a `;` or a `&&` (`echo ... | base64 -d > /tmp/x;
-  bash /tmp/x`), a file downloaded and then run, and an encoding that is not in the
-  list. The real boundary is the user account: an agent's shell
-  reaches the operator socket as `local`, and a process of the same uid can do
-  what the daemon can.
+    `herring` next to `role`. Known false positives: `cherry` contains `herr`, and
+    a proper name such as `Fischer` contains `scher`, so either one next to
+    `device`, `role` or `xargs` also asks a person;
+  - the command holds a decoder and a word that evaluates its input, wherever the
+    words sit: after a `|`, after options (`bash -x -c`), inside `$( )`, after
+    `< <(`, behind a wrapper such as `time`, `setsid`, `ionice`, `flock`, `sudo`
+    or `xargs`, inside `{ sh; }`, or after a line break. Words split on spaces,
+    tabs, line breaks, the shell operators (`|`, `&`, `;`, `(`, `)`, `{`, `}`, `<`,
+    `>`, backticks) and `$(`, and quotes are ignored. A word counts by its base
+    name, so `/bin/sh` counts as `sh`.
+    Decoders: `base64` (`-d`, `--decode`), `base32`, `xxd`, `od`, `uudecode`,
+    `zcat`, `gunzip`, `openssl`, `rev`, `base64_decode` (PHP), `b64decode` (Python),
+    `decode_base64` (Perl), `atob`, `unhexlify`, `fromhex`, `printf` with a `\x` or
+    octal escape in its format, `echo` with `-e` in any short option group (`-e`,
+    `-ne`, `-en`, `-n -e`), and `$'`. Evaluators: `sh`, `bash`, `dash`, `zsh`,
+    `ksh`, `mksh`, `ash`, `fish`, `busybox`, `eval`, `source`, `.` in command
+    position, `python`, `python3` and `python3.11`, `perl`, `ruby`, `node`,
+    `nodejs`, `deno`, `bun`, `php`, `lua`, `tclsh`, `osascript`, `pwsh`,
+    `powershell`, and `awk`, `gawk`, `mawk` or `nawk` when the command calls
+    `system(`. A command with a decoder and no evaluator is not flagged:
+    `echo aGk= | base64 -d` and `base64 -d file > out` stay under the rules, and so
+    does `go test ./... | tr -d '\r' && bash scripts/ci.sh`, since `tr` is no
+    decoder. Known false positive of this rule: `base64 -d config.b64 > config;
+    sh ./deploy.sh` is asked too, because the decoder and the evaluator are both
+    present.
+  The checks do not see a payload that is written to a file and run directly
+  without a word that names an evaluator (`echo ... | base64 -d > x && chmod +x x
+  && ./x`), a file downloaded and run directly (`curl ... -o tool && chmod +x tool
+  && ./tool`), or an encoding and an evaluator that are not in these lists (for
+  example `basenc` or `ocaml`). Those stay under the other rules and the user's
+  own judgement.
 - **Certificates.** A client certificate is valid for thirty days and states that
   it is not a CA. It is not renewed yet. The approval signs it, but nothing keeps
   or delivers it: the network listener of a later pull request will hand it to the

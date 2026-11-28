@@ -78,6 +78,8 @@ func formatDiscovery(translator *clitext.Translator, report discovery.Report) st
 
 func reasonKey(reason discovery.Reason) clitext.Key {
 	switch reason {
+	case discovery.ReasonFailed:
+		return clitext.DiscoverReasonFailed
 	case discovery.ReasonDeadline:
 		return clitext.DiscoverReasonDeadline
 	case discovery.ReasonCanceled:

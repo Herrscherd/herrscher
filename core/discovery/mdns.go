@@ -3,8 +3,7 @@ package discovery
 import (
 	"context"
 	"errors"
-	"io"
-	"log"
+	"log/slog"
 	"net"
 	"strings"
 	"time"
@@ -66,7 +65,7 @@ func (source MDNSSource) Find(ctx context.Context) ([]Candidate, error) {
 		Domain:  serviceDomain,
 		Timeout: window,
 		Entries: entries,
-		Logger:  log.New(io.Discard, "", 0),
+		Logger:  slog.NewLogLogger(slog.DiscardHandler, slog.LevelError),
 	})
 	close(entries)
 	result := <-collected

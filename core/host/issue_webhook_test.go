@@ -1,11 +1,13 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -126,7 +128,7 @@ func TestWebhookServerReadsBodiesWithinTenSeconds(t *testing.T) {
 	}
 }
 
-func TestWebhookConfigIsValidatedBeforeTheHubLoadsItsState(t *testing.T) {
+func TestWebhookConfigIsValidatedBeforeTheStateAndThePluginsStart(t *testing.T) {
 	resetWebhookCapture(t)
 	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "127.0.0.1:8787")
 	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
@@ -134,10 +136,55 @@ func TestWebhookConfigIsValidatedBeforeTheHubLoadsItsState(t *testing.T) {
 	if err := os.WriteFile(statePath, []byte("{corrupt"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	options := Options{Runtime: testRuntime(t), StatePath: statePath}
+	var warnings bytes.Buffer
+	options := Options{
+		Runtime:          testRuntime(t),
+		StatePath:        statePath,
+		RemoteCategories: map[contracts.Category]bool{contracts.CategoryGateway: true},
+		Warnings:         &warnings,
+	}
 	err := serveHub(context.Background(), newHostMessages(), nil, nil, nil, options, time.Now, time.Second)
 	if !errors.Is(err, issuewebhook.ErrSecretMissing) {
 		t.Fatalf("error = %v, want ErrSecretMissing before the state is loaded", err)
+	}
+	if warnings.Len() != 0 {
+		t.Fatalf("a remote plugin category was processed before the refusal: %q", warnings.String())
+	}
+}
+
+func TestRemoteCategoryWarningReachesTheWarningsWriter(t *testing.T) {
+	var warnings bytes.Buffer
+	startRemotePluginHosts(context.Background(), "unused", map[contracts.Category]bool{contracts.CategoryGateway: true}, operatorLogger(&warnings))
+	if !strings.Contains(warnings.String(), "remote category not yet supported") {
+		t.Fatalf("control failed: the warning did not reach the writer: %q", warnings.String())
+	}
+}
+
+func TestCloseRacingDispatchLeavesNoOrphanClaim(t *testing.T) {
+	targets, err := issueTriggerTargets(map[string]config.IssueTriggerConfig{
+		"github.com/Herrscherd/herrscher": {Labels: []string{"ready"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := webhookEvent(t, "https://github.com/Herrscherd/herrscher")
+	for range 200 {
+		offer := &fakeOffer{}
+		routes := newRoutes(targets, offer)
+		var dispatchers sync.WaitGroup
+		for range 16 {
+			dispatchers.Go(func() {
+				_ = routes.Dispatch(event)
+			})
+		}
+		routes.opening.close()
+		dispatchers.Wait()
+		offer.mu.Lock()
+		claims := len(offer.repos)
+		offer.mu.Unlock()
+		if int32(claims) != offer.ran.Load() {
+			t.Fatalf("claims = %d, sessions opened = %d; a claim was left without its opening", claims, offer.ran.Load())
+		}
 	}
 }
 

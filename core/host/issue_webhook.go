@@ -36,25 +36,23 @@ type issueOffer interface {
 }
 
 type webhookOpenings struct {
-	mu     sync.Mutex
+	mu     sync.RWMutex
 	closed bool
 	wg     sync.WaitGroup
 }
 
-func (o *webhookOpenings) isClosed() bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return o.closed
-}
-
-func (o *webhookOpenings) start(run func()) bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
+func (o *webhookOpenings) admit(claim func() (func(), error)) error {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
 	if o.closed {
-		return false
+		return issuewebhook.ErrUnavailable
 	}
-	o.wg.Go(run)
-	return true
+	open, err := claim()
+	if err != nil || open == nil {
+		return err
+	}
+	o.wg.Go(open)
+	return nil
 }
 
 func (o *webhookOpenings) close() {
@@ -73,21 +71,17 @@ type issueWebhookRoutes struct {
 }
 
 func (r issueWebhookRoutes) Dispatch(event issuewebhook.Event) error {
-	if r.opening.isClosed() {
-		return issuewebhook.ErrUnavailable
-	}
 	for _, target := range r.targets {
 		if !target.Repo.SameRepo(event.Repo) {
 			continue
 		}
-		run, err := r.poller.Offer(target, event.Issue, event.Texts)
-		if err != nil || run == nil {
-			return err
-		}
-		if !r.opening.start(func() { r.open(run, event) }) {
-			return issuewebhook.ErrUnavailable
-		}
-		return nil
+		return r.opening.admit(func() (func(), error) {
+			run, err := r.poller.Offer(target, event.Issue, event.Texts)
+			if err != nil || run == nil {
+				return nil, err
+			}
+			return func() { r.open(run, event) }, nil
+		})
 	}
 	return nil
 }

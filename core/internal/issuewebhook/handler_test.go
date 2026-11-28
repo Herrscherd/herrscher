@@ -219,13 +219,17 @@ func TestCreatedCommentCarriesItsTextAndTheIssueBody(t *testing.T) {
 }
 
 func TestCommentFromAnUntrustedAuthorIsNotDispatched(t *testing.T) {
-	rec := &recorder{}
-	res := signedDelivery(t, newTestHandler(t, rec), "issue_comment", commentDelivery("NONE", ""))
-	if res.Code != http.StatusNoContent {
-		t.Fatalf("status = %d, want 204", res.Code)
-	}
-	if len(rec.events) != 0 {
-		t.Fatalf("an untrusted commenter dispatched %d events", len(rec.events))
+	for _, association := range []string{"NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "OTHER", ""} {
+		t.Run(association, func(t *testing.T) {
+			rec := &recorder{}
+			res := signedDelivery(t, newTestHandler(t, rec), "issue_comment", commentDelivery(association, ""))
+			if res.Code != http.StatusNoContent {
+				t.Fatalf("status = %d, want 204", res.Code)
+			}
+			if len(rec.events) != 0 {
+				t.Fatalf("an untrusted commenter dispatched %d events", len(rec.events))
+			}
+		})
 	}
 }
 

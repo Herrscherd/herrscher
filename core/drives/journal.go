@@ -43,8 +43,8 @@ const (
 	JournalRetention = 30 * 24 * time.Hour
 	// JournalMaxBytes is the size of the whole journal past which every session operation is refused, so that nothing is deleted to make room.
 	JournalMaxBytes = 512 << 20
-	pruneMarker      = "pruned-at"
-	pruneEvery       = time.Hour
+	pruneMarker     = "pruned-at"
+	pruneEvery      = time.Hour
 )
 
 // OperationCapError reports a session that ran OperationsPerWindow operations

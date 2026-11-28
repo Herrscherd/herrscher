@@ -17,7 +17,7 @@ func placerWith(t *testing.T, h state.Host, sourceVersion string) hostPlacer {
 func placerWithLayout(t *testing.T, h state.Host, sourceVersion string, layout RuntimeLayout) hostPlacer {
 	t.Helper()
 	st := state.NewState(t.TempDir() + "/s.json")
-	if err := st.PutHost(h); err != nil {
+	if err := st.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
 	return newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, "inst", nil, func() string { return sourceVersion })

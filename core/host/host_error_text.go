@@ -122,6 +122,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errHostFull, clitext.HostFaultHostFull},
 		{errHostWaitLimit, clitext.HostFaultWaitLimit},
 		{errProjectNotAllowed, clitext.HostFaultProjectDenied},
+		{errProjectMissing, clitext.HostFaultProjectMissing},
 		{errMaxSessionsInvalid, clitext.HostFaultMaxInvalid},
 		{errHostUnreachable, clitext.HostFaultUnreachable},
 		{errSetConflict, clitext.HostFaultSetConflict},

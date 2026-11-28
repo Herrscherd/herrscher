@@ -25,13 +25,13 @@ const (
 	sha256Prefix      = "SHA256:"
 )
 
-func hostTrustVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func hostTrustVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("host", "trust").
 		Help(clitext.CmdHelpHostTrust).
 		ValueParam(paramName, clitext.CmdParamHostTrustName, false).
 		ValueParam(paramHostKey, clitext.CmdParamHostTrustKey, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(trustHost(ctx, cliMessages, lang, store, input))
+			return cli.Data(trustHost(ctx, messages, cliMessages, lang, store, input))
 		})
 }
 
@@ -48,13 +48,13 @@ func hostSetVerb(cliMessages *clitext.Messages, lang languageSource, store *stat
 		})
 }
 
-func trustHost(ctx context.Context, cliMessages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
+func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
 	name := hostNameOf(input)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return "", unknownHost(store, name)
 	}
-	key, err := runner.ScanHostKey(ctx, host.SSH)
+	key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
 	if err != nil {
 		return "", err
 	}
@@ -66,11 +66,19 @@ func trustHost(ctx context.Context, cliMessages *clitext.Messages, lang language
 		return "", err
 	}
 	knownHosts := store.KnownHostsFile(name)
-	if err := runner.PinHostKey(knownHosts, key); err != nil {
+	staged, err := runner.StagePinHostKey(knownHosts, key)
+	if err != nil {
 		return "", err
 	}
+	defer runner.DiscardPin(staged)
 	if _, err := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); err != nil {
 		return "", hostLookupError(store, name, err)
+	}
+	if err := runner.CommitPin(staged, knownHosts); err != nil {
+		if _, restoreErr := store.UpdateHost(name, restorePin(host)); restoreErr != nil {
+			return "", errors.Join(err, restoreErr)
+		}
+		return "", err
 	}
 	return cliMessages.Text(lang(), clitext.HostKeyTrusted, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
 }
@@ -78,6 +86,13 @@ func trustHost(ctx context.Context, cliMessages *clitext.Messages, lang language
 func pinKey(fingerprint, knownHosts string) func(*state.Host) error {
 	return func(host *state.Host) error {
 		host.HostKey, host.KnownHosts, host.KeyChanged = fingerprint, knownHosts, ""
+		return nil
+	}
+}
+
+func restorePin(previous state.Host) func(*state.Host) error {
+	return func(host *state.Host) error {
+		host.HostKey, host.KnownHosts, host.KeyChanged = previous.HostKey, previous.KnownHosts, previous.KeyChanged
 		return nil
 	}
 }

@@ -28,13 +28,16 @@ type hostProbe struct {
 	notes   []string
 }
 
+// probeHost reads what a check learns about a host. The key scan does not need the host to answer over ssh, so it
+// always runs: a changed key is what stops the connection in the first place. Binary and load need run, which is nil
+// when the host did not answer.
 func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, run hostRunner, running int) hostProbe {
 	probe := hostProbe{pinned: host.HostKey}
 	note := func(key clitext.Key, params clitext.Params) {
 		probe.notes = append(probe.notes, textOrError(cliMessages.Text(lang, key, params)))
 	}
 	if host.SSH != "" {
-		key, err := runner.ScanHostKey(ctx, host.SSH)
+		key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
 		switch {
 		case err != nil:
 			probe.notes = append(probe.notes, localizeHostError(messages, cliMessages, lang, err).Error())
@@ -45,12 +48,18 @@ func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 			note(clitext.HostKeyChangedNotice, clitext.Params{clitext.ParamHost: host.Name, clitext.ParamPinned: host.HostKey, clitext.ParamFingerprint: key.Fingerprint})
 		}
 	}
-	if host.Bin != "" {
-		probe.notes = append(probe.notes, binaryNotes(ctx, cliMessages, lang, host, run)...)
+	if run != nil {
+		if host.Bin != "" {
+			probe.notes = append(probe.notes, binaryNotes(ctx, cliMessages, lang, host, run)...)
+		}
+		if load, err := measureLoad(ctx, run); err == nil {
+			probe.load, probe.loadAt = &load, time.Now()
+		}
 	}
-	if load, err := measureLoad(ctx, run); err == nil {
-		probe.load, probe.loadAt = &load, time.Now()
-	}
+	return probe.withSessionNotes(cliMessages, lang, host, running)
+}
+
+func (probe hostProbe) withSessionNotes(cliMessages *clitext.Messages, lang i18n.Language, host state.Host, running int) hostProbe {
 	view := host
 	view.Load = probe.load
 	if sessions, err := sessionsText(cliMessages, lang, view, running); err == nil {

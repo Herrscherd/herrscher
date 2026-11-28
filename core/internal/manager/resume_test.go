@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -40,5 +41,68 @@ func TestSessionResumeRunUnknownSessionErrors(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "category")
 	if _, err := h.sessionResumeRun(context.Background(), args("name", "ghost")); err == nil {
 		t.Fatalf("expected error resuming an unknown session")
+	}
+}
+
+type slotHosts struct {
+	*fakeHosts
+	st    *state.State
+	limit int
+}
+
+func (f *slotHosts) Ready(_ context.Context, name string) (*state.HostSlot, error) {
+	return f.st.ReserveHostSlot(name, f.limit)
+}
+
+func TestResumeOfAnArchivedSessionTakesAPlaceOnItsHost(t *testing.T) {
+	h, _, sup, _, _, st := newTestHandler(t, "category")
+	if err := st.AddSession(state.Session{Name: "live", Host: "build1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "parked", Host: "build1", Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
+	sup.started = nil
+
+	if _, err := h.sessionResumeRun(context.Background(), args("name", "parked")); !errors.Is(err, state.ErrHostFull) {
+		t.Fatalf("a resume onto a full host must be refused, got %v", err)
+	}
+	if sess, _ := st.FindSession("parked"); !sess.Archived {
+		t.Fatal("a refused resume must leave the session archived")
+	}
+	if len(sup.started) != 0 {
+		t.Fatalf("a refused resume must not start the child, started %v", sup.started)
+	}
+	if got := st.SessionsOn("build1"); got != 1 {
+		t.Fatalf("a refused resume must take no place, live sessions %d", got)
+	}
+}
+
+func TestResumeOfALiveSessionTakesNoNewPlace(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	if err := st.AddSession(state.Session{Name: "live", Host: "build1"}); err != nil {
+		t.Fatal(err)
+	}
+	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
+	if _, err := h.sessionResumeRun(context.Background(), args("name", "live")); err != nil {
+		t.Fatalf("resuming a live session holds the place it already has: %v", err)
+	}
+}
+
+func TestResumeOfAnArchivedSessionWithRoomGoesLive(t *testing.T) {
+	h, _, sup, _, _, st := newTestHandler(t, "category")
+	if err := st.AddSession(state.Session{Name: "parked", Host: "build1", Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
+	if _, err := h.sessionResumeRun(context.Background(), args("name", "parked")); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if sess, _ := st.FindSession("parked"); sess.Archived {
+		t.Fatal("the resumed session must be live")
+	}
+	if got := st.SessionsOn("build1"); got != 1 || len(sup.started) == 0 {
+		t.Fatalf("the resumed session holds one place and starts, got places %d, started %v", got, sup.started)
 	}
 }

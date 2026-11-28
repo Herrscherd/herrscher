@@ -91,6 +91,9 @@ type Hosts interface {
 	// when it does not. An empty host name is a no-op: the daemon's own
 	// workspace is already where it is.
 	EnsureProject(ctx context.Context, name, project, repo string) error
+	// CheckProject refuses a project the host does not take, without contacting it. It runs before Ready, so a session
+	// that the host would refuse never waits for a place.
+	CheckProject(name, project string) error
 }
 
 type forges interface {

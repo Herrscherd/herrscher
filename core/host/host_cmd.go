@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -24,7 +25,7 @@ func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *cli
 		hostListVerb(cliMessages, lang, hostState),
 		hostCheckVerb(messages, cliMessages, lang, warn, hostState, layout),
 		hostProvisionVerb(messages, cliMessages, lang, warn, hostState, layout),
-		hostTrustVerb(cliMessages, lang, hostState),
+		hostTrustVerb(messages, cliMessages, lang, hostState),
 		hostSetVerb(cliMessages, lang, hostState),
 		hostRmVerb(hostState),
 	)
@@ -61,7 +62,7 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if err := applySettings(&host, input); err != nil {
 		return "", err
 	}
-	key, err := runner.ScanHostKey(ctx, host.SSH)
+	key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
 	if err != nil {
 		return "", err
 	}
@@ -72,24 +73,44 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if keyErr := checkGivenKey(given, key); keyErr != nil {
 		return "", keyErr
 	}
-	host.HostKey, host.KnownHosts = key.Fingerprint, hostState.KnownHostsFile(host.Name)
-	if pinErr := runner.PinHostKey(host.KnownHosts, key); pinErr != nil {
-		return "", pinErr
+	final := hostState.KnownHostsFile(host.Name)
+	staged, err := runner.StagePinHostKey(final, key)
+	if err != nil {
+		return "", err
 	}
+	host.HostKey, host.KnownHosts = key.Fingerprint, staged
 	run, err := runnerFor(messages, lang, warn, layout, host)
 	if err != nil {
+		runner.DiscardPin(staged)
 		return "", err
 	}
 	provisioned, err := provisionHost(ctx, messages, cliMessages, lang, run, host, hostState.SourceDir())
 	if err != nil {
-		logCleanup(os.Remove(host.KnownHosts))
+		runner.DiscardPin(staged)
 		return "", err
 	}
-	if err := hostState.AddHost(provisioned); err != nil {
-		logCleanup(os.Remove(host.KnownHosts))
+	provisioned.KnownHosts = final
+	if err := commitHost(hostState, provisioned, staged); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", provisioned.Name, provisioned.SSH, provisioned.GOOS, provisioned.GOARCH, provisioned.Version), nil
+}
+
+// commitHost registers host, then moves its staged pin to host.KnownHosts. A name that another add registered first
+// changes nothing: the record and the known_hosts file of that host stay as they are, and only this add's staged pin is
+// removed.
+func commitHost(st *state.State, host state.Host, staged string) error {
+	defer runner.DiscardPin(staged)
+	if err := st.AddHost(host); err != nil {
+		return err
+	}
+	if err := runner.CommitPin(staged, host.KnownHosts); err != nil {
+		if _, removeErr := st.RemoveHost(host.Name); removeErr != nil {
+			return errors.Join(err, removeErr)
+		}
+		return err
+	}
+	return nil
 }
 
 func checkNewHost(hostState *state.State, host state.Host) error {
@@ -160,13 +181,15 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 		return "", err
 	}
 	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store))
+	var answering hostRunner
 	if rep.Reachable {
-		probe := probeHost(ctx, messages, cliMessages, lang(), host, run, store.SessionsOn(name))
-		rep.Notes = append(rep.Notes, probe.notes...)
-		host, err = store.UpdateHost(name, probe.apply)
-		if err != nil {
-			return "", hostLookupError(store, name, err)
-		}
+		answering = run
+	}
+	probe := probeHost(ctx, messages, cliMessages, lang(), host, answering, store.SessionsOn(name))
+	rep.Notes = append(rep.Notes, probe.notes...)
+	host, err = store.UpdateHost(name, probe.apply)
+	if err != nil {
+		return "", hostLookupError(store, name, err)
 	}
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
@@ -256,11 +279,11 @@ func forgetHost(store *state.State, in contracts.Input) (string, error) {
 		return "", &hostCarriesError{Name: name, Sessions: strings.Join(carried, ", ")}
 	}
 	host, _ := store.FindHost(name)
-	if _, err := store.RemoveHost(name); err != nil {
-		return "", err
-	}
 	if host.KnownHosts != "" {
 		logCleanup(os.Remove(host.KnownHosts))
+	}
+	if _, err := store.RemoveHost(name); err != nil {
+		return "", err
 	}
 	return "forgot " + name, nil
 }

@@ -59,6 +59,10 @@ func (f *fakeHosts) Materialize(_ context.Context, name string, _ agent.Agent, w
 	return nil
 }
 
+func (f *fakeHosts) CheckProject(name, _ string) error {
+	return f.check(name)
+}
+
 func (f *fakeHosts) EnsureProject(_ context.Context, name, project, _ string) error {
 	if name == "" || project == "" {
 		return nil

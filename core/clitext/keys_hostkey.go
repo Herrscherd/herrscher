@@ -26,6 +26,7 @@ const (
 	HostFaultHostFull         = "cli.host.fault.host_full"
 	HostFaultWaitLimit        = "cli.host.fault.wait_limit"
 	HostFaultProjectDenied    = "cli.host.fault.project_not_allowed"
+	HostFaultProjectMissing   = "cli.host.fault.project_missing"
 	HostFaultWhenFullInvalid  = "cli.host.fault.when_full_invalid"
 	HostFaultMaxInvalid       = "cli.host.fault.max_sessions_invalid"
 	HostFaultKnownHostsPath   = "cli.host.fault.known_hosts_path"
@@ -91,6 +92,7 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultHostFull:         nil,
 		HostFaultWaitLimit:        nil,
 		HostFaultProjectDenied:    nil,
+		HostFaultProjectMissing:   nil,
 		HostFaultWhenFullInvalid:  nil,
 		HostFaultMaxInvalid:       nil,
 		HostFaultKnownHostsPath:   nil,

@@ -41,7 +41,7 @@ func sshRunner(messages *hostMessages, lang languageSource, warn io.Writer, layo
 	if err != nil {
 		warnLive(messages, warn, lang, "warn.ssh_multiplexing_disabled", map[string]any{nameParam: host.SSH, detailParam: err})
 	}
-	transport := runner.SSH{Target: host.SSH, ControlPath: controlPath}
+	transport := runner.SSH{Target: host.SSH, ControlPath: controlPath, Version: messages.sshVersion}
 	if host.HostKey == "" {
 		return transport, nil
 	}

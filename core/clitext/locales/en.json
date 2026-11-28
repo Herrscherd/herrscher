@@ -6572,6 +6572,11 @@
     "other": "the project is not on the allowed list of the host"
   },
   {
+    "id": "cli.host.fault.project_missing",
+    "description": "Reply of a session create, the session names no project on a host that has a project list",
+    "other": "the session names no project, and the host runs only the projects on its list"
+  },
+  {
     "id": "cli.host.fault.when_full_invalid",
     "description": "Reply of a host command, an unknown when-full setting",
     "other": "when-full must be wait or refuse"

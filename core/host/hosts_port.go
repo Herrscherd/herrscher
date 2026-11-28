@@ -129,7 +129,7 @@ func (p hostPlacer) awaitRoom(ctx context.Context, name string) (*state.HostSlot
 	defer limit.Stop()
 	poll := time.NewTicker(p.pollInterval)
 	defer poll.Stop()
-	last := errHostFull
+	var last error
 	for {
 		if p.queue.isNext(name, ticket) {
 			slot, err := p.admit(ctx, name)
@@ -140,12 +140,19 @@ func (p hostPlacer) awaitRoom(ctx context.Context, name string) (*state.HostSlot
 		}
 		select {
 		case <-ctx.Done():
-			return nil, fmt.Errorf("%w: %w", ctx.Err(), last)
+			return nil, withLastAttempt(ctx.Err(), last)
 		case <-limit.C:
-			return nil, fmt.Errorf("%w: %w", errHostWaitLimit, last)
+			return nil, withLastAttempt(errHostWaitLimit, last)
 		case <-poll.C:
 		}
 	}
+}
+
+func withLastAttempt(cause, last error) error {
+	if last == nil {
+		return cause
+	}
+	return fmt.Errorf("%w: %w", cause, last)
 }
 
 func retryableAdmission(err error) bool {
@@ -238,16 +245,32 @@ func binIf(hook bool, bin string) string {
 	return bin
 }
 
+// CheckProject refuses a project the host does not take, without connecting to it. It is asked before the host is
+// admitted, so a session that could never start does not wait for a place first.
+func (p hostPlacer) CheckProject(name, project string) error {
+	if name == "" {
+		return nil
+	}
+	host, ok := p.st.FindHost(name)
+	if !ok {
+		return unknownHost(p.st, name)
+	}
+	return checkProject(host, project)
+}
+
 func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo string) error {
-	if name == "" || project == "" {
+	if name == "" {
 		return nil
 	}
 	host, _, err := p.resolve(name)
 	if err != nil {
 		return err
 	}
-	if !projectAllowed(host, project) {
-		return withDetail(errProjectNotAllowed, fmt.Sprintf("%q on host %q", project, name))
+	if err := checkProject(host, project); err != nil {
+		return err
+	}
+	if project == "" {
+		return nil
 	}
 	run, err := runnerFor(p.messages, p.lang, p.warn, p.layout, host)
 	if err != nil {
@@ -282,6 +305,23 @@ func originOf(ctx context.Context, dir string) (string, error) {
 		return "", &noOriginError{Dir: dir}
 	}
 	return url, nil
+}
+
+func checkProject(host state.Host, project string) error {
+	if project == "" {
+		if restrictsProjects(host) {
+			return withDetail(errProjectMissing, fmt.Sprintf("host %q", host.Name))
+		}
+		return nil
+	}
+	if !projectAllowed(host, project) {
+		return withDetail(errProjectNotAllowed, fmt.Sprintf("%q on host %q", project, host.Name))
+	}
+	return nil
+}
+
+func restrictsProjects(host state.Host) bool {
+	return len(host.Projects) > 0 && !host.AllProjects
 }
 
 func projectAllowed(host state.Host, project string) bool {

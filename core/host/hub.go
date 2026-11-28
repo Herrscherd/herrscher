@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -46,6 +47,7 @@ type hub struct {
 	messages    *hostMessages
 	cliMessages *clitext.Messages
 	sink        *warningSink
+	hosts       manager.Hosts
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
@@ -405,6 +407,11 @@ func (h *hub) Resume(name string) error {
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
 	}
+	place, err := h.resumeSlot(context.Background(), sess)
+	if err != nil {
+		return err
+	}
+	defer place.Release()
 	live := sess
 	live.Archived = false
 	return h.goLiveStarted(context.Background(), live, func() error {
@@ -413,8 +420,15 @@ func (h *hub) Resume(name string) error {
 		}
 		end := h.persists.begin()
 		defer end()
-		return h.st.SetArchived(name, false)
+		return h.st.ResumeSessionInSlot(name, place)
 	})
+}
+
+func (h *hub) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {
+	if !sess.Archived || sess.Host == "" || h.hosts == nil {
+		return state.NoHostSlot(), nil
+	}
+	return h.hosts.Ready(ctx, sess.Host)
 }
 
 func (h *hub) Interrupt(name string) bool {

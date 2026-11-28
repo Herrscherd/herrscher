@@ -109,7 +109,10 @@ herrscher host set build1 --allow-all-projects
   names, as the daemon resolves them in the workspace. A project name starts with a
   letter or digit and goes on with letters, digits, `_`, `.` and `-`, never a comma, and a list with no valid
   name is refused rather than read as "every project". A session on another
-  project is refused on that host before anything is cloned.
+  project is refused on that host before anything is cloned. A session that
+  names no project is refused the same way on a host that has a project list,
+  since such a host runs only the projects on it. Both refusals come before the
+  host is asked for a place, so a session that the host would refuse never waits.
 - A host registered before the project list existed has neither a list nor the
   flag. It keeps allowing every project, and `host list` and `host check` name it
   so the operator can choose with `host set`.
@@ -122,6 +125,9 @@ herrscher host set build1 --allow-all-projects
   it elsewhere is always the operator's choice.
 - The cap counts live sessions and the creates in progress on the host, under one
   lock. Two creates started at the same moment cannot both take the last slot.
+  Resuming an archived session takes a place on its host the same way: under
+  `--when-full refuse` it fails at once when the host is full, under `wait` it
+  waits like a new session. Resuming a session that is already live takes none.
 - `host check` reads the 1-minute load average on the host and stores it, and
   `host list` shows each host's key state, sessions and last measured load. The
   same figures are in `host list --json`.

@@ -30,6 +30,9 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	if projectErr := h.checkHostProject(req.hostName, input); projectErr != nil {
+		return contracts.Result{}, projectErr
+	}
 	placeSlot, readyErr := h.checkHostReady(ctx, req.hostName)
 	if readyErr != nil {
 		return contracts.Result{}, readyErr
@@ -71,6 +74,14 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	}
 	h.announceAccount(ctx, req, sess.ChannelID)
 	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
+}
+
+func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {
+	if hostName == "" || h.hs == nil {
+		return nil
+	}
+	project, _ := input.Lookup("project")
+	return h.hs.CheckProject(hostName, project)
 }
 
 func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {

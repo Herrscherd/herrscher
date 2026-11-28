@@ -217,7 +217,7 @@ func (s *testSSHD) fingerprintOnDisk(t *testing.T) string {
 
 func pinFor(t *testing.T, target string) (runner.HostKey, string) {
 	t.Helper()
-	key, err := runner.ScanHostKey(t.Context(), target)
+	key, err := runner.ScanHostKey(t.Context(), target, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestE2EScannedHostKeyMatchesSshKeygenAndPinsTheConnection(t *testing.T) {
 func TestE2EScanLearnsTheKeyWithoutLoggingIn(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
-	key, err := runner.ScanHostKey(t.Context(), target)
+	key, err := runner.ScanHostKey(t.Context(), target, nil)
 	if err != nil {
 		t.Fatalf("a scan must learn the key even though it never logs in, got %v", err)
 	}
@@ -266,7 +266,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if err := cmd.Run(); err == nil {
 		t.Fatal("a changed host key must refuse the connection, not repair itself")
 	}
-	seen, err := runner.ScanHostKey(t.Context(), target)
+	seen, err := runner.ScanHostKey(t.Context(), target, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

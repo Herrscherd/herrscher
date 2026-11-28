@@ -29,6 +29,7 @@ const (
 type prWatcher struct {
 	prs      sessionPRs
 	store    *state.State
+	reviews  *reviewLoop
 	clock    prwatch.Clock
 	limit    *prwatch.Limit
 	policy   prwatch.Policy
@@ -73,11 +74,14 @@ type prRefusal struct {
 	retry  obs.Backoff
 }
 
-func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *prWatcher {
+func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *prWatcher {
+	prs := newSessionPRs(messages, lang, store, opener, credentials, sessionPRForgeLimit, notices)
+	prs.reviews = reviews
 	return &prWatcher{
-		prs:      newSessionPRs(messages, lang, store, opener, credentials, sessionPRForgeLimit),
+		prs:      prs,
 		ci:       &ciLoop{messages: messages, lang: lang, store: store, seed: seed, notify: notify, entropy: cryptorand.Reader, forgeLimit: sessionPRForgeLimit},
 		store:    store,
+		reviews:  reviews,
 		clock:    prwatch.SystemClock(),
 		limit:    &prwatch.Limit{},
 		policy:   prWatchPolicy(),
@@ -322,23 +326,25 @@ func (w *prWatcher) catchUp(ctx context.Context, group *prGroup, name string) {
 
 func (w *prWatcher) save(group *prGroup) func(context.Context, contracts.PullRequest) error {
 	return func(ctx context.Context, pull contracts.PullRequest) error {
-		first := w.saveMembers(ctx, group, pull)
+		names, first := w.saveMembers(ctx, group, pull)
+		w.observeReviews(ctx, group, names, pull.Ref)
 		w.observeCI(ctx, group, pull)
 		return first
 	}
 }
 
-func (w *prWatcher) saveMembers(ctx context.Context, group *prGroup, pull contracts.PullRequest) error {
+func (w *prWatcher) saveMembers(ctx context.Context, group *prGroup, pull contracts.PullRequest) ([]string, error) {
 	group.saveMu.Lock()
 	defer group.saveMu.Unlock()
 	group.last, group.hasLast = pull, true
+	names := w.members(group)
 	var first error
-	for _, name := range w.members(group) {
+	for _, name := range names {
 		if err := w.saveMember(ctx, name, group.key.number, pull); err != nil && first == nil {
 			first = err
 		}
 	}
-	return first
+	return names, first
 }
 
 func (w *prWatcher) observeCI(ctx context.Context, group *prGroup, pull contracts.PullRequest) {
@@ -377,6 +383,16 @@ func (w *prWatcher) observeLatest(ctx context.Context, group *prGroup) {
 	}
 }
 
+func (w *prWatcher) observeReviews(ctx context.Context, group *prGroup, names []string, ref contracts.PullRequestRef) {
+	for _, name := range names {
+		w.watches.Add(1)
+		go func() {
+			defer w.watches.Done()
+			w.reviews.observe(ctx, name, group.forge, ref)
+		}()
+	}
+}
+
 func (w *prWatcher) members(group *prGroup) []string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -394,7 +410,7 @@ func (w *prWatcher) saveMember(ctx context.Context, name string, number int, pul
 	}
 	defer release()
 	record := state.NewPullRequestRecord(number, pull)
-	if err := w.store.RefreshPullRequest(name, record); err != nil {
+	if err := w.prs.recordPullRequest(name, record); err != nil {
 		slog.Warn("session pull request state not saved", "session", name, "err", err)
 		return err
 	}

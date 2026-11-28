@@ -18,7 +18,7 @@ func TestSaveAndCatchUpDoNotWaitForTheForge(t *testing.T) {
 		h.failingWithJob()
 		h.forge.block = make(chan struct{})
 		var unblock sync.Once
-		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil, nil, h.seeds.seed, h.notify)
+		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil, nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify)
 		group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: h.forge, members: map[string]bool{"alpha": true}}
 		ctx := t.Context()
 		defer w.watches.Wait()
@@ -54,7 +54,7 @@ func TestOneObservationRunsPerPullRequest(t *testing.T) {
 		h.failingWithJob()
 		h.forge.block = make(chan struct{})
 		var unblock sync.Once
-		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil, nil, h.seeds.seed, h.notify)
+		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil, nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify)
 		group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: h.forge, members: map[string]bool{"alpha": true}}
 		ctx := t.Context()
 		defer w.watches.Wait()

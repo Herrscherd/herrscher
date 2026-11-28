@@ -383,7 +383,7 @@ func TestAChecksReadErrorConsumesNoAttempt(t *testing.T) {
 func TestSavingAPullRequestNudgesItsSessions(t *testing.T) {
 	h := newCIHarness(t)
 	h.failingWithJob()
-	w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil, nil, h.seeds.seed, h.notify)
+	w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil, nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify)
 	group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: h.forge, members: map[string]bool{"alpha": true}}
 	save := w.save(group)
 

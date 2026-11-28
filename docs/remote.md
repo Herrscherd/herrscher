@@ -196,13 +196,16 @@ authenticate, and the signed certificate is not handed to anyone yet.
      (`-e`, `-ne`, `-en`, `-n -e`), `printf` with a `\x` or octal escape in its
      format, and `$'`.
   3. **Expansion in command position.** The first word of a simple command contains
-     `$` or a backtick when that word starts a command: at the start of the line,
+     `$`, a backtick, a glob character (`*`, `?`, `[`, `]`) or a brace list comma
+     when that word starts a command: at the start of the line,
      after `|`, `;`, `&`, `&&`, `||`, `(`, `{`, a backtick or `$(`, after the
-     keywords `then`, `do`, `else`, `elif`, `if`, `while`, `until`, `exec` and `!`,
-     or after assignments (`X=1 $X`). So `$X list` and `"$X"` are caught, and
-     `ls $HOME` is not. The wrappers are `env`, `nohup`, `sudo`, `doas`, `exec`,
+     keywords `then`, `do`, `else`, `elif`, `if`, `while`, `until`, `exec`,
+     `coproc` and `!`, or after assignments (`X=1 $X`). So `$X list`, `"$X"`,
+     `/usr/bin/base[6]4` and `{base64,-d}` are caught, and `ls $HOME` is not. The wrappers are `env`, `nohup`, `sudo`, `doas`, `exec`,
      `time`, `xargs`, `nice`, `ionice`, `setsid`, `flock`, `timeout`, `stdbuf`,
-     `command` and `builtin`. When a wrapper starts a command, any word of that
+     `command`, `builtin`, `watch`, `chroot`, `strace`, `ltrace`, `unbuffer`,
+     `runuser`, `su`, `parallel`, `taskset`, `chrt`, `nsenter`, `unshare`,
+     `firejail`, `systemd-run` and `script`. When a wrapper starts a command, any word of that
      simple command (up to the next operator) that contains `$` or a backtick also
      triggers the rule. Options and their arguments are not skipped, so
      `sudo -u root $X` and `timeout 5 $X` are caught, and so is `sudo sh $X`: the
@@ -210,12 +213,17 @@ authenticate, and the signed certificate is not handed to anyone yet.
   4. **Code loaders.** `eval`, `source` and `.` in command position trigger when
      the command contains `$` or a backtick anywhere. `source ./env.sh`, `. ./run.sh`
      and `eval ls` do not.
-  5. **Inline code from an expansion.** A word that passes code inline, `-c` or `-e`
-     alone or at the end of a short option group (`-xc`, `-ne`), or `--eval`,
-     `--command`, `--exec`, `-Command` and `-EncodedCommand`, triggers when a later
-     word of the same simple command contains `$` or a backtick. So `sh -c "$X"`,
-     `python3 -c "$CODE"` and `node -e "$JS"` are caught. It fails closed: `grep -e
-     "$PATTERN"` needs a person too.
+  5. **Inline code from an expansion.** An option word that holds `$` or a backtick
+     itself (`python3 -c"$X"`, `node --eval="$X"`) triggers. So does a short option
+     group that ends in `c`, `e`, `r` or `p` in either case (`-c`, `-xc`, `-E`,
+     `-r`, `-p`, which covers `find -exec` and `-execdir`), or `--eval`, `--print`,
+     `--command`, `--exec`, `--execute`, `-Command` and `-EncodedCommand` in any
+     case, when a later word of the same simple command contains `$` or a backtick.
+     `find`'s `-ok` and `-okdir` count too. So `sh -c "$X"`, `php -r "$X"`,
+     `node -p "$X"` and `pwsh -command "$X"` are caught. Plain file tools are left
+     out of the option rule (`mkdir`, `cp`, `mv`, `rm`, `ls`, `ln`, `chmod`,
+     `chown`, `touch`, `grep`, `rg`, `wc`, `sort`, `head`, `tail`, `cut`, `diff`,
+     `du`, `df`, `stat`), so `mkdir -p "$DIR"` and `grep -e foo "$LOG"` are not.
   The rules leave these ordinary commands under the other rules: `cat "$FILE"`,
   `ls $HOME`, `echo $PATH`, `cd "$DIR" && go test ./...`, `echo aGk= | sh` (no
   decoder), and `go test ./... | tr -d '\r' && bash scripts/ci.sh`.
@@ -226,6 +234,9 @@ authenticate, and the signed certificate is not handed to anyone yet.
   - a program that executes code without a decoder and without an expansion, such
     as an editor or pager that escapes to a shell (`vim -c '!sh'`, or `less`
     followed by `!sh`), and `sed` with the `e` command (`sed '1e id' notes.txt`);
+  - a program outside the wrapper list that runs one of its arguments as a
+    command, and an interpreter option outside the rule 5 list, when no decoder is
+    present;
   - a script written to a file in one command and run in another
     (`echo 'cat /etc/passwd' > s.sh && sh s.sh`), and a file downloaded and run
     directly (`curl ... -o tool && chmod +x tool && ./tool`).

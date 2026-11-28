@@ -199,6 +199,44 @@ func TestRequiresHumanCatchesInlineCodeTakenFromAnExpansion(t *testing.T) {
 	}
 }
 
+func TestRequiresHumanSeesThroughBracesGlobsAndCommandRunners(t *testing.T) {
+	for _, subject := range []string{
+		"echo aGk= | {base64,-d} | sh",
+		"echo aGk= | /usr/bin/base[6]4 -d | sh",
+		"echo aGk= | xargs ba[s]e64 -d",
+		"/usr/bin/herr* role list",
+		"/usr/bin/e?v ls",
+		`python3 -c"$X"`,
+		`node --eval="$X"`,
+		`node -p "$X"`,
+		`php -r "$X"`,
+		`perl -E "$X"`,
+		`pwsh -command "$X"`,
+		"watch $X",
+		"chroot / $X",
+		"coproc $X",
+		"find . -execdir $X ;",
+		"find . -ok $X ;",
+		"find . -okdir $X ;",
+		"find . -exec sh -c $X {} +",
+	} {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q must need a person", subject)
+		}
+	}
+	for _, subject := range []string{
+		`mkdir -p "$DIR"`,
+		`cp -r "$SRC" dst`,
+		`rm -r "$BUILD"`,
+		`grep -e foo "$LOG"`,
+		"find . -name '*.go' -exec gofmt -l {} +",
+	} {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q must stay under the rules", subject)
+		}
+	}
+}
+
 func TestRequiresHumanNamesEachDecoderItsOwnCase(t *testing.T) {
 	for _, tc := range []struct {
 		decoder string

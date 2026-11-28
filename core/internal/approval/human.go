@@ -60,13 +60,13 @@ func tokenize(command string) []string {
 
 func runsExpandedCommand(command string, tokens []string) bool {
 	for idx, token := range tokens {
-		if isInlineCodeFlag(token) && expandsBeforeOperator(tokens[idx+1:]) {
+		if runsInlineCode(tokens, idx) || isFindCommandFlag(token) && expandsBeforeOperator(tokens[idx+1:]) {
 			return true
 		}
 		if !inCommandPosition(tokens, idx) {
 			continue
 		}
-		if containsExpansion(token) {
+		if containsExpansion(token) || strings.ContainsAny(token, "*?[],") {
 			return true
 		}
 		name := commandName(token)
@@ -93,7 +93,7 @@ func isAssignment(token string) bool {
 
 func opensCommand(token string) bool {
 	switch token {
-	case "then", "do", "else", "elif", "if", "while", "until", "exec", "!":
+	case "then", "do", "else", "elif", "if", "while", "until", "exec", "coproc", "!":
 		return true
 	case "<", ">":
 		return false
@@ -128,22 +128,64 @@ func expandsBeforeOperator(words []string) bool {
 func isWrapper(name string) bool {
 	switch name {
 	case "env", "nohup", "sudo", "doas", "exec", "time", "xargs", "nice", "ionice", "setsid", "flock", "timeout",
-		"stdbuf", "command", "builtin":
+		"stdbuf", "command", "builtin", "watch", "chroot", "strace", "ltrace", "unbuffer", "runuser", "su", "parallel",
+		"taskset", "chrt", "nsenter", "unshare", "firejail", "systemd-run", "script":
 		return true
 	}
 	return false
 }
 
-func isInlineCodeFlag(word string) bool {
-	switch word {
-	case "--eval", "--command", "--exec", "-Command", "-EncodedCommand":
-		return true
-	}
-	if len(word) < 2 || word[0] != '-' || word[1] == '-' {
+func runsInlineCode(tokens []string, idx int) bool {
+	word := tokens[idx]
+	if !strings.HasPrefix(word, "-") {
 		return false
 	}
-	last := word[len(word)-1]
-	return last == 'c' || last == 'e'
+	if containsExpansion(word) {
+		return true
+	}
+	return isInlineCodeFlag(word) && !isPlainFileTool(programOf(tokens, idx)) && expandsBeforeOperator(tokens[idx+1:])
+}
+
+func isInlineCodeFlag(word string) bool {
+	lower := strings.ToLower(word)
+	switch lower {
+	case "--eval", "--print", "--command", "--exec", "--execute", "-command", "-encodedcommand":
+		return true
+	}
+	if !isShortOptionGroup(word) {
+		return false
+	}
+	return strings.ContainsAny(lower[len(lower)-1:], "cerp")
+}
+
+func isFindCommandFlag(word string) bool {
+	switch word {
+	case "-exec", "-execdir", "-ok", "-okdir":
+		return true
+	}
+	return false
+}
+
+func programOf(tokens []string, idx int) string {
+	for idx > 0 && !isOperator(tokens[idx-1]) {
+		idx--
+	}
+	for idx < len(tokens) && isAssignment(tokens[idx]) {
+		idx++
+	}
+	if idx >= len(tokens) {
+		return ""
+	}
+	return commandName(tokens[idx])
+}
+
+func isPlainFileTool(name string) bool {
+	switch name {
+	case "mkdir", "cp", "mv", "rm", "ls", "ln", "chmod", "chown", "touch", "grep", "rg", "wc", "sort", "head", "tail",
+		"cut", "diff", "du", "df", "stat":
+		return true
+	}
+	return false
 }
 
 func isCodeLoader(name string) bool {
@@ -170,11 +212,17 @@ func hasDecodingWord(tokens []string) bool {
 		if isOperator(token) {
 			continue
 		}
-		if slices.ContainsFunc(strings.Split(commandName(token), "."), isDecoderName) {
+		bare := strings.NewReplacer("[", "", "]", "", "*", "", "?", "").Replace(commandName(token))
+		if slices.ContainsFunc(strings.FieldsFunc(bare, isNameSeparator), isDecoderName) {
 			return true
 		}
 	}
 	return false
+}
+
+func isNameSeparator(char rune) bool {
+	return char == '.' || char == ','
+
 }
 
 func isDecoderName(name string) bool {

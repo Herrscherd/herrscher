@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,23 +109,28 @@ func (p *Poller) pollFilter(ctx context.Context, forgeClient contracts.Forge, ta
 	return opened, nil
 }
 
+// Offer opens the session of issue when the trigger selects it: the issue is open, not a pull request, written by a trusted author, and matched by one of the filters of target. texts are the bodies a mention may sit in. It leaves the watches of the repository alone, so the next read finds the issue already taken and opens nothing.
+func (p *Poller) Offer(ctx context.Context, target Target, issue contracts.Issue, texts []string) error {
+	if issue.IsPullRequest || !Trusted(issue.Author) || !selects(target, issue, texts) {
+		return nil
+	}
+	_, err := p.openIssue(ctx, target, issue)
+	return err
+}
+
+func selects(target Target, issue contracts.Issue, texts []string) bool {
+	return slices.ContainsFunc(target.Filters, func(filter Filter) bool { return filter.Matches(issue, texts) })
+}
+
 func (p *Poller) openIssues(ctx context.Context, target Target, issues []contracts.Issue, writer *watchWriter) (int, error) {
-	repo := target.Repo.String()
 	opened := 0
 	for index := range issues {
 		issue := issues[index]
-		number := issue.Ref.Number()
-		name := SessionName(target.Repo, number)
-		claimed, err := p.store.ClaimIssue(repo, number, name)
+		done, err := p.openIssue(ctx, target, issue)
 		if err != nil {
-			return opened, fmt.Errorf("issue trigger %s: claim #%d: %w", repo, number, err)
+			return opened, err
 		}
-		if claimed && p.store.SessionNamed(name) {
-			slog.Warn("issue trigger: a session already bears this issue's name, the issue is skipped", "repo", repo, "session", name)
-		} else if claimed {
-			if err := p.openSession(ctx, target, issue, name); err != nil {
-				return opened, err
-			}
+		if done {
 			opened++
 		}
 		if err := writer.moveTo(state.IssueWatch{Since: issue.UpdatedAt}); err != nil {
@@ -132,6 +138,27 @@ func (p *Poller) openIssues(ctx context.Context, target Target, issues []contrac
 		}
 	}
 	return opened, nil
+}
+
+func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.Issue) (bool, error) {
+	repo := target.Repo.String()
+	number := issue.Ref.Number()
+	name := SessionName(target.Repo, number)
+	claimed, err := p.store.ClaimIssue(repo, number, name)
+	if err != nil {
+		return false, fmt.Errorf("issue trigger %s: claim #%d: %w", repo, number, err)
+	}
+	if !claimed {
+		return false, nil
+	}
+	if p.store.SessionNamed(name) {
+		slog.Warn("issue trigger: a session already bears this issue's name, the issue is skipped", "repo", repo, "session", name)
+		return false, nil
+	}
+	if err := p.openSession(ctx, target, issue, name); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (p *Poller) openSession(ctx context.Context, target Target, issue contracts.Issue, name string) error {

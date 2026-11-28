@@ -122,8 +122,6 @@ func (h *Handler) sessionRenameRun(_ context.Context, input contracts.Input) (co
 	return contracts.DataResult(h.text(clitext.SessionRenamed, clitext.Params{clitext.ParamName: name, clitext.ParamTo: target}) + note), nil
 }
 
-// resumeSlot takes the place an archived session needs on its host before it goes live again. A live session already
-// holds its place, so only an archived one is admitted.
 func (h *Handler) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {
 	if !sess.Archived {
 		return state.NoHostSlot(), nil

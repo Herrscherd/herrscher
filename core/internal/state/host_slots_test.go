@@ -160,3 +160,20 @@ func TestResumeSessionInSlotConvertsThePlaceIntoTheSession(t *testing.T) {
 		t.Fatalf("the place must now count as the session's, not as free, got %v", err)
 	}
 }
+
+func TestResumeGivesBackTheResumedPlace(t *testing.T) {
+	st := NewState(t.TempDir() + "/state.json")
+	if err := st.AddSession(Session{Name: "parked", Host: "build1", Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	slot, err := st.ReserveHostSlot("build1", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ResumeSessionInSlot("parked", slot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ReserveHostSlot("build1", 2); err != nil {
+		t.Fatalf("a resumed session holds one place and the slot it took must be given back, got %v", err)
+	}
+}

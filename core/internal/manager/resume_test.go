@@ -46,6 +46,7 @@ func TestSessionResumeRunUnknownSessionErrors(t *testing.T) {
 
 type slotHosts struct {
 	*fakeHosts
+
 	st    *state.State
 	limit int
 }

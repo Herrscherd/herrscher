@@ -245,8 +245,6 @@ func binIf(hook bool, bin string) string {
 	return bin
 }
 
-// CheckProject refuses a project the host does not take, without connecting to it. It is asked before the host is
-// admitted, so a session that could never start does not wait for a place first.
 func (p hostPlacer) CheckProject(name, project string) error {
 	if name == "" {
 		return nil
@@ -266,8 +264,8 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if err != nil {
 		return err
 	}
-	if err := checkProject(host, project); err != nil {
-		return err
+	if projectErr := checkProject(host, project); projectErr != nil {
+		return projectErr
 	}
 	if project == "" {
 		return nil
@@ -283,8 +281,8 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if err != nil {
 		return wrapHost(p.messages, err, "hosts.clone", map[string]any{"Project": project, "Host": name})
 	}
-	if _, err := capture(ctx, run, "git", "clone", origin, repo); err != nil {
-		return err
+	if _, cloneErr := capture(ctx, run, "git", "clone", origin, repo); cloneErr != nil {
+		return cloneErr
 	}
 	return nil
 }

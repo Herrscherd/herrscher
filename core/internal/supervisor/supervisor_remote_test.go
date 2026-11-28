@@ -14,7 +14,7 @@ import (
 
 func remoteSupervisor(t *testing.T) *Supervisor {
 	t.Helper()
-	s := NewSupervisor(context.Background(), "/usr/local/bin/herrscher", testLayout(t))
+	s := NewSupervisor(context.Background(), "/usr/local/bin/herrscher", testLayout(t), nil)
 	s.SetInstanceID("inst")
 	s.SetCommandSocket(func(session string) string { return "/tmp/herrscher-command-inst-s-" + session + ".sock" })
 	s.SetHostLookup(func(name string) (Placement, bool) {

@@ -96,16 +96,13 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", provisioned.Name, provisioned.SSH, provisioned.GOOS, provisioned.GOARCH, provisioned.Version), nil
 }
 
-// commitHost registers host, then moves its staged pin to host.KnownHosts. A name that another add registered first
-// changes nothing: the record and the known_hosts file of that host stay as they are, and only this add's staged pin is
-// removed.
-func commitHost(st *state.State, host state.Host, staged string) error {
+func commitHost(store *state.State, host state.Host, staged string) error {
 	defer runner.DiscardPin(staged)
-	if err := st.AddHost(host); err != nil {
+	if err := store.AddHost(host); err != nil {
 		return err
 	}
 	if err := runner.CommitPin(staged, host.KnownHosts); err != nil {
-		if _, removeErr := st.RemoveHost(host.Name); removeErr != nil {
+		if _, removeErr := store.RemoveHost(host.Name); removeErr != nil {
 			return errors.Join(err, removeErr)
 		}
 		return err
@@ -279,11 +276,11 @@ func forgetHost(store *state.State, in contracts.Input) (string, error) {
 		return "", &hostCarriesError{Name: name, Sessions: strings.Join(carried, ", ")}
 	}
 	host, _ := store.FindHost(name)
-	if host.KnownHosts != "" {
-		logCleanup(os.Remove(host.KnownHosts))
-	}
 	if _, err := store.RemoveHost(name); err != nil {
 		return "", err
+	}
+	if host.KnownHosts != "" {
+		logCleanup(os.Remove(host.KnownHosts))
 	}
 	return "forgot " + name, nil
 }

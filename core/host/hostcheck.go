@@ -28,9 +28,6 @@ type hostProbe struct {
 	notes   []string
 }
 
-// probeHost reads what a check learns about a host. The key scan does not need the host to answer over ssh, so it
-// always runs: a changed key is what stops the connection in the first place. Binary and load need run, which is nil
-// when the host did not answer.
 func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, run hostRunner, running int) hostProbe {
 	probe := hostProbe{pinned: host.HostKey}
 	note := func(key clitext.Key, params clitext.Params) {
@@ -71,12 +68,12 @@ func (probe hostProbe) withSessionNotes(cliMessages *clitext.Messages, lang i18n
 	return probe
 }
 
-func (p hostProbe) apply(host *state.Host) error {
-	if p.scanned != "" && host.HostKey == p.pinned && p.scanned != host.HostKey {
-		host.KeyChanged = p.scanned
+func (probe hostProbe) apply(host *state.Host) error {
+	if probe.scanned != "" && host.HostKey == probe.pinned && probe.scanned != host.HostKey {
+		host.KeyChanged = probe.scanned
 	}
-	if p.load != nil {
-		host.Load, host.LoadAt = p.load, &p.loadAt
+	if probe.load != nil {
+		host.Load, host.LoadAt = probe.load, &probe.loadAt
 	}
 	return nil
 }

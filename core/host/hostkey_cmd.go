@@ -62,8 +62,8 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	if given == "" {
 		return presentedKey(cliMessages, lang(), name, key), nil
 	}
-	if err := checkGivenKey(given, key); err != nil {
-		return "", err
+	if checkErr := checkGivenKey(given, key); checkErr != nil {
+		return "", checkErr
 	}
 	knownHosts := store.KnownHostsFile(name)
 	staged, err := runner.StagePinHostKey(knownHosts, key)
@@ -71,14 +71,14 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 		return "", err
 	}
 	defer runner.DiscardPin(staged)
-	if _, err := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); err != nil {
-		return "", hostLookupError(store, name, err)
+	if _, updateErr := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); updateErr != nil {
+		return "", hostLookupError(store, name, updateErr)
 	}
-	if err := runner.CommitPin(staged, knownHosts); err != nil {
+	if commitErr := runner.CommitPin(staged, knownHosts); commitErr != nil {
 		if _, restoreErr := store.UpdateHost(name, restorePin(host)); restoreErr != nil {
-			return "", errors.Join(err, restoreErr)
+			return "", errors.Join(commitErr, restoreErr)
 		}
-		return "", err
+		return "", commitErr
 	}
 	return cliMessages.Text(lang(), clitext.HostKeyTrusted, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
 }

@@ -336,7 +336,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t))
+	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "claude"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})

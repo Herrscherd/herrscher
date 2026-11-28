@@ -88,7 +88,10 @@ func TestHostTrustPinsThroughAStagedFile(t *testing.T) {
 	if err != nil || onDisk.Fingerprint != fingerprint {
 		t.Fatalf("the pin file must hold the trusted key, got %q (%v)", data, err)
 	}
-	leftovers, _ := filepath.Glob(pinned.KnownHosts + ".*.staging")
+	leftovers, err := filepath.Glob(pinned.KnownHosts + ".*.staging")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(leftovers) != 0 {
 		t.Fatalf("a committed pin leaves no staged file behind: %v", leftovers)
 	}
@@ -158,5 +161,84 @@ func TestWaitingEndsWithTheLastRealAttempt(t *testing.T) {
 	last := errHostUnreachable
 	if err := withLastAttempt(errHostWaitLimit, last); !errors.Is(err, errHostWaitLimit) || !errors.Is(err, errHostUnreachable) {
 		t.Fatalf("the last real attempt must be kept, got %v", err)
+	}
+}
+
+func TestHostTrustLeavesTheKnownHostsAloneWhenTheStateCannotSave(t *testing.T) {
+	server := startTestSSHD(t)
+	target := server.target(t)
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	st := state.NewState(statePath)
+	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
+		t.Fatal(err)
+	}
+	knownHosts := st.KnownHostsFile("build1")
+	if err := os.MkdirAll(filepath.Dir(knownHosts), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(knownHosts, []byte("first pin\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(statePath+".tmp", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	reg := hostRegistryAt(t, st, testRuntime(t))
+	fingerprint := server.fingerprintOnDisk(t)
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err == nil {
+		t.Fatal("a trust whose state cannot be saved must fail")
+	}
+	data, err := os.ReadFile(knownHosts)
+	if err != nil || string(data) != "first pin\n" {
+		t.Fatalf("a failed trust must leave the known_hosts file as it was, got %q (%v)", data, err)
+	}
+}
+
+func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {
+	server := startTestSSHD(t)
+	target := server.target(t)
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
+		t.Fatal(err)
+	}
+	knownHosts := st.KnownHostsFile("build1")
+	if err := os.MkdirAll(filepath.Dir(knownHosts), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	orphan := knownHosts + ".111.staging"
+	fresh := knownHosts + ".222.staging"
+	for _, name := range []string{orphan, fresh} {
+		if err := os.WriteFile(name, []byte("staged\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(orphan, past, past); err != nil {
+		t.Fatal(err)
+	}
+	reg := hostRegistryAt(t, st, testRuntime(t))
+	fingerprint := server.fingerprintOnDisk(t)
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
+		t.Fatalf("trust with the shown fingerprint: %v", err)
+	}
+	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a staged pin left by a crash must be swept by the next trust, stat: %v", err)
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatalf("a staged pin that may still belong to a running add must be kept, stat: %v", err)
+	}
+}
+
+func TestAwaitRoomEndsWithoutAFullErrorWhenItNeverReachedTheFront(t *testing.T) {
+	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
+	p.waitLimit, p.pollInterval = time.Hour, time.Hour
+	p.queue.join("build1")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := p.awaitRoom(ctx, "build1")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("a wait cancelled before its turn must end with the cancellation, got %v", err)
+	}
+	if errors.Is(err, errHostFull) {
+		t.Fatalf("a wait that never tried a room must not report the host as full, got %v", err)
 	}
 }

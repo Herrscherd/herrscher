@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"os/exec"
@@ -40,7 +41,7 @@ func (v *SSHVersion) knownHostsCommandOff() []string {
 }
 
 func readKnownHostsCommand() bool {
-	banner, err := exec.Command("ssh", "-V").CombinedOutput()
+	banner, err := exec.CommandContext(context.Background(), "ssh", "-V").CombinedOutput()
 	if err != nil {
 		slog.Warn("ssh -V failed: a KnownHostsCommand in ~/.ssh/config is left as it is for herrscher's connections", "err", err)
 		return false
@@ -58,7 +59,7 @@ func readKnownHostsCommand() bool {
 	}
 }
 
-func versionAtLeast(banner []byte, major, minor int) (atLeast, readable bool) {
+func versionAtLeast(banner []byte, major, minor int) (bool, bool) {
 	match := sshVersionPattern.FindSubmatch(banner)
 	if match == nil {
 		return false, false

@@ -148,9 +148,10 @@ func (s *Supervisor) bridgeArgs(sess state.Session) []string {
 }
 
 // NewSupervisor builds a Supervisor bound to ctx whose sockets and control paths
-// live in layout. It logs through a quiet default until SetLogger installs the
-// daemon's operator logger.
-func NewSupervisor(ctx context.Context, selfBin string, layout runtimedir.Layout) *Supervisor {
+// live in layout. sshVersion is the ssh memo of the process, shared with the host
+// commands; nil reads the ssh banner on each use. It logs through a quiet default
+// until SetLogger installs the daemon's operator logger.
+func NewSupervisor(ctx context.Context, selfBin string, layout runtimedir.Layout, sshVersion *runner.SSHVersion) *Supervisor {
 	sup := &Supervisor{
 		ctx:        ctx,
 		selfBin:    selfBin,
@@ -159,7 +160,7 @@ func NewSupervisor(ctx context.Context, selfBin string, layout runtimedir.Layout
 		sleep:      time.After,
 		now:        time.Now,
 		runtime:    layout,
-		sshVersion: runner.NewSSHVersion(),
+		sshVersion: sshVersion,
 	}
 	sup.runBridge = sup.runBridgeCommand
 	sup.run = sup.runLoop

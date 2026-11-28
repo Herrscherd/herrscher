@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
@@ -135,6 +136,7 @@ func StagePinHostKey(path string, key HostKey) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), scratchDirPerm); err != nil {
 		return "", err
 	}
+	sweepStalePins(path)
 	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.staging")
 	if err != nil {
 		return "", err
@@ -149,6 +151,23 @@ func StagePinHostKey(path string, key HostKey) (string, error) {
 		return "", err
 	}
 	return staged, nil
+}
+
+const stalePinAge = time.Hour
+
+func sweepStalePins(path string) {
+	staged, err := filepath.Glob(path + ".*.staging")
+	if err != nil {
+		slog.Warn("list staged known_hosts", "file", path, "err", err)
+		return
+	}
+	cutoff := time.Now().Add(-stalePinAge)
+	for _, name := range staged {
+		info, statErr := os.Stat(name)
+		if statErr == nil && info.ModTime().Before(cutoff) {
+			DiscardPin(name)
+		}
+	}
 }
 
 // CommitPin puts a staged pin in place of the known_hosts file at path.

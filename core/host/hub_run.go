@@ -108,7 +108,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	logCleanup(execErr)
 	startRemotePluginHosts(ctx, self, options.RemoteCategories, base)
 	partDir := filepath.Dir(options.StatePath)
-	sup := newHubSupervisor(ctx, self, options.Runtime, base, monitor, partDir, options.StatePath)
+	sup := newHubSupervisor(ctx, self, options.Runtime, messages.sshVersion, base, monitor, partDir, options.StatePath)
 
 	instID, err := resolveInstanceID(messages, store, options.InstanceID, options.Owner, log)
 	if err != nil {

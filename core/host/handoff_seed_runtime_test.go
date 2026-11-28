@@ -25,7 +25,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	if err := st.AddSession(state.Session{Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}); err != nil {
 		t.Fatal(err)
 	}
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t))
+	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	reg, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, "", nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)

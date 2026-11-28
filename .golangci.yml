@@ -187,6 +187,9 @@ linters:
       - path: _test\.go
         linters: [gocritic]
         text: "tooManyResultsChecker"
+      - path: ^core/internal/testsupport/
+        linters: [gosec]
+        text: "^G302:"
       - path: ^(cmd|tools)/
         linters: [gosec]
         text: "^G(304|703):"
@@ -312,6 +315,12 @@ linters:
       - path: ^core/host/announcekey\.go$
         linters: [gochecknoglobals]
         text: "capturedAnnounce"
+      - path: ^core/host/webhookkey\.go$
+        linters: [gochecknoglobals]
+        text: "capturedWebhook"
+      - path: ^core/host/webhookkey\.go$
+        linters: [gosec]
+        text: "^G101:"
 
 formatters:
   enable:

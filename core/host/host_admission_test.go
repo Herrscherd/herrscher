@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -164,11 +165,18 @@ func TestWaitingEndsWithTheLastRealAttempt(t *testing.T) {
 	}
 }
 
+var errStateWrite = errors.New("state write refused")
+
 func TestHostTrustLeavesTheKnownHostsAloneWhenTheStateCannotSave(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
-	statePath := filepath.Join(t.TempDir(), "state.json")
-	st := state.NewState(statePath)
+	var stateFails atomic.Bool
+	st := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(name string, data []byte, perm os.FileMode) error {
+		if stateFails.Load() {
+			return errStateWrite
+		}
+		return os.WriteFile(name, data, perm)
+	})
 	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -179,13 +187,12 @@ func TestHostTrustLeavesTheKnownHostsAloneWhenTheStateCannotSave(t *testing.T) {
 	if err := os.WriteFile(knownHosts, []byte("first pin\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(statePath+".tmp", 0o700); err != nil {
-		t.Fatal(err)
-	}
+	stateFails.Store(true)
 	reg := hostRegistryAt(t, st, testRuntime(t))
 	fingerprint := server.fingerprintOnDisk(t)
-	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err == nil {
-		t.Fatal("a trust whose state cannot be saved must fail")
+	_, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint})
+	if !errors.Is(err, errStateWrite) {
+		t.Fatalf("a trust whose state cannot be saved must fail with the write error, got %v", err)
 	}
 	data, err := os.ReadFile(knownHosts)
 	if err != nil || string(data) != "first pin\n" {

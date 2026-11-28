@@ -38,13 +38,13 @@ func TestEveryHostSentinelIsInTheErrorTable(t *testing.T) {
 }
 
 func TestEveryHostErrorHasItsTextInEveryLanguage(t *testing.T) {
-	for _, known := range hostErrorKeys {
+	for _, known := range hostErrorKeys() {
 		english, err := clitext.Text(i18n.English, clitext.Key(known.key), nil)
 		if err != nil {
 			t.Fatalf("%s in english: %v", known.key, err)
 		}
-		if english == "" {
-			t.Errorf("%s: english text is empty", known.key)
+		if english != known.sentinel.Error() {
+			t.Errorf("%s: english %q does not match the sentinel %q", known.key, english, known.sentinel.Error())
 		}
 		french, err := clitext.Text(i18n.French, clitext.Key(known.key), nil)
 		if err != nil {
@@ -157,8 +157,8 @@ func tableNames(t *testing.T) map[string]bool {
 	t.Helper()
 	names := make(map[string]bool)
 	for _, file := range hostFiles(t) {
-		for _, value := range hostErrorKeysValues(file) {
-			ast.Inspect(value, func(node ast.Node) bool {
+		for _, body := range hostErrorKeysBodies(file) {
+			ast.Inspect(body, func(node ast.Node) bool {
 				recordTableEntry(node, names)
 				return true
 			})
@@ -167,16 +167,15 @@ func tableNames(t *testing.T) map[string]bool {
 	return names
 }
 
-func hostErrorKeysValues(file *ast.File) []ast.Expr {
-	var values []ast.Expr
-	for _, spec := range varSpecs(file) {
-		for index, ident := range spec.Names {
-			if ident.Name == "hostErrorKeys" && index < len(spec.Values) {
-				values = append(values, spec.Values[index])
-			}
+func hostErrorKeysBodies(file *ast.File) []*ast.BlockStmt {
+	var bodies []*ast.BlockStmt
+	for _, decl := range file.Decls {
+		function, ok := decl.(*ast.FuncDecl)
+		if ok && function.Name.Name == "hostErrorKeys" && function.Body != nil {
+			bodies = append(bodies, function.Body)
 		}
 	}
-	return values
+	return bodies
 }
 
 func recordTableEntry(node ast.Node, names map[string]bool) {

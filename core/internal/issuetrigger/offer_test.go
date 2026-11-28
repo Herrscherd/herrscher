@@ -2,6 +2,7 @@ package issuetrigger
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -85,7 +86,10 @@ func TestOfferThenPollOpensOneSession(t *testing.T) {
 func (h *harness) offer(t *testing.T, issue contracts.Issue, texts []string) error {
 	t.Helper()
 	run, err := h.poller.Offer(h.target, issue, texts)
-	if err != nil || run == nil {
+	if errors.Is(err, ErrNotOffered) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	return run(context.Background())

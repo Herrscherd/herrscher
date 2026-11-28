@@ -30,6 +30,7 @@ const (
 	maxDeliveries   = 4096
 )
 
+// ErrUnavailable is returned by a Dispatcher that no longer accepts events.
 var ErrUnavailable = errors.New("issue webhook unavailable")
 
 var (
@@ -249,9 +250,9 @@ func (l *deliveryLog) reserve(deliveryID string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	current := l.now()
-	for id, at := range l.seen {
+	for seenID, at := range l.seen {
 		if current.Sub(at) >= l.ttl {
-			delete(l.seen, id)
+			delete(l.seen, seenID)
 		}
 	}
 	if _, repeated := l.seen[deliveryID]; repeated {

@@ -109,14 +109,20 @@ func (p *Poller) pollFilter(ctx context.Context, forgeClient contracts.Forge, ta
 	return opened, nil
 }
 
+// ErrNotOffered reports that the trigger does not offer the issue to a session.
+var ErrNotOffered = errors.New("issue not offered to the trigger")
+
 // Offer claims issue for target when the trigger selects it and returns the function that opens its session.
 func (p *Poller) Offer(target Target, issue contracts.Issue, texts []string) (func(context.Context) error, error) {
 	if issue.IsPullRequest || !Trusted(issue.Author) || !selects(target, issue, texts) {
-		return nil, nil
+		return nil, ErrNotOffered
 	}
 	name, claimed, err := p.claim(target, issue)
-	if err != nil || !claimed {
+	if err != nil {
 		return nil, err
+	}
+	if !claimed {
+		return nil, ErrNotOffered
 	}
 	return func(ctx context.Context) error { return p.openSession(ctx, target, issue, name) }, nil
 }

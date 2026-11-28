@@ -38,7 +38,7 @@ func (f *fakeOffer) Offer(target issuetrigger.Target, _ contracts.Issue, _ []str
 }
 
 func newRoutes(targets []issuetrigger.Target, offer issueOffer) issueWebhookRoutes {
-	return issueWebhookRoutes{poller: offer, targets: targets, ctx: context.Background(), opening: &webhookOpenings{}, log: slog.New(slog.DiscardHandler)}
+	return issueWebhookRoutes{poller: offer, targets: targets, opening: &webhookOpenings{}, log: slog.New(slog.DiscardHandler)}
 }
 
 func webhookEvent(t *testing.T, repo string) issuewebhook.Event {
@@ -64,14 +64,14 @@ func TestWebhookRoutesIgnoreRepositoriesNotInIssueTriggers(t *testing.T) {
 	offer := &fakeOffer{}
 	routes := newRoutes(targets, offer)
 
-	if err := routes.Dispatch(webhookEvent(t, "https://github.com/Herrscherd/other")); err != nil {
+	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://github.com/Herrscherd/other")); err != nil {
 		t.Fatal(err)
 	}
 	if len(offer.repos) != 0 {
 		t.Fatalf("an unlisted repository reached the poller: %v", offer.repos)
 	}
 
-	if err := routes.Dispatch(webhookEvent(t, "https://github.com/herrscherd/HERRSCHER")); err != nil {
+	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://github.com/herrscherd/HERRSCHER")); err != nil {
 		t.Fatal(err)
 	}
 	if len(offer.repos) != 1 || offer.repos[0] != "github.com/Herrscherd/herrscher" {
@@ -88,7 +88,7 @@ func TestWebhookRunsTheOpeningOfAListedRepositoryAndWaitsForIt(t *testing.T) {
 	}
 	offer := &fakeOffer{}
 	routes := newRoutes(targets, offer)
-	if err := routes.Dispatch(webhookEvent(t, "https://github.com/Herrscherd/herrscher")); err != nil {
+	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://github.com/Herrscherd/herrscher")); err != nil {
 		t.Fatal(err)
 	}
 	routes.opening.close()
@@ -108,7 +108,7 @@ func TestWebhookDispatchAfterCloseLaunchesNothing(t *testing.T) {
 	routes := newRoutes(targets, offer)
 	routes.opening.close()
 
-	err = routes.Dispatch(webhookEvent(t, "https://github.com/Herrscherd/herrscher"))
+	err = routes.dispatch(context.Background(), webhookEvent(t, "https://github.com/Herrscherd/herrscher"))
 	if !errors.Is(err, issuewebhook.ErrUnavailable) {
 		t.Fatalf("dispatch error = %v, want ErrUnavailable", err)
 	}
@@ -122,7 +122,7 @@ func TestWebhookServerReadsBodiesWithinTenSeconds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := newWebhookServer(context.Background(), cfg, newRoutes(nil, &fakeOffer{}), slog.New(slog.DiscardHandler))
+	srv := newWebhookServer(context.Background(), cfg, newRoutes(nil, &fakeOffer{}).bind(context.Background()), slog.New(slog.DiscardHandler))
 	if srv.ReadTimeout <= 0 || srv.ReadTimeout > 10*time.Second {
 		t.Fatalf("ReadTimeout = %v, want within 10s", srv.ReadTimeout)
 	}
@@ -140,7 +140,7 @@ func TestWebhookConfigIsValidatedBeforeTheStateAndThePluginsStart(t *testing.T) 
 	options := Options{
 		Runtime:          testRuntime(t),
 		StatePath:        statePath,
-		RemoteCategories: map[contracts.Category]bool{contracts.CategoryGateway: true},
+		RemoteCategories: categorySet(contracts.CategoryGateway),
 		Warnings:         &warnings,
 	}
 	err := serveHub(context.Background(), newHostMessages(), nil, nil, nil, options, time.Now, time.Second)
@@ -154,7 +154,7 @@ func TestWebhookConfigIsValidatedBeforeTheStateAndThePluginsStart(t *testing.T) 
 
 func TestRemoteCategoryWarningReachesTheWarningsWriter(t *testing.T) {
 	var warnings bytes.Buffer
-	startRemotePluginHosts(context.Background(), "unused", map[contracts.Category]bool{contracts.CategoryGateway: true}, operatorLogger(&warnings))
+	startRemotePluginHosts(context.Background(), "unused", categorySet(contracts.CategoryGateway), operatorLogger(&warnings))
 	if !strings.Contains(warnings.String(), "remote category not yet supported") {
 		t.Fatalf("control failed: the warning did not reach the writer: %q", warnings.String())
 	}
@@ -174,7 +174,9 @@ func TestCloseRacingDispatchLeavesNoOrphanClaim(t *testing.T) {
 		var dispatchers sync.WaitGroup
 		for range 16 {
 			dispatchers.Go(func() {
-				_ = routes.Dispatch(event)
+				if err := routes.dispatch(context.Background(), event); err != nil && !errors.Is(err, issuewebhook.ErrUnavailable) {
+					t.Error(err)
+				}
 			})
 		}
 		routes.opening.close()

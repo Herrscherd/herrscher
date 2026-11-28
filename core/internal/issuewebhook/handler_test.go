@@ -23,7 +23,7 @@ const testSecret = "0123456789abcdef-test"
 
 const testDelivery = "72d3162e-cc78-11e3-81ab-4c9d0e5ecb3d"
 
-var testNow = time.Date(2026, 11, 1, 9, 10, 0, 0, time.UTC)
+func testNow() time.Time { return time.Date(2026, 11, 1, 9, 10, 0, 0, time.UTC) }
 
 const openedIssue = `{"action":"opened","issue":{"number":7,"title":"t","body":"hello @alice","html_url":"https://github.com/Herrscherd/herrscher/issues/7","state":"open","user":{"login":"bob","id":3,"type":"User"},"author_association":"MEMBER","labels":[{"name":"ready"}],"created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-01T09:00:00Z"},"repository":{"html_url":"https://github.com/Herrscherd/herrscher"}}`
 
@@ -50,7 +50,7 @@ func (b *blockingDispatcher) Dispatch(Event) error {
 
 func newTestHandler(t *testing.T, dispatcher Dispatcher) http.Handler {
 	t.Helper()
-	return newTestHandlerAt(t, dispatcher, func() time.Time { return testNow })
+	return newTestHandlerAt(t, dispatcher, func() time.Time { return testNow() })
 }
 
 func newTestHandlerAt(t *testing.T, dispatcher Dispatcher, now func() time.Time) http.Handler {
@@ -246,7 +246,7 @@ func TestCommentOnAPullRequestIsNotDispatched(t *testing.T) {
 
 func TestStaleIssueIsAcknowledgedWithoutEffect(t *testing.T) {
 	rec := &recorder{}
-	late := func() time.Time { return testNow.Add(time.Hour + time.Second) }
+	late := func() time.Time { return testNow().Add(time.Hour + time.Second) }
 	res := signedDelivery(t, newTestHandlerAt(t, rec, late), "issues", openedIssue)
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
@@ -258,7 +258,7 @@ func TestStaleIssueIsAcknowledgedWithoutEffect(t *testing.T) {
 
 func TestStaleCommentIsAcknowledgedWithoutEffect(t *testing.T) {
 	rec := &recorder{}
-	late := func() time.Time { return testNow.Add(time.Hour + time.Minute) }
+	late := func() time.Time { return testNow().Add(time.Hour + time.Minute) }
 	res := signedDelivery(t, newTestHandlerAt(t, rec, late), "issue_comment", commentDelivery("MEMBER", ""))
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
@@ -301,7 +301,7 @@ func TestFailedDispatchReleasesTheDeliveryForRetry(t *testing.T) {
 }
 
 func TestDeliveryLogForgetsEntriesPastTheirAgeAndRefusesWhenFull(t *testing.T) {
-	current := testNow
+	current := testNow()
 	log := newDeliveryLog(func() time.Time { return current }, 2, time.Hour)
 	if err := log.reserve("a"); err != nil {
 		t.Fatal(err)

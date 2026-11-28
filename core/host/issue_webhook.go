@@ -48,7 +48,10 @@ func (o *webhookOpenings) admit(claim func() (func(), error)) error {
 		return issuewebhook.ErrUnavailable
 	}
 	open, err := claim()
-	if err != nil || open == nil {
+	if errors.Is(err, issuetrigger.ErrNotOffered) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	o.wg.Go(open)
@@ -65,29 +68,40 @@ func (o *webhookOpenings) close() {
 type issueWebhookRoutes struct {
 	poller  issueOffer
 	targets []issuetrigger.Target
-	ctx     context.Context
 	opening *webhookOpenings
 	log     *slog.Logger
 }
 
-func (r issueWebhookRoutes) Dispatch(event issuewebhook.Event) error {
+type routedDispatch func(issuewebhook.Event) error
+
+func (f routedDispatch) Dispatch(event issuewebhook.Event) error {
+	return f(event)
+}
+
+func (r issueWebhookRoutes) bind(ctx context.Context) issuewebhook.Dispatcher {
+	return routedDispatch(func(event issuewebhook.Event) error {
+		return r.dispatch(ctx, event)
+	})
+}
+
+func (r issueWebhookRoutes) dispatch(ctx context.Context, event issuewebhook.Event) error {
 	for _, target := range r.targets {
 		if !target.Repo.SameRepo(event.Repo) {
 			continue
 		}
 		return r.opening.admit(func() (func(), error) {
 			run, err := r.poller.Offer(target, event.Issue, event.Texts)
-			if err != nil || run == nil {
+			if err != nil {
 				return nil, err
 			}
-			return func() { r.open(run, event) }, nil
+			return func() { r.open(ctx, run, event) }, nil
 		})
 	}
 	return nil
 }
 
-func (r issueWebhookRoutes) open(run func(context.Context) error, event issuewebhook.Event) {
-	if err := run(r.ctx); err != nil {
+func (r issueWebhookRoutes) open(ctx context.Context, run func(context.Context) error, event issuewebhook.Event) {
+	if err := run(ctx); err != nil {
 		r.log.Error("issue webhook: session not opened", "repo", event.Repo.String(), "number", event.Issue.Ref.Number(), "err", err)
 	}
 }
@@ -122,9 +136,9 @@ func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc
 		return err
 	}
 	i.sched = issues.scheduler(store, runningHub, sessions, clock, tick)
-	routes := issueWebhookRoutes{poller: issues.poller, targets: issues.targets, ctx: ctx, opening: &i.opening, log: log}
+	routes := issueWebhookRoutes{poller: issues.poller, targets: issues.targets, opening: &i.opening, log: log}
 	fail := func(cause error) { stopHub(fmt.Errorf("%w: %w", errIssueWebhookStopped, cause)) }
-	return startIssueWebhook(ctx, messages, webhook, routes, fail, i, log)
+	return startIssueWebhook(ctx, messages, webhook, routes.bind(ctx), fail, i, log)
 }
 
 func releaseOrphanClaims(store *state.State, log *slog.Logger) error {
@@ -190,7 +204,7 @@ func serveIssueWebhook(ctx context.Context, srv *http.Server, listener net.Liste
 	case serveErr = <-served:
 	case <-ctx.Done():
 	}
-	shutdownIssueWebhook(srv, log)
+	shutdownIssueWebhook(ctx, srv, log)
 	if serveErr == nil {
 		serveErr = <-served
 	}
@@ -201,8 +215,8 @@ func serveIssueWebhook(ctx context.Context, srv *http.Server, listener net.Liste
 	opening.close()
 }
 
-func shutdownIssueWebhook(srv *http.Server, log *slog.Logger) {
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), webhookShutdownTimeout)
+func shutdownIssueWebhook(ctx context.Context, srv *http.Server, log *slog.Logger) {
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), webhookShutdownTimeout)
 	defer cancel()
 	logCleanupWith(log, srv.Shutdown(shutdownCtx))
 }

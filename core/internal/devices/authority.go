@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -86,12 +87,15 @@ func (g *AuthorityGate) LoadOrCreate(ctx context.Context, stateDir string, now t
 }
 
 func sweepTemporaries(dir string) error {
-	leftovers, err := filepath.Glob(filepath.Join(dir, "*"+temporarySuffix+"*"))
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
-	for _, leftover := range leftovers {
-		if err := removeTemporary(leftover); err != nil {
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.Contains(entry.Name(), temporarySuffix) {
+			continue
+		}
+		if err := removeTemporary(filepath.Join(dir, entry.Name())); err != nil {
 			return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 		}
 	}

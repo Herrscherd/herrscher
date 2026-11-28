@@ -61,7 +61,15 @@ func TestAPartialAuthorityIsRebuiltWhenNoDeviceWasEnrolled(t *testing.T) {
 }
 
 func TestATemporaryKeyLeftByAnInterruptedWriteIsSwept(t *testing.T) {
-	stateDir := t.TempDir()
+	for _, name := range []string{"plain", "a[b", "x[y]z", "star*"} {
+		t.Run(name, func(t *testing.T) {
+			assertTemporaryKeyIsSwept(t, filepath.Join(t.TempDir(), name))
+		})
+	}
+}
+
+func assertTemporaryKeyIsSwept(t *testing.T, stateDir string) {
+	t.Helper()
 	if _, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false); err != nil {
 		t.Fatal(err)
 	}

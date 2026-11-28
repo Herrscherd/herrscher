@@ -428,9 +428,9 @@ func answerApprovalPick(approvals *approvalTable, session, value string) bool {
 }
 
 func parseApprovalPick(value string) (string, approvalAnswer, bool) {
-	rest := strings.TrimPrefix(value, approvalPickPrefix)
+	rest, prefixed := strings.CutPrefix(value, approvalPickPrefix)
 	approvalID, verdict, ok := strings.Cut(rest, ":")
-	if !ok {
+	if !prefixed || !ok {
 		return "", approvalAnswer{}, false
 	}
 	word, reason, _ := strings.Cut(verdict, ":")

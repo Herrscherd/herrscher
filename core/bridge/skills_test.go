@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,13 +44,13 @@ func (b *captureBackend) Respond(_ context.Context, p contracts.Prompt, _ func(c
 }
 func (b *captureBackend) Close() error { return nil }
 
-func writeBridgeSkill(t *testing.T, workspace, name, front, body string) {
+func writeBridgeSkill(t *testing.T, workspace string) {
 	t.Helper()
-	dir := filepath.Join(workspace, ".claude", "skills", name)
+	dir := filepath.Join(workspace, ".claude", "skills", "demo")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\n"+front+"---\n"+body), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: demo\ndescription: a demo\n---\nDEMO BODY\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -57,8 +58,8 @@ func writeBridgeSkill(t *testing.T, workspace, name, front, body string) {
 func TestNewSkillEngineNilForNativeBackend(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	messages := newBridgeMessages()
-	if eng, err := newSkillEngine(nativeBackend{}, skills.Budget{}, messages); eng != nil || err != nil {
-		t.Fatalf("native backend must get no engine and no error, got %v, %v", eng, err)
+	if eng, err := newSkillEngine(nativeBackend{}, skills.Budget{}, messages); eng != nil || !errors.Is(err, errSkillsOff) {
+		t.Fatalf("native backend must get no engine and the skills-off marker, got %v, %v", eng, err)
 	}
 	if eng, err := newSkillEngine(plainBackend{}, skills.Budget{}, messages); eng == nil || err != nil {
 		t.Fatalf("non-native backend must get an engine, got %v, %v", eng, err)
@@ -67,7 +68,7 @@ func TestNewSkillEngineNilForNativeBackend(t *testing.T) {
 
 func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 	root := t.TempDir()
-	writeBridgeSkill(t, root, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	writeBridgeSkill(t, root)
 	eng := skills.NewEngine([]string{filepath.Join(root, ".claude", "skills")})
 
 	resp := &captureBackend{reply: "ok <use-skill>demo</use-skill>"}

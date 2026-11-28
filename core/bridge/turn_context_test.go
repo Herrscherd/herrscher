@@ -36,12 +36,12 @@ func TestTurnContextJoinsTheBlocksInTheirOrder(t *testing.T) {
 
 func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 	root := t.TempDir()
-	writeBridgeSkill(t, root, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	writeBridgeSkill(t, root)
 	eng := skills.NewEngine([]string{filepath.Join(root, ".claude", "skills")})
 	aff := affordances{
-		roster: stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}},
-		caps:   "  session: list",
-		user:   identity.Identity{Name: "Jane Doe"},
+		roster:        stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}},
+		caps:          "  session: list",
+		user:          identity.Identity{Name: "Jane Doe"},
 		skillMessages: newBridgeMessages(),
 	}
 	got := composeTurnContext("MEM", eng, aff, "", i18n.English).String()

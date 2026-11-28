@@ -109,7 +109,7 @@ func TestAgentSkillBudgetMalformedIsALocalizedError(t *testing.T) {
 func TestSkillMenuBelowItsFloorIsRefusedAtLoad(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	workspace := t.TempDir()
-	writeBridgeSkill(t, workspace, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	writeBridgeSkill(t, workspace)
 
 	_, err := newSkillEngineIn(plainBackend{}, workspace, skills.Budget{Menu: 1}, newBridgeMessages())
 	if err == nil {
@@ -128,7 +128,7 @@ func TestSkillMenuBelowItsFloorIsRefusedAtLoad(t *testing.T) {
 func TestSkillMenuAboveItsFloorIsAccepted(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	workspace := t.TempDir()
-	writeBridgeSkill(t, workspace, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	writeBridgeSkill(t, workspace)
 	eng, err := newSkillEngineIn(plainBackend{}, workspace, skills.Budget{Menu: 100_000}, newBridgeMessages())
 	if err != nil || eng == nil {
 		t.Fatalf("a menu budget above its floor must build the engine, got %v, %v", eng, err)

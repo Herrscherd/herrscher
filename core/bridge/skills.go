@@ -22,6 +22,9 @@ func (e *skillMenuFloorError) Error() string {
 	return fmt.Sprintf("skills menu budget of %d tokens is below the %d the menu needs", e.menu, e.floor)
 }
 
+var errSkillsOff = errors.New("skills are off for this backend or configuration")
+
+// AgentSkillBudget returns the skills budget stored for the named agent, or the unbounded zero budget when no agent is named.
 func AgentSkillBudget(agentsRoot, name string) (skills.Budget, error) {
 	if name == "" {
 		return skills.Budget{}, nil
@@ -33,6 +36,7 @@ func AgentSkillBudget(agentsRoot, name string) (skills.Budget, error) {
 	return skills.Budget{Menu: stored.MenuTokens, Expansions: stored.ExpansionTokens}, nil
 }
 
+// LocalizeSkillBudgetError renders a skills budget error in lang, keeping the original error in its chain.
 func LocalizeSkillBudgetError(err error, lang i18n.Language) error {
 	if err == nil {
 		return nil
@@ -57,19 +61,26 @@ func newSkillEngine(backend contracts.Backend, budget skills.Budget, messages *b
 	return newSkillEngineIn(backend, cwd, budget, messages)
 }
 
+func skillsFailure(err error) error {
+	if errors.Is(err, errSkillsOff) {
+		return nil
+	}
+	return err
+}
+
 func newSkillEngineIn(backend contracts.Backend, cwd string, budget skills.Budget, messages *bridgeMessages) (*skills.Engine, error) {
 	if n, ok := skillNativeOf(backend); ok && n.NativeSkills() {
-		return nil, nil
+		return nil, errSkillsOff
 	}
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
 		logger.Warn("config unreadable; skills disabled", "err", err)
-		return nil, nil
+		return nil, errSkillsOff
 	}
 	var extra []string
 	if cfg.Skills != nil {
 		if cfg.Skills.Enabled != nil && !*cfg.Skills.Enabled {
-			return nil, nil
+			return nil, errSkillsOff
 		}
 		extra = cfg.Skills.Roots
 	}

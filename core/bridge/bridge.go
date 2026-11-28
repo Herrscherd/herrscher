@@ -113,10 +113,25 @@ func RunUntilClosedIn(ctx context.Context, dir string, budget skills.Budget, new
 	defer closeAndWarn(resp)
 
 	messages := newBridgeMessages()
-	if _, err := newSkillEngineIn(resp, dir, budget, messages); err != nil {
+	skillsIn := skillSetup{dir: dir, budget: budget, messages: messages}
+	_, err = skillsIn.engine(resp)
+	if skillsFailure(err) != nil {
 		return err
 	}
+	return serveTurns(ctx, skillsIn, resp, orch, input, out)
+}
 
+type skillSetup struct {
+	dir      string
+	budget   skills.Budget
+	messages *bridgeMessages
+}
+
+func (s skillSetup) engine(backend contracts.Backend) (*skills.Engine, error) {
+	return newSkillEngineIn(backend, s.dir, s.budget, s.messages)
+}
+
+func serveTurns(ctx context.Context, skillsIn skillSetup, backend contracts.Backend, orch contracts.Orchestrator, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	var lang i18n.Language
 	for {
 		select {
@@ -128,18 +143,22 @@ func RunUntilClosedIn(ctx context.Context, dir string, budget skills.Budget, new
 				lang = languageOf(event.Value)
 				continue
 			}
-			eng, err := newSkillEngineIn(resp, dir, budget, messages)
-			if err != nil {
+			if err := routeInput(ctx, skillsIn, backend, orch, out, event, lang); err != nil {
 				return err
-			}
-			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, eng: eng, aff: affordances{skillMessages: messages}}
-			if turnErr := router.route(ctx, event, lang); turnErr != nil {
-				return turnErr
 			}
 		case <-ctx.Done():
 			return ctx.Err()
 		}
 	}
+}
+
+func routeInput(ctx context.Context, skillsIn skillSetup, backend contracts.Backend, orch contracts.Orchestrator, out chan<- contracts.Event, event contracts.Event, lang i18n.Language) error {
+	eng, err := skillsIn.engine(backend)
+	if skillsFailure(err) != nil {
+		return err
+	}
+	router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: backend, orch: orch, eng: eng, aff: affordances{skillMessages: skillsIn.messages}}
+	return router.route(ctx, event, lang)
 }
 
 type turnRouter struct {

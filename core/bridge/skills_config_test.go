@@ -30,7 +30,7 @@ func TestNewSkillEngineConfigStates(t *testing.T) {
 				}
 			}
 			got, err := newSkillEngine(nil, skills.Budget{}, newBridgeMessages())
-			if err != nil {
+			if skillsFailure(err) != nil {
 				t.Fatalf("newSkillEngine: %v", err)
 			}
 			if (got == nil) != tc.wantNil {

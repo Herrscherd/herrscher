@@ -33,7 +33,7 @@ func (e *Engine) MenuFloor(notes Notices) int {
 	if len(e.order) == 0 {
 		return 0
 	}
-	return contextwindow.EstimateTokens(e.renderMenu(map[string]bool{}, len(e.order), notes))
+	return contextwindow.EstimateTokens(e.renderMenu(make(map[string]bool), len(e.order), notes))
 }
 
 func (e *Engine) selectMenu(message string, notes Notices) (map[string]bool, int) {

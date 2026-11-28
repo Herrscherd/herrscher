@@ -92,10 +92,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	if orch != nil {
 		defer closeLogged(log, "orchestrator", orch)
 	}
-	rosterRoot := *agentsRoot
-	if rosterRoot == "" {
-		rosterRoot = host.DefaultAgentsRoot()
-	}
+	rosterRoot := rosterRootOf(*agentsRoot)
 	budget, err := bridge.AgentSkillBudget(rosterRoot, *agent)
 	if err != nil {
 		return bridge.LocalizeSkillBudgetError(err, clitext.ClientLanguage())
@@ -117,6 +114,13 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}
 	}
 	return runBridgeWithOutbox(ctx, newBackend, orch, opts, *statePath)
+}
+
+func rosterRootOf(flagValue string) string {
+	if flagValue != "" {
+		return flagValue
+	}
+	return host.DefaultAgentsRoot()
 }
 
 type backendFlags struct {

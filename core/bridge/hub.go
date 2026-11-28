@@ -113,7 +113,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 
 	messages := newBridgeMessages()
 	eng, err := newSkillEngine(backend, opts.SkillsBudget, messages)
-	if err != nil {
+	if skillsFailure(err) != nil {
 		return err
 	}
 
@@ -126,6 +126,23 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	ctrl := &turnController{}
 	approvals := newApprovalChannel(conn.Write, opts.ApprovalWait)
 	events := make(chan contracts.Event)
+	scanErr := scanHub(ctx, endHub, conn, ctrl, approvals, events)
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("working directory: %w", err)
+	}
+	ProjectLearnedSkills(ctx, orch, cwd)
+	pin := hubScopePin(opts, orch)
+	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl, eng,
+		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, skillMessages: messages}, pin)
+	if err := parent.Err(); err != nil {
+		return err
+	}
+	return reportControlScan(<-scanErr)
+}
+
+func scanHub(ctx context.Context, endHub context.CancelFunc, conn *control.Conn, ctrl *turnController, approvals *approvalChannel, events chan<- contracts.Event) <-chan error {
 	scanErr := make(chan error, 1)
 	go func() {
 		defer close(events)
@@ -146,22 +163,14 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 			}
 		})
 	}()
+	return scanErr
+}
 
-	cwd, err := os.Getwd()
-	if err != nil {
-		return fmt.Errorf("working directory: %w", err)
+func hubScopePin(opts Options, orch contracts.Orchestrator) *scopePin {
+	if opts.Scope == nil || opts.ProjectPinned {
+		return nil
 	}
-	ProjectLearnedSkills(ctx, orch, cwd)
-	var pin *scopePin
-	if opts.Scope != nil && !opts.ProjectPinned {
-		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
-	}
-	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl, eng,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, skillMessages: messages}, pin)
-	if err := parent.Err(); err != nil {
-		return err
-	}
-	return reportControlScan(<-scanErr)
+	return &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
 }
 
 func reportControlScan(err error) error {
@@ -173,12 +182,12 @@ func reportControlScan(err error) error {
 }
 
 type affordances struct {
-	roster    contracts.RosterProvider
-	caps      string
-	selfTools int
-	user      identity.Identity
-	outbox    outboundSettings
-	approvals *approvalChannel
+	roster        contracts.RosterProvider
+	caps          string
+	selfTools     int
+	user          identity.Identity
+	outbox        outboundSettings
+	approvals     *approvalChannel
 	skillMessages *bridgeMessages
 }
 

@@ -10,18 +10,22 @@ import (
 
 const minWordRunes = 3
 
-var stopWords = map[string]bool{
-	"les": true, "des": true, "une": true, "pour": true, "dans": true, "avec": true,
-	"sur": true, "par": true, "que": true, "qui": true, "est": true, "sont": true,
-	"son": true, "sa": true, "ses": true, "aux": true, "leur": true, "leurs": true,
-	"ces": true, "cet": true, "cette": true, "tout": true, "tous": true, "elle": true,
-	"ils": true, "nous": true, "vous": true, "pas": true, "plus": true, "mais": true,
-	"donc": true, "the": true, "and": true, "for": true, "with": true, "from": true,
-	"this": true, "that": true, "are": true, "was": true, "not": true, "you": true,
-	"your": true, "but": true, "can": true, "have": true, "has": true, "into": true,
-	"its": true, "who": true, "what": true, "when": true, "where": true, "which": true,
-	"all": true, "any": true, "how": true, "also": true, "than": true, "then": true,
-	"them": true, "they": true, "our": true,
+func isStopWord(word string) bool {
+	switch word {
+	case "les", "des", "une", "pour", "dans", "avec",
+		"sur", "par", "que", "qui", "est", "sont",
+		"son", "sa", "ses", "aux", "leur", "leurs",
+		"ces", "cet", "cette", "tout", "tous", "elle",
+		"ils", "nous", "vous", "pas", "plus", "mais",
+		"donc", "the", "and", "for", "with", "from",
+		"this", "that", "are", "was", "not", "you",
+		"your", "but", "can", "have", "has", "into",
+		"its", "who", "what", "when", "where", "which",
+		"all", "any", "how", "also", "than", "then",
+		"them", "they", "our":
+		return true
+	}
+	return false
 }
 
 func wordSet(text string) map[string]bool {
@@ -31,7 +35,7 @@ func wordSet(text string) map[string]bool {
 	})
 	for _, field := range fields {
 		folded := foldAccents(field)
-		if utf8.RuneCountInString(folded) < minWordRunes || stopWords[folded] {
+		if utf8.RuneCountInString(folded) < minWordRunes || isStopWord(folded) {
 			continue
 		}
 		words[stemWord(folded)] = true
@@ -40,11 +44,11 @@ func wordSet(text string) map[string]bool {
 }
 
 func foldAccents(word string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.Mn, r) {
+	return strings.Map(func(char rune) rune {
+		if unicode.Is(unicode.Mn, char) {
 			return -1
 		}
-		return r
+		return char
 	}, norm.NFD.String(word))
 }
 

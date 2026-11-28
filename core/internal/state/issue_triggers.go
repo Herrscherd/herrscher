@@ -134,3 +134,23 @@ func (s *State) SessionNamed(name string) bool {
 	}
 	return false
 }
+
+// IssueClaim is one issue claim: the session that the issue opened, and the repository it belongs to.
+type IssueClaim struct {
+	Repo    string
+	Number  int
+	Session string
+}
+
+// IssueClaims returns every issue claim of every repository.
+func (s *State) IssueClaims() []IssueClaim {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var claims []IssueClaim
+	for _, record := range s.IssueTriggers {
+		for _, taken := range record.Taken {
+			claims = append(claims, IssueClaim{Repo: record.Repo, Number: taken.Number, Session: taken.Session})
+		}
+	}
+	return claims
+}

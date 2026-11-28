@@ -45,7 +45,7 @@ func (c *ciLoop) observe(ctx context.Context, name string, forge contracts.Forge
 	snapshot := ciloop.Snapshot{
 		State:    pull.State,
 		Draft:    pull.Draft,
-		Checks:   pull.Checks,
+		Checks:   c.prChecks(ctx, name, forge, pull),
 		Attempts: ciloop.Attempts(base.Attempts),
 		Reported: base.Head == pull.HeadSHA.String(),
 	}
@@ -157,7 +157,7 @@ func (c *ciLoop) refundFailed(name string, reserved state.CINudge, err error) {
 }
 
 func (c *ciLoop) failure(ctx context.Context, forge contracts.Forge, pull contracts.PullRequest) (ciFailure, error) {
-	checks, err := c.checks(ctx, forge, pull)
+	checks, _, err := c.checks(ctx, forge, pull)
 	if err != nil {
 		return ciFailure{}, err
 	}
@@ -183,19 +183,19 @@ func (c *ciLoop) withLog(ctx context.Context, forge contracts.Forge, check contr
 	return failure
 }
 
-func (c *ciLoop) checks(ctx context.Context, forge contracts.Forge, pull contracts.PullRequest) ([]contracts.Check, error) {
+func (c *ciLoop) checks(ctx context.Context, forge contracts.Forge, pull contracts.PullRequest) ([]contracts.Check, bool, error) {
 	var all []contracts.Check
 	var cursor contracts.PageCursor
 	for range ciChecksPageLimit {
 		page, err := forge.Checks(ctx, pull.Ref.Repo(), pull.HeadSHA, contracts.PageRequest{Cursor: cursor})
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		all = append(all, page.Items...)
 		if page.Next == "" {
-			break
+			return all, true, nil
 		}
 		cursor = page.Next
 	}
-	return all, nil
+	return all, false, nil
 }

@@ -243,6 +243,14 @@ The loop stops by itself:
   is never sent to the agent: it waits for a human;
 - pending checks, and a head commit with no check yet, consume no attempt and
   send nothing. Checks that the forge has not reported are treated the same way;
+- when the forge implements the required checks of its base branch, the state of the
+  pull request is read against them: a required check that no check reports yet is
+  pending. With no requirement, every check is read. A requirement the forge cannot
+  read (`ErrRequiredChecksUnknown`) keeps the pull request pending, even when a check
+  fails, and any other read error leaves its state unknown: the loop waits in both
+  cases and never reads the pull request as green. The cause is written to the host
+  log only. A forge that does not implement the required checks keeps the summary of
+  its own checks;
 - the same head commit is never nudged twice. A new head commit after a nudge gets
   its own nudge, within the budget;
 - a failure that the first five pages of the checks do not show is announced once
@@ -270,10 +278,12 @@ close the block. When the forge gives no readable log, the message says so and
 carries no log. The token never reaches the message.
 
 Known limits: the port does not tell apart a review that requests changes from one
-that does not, so that case is not a human stop. The port does not tell required
-checks from optional ones, so a missing required check can be summarised as passed:
-this is a follow-up in herrscher-contracts and the forge plugin, not delivered here.
-The check listing reads at most five pages.
+that does not, so that case is not a human stop. A forge that does not implement the
+required checks is read through its own summary, which may count an optional check
+as the whole state, and a missing required check can then read as passed. The check
+listing reads at most five pages. When the forge implements the required checks, a
+listing cut at the fifth page leaves the pull request unknown, so it is never read as
+passed.
 
 ## Repositories to clone
 

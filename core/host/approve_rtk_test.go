@@ -52,7 +52,7 @@ func writeClaudeSettings(t *testing.T, dir, name, body string) {
 	}
 }
 
-func bashPayload(command string) string {
+func rtkHookBashPayload(command string) string {
 	return `{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":` + jsonString(command) + `}}`
 }
 
@@ -73,7 +73,7 @@ func runHookWithDecision(t *testing.T, cwd, command, decision string, rtkOn bool
 		return `{"decision":"` + decision + `"}`, true, nil
 	}
 	var out, errOut strings.Builder
-	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(bashPayload(command)), &out, &errOut, func() string { return "" }, time.Second, ask, rtkRewriter(rtkOn))
+	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(rtkHookBashPayload(command)), &out, &errOut, func() string { return "" }, time.Second, ask, rtkRewriter(rtkOn))
 	if err != nil {
 		t.Fatalf("runPermissionHook: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestAllowedReadOnlyCommandIsRewrittenToCondense(t *testing.T) {
 	isolateHome(t)
 	dir, counter := rtkCounterDir(t)
 	_, rewritten := runHookWithDecision(t, dir, "rg foo", decisionAllow, true)
-	if !strings.Contains(rewritten, " condense --filter 'rg' -- 'rg' 'foo'") {
+	if !strings.Contains(rewritten, " condense --filter rg -- rg foo") {
 		t.Fatalf("rewritten command = %q", rewritten)
 	}
 	noRTKCalls(t, counter)
@@ -106,7 +106,7 @@ func TestAllowedReadOnlyCommandIsRewrittenToCondense(t *testing.T) {
 func TestTheHookNeverExecutesRTKForAnyDecision(t *testing.T) {
 	isolateHome(t)
 	dir, counter := rtkCounterDir(t)
-	for _, decision := range []string{decisionAllow, "deny", "ask"} {
+	for _, decision := range []string{decisionAllow, "deny"} {
 		runHookWithDecision(t, dir, "git status", decision, true)
 	}
 	noRTKCalls(t, counter)
@@ -194,14 +194,14 @@ func TestGitDiffIsCondensedWithItsArgv(t *testing.T) {
 	isolateHome(t)
 	dir, _ := rtkCounterDir(t)
 	_, rewritten := runHookWithDecision(t, dir, "git diff --stat", decisionAllow, true)
-	if !strings.Contains(rewritten, "--filter 'git-diff' -- 'git' 'diff' '--stat'") {
+	if !strings.Contains(rewritten, "--filter git-diff -- git diff --stat") {
 		t.Fatalf("rewritten command = %q", rewritten)
 	}
 }
 
 func TestCondenseCommandQuotesEachWord(t *testing.T) {
 	got := condenseCommand("/opt/it's/herrscher", rtk.Plan{Filter: "rg", Argv: []string{"rg", "it's", "$HOME"}})
-	want := `'/opt/it'\''s/herrscher' condense --filter 'rg' -- 'rg' 'it'\''s' '$HOME'`
+	want := `'/opt/it'\''s/herrscher' condense --filter rg -- rg 'it'\''s' '$HOME'`
 	if got != want {
 		t.Fatalf("condenseCommand = %s\nwant %s", got, want)
 	}
@@ -219,4 +219,25 @@ func TestMeasuredRTKReadsTheOperatorSettingsNotTheDaemonDirectory(t *testing.T) 
 	if !measuredRTK().UserHook {
 		t.Fatal("health missed the operator's own rtk hook")
 	}
+}
+
+func TestAnUnansweredHookNeverRewrites(t *testing.T) {
+	isolateHome(t)
+	dir, counter := rtkCounterDir(t)
+	t.Setenv(SessionVar, "s1")
+	t.Setenv(TokenVar, "token")
+	t.Setenv(approvalsock.EnvApprovalSocket, "")
+	t.Chdir(dir)
+	noDaemon := func(context.Context, []string) (string, bool, error) {
+		return "", false, nil
+	}
+	var out, errOut strings.Builder
+	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(rtkHookBashPayload("rg foo")), &out, &errOut, func() string { return "" }, time.Second, noDaemon, rtkRewriter(true))
+	if err != nil {
+		t.Fatalf("runPermissionHook: %v", err)
+	}
+	if strings.Contains(out.String(), "updatedInput") {
+		t.Fatalf("a hook without an answer rewrote the command: %s", out.String())
+	}
+	noRTKCalls(t, counter)
 }

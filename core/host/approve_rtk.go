@@ -12,14 +12,12 @@ import (
 )
 
 const (
-	hookFlagRTK     = "--rtk"
-	toolBash        = "Bash"
-	inputCommand    = "command"
-	condenseVerb    = "condense"
-	condenseFilter  = "--filter"
-	condenseSplit   = "--"
-	shellQuoteEnd   = `'\''`
-	shellQuoteStart = "'"
+	hookFlagRTK    = "--rtk"
+	toolBash       = "Bash"
+	inputCommand   = "command"
+	condenseVerb   = "condense"
+	condenseFilter = "--filter"
+	condenseSplit  = "--"
 )
 
 // HookOptions are the switches the materialized approval hook was written with.
@@ -66,10 +64,6 @@ func condenseCommand(self string, plan rtk.Plan) string {
 		words = append(words, shellQuote(arg))
 	}
 	return strings.Join(words, " ")
-}
-
-func shellQuote(word string) string {
-	return shellQuoteStart + strings.ReplaceAll(word, "'", shellQuoteEnd) + shellQuoteStart
 }
 
 func claudeSettingsPaths() []string {

@@ -51,7 +51,7 @@ func TestShellWordsReadsEachQuotingForm(t *testing.T) {
 		`"/bin/herrscher" approve hook`:      {"/bin/herrscher", "approve", "hook"},
 		`"/opt/it's/herrscher" approve hook`: {"/opt/it's/herrscher", "approve", "hook"},
 		`/bin/herrscher approve\ hook`:       {"/bin/herrscher", "approve hook"},
-		`/bin/herrscher approve h\ook`:       {"/bin/herrscher", "approve", "h ook"},
+		`/bin/herrscher approve h\ ook`:      {"/bin/herrscher", "approve", "h ook"},
 		`'/bin/her'\''scher' approve hook`:   {"/bin/her'scher", "approve", "hook"},
 		`"/bin/a \"b\" \\c" approve hook`:    {"/bin/a \"b\" \\c", "approve", "hook"},
 		`"a\nb"`:                             {`a\nb`},

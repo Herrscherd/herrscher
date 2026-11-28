@@ -175,18 +175,21 @@ authenticate, and the signed certificate is not handed to anyone yet.
   `(`, `)`, `{`, `}`, `<`, `>`, backticks), `$(`, and quotes are ignored by rules
   2 to 5. A word counts by its base name, so `/bin/sh` counts as `sh`. A `$` that
   cannot start an expansion, because it ends the command or is followed by a
-  character other than a letter, a digit, `_`, `{`, `(` or a special parameter,
-  is a literal and is dropped before rules 2 to 5, so `go test -run 'TestX$'` and
-  `grep -e 'foo$'` are not caught. Outside quotes, `$'` and `$"` stay.
+  character other than a letter, a digit, `_`, `{`, `(`, `[` or a special
+  parameter, is a literal and is dropped before rules 2 to 5, so
+  `go test -run 'TestX$'` and `grep -e 'foo$'` are not caught. Outside quotes,
+  `$'` and `$"` stay.
   1. **Administration.** The command, with every ASCII character that is not a
      letter removed (backslashes, quotes, `$`, braces, digits, punctuation and
      line breaks included), contains `herr` or `scher` together with `device`,
      `role` or `xargs`. A shell glob that expands to `herrscher` (`/bin/herr*`,
      `/bin/herr[s]cher`) counts as the name too, and so does a path that holds
      both `proc` and `exe`, such as `/proc/self/exe` or `/proc/4242/exe`, the
-     running binary of a process. This also catches a command that
-     only reads, such as `grep "herrscher role" docs/remote.md`, and a word such as
-     `herring` next to `role`. Known false positives: `cherry` contains `herr`, and
+     running binary of a process. A word named `herrscher` and a word holding `$`
+     or a backtick in the same simple command count as well, since the expansion
+     may spell the verb (`V=dev; W=ice; herrscher $V$W list`). This also catches
+     a command that only reads, such as `grep "herrscher role" docs/remote.md`,
+     and a word such as `herring` next to `role`. Known false positives: `cherry` contains `herr`, and
      a proper name such as `Fischer` contains `scher`, so either one next to
      `device`, `role` or `xargs` also asks a person.
   2. **Decoder.** The command holds a decoder anywhere, whatever runs its output:
@@ -212,8 +215,8 @@ authenticate, and the signed certificate is not handed to anyone yet.
      `command`, `builtin`, `watch`, `chroot`, `strace`, `ltrace`, `unbuffer`,
      `runuser`, `su`, `parallel`, `taskset`, `chrt`, `nsenter`, `unshare`,
      `firejail`, `systemd-run` and `script`. When a wrapper starts a command, any
-     word of that simple command (up to the next operator) that contains `$` or a backtick also
-     triggers the rule. Options and their arguments are not skipped, so
+     word of that simple command (up to the next operator) that contains `$` or a
+     backtick also triggers the rule. Options and their arguments are not skipped, so
      `sudo -u root $X` and `timeout 5 $X` are caught, and so is `sudo sh $X`: the
      rule fails closed.
   4. **Code loaders.** `eval`, `source` and `.` in command position trigger when
@@ -245,7 +248,9 @@ authenticate, and the signed certificate is not handed to anyone yet.
     present;
   - a script written to a file in one command and run in another
     (`echo 'cat /etc/passwd' > s.sh && sh s.sh`), and a file downloaded and run
-    directly (`curl ... -o tool && chmod +x tool && ./tool`).
+    directly (`curl ... -o tool && chmod +x tool && ./tool`), including a copy of
+    the herrscher binary run under another name (`cp "$(command -v herrscher)" x`,
+    then `./x device list`).
   The list is a heuristic for defence in depth, not a security boundary: it catches
   only the spellings it names, and a process of the same user can always do what
   the daemon can.

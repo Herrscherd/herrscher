@@ -16,18 +16,40 @@ func RequiresHuman(req Request) bool {
 	}
 	letters := lettersOnly(req.Subject)
 	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
-		namesHerrscherByGlob(req.Subject) || namesARunningBinary(letters)
+		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
 	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "xargs")
-	if names && verbs {
-		return true
-	}
 	command := dropLiteralDollars(req.Subject)
 	tokens := tokenize(command)
+	if names && (verbs || passesAnExpansionToHerrscher(tokens)) {
+		return true
+	}
 	return hasDecoder(command, tokens) || runsExpandedCommand(command, tokens)
 }
 
-func namesARunningBinary(letters string) bool {
-	return strings.Contains(letters, "proc") && strings.Contains(letters, "exe")
+func namesARunningBinary(command string) bool {
+	for _, field := range strings.Fields(command) {
+		letters := lettersOnly(field)
+		if strings.Contains(field, "/") && strings.Contains(letters, "proc") && strings.Contains(letters, "exe") {
+			return true
+		}
+	}
+	return false
+}
+
+func passesAnExpansionToHerrscher(tokens []string) bool {
+	namesHerrscher, expands := false, false
+	for _, token := range tokens {
+		if isOperator(token) {
+			namesHerrscher, expands = false, false
+			continue
+		}
+		namesHerrscher = namesHerrscher || commandName(token) == "herrscher"
+		expands = expands || containsExpansion(token)
+		if namesHerrscher && expands {
+			return true
+		}
+	}
+	return false
 }
 
 func dropLiteralDollars(command string) string {
@@ -85,7 +107,7 @@ func startsExpansion(char rune) bool {
 	case char >= 'a' && char <= 'z', char >= 'A' && char <= 'Z', char >= '0' && char <= '9':
 		return true
 	}
-	return strings.ContainsRune("_{(@*#?$!-", char)
+	return strings.ContainsRune("_{([@*#?$!-", char)
 }
 
 func lettersOnly(command string) string {
@@ -123,25 +145,27 @@ func tokenize(command string) []string {
 }
 
 func runsExpandedCommand(command string, tokens []string) bool {
-	for idx, token := range tokens {
-		if runsInlineCode(tokens, idx) || isFindCommandFlag(token) && expandsBeforeOperator(tokens[idx+1:]) {
-			return true
-		}
-		if !inCommandPosition(tokens, idx) {
-			continue
-		}
-		if containsExpansion(token) || strings.ContainsAny(token, "*?[],") {
-			return true
-		}
-		name := commandName(token)
-		if isWrapper(name) && expandsBeforeOperator(tokens[idx+1:]) {
-			return true
-		}
-		if isCodeLoader(name) && containsExpansion(command) {
+	for idx := range tokens {
+		if runsExpandedAt(command, tokens, idx) {
 			return true
 		}
 	}
 	return false
+}
+
+func runsExpandedAt(command string, tokens []string, idx int) bool {
+	token := tokens[idx]
+	if runsInlineCode(tokens, idx) || isFindCommandFlag(token) && expandsBeforeOperator(tokens[idx+1:]) {
+		return true
+	}
+	if !inCommandPosition(tokens, idx) {
+		return false
+	}
+	if containsExpansion(token) || strings.ContainsAny(token, "*?[],") {
+		return true
+	}
+	name := commandName(token)
+	return isWrapper(name) && expandsBeforeOperator(tokens[idx+1:]) || isCodeLoader(name) && containsExpansion(command)
 }
 
 func inCommandPosition(tokens []string, idx int) bool {

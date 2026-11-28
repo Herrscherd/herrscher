@@ -180,7 +180,7 @@ func readWorkerModels(home string) (map[string]string, error) {
 	path := filepath.Join(home, workerModelsFile)
 	buf, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return map[string]string{}, nil
+		return make(map[string]string), nil
 	}
 	if err != nil {
 		return nil, &WorkerModelsError{Path: path, Err: err}

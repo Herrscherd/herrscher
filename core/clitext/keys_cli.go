@@ -10,6 +10,7 @@ const (
 	EnvOpenFailed               = "cli.env.open_failed"
 	EnvSetFailed                = "cli.env.set_failed"
 	EnvReadFailed               = "cli.env.read_failed"
+	ProcessNotHardened          = "cli.process.not_hardened"
 	TransportAnnounceKeyUnset   = "cli.transport.announce_key_unset"
 	TransportAnnounceKeyInvalid = "cli.transport.announce_key_invalid"
 	FlagChannel                 = "cli.flag.channel"
@@ -33,6 +34,7 @@ func cliKeys() map[Key][]string {
 		EnvOpenFailed:               {ParamErr},
 		EnvSetFailed:                {ParamKey, ParamErr},
 		EnvReadFailed:               {ParamErr},
+		ProcessNotHardened:          {ParamErr},
 		TransportAnnounceKeyUnset:   nil,
 		TransportAnnounceKeyInvalid: {ParamErr},
 		FlagChannel:                 nil,

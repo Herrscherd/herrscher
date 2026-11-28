@@ -180,6 +180,11 @@
     "other": "whoami : argument inconnu {{.Arg}} (seulement --json)"
   },
   {
+    "id": "cli.process.not_hardened",
+    "description": "Avertissement quand le processus ne peut pas empêcher les autres processus de son utilisateur de lire son environnement et sa mémoire",
+    "other": "herrscher : impossible de déclarer le processus non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
+  },
+  {
     "id": "cli.env.continuing",
     "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
     "other": "herrscher : {{.Err}} (le démarrage se poursuit)"

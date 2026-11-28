@@ -545,10 +545,11 @@ not pull requests open a session. The answers are:
 
 The secret is read once when `herrscher serve` starts, and herrscher removes it
 from the environment that it passes to the processes it starts, such as the
-agents. This is not a secrecy boundary: a process running as the same user can
-still read the initial environment of herrscher from `/proc` and the memory of
-the daemon. The real boundary is the isolation of the agents from the user
-that runs herrscher.
+agents. On Linux the daemon also declares itself not dumpable, so a process of
+the same user that is not root cannot read its environment in `/proc` or
+attach to it with `ptrace`. Root still can, and the protection is absent on
+other systems, so the real boundary is the isolation of the agents from the
+user that runs herrscher.
 
 ## Troubleshooting
 

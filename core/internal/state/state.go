@@ -474,6 +474,13 @@ func (s *State) QualifiedName(name string) string {
 	return s.InstanceID + "__" + name
 }
 
+// AdoptInstanceID records the instance id in memory only: the next save writes it, and a state nobody saves stays without it.
+func (s *State) AdoptInstanceID(instanceID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.InstanceID = instanceID
+}
+
 // SetInstanceID records the per-daemon instance id and persists, in the format the state was read with. The id is meant
 // to be frozen after first resolution; callers enforce that invariant.
 func (s *State) SetInstanceID(instanceID string) error {

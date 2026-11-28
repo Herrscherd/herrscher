@@ -3770,7 +3770,7 @@
   {
     "id": "cli.service.env.owner_id",
     "description": "Help of the owner id setting",
-    "other": "identifiant du propriétaire (repli sur l'identifiant d'instance du démon)"
+    "other": "identifiant du propriétaire, aussi le repli d'où vient l'identifiant d'instance ; l'identifiant d'instance est fixé au premier démarrage du service, donc remplis-le avant ce démarrage ou définis HERRSCHER_INSTANCE_ID, car le remplir ensuite fait refuser le démarrage du service"
   },
   {
     "id": "cli.setting.terminal_learn",
@@ -6027,6 +6027,11 @@
     "other": "session {{.Name}} : son nom, ou le dossier {{.Path}} où elle vit, est l'id d'instance {{.Value}}, et la disposition par instance rangerait toutes les autres sessions dedans ; donne un autre id à HERRSCHER_INSTANCE_ID, puis relance herrscher serve"
   },
   {
+    "id": "cli.worktree.relocate_name_is_instance_pinned",
+    "description": "Refus de migration sur un état qui contient déjà son id d'instance : une session porte le nom de cet id",
+    "other": "session {{.Name}} : son nom, ou le dossier {{.Path}} où elle vit, est l'id d'instance {{.Value}}, que cet état contient déjà, donc l'id ne peut plus changer et la disposition par instance rangerait toutes les autres sessions dans celle-ci ; rien de plus n'a bougé. Arrête herrscher, retire l'entrée de {{.Name}} du fichier d'état, sors {{.Path}} du dépôt si tu gardes son travail, puis relance herrscher serve"
+  },
+  {
     "id": "cli.worktree.relocate_remote_branch",
     "description": "Refus de migration : la branche a été poussée sur un remote",
     "other": "session {{.Name}} : la branche {{.Branch}} est sur le remote {{.Target}}, et la renommer laisserait sa pull request sur l'ancienne branche ; une fois la pull request fusionnée ou fermée, supprime la branche là-bas avec {{.Command}} (ou {{.Recovery}} si elle n'y est déjà plus), puis relance herrscher serve"
@@ -6052,14 +6057,29 @@
     "other": "session {{.Name}} : la branche {{.Branch}} existe, et git ne peut pas créer {{.Target}} tant qu'elle existe, puisqu'un nom de branche ne peut pas être aussi un dossier de noms de branches ; rien n'a bougé et aucun id n'a été écrit. Renomme-la avec {{.Command}}, ou choisis un autre id d'instance avec HERRSCHER_INSTANCE_ID, puis relance herrscher serve"
   },
   {
+    "id": "cli.worktree.relocate_branch_blocked_pinned",
+    "description": "Refus de migration sur un état qui contient déjà son id d'instance : une branche occupe la place du dossier de branches de l'instance",
+    "other": "session {{.Name}} : la branche {{.Branch}} existe, et git ne peut pas créer {{.Target}} tant qu'elle existe, puisqu'un nom de branche ne peut pas être aussi un dossier de noms de branches ; rien de plus n'a bougé. L'état contient déjà son id d'instance, donc un autre id serait refusé : renomme la branche avec {{.Command}}, puis relance herrscher serve"
+  },
+  {
     "id": "cli.worktree.relocate_instance_folder",
     "description": "Refus de migration : le dossier de l'id d'instance contient déjà quelque chose que l'instance ne possède pas",
     "other": "session {{.Name}} : {{.Path}}, le dossier que l'id d'instance {{.Value}} donne aux sessions de ce dépôt, existe déjà en tant que worktree git, entrée .git ou autre chose qu'un dossier, et y déplacer la session y rangerait son travail, que la suppression de ce worktree effacerait ; rien n'a bougé et aucun id n'a été écrit. Écarte {{.Path}}, ou donne un autre id à HERRSCHER_INSTANCE_ID, puis relance herrscher serve"
   },
   {
+    "id": "cli.worktree.relocate_instance_folder_pinned",
+    "description": "Refus de migration sur un état qui contient déjà son id d'instance : le dossier de cet id contient quelque chose que l'instance ne possède pas",
+    "other": "session {{.Name}} : {{.Path}}, le dossier que l'id d'instance {{.Value}} donne aux sessions de ce dépôt, existe déjà en tant que worktree git, entrée .git ou autre chose qu'un dossier, et y déplacer la session y rangerait son travail, que la suppression de ce worktree effacerait ; rien de plus n'a bougé. L'état contient déjà l'id {{.Value}}, donc un autre id serait refusé : supprime ce worktree ou écarte {{.Path}}, puis relance herrscher serve"
+  },
+  {
     "id": "cli.worktree.relocate_foreign_repository",
     "description": "Refus de migration : le worktree à déplacer appartient à un autre dépôt que celui où il se trouve",
     "other": "session {{.Name}} : le worktree {{.Path}} appartient au dépôt {{.Target}}, pas à {{.Repo}} où il se trouve (une copie du dépôt garde les liens de l'original), donc git ne peut pas le déplacer depuis {{.Repo}} ; rien n'a bougé et aucun id n'a été écrit. Si le dossier doit appartenir à {{.Repo}}, rattache ce seul worktree avec {{.Command}}, qui laisse les autres worktrees des deux dépôts tels quels ; sinon sors le dossier de {{.Repo}}. Puis relance herrscher serve"
+  },
+  {
+    "id": "cli.worktree.relocate_foreign_repository_pinned",
+    "description": "Refus de migration sur un état qui contient déjà son id d'instance : le worktree à déplacer appartient à un autre dépôt que celui où il se trouve",
+    "other": "session {{.Name}} : le worktree {{.Path}} appartient au dépôt {{.Target}}, pas à {{.Repo}} où il se trouve (une copie du dépôt garde les liens de l'original), donc git ne peut pas le déplacer depuis {{.Repo}} ; rien de plus n'a bougé. Si le dossier doit appartenir à {{.Repo}}, rattache ce seul worktree avec {{.Command}}, qui laisse les autres worktrees des deux dépôts tels quels ; sinon sors le dossier de {{.Repo}}. Puis relance herrscher serve"
   },
   {
     "id": "cli.worktree.relocate_head_gone",
@@ -6070,6 +6090,16 @@
     "id": "cli.worktree.relocate_foreign_unlinked",
     "description": "Refus de migration : le worktree à déplacer appartient à un autre dépôt, et le dépôt où il se trouve n'a aucune entrée pour lui",
     "other": "session {{.Name}} : le worktree {{.Path}} appartient au dépôt {{.Target}}, pas à {{.Repo}} où il se trouve, et {{.Repo}} n'a aucune entrée de worktree à laquelle le rattacher, donc git ne peut pas le déplacer depuis {{.Repo}} ; rien n'a bougé et aucun id n'a été écrit. Sors le dossier de {{.Repo}}, puis relance herrscher serve"
+  },
+  {
+    "id": "cli.worktree.relocate_moved_unlinked",
+    "description": "Refus de migration : le worktree a été déplacé sans git et son lien .git relatif n'atteint plus le dépôt, qui garde encore son entrée",
+    "other": "session {{.Name}} : son worktree {{.Path}} a été déplacé sans git, et son lien .git n'atteint plus le dépôt {{.Repo}} ({{.Err}}) ; rien de plus n'a bougé. Rattache-le à son entrée avec {{.Command}}, puis relance herrscher serve"
+  },
+  {
+    "id": "cli.worktree.relocate_foreign_unlinked_pinned",
+    "description": "Refus de migration sur un état qui contient déjà son id d'instance : le worktree à déplacer appartient à un autre dépôt, qui n'a aucune entrée pour lui",
+    "other": "session {{.Name}} : le worktree {{.Path}} appartient au dépôt {{.Target}}, pas à {{.Repo}} où il se trouve, et {{.Repo}} n'a aucune entrée de worktree à laquelle le rattacher, donc git ne peut pas le déplacer depuis {{.Repo}} ; rien de plus n'a bougé. Sors le dossier de {{.Repo}}, puis relance herrscher serve"
   },
   {
     "id": "cli.worktree.relocate_branches_gone",
@@ -6245,9 +6275,19 @@
     "other": "l'id d'instance {{.Value}} est tenu par un autre daemon herrscher qui tourne sur cette machine ({{.Err}}), et migrer maintenant rangerait les sessions de cet état parmi celles de ce daemon ; rien n'a bougé et aucun id n'a été écrit. Donne à ce daemon son propre id avec HERRSCHER_INSTANCE_ID, ou arrête l'autre daemon s'il sert ce même état, puis relance herrscher serve"
   },
   {
+    "id": "cli.migration.instance_running_pinned",
+    "description": "Refus de migration sur un état qui contient déjà son id d'instance : un autre daemon de cette machine tient cet id",
+    "other": "l'id d'instance {{.Value}} est tenu par un autre daemon herrscher qui tourne sur cette machine ({{.Err}}), et cet état contient déjà cet id, donc un autre id serait refusé et migrer maintenant rangerait les sessions de cet état parmi celles de ce daemon ; rien de plus n'a bougé. Arrête l'autre daemon, ou donne-lui un autre id, puis relance herrscher serve"
+  },
+  {
     "id": "cli.migration.instance_in_use",
     "description": "Refus de migration : des worktrees ou branches de l'id d'instance n'appartiennent à aucune session de cet état",
     "other": "l'id d'instance {{.Value}} est déjà utilisé dans le dépôt {{.Repo}} : {{.Target}} n'appartiennent à aucune session de cet état, donc un autre daemon a tourné avec cet id ici, et y ranger les sessions de cet état les mêlerait aux siennes ; rien n'a bougé et aucun id n'a été écrit. Donne à ce daemon son propre id avec HERRSCHER_INSTANCE_ID, puis relance herrscher serve"
+  },
+  {
+    "id": "cli.migration.instance_in_use_pinned",
+    "description": "Refus de migration sur un état qui contient déjà son id d'instance : des worktrees ou branches de cet id n'appartiennent à aucune session de cet état",
+    "other": "l'id d'instance {{.Value}} est déjà utilisé dans le dépôt {{.Repo}} : {{.Target}} n'appartiennent à aucune session de cet état, donc un autre daemon a tourné avec cet id ici, et y ranger les sessions de cet état les mêlerait aux siennes ; rien de plus n'a bougé. Cet état contient déjà {{.Value}}, donc un autre id serait refusé : supprime ou renomme ces worktrees et branches dans {{.Repo}}, puis relance herrscher serve"
   },
   {
     "id": "cli.migration.backup_missing",

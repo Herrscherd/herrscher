@@ -349,7 +349,7 @@ func (w *Worktreer) dropGoneWorktreeEntry(ctx context.Context, plan Relocation) 
 	if err != nil || !registered {
 		return err
 	}
-	out, err := exec.CommandContext(ctx, "git", "-C", plan.Repo, subWorktree, "remove", "--force", plan.FromPath).CombinedOutput()
+	out, err := exec.CommandContext(ctx, "git", "-C", plan.Repo, subWorktree, "remove", plan.FromPath).CombinedOutput()
 	if err != nil {
 		return NewFailure(w.messages, clitext.WorktreeRelocateFailed, clitext.Params{clitext.ParamName: strconv.Quote(plan.Name), clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
 	}

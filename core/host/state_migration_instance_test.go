@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -69,24 +70,136 @@ func TestAResumedMigrationCountsTheSessionsItAlreadyMovedAsItsOwn(t *testing.T) 
 	}
 }
 
-func TestAnOperatorCommandOnAFreshStateWritesNoIdAndServeThenStartsWithAnOwner(t *testing.T) {
+func TestAnOperatorCommandWritesItsConfiguredIDWithTheFirstChangeItSaves(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	_, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
-	if unset, ok := errors.AsType[*instanceUnsetError](err); !ok || unset.path != path {
-		t.Fatalf("NewRegistry with no id anywhere = %v, want the refusal that asks to start serve", err)
+	store, err := state.LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := operatorInstanceID(newHostMessages(), discardAnnouncer(), store, Options{InstanceID: "work"})
+	if err != nil || got != "work" {
+		t.Fatalf("operatorInstanceID = %q, %v, want work", got, err)
 	}
 	if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
-		t.Fatalf("a refused operator command wrote %s: %v", path, statErr)
+		t.Fatalf("resolving the id alone wrote %s: %v", path, statErr)
 	}
-	if _, configuredErr := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, InstanceID: "configured", Warnings: io.Discard}); configuredErr != nil {
-		t.Fatal(configuredErr)
+	if addErr := store.AddSession(state.Session{Name: "a", ChannelID: "c1", Gateways: []string{"chat"}}); addErr != nil {
+		t.Fatal(addErr)
+	}
+	if stored := loadForMigration(t, path).InstanceID; stored != "work" {
+		t.Fatalf("the state saved by the command records the id %q, want work", stored)
+	}
+	_, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678")
+	if mismatch, ok := errors.AsType[*instanceIDMismatchError](err); !ok || mismatch.Have != "work" {
+		t.Fatalf("serve with only an owner after the command = %v, want the mismatch that keeps work", err)
+	}
+}
+
+func TestAnOperatorCommandNeverWritesAGeneratedID(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	_, err := operatorInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), Options{})
+	if unset, ok := errors.AsType[*instanceUnsetError](err); !ok || unset.path != path {
+		t.Fatalf("operatorInstanceID with no id anywhere = %v, want the refusal that asks to start serve", err)
+	}
+}
+
+func TestServeRefusesToPickAnIDForAStateWhoseSessionsRecordNone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(path).AddSession(state.Session{Name: "a", ChannelID: "c1", Gateways: []string{"chat"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range []string{"", "999912345678"} {
+		_, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", owner)
+		if _, ok := errors.AsType[*sessionsWithoutInstanceError](err); !ok {
+			t.Fatalf("serve with owner %q = %v, want the refusal naming the missing id", owner, err)
+		}
+		if !strings.Contains(err.Error(), "HERRSCHER_INSTANCE_ID") {
+			t.Fatalf("refusal %q gives no way out", err)
+		}
 	}
 	if stored := loadForMigration(t, path).InstanceID; stored != "" {
-		t.Fatalf("an operator command wrote the instance id %q into the state", stored)
+		t.Fatalf("a refused start wrote the id %q", stored)
 	}
-	got, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678")
-	if err != nil || got != "u12345678" {
-		t.Fatalf("serve with an owner after the command = %q, %v, want u12345678", got, err)
+	if got, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "work", ""); err != nil || got != "work" {
+		t.Fatalf("serve with HERRSCHER_INSTANCE_ID=work = %q, %v, want work", got, err)
+	}
+}
+
+func TestReadCommandsRunOnAFreshStateWithNoInstanceIDAndWriteNothing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
+	if err != nil {
+		t.Fatalf("NewRegistry with no id anywhere = %v, want a registry for the read commands", err)
+	}
+	for _, argv := range [][]string{{"models", "list"}, {"session", "list"}, {"role", "list"}} {
+		if _, dispatchErr := reg.Dispatch(t.Context(), argv); dispatchErr != nil {
+			t.Fatalf("%v on a fresh state = %v, want it to run", argv, dispatchErr)
+		}
+	}
+	for _, argv := range [][]string{{"memory", "search", "--text", "x"}, {"mcp", "weight", "--agent", "none"}, {"schedule", "list"}} {
+		_, dispatchErr := reg.Dispatch(t.Context(), argv)
+		if _, unset := errors.AsType[*instanceUnsetError](dispatchErr); unset {
+			t.Fatalf("%v on a fresh state = %v, want it to run without an instance id", argv, dispatchErr)
+		}
+	}
+	_, err = reg.Dispatch(t.Context(), []string{"session", "create", "--name", "a"})
+	if unset, ok := errors.AsType[*instanceUnsetError](err); !ok || unset.path != path {
+		t.Fatalf("session create on a fresh state = %v, want the refusal that asks to start serve", err)
+	}
+	if stored := loadForMigration(t, path).InstanceID; stored != "" {
+		t.Fatalf("commands on a fresh state wrote the id %q", stored)
+	}
+}
+
+func TestARefusalOfAResumedMigrationGivesNoRemedyThatChangesThePinnedID(t *testing.T) {
+	repo, from := bareSessionRepo(t, "alpha")
+	gitIn(t.Context(), t, repo, "branch", "session/alice/y")
+	path := writeFormat0State(t, []map[string]any{{"name": "alpha", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": from, "gateways": []string{"chat"}}}, map[string]any{"instanceID": "alice"})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{defaultGateways: []string{"chat"}})
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		text, _ := stateFormatText(clitext.NewMessages(), lang, err)
+		if strings.Contains(text, "HERRSCHER_INSTANCE_ID") || !strings.Contains(text, "session/alice/y") {
+			t.Fatalf("%s: refusal %q, want the branch to remove and no other id to set", lang, text)
+		}
+	}
+}
+
+func TestAMigrationRefusedForADaemonHoldingThePinnedIDSaysToStopIt(t *testing.T) {
+	_, from := bareSessionRepo(t, "alpha")
+	path := writeFormat0State(t, []map[string]any{{"name": "alpha", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": from, "gateways": []string{"chat"}}}, map[string]any{"instanceID": "alice"})
+	layout := testRuntime(t)
+	release, err := lockInstance(newHostMessages(), layout, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	inputs := hubMigrationInputs(t.Context(), newHostMessages(), Options{DefaultGateways: []string{"chat"}, Runtime: layout})
+	err = migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), inputs)
+	assertRefusedUntouched(t, path, err, "Stop the other daemon")
+	if text, _ := stateFormatText(clitext.NewMessages(), i18n.English, err); strings.Contains(text, "no id was written") {
+		t.Fatalf("refusal %q claims no id was written", text)
+	}
+}
+
+func TestAnInstanceIDMismatchNamesTheStoredIDAndOrphansOnlyRealSessions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(path).SetInstanceID("u5"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678")
+	if err == nil || !strings.Contains(err.Error(), "HERRSCHER_INSTANCE_ID=u5") || strings.Contains(err.Error(), "orphan") {
+		t.Fatalf("mismatch on a state with no session = %v, want the remedy and no orphaned session", err)
+	}
+	store := loadForMigration(t, path)
+	if addErr := store.AddSession(state.Session{Name: "a", ChannelID: "c1", Gateways: []string{"chat"}}); addErr != nil {
+		t.Fatal(addErr)
+	}
+	_, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678")
+	if err == nil || !strings.Contains(err.Error(), "HERRSCHER_INSTANCE_ID=u5") || !strings.Contains(err.Error(), "orphan") {
+		t.Fatalf("mismatch on a state with a session = %v, want the remedy and the orphaned sessions", err)
+	}
+	if fr := newHostMessages().text(i18n.French, "serve.instance_id_mismatch_unused", map[string]any{"Have": "u5", "Want": "u1"}); !strings.Contains(fr, "HERRSCHER_INSTANCE_ID=u5") {
+		t.Fatalf("french mismatch %q gives no remedy", fr)
 	}
 }
 
@@ -98,5 +211,22 @@ func TestARegistryThatOwnsTheStateMigratesAFormat0State(t *testing.T) {
 	migrated := loadForMigration(t, path)
 	if migrated.Outdated() || migrated.InstanceID != "inst" || migrated.Format != state.CurrentFormat {
 		t.Fatalf("state after the registry = format %d id %q, want format %d id inst", migrated.Format, migrated.InstanceID, state.CurrentFormat)
+	}
+}
+
+func TestAMigrationReportsAnInstanceClaimThatFailsForAnotherReasonAsItself(t *testing.T) {
+	_, from := bareSessionRepo(t, "alpha")
+	path := alphaFormat0State(t, from)
+	cause := errors.New("runtime folder unreadable")
+	inputs := migrationInputs{optID: "alice", defaultGateways: []string{"chat"}, claim: func(string) (func(), error) { return nil, cause }}
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), inputs)
+	if !errors.Is(err, cause) {
+		t.Fatalf("migration = %v, want the claim failure itself", err)
+	}
+	if refusal, ok := errors.AsType[*stateMigrationRefusedError](err); ok && refusal.key == clitext.MigrationInstanceRunning {
+		t.Fatalf("migration = %v, want no claim that another daemon holds the id", err)
+	}
+	if !loadForMigration(t, path).Outdated() {
+		t.Fatal("a failed claim rewrote the state")
 	}
 }

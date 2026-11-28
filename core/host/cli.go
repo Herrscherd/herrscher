@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -244,10 +245,8 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
 		return nil, localizeStateFormatError(cliMessages, lang, err)
 	}
-	if unset, ok := errors.AsType[*instanceUnsetError](err); ok {
-		return nil, localizedHostError{text: renderMigrationText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: err}
-	}
-	if err != nil {
+	unset, instanceUnset := errors.AsType[*instanceUnsetError](err)
+	if err != nil && !instanceUnset {
 		return nil, localizeHostError(messages, cliMessages, lang, err)
 	}
 
@@ -265,7 +264,21 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	deps.handler.SetGatewayAdmins(gatewayAdmins(gws))
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime))
+	if instanceUnset {
+		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderMigrationText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
+	}
 	return reg, nil
+}
+
+func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
+	reg.Intercept([]string{nsSession}, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
+		if !authz.Writes(cmd.Path, false, cmd.ReadOnly) {
+			return next
+		}
+		return func(context.Context, contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, refusal
+		}
+	})
 }
 
 func memoryKindAllowed(kind contracts.NodeKind) bool {

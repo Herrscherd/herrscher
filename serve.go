@@ -99,7 +99,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	defaultCmd := flags.String("cmd", or(cfg.Cmd, "claude"), translator.Text(clitext.ServeFlagCmd, nil))
 	healthAddr := flags.String("health-addr", cfg.HealthAddr, translator.Text(clitext.ServeFlagHealthAddr, nil))
 	statusChannel := flags.String("status-channel", cfg.StatusChannel, translator.Text(clitext.ServeFlagStatusChannel, nil))
-	instanceID := flags.String("instance", or(envx.Get("INSTANCE_ID"), cfg.Instance), platform.Text(platformtext.ServeFlagInstance))
+	instanceFlag := flags.String("instance", "", platform.Text(platformtext.ServeFlagInstance))
 	envFile := flags.String("env-file", "", platform.Text(platformtext.ServeFlagEnvFile))
 	if err := errors.Join(translator.Err(), platform.Err()); err != nil {
 		return err
@@ -116,10 +116,11 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		}
 	}
 	models := host.ModelDiscoveryFor(hostMessages, *statePath)
+	instanceID := or(*instanceFlag, or(envx.Get("INSTANCE_ID"), cfg.Instance))
 	owner := or(envx.Get("OWNER_ID"), cfg.Owner)
 	home := homeRef(cfg)
 
-	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *statePath, *instanceID, open)
+	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *statePath, instanceID, open)
 	if attached || err != nil {
 		return err
 	}
@@ -146,7 +147,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		DefaultCmd:          *defaultCmd,
 		HealthAddr:          *healthAddr,
 		StatusChannel:       *statusChannel,
-		InstanceID:          *instanceID,
+		InstanceID:          instanceID,
 		Owner:               owner,
 		Home:                home,
 		Workspace:           cfg.Workspace,

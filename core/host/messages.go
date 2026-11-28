@@ -167,6 +167,8 @@ func isNilLocalizable(localizable localizableError) bool {
 		return typed == nil
 	case *instanceIDMismatchError:
 		return typed == nil
+	case *sessionsWithoutInstanceError:
+		return typed == nil
 	case *remoteAccountError:
 		return typed == nil
 	}

@@ -57,7 +57,14 @@ const (
 	WorktreeRelocateHeadGone          = "cli.worktree.relocate_head_gone"
 	WorktreeRelocateForeignUnlinked   = "cli.worktree.relocate_foreign_unlinked"
 	WorktreeRelocateBranchesGone      = "cli.worktree.relocate_branches_gone"
-	WorktreeInstanceInvalid           = "cli.worktree.instance_invalid"
+	WorktreeRelocateMovedUnlinked     = "cli.worktree.relocate_moved_unlinked"
+
+	WorktreeRelocateNameIsInstancePinned    = "cli.worktree.relocate_name_is_instance_pinned"
+	WorktreeRelocateBranchBlockedPinned     = "cli.worktree.relocate_branch_blocked_pinned"
+	WorktreeRelocateInstanceFolderPinned    = "cli.worktree.relocate_instance_folder_pinned"
+	WorktreeRelocateForeignRepositoryPinned = "cli.worktree.relocate_foreign_repository_pinned"
+	WorktreeRelocateForeignUnlinkedPinned   = "cli.worktree.relocate_foreign_unlinked_pinned"
+	WorktreeInstanceInvalid                 = "cli.worktree.instance_invalid"
 )
 
 func worktreeKeys() map[Key][]string {
@@ -108,6 +115,13 @@ func worktreeKeys() map[Key][]string {
 		WorktreeRelocateHeadGone:          {ParamName, ParamPath, ParamTip, ParamBranch, ParamCommand},
 		WorktreeRelocateForeignUnlinked:   {ParamName, ParamPath, ParamTarget, ParamRepo},
 		WorktreeRelocateBranchesGone:      {ParamName, ParamPath, ParamTip, ParamBranch},
-		WorktreeInstanceInvalid:           {ParamValue},
+		WorktreeRelocateMovedUnlinked:     {ParamName, ParamPath, ParamRepo, ParamErr, ParamCommand},
+
+		WorktreeRelocateNameIsInstancePinned:    {ParamName, ParamValue, ParamPath},
+		WorktreeRelocateBranchBlockedPinned:     {ParamName, ParamBranch, ParamTarget, ParamCommand},
+		WorktreeRelocateInstanceFolderPinned:    {ParamName, ParamValue, ParamPath},
+		WorktreeRelocateForeignRepositoryPinned: {ParamName, ParamPath, ParamTarget, ParamRepo, ParamCommand},
+		WorktreeRelocateForeignUnlinkedPinned:   {ParamName, ParamPath, ParamTarget, ParamRepo},
+		WorktreeInstanceInvalid:                 {ParamValue},
 	}
 }

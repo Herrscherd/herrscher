@@ -55,12 +55,19 @@ func (w *Worktreer) lockedWorktree(ctx context.Context, plan Relocation) (bool, 
 	if err != nil {
 		return false, NewFailure(w.messages, clitext.WorktreeInspect, clitext.Params{clitext.ParamPath: strconv.Quote(plan.Repo), clitext.ParamErr: err}, err)
 	}
-	want := samePathAs(plan.FromPath)
+	want, err := canonicalPathForComparison(plan.FromPath)
+	if err != nil {
+		return false, NewFailure(w.messages, clitext.WorktreeResolveTarget, clitext.Params{clitext.ParamPath: strconv.Quote(plan.FromPath), clitext.ParamErr: err}, err)
+	}
 	current := false
 	for line := range strings.Lines(string(out)) {
 		line = strings.TrimRight(line, "\n")
-		if path, ok := strings.CutPrefix(line, "worktree "); ok {
-			current = want(path)
+		if listed, ok := strings.CutPrefix(line, "worktree "); ok {
+			canonical, canonErr := canonicalPathForComparison(filepath.FromSlash(listed))
+			if canonErr != nil {
+				return false, NewFailure(w.messages, clitext.WorktreeResolveRegistered, clitext.Params{clitext.ParamErr: canonErr}, canonErr)
+			}
+			current = samePath(canonical, want)
 			continue
 		}
 		if current && (line == "locked" || strings.HasPrefix(line, "locked ")) {
@@ -68,18 +75,6 @@ func (w *Worktreer) lockedWorktree(ctx context.Context, plan Relocation) (bool, 
 		}
 	}
 	return false, nil
-}
-
-func samePathAs(path string) func(string) bool {
-	clean := filepath.Clean(path)
-	resolved, err := filepath.EvalSymlinks(clean)
-	if err != nil {
-		resolved = clean
-	}
-	return func(candidate string) bool {
-		candidate = filepath.Clean(candidate)
-		return candidate == clean || candidate == resolved
-	}
 }
 
 func (w *Worktreer) holdsSubmodules(ctx context.Context, path string) (bool, error) {

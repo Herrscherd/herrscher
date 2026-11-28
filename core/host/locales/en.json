@@ -422,7 +422,17 @@
   {
     "id": "serve.instance_id_mismatch",
     "description": "The instance id in the state differs from the one requested, Have is the stored one and Want the requested one",
-    "other": "instanceID mismatch: state has \"{{.Have}}\" but \"{{.Want}}\" was requested; changing it would orphan existing sessions"
+    "other": "instance id mismatch: the state records \"{{.Have}}\", the id fixed at the first start, but \"{{.Want}}\" was asked for, by HERRSCHER_INSTANCE_ID or from HERRSCHER_OWNER_ID; the sessions of this state live under \"{{.Have}}\", so switching would orphan them. Set HERRSCHER_INSTANCE_ID={{.Have}}, which wins over HERRSCHER_OWNER_ID, or remove the setting that asks for \"{{.Want}}\", then start again"
+  },
+  {
+    "id": "serve.instance_id_mismatch_unused",
+    "description": "The instance id in the state differs from the one requested while the state holds no session, Have is the stored one and Want the requested one",
+    "other": "instance id mismatch: the state records \"{{.Have}}\", the id fixed at the first start, but \"{{.Want}}\" was asked for, by HERRSCHER_INSTANCE_ID or from HERRSCHER_OWNER_ID; no session lives under it yet, but the id never changes once written. Set HERRSCHER_INSTANCE_ID={{.Have}}, which wins over HERRSCHER_OWNER_ID, or remove the setting that asks for \"{{.Want}}\", then start again"
+  },
+  {
+    "id": "serve.instance_unset_with_sessions",
+    "description": "The state holds sessions but no instance id, and no HERRSCHER_INSTANCE_ID names one; Path is the state file",
+    "other": "the state {{.Path}} holds sessions but records no instance id, and HERRSCHER_INSTANCE_ID is not set, so serve would pick an id these sessions do not live under; set HERRSCHER_INSTANCE_ID to the id they were created under, the folder that holds them under .herrscher-sessions, then start again"
   },
   {
     "id": "remote.stage_agent",

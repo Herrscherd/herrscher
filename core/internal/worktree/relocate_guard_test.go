@@ -326,3 +326,54 @@ func TestRelocatingAScratchFolderCreatesTheInstanceFolderPrivate(t *testing.T) {
 		t.Fatalf("instance scratch folder mode = %o, want %o", mode, scratchDirMode)
 	}
 }
+
+func TestPlanRefusesToRelinkACopiedWorktreeToAnEntryALiveWorktreeOfTheCopyUses(t *testing.T) {
+	original := initRepo(t)
+	bareAlphaWorktree(t, original)
+	copied := filepath.Join(t.TempDir(), "copy")
+	if out, err := exec.CommandContext(t.Context(), "cp", "-a", original, copied).CombinedOutput(); err != nil {
+		t.Fatalf("cp: %v\n%s", err, out)
+	}
+	if err := os.RemoveAll(filepath.Join(copied, ".git", "worktrees", "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	elsewhere := filepath.Join(t.TempDir(), "alpha")
+	gitIn(t, copied, "worktree", "add", elsewhere, "-b", "elsewhere")
+	if got := gitIn(t, elsewhere, "rev-parse", "--path-format=absolute", "--git-dir"); filepath.Base(got) != "alpha" {
+		t.Fatalf("the live worktree of the copy took the entry %s, want alpha", got)
+	}
+	_, err := NewWorktreer(clitext.NewMessages(), "inst").PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: filepath.Join(copied, sessionsDir, "alpha")})
+	if key := relocationFailureKey(t, err); key != clitext.WorktreeRelocateForeignUnlinked {
+		t.Fatalf("refusal key = %s, want %s: %v", key, clitext.WorktreeRelocateForeignUnlinked, err)
+	}
+}
+
+func TestPlanOffersToRelinkAWorktreeWithRelativeLinksMovedWithoutGit(t *testing.T) {
+	repo := initRepo(t)
+	gitIn(t, repo, "config", "worktree.useRelativePaths", "true")
+	from := bareAlphaWorktree(t, repo)
+	w := NewWorktreer(clitext.NewMessages(), "inst")
+	to := w.Path(repo, "alpha")
+	if err := os.MkdirAll(filepath.Dir(to), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+	_, err := w.PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: from})
+	command := refusalCommand(t, err, clitext.WorktreeRelocateMovedUnlinked)
+	if !strings.Contains(err.Error(), "fatal") {
+		t.Fatalf("refusal %v hides why git cannot read the worktree", err)
+	}
+	runShell(t, command)
+	plan, err := w.PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: from})
+	if err != nil {
+		t.Fatalf("plan once relinked: %v", err)
+	}
+	if relocateErr := w.Relocate(t.Context(), plan); relocateErr != nil {
+		t.Fatal(relocateErr)
+	}
+	if got := gitIn(t, to, "symbolic-ref", "--short", "HEAD"); got != "session/inst/alpha" {
+		t.Fatalf("moved worktree is on %q, want session/inst/alpha", got)
+	}
+}

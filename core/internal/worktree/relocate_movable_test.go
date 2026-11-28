@@ -135,3 +135,26 @@ func TestPlanRefusesABranchStandingWhereTheInstanceBranchFolderGoesAndItsCommand
 		t.Fatal("the blocking branch is gone instead of renamed")
 	}
 }
+
+func TestPlanRefusesALockedGoneWorktreeAddedThroughASymlinkedRepositoryPath(t *testing.T) {
+	target := initRepo(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	from := bareAlphaWorktree(t, link)
+	gitIn(t, link, "worktree", "lock", from)
+	if err := os.RemoveAll(from); err != nil {
+		t.Fatal(err)
+	}
+	w := NewWorktreer(clitext.NewMessages(), "inst")
+	_, err := w.PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: from})
+	runShell(t, refusalCommand(t, err, clitext.WorktreeRelocateLocked))
+	plan, err := w.PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: from})
+	if err != nil {
+		t.Fatalf("plan once unlocked: %v", err)
+	}
+	if relocateErr := w.Relocate(t.Context(), plan); relocateErr != nil {
+		t.Fatalf("relocate once unlocked: %v", relocateErr)
+	}
+}

@@ -2,13 +2,13 @@
 package worktree
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -365,34 +365,15 @@ func validPathComponent(value string) bool {
 }
 
 func (w *Worktreer) registeredWorktree(ctx context.Context, repo, target string) (bool, error) {
-	out, err := exec.CommandContext(
-		ctx,
-		"git", "-C", repo, subWorktree, "list", "--porcelain", "-z",
-	).CombinedOutput()
+	entries, err := w.registeredEntries(ctx, repo)
 	if err != nil {
-		return false, NewFailure(w.messages, clitext.WorktreeListFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
+		return false, err
 	}
-	rawTarget := target
-	target, err = canonicalPathForComparison(target)
+	canonicalTarget, err := canonicalPathForComparison(target)
 	if err != nil {
-		return false, NewFailure(w.messages, clitext.WorktreeResolveTarget, clitext.Params{clitext.ParamPath: strconv.Quote(rawTarget), clitext.ParamErr: err}, err)
+		return false, NewFailure(w.messages, clitext.WorktreeResolveTarget, clitext.Params{clitext.ParamPath: strconv.Quote(target), clitext.ParamErr: err}, err)
 	}
-	for _, field := range bytes.Split(out, []byte{0}) {
-		const prefix = "worktree "
-		if !bytes.HasPrefix(field, []byte(prefix)) {
-			continue
-		}
-		path, err := canonicalPathForComparison(
-			filepath.FromSlash(string(field[len(prefix):])),
-		)
-		if err != nil {
-			return false, NewFailure(w.messages, clitext.WorktreeResolveRegistered, clitext.Params{clitext.ParamErr: err}, err)
-		}
-		if samePath(path, target) {
-			return true, nil
-		}
-	}
-	return false, nil
+	return slices.ContainsFunc(entries, func(entry registeredEntry) bool { return samePath(entry.path, canonicalTarget) }), nil
 }
 
 func canonicalPathForComparison(path string) (string, error) {

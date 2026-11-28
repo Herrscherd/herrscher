@@ -422,7 +422,17 @@
   {
     "id": "serve.instance_id_mismatch",
     "description": "L'identifiant d'instance de l'état diffère de celui demandé, Have est celui stocké et Want celui demandé",
-    "other": "incohérence d'instanceID : l'état contient « {{.Have}} » mais « {{.Want}} » a été demandé ; le changer orphelinerait les sessions existantes"
+    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant fixé au premier démarrage, mais « {{.Want}} » a été demandé, par HERRSCHER_INSTANCE_ID ou à partir de HERRSCHER_OWNER_ID ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Mets HERRSCHER_INSTANCE_ID={{.Have}}, qui l'emporte sur HERRSCHER_OWNER_ID, ou retire le réglage qui demande « {{.Want}} », puis relance"
+  },
+  {
+    "id": "serve.instance_id_mismatch_unused",
+    "description": "L'identifiant d'instance de l'état diffère de celui demandé alors que l'état n'a aucune session, Have est celui stocké et Want celui demandé",
+    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant fixé au premier démarrage, mais « {{.Want}} » a été demandé, par HERRSCHER_INSTANCE_ID ou à partir de HERRSCHER_OWNER_ID ; aucune session ne vit encore dessous, mais l'identifiant ne change plus une fois écrit. Mets HERRSCHER_INSTANCE_ID={{.Have}}, qui l'emporte sur HERRSCHER_OWNER_ID, ou retire le réglage qui demande « {{.Want}} », puis relance"
+  },
+  {
+    "id": "serve.instance_unset_with_sessions",
+    "description": "L'état contient des sessions mais aucun identifiant d'instance, et aucun HERRSCHER_INSTANCE_ID n'en nomme un ; Path est le fichier d'état",
+    "other": "l'état {{.Path}} contient des sessions mais aucun identifiant d'instance, et HERRSCHER_INSTANCE_ID n'est pas défini, donc serve choisirait un identifiant sous lequel ces sessions ne vivent pas ; mets HERRSCHER_INSTANCE_ID à l'identifiant sous lequel elles ont été créées, le dossier qui les contient sous .herrscher-sessions, puis relance"
   },
   {
     "id": "remote.stage_agent",

@@ -16,6 +16,7 @@ const (
 	reexecMarker       = "HERRSCHER_TEST_REEXEC"
 	reexecAnnounceKey  = "0123456789abcdef0123456789abcdef"
 	testRuntimeRootKey = "HERRSCHER_TEST_RUNTIME_ROOT"
+	serveEnvFileKey    = "HERRSCHER_TEST_SERVE_ENV_FILE"
 )
 
 func TestMain(m *testing.M) {
@@ -34,7 +35,7 @@ func runServeChild() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	os.Args = []string{"herrscher", "serve", "--env-file", os.Getenv("HERRSCHER_ENV_FILE")}
+	os.Args = []string{"herrscher", "serve", "--env-file", os.Getenv(serveEnvFileKey)}
 	return runWith(layout)
 }
 

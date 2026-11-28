@@ -76,10 +76,19 @@ writes the new file atomically. Each change is announced on the output of
   by hand to hold `../x` is refused, since paths built from it would leave
   `.herrscher-sessions`. Only `herrscher serve` picks and writes an id (and
   `herrscher "<task>"` with no daemon, which holds the state lock and stands in
-  for it): an operator command takes the stored id, or the configured one
-  without writing it, and refuses when there is neither, so a command run
-  before the first `serve` cannot freeze an id that `serve` with an owner
-  would then refuse. A daemon
+  for it): an operator command takes the stored id, or the configured one,
+  which it writes with the first change it saves, so sessions it creates are
+  never left under an id the state does not record. It never generates an id:
+  with neither a stored nor a configured id, commands that only read (`models
+  list`, `session list`, ...) still run and write nothing, and commands that
+  write refuse, so a command run before the first `serve` cannot freeze a
+  generated id that `serve` with an owner would then refuse. A `serve` that
+  finds sessions in a state with no id refuses to pick one unless
+  `HERRSCHER_INSTANCE_ID` names it. `serve` reads `HERRSCHER_INSTANCE_ID`
+  after loading its `--env-file`, so an id set in the service env file is the
+  one the migration writes. Once written, the id never changes: a different
+  `HERRSCHER_INSTANCE_ID`, or an owner filled in later whose derived id
+  differs, refuses the start and names the stored id to set. A daemon
   never runs without an id any more: the id-less layout, its bare branch names
   and its bare socket names are gone.
 - **Sessions of the id-less layout.** A session whose worktree is
@@ -161,12 +170,16 @@ It refuses, writes nothing, and says what to do instead of guessing, when:
 - another daemon on this machine holds the instance id: the migration takes
   the instance lock as soon as it has chosen the id, before the copy and
   before anything moves, and `serve` keeps it afterwards. Give this daemon its
-  own id with `HERRSCHER_INSTANCE_ID`;
+  own id with `HERRSCHER_INSTANCE_ID`, or, when the state already records the
+  id (a resumed migration), stop the other daemon or give it another id;
 - a repository already holds, under `.herrscher-sessions/<id>/`, a worktree
   git lists, or a `session/<id>/` branch, that belongs to no session of this
   state: another daemon ran with this id there, and moving the sessions in
   would mix them with its own. Give this daemon its own id with
-  `HERRSCHER_INSTANCE_ID`;
+  `HERRSCHER_INSTANCE_ID`, or, when the state already records the id, remove
+  or rename those worktrees and branches. Every refusal of a migration whose
+  state already records its id gives a remedy that keeps that id, since
+  another one would be refused;
 - the target directory of a move already exists, or the target branch already
   exists;
 - the parent of the target, `.herrscher-sessions/<id>` (or
@@ -183,8 +196,15 @@ It refuses, writes nothing, and says what to do instead of guessing, when:
   the `gitdir` file of that entry gets `<folder>/.git`. The other worktrees of
   both repositories are left as they are, which `git worktree repair` would
   not do: it rewrites the links of every worktree of the repository. When the
-  repository it sits in keeps no such entry, the refusal says to move the
-  folder out of that repository;
+  repository it sits in keeps no such entry, or keeps one that a live
+  worktree of its own uses (its `gitdir` names an existing folder that is
+  neither this one nor inside the original repository), the refusal says to
+  move the folder out of that repository;
+- a resumed migration finds the worktree at its new place, moved without git,
+  and its `.git` link no longer reaches the repository (a relative link under
+  `worktree.useRelativePaths`). The refusal carries git's error and, when the
+  entry the link names still exists and no other worktree uses it, the same
+  two `printf` commands that link the folder to that entry;
 - a resumed migration finds the worktree at its new place but checked out on
   a branch that no longer exists, as a branch rename stopped halfway leaves
   it. The refusal prints `git -C <folder> symbolic-ref HEAD
@@ -297,7 +317,9 @@ the repository is touched, so `git worktree repair` is never run: it rewrites
 the links of every worktree of the repository. When the folder of a session is
 gone but its branch is still to rename, `git -C <repo> worktree remove <old
 folder>` drops the entry of that one gone worktree first, so it does not keep
-holding the renamed branch. `git worktree prune` is never run either: it would
+holding the renamed branch. It runs without `--force`, so a folder that came
+back between the plan and the removal (a drive mounted again) is refused if it
+holds untracked or modified work, never deleted. `git worktree prune` is never run either: it would
 also drop the entry of every other worktree whose folder is missing, such as a
 worktree on a drive that is not mounted. A session whose recorded folder changes is announced as
 starting a new conversation, including when an earlier, stopped run already

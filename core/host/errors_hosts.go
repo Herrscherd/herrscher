@@ -214,6 +214,7 @@ type instanceIDMismatchError struct {
 	messages *hostMessages
 	Have     string
 	Want     string
+	Sessions int
 }
 
 func (e *instanceIDMismatchError) Error() string {
@@ -224,7 +225,22 @@ func (e *instanceIDMismatchError) Error() string {
 }
 
 func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "serve.instance_id_mismatch", map[string]any{"Have": e.Have, "Want": e.Want})
+	key := "serve.instance_id_mismatch"
+	if e.Sessions == 0 {
+		key = "serve.instance_id_mismatch_unused"
+	}
+	return messages.text(lang, key, map[string]any{"Have": e.Have, "Want": e.Want})
+}
+
+func (e *sessionsWithoutInstanceError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *sessionsWithoutInstanceError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "serve.instance_unset_with_sessions", map[string]any{"Path": e.path})
 }
 
 type remoteAccountError struct {

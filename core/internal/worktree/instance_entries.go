@@ -5,6 +5,7 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -37,7 +38,7 @@ func (w *Worktreer) ForeignInstanceEntries(ctx context.Context, repo string, own
 	}
 	var foreign []string
 	for _, entry := range entries {
-		if owned[entry.path] {
+		if slices.ContainsFunc(owned, func(path string) bool { return samePath(path, entry.path) }) {
 			branches[entry.branch] = true
 			continue
 		}
@@ -91,8 +92,8 @@ func (w *Worktreer) registeredEntries(ctx context.Context, repo string) ([]regis
 	return entries, nil
 }
 
-func canonicalPaths(paths []string) (map[string]bool, error) {
-	canonical := make(map[string]bool, len(paths))
+func canonicalPaths(paths []string) ([]string, error) {
+	canonical := make([]string, 0, len(paths))
 	for _, path := range paths {
 		if path == "" {
 			continue
@@ -101,7 +102,7 @@ func canonicalPaths(paths []string) (map[string]bool, error) {
 		if err != nil {
 			return nil, err
 		}
-		canonical[resolved] = true
+		canonical = append(canonical, resolved)
 	}
 	return canonical, nil
 }

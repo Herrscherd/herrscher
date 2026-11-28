@@ -23,6 +23,12 @@ func NewFailure(messages *clitext.Messages, key clitext.Key, params clitext.Para
 	return FailureError{Key: key, Params: params, Cause: cause, messages: messages}
 }
 
+// WithKey returns the failure with its text taken from key, keeping its params and cause.
+func (f FailureError) WithKey(key clitext.Key) FailureError {
+	f.Key = key
+	return f
+}
+
 func (f FailureError) Error() string { return f.Text(i18n.English) }
 
 func (f FailureError) Unwrap() error { return f.Cause }

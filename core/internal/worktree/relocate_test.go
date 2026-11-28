@@ -240,3 +240,28 @@ func TestPlanBareRelocationOfAMissingWorktreeMovesNoDirectory(t *testing.T) {
 		t.Fatalf("plan = %+v, want nothing to move and no directory at the target", plan)
 	}
 }
+
+func TestRelocatingTheBranchOfAGoneWorktreeKeepsItsFolderWhenItComesBackWithUntrackedWork(t *testing.T) {
+	repo := initRepo(t)
+	from := bareAlphaWorktree(t, repo)
+	away := filepath.Join(t.TempDir(), "unmounted")
+	if err := os.Rename(from, away); err != nil {
+		t.Fatal(err)
+	}
+	w := NewWorktreer(clitext.NewMessages(), "inst")
+	plan, err := w.PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: from})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(away, from); err != nil {
+		t.Fatal(err)
+	}
+	work := filepath.Join(from, "notes.txt")
+	if err := os.WriteFile(work, []byte("kept"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	relocateErr := w.Relocate(t.Context(), plan)
+	if _, statErr := os.Stat(work); statErr != nil {
+		t.Fatalf("relocate (%v) deleted the untracked work of a folder that came back: %v", relocateErr, statErr)
+	}
+}

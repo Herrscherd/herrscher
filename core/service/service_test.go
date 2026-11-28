@@ -917,3 +917,16 @@ func TestDefaultConfigNamesThePluginWithARawHelpKey(t *testing.T) {
 		t.Fatalf("DefaultConfig() error %q does not name the plugin and setting", err)
 	}
 }
+
+func TestTheOwnerSettingWarnsThatTheInstanceIDIsFixedAtTheFirstStart(t *testing.T) {
+	for lang, want := range map[i18n.Language]string{i18n.English: "first start", i18n.French: "premier"} {
+		vars, failures := hostEnvVars(clitext.NewMessages().For(lang), make(map[string]bool))
+		if len(failures) > 0 {
+			t.Fatal(failures)
+		}
+		idx := slices.IndexFunc(vars, func(value EnvVar) bool { return value.Key == "HERRSCHER_OWNER_ID" })
+		if idx < 0 || !strings.Contains(vars[idx].Help, want) || !strings.Contains(vars[idx].Help, "HERRSCHER_INSTANCE_ID") {
+			t.Fatalf("%s: owner help = %+v, want it to say the instance id is fixed at the first start", lang, vars)
+		}
+	}
+}

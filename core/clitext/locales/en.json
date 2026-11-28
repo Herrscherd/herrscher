@@ -3770,7 +3770,7 @@
   {
     "id": "cli.service.env.owner_id",
     "description": "Help of the owner id setting",
-    "other": "owner id (per-daemon instance-id fallback)"
+    "other": "owner id, also the fallback the instance id comes from; the instance id is fixed at the first start of the service, so fill this in before that start or set HERRSCHER_INSTANCE_ID, since filling it in afterwards makes the service refuse to start"
   },
   {
     "id": "cli.setting.terminal_learn",
@@ -6027,6 +6027,11 @@
     "other": "session {{.Name}}: its name, or the folder {{.Path}} it lives in, is the instance id {{.Value}}, and the instance layout would put every other session inside it; set HERRSCHER_INSTANCE_ID to another id, then run herrscher serve again"
   },
   {
+    "id": "cli.worktree.relocate_name_is_instance_pinned",
+    "description": "State migration refusal on a state that already records its instance id: a session is named like that id",
+    "other": "session {{.Name}}: its name, or the folder {{.Path}} it lives in, is the instance id {{.Value}}, which this state already records, so the id cannot change any more and the instance layout would put every other session inside this one; nothing more was moved. Stop herrscher, take the entry of {{.Name}} out of the state file, move {{.Path}} out of the repository if you keep its work, then run herrscher serve again"
+  },
+  {
     "id": "cli.worktree.relocate_remote_branch",
     "description": "State migration refusal: the branch was pushed to a remote",
     "other": "session {{.Name}}: branch {{.Branch}} is on remote {{.Target}}, and renaming it would leave its pull request on the old branch; once the pull request is merged or closed, delete the branch there with {{.Command}} (or {{.Recovery}} if it is already gone there), then run herrscher serve again"
@@ -6052,14 +6057,29 @@
     "other": "session {{.Name}}: branch {{.Branch}} exists, and git cannot create {{.Target}} while it does, since one branch name cannot also be a folder of branch names; nothing was moved and no id was written. Rename it with {{.Command}}, or choose another instance id with HERRSCHER_INSTANCE_ID, then run herrscher serve again"
   },
   {
+    "id": "cli.worktree.relocate_branch_blocked_pinned",
+    "description": "State migration refusal on a state that already records its instance id: a branch stands where the branch folder of the instance must go",
+    "other": "session {{.Name}}: branch {{.Branch}} exists, and git cannot create {{.Target}} while it does, since one branch name cannot also be a folder of branch names; nothing more was moved. The state already records its instance id, so another id would be refused: rename the branch with {{.Command}}, then run herrscher serve again"
+  },
+  {
     "id": "cli.worktree.relocate_instance_folder",
     "description": "State migration refusal: the folder of the instance id already holds something the instance does not own",
     "other": "session {{.Name}}: {{.Path}}, the folder the instance id {{.Value}} gives the sessions of this repository, already exists as a git worktree, a .git entry or something that is not a folder, and moving the session inside it would put its work in there, where removing that worktree would delete it; nothing was moved and no id was written. Move {{.Path}} out of the way, or set HERRSCHER_INSTANCE_ID to another id, then run herrscher serve again"
   },
   {
+    "id": "cli.worktree.relocate_instance_folder_pinned",
+    "description": "State migration refusal on a state that already records its instance id: the folder of that id holds something the instance does not own",
+    "other": "session {{.Name}}: {{.Path}}, the folder the instance id {{.Value}} gives the sessions of this repository, already exists as a git worktree, a .git entry or something that is not a folder, and moving the session inside it would put its work in there, where removing that worktree would delete it; nothing more was moved. The state already records the id {{.Value}}, so another id would be refused: remove that worktree or move {{.Path}} out of the way, then run herrscher serve again"
+  },
+  {
     "id": "cli.worktree.relocate_foreign_repository",
     "description": "State migration refusal: the worktree to move belongs to another repository than the one it sits in",
     "other": "session {{.Name}}: the worktree {{.Path}} belongs to the repository {{.Target}}, not to {{.Repo}} it sits in (a copy of the repository keeps the links of the original), so git cannot move it from {{.Repo}}; nothing was moved and no id was written. If the folder should belong to {{.Repo}}, link only this worktree there with {{.Command}}, which leaves the other worktrees of both repositories as they are; otherwise move the folder out of {{.Repo}}. Then run herrscher serve again"
+  },
+  {
+    "id": "cli.worktree.relocate_foreign_repository_pinned",
+    "description": "State migration refusal on a state that already records its instance id: the worktree to move belongs to another repository than the one it sits in",
+    "other": "session {{.Name}}: the worktree {{.Path}} belongs to the repository {{.Target}}, not to {{.Repo}} it sits in (a copy of the repository keeps the links of the original), so git cannot move it from {{.Repo}}; nothing more was moved. If the folder should belong to {{.Repo}}, link only this worktree there with {{.Command}}, which leaves the other worktrees of both repositories as they are; otherwise move the folder out of {{.Repo}}. Then run herrscher serve again"
   },
   {
     "id": "cli.worktree.relocate_head_gone",
@@ -6070,6 +6090,16 @@
     "id": "cli.worktree.relocate_foreign_unlinked",
     "description": "State migration refusal: the worktree to move belongs to another repository, and the repository it sits in keeps no entry for it",
     "other": "session {{.Name}}: the worktree {{.Path}} belongs to the repository {{.Target}}, not to {{.Repo}} it sits in, and {{.Repo}} keeps no worktree entry it could be linked to, so git cannot move it from {{.Repo}}; nothing was moved and no id was written. Move the folder out of {{.Repo}}, then run herrscher serve again"
+  },
+  {
+    "id": "cli.worktree.relocate_moved_unlinked",
+    "description": "State migration refusal: the worktree was moved without git and its relative .git link no longer reaches the repository, which still keeps its entry",
+    "other": "session {{.Name}}: its worktree {{.Path}} was moved without git, and its .git link no longer reaches the repository {{.Repo}} ({{.Err}}); nothing more was moved. Link it again to its entry with {{.Command}}, then run herrscher serve again"
+  },
+  {
+    "id": "cli.worktree.relocate_foreign_unlinked_pinned",
+    "description": "State migration refusal on a state that already records its instance id: the worktree to move belongs to another repository, which keeps no entry for it",
+    "other": "session {{.Name}}: the worktree {{.Path}} belongs to the repository {{.Target}}, not to {{.Repo}} it sits in, and {{.Repo}} keeps no worktree entry it could be linked to, so git cannot move it from {{.Repo}}; nothing more was moved. Move the folder out of {{.Repo}}, then run herrscher serve again"
   },
   {
     "id": "cli.worktree.relocate_branches_gone",
@@ -6245,9 +6275,19 @@
     "other": "the instance id {{.Value}} is held by another herrscher daemon running on this machine ({{.Err}}), and migrating now would move the sessions of this state among the sessions of that daemon; nothing was moved and no id was written. Give this daemon its own id with HERRSCHER_INSTANCE_ID, or stop the other daemon if it serves this same state, then run herrscher serve again"
   },
   {
+    "id": "cli.migration.instance_running_pinned",
+    "description": "State migration refusal on a state that already records its instance id: another daemon on this machine holds that id",
+    "other": "the instance id {{.Value}} is held by another herrscher daemon running on this machine ({{.Err}}), and this state already records that id, so another id would be refused and migrating now would move the sessions of this state among the sessions of that daemon; nothing more was moved. Stop the other daemon, or give it another id, then run herrscher serve again"
+  },
+  {
     "id": "cli.migration.instance_in_use",
     "description": "Migration refusal: worktrees or branches of the instance id belong to no session of this state",
     "other": "the instance id {{.Value}} is already in use in the repository {{.Repo}}: {{.Target}} belong to no session of this state, so another daemon has run with this id there, and moving the sessions of this state under it would mix them with its own; nothing was moved and no id was written. Give this daemon its own id with HERRSCHER_INSTANCE_ID, then run herrscher serve again"
+  },
+  {
+    "id": "cli.migration.instance_in_use_pinned",
+    "description": "State migration refusal on a state that already records its instance id: worktrees or branches of that id belong to no session of this state",
+    "other": "the instance id {{.Value}} is already in use in the repository {{.Repo}}: {{.Target}} belong to no session of this state, so another daemon has run with this id there, and moving the sessions of this state under it would mix them with its own; nothing more was moved. This state already records {{.Value}}, so another id would be refused: remove or rename those worktrees and branches in {{.Repo}}, then run herrscher serve again"
   },
   {
     "id": "cli.migration.backup_missing",

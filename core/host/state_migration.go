@@ -29,9 +29,10 @@ const (
 	instanceGenerated
 )
 
-func chooseInstanceID(messages *hostMessages, statePath, stored, optID, ownerID string) (string, instanceOrigin, error) {
+func chooseInstanceID(messages *hostMessages, hostState *state.State, optID, ownerID string) (string, instanceOrigin, error) {
+	stored := hostState.InstanceID
 	if stored != "" && !instanceid.Validate(stored) {
-		return "", instanceStored, &storedInstanceInvalidError{path: statePath, value: stored}
+		return "", instanceStored, &storedInstanceInvalidError{path: hostState.Path(), value: stored}
 	}
 	resolved, err := instanceid.Resolve(optID, ownerID)
 	switch {
@@ -45,7 +46,7 @@ func chooseInstanceID(messages *hostMessages, statePath, stored, optID, ownerID 
 	case stored == "":
 		return resolved, instanceConfigured, nil
 	case stored != resolved:
-		return "", instanceStored, &instanceIDMismatchError{messages: messages, Have: stored, Want: resolved}
+		return "", instanceStored, &instanceIDMismatchError{messages: messages, Have: stored, Want: resolved, Sessions: len(hostState.SnapshotSessions())}
 	}
 	return stored, instanceStored, nil
 }
@@ -104,19 +105,26 @@ func migrateHubStateClaimed(ctx context.Context, messages *hostMessages, announc
 	if !store.Outdated() {
 		return instanceClaim{}, nil
 	}
-	instID, origin, err := chooseInstanceID(messages, store.Path(), store.InstanceID, inputs.optID, inputs.ownerID)
+	instID, origin, err := chooseInstanceID(messages, store, inputs.optID, inputs.ownerID)
 	if err != nil {
 		return instanceClaim{}, migrationCheckRefusal(announcer.cliMessages, err)
 	}
 	claim, err := claimMigrationInstance(announcer.cliMessages, inputs.claim, instID)
 	if err != nil {
-		return instanceClaim{}, err
+		return instanceClaim{}, markPinned(err, origin)
 	}
 	if migrateErr := migrateClaimed(ctx, announcer, store, inputs, instID, origin); migrateErr != nil {
 		claim.drop()
-		return instanceClaim{}, migrateErr
+		return instanceClaim{}, markPinned(migrateErr, origin)
 	}
 	return claim, nil
+}
+
+func markPinned(err error, origin instanceOrigin) error {
+	if refusal, ok := errors.AsType[*stateMigrationRefusedError](err); ok && origin == instanceStored {
+		refusal.pinned = true
+	}
+	return err
 }
 
 func claimMigrationInstance(cliMessages *clitext.Messages, claim func(string) (func(), error), instID string) (instanceClaim, error) {
@@ -124,6 +132,9 @@ func claimMigrationInstance(cliMessages *clitext.Messages, claim func(string) (f
 		return instanceClaim{}, nil
 	}
 	release, err := claim(instID)
+	if err != nil && !errors.Is(err, errInstanceLocked) && !errors.Is(err, errSocketTaken) {
+		return instanceClaim{}, err
+	}
 	if err != nil {
 		return instanceClaim{}, &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationInstanceRunning, params: clitext.Params{clitext.ParamValue: instID, clitext.ParamErr: err.Error()}, cause: err}
 	}
@@ -336,6 +347,29 @@ type stateMigrationRefusedError struct {
 	key      clitext.Key
 	params   clitext.Params
 	cause    error
+	pinned   bool
+}
+
+func pinnedRefusalKeys() map[clitext.Key]clitext.Key {
+	return map[clitext.Key]clitext.Key{
+		clitext.MigrationInstanceRunning:          clitext.MigrationInstanceRunningPinned,
+		clitext.MigrationInstanceInUse:            clitext.MigrationInstanceInUsePinned,
+		clitext.WorktreeRelocateNameIsInstance:    clitext.WorktreeRelocateNameIsInstancePinned,
+		clitext.WorktreeRelocateBranchBlocked:     clitext.WorktreeRelocateBranchBlockedPinned,
+		clitext.WorktreeRelocateInstanceFolder:    clitext.WorktreeRelocateInstanceFolderPinned,
+		clitext.WorktreeRelocateForeignRepository: clitext.WorktreeRelocateForeignRepositoryPinned,
+		clitext.WorktreeRelocateForeignUnlinked:   clitext.WorktreeRelocateForeignUnlinkedPinned,
+	}
+}
+
+func (e *stateMigrationRefusedError) shownKey(key clitext.Key) clitext.Key {
+	if !e.pinned {
+		return key
+	}
+	if pinned, ok := pinnedRefusalKeys()[key]; ok {
+		return pinned
+	}
+	return key
 }
 
 func (e *stateMigrationRefusedError) Error() string {
@@ -350,10 +384,10 @@ func (e *stateMigrationRefusedError) text(cliMessages *clitext.Messages, lang i1
 
 func (e *stateMigrationRefusedError) reason(cliMessages *clitext.Messages, lang i18n.Language) string {
 	if e.key != "" {
-		return renderMigrationText(cliMessages, lang, e.key, e.params)
+		return renderMigrationText(cliMessages, lang, e.shownKey(e.key), e.params)
 	}
 	if failure, ok := errors.AsType[worktree.FailureError](e.cause); ok {
-		return failure.Text(lang)
+		return failure.WithKey(e.shownKey(failure.Key)).Text(lang)
 	}
 	return e.cause.Error()
 }
@@ -401,21 +435,34 @@ func (e *instanceUnsetError) Error() string {
 	return "state " + e.path + " records no instance id and none is configured: run herrscher serve once"
 }
 
+type sessionsWithoutInstanceError struct {
+	messages *hostMessages
+	path     string
+}
+
 func operatorInstanceID(messages *hostMessages, announcer stateAnnouncer, hostState *state.State, options Options) (string, error) {
 	if options.OwnsState {
 		return resolveInstanceID(messages, announcer, hostState, options.InstanceID, options.Owner)
 	}
-	instID, origin, err := chooseInstanceID(messages, hostState.Path(), hostState.InstanceID, options.InstanceID, options.Owner)
-	if err == nil && origin == instanceGenerated {
+	instID, origin, err := chooseInstanceID(messages, hostState, options.InstanceID, options.Owner)
+	switch {
+	case err != nil:
+		return "", err
+	case origin == instanceGenerated:
 		return "", &instanceUnsetError{path: hostState.Path()}
+	case origin == instanceConfigured:
+		hostState.AdoptInstanceID(instID)
 	}
-	return instID, err
+	return instID, nil
 }
 
 func resolveInstanceID(messages *hostMessages, announcer stateAnnouncer, hostState *state.State, optID, ownerID string) (string, error) {
-	instID, origin, err := chooseInstanceID(messages, hostState.Path(), hostState.InstanceID, optID, ownerID)
+	instID, origin, err := chooseInstanceID(messages, hostState, optID, ownerID)
 	if err != nil || origin == instanceStored {
 		return instID, err
+	}
+	if len(hostState.SnapshotSessions()) > 0 && optID == "" {
+		return "", &sessionsWithoutInstanceError{messages: messages, path: hostState.Path()}
 	}
 	if err := hostState.SetInstanceID(instID); err != nil {
 		return "", wrapHost(messages, err, "serve.instance_persist", nil)

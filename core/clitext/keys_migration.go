@@ -38,6 +38,8 @@ const (
 	InstanceUnset                  = "cli.instance.unset"
 	MigrationInstanceRunning       = "cli.migration.instance_running"
 	MigrationInstanceInUse         = "cli.migration.instance_in_use"
+	MigrationInstanceRunningPinned = "cli.migration.instance_running_pinned"
+	MigrationInstanceInUsePinned   = "cli.migration.instance_in_use_pinned"
 	MigrationBackupMissing         = "cli.migration.backup_missing"
 )
 
@@ -76,6 +78,8 @@ func migrationKeys() map[Key][]string {
 		InstanceUnset:                  {ParamPath},
 		MigrationInstanceRunning:       {ParamValue, ParamErr},
 		MigrationInstanceInUse:         {ParamValue, ParamRepo, ParamTarget},
+		MigrationInstanceRunningPinned: {ParamValue, ParamErr},
+		MigrationInstanceInUsePinned:   {ParamValue, ParamRepo, ParamTarget},
 		MigrationBackupMissing:         {ParamPath, ParamFile},
 	}
 }

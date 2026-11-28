@@ -3,7 +3,6 @@ package supervisor
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -57,14 +56,6 @@ type Supervisor struct {
 	failureSink      func(sess state.Session, stage Stage, err error)
 	controlWarn      sync.Once
 	localPrepare     func(ctx context.Context, sess state.Session)
-}
-
-// Placement is what the supervisor needs to know about a host to launch there.
-type Placement struct {
-	SSH        string
-	Bin        string
-	KnownHosts string
-	BinSHA256  string
 }
 
 // SetHostLookup installs the resolver from a session's host name to a placement.
@@ -402,23 +393,6 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	cmd := transport.Command(ctx, workDir, append([]string{placement.Bin}, args...)...)
 	cmd.Stdin = strings.NewReader(s.remoteEnvBlock(sess, dir))
 	return cmd, nil
-}
-
-func (s *Supervisor) placementFor(sess state.Session) (Placement, error) {
-	if s.hosts == nil {
-		return Placement{}, fmt.Errorf("session %q wants host %q: %w", sess.Name, sess.Host, errUnknownHost)
-	}
-	hostPlacement, ok := s.hosts(sess.Host)
-	if !ok {
-		return Placement{}, fmt.Errorf("session %q wants host %q: %w", sess.Name, sess.Host, errUnknownHost)
-	}
-	if hostPlacement.SSH == "" || hostPlacement.Bin == "" {
-		return Placement{}, fmt.Errorf("host %q is %w: run `host provision %s`", sess.Host, errHostNotProvisioned, sess.Host)
-	}
-	if err := runner.CheckTarget(hostPlacement.SSH); err != nil {
-		return Placement{}, fmt.Errorf("host %q: %w", sess.Host, err)
-	}
-	return hostPlacement, nil
 }
 
 func (s *Supervisor) forwardsFor(sess state.Session, remoteDir string) []runner.Forward {

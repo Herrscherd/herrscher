@@ -178,29 +178,36 @@ drive with folders lists those folders without reading the remote, and is not
 journaled.
 
 Nothing runs unrecorded. An operation is journaled before its result is given:
-a read or a listing whose entry cannot be written returns an error instead of
-what it found, and a copy is removed once it has landed. A write has already
-reached the drive by then, so it returns an error saying that its entry is
-missing, and the daemon's log keeps the drive, the path and the session. A
-copy whose rename fails is journaled as failed. A write counts as having
-reached the drive only once rclone has started; one that failed before, on a
-cancelled call or a lock, is journaled as never having left the machine.
+
+- a read or a listing whose entry cannot be written returns an error instead
+  of what it found;
+- a copy is journaled before it takes the place of its target, so a copy whose
+  entry cannot be written never reaches the target, which keeps what it held;
+  a rename that then fails is journaled as a failure after the read;
+- a write has already reached the drive when it is journaled, so one whose
+  entry cannot be written returns an error saying so, and the daemon's log
+  keeps the drive, the path and the session. A write counts as having reached
+  the drive only once rclone has started; one that failed before, on a missing
+  source, a cancelled call or a lock, is journaled as never having left the
+  machine.
 
 The journal lives in `drives/journal/`, with files of its own for each session
-and for you, so a session can only ever rotate its own history away. Writes
-that reached the drive, done or failed, go to a file of their own
-(`<session>.writes.jsonl`), and nothing else fills it. Listings, reads,
-refusals and the writes that never left the machine (a missing or oversized
-source) go to `<session>.jsonl`. Each file is rotated at 4 MiB and keeps eight
-previous files (`.1` to `.8`). `drive log` reads them newest first and stops
-once it holds the entries it shows; a filter on a session reads that session's
-files alone. A line it cannot read is counted and said under the listing.
+and for you. Writes that reached the drive, done or failed, go to
+`<session>.writes.jsonl`, and nothing else fills it. Listings, reads, refusals
+and the writes that never left the machine go to `<session>.jsonl`. Each file
+is rotated at 4 MiB and keeps eight previous files (`.1` to `.8`), so a
+session's own pace only ever rotates that session's own oldest entries away.
 
-The journal is pruned at most once an hour, when an entry is written. The files
-of a session that journaled nothing for 30 days are removed; yours are kept.
-Past 512 MiB in all, the least recently written files go first, and your
-writes last. An unfiltered `drive log` looks at the 64 most recently written
-files; a filter on a session always reads that session's files.
+Nothing is deleted to make room:
+
+- the files of a session are removed only by age, once the daemon no longer
+  holds that session and none of its files has been written for 30 days; the
+  check runs at most once an hour, by the daemon alone, which knows its
+  sessions, so a clock that jumps forward never removes a session it still
+  holds;
+- your files are never removed;
+- past 512 MiB in all, every session operation is refused with an error that
+  says the journal is full, until you make room; you are never refused.
 
 Two caps keep a session from flooding it:
 
@@ -212,6 +219,11 @@ Two caps keep a session from flooding it:
   is journaled. You are never capped.
 
 Every listing and read that runs is recorded with its path, whatever the pace.
+
+`drive log` reads the files from the most recently written, each newest first,
+until no file left can hold an entry newer than the ones it shows, so it never
+drops an entry within its limit; a filter on a session reads that session's
+files alone. A line it cannot read is counted and said under the listing.
 
 ## Limits
 

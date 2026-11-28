@@ -64,6 +64,7 @@ type Service struct {
 	catalog   Catalog
 	rclone    Rclone
 	protected []string
+	live      func() []string
 }
 
 // NewService binds a catalogue to the rclone that reaches its remotes.
@@ -75,6 +76,13 @@ func NewService(catalog Catalog, rclone Rclone) Service {
 // that a session never reads into or sends from. .git, at any depth, always is.
 func (s Service) Protecting(names []string) Service {
 	s.protected = append([]string(nil), names...)
+	return s
+}
+
+// Tracking is the service with live, the sessions the daemon still holds.
+// Only a service that knows them prunes the journal, and never their files.
+func (s Service) Tracking(live func() []string) Service {
+	s.live = live
 	return s
 }
 
@@ -261,8 +269,9 @@ func (s Service) Read(ctx context.Context, caller Caller, name, rawPath string) 
 
 // ReadTo copies a file of the drive to dest, inside the session's worktree or
 // at an absolute path for the operator. The copy streams into a staging file
-// beside dest, renamed over it once complete, then journaled; a copy whose
-// entry cannot be written is removed again.
+// beside dest, journaled, then renamed over it: a copy whose entry cannot be
+// written never reaches dest, which keeps what it held, and a rename that
+// fails is journaled as a failure after the read.
 func (s Service) ReadTo(ctx context.Context, caller Caller, name, rawPath, dest string) (int64, error) {
 	drive, path, err := s.start(ctx, caller, Request{Drive: name, Path: rawPath, Local: dest, Op: OpRead})
 	if err != nil {
@@ -279,17 +288,16 @@ func (s Service) ReadTo(ctx context.Context, caller Caller, name, rawPath, dest 
 	}
 	size, err := s.readFile(ctx, drive, path, staging, CopyBytes)
 	err = errors.Join(err, staging.Close())
-	if err == nil {
-		err = root.Rename(stagingName, local)
-	}
-	if err != nil {
+	entry := Entry{Drive: name, Path: path.String(), Op: OpRead, Bytes: size}
+	if finishErr := s.finish(ctx, caller, entry, err); finishErr != nil {
 		discardStaging(root, stagingName)
-	}
-	if finishErr := s.finish(ctx, caller, Entry{Drive: name, Path: path.String(), Op: OpRead, Bytes: size}, err); finishErr != nil {
-		if err == nil {
-			discardStaging(root, local)
-		}
 		return 0, finishErr
+	}
+	if renameErr := root.Rename(stagingName, local); renameErr != nil {
+		discardStaging(root, stagingName)
+		entry.Outcome, entry.Bytes, entry.Reason = OutcomeFailed, 0, "the copy could not take the place of "+dest+": "+renameErr.Error()
+		s.record(ctx, caller, entry)
+		return 0, renameErr
 	}
 	return size, nil
 }
@@ -411,5 +419,14 @@ func (s Service) append(ctx context.Context, caller Caller, entry Entry) error {
 	if runes := []rune(entry.Reason); len(runes) > reasonRunes {
 		entry.Reason = string(runes[:reasonRunes])
 	}
-	return s.catalog.Journal().Append(context.WithoutCancel(ctx), entry)
+	journal := s.catalog.Journal()
+	if err := journal.Append(context.WithoutCancel(ctx), entry); err != nil {
+		return err
+	}
+	if s.live != nil {
+		if err := journal.PruneWhenDue(context.WithoutCancel(ctx), entry.Time, s.live()); err != nil {
+			slog.Warn("drive journal prune", "err", err)
+		}
+	}
+	return nil
 }

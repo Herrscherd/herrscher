@@ -333,96 +333,122 @@ func (j Journal) operatorPath() string {
 	return filepath.Join(j.dir, operatorFile+activitySuffix)
 }
 
-func TestTheJournalDropsTheFilesOfIdleSessionsButKeepsTheOperators(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
-	now := time.Now()
-	for _, entry := range []Entry{
-		{Time: now, Session: "idle", Drive: "gdrive", Op: OpRead, Outcome: OutcomeDone},
-		{Time: now, Session: "busy", Drive: "gdrive", Op: OpRead, Outcome: OutcomeDone},
-		{Time: now, Drive: "gdrive", Op: OpWrite, Outcome: OutcomeDone},
-	} {
-		if err := journal.Append(t.Context(), entry); err != nil {
-			t.Fatal(err)
+func touchJournal(t *testing.T, journal Journal, name string, at time.Time) {
+	t.Helper()
+	path := filepath.Join(journal.dir, name)
+	if _, err := os.Stat(path); err != nil {
+		if writeErr := os.WriteFile(path, []byte("{}\n"), 0o600); writeErr != nil {
+			t.Fatal(writeErr)
 		}
 	}
-	old := now.Add(-JournalRetention - time.Hour)
-	for _, name := range []string{fileKey("idle") + activitySuffix, operatorFile + writesSuffix} {
-		if err := os.Chtimes(filepath.Join(journal.dir, name), old, old); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := journal.pruneFiles(now); err != nil {
+	if err := os.Chtimes(path, at, at); err != nil {
 		t.Fatal(err)
-	}
-	for name, kept := range map[string]bool{fileKey("idle") + activitySuffix: false, fileKey("busy") + activitySuffix: true, operatorFile + writesSuffix: true} {
-		if _, err := os.Stat(filepath.Join(journal.dir, name)); (err == nil) != kept {
-			t.Errorf("%s kept = %v, want %v", name, err == nil, kept)
-		}
 	}
 }
 
-func TestTheJournalSizeCapDropsTheOldestFilesAndTheOperatorsWritesLast(t *testing.T) {
+func TestPruningRemovesOnlyASessionGoneAndIdleAsAWhole(t *testing.T) {
 	journal := Open(t.TempDir()).Journal()
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	files := []struct {
-		name string
-		age  time.Duration
-	}{
-		{operatorFile + writesSuffix, 10 * time.Hour},
-		{fileKey("a") + activitySuffix + ".1", 5 * time.Hour},
-		{fileKey("a") + activitySuffix, 4 * time.Hour},
-		{fileKey("b") + activitySuffix, time.Hour},
+	old := now.Add(-JournalRetention - time.Hour)
+	files := map[string]time.Time{
+		fileKey("gone") + activitySuffix:        old,
+		fileKey("gone") + writesSuffix:          old,
+		fileKey("gone") + activitySuffix + ".1": old,
+		fileKey("active") + activitySuffix:      now,
+		fileKey("active") + writesSuffix:        old,
+		fileKey("held") + writesSuffix:          old,
+		operatorFile + activitySuffix:           old,
+		operatorFile + writesSuffix:             old,
 	}
-	for _, file := range files {
-		path := filepath.Join(journal.dir, file.name)
-		if err := os.WriteFile(path, nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Truncate(path, JournalMaxBytes/3); err != nil {
-			t.Fatal(err)
-		}
-		at := now.Add(-file.age)
-		if err := os.Chtimes(path, at, at); err != nil {
-			t.Fatal(err)
-		}
+	for name, at := range files {
+		touchJournal(t, journal, name, at)
 	}
-	if err := journal.pruneFiles(now); err != nil {
+	if err := journal.pruneFiles(now, []string{"held"}); err != nil {
 		t.Fatal(err)
 	}
-	for index, file := range files {
-		_, err := os.Stat(filepath.Join(journal.dir, file.name))
-		if kept := err == nil; kept != (index != 1) {
-			t.Errorf("%s kept = %v", file.name, kept)
+	for name := range files {
+		_, err := os.Stat(filepath.Join(journal.dir, name))
+		if gone := strings.HasPrefix(name, fileKey("gone")); (err == nil) == gone {
+			t.Errorf("%s kept = %v, want %v", name, err == nil, !gone)
 		}
 	}
 }
 
-func TestAnUnfilteredReadLooksAtTheMostRecentFilesAlone(t *testing.T) {
+func TestAClockJumpNeverRemovesTheFilesOfALiveSession(t *testing.T) {
+	journal := Open(t.TempDir()).Journal()
+	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	touchJournal(t, journal, fileKey("s1")+writesSuffix, now)
+	if err := journal.PruneWhenDue(t.Context(), now.Add(100*24*time.Hour), []string{"s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(journal.dir, fileKey("s1")+writesSuffix)); err != nil {
+		t.Fatalf("a forward clock jump removed a live session's writes: %v", err)
+	}
+}
+
+func TestAFullJournalRefusesSessionsAndDeletesNothing(t *testing.T) {
 	journal := Open(t.TempDir()).Journal()
 	now := time.Now()
-	for index := range JournalReadFiles + 5 {
+	for _, entry := range []Entry{
+		{Time: now, Session: "victim", Drive: "gdrive", Path: "kept.md", Op: OpWrite, Outcome: OutcomeDone},
+		{Time: now, Session: "victim", Drive: "gdrive", Path: "kept.md", Op: OpRead, Outcome: OutcomeDone},
+		{Time: now, Drive: "gdrive", Path: "operator.md", Op: OpRead, Outcome: OutcomeDone},
+	} {
+		if err := journal.Append(t.Context(), entry); err != nil {
+			t.Fatal(err)
+		}
+	}
+	flooders := 15
+	for index := range flooders {
+		name := fileKey("flood"+strconv.Itoa(index)) + activitySuffix
+		touchJournal(t, journal, name, now)
+		if err := os.Truncate(filepath.Join(journal.dir, name), JournalMaxBytes/int64(flooders-2)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := journal.Reserve(t.Context(), "flood0", now); !errors.Is(err, ErrJournalFull) {
+		t.Fatalf("a flooder was let run: %v", err)
+	}
+	if err := journal.Reserve(t.Context(), "victim", now); !errors.Is(err, ErrJournalFull) {
+		t.Fatalf("a session ran past the full journal: %v", err)
+	}
+	if err := journal.Reserve(t.Context(), "", now); err != nil {
+		t.Fatalf("the operator was refused: %v", err)
+	}
+	if err := journal.PruneWhenDue(t.Context(), now, []string{"victim"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{fileKey("victim") + writesSuffix, fileKey("victim") + activitySuffix, operatorFile + activitySuffix} {
+		if _, err := os.Stat(filepath.Join(journal.dir, name)); err != nil {
+			t.Errorf("%s was removed: %v", name, err)
+		}
+	}
+}
+
+func TestAReadFillsItsLimitFromEveryFile(t *testing.T) {
+	journal := Open(t.TempDir()).Journal()
+	now := time.Now()
+	sessions := 70
+	for index := range sessions {
 		session := "s" + strconv.Itoa(index)
-		if err := journal.Append(t.Context(), Entry{Time: now, Session: session, Drive: "gdrive", Path: session, Op: OpRead, Outcome: OutcomeDone}); err != nil {
+		at := now.Add(time.Duration(index-sessions) * time.Minute)
+		if err := journal.Append(t.Context(), Entry{Time: at, Session: session, Drive: "gdrive", Path: session, Op: OpRead, Outcome: OutcomeDone}); err != nil {
 			t.Fatal(err)
 		}
-		at := now.Add(time.Duration(index-JournalReadFiles-5) * time.Hour)
-		if err := os.Chtimes(filepath.Join(journal.dir, fileKey(session)+activitySuffix), at, at); err != nil {
-			t.Fatal(err)
-		}
+		touchJournal(t, journal, fileKey(session)+activitySuffix, at)
 	}
-	log, err := journal.Read(Filter{}, 0)
-	if err != nil || len(log.Entries) != JournalReadFiles {
-		t.Fatalf("Read = %d entries, %v, want %d", len(log.Entries), err, JournalReadFiles)
+	all, err := journal.Read(Filter{}, 0)
+	if err != nil || len(all.Entries) != sessions {
+		t.Fatalf("Read = %d entries, %v, want %d", len(all.Entries), err, sessions)
 	}
-	for _, entry := range log.Entries {
-		if entry.Path == "s0" {
-			t.Fatal("the least recently written file was read")
-		}
-	}
-	if mine, err := journal.Read(Filter{Session: "s0"}, 0); err != nil || len(mine.Entries) != 1 {
-		t.Fatalf("a filter on the session still reads its file: %+v, %v", mine, err)
+	last, err := journal.Read(Filter{Drive: "gdrive"}, 3)
+	if err != nil || len(last.Entries) != 3 || last.Entries[2].Path != "s69" || last.Entries[0].Path != "s67" {
+		t.Fatalf("Read limit 3 = %+v, %v, want s67 to s69", last.Entries, err)
 	}
 }

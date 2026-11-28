@@ -191,11 +191,62 @@ func TestACopyWhoseRenameFailsIsJournaledAsFailed(t *testing.T) {
 		t.Fatal("a copy over a folder succeeded")
 	}
 	log, err := service.Log(Filter{Session: "s1"}, 0)
-	if err != nil || len(log.Entries) != 1 || log.Entries[0].Outcome != OutcomeFailed {
-		t.Fatalf("journal = %+v, %v, want one failed copy", log.Entries, err)
+	if err != nil || len(log.Entries) != 2 || log.Entries[1].Outcome != OutcomeFailed || !strings.Contains(log.Entries[1].Reason, "busy") {
+		t.Fatalf("journal = %+v, %v, want the read then its failed rename", log.Entries, err)
 	}
 	entries, err := os.ReadDir(caller.Worktree)
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("worktree holds %v, %v, want the folder alone", entries, err)
+	}
+}
+
+func TestACopyWhoseEntryFailsLeavesTheTargetAsItWas(t *testing.T) {
+	fake, service, caller := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "from the drive")
+	target := filepath.Join(caller.Worktree, "notes.md")
+	if err := os.WriteFile(target, []byte("my notes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(service.Catalog().Journal().dir, fileKey(caller.Session)+activitySuffix), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.ReadTo(t.Context(), caller, "gdrive", "a.md", "notes.md"); err == nil {
+		t.Fatal("a copy whose entry could not be written succeeded")
+	}
+	if raw, err := os.ReadFile(target); err != nil || string(raw) != "my notes" {
+		t.Fatalf("target = %q, %v, want the notes it held", raw, err)
+	}
+	entries, err := os.ReadDir(caller.Worktree)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("worktree holds %v, %v, want the notes alone", entries, err)
+	}
+}
+
+func TestOnlyAServiceThatKnowsTheLiveSessionsPrunes(t *testing.T) {
+	fake, service, caller := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	journal := service.Catalog().Journal()
+	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-JournalRetention - time.Hour)
+	stale := filepath.Join(journal.dir, fileKey("gone")+writesSuffix)
+	if err := os.WriteFile(stale, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(stale, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Read(t.Context(), caller, "gdrive", "a.md"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); err != nil {
+		t.Fatalf("a service blind to the live sessions pruned: %v", err)
+	}
+	if _, err := service.Tracking(func() []string { return []string{"s1"} }).Read(t.Context(), caller, "gdrive", "a.md"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); err == nil {
+		t.Fatal("the files of a session gone and idle were kept")
 	}
 }

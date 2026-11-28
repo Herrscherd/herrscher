@@ -509,7 +509,7 @@ func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceI
 		now:        time.Now,
 		forge:      forge,
 		forgeCache: newForgeCache(time.Now),
-		drives:     driveService(partDir),
+		drives:     driveService(partDir, nil),
 	}
 }
 

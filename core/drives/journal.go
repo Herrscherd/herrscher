@@ -39,12 +39,10 @@ const (
 	sessionPrefix  = "session-"
 	sessionKeyHex  = 16
 	suppressedKept = 24 * time.Hour
-	// JournalRetention is how long the files of a session that journals nothing more are kept; the operator's are kept until the size cap needs their room.
+	// JournalRetention is how long the files of a session gone from the daemon, and idle as a whole, are kept. The operator's files are never removed.
 	JournalRetention = 30 * 24 * time.Hour
-	// JournalMaxBytes caps the whole journal; past it, the oldest files go first, the operator's writes last.
+	// JournalMaxBytes is the size of the whole journal past which every session operation is refused, so that nothing is deleted to make room.
 	JournalMaxBytes = 512 << 20
-	// JournalReadFiles is how many files, the most recently written, an unfiltered read looks at.
-	JournalReadFiles = 64
 	pruneMarker      = "pruned-at"
 	pruneEvery       = time.Hour
 )
@@ -60,6 +58,11 @@ type OperationCapError struct {
 func (e *OperationCapError) Error() string {
 	return fmt.Sprintf("this session ran %d drive operations within %s: wait before the next one", e.Limit, e.Window)
 }
+
+// ErrJournalFull reports a journal past JournalMaxBytes: every session
+// operation is refused until the operator makes room, since herrscher never
+// deletes a record to make it.
+var ErrJournalFull = errors.New("the drive journal is full: the operator makes room by removing sessions that ran, or old files of drives/journal, and nothing runs unrecorded until then")
 
 // Op is what a journal entry records.
 type Op string
@@ -176,6 +179,9 @@ func (j Journal) Reserve(ctx context.Context, session string, now time.Time) err
 	if rate.Operations >= OperationsPerWindow {
 		return &OperationCapError{Limit: OperationsPerWindow, Window: Window}
 	}
+	if full, sizeErr := j.full(); sizeErr != nil || full {
+		return errors.Join(sizeErr, ErrJournalFull)
+	}
 	rate.Operations++
 	rates[session] = rate
 	return j.saveRates(prune(rates, session, now))
@@ -206,7 +212,6 @@ func (j Journal) Append(ctx context.Context, entry Entry) error {
 	if rotateErr := rotateWhenFull(target); rotateErr != nil {
 		return rotateErr
 	}
-	j.pruneWhenDue(entry.Time)
 	file, err := os.OpenFile(filepath.Clean(target), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
 	if err != nil {
 		return err
@@ -315,8 +320,9 @@ func rotateWhenFull(path string) error {
 
 // Read returns the last entries that match filter, oldest first, at most
 // limit of them, or all of them when limit is 0. A filter on a session reads
-// that session's files alone. Each file is read newest first, and its reading
-// stops once it holds limit entries.
+// that session's files alone. Files are read from the most recently written,
+// each newest first, and the reading stops once no file left can hold an entry
+// newer than the ones it keeps.
 func (j Journal) Read(filter Filter, limit int) (Log, error) {
 	files, err := j.files(filter.Session)
 	if err != nil {
@@ -324,14 +330,17 @@ func (j Journal) Read(filter Filter, limit int) (Log, error) {
 	}
 	var log Log
 	var merged []Entry
-	for _, path := range files {
-		found, readErr := newestEntries(path, filter, limit, &log)
+	for _, file := range files {
+		if limit > 0 && len(merged) >= limit && file.modified.Before(merged[limit-1].Time) {
+			break
+		}
+		found, readErr := newestEntries(file.path, filter, limit, &log)
 		if readErr != nil {
 			return Log{}, readErr
 		}
 		merged = append(merged, found...)
+		slices.SortStableFunc(merged, func(left, right Entry) int { return right.Time.Compare(left.Time) })
 	}
-	slices.SortStableFunc(merged, func(left, right Entry) int { return right.Time.Compare(left.Time) })
 	if limit > 0 && len(merged) > limit {
 		merged = merged[:limit]
 	}
@@ -340,27 +349,21 @@ func (j Journal) Read(filter Filter, limit int) (Log, error) {
 	return log, nil
 }
 
-func (j Journal) files(session string) ([]string, error) {
-	if session != "" {
-		key := fileKey(session)
-		return []string{filepath.Join(j.dir, key+activitySuffix), filepath.Join(j.dir, key+writesSuffix)}, nil
-	}
+func (j Journal) files(session string) ([]journalFile, error) {
 	found, err := j.journalFiles()
 	if err != nil {
 		return nil, err
 	}
+	key := fileKey(session)
 	var current []journalFile
 	for _, file := range found {
-		if strings.HasSuffix(file.path, activitySuffix) {
-			current = append(current, file)
+		if !file.current() || (session != "" && file.key() != key) {
+			continue
 		}
+		current = append(current, file)
 	}
 	slices.SortFunc(current, func(left, right journalFile) int { return right.modified.Compare(left.modified) })
-	paths := make([]string, 0, min(len(current), JournalReadFiles))
-	for index := range min(len(current), JournalReadFiles) {
-		paths = append(paths, current[index].path)
-	}
-	return paths, nil
+	return current, nil
 }
 
 type journalFile struct {
@@ -369,12 +372,14 @@ type journalFile struct {
 	modified time.Time
 }
 
-func (f journalFile) operator() bool {
-	return strings.HasPrefix(filepath.Base(f.path), operatorFile+".")
+func (f journalFile) current() bool {
+	return strings.HasSuffix(f.path, activitySuffix)
 }
 
-func (f journalFile) operatorWrites() bool {
-	return strings.HasPrefix(filepath.Base(f.path), operatorFile+writesSuffix)
+func (f journalFile) key() string {
+	name := filepath.Base(f.path)
+	key, _, _ := strings.Cut(name, ".")
+	return key
 }
 
 func (j Journal) journalFiles() ([]journalFile, error) {
@@ -400,80 +405,63 @@ func (j Journal) journalFiles() ([]journalFile, error) {
 	return files, nil
 }
 
-func (j Journal) pruneWhenDue(now time.Time) {
-	marker := filepath.Join(j.dir, pruneMarker)
-	if info, err := os.Stat(marker); err == nil && now.Sub(info.ModTime()) < pruneEvery && !now.Before(info.ModTime()) {
-		return
-	}
-	if err := j.pruneFiles(now); err != nil {
-		slog.Warn("drive journal prune", "err", err)
-	}
-	if err := os.WriteFile(marker, nil, fileMode); err != nil {
-		slog.Warn("drive journal prune marker", "err", err)
-		return
-	}
-	if err := os.Chtimes(marker, now, now); err != nil {
-		slog.Warn("drive journal prune marker", "err", err)
-	}
-}
-
-func (j Journal) pruneFiles(now time.Time) error {
+func (j Journal) full() (bool, error) {
 	files, err := j.journalFiles()
 	if err != nil {
-		return err
+		return false, err
 	}
-	kept, err := dropIdle(files, now)
-	if err != nil {
-		return err
-	}
-	return dropPastCap(kept)
-}
-
-func dropIdle(files []journalFile, now time.Time) ([]journalFile, error) {
-	kept := make([]journalFile, 0, len(files))
-	for _, file := range files {
-		if file.operator() || now.Sub(file.modified) <= JournalRetention {
-			kept = append(kept, file)
-			continue
-		}
-		if err := removeJournalFile(file); err != nil {
-			return nil, err
-		}
-	}
-	return kept, nil
-}
-
-func dropPastCap(files []journalFile) error {
 	var total int64
 	for _, file := range files {
 		total += file.size
 	}
-	slices.SortFunc(files, pruneOrder)
+	return total > JournalMaxBytes, nil
+}
+
+// PruneWhenDue prunes the journal at most once an hour. live lists the
+// sessions the daemon still holds, whose files are never removed whatever the
+// clock says; nil means the caller does not know them.
+func (j Journal) PruneWhenDue(ctx context.Context, now time.Time, live []string) error {
+	release, err := j.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	marker := filepath.Join(j.dir, pruneMarker)
+	if info, statErr := os.Stat(marker); statErr == nil && now.Sub(info.ModTime()) < pruneEvery && !now.Before(info.ModTime()) {
+		return nil
+	}
+	if pruneErr := j.pruneFiles(now, live); pruneErr != nil {
+		return pruneErr
+	}
+	if writeErr := os.WriteFile(marker, nil, fileMode); writeErr != nil {
+		return writeErr
+	}
+	return os.Chtimes(marker, now, now)
+}
+
+func (j Journal) pruneFiles(now time.Time, live []string) error {
+	files, err := j.journalFiles()
+	if err != nil {
+		return err
+	}
+	kept := make(map[string]bool, len(live))
+	for _, session := range live {
+		kept[fileKey(session)] = true
+	}
+	newest := make(map[string]time.Time)
 	for _, file := range files {
-		if total <= JournalMaxBytes {
-			return nil
+		if key := file.key(); file.modified.After(newest[key]) {
+			newest[key] = file.modified
 		}
-		if err := removeJournalFile(file); err != nil {
+	}
+	for _, file := range files {
+		key := file.key()
+		if key == operatorFile || kept[key] || now.Sub(newest[key]) <= JournalRetention {
+			continue
+		}
+		if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		total -= file.size
-	}
-	return nil
-}
-
-func pruneOrder(left, right journalFile) int {
-	if left.operatorWrites() == right.operatorWrites() {
-		return left.modified.Compare(right.modified)
-	}
-	if left.operatorWrites() {
-		return 1
-	}
-	return -1
-}
-
-func removeJournalFile(file journalFile) error {
-	if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
 	}
 	return nil
 }

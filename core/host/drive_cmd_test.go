@@ -367,7 +367,7 @@ func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
 func TestTheDrivesCheckDegradesOnlyWhenADriveNeedsRclone(t *testing.T) {
 	partDir := t.TempDir()
 	t.Setenv("HERRSCHER_RCLONE", filepath.Join(t.TempDir(), "absent"))
-	probe := drivesProbe(driveService(partDir))
+	probe := drivesProbe(driveService(partDir, nil))
 	report, facts := probe.Run(t.Context(), false)
 	if report.State != contracts.HealthOK || facts.Drives == nil || facts.Drives.Count != 0 || facts.Drives.Rclone != "" {
 		t.Fatalf("no drive and no rclone: %+v, %+v, want ok", report, facts.Drives)
@@ -375,13 +375,13 @@ func TestTheDrivesCheckDegradesOnlyWhenADriveNeedsRclone(t *testing.T) {
 	if err := drives.Open(filepath.Join(partDir, drivesDirName)).Add(t.Context(), drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive}); err != nil {
 		t.Fatal(err)
 	}
-	report, facts = drivesProbe(driveService(partDir)).Run(t.Context(), false)
+	report, facts = drivesProbe(driveService(partDir, nil)).Run(t.Context(), false)
 	if report.State != contracts.HealthDegraded || facts.Drives.Count != 1 {
 		t.Fatalf("a drive and no rclone: %+v, %+v, want degraded", report, facts.Drives)
 	}
 	fake := drivestest.Install(t)
 	t.Setenv("HERRSCHER_RCLONE", fake.Command)
-	report, facts = drivesProbe(driveService(partDir)).Run(t.Context(), false)
+	report, facts = drivesProbe(driveService(partDir, nil)).Run(t.Context(), false)
 	if report.State != contracts.HealthOK || facts.Drives.Rclone == "" {
 		t.Fatalf("a drive and rclone: %+v, %+v, want ok with the version", report, facts.Drives)
 	}

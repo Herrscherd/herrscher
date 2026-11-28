@@ -57,9 +57,20 @@ func DriveRclone(catalog drives.Catalog) drives.Rclone {
 	return drives.NewRclone(envx.Get(rcloneEnvSuffix), catalog.RcloneConfig())
 }
 
-func driveService(partDir string) drives.Service {
+func driveService(partDir string, store *state.State) drives.Service {
 	catalog := drives.Open(filepath.Join(partDir, drivesDirName))
-	return drives.NewService(catalog, DriveRclone(catalog)).Protecting(agent.ControlPaths())
+	service := drives.NewService(catalog, DriveRclone(catalog)).Protecting(agent.ControlPaths())
+	if store == nil {
+		return service
+	}
+	return service.Tracking(func() []string {
+		sessions := store.SnapshotSessions()
+		names := make([]string, 0, len(sessions))
+		for index := range sessions {
+			names = append(names, sessions[index].Name)
+		}
+		return names
+	})
 }
 
 type driveVerbs struct {
@@ -77,7 +88,7 @@ func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang la
 }
 
 func newDriveVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string) driveVerbs {
-	return driveVerbs{service: driveService(partDir), store: store, messages: cliMessages, lang: lang}
+	return driveVerbs{service: driveService(partDir, store), store: store, messages: cliMessages, lang: lang}
 }
 
 func (d driveVerbs) commands() []contracts.Cmd {
@@ -423,6 +434,6 @@ func (h *hub) guardDrive(ctx context.Context, session, verb string, input contra
 		request.Op, request.Local = drives.OpWrite, input.Get(paramDriveFrom)
 	}
 	caller := driveCallerOf(h.st, authz.SessionPrincipal(session))
-	_, _, err = driveService(h.partDir).Admit(ctx, caller, request)
+	_, _, err = driveService(h.partDir, h.st).Admit(ctx, caller, request)
 	return err
 }

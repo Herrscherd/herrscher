@@ -169,6 +169,9 @@ func TestAWrongFingerprintSignsNothingAndCountsAsAnAttempt(t *testing.T) {
 	if len(st.DeviceRegistry().Devices) != 0 {
 		t.Fatal("a wrong fingerprint must not register a device")
 	}
+	if devicesDirExists(st) {
+		t.Fatal("a wrong fingerprint must not create the authority")
+	}
 	if st.DeviceRegistry().Pairing.Failures != 1 {
 		t.Fatal("a wrong fingerprint must be saved as one attempt")
 	}

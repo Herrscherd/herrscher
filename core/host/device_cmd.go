@@ -145,12 +145,12 @@ func previewDevice(cliMessages *clitext.Messages, lang i18n.Language, store *sta
 }
 
 func signDevice(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, gate *devices.AuthorityGate, code devices.PairingCode, fingerprint devices.Fingerprint) (string, error) {
-	authority, err := gate.LoadOrCreate(ctx, store.PrivateDir(), time.Now(), rand.Reader, len(store.DeviceRegistry().Devices) > 0)
-	if err != nil {
-		return "", err
-	}
 	enrolment, first, err := store.EnrollDevice(func(registry *devices.Registry) (devices.Enrolment, error) {
 		sign := func(csr *x509.CertificateRequest, deviceID devices.DeviceID, signedAt time.Time) (*x509.Certificate, error) {
+			authority, authorityErr := gate.LoadOrCreate(ctx, store.PrivateDir(), signedAt, rand.Reader, len(registry.Devices) > 0)
+			if authorityErr != nil {
+				return nil, authorityErr
+			}
 			return authority.SignClient(csr, deviceID, signedAt, rand.Reader)
 		}
 		return registry.Approve(time.Now(), code, fingerprint, rand.Reader, sign)

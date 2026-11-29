@@ -87,6 +87,18 @@ func writeSkillRootsConfig(t *testing.T, stateDir, root string) {
 	}
 }
 
+func writeGrownSkill(t *testing.T, root string) {
+	t.Helper()
+	dir := filepath.Join(root, "grown-skill")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := "---\nname: grown-skill\ndescription: a skill that only the grown root provides\n---\nBODY\n"
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func menuFloorFor(eng *skills.Engine, messages *bridgeMessages) int {
 	return max(
 		eng.MenuFloor(newSkillNotices(i18n.English, messages)),
@@ -117,6 +129,7 @@ func TestRouteInputRefusesAMenuFloorThatGrewMidSession(t *testing.T) {
 				t.Fatalf("the session must start while its budget covers the floor, got %v", err)
 			}
 			grownRoot := filepath.Join(t.TempDir(), strings.Repeat("long-skills-root-", 12))
+			writeGrownSkill(t, grownRoot)
 			writeSkillRootsConfig(t, stateDir, grownRoot)
 			grownFloor := menuFloorFor(skills.NewEngine(skills.Roots(workspace, []string{grownRoot})), messages)
 			if grownFloor <= startFloor {

@@ -1,6 +1,7 @@
 package devices_test
 
 import (
+	"bytes"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
@@ -238,8 +239,8 @@ func TestApproveRegistersTheDeviceWithItsCertificate(t *testing.T) {
 	if device.Serial != enrolment.Certificate.SerialNumber.Text(16) {
 		t.Fatal("the record must carry the serial of the certificate it issued")
 	}
-	if registry.Pairing != nil {
-		t.Fatal("approval must close the window")
+	if registry.Pairing == nil || registry.Pairing.Pending != nil || len(registry.Pairing.Issued) == 0 {
+		t.Fatal("approval must keep the signed certificate in the window until the device collects it")
 	}
 	verified, err := authority.VerifyClient(enrolment.Certificate, epochInstant().Add(time.Minute))
 	if err != nil {
@@ -671,5 +672,78 @@ func TestGarbageBytesAreRefusedAsABadRequest(t *testing.T) {
 	code := openWindow(t, &registry, epochInstant())
 	if err := registry.Redeem(epochInstant(), code, []byte("not a request")); !errors.Is(err, devices.ErrBadRequest) {
 		t.Fatalf("garbage bytes = %v, want ErrBadRequest", err)
+	}
+}
+
+func TestPairHandsTheCertificateOverOnceApprovedAndClosesTheWindow(t *testing.T) {
+	var registry devices.Registry
+	code := openWindow(t, &registry, epochInstant())
+	csr, _ := requestFor(t, elliptic.P256())
+	if _, err := registry.Pair(epochInstant(), code, csr.Raw); !errors.Is(err, devices.ErrAwaitingApproval) {
+		t.Fatalf("first pair = %v, want ErrAwaitingApproval", err)
+	}
+	authority := newAuthority(t, epochInstant())
+	enrolment, err := registry.Approve(epochInstant(), reparse(t, code), fingerprintFor(t, csr), rand.Reader, signerFor(authority))
+	if err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	der, err := registry.Pair(epochInstant(), reparse(t, code), csr.Raw)
+	if err != nil {
+		t.Fatalf("pair after approval: %v", err)
+	}
+	if !bytes.Equal(der, enrolment.Certificate.Raw) {
+		t.Fatal("the device must receive the certificate that approval signed")
+	}
+	if registry.Pairing != nil {
+		t.Fatal("collecting the certificate must close the window")
+	}
+	if _, err := registry.Pair(epochInstant(), code, csr.Raw); !errors.Is(err, devices.ErrNoPairingWindow) {
+		t.Fatalf("replayed code = %v, want ErrNoPairingWindow", err)
+	}
+}
+
+func TestPairRefusesAnotherRequestWhileOneWaits(t *testing.T) {
+	var registry devices.Registry
+	code := openWindow(t, &registry, epochInstant())
+	first, _ := requestFor(t, elliptic.P256())
+	second, _ := requestFor(t, elliptic.P256())
+	if _, err := registry.Pair(epochInstant(), code, first.Raw); !errors.Is(err, devices.ErrAwaitingApproval) {
+		t.Fatalf("first pair = %v, want ErrAwaitingApproval", err)
+	}
+	if _, err := registry.Pair(epochInstant(), code, second.Raw); !errors.Is(err, devices.ErrPairingAlreadyRedeemed) {
+		t.Fatalf("second request = %v, want ErrPairingAlreadyRedeemed", err)
+	}
+}
+
+func TestAnApprovedWindowCannotBeRedeemedAgain(t *testing.T) {
+	var registry devices.Registry
+	code := openWindow(t, &registry, epochInstant())
+	csr, _ := requestFor(t, elliptic.P256())
+	if err := registry.Redeem(epochInstant(), code, csr.Raw); err != nil {
+		t.Fatal(err)
+	}
+	authority := newAuthority(t, epochInstant())
+	if _, err := registry.Approve(epochInstant(), code, fingerprintFor(t, csr), rand.Reader, signerFor(authority)); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if err := registry.Redeem(epochInstant(), code, csr.Raw); !errors.Is(err, devices.ErrPairingAlreadyRedeemed) {
+		t.Fatalf("redeem after approval = %v, want ErrPairingAlreadyRedeemed", err)
+	}
+}
+
+func TestAnUncollectedCertificateIsDroppedWithItsExpiredWindow(t *testing.T) {
+	var registry devices.Registry
+	code := openWindow(t, &registry, epochInstant())
+	csr, _ := requestFor(t, elliptic.P256())
+	if err := registry.Redeem(epochInstant(), code, csr.Raw); err != nil {
+		t.Fatal(err)
+	}
+	authority := newAuthority(t, epochInstant())
+	if _, err := registry.Approve(epochInstant(), code, fingerprintFor(t, csr), rand.Reader, signerFor(authority)); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	registry.Purge(epochInstant().Add(10*time.Minute + time.Second))
+	if registry.Pairing != nil {
+		t.Fatal("an expired window with an uncollected certificate must be dropped")
 	}
 }

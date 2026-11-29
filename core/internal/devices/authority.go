@@ -175,10 +175,8 @@ func (a *Authority) VerifyClient(cert *x509.Certificate, now time.Time) (Verifie
 	if cert == nil {
 		return VerifiedClient{}, ErrUntrustedCertificate
 	}
-	roots := x509.NewCertPool()
-	roots.AddCert(a.caCert)
 	_, err := cert.Verify(x509.VerifyOptions{
-		Roots:       roots,
+		Roots:       a.ClientPool(),
 		CurrentTime: now,
 		KeyUsages:   []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 	})
@@ -186,6 +184,18 @@ func (a *Authority) VerifyClient(cert *x509.Certificate, now time.Time) (Verifie
 		return VerifiedClient{}, fmt.Errorf("%w: %w", ErrUntrustedCertificate, err)
 	}
 	return VerifiedClient{cert: cert}, nil
+}
+
+// ClientPool is the pool of the authority's own certificate, the roots a client certificate must chain to.
+func (a *Authority) ClientPool() *x509.CertPool {
+	roots := x509.NewCertPool()
+	roots.AddCert(a.caCert)
+	return roots
+}
+
+// AuthorityCertificate is the certificate of the authority, which a device keeps to verify the daemon.
+func (a *Authority) AuthorityCertificate() *x509.Certificate {
+	return a.caCert
 }
 
 // ServerCertificate is the certificate the daemon presents on a network listener.

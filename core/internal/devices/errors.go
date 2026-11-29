@@ -26,6 +26,9 @@ var ErrPairingExpired = errors.New("the pairing code has expired")
 // ErrPairingAlreadyRedeemed reports a pairing code presented again after a request already came in with it.
 var ErrPairingAlreadyRedeemed = errors.New("the pairing code was already redeemed")
 
+// ErrAwaitingApproval reports a device whose request waits for an operator's approval, so it asks again later.
+var ErrAwaitingApproval = errors.New("the device request is waiting for an operator to approve it")
+
 // ErrNothingPending reports an approval when no device has redeemed the code.
 var ErrNothingPending = errors.New("no device is waiting for approval")
 

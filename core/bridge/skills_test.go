@@ -57,6 +57,7 @@ func writeBridgeSkill(t *testing.T, workspace string) {
 
 func TestNewSkillEngineNilForNativeBackend(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	messages := newBridgeMessages()
 	if eng, err := newSkillEngine(nativeBackend{}, skills.Budget{}, messages); eng != nil || !errors.Is(err, errSkillsOff) {
 		t.Fatalf("native backend must get no engine and the skills-off marker, got %v, %v", eng, err)

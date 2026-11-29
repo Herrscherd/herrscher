@@ -24,6 +24,7 @@ func TestNewSkillEngineConfigStates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			t.Setenv("HERRSCHER_STATE_DIR", dir)
+			t.Setenv("HOME", t.TempDir())
 			if tc.write {
 				if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(tc.config), 0o600); err != nil {
 					t.Fatal(err)

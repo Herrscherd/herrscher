@@ -16,6 +16,7 @@ import (
 func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
+	t.Setenv("HOME", t.TempDir())
 	agentDir := filepath.Join(stateDir, "agents", "alpha")
 	if err := os.MkdirAll(agentDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -49,6 +50,7 @@ func (idleSeedBackend) Close() error { return nil }
 func TestTheSeedReportsAMenuFloorInTheSessionLanguage(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
+	t.Setenv("HOME", t.TempDir())
 	agentDir := filepath.Join(stateDir, "agents", "alpha")
 	if err := os.MkdirAll(agentDir, 0o700); err != nil {
 		t.Fatal(err)

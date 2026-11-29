@@ -17,6 +17,7 @@
   {
     "id": "skills.menu.more",
     "description": "Notice in the skill menu when a token budget hid skills, Count carries how many were hidden, Dirs the directories that hold every skill",
+    "one": "Skill hidden from this list: {{.Count}}. Each skill is a folder with a SKILL.md file, and the hidden one sits in these directories: {{.Dirs}}.",
     "other": "Skills hidden from this list: {{.Count}}. Each skill is a folder with a SKILL.md file, and the hidden ones sit in these directories: {{.Dirs}}."
   },
   {

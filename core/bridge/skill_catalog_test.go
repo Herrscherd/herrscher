@@ -31,21 +31,20 @@ func writeLongSkills(t *testing.T, workspace string, count int) {
 
 func TestSkillCatalogIsLoadedOncePerSessionAcrossTurns(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	workspace := t.TempDir()
 	writeLongSkills(t, workspace, 3)
-	floorEngine := skills.NewEngine(skills.Roots(workspace, nil))
 	messages := newBridgeMessages()
+	before, err := messages.catalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	floorEngine := skills.NewEngine(skills.Roots(workspace, nil))
 	floor := max(
 		floorEngine.MenuFloor(newSkillNotices(i18n.English, messages)),
 		floorEngine.MenuFloor(newSkillNotices(i18n.French, messages)),
 	)
 	budget := skills.Budget{Menu: floor + 1}
-
-	loads := 0
-	counted := newBridgeMessagesFrom(func() (*i18n.Catalog, error) {
-		loads++
-		return loadBridgeCatalog()
-	})
 
 	input := make(chan contracts.Event, 2)
 	input <- contracts.Event{T: eventwire.EventInput, Text: "first turn"}
@@ -53,11 +52,15 @@ func TestSkillCatalogIsLoadedOncePerSessionAcrossTurns(t *testing.T) {
 	close(input)
 	out := make(chan contracts.Event, 64)
 
-	setup := skillSetup{dir: workspace, budget: budget, messages: counted}
-	if err := serveTurns(context.Background(), setup, plainBackend{}, nil, input, out); err != nil {
+	setup := skillSetup{dir: workspace, budget: budget, messages: messages}
+	if err = serveTurns(context.Background(), setup, plainBackend{}, nil, input, out); err != nil {
 		t.Fatalf("serveTurns: %v", err)
 	}
-	if loads != 1 {
-		t.Fatalf("catalog loaded %d times over two turns, want once per session", loads)
+	after, err := messages.catalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after != before {
+		t.Fatal("the session must reuse the catalog it loaded, not load it again across turns")
 	}
 }

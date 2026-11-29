@@ -41,6 +41,23 @@ func TestSkillMenuNoticeIsLocalized(t *testing.T) {
 	}
 }
 
+func TestSkillMenuNoticeIsSingularWhenOneSkillIsHidden(t *testing.T) {
+	dirs := []string{"/work/.claude/skills", "/home/.claude/skills"}
+	cases := []struct {
+		lang i18n.Language
+		want string
+	}{
+		{lang: i18n.English, want: "Skill hidden from this list: 1. Each skill is a folder with a SKILL.md file, and the hidden one sits in these directories: /work/.claude/skills, /home/.claude/skills."},
+		{lang: i18n.French, want: "Compétence masquée de cette liste : 1. Chaque compétence est un dossier contenant un fichier SKILL.md, et la masquée se trouve dans ces dossiers : /work/.claude/skills, /home/.claude/skills."},
+	}
+	for _, tc := range cases {
+		got := newSkillNotices(tc.lang, newBridgeMessages()).MenuMore(1, dirs)
+		if got != tc.want {
+			t.Fatalf("%s menu notice for one hidden skill: got %q, want %q", tc.lang, got, tc.want)
+		}
+	}
+}
+
 func TestSkillExpansionCutIsLocalized(t *testing.T) {
 	cases := []struct {
 		lang i18n.Language
@@ -108,6 +125,7 @@ func TestAgentSkillBudgetMalformedIsALocalizedError(t *testing.T) {
 
 func TestSkillMenuBelowItsFloorIsRefusedAtLoad(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	workspace := t.TempDir()
 	writeBridgeSkill(t, workspace)
 
@@ -127,6 +145,7 @@ func TestSkillMenuBelowItsFloorIsRefusedAtLoad(t *testing.T) {
 
 func TestSkillMenuAboveItsFloorIsAccepted(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	workspace := t.TempDir()
 	writeBridgeSkill(t, workspace)
 	eng, err := newSkillEngineIn(plainBackend{}, workspace, skills.Budget{Menu: 100_000}, newBridgeMessages())

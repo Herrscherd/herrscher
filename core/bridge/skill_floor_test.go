@@ -39,6 +39,7 @@ func TestMenuFloorRefusalIsLocalizedOnTheSessionPath(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.lang.String(), func(t *testing.T) {
 			t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+			t.Setenv("HOME", t.TempDir())
 			workspace := t.TempDir()
 			writeBridgeSkill(t, workspace)
 			newBackend := func(string) (contracts.Backend, error) { return plainBackend{}, nil }
@@ -62,6 +63,7 @@ func TestMenuFloorRefusalIsLocalizedOnTheHubPath(t *testing.T) {
 		t.Run(tc.language, func(t *testing.T) {
 			stateDir := t.TempDir()
 			t.Setenv("HERRSCHER_STATE_DIR", stateDir)
+			t.Setenv("HOME", t.TempDir())
 			writeLanguageConfig(t, stateDir, tc.language)
 			workspace := t.TempDir()
 			writeBridgeSkill(t, workspace)
@@ -118,6 +120,7 @@ func TestRouteInputRefusesAMenuFloorThatGrewMidSession(t *testing.T) {
 		t.Run(tc.lang.String(), func(t *testing.T) {
 			stateDir := t.TempDir()
 			t.Setenv("HERRSCHER_STATE_DIR", stateDir)
+			t.Setenv("HOME", t.TempDir())
 			workspace := t.TempDir()
 			writeBridgeSkill(t, workspace)
 			messages := newBridgeMessages()

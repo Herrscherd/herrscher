@@ -18,11 +18,7 @@ type bridgeMessages struct {
 }
 
 func newBridgeMessages() *bridgeMessages {
-	return newBridgeMessagesFrom(loadBridgeCatalog)
-}
-
-func newBridgeMessagesFrom(load func() (*i18n.Catalog, error)) *bridgeMessages {
-	return &bridgeMessages{catalog: sync.OnceValues(load)}
+	return &bridgeMessages{catalog: sync.OnceValues(loadBridgeCatalog)}
 }
 
 func loadBridgeCatalog() (*i18n.Catalog, error) {

@@ -318,6 +318,12 @@ linters:
       - path: ^core/host/announcekey\.go$
         linters: [gochecknoglobals]
         text: "capturedAnnounce"
+      - path: ^core/host/webhookkey\.go$
+        linters: [gochecknoglobals]
+        text: "capturedWebhook"
+      - path: ^core/host/webhookkey\.go$
+        linters: [gosec]
+        text: "^G101:"
 
 formatters:
   enable:

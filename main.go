@@ -61,6 +61,9 @@ func runWith(layout host.RuntimeLayout) int {
 		return 1
 	}
 
+	if err := host.HardenProcess(); err != nil {
+		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ProcessNotHardened, clitext.Params{clitext.ParamErr: err.Error()})))
+	}
 	if err := host.CaptureStartupSecrets(func() error { return loadHostEnv(messages) }, hideGatewayKeys); err != nil {
 		return reportError(messages, err)
 	}

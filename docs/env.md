@@ -231,6 +231,17 @@ These variables are read by the GitHub forge when no token was saved by
 |----------|---------|---------|---------|
 | `HERRSCHER_RCLONE` | `rclone` | The rclone command the drives run, split on spaces. It always gets `--config` on herrscher's own `drives/rclone.conf`, and no `RCLONE_` variable reaches it. See [Drives](drives.md). | Host, `herrscher drive add` |
 
+## Issue webhook
+
+These variables turn on the GitHub webhook that opens sessions from issues as
+soon as they are announced. Both are read when `herrscher serve` starts. The
+setup is described in [Webhook deliveries](github.md#webhook-deliveries).
+
+| Variable | Default | Meaning | Read by |
+|----------|---------|---------|---------|
+| `HERRSCHER_WEBHOOK_ADDR` | unset (the webhook is off) | The address the webhook listens on, as `host:port`, for example `127.0.0.1:8787`. Bind it to a loopback or private address and put a TLS reverse proxy in front, forwarding `/webhooks/github`. Without a value, `HERRSCHER_WEBHOOK_SECRET` is not read. | Host |
+| `HERRSCHER_WEBHOOK_SECRET` | unset (required with the address) | The secret each GitHub delivery is signed with, at least 16 bytes. Set it to the same value in the webhook settings on GitHub. herrscher reads it once at startup and removes it from the environment passed to the processes it starts. On Linux herrscher declares itself not dumpable and sets its core size limit to zero early in startup, so a process of the same user that is not root cannot read its environment in `/proc` or attach to it with `ptrace`, and no core file holds the secrets. This zero core size limit is inherited by the processes herrscher starts, such as the agents, `git` and `gh`; root still can read everything, so the agents must be isolated from that user for real protection. Until that declaration runs, the initial environment stays readable by the same user. If the kernel refuses the declaration, herrscher prints a warning and starts anyway. An address without a secret, or a secret shorter than 16 bytes, stops the start with a clear message. | Host |
+
 ## Host: logging and env file
 
 | Variable | Default | Meaning | Read by |

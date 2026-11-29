@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 )
@@ -118,6 +119,9 @@ type Session struct {
 	PullRequestMerge        contracts.MergeState       `json:"pullRequestMerge,omitempty"`
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
+	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`
+	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
+	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`
 	ReviewNumber            int                        `json:"reviewNumber,omitempty"`
 	ReviewSeen              map[string]int             `json:"reviewSeen,omitempty"`
 	ReviewMarks             map[string]reviewloop.Mark `json:"reviewMarks,omitempty"`
@@ -199,7 +203,8 @@ type State struct {
 	// configured nothing gets. Role definitions are not here: they are in
 	// core/internal/authz, so a fifth role is a code change and a review rather
 	// than a file nobody reads.
-	Roles map[string]RoleAssignment `json:"roles,omitempty"`
+	Roles   map[string]RoleAssignment `json:"roles,omitempty"`
+	Devices *devices.Registry         `json:"devices,omitempty"`
 	// SelfRestarts is when each session last restarted the daemon, kept here so the next daemon still knows.
 	SelfRestarts map[string]time.Time `json:"selfRestarts,omitempty"`
 	// RestartResumes are the sessions whose turn asked for the restart, told to carry on once the daemon is back.
@@ -316,6 +321,24 @@ func (s *State) Save() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.saveLocked()
+}
+
+func (s *State) compareAndSetSession(name string, holds func(*Session) bool, next, restore func(*Session)) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return false, fmt.Errorf("%w: %q", errNoSession, name)
+	}
+	if !holds(&s.Sessions[idx]) {
+		return false, nil
+	}
+	next(&s.Sessions[idx])
+	if err := s.saveLocked(); err != nil {
+		restore(&s.Sessions[idx])
+		return false, err
+	}
+	return true, nil
 }
 
 func (s *State) saveLocked() error {

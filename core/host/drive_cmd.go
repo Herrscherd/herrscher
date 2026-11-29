@@ -104,13 +104,6 @@ type driveVerbs struct {
 	lang     languageSource
 }
 
-func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string) error {
-	if err := addRoleCommands(reg, cliMessages, lang, store); err != nil {
-		return err
-	}
-	return addVerbs(reg, newDriveVerbs(cliMessages, lang, store, partDir).commands()...)
-}
-
 func newDriveVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string) driveVerbs {
 	return driveVerbs{service: driveService(partDir, store), store: store, messages: cliMessages, lang: lang}
 }

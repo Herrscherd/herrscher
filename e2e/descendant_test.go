@@ -79,7 +79,7 @@ func descendantNotExpired(pidPath string) error {
 }
 
 func descendantEntry(token string) string {
-	return vendortest.DescendantMarker + "=" + token
+	return vendortest.DescendantArgv0(token)
 }
 
 func readDescendant(path string) (int, string, error) {
@@ -117,13 +117,6 @@ func descendantAliveIn(root string, pid int, entry string) (bool, error) {
 	if uid != os.Getuid() || statusField(string(status), "Name") != "sleep" {
 		return false, nil
 	}
-	environ, err := environOf(root, pid)
-	if err != nil {
-		return false, fmt.Errorf("cannot read the environment of %d: %w", pid, err)
-	}
-	if !carries(environ, entry) {
-		return false, nil
-	}
 	line, err := commandLine(root, pid)
 	if gone(err) {
 		return false, nil
@@ -131,7 +124,7 @@ func descendantAliveIn(root string, pid int, entry string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("cannot read the command of %d: %w", pid, err)
 	}
-	return line == "sleep "+descendantSleepArgument(), nil
+	return line == entry+" "+descendantSleepArgument(), nil
 }
 
 func descendantSleepArgument() string {
@@ -183,13 +176,13 @@ func TestDescendantAliveIgnoresAForeignProcess(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root owns every process, so no pid is foreign")
 	}
-	alive, err := descendantAlive(1, instanceEntry("unused"))
+	alive, err := descendantAlive(1, descendantEntry("unused"))
 	if err != nil || alive {
 		t.Fatalf("a process of another uid was counted as a descendant: alive=%v err=%v", alive, err)
 	}
 }
 
-func plantSleepStatus(t *testing.T, root string, pid int, name, environ string, environMode fs.FileMode) {
+func plantSleepStatus(t *testing.T, root string, pid int, name, cmdline string, cmdlineMode fs.FileMode) {
 	t.Helper()
 	dir := filepath.Join(root, strconv.Itoa(pid))
 	if err := os.Mkdir(dir, 0o700); err != nil {
@@ -200,32 +193,29 @@ func plantSleepStatus(t *testing.T, root string, pid int, name, environ string, 
 	if err := os.WriteFile(filepath.Join(dir, "status"), []byte(status), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "environ"), []byte(environ), environMode); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "cmdline"), []byte("sleep\x00"+descendantSleepArgument()+"\x00"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "cmdline"), []byte(cmdline), cmdlineMode); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestDescendantAliveFailsWhenTheEnvironOfOurSleepIsRefused(t *testing.T) {
+func TestDescendantAliveFailsWhenTheCommandLineOfOurSleepIsRefused(t *testing.T) {
 	if os.Geteuid() == 0 {
-		t.Skip("root reads every environ, so no read of ours is refused")
+		t.Skip("root reads every command line, so no read of ours is refused")
 	}
 	root := t.TempDir()
 	const pid = 4242
-	plantSleepStatus(t, root, pid, "sleep", "NOTHING=here\x00", 0)
-	alive, err := descendantAliveIn(root, pid, instanceEntry("probe"))
+	plantSleepStatus(t, root, pid, "sleep", "", 0)
+	alive, err := descendantAliveIn(root, pid, descendantEntry("probe"))
 	if err == nil {
-		t.Fatalf("a refused environ of our own sleep was read as a gone descendant (alive=%v): the turn-end check would pass while the descendant runs", alive)
+		t.Fatalf("a refused command line of our own sleep was read as a gone descendant (alive=%v): the turn-end check would pass while the descendant runs", alive)
 	}
 }
 
 func TestDescendantAliveIgnoresASleepWithoutTheMarker(t *testing.T) {
 	root := t.TempDir()
 	const pid = 4243
-	plantSleepStatus(t, root, pid, "sleep", "NOTHING=here\x00", 0o600)
-	alive, err := descendantAliveIn(root, pid, instanceEntry("probe"))
+	plantSleepStatus(t, root, pid, "sleep", "sleep\x00"+descendantSleepArgument()+"\x00", 0o600)
+	alive, err := descendantAliveIn(root, pid, descendantEntry("probe"))
 	if err != nil || alive {
 		t.Fatalf("a sleep of our uid without the marker was taken for the descendant: alive=%v err=%v", alive, err)
 	}
@@ -234,8 +224,8 @@ func TestDescendantAliveIgnoresASleepWithoutTheMarker(t *testing.T) {
 func TestDescendantAliveIgnoresAMarkedProcessOfAnotherProgram(t *testing.T) {
 	root := t.TempDir()
 	const pid = 4244
-	entry := instanceEntry("probe")
-	plantSleepStatus(t, root, pid, "sudo", entry+"\x00", 0o600)
+	entry := descendantEntry("probe")
+	plantSleepStatus(t, root, pid, "sudo", entry+"\x00"+descendantSleepArgument()+"\x00", 0o600)
 	alive, err := descendantAliveIn(root, pid, entry)
 	if err != nil || alive {
 		t.Fatalf("a marked process of another program of our uid was taken for the descendant: alive=%v err=%v", alive, err)
@@ -245,7 +235,7 @@ func TestDescendantAliveIgnoresAMarkedProcessOfAnotherProgram(t *testing.T) {
 func startProbeSleep(t *testing.T, entry string) int {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "sleep", descendantSleepArgument())
-	cmd.Env = append(os.Environ(), entry)
+	cmd.Args[0] = entry
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -267,12 +257,12 @@ func awaitMarker(t *testing.T, pid int, entry string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		environ, err := environOf(procRoot, pid)
-		if err == nil && carries(environ, entry) {
+		line, err := commandLine(procRoot, pid)
+		if err == nil && strings.HasPrefix(line, entry+" ") {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the probe %d never showed its marker in its environment: err=%v", pid, err)
+			t.Fatalf("the probe %d never showed its marker in its command line: err=%v", pid, err)
 		}
 		time.Sleep(time.Millisecond)
 	}

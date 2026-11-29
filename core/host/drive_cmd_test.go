@@ -324,8 +324,9 @@ func TestAStewardIsAskedForEveryWriteAndRemoval(t *testing.T) {
 
 func TestASessionReadsItsOwnJournalEntriesAlone(t *testing.T) {
 	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Default: drives.AccessRead})
-	for _, session := range []string{"s1", "s2"} {
-		if err := rig.catalog.Journal().Append(t.Context(), drives.Entry{Time: time.Now(), Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}); err != nil {
+	current, _ := rig.store.FindSession("s1")
+	for session, incarnation := range map[string]string{"s1": current.Incarnation, "s2": "inc_s2"} {
+		if err := rig.catalog.Journal().Append(t.Context(), drives.Entry{Time: time.Now(), Incarnation: incarnation, Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -447,8 +448,9 @@ func operatorUsageRig(t *testing.T) (driveVerbs, drives.Catalog) {
 		}
 	}
 	catalog := drives.Open(DrivesDir(filepath.Join(partDir, "state.json")))
-	for _, session := range []string{"worker", "ghost"} {
-		entry := drives.Entry{Time: time.Now(), Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}
+	worker, _ := st.FindSession("worker")
+	for session, incarnation := range map[string]string{"worker": worker.Incarnation, "ghost": "inc_ghost"} {
+		entry := drives.Entry{Time: time.Now(), Incarnation: incarnation, Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}
 		if appendErr := catalog.Journal().Append(t.Context(), entry); appendErr != nil {
 			t.Fatal(appendErr)
 		}

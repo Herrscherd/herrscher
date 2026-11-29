@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -49,6 +50,38 @@ func awaitReady(tb testing.TB, ready *os.File) {
 	}
 	if err != nil || line != "ready\n" {
 		tb.Fatalf("the process did not install its interrupt trap: got %q, %v", line, err)
+	}
+}
+
+const (
+	listedWait = 5 * time.Second
+	listedPoll = 5 * time.Millisecond
+)
+
+func startListed(t *testing.T, cmd *exec.Cmd, instance string) *exec.Cmd {
+	t.Helper()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	awaitListed(t, cmd.Process.Pid, instance)
+	return cmd
+}
+
+func awaitListed(t *testing.T, pid int, instance string) {
+	t.Helper()
+	deadline := time.Now().Add(listedWait)
+	for {
+		pids, err := processesIn(procRoot, instance)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(pids, pid) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("process %d never showed instance %s in its command line within %s", pid, instance, listedWait)
+		}
+		time.Sleep(listedPoll)
 	}
 }
 

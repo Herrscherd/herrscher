@@ -39,21 +39,16 @@ func sessionStopped(ts *testscript.TestScript, neg bool, args []string) {
 }
 
 func sessionProcesses(ts *testscript.TestScript, session, vendorCommand string) []int {
-	pids, err := processesIn(procRoot, instanceEntry(ts.Getenv(instanceEnv)))
-	ts.Check(err)
 	sessionFlag := " --session " + session + " "
 	commandFlag := " --cmd " + vendorCommand + " "
-	var matched []int
-	for _, pid := range pids {
-		line, err := commandLine(procRoot, pid)
-		if gone(err) {
-			continue
-		}
-		ts.Check(err)
-		padded := " " + line + " "
-		if strings.Contains(padded, sessionFlag) && strings.Contains(padded, commandFlag) {
-			matched = append(matched, pid)
-		}
+	terminalName := " terminal/" + ts.Getenv(instanceEnv) + "__" + session + "-"
+	listed, err := scanCommandLines(procRoot, func(padded string) bool {
+		return strings.Contains(padded, sessionFlag) && strings.Contains(padded, commandFlag) && strings.Contains(padded, terminalName)
+	})
+	ts.Check(err)
+	pids := make([]int, 0, len(listed))
+	for _, ref := range listed {
+		pids = append(pids, ref.pid)
 	}
-	return matched
+	return pids
 }

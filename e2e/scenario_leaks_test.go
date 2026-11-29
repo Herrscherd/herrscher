@@ -217,7 +217,7 @@ const orphanExitWait = 5 * time.Second
 func waitInstanceExit(instance string, wait time.Duration) error {
 	deadline := time.Now().Add(wait)
 	for {
-		listed, err := scanInstance(procRoot, instanceEntry(instance))
+		listed, err := scanInstance(procRoot, instance)
 		if err != nil || len(listed) == 0 || time.Now().After(deadline) {
 			return err
 		}

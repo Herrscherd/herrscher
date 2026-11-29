@@ -104,7 +104,7 @@ func runPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, ou
 	case payload.HookEventName != "" && payload.HookEventName != hookEvent:
 		note := hookText(messages, lang, hookOtherEvent, map[string]any{expectedParam: hookEvent, eventParam: payload.HookEventName})
 		logWriteFailure(fmt.Fprintln(errOut, note))
-		return writeHookDecision(messages, out, errOut, lang, decisionAllow, "", nil)
+		return writeHookDecision(messages, out, errOut, lang, verbAllow, "", nil)
 	case payload.ToolName == "":
 		return refuseHook(messages, out, errOut, lang, hookNamesNoTool, nil)
 	}
@@ -174,9 +174,9 @@ func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut 
 		if answer.Reason == "" {
 			return refuseHookWithText(messages, out, errOut, lang, messages.text(lang, approvalDenialUnexplainedKey, nil))
 		}
-		return writeHookDecision(messages, out, errOut, lang, "deny", answer.Reason, nil)
+		return writeHookDecision(messages, out, errOut, lang, verbDeny, answer.Reason, nil)
 	}
-	return writeHookDecision(messages, out, errOut, lang, decisionAllow, answer.Reason, decisionInput(rewrite, payload, decisionAllow))
+	return writeHookDecision(messages, out, errOut, lang, verbAllow, answer.Reason, decisionInput(rewrite, payload, decisionAllow))
 }
 
 // RunApprovalHook is RunPermissionHook wired to the operator daemon.
@@ -215,7 +215,7 @@ func refuseHook(messages *hostMessages, out, errOut io.Writer, lang i18n.Languag
 
 func refuseHookWithText(messages *hostMessages, out, errOut io.Writer, lang i18n.Language, reason string) error {
 	logWriteFailure(fmt.Fprintln(errOut, reason))
-	return writeHookDecision(messages, out, errOut, lang, "deny", reason, nil)
+	return writeHookDecision(messages, out, errOut, lang, verbDeny, reason, nil)
 }
 
 func hookText(messages *hostMessages, lang i18n.Language, key string, params map[string]any) string {
@@ -243,5 +243,5 @@ func writeHookDecision(messages *hostMessages, out, errOut io.Writer, lang i18n.
 }
 
 func isDecision(decision string) bool {
-	return decision == decisionAllow || decision == "deny"
+	return decision == verbAllow || decision == verbDeny
 }

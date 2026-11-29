@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"testing"
 	"time"
@@ -62,5 +63,47 @@ func stopDaemon(tb testing.TB, daemon *exec.Cmd) {
 	var exitErr *exec.ExitError
 	if err := daemon.Wait(); err != nil && !errors.As(err, &exitErr) {
 		tb.Error(err)
+	}
+}
+
+func TestShimmedDaemonIsListedUntilItStops(t *testing.T) {
+	instance := newTestInstance(t)
+	dir := t.TempDir()
+	if err := writeShim(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := placeInstanceBinary(dir, instance, os.Args[0]); err != nil {
+		t.Fatal(err)
+	}
+	daemon := exec.CommandContext(t.Context(), filepath.Join(dir, "herrscher"), "-test.run=^TestHelperNonDumpableProcess$")
+	daemon.Env = append(os.Environ(), instanceEnv+"="+instance, nonDumpableHelperEnv+"=1")
+	if err := daemon.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := daemon.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			t.Error(err)
+		}
+	})
+	awaitEnvironUnreadable(t, daemon.Process.Pid)
+	listed, err := scanInstance(procRoot, instance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].pid != daemon.Process.Pid {
+		t.Fatalf("got %v, want the shimmed daemon %d listed while it runs", listed, daemon.Process.Pid)
+	}
+	if signalErr := daemon.Process.Signal(syscall.SIGINT); signalErr != nil {
+		t.Fatal(signalErr)
+	}
+	if signo := stoppedBy(t, daemon); signo != syscall.SIGINT {
+		t.Fatalf("shimmed daemon: got %v, want SIGINT", signo)
+	}
+	if waitErr := waitInstanceExit(instance, orphanExitWait); waitErr != nil {
+		t.Fatal(waitErr)
+	}
+	listed, err = scanInstance(procRoot, instance)
+	if err != nil || len(listed) != 0 {
+		t.Fatalf("got %v, %v, want nothing of the instance left after the daemon stopped", listed, err)
 	}
 }

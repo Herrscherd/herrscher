@@ -41,7 +41,7 @@ func (e *Engine) selectMenu(message string, notes Notices) (map[string]bool, int
 	allBytes := 0
 	for _, name := range e.order {
 		all[name] = true
-		allBytes += len(e.menuLine(name))
+		allBytes += e.menuLineBytes(name)
 	}
 	if e.budget.Menu <= 0 || e.fitsMenu(allBytes, 0, notes) {
 		return all, 0
@@ -51,15 +51,15 @@ func (e *Engine) selectMenu(message string, notes Notices) (map[string]bool, int
 	for _, name := range e.order {
 		if e.active[name] {
 			shown[name] = true
-			shownBytes += len(e.menuLine(name))
+			shownBytes += e.menuLineBytes(name)
 		}
 	}
 	for _, name := range e.rankedInactive(message) {
-		line := e.menuLine(name)
+		lineBytes := e.menuLineBytes(name)
 		hidden := len(e.order) - len(shown) - 1
-		if e.fitsMenu(shownBytes+len(line), hidden, notes) {
+		if e.fitsMenu(shownBytes+lineBytes, hidden, notes) {
 			shown[name] = true
-			shownBytes += len(line)
+			shownBytes += lineBytes
 		}
 	}
 	return shown, len(e.order) - len(shown)

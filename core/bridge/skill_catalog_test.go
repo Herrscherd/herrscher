@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -43,10 +42,10 @@ func TestSkillCatalogIsLoadedOncePerSessionAcrossTurns(t *testing.T) {
 	budget := skills.Budget{Menu: floor + 1}
 
 	loads := 0
-	counted := &bridgeMessages{catalog: sync.OnceValues(func() (*i18n.Catalog, error) {
+	counted := newBridgeMessagesFrom(func() (*i18n.Catalog, error) {
 		loads++
 		return loadBridgeCatalog()
-	})}
+	})
 
 	input := make(chan contracts.Event, 2)
 	input <- contracts.Event{T: eventwire.EventInput, Text: "first turn"}

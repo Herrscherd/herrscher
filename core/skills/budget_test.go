@@ -245,6 +245,11 @@ func TestMenuSizeMatchesTheRenderedMenuForEveryPrefix(t *testing.T) {
 			shown[name] = true
 			bodyBytes += len(e.menuLine(name))
 		}
+		for _, name := range e.order {
+			if got, want := e.menuLineBytes(name), len(e.menuLine(name)); got != want {
+				t.Fatalf("menuLineBytes(%s) = %d, rendered line is %d bytes", name, got, want)
+			}
+		}
 		hidden := len(e.order) - shownCount
 		rendered := e.renderMenu(shown, hidden, dirNotices{})
 		if got := e.menuSize(bodyBytes, hidden, dirNotices{}); got != len(rendered) {

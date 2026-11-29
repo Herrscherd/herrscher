@@ -79,6 +79,10 @@ const (
 	menuOpen  = "<skills data-only=\"true\">\n"
 	menuIntro = "Skills available for this session. To use one, output the marker <use-skill>NAME</use-skill> in your reply; its full instructions arrive next turn.\n"
 	menuClose = "</skills>"
+
+	menuItemOpen  = "- "
+	menuItemSep   = ": "
+	menuItemClose = "\n"
 )
 
 func (e *Engine) renderMenu(shown map[string]bool, hidden int, notes Notices) string {
@@ -107,7 +111,11 @@ func (e *Engine) menuSize(bodyBytes, hidden int, notes Notices) int {
 }
 
 func (e *Engine) menuLine(name string) string {
-	return "- " + name + ": " + e.byName[name].Description + "\n"
+	return menuItemOpen + name + menuItemSep + e.byName[name].Description + menuItemClose
+}
+
+func (e *Engine) menuLineBytes(name string) int {
+	return len(menuItemOpen) + len(name) + len(menuItemSep) + len(e.byName[name].Description) + len(menuItemClose)
 }
 
 func menuNotice(text string) string {

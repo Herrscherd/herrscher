@@ -119,6 +119,9 @@ type Session struct {
 	PullRequestMerge        contracts.MergeState       `json:"pullRequestMerge,omitempty"`
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
+	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`
+	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
+	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`
 	ReviewNumber            int                        `json:"reviewNumber,omitempty"`
 	ReviewSeen              map[string]int             `json:"reviewSeen,omitempty"`
 	ReviewMarks             map[string]reviewloop.Mark `json:"reviewMarks,omitempty"`
@@ -167,6 +170,7 @@ type State struct {
 	path         string                                                 `json:"-"`
 	write        func(name string, data []byte, perm os.FileMode) error `json:"-"`
 	openingPR    map[string]bool                                        `json:"-"`
+	hostSlots    map[string]int                                         `json:"-"`
 	Home         HomeRef                                                `json:"home"`
 	Repo         string                                                 `json:"repo,omitempty"`
 	Workspace    string                                                 `json:"workspace,omitempty"`
@@ -320,6 +324,24 @@ func (s *State) Save() error {
 	return s.saveLocked()
 }
 
+func (s *State) compareAndSetSession(name string, holds func(*Session) bool, next, restore func(*Session)) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return false, fmt.Errorf("%w: %q", errNoSession, name)
+	}
+	if !holds(&s.Sessions[idx]) {
+		return false, nil
+	}
+	next(&s.Sessions[idx])
+	if err := s.saveLocked(); err != nil {
+		restore(&s.Sessions[idx])
+		return false, err
+	}
+	return true, nil
+}
+
 func (s *State) saveLocked() error {
 	s.ensureSessionIncarnationsLocked()
 	if err := os.MkdirAll(filepath.Dir(s.path), privateDirMode); err != nil {
@@ -355,6 +377,10 @@ func (s *State) FindSession(name string) (Session, bool) {
 func (s *State) AddSession(sess Session) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.addSessionLocked(sess)
+}
+
+func (s *State) addSessionLocked(sess Session) error {
 	for i := range s.Sessions {
 		if s.Sessions[i].Name == sess.Name {
 			return fmt.Errorf("%w: %q", errSessionExists, sess.Name)

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -125,6 +126,30 @@ func hostErrorKeys() []hostErrorKey {
 		{errEnvRequestUnheard, "cli.host.fault.env_request_unheard"},
 		{errEnvQuote, "cli.host.fault.env_quote"},
 		{errSelfToolsSilent, "cli.host.fault.self_tools_silent"},
+		{errHostKeyMismatch, clitext.HostFaultKeyMismatch},
+		{errHostKeyChanged, clitext.HostFaultKeyChanged},
+		{errHostKeyPinMissing, clitext.HostFaultKeyPinMissing},
+		{errHostFull, clitext.HostFaultHostFull},
+		{errHostWaitLimit, clitext.HostFaultWaitLimit},
+		{errProjectNotAllowed, clitext.HostFaultProjectDenied},
+		{errProjectMissing, clitext.HostFaultProjectMissing},
+		{errMaxSessionsInvalid, clitext.HostFaultMaxInvalid},
+		{errHostUnreachable, clitext.HostFaultUnreachable},
+		{errSetConflict, clitext.HostFaultSetConflict},
+		{errSetNothing, clitext.HostFaultSetNothing},
+		{errHostKeyFormat, clitext.HostFaultKeyFormat},
+		{errProjectsEmpty, clitext.HostFaultProjectsEmpty},
+		{errProjectsRequired, clitext.HostFaultProjectsRequired},
+		{errProjectName, clitext.HostFaultProjectName},
+		{state.ErrUnknownHost, clitext.HostFaultUnknownHost},
+		{state.ErrHostExists, clitext.HostFaultHostExists},
+		{runner.ErrDigestCommand, clitext.HostFaultDigestCommand},
+		{runner.ErrLoadUnreadable, clitext.HostFaultLoadUnread},
+		{state.ErrUnknownFullPolicy, clitext.HostFaultWhenFullInvalid},
+		{runner.ErrHostKeyUnreadable, clitext.HostFaultKeyUnreadable},
+		{runner.ErrBinaryChanged, clitext.HostFaultBinaryChanged},
+		{runner.ErrDigestUnreadable, clitext.HostFaultDigestUnread},
+		{runner.ErrKnownHostsPath, clitext.HostFaultKnownHostsPath},
 	}
 }
 

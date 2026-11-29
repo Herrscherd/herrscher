@@ -63,9 +63,10 @@ type AuthorityGate struct {
 // cancelled ctx ends the wait in either.
 func (g *AuthorityGate) LoadOrCreate(ctx context.Context, stateDir string, now time.Time, rnd io.Reader, enrolled bool) (*Authority, error) {
 	var authority *Authority
-	err := g.locked(ctx, stateDir, func(dir string) (err error) {
-		authority, err = loadOrCreateAuthority(dir, now, rnd, enrolled)
-		return err
+	err := g.locked(ctx, stateDir, func(dir string) error {
+		var loadErr error
+		authority, loadErr = loadOrCreateAuthority(dir, now, rnd, enrolled)
+		return loadErr
 	})
 	return authority, err
 }
@@ -79,13 +80,15 @@ func (g *AuthorityGate) LoadListener(ctx context.Context, stateDir string, now t
 	}
 	var authority *Authority
 	var server tls.Certificate
-	err := g.locked(ctx, stateDir, func(dir string) (err error) {
-		authority, err = loadOrCreateAuthority(dir, now, rnd, enrolled)
-		if err != nil {
-			return err
+	err := g.locked(ctx, stateDir, func(dir string) error {
+		var loadErr error
+		authority, loadErr = loadOrCreateAuthority(dir, now, rnd, enrolled)
+		if loadErr != nil {
+			return loadErr
 		}
-		server, err = loadOrIssueServerCertificate(dir, authority, host, now, rnd)
-		return err
+		var serverErr error
+		server, serverErr = loadOrIssueServerCertificate(dir, authority, host, now, rnd)
+		return serverErr
 	})
 	return authority, server, err
 }

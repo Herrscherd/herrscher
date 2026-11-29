@@ -1,6 +1,7 @@
 package devices_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -382,5 +383,29 @@ func TestTwoGatesInOneProcessSerialiseThroughTheLockFile(t *testing.T) {
 		if _, err := authority.VerifyClient(cert, epochInstant()); err != nil {
 			t.Fatalf("gate %d created a different authority: %v", idx, err)
 		}
+	}
+}
+
+func TestTheServerCertificateIsReissuedUnderTheSameAuthorityWhenTheHostChanges(t *testing.T) {
+	stateDir := t.TempDir()
+	authority, first, err := loadListener(stateDir, epochInstant(), rand.Reader, false, "127.0.0.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Leaf.VerifyHostname("127.0.0.2") != nil {
+		t.Fatal("the server certificate must name the configured host")
+	}
+	moved, second, err := loadListener(stateDir, epochInstant(), rand.Reader, true, "192.0.2.10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Leaf.VerifyHostname("192.0.2.10") != nil {
+		t.Fatal("the reissued server certificate must name the new host")
+	}
+	if second.Leaf.SerialNumber.Cmp(first.Leaf.SerialNumber) == 0 {
+		t.Fatal("a server certificate that does not name the new host was kept")
+	}
+	if !bytes.Equal(authority.AuthorityCertificate().Raw, moved.AuthorityCertificate().Raw) {
+		t.Fatal("reissuing the server certificate must keep the authority, so the pin still holds")
 	}
 }

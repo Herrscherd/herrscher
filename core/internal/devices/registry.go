@@ -178,9 +178,7 @@ func (r *Registry) Pair(now time.Time, code PairingCode, der []byte) ([]byte, er
 		return nil, err
 	}
 	if window.Issued != nil {
-		issued := window.Issued
-		r.Pairing = nil
-		return issued, nil
+		return r.handOver(window, der)
 	}
 	if window.Pending == nil {
 		if redeemErr := r.Redeem(now, code, der); redeemErr != nil {
@@ -192,6 +190,22 @@ func (r *Registry) Pair(now time.Time, code PairingCode, der []byte) ([]byte, er
 		return nil, ErrPairingAlreadyRedeemed
 	}
 	return nil, ErrAwaitingApproval
+}
+
+func (r *Registry) handOver(window *Window, der []byte) ([]byte, error) {
+	csr, err := x509.ParseCertificateRequest(der)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadRequest, err)
+	}
+	issued, err := x509.ParseCertificate(window.Issued)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadRequest, err)
+	}
+	if !bytes.Equal(issued.RawSubjectPublicKeyInfo, csr.RawSubjectPublicKeyInfo) {
+		return nil, ErrPairingAlreadyRedeemed
+	}
+	r.Pairing = nil
+	return window.Issued, nil
 }
 
 // Preview is what an operator reads before approving: the name and role the window was opened with, and the fingerprint the device shows.

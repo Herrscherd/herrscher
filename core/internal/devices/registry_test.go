@@ -747,3 +747,26 @@ func TestAnUncollectedCertificateIsDroppedOnceItsWindowExpired(t *testing.T) {
 		t.Fatal("an expired window must not keep an uncollected certificate")
 	}
 }
+
+func TestTheCertificateIsHandedOnlyToTheKeyThatWasApproved(t *testing.T) {
+	var registry devices.Registry
+	code := openWindow(t, &registry, epochInstant())
+	approved, _ := requestFor(t, elliptic.P256())
+	if err := registry.Redeem(epochInstant(), code, approved.Raw); err != nil {
+		t.Fatal(err)
+	}
+	authority := newAuthority(t, epochInstant())
+	if _, err := registry.Approve(epochInstant(), code, fingerprintFor(t, approved), rand.Reader, signerFor(authority)); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	intruder, _ := requestFor(t, elliptic.P256())
+	if _, err := registry.Pair(epochInstant(), code, intruder.Raw); !errors.Is(err, devices.ErrPairingAlreadyRedeemed) {
+		t.Fatalf("another key collected the certificate: %v, want ErrPairingAlreadyRedeemed", err)
+	}
+	if registry.Pairing == nil || registry.Pairing.Issued == nil {
+		t.Fatal("a refused collection must leave the certificate for the approved key")
+	}
+	if _, err := registry.Pair(epochInstant(), code, approved.Raw); err != nil {
+		t.Fatalf("the approved key collects its certificate: %v", err)
+	}
+}

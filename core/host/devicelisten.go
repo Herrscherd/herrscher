@@ -129,17 +129,18 @@ func (d *deviceListener) handle(ctx context.Context, raw net.Conn) {
 	if !isTLS {
 		return
 	}
+	logCleanup(conn.SetDeadline(time.Now().Add(deviceWireTimeout)))
 	if err := conn.HandshakeContext(ctx); err != nil {
 		slog.Debug("device handshake failed", "err", err)
 		return
 	}
-	logCleanup(conn.SetReadDeadline(time.Now().Add(deviceWireTimeout)))
 	reader := bufio.NewReaderSize(conn, deviceHelloBytes)
 	hello, err := readDeviceHello(reader)
 	if err != nil {
 		writeDeviceReply(conn, deviceReply{Reason: reasonMalformed})
 		return
 	}
+	logCleanup(conn.SetDeadline(time.Time{}))
 	peers := conn.ConnectionState().PeerCertificates
 	if len(peers) == 0 {
 		d.pair(ctx, conn, hello)

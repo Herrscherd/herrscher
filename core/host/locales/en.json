@@ -225,9 +225,19 @@
     "other": "no backend resolves for agent {{.Agent}}, so the model of role {{.Role}} cannot be checked"
   },
   {
-    "id": "worker_models.unreadable",
-    "description": "A worker-models file cannot be read, Name is the agent, Detail the cause",
-    "other": "worker-models of agent {{.Name}} cannot be read: {{.Detail}}"
+    "id": "worker_models.unreadable_permission",
+    "description": "A worker-models file cannot be read because the system denies access, Name is the agent",
+    "other": "worker-models of agent {{.Name}} cannot be read: permission denied"
+  },
+  {
+    "id": "worker_models.unreadable_directory",
+    "description": "A worker-models path is a directory, not a file, Name is the agent",
+    "other": "worker-models of agent {{.Name}} cannot be read: it is a directory"
+  },
+  {
+    "id": "worker_models.unreadable_other",
+    "description": "A worker-models file cannot be read for a cause without a localized wording, Name is the agent",
+    "other": "worker-models of agent {{.Name}} cannot be read"
   },
   {
     "id": "worker_models.missing_separator",

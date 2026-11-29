@@ -2,10 +2,11 @@ package host
 
 import (
 	"context"
-	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -63,7 +64,7 @@ func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T)
 	target := agent.Agent{
 		Name:            "scripter",
 		Backend:         "codex",
-		WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Err: errors.New("permission refusée")},
+		WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Err: &fs.PathError{Op: "open", Path: "worker-models", Err: fs.ErrPermission}},
 	}
 	c := newRoleCoordinator(cr, target, leadForRoles(), &seeded)
 
@@ -76,11 +77,53 @@ func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T)
 	if cr.spec.Name != "" || len(seeded) != 0 {
 		t.Fatalf("unreadable roles must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter cannot be read: ") || !strings.Contains(got, "permission refusée") {
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter cannot be read: permission denied") {
 		t.Fatalf("English error does not name the agent and cause: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "worker-models de l'agent scripter ne se lit pas : ") || !strings.Contains(got, "permission refusée") {
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "worker-models de l'agent scripter ne se lit pas : permission refusée") {
 		t.Fatalf("French error does not name the agent and cause: %q", got)
+	}
+}
+
+func TestUnreadableWorkerModelsCauseIsLocalizedAndCarriesNoOSText(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agent", "worker-models")
+	cases := []struct {
+		name, en, fr string
+		cause        error
+	}{
+		{
+			name:  "permission",
+			cause: &fs.PathError{Op: "open", Path: path, Err: fs.ErrPermission},
+			en:    "worker-models of agent scripter cannot be read: permission denied",
+			fr:    "worker-models de l'agent scripter ne se lit pas : permission refusée",
+		},
+		{
+			name:  "directory",
+			cause: &fs.PathError{Op: "read", Path: path, Err: syscall.EISDIR},
+			en:    "worker-models of agent scripter cannot be read: it is a directory",
+			fr:    "worker-models de l'agent scripter ne se lit pas : c'est un répertoire",
+		},
+		{
+			name:  "generic",
+			cause: &fs.PathError{Op: "read", Path: path, Err: syscall.EIO},
+			en:    "worker-models of agent scripter cannot be read",
+			fr:    "worker-models de l'agent scripter ne se lit pas",
+		},
+	}
+	messages := newHostMessages()
+	for _, tc := range cases {
+		refusal := &workerModelsError{messages: messages, Agent: "scripter", Cause: &agent.WorkerModelsError{Path: path, Err: tc.cause}}
+		if got := refusal.render(messages, i18n.English); got != tc.en {
+			t.Fatalf("%s cause in English = %q, want %q", tc.name, got, tc.en)
+		}
+		if got := refusal.render(messages, i18n.French); got != tc.fr {
+			t.Fatalf("%s cause in French = %q, want %q", tc.name, got, tc.fr)
+		}
+		for _, text := range []string{refusal.render(messages, i18n.English), refusal.render(messages, i18n.French)} {
+			if strings.Contains(text, path) || strings.Contains(text, "input/output error") {
+				t.Fatalf("%s cause carries OS text or the path: %q", tc.name, text)
+			}
+		}
 	}
 }
 
@@ -113,7 +156,7 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 	}
 }
 
-func TestRoleModelRefusedBySessionCreateCreatesNothing(t *testing.T) {
+func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
@@ -214,12 +257,15 @@ func TestRosterLocalizesWhyAnAgentsWorkerRolesAreRefused(t *testing.T) {
 	if want := "worker-models de l'agent malformed, ligne 1 : attendu rôle=modèle"; fr["malformed"] != want {
 		t.Fatalf("French cause of the malformed line = %q, want %q", fr["malformed"], want)
 	}
-	if want := "worker-models de l'agent unreadable ne se lit pas : "; !strings.HasPrefix(fr["unreadable"], want) {
-		t.Fatalf("French cause of the unreadable file = %q, want prefix %q", fr["unreadable"], want)
+	if want := "worker-models de l'agent unreadable ne se lit pas : c'est un répertoire"; fr["unreadable"] != want {
+		t.Fatalf("French cause of the unreadable file = %q, want %q", fr["unreadable"], want)
 	}
 	_, _, en := workers.AgentsWithWorkerRoles(i18n.English)
 	if want := "worker-models of agent malformed, line 1: expected role=model"; en["malformed"] != want {
 		t.Fatalf("English cause of the malformed line = %q, want %q", en["malformed"], want)
+	}
+	if want := "worker-models of agent unreadable cannot be read: it is a directory"; en["unreadable"] != want {
+		t.Fatalf("English cause of the unreadable file = %q, want %q", en["unreadable"], want)
 	}
 	for lang, causes := range map[string]map[string]string{"French": fr, "English": en} {
 		for name, cause := range causes {

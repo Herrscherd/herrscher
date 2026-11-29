@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+	"syscall"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -276,28 +277,25 @@ func (e *workerModelsError) Error() string {
 
 func (e *workerModelsError) render(messages *hostMessages, lang i18n.Language) string {
 	var refused *agent.WorkerModelsError
-	if errors.As(e.Cause, &refused) && refused.Err == nil {
+	if errors.As(e.Cause, &refused) {
+		if refused.Err != nil {
+			return messages.text(lang, unreadableKey(refused.Err), map[string]any{nameParam: e.Agent})
+		}
 		if key, known := workerModelKey(refused.Reason); known {
 			return messages.text(lang, key, map[string]any{nameParam: e.Agent, lineParam: refused.Line})
 		}
 	}
-	return messages.text(lang, "worker_models.unreadable", map[string]any{nameParam: e.Agent, detailParam: unreadableReason(messages, lang, e.Cause)})
+	return messages.text(lang, "worker_models.unreadable_other", map[string]any{nameParam: e.Agent})
 }
 
-func unreadableReason(messages *hostMessages, lang i18n.Language, cause error) string {
-	var refused *agent.WorkerModelsError
-	if errors.As(cause, &refused) && refused.Err != nil {
-		return osFailureReason(refused.Err)
+func unreadableKey(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		return "worker_models.unreadable_permission"
+	case errors.Is(err, syscall.EISDIR):
+		return "worker_models.unreadable_directory"
 	}
-	return errorTextIn(messages, lang, cause)
-}
-
-func osFailureReason(err error) string {
-	var pathErr *fs.PathError
-	if errors.As(err, &pathErr) {
-		return pathErr.Err.Error()
-	}
-	return err.Error()
+	return "worker_models.unreadable_other"
 }
 
 func workerModelKey(reason agent.WorkerModelsReason) (string, bool) {

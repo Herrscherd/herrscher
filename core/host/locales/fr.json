@@ -225,9 +225,19 @@
     "other": "aucun backend ne se résout pour l'agent {{.Agent}}, le modèle du rôle {{.Role}} ne peut donc pas être vérifié"
   },
   {
-    "id": "worker_models.unreadable",
-    "description": "Un fichier worker-models ne se lit pas, Name est l'agent, Detail la cause",
-    "other": "worker-models de l'agent {{.Name}} ne se lit pas : {{.Detail}}"
+    "id": "worker_models.unreadable_permission",
+    "description": "Un fichier worker-models ne se lit pas car le système en refuse l'accès, Name est l'agent",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas : permission refusée"
+  },
+  {
+    "id": "worker_models.unreadable_directory",
+    "description": "Le chemin worker-models est un répertoire et non un fichier, Name est l'agent",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas : c'est un répertoire"
+  },
+  {
+    "id": "worker_models.unreadable_other",
+    "description": "Un fichier worker-models ne se lit pas pour une cause sans libellé localisé, Name est l'agent",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas"
   },
   {
     "id": "worker_models.missing_separator",

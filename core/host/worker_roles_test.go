@@ -113,7 +113,7 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 	}
 }
 
-func TestRoleModelOfAnotherBackendStopsAtTheModelGateBeforeCreating(t *testing.T) {
+func TestRoleModelRefusedBySessionCreateCreatesNothing(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
@@ -186,6 +186,50 @@ func TestDelegatedRoleWorkerCarriesItsModelThroughTheRealHub(t *testing.T) {
 	}
 }
 
+func TestRosterLocalizesWhyAnAgentsWorkerRolesAreRefused(t *testing.T) {
+	root := t.TempDir()
+	store := agent.NewStore(root)
+	malformed, err := store.Create(agent.CreateSpec{Name: "malformed", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed malformed agent: %v", err)
+	}
+	if err = os.WriteFile(filepath.Join(malformed.Home, "worker-models"), []byte("research gpt-mini\n"), 0o644); err != nil {
+		t.Fatalf("write worker-models: %v", err)
+	}
+	unreadable, err := store.Create(agent.CreateSpec{Name: "unreadable", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed unreadable agent: %v", err)
+	}
+	if err = os.Mkdir(filepath.Join(unreadable.Home, "worker-models"), 0o755); err != nil {
+		t.Fatalf("make unreadable worker-models: %v", err)
+	}
+	workers, ok := NewRoster(root).(interface {
+		AgentsWithWorkerRoles(i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
+	})
+	if !ok {
+		t.Fatal("roster does not expose worker roles")
+	}
+
+	_, _, fr := workers.AgentsWithWorkerRoles(i18n.French)
+	if want := "worker-models de l'agent malformed, ligne 1 : attendu rôle=modèle"; fr["malformed"] != want {
+		t.Fatalf("French cause of the malformed line = %q, want %q", fr["malformed"], want)
+	}
+	if want := "worker-models de l'agent unreadable ne se lit pas : "; !strings.HasPrefix(fr["unreadable"], want) {
+		t.Fatalf("French cause of the unreadable file = %q, want prefix %q", fr["unreadable"], want)
+	}
+	_, _, en := workers.AgentsWithWorkerRoles(i18n.English)
+	if want := "worker-models of agent malformed, line 1: expected role=model"; en["malformed"] != want {
+		t.Fatalf("English cause of the malformed line = %q, want %q", en["malformed"], want)
+	}
+	for lang, causes := range map[string]map[string]string{"French": fr, "English": en} {
+		for name, cause := range causes {
+			if strings.Contains(cause, root) {
+				t.Fatalf("%s cause of %s carries the agent home: %q", lang, name, cause)
+			}
+		}
+	}
+}
+
 func TestRosterKeepsAnAgentWhoseWorkerRolesCannotBeRead(t *testing.T) {
 	root := t.TempDir()
 	store := agent.NewStore(root)
@@ -205,12 +249,12 @@ func TestRosterKeepsAnAgentWhoseWorkerRolesCannotBeRead(t *testing.T) {
 	}
 
 	workers, ok := NewRoster(root).(interface {
-		AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
+		AgentsWithWorkerRoles(i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
 	})
 	if !ok {
 		t.Fatal("roster does not expose worker roles")
 	}
-	agents, roles, unreadable := workers.AgentsWithWorkerRoles()
+	agents, roles, unreadable := workers.AgentsWithWorkerRoles(i18n.English)
 	if len(agents) != 2 {
 		t.Fatalf("roster lists %d agents, want both: %+v", len(agents), agents)
 	}

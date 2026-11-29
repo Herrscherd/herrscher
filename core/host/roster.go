@@ -4,10 +4,14 @@ import (
 	"path/filepath"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-type storeRoster struct{ store *agent.Store }
+type storeRoster struct {
+	store    *agent.Store
+	messages *hostMessages
+}
 
 // DefaultAgentsRoot returns the directory holding agent homes, derived the same
 // way the daemon derives it (the "agents" dir beside the state file), so the
@@ -18,10 +22,10 @@ func DefaultAgentsRoot() string {
 
 // NewRoster builds a RosterProvider over the agent homes under root.
 func NewRoster(root string) contracts.RosterProvider {
-	return storeRoster{store: agent.NewStore(root)}
+	return storeRoster{store: agent.NewStore(root), messages: newHostMessages()}
 }
 
-func (r storeRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
+func (r storeRoster) AgentsWithWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
 	list, err := r.store.List()
 	if err != nil {
 		return nil, nil, nil
@@ -36,7 +40,8 @@ func (r storeRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]
 			if unreadable == nil {
 				unreadable = make(map[string]string)
 			}
-			unreadable[entry.Name] = entry.WorkerModelsErr.Error()
+			cause := &workerModelsError{messages: r.messages, Agent: entry.Name, Cause: entry.WorkerModelsErr}
+			unreadable[entry.Name] = cause.render(r.messages, lang)
 			continue
 		}
 		if len(entry.WorkerModels) == 0 {
@@ -51,6 +56,6 @@ func (r storeRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]
 }
 
 func (r storeRoster) Agents() []contracts.AgentInfo {
-	agents, _, _ := r.AgentsWithWorkerRoles()
+	agents, _, _ := r.AgentsWithWorkerRoles(i18n.English)
 	return agents
 }

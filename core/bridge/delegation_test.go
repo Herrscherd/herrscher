@@ -41,7 +41,7 @@ type rolesRoster struct {
 	unreadable map[string]string
 }
 
-func (r rolesRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
+func (r rolesRoster) AgentsWithWorkerRoles(_ i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
 	return r.Agents(), r.roles, r.unreadable
 }
 
@@ -57,25 +57,25 @@ func (r *countingRoster) Agents() []contracts.AgentInfo {
 	return r.stubRoster.Agents()
 }
 
-func (r *countingRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
+func (r *countingRoster) AgentsWithWorkerRoles(_ i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
 	r.rosterCalls++
 	return r.stubRoster.Agents(), r.roles, nil
 }
 
 func TestDelegationBlockWarnsAboutAnAgentWhoseRolesCannotBeRead(t *testing.T) {
-	cause := "worker-models /agents/codex/worker-models: permission denied"
-	r := rolesRoster{
-		stubRoster: stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}, {Name: "scout", Backend: "claude"}}},
-		unreadable: map[string]string{"codex": cause},
-	}
 	cases := []struct {
-		lang i18n.Language
-		want string
+		lang  i18n.Language
+		cause string
+		want  string
 	}{
-		{i18n.English, "  - codex (backend: codex)\n    worker roles of codex are unavailable, so a delegation to them is refused: " + cause + "\n"},
-		{i18n.French, "  - codex (backend: codex)\n    les rôles de worker de codex sont indisponibles, une délégation vers eux est refusée : " + cause + "\n"},
+		{i18n.English, "worker-models of agent codex, line 2: expected role=model", "  - codex (backend: codex)\n    worker roles of codex are unavailable, so a delegation to them is refused: worker-models of agent codex, line 2: expected role=model\n"},
+		{i18n.French, "worker-models de l'agent codex, ligne 2 : attendu rôle=modèle", "  - codex (backend: codex)\n    les rôles de worker de codex sont indisponibles, une délégation vers eux est refusée : worker-models de l'agent codex, ligne 2 : attendu rôle=modèle\n"},
 	}
 	for _, tc := range cases {
+		r := rolesRoster{
+			stubRoster: stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}, {Name: "scout", Backend: "claude"}}},
+			unreadable: map[string]string{"codex": tc.cause},
+		}
 		got := delegationBlock(r, tc.lang)
 		if !strings.Contains(got, tc.want) {
 			t.Fatalf("%s block misses the warning under its agent:\nwant %q\nin:\n%s", tc.lang, tc.want, got)

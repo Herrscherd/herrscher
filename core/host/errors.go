@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"time"
 
@@ -280,7 +281,23 @@ func (e *workerModelsError) render(messages *hostMessages, lang i18n.Language) s
 			return messages.text(lang, key, map[string]any{nameParam: e.Agent, lineParam: refused.Line})
 		}
 	}
-	return messages.text(lang, "worker_models.unreadable", map[string]any{nameParam: e.Agent, detailParam: errorTextIn(messages, lang, e.Cause)})
+	return messages.text(lang, "worker_models.unreadable", map[string]any{nameParam: e.Agent, detailParam: unreadableReason(messages, lang, e.Cause)})
+}
+
+func unreadableReason(messages *hostMessages, lang i18n.Language, cause error) string {
+	var refused *agent.WorkerModelsError
+	if errors.As(cause, &refused) && refused.Err != nil {
+		return osFailureReason(refused.Err)
+	}
+	return errorTextIn(messages, lang, cause)
+}
+
+func osFailureReason(err error) string {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return pathErr.Err.Error()
+	}
+	return err.Error()
 }
 
 func workerModelKey(reason agent.WorkerModelsReason) (string, bool) {

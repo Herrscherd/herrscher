@@ -26,14 +26,14 @@ const delegationRoleIntro = "Some agents below list worker roles. A role runs it
 	"as in \"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\". Use only the roles listed for that agent."
 
 type workerRoster interface {
-	AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
+	AgentsWithWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
 }
 
 func delegationBlock(roster contracts.RosterProvider, lang i18n.Language) string {
 	if roster == nil {
 		return ""
 	}
-	agents, roles, unreadable := rosterAgents(roster)
+	agents, roles, unreadable := rosterAgents(roster, lang)
 	if len(agents) == 0 {
 		return ""
 	}
@@ -69,9 +69,9 @@ func hasWorkerRoles(roles map[string]map[string]string) bool {
 	return false
 }
 
-func rosterAgents(roster contracts.RosterProvider) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
+func rosterAgents(roster contracts.RosterProvider, lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
 	if workers, ok := roster.(workerRoster); ok {
-		return workers.AgentsWithWorkerRoles()
+		return workers.AgentsWithWorkerRoles(lang)
 	}
 	return roster.Agents(), nil, nil
 }

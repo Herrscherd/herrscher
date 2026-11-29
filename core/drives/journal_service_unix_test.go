@@ -410,6 +410,7 @@ func countOp(entries []Entry, op Op) int {
 
 type countingTree struct {
 	tree
+
 	calls *int
 }
 

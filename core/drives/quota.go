@@ -29,37 +29,33 @@ func TreeRoots(parents map[string]string) map[string]string {
 		if _, done := roots[session]; done {
 			continue
 		}
-		var chain []string
-		onChain := make(map[string]int)
-		current := session
-		root := ""
-		for {
-			if known, done := roots[current]; done {
-				root = known
-				break
-			}
-			if at, looped := onChain[current]; looped {
-				root = slices.Min(chain[at:])
-				break
-			}
-			onChain[current] = len(chain)
-			chain = append(chain, current)
-			parent, held := parents[current]
-			if !held || parent == "" {
-				root = current
-				break
-			}
-			if _, parentHeld := parents[parent]; !parentHeld {
-				root = current
-				break
-			}
-			current = parent
-		}
+		chain, root := chainToRoot(parents, roots, session)
 		for _, member := range chain {
 			roots[member] = root
 		}
 	}
 	return roots
+}
+
+func chainToRoot(parents, roots map[string]string, session string) ([]string, string) {
+	var chain []string
+	onChain := make(map[string]int)
+	current := session
+	for {
+		if known, done := roots[current]; done {
+			return chain, known
+		}
+		if at, looped := onChain[current]; looped {
+			return chain, slices.Min(chain[at:])
+		}
+		onChain[current] = len(chain)
+		chain = append(chain, current)
+		parent := parents[current]
+		if _, parentHeld := parents[parent]; parent == "" || !parentHeld {
+			return chain, current
+		}
+		current = parent
+	}
 }
 
 func (s Service) sessions() []string {

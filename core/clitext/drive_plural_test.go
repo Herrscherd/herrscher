@@ -1,6 +1,7 @@
 package clitext
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 	"testing"
@@ -20,18 +21,22 @@ func TestTheCountedDriveMessagesSayTheirCountAtZeroAndOne(t *testing.T) {
 	for _, lang := range []i18n.Language{i18n.French, i18n.English} {
 		for key, params := range keys {
 			for _, count := range []int{0, 1, 2} {
-				withCount := Params{ParamCount: count}
-				for name, value := range params {
-					withCount[name] = value
-				}
-				text, err := messages.Text(lang, key, withCount)
-				if err != nil {
-					t.Fatalf("%s %v at %d: %v", key, lang, count, err)
-				}
+				text := countedText(t, messages, lang, key, params, count)
 				if !strings.Contains(text, strconv.Itoa(count)) || (count == 0 && strings.Contains(text, "1")) {
 					t.Errorf("%s %v at %d = %q, want the count %d", key, lang, count, text, count)
 				}
 			}
 		}
 	}
+}
+
+func countedText(t *testing.T, messages *Messages, lang i18n.Language, key Key, params Params, count int) string {
+	t.Helper()
+	withCount := Params{ParamCount: count}
+	maps.Copy(withCount, params)
+	text, err := messages.Text(lang, key, withCount)
+	if err != nil {
+		t.Fatalf("%s %v at %d: %v", key, lang, count, err)
+	}
+	return text
 }

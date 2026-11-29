@@ -487,7 +487,7 @@ func TestTheOperatorPrunesTheSessionsGone(t *testing.T) {
 	}
 	res, err := verbs.prune(ctx, contracts.Input{Args: map[string]string{paramDriveGone: "true"}})
 	out := resultText(t, res, err)
-	if !strings.Contains(out, "1 journal files removed") {
+	if !strings.Contains(out, "1 journal file removed") {
 		t.Fatalf("prune = %q", out)
 	}
 	log, readErr := catalog.Journal().Read(drives.Filter{}, 0)

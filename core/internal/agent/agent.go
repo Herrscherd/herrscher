@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -164,39 +163,33 @@ func MaterializeHook(ctx context.Context, worktree, herrscherBin string) error {
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
 		return err
 	}
-	claudeDir := filepath.Join(worktree, ".claude")
-	if err := os.MkdirAll(claudeDir, dirMode); err != nil {
-		return fmt.Errorf("create .claude dir: %w", err)
-	}
-	path := filepath.Join(claudeDir, localSettingsFile)
-	if err := refuseSymlink(path); err != nil {
+	home, err := openHome(worktree)
+	if err != nil {
 		return err
 	}
+	defer home.close()
+	rel := filepath.Join(".claude", localSettingsFile)
 	cur := []byte("{}")
-	buf, err := os.ReadFile(path)
+	buf, err := home.read(rel)
 	switch {
 	case err == nil:
 		if strings.TrimSpace(string(buf)) != "" {
 			cur = buf
 		}
 	case !os.IsNotExist(err):
-		return fmt.Errorf("read %s: %w", path, err)
+		return fmt.Errorf("read %s: %w", rel, err)
 	}
 	out, err := injectApprovalHook(cur, herrscherBin)
 	if err != nil {
 		return err
 	}
-	if err := writeGuarded(path, out, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+	if err := home.write(rel, out, fileMode); err != nil {
+		return fmt.Errorf("write %s: %w", rel, err)
 	}
-	return writeGrokHook(worktree, herrscherBin)
+	return writeGrokHook(home, herrscherBin)
 }
 
 const grokHookFile = "herrscher-approve.json"
-
-func grokHookPath(dst string) string {
-	return filepath.Join(dst, ".grok", "hooks", grokHookFile)
-}
 
 func grokHook(herrscherBin string) ([]byte, error) {
 	handler := approvalHandler(herrscherBin)
@@ -216,17 +209,14 @@ func approvalGroup(handler map[string]any) map[string]any {
 	return map[string]any{"matcher": "*", keyHooks: []any{handler}}
 }
 
-func writeGrokHook(dst, herrscherBin string) error {
+func writeGrokHook(home homeFS, herrscherBin string) error {
 	out, err := grokHook(herrscherBin)
 	if err != nil {
 		return err
 	}
-	path := grokHookPath(dst)
-	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
-		return fmt.Errorf("create .grok/hooks dir: %w", err)
-	}
-	if err := writeGuarded(path, out, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+	rel := filepath.Join(".grok", "hooks", grokHookFile)
+	if err := home.write(rel, out, fileMode); err != nil {
+		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil
 }
@@ -331,37 +321,34 @@ func (a Agent) MaterializeIntoAs(dst, worktreePath, herrscherBin string) error {
 }
 
 func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selection MCPSelection) error {
-	claudeDir := filepath.Join(dst, ".claude")
-	if err := os.MkdirAll(claudeDir, dirMode); err != nil {
-		return fmt.Errorf("create .claude dir: %w", err)
-	}
-	codexDir := filepath.Join(dst, ".codex")
-	if err := os.MkdirAll(codexDir, dirMode); err != nil {
-		return fmt.Errorf("create .codex dir: %w", err)
-	}
-	if err := a.copyTemplates(dst, claudeDir, worktreePath, herrscherBin, selection.Document); err != nil {
+	home, err := openHome(dst)
+	if err != nil {
 		return err
 	}
-	if err := a.writeInstructions(dst, claudeDir, worktreePath); err != nil {
+	defer home.close()
+	if err := a.copyTemplates(home, worktreePath, herrscherBin, selection.Document); err != nil {
+		return err
+	}
+	if err := a.writeInstructions(home, worktreePath); err != nil {
 		return err
 	}
 	if herrscherBin != "" {
-		if err := writeGrokHook(dst, herrscherBin); err != nil {
+		if err := writeGrokHook(home, herrscherBin); err != nil {
 			return err
 		}
 	}
-	return a.writeCodexConfig(codexDir, worktreePath, selection.Document)
+	return a.writeCodexConfig(home, worktreePath, selection.Document)
 }
 
-func (a Agent) copyTemplates(dst, claudeDir, worktreePath, herrscherBin string, mcp []byte) error {
+func (a Agent) copyTemplates(home homeFS, worktreePath, herrscherBin string, mcp []byte) error {
 	mcpOut := []byte(strings.ReplaceAll(string(mcp), worktreeToken, jsonStringInner(worktreePath)))
-	if err := writeOwnerOnly(filepath.Join(dst, ".mcp.json"), mcpOut); err != nil {
+	if err := writeOwnerOnly(home, ".mcp.json", mcpOut); err != nil {
 		return err
 	}
-	return a.writeSettings(filepath.Join(claudeDir, "settings.json"), worktreePath, herrscherBin)
+	return a.writeSettings(home, worktreePath, herrscherBin)
 }
 
-func (a Agent) writeSettings(dst, worktreePath, herrscherBin string) error {
+func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string) error {
 	buf, err := os.ReadFile(filepath.Join(a.Home, settingsFile))
 	if err != nil {
 		return fmt.Errorf("read %s: %w", settingsFile, err)
@@ -372,13 +359,14 @@ func (a Agent) writeSettings(dst, worktreePath, herrscherBin string) error {
 			return err
 		}
 	}
-	if err := writeGuarded(dst, out, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", dst, err)
+	rel := filepath.Join(".claude", "settings.json")
+	if err := home.write(rel, out, fileMode); err != nil {
+		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil
 }
 
-func (a Agent) writeInstructions(dst, claudeDir, worktreePath string) error {
+func (a Agent) writeInstructions(home homeFS, worktreePath string) error {
 	soul, err := os.ReadFile(filepath.Join(a.Home, soulFile))
 	if err != nil {
 		return fmt.Errorf("read %s: %w", soulFile, err)
@@ -392,46 +380,39 @@ func (a Agent) writeInstructions(dst, claudeDir, worktreePath string) error {
 	}
 	if err == nil {
 		userOut := strings.ReplaceAll(string(userRaw), worktreeToken, worktreePath)
-		if err := writeGuarded(filepath.Join(claudeDir, "USER.md"), []byte(userOut), fileMode); err != nil {
+		if err := home.write(filepath.Join(".claude", "USER.md"), []byte(userOut), fileMode); err != nil {
 			return fmt.Errorf("write .claude/USER.md: %w", err)
 		}
 		claudeMd = soulOut + "\n\n@USER.md\n"
 		agentsMd = soulOut + "\n\n# User\n\n" + userOut
 	}
 
-	if err := writeGuarded(filepath.Join(claudeDir, "CLAUDE.md"), []byte(claudeMd), fileMode); err != nil {
+	if err := home.write(filepath.Join(".claude", "CLAUDE.md"), []byte(claudeMd), fileMode); err != nil {
 		return fmt.Errorf("write .claude/CLAUDE.md: %w", err)
 	}
-	if err := writeGuarded(filepath.Join(dst, "AGENTS.md"), []byte(agentsMd), fileMode); err != nil {
+	if err := home.write("AGENTS.md", []byte(agentsMd), fileMode); err != nil {
 		return fmt.Errorf("write AGENTS.md: %w", err)
 	}
 	return nil
 }
 
-func (a Agent) writeCodexConfig(codexDir, worktreePath string, mcp []byte) error {
+func (a Agent) writeCodexConfig(home homeFS, worktreePath string, mcp []byte) error {
 	servers, err := parseCodexMCPServers(mcp)
 	if err != nil {
 		return err
 	}
 	codexConfig := renderCodexMCP(servers, worktreePath)
-	return writeOwnerOnly(filepath.Join(codexDir, "config.toml"), codexConfig)
+	return writeOwnerOnly(home, filepath.Join(".codex", "config.toml"), codexConfig)
 }
 
-func writeOwnerOnly(path string, content []byte) error {
-	if err := writeGuarded(path, content, ownerFileMode); err != nil {
-		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
+func writeOwnerOnly(home homeFS, rel string, content []byte) error {
+	if err := home.write(rel, content, ownerFileMode); err != nil {
+		return fmt.Errorf("write %s: %w", filepath.Base(rel), err)
 	}
-	if err := os.Chmod(path, ownerFileMode); err != nil {
-		return fmt.Errorf("restrict %s: %w", filepath.Base(path), err)
+	if err := home.restrict(rel, ownerFileMode); err != nil {
+		return fmt.Errorf("restrict %s: %w", filepath.Base(rel), err)
 	}
 	return nil
-}
-
-func writeGuarded(path string, content []byte, mode fs.FileMode) error {
-	if err := refuseSymlink(path); err != nil {
-		return err
-	}
-	return os.WriteFile(path, content, mode)
 }
 
 // SymlinkedFileError reports a materialized file whose path is a symbolic link. The materialization refuses to write through it, so a link in the worktree cannot send the content or the mode change to a file outside it.
@@ -441,20 +422,6 @@ type SymlinkedFileError struct {
 
 func (e *SymlinkedFileError) Error() string {
 	return e.Path + " is a symbolic link, refusing to write through it"
-}
-
-func refuseSymlink(path string) error {
-	info, err := os.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("inspect %s: %w", filepath.Base(path), err)
-	}
-	if info.Mode()&fs.ModeSymlink != 0 {
-		return &SymlinkedFileError{Path: path}
-	}
-	return nil
 }
 
 // EnsureGitExcludes keeps Herrscher-owned materialization out of Git's

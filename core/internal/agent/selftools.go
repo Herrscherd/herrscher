@@ -67,73 +67,66 @@ func MaterializeSelfTools(ctx context.Context, worktree, herrscherBin string) er
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
 		return err
 	}
+	home, err := openHome(worktree)
+	if err != nil {
+		return err
+	}
+	defer home.close()
 	return errors.Join(
-		materializeClaudeSelfTools(ctx, worktree, herrscherBin),
-		materializeCodexSelfTools(ctx, worktree, herrscherBin),
-		materializeCursorSelfTools(ctx, worktree, herrscherBin),
+		materializeClaudeSelfTools(ctx, home, herrscherBin),
+		materializeCodexSelfTools(ctx, home, herrscherBin),
+		materializeCursorSelfTools(ctx, home, herrscherBin),
 	)
 }
 
-func refuseUnsafe(ctx context.Context, worktree string, rels ...string) error {
+func refuseUnsafe(ctx context.Context, home homeFS, rels ...string) error {
 	for _, rel := range rels {
-		if crossesSymlink(worktree, rel) {
+		_, linked, err := home.symlinkedComponent(rel)
+		if err != nil {
+			return err
+		}
+		if linked {
 			return fmt.Errorf("%s: %w", rel, ErrSymlinkConfig)
 		}
-		if tracked(ctx, worktree, rel) {
+		if tracked(ctx, home.root.Name(), rel) {
 			return fmt.Errorf("%s: %w", rel, ErrTrackedConfig)
 		}
 	}
 	return nil
 }
 
-func crossesSymlink(worktree, rel string) bool {
-	current := worktree
-	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
-		current = filepath.Join(current, part)
-		info, err := os.Lstat(current)
-		if err != nil {
-			return false
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return true
-		}
-	}
-	return false
-}
-
-func materializeCursorSelfTools(ctx context.Context, worktree, herrscherBin string) error {
+func materializeCursorSelfTools(ctx context.Context, home homeFS, herrscherBin string) error {
 	rel := filepath.Join(".cursor", "mcp.json")
-	if err := refuseUnsafe(ctx, worktree, rel); err != nil {
+	if err := refuseUnsafe(ctx, home, rel); err != nil {
 		return err
 	}
-	return writeClaudeSelfTools(filepath.Join(worktree, rel), herrscherBin)
+	return writeClaudeSelfTools(home, rel, herrscherBin)
 }
 
-func materializeClaudeSelfTools(ctx context.Context, worktree, herrscherBin string) error {
+func materializeClaudeSelfTools(ctx context.Context, home homeFS, herrscherBin string) error {
 	declaration, settings := ".mcp.json", filepath.Join(".claude", localSettingsFile)
-	if err := refuseUnsafe(ctx, worktree, declaration, settings); err != nil {
+	if err := refuseUnsafe(ctx, home, declaration, settings); err != nil {
 		return err
 	}
-	path := filepath.Join(worktree, declaration)
-	if err := writeClaudeSelfTools(path, herrscherBin); err != nil {
+	if err := writeClaudeSelfTools(home, declaration, herrscherBin); err != nil {
 		return err
 	}
-	ours, err := declaresOurServer(path, herrscherBin)
+	ours, err := declaresOurServer(home, declaration, herrscherBin)
 	if err != nil {
 		return err
 	}
 	if !ours {
 		return fmt.Errorf("%s: %w", declaration, errNotOurServer)
 	}
-	return enableClaudeSelfTools(filepath.Join(worktree, settings))
+	return enableClaudeSelfTools(home, settings)
 }
 
-func materializeCodexSelfTools(ctx context.Context, worktree, herrscherBin string) error {
+func materializeCodexSelfTools(ctx context.Context, home homeFS, herrscherBin string) error {
 	rel := filepath.Join(".codex", "config.toml")
-	if err := refuseUnsafe(ctx, worktree, rel); err != nil {
+	if err := refuseUnsafe(ctx, home, rel); err != nil {
 		return err
 	}
-	return writeCodexSelfTools(filepath.Join(worktree, rel), herrscherBin)
+	return writeCodexSelfTools(home, rel, herrscherBin)
 }
 
 func claudeServerEntry(herrscherBin string) map[string]any {
@@ -144,8 +137,8 @@ func claudeServerEntry(herrscherBin string) map[string]any {
 	}
 }
 
-func declaresOurServer(path, herrscherBin string) (bool, error) {
-	doc, err := readJSONDoc(path)
+func declaresOurServer(home homeFS, rel, herrscherBin string) (bool, error) {
+	doc, err := readJSONDoc(home, rel)
 	if err != nil {
 		return false, err
 	}
@@ -167,39 +160,36 @@ func tracked(ctx context.Context, worktree, rel string) bool {
 	return err == nil
 }
 
-func readOrEmpty(path, empty string) ([]byte, error) {
-	buf, err := os.ReadFile(path)
+func readOrEmpty(home homeFS, rel, empty string) ([]byte, error) {
+	buf, err := home.read(rel)
 	switch {
 	case err == nil && strings.TrimSpace(string(buf)) != "":
 		return buf, nil
 	case err == nil || os.IsNotExist(err):
 		return []byte(empty), nil
 	}
-	return nil, fmt.Errorf("read %s: %w", path, err)
+	return nil, fmt.Errorf("read %s: %w", rel, err)
 }
 
-func writeJSONDoc(path string, doc map[string]any) error {
-	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
-	}
+func writeJSONDoc(home homeFS, rel string, doc map[string]any) error {
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode %s: %w", path, err)
+		return fmt.Errorf("encode %s: %w", rel, err)
 	}
-	if err := os.WriteFile(path, append(out, '\n'), fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+	if err := home.write(rel, append(out, '\n'), fileMode); err != nil {
+		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil
 }
 
-func readJSONDoc(path string) (map[string]any, error) {
-	buf, err := readOrEmpty(path, "{}")
+func readJSONDoc(home homeFS, rel string) (map[string]any, error) {
+	buf, err := readOrEmpty(home, rel, "{}")
 	if err != nil {
 		return nil, err
 	}
 	var doc map[string]any
 	if err := json.Unmarshal(buf, &doc); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, fmt.Errorf("parse %s: %w", rel, err)
 	}
 	if doc == nil {
 		doc = make(map[string]any)
@@ -219,8 +209,8 @@ func objectAt(doc map[string]any, key, path string) (map[string]any, error) {
 	return object, nil
 }
 
-func writeClaudeSelfTools(path, herrscherBin string) error {
-	doc, err := readJSONDoc(path)
+func writeClaudeSelfTools(home homeFS, rel, herrscherBin string) error {
+	doc, err := readJSONDoc(home, rel)
 	if err != nil {
 		return err
 	}
@@ -230,11 +220,11 @@ func writeClaudeSelfTools(path, herrscherBin string) error {
 	}
 	servers[SelfToolsServer] = claudeServerEntry(herrscherBin)
 	doc["mcpServers"] = servers
-	return writeJSONDoc(path, doc)
+	return writeJSONDoc(home, rel, doc)
 }
 
-func enableClaudeSelfTools(path string) error {
-	doc, err := readJSONDoc(path)
+func enableClaudeSelfTools(home homeFS, rel string) error {
+	doc, err := readJSONDoc(home, rel)
 	if err != nil {
 		return err
 	}
@@ -250,7 +240,7 @@ func enableClaudeSelfTools(path string) error {
 		enabled = append(enabled, SelfToolsServer)
 	}
 	doc["enabledMcpjsonServers"] = enabled
-	return writeJSONDoc(path, doc)
+	return writeJSONDoc(home, rel, doc)
 }
 
 func codexServerTable(herrscherBin string) string {
@@ -265,14 +255,14 @@ func codexServerTable(herrscherBin string) string {
 		"tool_timeout_sec = " + strconv.Itoa(int(SelfToolsCallWait/time.Second)) + "\n"
 }
 
-func writeCodexSelfTools(path, herrscherBin string) error {
-	buf, err := readOrEmpty(path, "")
+func writeCodexSelfTools(home homeFS, rel, herrscherBin string) error {
+	buf, err := readOrEmpty(home, rel, "")
 	if err != nil {
 		return err
 	}
 	doc := make(map[string]any)
 	if _, decodeErr := toml.Decode(string(buf), &doc); decodeErr != nil {
-		return fmt.Errorf("parse %s: %w", path, decodeErr)
+		return fmt.Errorf("parse %s: %w", rel, decodeErr)
 	}
 	servers, err := objectAt(doc, "mcp_servers", "mcp_servers")
 	if err != nil {
@@ -293,13 +283,10 @@ func writeCodexSelfTools(path, herrscherBin string) error {
 	}
 	reread := make(map[string]any)
 	if _, decodeErr := toml.Decode(string(out), &reread); decodeErr != nil {
-		return fmt.Errorf("encode %s: %w", path, decodeErr)
+		return fmt.Errorf("encode %s: %w", rel, decodeErr)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
-	}
-	if err := os.WriteFile(path, out, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+	if err := home.write(rel, out, fileMode); err != nil {
+		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil
 }

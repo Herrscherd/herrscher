@@ -97,7 +97,6 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	if err != nil {
 		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
-	compactPercent, contextWindow := host.BridgeCompactSettings(hostMessages, *statePath, *session, cfg)
 	opts := bridge.Options{
 		Channel:          *channel,
 		HubSocket:        *hubSocket,
@@ -105,8 +104,6 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		Capabilities:     os.Getenv(host.EnvCapabilities),
 		SelfToolsBytes:   selfToolsBytes(),
 		ContextDelta:     contextDelta,
-		CompactPercent:   compactPercent,
-		ContextWindow:    contextWindow,
 		LaunchProject:    *project,
 		ProjectPinned:    *projectPinned,
 		MemoryAgent:      *agent,

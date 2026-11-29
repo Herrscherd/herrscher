@@ -2,7 +2,7 @@ package host
 
 import (
 	"context"
-	"log/slog"
+	"errors"
 	"strings"
 	"sync"
 
@@ -47,12 +47,15 @@ func configPathOr(path string) string {
 	return config.DefaultPath()
 }
 
-func loadedConfig(path string) config.Config {
+func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	configured, err := config.Load(configPathOr(path))
-	if err != nil {
-		slog.Warn("config.json unreadable, the self tools keep their defaults", "err", err)
+	if switchErr, ok := errors.AsType[config.ContextDeltaValueError](err); ok {
+		return config.Config{}, wrapHost(messages, switchErr, "serve.config_context_delta", map[string]any{nameParam: "contextDelta.enabled", valueParam: switchErr.Raw, pathParam: configPathOr(path)})
 	}
-	return configured
+	if err != nil {
+		return config.Config{}, wrapHost(messages, err, "serve.config", nil)
+	}
+	return configured, nil
 }
 
 func fileVerbs(cliMessages *clitext.Messages, options Options, notices *noticeSlot) []contracts.Cmd {

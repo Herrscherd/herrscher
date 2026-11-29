@@ -9,18 +9,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const (
-	compactFloorTokens   = 100_000
-	compactSafetyPercent = 90
-	percentScale         = 100
-)
-
 type blockDigest [sha256.Size]byte
 
 type contextLedger struct {
 	mu          sync.Mutex
 	enabled     bool
-	floor       int
 	reported    bool
 	generation  uint64
 	incarnation string
@@ -37,16 +30,8 @@ type contextPlan struct {
 	digests     map[contracts.ContextPart]blockDigest
 }
 
-func newContextLedger(enabled bool, compactPercent, contextWindow int) *contextLedger {
-	return &contextLedger{enabled: enabled, floor: compactFloorFor(compactPercent, contextWindow)}
-}
-
-func compactFloorFor(compactPercent, contextWindow int) int {
-	if compactPercent <= 0 || contextWindow <= 0 {
-		return compactFloorTokens
-	}
-	threshold := contextWindow * compactPercent / percentScale * compactSafetyPercent / percentScale
-	return min(compactFloorTokens, threshold)
+func newContextLedger(enabled bool) *contextLedger {
+	return &contextLedger{enabled: enabled}
 }
 
 func digestOf(text string) blockDigest {
@@ -77,8 +62,6 @@ func (l *contextLedger) plan(incarnation string, keeps bool, resume, text string
 	}
 	if incarnation != l.incarnation || resume != l.resume {
 		l.resetLocked()
-	} else if l.inputSize >= l.floor {
-		l.forgetLocked()
 	}
 	digests := make(map[contracts.ContextPart]blockDigest, len(turn.blocks))
 	for i := range turn.blocks {

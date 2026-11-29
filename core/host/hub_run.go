@@ -157,13 +157,12 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}
 	kinds := contributedKinds(options.ContributedCommands)
 	specs := renderedSpecs(reg, options.Language, log)
-	configured := loadedConfig(options.ConfigPath)
-	selfTools := measuredSelfTools(reg, configured, envx.Getenv)
-	measured := selfTools()
-	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, configured)
+	configured, contextDelta, err := hubSettings(messages, options.ConfigPath)
 	if err != nil {
 		return err
 	}
+	selfTools := measuredSelfTools(reg, configured, envx.Getenv)
+	measured := selfTools()
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta))
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, configured), log))
 	ensureCodexAgent(deps.agents)
@@ -248,6 +247,15 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	<-prWatchStopped
 	<-resumesStopped
 	return stopErr
+}
+
+func hubSettings(messages *hostMessages, path string) (config.Config, bool, error) {
+	configured, err := loadHubConfig(messages, path)
+	if err != nil {
+		return config.Config{}, false, err
+	}
+	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, configured)
+	return configured, contextDelta, err
 }
 
 func logResolvedInstance(log *slog.Logger, instID string) {

@@ -190,13 +190,40 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return cfg, fmt.Errorf("read %s: %w", path, err)
 	}
-	if err := json.Unmarshal(stripComments(buf), &cfg); err != nil {
-		return cfg, fmt.Errorf("parse %s: %w", path, err)
+	clean := stripComments(buf)
+	if err := json.Unmarshal(clean, &cfg); err != nil {
+		return cfg, fmt.Errorf("parse %s: %w", path, unmarshalCause(clean, err))
 	}
 	if err := validateLoaded(cfg); err != nil {
 		return cfg, fmt.Errorf("parse %s: %w", path, err)
 	}
 	return cfg, nil
+}
+
+// ContextDeltaValueError reports a contextDelta.enabled that is not true or false. Raw is the JSON text the file holds for it.
+type ContextDeltaValueError struct {
+	Raw string
+}
+
+// Error names the failure by its marker; the host renders the words a person reads.
+func (ContextDeltaValueError) Error() string {
+	return "contextdelta-enabled-value"
+}
+
+func unmarshalCause(clean []byte, err error) error {
+	typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err)
+	if !ok || typeErr.Field != "contextDelta.enabled" {
+		return err
+	}
+	var probe struct {
+		ContextDelta *struct {
+			Enabled json.RawMessage `json:"enabled"`
+		} `json:"contextDelta"`
+	}
+	if json.Unmarshal(clean, &probe) != nil || probe.ContextDelta == nil {
+		return err
+	}
+	return ContextDeltaValueError{Raw: string(probe.ContextDelta.Enabled)}
 }
 
 func validateLoaded(cfg Config) error {

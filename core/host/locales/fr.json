@@ -520,6 +520,11 @@
     "other": "proxy de clés : {{.Detail}}"
   },
   {
+    "id": "serve.config_context_delta",
+    "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
+    "other": "chargement de la configuration {{.Path}} : {{.Name}} accepte true ou false, pas {{.Value}}"
+  },
+  {
     "id": "serve.context_delta",
     "description": "The context delta setting in the environment is neither on nor off, Name gives the variable and Value the value received",
     "other": "herrscher serve : {{.Name}} accepte on ou off, pas \"{{.Value}}\""

@@ -435,7 +435,8 @@ The switch is off by default. The first setting that is present wins:
 2. `HERRSCHER_CONTEXT_DELTA`, with the same spellings. Unset or empty leaves the next
    setting in force. Another value stops the daemon from starting, with an error that names
    the variable.
-3. `contextDelta.enabled` in `config.json`, `true` or `false`. Omitted means off.
+3. `contextDelta.enabled` in `config.json`, `true` or `false`. Omitted means off. Any other
+   value stops the daemon from starting, with an error that names the key and the value.
 
 The key is written in the sample `config.json` that `herrscher config` prints, beside
 `contextLimits`, so an operator finds it where the other settings are.
@@ -484,8 +485,9 @@ full context on every turn.
 
 ### Digests and reset triggers
 
-The ledger keeps one sha256 digest per block, per session. A block is sent again in full
-when any of these happens first:
+The ledger keeps one sha256 digest per block, per session. Once the input has been reported,
+a block is sent only when its digest differs from the one sent last. The full context goes
+out again when one of these happens first:
 
 - the session incarnation changed (`Event.SessionIncarnation`);
 - the vendor resume token changed, or was lost after the turn;
@@ -494,36 +496,55 @@ when any of these happens first:
 - a compaction or a history prune ran (`compactwire.EventRequest`, `historywire.EventPrune`);
 - the turn is a slash command (`/...`, after leading spaces): the backend sends a slash
   turn's text without the context, so the model holds nothing new from it;
-- the input size reported by the last `usage` event reached the compaction floor before
-  the turn, the vendor may compact the history during it;
 - the input size reported by a `usage` event fell below three quarters of the one before
   it, which is what a compaction looks like from the stream.
 
-The compaction floor is the session's auto-compaction share of its context window, less a
-10 percent margin, and never more than 100 000 tokens. For a 20 percent share of a 200 000
-window it is 36 000 tokens, so the full context goes out before the vendor can compact at
-40 000. For the default 92 percent of a 1 000 000 window the floor is the 100 000 cap. When
-the window is unknown, the floor is 100 000 tokens. The bridge reads the share and the
-window from the session's state when it starts, so a share changed while the session runs
-takes effect at the next bridge start.
+Nothing else resets the ledger. The size of the input alone never forces a full resend: as
+the input grows toward the vendor's compaction point, the bridge keeps sending only the
+blocks that changed.
 
 A turn without a session incarnation, and every one-shot path, always sends everything.
 A reset that lands while a turn is in flight is not committed, so a stale digest is never
 stored. The ledger is guarded by a mutex, since a backend may call its event handler from
 another goroutine than the one that runs the turn.
 
+### The three quarters rule
+
+A compaction shows in the stream only as a fall in the reported input. The rule compares
+each `usage` input with the one before it, and resets the ledger when the new input is below
+three quarters of the old one. The threshold is three quarters because a compaction from
+40 000 to 21 000 tokens is a ratio of 0.525: a rule at one half would miss it. A small
+wobble is ignored: 60 000 then 55 000 is a ratio of 0.92 and resends nothing. The rule is a
+heuristic that sees a compaction only after the turn in which it happened.
+
 ### Vendor compaction: what is covered and what is not
 
 The claude backend (v0.19.1) does not relay the `compact_boundary` system message to the
 bridge: its parser keeps only the `init` and `api_retry` subtypes. So a compaction the
-vendor runs on its own is seen only through the `usage` events, as described above. The
-floor follows the session's own share and window, so a vendor that compacts at a lower
-share than the 100 000 token cap is caught before the turn. A session whose window the
-bridge cannot resolve keeps the fixed 100 000 token floor, and a compaction below that floor
-is caught only after the turn, by the drop rule, so that one turn may leave out a block the
-model no longer holds. This is the reason the switch stays off by default. A contracts event for vendor compaction and the
-explicit omitted flag belong to the contracts lot of #209; when they land, they become
-extra triggers, not replacements.
+vendor runs on its own is seen only through the `usage` events, by the rule above. The turn
+during which the vendor compacts sends only the changed blocks, and the full context goes
+out on the turn after the fall is seen. A block the vendor dropped can therefore be missing
+from the prompt for that one turn, and the model may answer without it. This is the reason
+the switch stays off by default. A contracts event for vendor compaction and the explicit
+omitted flag belong to the contracts lot of #209; when they land, they become extra
+triggers, not replacements.
+
+### Subagent usage
+
+A subagent's `usage` event is read as the session's own. The contract carries no parent
+marker on `usage`, and the claude backend (v0.19.1) does not decode one, so the bridge
+cannot tell the two apart. Whether a subagent's usage reaches the bridge depends on the
+claude stream, and that has not been verified. When it does, two effects follow:
+
+- a smaller subagent input can trip the three quarters rule, which costs one extra full
+  resend;
+- a subagent input close to the parent's can hide a real fall. When the last value seen is
+  the subagent's, a parent compaction that leaves the input above three quarters of that
+  value goes unnoticed, and the full resend waits for another reset.
+
+The second effect is a missed resend, not only an extra one. The fix belongs to the
+contracts lot of #209: a parent marker on `usage`, decoded by claude-backend, then a
+parent-only filter in the bridge after the bump.
 
 ### `/context`
 

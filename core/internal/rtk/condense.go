@@ -25,9 +25,10 @@ const (
 	exitNotStarted = 127
 	exitUnstorable = 1
 	exitSignaled   = 1
-
-	MaxCondensedInput int64 = 8 << 20
 )
+
+// MaxCondensedInput is the largest kept output, in bytes, that rtk is given to condense.
+const MaxCondensedInput int64 = 8 << 20
 
 var errNotADirectory = errors.New("condensed output directory is not a directory")
 
@@ -119,17 +120,24 @@ func show(ctx context.Context, job Job, path string) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
 	out := &lineWriter{w: job.Stdout, endsLine: true}
-	if err := copyShown(ctx, job, file, out); err != nil {
+	copyErr := copyShown(ctx, job, file, out)
+	err = errors.Join(copyErr, file.Close())
+	if err != nil {
 		return err
 	}
-	if !out.endsLine {
-		if _, err := fmt.Fprintln(out); err != nil {
-			return err
-		}
+	if err = endLine(out); err != nil {
+		return err
 	}
 	_, err = fmt.Fprintln(out, job.Marker(path))
+	return err
+}
+
+func endLine(out *lineWriter) error {
+	if out.endsLine {
+		return nil
+	}
+	_, err := fmt.Fprintln(out)
 	return err
 }
 
@@ -143,17 +151,23 @@ func copyShown(ctx context.Context, job Job, file *os.File, out *lineWriter) err
 		limit = MaxCondensedInput
 	}
 	if info.Size() > limit {
-		if _, err := io.Copy(out, file); err != nil {
-			return err
-		}
-		if !out.endsLine {
-			if _, err := fmt.Fprintln(out); err != nil {
-				return err
-			}
-		}
-		_, err := fmt.Fprintln(out, job.Skipped(limit))
+		return copyOversized(job, file, out, limit)
+	}
+	return copyFiltered(ctx, job, file, out)
+}
+
+func copyOversized(job Job, file *os.File, out *lineWriter, limit int64) error {
+	if _, err := io.Copy(out, file); err != nil {
 		return err
 	}
+	if err := endLine(out); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintln(out, job.Skipped(limit))
+	return err
+}
+
+func copyFiltered(ctx context.Context, job Job, file *os.File, out *lineWriter) error {
 	if job.Binary != "" && job.Filter != "" {
 		if filtered, ok := Pipe(ctx, job.Binary, job.Filter, file); ok {
 			_, err := out.Write(filtered)
@@ -163,7 +177,7 @@ func copyShown(ctx context.Context, job Job, file *os.File, out *lineWriter) err
 			return err
 		}
 	}
-	_, err = io.Copy(out, file)
+	_, err := io.Copy(out, file)
 	return err
 }
 
@@ -173,11 +187,11 @@ type lineWriter struct {
 }
 
 func (l *lineWriter) Write(chunk []byte) (int, error) {
-	n, err := l.w.Write(chunk)
-	if n > 0 {
-		l.endsLine = chunk[n-1] == '\n'
+	written, err := l.w.Write(chunk)
+	if written > 0 {
+		l.endsLine = chunk[written-1] == '\n'
 	}
-	return n, err
+	return written, err
 }
 
 func prune(dir string, keep int) {

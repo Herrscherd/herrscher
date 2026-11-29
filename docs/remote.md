@@ -359,10 +359,10 @@ configuration, the tailnet or an address the operator adds by hand.
 
 ## Trust model of devices
 
-A device is a client that drives the daemon from another machine. This section
-describes what the daemon does today. The pairing, the registry and the authority
-are in place, but no network listener accepts a device yet, so no device can
-authenticate, and the signed certificate is not handed to anyone yet.
+A device is a client that drives the daemon from another machine. The pairing,
+the registry and the authority are in place, and the network listener described
+in [Network listener](#network-listener) serves a device once the operator has
+configured it. Without that listener, no device can reach the daemon.
 
 - **Principal and roles.** A device is the principal `device:<id>`. It is minted
   only from a client certificate that the daemon's own authority verified, and a
@@ -521,9 +521,10 @@ authenticate, and the signed certificate is not handed to anyone yet.
   only the spellings it names, and a process of the same user can always do what
   the daemon can.
 - **Certificates.** A client certificate is valid for thirty days and states that
-  it is not a CA. It is not renewed yet. The approval signs it, but nothing keeps
-  or delivers it: the network listener of a later pull request will hand it to the
-  device. Until then, a paired device has no certificate the daemon can present.
+  it is not a CA. It is not renewed yet. The approval signs it and keeps it in the
+  pairing window until the device collects it over the listener, then the window
+  closes and the copy is gone. A window that expires before collection drops the
+  certificate with it.
 - **Expiry, revocation and retention.** A device that has not connected for thirty
   days is expired, and so is a device an operator revokes. Either refuses the
   certificate at every connection. `device revoke` keeps the device's role in the
@@ -534,7 +535,65 @@ authenticate, and the signed certificate is not handed to anyone yet.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The mTLS listener, the ssh route and the Tailscale route are later
-  pieces of #320. Until the listener is wired, no request reaches the pairing from
-  the network, the daemon refuses any device it does not know, and nobody holds a
-  certificate.
+- **Not yet.** The Tailscale route, the renewal of certificates, the per-device
+  telemetry, the route and DNS-SD announcements, the approval channel and the
+  frontend are later pieces of #319. A server certificate that names the listening
+  host is also not there yet: see the limits of the listener below.
+
+## Network listener
+
+The daemon serves paired devices on a TCP address over mutual TLS. It is off by
+default: the `deviceListen` key of `config.json` names the address as `host:port`,
+and the empty value opens no socket. When an address is set, the daemon refuses to
+start if its device authority cannot provide a valid server certificate, and the
+refusal names the cause. It never falls back to listening without TLS.
+
+The connection, in order:
+
+- The TLS handshake requires TLS 1.3. The daemon presents its server certificate,
+  signed by the device authority and valid for one year. A client may present a
+  client certificate, and the daemon verifies it against the authority.
+- **Pairing.** A connection without a client certificate can do one thing: pair. It
+  sends one JSON line, `{"code": "<pairing code>", "csr": "<base64 DER request>"}`.
+  The daemon redeems the code with the same limits as `device pair`: five wrong codes
+  close the window, and a window lasts ten minutes. Once `herrscher device approve`
+  has run, the same connection, or a new one that sends the same code and request,
+  receives the signed certificate and the authority certificate. The window then
+  closes, so the code cannot be used twice. Until the approval, the daemon answers
+  `pending` after thirty seconds and the device asks again. Nothing else is served
+  without a client certificate: any other first line is refused.
+- **Device channels.** A connection with a client certificate opens with one line,
+  `{"channel": "command"}` or `{"channel": "events"}`, and the daemon answers
+  `{"status": "open"}` or a refusal. A command channel then speaks the protocol of
+  the local command socket: one request line with `argv`, one answer line. An events
+  channel then streams events as the event socket does. Commands run as the principal
+  `device:<id>`, so the role of the device decides what it runs, and the answer
+  barrier of the approvals (`RequiresHuman`, `refuseUnsafeAnswer`) applies to it as
+  it does to any caller that is not the local operator. A device whose role does not
+  watch sessions is refused on the events channel.
+- **Revocation and expiry.** A device that is revoked, or that has not connected for
+  thirty days, is refused at the handshake. A connection that is already open is
+  closed within a second of the device's revocation or expiry.
+- **Last seen.** Each authenticated connection records the device as seen, so
+  `device list` shows when it last connected. The record is written once per
+  connection, not per command.
+
+Secrets never leave the daemon through a device. `env get` shows a secret key as
+`(set, hidden)` whatever the role, and `env set` and `env unset` write a secret
+without returning it. A device runs those verbs only if its role does.
+
+Limits of this first version:
+
+- **Trust on pairing.** A device does not verify the daemon during pairing, because
+  it does not hold the authority yet. The pairing code, read out by the operator, is
+  the only secret of that exchange, so whoever sees the code on the wire can take
+  the pairing while the window is open. Keep the window short and close it with
+  `device deny` when a pairing is not expected. Later, the device pins the authority
+  it receives.
+- **Server name.** The server certificate names `localhost` and the loopback
+  addresses. A device on another host cannot verify it yet, so a remote device
+  reaches the listener through a loopback address, for example through the ssh
+  route, until the certificate names the listening host.
+- **Client library.** `host.PairDevice` and `host.DialDevice` are the Go client for
+  the protocol. They are the reference for other clients, not a command for devices.
+

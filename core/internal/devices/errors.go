@@ -103,3 +103,19 @@ var ErrDaemonRefused = errors.New("the daemon refused the connection")
 
 // ErrReplyMalformed reports a reply from the daemon that does not decode.
 var ErrReplyMalformed = errors.New("the daemon's reply is malformed")
+
+// ErrMalformedPin reports an authority pin that is not 32 bytes of hexadecimal.
+var ErrMalformedPin = errors.New("malformed authority pin")
+
+// ErrAuthorityPinMismatch reports a daemon whose authority does not carry the pin the device was given.
+var ErrAuthorityPinMismatch = errors.New("the daemon's authority does not match the pin the device was given")
+
+// ErrDaemonUnverified reports a daemon certificate that does not chain to its authority for the host the device dialled.
+var ErrDaemonUnverified = errors.New("the daemon's certificate does not verify for the address the device dialled")
+
+// ErrUnspecifiedHost reports a listen address without a host, or with an unspecified one such as 0.0.0.0 or ::, whose
+// server certificate could not name the address devices reach.
+var ErrUnspecifiedHost = errors.New("the device listener needs the host devices reach, not an empty or unspecified address")
+
+// ErrPairingThrottled reports a pairing attempt refused because the daemon limits how often it takes them.
+var ErrPairingThrottled = errors.New("the daemon refuses pairing attempts for a while")

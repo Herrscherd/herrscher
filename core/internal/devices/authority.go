@@ -45,10 +45,8 @@ const (
 
 // Authority is the daemon's own certificate authority.
 type Authority struct {
-	caCert    *x509.Certificate
-	caKey     *ecdsa.PrivateKey
-	server    *x509.Certificate
-	serverKey *ecdsa.PrivateKey
+	caCert *x509.Certificate
+	caKey  *ecdsa.PrivateKey
 }
 
 // AuthorityGate serialises the creation and loading of the authority across the goroutines of one process, so
@@ -64,26 +62,60 @@ type AuthorityGate struct {
 // goroutines of this process and an exclusive lock file for the other processes, a one-off command included. A
 // cancelled ctx ends the wait in either.
 func (g *AuthorityGate) LoadOrCreate(ctx context.Context, stateDir string, now time.Time, rnd io.Reader, enrolled bool) (*Authority, error) {
+	var authority *Authority
+	err := g.locked(ctx, stateDir, func(dir string) (err error) {
+		authority, err = loadOrCreateAuthority(dir, now, rnd, enrolled)
+		return err
+	})
+	return authority, err
+}
+
+// LoadListener loads or creates the authority, then returns the certificate a listener on host presents. The server
+// certificate names host, as an IP address or as a DNS name, and is reissued when it does not, under the same
+// authority. An empty or unspecified host is refused, since no device could check a certificate for it.
+func (g *AuthorityGate) LoadListener(ctx context.Context, stateDir string, now time.Time, rnd io.Reader, enrolled bool, host string) (*Authority, tls.Certificate, error) {
+	if unspecifiedHost(host) {
+		return nil, tls.Certificate{}, ErrUnspecifiedHost
+	}
+	var authority *Authority
+	var server tls.Certificate
+	err := g.locked(ctx, stateDir, func(dir string) (err error) {
+		authority, err = loadOrCreateAuthority(dir, now, rnd, enrolled)
+		if err != nil {
+			return err
+		}
+		server, err = loadOrIssueServerCertificate(dir, authority, host, now, rnd)
+		return err
+	})
+	return authority, server, err
+}
+
+func (g *AuthorityGate) locked(ctx context.Context, stateDir string, work func(dir string) error) error {
 	g.once.Do(func() { g.turn = make(chan struct{}, 1) })
 	select {
 	case g.turn <- struct{}{}:
 	case <-ctx.Done():
-		return nil, fmt.Errorf("%w: %w", ErrAuthorityFiles, ctx.Err())
+		return fmt.Errorf("%w: %w", ErrAuthorityFiles, ctx.Err())
 	}
 	defer func() { <-g.turn }()
 	dir := secretDir(stateDir)
 	if err := prepareSecretDir(dir); err != nil {
-		return nil, err
+		return err
 	}
 	release, err := filelock.Acquire(ctx, filepath.Join(dir, authorityLockFile))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
+		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
 	defer release()
 	if err := sweepTemporaries(dir); err != nil {
-		return nil, err
+		return err
 	}
-	return loadOrCreateAuthority(dir, now, rnd, enrolled)
+	return work(dir)
+}
+
+func unspecifiedHost(host string) bool {
+	ip := net.ParseIP(host)
+	return host == "" || (ip != nil && ip.IsUnspecified())
 }
 
 func sweepTemporaries(dir string) error {
@@ -137,11 +169,7 @@ func loadOrCreateAuthority(dir string, now time.Time, rnd io.Reader, enrolled bo
 	if now.After(caCert.NotAfter) {
 		return nil, ErrAuthorityExpired
 	}
-	server, serverKey, err := loadOrIssueServerCertificate(dir, caCert, caKey, now, rnd)
-	if err != nil {
-		return nil, err
-	}
-	return &Authority{caCert: caCert, caKey: caKey, server: server, serverKey: serverKey}, nil
+	return &Authority{caCert: caCert, caKey: caKey}, nil
 }
 
 // SignClient certifies the key of a device's request for the identifier deviceID, for thirty days from now.
@@ -198,15 +226,6 @@ func (a *Authority) AuthorityCertificate() *x509.Certificate {
 	return a.caCert
 }
 
-// ServerCertificate is the certificate the daemon presents on a network listener.
-func (a *Authority) ServerCertificate() tls.Certificate {
-	return tls.Certificate{
-		Certificate: [][]byte{a.server.Raw},
-		PrivateKey:  a.serverKey,
-		Leaf:        a.server,
-	}
-}
-
 func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, enrolled bool) (*x509.Certificate, *ecdsa.PrivateKey, error) {
 	certPath := filepath.Join(dir, authorityCertFile)
 	keyPath := filepath.Join(dir, authorityKeyFile)
@@ -225,20 +244,32 @@ func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, 
 	return createAuthorityCertificate(now, rnd, certPath, keyPath)
 }
 
-func loadOrIssueServerCertificate(dir string, caCert *x509.Certificate, caKey *ecdsa.PrivateKey, now time.Time, rnd io.Reader) (*x509.Certificate, *ecdsa.PrivateKey, error) {
+func loadOrIssueServerCertificate(dir string, authority *Authority, host string, now time.Time, rnd io.Reader) (tls.Certificate, error) {
 	certPath := filepath.Join(dir, serverCertFile)
 	keyPath := filepath.Join(dir, serverKeyFile)
 	state, err := pairStateOf(certPath, keyPath)
 	if err != nil {
-		return nil, nil, err
+		return tls.Certificate{}, err
 	}
 	if state == pairComplete {
 		server, key, readErr := readPair(certPath, keyPath)
-		if readErr == nil && now.Before(server.NotAfter) && server.CheckSignatureFrom(caCert) == nil {
-			return server, key, nil
+		if readErr == nil && now.Before(server.NotAfter) && server.CheckSignatureFrom(authority.caCert) == nil && server.VerifyHostname(host) == nil {
+			return serverTLS(server, key, authority.caCert), nil
 		}
 	}
-	return issueServerCertificate(caCert, caKey, now, rnd, certPath, keyPath)
+	server, key, err := issueServerCertificate(authority.caCert, authority.caKey, host, now, rnd, certPath, keyPath)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	return serverTLS(server, key, authority.caCert), nil
+}
+
+func serverTLS(leaf *x509.Certificate, key *ecdsa.PrivateKey, authority *x509.Certificate) tls.Certificate {
+	return tls.Certificate{
+		Certificate: [][]byte{leaf.Raw, authority.Raw},
+		PrivateKey:  key,
+		Leaf:        leaf,
+	}
 }
 
 func pairStateOf(certPath, keyPath string) (pairState, error) {
@@ -311,7 +342,7 @@ func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath 
 	return cert, key, nil
 }
 
-func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
+func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, host string, now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rnd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrRandomSource, err)
@@ -320,13 +351,14 @@ func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, n
 	if err != nil {
 		return nil, nil, err
 	}
+	dnsNames, ips := serverNames(host)
 	template := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               pkix.Name{CommonName: "herrscher daemon"},
 		NotBefore:             now.Add(-clockSkew),
 		NotAfter:              now.Add(serverCertValidity),
-		DNSNames:              []string{"localhost"},
-		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1"), net.IPv6loopback},
+		DNSNames:              dnsNames,
+		IPAddresses:           ips,
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
@@ -344,6 +376,15 @@ func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, n
 		return nil, nil, err
 	}
 	return cert, key, nil
+}
+
+func serverNames(host string) ([]string, []net.IP) {
+	dnsNames := []string{"localhost"}
+	ips := []net.IP{net.ParseIP("127.0.0.1"), net.IPv6loopback}
+	if ip := net.ParseIP(host); ip != nil {
+		return dnsNames, append(ips, ip)
+	}
+	return append(dnsNames, host), ips
 }
 
 func writePair(certPath, keyPath string, der []byte, key *ecdsa.PrivateKey) error {

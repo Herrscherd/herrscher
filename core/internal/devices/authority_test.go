@@ -21,7 +21,7 @@ func TestTheAuthorityIsKeptAcrossLoadsAndItsSecretsStayPrivate(t *testing.T) {
 	if err := os.Chmod(stateDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	first, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false)
+	first, _, err := loadListener(stateDir, epochInstant(), rand.Reader, false, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestTheAuthorityIsKeptAcrossLoadsAndItsSecretsStayPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := loadAuthority(stateDir, epochInstant().Add(time.Hour), rand.Reader, true)
+	second, _, err := loadListener(stateDir, epochInstant().Add(time.Hour), rand.Reader, true, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestAnAuthorityKeyNeverFollowsASymlinkPlantedAtAGuessableName(t *testing.T)
 
 func TestTheServerCertificateIsSignedByTheAuthority(t *testing.T) {
 	stateDir := t.TempDir()
-	authority, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false)
+	_, server, err := loadListener(stateDir, epochInstant(), rand.Reader, false, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,8 +139,7 @@ func TestTheServerCertificateIsSignedByTheAuthority(t *testing.T) {
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
-	server := authority.ServerCertificate().Leaf
-	if _, err := server.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: epochInstant(), DNSName: "localhost", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
+	if _, err := server.Leaf.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: epochInstant(), DNSName: "localhost", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
 		t.Fatalf("the server certificate does not chain to the authority: %v", err)
 	}
 }
@@ -306,9 +305,12 @@ func TestAnAbsentAuthorityIsNotRebuiltOnceDevicesArePaired(t *testing.T) {
 }
 
 func TestTheServerCertificateDeclaresItsCAStatusExplicitly(t *testing.T) {
-	authority := newAuthority(t, epochInstant())
-	server := authority.ServerCertificate().Leaf
-	if !server.BasicConstraintsValid || server.IsCA {
+	stateDir := t.TempDir()
+	_, server, err := loadListener(stateDir, epochInstant(), rand.Reader, false, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !server.Leaf.BasicConstraintsValid || server.Leaf.IsCA {
 		t.Fatal("the server certificate must state explicitly that it is not a CA")
 	}
 }
@@ -316,10 +318,10 @@ func TestTheServerCertificateDeclaresItsCAStatusExplicitly(t *testing.T) {
 func TestAServerCertificateNotSignedByTheCurrentAuthorityIsReissued(t *testing.T) {
 	first := t.TempDir()
 	second := t.TempDir()
-	if _, err := loadAuthority(first, epochInstant(), rand.Reader, false); err != nil {
+	if _, _, err := loadListener(first, epochInstant(), rand.Reader, false, "127.0.0.1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadAuthority(second, epochInstant(), rand.Reader, false); err != nil {
+	if _, _, err := loadListener(second, epochInstant(), rand.Reader, false, "127.0.0.1"); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"server-cert.pem", "server-key.pem"} {
@@ -331,7 +333,7 @@ func TestAServerCertificateNotSignedByTheCurrentAuthorityIsReissued(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	authority, err := loadAuthority(second, epochInstant(), rand.Reader, false)
+	_, server, err := loadListener(second, epochInstant(), rand.Reader, false, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +348,7 @@ func TestAServerCertificateNotSignedByTheCurrentAuthorityIsReissued(t *testing.T
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
-	if _, err := authority.ServerCertificate().Leaf.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: epochInstant(), DNSName: "localhost", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
+	if _, err := server.Leaf.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: epochInstant(), DNSName: "localhost", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
 		t.Fatalf("a server certificate from another authority was kept: %v", err)
 	}
 }

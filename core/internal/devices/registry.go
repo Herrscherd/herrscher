@@ -345,34 +345,34 @@ func (r *Registry) Find(deviceID DeviceID) (Device, bool) {
 	return r.Devices[idx], true
 }
 
-// Authenticate turns a client certificate the authority verified into the principal of its device.
-func (r *Registry) Authenticate(client VerifiedClient, now time.Time) (authz.Principal, error) {
+// Authenticate turns a client certificate the authority verified into the identifier and the principal of its device.
+func (r *Registry) Authenticate(client VerifiedClient, now time.Time) (DeviceID, authz.Principal, error) {
 	cert := client.cert
 	if cert == nil {
-		return authz.Principal{}, ErrUntrustedCertificate
+		return DeviceID{}, authz.Principal{}, ErrUntrustedCertificate
 	}
 	if now.Before(cert.NotBefore) || now.After(cert.NotAfter) {
-		return authz.Principal{}, ErrCertificateExpired
+		return DeviceID{}, authz.Principal{}, ErrCertificateExpired
 	}
 	deviceID, err := ParseDeviceID(cert.Subject.CommonName)
 	if err != nil {
-		return authz.Principal{}, fmt.Errorf("%w: %w", ErrUnknownDevice, err)
+		return DeviceID{}, authz.Principal{}, fmt.Errorf("%w: %w", ErrUnknownDevice, err)
 	}
 	device, found := r.Find(deviceID)
 	if !found {
-		return authz.Principal{}, ErrUnknownDevice
+		return DeviceID{}, authz.Principal{}, ErrUnknownDevice
 	}
 	switch device.StatusAt(now) {
 	case StatusRevoked:
-		return authz.Principal{}, ErrDeviceRevoked
+		return DeviceID{}, authz.Principal{}, ErrDeviceRevoked
 	case StatusExpired:
-		return authz.Principal{}, ErrDeviceExpired
+		return DeviceID{}, authz.Principal{}, ErrDeviceExpired
 	case StatusActive:
 	}
 	if cert.SerialNumber.Text(serialRadix) != device.Serial || KeyFingerprint(cert.RawSubjectPublicKeyInfo) != device.Fingerprint {
-		return authz.Principal{}, ErrCertificateMismatch
+		return DeviceID{}, authz.Principal{}, ErrCertificateMismatch
 	}
-	return deviceID.Principal(), nil
+	return deviceID, deviceID.Principal(), nil
 }
 
 func (r *Registry) window(now time.Time, code PairingCode) (*Window, error) {

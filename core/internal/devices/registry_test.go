@@ -246,7 +246,7 @@ func TestApproveRegistersTheDeviceWithItsCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the issued certificate does not verify: %v", err)
 	}
-	principal, err := registry.Authenticate(verified, epochInstant().Add(time.Minute))
+	_, principal, err := registry.Authenticate(verified, epochInstant().Add(time.Minute))
 	if err != nil {
 		t.Fatalf("the device cannot authenticate: %v", err)
 	}
@@ -303,7 +303,7 @@ func TestARevokedDeviceCannotAuthenticate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.Authenticate(verified, epochInstant()); !errors.Is(err, devices.ErrDeviceRevoked) {
+	if _, _, err := registry.Authenticate(verified, epochInstant()); !errors.Is(err, devices.ErrDeviceRevoked) {
 		t.Fatalf("revoked device = %v, want ErrDeviceRevoked", err)
 	}
 }
@@ -315,7 +315,7 @@ func TestADeviceUnseenForThirtyDaysExpires(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.Authenticate(verified, epochInstant()); !errors.Is(err, devices.ErrDeviceExpired) {
+	if _, _, err := registry.Authenticate(verified, epochInstant()); !errors.Is(err, devices.ErrDeviceExpired) {
 		t.Fatalf("device unseen for 31 days = %v, want ErrDeviceExpired", err)
 	}
 }
@@ -330,7 +330,7 @@ func TestSeenKeepsADeviceFromExpiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.Authenticate(verified, at); err != nil {
+	if _, _, err := registry.Authenticate(verified, at); err != nil {
 		t.Fatalf("a device seen five days ago was refused: %v", err)
 	}
 }
@@ -345,7 +345,7 @@ func TestAnExpiredClientCertificateIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.Authenticate(verified, at); !errors.Is(err, devices.ErrCertificateExpired) {
+	if _, _, err := registry.Authenticate(verified, at); !errors.Is(err, devices.ErrCertificateExpired) {
 		t.Fatalf("expired certificate = %v, want ErrCertificateExpired", err)
 	}
 }
@@ -359,7 +359,7 @@ func TestACertificateWhoseSerialNoLongerMatchesIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.Authenticate(verified, epochInstant()); !errors.Is(err, devices.ErrCertificateMismatch) {
+	if _, _, err := registry.Authenticate(verified, epochInstant()); !errors.Is(err, devices.ErrCertificateMismatch) {
 		t.Fatalf("serial mismatch = %v, want ErrCertificateMismatch", err)
 	}
 }
@@ -371,14 +371,14 @@ func TestAnUnknownDeviceIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := empty.Authenticate(verified, epochInstant()); !errors.Is(err, devices.ErrUnknownDevice) {
+	if _, _, err := empty.Authenticate(verified, epochInstant()); !errors.Is(err, devices.ErrUnknownDevice) {
 		t.Fatalf("unknown device = %v, want ErrUnknownDevice", err)
 	}
 }
 
 func TestAClientNobodyVerifiedNeverBecomesADevicePrincipal(t *testing.T) {
 	registry, _, _ := pairedRegistry(t)
-	if _, err := registry.Authenticate(devices.VerifiedClient{}, epochInstant()); !errors.Is(err, devices.ErrUntrustedCertificate) {
+	if _, _, err := registry.Authenticate(devices.VerifiedClient{}, epochInstant()); !errors.Is(err, devices.ErrUntrustedCertificate) {
 		t.Fatalf("unverified client = %v, want ErrUntrustedCertificate", err)
 	}
 }

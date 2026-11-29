@@ -6683,6 +6683,41 @@
     "other": "rule {{.Rule}} added for session {{.Name}} alone"
   },
   {
+    "id": "cli.usage.proxy",
+    "description": "Usage line: proxy",
+    "other": "relay one daemon socket over stdin and stdout, for a route over ssh"
+  },
+  {
+    "id": "cli.host.fault.proxy_daemon_absent",
+    "description": "Error: the daemon does not answer on this machine for a proxy channel",
+    "other": "the herrscher daemon does not answer on this machine: start it with herrscher serve"
+  },
+  {
+    "id": "cli.proxy.usage",
+    "description": "Usage line of herrscher proxy",
+    "other": "usage: herrscher proxy <command|events>"
+  },
+  {
+    "id": "cli.host.fault.proxy_unknown_channel",
+    "description": "Error: a proxy channel name is not command or events",
+    "other": "unknown proxy channel: use command or events"
+  },
+  {
+    "id": "cli.host.fault.proxy_dial_failed",
+    "description": "Error: the daemon socket of a proxy channel exists but cannot be opened",
+    "other": "the herrscher daemon socket cannot be opened"
+  },
+  {
+    "id": "cli.host.fault.proxy_unsupported_platform",
+    "description": "Error: herrscher proxy is refused on Windows",
+    "other": "herrscher proxy is not available on Windows: the route needs a socket that can end its write side"
+  },
+  {
+    "id": "cli.host.fault.proxy_no_half_close",
+    "description": "Error: a proxy socket cannot end its write side, so the daemon would not see end of input",
+    "other": "the socket cannot end its write side"
+  },
+  {
     "id": "cli.host.key.presented",
     "description": "Reply of host add, the host key shown before registration",
     "other": "host key of {{.Host}}: {{.Fingerprint}}. Check it on the machine itself, then repeat this command with --host-key {{.Fingerprint}} to pin it"

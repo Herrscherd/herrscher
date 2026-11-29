@@ -21,9 +21,9 @@ const (
 )
 
 const (
-	ParamAddress     = "Address"
-	ParamRoute       = "Route"
-	ParamTrust       = "Trust"
+	ParamAddress = "Address"
+	ParamRoute   = "Route"
+	ParamTrust   = "Trust"
 )
 
 func discoverKeys() map[Key][]string {

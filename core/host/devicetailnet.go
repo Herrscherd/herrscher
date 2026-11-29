@@ -94,8 +94,6 @@ func closeListeners(listeners []net.Listener) {
 	}
 }
 
-// mergedListener accepts the connections of several listeners as one, so that the tailnet route serves every
-// tailnet address through a single accept loop.
 type mergedListener struct {
 	listeners []net.Listener
 	accepted  chan net.Conn

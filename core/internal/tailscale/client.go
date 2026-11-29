@@ -1,3 +1,4 @@
+// Package tailscale reads the local API of tailscaled, the daemon that joins this machine to its tailnet.
 package tailscale
 
 import (
@@ -13,6 +14,7 @@ import (
 	"strings"
 )
 
+// The constants name the local API of tailscaled on Linux and bound the size of its answers.
 const (
 	DefaultSocket = "/var/run/tailscale/tailscaled.sock"
 	StatusPath    = "/localapi/v0/status"
@@ -21,6 +23,7 @@ const (
 	MaxBody       = 4 << 20
 )
 
+// The errors name the ways a read of tailscaled can fail, each wrapped so that callers match it with errors.Is.
 var (
 	ErrStatus      = errors.New("tailscale refused its request")
 	ErrTooLarge    = errors.New("tailscale answer is too large to read")
@@ -96,6 +99,9 @@ func (c Client) Get(ctx context.Context, path string) ([]byte, int, error) {
 func (c Client) Status(ctx context.Context) (Status, error) {
 	body, _, err := c.Get(ctx, StatusPath)
 	if err != nil {
+		if errors.Is(err, ErrStatus) || errors.Is(err, ErrTooLarge) {
+			return Status{}, err
+		}
 		return Status{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	var status Status

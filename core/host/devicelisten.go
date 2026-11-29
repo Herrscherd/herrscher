@@ -40,8 +40,6 @@ type deviceListener struct {
 	tailnet     *tailnetRoute
 }
 
-// deviceServer is what the device listeners share: the authority that signs the devices and the server certificate
-// that every listener presents, so the listeners of one daemon never disagree on who it is.
 type deviceServer struct {
 	authority   *devices.Authority
 	certificate tls.Certificate
@@ -378,16 +376,10 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 		d.refuse(conn, err)
 		return
 	}
-	deviceID, principal, err := d.authenticate(verified, now)
+	deviceID, principal, err := d.authenticate(verified, now, node)
 	if err != nil {
 		d.refuse(conn, err)
 		return
-	}
-	if node != nil {
-		if err := d.checkTailnetNode(deviceID, node); err != nil {
-			d.refuse(conn, err)
-			return
-		}
 	}
 	release()
 	watchCtx, stopWatch := context.WithCancel(ctx)
@@ -418,20 +410,15 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 	}
 }
 
-func (d *deviceListener) checkTailnetNode(deviceID devices.DeviceID, node *devices.TailnetNode) error {
-	var err error
-	d.store.ViewDevices(func(registry *devices.Registry) {
-		err = registry.CheckTailnetNode(deviceID, node.StableID)
-	})
-	return err
-}
-
-func (d *deviceListener) authenticate(verified devices.VerifiedClient, now time.Time) (devices.DeviceID, authz.Principal, error) {
+func (d *deviceListener) authenticate(verified devices.VerifiedClient, now time.Time, node *devices.TailnetNode) (devices.DeviceID, authz.Principal, error) {
 	var deviceID devices.DeviceID
 	var principal authz.Principal
 	var authErr error
 	d.store.ViewDevices(func(registry *devices.Registry) {
 		deviceID, principal, authErr = registry.Authenticate(verified, now)
+		if authErr == nil && node != nil {
+			authErr = registry.CheckTailnetNode(deviceID, node.StableID)
+		}
 	})
 	if authErr != nil {
 		return devices.DeviceID{}, authz.Principal{}, authErr

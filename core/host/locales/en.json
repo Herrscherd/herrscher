@@ -220,6 +220,11 @@
     "other": "role {{.Role}} is not configured for agent {{.Agent}}"
   },
   {
+    "id": "delegate.no_vendor",
+    "description": "A delegation to a worker role has no backend or lead vendor to check the role's model against, Agent is the agent, Role the role",
+    "other": "no backend resolves for agent {{.Agent}}, so the model of role {{.Role}} cannot be checked"
+  },
+  {
     "id": "worker_models.unreadable",
     "description": "A worker-models file cannot be read, Name is the agent, Detail the cause",
     "other": "worker-models of agent {{.Name}} cannot be read: {{.Detail}}"

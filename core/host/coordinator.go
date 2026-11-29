@@ -8,7 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -236,7 +235,7 @@ func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, na
 	}
 	roleParams := map[string]any{nameParam: name, roleParam: role, modelParam: model}
 	if vendor == "" {
-		return "", wrapHost(c.messages, &unknownModelError{Model: model, Policy: string(ResolvePolicy(envx.Getenv))}, "delegate.role", roleParams)
+		return "", wrapHost(c.messages, &noVendorRoleError{Agent: name, Role: role}, "delegate.role", roleParams)
 	}
 	worker, err := c.spawn(ctx, from, name, task, spawnPlan{parent: from.Name, vendor: vendor, model: model})
 	if err != nil {

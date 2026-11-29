@@ -101,15 +101,19 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 	if cr.spec.Name != "" || len(seeded) != 0 {
 		t.Fatalf("refused role must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, `unknown model "gpt-mini"`) {
-		t.Fatalf("English error does not name the model: %q", got)
+	english := errorTextIn(newHostMessages(), i18n.English, err)
+	if !strings.Contains(english, `no backend resolves for agent "scripter", so the model of role "research" cannot be checked`) {
+		t.Fatalf("English error does not name the agent and role without a backend: %q", english)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "modèle inconnu « gpt-mini »") {
-		t.Fatalf("French error does not name the model: %q", got)
+	if strings.Contains(english, "unknown model") {
+		t.Fatalf("English error blames the model although the vendor is what is missing: %q", english)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "aucun backend ne se résout pour l'agent scripter, le modèle du rôle research ne peut donc pas être vérifié") {
+		t.Fatalf("French error does not name the agent and role without a backend: %q", got)
 	}
 }
 
-func TestRoleModelOfAnotherBackendIsRefusedByTheRealValidatorBeforeCreating(t *testing.T) {
+func TestRoleModelOfAnotherBackendStopsAtTheModelGateBeforeCreating(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
@@ -182,7 +186,7 @@ func TestDelegatedRoleWorkerCarriesItsModelThroughTheRealHub(t *testing.T) {
 	}
 }
 
-func TestRosterOmitsWorkerRolesThatCannotBeRead(t *testing.T) {
+func TestRosterKeepsAnAgentWhoseWorkerRolesCannotBeRead(t *testing.T) {
 	root := t.TempDir()
 	store := agent.NewStore(root)
 	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "codex"})
@@ -201,17 +205,23 @@ func TestRosterOmitsWorkerRolesThatCannotBeRead(t *testing.T) {
 	}
 
 	workers, ok := NewRoster(root).(interface {
-		AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string)
+		AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
 	})
 	if !ok {
 		t.Fatal("roster does not expose worker roles")
 	}
-	agents, roles := workers.AgentsWithWorkerRoles()
+	agents, roles, unreadable := workers.AgentsWithWorkerRoles()
 	if len(agents) != 2 {
 		t.Fatalf("roster lists %d agents, want both: %+v", len(agents), agents)
 	}
 	if _, announced := roles["broken"]; announced {
 		t.Fatalf("unreadable worker-models must not be announced: %v", roles)
+	}
+	if cause := unreadable["broken"]; !strings.Contains(cause, "worker-models") {
+		t.Fatalf("unreadable worker-models must carry its cause to the block, got %q", cause)
+	}
+	if _, flagged := unreadable["healthy"]; flagged {
+		t.Fatalf("healthy agent flagged as unreadable: %v", unreadable)
 	}
 	if roles["healthy"]["research"] != "gpt-mini" {
 		t.Fatalf("healthy roles = %v, want research=gpt-mini", roles["healthy"])

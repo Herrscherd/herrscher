@@ -108,6 +108,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"delegate.wrap":                     {"Detail"},
 		"delegate.role":                     {"Name", "Role", "Model", "Detail"},
 		"delegate.unknown_role":             {"Agent", "Role"},
+		"delegate.no_vendor":                {"Agent", "Role"},
 		"model.unknown":                     {"Model", "Policy"},
 		"worker_models.unreadable":          {"Name", "Detail"},
 		"worker_models.missing_separator":   {"Name", "Line"},

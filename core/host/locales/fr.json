@@ -220,6 +220,11 @@
     "other": "le rôle {{.Role}} n'est pas configuré pour l'agent {{.Agent}}"
   },
   {
+    "id": "delegate.no_vendor",
+    "description": "Une délégation vers un rôle de worker n'a ni backend ni fournisseur du lead pour vérifier le modèle du rôle, Agent est l'agent, Role le rôle",
+    "other": "aucun backend ne se résout pour l'agent {{.Agent}}, le modèle du rôle {{.Role}} ne peut donc pas être vérifié"
+  },
+  {
     "id": "worker_models.unreadable",
     "description": "Un fichier worker-models ne se lit pas, Name est l'agent, Detail la cause",
     "other": "worker-models de l'agent {{.Name}} ne se lit pas : {{.Detail}}"

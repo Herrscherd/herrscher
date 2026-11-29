@@ -247,7 +247,20 @@ func (e *unknownWorkerRoleError) Error() string {
 }
 
 func (e *unknownWorkerRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.unknown_role", map[string]any{"Agent": e.Agent, roleParam: e.Role})
+	return messages.text(lang, "delegate.unknown_role", map[string]any{agentParam: e.Agent, roleParam: e.Role})
+}
+
+type noVendorRoleError struct {
+	Agent string
+	Role  string
+}
+
+func (e *noVendorRoleError) Error() string {
+	return fmt.Sprintf("no backend resolves for agent %q, so the model of role %q cannot be checked", e.Agent, e.Role)
+}
+
+func (e *noVendorRoleError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.no_vendor", map[string]any{agentParam: e.Agent, roleParam: e.Role})
 }
 
 type workerModelsError struct {

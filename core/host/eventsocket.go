@@ -97,11 +97,11 @@ func (s *eventSocket) serve(sub *subscriber, upTo uint64, onHangUp func()) {
 		s.remove(sub)
 		logCleanup(sub.conn.Close())
 	}()
-	awaitLate, ok := s.catchUp(sub, upTo)
+	outcome, ok := s.catchUp(sub, upTo)
 	if !ok {
 		return
 	}
-	go sub.watchInbound(awaitLate, onHangUp)
+	go sub.watchInbound(outcome == cursorSilent, onHangUp)
 	for {
 		line, ok := sub.next()
 		if !ok {
@@ -128,19 +128,17 @@ const (
 	cursorUnreadable
 )
 
-func (s *eventSocket) catchUp(sub *subscriber, upTo uint64) (awaitLate bool, ok bool) {
+func (s *eventSocket) catchUp(sub *subscriber, upTo uint64) (cursorOutcome, bool) {
 	cursor, outcome := readCursor(sub.conn)
 	switch outcome {
-	case cursorAbsent:
-		return false, true
-	case cursorSilent:
-		return true, true
+	case cursorAbsent, cursorSilent:
+		return outcome, true
 	case cursorUnreadable:
-		return false, sub.write(wireEvent{Event: contracts.Event{T: eventwire.EventGap, Value: eventwire.GapDropped}})
+		return outcome, sub.write(wireEvent{Event: contracts.Event{T: eventwire.EventGap, Value: eventwire.GapDropped}})
 	case cursorGiven:
-		return false, s.replay(sub, cursor, upTo)
+		return outcome, s.replay(sub, cursor, upTo)
 	}
-	return false, true
+	return outcome, true
 }
 
 func (s *eventSocket) replay(sub *subscriber, cursor EventCursor, upTo uint64) bool {
@@ -177,10 +175,11 @@ func readCursor(conn net.Conn) (EventCursor, cursorOutcome) {
 func (sub *subscriber) watchInbound(awaitLate bool, onHangUp func()) {
 	defer onHangUp()
 	if awaitLate {
-		line, _ := bufio.NewReader(io.LimitReader(sub.conn, cursorBytes)).ReadBytes('\n')
+		line, err := bufio.NewReader(io.LimitReader(sub.conn, cursorBytes)).ReadBytes('\n')
 		if len(bytes.TrimSpace(line)) > 0 {
 			sub.flagDropped()
 		}
+		logCleanup(err)
 	}
 	_, err := io.Copy(io.Discard, sub.conn)
 	logCleanup(err)

@@ -327,7 +327,20 @@ func TestTranscriptIndexSavesOnlyWhatChanged(t *testing.T) {
 }
 
 func TestTranscriptIndexForgetsWhatIsPastTheRetention(t *testing.T) {
-	root := t.TempDir()
+	forgetsPastTheRetention(t, t.TempDir())
+}
+
+func TestTranscriptIndexForgetsWhatIsPastTheRetentionBehindASymlink(t *testing.T) {
+	target := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	forgetsPastTheRetention(t, link)
+}
+
+func forgetsPastTheRetention(t *testing.T, root string) {
+	t.Helper()
 	home := filepath.Join(root, "claude")
 	transcript := filepath.Join(home, claudeTranscripts, "p", "a"+fileExt)
 	now := time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC).Add(Retention + 24*time.Hour)
@@ -338,9 +351,23 @@ func TestTranscriptIndexForgetsWhatIsPastTheRetention(t *testing.T) {
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	if len(index.seen) != 0 || len(index.files[transcript].Records) != 0 {
-		t.Fatalf("seen = %d keys, records = %d, want both pruned past the retention", len(index.seen), len(index.files[transcript].Records))
+	file := indexedFile(t, index, transcript)
+	if len(index.seen) != 0 || len(file.Records) != 0 {
+		t.Fatalf("seen = %d keys, records = %d, want both pruned past the retention", len(index.seen), len(file.Records))
 	}
+}
+
+func indexedFile(t *testing.T, index *TranscriptIndex, path string) *transcriptFile {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, ok := index.files[resolved]
+	if !ok {
+		t.Fatalf("%s is not indexed under %s", path, resolved)
+	}
+	return file
 }
 
 func TestTranscriptIndexCountsAnUnreadableSubdirectory(t *testing.T) {

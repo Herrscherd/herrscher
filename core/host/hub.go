@@ -48,7 +48,7 @@ type hub struct {
 	cliMessages *clitext.Messages
 	sink        *warningSink
 	hosts       manager.Hosts
-	lifetime    context.Context
+	stopped     <-chan struct{}
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
@@ -105,7 +105,7 @@ func withWarnings(w io.Writer) hubOption {
 }
 
 func withLifetime(ctx context.Context) hubOption {
-	return func(h *hub) { h.lifetime = ctx }
+	return func(h *hub) { h.stopped = ctx.Done() }
 }
 
 func withForge(credentials *forgecreds.Credentials) hubOption {
@@ -118,7 +118,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
-	created := &hub{st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), lifetime: context.Background()}
+	created := &hub{st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
 	created.bindSessionState()
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
@@ -412,7 +412,9 @@ func (h *hub) Resume(name string) error {
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
 	}
-	place, err := h.resumeSlot(h.lifetime, sess)
+	waiting, stopWaiting := h.untilStopped()
+	defer stopWaiting()
+	place, err := h.resumeSlot(waiting, sess)
 	if err != nil {
 		return err
 	}
@@ -427,6 +429,21 @@ func (h *hub) Resume(name string) error {
 		defer end()
 		return h.st.ResumeSessionInSlot(name, place)
 	})
+}
+
+func (h *hub) untilStopped() (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.Background())
+	if h.stopped == nil {
+		return ctx, cancel
+	}
+	go func() {
+		select {
+		case <-h.stopped:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, cancel
 }
 
 func (h *hub) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {

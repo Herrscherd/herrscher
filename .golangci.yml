@@ -270,9 +270,6 @@ linters:
       - path: ^core/internal/supervisor/supervisor\.go$
         linters: [containedctx]
         text: "found a struct that contains a context.Context field"
-      - path: ^core/host/hub\.go$
-        linters: [containedctx]
-        text: "found a struct that contains a context.Context field"
       - path: ^manage/(manage|seam|version|setup_probe)\.go$
         linters: [gosec]
         text: "^G204:"

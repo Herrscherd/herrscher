@@ -102,18 +102,38 @@ func TestTheServerCertificateCoversANonLoopbackInterfaceAddress(t *testing.T) {
 
 func nonLoopbackIPv4(t *testing.T) string {
 	t.Helper()
-	addrs, err := net.InterfaceAddrs()
+	interfaces, err := net.Interfaces()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, addr := range addrs {
-		ipNet, ok := addr.(*net.IPNet)
-		if !ok || ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() {
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
 			continue
 		}
-		if ip := ipNet.IP.To4(); ip != nil {
-			return ip.String()
+		if host := bindableIPv4Of(iface); host != "" {
+			return host
 		}
+	}
+	return ""
+}
+
+func bindableIPv4Of(iface net.Interface) string {
+	addrs, err := iface.Addrs()
+	if err != nil {
+		return ""
+	}
+	for _, addr := range addrs {
+		ipNet, ok := addr.(*net.IPNet)
+		if !ok || ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() || ipNet.IP.To4() == nil {
+			continue
+		}
+		host := ipNet.IP.To4().String()
+		probe, listenErr := net.Listen("tcp", net.JoinHostPort(host, "0"))
+		if listenErr != nil {
+			continue
+		}
+		logCleanup(probe.Close())
+		return host
 	}
 	return ""
 }

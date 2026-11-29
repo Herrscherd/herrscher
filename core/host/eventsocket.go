@@ -101,7 +101,7 @@ func (s *eventSocket) serve(sub *subscriber, upTo uint64, onHangUp func()) {
 	if !ok {
 		return
 	}
-	go sub.watchInbound(outcome == cursorSilent, onHangUp)
+	go s.watchInbound(sub, outcome == cursorSilent, onHangUp)
 	for {
 		line, ok := sub.next()
 		if !ok {
@@ -172,12 +172,12 @@ func readCursor(conn net.Conn) (EventCursor, cursorOutcome) {
 	return cursor, cursorGiven
 }
 
-func (sub *subscriber) watchInbound(awaitLate bool, onHangUp func()) {
+func (s *eventSocket) watchInbound(sub *subscriber, awaitLate bool, onHangUp func()) {
 	defer onHangUp()
 	if awaitLate {
 		line, err := bufio.NewReader(io.LimitReader(sub.conn, cursorBytes)).ReadBytes('\n')
 		if len(bytes.TrimSpace(line)) > 0 {
-			sub.flagDropped()
+			s.flagDropped(sub)
 		}
 		logCleanup(err)
 	}
@@ -185,7 +185,12 @@ func (sub *subscriber) watchInbound(awaitLate bool, onHangUp func()) {
 	logCleanup(err)
 }
 
-func (sub *subscriber) flagDropped() {
+func (s *eventSocket) flagDropped(sub *subscriber) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, subscribed := s.subs[sub]; !subscribed {
+		return
+	}
 	sub.dropped.Store(true)
 	select {
 	case sub.ch <- nil:

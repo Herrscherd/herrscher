@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -239,6 +240,36 @@ func TestARevokedDeviceEventSubscriberIsReleased(t *testing.T) {
 	waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 1 })
 	rig.revoke(rig.deviceID())
 	waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 0 })
+}
+
+func TestAHungUpDeviceChannelReleasesItsGoroutines(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	baseline := runtime.NumGoroutine()
+	for range 3 {
+		conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelEvents)
+		if err != nil {
+			t.Fatalf("DialDevice events: %v", err)
+		}
+		waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 1 })
+		closeRead(conn)
+		waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 0 })
+	}
+	waitForDevice(t, func() bool { return runtime.NumGoroutine() <= baseline })
+}
+
+func TestACommandClientThatHangsUpReleasesItsGoroutines(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	baseline := runtime.NumGoroutine()
+	for range 3 {
+		conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelCommand)
+		if err != nil {
+			t.Fatalf("DialDevice command: %v", err)
+		}
+		closeRead(conn)
+	}
+	waitForDevice(t, func() bool { return runtime.NumGoroutine() <= baseline })
 }
 
 func TestNoVerbAnOwnerDeviceRunsReturnsASecretValue(t *testing.T) {

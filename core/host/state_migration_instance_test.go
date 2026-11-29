@@ -356,15 +356,19 @@ func TestAnInvalidRequestedInstanceIDNamesTheSettingThatGaveIt(t *testing.T) {
 				t.Fatalf("resolve = %v, want an invalid requested id", err)
 			}
 			for lang, named := range tc.named {
-				text := invalid.render(newHostMessages(), lang)
-				if !strings.Contains(text, named) {
-					t.Fatalf("%s: %q does not contain %q", lang, text, named)
-				}
-				if tc.ids.instance.From != IDFromEnv && strings.Contains(text, "HERRSCHER_INSTANCE_ID \"") {
-					t.Fatalf("%s: %q blames HERRSCHER_INSTANCE_ID", lang, text)
-				}
+				checkInvalidIDText(t, invalid.render(newHostMessages(), lang), named)
 			}
 		})
+	}
+}
+
+func checkInvalidIDText(t *testing.T, text, named string) {
+	t.Helper()
+	if !strings.Contains(text, named) {
+		t.Fatalf("%q does not contain %q", text, named)
+	}
+	if strings.Contains(text, "HERRSCHER_INSTANCE_ID \"") {
+		t.Fatalf("%q blames HERRSCHER_INSTANCE_ID", text)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -354,31 +355,25 @@ func (a Agent) copyTemplates(dst, claudeDir, worktreePath, herrscherBin string, 
 	if err := writeOwnerOnly(filepath.Join(dst, ".mcp.json"), mcpOut); err != nil {
 		return err
 	}
-	copies := []struct {
-		src, dst string
-		jsonDst  bool
-		settings bool
-	}{
-		{filepath.Join(a.Home, settingsFile), filepath.Join(claudeDir, "settings.json"), true, true},
+	return a.writeSettings(filepath.Join(claudeDir, "settings.json"), worktreePath, herrscherBin)
+}
+
+func (a Agent) writeSettings(dst, worktreePath, herrscherBin string) error {
+	buf, err := os.ReadFile(filepath.Join(a.Home, settingsFile))
+	if err != nil {
+		return fmt.Errorf("read %s: %w", settingsFile, err)
 	}
-	for _, template := range copies {
-		buf, err := os.ReadFile(template.src)
-		if err != nil {
-			return fmt.Errorf("read %s: %w", filepath.Base(template.src), err)
+	out := []byte(strings.ReplaceAll(string(buf), worktreeToken, jsonStringInner(worktreePath)))
+	if herrscherBin != "" {
+		if out, err = injectApprovalHook(out, herrscherBin); err != nil {
+			return err
 		}
-		repl := worktreePath
-		if template.jsonDst {
-			repl = jsonStringInner(worktreePath)
-		}
-		out := []byte(strings.ReplaceAll(string(buf), worktreeToken, repl))
-		if template.settings && herrscherBin != "" {
-			if out, err = injectApprovalHook(out, herrscherBin); err != nil {
-				return err
-			}
-		}
-		if err := os.WriteFile(template.dst, out, fileMode); err != nil {
-			return fmt.Errorf("write %s: %w", template.dst, err)
-		}
+	}
+	if err := refuseSymlink(dst); err != nil {
+		return err
+	}
+	if err := os.WriteFile(dst, out, fileMode); err != nil {
+		return fmt.Errorf("write %s: %w", dst, err)
 	}
 	return nil
 }
@@ -423,11 +418,37 @@ func (a Agent) writeCodexConfig(codexDir, worktreePath string, mcp []byte) error
 }
 
 func writeOwnerOnly(path string, content []byte) error {
+	if err := refuseSymlink(path); err != nil {
+		return err
+	}
 	if err := os.WriteFile(path, content, ownerFileMode); err != nil {
 		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
 	}
 	if err := os.Chmod(path, ownerFileMode); err != nil {
 		return fmt.Errorf("restrict %s: %w", filepath.Base(path), err)
+	}
+	return nil
+}
+
+// SymlinkedFileError reports a materialized file whose path is a symbolic link. The materialization refuses to write through it, so a link in the worktree cannot send the content or the mode change to a file outside it.
+type SymlinkedFileError struct {
+	Path string
+}
+
+func (e *SymlinkedFileError) Error() string {
+	return e.Path + " is a symbolic link, refusing to write through it"
+}
+
+func refuseSymlink(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect %s: %w", filepath.Base(path), err)
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		return &SymlinkedFileError{Path: path}
 	}
 	return nil
 }

@@ -429,17 +429,23 @@ session is provisioned.
 When a session is provisioned with a role that has an entry, its `.mcp.json` and its
 `.codex/config.toml` both keep only those servers, and the servers left out are written
 to neither file. Each kept server keeps every field it declares in `mcp.json`, `env` and
-`headers` included. The other top-level keys of `mcp.json` are kept as they are, and the
-file is written without HTML escaping. Both files are written with mode `0600`, since
-they can carry `env` values. Only the kept servers are validated, so a dropped server
-never blocks the session. The daemon logs one line, `mcp profile applied`, with the
+`headers` included. The other top-level keys of `mcp.json` are kept with their values, but
+the file is rewritten: its keys come out sorted, it is reindented with two spaces, and it
+is written without HTML escaping. Both files are written with mode `0600`, since they can
+carry `env` values, even when a file of that name already existed with a wider mode. Only
+the kept servers are validated, so a dropped server never blocks the session. A `.mcp.json`
+or `.codex/config.toml` that is a symbolic link in the worktree is refused, as is a
+`.claude/settings.json` that is one: the session is not provisioned, and nothing is
+written through the link, so neither its target nor its mode changes. The daemon logs one line, `mcp profile applied`, with the
 session, the role, the kept servers and the dropped ones, and the session's banner names
 the same servers.
 
 An entry that names a server `mcp.json` does not declare is an error, and the session is
 not provisioned: the message names the agent, the role and the server, in the operator's
 language, and nothing is written, not even the git excludes. A malformed
-`mcp-profiles.json` is an error too, for every session of the agent.
+`mcp-profiles.json` is an error too, for every session of the agent. So is an entry that
+names a server by an empty name, written as `null`, `""` or blanks: the message names the
+agent and the role, and nothing is written.
 
 `herrscher mcp weight --agent <name> --role <role>` measures the servers a session of that
 role keeps, with the same flags otherwise. A role that is not assignable is refused. The

@@ -80,6 +80,9 @@ func weightServers(found agent.Agent, role string) ([]agent.MCPServer, agent.MCP
 	if err != nil {
 		return nil, agent.MCPSelection{}, err
 	}
+	if selection.Applied {
+		return selection.Servers, selection, nil
+	}
 	servers, err := agent.ParseMCPServers(selection.Document)
 	return servers, selection, err
 }
@@ -104,18 +107,7 @@ func mcpProfileNote(cliMessages *clitext.Messages, lang i18n.Language, selection
 	if !selection.Applied {
 		return "\n" + text.Text(clitext.ToolWeightNoProfile, clitext.Params{clitext.ParamRole: selection.Role})
 	}
-	return "\n" + text.Text(clitext.ToolWeightProfile, clitext.Params{
-		clitext.ParamRole:    selection.Role,
-		clitext.ParamKept:    joinOrNone(text, selection.Kept),
-		clitext.ParamDropped: joinOrNone(text, selection.Dropped),
-	})
-}
-
-func joinOrNone(text *clitext.Translator, names []string) string {
-	if len(names) == 0 {
-		return text.Text(clitext.ToolWeightProfileNone, nil)
-	}
-	return strings.Join(names, ", ")
+	return "\n" + manager.MCPProfileSummary(selection, text.Text)
 }
 
 func mcpWeigh(ctx context.Context, measurer *mcpweight.Measurer, servers []agent.MCPServer, deep bool) []mcpweight.Result {

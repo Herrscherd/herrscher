@@ -324,10 +324,22 @@ func TestMaterializeWritesServerFilesOwnerOnly(t *testing.T) {
 	a := profiledAgent(t, `{"worker": ["alpha"]}`)
 	a.Role = RoleWorker
 	wt := t.TempDir()
+	serverFiles := []string{filepath.Join(wt, ".mcp.json"), filepath.Join(wt, ".codex", "config.toml")}
+	for _, path := range serverFiles {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("stale"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := a.Materialize(t.Context(), wt); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{filepath.Join(wt, ".mcp.json"), filepath.Join(wt, ".codex", "config.toml")} {
+	for _, path := range serverFiles {
 		info, err := os.Stat(path)
 		if err != nil {
 			t.Fatal(err)
@@ -335,6 +347,71 @@ func TestMaterializeWritesServerFilesOwnerOnly(t *testing.T) {
 		if mode := info.Mode().Perm(); mode != 0o600 {
 			t.Fatalf("%s mode = %o, want 600", filepath.Base(path), mode)
 		}
+	}
+}
+
+func TestMaterializeRefusesSymlinkedFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symbolic links needs privileges on Windows")
+	}
+	for _, rel := range []string{".mcp.json", filepath.Join(".codex", "config.toml"), filepath.Join(".claude", "settings.json")} {
+		t.Run(rel, func(t *testing.T) {
+			target, err := materializeOverSymlink(t, rel)
+			if _, ok := errors.AsType[*SymlinkedFileError](err); !ok {
+				t.Fatalf("error = %v, want the symbolic link refused", err)
+			}
+			requireUntouchedTarget(t, target)
+		})
+	}
+}
+
+func materializeOverSymlink(t *testing.T, rel string) (string, error) {
+	t.Helper()
+	a := profiledAgent(t, `{"worker": ["alpha"]}`)
+	a.Role = RoleWorker
+	wt := t.TempDir()
+	target := filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(target, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(wt, rel)
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	return target, a.Materialize(t.Context(), wt)
+}
+
+func requireUntouchedTarget(t *testing.T, target string) {
+	t.Helper()
+	raw, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "keep" {
+		t.Fatalf("the link target was written: %q", raw)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o644 {
+		t.Fatalf("the link target mode changed to %o", mode)
+	}
+}
+
+func TestSelectMCPRejectsEmptyServerNames(t *testing.T) {
+	for _, profiles := range []string{`{"worker": [null]}`, `{"worker": [""]}`, `{"worker": ["  "]}`} {
+		t.Run(profiles, func(t *testing.T) {
+			a := profiledAgent(t, profiles)
+			_, err := a.SelectMCP(RoleWorker)
+			empty, ok := errors.AsType[*EmptyProfileServerError](err)
+			if !ok || empty.Role != RoleWorker {
+				t.Fatalf("error = %v, want the empty server name refused for role worker", err)
+			}
+		})
 	}
 }
 

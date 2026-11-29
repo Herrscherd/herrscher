@@ -24,23 +24,40 @@ func MCPProfileProblem(err error, agentName string) (clitext.Key, clitext.Params
 	if nullErr, ok := errors.AsType[*agent.NullProfileEntryError](err); ok {
 		return clitext.HostErrMCPProfileNull, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: nullErr.Role}, true
 	}
+	if emptyErr, ok := errors.AsType[*agent.EmptyProfileServerError](err); ok {
+		return clitext.HostErrMCPProfileEmpty, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: emptyErr.Role}, true
+	}
+	if linkErr, ok := errors.AsType[*agent.SymlinkedFileError](err); ok {
+		return clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamPath: linkErr.Path}, true
+	}
 	return "", nil, false
 }
 
-func (h *Handler) mcpProfileLine(lang i18n.Language, selection agent.MCPSelection) string {
+// MCPProfileSummary renders the servers a profile keeps and leaves out for the role of the selection, through the translate function of the caller's language. It is empty when no profile applies.
+func MCPProfileSummary(selection agent.MCPSelection, translate func(clitext.Key, clitext.Params) string) string {
 	if !selection.Applied {
 		return ""
 	}
-	return "\n" + h.textIn(lang, clitext.ToolWeightProfile, clitext.Params{
+	return translate(clitext.MCPProfile, clitext.Params{
 		clitext.ParamRole:    selection.Role,
-		clitext.ParamKept:    h.namesOrNone(lang, selection.Kept),
-		clitext.ParamDropped: h.namesOrNone(lang, selection.Dropped),
+		clitext.ParamKept:    namesOrNone(translate, selection.Kept),
+		clitext.ParamDropped: namesOrNone(translate, selection.Dropped),
 	})
 }
 
-func (h *Handler) namesOrNone(lang i18n.Language, names []string) string {
+func namesOrNone(translate func(clitext.Key, clitext.Params) string, names []string) string {
 	if len(names) == 0 {
-		return h.textIn(lang, clitext.ToolWeightProfileNone, nil)
+		return translate(clitext.MCPProfileNone, nil)
 	}
 	return strings.Join(names, ", ")
+}
+
+func (h *Handler) mcpProfileLine(lang i18n.Language, selection agent.MCPSelection) string {
+	line := MCPProfileSummary(selection, func(key clitext.Key, params clitext.Params) string {
+		return h.textIn(lang, key, params)
+	})
+	if line == "" {
+		return ""
+	}
+	return "\n" + line
 }

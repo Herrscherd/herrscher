@@ -151,6 +151,33 @@ func TestMCPWeightNullProfileEntryIsAnError(t *testing.T) {
 	}
 }
 
+func TestMCPWeightEmptyProfileServerIsLocalized(t *testing.T) {
+	const english = `the MCP profile of role "worker" of agent "roled" names a server with an empty name`
+	const french = `le profil MCP du rôle « worker » de l'agent « roled » nomme un serveur sans nom`
+	cases := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{name: "english", lang: i18n.English, want: english},
+		{name: "french", lang: i18n.French, want: french},
+	}
+	for _, tc := range cases {
+		for _, profiles := range []string{`{"worker": [null]}`, `{"worker": [""]}`, `{"worker": ["  "]}`} {
+			t.Run(tc.name+" "+profiles, func(t *testing.T) {
+				agents := singleAgent{name: "roled", home: profiledWeightHome(t, profiles)}
+				_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), fixedLanguage(tc.lang)(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker"})
+				if err == nil || err.Error() != tc.want {
+					t.Fatalf("error = %v, want %q", err, tc.want)
+				}
+				if _, ok := errors.AsType[*agent.EmptyProfileServerError](err); !ok {
+					t.Fatalf("error %T does not keep the empty server name error", err)
+				}
+			})
+		}
+	}
+}
+
 func TestMCPWeightRoleWithoutMCPJSONIsAsWithoutRole(t *testing.T) {
 	agents := singleAgent{name: "roled", home: t.TempDir()}
 	withRole, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker", asJSON: true})

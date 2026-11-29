@@ -3203,13 +3203,13 @@
     "other": "Role whose MCP profile to measure"
   },
   {
-    "id": "cli.mcp.weight.profile",
-    "description": "Note of the mcp weight report on the servers a role keeps",
+    "id": "cli.mcp.profile",
+    "description": "Note on the servers an MCP profile keeps and leaves out for a role, in the weight report and the session banner",
     "other": "Profile of role {{.Role}}: loaded {{.Kept}}, left out {{.Dropped}}."
   },
   {
-    "id": "cli.mcp.weight.profile.none",
-    "description": "Word standing for an empty server list in the mcp weight profile note",
+    "id": "cli.mcp.profile.none",
+    "description": "Word standing for an empty server list in an MCP profile note",
     "other": "none"
   },
   {
@@ -3231,6 +3231,16 @@
     "id": "cli.host.err.mcp_profile_null",
     "description": "Reply of a host command, the MCP profile of a role is null instead of a list of server names",
     "other": "the MCP profile file of agent \"{{.Agent}}\" gives role \"{{.Role}}\" a null entry, want a list of server names"
+  },
+  {
+    "id": "cli.host.err.mcp_profile_empty",
+    "description": "Reply of a host command, the MCP profile of a role names a server by an empty name",
+    "other": "the MCP profile of role \"{{.Role}}\" of agent \"{{.Agent}}\" names a server with an empty name"
+  },
+  {
+    "id": "cli.host.err.materialize_symlink",
+    "description": "Reply of a host command, a file to materialize in the worktree is a symbolic link, which is refused",
+    "other": "refusing to write {{.Path}}: it is a symbolic link (agent \"{{.Agent}}\")"
   },
   {
     "id": "cli.host.err.mcp_role",

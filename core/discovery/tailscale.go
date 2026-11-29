@@ -22,6 +22,9 @@ const (
 // status other than 200 OK.
 var ErrTailscaleStatus = errors.New("tailscale refused its status request")
 
+// ErrTailscaleTooLarge reports a tailscale status larger than the source reads.
+var ErrTailscaleTooLarge = errors.New("tailscale status is too large to read")
+
 // Tailscale lists the online peers of the tailnet through the local API of
 // tailscaled. Without Tailscale on the machine, the socket is missing and the
 // source is empty, not failed. A socket that refuses connections, left behind by a
@@ -81,8 +84,14 @@ func (source Tailscale) status(ctx context.Context) ([]byte, error) {
 	if response.StatusCode != http.StatusOK {
 		return nil, errors.Join(fmt.Errorf("%w: %s", ErrTailscaleStatus, response.Status), response.Body.Close())
 	}
-	body, readErr := io.ReadAll(io.LimitReader(response.Body, tailscaleMaxBody))
-	return body, errors.Join(readErr, response.Body.Close())
+	body, readErr := io.ReadAll(io.LimitReader(response.Body, tailscaleMaxBody+1))
+	if err := errors.Join(readErr, response.Body.Close()); err != nil {
+		return nil, err
+	}
+	if len(body) > tailscaleMaxBody {
+		return nil, ErrTailscaleTooLarge
+	}
+	return body, nil
 }
 
 type tailscalePeer struct {

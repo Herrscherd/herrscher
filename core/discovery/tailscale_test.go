@@ -110,8 +110,8 @@ func TestTheTailscaleStatusIsReadWithinItsLimit(t *testing.T) {
 		_, err := w.Write([]byte(padding + "{}"))
 		return err
 	})
-	if _, err := (Tailscale{Socket: socket}).Find(context.Background()); err == nil {
-		t.Fatal("a status longer than the limit must be cut before the json is read")
+	if _, err := (Tailscale{Socket: socket}).Find(context.Background()); !errors.Is(err, ErrTailscaleTooLarge) {
+		t.Fatalf("got %v, want ErrTailscaleTooLarge", err)
 	}
 }
 

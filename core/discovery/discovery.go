@@ -249,7 +249,7 @@ func reasonOf(err error) Reason {
 		return ReasonStatus
 	case errors.Is(err, ErrSSHConfigNotRegular):
 		return ReasonNotRegular
-	case errors.Is(err, ErrSSHConfigTooLarge):
+	case errors.Is(err, ErrSSHConfigTooLarge), errors.Is(err, ErrTailscaleTooLarge):
 		return ReasonTooLarge
 	}
 	return ReasonFailed

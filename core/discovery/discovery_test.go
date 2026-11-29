@@ -134,6 +134,7 @@ func TestAnUnavailableSourceNamesItsReason(t *testing.T) {
 		ErrSSHConfigNotRegular:   ReasonNotRegular,
 		ErrSSHConfigTooLarge:     ReasonTooLarge,
 		ErrTailscaleStatus:       ReasonStatus,
+		ErrTailscaleTooLarge:     ReasonTooLarge,
 		syscall.ECONNREFUSED:     ReasonRefused,
 		context.DeadlineExceeded: ReasonDeadline,
 		context.Canceled:         ReasonCanceled,

@@ -547,9 +547,8 @@ configured it. Without that listener, no device can reach the daemon.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The Tailscale route, the renewal of certificates, the per-device
-  telemetry, the route and DNS-SD announcements, the approval channel and the
-  frontend are later pieces of #319.
+- **Not yet.** The renewal of certificates, the per-device telemetry, the route and
+  DNS-SD announcements, the approval channel and the frontend are later pieces of #319.
 
 ## Network listener
 
@@ -568,8 +567,9 @@ The connection, in order:
 - The TLS handshake requires TLS 1.3. The daemon presents its server certificate,
   signed by the device authority and valid for one year, followed by the authority
   certificate. The server certificate names the configured host (as an IP address or a
-  DNS name) and the loopback addresses. It is reissued when the address changes, under
-  the same authority, so the pin of the authority still holds. A client may present a
+  DNS name) and the loopback addresses, and with the tailnet route the tailnet addresses
+  and name (see [Tailscale route](#tailscale-route)). It is reissued when those names
+  change, under the same authority, so the pin of the authority still holds. A client may present a
   client certificate, and the daemon verifies it against the authority.
 - **Pairing.** A connection without a client certificate can do one thing: pair. It
   sends one JSON line, `{"code": "<pairing code>", "csr": "<base64 DER request>"}`.
@@ -652,3 +652,57 @@ Limits of this first version:
   operator typed, and `host.DialDevice` opens a channel with the credentials it
   returned. They are the Go reference for the protocol, not a command for devices.
 
+## Tailscale route
+
+The device listener can also serve devices on the tailnet. The route is off by
+default. The `deviceTailscale` key of `config.json` takes a `port`, and the default
+`{"port": 0}` opens no socket. With a port set, the daemon listens on the tailnet
+addresses of this node, IPv4 and IPv6, and never on `0.0.0.0`. It reads those
+addresses from the local API of tailscaled, the same socket that discovery reads,
+so the config names only the port.
+
+When the route is on, the daemon refuses to start if tailscaled is absent or stopped,
+or if this node has no tailnet address. The refusal is a typed error, translated like
+the others. The daemon never falls back to another interface.
+
+The server certificate names the tailnet addresses and the node's MagicDNS name, the
+`DNSName` of the status without its trailing dot. It is issued under the same
+authority as the local route and reissued when those names change, so both routes
+present one certificate.
+
+The connection, on the tailnet route, in order:
+
+- **Peer identity.** Before reading anything, the daemon asks tailscaled, through
+  `whois`, which node and user own the peer address. A peer that tailscaled does not
+  know is closed at once, pairing included. An error from `whois`, or no answer within
+  three seconds, also refuses the connection.
+- **Certificate.** The rest is the protocol of the local route: pairing, the command
+  and events channels, the roles, revocation and the pre-authentication slots are the
+  same code. A client certificate is verified against the authority as before.
+- **Node pinning.** A device paired through this route keeps the stable ID of the
+  node it paired from and the login of that node's user. A connection presenting a
+  valid certificate from another node of the tailnet is refused, so a certificate
+  copied to another machine does not work. `device list` shows the route, the node
+  and the login of each device.
+
+What each check establishes:
+
+- Tailscale establishes that the peer is a node of this tailnet, and tailscaled
+  attributes an address to a node and a user. The daemon trusts that answer and does
+  not read the tailnet's access rules.
+- The certificate establishes that the device holds a key that the daemon's authority
+  signed for an approved device.
+- Together, a connection comes from the node the device paired from, and the device
+  holds its certificate. Neither check is enough alone.
+
+A device paired outside the tailnet, through the local route, has no node. The
+tailnet route refuses it, because accepting it would let its certificate work from
+any node of the tailnet. Such a device keeps working on the local route, and an
+operator who wants it on the tailnet pairs it again through the tailnet route.
+
+The identity is checked when a connection opens. A connection that is already open
+stays open while its node leaves the tailnet, until the device is revoked, expires or
+disconnects. Revoking the device closes it, as on the local route.
+
+State written before the node field existed loads unchanged. Such a device has no
+node, so it is refused on the tailnet route until it is paired again there.

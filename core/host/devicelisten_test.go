@@ -1,0 +1,411 @@
+package host
+
+import (
+	"bufio"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const deviceTestTimeout = 10 * time.Second
+
+type deviceRig struct {
+	t        *testing.T
+	st       *state.State
+	reg      *cli.Registry
+	hub      *hub
+	addr     string
+	envFile  string
+	listener *deviceListener
+}
+
+func newDeviceRig(t *testing.T, clock func() time.Time) deviceRig {
+	t.Helper()
+	return newDeviceRigAt(t, "127.0.0.1:0", clock, deviceWireTimeout)
+}
+
+func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire time.Duration) deviceRig {
+	t.Helper()
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	envFile := filepath.Join(t.TempDir(), ".env")
+	if err = os.WriteFile(envFile, []byte("HERRSCHER_BACKEND=claude\nGATEWAY_BOT_TOKEN=s3cret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	lang := fixedLanguage(i18n.English)
+	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, time.Now, listeningDevices); err != nil {
+		t.Fatal(err)
+	}
+	if err = addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
+		t.Fatal(err)
+	}
+	if err = addVerbs(reg, envVerbs(clitext.NewMessages(), lang, func() string { return envFile }, newEditLock(), &noticeSlot{})...); err != nil {
+		t.Fatal(err)
+	}
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
+	h.eventSocket = newJournaledEventSocket(h.eventJournal())
+	ctx, cancel := context.WithCancel(t.Context())
+	listener, err := openDeviceListener(ctx, newHostMessages(), address, st, clock)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	listener.wireTimeout = wire
+	released := serveDevices(ctx, listener, h)
+	t.Cleanup(func() {
+		cancel()
+		<-released
+	})
+	return deviceRig{t: t, st: st, reg: reg, hub: h, addr: listener.listener.Addr().String(), envFile: envFile, listener: listener}
+}
+
+func listeningDevices() bool { return true }
+
+type pairOutcome struct {
+	creds DeviceCredentials
+	err   error
+}
+
+func (r deviceRig) openWindow(role string) (string, devices.PairingCode) {
+	r.t.Helper()
+	out, err := dispatchDevice(r.t, r.reg, "device", "pair", "--role", role)
+	if err != nil {
+		r.t.Fatalf("device pair: %v", err)
+	}
+	code := pairingCodePattern.FindString(out)
+	parsed, err := devices.ParsePairingCode(code)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return code, parsed
+}
+
+func (r deviceRig) pairAndApprove(role string) (DeviceCredentials, devices.PairingCode) {
+	r.t.Helper()
+	code, parsed := r.openWindow(role)
+	key := newDeviceKey(r.t)
+	done := make(chan pairOutcome, 1)
+	go func() {
+		creds, err := PairDevice(r.t.Context(), r.addr, parsed, r.pin(), key)
+		done <- pairOutcome{creds: creds, err: err}
+	}()
+	waitForDevice(r.t, func() bool {
+		registry := r.st.DeviceRegistry()
+		return registry.Pairing != nil && registry.Pairing.Pending != nil
+	})
+	fingerprint := r.st.DeviceRegistry().Pairing.Pending.Fingerprint
+	if _, err := dispatchDevice(r.t, r.reg, "device", "approve", code, "--fingerprint", fingerprint); err != nil {
+		r.t.Fatalf("device approve: %v", err)
+	}
+	select {
+	case outcome := <-done:
+		if outcome.err != nil {
+			r.t.Fatalf("PairDevice: %v", outcome.err)
+		}
+		return outcome.creds, parsed
+	case <-time.After(deviceTestTimeout):
+		r.t.Fatal("the device did not receive its certificate after the approval")
+	}
+	return DeviceCredentials{}, devices.PairingCode{}
+}
+
+func (r deviceRig) pin() devices.AuthorityPin {
+	return devices.PinOf(r.listener.authority.AuthorityCertificate())
+}
+
+func (r deviceRig) deviceID() devices.DeviceID {
+	r.t.Helper()
+	registry := r.st.DeviceRegistry()
+	if len(registry.Devices) == 0 {
+		r.t.Fatal("no device is paired")
+	}
+	return registry.Devices[len(registry.Devices)-1].ID
+}
+
+func newDeviceKey(t *testing.T) *ecdsa.PrivateKey {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func waitForDevice(t *testing.T, ready func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(deviceTestTimeout)
+	for !ready() {
+		if time.Now().After(deadline) {
+			t.Fatal("the state the test waits for never came")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func okText(resp cmdResponse) string {
+	if resp.Ok == nil {
+		return ""
+	}
+	return *resp.Ok
+}
+
+func deviceCommand(t *testing.T, creds DeviceCredentials, addr string, argv ...string) cmdResponse {
+	t.Helper()
+	conn, err := DialDevice(t.Context(), addr, creds, DeviceChannelCommand)
+	if err != nil {
+		t.Fatalf("DialDevice: %v", err)
+	}
+	defer closeRead(conn)
+	payload, err := json.Marshal(cmdRequest{Argv: argv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.Write(append(payload, '\n')); err != nil {
+		t.Fatal(err)
+	}
+	line, err := bufio.NewReader(conn).ReadBytes('\n')
+	if err != nil {
+		t.Fatalf("reading the answer: %v", err)
+	}
+	var resp cmdResponse
+	if err := json.Unmarshal(line, &resp); err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+func TestTheListenerIsOffWhenNoAddressIsSet(t *testing.T) {
+	released := serveDevices(t.Context(), nil, nil)
+	select {
+	case <-released:
+	default:
+		t.Fatal("without an address there is no listener, so nothing must be running")
+	}
+}
+
+func TestADeviceReceivesItsCertificateThroughTheListenerAndRunsItsRoleOnly(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("observer")
+
+	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
+		t.Fatalf("an observer must run a read verb: %v", *resp.Err)
+	}
+	resp := deviceCommand(t, creds, rig.addr, "schedule", "add")
+	if resp.Err == nil || !strings.Contains(*resp.Err, "schedule add") {
+		t.Fatalf("an observer ran an operator verb: %+v", resp)
+	}
+}
+
+func TestAnUnpairedConnectionCanOnlyPair(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
+	defer closeRead(conn)
+	payload, err := json.Marshal(deviceHello{Channel: DeviceChannelCommand})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.Write(append(payload, '\n')); err != nil {
+		t.Fatal(err)
+	}
+	reply, err := readDeviceReply(bufio.NewReader(conn))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply.Status == deviceStatusOpen || reply.Reason == "" {
+		t.Fatalf("an unpaired connection opened a channel: %+v", reply)
+	}
+}
+
+func TestAPairingCodeIsRefusedOnceItsWindowHasExpired(t *testing.T) {
+	var later atomic.Bool
+	rig := newDeviceRig(t, func() time.Time {
+		if later.Load() {
+			return time.Now().Add(11 * time.Minute)
+		}
+		return time.Now()
+	})
+	_, parsed := rig.openWindow("observer")
+	later.Store(true)
+	_, err := PairDevice(rig.t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t))
+	if !errors.Is(err, devices.ErrDaemonRefused) {
+		t.Fatalf("an expired code = %v, want the generic refusal", err)
+	}
+}
+
+func TestAWrongPairingCodeIsRefusedAndCounted(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	_, parsed := rig.openWindow("observer")
+	wrong, err := devices.ParsePairingCode(wrongCodeLike(parsed.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PairDevice(rig.t.Context(), rig.addr, wrong, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+		t.Fatalf("a wrong code = %v, want ErrWrongCode", err)
+	}
+	if rig.st.DeviceRegistry().Pairing.Failures != 1 {
+		t.Fatal("a wrong code must count as one attempt against the window")
+	}
+}
+
+func TestACollectedCodeCannotBeReplayed(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	_, parsed := rig.pairAndApprove("observer")
+	if _, err := PairDevice(rig.t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+		t.Fatalf("a replayed code = %v, want ErrNoPairingWindow", err)
+	}
+}
+
+func TestSeenIsRecordedOnEachAuthenticatedConnection(t *testing.T) {
+	seenAt := time.Now().Add(time.Minute)
+	rig := newDeviceRig(t, func() time.Time { return seenAt })
+	creds, _ := rig.pairAndApprove("observer")
+	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
+		t.Fatalf("schedule list: %v", *resp.Err)
+	}
+	device := rig.st.DeviceRegistry().Devices[0]
+	if !device.LastSeen.Equal(seenAt) {
+		t.Fatalf("LastSeen = %v, want the connection instant %v", device.LastSeen, seenAt)
+	}
+}
+
+func TestARevokedDeviceCannotConnectAgain(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	rig.revoke(rig.deviceID())
+	_, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelCommand)
+	if !errors.Is(err, devices.ErrDeviceRevoked) {
+		t.Fatalf("a revoked device dialled = %v, want ErrDeviceRevoked", err)
+	}
+}
+
+func TestARevokedDeviceIsCutOffWhileItsEventsAreOpen(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelEvents)
+	if err != nil {
+		t.Fatalf("DialDevice events: %v", err)
+	}
+	defer closeRead(conn)
+	rig.revoke(rig.deviceID())
+	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
+		t.Fatal(err)
+	}
+	_, readErr := conn.Read(make([]byte, 1))
+	var timeout net.Error
+	if readErr == nil || (errors.As(readErr, &timeout) && timeout.Timeout()) {
+		t.Fatalf("the events of a revoked device stayed open: %v", readErr)
+	}
+}
+
+func TestAnObserverCannotWriteASecretNorReadItBack(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "intrus"); resp.Err == nil || !strings.Contains(*resp.Err, "env set") {
+		t.Fatalf("an observer wrote a secret: %+v", resp)
+	}
+	resp := deviceCommand(t, creds, rig.addr, "env", "get", "GATEWAY_BOT_TOKEN")
+	if resp.Err != nil {
+		t.Fatalf("env get: %v", *resp.Err)
+	}
+	if strings.Contains(okText(resp), "s3cret") {
+		t.Fatalf("env get returned the secret: %q", okText(resp))
+	}
+}
+
+func TestAnOwnerDeviceWritesASecretButGetsItHidden(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("owner")
+	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "nouveau"); resp.Err != nil {
+		t.Fatalf("owner env set: %v", *resp.Err)
+	}
+	resp := deviceCommand(t, creds, rig.addr, "env", "get", "GATEWAY_BOT_TOKEN")
+	if resp.Err != nil {
+		t.Fatalf("owner env get: %v", *resp.Err)
+	}
+	if strings.Contains(okText(resp), "nouveau") || !strings.Contains(okText(resp), hiddenEnvValue) {
+		t.Fatalf("owner env get showed the secret: %q", okText(resp))
+	}
+}
+
+func TestAListenerRefusesToStartWithoutAValidAuthority(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	rig.pairAndApprove("observer")
+	keyPath := filepath.Join(rig.st.PrivateDir(), "devices", "authority-key.pem")
+	if err := os.Remove(keyPath); err != nil {
+		t.Fatal(err)
+	}
+	_, err := openDeviceListener(t.Context(), newHostMessages(), "127.0.0.1:0", rig.st, time.Now)
+	if !errors.Is(err, devices.ErrAuthorityFiles) {
+		t.Fatalf("a listener on a broken authority = %v, want ErrAuthorityFiles", err)
+	}
+}
+
+func TestTheListenerStopsAndClosesItsConnections(t *testing.T) {
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: cli.NewRegistry(clitext.NewMessages()), live: make(map[string]liveSession)})
+	h.eventSocket = newJournaledEventSocket(h.eventJournal())
+	ctx, cancel := context.WithCancel(t.Context())
+	listener, err := openDeviceListener(ctx, newHostMessages(), "127.0.0.1:0", st, time.Now)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	released := serveDevices(ctx, listener, h)
+	conn := dialDaemon(t, listener.listener.Addr().String(), listener.authority.ClientPool())
+	defer closeRead(conn)
+	cancel()
+	select {
+	case <-released:
+	case <-time.After(deviceTestTimeout):
+		t.Fatal("the listener did not stop with its hub")
+	}
+	if err := conn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, readErr := conn.Read(make([]byte, 1)); readErr == nil {
+		t.Fatal("an open connection survived the shutdown")
+	}
+}
+
+func dialDaemon(t *testing.T, addr string, roots *x509.CertPool) net.Conn {
+	t.Helper()
+	conn, err := (&tls.Dialer{Config: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13}}).DialContext(t.Context(), "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return conn
+}
+
+func (r deviceRig) revoke(id devices.DeviceID) {
+	r.t.Helper()
+	if err := r.st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
+		return registry.Revoke(time.Now(), id)
+	}); err != nil {
+		r.t.Fatalf("revoke: %v", err)
+	}
+}

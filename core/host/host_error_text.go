@@ -225,6 +225,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrUnknownDevice, clitext.DeviceFaultUnknown},
 		{devices.ErrAuthorityFiles, clitext.DeviceFaultAuthority},
 		{devices.ErrAuthorityExpired, clitext.DeviceFaultAuthority},
+		{devices.ErrUnspecifiedHost, clitext.DeviceFaultUnspecifiedHost},
 		{devices.ErrRandomSource, clitext.DeviceFaultRandom},
 		{devices.ErrAuthorityMissing, clitext.DeviceFaultAuthorityMissing},
 		{devices.ErrRequestTooLarge, clitext.DeviceFaultRequestTooLarge},

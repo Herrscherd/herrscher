@@ -164,6 +164,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.config":                      {"Detail"},
 		"serve.key_proxy":                   {"Detail"},
 		"serve.outbox":                      {"Detail"},
+		"serve.device_listen":               {"Detail"},
 		"session.percent":                   {"Detail", "Raw"},
 		"session.since":                     {"Detail", "Raw"},
 		"session.go_live":                   {"Detail", "Name"},

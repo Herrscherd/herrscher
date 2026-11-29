@@ -360,3 +360,34 @@ func answeredApproval(path []string, input contracts.Input) (string, approvalSco
 func (h *hub) localized(err error) error {
 	return localizeHostError(h.messages, h.cliMessages, h.textLanguage()(), err)
 }
+
+func withDevicePrincipal(ctx context.Context, principal authz.Principal) context.Context {
+	return context.WithValue(ctx, corePrincipalKey{}, principal)
+}
+
+type asDevice struct {
+	disp      resultDispatcher
+	principal authz.Principal
+	lang      languageSource
+	messages  *clitext.Messages
+}
+
+func (asDevice) cancelsOnHangUp() bool { return true }
+
+func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
+	res, err := a.disp.Dispatch(withDevicePrincipal(ctx, a.principal), args)
+	return cli.Render(a.messages, res, err, a.lang())
+}
+
+func (h *hub) deviceCommands(principal authz.Principal) asDevice {
+	return asDevice{disp: h, principal: principal, lang: h.textLanguage(), messages: h.cliMessages}
+}
+
+func (h *hub) mayWatchEvents(principal authz.Principal) bool {
+	role := authz.RoleOf(principal, h.roleNames())
+	if role == authz.RoleNone {
+		return false
+	}
+	allowed, _ := authz.Decide(authz.Request{Principal: principal, Path: []string{nsSession, "watch"}}, role)
+	return allowed
+}

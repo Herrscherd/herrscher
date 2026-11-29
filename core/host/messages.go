@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -33,11 +34,12 @@ const (
 const nilErrorText = "<nil>"
 
 type hostMessages struct {
-	catalog func() (*i18n.Catalog, error)
+	catalog    func() (*i18n.Catalog, error)
+	sshVersion *runner.SSHVersion
 }
 
 func newHostMessages() *hostMessages {
-	return &hostMessages{catalog: sync.OnceValues(buildHostCatalog)}
+	return &hostMessages{catalog: sync.OnceValues(buildHostCatalog), sshVersion: runner.NewSSHVersion()}
 }
 
 // Messages is the catalogue owner a caller keeps for as long as it renders host errors.

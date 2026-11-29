@@ -54,17 +54,18 @@ type deviceVerbs struct {
 	store       *state.State
 	gate        *devices.AuthorityGate
 	clock       func() time.Time
+	listening   func() bool
 }
 
-func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time) error {
+func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() bool) error {
 	if err := addRoleCommands(reg, cliMessages, lang, store); err != nil {
 		return err
 	}
-	return addDeviceCommands(reg, cliMessages, lang, store, clock)
+	return addDeviceCommands(reg, cliMessages, lang, store, clock, listening)
 }
 
-func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time) error {
-	verbs := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock}
+func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() bool) error {
+	verbs := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening}
 	return addVerbs(
 		reg,
 		devicePairVerb(verbs),
@@ -107,11 +108,16 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	}
 	slog.Info("device pairing window opened", "name", name, "role", role)
 	pin := devices.PinOf(authority.AuthorityCertificate())
-	return replyText(v.cliMessages, lang).Text(clitext.HostDevicePaired, clitext.Params{
+	text := replyText(v.cliMessages, lang)
+	out := text.Text(clitext.HostDevicePaired, clitext.Params{
 		clitext.ParamCode:        code.String(),
 		clitext.ParamRole:        role,
 		clitext.ParamFingerprint: pin.String(),
-	}), nil
+	})
+	if !v.listening() {
+		out += "\n" + text.Text(clitext.HostDeviceNoListener, nil)
+	}
+	return out, nil
 }
 
 func deviceApproveVerb(verbs deviceVerbs) contracts.Cmd {
@@ -211,12 +217,13 @@ func (v deviceVerbs) deny(lang i18n.Language, input contracts.Input) (string, er
 	if err != nil {
 		return "", err
 	}
+	now := v.clock()
 	var closed devices.Window
-	err = v.store.UpdateDevices(v.clock(), func(registry *devices.Registry) error {
+	err = v.store.UpdateDevices(now, func(registry *devices.Registry) error {
 		if registry.Pairing != nil {
 			closed = *registry.Pairing
 		}
-		return registry.Deny(v.clock(), code)
+		return registry.Deny(now, code)
 	})
 	if err != nil {
 		return "", err

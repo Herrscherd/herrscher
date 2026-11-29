@@ -80,12 +80,42 @@ func TestPairingRefusesACertificateNotSignedByThePinnedAuthority(t *testing.T) {
 	}
 }
 
-func TestTheServerCertificateCoversTheConfiguredNonLoopbackHost(t *testing.T) {
+func TestTheConfiguredHostEntersTheServerCertificateSAN(t *testing.T) {
 	rig := newDeviceRigAt(t, "127.0.0.2:0", time.Now, deviceWireTimeout)
 	creds, _ := rig.pairAndApprove("observer")
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
 		t.Fatalf("a device verifying the configured host: %v", *resp.Err)
 	}
+}
+
+func TestTheServerCertificateCoversANonLoopbackInterfaceAddress(t *testing.T) {
+	host := nonLoopbackIPv4(t)
+	if host == "" {
+		t.Skip("no non-loopback IPv4 address on this machine")
+	}
+	rig := newDeviceRigAt(t, net.JoinHostPort(host, "0"), time.Now, deviceWireTimeout)
+	creds, _ := rig.pairAndApprove("observer")
+	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
+		t.Fatalf("a device verifying the interface address %s: %v", host, *resp.Err)
+	}
+}
+
+func nonLoopbackIPv4(t *testing.T) string {
+	t.Helper()
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, addr := range addrs {
+		ipNet, ok := addr.(*net.IPNet)
+		if !ok || ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() {
+			continue
+		}
+		if ip := ipNet.IP.To4(); ip != nil {
+			return ip.String()
+		}
+	}
+	return ""
 }
 
 func TestAnUnspecifiedListenAddressIsRefused(t *testing.T) {

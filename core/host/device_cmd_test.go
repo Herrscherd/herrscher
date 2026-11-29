@@ -27,15 +27,45 @@ var pairingCodePattern = regexp.MustCompile(`[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{
 
 func deviceRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	t.Helper()
+	return deviceRegistryListening(t, listeningDevices)
+}
+
+func deviceRegistryListening(t *testing.T, listening func() bool) (*cli.Registry, *state.State) {
+	t.Helper()
 	st, err := state.LoadState(t.TempDir() + "/state.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now); err != nil {
+	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now, listening); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
+}
+
+func TestDevicePairWarnsWhenNoDeviceListenerIsConfigured(t *testing.T) {
+	reg, _ := deviceRegistryListening(t, func() bool { return false })
+	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
+	if err != nil {
+		t.Fatalf("device pair: %v", err)
+	}
+	if pairingCodePattern.FindString(out) == "" {
+		t.Fatalf("device pair without a listener refused the window instead of warning:\n%s", out)
+	}
+	if !strings.Contains(out, "deviceListen") {
+		t.Fatalf("device pair without a listener did not warn about deviceListen:\n%s", out)
+	}
+}
+
+func TestDevicePairDoesNotWarnWhenADeviceListenerIsConfigured(t *testing.T) {
+	reg, _ := deviceRegistryListening(t, func() bool { return true })
+	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
+	if err != nil {
+		t.Fatalf("device pair: %v", err)
+	}
+	if strings.Contains(out, "deviceListen") {
+		t.Fatalf("device pair warned about deviceListen although one is configured:\n%s", out)
+	}
 }
 
 func dispatchDevice(t *testing.T, reg *cli.Registry, args ...string) (string, error) {

@@ -47,6 +47,7 @@ const (
 	CmdParamDeviceRevokeID           = "cli.help.param.device.revoke.id"
 	HostDevicePreview                = "cli.host.device.preview"
 	HostDeviceFirstGrant             = "cli.host.device.first_grant"
+	HostDeviceNoListener             = "cli.host.device.no_listener"
 	HostDeviceUnnamed                = "cli.host.device.unnamed"
 	DeviceFaultRandom                = "cli.host.fault.device_random_source"
 	DeviceFaultSigning               = "cli.host.fault.device_signing"
@@ -110,6 +111,7 @@ func deviceKeys() map[Key][]string {
 		HostDevicePreview:                {ParamName, ParamRole, ParamFingerprint},
 		HostDeviceUnnamed:                nil,
 		HostDeviceFirstGrant:             nil,
+		HostDeviceNoListener:             nil,
 		DeviceFaultRandom:                nil,
 		DeviceFaultSigning:               nil,
 		DeviceFaultFingerprint:           nil,

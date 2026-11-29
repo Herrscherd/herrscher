@@ -55,7 +55,7 @@ func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire t
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	lang := fixedLanguage(i18n.English)
-	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, time.Now); err != nil {
+	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, time.Now, listeningDevices); err != nil {
 		t.Fatal(err)
 	}
 	if err = addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
@@ -80,6 +80,8 @@ func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire t
 	})
 	return deviceRig{t: t, st: st, reg: reg, hub: h, addr: listener.listener.Addr().String(), envFile: envFile, listener: listener}
 }
+
+func listeningDevices() bool { return true }
 
 type pairOutcome struct {
 	creds DeviceCredentials

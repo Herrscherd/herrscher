@@ -106,6 +106,11 @@ func loadConfigAndListen(ctx context.Context, messages *hostMessages, store *sta
 	return cfg, listener, err
 }
 
+func deviceListenConfigured() bool {
+	cfg, err := config.Load(config.DefaultPath())
+	return err == nil && cfg.DeviceListen != ""
+}
+
 func listenForDevices(ctx context.Context, messages *hostMessages, address string, store *state.State) (*deviceListener, error) {
 	var listener *deviceListener
 	if address != "" {

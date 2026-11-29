@@ -300,8 +300,8 @@ func (r *Registry) Purge(now time.Time) []DeviceID {
 }
 
 func (r *Registry) dropExpiredWindow(now time.Time) {
-	if r.Pairing != nil && !now.Before(r.Pairing.ExpiresAt) {
-		r.Pairing = nil
+	if r.Pairing != nil && r.Pairing.Issued != nil && !now.Before(r.Pairing.ExpiresAt) {
+		r.Pairing.Issued = nil
 	}
 }
 

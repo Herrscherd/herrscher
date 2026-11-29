@@ -731,7 +731,7 @@ func TestAnApprovedWindowCannotBeRedeemedAgain(t *testing.T) {
 	}
 }
 
-func TestAnUncollectedCertificateIsDroppedWithItsExpiredWindow(t *testing.T) {
+func TestAnUncollectedCertificateIsDroppedOnceItsWindowExpired(t *testing.T) {
 	var registry devices.Registry
 	code := openWindow(t, &registry, epochInstant())
 	csr, _ := requestFor(t, elliptic.P256())
@@ -743,7 +743,7 @@ func TestAnUncollectedCertificateIsDroppedWithItsExpiredWindow(t *testing.T) {
 		t.Fatalf("approve: %v", err)
 	}
 	registry.Purge(epochInstant().Add(10*time.Minute + time.Second))
-	if registry.Pairing != nil {
-		t.Fatal("an expired window with an uncollected certificate must be dropped")
+	if registry.Pairing != nil && registry.Pairing.Issued != nil {
+		t.Fatal("an expired window must not keep an uncollected certificate")
 	}
 }

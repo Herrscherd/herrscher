@@ -95,6 +95,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		"serve": {
 			{"serve.config", map[string]any{"Detail": "boom"}, "chargement de la configuration impossible : boom", "load config: boom"},
 			{"serve.key_proxy", map[string]any{"Detail": "boom"}, "proxy de clés : boom", "key proxy: boom"},
+			{"serve.device_listen", map[string]any{"Detail": "boom"}, "écoute des appareils impossible : boom", "device listener: boom"},
 		},
 		"session": {
 			{"session.percent", map[string]any{"Raw": "x", "Detail": "boom"}, `pourcentage "x" : boom`, `percent "x": boom`},

@@ -205,7 +205,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if startErr := intake.start(ctx, stopHub, webhook, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); startErr != nil {
 		return startErr
 	}
-	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
+	sockets, devicesReleased, err := serveHubEndpoints(ctx, messages, options.Runtime, instID, runningHub, store, cfg.DeviceListen)
 	if err != nil {
 		return err
 	}
@@ -239,7 +239,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	startHubProbes(ctx, messages, gws, options, store, monitor, instID)
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
-	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, sockets, log)
+	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	<-prWatchStopped
 	<-resumesStopped
 	return errors.Join(stopErr, webhookFailure(ctx))

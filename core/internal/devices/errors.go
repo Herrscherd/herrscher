@@ -88,3 +88,18 @@ var ErrAuthorityMissing = errors.New("the device authority is missing although d
 
 // ErrRequestTooLarge reports a certificate request larger than any device request can legitimately be.
 var ErrRequestTooLarge = errors.New("the certificate request is too large")
+
+// ErrMalformedRequest reports a request line the daemon could not read as a device request.
+var ErrMalformedRequest = errors.New("the daemon refused a malformed request")
+
+// ErrForbiddenVerb reports a verb that the device's role does not run.
+var ErrForbiddenVerb = errors.New("this device may not run that verb")
+
+// ErrNoSuchChannel reports a channel name the daemon does not serve to devices.
+var ErrNoSuchChannel = errors.New("the daemon has no such channel")
+
+// ErrDaemonRefused reports a connection the daemon refused without a reason it names.
+var ErrDaemonRefused = errors.New("the daemon refused the connection")
+
+// ErrReplyMalformed reports a reply from the daemon that does not decode.
+var ErrReplyMalformed = errors.New("the daemon's reply is malformed")

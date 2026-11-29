@@ -205,6 +205,9 @@ linters:
       - path: ^core/config/document\.go$
         linters: [gosec]
         text: "^G703:"
+      - path: ^core/host/devicepair\.go$
+        linters: [gosec]
+        text: "^G402:"
       - path: ^(host_verbs|core/host/selftools)\.go$
         linters: [gosec]
         text: "^G204:"

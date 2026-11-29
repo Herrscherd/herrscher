@@ -223,11 +223,6 @@ linters:
       - path: ^core/internal/mcpweight/fake_test\.go$
         linters: [revive]
         text: "deep-exit"
-      # The discover reply keys are one block of constants that the host package
-      # reads; their text lives in the catalog, so the block has no group comment.
-      - path: ^core/clitext/keys_discover\.go$
-        linters: [revive]
-        text: "should have comment"
       - path: ^core/forgecreds/gh\.go$
         linters: [gosec]
         text: "^G204:"

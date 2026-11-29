@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the replies of the host discover command.
 const (
 	DiscoverIntro              = "cli.discover.intro"
 	DiscoverNone               = "cli.discover.none"
@@ -20,6 +21,7 @@ const (
 	DiscoverReasonStatus       = "cli.discover.reason.status"
 )
 
+// Params of the discover replies, named as the catalog fields that carry them.
 const (
 	ParamAddress = "Address"
 	ParamRoute   = "Route"

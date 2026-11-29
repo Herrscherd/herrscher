@@ -163,11 +163,12 @@ func MaterializeHook(ctx context.Context, worktree, herrscherBin string) error {
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
 		return err
 	}
-	home, err := openHome(worktree)
-	if err != nil {
-		return err
-	}
-	defer home.close()
+	return withHome(worktree, func(home homeFS) error {
+		return writeApprovalHooks(home, herrscherBin)
+	})
+}
+
+func writeApprovalHooks(home homeFS, herrscherBin string) error {
 	rel := filepath.Join(".claude", localSettingsFile)
 	cur := []byte("{}")
 	buf, err := home.read(rel)
@@ -321,11 +322,12 @@ func (a Agent) MaterializeIntoAs(dst, worktreePath, herrscherBin string) error {
 }
 
 func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selection MCPSelection) error {
-	home, err := openHome(dst)
-	if err != nil {
-		return err
-	}
-	defer home.close()
+	return withHome(dst, func(home homeFS) error {
+		return a.materializeHome(home, worktreePath, herrscherBin, selection)
+	})
+}
+
+func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection) error {
 	if err := a.copyTemplates(home, worktreePath, herrscherBin, selection.Document); err != nil {
 		return err
 	}

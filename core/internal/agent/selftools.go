@@ -67,16 +67,13 @@ func MaterializeSelfTools(ctx context.Context, worktree, herrscherBin string) er
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
 		return err
 	}
-	home, err := openHome(worktree)
-	if err != nil {
-		return err
-	}
-	defer home.close()
-	return errors.Join(
-		materializeClaudeSelfTools(ctx, home, herrscherBin),
-		materializeCodexSelfTools(ctx, home, herrscherBin),
-		materializeCursorSelfTools(ctx, home, herrscherBin),
-	)
+	return withHome(worktree, func(home homeFS) error {
+		return errors.Join(
+			materializeClaudeSelfTools(ctx, home, herrscherBin),
+			materializeCodexSelfTools(ctx, home, herrscherBin),
+			materializeCursorSelfTools(ctx, home, herrscherBin),
+		)
+	})
 }
 
 func refuseUnsafe(ctx context.Context, home homeFS, rels ...string) error {

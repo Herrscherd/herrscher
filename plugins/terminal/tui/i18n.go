@@ -174,7 +174,7 @@ func localizedReason(trans translator, err error) string {
 		return trans.t(keyed.key, keyed.params)
 	}
 	if switchErr, ok := errors.AsType[config.ContextDeltaValueError](err); ok {
-		return trans.t(contextDeltaReasonKey(switchErr.Source), map[string]any{"Value": switchErr.Raw})
+		return contextDeltaReason(trans, switchErr.Source, switchErr.Raw)
 	}
 	message := err.Error()
 	var detailed reasonError
@@ -189,16 +189,16 @@ func localizedReason(trans translator, err error) string {
 	return message
 }
 
-func contextDeltaReasonKey(source config.ContextDeltaSource) string {
+func contextDeltaReason(trans translator, source config.ContextDeltaSource, raw string) string {
 	switch source {
 	case config.ContextDeltaFromEnv:
-		return "tui.reason.context_delta_env"
+		return trans.t("tui.reason.context_delta_env", map[string]any{"Value": raw})
 	case config.ContextDeltaFromAgentFile:
-		return "tui.reason.context_delta_agent"
+		return trans.t("tui.reason.context_delta_agent", map[string]any{"Value": raw})
 	case config.ContextDeltaFromConfig:
-		return "tui.reason.context_delta_config"
+		return trans.t("tui.reason.context_delta_config", map[string]any{"Value": raw})
 	}
-	return "tui.reason.context_delta_config"
+	return trans.t("tui.reason.context_delta_config", map[string]any{"Value": raw})
 }
 
 // Language sets the language the TUI renders its texts in. The zero value

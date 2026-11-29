@@ -2,6 +2,7 @@ package host
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -110,14 +111,14 @@ func nonLoopbackIPv4(t *testing.T) string {
 		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
 			continue
 		}
-		if host := bindableIPv4Of(iface); host != "" {
+		if host := bindableIPv4Of(t.Context(), iface); host != "" {
 			return host
 		}
 	}
 	return ""
 }
 
-func bindableIPv4Of(iface net.Interface) string {
+func bindableIPv4Of(ctx context.Context, iface net.Interface) string {
 	addrs, err := iface.Addrs()
 	if err != nil {
 		return ""
@@ -128,7 +129,7 @@ func bindableIPv4Of(iface net.Interface) string {
 			continue
 		}
 		host := ipNet.IP.To4().String()
-		probe, listenErr := net.Listen("tcp", net.JoinHostPort(host, "0"))
+		probe, listenErr := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(host, "0"))
 		if listenErr != nil {
 			continue
 		}

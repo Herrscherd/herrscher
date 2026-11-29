@@ -433,10 +433,15 @@ to neither file. Each kept server keeps every field it declares in `mcp.json`, `
 the file is rewritten: its keys come out sorted, it is reindented with two spaces, and it
 is written without HTML escaping. Both files are written with mode `0600`, since they can
 carry `env` values, even when a file of that name already existed with a wider mode. Only
-the kept servers are validated, so a dropped server never blocks the session. A `.mcp.json`
-or `.codex/config.toml` that is a symbolic link in the worktree is refused, as is a
-`.claude/settings.json` that is one: the session is not provisioned, and nothing is
-written through the link, so neither its target nor its mode changes. The daemon logs one line, `mcp profile applied`, with the
+the kept servers are validated, so a dropped server never blocks the session. Each file the
+provisioning writes is refused when it is a symbolic link, and so is any directory on its
+path that is one: `.mcp.json`, `.codex/config.toml`, `.claude/settings.json`,
+`.claude/settings.local.json`, `.claude/CLAUDE.md`, `.claude/USER.md`, `AGENTS.md` and the
+grok approval hook `.grok/hooks/herrscher-approve.json`. The session is not provisioned,
+and nothing is written through the link, so neither its target nor its mode changes. The
+writes go through an `os.Root` on the worktree or on the agent's home, so a path that
+resolves outside it is refused even when a component is replaced by a link after the
+check. The daemon logs one line, `mcp profile applied`, with the
 session, the role, the kept servers and the dropped ones, and the session's banner names
 the same servers.
 

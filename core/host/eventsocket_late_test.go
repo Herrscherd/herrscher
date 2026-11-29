@@ -22,7 +22,7 @@ func TestALateCursorForARemovedSubscriberIsIgnored(t *testing.T) {
 	}
 }
 
-func TestALateCursorRacingTheRemovalDoesNotPanic(t *testing.T) {
+func TestALateCursorReadAfterRemovalDoesNotPanic(t *testing.T) {
 	server, client := net.Pipe()
 	t.Cleanup(func() { logCleanup(server.Close()) })
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}

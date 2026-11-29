@@ -141,9 +141,7 @@ func startMarkedWaiter(t *testing.T, instance string) *markedWaiter {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
+	startListed(t, cmd, instance)
 	t.Cleanup(func() {
 		if cmd.ProcessState != nil {
 			return

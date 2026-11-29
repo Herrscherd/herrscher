@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -58,6 +60,12 @@ func (f *fakeTailscaled) setStatus(body string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.status = body
+}
+
+func (f *fakeTailscaled) whoisCalls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.whois
 }
 
 func (f *fakeTailscaled) askedAddress() string {
@@ -109,6 +117,11 @@ func tailnetTestAddresses() tailnetAddresses {
 
 func newTailnetRig(t *testing.T, client tailscale.Client) deviceRig {
 	t.Helper()
+	return newTailnetRigEvery(t, client, 0)
+}
+
+func newTailnetRigEvery(t *testing.T, client tailscale.Client, every time.Duration) deviceRig {
+	t.Helper()
 	fixture := newDeviceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	server, err := loadDeviceServer(ctx, newHostMessages(), fixture.st, time.Now, tailnetTestAddresses().hosts())
@@ -121,6 +134,7 @@ func newTailnetRig(t *testing.T, client tailscale.Client) deviceRig {
 		cancel()
 		t.Fatal(err)
 	}
+	route.tailnet.recheckEvery = every
 	released := serveDevices(ctx, route, fixture.hub)
 	t.Cleanup(func() {
 		cancel()
@@ -216,10 +230,7 @@ func TestADeviceConnectsOverTheTailnetFromItsNode(t *testing.T) {
 	fake := newFakeTailscaled()
 	rig := newTailnetRig(t, fake.client(t))
 	creds, _ := pairOverTailnet(t, rig)
-	resp := deviceCommand(t, creds, rig.addr, "help")
-	if resp.Ok == nil && resp.Err == nil {
-		t.Fatal("the command channel must answer a paired device from its node")
-	}
+	requireNoSchedules(t, deviceCommand(t, creds, rig.addr, "schedule", "list"))
 }
 
 func TestAConnectionFromAnotherNodeIsRefusedWithAValidCertificate(t *testing.T) {
@@ -367,9 +378,103 @@ func TestTheLocalRouteStillAdmitsADeviceThatPairedOutsideTheTailnet(t *testing.T
 	if _, err := DialDevice(t.Context(), tailnet.addr, creds, DeviceChannelCommand); !errors.Is(err, devices.ErrOutsideTailnet) {
 		t.Fatalf("the tailnet route must refuse a device paired outside it, got %v", err)
 	}
-	resp := deviceCommand(t, creds, local.addr, "help")
-	if resp.Ok == nil && resp.Err == nil {
-		t.Fatal("the local route must keep admitting that device")
+	requireNoSchedules(t, deviceCommand(t, creds, local.addr, "schedule", "list"))
+}
+
+func TestTheLocalRouteAdmitsADeviceThatPairedOverTheTailnetOnItsCertificateAlone(t *testing.T) {
+	fake := newFakeTailscaled()
+	fixture := newDeviceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t)}}
+	listeners, err := listenForDevices(ctx, newHostMessages(), cfg, fixture.st, fake.client(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	released := serveDeviceListeners(ctx, listeners, fixture.hub)
+	t.Cleanup(func() {
+		cancel()
+		<-released
+	})
+	local := fixture.rig(listeners[0].listener.Addr().String(), listeners[0])
+	tailnet := fixture.rig(listeners[1].listener.Addr().String(), listeners[1])
+	creds, _ := tailnet.pairAndApprove("observer")
+	fake.setStableID("nNodeB")
+	requireNoSchedules(t, deviceCommand(t, creds, local.addr, "schedule", "list"))
+	if _, err := DialDevice(t.Context(), tailnet.addr, creds, DeviceChannelCommand); !errors.Is(err, devices.ErrTailnetNodeMismatch) {
+		t.Fatalf("the tailnet route must still pin the node, got %v", err)
+	}
+}
+
+func TestAnOpenTailnetConnectionKeepsAnsweringWhileItsNodeStaysOnTheTailnet(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRigEvery(t, fake.client(t), 5*time.Millisecond)
+	creds, _ := pairOverTailnet(t, rig)
+	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(conn)
+	waitForDevice(t, func() bool { return fake.whoisCalls() >= 3 })
+	requireNoSchedules(t, writeCommand(t, conn, "schedule", "list"))
+}
+
+func TestAnOpenTailnetConnectionIsClosedWhenItsNodeLeavesTheTailnet(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRigEvery(t, fake.client(t), 5*time.Millisecond)
+	creds, _ := pairOverTailnet(t, rig)
+	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(conn)
+	fake.setWhois(true, false, false)
+	requireServerClosed(t, conn)
+}
+
+func TestAnOpenTailnetConnectionIsClosedWhenItsNodeIsReplaced(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRigEvery(t, fake.client(t), 5*time.Millisecond)
+	creds, _ := pairOverTailnet(t, rig)
+	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(conn)
+	fake.setStableID("nNodeB")
+	requireServerClosed(t, conn)
+}
+
+func TestAWhoisFailureClosesAnOpenTailnetConnection(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRigEvery(t, fake.client(t), 5*time.Millisecond)
+	creds, _ := pairOverTailnet(t, rig)
+	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(conn)
+	fake.setWhois(false, true, false)
+	requireServerClosed(t, conn)
+}
+
+func requireNoSchedules(t *testing.T, resp cmdResponse) {
+	t.Helper()
+	want := replyText(clitext.NewMessages(), i18n.English).Text(clitext.HostScheduleNone, nil)
+	if resp.Err != nil || resp.Ok == nil || *resp.Ok != want {
+		t.Fatalf("got %+v, want the output %q of an empty schedule list", resp, want)
+	}
+}
+
+func requireServerClosed(t *testing.T, conn net.Conn) {
+	t.Helper()
+	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := bufio.NewReader(conn).ReadBytes('\n')
+	var timedOut net.Error
+	if err == nil || (errors.As(err, &timedOut) && timedOut.Timeout()) {
+		t.Fatalf("the server must close the connection, read error: %v", err)
 	}
 }
 

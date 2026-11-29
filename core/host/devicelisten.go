@@ -383,7 +383,7 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 	}
 	release()
 	watchCtx, stopWatch := context.WithCancel(ctx)
-	watched := d.watchStatus(watchCtx, deviceID, stream)
+	watched := d.watchStatus(watchCtx, deviceID, stream, conn.RemoteAddr(), node)
 	defer func() {
 		stopWatch()
 		<-watched
@@ -435,18 +435,30 @@ func (d *deviceListener) refuse(conn net.Conn, cause error) {
 	writeDeviceReply(conn, deviceReply{Reason: reason})
 }
 
-func (d *deviceListener) watchStatus(ctx context.Context, deviceID devices.DeviceID, conn net.Conn) <-chan struct{} {
+func (d *deviceListener) watchStatus(ctx context.Context, deviceID devices.DeviceID, conn net.Conn, remote net.Addr, node *devices.TailnetNode) <-chan struct{} {
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
 		ticker := time.NewTicker(deviceStatusInterval)
 		defer ticker.Stop()
+		var peerCheck <-chan time.Time
+		if node != nil {
+			peerTicker := time.NewTicker(d.tailnet.recheckInterval())
+			defer peerTicker.Stop()
+			peerCheck = peerTicker.C
+		}
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
 				if !d.activeDevice(deviceID) {
+					closeRead(conn)
+					return
+				}
+			case <-peerCheck:
+				if err := d.tailnet.verifyPeer(ctx, remote, node); err != nil {
+					slog.Info("tailnet connection closed", "err", err)
 					closeRead(conn)
 					return
 				}

@@ -14,10 +14,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
-const tailnetWhoisTimeout = 3 * time.Second
+const (
+	tailnetWhoisTimeout    = 3 * time.Second
+	tailnetRecheckInterval = 30 * time.Second
+)
 
 type tailnetRoute struct {
-	client tailscale.Client
+	client       tailscale.Client
+	recheckEvery time.Duration
+}
+
+func (r *tailnetRoute) recheckInterval() time.Duration {
+	if r.recheckEvery > 0 {
+		return r.recheckEvery
+	}
+	return tailnetRecheckInterval
 }
 
 type tailnetAddresses struct {
@@ -86,6 +97,17 @@ func (r *tailnetRoute) identify(ctx context.Context, remote net.Addr) (*devices.
 		return nil, err
 	}
 	return &devices.TailnetNode{StableID: identity.StableID, Login: identity.Login}, nil
+}
+
+func (r *tailnetRoute) verifyPeer(ctx context.Context, remote net.Addr, node *devices.TailnetNode) error {
+	current, err := r.identify(ctx, remote)
+	if err != nil {
+		return err
+	}
+	if current.StableID != node.StableID {
+		return devices.ErrTailnetNodeMismatch
+	}
+	return nil
 }
 
 func closeListeners(listeners []net.Listener) {

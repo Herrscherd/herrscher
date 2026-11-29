@@ -196,6 +196,11 @@ func deviceCommand(t *testing.T, creds DeviceCredentials, addr string, argv ...s
 		t.Fatalf("DialDevice: %v", err)
 	}
 	defer closeRead(conn)
+	return writeCommand(t, conn, argv...)
+}
+
+func writeCommand(t *testing.T, conn net.Conn, argv ...string) cmdResponse {
+	t.Helper()
 	payload, err := json.Marshal(cmdRequest{Argv: argv})
 	if err != nil {
 		t.Fatal(err)

@@ -680,10 +680,11 @@ The connection, on the tailnet route, in order:
   and events channels, the roles, revocation and the pre-authentication slots are the
   same code. A client certificate is verified against the authority as before.
 - **Node pinning.** A device paired through this route keeps the stable ID of the
-  node it paired from and the login of that node's user. A connection presenting a
-  valid certificate from another node of the tailnet is refused, so a certificate
-  copied to another machine does not work. `device list` shows the route, the node
-  and the login of each device.
+  node it paired from and the login of that node's user. On this route, a connection
+  presenting a valid certificate from another node of the tailnet is refused, so a
+  certificate copied to another machine does not work there. The local route does not
+  pin (see below). `device list` shows the route, the node and the login of each
+  device.
 
 What each check establishes:
 
@@ -700,9 +701,20 @@ tailnet route refuses it, because accepting it would let its certificate work fr
 any node of the tailnet. Such a device keeps working on the local route, and an
 operator who wants it on the tailnet pairs it again through the tailnet route.
 
-The identity is checked when a connection opens. A connection that is already open
-stays open while its node leaves the tailnet, until the device is revoked, expires or
-disconnects. Revoking the device closes it, as on the local route.
+Node pinning applies to the tailnet route only. The local route does not ask
+tailscaled and does not compare nodes: a device that paired over the tailnet is
+admitted there on its certificate alone. The `route ssh` path reaches the device
+through the local loopback, so it depends on this and keeps working for such a
+device. An operator who needs the node guarantee for every connection must not
+place `deviceListen` on an address that the network can reach. Keep it on the
+loopback, or leave the tailnet route as the only one that serves the device.
+
+The identity is also checked while a connection stays open. Every 30 seconds, the
+daemon asks tailscaled again who owns the peer address. The connection closes when
+that `whois` fails, times out, or answers with a node other than the one the device
+paired from. A connection whose node leaves the tailnet therefore closes within that
+interval. Revoking or expiring the device closes the connection too, as on the local
+route.
 
 State written before the node field existed loads unchanged. Such a device has no
 node, so it is refused on the tailnet route until it is paired again there.

@@ -8,7 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-func TestMCPProfileProblemNamesEmptyAndSymlinkedFiles(t *testing.T) {
+func TestMaterializeProblemNamesEmptyAndSymlinkedFiles(t *testing.T) {
 	cases := []struct {
 		name string
 		err  error
@@ -25,12 +25,12 @@ func TestMCPProfileProblemNamesEmptyAndSymlinkedFiles(t *testing.T) {
 			name: "symbolic link",
 			err:  fmt.Errorf("provision: %w", &agent.SymlinkedFileError{Path: "/wt/.mcp.json"}),
 			key:  clitext.HostErrMaterializeSymlink,
-			want: clitext.Params{clitext.ParamAgent: "roled", clitext.ParamPath: "/wt/.mcp.json"},
+			want: clitext.Params{clitext.ParamPath: "/wt/.mcp.json"},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			key, params, ok := MCPProfileProblem(tc.err, "roled")
+			key, params, ok := MaterializeProblem(tc.err, "roled")
 			if !ok || key != tc.key {
 				t.Fatalf("problem = %q (ok %v), want %q", key, ok, tc.key)
 			}

@@ -88,7 +88,7 @@ func weightServers(found agent.Agent, role string) ([]agent.MCPServer, agent.MCP
 }
 
 func localizedMCPProfileError(cliMessages *clitext.Messages, lang i18n.Language, agentName string, err error) error {
-	key, params, ok := manager.MCPProfileProblem(err, agentName)
+	key, params, ok := manager.MaterializeProblem(err, agentName)
 	if !ok {
 		return err
 	}

@@ -9,8 +9,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-// MCPProfileProblem maps an error of the MCP profiles to the operator message that names it, with the parameters it renders with. The boolean is false for any other error.
-func MCPProfileProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
+// MaterializeProblem maps an error of the MCP profiles or of the materialized files to the operator message that names it, with the parameters it renders with. The boolean is false for any other error.
+func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
 	if profileErr, ok := errors.AsType[*agent.UnknownProfileServerError](err); ok {
 		return clitext.HostErrMCPProfileServer, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: profileErr.Role, clitext.ParamServer: profileErr.Server}, true
 	}
@@ -28,7 +28,7 @@ func MCPProfileProblem(err error, agentName string) (clitext.Key, clitext.Params
 		return clitext.HostErrMCPProfileEmpty, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: emptyErr.Role}, true
 	}
 	if linkErr, ok := errors.AsType[*agent.SymlinkedFileError](err); ok {
-		return clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamPath: linkErr.Path}, true
+		return clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: linkErr.Path}, true
 	}
 	return "", nil, false
 }

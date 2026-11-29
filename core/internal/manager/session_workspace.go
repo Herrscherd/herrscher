@@ -152,7 +152,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 }
 
 func (h *Handler) provisionFailure(agentName string, err error) error {
-	if key, params, ok := MCPProfileProblem(err, agentName); ok {
+	if key, params, ok := MaterializeProblem(err, agentName); ok {
 		return h.keyed(key, params, err)
 	}
 	return localize(h.messages, h.currentLanguage(), fmt.Sprintf("provision agent %q: %v", agentName, err), clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamErr: err.Error()}, err)

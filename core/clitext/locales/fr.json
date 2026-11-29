@@ -3240,7 +3240,7 @@
   {
     "id": "cli.host.err.materialize_symlink",
     "description": "Réponse d'une commande d'hôte, un fichier à matérialiser dans le worktree est un lien symbolique, refusé",
-    "other": "refus d'écrire {{.Path}} : c'est un lien symbolique (agent « {{.Agent}} »)"
+    "other": "refus d'écrire {{.Path}} : c'est un lien symbolique"
   },
   {
     "id": "cli.host.err.mcp_role",

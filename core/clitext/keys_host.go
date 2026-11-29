@@ -232,7 +232,7 @@ func hostKeys() map[Key][]string {
 		HostErrMCPProfileRole:       {ParamAgent, ParamRole, ParamAccepted},
 		HostErrMCPProfileNull:       {ParamAgent, ParamRole},
 		HostErrMCPProfileEmpty:      {ParamAgent, ParamRole},
-		HostErrMaterializeSymlink:   {ParamAgent, ParamPath},
+		HostErrMaterializeSymlink:   {ParamPath},
 		HostErrMCPRole:              {ParamRole, ParamAccepted},
 		HostErrCreateChannel:        {ParamErr},
 		HostErrCreateForumPost:      {ParamErr},

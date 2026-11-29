@@ -95,8 +95,8 @@ func ServedInstanceID(statePath, optID string) string {
 // client that meant to speak to the daemon must hear that it could not, rather
 // than silently acting on a second copy of the state.
 func DaemonDispatch(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string, argv []string) (string, error) {
-	socket := CommandSocketPathIn(layout, instanceID)
-	out, handled, err := dispatchLiveCommand(ctx, messages.owner, layout, servedSocket(layout, instanceID, CommandSocketPathIn), argv)
+	socket := servedSocket(layout, instanceID, CommandSocketPathIn)
+	out, handled, err := dispatchLiveCommand(ctx, messages.owner, layout, socket, argv)
 	if !handled {
 		return "", &daemonNotRunningError{Socket: socket}
 	}
@@ -149,9 +149,11 @@ func SubscribeSessionEvents(ctx context.Context, messages *Messages, layout Runt
 
 var errDaemonEventsUnreachable = errors.New("the daemon does not answer on its events socket")
 
+var errDaemonInstanceUnrecorded = errors.New("the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting or migrating the state, try again in a moment")
+
 func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, cursor []byte) (<-chan DaemonEvent, error) {
 	if path == "" {
-		return nil, wrapHost(messages, errDaemonEventsUnreachable, "daemon.events_socket", map[string]any{pathParam: path})
+		return nil, errDaemonInstanceUnrecorded
 	}
 	if err := ensureRuntimeDir(messages, layout, path); err != nil {
 		return nil, err

@@ -41,6 +41,12 @@ func LockState(owner *Messages, statePath string) (func(), error) {
 	return release, err
 }
 
+// IsStateLockHeld reports whether LockState failed because another process holds the state lock, as opposed to the lock file being unusable.
+func IsStateLockHeld(err error) bool {
+	_, held := errors.AsType[*lockHeldError](err)
+	return held
+}
+
 type lockTakenError struct {
 	Holder string
 }

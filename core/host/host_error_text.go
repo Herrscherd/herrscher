@@ -99,6 +99,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errHandoffQuota, "cli.host.fault.handoff_quota"},
 		{errShellRefused, "cli.host.fault.shell_refused"},
 		{errDaemonEventsUnreachable, "cli.host.fault.daemon_events_unreachable"},
+		{errDaemonInstanceUnrecorded, "cli.host.fault.daemon_instance_unrecorded"},
 		{errProxyDaemonAbsent, "cli.host.fault.proxy_daemon_absent"},
 		{errProxyDialFailed, "cli.host.fault.proxy_dial_failed"},
 		{errProxyUnsupportedPlatform, "cli.host.fault.proxy_unsupported_platform"},

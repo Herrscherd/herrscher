@@ -84,6 +84,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.proxy_unsupported_platform":    nil,
 		"cli.host.fault.proxy_no_half_close":           nil,
 		"cli.host.fault.daemon_events_unreachable":     nil,
+		"cli.host.fault.daemon_instance_unrecorded":    nil,
 		"cli.host.fault.no_runtime_dir":                nil,
 		"cli.host.fault.issue_webhook_stopped":         nil,
 		"cli.host.fault.orphan_claim_release":          nil,

@@ -213,7 +213,17 @@ type daemonNotRunningError struct {
 }
 
 func (e *daemonNotRunningError) Error() string {
+	if e.Socket == "" {
+		return errDaemonInstanceUnrecorded.Error()
+	}
 	return "no herrscher daemon is listening on " + e.Socket
+}
+
+func (e *daemonNotRunningError) Unwrap() error {
+	if e.Socket == "" {
+		return errDaemonInstanceUnrecorded
+	}
+	return nil
 }
 
 type noGatewayError struct {

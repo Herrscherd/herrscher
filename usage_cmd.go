@@ -67,7 +67,7 @@ func usageDaemonDownText(messages *clitext.Messages, lang i18n.Language, socket 
 }
 
 func usageDaemonDown(layout host.RuntimeLayout, messages *clitext.Messages, lang i18n.Language, instance string) error {
-	text, err := usageDaemonDownText(messages, lang, host.CommandSocketPathIn(layout, instance))
+	text, err := daemonDownNotice(messages, lang, layout, instance, usageDaemonDownText)
 	if err != nil {
 		return err
 	}

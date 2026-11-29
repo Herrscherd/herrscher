@@ -3663,6 +3663,11 @@
     "other": "the daemon does not answer on its events socket"
   },
   {
+    "id": "cli.host.fault.daemon_instance_unrecorded",
+    "description": "The daemon holds the state but has recorded no instance id yet, so its sockets cannot be named",
+    "other": "the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting or migrating the state, try again in a moment"
+  },
+  {
     "id": "cli.host.fault.shell_refused",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (shell refused)",
     "other": "command refused"
@@ -4085,6 +4090,11 @@
     "id": "cli.health.daemon_down",
     "description": "Error when no daemon answers health, Socket is its socket path",
     "other": "no herrscher daemon listens on {{.Socket}}, start it with `herrscher serve`"
+  },
+  {
+    "id": "cli.health.daemon_unnamed",
+    "description": "Error when no daemon answers and the state records no instance id, so no socket can be named",
+    "other": "this state records no instance id yet: no herrscher daemon has served it, or one is still starting. Start it with `herrscher serve`, or try again in a moment"
   },
   {
     "id": "cli.health.unknown_service",

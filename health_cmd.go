@@ -89,10 +89,17 @@ func daemonDownText(messages *clitext.Messages, lang i18n.Language, socket strin
 	return messages.Text(lang, clitext.HealthDaemonDown, clitext.Params{clitext.ParamSocket: termpaint.Escape(socket).String()})
 }
 
+func daemonDownNotice(messages *clitext.Messages, lang i18n.Language, layout host.RuntimeLayout, instance string, socketText func(*clitext.Messages, i18n.Language, string) (string, error)) (string, error) {
+	if instance == "" {
+		return messages.Text(lang, clitext.HealthDaemonUnnamed, nil)
+	}
+	return socketText(messages, lang, host.CommandSocketPathIn(layout, instance))
+}
+
 func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, instance string, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
 	snapshot, err := fetchHealth(ctx, hostMessages, layout, instance, opts)
 	if host.IsDaemonNotRunning(err) {
-		text, textErr := daemonDownText(messages, lang, host.CommandSocketPathIn(layout, instance))
+		text, textErr := daemonDownNotice(messages, lang, layout, instance, daemonDownText)
 		if textErr != nil {
 			return 0, textErr
 		}

@@ -3663,6 +3663,11 @@
     "other": "le démon ne répond pas sur sa socket d'événements"
   },
   {
+    "id": "cli.host.fault.daemon_instance_unrecorded",
+    "description": "Le démon tient l'état mais n'a encore enregistré aucun identifiant d'instance, ses sockets ne peuvent donc pas être nommés",
+    "other": "le démon qui sert cet état n'a encore enregistré aucun identifiant d'instance, ses sockets ne peuvent donc pas être nommés : il démarre ou migre encore l'état, réessaie dans un instant"
+  },
+  {
     "id": "cli.host.fault.shell_refused",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (shell refused)",
     "other": "commande refusée"
@@ -4085,6 +4090,11 @@
     "id": "cli.health.daemon_down",
     "description": "Error when no daemon answers health, Socket is its socket path",
     "other": "aucun démon herrscher n'écoute sur {{.Socket}}, démarrez-le avec `herrscher serve`"
+  },
+  {
+    "id": "cli.health.daemon_unnamed",
+    "description": "Error when no daemon answers and the state records no instance id, so no socket can be named",
+    "other": "cet état n'enregistre encore aucun identifiant d'instance : aucun démon herrscher ne l'a servi, ou il démarre encore. Démarrez-le avec `herrscher serve`, ou réessayez dans un instant"
   },
   {
     "id": "cli.health.unknown_service",

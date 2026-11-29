@@ -388,10 +388,13 @@ func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *c
 	lang := clitext.ClientLanguage()
 	statePath := host.DefaultStatePath()
 	unlock, lerr := host.LockState(hostMessages, statePath)
+	if lerr != nil && !host.IsStateLockHeld(lerr) {
+		return hostMessages.Localize(messages, lang, lerr)
+	}
 	if lerr != nil {
 		instance := host.ServedInstanceID(statePath, "")
 		if _, err := host.DaemonDispatch(ctx, hostMessages, layout, instance, createTaskSession(ctx, name)); err != nil {
-			return err
+			return hostMessages.Localize(messages, lang, err)
 		}
 		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeSessionStarted, clitext.Params{clitext.ParamName: name}))
 		return newAttachRunner(messages, hostMessages, slog.Default()).runAttached(ctx, layout, instance, statePath, tui.OpenOn(name, text))

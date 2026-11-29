@@ -125,15 +125,30 @@ var errSocketTaken = errors.New("another daemon already answers on this socket (
 var errInstanceLocked = errors.New("another daemon already holds the lock of this instance: stop it or pass --instance")
 
 func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) error {
-	for _, path := range []string{CommandSocketPathIn(layout, instID), EventsSocketPathIn(layout, instID)} {
-		conn, err := dialSocketAt(ctx, path)
-		if err != nil {
-			continue
-		}
-		logCleanup(conn.Close())
+	if path := answeringInstanceSocket(ctx, layout, instID); path != "" {
 		return wrapHost(messages, errSocketTaken, "daemon.socket_taken", map[string]any{pathParam: path})
 	}
 	return nil
+}
+
+func answeringInstanceSocket(ctx context.Context, layout runtimedir.Layout, instID string) string {
+	for _, path := range []string{CommandSocketPathIn(layout, instID), EventsSocketPathIn(layout, instID)} {
+		if socketDialsWithin(ctx, path) {
+			return path
+		}
+	}
+	return ""
+}
+
+func socketDialsWithin(ctx context.Context, path string) bool {
+	dialCtx, cancel := context.WithTimeout(ctx, commandDialTimeout)
+	defer cancel()
+	conn, err := dialSocketAt(dialCtx, path)
+	if err != nil {
+		return false
+	}
+	logCleanup(conn.Close())
+	return true
 }
 
 func ensureSocketFree(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) error {

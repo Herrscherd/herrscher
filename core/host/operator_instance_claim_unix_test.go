@@ -3,12 +3,15 @@
 package host
 
 import (
+	"errors"
 	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -140,12 +143,54 @@ func TestARegistryThatOwnsAFreshStateWritesNoIDWhenADaemonOfThatIDAnswersOnAnUnu
 				}
 			}()
 			chmodRuntime(t, layout, unusable)
-			if err := ownedStateRegistry(t, path, "inst", layout); err == nil {
-				t.Fatal("registry over a fresh state while a daemon of that id answers was built")
+			err = ownedStateRegistry(t, path, "inst", layout)
+			if !errors.Is(err, errSocketTaken) {
+				t.Fatalf("registry over a fresh state while a daemon of that id answers = %v, want the socket refused", err)
+			}
+			if text := err.Error(); !strings.Contains(text, "Stop that daemon, or pick another instance id with HERRSCHER_INSTANCE_ID") || strings.Contains(text, "--instance") {
+				t.Errorf("refusal = %q, want the HERRSCHER_INSTANCE_ID remedy and no --instance", text)
 			}
 			if stored := loadForMigration(t, path).InstanceID; stored != "" {
 				t.Fatalf("a refused registry wrote the id %q", stored)
 			}
 		})
+	}
+}
+
+func symlinkedRuntime(t *testing.T) (RuntimeLayout, RuntimeLayout) {
+	t.Helper()
+	target := testRuntime(t)
+	link := filepath.Join(testRuntime(t).Dir(), "run")
+	if err := os.Symlink(target.Dir(), link); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := RuntimeAt(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return layout, target
+}
+
+func TestAFreshStateRefusedOnASymlinkedRuntimeDirNamesTheDirectoryAndTheEnvRemedy(t *testing.T) {
+	layout, target := symlinkedRuntime(t)
+	answeringListener(t, CommandSocketPathIn(target, "inst"))
+	err := ownedStateRegistry(t, filepath.Join(t.TempDir(), "state.json"), "inst", layout)
+	if !errors.Is(err, errSocketTaken) {
+		t.Fatalf("registry on a symlinked runtime dir with a listener = %v, want the socket refused", err)
+	}
+	wants := map[i18n.Language][]string{
+		i18n.English: {"herrscher does not own", "symbolic link", "HERRSCHER_INSTANCE_ID"},
+		i18n.French:  {"n'appartient pas à herrscher", "lien symbolique", "HERRSCHER_INSTANCE_ID"},
+	}
+	for lang, parts := range wants {
+		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		for _, part := range parts {
+			if !strings.Contains(text, part) {
+				t.Errorf("%s text = %q, want %q", lang, text, part)
+			}
+		}
+		if strings.Contains(text, "--instance") || strings.Contains(text, "same instance") || strings.Contains(text, "même instance") {
+			t.Errorf("%s text = %q, want no --instance remedy nor the same-instance guess", lang, text)
+		}
 	}
 }

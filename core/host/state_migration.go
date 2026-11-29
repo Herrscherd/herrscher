@@ -443,7 +443,7 @@ type sessionsWithoutInstanceError struct {
 func operatorInstanceID(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, hostState *state.State, options Options) (string, error) {
 	if options.OwnsState {
 		claim := func(instID string) (func(), error) {
-			return claimOperatorInstance(ctx, messages, options.Runtime, instID)
+			return claimOperatorInstance(ctx, messages, options.Runtime, options.idRequest(), instID)
 		}
 		instID, release, err := resolveInstanceID(messages, announcer, hostState, options.idRequest(), claim)
 		if err != nil {
@@ -483,15 +483,50 @@ func resolveInstanceID(messages *hostMessages, announcer stateAnnouncer, hostSta
 	return instID, release, nil
 }
 
-func claimOperatorInstance(ctx context.Context, messages *hostMessages, layout RuntimeLayout, instID string) (func(), error) {
+func claimOperatorInstance(ctx context.Context, messages *hostMessages, layout RuntimeLayout, ids idRequest, instID string) (func(), error) {
 	release, err := claimInstance(ctx, messages, layout, instID)
 	if !instanceLockUnusable(err) {
 		return release, err
 	}
-	if takenErr := refuseTakenInstance(ctx, messages, layout, instID); takenErr != nil {
-		return nil, takenErr
+	if socket := answeringInstanceSocket(ctx, layout, instID); socket != "" {
+		return nil, &socketInUnusableDirError{messages: messages, socket: socket, dirErr: err, remedyKey: ids.socketTakenRemedyKey()}
 	}
 	return func() {}, nil
+}
+
+type socketInUnusableDirError struct {
+	messages  *hostMessages
+	socket    string
+	dirErr    error
+	remedyKey string
+}
+
+func (e *socketInUnusableDirError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *socketInUnusableDirError) Unwrap() []error {
+	return []error{errSocketTaken, e.dirErr}
+}
+
+func (e *socketInUnusableDirError) render(messages *hostMessages, lang i18n.Language) string {
+	params := map[string]any{
+		pathParam:   e.socket,
+		detailParam: errorTextIn(messages, lang, e.dirErr),
+		"Remedy":    messages.text(lang, e.remedyKey, nil),
+	}
+	return messages.text(lang, socketInUnusableDirKey(e.dirErr), params)
+}
+
+func socketInUnusableDirKey(dirErr error) string {
+	unsafe, ok := errors.AsType[*runtimedir.UnsafeError](dirErr)
+	if ok && (unsafe.Kind == runtimedir.KindForeignOwner || unsafe.Kind == runtimedir.KindSymlink) {
+		return "serve.socket_taken.foreign_dir"
+	}
+	return "serve.socket_taken.unusable_dir"
 }
 
 func instanceLockUnusable(err error) bool {

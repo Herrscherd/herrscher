@@ -16,7 +16,7 @@ func TestStopWithinReturnsStillStoppingAfterTheGrace(t *testing.T) {
 		release := make(chan struct{})
 		defer close(release)
 		started := make(chan struct{})
-		s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t))
+		s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
 		s.run = func(ctx context.Context, _ state.Session) {
 			close(started)
 			<-ctx.Done()

@@ -62,21 +62,53 @@ func TestScenarios(t *testing.T) {
 func buildHerrscher(tb testing.TB) string {
 	tb.Helper()
 	binDir := tb.TempDir()
-	build := exec.CommandContext(tb.Context(), "go", "build", "-tags", "e2e", "-o", filepath.Join(binDir, "herrscher"), ".")
+	binary := filepath.Join(binDir, herrscherBinary)
+	build := exec.CommandContext(tb.Context(), "go", "build", "-tags", "e2e", "-o", binary, ".")
 	build.Dir = ".."
 	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off")
 	if out, err := build.CombinedOutput(); err != nil {
 		tb.Fatalf("go build herrscher: %v\n%s", err, out)
 	}
+	if err := writeShim(binDir); err != nil {
+		tb.Fatal(err)
+	}
 	return binDir
 }
 
-const instanceEnv = "HERRSCHER_INSTANCE_ID"
+func writeShim(dir string) error {
+	script := fmt.Sprintf("#!/usr/bin/env bash\nexec \"$(dirname \"$0\")/%s-$%s/herrscher\" \"$@\"\n", instanceDirPrefix, instanceEnv)
+	return os.WriteFile(filepath.Join(dir, "herrscher"), []byte(script), 0o700)
+}
+
+func placeInstanceBinary(dir, instance, target string) error {
+	instanceDir := filepath.Join(dir, instanceDirPrefix+"-"+instance)
+	if err := os.MkdirAll(instanceDir, 0o700); err != nil {
+		return err
+	}
+	path := filepath.Join(instanceDir, "herrscher")
+	if linkErr := os.Link(target, path); linkErr == nil {
+		return nil
+	}
+	content, err := os.ReadFile(target)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, content, 0o700)
+}
+
+const (
+	herrscherBinary   = "herrscher-bin"
+	instanceEnv       = "HERRSCHER_INSTANCE_ID"
+	instanceDirPrefix = "e2e-instance"
+)
 
 func isolate(env *testscript.Env, binDir string) error {
 	instance, err := newInstanceID()
 	if err != nil {
 		return err
+	}
+	if placeErr := placeInstanceBinary(binDir, instance, filepath.Join(binDir, herrscherBinary)); placeErr != nil {
+		return placeErr
 	}
 	root, err := scenarioRuntimeRoot(env)
 	if err != nil {

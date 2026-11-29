@@ -502,3 +502,24 @@ func TestTheOperatorPrunesTheSessionsGone(t *testing.T) {
 		t.Fatalf("journal paths = %v, want the ghost pruned and the worker kept", paths)
 	}
 }
+
+func TestASessionReusingANameSeesNothingOfThePreviousHolder(t *testing.T) {
+	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Default: drives.AccessRead})
+	current, ok := rig.store.FindSession("s1")
+	if !ok || current.Incarnation == "" {
+		t.Fatalf("s1 has no incarnation: %+v", current)
+	}
+	earlier := drives.Entry{Time: time.Now(), Incarnation: "inc_the_earlier_s1", Session: "s1", Drive: "payroll", Path: "salaries.xlsx", Op: drives.OpRead, Outcome: drives.OutcomeDone}
+	if err := rig.catalog.Journal().Append(t.Context(), earlier); err != nil {
+		t.Fatal(err)
+	}
+	for _, argv := range [][]string{{"drive", "log"}, {"drive", "log", "--session", "s1"}, {"drive", "log", "--drive", "payroll"}} {
+		out, err := rig.dispatch(t, argv...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out, "salaries") || strings.Contains(out, "payroll") {
+			t.Fatalf("%v showed the earlier s1's journal: %q", argv, out)
+		}
+	}
+}

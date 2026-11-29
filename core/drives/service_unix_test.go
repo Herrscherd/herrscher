@@ -34,7 +34,7 @@ func newRig(t *testing.T, drive drives.Drive) rig {
 	return rig{
 		fake:    fake,
 		service: drives.NewService(catalog, drives.NewRclone(fake.Command, catalog.RcloneConfig())).Protecting([]string{".claude", ".mcp.json", "AGENTS.md"}),
-		agent:   drives.Caller{Session: "s1", Agent: "karamon", Worktree: worktree},
+		agent:   drives.Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon", Worktree: worktree},
 	}
 }
 

@@ -121,25 +121,25 @@ func TestASessionKeptRefusedCannotFlushTheJournal(t *testing.T) {
 	journal := Open(t.TempDir()).Journal()
 	start := time.Now()
 	for index := range RefusalsPerWindow + 15 {
-		entry := Entry{Time: start.Add(time.Duration(index) * time.Millisecond), Session: "noisy", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}
+		entry := Entry{Time: start.Add(time.Duration(index) * time.Millisecond), Session: "noisy", Incarnation: "noisy", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}
 		if err := journal.Append(t.Context(), entry); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := journal.Append(t.Context(), Entry{Time: start, Session: "quiet", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}); err != nil {
+	if err := journal.Append(t.Context(), Entry{Time: start, Session: "quiet", Incarnation: "quiet", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}); err != nil {
 		t.Fatal(err)
 	}
-	if err := journal.Append(t.Context(), Entry{Time: start.Add(Window + time.Second), Session: "noisy", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}); err != nil {
+	if err := journal.Append(t.Context(), Entry{Time: start.Add(Window + time.Second), Session: "noisy", Incarnation: "noisy", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}); err != nil {
 		t.Fatal(err)
 	}
-	noisy, err := journal.Read(Filter{Session: "noisy"}, 0)
+	noisy, err := journal.Read(Filter{Session: "noisy", Incarnation: "noisy"}, 0)
 	if err != nil || len(noisy.Entries) != RefusalsPerWindow+1 {
 		t.Fatalf("noisy entries = %d, %v, want %d", len(noisy.Entries), err, RefusalsPerWindow+1)
 	}
 	if last := noisy.Entries[len(noisy.Entries)-1]; last.Suppressed != 15 {
 		t.Fatalf("the first refusal of the next window says %d left out, want 15", last.Suppressed)
 	}
-	quiet, err := journal.Read(Filter{Session: "quiet"}, 0)
+	quiet, err := journal.Read(Filter{Session: "quiet", Incarnation: "quiet"}, 0)
 	if err != nil || len(quiet.Entries) != 1 {
 		t.Fatalf("another session's refusal was held back: %+v, %v", quiet, err)
 	}
@@ -148,7 +148,7 @@ func TestASessionKeptRefusedCannotFlushTheJournal(t *testing.T) {
 func TestNoListingOrReadPushesAWriteOutOfTheJournal(t *testing.T) {
 	journal := Open(t.TempDir()).Journal()
 	start := time.Now()
-	if err := journal.Append(t.Context(), Entry{Time: start, Session: "s1", Drive: "gdrive", Path: "Neublox/report.md", Op: OpWrite, Outcome: OutcomeDone}); err != nil {
+	if err := journal.Append(t.Context(), Entry{Time: start, Session: "s1", Incarnation: "s1", Drive: "gdrive", Path: "Neublox/report.md", Op: OpWrite, Outcome: OutcomeDone}); err != nil {
 		t.Fatal(err)
 	}
 	padding := strings.Repeat("x", journalRotateBytes/2)
@@ -173,15 +173,15 @@ func TestEveryListingAndReadIsRecordedWhileOnlyEmptyEntriesAreCapped(t *testing.
 	for index := range RefusalsPerWindow + 10 {
 		at := start.Add(time.Duration(index) * time.Millisecond)
 		for _, entry := range []Entry{
-			{Time: at, Session: "s1", Drive: "gdrive", Path: "p" + strconv.Itoa(index), Op: OpRead, Outcome: OutcomeDone},
-			{Time: at, Session: "s1", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeUnsent},
+			{Time: at, Session: "s1", Incarnation: "s1", Drive: "gdrive", Path: "p" + strconv.Itoa(index), Op: OpRead, Outcome: OutcomeDone},
+			{Time: at, Session: "s1", Incarnation: "s1", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeUnsent},
 		} {
 			if err := journal.Append(t.Context(), entry); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	log, err := journal.Read(Filter{Session: "s1"}, 0)
+	log, err := journal.Read(Filter{Session: "s1", Incarnation: "s1"}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,16 +206,16 @@ func TestEveryListingAndReadIsRecordedWhileOnlyEmptyEntriesAreCapped(t *testing.
 func TestASessionOnlyEverRotatesItsOwnHistory(t *testing.T) {
 	journal := Open(t.TempDir()).Journal()
 	start := time.Now()
-	if err := journal.Append(t.Context(), Entry{Time: start, Session: "quiet", Drive: "gdrive", Path: "kept.md", Op: OpRead, Outcome: OutcomeDone}); err != nil {
+	if err := journal.Append(t.Context(), Entry{Time: start, Session: "quiet", Incarnation: "quiet", Drive: "gdrive", Path: "kept.md", Op: OpRead, Outcome: OutcomeDone}); err != nil {
 		t.Fatal(err)
 	}
 	padding := strings.Repeat("x", journalRotateBytes/2)
 	for index := range 2 * (JournalGenerations + 2) {
-		if err := journal.Append(t.Context(), Entry{Time: start.Add(time.Duration(index+1) * time.Second), Session: "noisy", Drive: "gdrive", Op: OpRead, Outcome: OutcomeDone, Reason: padding}); err != nil {
+		if err := journal.Append(t.Context(), Entry{Time: start.Add(time.Duration(index+1) * time.Second), Session: "noisy", Incarnation: "noisy", Drive: "gdrive", Op: OpRead, Outcome: OutcomeDone, Reason: padding}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	quiet, err := journal.Read(Filter{Session: "quiet"}, 0)
+	quiet, err := journal.Read(Filter{Session: "quiet", Incarnation: "quiet"}, 0)
 	if err != nil || len(quiet.Entries) != 1 || quiet.Entries[0].Path != "kept.md" {
 		t.Fatalf("quiet = %+v, %v, want its read kept", quiet, err)
 	}
@@ -399,7 +399,7 @@ func TestAReadFillsItsLimitFromEveryFile(t *testing.T) {
 	for index := range sessions {
 		session := "s" + strconv.Itoa(index)
 		at := now.Add(time.Duration(index-sessions) * time.Minute)
-		if err := journal.Append(t.Context(), Entry{Time: at, Session: session, Drive: "gdrive", Path: session, Op: OpRead, Outcome: OutcomeDone}); err != nil {
+		if err := journal.Append(t.Context(), Entry{Time: at, Session: session, Incarnation: session, Drive: "gdrive", Path: session, Op: OpRead, Outcome: OutcomeDone}); err != nil {
 			t.Fatal(err)
 		}
 		touchJournal(t, journal, fileKey(session)+activitySuffix, at)
@@ -419,13 +419,13 @@ func TestRotatedGenerationsWithoutACurrentFileAreRead(t *testing.T) {
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	line := `{"time":"2026-11-28T10:00:00Z","session":"s1","drive":"gdrive","path":"old.md","op":"read","outcome":"done"}` + "\n"
+	line := `{"time":"2026-11-28T10:00:00Z","incarnation":"s1","session":"s1","drive":"gdrive","path":"old.md","op":"read","outcome":"done"}` + "\n"
 	for _, name := range []string{fileKey("s1") + activitySuffix + ".1", fileKey("s1") + writesSuffix + ".2"} {
 		if err := os.WriteFile(filepath.Join(journal.dir, name), []byte(line), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, filter := range []Filter{{}, {Session: "s1"}} {
+	for _, filter := range []Filter{{}, {Session: "s1", Incarnation: "s1"}} {
 		log, err := journal.Read(filter, 0)
 		if err != nil || len(log.Entries) != 2 {
 			t.Fatalf("Read %+v = %+v, %v, want both rotated entries", filter, log.Entries, err)

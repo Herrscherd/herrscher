@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,7 +25,7 @@ func journalRig(t *testing.T) (drivestest.Rclone, Service, Caller) {
 	if err := catalog.Add(t.Context(), Drive{Name: "gdrive", Kind: KindGoogleDrive, Default: AccessWrite}); err != nil {
 		t.Fatal(err)
 	}
-	return fake, NewService(catalog, NewRclone(fake.Command, catalog.RcloneConfig())), Caller{Session: "s1", Agent: "karamon", Worktree: t.TempDir()}
+	return fake, NewService(catalog, NewRclone(fake.Command, catalog.RcloneConfig())), Caller{Session: "s1", Incarnation: "s1", Agent: "karamon", Worktree: t.TempDir()}
 }
 
 func TestEveryReadThatRunsIsJournaledWithItsPath(t *testing.T) {
@@ -41,7 +40,7 @@ func TestEveryReadThatRunsIsJournaledWithItsPath(t *testing.T) {
 	if content, err := service.Read(t.Context(), caller, "gdrive", "secret.md"); err != nil || content != "s" {
 		t.Fatalf("Read = %q, %v", content, err)
 	}
-	log, err := service.Log(Filter{Session: "s1"}, 0)
+	log, err := service.Log(Filter{Session: "s1", Incarnation: "s1"}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +65,7 @@ func TestAReadPastTheOperationCapNeverRuns(t *testing.T) {
 	if runs := strings.Join(fake.Runs(t), "\n"); strings.Contains(runs, " cat ") || strings.Contains(runs, "--stat") {
 		t.Fatalf("rclone ran past the cap:\n%s", runs)
 	}
-	log, err := service.Log(Filter{Session: "s1"}, 0)
+	log, err := service.Log(Filter{Session: "s1", Incarnation: "s1"}, 0)
 	if err != nil || len(log.Entries) != 1 || log.Entries[0].Outcome != OutcomeRefused {
 		t.Fatalf("journal = %+v, %v, want the refusal", log.Entries, err)
 	}
@@ -105,7 +104,7 @@ func TestAnUnsentWriteIsCappedAndNeverFillsTheWritesFile(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(journal.dir, fileKey(caller.Session)+writesSuffix)); err == nil {
 		t.Fatal("an unsent write reached the file of the writes")
 	}
-	log, err := service.Log(Filter{Session: "s1"}, 0)
+	log, err := service.Log(Filter{Session: "s1", Incarnation: "s1"}, 0)
 	if err != nil || len(log.Entries) != RefusalsPerWindow {
 		t.Fatalf("journal holds %d entries, %v, want %d", len(log.Entries), err, RefusalsPerWindow)
 	}
@@ -151,7 +150,7 @@ func TestAWriteThatNeverStartedIsUnsent(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(service.Catalog().Journal().dir, fileKey(caller.Session)+writesSuffix)); err == nil {
 		t.Fatal("a write that never started went to the file of the writes that reached the drive")
 	}
-	log, err := service.Log(Filter{Session: "s1"}, 0)
+	log, err := service.Log(Filter{Session: "s1", Incarnation: "s1"}, 0)
 	if err != nil || len(log.Entries) != 1 || log.Entries[0].Outcome != OutcomeUnsent {
 		t.Fatalf("journal = %+v, %v, want one unsent write", log.Entries, err)
 	}
@@ -193,7 +192,7 @@ func TestACopyWhoseRenameFailsIsJournaledAsFailed(t *testing.T) {
 	if _, err := service.ReadTo(t.Context(), caller, "gdrive", "a.md", "busy"); err == nil {
 		t.Fatal("a copy over a folder succeeded")
 	}
-	log, err := service.Log(Filter{Session: "s1"}, 0)
+	log, err := service.Log(Filter{Session: "s1", Incarnation: "s1"}, 0)
 	if err != nil || len(log.Entries) != 2 || log.Entries[1].Outcome != OutcomeFailed || !strings.Contains(log.Entries[1].Reason, "busy") {
 		t.Fatalf("journal = %+v, %v, want the read then its failed rename", log.Entries, err)
 	}
@@ -256,8 +255,12 @@ func TestOnlyAServiceThatKnowsTheLiveSessionsPrunes(t *testing.T) {
 
 type tree map[string]string
 
-func (d tree) Parents() map[string]string {
-	return maps.Clone(d)
+func (d tree) Held() []Held {
+	held := make([]Held, 0, len(d))
+	for name, parent := range d {
+		held = append(held, Held{Name: name, Incarnation: name, Parent: parent})
+	}
+	return held
 }
 
 func sparseJournal(t *testing.T, journal Journal, session string, size int64) {
@@ -283,12 +286,12 @@ func TestAFloodingTreeIsRefusedWhileOtherTreesAndTheOperatorWork(t *testing.T) {
 	sparseJournal(t, journal, "flood-a", TreeQuotaBytes/2+1)
 	sparseJournal(t, journal, "flood-b", TreeQuotaBytes/2+1)
 
-	_, err := service.Read(t.Context(), Caller{Session: "flood-b", Worktree: t.TempDir()}, "gdrive", "a.md")
+	_, err := service.Read(t.Context(), Caller{Session: "flood-b", Incarnation: "flood-b", Worktree: t.TempDir()}, "gdrive", "a.md")
 	quota, refused := errors.AsType[*TreeQuotaError](err)
 	if !refused || quota.Tree != "flood" || !strings.Contains(err.Error(), "drive prune") {
 		t.Fatalf("a flooder: err = %v, want a TreeQuotaError naming the tree flood and the prune verb", err)
 	}
-	if _, err := service.Read(t.Context(), Caller{Session: "victim", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
+	if _, err := service.Read(t.Context(), Caller{Session: "victim", Incarnation: "victim", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
 		t.Fatalf("another tree was refused: %v", err)
 	}
 	if _, err := service.Read(t.Context(), Caller{}, "gdrive", "a.md"); err != nil {
@@ -304,14 +307,14 @@ func TestTheTotalCapPrunesTheSessionsGoneAtOnce(t *testing.T) {
 	for index := range 5 {
 		sparseJournal(t, journal, "gone"+strconv.Itoa(index), JournalMaxBytes/4)
 	}
-	if _, err := service.Read(t.Context(), Caller{Session: "victim", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
+	if _, err := service.Read(t.Context(), Caller{Session: "victim", Incarnation: "victim", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
 		t.Fatalf("the victim was refused although the sessions gone could be pruned: %v", err)
 	}
 	usage, err := journal.Measure()
 	if err != nil || usage.Total > JournalMaxBytes {
 		t.Fatalf("usage = %d, %v, want the gone sessions pruned", usage.Total, err)
 	}
-	log, err := service.Log(Filter{Session: ""}, 0)
+	log, err := service.Log(Filter{Session: "", Incarnation: ""}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +340,7 @@ func TestAFullJournalOfLiveTreesRefusesSessionsAndDeletesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = service.Read(t.Context(), Caller{Session: "t0", Worktree: t.TempDir()}, "gdrive", "a.md")
+	_, err = service.Read(t.Context(), Caller{Session: "t0", Incarnation: "t0", Worktree: t.TempDir()}, "gdrive", "a.md")
 	if !errors.Is(err, ErrJournalFull) || !strings.Contains(err.Error(), "drive usage") {
 		t.Fatalf("err = %v, want ErrJournalFull naming drive usage", err)
 	}
@@ -363,7 +366,7 @@ func usageRig(t *testing.T) (Service, Journal) {
 
 func TestUsageNamesEachSessionAndTree(t *testing.T) {
 	service, _ := usageRig(t)
-	report, err := service.Usage()
+	report, err := service.Usage(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,9 +417,9 @@ type countingTree struct {
 	calls *int
 }
 
-func (d countingTree) Parents() map[string]string {
+func (d countingTree) Held() []Held {
 	*d.calls++
-	return d.tree.Parents()
+	return d.tree.Held()
 }
 
 func TestAnOperationReadsTheSessionsOnceForItsAccounting(t *testing.T) {
@@ -429,7 +432,7 @@ func TestAnOperationReadsTheSessionsOnceForItsAccounting(t *testing.T) {
 	sessions["worker"] = "s0"
 	calls := 0
 	service = service.Tracking(countingTree{tree: sessions, calls: &calls})
-	if _, err := service.Read(t.Context(), Caller{Session: "worker", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
+	if _, err := service.Read(t.Context(), Caller{Session: "worker", Incarnation: "worker", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
 		t.Fatal(err)
 	}
 	if calls > 3 {
@@ -445,7 +448,7 @@ func TestACycleCannotSplitTheQuotaOfATree(t *testing.T) {
 	sparseJournal(t, journal, "a", TreeQuotaBytes/2+1)
 	sparseJournal(t, journal, "b", TreeQuotaBytes/2+1)
 	for _, session := range []string{"a", "b"} {
-		_, err := service.Read(t.Context(), Caller{Session: session, Worktree: t.TempDir()}, "gdrive", "a.md")
+		_, err := service.Read(t.Context(), Caller{Session: session, Incarnation: session, Worktree: t.TempDir()}, "gdrive", "a.md")
 		if quota, refused := errors.AsType[*TreeQuotaError](err); !refused || quota.Tree != "a" {
 			t.Fatalf("%s: err = %v, want the cycle refused as the tree a", session, err)
 		}
@@ -461,16 +464,80 @@ func TestTheSiblingsOfAGoneParentShareItsQuota(t *testing.T) {
 	sparseJournal(t, journal, "worker-b", TreeQuotaBytes/2+1)
 	sparseJournal(t, journal, "ghost", 10)
 	for _, session := range []string{"worker-a", "worker-b"} {
-		_, err := service.Read(t.Context(), Caller{Session: session, Worktree: t.TempDir()}, "gdrive", "a.md")
-		if quota, refused := errors.AsType[*TreeQuotaError](err); !refused || quota.Tree != "closed" {
+		_, err := service.Read(t.Context(), Caller{Session: session, Incarnation: session, Worktree: t.TempDir()}, "gdrive", "a.md")
+		if quota, refused := errors.AsType[*TreeQuotaError](err); !refused || quota.Tree != "closed (no longer held)" {
 			t.Fatalf("%s: err = %v, want the tree of the gone parent closed refused", session, err)
 		}
 	}
-	report, err := service.Usage()
+	report, err := service.Usage(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if report.Trees["closed (no longer held)"] <= TreeQuotaBytes || report.Trees["unknown"] != 10 {
 		t.Fatalf("trees = %v, want the gone parent marked and the ghost unknown", report.Trees)
+	}
+}
+
+type heldSessions struct {
+	held *[]Held
+}
+
+func (d heldSessions) Held() []Held {
+	return slices.Clone(*d.held)
+}
+
+func TestAReusedNameNeverInheritsTheTreeNorTheQuotaOfItsPredecessor(t *testing.T) {
+	fake, service, _ := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	held := []Held{{Name: "lead", Incarnation: "inc_lead_1"}, {Name: "worker", Incarnation: "inc_worker", Parent: "lead"}}
+	service = service.Tracking(heldSessions{held: &held})
+	journal := service.Catalog().Journal()
+	if _, err := service.Usage(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	sparseJournal(t, journal, "inc_lead_1", TreeQuotaBytes/2+1)
+	sparseJournal(t, journal, "inc_worker", TreeQuotaBytes/2+1)
+	held = []Held{{Name: "lead", Incarnation: "inc_lead_2"}, {Name: "worker", Incarnation: "inc_worker", Parent: "lead"}}
+
+	if _, err := service.Read(t.Context(), Caller{Session: "lead", Incarnation: "inc_lead_2", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
+		t.Fatalf("a new session named lead inherited the old tree: %v", err)
+	}
+	_, err := service.Read(t.Context(), Caller{Session: "worker", Incarnation: "inc_worker", Worktree: t.TempDir()}, "gdrive", "a.md")
+	if quota, refused := errors.AsType[*TreeQuotaError](err); !refused || quota.Tree != "lead (no longer held)" {
+		t.Fatalf("the worker of the old lead: err = %v, want the old tree refused", err)
+	}
+	report, err := service.Usage(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Trees["lead"] > TreeQuotaBytes || report.Trees["lead (no longer held)"] <= TreeQuotaBytes {
+		t.Fatalf("trees = %v, want the new lead apart from the old one", report.Trees)
+	}
+}
+
+func TestAPruneByNameRemovesTheCurrentHolderAlone(t *testing.T) {
+	_, service, _ := journalRig(t)
+	held := []Held{{Name: "s1", Incarnation: "inc_now"}}
+	service = service.Tracking(heldSessions{held: &held})
+	journal := service.Catalog().Journal()
+	sparseJournal(t, journal, "inc_before", 100)
+	sparseJournal(t, journal, "inc_now", 10)
+	removal, err := service.PruneSession(t.Context(), "s1")
+	if err != nil || removal.Bytes != 10 {
+		t.Fatalf("PruneSession = %+v, %v, want the current holder's 10 bytes", removal, err)
+	}
+	if _, err := os.Stat(filepath.Join(journal.dir, fileKey("inc_before")+activitySuffix+".1")); err != nil {
+		t.Fatalf("the earlier holder's journal was removed: %v", err)
+	}
+	if _, err := service.PruneSession(t.Context(), "nobody"); err == nil {
+		t.Fatal("a prune of a name the daemon does not hold succeeded")
+	}
+}
+
+func TestASessionWithoutAnIdentityReachesNoDrive(t *testing.T) {
+	fake, service, _ := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	if _, err := service.Read(t.Context(), Caller{Session: "s1", Worktree: t.TempDir()}, "gdrive", "a.md"); !errors.Is(err, ErrNoIncarnation) {
+		t.Fatalf("err = %v, want ErrNoIncarnation", err)
 	}
 }

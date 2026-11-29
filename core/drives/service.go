@@ -150,6 +150,9 @@ func (r Request) need() Access {
 // journaled. It is what a session's call passes before the operator is asked.
 func (s Service) Admit(ctx context.Context, caller Caller, request Request) (Drive, Path, error) {
 	drive, path, err := s.admit(caller, request)
+	if errors.Is(err, ErrNoIncarnation) {
+		return Drive{}, Path{}, err
+	}
 	if err != nil {
 		s.record(ctx, caller, Entry{Drive: request.Drive, Path: request.Path, Op: request.Op, Outcome: OutcomeRefused, Reason: err.Error()})
 		return Drive{}, Path{}, err

@@ -28,6 +28,7 @@ func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *cli
 		hostTrustVerb(messages, cliMessages, lang, hostState),
 		hostSetVerb(cliMessages, lang, hostState),
 		hostRmVerb(hostState),
+		hostDiscoverVerb(cliMessages, lang),
 	)
 }
 

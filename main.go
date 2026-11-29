@@ -210,6 +210,8 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return runDrive(ctx, layout, messages, hostMessages, args)
 	case mcpVerb:
 		return runMCP(ctx, layout, messages, hostMessages, args)
+	case host.ProxyVerb:
+		return runProxy(ctx, layout, messages, hostMessages, args)
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }

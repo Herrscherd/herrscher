@@ -2038,6 +2038,96 @@
     "other": "forget a host (refused while sessions still run on it)"
   },
   {
+    "id": "cli.help.cmd.host.discover",
+    "description": "Help of the command host discover",
+    "other": "look for hosts on the local network, the tailnet and in the ssh config, without adding any"
+  },
+  {
+    "id": "cli.discover.intro",
+    "description": "Reply of host discover, before the candidates",
+    "other": "nothing is written: run one of these commands to register a host"
+  },
+  {
+    "id": "cli.discover.none",
+    "description": "Reply of host discover, when nothing was found",
+    "other": "no host found on the local network, on the tailnet or in the ssh config"
+  },
+  {
+    "id": "cli.discover.candidate",
+    "description": "Reply of host discover, one candidate line",
+    "other": "{{.Name}} at {{.Address}}, route {{.Route}}, {{.Trust}}, {{.Fingerprint}}"
+  },
+  {
+    "id": "cli.discover.add_hint",
+    "description": "Reply of host discover, the command that adds a candidate",
+    "other": "add it with: {{.Command}}"
+  },
+  {
+    "id": "cli.discover.unverified",
+    "description": "Reply of host discover, a candidate is not verified",
+    "other": "unverified"
+  },
+  {
+    "id": "cli.discover.fingerprint",
+    "description": "Reply of host discover, a known fingerprint",
+    "other": "fingerprint {{.Fingerprint}}"
+  },
+  {
+    "id": "cli.discover.fingerprint_unknown",
+    "description": "Reply of host discover, no fingerprint known",
+    "other": "fingerprint unknown"
+  },
+  {
+    "id": "cli.discover.source_unavailable",
+    "description": "Reply of host discover, a source could not be read",
+    "other": "source {{.Source}} unavailable ({{.Reason}}), its hosts are not listed"
+  },
+  {
+    "id": "cli.discover.add_unsafe",
+    "description": "Reply of host discover, a name or address is not a plain host name, so no command is proposed",
+    "other": "not a plain host name, register it by hand"
+  },
+  {
+    "id": "cli.discover.dropped",
+    "description": "Reply of host discover, candidates dropped beyond the local network limit",
+    "other": "{{.Count}} more candidate(s) ignored, the local network limit is reached"
+  },
+  {
+    "id": "cli.discover.reason.failed",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "unknown failure"
+  },
+  {
+    "id": "cli.discover.reason.deadline",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "no answer before the deadline"
+  },
+  {
+    "id": "cli.discover.reason.canceled",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "interrupted"
+  },
+  {
+    "id": "cli.discover.reason.refused",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "connection refused, the daemon may have stopped"
+  },
+  {
+    "id": "cli.discover.reason.not_regular",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "not a regular file"
+  },
+  {
+    "id": "cli.discover.reason.too_large",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "file above one megabyte"
+  },
+  {
+    "id": "cli.discover.reason.status",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "refused its status request"
+  },
+  {
     "id": "cli.help.param.host.add.name",
     "description": "Help of the --name param of the command host add",
     "other": "host name (unique; `local` is reserved); also takes a bare argument"
@@ -6826,6 +6916,41 @@
     "id": "cli.host.approve.rule_session_added",
     "description": "Reply of approve rule for one session",
     "other": "rule {{.Rule}} added for session {{.Name}} alone"
+  },
+  {
+    "id": "cli.usage.proxy",
+    "description": "Usage line: proxy",
+    "other": "relay one daemon socket over stdin and stdout, for a route over ssh"
+  },
+  {
+    "id": "cli.host.fault.proxy_daemon_absent",
+    "description": "Error: the daemon does not answer on this machine for a proxy channel",
+    "other": "the herrscher daemon does not answer on this machine: start it with herrscher serve"
+  },
+  {
+    "id": "cli.proxy.usage",
+    "description": "Usage line of herrscher proxy",
+    "other": "usage: herrscher proxy <command|events>"
+  },
+  {
+    "id": "cli.host.fault.proxy_unknown_channel",
+    "description": "Error: a proxy channel name is not command or events",
+    "other": "unknown proxy channel: use command or events"
+  },
+  {
+    "id": "cli.host.fault.proxy_dial_failed",
+    "description": "Error: the daemon socket of a proxy channel exists but cannot be opened",
+    "other": "the herrscher daemon socket cannot be opened"
+  },
+  {
+    "id": "cli.host.fault.proxy_unsupported_platform",
+    "description": "Error: herrscher proxy is refused on Windows",
+    "other": "herrscher proxy is not available on Windows: the route needs a socket that can end its write side"
+  },
+  {
+    "id": "cli.host.fault.proxy_no_half_close",
+    "description": "Error: a proxy socket cannot end its write side, so the daemon would not see end of input",
+    "other": "the socket cannot end its write side"
   },
   {
     "id": "cli.host.key.presented",

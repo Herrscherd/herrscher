@@ -2038,6 +2038,96 @@
     "other": "oublier un hôte (refusé tant que des sessions y tournent)"
   },
   {
+    "id": "cli.help.cmd.host.discover",
+    "description": "Help of the command host discover",
+    "other": "chercher des hôtes sur le réseau local, le tailnet et dans la configuration ssh, sans en ajouter"
+  },
+  {
+    "id": "cli.discover.intro",
+    "description": "Reply of host discover, before the candidates",
+    "other": "rien n'est écrit : lancez l'une de ces commandes pour enregistrer un hôte"
+  },
+  {
+    "id": "cli.discover.none",
+    "description": "Reply of host discover, when nothing was found",
+    "other": "aucun hôte trouvé sur le réseau local, sur le tailnet ni dans la configuration ssh"
+  },
+  {
+    "id": "cli.discover.candidate",
+    "description": "Reply of host discover, one candidate line",
+    "other": "{{.Name}} à {{.Address}}, route {{.Route}}, {{.Trust}}, {{.Fingerprint}}"
+  },
+  {
+    "id": "cli.discover.add_hint",
+    "description": "Reply of host discover, the command that adds a candidate",
+    "other": "à ajouter avec : {{.Command}}"
+  },
+  {
+    "id": "cli.discover.unverified",
+    "description": "Reply of host discover, a candidate is not verified",
+    "other": "non vérifié"
+  },
+  {
+    "id": "cli.discover.fingerprint",
+    "description": "Reply of host discover, a known fingerprint",
+    "other": "empreinte {{.Fingerprint}}"
+  },
+  {
+    "id": "cli.discover.fingerprint_unknown",
+    "description": "Reply of host discover, no fingerprint known",
+    "other": "empreinte inconnue"
+  },
+  {
+    "id": "cli.discover.source_unavailable",
+    "description": "Reply of host discover, a source could not be read",
+    "other": "source {{.Source}} indisponible ({{.Reason}}), ses hôtes ne sont pas listés"
+  },
+  {
+    "id": "cli.discover.add_unsafe",
+    "description": "Reply of host discover, a name or address is not a plain host name, so no command is proposed",
+    "other": "nom d'hôte non standard, à enregistrer à la main"
+  },
+  {
+    "id": "cli.discover.dropped",
+    "description": "Réponse de host discover, candidats écartés au-delà de la limite du réseau local",
+    "other": "{{.Count}} candidat(s) en plus ignoré(s), la limite du réseau local est atteinte"
+  },
+  {
+    "id": "cli.discover.reason.failed",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "échec inconnu"
+  },
+  {
+    "id": "cli.discover.reason.deadline",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "pas de réponse avant le délai"
+  },
+  {
+    "id": "cli.discover.reason.canceled",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "interrompue"
+  },
+  {
+    "id": "cli.discover.reason.refused",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "connexion refusée, le daemon est peut-être arrêté"
+  },
+  {
+    "id": "cli.discover.reason.not_regular",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "n'est pas un fichier régulier"
+  },
+  {
+    "id": "cli.discover.reason.too_large",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "fichier de plus d'un mégaoctet"
+  },
+  {
+    "id": "cli.discover.reason.status",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "a refusé sa requête d'état"
+  },
+  {
     "id": "cli.help.param.host.add.name",
     "description": "Help of the --name param of the command host add",
     "other": "nom de l'hôte (unique ; `local` est réservé) ; accepte aussi un argument nu"
@@ -6904,6 +6994,41 @@
     "id": "cli.host.approve.rule_session_added",
     "description": "Reply of approve rule for one session",
     "other": "règle {{.Rule}} ajoutée pour la seule session {{.Name}}"
+  },
+  {
+    "id": "cli.usage.proxy",
+    "description": "Ligne d'aide : proxy",
+    "other": "relaie une socket du démon sur l'entrée et la sortie standard, pour une route ssh"
+  },
+  {
+    "id": "cli.host.fault.proxy_daemon_absent",
+    "description": "Erreur : le démon ne répond pas sur cette machine pour un canal de proxy",
+    "other": "le démon herrscher ne répond pas sur cette machine : lancez-le avec herrscher serve"
+  },
+  {
+    "id": "cli.proxy.usage",
+    "description": "Ligne d'usage de herrscher proxy",
+    "other": "usage : herrscher proxy <command|events>"
+  },
+  {
+    "id": "cli.host.fault.proxy_unknown_channel",
+    "description": "Erreur : le nom de canal de proxy n'est ni command ni events",
+    "other": "canal de proxy inconnu : utilisez command ou events"
+  },
+  {
+    "id": "cli.host.fault.proxy_dial_failed",
+    "description": "Erreur : le socket du démon d'un canal de proxy existe mais ne peut pas être ouvert",
+    "other": "le socket du démon herrscher ne peut pas être ouvert"
+  },
+  {
+    "id": "cli.host.fault.proxy_unsupported_platform",
+    "description": "Erreur : herrscher proxy est refusé sous Windows",
+    "other": "herrscher proxy n'est pas disponible sous Windows : la route a besoin d'une socket qui sait fermer son côté écriture"
+  },
+  {
+    "id": "cli.host.fault.proxy_no_half_close",
+    "description": "Erreur : une socket de proxy ne peut pas fermer son côté écriture, le démon ne verrait pas la fin de l'entrée",
+    "other": "la socket ne peut pas fermer son côté écriture"
   },
   {
     "id": "cli.host.key.presented",

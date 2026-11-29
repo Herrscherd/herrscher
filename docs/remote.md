@@ -206,6 +206,62 @@ No token reaches a bridge on a remote machine: `remoteEnvBlock` does not carry
 `HERRSCHER_SESSION_TOKEN`, so the bridge's local hook has no credential to present.
 Its approvals go through the asker that the turn attaches (`core/bridge/approval.go`).
 
+## Route ssh
+
+`herrscher proxy <command|events>` relays one local socket of the daemon over its
+standard input and output. A client that wants to drive a daemon on another machine
+runs it through ssh, one channel per socket, so no port opens on either side:
+
+```bash
+ssh build1 herrscher proxy command    # one request line in, one answer out
+ssh build1 herrscher proxy events     # NDJSON stream of events
+```
+
+The command socket takes the same line as on this machine: a JSON object with
+`argv`, and optionally `token` and `lang`, then one answer line. The events socket
+takes the cursor line that `SubscribeSessionEvents` writes first, the session and
+the sequence number already seen, then streams. The proxy never reads these
+messages: it copies bytes in both directions.
+
+Trust model: the route is trusted as local. The ssh login authenticates the
+client, and the proxy runs as the user that owns the daemon, so it reaches the
+sockets exactly as a process on this machine would. The command socket answers as
+the local operator, the principal `local` that always holds the `owner` role, as
+`herrscher <verb>` does on this machine: the proxy adds no check and removes none.
+The session tokens stay in the daemon: the proxy forwards whatever token the
+client sends and never creates one.
+
+The route runs on Unix only. On Windows `herrscher proxy` refuses at once, with the
+message that the route is not available there and exit status 1: a named pipe in
+byte mode cannot end its write side, so the daemon would never see the end of
+input. The remote machine is the one that runs `herrscher proxy`, and remote hosts
+are provisioned with sh, so the limit does not stop a Windows client from dialling
+a Unix daemon with `host.DialProxy`.
+
+Ending a channel:
+
+- Closing stdin ends the request side. When stdin ends before the daemon closes,
+  every byte read from it is sent first, and the daemon then sees end of input on
+  its socket.
+- The proxy returns when the daemon closes its side, with status 0. It does not wait
+  for stdin to end: a read still blocked on stdin, such as a terminal or a pipe that
+  stays open, is left behind with the process, and input not yet read by then is not
+  sent.
+- When no daemon listens for the channel, the proxy prints that the daemon does
+  not answer on this machine and exits with status 1. The client learns the
+  daemon is absent from that exit status, not from a socket that hangs.
+
+Go code that opens the route calls `host.DialProxy(ctx, target, bin, channel)`. It
+starts `ssh <target> <bin> proxy <channel>`, where `bin` is the binary that
+`host add` recorded in `~/.herrscher/bin`, so the login PATH does not matter. An
+empty `bin` falls back to `herrscher` on the login PATH. The returned connection
+reads what the daemon answers and writes to it. Its `Stderr()` method keeps the
+last 64 KiB of what the remote proxy wrote to its standard error.
+
+The approval channel comes with its server and is not part of this route yet.
+Meanwhile `herrscher approve` goes through the command socket, which
+`herrscher proxy command` relays.
+
 ## Plugins on another machine
 
 A plugin category can run in a plugin-host on another machine. Name the category
@@ -224,6 +280,100 @@ settings guard it:
   `HERRSCHER_TLS_KEY`). With mTLS configured, the host dials any address an
   authenticated announcement advertises. Without it, the host dials loopback
   addresses only, so plaintext traffic never leaves the machine.
+
+## Discovery
+
+`herrscher host discover` lists the machines a session could run on. It reads
+three sources and proposes what it finds, without adding anything. Every source
+has the same deadline of two seconds. A source that does not answer by then, or
+that fails, is listed as unavailable with its reason (no answer before the
+deadline, connection refused, not a regular file, file above one megabyte, a
+refused status request, an unknown failure), while the others are still shown.
+The sources:
+
+- **Local network (`lan`):** a DNS-SD browse for `_herrscher._tcp` lasting two
+  seconds. It only sends multicast questions and changes nothing on the network.
+  The browse reads answers as they arrive. The multicast library drops an answer
+  when its buffer is full, so a burst of more than 256 answers that the reader
+  has not taken yet is lost without a message. The browse keeps at most 256
+  announced daemons: each further one is dropped and counted, and the output
+  says how many were ignored. No daemon announces itself yet (see below), so
+  this browse finds nothing on a network where no other herrscher publishes.
+- **Tailnet (`tailnet`):** the online peers that tailscaled reports on its local
+  socket, read up to 4 MiB. This source exists on Linux only: the socket path it
+  reads is the Linux one, and on macOS and Windows the source is not added at
+  all, so no tailnet peer is listed there. Without Tailscale on a Linux machine,
+  this source is empty and silent. A socket that accepts and never answers is
+  unavailable, and so is a socket left behind by a tailscaled that stopped, which
+  refuses connections.
+- **SSH configuration (`ssh`):** the concrete `Host` aliases of `~/.ssh/config`.
+  Patterns with wildcards (`*`, `?`) or negations (`!`) are skipped, and files
+  named by `Include` directives are not followed. A path that is not a regular
+  file, such as a named pipe, is unavailable without being read, and so is a file
+  above one megabyte. The source is left out when the home directory is unknown.
+
+The deadline holds for every source, including a read of `~/.ssh/config` that
+blocks inside the system call, for instance on a hung network mount. Such a read
+cannot be interrupted: the command reports the source unavailable and returns at
+the deadline, and the blocked read stays in its own goroutine until the system
+call returns. This is the one exception to the rule that a source stops with its
+context. The other sources stop with it.
+
+The browse ends when its two seconds elapse or when the deadline of its context
+comes, whichever is first. A Ctrl-C does not interrupt a browse that is already
+running: the multicast library stops only on its own timer, so the command
+returns at most two seconds after the interrupt.
+
+Every candidate is unverified, including a daemon that announces itself. Names
+and addresses that come from the network are cleaned before they are shown:
+control characters, the C1 range, format characters (zero-width marks, the soft
+hyphen, bidirectional controls, the byte order mark) and line or paragraph
+separators are removed, so a machine cannot write to the terminal of the
+operator. Addresses are compared in lowercase without the trailing dot.
+
+Candidates that share a route, a name, an address and an ssh target are listed
+once. The same machine found on two routes stays on two lines, one per route,
+because each route leads to a different `herrscher host add` command. The lines are
+not merged across routes.
+
+The output shows the route, the fingerprint when one is announced, and the
+`herrscher host add` command that would register the candidate. The command is
+proposed only when the name and the target are plain host names (letters, digits,
+`.`, `-`, `_`, `@` and `:`, starting with a letter or a digit), or an IPv6 address
+in square brackets such as `[::1]` or `user@[::1]`, whose content must parse as an
+IPv6 address. A name or target that contains square brackets is written between
+single quotes in the proposed command, so that a shell does not read the brackets
+as a glob. Any other name gets no command, only a line that says so. The ssh
+alias and the tailnet name shown are the real ones. The placeholders stay for what
+the operator still has to choose: `NAME` for a daemon found on the local network,
+`USER` when no ssh alias exists, and `PATH_TO_WORKSPACE` for the workspace. They
+are plain upper-case words on purpose: a shell reads `<name>` as a redirection
+when the line is pasted. Nothing is written until the command runs.
+
+### Announcement of a daemon: not published yet
+
+Nothing announces a daemon today. The DNS-SD browse above is in place, but no
+daemon publishes the service it looks for, and `device pair` does not publish
+anything either. The announcement, its records and its ten-minute window are
+therefore not part of this release. They come back with the wiring to
+`device pair` tracked in #320, behind a config flag that is off by default.
+Until then, a machine on the local network is found only through the ssh
+configuration, the tailnet or an address the operator adds by hand.
+
+### What discovery never does
+
+- It never trusts a machine it finds. A daemon on the local network still needs
+  to be paired or added, and its key checked, before a session runs there.
+- It never adds a host, and it never writes the ssh configuration or the tailnet.
+- It never reads the content of a session, a token or a secret from a peer.
+- It never checks a host key. Every ssh command the daemon runs for a host uses
+  `BatchMode=yes` (`core/internal/runner/runner.go`), so ssh refuses an unknown
+  host key instead of asking the operator, and nothing is accepted on first use.
+  The host key must therefore already be in `known_hosts` before the command that
+  uses the host. Pinning a key in the host record is not wired yet.
+- The fingerprint shown with a candidate (`fp`, when a daemon announces one) is
+  informative. Nothing compares it with the key the machine presents, so a
+  matching or a different fingerprint changes nothing for the operator.
 
 ## Trust model of devices
 

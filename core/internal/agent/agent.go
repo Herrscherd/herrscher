@@ -40,7 +40,6 @@ const (
 	keyHooks        = "hooks"
 	keyCommand      = "command"
 	preToolUse      = "PreToolUse"
-	herrscherName   = "herrscher"
 	approveWord     = "approve"
 	hookWord        = "hook"
 	rtkFlagWord     = "--rtk"
@@ -99,7 +98,7 @@ func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte,
 	}
 	kept := make([]any, 0, len(pre)+1)
 	for _, entry := range pre {
-		if !isApprovalHook(entry) {
+		if !isApprovalHook(entry, herrscherBin) {
 			kept = append(kept, entry)
 		}
 	}
@@ -108,7 +107,7 @@ func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte,
 	return json.MarshalIndent(doc, "", "  ")
 }
 
-func isApprovalHook(entry any) bool {
+func isApprovalHook(entry any, herrscherBin string) bool {
 	section, ok := entry.(map[string]any)
 	if !ok {
 		return false
@@ -122,7 +121,7 @@ func isApprovalHook(entry any) bool {
 		if !ok {
 			continue
 		}
-		if cmd, ok := hookMap[keyCommand].(string); ok && isApprovalCommand(cmd) {
+		if cmd, ok := hookMap[keyCommand].(string); ok && isApprovalCommand(cmd, herrscherBin) {
 			return true
 		}
 	}

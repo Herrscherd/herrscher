@@ -9,8 +9,8 @@ func TestIsApprovalCommandMatchesOnlyTheHerrscherVerbWords(t *testing.T) {
 	cases := map[string]bool{
 		`'/bin/herrscher' approve hook`:               true,
 		`'/bin/herrscher' approve hook --rtk`:         true,
-		`'/opt/it'\''s/herrscher' approve hook`:       true,
-		`/usr/local/bin/herrscher approve hook`:       true,
+		`/usr/local/bin/herrscher approve hook`:       false,
+		`/bin/herrscher approve hook`:                 true,
 		`'/usr/bin/lint' approve hook`:                false,
 		`'/opt/herrscher-lint/tool' approve hook`:     false,
 		`'/usr/bin/herrscher-lint' approve hook`:      false,
@@ -25,7 +25,7 @@ func TestIsApprovalCommandMatchesOnlyTheHerrscherVerbWords(t *testing.T) {
 		``:                                            false,
 	}
 	for command, want := range cases {
-		if got := isApprovalCommand(command); got != want {
+		if got := isApprovalCommand(command, "/bin/herrscher"); got != want {
 			t.Errorf("isApprovalCommand(%q) = %v, want %v", command, got, want)
 		}
 	}
@@ -73,6 +73,12 @@ func TestShellWordsRefusesWhatItCannotReadStatically(t *testing.T) {
 	}
 }
 
+func TestIsApprovalCommandMatchesTheInstalledPathWithQuotes(t *testing.T) {
+	if !isApprovalCommand(`'/opt/it'\''s/herrscher' approve hook`, "/opt/it's/herrscher") {
+		t.Fatal("the quoted installed path is not recognised")
+	}
+}
+
 func TestIsApprovalCommandRecognisesTheDoubleQuotedForm(t *testing.T) {
 	cases := map[string]bool{
 		`"/bin/herrscher" approve hook`:           true,
@@ -82,7 +88,7 @@ func TestIsApprovalCommandRecognisesTheDoubleQuotedForm(t *testing.T) {
 		`"/bin/herrscher approve hook"`:           false,
 	}
 	for command, want := range cases {
-		if got := isApprovalCommand(command); got != want {
+		if got := isApprovalCommand(command, "/bin/herrscher"); got != want {
 			t.Errorf("isApprovalCommand(%s) = %v, want %v", command, got, want)
 		}
 	}
@@ -96,5 +102,19 @@ func TestInjectApprovalHookKeepsANeighbouringHookWithTheSameVerbs(t *testing.T) 
 	}
 	if !strings.Contains(string(out), "/usr/bin/lint") {
 		t.Fatalf("the neighbouring hook was dropped:\n%s", out)
+	}
+}
+
+func TestInjectApprovalHookReplacesOnlyTheInstalledHerrscher(t *testing.T) {
+	prior := []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"'/old/herrscher' approve hook"}]}]}}`)
+	out, err := injectApprovalHook(prior, "/bin/herrscher", false)
+	if err != nil {
+		t.Fatalf("injectApprovalHook: %v", err)
+	}
+	if !strings.Contains(string(out), "/old/herrscher") {
+		t.Fatalf("a herrscher installed elsewhere was replaced:\n%s", out)
+	}
+	if strings.Count(string(out), "approve hook") != 2 {
+		t.Fatalf("want the neighbour and the new hook:\n%s", out)
 	}
 }

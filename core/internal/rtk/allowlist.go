@@ -19,7 +19,7 @@ func findRefused() []string {
 }
 
 func gitRefused() []string {
-	return []string{"-c", "-C", "-P", "--paginate", "--output", "--ext-diff", "--textconv", "--exec-path"}
+	return []string{"-c", "-C", "-P", "--paginate", "--output", "--ext-diff", "--textconv", "--exec-path", "--show-signature"}
 }
 
 // PlanFor returns the condensed plan of a command that is one simple command with no shell syntax, runs a read-only program with none of its refused flags, and has an rtk filter. Anything else returns false and runs as written.

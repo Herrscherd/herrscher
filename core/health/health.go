@@ -52,7 +52,7 @@ type Facts struct {
 	RTK                 *RTK
 }
 
-// RTK is the state of the rtk CLI: whether it is on the PATH, its version, and whether the operator's own Claude hook already runs it.
+// RTK is the state of the rtk CLI: whether it is on the PATH, its version, and whether the operator's own Claude settings (~/.claude/settings.json) already run it through a hook.
 type RTK struct {
 	Present  bool
 	Version  string

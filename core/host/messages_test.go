@@ -276,6 +276,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"condense.no_session":               {"Variable"},
 		"condense.failed":                   {"Detail"},
 		"condense.marker":                   {"Path"},
+		"condense.skipped":                  {"Limit"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

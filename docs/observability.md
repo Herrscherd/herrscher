@@ -183,13 +183,13 @@ command is allowed as written, and the approval decision is the same either way:
 | `rg` | `rg` | `--pre`, `--pre-glob`, `--hostname-bin` |
 | `grep` | `grep` | none |
 | `find` | `find` | `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf`, `-fls` |
-| `git status` | `git-status` | `-c`, `-C`, `-P`, `--paginate`, `--output`, `--ext-diff`, `--textconv`, `--exec-path` |
+| `git status` | `git-status` | `-c`, `-C`, `-P`, `--paginate`, `--output`, `--ext-diff`, `--textconv`, `--exec-path`, `--show-signature` |
 | `git log` | `git-log` | the same list as `git status` |
 | `git diff` | `git-diff` | the same list as `git status` |
 
 The refused flags were checked against the `--help` of the installed tools. Each one
 either runs a program (`--pre`, `--hostname-bin`, `-exec`, `-ok`, `-c`, `--paginate`,
-`--exec-path`, `--ext-diff`, `--textconv`), writes a file (`-fprint*`, `-fls`,
+`--exec-path`, `--ext-diff`, `--textconv`, `--show-signature` through gpg), writes a file (`-fprint*`, `-fls`,
 `--output`, `-delete`), or changes what git runs (`-C`, `-P`). The command with a refused
 flag runs as written.
 
@@ -222,13 +222,22 @@ raw output when rtk fails, and ends with a marker that names the complete output
 The command's exit code is the exit code of `herrscher condense`.
 
 - The complete output is a file of raw bytes, kept under the daemon's state directory
-  in `condensed/<session>/`. The directory is `0700` and the files are `0600`. The state
-  directory is `HERRSCHER_STATE_DIR` when it is set, and otherwise `~/.config/herrscher`.
+  in `condensed/<session>/`. The directory is `0700` and the files are `0600`. A wider
+  directory is narrowed to `0700`, and a symlink or a file in its place is refused, with
+  nothing written to its target. The state directory is `HERRSCHER_STATE_DIR` when it is
+  set, and otherwise `~/.config/herrscher`.
 - The directory keeps the 50 most recent outputs of a session. An older one is removed
   when a newer one is written. The whole directory is removed when the session is removed.
-- rtk runs under a 2-second timeout with its output capped at 1 MiB, and its process
-  group is killed when the timeout expires. On a timeout, a failure, or an overflow, the raw
-  output is shown instead.
+- rtk runs under a 2-second timeout with its output capped at 1 MiB. On Unix its process
+  group is killed when the timeout expires. On Windows rtk runs in a job object, which is
+  terminated when the timeout expires and again when the call returns, so no process rtk
+  started outlives it. On a timeout, a failure, or an overflow, the raw output is shown
+  instead.
+- rtk is given the complete output only up to 8 MiB (`MaxCondensedInput`). An output
+  above that is printed as written, followed by a line stating the limit, and rtk does not
+  run on it. The marker still names the complete output.
+- The agent's command itself has no timeout: it runs until it exits, as it would without
+  herrscher.
 - The file holds the command's output only. The exit code is returned to the agent, not
   written into the file.
 - A command that cannot start returns exit code 127, and the error is printed to standard error.

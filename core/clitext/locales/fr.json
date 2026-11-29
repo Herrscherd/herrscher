@@ -6493,8 +6493,8 @@
   },
   {
     "id": "cli.health.facts.rtk_user_hook",
-    "description": "Faits de la sonde rtk quand le hook Claude de l'opérateur lance déjà rtk",
-    "other": "rtk {{.Version}} : déjà lancé par votre hook Claude, herrscher ne réécrit donc pas une commande deux fois"
+    "description": "Faits de la sonde rtk quand les réglages Claude de l'opérateur lancent déjà rtk par un hook",
+    "other": "rtk {{.Version}} : déjà lancé par vos réglages Claude (~/.claude/settings.json), herrscher ne réécrit donc pas une commande deux fois"
   },
   {
     "id": "cli.health.facts.rtk_absent",

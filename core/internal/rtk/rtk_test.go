@@ -102,7 +102,7 @@ func TestHasUserHookIsFalseWithoutFiles(t *testing.T) {
 
 func TestPipeReturnsTheFilteredOutput(t *testing.T) {
 	path := fakeRTK(t, `cat >/dev/null; echo filtered`)
-	got, ok := Pipe(context.Background(), path, "rg", []byte("raw\n"))
+	got, ok := Pipe(context.Background(), path, "rg", strings.NewReader("raw\n"))
 	if !ok || string(got) != "filtered\n" {
 		t.Fatalf("Pipe = %q, %v; want filtered, true", got, ok)
 	}
@@ -110,7 +110,7 @@ func TestPipeReturnsTheFilteredOutput(t *testing.T) {
 
 func TestPipePassesTheInputAndTheFilterFlagToRTK(t *testing.T) {
 	path := fakeRTK(t, `echo "$1 $2 $3"; cat`)
-	got, ok := Pipe(context.Background(), path, "git-log", []byte("body\n"))
+	got, ok := Pipe(context.Background(), path, "git-log", strings.NewReader("body\n"))
 	if !ok || string(got) != "pipe -f git-log\nbody\n" {
 		t.Fatalf("Pipe = %q, %v; want the argv and the input back", got, ok)
 	}
@@ -118,13 +118,13 @@ func TestPipePassesTheInputAndTheFilterFlagToRTK(t *testing.T) {
 
 func TestPipeFallsBackWhenRTKFails(t *testing.T) {
 	path := fakeRTK(t, `cat >/dev/null; exit 1`)
-	if got, ok := Pipe(context.Background(), path, "rg", []byte("raw")); ok {
+	if got, ok := Pipe(context.Background(), path, "rg", strings.NewReader("raw")); ok {
 		t.Fatalf("a failing rtk filtered to %q", got)
 	}
 }
 
 func TestPipeFallsBackWhenTheBinaryIsMissing(t *testing.T) {
-	if got, ok := Pipe(context.Background(), filepath.Join(t.TempDir(), "rtk"), "rg", []byte("raw")); ok {
+	if got, ok := Pipe(context.Background(), filepath.Join(t.TempDir(), "rtk"), "rg", strings.NewReader("raw")); ok {
 		t.Fatalf("a missing binary filtered to %q", got)
 	}
 }
@@ -132,7 +132,7 @@ func TestPipeFallsBackWhenTheBinaryIsMissing(t *testing.T) {
 func TestPipeFallsBackWhenRTKAnswersTooLate(t *testing.T) {
 	path := fakeRTK(t, `cat >/dev/null; sleep 30`)
 	started := time.Now()
-	if got, ok := Pipe(context.Background(), path, "rg", []byte("raw")); ok {
+	if got, ok := Pipe(context.Background(), path, "rg", strings.NewReader("raw")); ok {
 		t.Fatalf("a slow rtk filtered to %q", got)
 	}
 	if elapsed := time.Since(started); elapsed > 2*pipeWait+time.Second {
@@ -142,7 +142,7 @@ func TestPipeFallsBackWhenRTKAnswersTooLate(t *testing.T) {
 
 func TestPipeFallsBackWhenRTKAnswersOverTheCap(t *testing.T) {
 	path := fakeRTK(t, `cat >/dev/null; head -c `+strconv.Itoa(maxPipeOutput+1)+` /dev/zero`)
-	if got, ok := Pipe(context.Background(), path, "rg", []byte("raw")); ok {
+	if got, ok := Pipe(context.Background(), path, "rg", strings.NewReader("raw")); ok {
 		t.Fatalf("an oversized answer was kept: %d bytes", len(got))
 	}
 }
@@ -151,7 +151,7 @@ func TestPipeStopsWhenTheCallerCancels(t *testing.T) {
 	path := fakeRTK(t, `cat >/dev/null; sleep 30`)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, ok := Pipe(ctx, path, "rg", []byte("raw")); ok {
+	if _, ok := Pipe(ctx, path, "rg", strings.NewReader("raw")); ok {
 		t.Fatal("a cancelled call filtered")
 	}
 }

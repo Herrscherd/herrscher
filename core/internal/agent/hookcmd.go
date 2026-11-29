@@ -1,16 +1,16 @@
 package agent
 
-import (
-	"path/filepath"
-	"strings"
-)
+import "strings"
 
-func isApprovalCommand(command string) bool {
+func isApprovalCommand(command, herrscherBin string) bool {
+	if herrscherBin == "" {
+		return false
+	}
 	words, ok := shellWords(command)
 	if !ok || len(words) < 3 || len(words) > 4 {
 		return false
 	}
-	if filepath.Base(words[0]) != herrscherName || words[1] != approveWord || words[2] != hookWord {
+	if words[0] != herrscherBin || words[1] != approveWord || words[2] != hookWord {
 		return false
 	}
 	return len(words) == 3 || words[3] == rtkFlagWord

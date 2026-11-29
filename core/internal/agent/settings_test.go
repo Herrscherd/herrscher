@@ -248,7 +248,7 @@ func TestMaterializeHookNoBinIsNoOp(t *testing.T) {
 	}
 }
 
-func TestMaterializeHookTwiceLeavesOneHook(t *testing.T) {
+func TestMaterializeHookAfterMovingHerrscherKeepsTheOldHookAsNeighbour(t *testing.T) {
 	dir := t.TempDir()
 	if err := MaterializeHook(t.Context(), dir, "/old/herrscher"); err != nil {
 		t.Fatalf("first MaterializeHook: %v", err)
@@ -260,11 +260,11 @@ func TestMaterializeHookTwiceLeavesOneHook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(buf), "approve hook"); n != 1 {
-		t.Fatalf("%d hooks, want 1: %s", n, buf)
+	if n := strings.Count(string(buf), "approve hook"); n != 2 {
+		t.Fatalf("%d hooks, want the old one kept beside the new one: %s", n, buf)
 	}
-	if strings.Contains(string(buf), "/old/herrscher") {
-		t.Fatalf("stale binary path kept: %s", buf)
+	if !strings.Contains(string(buf), "/old/herrscher") || !strings.Contains(string(buf), "/new/herrscher") {
+		t.Fatalf("expected both binary paths: %s", buf)
 	}
 }
 

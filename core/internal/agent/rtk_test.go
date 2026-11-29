@@ -47,7 +47,7 @@ func TestInjectApprovalHookWritesTheRTKFlagAndReplacesAnOlderHook(t *testing.T) 
 
 func TestIsApprovalHookMatchesTheFlaggedCommand(t *testing.T) {
 	entry := approvalGroup(approvalHandler("/bin/herrscher", true))
-	if !isApprovalHook(entry) {
+	if !isApprovalHook(entry, "/bin/herrscher") {
 		t.Fatalf("the flagged approval group is not recognised as ours: %v", entry)
 	}
 }

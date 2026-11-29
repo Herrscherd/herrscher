@@ -104,7 +104,7 @@ func runHookWithDecision(t *testing.T, cwd, command, decision string, rtkOn bool
 func TestAllowedReadOnlyCommandIsRewrittenToCondense(t *testing.T) {
 	isolateHome(t)
 	dir, counter := rtkCounterDir(t)
-	_, rewritten := runHookWithDecision(t, dir, "rg foo", decisionAllow, true)
+	_, rewritten := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
 	if !strings.Contains(rewritten, " condense --filter rg -- rg foo") {
 		t.Fatalf("rewritten command = %q", rewritten)
 	}
@@ -114,7 +114,7 @@ func TestAllowedReadOnlyCommandIsRewrittenToCondense(t *testing.T) {
 func TestTheHookNeverExecutesRTKForAnyDecision(t *testing.T) {
 	isolateHome(t)
 	dir, counter := rtkCounterDir(t)
-	for _, decision := range []string{decisionAllow, "deny"} {
+	for _, decision := range []string{verbAllow, "deny"} {
 		runHookWithDecision(t, dir, "git status", decision, true)
 	}
 	noRTKCalls(t, counter)
@@ -132,7 +132,7 @@ func TestDenyDecisionIsNeverRewritten(t *testing.T) {
 func TestCommandsNotCondensedAreAllowedAsWritten(t *testing.T) {
 	isolateHome(t)
 	dir, _ := rtkCounterDir(t)
-	updated, _ := runHookWithDecision(t, dir, "ls -la", decisionAllow, true)
+	updated, _ := runHookWithDecision(t, dir, "ls -la", verbAllow, true)
 	if updated != nil {
 		t.Fatalf("an unlisted command was rewritten: %v", updated)
 	}
@@ -141,7 +141,7 @@ func TestCommandsNotCondensedAreAllowedAsWritten(t *testing.T) {
 func TestSwitchOffNeverRewrites(t *testing.T) {
 	isolateHome(t)
 	dir, _ := rtkCounterDir(t)
-	updated, _ := runHookWithDecision(t, dir, "rg foo", decisionAllow, false)
+	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, false)
 	if updated != nil {
 		t.Fatalf("switch off rewrote: %v", updated)
 	}
@@ -151,7 +151,7 @@ func TestAnAskRuleBlocksTheRewrite(t *testing.T) {
 	isolateHome(t)
 	dir, counter := rtkCounterDir(t)
 	writeClaudeSettings(t, dir, "settings.json", `{"permissions":{"ask":["Bash(rg:*)"]}}`)
-	updated, _ := runHookWithDecision(t, dir, "rg foo", decisionAllow, true)
+	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
 	if updated != nil {
 		t.Fatalf("an ask rule did not stop the rewrite: %v", updated)
 	}
@@ -162,7 +162,7 @@ func TestADenyRuleBlocksTheRewrite(t *testing.T) {
 	isolateHome(t)
 	dir, counter := rtkCounterDir(t)
 	writeClaudeSettings(t, dir, "settings.local.json", `{"permissions":{"deny":["Bash(rg *)"]}}`)
-	updated, _ := runHookWithDecision(t, dir, "rg foo", decisionAllow, true)
+	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
 	if updated != nil {
 		t.Fatalf("a deny rule did not stop the rewrite: %v", updated)
 	}
@@ -173,7 +173,7 @@ func TestAnAskRuleInTheOperatorHomeBlocksTheRewrite(t *testing.T) {
 	home := isolateHome(t)
 	dir, _ := rtkCounterDir(t)
 	writeClaudeSettings(t, home, testSettingsName, `{"permissions":{"ask":["Bash"]}}`)
-	updated, _ := runHookWithDecision(t, dir, "rg foo", decisionAllow, true)
+	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
 	if updated != nil {
 		t.Fatalf("an operator ask rule did not stop the rewrite: %v", updated)
 	}
@@ -183,7 +183,7 @@ func TestAUserRTKHookBlocksTheRewrite(t *testing.T) {
 	isolateHome(t)
 	dir, _ := rtkCounterDir(t)
 	writeClaudeSettings(t, dir, "settings.json", `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"command":"rtk hook claude"}]}]}}`)
-	updated, _ := runHookWithDecision(t, dir, "rg foo", decisionAllow, true)
+	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
 	if updated != nil {
 		t.Fatalf("a user rtk hook did not stop the rewrite: %v", updated)
 	}
@@ -192,7 +192,7 @@ func TestAUserRTKHookBlocksTheRewrite(t *testing.T) {
 func TestAbsentRTKLeavesTheCommandAsWritten(t *testing.T) {
 	isolateHome(t)
 	t.Setenv("PATH", t.TempDir())
-	updated, _ := runHookWithDecision(t, "", "rg foo", decisionAllow, true)
+	updated, _ := runHookWithDecision(t, "", "rg foo", verbAllow, true)
 	if updated != nil {
 		t.Fatalf("absent rtk rewrote: %v", updated)
 	}
@@ -201,7 +201,7 @@ func TestAbsentRTKLeavesTheCommandAsWritten(t *testing.T) {
 func TestGitDiffIsCondensedWithItsArgv(t *testing.T) {
 	isolateHome(t)
 	dir, _ := rtkCounterDir(t)
-	_, rewritten := runHookWithDecision(t, dir, "git diff --stat", decisionAllow, true)
+	_, rewritten := runHookWithDecision(t, dir, "git diff --stat", verbAllow, true)
 	if !strings.Contains(rewritten, "--filter git-diff -- git diff --stat") {
 		t.Fatalf("rewritten command = %q", rewritten)
 	}

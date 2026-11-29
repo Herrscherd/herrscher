@@ -1046,6 +1046,11 @@
     "other": "[full output: {{.Path}}]"
   },
   {
+    "id": "condense.skipped",
+    "description": "The line printed after an output above the size rtk is given, printed as written, Limit is that size in bytes",
+    "other": "[output above {{.Limit}} bytes, not condensed]"
+  },
+  {
     "id": "serve.issue_trigger",
     "description": "The issue trigger settings of the config file cannot be read, Detail carries the cause",
     "other": "issue triggers: {{.Detail}}"

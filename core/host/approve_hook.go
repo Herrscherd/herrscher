@@ -176,7 +176,7 @@ func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut 
 		}
 		return writeHookDecision(messages, out, errOut, lang, verbDeny, answer.Reason, nil)
 	}
-	return writeHookDecision(messages, out, errOut, lang, verbAllow, answer.Reason, decisionInput(rewrite, payload, decisionAllow))
+	return writeHookDecision(messages, out, errOut, lang, verbAllow, answer.Reason, decisionInput(rewrite, payload, verbAllow))
 }
 
 // RunApprovalHook is RunPermissionHook wired to the operator daemon.

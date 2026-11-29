@@ -30,7 +30,7 @@ func TestRTKFactsSurviveTheWireAndNameTheirState(t *testing.T) {
 	if got := decoded.Checks[0].Facts.RTK; got == nil || !got.Present || got.Version != "1.0.1" || !got.UserHook {
 		t.Fatalf("decoded rtk facts = %+v, from %s", got, raw)
 	}
-	if out := tableOf(t, decoded); !strings.Contains(out, "rtk 1.0.1") || !strings.Contains(out, "your own Claude hook") {
+	if out := tableOf(t, decoded); !strings.Contains(out, "rtk 1.0.1") || !strings.Contains(out, "your own Claude settings") {
 		t.Fatalf("table:\n%s\nwant the version and the user hook said", out)
 	}
 }
@@ -44,7 +44,7 @@ func TestRTKFactsSayWhenRTKIsAbsent(t *testing.T) {
 
 func TestRTKFactsShowTheVersionWhenPresent(t *testing.T) {
 	out := tableOf(t, rtkSnapshot(health.RTK{Present: true, Version: "1.0.1"}))
-	if !strings.Contains(out, "rtk 1.0.1") || strings.Contains(out, "your own Claude hook") {
+	if !strings.Contains(out, "rtk 1.0.1") || strings.Contains(out, "your own Claude settings") {
 		t.Fatalf("table:\n%s\nwant the version and no user hook line", out)
 	}
 }

@@ -30,8 +30,6 @@ func ParseHookOptions(args []string) HookOptions {
 	return HookOptions{RTK: slices.Contains(args, hookFlagRTK)}
 }
 
-const decisionAllow = "allow"
-
 type commandRewriter func(command string) (string, bool)
 
 func rtkRewriter(enabled bool) commandRewriter {
@@ -88,7 +86,7 @@ func measuredRTK() health.RTK {
 }
 
 func decisionInput(rewrite commandRewriter, payload hookInput, decision string) map[string]any {
-	if decision != decisionAllow {
+	if decision != verbAllow {
 		return nil
 	}
 	return updatedInput(payload, rewriteCommand(rewrite, payload))

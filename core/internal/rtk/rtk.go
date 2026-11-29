@@ -1,7 +1,4 @@
-// Package rtk condenses the output of agent Bash calls through the rtk CLI: it
-// probes whether rtk is installed and whether the operator's own Claude hook
-// already runs it, it plans which read-only commands can be condensed, and it
-// runs them, keeping the complete output on disk next to the condensed one.
+// Package rtk condenses agent Bash output through the rtk CLI, keeping the complete output on disk.
 package rtk
 
 import (
@@ -9,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -110,18 +108,21 @@ func fileHasUserHook(path string) bool {
 	return false
 }
 
-// Pipe filters input through `rtk pipe -f filter` and returns the filtered bytes, false when rtk does not answer within pipeWait, answers more than maxPipeOutput bytes, or fails. rtk runs in its own process group, which is killed as a whole on timeout, so no grandchild outlives the call.
-func Pipe(ctx context.Context, binary, filter string, input []byte) ([]byte, bool) {
+// Pipe filters input through `rtk pipe -f filter` and returns the filtered bytes, false when rtk does not answer within pipeWait, answers more than maxPipeOutput bytes, or fails. On Unix rtk runs in its own process group, killed as a whole when the wait expires. On Windows it runs in a job object, terminated when the wait expires and again when the call returns, so no process it started outlives the call.
+func Pipe(ctx context.Context, binary, filter string, input io.Reader) ([]byte, bool) {
 	bounded, cancel := context.WithTimeout(ctx, pipeWait)
 	defer cancel()
 	stdout := &cappedOutput{limit: maxPipeOutput, stop: cancel}
 	cmd := exec.CommandContext(bounded, binary, pipeSubcommand, pipeFilterFlag, filter)
-	cmd.Stdin = bytes.NewReader(input)
+	cmd.Stdin = input
 	cmd.Stdout = stdout
-	isolateProcessGroup(cmd)
-	cmd.Cancel = func() error { return killProcessGroup(cmd) }
 	cmd.WaitDelay = pipeGrace
-	if err := cmd.Run(); err != nil {
+	group, err := newProcessGroup(cmd)
+	if err != nil {
+		slog.Debug("rtk pipe could not be grouped, the output is kept as written", "filter", filter, "err", err)
+		return nil, false
+	}
+	if err := runGrouped(cmd, group); err != nil {
 		slog.Debug("rtk pipe did not filter, the output is kept as written", "filter", filter, "err", err)
 		return nil, false
 	}
@@ -130,6 +131,16 @@ func Pipe(ctx context.Context, binary, filter string, input []byte) ([]byte, boo
 		return nil, false
 	}
 	return stdout.buf.Bytes(), true
+}
+
+func runGrouped(cmd *exec.Cmd, group *processGroup) error {
+	if err := cmd.Start(); err != nil {
+		return errors.Join(err, group.release())
+	}
+	if err := group.adopt(cmd.Process); err != nil {
+		return errors.Join(err, cmd.Process.Kill(), cmd.Wait(), group.release())
+	}
+	return errors.Join(cmd.Wait(), group.release())
 }
 
 type cappedOutput struct {

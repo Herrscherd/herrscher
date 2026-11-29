@@ -25,17 +25,24 @@ const (
 	exitNotStarted = 127
 	exitUnstorable = 1
 	exitSignaled   = 1
+
+	MaxCondensedInput int64 = 8 << 20
 )
+
+var errNotADirectory = errors.New("condensed output directory is not a directory")
 
 // Job is one command the agent asked to run, condensed: its argv runs once, its complete output is kept in Dir, and the output it prints is the rtk filter of that output, followed by the path of the kept file.
 type Job struct {
-	Dir    string
-	Binary string
-	Filter string
-	Argv   []string
-	Keep   int
-	Stdout io.Writer
-	Marker func(path string) string
+	Dir     string
+	Binary  string
+	Filter  string
+	Argv    []string
+	Keep    int
+	Stdout  io.Writer
+	Marker  func(path string) string
+	Skipped func(limit int64) string
+
+	inputLimit int64
 }
 
 // CondensedDir is the directory a session's complete outputs are kept in, under the daemon's state directory.
@@ -48,9 +55,9 @@ func RemoveCondensed(partDir, session string) error {
 	return os.RemoveAll(CondensedDir(partDir, session))
 }
 
-// Run executes the job's argv once, keeps its stdout and stderr byte for byte in a 0600 file, prints the filtered output and the marker naming that file, and returns the command's exit code. When the command cannot start or its output cannot be kept, it returns an error and the command's output is not printed.
+// Run executes the job's argv once and keeps its stdout and stderr byte for byte in a 0600 file under Dir, which is private to the daemon. It then prints the filtered output and the marker naming that file, and returns the command's exit code. Outputs above MaxCondensedInput are printed as written, followed by the Skipped line, because rtk is not given inputs that large. The command has no timeout of its own: it runs until it exits or ctx is cancelled. When the command cannot start or its output cannot be kept, it returns an error and the command's output is not printed.
 func Run(ctx context.Context, job Job) (int, error) {
-	if err := os.MkdirAll(job.Dir, dirMode); err != nil {
+	if err := ensurePrivateDir(job.Dir); err != nil {
 		return exitUnstorable, err
 	}
 	raw, err := os.CreateTemp(job.Dir, rawPattern)
@@ -65,15 +72,28 @@ func Run(ctx context.Context, job Job) (int, error) {
 	if closeErr != nil {
 		return exitUnstorable, closeErr
 	}
-	content, err := os.ReadFile(raw.Name())
-	if err != nil {
-		return exitUnstorable, err
-	}
-	if err := emit(ctx, job, content, raw.Name()); err != nil {
+	if err := show(ctx, job, raw.Name()); err != nil {
 		return exitUnstorable, err
 	}
 	prune(job.Dir, job.Keep)
 	return code, nil
+}
+
+func ensurePrivateDir(dir string) error {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return err
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s: %w", dir, errNotADirectory)
+	}
+	if info.Mode().Perm() != dirMode {
+		return os.Chmod(dir, dirMode)
+	}
+	return nil
 }
 
 func execute(ctx context.Context, argv []string, out io.Writer) (int, error) {
@@ -94,23 +114,70 @@ func execute(ctx context.Context, argv []string, out io.Writer) (int, error) {
 	return 0, err
 }
 
-func emit(ctx context.Context, job Job, content []byte, path string) error {
-	shown := content
-	if job.Binary != "" && job.Filter != "" {
-		if filtered, ok := Pipe(ctx, job.Binary, job.Filter, content); ok {
-			shown = filtered
-		}
-	}
-	if _, err := job.Stdout.Write(shown); err != nil {
+func show(ctx context.Context, job Job, path string) error {
+	file, err := os.Open(path)
+	if err != nil {
 		return err
 	}
-	if len(shown) > 0 && !strings.HasSuffix(string(shown), "\n") {
-		if _, err := fmt.Fprintln(job.Stdout); err != nil {
+	defer file.Close()
+	out := &lineWriter{w: job.Stdout, endsLine: true}
+	if err := copyShown(ctx, job, file, out); err != nil {
+		return err
+	}
+	if !out.endsLine {
+		if _, err := fmt.Fprintln(out); err != nil {
 			return err
 		}
 	}
-	_, err := fmt.Fprintln(job.Stdout, job.Marker(path))
+	_, err = fmt.Fprintln(out, job.Marker(path))
 	return err
+}
+
+func copyShown(ctx context.Context, job Job, file *os.File, out *lineWriter) error {
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	limit := job.inputLimit
+	if limit == 0 {
+		limit = MaxCondensedInput
+	}
+	if info.Size() > limit {
+		if _, err := io.Copy(out, file); err != nil {
+			return err
+		}
+		if !out.endsLine {
+			if _, err := fmt.Fprintln(out); err != nil {
+				return err
+			}
+		}
+		_, err := fmt.Fprintln(out, job.Skipped(limit))
+		return err
+	}
+	if job.Binary != "" && job.Filter != "" {
+		if filtered, ok := Pipe(ctx, job.Binary, job.Filter, file); ok {
+			_, err := out.Write(filtered)
+			return err
+		}
+		if _, err := file.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+	}
+	_, err = io.Copy(out, file)
+	return err
+}
+
+type lineWriter struct {
+	w        io.Writer
+	endsLine bool
+}
+
+func (l *lineWriter) Write(chunk []byte) (int, error) {
+	n, err := l.w.Write(chunk)
+	if n > 0 {
+		l.endsLine = chunk[n-1] == '\n'
+	}
+	return n, err
 }
 
 func prune(dir string, keep int) {

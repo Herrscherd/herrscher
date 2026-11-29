@@ -3,8 +3,10 @@ package rtk
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +43,7 @@ func runJob(t *testing.T, job Job) (int, string, error) {
 	var out bytes.Buffer
 	job.Stdout = &out
 	job.Marker = marker
+	job.Skipped = func(limit int64) string { return "skipped above " + strconv.FormatInt(limit, 10) }
 	if job.Keep == 0 {
 		job.Keep = 50
 	}
@@ -235,5 +238,110 @@ func TestCondensedDirIsUnderTheStateDirectory(t *testing.T) {
 	dir := CondensedDir(part, "alpha")
 	if filepath.Dir(dir) != filepath.Join(part, "condensed") {
 		t.Fatalf("CondensedDir = %q, want a child of %s/condensed", dir, part)
+	}
+}
+
+func recordingRTK(t *testing.T) (string, string) {
+	t.Helper()
+	record := filepath.Join(t.TempDir(), "record")
+	body := `printf '%s\n' "$@" > ` + record + `.argv; cat > ` + record + `.stdin; echo filtered`
+	return fakeCommand(t, body), record
+}
+
+func TestRunGivesRTKTheRawOutputAndNeverTheAgentArgv(t *testing.T) {
+	rtk, record := recordingRTK(t)
+	dir := filepath.Join(t.TempDir(), "condensed")
+	_, _, err := runJob(t, Job{Dir: dir, Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "printf 'raw one\\nraw two\\n'"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdin, err := os.ReadFile(record + ".stdin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(stdin) != "raw one\nraw two\n" {
+		t.Fatalf("rtk stdin = %q, want the raw output", stdin)
+	}
+	argv, err := os.ReadFile(record + ".argv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(argv) != "pipe\n-f\nrg\n" {
+		t.Fatalf("rtk argv = %q, want pipe -f rg only", argv)
+	}
+}
+
+func TestRunPassesOutputAboveTheLimitThroughWithoutRTK(t *testing.T) {
+	rtk, record := recordingRTK(t)
+	dir := filepath.Join(t.TempDir(), "condensed")
+	job := Job{Dir: dir, Binary: rtk, Filter: "rg", inputLimit: 16, Argv: []string{"sh", "-c", "printf '0123456789abcdefghij\\n'"}}
+	_, out, err := runJob(t, job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(dir, rawFiles(t, dir)[0])
+	if want := "0123456789abcdefghij\nskipped above 16\n" + marker(kept) + "\n"; out != want {
+		t.Fatalf("output = %q, want %q", out, want)
+	}
+	if _, err := os.Stat(record + ".argv"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("rtk ran on an output above the limit: %v", err)
+	}
+}
+
+func TestRunStillCondensesOutputAtTheLimit(t *testing.T) {
+	rtk, _ := recordingRTK(t)
+	dir := filepath.Join(t.TempDir(), "condensed")
+	job := Job{Dir: dir, Binary: rtk, Filter: "rg", inputLimit: 21, Argv: []string{"sh", "-c", "printf '0123456789abcdefghij\\n'"}}
+	_, out, err := runJob(t, job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out, "filtered\n") {
+		t.Fatalf("output at the limit was not condensed: %q", out)
+	}
+}
+
+func TestRunTightensAnExistingDirectoryToOwnerOnly(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "condensed")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := runJob(t, Job{Dir: dir, Argv: []string{"true"}}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o700 {
+		t.Fatalf("directory mode %o, want 0700", info.Mode().Perm())
+	}
+}
+
+func TestRunRefusesADirectorySymlinkAndLeavesItsTargetAlone(t *testing.T) {
+	target := t.TempDir()
+	if err := os.Chmod(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "condensed")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	code, out, err := runJob(t, Job{Dir: link, Argv: []string{"sh", "-c", "echo raw"}})
+	if !errors.Is(err, errNotADirectory) || code != exitUnstorable {
+		t.Fatalf("Run = %d, %v; want a refused directory", code, err)
+	}
+	if out != "" {
+		t.Fatalf("a refused directory printed %q", out)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o755 || len(rawFiles(t, target)) != 0 {
+		t.Fatalf("the symlink target was changed: mode %o, files %v", info.Mode().Perm(), rawFiles(t, target))
 	}
 }

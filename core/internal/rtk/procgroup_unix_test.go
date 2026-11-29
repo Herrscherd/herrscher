@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ import (
 func TestPipeKillsTheWholeGroupOnTimeout(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "grandchild.pid")
 	path := fakeRTK(t, `cat >/dev/null; sleep 30 & echo $! > `+pidFile+`; wait`)
-	if _, ok := Pipe(context.Background(), path, "rg", []byte("raw")); ok {
+	if _, ok := Pipe(context.Background(), path, "rg", strings.NewReader("raw")); ok {
 		t.Fatal("a slow rtk filtered")
 	}
 	raw, err := os.ReadFile(pidFile)

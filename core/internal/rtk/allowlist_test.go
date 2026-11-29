@@ -102,6 +102,8 @@ func TestReadOnlyRefusesEachWritingFlag(t *testing.T) {
 		"git diff --ext-diff",
 		"git diff --textconv",
 		"git diff --exec-path=/evil",
+		"git log --show-signature",
+		"git diff --show-signature",
 	} {
 		if plan, ok := PlanFor(command); ok {
 			t.Errorf("PlanFor(%q) = %+v, want refused", command, plan)

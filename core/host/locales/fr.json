@@ -1027,23 +1027,28 @@
   },
   {
     "id": "condense.usage",
-    "description": "The condense verb was called without its --filter and -- separators, or without a command after them",
+    "description": "Le verbe condense a été appelé sans ses séparateurs --filter et --, ou sans commande après eux",
     "other": "herrscher condense : usage : condense --filter <filtre> -- <commande> [arguments]"
   },
   {
     "id": "condense.no_session",
-    "description": "The condense verb refuses to run when its process carries no session identity, Variable names the environment variable that is missing",
+    "description": "Le verbe condense refuse de tourner quand son processus ne porte pas d'identité de session, Variable nomme la variable d'environnement absente",
     "other": "herrscher condense : {{.Variable}} absent de l'environnement, la commande n'est donc pas lancée"
   },
   {
     "id": "condense.failed",
-    "description": "The condense verb could not run the command or keep its complete output, Detail is the cause",
+    "description": "Le verbe condense n'a pas pu lancer la commande ni garder sa sortie complète, Detail donne la cause",
     "other": "herrscher condense : {{.Detail}}"
   },
   {
     "id": "condense.marker",
-    "description": "The line the condensed output ends with, naming the file that keeps the complete output, Path is that file",
+    "description": "La ligne qui termine la sortie condensée, nommant le fichier qui garde la sortie complète, Path est ce fichier",
     "other": "[sortie complète : {{.Path}}]"
+  },
+  {
+    "id": "condense.skipped",
+    "description": "La ligne affichée après une sortie plus grande que la taille donnée à rtk, affichée telle quelle, Limit est cette taille en octets",
+    "other": "[sortie de plus de {{.Limit}} octets, non condensée]"
   },
   {
     "id": "serve.issue_trigger",

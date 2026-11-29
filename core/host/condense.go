@@ -19,9 +19,11 @@ const (
 	condenseNoSessionKey = "condense.no_session"
 	condenseFailedKey    = "condense.failed"
 	condenseMarkerKey    = "condense.marker"
+	condenseSkippedKey   = "condense.skipped"
 	condenseKeep         = 50
 	condenseExitUsage    = 2
 	condenseArgs         = 4
+	limitParam           = "Limit"
 )
 
 // RunCondense runs the command that follows `condense --filter <filter> --` once, prints its output condensed by rtk and the path of the file that keeps the complete output, and returns the command's exit code.
@@ -46,6 +48,9 @@ func RunCondense(ctx context.Context, messages *Messages, stdout, stderr io.Writ
 		Stdout: stdout,
 		Marker: func(path string) string {
 			return messages.owner.text(lang, condenseMarkerKey, map[string]any{pathParam: path})
+		},
+		Skipped: func(limit int64) string {
+			return messages.owner.text(lang, condenseSkippedKey, map[string]any{limitParam: limit})
 		},
 	}
 	code, err := rtk.Run(ctx, job)

@@ -63,7 +63,7 @@ func TestHostListNamesLocalEvenWithNoRecords(t *testing.T) {
 
 func TestHostCheckOnAnUnknownHostNamesWhatExists(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.PutHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
+	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := runHostVerb(t, reg, "check", map[string]string{"name": "ghost"})
@@ -74,7 +74,7 @@ func TestHostCheckOnAnUnknownHostNamesWhatExists(t *testing.T) {
 
 func TestHostRmRefusesAHostThatCarriesSessions(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.PutHost(state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work"}); err != nil {
+	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Host: "build1"}); err != nil {
@@ -94,7 +94,7 @@ func TestHostRmRefusesAHostThatCarriesSessions(t *testing.T) {
 
 func TestHostRmDropsAFreeHost(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.PutHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
+	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runHostVerb(t, reg, "rm", map[string]string{"name": "build1"}); err != nil {
@@ -107,7 +107,7 @@ func TestHostRmDropsAFreeHost(t *testing.T) {
 
 func TestHostRmWithNoNameAsksForOne(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.PutHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
+	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "here", ChannelID: "c1"}); err != nil {
@@ -124,7 +124,7 @@ func TestHostRmWithNoNameAsksForOne(t *testing.T) {
 
 func TestHostRmIgnoresLocalSessions(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.PutHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
+	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "here", ChannelID: "c1"}); err != nil {

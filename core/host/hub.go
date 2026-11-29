@@ -436,14 +436,19 @@ func (h *hub) untilStopped() (context.Context, context.CancelFunc) {
 	if h.stopped == nil {
 		return ctx, cancel
 	}
+	exited := make(chan struct{})
 	go func() {
+		defer close(exited)
 		select {
 		case <-h.stopped:
 			cancel()
 		case <-ctx.Done():
 		}
 	}()
-	return ctx, cancel
+	return ctx, func() {
+		cancel()
+		<-exited
+	}
 }
 
 func (h *hub) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {

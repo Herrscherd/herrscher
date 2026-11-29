@@ -53,13 +53,13 @@ type TranscriptIndex struct {
 	Path string
 	Now  func() time.Time
 
-	scanMu     sync.Mutex
-	loaded     bool
-	files      map[string]*transcriptFile
-	seen       map[uint64]int64
-	savedAt    time.Time
-	changed    bool
-	failedDirs int
+	scanMu         sync.Mutex
+	loaded         bool
+	byResolvedPath map[string]*transcriptFile
+	seen           map[uint64]int64
+	savedAt        time.Time
+	changed        bool
+	failedDirs     int
 
 	mu        sync.Mutex
 	published TranscriptView
@@ -163,7 +163,7 @@ func (x *TranscriptIndex) coveredWith(scanned map[AccountKey]bool) map[AccountKe
 func (x *TranscriptIndex) publish(covered map[AccountKey]bool, done bool) {
 	var records []Record
 	unreadable := x.failedDirs
-	for _, file := range x.files {
+	for _, file := range x.byResolvedPath {
 		records = append(records, file.Records...)
 		if file.Size < 0 && covered[AccountKey{Vendor: file.Vendor, Account: file.Account}] {
 			unreadable++
@@ -221,7 +221,7 @@ func recentTranscript(name string, entry fs.DirEntry, cutoff time.Time) (fs.File
 
 func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource, root *os.Root, name string, info fs.FileInfo) {
 	path := filepath.Join(root.Name(), name)
-	known, ok := x.files[path]
+	known, ok := x.byResolvedPath[path]
 	if ok && known.Size == info.Size() && known.ModTime.Equal(info.ModTime()) {
 		return
 	}
@@ -240,7 +240,7 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 	if err != nil {
 		file.Size = -1
 	}
-	x.files[path] = file
+	x.byResolvedPath[path] = file
 }
 
 func resumable(known *transcriptFile, size int64) bool {
@@ -283,9 +283,9 @@ func (x *TranscriptIndex) lineReader(file *transcriptFile) func([]byte, func(tok
 
 func (x *TranscriptIndex) prune(cutoff time.Time) {
 	hour := cutoff.UTC().Truncate(time.Hour)
-	for path, file := range x.files {
+	for path, file := range x.byResolvedPath {
 		if file.ModTime.Before(cutoff) {
-			delete(x.files, path)
+			delete(x.byResolvedPath, path)
 			x.changed = true
 			continue
 		}
@@ -306,7 +306,7 @@ func (x *TranscriptIndex) load() {
 		return
 	}
 	x.loaded = true
-	x.files = make(map[string]*transcriptFile)
+	x.byResolvedPath = make(map[string]*transcriptFile)
 	x.seen = make(map[uint64]int64)
 	raw, err := os.ReadFile(x.Path)
 	if err != nil {
@@ -316,7 +316,7 @@ func (x *TranscriptIndex) load() {
 	if json.Unmarshal(raw, &saved) != nil || saved.Version != indexVersion || saved.Files == nil {
 		return
 	}
-	x.files = saved.Files
+	x.byResolvedPath = saved.Files
 	for rest := saved.Seen; len(rest) > seenKeyBytes; {
 		seenAt, read := binary.Varint(rest[seenKeyBytes:])
 		if read <= 0 {
@@ -348,7 +348,7 @@ func (x *TranscriptIndex) save() error {
 		seen = binary.LittleEndian.AppendUint64(seen, key)
 		seen = binary.AppendVarint(seen, seenAt)
 	}
-	raw, err := json.Marshal(indexFile{Version: indexVersion, Files: x.files, Seen: seen})
+	raw, err := json.Marshal(indexFile{Version: indexVersion, Files: x.byResolvedPath, Seen: seen})
 	if err != nil {
 		return fmt.Errorf("usage transcript index: %w", err)
 	}

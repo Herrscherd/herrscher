@@ -8,7 +8,7 @@ import (
 )
 
 func TestALocalBridgeIsPreparedBeforeEachLaunch(t *testing.T) {
-	s := NewSupervisor(context.Background(), "/bin/true", testLayout(t))
+	s := NewSupervisor(context.Background(), "/bin/true", testLayout(t), nil)
 	var prepared []string
 	s.SetLocalPrepare(func(_ context.Context, sess state.Session) { prepared = append(prepared, sess.Worktree) })
 	for range 2 {

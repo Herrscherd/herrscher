@@ -30,9 +30,14 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if readyErr := h.checkHostReady(req.hostName); readyErr != nil {
+	if projectErr := h.checkHostProject(req.hostName, input); projectErr != nil {
+		return contracts.Result{}, projectErr
+	}
+	placeSlot, readyErr := h.checkHostReady(ctx, req.hostName)
+	if readyErr != nil {
 		return contracts.Result{}, readyErr
 	}
+	defer placeSlot.Release()
 	place, err := h.placeSession(ctx, input, &req)
 	if err != nil {
 		return contracts.Result{}, err
@@ -53,7 +58,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	}
 	sess.ChannelID, sess.Owned, sess.Type = slot.id, slot.owned, slot.typ
 	sess.Approvals = req.mode
-	if err := h.persisted(func() error { return h.st.AddSession(sess) }); err != nil {
+	if err := h.persisted(func() error { return h.st.AddSessionInSlot(sess, placeSlot) }); err != nil {
 		h.rollbackPlacement(ctx, place, req.name)
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)
@@ -69,6 +74,18 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	}
 	h.announceAccount(ctx, req, sess.ChannelID)
 	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
+}
+
+func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {
+	project, _ := input.Lookup("project")
+	return h.checkProjectOn(hostName, project)
+}
+
+func (h *Handler) checkProjectOn(hostName, project string) error {
+	if hostName == "" || h.hs == nil {
+		return nil
+	}
+	return h.hs.CheckProject(hostName, project)
 }
 
 func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {

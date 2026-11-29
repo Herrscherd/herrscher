@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -18,40 +19,38 @@ import (
 func TestReapInstanceKillsNothingWhenTheSecondScanFails(t *testing.T) {
 	instance := newTestInstance(t)
 	root := t.TempDir()
-	child := exec.CommandContext(t.Context(), "sh", "-c", `root=$1; trap 'f="$root/$$/environ"; rm -f "$f"; mkdir "$f"' INT; echo ready; while :; do sleep 0.05; done`, "sh", root)
-	child.Env = []string{instanceEntry(instance)}
+	child := exec.CommandContext(t.Context(), "sh", "-c", `root=$1; trap 'f="$root/$$/cmdline"; rm -f "$f"; mkdir "$f"' INT; echo ready; while :; do sleep 0.05; done`, "sh", root, instanceToken(instance))
 	startReady(t, child)
 	killAtEnd(t, child)
-	fakeProcess(t, root, child.Process.Pid, instanceEntry(instance)+"\x00")
+	fakeProcess(t, root, child.Process.Pid, instanceToken(instance)+"\x00")
 	_, _, err := reapInstance(root, instance, 2*time.Second)
 	if !errors.Is(err, syscall.EISDIR) {
-		t.Fatalf("got %v, want the second scan to fail on the replaced environment", err)
+		t.Fatalf("got %v, want the second scan to fail on the replaced command line", err)
 	}
 	if !stillRunningAfter(child, signalSettle) {
 		t.Fatal("the second scan failed, yet the process was stopped: it must keep running")
 	}
 }
 
-func TestProcessesInMatchesTheWholeEntry(t *testing.T) {
+func TestProcessesInMatchesTheWholeToken(t *testing.T) {
 	instance := newTestInstance(t)
-	entry := instanceEntry(instance)
+	token := instanceToken(instance)
 	root := t.TempDir()
-	fakeProcess(t, root, 101, "NOT"+entry+"\x00")
-	fakeProcess(t, root, 102, entry+"-other\x00")
-	fakeProcess(t, root, 103, "PREFIX=x\x00"+entry+"\x00")
-	pids, err := processesIn(root, entry)
+	fakeProcess(t, root, 101, "NOT"+token+"\x00")
+	fakeProcess(t, root, 102, token+"-other\x00")
+	fakeProcess(t, root, 103, "sh\x00-c\x00"+token+"\x00")
+	pids, err := processesIn(root, instance)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(pids) != 1 || pids[0] != 103 {
-		t.Fatalf("got %v, want only the process whose environment holds the exact entry", pids)
+		t.Fatalf("got %v, want only the process whose command line holds the exact token", pids)
 	}
 }
 
 func TestReapInstanceRefusesAMalformedInstanceWithoutSignalling(t *testing.T) {
 	malformed := "e2e-xyz"
-	carrier := exec.CommandContext(t.Context(), "sleep", "60")
-	carrier.Env = []string{instanceEntry(malformed)}
+	carrier := markedSleep(t.Context(), malformed)
 	if err := carrier.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +71,7 @@ func TestReapInstanceCountsNothingForAProcessThatEndedBeforeTheInterrupt(t *test
 		t.Fatal(err)
 	}
 	killAtEnd(t, running)
-	fakeProcess(t, root, running.Process.Pid, instanceEntry(instance)+"\x00")
+	fakeProcess(t, root, running.Process.Pid, instanceToken(instance)+"\x00")
 	endedAlready := func(candidate int) (int, error) {
 		fakeStatWithState(t, root, candidate, "Z", fakeStart)
 		return openPidfd(candidate)
@@ -88,8 +87,7 @@ func TestReapInstanceCountsNothingForAProcessThatEndedBeforeTheInterrupt(t *test
 
 func TestReapInstanceCountsAProcessThatEndsAfterTheInterruptAsStopped(t *testing.T) {
 	instance := newTestInstance(t)
-	child := exec.CommandContext(t.Context(), "sh", "-c", "trap 'exit 0' INT; echo ready; while :; do sleep 0.05; done")
-	child.Env = []string{instanceEntry(instance)}
+	child := exec.CommandContext(t.Context(), "sh", "-c", "trap 'exit 0' INT; echo ready; while :; do sleep 0.05; done", instanceToken(instance))
 	startReady(t, child)
 	t.Cleanup(func() {
 		if err := child.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
@@ -138,8 +136,7 @@ type markedWaiter struct {
 
 func startMarkedWaiter(t *testing.T, instance string) *markedWaiter {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", "read line")
-	cmd.Env = []string{instanceEntry(instance)}
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", "read line; :", instanceToken(instance))
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -213,13 +210,13 @@ func newTestInstance(t *testing.T) string {
 
 const fakeStart = "1000"
 
-func fakeProcess(t *testing.T, root string, pid int, environ string) {
+func fakeProcess(t *testing.T, root string, pid int, cmdline string) {
 	t.Helper()
 	dir := filepath.Join(root, strconv.Itoa(pid))
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "environ"), []byte(environ), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "cmdline"), []byte(cmdline), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	fakeStat(t, root, pid, fakeStart)
@@ -254,4 +251,8 @@ func stillRunningAfter(cmd *exec.Cmd, window time.Duration) bool {
 func stillRunning(cmd *exec.Cmd) bool {
 	wpid, err := syscall.Wait4(cmd.Process.Pid, nil, syscall.WNOHANG, nil)
 	return err == nil && wpid == 0
+}
+
+func markedSleep(ctx context.Context, instance string) *exec.Cmd {
+	return exec.CommandContext(ctx, "bash", "-c", `exec -a "$0 sleep" sleep 60`, instanceToken(instance))
 }

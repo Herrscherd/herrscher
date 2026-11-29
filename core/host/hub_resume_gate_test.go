@@ -1,0 +1,87 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"io"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+var (
+	errResumeProject   = errors.New("project refused by host")
+	errResumeReady     = errors.New("ready called for a refused project")
+	errResumeWaitedOut = errors.New("resume waited out a stopped hub")
+)
+
+type resumeHosts struct {
+	manager.Hosts
+
+	allowed string
+	ready   bool
+}
+
+func (f *resumeHosts) CheckProject(_, project string) error {
+	if project != f.allowed {
+		return errResumeProject
+	}
+	return nil
+}
+
+func (f *resumeHosts) Ready(context.Context, string) (*state.HostSlot, error) {
+	f.ready = true
+	return nil, errResumeReady
+}
+
+type stallHosts struct {
+	manager.Hosts
+}
+
+func (stallHosts) CheckProject(string, string) error { return nil }
+
+func (stallHosts) Ready(ctx context.Context, _ string) (*state.HostSlot, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(2 * time.Second):
+		return nil, errResumeWaitedOut
+	}
+}
+
+func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSession(state.Session{Name: "api", Host: "box", Project: "api", Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	hosts := &resumeHosts{allowed: "app"}
+	h.hosts = hosts
+	if err := h.Resume("api"); !errors.Is(err, errResumeProject) {
+		t.Fatalf("a resume of a session whose project the host no longer takes must be refused, got %v", err)
+	}
+	if hosts.ready {
+		t.Fatal("a refused project must be refused before the resume waits for a place")
+	}
+	if sess, _ := st.FindSession("api"); !sess.Archived {
+		t.Fatal("a refused resume must leave the session archived")
+	}
+}
+
+func TestHubResumeWaitingForARoomEndsWhenTheHubStops(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSession(state.Session{Name: "parked", Host: "box", Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	lifetime, stop := context.WithCancel(t.Context())
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), withLifetime(lifetime))
+	h.hosts = stallHosts{}
+	stop()
+	if err := h.Resume("parked"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a resume waiting for a place must end when the hub stops, got %v", err)
+	}
+}

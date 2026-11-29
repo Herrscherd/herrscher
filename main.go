@@ -61,6 +61,9 @@ func runWith(layout host.RuntimeLayout) int {
 		return 1
 	}
 
+	if err := host.HardenProcess(); err != nil {
+		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ProcessNotHardened, clitext.Params{clitext.ParamErr: err.Error()})))
+	}
 	if err := host.CaptureStartupSecrets(func() error { return loadHostEnv(messages) }, hideGatewayKeys); err != nil {
 		return reportError(messages, err)
 	}
@@ -205,6 +208,8 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return runConnect(ctx, messages, args)
 	case mcpVerb:
 		return runMCP(ctx, layout, messages, hostMessages, args)
+	case host.ProxyVerb:
+		return runProxy(ctx, layout, messages, hostMessages, args)
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }

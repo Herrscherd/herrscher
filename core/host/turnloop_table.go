@@ -30,6 +30,14 @@ type sessionTable struct {
 	seedLeases map[string]seedLease
 
 	journal *eventJournal
+
+	notices *sessionNotices
+
+	reviews *reviewLoop
+}
+
+func (t *sessionTable) reviewLoopFor() *reviewLoop {
+	return t.reviews
 }
 
 func (t *sessionTable) percentOfSession(name string) int {
@@ -41,8 +49,10 @@ func (t *sessionTable) percentOfSession(name string) int {
 	return t.compaction.percent
 }
 
-func newSessionTable(messages *hostMessages, cliMessages *clitext.Messages) *sessionTable {
-	return &sessionTable{m: make(map[string]*sessionDriver), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal()}
+func newSessionTable(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
+	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}}
+	table.reviews = newReviewLoop(cliMessages, lang, store, table.Seed)
+	return table
 }
 
 func (t *sessionTable) oneShotPersists() *persistWrites {
@@ -104,6 +114,15 @@ func (t *sessionTable) Seed(session, task string) bool {
 		return false
 	}
 	return driver.Seed(task)
+}
+
+func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
+	driver := t.lookup(session)
+	if driver == nil {
+		return false
+	}
+	driver.notifyGateways(notice, nil)
+	return true
 }
 
 func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) bool {

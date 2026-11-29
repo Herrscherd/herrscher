@@ -100,7 +100,7 @@ func TestResolveInstanceID(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			st := state.NewState(t.TempDir() + "/s.json")
 			st.InstanceID = tt.stateID
-			got, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), st, tt.optID, tt.ownerID, IDSources{}, nil)
+			got, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), st, idRequest{instance: IDSetting{Value: tt.optID}, owner: IDSetting{Value: tt.ownerID}}, nil)
 			assertInstanceIDOutcome(t, tt, st, got, err)
 		})
 	}
@@ -112,7 +112,7 @@ func TestResolveInstanceIDGeneratesAndFreezesAnIDWhenNothingIsConfigured(t *test
 	var out bytes.Buffer
 	announcer := discardAnnouncer()
 	announcer.out = &out
-	got, _, err := resolveInstanceID(newHostMessages(), announcer, st, "", "", IDSources{}, nil)
+	got, _, err := resolveInstanceID(newHostMessages(), announcer, st, idRequest{instance: IDSetting{Value: ""}, owner: IDSetting{Value: ""}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -217,6 +217,7 @@ type instanceIDMismatchError struct {
 	Sessions int
 
 	sourceKey string
+	remedyKey string
 }
 
 func (e *instanceIDMismatchError) Error() string {
@@ -233,9 +234,14 @@ func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Langu
 	}
 	sourceKey := e.sourceKey
 	if sourceKey == "" {
-		sourceKey = IDSources{}.requestKey(e.Want)
+		sourceKey = idRequest{instance: IDSetting{Value: e.Want}}.requestKey()
 	}
-	return messages.text(lang, key, map[string]any{"Have": e.Have, "Want": e.Want, sourceParam: messages.text(lang, sourceKey, nil)})
+	remedyKey := e.remedyKey
+	if remedyKey == "" {
+		remedyKey = idRequest{}.remedyKey()
+	}
+	remedy := messages.text(lang, remedyKey, map[string]any{"Have": e.Have})
+	return messages.text(lang, key, map[string]any{"Have": e.Have, "Want": e.Want, sourceParam: messages.text(lang, sourceKey, nil), "Remedy": remedy})
 }
 
 func (e *sessionsWithoutInstanceError) Error() string {

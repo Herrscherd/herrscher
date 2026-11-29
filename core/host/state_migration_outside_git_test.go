@@ -50,7 +50,7 @@ func TestMigrationSkipsTheCheckpointsOfASessionInNoRepository(t *testing.T) {
 	plain := folderOutsideAnyRepository(t, "plain")
 	path := localSessionAt(t, plain)
 	announcer, out, _ := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatalf("a session in a folder of no git repository stops the migration: %v", err)
 	}
 	if strings.Contains(out.String(), "checkpoint") {
@@ -65,7 +65,7 @@ func TestMigrationLeavesABareWorktreeInNoRepositoryWhereItIs(t *testing.T) {
 	from := folderOutsideAnyRepository(t, filepath.Join("gone", ".herrscher-sessions", "alpha"))
 	path := localSessionAt(t, from)
 	announcer, out, _ := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatalf("a bare worktree in no git repository stops the migration: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(from, "notes.txt")); err != nil {
@@ -86,7 +86,7 @@ func TestMigrationRefusesCheckpointRefsGitCannotReadAndSaysHowToRepairThem(t *te
 		t.Fatal(err)
 	}
 	path := localSessionAt(t, broken)
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}})
 	refusal, ok := errors.AsType[*stateMigrationRefusedError](err)
 	if !ok || refusal.key != clitext.MigrationCheckpointInspect {
 		t.Fatalf("err = %v, want a %s refusal", err, clitext.MigrationCheckpointInspect)

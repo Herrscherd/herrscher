@@ -6254,12 +6254,12 @@
   {
     "id": "cli.migration.instance_configured",
     "description": "Migration : id d'instance tiré de la configuration",
-    "other": "herrscher : migration : id d'instance {{.Value}} tiré de HERRSCHER_INSTANCE_ID ou HERRSCHER_OWNER_ID, écrit dans l'état"
+    "other": "herrscher : migration : id d'instance {{.Value}} tiré du réglage d'instance ou de propriétaire (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, « instance » ou « owner » dans config.json), écrit dans l'état"
   },
   {
     "id": "cli.migration.instance_generated",
     "description": "Migration : id d'instance généré faute de configuration",
-    "other": "herrscher : migration : ni HERRSCHER_INSTANCE_ID ni HERRSCHER_OWNER_ID, id d'instance {{.Value}} généré et écrit dans l'état"
+    "other": "herrscher : migration : aucun réglage d'instance ou de propriétaire (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, « instance » ou « owner » dans config.json), id d'instance {{.Value}} généré et écrit dans l'état"
   },
   {
     "id": "cli.migration.workspace_from_repo",
@@ -6387,7 +6387,7 @@
   {
     "id": "cli.instance.generated",
     "description": "Id d'instance généré pour un état neuf",
-    "other": "herrscher : ni HERRSCHER_INSTANCE_ID ni HERRSCHER_OWNER_ID, id d'instance {{.Value}} généré et écrit dans l'état"
+    "other": "herrscher : aucun réglage d'instance ou de propriétaire (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, « instance » ou « owner » dans config.json), id d'instance {{.Value}} généré et écrit dans l'état"
   },
   {
     "id": "cli.instance.stored_invalid",
@@ -6397,7 +6397,7 @@
   {
     "id": "cli.instance.unset",
     "description": "Refus d'une commande d'opérateur sur un état sans id d'instance alors qu'aucun n'est configuré",
-    "other": "l'état {{.Path}} n'enregistre pas encore d'id d'instance, et ni HERRSCHER_INSTANCE_ID ni HERRSCHER_OWNER_ID n'en fixent un ; seul herrscher serve génère un id, pour qu'une commande lancée avant ne fige pas un id que serve refuserait ensuite. Lance herrscher serve une fois, ou fixe HERRSCHER_INSTANCE_ID, puis relance cette commande"
+    "other": "l'état {{.Path}} n'enregistre pas encore d'id d'instance, et aucun réglage d'instance ou de propriétaire n'en fixe un (HERRSCHER_INSTANCE_ID, « instance » dans config.json, HERRSCHER_OWNER_ID, « owner » dans config.json) ; seul herrscher serve génère un id, pour qu'une commande lancée avant ne fige pas un id que serve refuserait ensuite. Lance herrscher serve une fois, ou fixe HERRSCHER_INSTANCE_ID, puis relance cette commande"
   },
   {
     "id": "cli.migration.instance_running",

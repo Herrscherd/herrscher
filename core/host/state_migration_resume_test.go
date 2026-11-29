@@ -97,7 +97,7 @@ func TestMigrationRefusesTwoSessionsThatRecordTheSameFolderBeforeMovingEither(t 
 		{"name": "beta", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": from, "dir": from, "gateways": []string{"chat"}},
 		{"name": "alpha", "channelID": "c2", "type": "channel", "cmd": "claude", "worktree": from + string(filepath.Separator), "dir": from, "gateways": []string{"chat"}},
 	}, nil)
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}})
 	refusal, ok := errors.AsType[*stateMigrationRefusedError](err)
 	if !ok || refusal.key != clitext.MigrationSharedWorktree {
 		t.Fatalf("migration of two sessions on one folder = %v, want a %s refusal", err, clitext.MigrationSharedWorktree)
@@ -146,7 +146,7 @@ func TestAResumedMigrationStillSaysTheMovedSessionStartsANewConversation(t *test
 		{"name": "alpha", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": from, "dir": from, "resumeToken": "conv-1", "gateways": []string{"chat"}},
 		{"name": "beta", "channelID": "c2", "type": "channel", "cmd": "claude", "worktree": scratch, "scratch": true, "dir": scratch, "gateways": []string{"chat"}},
 	}, nil)
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}})
 	if _, ok := errors.AsType[*stateMigrationInterruptedError](err); !ok {
 		t.Fatalf("migration with a scratch folder it cannot move = %v, want it stopped partway", err)
 	}
@@ -154,7 +154,7 @@ func TestAResumedMigrationStillSaysTheMovedSessionStartsANewConversation(t *test
 		t.Fatal(chmodErr)
 	}
 	announcer, out, _ := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatalf("second run of the stopped migration: %v", err)
 	}
 	moved := filepath.Join(repo, ".herrscher-sessions", "inst", "alpha")

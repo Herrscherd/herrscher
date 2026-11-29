@@ -422,12 +422,22 @@
   {
     "id": "serve.instance_id_mismatch",
     "description": "The instance id in the state differs from the one requested, Have is the stored one and Want the requested one, Source names the setting that asked for Want",
-    "other": "instance id mismatch: the state records \"{{.Have}}\", the id first written into the state, but \"{{.Want}}\" was asked for by {{.Source}}; the sessions of this state live under \"{{.Have}}\", so switching would orphan them. Ask for \"{{.Have}}\" instead, or remove the setting that asks for \"{{.Want}}\", then start again. The -instance flag wins over HERRSCHER_INSTANCE_ID, which wins over \"instance\" in config.json, and any of them wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): -instance {{.Have}} or HERRSCHER_INSTANCE_ID={{.Have}} is enough unless a setting above it asks for another id"
+    "other": "instance id mismatch: the state records \"{{.Have}}\", the id first written into the state, but \"{{.Want}}\" was asked for by {{.Source}}; the sessions of this state live under \"{{.Have}}\", so switching would orphan them. Ask for \"{{.Have}}\" instead, or remove the setting that asks for \"{{.Want}}\", then start again. {{.Remedy}}"
   },
   {
     "id": "serve.instance_id_mismatch_unused",
     "description": "The instance id in the state differs from the one requested while the state holds no session, Have is the stored one and Want the requested one, Source names the setting that asked for Want",
-    "other": "instance id mismatch: the state records \"{{.Have}}\", the id first written into the state, but \"{{.Want}}\" was asked for by {{.Source}}; no session lives under it yet, but the id never changes once written. Ask for \"{{.Have}}\" instead, or remove the setting that asks for \"{{.Want}}\", then start again. The -instance flag wins over HERRSCHER_INSTANCE_ID, which wins over \"instance\" in config.json, and any of them wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): -instance {{.Have}} or HERRSCHER_INSTANCE_ID={{.Have}} is enough unless a setting above it asks for another id"
+    "other": "instance id mismatch: the state records \"{{.Have}}\", the id first written into the state, but \"{{.Want}}\" was asked for by {{.Source}}; no session lives under it yet, but the id never changes once written. Ask for \"{{.Have}}\" instead, or remove the setting that asks for \"{{.Want}}\", then start again. {{.Remedy}}"
+  },
+  {
+    "id": "serve.instance_id_remedy.flag",
+    "description": "How to ask for the stored instance id when the command takes the -instance flag, Have is the stored id",
+    "other": "The -instance flag wins over HERRSCHER_INSTANCE_ID, which wins over \"instance\" in config.json, and any of them wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): -instance {{.Have}} or HERRSCHER_INSTANCE_ID={{.Have}} is enough unless a setting above it asks for another id"
+  },
+  {
+    "id": "serve.instance_id_remedy.env",
+    "description": "How to ask for the stored instance id when the command takes no -instance flag, Have is the stored id",
+    "other": "HERRSCHER_INSTANCE_ID wins over \"instance\" in config.json, and either wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): HERRSCHER_INSTANCE_ID={{.Have}} is enough"
   },
   {
     "id": "serve.id_source.instance_flag",
@@ -466,8 +476,8 @@
   },
   {
     "id": "serve.instance_unset_with_sessions",
-    "description": "The state holds sessions but no instance id, and no HERRSCHER_INSTANCE_ID names one; Path is the state file",
-    "other": "the state {{.Path}} holds sessions but records no instance id, and HERRSCHER_INSTANCE_ID is not set, so serve would pick an id these sessions do not live under; set HERRSCHER_INSTANCE_ID to the id they were created under, the folder that holds them under .herrscher-sessions, then start again"
+    "description": "The state holds sessions but no instance id, and no instance setting names one; Path is the state file",
+    "other": "the state {{.Path}} holds sessions but records no instance id, and no instance setting names one (the -instance flag of serve, HERRSCHER_INSTANCE_ID, \"instance\" in config.json; an owner id is not enough), so serve would pick an id these sessions do not live under; set HERRSCHER_INSTANCE_ID to the id they were created under, the folder that holds them under .herrscher-sessions, then start again"
   },
   {
     "id": "remote.stage_agent",

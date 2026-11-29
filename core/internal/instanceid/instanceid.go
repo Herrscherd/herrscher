@@ -23,7 +23,7 @@ var (
 )
 
 // ErrUnconfigured reports that neither an explicit id nor an owner was given to derive one from.
-var ErrUnconfigured = errors.New("neither HERRSCHER_INSTANCE_ID nor HERRSCHER_OWNER_ID is set")
+var ErrUnconfigured = errors.New("no instance or owner id is configured")
 
 // Validate reports whether id is a well-formed instanceID slug.
 func Validate(id string) bool {

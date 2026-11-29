@@ -434,3 +434,45 @@ func TestPlanOffersNoRelinkForAMovedWorktreeWhoseGitEntryLeavesTheWorktreesFolde
 		})
 	}
 }
+
+func TestPlanOffersToRelinkACopiedWorktreeToAnEntryWithNoGitdirOnlyWhenItsHeadIsOnTheSessionBranch(t *testing.T) {
+	cases := []struct {
+		name       string
+		addGoneArg []string
+		want       clitext.Key
+	}{
+		{name: "another branch", addGoneArg: []string{"-b", "someone-else"}, want: clitext.WorktreeRelocateForeignUnlinked},
+		{name: "the session branch", addGoneArg: []string{"session/alpha"}, want: clitext.WorktreeRelocateForeignRepository},
+	}
+	gitdirLosses := map[string]func(path string) error{
+		"missing gitdir": os.Remove,
+		"empty gitdir":   func(path string) error { return os.WriteFile(path, nil, 0o600) },
+	}
+	for _, tc := range cases {
+		for loss, loseGitdir := range gitdirLosses {
+			t.Run(tc.name+" "+loss, func(t *testing.T) {
+				original := initRepo(t)
+				bareAlphaWorktree(t, original)
+				copied := filepath.Join(t.TempDir(), "copy")
+				if out, err := exec.CommandContext(t.Context(), "cp", "-a", original, copied).CombinedOutput(); err != nil {
+					t.Fatalf("cp: %v\n%s", err, out)
+				}
+				if err := os.RemoveAll(filepath.Join(copied, ".git", "worktrees", "alpha")); err != nil {
+					t.Fatal(err)
+				}
+				gone := filepath.Join(t.TempDir(), "alpha")
+				gitIn(t, copied, append([]string{"worktree", "add", gone}, tc.addGoneArg...)...)
+				if err := os.RemoveAll(gone); err != nil {
+					t.Fatal(err)
+				}
+				if err := loseGitdir(filepath.Join(copied, ".git", "worktrees", "alpha", "gitdir")); err != nil {
+					t.Fatal(err)
+				}
+				_, err := NewWorktreer(clitext.NewMessages(), "inst").PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: filepath.Join(copied, sessionsDir, "alpha")})
+				if key := relocationFailureKey(t, err); key != string(tc.want) {
+					t.Fatalf("refusal key = %s, want %s: %v", key, tc.want, err)
+				}
+			})
+		}
+	}
+}

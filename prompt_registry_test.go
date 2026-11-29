@@ -20,6 +20,8 @@ func format0StateDir(t *testing.T) string {
 	t.Setenv("HERRSCHER_STATE_DIR", dir)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("HERRSCHER_LANG", "en")
+	t.Setenv("HERRSCHER_INSTANCE_ID", "")
+	t.Setenv("HERRSCHER_OWNER_ID", "")
 	state := []byte(`{"home": {"id": "h", "type": "category"}, "sessions": []}`)
 	if err := os.WriteFile(filepath.Join(dir, "state.json"), state, 0o600); err != nil {
 		t.Fatal(err)

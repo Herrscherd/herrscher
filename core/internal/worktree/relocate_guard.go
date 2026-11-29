@@ -177,14 +177,14 @@ func validEntryName(name string) bool {
 func entryFreeFor(ctx context.Context, adminDir, worktreePath, originalRepo string, branches []string) (bool, error) {
 	raw, err := os.ReadFile(filepath.Clean(filepath.Join(adminDir, adminGitdirName)))
 	if os.IsNotExist(err) {
-		return true, nil
+		return entryHeadOnBranch(adminDir, branches)
 	}
 	if err != nil {
 		return false, err
 	}
 	linked := strings.TrimSpace(string(raw))
 	if linked == "" {
-		return true, nil
+		return entryHeadOnBranch(adminDir, branches)
 	}
 	if !filepath.IsAbs(linked) {
 		linked = filepath.Join(adminDir, linked)
@@ -204,6 +204,18 @@ func entryFreeFor(ctx context.Context, adminDir, worktreePath, originalRepo stri
 		}
 	}
 	return entryPrunableOnBranch(ctx, filepath.Dir(filepath.Dir(adminDir)), linkedFolder, branches)
+}
+
+func entryHeadOnBranch(adminDir string, branches []string) (bool, error) {
+	raw, err := os.ReadFile(filepath.Clean(filepath.Join(adminDir, "HEAD")))
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	ref, ok := strings.CutPrefix(strings.TrimSpace(string(raw)), "ref: refs/heads/")
+	return ok && slices.Contains(branches, ref), nil
 }
 
 func insideFolder(path, folder string) (bool, error) {

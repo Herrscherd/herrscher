@@ -422,12 +422,22 @@
   {
     "id": "serve.instance_id_mismatch",
     "description": "L'identifiant d'instance de l'état diffère de celui demandé, Have est celui stocké et Want celui demandé, Source nomme le réglage qui a demandé Want",
-    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Demande « {{.Have}} » à la place, ou retire le réglage qui demande « {{.Want}} », puis relance. Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID, qui l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : -instance {{.Have}} ou HERRSCHER_INSTANCE_ID={{.Have}} suffit, sauf si un réglage au-dessus demande un autre identifiant"
+    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Demande « {{.Have}} » à la place, ou retire le réglage qui demande « {{.Want}} », puis relance. {{.Remedy}}"
   },
   {
     "id": "serve.instance_id_mismatch_unused",
     "description": "L'identifiant d'instance de l'état diffère de celui demandé alors que l'état n'a aucune session, Have est celui stocké et Want celui demandé, Source nomme le réglage qui a demandé Want",
-    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; aucune session ne vit encore dessous, mais l'identifiant ne change plus une fois écrit. Demande « {{.Have}} » à la place, ou retire le réglage qui demande « {{.Want}} », puis relance. Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID, qui l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : -instance {{.Have}} ou HERRSCHER_INSTANCE_ID={{.Have}} suffit, sauf si un réglage au-dessus demande un autre identifiant"
+    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; aucune session ne vit encore dessous, mais l'identifiant ne change plus une fois écrit. Demande « {{.Have}} » à la place, ou retire le réglage qui demande « {{.Want}} », puis relance. {{.Remedy}}"
+  },
+  {
+    "id": "serve.instance_id_remedy.flag",
+    "description": "Comment demander l'identifiant d'instance stocké quand la commande accepte le drapeau -instance, Have est l'identifiant stocké",
+    "other": "Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID, qui l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : -instance {{.Have}} ou HERRSCHER_INSTANCE_ID={{.Have}} suffit, sauf si un réglage au-dessus demande un autre identifiant"
+  },
+  {
+    "id": "serve.instance_id_remedy.env",
+    "description": "Comment demander l'identifiant d'instance stocké quand la commande n'accepte pas de drapeau -instance, Have est l'identifiant stocké",
+    "other": "HERRSCHER_INSTANCE_ID l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : HERRSCHER_INSTANCE_ID={{.Have}} suffit"
   },
   {
     "id": "serve.id_source.instance_flag",
@@ -466,8 +476,8 @@
   },
   {
     "id": "serve.instance_unset_with_sessions",
-    "description": "L'état contient des sessions mais aucun identifiant d'instance, et aucun HERRSCHER_INSTANCE_ID n'en nomme un ; Path est le fichier d'état",
-    "other": "l'état {{.Path}} contient des sessions mais aucun identifiant d'instance, et HERRSCHER_INSTANCE_ID n'est pas défini, donc serve choisirait un identifiant sous lequel ces sessions ne vivent pas ; mets HERRSCHER_INSTANCE_ID à l'identifiant sous lequel elles ont été créées, le dossier qui les contient sous .herrscher-sessions, puis relance"
+    "description": "L'état contient des sessions mais aucun identifiant d'instance, et aucun réglage d'instance n'en nomme un ; Path est le fichier d'état",
+    "other": "l'état {{.Path}} contient des sessions mais aucun identifiant d'instance, et aucun réglage d'instance n'en nomme un (le drapeau -instance de serve, HERRSCHER_INSTANCE_ID, « instance » dans config.json ; l'identifiant du propriétaire ne suffit pas), donc serve choisirait un identifiant sous lequel ces sessions ne vivent pas ; mets HERRSCHER_INSTANCE_ID à l'identifiant sous lequel elles ont été créées, le dossier qui les contient sous .herrscher-sessions, puis relance"
   },
   {
     "id": "remote.stage_agent",

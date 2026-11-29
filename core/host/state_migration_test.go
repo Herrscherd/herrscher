@@ -48,6 +48,10 @@ func writeFormat0State(t *testing.T, sessions []map[string]any, extra map[string
 	return path
 }
 
+func instanceRequest(instID string) idRequest {
+	return idRequest{instance: IDSetting{Value: instID}}
+}
+
 func loadForMigration(t *testing.T, path string) *state.State {
 	t.Helper()
 	store, err := state.LoadState(path)
@@ -72,7 +76,7 @@ func TestMigrationMovesABareSessionUnderTheConfiguredInstance(t *testing.T) {
 	path := writeFormat0State(t, []map[string]any{{"name": "alpha", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": from, "dir": filepath.Join(from, "web"), "gateways": []string{"chat"}}}, nil)
 	store := loadForMigration(t, path)
 	announcer, out, journal := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, store, migrationInputs{optID: "alice", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, store, migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 	to := filepath.Join(repo, ".herrscher-sessions", "alice", "alpha")
@@ -143,7 +147,7 @@ func TestMigrationRefusesAChannelSessionWhenNoChannelGatewayIsBuilt(t *testing.T
 func TestMigrationPointsARemoteSessionAtItsNewPlaceAndSaysWhatToRunThere(t *testing.T) {
 	path := writeFormat0State(t, []map[string]any{{"name": "far", "channelID": "c1", "type": "channel", "cmd": "claude", "host": "build1", "worktree": "/srv/work/app/.herrscher-sessions/far", "dir": "/srv/work/app/.herrscher-sessions/far", "gateways": []string{"chat"}}}, nil)
 	announcer, out, _ := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "alice", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := loadForMigration(t, path).FindSession("far")
@@ -173,7 +177,7 @@ func TestMigrationThatCannotKeepACopyMovesNothing(t *testing.T) {
 			t.Error(chmodErr)
 		}
 	})
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), store, migrationInputs{optID: "alice", defaultGateways: []string{"chat"}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), store, migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}})
 	assertRefusedUntouched(t, path, err, "could not be written")
 	if _, statErr := os.Stat(from); statErr != nil {
 		t.Fatalf("the worktree moved although no copy of the old state was kept: %v", statErr)
@@ -184,7 +188,7 @@ func TestMigrationAnnouncesTheConversationAMovedSessionLeavesBehind(t *testing.T
 	_, from := bareSessionRepo(t, "alpha")
 	path := writeFormat0State(t, []map[string]any{{"name": "alpha", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": from, "dir": from, "resumeToken": "tok-1", "gateways": []string{"chat"}}}, nil)
 	announcer, out, _ := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "alice", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "session alpha now works in") || !strings.Contains(out.String(), "new conversation") {
@@ -197,7 +201,7 @@ func TestMigrationAnnouncesOnlyWhatItMoved(t *testing.T) {
 	gone := filepath.Join(repo, ".herrscher-sessions", "gone")
 	path := writeFormat0State(t, []map[string]any{{"name": "gone", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": gone, "gateways": []string{"chat"}}}, nil)
 	announcer, out, _ := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "alice", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(out.String(), "moved to") || strings.Contains(out.String(), "renamed") {
@@ -218,7 +222,7 @@ func TestMigrationRefusesASessionNamedLikeTheInstanceBeforeMovingAnyOther(t *tes
 		{"name": "x", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": other, "gateways": []string{"chat"}},
 		{"name": "dev", "channelID": "c2", "type": "channel", "cmd": "claude", "worktree": dev, "gateways": []string{"chat"}},
 	}, nil)
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "dev", defaultGateways: []string{"chat"}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("dev"), defaultGateways: []string{"chat"}})
 	assertRefusedUntouched(t, path, err, "HERRSCHER_INSTANCE_ID")
 	if _, statErr := os.Stat(other); statErr != nil {
 		t.Fatalf("session x moved before the refusal: %v", statErr)
@@ -245,7 +249,7 @@ func TestMigrationRefusesAndMovesNothingWhenATargetIsTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := writeFormat0State(t, []map[string]any{{"name": "alpha", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": from, "gateways": []string{"chat"}}}, nil)
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "alice", defaultGateways: []string{"chat"}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}})
 	assertRefusedUntouched(t, path, err, "already exists")
 	if _, statErr := os.Stat(from); statErr != nil {
 		t.Fatalf("the old worktree moved despite the refusal: %v", statErr)

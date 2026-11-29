@@ -31,7 +31,7 @@ func TestMigrationRefusesAnInstanceIDAnotherDaemonOnThisMachineHolds(t *testing.
 		t.Fatal(err)
 	}
 	defer release()
-	inputs := hubMigrationInputs(t.Context(), newHostMessages(), Options{InstanceID: "alice", DefaultGateways: []string{"chat"}, Runtime: layout})
+	inputs := hubMigrationInputs(t.Context(), newHostMessages(), Options{Instance: IDSetting{Value: "alice"}, DefaultGateways: []string{"chat"}, Runtime: layout})
 	err = migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), inputs)
 	assertRefusedUntouched(t, path, err, "HERRSCHER_INSTANCE_ID")
 	if refusal, _ := errors.AsType[*stateMigrationRefusedError](err); refusal.key != clitext.MigrationInstanceRunning {
@@ -51,7 +51,7 @@ func TestMigrationRefusesAnInstanceIDWhoseFolderHoldsWorktreesOfNoSessionOfThisS
 			gitIn(t.Context(), t, repo, "branch", "session/alice/y")
 		}
 		path := alphaFormat0State(t, from)
-		err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "alice", defaultGateways: []string{"chat"}})
+		err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}})
 		assertRefusedUntouched(t, path, err, "HERRSCHER_INSTANCE_ID")
 		if refusal, _ := errors.AsType[*stateMigrationRefusedError](err); refusal.key != clitext.MigrationInstanceInUse || !strings.Contains(fmt.Sprint(refusal.params[clitext.ParamTarget]), "y") {
 			t.Fatalf("%s: refusal = %v, want %s naming y", foreign, err, clitext.MigrationInstanceInUse)
@@ -68,7 +68,7 @@ func TestAResumedMigrationCountsTheSessionsItAlreadyMovedAsItsOwn(t *testing.T) 
 	gitIn(t.Context(), t, repo, "worktree", "move", from, to)
 	gitIn(t.Context(), t, repo, "branch", "-m", "session/alpha", "session/alice/alpha")
 	path := alphaFormat0State(t, from)
-	if err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "alice", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -79,7 +79,7 @@ func TestAnOperatorCommandWritesItsConfiguredIDWithTheFirstChangeItSaves(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := operatorInstanceID(t.Context(), newHostMessages(), discardAnnouncer(), store, Options{InstanceID: "work"})
+	got, err := operatorInstanceID(t.Context(), newHostMessages(), discardAnnouncer(), store, Options{Instance: IDSetting{Value: "work"}})
 	if err != nil || got != "work" {
 		t.Fatalf("operatorInstanceID = %q, %v, want work", got, err)
 	}
@@ -92,7 +92,7 @@ func TestAnOperatorCommandWritesItsConfiguredIDWithTheFirstChangeItSaves(t *test
 	if stored := loadForMigration(t, path).InstanceID; stored != "work" {
 		t.Fatalf("the state saved by the command records the id %q, want work", stored)
 	}
-	_, _, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678", IDSources{}, nil)
+	_, _, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), idRequest{instance: IDSetting{Value: ""}, owner: IDSetting{Value: "999912345678"}}, nil)
 	if mismatch, ok := errors.AsType[*instanceIDMismatchError](err); !ok || mismatch.Have != "work" {
 		t.Fatalf("serve with only an owner after the command = %v, want the mismatch that keeps work", err)
 	}
@@ -112,7 +112,7 @@ func TestServeRefusesToPickAnIDForAStateWhoseSessionsRecordNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, owner := range []string{"", "999912345678"} {
-		_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", owner, IDSources{}, nil)
+		_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), idRequest{instance: IDSetting{Value: ""}, owner: IDSetting{Value: owner}}, nil)
 		if _, ok := errors.AsType[*sessionsWithoutInstanceError](err); !ok {
 			t.Fatalf("serve with owner %q = %v, want the refusal naming the missing id", owner, err)
 		}
@@ -123,7 +123,7 @@ func TestServeRefusesToPickAnIDForAStateWhoseSessionsRecordNone(t *testing.T) {
 	if stored := loadForMigration(t, path).InstanceID; stored != "" {
 		t.Fatalf("a refused start wrote the id %q", stored)
 	}
-	if got, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "work", "", IDSources{}, nil); err != nil || got != "work" {
+	if got, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), idRequest{instance: IDSetting{Value: "work"}, owner: IDSetting{Value: ""}}, nil); err != nil || got != "work" {
 		t.Fatalf("serve with HERRSCHER_INSTANCE_ID=work = %q, %v, want work", got, err)
 	}
 }
@@ -189,7 +189,7 @@ func TestAnInstanceIDMismatchNamesTheStoredIDAndOrphansOnlyRealSessions(t *testi
 	if err := state.NewState(path).SetInstanceID("u5"); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678", IDSources{}, nil)
+	_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), idRequest{instance: IDSetting{Value: ""}, owner: IDSetting{Value: "999912345678"}}, nil)
 	if err == nil || !strings.Contains(err.Error(), "HERRSCHER_INSTANCE_ID=u5") || strings.Contains(err.Error(), "orphan") {
 		t.Fatalf("mismatch on a state with no session = %v, want the remedy and no orphaned session", err)
 	}
@@ -197,18 +197,18 @@ func TestAnInstanceIDMismatchNamesTheStoredIDAndOrphansOnlyRealSessions(t *testi
 	if addErr := store.AddSession(state.Session{Name: "a", ChannelID: "c1", Gateways: []string{"chat"}}); addErr != nil {
 		t.Fatal(addErr)
 	}
-	_, _, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678", IDSources{}, nil)
+	_, _, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), idRequest{instance: IDSetting{Value: ""}, owner: IDSetting{Value: "999912345678"}}, nil)
 	if err == nil || !strings.Contains(err.Error(), "HERRSCHER_INSTANCE_ID=u5") || !strings.Contains(err.Error(), "orphan") {
 		t.Fatalf("mismatch on a state with a session = %v, want the remedy and the orphaned sessions", err)
 	}
-	if fr := newHostMessages().text(i18n.French, "serve.instance_id_mismatch_unused", map[string]any{"Have": "u5", "Want": "u1", "Source": "HERRSCHER_INSTANCE_ID"}); !strings.Contains(fr, "HERRSCHER_INSTANCE_ID=u5") {
+	if fr := (&instanceIDMismatchError{Have: "u5", Want: "u1"}).render(newHostMessages(), i18n.French); !strings.Contains(fr, "HERRSCHER_INSTANCE_ID=u5") {
 		t.Fatalf("french mismatch %q gives no remedy", fr)
 	}
 }
 
 func TestARegistryThatOwnsTheStateMigratesAFormat0State(t *testing.T) {
 	path := writeFormat0State(t, []map[string]any{}, nil)
-	if _, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, InstanceID: "inst", Warnings: io.Discard, OwnsState: true}); err != nil {
+	if _, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Instance: IDSetting{Value: "inst"}, Warnings: io.Discard, OwnsState: true}); err != nil {
 		t.Fatalf("NewRegistry owning a format 0 state = %v, want it migrated", err)
 	}
 	migrated := loadForMigration(t, path)
@@ -221,7 +221,7 @@ func TestAMigrationReportsAnInstanceClaimThatFailsForAnotherReasonAsItself(t *te
 	_, from := bareSessionRepo(t, "alpha")
 	path := alphaFormat0State(t, from)
 	cause := errors.New("runtime folder unreadable")
-	inputs := migrationInputs{optID: "alice", defaultGateways: []string{"chat"}, claim: func(string) (func(), error) { return nil, cause }}
+	inputs := migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}, claim: func(string) (func(), error) { return nil, cause }}
 	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), inputs)
 	if !errors.Is(err, cause) {
 		t.Fatalf("migration = %v, want the claim failure itself", err)
@@ -237,10 +237,10 @@ func TestAMigrationReportsAnInstanceClaimThatFailsForAnotherReasonAsItself(t *te
 func TestAStartRefusedByTheInstanceLockWritesNoID(t *testing.T) {
 	starts := map[string]func(path string, layout RuntimeLayout) error{
 		"serve": func(path string, layout RuntimeLayout) error {
-			return RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, Owner: "999912345678", Warnings: io.Discard})
+			return RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, Owner: IDSetting{Value: "999912345678"}, Warnings: io.Discard})
 		},
 		"prompt owning the state": func(path string, layout RuntimeLayout) error {
-			_, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{StatePath: path, Runtime: layout, Owner: "999912345678", Warnings: io.Discard, OwnsState: true})
+			_, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{StatePath: path, Runtime: layout, Owner: IDSetting{Value: "999912345678"}, Warnings: io.Discard, OwnsState: true})
 			return err
 		},
 	}
@@ -314,26 +314,74 @@ func TestAnInstanceIDMismatchNamesTheSettingThatAskedForTheOtherID(t *testing.T)
 		t.Fatal(err)
 	}
 	cases := []struct {
-		optID, ownerID string
-		sources        IDSources
-		named          map[i18n.Language]string
+		ids   idRequest
+		named map[i18n.Language]string
 	}{
-		{optID: "other", sources: IDSources{Instance: IDFromFlag}, named: map[i18n.Language]string{i18n.English: "asked for by the -instance flag", i18n.French: "demandé par le drapeau -instance"}},
-		{optID: "other", sources: IDSources{Instance: IDFromEnv}, named: map[i18n.Language]string{i18n.English: "asked for by HERRSCHER_INSTANCE_ID;", i18n.French: "demandé par HERRSCHER_INSTANCE_ID ;"}},
-		{optID: "other", sources: IDSources{Instance: IDFromConfig}, named: map[i18n.Language]string{i18n.English: `asked for by "instance" in config.json`, i18n.French: "demandé par « instance » dans config.json"}},
-		{ownerID: "999912345678", sources: IDSources{Owner: IDFromConfig}, named: map[i18n.Language]string{i18n.English: `asked for by the owner id in "owner" of config.json`, i18n.French: "demandé par l'identifiant du propriétaire dans « owner » de config.json"}},
+		{ids: idRequest{instance: IDSetting{Value: "other", From: IDFromFlag}, instanceFlag: true}, named: map[i18n.Language]string{i18n.English: "asked for by the -instance flag", i18n.French: "demandé par le drapeau -instance"}},
+		{ids: idRequest{instance: IDSetting{Value: "other", From: IDFromEnv}, instanceFlag: true}, named: map[i18n.Language]string{i18n.English: "asked for by HERRSCHER_INSTANCE_ID;", i18n.French: "demandé par HERRSCHER_INSTANCE_ID ;"}},
+		{ids: idRequest{instance: IDSetting{Value: "other", From: IDFromConfig}, instanceFlag: true}, named: map[i18n.Language]string{i18n.English: `asked for by "instance" in config.json`, i18n.French: "demandé par « instance » dans config.json"}},
+		{ids: idRequest{owner: IDSetting{Value: "999912345678", From: IDFromConfig}, instanceFlag: true}, named: map[i18n.Language]string{i18n.English: `asked for by the owner id in "owner" of config.json`, i18n.French: "demandé par l'identifiant du propriétaire dans « owner » de config.json"}},
 	}
 	for _, tc := range cases {
-		_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), tc.optID, tc.ownerID, tc.sources, nil)
+		_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), tc.ids, nil)
 		mismatch, ok := errors.AsType[*instanceIDMismatchError](err)
 		if !ok {
-			t.Fatalf("resolve with %+v = %v, want the mismatch", tc.sources, err)
+			t.Fatalf("resolve with %+v = %v, want the mismatch", tc.ids, err)
 		}
 		for lang, named := range tc.named {
 			text := mismatch.render(newHostMessages(), lang)
 			flagWins := map[i18n.Language]string{i18n.English: "The -instance flag wins over HERRSCHER_INSTANCE_ID", i18n.French: "Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID"}[lang]
 			if !strings.Contains(text, named) || !strings.Contains(text, flagWins) || !strings.Contains(text, "-instance u5") {
 				t.Fatalf("%s mismatch %q, want it to name %q and say the flag wins", lang, text, named)
+			}
+		}
+	}
+}
+
+func TestAnInstanceIDMismatchOffersTheInstanceFlagOnlyToACallerThatTakesIt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(path).SetInstanceID("u5"); err != nil {
+		t.Fatal(err)
+	}
+	callers := map[string]struct {
+		ids      idRequest
+		wantFlag bool
+	}{
+		"serve":                               {idRequest{instance: IDSetting{Value: "u1", From: IDFromFlag}, instanceFlag: true}, true},
+		"serve with the id from its env file": {idRequest{instance: IDSetting{Value: "u1", From: IDFromEnv}, instanceFlag: true}, true},
+		"operator":                            {idRequest{instance: IDSetting{Value: "u1", From: IDFromEnv}}, false},
+	}
+	for name, caller := range callers {
+		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+			_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), caller.ids, nil)
+			mismatch, ok := errors.AsType[*instanceIDMismatchError](err)
+			if !ok {
+				t.Fatalf("%s: resolve = %v, want a mismatch", name, err)
+			}
+			text := mismatch.render(newHostMessages(), lang)
+			if !strings.Contains(text, "HERRSCHER_INSTANCE_ID=u5") {
+				t.Fatalf("%s %s: %q gives no environment remedy", name, lang, text)
+			}
+			if got := strings.Contains(text, "-instance u5"); got != caller.wantFlag {
+				t.Fatalf("%s %s: %q offers -instance = %v, want %v", name, lang, text, got, caller.wantFlag)
+			}
+		}
+	}
+}
+
+func TestARefusalForLackOfAnInstanceIDNamesEverySettingThatSetsOne(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		unset := renderMigrationText(clitext.NewMessages(), lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: path})
+		for _, setting := range []string{"HERRSCHER_INSTANCE_ID", "HERRSCHER_OWNER_ID", "config.json"} {
+			if !strings.Contains(unset, setting) {
+				t.Fatalf("%s: %q does not name %s", lang, unset, setting)
+			}
+		}
+		withSessions := (&sessionsWithoutInstanceError{path: path}).render(newHostMessages(), lang)
+		for _, setting := range []string{"-instance", "HERRSCHER_INSTANCE_ID", "config.json"} {
+			if !strings.Contains(withSessions, setting) {
+				t.Fatalf("%s: %q does not name %s", lang, withSessions, setting)
 			}
 		}
 	}

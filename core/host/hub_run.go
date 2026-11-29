@@ -94,7 +94,7 @@ func (options Options) withDefaultGateways(gws []Deps) Options {
 }
 
 func claimServedInstance(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, store *state.State, options Options, migrationClaim instanceClaim) (string, func(), error) {
-	instID, origin, err := pickInstanceID(messages, store, options.InstanceID, options.Owner, options.IDSources)
+	instID, origin, err := pickInstanceID(messages, store, options.idRequest())
 	if err != nil {
 		migrationClaim.drop()
 		return "", nil, wrapHost(messages, err, "serve.resolve_instance", nil)

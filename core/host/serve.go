@@ -88,27 +88,29 @@ type Options struct {
 	CompactStack   []string
 	ContextLimits  map[string]int
 
-	// InstanceID is the explicit per-daemon namespace (-instance flag /
-	// HERRSCHER_INSTANCE_ID). Once the state holds an id, that id wins, and a
-	// different value here, or a different id derived from the owner, refuses
-	// the start. On a state without one, empty takes the id from
-	// HERRSCHER_OWNER_ID, else serve generates one at its first start.
-	InstanceID string
+	// Instance is the explicit per-daemon namespace (-instance flag, then
+	// HERRSCHER_INSTANCE_ID, then "instance" in config.json) with where it was
+	// read. Once the state holds an id, that id wins, and a different value
+	// here, or a different id derived from the owner, refuses the start. On a
+	// state without one, an empty value takes the id from the owner, else serve
+	// generates one at its first start.
+	Instance IDSetting
+
+	// InstanceFlag marks a caller that takes the -instance flag, so an instance id mismatch may offer it.
+	InstanceFlag bool
 
 	// OwnsState marks an operator registry built under the state lock, standing in for serve: it migrates an outdated state and picks and writes the instance id as serve does.
 	OwnsState bool
 
 	// Declarative config.json defaults. Owner is the per-daemon instance-id
-	// fallback (env HERRSCHER_OWNER_ID takes precedence, resolved by the caller).
+	// fallback (env HERRSCHER_OWNER_ID takes precedence, resolved by the caller)
+	// with where it was read.
 	// Home, Workspace and Source seed state in-memory only if unset, so a live
 	// /set always wins (see state.ApplyDefaults).
-	Owner     string
+	Owner     IDSetting
 	Home      *HomeRef
 	Workspace string
 	Source    string
-
-	// IDSources records where InstanceID and Owner came from, so an instance id mismatch names the setting to change.
-	IDSources IDSources
 
 	// RemoteCategories lists plugin categories served out-of-process; RunHub
 	// spawns and supervises a plugin-host child per entry. Empty => all in-proc.
@@ -245,9 +247,7 @@ func loadHubState(ctx context.Context, messages *hostMessages, announcer stateAn
 
 func hubMigrationInputs(ctx context.Context, messages *hostMessages, opts Options) migrationInputs {
 	return migrationInputs{
-		optID:           opts.InstanceID,
-		ownerID:         opts.Owner,
-		sources:         opts.IDSources,
+		ids:             opts.idRequest(),
 		defaultGateways: opts.DefaultGateways,
 		configWorkspace: opts.Workspace,
 		forge:           forgeCredentials(opts.Forge),

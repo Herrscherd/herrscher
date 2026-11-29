@@ -26,7 +26,7 @@ func TestMigrationPrintsRemoteCommandsTheShellRunsAsWritten(t *testing.T) {
 	}
 	path := writeFormat0State(t, []map[string]any{{"name": "far", "channelID": "c1", "type": "channel", "cmd": "claude", "host": "build1", "scratch": true, "worktree": from, "dir": from, "gateways": []string{"chat"}}}, nil)
 	announcer, out, _ := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "alice", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("alice"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 	_, command, found := strings.Cut(strings.TrimSpace(out.String()), "keeps retrying: ")
@@ -109,7 +109,7 @@ func bareSessionWithOrigin(t *testing.T, url string) (string, string) {
 func TestMigrationRefusesAsUnreachableWhenTheForgeTokenCannotBeHad(t *testing.T) {
 	_, from := bareSessionWithOrigin(t, "https://github.com/acme/app.git")
 	path := writeFormat0State(t, []map[string]any{{"name": "alpha", "channelID": "c1", "type": "channel", "cmd": "claude", "worktree": from, "dir": from, "gateways": []string{"chat"}, "pullRequest": 12}}, nil)
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}, forge: failingPRCredentials{}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}, forge: failingPRCredentials{}})
 	if !errors.Is(err, errPRTokenRefresh) {
 		t.Fatalf("err = %v, want the token failure as its cause", err)
 	}

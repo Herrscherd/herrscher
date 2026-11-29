@@ -116,11 +116,11 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		return err
 	}
 	models := host.ModelDiscoveryFor(hostMessages, *statePath)
-	instance := firstIDSetting(idSetting{*instanceFlag, host.IDFromFlag}, idSetting{envx.Get("INSTANCE_ID"), host.IDFromEnv}, idSetting{cfg.Instance, host.IDFromConfig})
+	instance := host.FirstIDSetting(host.IDSetting{Value: *instanceFlag, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *statePath, instance.value, open)
+	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *statePath, instance.Value, open)
 	if attached || err != nil {
 		return err
 	}
@@ -147,9 +147,9 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		DefaultCmd:          *defaultCmd,
 		HealthAddr:          *healthAddr,
 		StatusChannel:       *statusChannel,
-		InstanceID:          instance.value,
-		Owner:               owner.value,
-		IDSources:           host.IDSources{Instance: instance.from, Owner: owner.from},
+		Instance:            instance,
+		InstanceFlag:        open == nil,
+		Owner:               owner,
 		Home:                home,
 		Workspace:           cfg.Workspace,
 		Source:              cfg.Source,
@@ -319,7 +319,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		return nil, err
 	}
 	home := homeRef(cfg)
-	instance := firstIDSetting(idSetting{envx.Get("INSTANCE_ID"), host.IDFromEnv}, idSetting{cfg.Instance, host.IDFromConfig})
+	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	return host.NewRegistry(ctx, messages, hostMessages, gws, host.Options{
 		Forge:      forgecreds.New(host.DefaultStatePath()),
@@ -327,9 +327,8 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		Runtime:    layout,
 		StatePath:  host.DefaultStatePath(),
 		DefaultCmd: or(cfg.Cmd, "claude"),
-		InstanceID: instance.value,
-		Owner:      owner.value,
-		IDSources:  host.IDSources{Instance: instance.from, Owner: owner.from},
+		Instance:   instance,
+		Owner:      owner,
 		Home:       home,
 		Workspace:  cfg.Workspace,
 		Source:     cfg.Source,
@@ -497,22 +496,16 @@ func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	return sets, nil
 }
 
-type idSetting struct {
-	value string
-	from  host.IDSource
+func envInstanceSetting() host.IDSetting {
+	return host.IDSetting{Value: envx.Get("INSTANCE_ID"), From: host.IDFromEnv}
 }
 
-func firstIDSetting(settings ...idSetting) idSetting {
-	for _, setting := range settings {
-		if setting.value != "" {
-			return setting
-		}
-	}
-	return idSetting{}
+func configInstanceSetting(cfg config.Config) host.IDSetting {
+	return host.IDSetting{Value: cfg.Instance, From: host.IDFromConfig}
 }
 
-func ownerIDSetting(cfg config.Config) idSetting {
-	return firstIDSetting(idSetting{envx.Get("OWNER_ID"), host.IDFromEnv}, idSetting{cfg.Owner, host.IDFromConfig})
+func ownerIDSetting(cfg config.Config) host.IDSetting {
+	return host.FirstIDSetting(host.IDSetting{Value: envx.Get("OWNER_ID"), From: host.IDFromEnv}, host.IDSetting{Value: cfg.Owner, From: host.IDFromConfig})
 }
 
 func stateFlagPath(args []string) string {
@@ -520,18 +513,34 @@ func stateFlagPath(args []string) string {
 }
 
 func scanFlag(args []string, name, def string) string {
-	for idx, arg := range args {
-		for _, prefix := range []string{"--" + name, "-" + name} {
-			if arg == prefix {
-				if idx+1 < len(args) {
-					return args[idx+1]
-				}
-				return def
+	found := def
+	for idx := 0; idx < len(args); idx++ {
+		flagName, value, inline, ok := splitFlagArg(args[idx])
+		if !ok {
+			break
+		}
+		if !inline {
+			if idx+1 >= len(args) {
+				break
 			}
-			if v, ok := strings.CutPrefix(arg, prefix+"="); ok {
-				return v
-			}
+			idx++
+			value = args[idx]
+		}
+		if flagName == name {
+			found = value
 		}
 	}
-	return def
+	return found
+}
+
+func splitFlagArg(arg string) (name, value string, inline, ok bool) {
+	if arg == "--" || len(arg) < 2 || arg[0] != '-' {
+		return "", "", false, false
+	}
+	trimmed := strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")
+	if trimmed == "" || trimmed[0] == '-' || trimmed[0] == '=' {
+		return "", "", false, false
+	}
+	name, value, inline = strings.Cut(trimmed, "=")
+	return name, value, inline, true
 }

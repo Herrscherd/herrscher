@@ -89,15 +89,22 @@ writes the new file atomically. Each change is announced on the output of
   an owner would then refuse. When `HERRSCHER_COMMAND_SOCKET` names a daemon,
   as it does inside an agent, a session write goes to that daemon first and
   is refused only if no daemon answers. A `serve` that
-  finds sessions in a state with no id refuses to pick one unless
-  `HERRSCHER_INSTANCE_ID` names it. `serve` reads `HERRSCHER_INSTANCE_ID`
+  finds sessions in a state with no id refuses to pick one unless an instance
+  setting (`-instance`, `HERRSCHER_INSTANCE_ID` or `"instance"` in
+  `config.json`) names it; an owner id is not enough. `serve` reads `HERRSCHER_INSTANCE_ID`
   after loading its `--env-file`, so an id set in the service env file is the
   one the migration writes. Once written, the id never changes: a different
   `HERRSCHER_INSTANCE_ID`, or an owner filled in later whose derived id
   differs, refuses the start; the refusal names the stored id to ask for and
   the setting that asked for the other one. `serve` reads `HERRSCHER_STATE_DIR`
   from its `--env-file` too, so the state and `config.json` it uses are the
-  ones of that folder, unless `-state` or `-config` names others. A `serve`
+  ones of that folder, unless `-state` or `-config` names others. Operator
+  commands and `herrscher "<task>"` load no `--env-file`: they read only
+  `HERRSCHER_ENV_FILE` or `./.env`, so a shell that does not see the same
+  `HERRSCHER_STATE_DIR` reads `~/.config/herrscher/state.json` instead, and
+  `herrscher "<task>"` can then start a second daemon with a generated id
+  against the same gateway home. Export the same `HERRSCHER_STATE_DIR` in that
+  shell, or point `HERRSCHER_ENV_FILE` at the service env file. A `serve`
   refused because another daemon holds the instance lock writes no id. A daemon
   never runs without an id any more: the id-less layout, its bare branch names
   and its bare socket names are gone.
@@ -345,7 +352,10 @@ every command, with the file and both formats named. Commands run outside the
 daemon refuse a format 0 file and ask to restart the daemon, since only the
 daemon has the gateways and the lock the migration needs. `herrscher "<task>"`
 with no daemon running (both the window and `--print`) takes the state lock
-itself, so it migrates the file first, as `serve` would. No command, and no
+itself, so it migrates the file first, as `serve` would. When this path writes
+an id (a fresh state, or a migration), it takes the instance lock first and so
+needs the runtime directory; with an id already stored it writes nothing, takes
+no instance lock, and runs even when the runtime directory cannot be used. No command, and no
 load of the file, ever writes a format 0 file back: only the migration does, so
 a command run while `serve` migrates cannot overwrite what the migration wrote.
 That is also what an upgrade with the old daemon still running looks like: the

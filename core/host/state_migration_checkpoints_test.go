@@ -47,7 +47,7 @@ func TestMigrationFilesTheCheckpointsOfASessionUnderItsIncarnation(t *testing.T)
 		t.Fatal(err)
 	}
 	announcer, out, _ := recordingAnnouncer()
-	if err = migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}); err != nil {
+	if err = migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 	if left := refsMatching(t, repo, "refs/herrscher/checkpoints/alpha/"); len(left) != 0 {
@@ -75,7 +75,7 @@ func TestMigrationFilesTheCheckpointsOfASessionUnderItsIncarnation(t *testing.T)
 		t.Fatal(err)
 	}
 	announcer, out, _ = recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatalf("a migration started again after its refs moved: %v", err)
 	}
 	if strings.Contains(out.String(), "checkpoint ref") || strings.Contains(out.String(), "undo point") {
@@ -90,7 +90,7 @@ func TestMigrationAnnouncesARefAlreadyAtItsNewNameAsFinishedNotMoved(t *testing.
 	repo, path := checkpointedBareSession(t)
 	gitOutput(t, repo, "update-ref", "refs/herrscher/checkpoints/"+migratedIncarnation+"/1", gitOutput(t, repo, "rev-parse", "HEAD"))
 	announcer, out, _ := recordingAnnouncer()
-	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
@@ -129,7 +129,7 @@ func downgradeToFormat0(t *testing.T, path string) {
 
 func TestMigrationAfterAnOlderBuildRanFilesItsNewCheckpointsAfterTheMigratedOnes(t *testing.T) {
 	repo, path := checkpointedBareSession(t)
-	inputs := migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}
+	inputs := migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}
 	if err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), inputs); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestMigrationFilesTheCheckpointsOfAGoneWorktreeFromItsRepository(t *testing
 			repo := tempRepo(t)
 			path := checkpointedGoneWorktree(t, layout.path(repo))
 			announcer, out, _ := recordingAnnouncer()
-			if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}); err != nil {
+			if err := migrateHubState(t.Context(), newHostMessages(), announcer, loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}); err != nil {
 				t.Fatal(err)
 			}
 			if left := refsMatching(t, repo, "refs/herrscher/checkpoints/alpha/"); len(left) != 0 {

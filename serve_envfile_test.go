@@ -14,6 +14,7 @@ import (
 
 func TestRunServeTakesTheStateDirOfItsEnvFileForStateAndConfig(t *testing.T) {
 	clearPublishedLanguage(t)
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("HERRSCHER_STATE_DIR", "")
 	if err := os.Unsetenv("HERRSCHER_STATE_DIR"); err != nil {
 		t.Fatal(err)

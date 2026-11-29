@@ -27,7 +27,7 @@ func notesUnderACeiledDotfilesRepository(t *testing.T) (string, string) {
 func TestMigrationRefusesAFolderUnderARepositoryGitIsToldNotToSeeAndNamesTheWayOut(t *testing.T) {
 	home, notes := notesUnderACeiledDotfilesRepository(t)
 	path := localSessionAt(t, notes)
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}})
 	assertHiddenRepositoryRefusal(t, err, filepath.Join(home, ".git"), notes)
 	if reloaded := loadForMigration(t, path); !reloaded.Outdated() {
 		t.Fatal("the refused migration wrote the state")
@@ -41,7 +41,7 @@ func TestMigrationRefusesAGoneBareWorktreeWhoseRepositoryFolderGitIsToldNotToSee
 		t.Fatal(err)
 	}
 	path := localSessionAt(t, filepath.Join(proj, ".herrscher-sessions", "alpha"))
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}})
+	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}})
 	assertHiddenRepositoryRefusal(t, err, filepath.Join(home, ".git"), proj)
 	if reloaded := loadForMigration(t, path); !reloaded.Outdated() {
 		t.Fatal("the refused migration wrote the state")
@@ -79,7 +79,7 @@ func TestMigrationUnderTheDotfilesRepositoryMovesOnlyTheSessionRefsOnceTheCeilin
 	}
 	path := localSessionAt(t, notes)
 	t.Setenv("GIT_CEILING_DIRECTORIES", "")
-	if err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{optID: "inst", defaultGateways: []string{"chat"}}); err != nil {
+	if err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{ids: instanceRequest("inst"), defaultGateways: []string{"chat"}}); err != nil {
 		t.Fatalf("the migration started without the ceiling still refuses: %v", err)
 	}
 	got := refsMatching(t, home, "refs/")

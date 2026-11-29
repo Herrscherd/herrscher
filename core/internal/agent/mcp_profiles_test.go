@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -354,9 +355,28 @@ func TestMaterializeRefusesSymlinkedFiles(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symbolic links needs privileges on Windows")
 	}
-	for _, rel := range []string{".mcp.json", filepath.Join(".codex", "config.toml"), filepath.Join(".claude", "settings.json")} {
-		t.Run(rel, func(t *testing.T) {
-			target, err := materializeOverSymlink(t, rel)
+	materialize := func(ctx context.Context, a Agent, wt string) error {
+		return a.MaterializeAs(ctx, wt, "herrscher-test")
+	}
+	hook := func(ctx context.Context, _ Agent, wt string) error {
+		return MaterializeHook(ctx, wt, "herrscher-test")
+	}
+	cases := []struct {
+		rel string
+		run func(context.Context, Agent, string) error
+	}{
+		{".mcp.json", materialize},
+		{filepath.Join(".codex", "config.toml"), materialize},
+		{filepath.Join(".claude", "settings.json"), materialize},
+		{filepath.Join(".claude", "CLAUDE.md"), materialize},
+		{filepath.Join(".claude", "USER.md"), materialize},
+		{"AGENTS.md", materialize},
+		{filepath.Join(".grok", "hooks", grokHookFile), materialize},
+		{filepath.Join(".claude", localSettingsFile), hook},
+	}
+	for _, tc := range cases {
+		t.Run(tc.rel, func(t *testing.T) {
+			target, err := materializeOverSymlink(t, tc.rel, tc.run)
 			if _, ok := errors.AsType[*SymlinkedFileError](err); !ok {
 				t.Fatalf("error = %v, want the symbolic link refused", err)
 			}
@@ -365,10 +385,11 @@ func TestMaterializeRefusesSymlinkedFiles(t *testing.T) {
 	}
 }
 
-func materializeOverSymlink(t *testing.T, rel string) (string, error) {
+func materializeOverSymlink(t *testing.T, rel string, run func(context.Context, Agent, string) error) (string, error) {
 	t.Helper()
 	a := profiledAgent(t, `{"worker": ["alpha"]}`)
 	a.Role = RoleWorker
+	writeAgentFile(t, a, userFile, "USER NOTES")
 	wt := t.TempDir()
 	target := filepath.Join(t.TempDir(), "outside")
 	if err := os.WriteFile(target, []byte("keep"), 0o644); err != nil {
@@ -381,7 +402,7 @@ func materializeOverSymlink(t *testing.T, rel string) (string, error) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	return target, a.Materialize(t.Context(), wt)
+	return target, run(t.Context(), a, wt)
 }
 
 func requireUntouchedTarget(t *testing.T, target string) {

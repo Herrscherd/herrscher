@@ -169,6 +169,9 @@ func MaterializeHook(ctx context.Context, worktree, herrscherBin string) error {
 		return fmt.Errorf("create .claude dir: %w", err)
 	}
 	path := filepath.Join(claudeDir, localSettingsFile)
+	if err := refuseSymlink(path); err != nil {
+		return err
+	}
 	cur := []byte("{}")
 	buf, err := os.ReadFile(path)
 	switch {
@@ -183,7 +186,7 @@ func MaterializeHook(ctx context.Context, worktree, herrscherBin string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, out, fileMode); err != nil {
+	if err := writeGuarded(path, out, fileMode); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return writeGrokHook(worktree, herrscherBin)
@@ -222,7 +225,7 @@ func writeGrokHook(dst, herrscherBin string) error {
 	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 		return fmt.Errorf("create .grok/hooks dir: %w", err)
 	}
-	if err := os.WriteFile(path, out, fileMode); err != nil {
+	if err := writeGuarded(path, out, fileMode); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
@@ -369,10 +372,7 @@ func (a Agent) writeSettings(dst, worktreePath, herrscherBin string) error {
 			return err
 		}
 	}
-	if err := refuseSymlink(dst); err != nil {
-		return err
-	}
-	if err := os.WriteFile(dst, out, fileMode); err != nil {
+	if err := writeGuarded(dst, out, fileMode); err != nil {
 		return fmt.Errorf("write %s: %w", dst, err)
 	}
 	return nil
@@ -392,17 +392,17 @@ func (a Agent) writeInstructions(dst, claudeDir, worktreePath string) error {
 	}
 	if err == nil {
 		userOut := strings.ReplaceAll(string(userRaw), worktreeToken, worktreePath)
-		if err := os.WriteFile(filepath.Join(claudeDir, "USER.md"), []byte(userOut), fileMode); err != nil {
+		if err := writeGuarded(filepath.Join(claudeDir, "USER.md"), []byte(userOut), fileMode); err != nil {
 			return fmt.Errorf("write .claude/USER.md: %w", err)
 		}
 		claudeMd = soulOut + "\n\n@USER.md\n"
 		agentsMd = soulOut + "\n\n# User\n\n" + userOut
 	}
 
-	if err := os.WriteFile(filepath.Join(claudeDir, "CLAUDE.md"), []byte(claudeMd), fileMode); err != nil {
+	if err := writeGuarded(filepath.Join(claudeDir, "CLAUDE.md"), []byte(claudeMd), fileMode); err != nil {
 		return fmt.Errorf("write .claude/CLAUDE.md: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(dst, "AGENTS.md"), []byte(agentsMd), fileMode); err != nil {
+	if err := writeGuarded(filepath.Join(dst, "AGENTS.md"), []byte(agentsMd), fileMode); err != nil {
 		return fmt.Errorf("write AGENTS.md: %w", err)
 	}
 	return nil
@@ -418,16 +418,20 @@ func (a Agent) writeCodexConfig(codexDir, worktreePath string, mcp []byte) error
 }
 
 func writeOwnerOnly(path string, content []byte) error {
-	if err := refuseSymlink(path); err != nil {
-		return err
-	}
-	if err := os.WriteFile(path, content, ownerFileMode); err != nil {
+	if err := writeGuarded(path, content, ownerFileMode); err != nil {
 		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
 	}
 	if err := os.Chmod(path, ownerFileMode); err != nil {
 		return fmt.Errorf("restrict %s: %w", filepath.Base(path), err)
 	}
 	return nil
+}
+
+func writeGuarded(path string, content []byte, mode fs.FileMode) error {
+	if err := refuseSymlink(path); err != nil {
+		return err
+	}
+	return os.WriteFile(path, content, mode)
 }
 
 // SymlinkedFileError reports a materialized file whose path is a symbolic link. The materialization refuses to write through it, so a link in the worktree cannot send the content or the mode change to a file outside it.

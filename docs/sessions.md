@@ -86,13 +86,15 @@ With roles configured, the delegation block lists them next to the agent
 (`roles: research=claude-haiku-5-5, summary=claude-haiku-5-5`) and names the
 trailer form that selects one: the role follows the agent name after the
 `delegate:` keyword, as in `⟢ delegate: scripter/research`, and the mission keeps
-its usual separator. An agent whose file cannot be read is not announced with
-roles. The worker then starts with the role's model as its explicit `--model`,
-on the agent's backend, and does not inherit the lead's command. The model is
-checked like any `--model`: a model of another vendor than the agent's backend
-is refused, and so is a role the agent does not declare, and so is a role whose
-backend cannot be resolved. All these refusals happen before any session is
-created and are reported in the session's language.
+its usual separator. An agent whose file cannot be read is still listed, with a
+warning line in place of its roles that gives the cause, and a delegation to it is
+refused. The worker then starts with the role's model as its explicit `--model`,
+on the agent's backend, or the lead's backend when the agent has none, and does
+not inherit the lead's command. The model is checked like any `--model`: a model
+of another vendor than that backend is refused, and so is a role the agent does
+not declare, and so is a role whose backend cannot be resolved at all. All these
+refusals happen before any session is created and are reported in the session's
+language.
 
 Routing with `⟢ route:` and `⟢ fanout:` does not carry roles yet; use
 `⟢ delegate:` with the role name.

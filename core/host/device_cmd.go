@@ -33,8 +33,16 @@ type deviceView struct {
 	Fingerprint string    `json:"fingerprint"`
 	CreatedAt   time.Time `json:"createdAt"`
 	LastSeen    time.Time `json:"lastSeen"`
+	Route       string    `json:"route"`
+	Node        string    `json:"node,omitempty"`
+	Login       string    `json:"login,omitempty"`
 	lifecycle   devices.Status
 }
+
+const (
+	pairingRouteLocal   = "local"
+	pairingRouteTailnet = "tailnet"
+)
 
 type pendingView struct {
 	Name        string    `json:"name,omitempty"`
@@ -258,7 +266,7 @@ func listingOf(registry *devices.Registry, names map[string]string, now time.Tim
 	listing := deviceListing{Devices: make([]deviceView, 0, len(registry.Devices))}
 	for idx := range registry.Devices {
 		device := &registry.Devices[idx]
-		listing.Devices = append(listing.Devices, deviceView{
+		view := deviceView{
 			ID:          device.ID.String(),
 			Name:        device.Name,
 			Role:        string(authz.RoleOf(device.ID.Principal(), names)),
@@ -266,8 +274,15 @@ func listingOf(registry *devices.Registry, names map[string]string, now time.Tim
 			Fingerprint: device.Fingerprint,
 			CreatedAt:   device.CreatedAt,
 			LastSeen:    device.LastSeen,
+			Route:       pairingRouteLocal,
 			lifecycle:   device.StatusAt(now),
-		})
+		}
+		if device.Tailnet != nil {
+			view.Route = pairingRouteTailnet
+			view.Node = device.Tailnet.StableID
+			view.Login = device.Tailnet.Login
+		}
+		listing.Devices = append(listing.Devices, view)
 	}
 	if registry.Pairing != nil && registry.Pairing.Pending != nil {
 		listing.Pending = &pendingView{
@@ -278,6 +293,20 @@ func listingOf(registry *devices.Registry, names map[string]string, now time.Tim
 		}
 	}
 	return listing
+}
+
+func routeLine(text *clitext.Translator, device *deviceView) string {
+	if device.Route == pairingRouteTailnet {
+		login := device.Login
+		if login == "" {
+			login = "-"
+		}
+		return text.Text(clitext.HostDeviceRouteTailnet, clitext.Params{
+			clitext.ParamNode:  device.Node,
+			clitext.ParamLogin: login,
+		})
+	}
+	return text.Text(clitext.HostDeviceRouteLocal, nil)
 }
 
 func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, listing deviceListing) string {
@@ -300,6 +329,7 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 			clitext.ParamWhen:   device.LastSeen.Format(time.RFC3339),
 		})
 		body.WriteString("- " + row + "\n")
+		body.WriteString(routeLine(text, device) + "\n")
 	}
 	if listing.Pending != nil {
 		body.WriteString(text.Text(clitext.HostDevicePending, clitext.Params{

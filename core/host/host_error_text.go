@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -233,5 +234,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrCertificateExpired, clitext.DeviceFaultCertificateExpired},
 		{devices.ErrCertificateMismatch, clitext.DeviceFaultCertificateMismatch},
 		{devices.ErrUntrustedCertificate, clitext.DeviceFaultUntrusted},
+		{tailscale.ErrUnavailable, clitext.DeviceFaultTailscaleUnavailable},
+		{tailscale.ErrNoAddress, clitext.DeviceFaultTailnetAddress},
 	}
 }

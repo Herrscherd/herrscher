@@ -7028,6 +7028,16 @@
     "other": "{{.ID}}  {{.Name}}  {{.Role}}  {{.Status}}  vu pour la dernière fois {{.When}}"
   },
   {
+    "id": "cli.host.device.route_local",
+    "description": "Reply of a host command, the route of a device paired through the local listener",
+    "other": "route : écoute locale"
+  },
+  {
+    "id": "cli.host.device.route_tailnet",
+    "description": "Reply of a host command, the route of a device paired through the tailnet",
+    "other": "route : tailnet (nœud {{.Node}}, login {{.Login}})"
+  },
+  {
     "id": "cli.host.device.pending",
     "description": "Reply of a host command, pending",
     "other": "en attente d'approbation : {{.Name}} comme `{{.Role}}`, empreinte de la clé {{.Fingerprint}}"
@@ -7286,5 +7296,15 @@
     "id": "cli.host.fault.device_name",
     "description": "Error of a device command: device_name",
     "other": "un nom d'appareil compte au plus 64 caractères et ne contient ni caractère de contrôle ni caractère non imprimable"
+  },
+  {
+    "id": "cli.host.fault.device_tailscale_unavailable",
+    "description": "Error of a device command: the tailscaled daemon does not answer on its socket",
+    "other": "tailscaled ne répond pas sur son socket : démarrez Tailscale sur cette machine"
+  },
+  {
+    "id": "cli.host.fault.device_tailnet_address",
+    "description": "Error of a device command: the node has no address on the tailnet",
+    "other": "ce nœud n'a pas d'adresse sur le tailnet"
   }
 ]

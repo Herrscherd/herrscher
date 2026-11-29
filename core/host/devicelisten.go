@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
 const (
@@ -36,6 +37,16 @@ type deviceListener struct {
 	wireTimeout time.Duration
 	slots       preAuthSlots
 	budget      *pairingBudget
+	tailnet     *tailnetRoute
+}
+
+// deviceServer is what the device listeners share: the authority that signs the devices and the server certificate
+// that every listener presents, so the listeners of one daemon never disagree on who it is.
+type deviceServer struct {
+	authority   *devices.Authority
+	certificate tls.Certificate
+	store       *state.State
+	clock       func() time.Time
 }
 
 type preAuthSlots chan struct{}
@@ -78,49 +89,98 @@ func openDeviceListener(ctx context.Context, messages *hostMessages, address str
 	if err != nil {
 		return nil, wrapHost(messages, err, "serve.device_listen", nil)
 	}
-	authority, certificate, err := (&devices.AuthorityGate{}).LoadListener(ctx, store.PrivateDir(), clock(), rand.Reader, enrolledDevices(store), host)
+	server, err := loadDeviceServer(ctx, messages, store, clock, []string{host})
 	if err != nil {
-		return nil, wrapHost(messages, err, "serve.device_listen", nil)
+		return nil, err
 	}
+	return listenLocal(ctx, messages, server, address)
+}
+
+func loadDeviceServer(ctx context.Context, messages *hostMessages, store *state.State, clock func() time.Time, hosts []string) (deviceServer, error) {
+	authority, certificate, err := (&devices.AuthorityGate{}).LoadListener(ctx, store.PrivateDir(), clock(), rand.Reader, enrolledDevices(store), hosts)
+	if err != nil {
+		return deviceServer{}, wrapHost(messages, err, "serve.device_listen", nil)
+	}
+	return deviceServer{authority: authority, certificate: certificate, store: store, clock: clock}, nil
+}
+
+func listenLocal(ctx context.Context, messages *hostMessages, server deviceServer, address string) (*deviceListener, error) {
 	tcp, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
 	if err != nil {
 		return nil, wrapHost(messages, err, "serve.device_listen", nil)
 	}
+	return server.listen(tcp, nil), nil
+}
+
+func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *deviceListener {
 	return &deviceListener{
-		listener:    tls.NewListener(tcp, deviceTLSConfig(authority, certificate)),
-		authority:   authority,
-		store:       store,
-		clock:       clock,
+		listener:    tls.NewListener(listener, deviceTLSConfig(s.authority, s.certificate)),
+		authority:   s.authority,
+		store:       s.store,
+		clock:       s.clock,
 		wireTimeout: deviceWireTimeout,
 		slots:       newPreAuthSlots(),
 		budget:      &pairingBudget{tokens: pairingBurst},
-	}, nil
+		tailnet:     tailnet,
+	}
 }
 
-func loadConfigAndListen(ctx context.Context, messages *hostMessages, store *state.State) (config.Config, *deviceListener, error) {
+func loadConfigAndListen(ctx context.Context, messages *hostMessages, store *state.State) (config.Config, []*deviceListener, error) {
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
 		return config.Config{}, nil, wrapHost(messages, err, "serve.config", nil)
 	}
-	listener, err := listenForDevices(ctx, messages, cfg.DeviceListen, store)
-	return cfg, listener, err
+	listeners, err := listenForDevices(ctx, messages, cfg, store, tailscale.Client{Socket: tailscale.DefaultSocket})
+	return cfg, listeners, err
 }
 
 func deviceListenConfigured() bool {
 	cfg, err := config.Load(config.DefaultPath())
-	return err == nil && cfg.DeviceListen != ""
+	return err == nil && (cfg.DeviceListen != "" || cfg.DeviceTailscale.Port != 0)
 }
 
-func listenForDevices(ctx context.Context, messages *hostMessages, address string, store *state.State) (*deviceListener, error) {
-	var listener *deviceListener
-	if address != "" {
-		opened, err := openDeviceListener(ctx, messages, address, store, time.Now)
+func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
+	var hosts []string
+	if cfg.DeviceListen != "" {
+		host, _, err := net.SplitHostPort(cfg.DeviceListen)
 		if err != nil {
-			return nil, err
+			return nil, wrapHost(messages, err, "serve.device_listen", nil)
 		}
-		listener = opened
+		hosts = append(hosts, host)
 	}
-	return listener, nil
+	var addresses *tailnetAddresses
+	if cfg.DeviceTailscale.Port != 0 {
+		found, err := readTailnetAddresses(ctx, client)
+		if err != nil {
+			return nil, wrapHost(messages, err, "serve.device_tailscale", nil)
+		}
+		addresses = &found
+		hosts = append(hosts, found.hosts()...)
+	}
+	if len(hosts) == 0 {
+		return nil, nil
+	}
+	server, err := loadDeviceServer(ctx, messages, store, time.Now, hosts)
+	if err != nil {
+		return nil, err
+	}
+	var listeners []*deviceListener
+	if cfg.DeviceListen != "" {
+		local, listenErr := listenLocal(ctx, messages, server, cfg.DeviceListen)
+		if listenErr != nil {
+			return nil, listenErr
+		}
+		listeners = append(listeners, local)
+	}
+	if addresses != nil {
+		tailnet, listenErr := listenTailnet(ctx, messages, server, *addresses, cfg.DeviceTailscale.Port, client)
+		if listenErr != nil {
+			closeDeviceListeners(listeners)
+			return nil, listenErr
+		}
+		listeners = append(listeners, tailnet)
+	}
+	return listeners, nil
 }
 
 func enrolledDevices(store *state.State) bool {
@@ -149,8 +209,23 @@ func serveDevices(ctx context.Context, listener *deviceListener, hubCore *hub) <
 	return listener.serve(ctx, hubCore)
 }
 
-func closeDeviceListener(listener *deviceListener) {
-	if listener != nil {
+func serveDeviceListeners(ctx context.Context, listeners []*deviceListener, hubCore *hub) <-chan struct{} {
+	released := make(chan struct{})
+	waits := make([]<-chan struct{}, 0, len(listeners))
+	for _, listener := range listeners {
+		waits = append(waits, serveDevices(ctx, listener, hubCore))
+	}
+	go func() {
+		for _, wait := range waits {
+			<-wait
+		}
+		close(released)
+	}()
+	return released
+}
+
+func closeDeviceListeners(listeners []*deviceListener) {
+	for _, listener := range listeners {
 		closeRead(listener.listener)
 	}
 }
@@ -196,6 +271,10 @@ func (d *deviceListener) serve(ctx context.Context, hubCore *hub) <-chan struct{
 func (d *deviceListener) handle(ctx context.Context, raw net.Conn, release func()) {
 	defer closeRead(raw)
 	defer release()
+	node, admitted := d.admitTailnet(ctx, raw)
+	if !admitted {
+		return
+	}
 	conn, isTLS := raw.(*tls.Conn)
 	if !isTLS {
 		return
@@ -214,13 +293,13 @@ func (d *deviceListener) handle(ctx context.Context, raw net.Conn, release func(
 	logCleanup(conn.SetDeadline(time.Time{}))
 	peers := conn.ConnectionState().PeerCertificates
 	if len(peers) == 0 {
-		d.pair(ctx, conn, hello)
+		d.pair(ctx, conn, hello, node)
 		return
 	}
-	d.serveDevice(ctx, conn, bufferedConn{Conn: conn, reader: reader}, peers[0], hello, release)
+	d.serveDevice(ctx, conn, bufferedConn{Conn: conn, reader: reader}, peers[0], hello, release, node)
 }
 
-func (d *deviceListener) pair(ctx context.Context, conn net.Conn, hello deviceHello) {
+func (d *deviceListener) pair(ctx context.Context, conn net.Conn, hello deviceHello, node *devices.TailnetNode) {
 	if !d.budget.take(d.clock()) {
 		slog.Info("device pairing throttled")
 		writeDeviceReply(conn, deviceReply{Reason: reasonBusy})
@@ -231,9 +310,9 @@ func (d *deviceListener) pair(ctx context.Context, conn net.Conn, hello deviceHe
 		d.refusePairing(conn, err)
 		return
 	}
-	certificate, err := d.redeem(code, hello.CSR)
+	certificate, err := d.redeem(code, hello.CSR, node)
 	if errors.Is(err, devices.ErrAwaitingApproval) {
-		certificate, err = d.awaitCertificate(ctx, code, hello.CSR)
+		certificate, err = d.awaitCertificate(ctx, code, hello.CSR, node)
 	}
 	switch {
 	case errors.Is(err, devices.ErrAwaitingApproval):
@@ -250,18 +329,18 @@ func (d *deviceListener) refusePairing(conn net.Conn, cause error) {
 	writeDeviceReply(conn, deviceReply{Reason: reasonRefused})
 }
 
-func (d *deviceListener) redeem(code devices.PairingCode, csr []byte) ([]byte, error) {
+func (d *deviceListener) redeem(code devices.PairingCode, csr []byte, node *devices.TailnetNode) ([]byte, error) {
 	now := d.clock()
 	var certificate []byte
 	err := d.store.UpdateDevices(now, func(registry *devices.Registry) error {
-		issued, pairErr := registry.Pair(now, code, csr)
+		issued, pairErr := registry.PairFrom(now, code, csr, node)
 		certificate = issued
 		return pairErr
 	})
 	return certificate, err
 }
 
-func (d *deviceListener) awaitCertificate(ctx context.Context, code devices.PairingCode, csr []byte) ([]byte, error) {
+func (d *deviceListener) awaitCertificate(ctx context.Context, code devices.PairingCode, csr []byte, node *devices.TailnetNode) ([]byte, error) {
 	hold := time.NewTimer(devicePairHold)
 	defer hold.Stop()
 	poll := time.NewTicker(devicePollInterval)
@@ -276,7 +355,7 @@ func (d *deviceListener) awaitCertificate(ctx context.Context, code devices.Pair
 			if !d.approved() {
 				continue
 			}
-			certificate, err := d.redeem(code, csr)
+			certificate, err := d.redeem(code, csr, node)
 			if !errors.Is(err, devices.ErrAwaitingApproval) {
 				return certificate, err
 			}
@@ -292,7 +371,7 @@ func (d *deviceListener) approved() bool {
 	return issued
 }
 
-func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream net.Conn, cert *x509.Certificate, hello deviceHello, release func()) {
+func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream net.Conn, cert *x509.Certificate, hello deviceHello, release func(), node *devices.TailnetNode) {
 	now := d.clock()
 	verified, err := d.authority.VerifyClient(cert, now)
 	if err != nil {
@@ -303,6 +382,12 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 	if err != nil {
 		d.refuse(conn, err)
 		return
+	}
+	if node != nil {
+		if err := d.checkTailnetNode(deviceID, node); err != nil {
+			d.refuse(conn, err)
+			return
+		}
 	}
 	release()
 	watchCtx, stopWatch := context.WithCancel(ctx)
@@ -331,6 +416,14 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 	default:
 		writeDeviceReply(conn, deviceReply{Reason: reasonChannel})
 	}
+}
+
+func (d *deviceListener) checkTailnetNode(deviceID devices.DeviceID, node *devices.TailnetNode) error {
+	var err error
+	d.store.ViewDevices(func(registry *devices.Registry) {
+		err = registry.CheckTailnetNode(deviceID, node.StableID)
+	})
+	return err
 }
 
 func (d *deviceListener) authenticate(verified devices.VerifiedClient, now time.Time) (devices.DeviceID, authz.Principal, error) {

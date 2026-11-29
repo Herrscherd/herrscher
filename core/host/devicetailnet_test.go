@@ -1,0 +1,372 @@
+package host
+
+import (
+	"bufio"
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+)
+
+const testTailnetName = "herrscher.tailnet.test"
+
+type fakeTailscaled struct {
+	mu       sync.Mutex
+	status   string
+	stableID string
+	unknown  bool
+	broken   bool
+	hang     bool
+	whois    int
+	lastAddr string
+}
+
+func newFakeTailscaled() *fakeTailscaled {
+	return &fakeTailscaled{
+		status:   fmt.Sprintf(`{"Self":{"StableID":"nSelf","DNSName":"%s.","TailscaleIPs":["127.0.0.1"],"Online":true}}`, testTailnetName),
+		stableID: "nNodeA",
+	}
+}
+
+func (f *fakeTailscaled) setStableID(stableID string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stableID = stableID
+}
+
+func (f *fakeTailscaled) setWhois(unknown, broken, hang bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.unknown, f.broken, f.hang = unknown, broken, hang
+}
+
+func (f *fakeTailscaled) setStatus(body string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.status = body
+}
+
+func (f *fakeTailscaled) askedAddress() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.lastAddr
+}
+
+func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	status, stableID, unknown, broken, hang := f.status, f.stableID, f.unknown, f.broken, f.hang
+	if r.URL.Path == "/localapi/v0/whois" {
+		f.whois++
+		f.lastAddr = r.URL.Query().Get("addr")
+	}
+	f.mu.Unlock()
+	switch {
+	case r.URL.Path == tailscale.StatusPath:
+		_, _ = io.WriteString(w, status)
+	case hang:
+		<-r.Context().Done()
+	case unknown:
+		http.Error(w, "peer not found", http.StatusNotFound)
+	case broken:
+		http.Error(w, "boom", http.StatusInternalServerError)
+	case r.URL.Path == "/localapi/v0/whois":
+		_, _ = fmt.Fprintf(w, `{"Node":{"StableID":%q},"UserProfile":{"LoginName":"shan@example.test"}}`, stableID)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (f *fakeTailscaled) client(t *testing.T) tailscale.Client {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { logCleanup(os.RemoveAll(dir)) })
+	socket := filepath.Join(dir, "tailscaled.sock")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: f, ReadHeaderTimeout: time.Second}
+	go func() { logCleanup(server.Serve(listener)) }()
+	t.Cleanup(func() { logCleanup(server.Close()) })
+	return tailscale.Client{Socket: socket}
+}
+
+func tailnetTestAddresses() tailnetAddresses {
+	return tailnetAddresses{IPs: []netip.Addr{netip.MustParseAddr("127.0.0.1")}, DNSName: testTailnetName}
+}
+
+func newTailnetRig(t *testing.T, client tailscale.Client) deviceRig {
+	t.Helper()
+	fixture := newDeviceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	server, err := loadDeviceServer(ctx, newHostMessages(), fixture.st, time.Now, tailnetTestAddresses().hosts())
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	route, err := listenTailnet(ctx, newHostMessages(), server, tailnetTestAddresses(), 0, client)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	released := serveDevices(ctx, route, fixture.hub)
+	t.Cleanup(func() {
+		cancel()
+		<-released
+	})
+	return fixture.rig(route.listener.Addr().String(), route)
+}
+
+func pairOverTailnet(t *testing.T, rig deviceRig) (DeviceCredentials, devices.DeviceID) {
+	t.Helper()
+	creds, _ := rig.pairAndApprove("observer")
+	return creds, rig.deviceID()
+}
+
+func TestTheTailnetRouteIsOffByDefault(t *testing.T) {
+	var cfg config.Config
+	fixture := newDeviceFixture(t)
+	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, tailscale.Client{Socket: filepath.Join(t.TempDir(), "absent.sock")})
+	if err != nil || len(listeners) != 0 {
+		t.Fatalf("got %d listeners, %v; want none and no look at tailscaled", len(listeners), err)
+	}
+}
+
+func TestTheDaemonRefusesToStartWithoutTailscaled(t *testing.T) {
+	fixture := newDeviceFixture(t)
+	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
+	absent := tailscale.Client{Socket: filepath.Join(t.TempDir(), "absent.sock")}
+	_, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, absent)
+	if !errors.Is(err, tailscale.ErrUnavailable) {
+		t.Fatalf("got %v, want ErrUnavailable", err)
+	}
+}
+
+func TestTheDaemonRefusesToStartWithoutATailnetAddress(t *testing.T) {
+	fake := newFakeTailscaled()
+	fake.setStatus(`{"Self":{"DNSName":"herrscher.tailnet.test.","TailscaleIPs":[]}}`)
+	fixture := newDeviceFixture(t)
+	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
+	_, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, fake.client(t))
+	if !errors.Is(err, tailscale.ErrNoAddress) {
+		t.Fatalf("got %v, want ErrNoAddress", err)
+	}
+}
+
+func TestTheServerCertificateNamesTheTailnetAddressAndMagicDNSName(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRig(t, fake.client(t))
+	conn, err := (&tls.Dialer{Config: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13}}).DialContext(t.Context(), "tcp", rig.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(conn)
+	presented := conn.(*tls.Conn).ConnectionState().PeerCertificates
+	if len(presented) == 0 {
+		t.Fatal("the route must present a server certificate")
+	}
+	for _, host := range []string{"127.0.0.1", testTailnetName} {
+		if presented[0].VerifyHostname(host) != nil {
+			t.Fatalf("the server certificate must name %s", host)
+		}
+	}
+}
+
+func TestAPairingOverTheTailnetKeepsTheNodeAndItsLogin(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRig(t, fake.client(t))
+	_, deviceID := pairOverTailnet(t, rig)
+	registry := rig.st.DeviceRegistry()
+	device, found := registry.Find(deviceID)
+	if !found || device.Tailnet == nil {
+		t.Fatal("a device paired over the tailnet must keep the node it paired from")
+	}
+	if device.Tailnet.StableID != "nNodeA" || device.Tailnet.Login != "shan@example.test" {
+		t.Fatalf("tailnet = %+v, want node nNodeA and its login", *device.Tailnet)
+	}
+}
+
+func TestADeviceConnectsOverTheTailnetFromItsNode(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRig(t, fake.client(t))
+	creds, _ := pairOverTailnet(t, rig)
+	resp := deviceCommand(t, creds, rig.addr, "help")
+	if resp.Ok == nil && resp.Err == nil {
+		t.Fatal("the command channel must answer a paired device from its node")
+	}
+}
+
+func TestAConnectionFromAnotherNodeIsRefusedWithAValidCertificate(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRig(t, fake.client(t))
+	creds, _ := pairOverTailnet(t, rig)
+	fake.setStableID("nNodeB")
+	_, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	if !errors.Is(err, devices.ErrTailnetNodeMismatch) {
+		t.Fatalf("got %v, want ErrTailnetNodeMismatch", err)
+	}
+}
+
+func TestAnUnknownPeerIsClosedBeforeAnyRead(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRig(t, fake.client(t))
+	fake.setWhois(true, false, false)
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", rig.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(conn)
+	if _, err := conn.Write([]byte(`{"channel":"command"}` + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
+		t.Fatal(err)
+	}
+	line, err := bufio.NewReader(conn).ReadBytes('\n')
+	if len(line) != 0 || err == nil {
+		t.Fatalf("got %q, %v; want the connection closed without a reply", line, err)
+	}
+}
+
+func TestAnUnknownPeerCannotPair(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRig(t, fake.client(t))
+	code, parsed := rig.openWindow("observer")
+	fake.setWhois(true, false, false)
+	if _, err := PairDevice(t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t)); err == nil {
+		t.Fatalf("an unknown peer must not pair, pairing code %s", code)
+	}
+	if pending := rig.st.DeviceRegistry().Pairing; pending == nil || pending.Pending != nil {
+		t.Fatal("an unknown peer must not redeem the pairing code")
+	}
+}
+
+func TestAWhoisErrorRefusesTheConnection(t *testing.T) {
+	fake := newFakeTailscaled()
+	route := &tailnetRoute{client: fake.client(t)}
+	fake.setWhois(false, true, false)
+	if _, err := route.identify(t.Context(), &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 40000}); err == nil {
+		t.Fatal("a whois that fails must refuse the connection")
+	}
+}
+
+func TestAWhoisThatTimesOutRefusesTheConnection(t *testing.T) {
+	fake := newFakeTailscaled()
+	route := &tailnetRoute{client: fake.client(t)}
+	fake.setWhois(false, false, true)
+	started := time.Now()
+	if _, err := route.identify(t.Context(), &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 40000}); err == nil {
+		t.Fatal("a whois that never answers must refuse the connection")
+	}
+	if elapsed := time.Since(started); elapsed > tailnetWhoisTimeout+deviceTestTimeout {
+		t.Fatalf("the whois deadline took %s, want at most %s", elapsed, tailnetWhoisTimeout)
+	}
+}
+
+func TestAnUnmappedIPv4PeerIsAskedAsIPv4(t *testing.T) {
+	fake := newFakeTailscaled()
+	route := &tailnetRoute{client: fake.client(t)}
+	mapped := &net.TCPAddr{IP: net.ParseIP("::ffff:127.0.0.1"), Port: 40000}
+	node, err := route.identify(t.Context(), mapped)
+	if err != nil || node.StableID != "nNodeA" {
+		t.Fatalf("got %+v, %v; want node nNodeA for an IPv4 peer", node, err)
+	}
+	if asked := fake.askedAddress(); asked != "127.0.0.1:40000" {
+		t.Fatalf("tailscaled was asked about %q, want the IPv4 form", asked)
+	}
+}
+
+func TestTheDeviceListShowsThePairingRoute(t *testing.T) {
+	fake := newFakeTailscaled()
+	rig := newTailnetRig(t, fake.client(t))
+	pairOverTailnet(t, rig)
+	out, err := dispatchDevice(t, rig.reg, "device", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "route: tailnet (node nNodeA, login shan@example.test)") {
+		t.Fatalf("device list must show the tailnet route:\n%s", out)
+	}
+}
+
+func TestAShutdownStopsBothRoutesWithoutLeakingTheListeners(t *testing.T) {
+	fake := newFakeTailscaled()
+	fixture := newDeviceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	port := freeLocalPort(t)
+	cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: port}}
+	listeners, err := listenForDevices(ctx, newHostMessages(), cfg, fixture.st, fake.client(t))
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	if len(listeners) != 2 {
+		cancel()
+		t.Fatalf("got %d listeners, want the local and the tailnet route", len(listeners))
+	}
+	released := serveDeviceListeners(ctx, listeners, fixture.hub)
+	cancel()
+	select {
+	case <-released:
+	case <-time.After(deviceTestTimeout):
+		t.Fatal("the device listeners did not stop with the hub")
+	}
+	if _, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", fmt.Sprint(port))); err == nil {
+		t.Fatal("the tailnet route must stop accepting connections")
+	}
+}
+
+func TestTheLocalRouteStillAdmitsADeviceThatPairedOutsideTheTailnet(t *testing.T) {
+	fake := newFakeTailscaled()
+	fixture := newDeviceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t)}}
+	listeners, err := listenForDevices(ctx, newHostMessages(), cfg, fixture.st, fake.client(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	released := serveDeviceListeners(ctx, listeners, fixture.hub)
+	t.Cleanup(func() {
+		cancel()
+		<-released
+	})
+	local := fixture.rig(listeners[0].listener.Addr().String(), listeners[0])
+	tailnet := fixture.rig(listeners[1].listener.Addr().String(), listeners[1])
+	creds, _ := local.pairAndApprove("observer")
+	if _, err := DialDevice(t.Context(), tailnet.addr, creds, DeviceChannelCommand); !errors.Is(err, devices.ErrOutsideTailnet) {
+		t.Fatalf("the tailnet route must refuse a device paired outside it, got %v", err)
+	}
+	resp := deviceCommand(t, creds, local.addr, "help")
+	if resp.Ok == nil && resp.Err == nil {
+		t.Fatal("the local route must keep admitting that device")
+	}
+}
+
+func freeLocalPort(t *testing.T) int {
+	t.Helper()
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	logCleanup(listener.Close())
+	return port
+}

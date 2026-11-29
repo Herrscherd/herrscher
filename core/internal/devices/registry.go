@@ -63,12 +63,12 @@ type TailnetNode struct {
 
 // Device is one paired device as the daemon records it.
 type Device struct {
-	ID          DeviceID  `json:"id"`
-	Name        string    `json:"name,omitempty"`
-	Fingerprint string    `json:"fingerprint"`
-	Serial      string    `json:"serial"`
-	CreatedAt   time.Time `json:"createdAt"`
-	LastSeen    time.Time `json:"lastSeen"`
+	ID          DeviceID     `json:"id"`
+	Name        string       `json:"name,omitempty"`
+	Fingerprint string       `json:"fingerprint"`
+	Serial      string       `json:"serial"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	LastSeen    time.Time    `json:"lastSeen"`
 	Revoked     bool         `json:"revoked,omitempty"`
 	RevokedAt   time.Time    `json:"revokedAt,omitempty"`
 	Tailnet     *TailnetNode `json:"tailnet,omitempty"`

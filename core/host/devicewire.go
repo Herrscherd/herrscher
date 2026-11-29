@@ -26,6 +26,9 @@ const (
 	reasonBadRequest = "bad_request"
 	reasonBusy       = "busy"
 
+	reasonOutsideTailnet  = "outside_tailnet"
+	reasonTailnetMismatch = "tailnet_mismatch"
+
 	deviceHelloBytes  = 8192
 	deviceWireTimeout = 10 * time.Second
 )
@@ -70,6 +73,8 @@ func deviceReasons() []reasonRule {
 		{devices.ErrForbiddenVerb, reasonForbidden},
 		{devices.ErrNoSuchChannel, reasonChannel},
 		{devices.ErrPairingThrottled, reasonBusy},
+		{devices.ErrOutsideTailnet, reasonOutsideTailnet},
+		{devices.ErrTailnetNodeMismatch, reasonTailnetMismatch},
 	}
 }
 

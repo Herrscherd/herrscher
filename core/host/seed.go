@@ -302,7 +302,7 @@ func runOneShotBridge(ctx context.Context, cancel context.CancelFunc, sess state
 	if err != nil {
 		err = bridge.LocalizeSkillBudgetError(err, runtime.languageOf(sess)())
 	} else {
-		err = bridge.RunUntilClosedIn(ctx, dir, budget, func(string) (contracts.Backend, error) {
+		err = bridge.RunUntilClosedIn(ctx, dir, budget, runtime.languageOf(sess)(), func(string) (contracts.Backend, error) {
 			return runtime.backendFactory()(ctx, sess)
 		}, orch, sess.ChannelID, toBridge, fromBridge)
 	}

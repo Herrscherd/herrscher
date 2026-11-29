@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
@@ -101,11 +102,11 @@ func RunUntilClosed(ctx context.Context, newBackend BackendFactory, orch contrac
 	if err != nil {
 		cwd = "."
 	}
-	return RunUntilClosedIn(ctx, cwd, skills.Budget{}, newBackend, orch, channel, input, out)
+	return RunUntilClosedIn(ctx, cwd, skills.Budget{}, clitext.ClientLanguage(), newBackend, orch, channel, input, out)
 }
 
-// RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory, capped by budget.
-func RunUntilClosedIn(ctx context.Context, dir string, budget skills.Budget, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+// RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory, capped by budget. A skills budget error is rendered in lang.
+func RunUntilClosedIn(ctx context.Context, dir string, budget skills.Budget, lang i18n.Language, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	resp, err := newBackend(channel)
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)
@@ -116,7 +117,7 @@ func RunUntilClosedIn(ctx context.Context, dir string, budget skills.Budget, new
 	skillsIn := skillSetup{dir: dir, budget: budget, messages: messages}
 	_, err = skillsIn.engine(resp)
 	if skillsFailure(err) != nil {
-		return err
+		return LocalizeSkillBudgetError(err, lang)
 	}
 	return serveTurns(ctx, skillsIn, resp, orch, input, out)
 }
@@ -155,7 +156,7 @@ func serveTurns(ctx context.Context, skillsIn skillSetup, backend contracts.Back
 func routeInput(ctx context.Context, skillsIn skillSetup, backend contracts.Backend, orch contracts.Orchestrator, out chan<- contracts.Event, event contracts.Event, lang i18n.Language) error {
 	eng, err := skillsIn.engine(backend)
 	if skillsFailure(err) != nil {
-		return err
+		return LocalizeSkillBudgetError(err, lang)
 	}
 	router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: backend, orch: orch, eng: eng, aff: affordances{skillMessages: skillsIn.messages}}
 	return router.route(ctx, event, lang)

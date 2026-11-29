@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -342,7 +343,7 @@ func TestRunUntilClosedInListsTheSkillsOfItsDirectory(t *testing.T) {
 	close(in)
 	be := &captureBackend{reply: "ok"}
 
-	if err := RunUntilClosedIn(context.Background(), dir, skills.Budget{}, func(string) (contracts.Backend, error) { return be, nil }, nil, "channel", in, make(chan contracts.Event, 8)); err != nil {
+	if err := RunUntilClosedIn(context.Background(), dir, skills.Budget{}, i18n.English, func(string) (contracts.Backend, error) { return be, nil }, nil, "channel", in, make(chan contracts.Event, 8)); err != nil {
 		t.Fatalf("RunUntilClosedIn: %v", err)
 	}
 	if len(be.contexts) != 1 || !strings.Contains(be.contexts[0], "brask-release") {

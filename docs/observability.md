@@ -409,14 +409,17 @@ the permissions of the operator. Run it only on agents whose `mcp.json` you trus
 
 ### Lint exclusions
 
-The MCP weight code adds three path exclusions to `.golangci.yml`, and each one stays for
-the reason in this table. No other exclusion in the file is described here.
+The MCP weight code, the skills budget and the agent store add the path exclusions of this
+table to `.golangci.yml`, and each one stays for the reason in its row. No other exclusion in
+the file is described here.
 
 | Path | Linter | Reason |
 |---|---|---|
 | `core/internal/mcpweight/rpc.go` | gosec G204 | `start` runs the server command that the agent's `mcp.json` declares, with its arguments after `{{WORKTREE}}` substitution. No shell is involved, and the operator trusts that file, as `--deep` says. |
 | `core/internal/mcpweight/config.go` | gosec G304 | `ReadServers` reads the `mcp.json` at the path the agent home defines. |
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |
+| `core/internal/agent/skills_budget.go` | gosec G304 | `SkillsBudget` reads `skills-budget` under the store root, in the directory of the agent name. The name is checked by `validateName` first, and the file name is a constant. |
+| `core/internal/agent/agent.go`, `store.go`, `selftools.go` | gosec G204, G304, G703 | These files read and write files under the agent home and the worktree, and under constant file names. The agent home is `<store root>/<name>`, and the store checks the name with `validateName` on each lookup, such as `Get` and `SkillsBudget`. |
 
 ## Also
 

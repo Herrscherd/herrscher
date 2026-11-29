@@ -231,3 +231,24 @@ func TestMenuNoticeNamesTheDirectoriesOfTheRoots(t *testing.T) {
 		t.Fatalf("notice must name every root so the model can read the hidden skills:\n%s", menu)
 	}
 }
+
+func TestMenuSizeMatchesTheRenderedMenuForEveryPrefix(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda"} {
+		writeSkill(t, root, name, "name: "+name+"\ndescription: skill "+name+" for rollout\n", "X\n")
+	}
+	e := NewEngine([]string{root})
+	for shownCount := 0; shownCount <= len(e.order); shownCount++ {
+		shown := make(map[string]bool, shownCount)
+		bodyBytes := 0
+		for _, name := range e.order[:shownCount] {
+			shown[name] = true
+			bodyBytes += len(e.menuLine(name))
+		}
+		hidden := len(e.order) - shownCount
+		rendered := e.renderMenu(shown, hidden, dirNotices{})
+		if got := e.menuSize(bodyBytes, hidden, dirNotices{}); got != len(rendered) {
+			t.Fatalf("menuSize with %d shown = %d, rendered menu is %d bytes:\n%s", shownCount, got, len(rendered), rendered)
+		}
+	}
+}

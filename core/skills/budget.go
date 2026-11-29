@@ -38,26 +38,35 @@ func (e *Engine) MenuFloor(notes Notices) int {
 
 func (e *Engine) selectMenu(message string, notes Notices) (map[string]bool, int) {
 	all := make(map[string]bool, len(e.order))
+	allBytes := 0
 	for _, name := range e.order {
 		all[name] = true
+		allBytes += len(e.menuLine(name))
 	}
-	if e.budget.Menu <= 0 || contextwindow.EstimateTokens(e.renderMenu(all, 0, notes)) <= e.budget.Menu {
+	if e.budget.Menu <= 0 || e.fitsMenu(allBytes, 0, notes) {
 		return all, 0
 	}
 	shown := make(map[string]bool, len(e.order))
+	shownBytes := 0
 	for _, name := range e.order {
 		if e.active[name] {
 			shown[name] = true
+			shownBytes += len(e.menuLine(name))
 		}
 	}
 	for _, name := range e.rankedInactive(message) {
-		shown[name] = true
-		hidden := len(e.order) - len(shown)
-		if contextwindow.EstimateTokens(e.renderMenu(shown, hidden, notes)) > e.budget.Menu {
-			delete(shown, name)
+		line := e.menuLine(name)
+		hidden := len(e.order) - len(shown) - 1
+		if e.fitsMenu(shownBytes+len(line), hidden, notes) {
+			shown[name] = true
+			shownBytes += len(line)
 		}
 	}
 	return shown, len(e.order) - len(shown)
+}
+
+func (e *Engine) fitsMenu(bodyBytes, hidden int, notes Notices) bool {
+	return contextwindow.EstimateBytes(e.menuSize(bodyBytes, hidden, notes)) <= e.budget.Menu
 }
 
 func (e *Engine) rankedInactive(message string) []string {

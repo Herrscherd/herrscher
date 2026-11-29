@@ -3,8 +3,10 @@ package skills
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -16,7 +18,7 @@ const (
 // their frontmatter, and returns the valid skills. De-duplication is by Name
 // with earlier roots winning, so a repo skill overrides a global one of the same
 // name. A missing root, an unreadable entry, or a SKILL.md without a name is
-// skipped, never fatal.
+// skipped, never fatal. The skills come back sorted by Name.
 func Discover(roots []string) []Skill {
 	out, _ := discover(roots, nil)
 	return out
@@ -46,6 +48,9 @@ func discover(roots []string, prev map[string]Skill) ([]Skill, []string) {
 			out = append(out, skill)
 		}
 	}
+	slices.SortFunc(out, func(first, second Skill) int {
+		return cmp.Compare(first.Name, second.Name)
+	})
 	return out, reread
 }
 

@@ -75,26 +75,43 @@ func (e *Engine) Menu(message string, notes Notices) string {
 	return e.renderMenu(shown, hidden, notes)
 }
 
+const (
+	menuOpen  = "<skills data-only=\"true\">\n"
+	menuIntro = "Skills available for this session. To use one, output the marker <use-skill>NAME</use-skill> in your reply; its full instructions arrive next turn.\n"
+	menuClose = "</skills>"
+)
+
 func (e *Engine) renderMenu(shown map[string]bool, hidden int, notes Notices) string {
 	var buf strings.Builder
-	buf.WriteString("<skills data-only=\"true\">\n")
-	buf.WriteString("Skills available for this session. To use one, output the marker <use-skill>NAME</use-skill> in your reply; its full instructions arrive next turn.\n")
+	buf.WriteString(menuOpen)
+	buf.WriteString(menuIntro)
 	for _, name := range e.order {
 		if !shown[name] {
 			continue
 		}
-		buf.WriteString("- ")
-		buf.WriteString(name)
-		buf.WriteString(": ")
-		buf.WriteString(e.byName[name].Description)
-		buf.WriteByte('\n')
+		buf.WriteString(e.menuLine(name))
 	}
 	if hidden > 0 {
-		buf.WriteString(notes.MenuMore(hidden, e.roots))
-		buf.WriteByte('\n')
+		buf.WriteString(menuNotice(notes.MenuMore(hidden, e.roots)))
 	}
-	buf.WriteString("</skills>")
+	buf.WriteString(menuClose)
 	return buf.String()
+}
+
+func (e *Engine) menuSize(bodyBytes, hidden int, notes Notices) int {
+	size := len(menuOpen) + len(menuIntro) + bodyBytes + len(menuClose)
+	if hidden > 0 {
+		size += len(menuNotice(notes.MenuMore(hidden, e.roots)))
+	}
+	return size
+}
+
+func (e *Engine) menuLine(name string) string {
+	return "- " + name + ": " + e.byName[name].Description + "\n"
+}
+
+func menuNotice(text string) string {
+	return text + "\n"
 }
 
 // Detect activates every known skill named by a marker in reply and returns

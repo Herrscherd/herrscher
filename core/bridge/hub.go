@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -114,7 +115,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	messages := newBridgeMessages()
 	eng, err := newSkillEngine(backend, opts.SkillsBudget, messages)
 	if skillsFailure(err) != nil {
-		return err
+		return LocalizeSkillBudgetError(err, clitext.ClientLanguage())
 	}
 
 	conn, err := dialHub(ctx, opts.HubSocket)

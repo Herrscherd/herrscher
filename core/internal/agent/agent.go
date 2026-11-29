@@ -98,7 +98,7 @@ func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte,
 	}
 	kept := make([]any, 0, len(pre)+1)
 	for _, entry := range pre {
-		if !isApprovalHook(entry, herrscherBin) {
+		if !isApprovalHookEntry(entry) {
 			kept = append(kept, entry)
 		}
 	}
@@ -107,7 +107,7 @@ func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte,
 	return json.MarshalIndent(doc, "", "  ")
 }
 
-func isApprovalHook(entry any, herrscherBin string) bool {
+func isApprovalHookEntry(entry any) bool {
 	section, ok := entry.(map[string]any)
 	if !ok {
 		return false
@@ -121,7 +121,7 @@ func isApprovalHook(entry any, herrscherBin string) bool {
 		if !ok {
 			continue
 		}
-		if cmd, ok := hookMap[keyCommand].(string); ok && isApprovalCommand(cmd, herrscherBin) {
+		if cmd, ok := hookMap[keyCommand].(string); ok && isApprovalHookCommand(cmd) {
 			return true
 		}
 	}

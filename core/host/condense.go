@@ -40,12 +40,13 @@ func RunCondense(ctx context.Context, messages *Messages, stdout, stderr io.Writ
 		return condenseExitUsage
 	}
 	job := rtk.Job{
-		Dir:    rtk.CondensedDir(filepath.Dir(DefaultStatePath()), session),
-		Binary: rtkBinaryPath(),
-		Filter: filter,
-		Argv:   argv,
-		Keep:   condenseKeep,
-		Stdout: stdout,
+		StateDir: filepath.Dir(DefaultStatePath()),
+		Session:  session,
+		Binary:   rtkBinaryPath(),
+		Filter:   filter,
+		Argv:     argv,
+		Keep:     condenseKeep,
+		Stdout:   stdout,
 		Marker: func(path string) string {
 			return messages.owner.text(lang, condenseMarkerKey, map[string]any{pathParam: path})
 		},

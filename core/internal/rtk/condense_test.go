@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+const testSession = "alpha"
+
 func fakeCommand(t *testing.T, body string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "tool")
@@ -23,6 +25,10 @@ func fakeCommand(t *testing.T, body string) string {
 
 func marker(path string) string {
 	return "[full output: " + path + "]"
+}
+
+func sessionDir(state string) string {
+	return CondensedDir(state, testSession)
 }
 
 func rawFiles(t *testing.T, dir string) []string {
@@ -38,10 +44,24 @@ func rawFiles(t *testing.T, dir string) []string {
 	return names
 }
 
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) {
+	return 0, errors.New("stdout closed")
+}
+
 func runJob(t *testing.T, job Job) (int, string, error) {
 	t.Helper()
+	if job.StateDir == "" {
+		job.StateDir = t.TempDir()
+	}
+	if job.Session == "" {
+		job.Session = testSession
+	}
 	var out bytes.Buffer
-	job.Stdout = &out
+	if job.Stdout == nil {
+		job.Stdout = &out
+	}
 	job.Marker = marker
 	job.Skipped = func(limit int64) string { return "skipped above " + strconv.FormatInt(limit, 10) }
 	if job.Keep == 0 {
@@ -52,12 +72,13 @@ func runJob(t *testing.T, job Job) (int, string, error) {
 }
 
 func TestRunKeepsTheRawOutputByteForByte(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
+	state := t.TempDir()
 	argv := []string{"sh", "-c", "printf 'a\\nb\\n'; printf 'err\\n' >&2; exit 3"}
-	code, out, err := runJob(t, Job{Dir: dir, Argv: argv})
+	code, out, err := runJob(t, Job{StateDir: state, Argv: argv})
 	if err != nil || code != 3 {
 		t.Fatalf("Run = %d, %v; want 3, nil", code, err)
 	}
+	dir := sessionDir(state)
 	files := rawFiles(t, dir)
 	if len(files) != 1 {
 		t.Fatalf("kept files = %v, want one", files)
@@ -75,10 +96,11 @@ func TestRunKeepsTheRawOutputByteForByte(t *testing.T) {
 }
 
 func TestRunKeepsTheFileOwnerOnlyAndItsDirectoryPrivate(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
-	if _, _, err := runJob(t, Job{Dir: dir, Argv: []string{"true"}}); err != nil {
+	state := t.TempDir()
+	if _, _, err := runJob(t, Job{StateDir: state, Argv: []string{"true"}}); err != nil {
 		t.Fatal(err)
 	}
+	dir := sessionDir(state)
 	info, err := os.Stat(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -98,22 +120,21 @@ func TestRunKeepsTheFileOwnerOnlyAndItsDirectoryPrivate(t *testing.T) {
 }
 
 func TestRunPrintsTheFilteredOutputAndThenThePath(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
+	state := t.TempDir()
 	rtk := fakeRTK(t, `cat >/dev/null; echo filtered`)
-	_, out, err := runJob(t, Job{Dir: dir, Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "echo raw"}})
+	_, out, err := runJob(t, Job{StateDir: state, Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "echo raw"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept := filepath.Join(dir, rawFiles(t, dir)[0])
+	kept := filepath.Join(sessionDir(state), rawFiles(t, sessionDir(state))[0])
 	if out != "filtered\n"+marker(kept)+"\n" {
 		t.Fatalf("condensed output = %q", out)
 	}
 }
 
 func TestRunShowsTheCompleteOutputWhenRTKFails(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
 	rtk := fakeRTK(t, `cat >/dev/null; exit 1`)
-	_, out, err := runJob(t, Job{Dir: dir, Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "echo raw; echo more"}})
+	_, out, err := runJob(t, Job{Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "echo raw; echo more"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,8 +144,7 @@ func TestRunShowsTheCompleteOutputWhenRTKFails(t *testing.T) {
 }
 
 func TestRunShowsTheCompleteOutputWhenRTKIsAbsent(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
-	_, out, err := runJob(t, Job{Dir: dir, Argv: []string{"sh", "-c", "echo raw"}})
+	_, out, err := runJob(t, Job{Argv: []string{"sh", "-c", "echo raw"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,10 +154,9 @@ func TestRunShowsTheCompleteOutputWhenRTKIsAbsent(t *testing.T) {
 }
 
 func TestRunShowsTheCompleteOutputWhenRTKAnswersTooLate(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
 	rtk := fakeRTK(t, `cat >/dev/null; sleep 30`)
 	started := time.Now()
-	_, out, err := runJob(t, Job{Dir: dir, Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "echo raw"}})
+	_, out, err := runJob(t, Job{Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "echo raw"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,8 +166,7 @@ func TestRunShowsTheCompleteOutputWhenRTKAnswersTooLate(t *testing.T) {
 }
 
 func TestRunAddsTheMissingNewlineBeforeThePath(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
-	_, out, err := runJob(t, Job{Dir: dir, Argv: []string{"printf", "no newline"}})
+	_, out, err := runJob(t, Job{Argv: []string{"printf", "no newline"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,27 +176,38 @@ func TestRunAddsTheMissingNewlineBeforeThePath(t *testing.T) {
 }
 
 func TestRunReturnsTheExitCodeOfTheCommand(t *testing.T) {
-	code, _, err := runJob(t, Job{Dir: filepath.Join(t.TempDir(), "c"), Argv: []string{"sh", "-c", "exit 7"}})
+	code, _, err := runJob(t, Job{Argv: []string{"sh", "-c", "exit 7"}})
 	if err != nil || code != 7 {
 		t.Fatalf("Run = %d, %v; want 7, nil", code, err)
 	}
 }
 
+func TestRunKeepsTheExitCodeWhenTheOutputCannotBeShown(t *testing.T) {
+	state := t.TempDir()
+	code, _, err := runJob(t, Job{StateDir: state, Stdout: failingWriter{}, Argv: []string{"sh", "-c", "echo raw; exit 4"}})
+	if err == nil || code != 4 {
+		t.Fatalf("Run = %d, %v; want the command's code 4 with an error", code, err)
+	}
+	if len(rawFiles(t, sessionDir(state))) != 1 {
+		t.Fatalf("the complete output was not kept when it could not be shown")
+	}
+}
+
 func TestRunDoesNotRunAMissingCommand(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
-	code, out, err := runJob(t, Job{Dir: dir, Argv: []string{filepath.Join(t.TempDir(), "absent")}})
+	state := t.TempDir()
+	code, out, err := runJob(t, Job{StateDir: state, Argv: []string{filepath.Join(t.TempDir(), "absent")}})
 	if err == nil || code != exitNotStarted {
 		t.Fatalf("Run = %d, %v; want a start failure", code, err)
 	}
-	if out != "" || len(rawFiles(t, dir)) != 0 {
-		t.Fatalf("a command that did not start left output %q or files %v", out, rawFiles(t, dir))
+	if out != "" || len(rawFiles(t, sessionDir(state))) != 0 {
+		t.Fatalf("a command that did not start left output %q or files %v", out, rawFiles(t, sessionDir(state)))
 	}
 }
 
 func TestRunExecutesTheCommandOnce(t *testing.T) {
 	counter := filepath.Join(t.TempDir(), "calls")
 	tool := fakeCommand(t, `echo run >> `+counter)
-	if _, _, err := runJob(t, Job{Dir: filepath.Join(t.TempDir(), "c"), Argv: []string{tool}}); err != nil {
+	if _, _, err := runJob(t, Job{Argv: []string{tool}}); err != nil {
 		t.Fatal(err)
 	}
 	calls, err := os.ReadFile(counter)
@@ -191,7 +220,8 @@ func TestRunExecutesTheCommandOnce(t *testing.T) {
 }
 
 func TestRunKeepsOnlyTheNewestOutputsOfTheSession(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
+	state := t.TempDir()
+	dir := sessionDir(state)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +235,7 @@ func TestRunKeepsOnlyTheNewestOutputsOfTheSession(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := runJob(t, Job{Dir: dir, Keep: 2, Argv: []string{"true"}}); err != nil {
+	if _, _, err := runJob(t, Job{StateDir: state, Keep: 2, Argv: []string{"true"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := rawFiles(t, dir); len(got) != 2 {
@@ -215,13 +245,13 @@ func TestRunKeepsOnlyTheNewestOutputsOfTheSession(t *testing.T) {
 
 func TestRemoveCondensedDeletesTheSessionDirectoryOnly(t *testing.T) {
 	part := t.TempDir()
-	mine := CondensedDir(part, "alpha")
-	other := CondensedDir(part, "beta")
-	for _, dir := range []string{mine, other} {
-		if _, _, err := runJob(t, Job{Dir: dir, Argv: []string{"true"}}); err != nil {
+	for _, session := range []string{"alpha", "beta"} {
+		if _, _, err := runJob(t, Job{StateDir: part, Session: session, Argv: []string{"true"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
+	mine := CondensedDir(part, "alpha")
+	other := CondensedDir(part, "beta")
 	if err := RemoveCondensed(part, "alpha"); err != nil {
 		t.Fatal(err)
 	}
@@ -250,8 +280,7 @@ func recordingRTK(t *testing.T) (string, string) {
 
 func TestRunGivesRTKTheRawOutputAndNeverTheAgentArgv(t *testing.T) {
 	rtk, record := recordingRTK(t)
-	dir := filepath.Join(t.TempDir(), "condensed")
-	_, _, err := runJob(t, Job{Dir: dir, Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "printf 'raw one\\nraw two\\n'"}})
+	_, _, err := runJob(t, Job{Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "printf 'raw one\\nraw two\\n'"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,13 +302,13 @@ func TestRunGivesRTKTheRawOutputAndNeverTheAgentArgv(t *testing.T) {
 
 func TestRunPassesOutputAboveTheLimitThroughWithoutRTK(t *testing.T) {
 	rtk, record := recordingRTK(t)
-	dir := filepath.Join(t.TempDir(), "condensed")
-	job := Job{Dir: dir, Binary: rtk, Filter: "rg", inputLimit: 16, Argv: []string{"sh", "-c", "printf '0123456789abcdefghij\\n'"}}
+	state := t.TempDir()
+	job := Job{StateDir: state, Binary: rtk, Filter: "rg", inputLimit: 16, Argv: []string{"sh", "-c", "printf '0123456789abcdefghij\\n'"}}
 	_, out, err := runJob(t, job)
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept := filepath.Join(dir, rawFiles(t, dir)[0])
+	kept := filepath.Join(sessionDir(state), rawFiles(t, sessionDir(state))[0])
 	if want := "0123456789abcdefghij\nskipped above 16\n" + marker(kept) + "\n"; out != want {
 		t.Fatalf("output = %q, want %q", out, want)
 	}
@@ -290,8 +319,7 @@ func TestRunPassesOutputAboveTheLimitThroughWithoutRTK(t *testing.T) {
 
 func TestRunStillCondensesOutputAtTheLimit(t *testing.T) {
 	rtk, _ := recordingRTK(t)
-	dir := filepath.Join(t.TempDir(), "condensed")
-	job := Job{Dir: dir, Binary: rtk, Filter: "rg", inputLimit: 21, Argv: []string{"sh", "-c", "printf '0123456789abcdefghij\\n'"}}
+	job := Job{Binary: rtk, Filter: "rg", inputLimit: 21, Argv: []string{"sh", "-c", "printf '0123456789abcdefghij\\n'"}}
 	_, out, err := runJob(t, job)
 	if err != nil {
 		t.Fatal(err)
@@ -302,14 +330,15 @@ func TestRunStillCondensesOutputAtTheLimit(t *testing.T) {
 }
 
 func TestRunTightensAnExistingDirectoryToOwnerOnly(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "condensed")
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	state := t.TempDir()
+	dir := sessionDir(state)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := runJob(t, Job{Dir: dir, Argv: []string{"true"}}); err != nil {
+	if _, _, err := runJob(t, Job{StateDir: state, Argv: []string{"true"}}); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(dir)
@@ -321,16 +350,19 @@ func TestRunTightensAnExistingDirectoryToOwnerOnly(t *testing.T) {
 	}
 }
 
-func TestRunRefusesADirectorySymlinkAndLeavesItsTargetAlone(t *testing.T) {
+func TestRunRefusesASessionDirectorySymlinkAndLeavesItsTargetAlone(t *testing.T) {
+	state := t.TempDir()
 	target := t.TempDir()
 	if err := os.Chmod(target, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(t.TempDir(), "condensed")
-	if err := os.Symlink(target, link); err != nil {
+	if err := os.MkdirAll(filepath.Join(state, condenseDir), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	code, out, err := runJob(t, Job{Dir: link, Argv: []string{"sh", "-c", "echo raw"}})
+	if err := os.Symlink(target, sessionDir(state)); err != nil {
+		t.Fatal(err)
+	}
+	code, out, err := runJob(t, Job{StateDir: state, Argv: []string{"sh", "-c", "echo raw"}})
 	if !errors.Is(err, errNotADirectory) || code != exitUnstorable {
 		t.Fatalf("Run = %d, %v; want a refused directory", code, err)
 	}
@@ -343,5 +375,20 @@ func TestRunRefusesADirectorySymlinkAndLeavesItsTargetAlone(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o755 || len(rawFiles(t, target)) != 0 {
 		t.Fatalf("the symlink target was changed: mode %o, files %v", info.Mode().Perm(), rawFiles(t, target))
+	}
+}
+
+func TestRunRefusesASymlinkedParentAndLeavesItsTargetAlone(t *testing.T) {
+	state := t.TempDir()
+	target := t.TempDir()
+	if err := os.Symlink(target, filepath.Join(state, condenseDir)); err != nil {
+		t.Fatal(err)
+	}
+	code, out, err := runJob(t, Job{StateDir: state, Argv: []string{"sh", "-c", "echo raw"}})
+	if !errors.Is(err, errNotADirectory) || code != exitUnstorable {
+		t.Fatalf("Run = %d, %v; want a refused parent", code, err)
+	}
+	if out != "" || len(rawFiles(t, target)) != 0 {
+		t.Fatalf("a refused parent printed %q or wrote into its target: %v", out, rawFiles(t, target))
 	}
 }

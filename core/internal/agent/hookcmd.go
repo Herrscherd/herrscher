@@ -2,18 +2,41 @@ package agent
 
 import "strings"
 
-func isApprovalCommand(command, herrscherBin string) bool {
+const (
+	herrscherUnixName    = "herrscher"
+	herrscherWindowsName = "herrscher.exe"
+)
+
+func isInstalledApprovalCommand(command, herrscherBin string) bool {
 	if herrscherBin == "" {
 		return false
 	}
+	words, ok := approvalWords(command)
+	return ok && words[0] == herrscherBin
+}
+
+func isApprovalHookCommand(command string) bool {
+	words, ok := approvalWords(command)
+	return ok && isHerrscherBinaryName(words[0])
+}
+
+func approvalWords(command string) ([]string, bool) {
 	words, ok := shellWords(command)
 	if !ok || len(words) < 3 || len(words) > 4 {
-		return false
+		return nil, false
 	}
-	if words[0] != herrscherBin || words[1] != approveWord || words[2] != hookWord {
-		return false
+	if words[1] != approveWord || words[2] != hookWord {
+		return nil, false
 	}
-	return len(words) == 3 || words[3] == rtkFlagWord
+	if len(words) == 4 && words[3] != rtkFlagWord {
+		return nil, false
+	}
+	return words, true
+}
+
+func isHerrscherBinaryName(path string) bool {
+	name := path[strings.LastIndexAny(path, `/\`)+1:]
+	return name == herrscherUnixName || name == herrscherWindowsName
 }
 
 const (

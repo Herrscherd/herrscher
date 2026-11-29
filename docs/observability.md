@@ -229,10 +229,11 @@ The command's exit code is the exit code of `herrscher condense`.
 - The directory keeps the 50 most recent outputs of a session. An older one is removed
   when a newer one is written. The whole directory is removed when the session is removed.
 - rtk runs under a 2-second timeout with its output capped at 1 MiB. On Unix its process
-  group is killed when the timeout expires. On Windows rtk runs in a job object, which is
-  terminated when the timeout expires and again when the call returns, so no process rtk
-  started outlives it. On a timeout, a failure, or an overflow, the raw output is shown
-  instead.
+  group is killed when the timeout expires. On Windows rtk's processes are put in a job
+  object right after start; a process rtk creates before that assignment is outside the
+  job. rtk pipe does not fork, so that window is theoretical. The job is terminated when
+  the timeout expires and again when the call returns, but no process surviving on Windows
+  is ruled out. On a timeout, a failure, or an overflow, the raw output is shown instead.
 - rtk is given the complete output only up to 8 MiB (`MaxCondensedInput`). An output
   above that is printed as written, followed by a line stating the limit, and rtk does not
   run on it. The marker still names the complete output.

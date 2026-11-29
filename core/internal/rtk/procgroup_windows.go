@@ -4,6 +4,7 @@ package rtk
 
 import (
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 
@@ -25,12 +26,25 @@ func newProcessGroup(cmd *exec.Cmd) (*processGroup, error) {
 }
 
 func (g *processGroup) adopt(process *os.Process) error {
-	handle, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(process.Pid))
+	pid, err := windowsProcessID(process.Pid)
+	if err != nil {
+		return err
+	}
+	handle, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, pid)
 	if err != nil {
 		return err
 	}
 	assignErr := windows.AssignProcessToJobObject(g.job, handle)
 	return errors.Join(assignErr, windows.CloseHandle(handle))
+}
+
+var errProcessIDRange = errors.New("process id does not fit a Windows DWORD")
+
+func windowsProcessID(pid int) (uint32, error) {
+	if pid < 0 || int64(pid) > math.MaxUint32 {
+		return 0, errProcessIDRange
+	}
+	return uint32(pid), nil
 }
 
 func (g *processGroup) release() error {

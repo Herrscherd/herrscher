@@ -148,7 +148,7 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	return localizedHostError{text: text, cause: err}
 }
 
-func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (phrase, original string, ok bool) {
+func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
 	linkErr, found := errors.AsType[*agent.SymlinkedFileError](err)
 	if !found {
 		return "", "", false

@@ -67,14 +67,15 @@ func TestExtractTarRefusesSymlinkedMember(t *testing.T) {
 
 func TestMaterializeWorktreeLocalizesSymlinkRefusal(t *testing.T) {
 	cases := []struct {
+		name string
 		lang i18n.Language
 		want string
 	}{
-		{i18n.English, "refusing to write %s: it is a symbolic link"},
-		{i18n.French, "refus d'écrire %s : c'est un lien symbolique"},
+		{"english", i18n.English, "refusing to write %s: it is a symbolic link"},
+		{"french", i18n.French, "refus d'écrire %s : c'est un lien symbolique"},
 	}
 	for _, tc := range cases {
-		t.Run(string(tc.lang), func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			dst, _ := symlinkedWorktree(t, ".mcp.json")
 			link := filepath.Join(dst, ".mcp.json")
 			err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), tc.lang, dst, symlinkedMemberArchive(t, ".mcp.json"))

@@ -13,14 +13,15 @@ func TestApprovalsHookSymlinkIsLocalized(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "category")
 	err := fmt.Errorf("materialize: %w", &agent.SymlinkedFileError{Path: "/wt/.claude/settings.local.json"})
 	cases := []struct {
+		name string
 		lang i18n.Language
 		want string
 	}{
-		{i18n.English, "refusing to write /wt/.claude/settings.local.json: it is a symbolic link"},
-		{i18n.French, "refus d'écrire /wt/.claude/settings.local.json : c'est un lien symbolique"},
+		{"english", i18n.English, "refusing to write /wt/.claude/settings.local.json: it is a symbolic link"},
+		{"french", i18n.French, "refus d'écrire /wt/.claude/settings.local.json : c'est un lien symbolique"},
 	}
 	for _, tc := range cases {
-		t.Run(string(tc.lang), func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			got := h.hookFailedNote(tc.lang, "alpha", err)
 			if !strings.Contains(got, tc.want) {
 				t.Fatalf("note misses %q:\n%s", tc.want, got)

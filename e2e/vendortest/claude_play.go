@@ -250,7 +250,11 @@ func DescendantTokenOf(argv0 string) (string, bool) {
 	if !found {
 		return "", false
 	}
-	return strings.CutPrefix(head, DescendantMarker+"=")
+	token, found := strings.CutPrefix(head, DescendantMarker+"=")
+	if !found || token == "" || strings.ContainsRune(token, ' ') {
+		return "", false
+	}
+	return token, true
 }
 
 func (r *replay) spawn(pidFile string) error {

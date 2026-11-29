@@ -23,10 +23,7 @@ type DeviceCredentials struct {
 	Authority   *x509.CertPool
 }
 
-// PairDevice asks the daemon listening at addr to pair the device whose key is key, with the code that the operator
-// read out. The daemon is accepted only if its authority carries pin, the fingerprint the operator read from the
-// daemon next to the code: the connection is refused before any code or request is sent otherwise. PairDevice asks
-// again until the operator approves the request or ctx ends, then returns the certificate the daemon signed.
+// PairDevice pairs the device with the daemon at addr whose authority carries pin, and returns its credentials.
 func PairDevice(ctx context.Context, addr string, code devices.PairingCode, pin devices.AuthorityPin, key *ecdsa.PrivateKey) (DeviceCredentials, error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {

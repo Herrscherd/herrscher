@@ -345,7 +345,7 @@ func (r *Registry) Find(deviceID DeviceID) (Device, bool) {
 	return r.Devices[idx], true
 }
 
-// Authenticate turns a client certificate the authority verified into the identifier and the principal of its device.
+// Authenticate returns the identifier and principal of the device a verified client certificate names.
 func (r *Registry) Authenticate(client VerifiedClient, now time.Time) (DeviceID, authz.Principal, error) {
 	cert := client.cert
 	if cert == nil {

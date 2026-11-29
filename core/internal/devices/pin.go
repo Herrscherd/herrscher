@@ -17,10 +17,7 @@ const (
 	pinGroupWidth = 4
 )
 
-// AuthorityPin is the SHA-256 of the public key of the device authority. The daemon shows it next to the pairing code,
-// and the device keeps it to accept only a daemon whose authority carries that key. The authority is the pinned part
-// rather than the server certificate because the server certificate is reissued when the listen address changes and
-// at each yearly renewal, while the authority keeps its key for five years and signs every device certificate.
+// AuthorityPin is the SHA-256 of the public key of the device authority, the value a device pins.
 type AuthorityPin struct {
 	sum [pinBytes]byte
 }
@@ -30,8 +27,7 @@ func PinOf(authority *x509.Certificate) AuthorityPin {
 	return AuthorityPin{sum: sha256.Sum256(authority.RawSubjectPublicKeyInfo)}
 }
 
-// ParseAuthorityPin reads a pin an operator typed. It accepts either case, with or without the spaces, colons and
-// dashes that String writes.
+// ParseAuthorityPin reads a typed pin in either case, with or without the separators String writes.
 func ParseAuthorityPin(text string) (AuthorityPin, error) {
 	raw, err := hex.DecodeString(strings.NewReplacer(" ", "", ":", "", "-", "").Replace(text))
 	if err != nil || len(raw) != pinBytes {
@@ -42,7 +38,7 @@ func ParseAuthorityPin(text string) (AuthorityPin, error) {
 	return pin, nil
 }
 
-// String writes the pin as hexadecimal in groups of four, the form an operator reads out and types on the device.
+// String writes the pin as hexadecimal in groups of four.
 func (p AuthorityPin) String() string {
 	encoded := hex.EncodeToString(p.sum[:])
 	groups := make([]string, 0, len(encoded)/pinGroupWidth)
@@ -61,9 +57,7 @@ func (p AuthorityPin) Matches(authority *x509.Certificate) bool {
 	return subtle.ConstantTimeCompare(p.sum[:], other.sum[:]) == 1
 }
 
-// VerifyDaemon checks the chain a daemon presented on the pairing connection. The presented list is the daemon's
-// certificate followed by the authority that signed it. One of the authorities must match pin, and the daemon's
-// certificate must chain to it for host at now. It returns the matching authority.
+// VerifyDaemon checks the chain a daemon presented against pin and host, and returns the matching authority.
 func VerifyDaemon(pin AuthorityPin, host string, presented []*x509.Certificate, now time.Time) (*x509.Certificate, error) {
 	if len(presented) == 0 {
 		return nil, ErrDaemonUnverified
@@ -92,8 +86,7 @@ func VerifyDaemon(pin AuthorityPin, host string, presented []*x509.Certificate, 
 	return authority, nil
 }
 
-// VerifyIssued checks the client certificate a daemon returned for a device: it is signed by authority, valid at now,
-// usable for client authentication, and certifies the public key the device requested.
+// VerifyIssued checks a client certificate a daemon issued for the public key the device requested.
 func VerifyIssued(authority, leaf *x509.Certificate, publicKey []byte, now time.Time) error {
 	if err := leaf.CheckSignatureFrom(authority); err != nil {
 		return fmt.Errorf("%w: %w", ErrUntrustedCertificate, err)

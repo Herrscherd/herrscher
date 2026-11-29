@@ -113,8 +113,7 @@ var ErrAuthorityPinMismatch = errors.New("the daemon's authority does not match 
 // ErrDaemonUnverified reports a daemon certificate that does not chain to its authority for the host the device dialled.
 var ErrDaemonUnverified = errors.New("the daemon's certificate does not verify for the address the device dialled")
 
-// ErrUnspecifiedHost reports a listen address without a host, or with an unspecified one such as 0.0.0.0 or ::, whose
-// server certificate could not name the address devices reach.
+// ErrUnspecifiedHost reports a listen address without a host, or with an unspecified one such as 0.0.0.0 or ::.
 var ErrUnspecifiedHost = errors.New("the device listener needs the host devices reach, not an empty or unspecified address")
 
 // ErrPairingThrottled reports a pairing attempt refused because the daemon limits how often it takes them.

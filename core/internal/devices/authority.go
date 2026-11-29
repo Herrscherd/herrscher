@@ -71,9 +71,7 @@ func (g *AuthorityGate) LoadOrCreate(ctx context.Context, stateDir string, now t
 	return authority, err
 }
 
-// LoadListener loads or creates the authority, then returns the certificate a listener on host presents. The server
-// certificate names host, as an IP address or as a DNS name, and is reissued when it does not, under the same
-// authority. An empty or unspecified host is refused, since no device could check a certificate for it.
+// LoadListener loads or creates the authority, then the server certificate for host, reissued when it does not name host.
 func (g *AuthorityGate) LoadListener(ctx context.Context, stateDir string, now time.Time, rnd io.Reader, enrolled bool, host string) (*Authority, tls.Certificate, error) {
 	if unspecifiedHost(host) {
 		return nil, tls.Certificate{}, ErrUnspecifiedHost

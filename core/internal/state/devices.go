@@ -8,8 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 )
 
-// UpdateDevices runs update on the device registry under the state lock and saves it, restoring memory if the save
-// fails. now is the instant the retention of the devices is judged at.
+// UpdateDevices runs update on the device registry under the state lock, saves it, and judges retention at now.
 func (s *State) UpdateDevices(now time.Time, update func(*devices.Registry) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -41,8 +40,7 @@ func (s *State) PrivateDir() string {
 	return filepath.Dir(s.path)
 }
 
-// ViewDevices calls view with the device registry under the state lock, without copying it. view must only read the
-// registry, and must not call back into the state.
+// ViewDevices calls view on the device registry under the state lock, without copying it.
 func (s *State) ViewDevices(view func(*devices.Registry)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -53,8 +51,7 @@ func (s *State) ViewDevices(view func(*devices.Registry)) {
 	view(s.Devices)
 }
 
-// EnrollDevice approves a device and grants its role in one save, restoring memory if the save fails. now is the
-// instant the retention of the devices is judged at.
+// EnrollDevice approves a device and grants its role in one save, judging retention at now.
 func (s *State) EnrollDevice(now time.Time, enroll func(*devices.Registry) (devices.Enrolment, error)) (devices.Enrolment, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

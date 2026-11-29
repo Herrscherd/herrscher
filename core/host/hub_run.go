@@ -217,7 +217,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}()
 	deps.schedSlot.sched = intake.sched
 	intake.startScheduler(ctx)
-	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor())
+	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify)
 	prWatchStopped := make(chan struct{})
 	go func() {
 		defer close(prWatchStopped)

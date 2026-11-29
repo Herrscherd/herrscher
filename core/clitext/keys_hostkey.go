@@ -61,7 +61,6 @@ const (
 // Parameter names of host key pinning and host load replies.
 const (
 	ParamPinned = "Pinned"
-	ParamMax    = "Max"
 	ParamLoad   = "Load"
 )
 

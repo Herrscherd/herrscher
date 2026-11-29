@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -265,8 +266,8 @@ func applyHubDefaults(store *state.State, opts Options) {
 	seedTerminalHome(store, opts.ForegroundBound)
 }
 
-func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
-	sup := supervisor.NewSupervisor(ctx, self, layout)
+func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, sshVersion *runner.SSHVersion, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
+	sup := supervisor.NewSupervisor(ctx, self, layout, sshVersion)
 	sup.SetStatePath(statePath)
 	sup.SetLogger(base)
 	sup.SetMetrics(host.Metrics())

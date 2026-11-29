@@ -124,9 +124,14 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
-	if options.Runtime.Dir() == "" {
-		return errNoRuntimeLayout
+	webhook, err := hubPreflight(messages, options)
+	if err != nil {
+		return err
 	}
+	ctx, stopHub := context.WithCancelCause(ctx)
+	intake := &issueIntake{}
+	defer intake.wait()
+	defer stopHub(nil)
 	log := base.With("component", "serve")
 	monitor := health.NewHealth(time.Now())
 
@@ -141,7 +146,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	logCleanup(execErr)
 	startRemotePluginHosts(ctx, self, options.RemoteCategories, base)
 	partDir := filepath.Dir(options.StatePath)
-	sup := newHubSupervisor(ctx, self, options.Runtime, base, monitor, partDir, options.StatePath)
+	sup := newHubSupervisor(ctx, self, options.Runtime, messages.sshVersion, base, monitor, partDir, options.StatePath)
 
 	instID, releaseInstance, err := claimServedInstance(ctx, messages, announcer, store, options, migrationClaim)
 	if err != nil {
@@ -203,9 +208,10 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.selfTools = selfTools
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx))
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
+	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, instID, nil, func() string { return sourceVersionOf(ctx, store) })
 	runningHub.models = options.modelDiscovery(messages)
 	runningHub.seedBackend = func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
 		return newSeedBackendWithToken(seedCtx, messages, sess, keys, runningHub.models, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)))
@@ -224,9 +230,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	sched, err := newIssueScheduler(messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick)
-	if err != nil {
-		return err
+	if startErr := intake.start(ctx, stopHub, webhook, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); startErr != nil {
+		return startErr
 	}
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {
@@ -238,9 +243,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		<-ctx.Done()
 		runningHub.stopLive()
 	}()
-	deps.schedSlot.sched = sched
-	go sched.Run(ctx)
-	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor())
+	deps.schedSlot.sched = intake.sched
+	intake.startScheduler(ctx)
+	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify)
 	prWatchStopped := make(chan struct{})
 	go func() {
 		defer close(prWatchStopped)
@@ -265,5 +270,5 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, sockets, log)
 	<-prWatchStopped
 	<-resumesStopped
-	return stopErr
+	return errors.Join(stopErr, webhookFailure(ctx))
 }

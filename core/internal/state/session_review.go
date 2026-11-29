@@ -1,7 +1,6 @@
 package state
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 
@@ -54,21 +53,12 @@ func (p ReviewPosition) Equal(other ReviewPosition) bool {
 // it still equals prev, in one step under the state lock. It restores prev and returns the error
 // when the state cannot be saved, and reports false when the record no longer equals prev.
 func (s *State) CompareAndSetReviewPosition(name string, prev, next ReviewPosition) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	idx, ok := s.sessionIndexLocked(name)
-	if !ok {
-		return false, fmt.Errorf("%w: %q", errNoSession, name)
-	}
-	if !s.Sessions[idx].ReviewPosition().Equal(prev) {
-		return false, nil
-	}
-	setSessionReviewPosition(&s.Sessions[idx], next)
-	if err := s.saveLocked(); err != nil {
-		setSessionReviewPosition(&s.Sessions[idx], prev)
-		return false, err
-	}
-	return true, nil
+	return s.compareAndSetSession(
+		name,
+		func(session *Session) bool { return session.ReviewPosition().Equal(prev) },
+		func(session *Session) { setSessionReviewPosition(session, next) },
+		func(session *Session) { setSessionReviewPosition(session, prev) },
+	)
 }
 
 func setSessionReviewPosition(session *Session, position ReviewPosition) {

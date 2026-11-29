@@ -22,11 +22,11 @@ type fakeHosts struct {
 	ensured      []string
 }
 
-func (f *fakeHosts) Ready(name string) error {
+func (f *fakeHosts) Ready(_ context.Context, name string) (*state.HostSlot, error) {
 	if err := f.check(name); err != nil {
-		return err
+		return nil, err
 	}
-	return f.notReady
+	return nil, f.notReady
 }
 
 func (f *fakeHosts) check(name string) error {
@@ -57,6 +57,10 @@ func (f *fakeHosts) Materialize(_ context.Context, name string, _ agent.Agent, w
 	f.materialized = append(f.materialized, worktreePath)
 	f.hooked = append(f.hooked, hook)
 	return nil
+}
+
+func (f *fakeHosts) CheckProject(name, _ string) error {
+	return f.check(name)
 }
 
 func (f *fakeHosts) EnsureProject(_ context.Context, name, project, _ string) error {

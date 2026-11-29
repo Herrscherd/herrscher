@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	cryptorand "crypto/rand"
 	"log/slog"
 	"math/rand/v2"
 	"sync"
@@ -38,6 +39,7 @@ type prWatcher struct {
 	follows  map[string]*sessionFollow
 	groups   map[prGroupKey]*prGroup
 	refusals map[string]*prRefusal
+	ci       *ciLoop
 }
 
 type prGroupKey struct {
@@ -57,6 +59,10 @@ type prGroup struct {
 	saveMu   sync.Mutex
 	last     contracts.PullRequest
 	hasLast  bool
+	ciMu     sync.Mutex
+	ciBusy   bool
+	ciDirty  bool
+	ciPull   contracts.PullRequest
 	members  map[string]bool
 	cancel   context.CancelFunc
 	finished chan struct{}
@@ -68,11 +74,12 @@ type prRefusal struct {
 	retry  obs.Backoff
 }
 
-func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop) *prWatcher {
+func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *prWatcher {
 	prs := newSessionPRs(messages, lang, store, opener, credentials, sessionPRForgeLimit, notices)
 	prs.reviews = reviews
 	return &prWatcher{
 		prs:      prs,
+		ci:       &ciLoop{messages: messages, lang: lang, store: store, seed: seed, notify: notify, entropy: cryptorand.Reader, forgeLimit: sessionPRForgeLimit},
 		store:    store,
 		reviews:  reviews,
 		clock:    prwatch.SystemClock(),
@@ -321,6 +328,7 @@ func (w *prWatcher) save(group *prGroup) func(context.Context, contracts.PullReq
 	return func(ctx context.Context, pull contracts.PullRequest) error {
 		names, first := w.saveMembers(ctx, group, pull)
 		w.observeReviews(ctx, group, names, pull.Ref)
+		w.observeCI(ctx, group, pull)
 		return first
 	}
 }
@@ -337,6 +345,42 @@ func (w *prWatcher) saveMembers(ctx context.Context, group *prGroup, pull contra
 		}
 	}
 	return names, first
+}
+
+func (w *prWatcher) observeCI(ctx context.Context, group *prGroup, pull contracts.PullRequest) {
+	group.ciMu.Lock()
+	group.ciPull = pull
+	if group.ciBusy {
+		group.ciDirty = true
+		group.ciMu.Unlock()
+		return
+	}
+	group.ciBusy = true
+	group.ciMu.Unlock()
+	w.watches.Add(1)
+	go func() {
+		defer w.watches.Done()
+		w.observeLatest(ctx, group)
+	}()
+}
+
+func (w *prWatcher) observeLatest(ctx context.Context, group *prGroup) {
+	for {
+		group.ciMu.Lock()
+		pull := group.ciPull
+		group.ciDirty = false
+		group.ciMu.Unlock()
+		for _, name := range w.members(group) {
+			w.ci.observe(ctx, name, group.forge, pull)
+		}
+		group.ciMu.Lock()
+		if !group.ciDirty {
+			group.ciBusy = false
+			group.ciMu.Unlock()
+			return
+		}
+		group.ciMu.Unlock()
+	}
 }
 
 func (w *prWatcher) observeReviews(ctx context.Context, group *prGroup, names []string, ref contracts.PullRequestRef) {

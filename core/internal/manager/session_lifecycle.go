@@ -151,6 +151,16 @@ func (h *Handler) sessionRenameRun(_ context.Context, input contracts.Input) (co
 	return contracts.DataResult(h.text(clitext.SessionRenamed, clitext.Params{clitext.ParamName: name, clitext.ParamTo: target}) + note), nil
 }
 
+func (h *Handler) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {
+	if !sess.Archived {
+		return state.NoHostSlot(), nil
+	}
+	if err := h.checkProjectOn(sess.Host, sess.Project); err != nil {
+		return nil, err
+	}
+	return h.checkHostReady(ctx, sess.Host)
+}
+
 func quoted(value string) string {
 	return fmt.Sprintf("%#q", value)
 }
@@ -165,7 +175,7 @@ func scheduleOwning(schedules []schedule.Schedule, session string) string {
 	return ""
 }
 
-func (h *Handler) sessionResumeRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
@@ -174,7 +184,12 @@ func (h *Handler) sessionResumeRun(_ context.Context, input contracts.Input) (co
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
-	if err := h.persisted(func() error { return h.st.SetArchived(name, false) }); err != nil {
+	place, readyErr := h.resumeSlot(ctx, sess)
+	if readyErr != nil {
+		return contracts.Result{}, readyErr
+	}
+	defer place.Release()
+	if err := h.persisted(func() error { return h.st.ResumeSessionInSlot(name, place) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
 	sess.Archived = false

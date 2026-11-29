@@ -79,10 +79,12 @@ type Worktrees interface {
 // neither belongs in this package.
 type Hosts interface {
 	// Ready refuses a host that cannot carry a NEW session, version drift
-	// included. It is asked at create time only: an existing session must stay
-	// closable on a host this daemon would no longer start one on, and removing
-	// a worktree over there needs no agreement on versions.
-	Ready(name string) error
+	// included, and on success holds a place on it. The caller releases that
+	// place unless it records the session with it. It is asked at create and at
+	// resume time only: an existing session must stay closable on a host this daemon would
+	// no longer start one on, and removing a worktree over there needs no
+	// agreement on versions.
+	Ready(ctx context.Context, name string) (*state.HostSlot, error)
 	// Worktrees returns the worktree implementation for a host name. An empty
 	// name is this machine.
 	Worktrees(name string) (Worktrees, error)
@@ -97,6 +99,9 @@ type Hosts interface {
 	// when it does not. An empty host name is a no-op: the daemon's own
 	// workspace is already where it is.
 	EnsureProject(ctx context.Context, name, project, repo string) error
+	// CheckProject refuses a project the host does not take, without contacting it. It runs before Ready, so a session
+	// that the host would refuse never waits for a place.
+	CheckProject(name, project string) error
 }
 
 type forges interface {

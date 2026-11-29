@@ -197,7 +197,7 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 		if !ok {
 			return supervisor.Placement{}, false
 		}
-		return supervisor.Placement{SSH: host.SSH, Bin: host.Bin}, true
+		return supervisor.Placement{SSH: host.SSH, Bin: host.Bin, HostKey: host.HostKey, KnownHosts: host.KnownHosts, BinSHA256: host.BinSHA256}, true
 	})
 	sup.SetGateResolver(func(vendor string) string {
 		grain, _ := GateFor(vendor)
@@ -233,7 +233,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 
 	self, execErr := os.Executable()
 	logCleanup(execErr)
-	sup := supervisor.NewSupervisor(ctx, self, options.Runtime)
+	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, messages.sshVersion)
 	sup.SetStatePath(options.StatePath)
 	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
 	if options.DefaultGateways == nil {

@@ -132,7 +132,7 @@ func provisionE2EHost(ctx context.Context, t *testing.T, layout RuntimeLayout, s
 	if provisioned.Bin == "" || provisioned.Version != service.SourceVersion(ctx, src) {
 		t.Fatalf("provisioning must record the binary and the version it put there, got %+v", provisioned)
 	}
-	if putErr := st.PutHost(provisioned); putErr != nil {
+	if putErr := st.AddHost(provisioned); putErr != nil {
 		t.Fatal(putErr)
 	}
 	rep := checkHost(ctx, runnerForTest(t, layout, provisioned), provisioned, service.SourceVersion(ctx, src))
@@ -233,7 +233,7 @@ func remoteSocketDir(ctx context.Context, t *testing.T, layout RuntimeLayout, ta
 		t.Fatal(err)
 	}
 	removeRemoteRuntimeDirOnExitIfCreated(ctx, t, target)
-	dir, err := runner.RemoteRuntimeDir(ctx, target, controlPath)
+	dir, err := runner.RemoteRuntimeDir(ctx, runner.SSH{Target: target, ControlPath: controlPath})
 	if err != nil {
 		t.Fatalf("remote runtime dir: %v", err)
 	}

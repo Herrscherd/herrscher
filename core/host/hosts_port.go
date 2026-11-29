@@ -3,10 +3,15 @@ package host
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -14,6 +19,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+)
+
+const (
+	defaultHostWaitLimit    = 10 * time.Minute
+	defaultHostPollInterval = 5 * time.Second
 )
 
 type hostPlacer struct {
@@ -25,10 +35,51 @@ type hostPlacer struct {
 	local         *worktree.Worktreer
 	sourceVersion func() string
 	newRemote     func(runner.SSH, string) *worktree.Remote
+	cli           *clitext.Messages
+	waitLimit     time.Duration
+	pollInterval  time.Duration
+	queue         *admissionQueue
+}
+
+type admissionQueue struct {
+	mu      sync.Mutex
+	issued  uint64
+	waiting map[string][]uint64
+}
+
+func newAdmissionQueue() *admissionQueue {
+	return &admissionQueue{waiting: make(map[string][]uint64)}
+}
+
+func (q *admissionQueue) join(name string) uint64 {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.issued++
+	q.waiting[name] = append(q.waiting[name], q.issued)
+	return q.issued
+}
+
+func (q *admissionQueue) isNext(name string, ticket uint64) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	line := q.waiting[name]
+	return len(line) > 0 && line[0] == ticket
+}
+
+func (q *admissionQueue) leave(name string, ticket uint64) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	line := slices.DeleteFunc(q.waiting[name], func(queued uint64) bool { return queued == ticket })
+	if len(line) == 0 {
+		delete(q.waiting, name)
+		return
+	}
+	q.waiting[name] = line
 }
 
 func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, instanceID string, local *worktree.Worktreer, sourceVersion func() string) hostPlacer {
 	return hostPlacer{
+		cli:           cliMessages,
 		messages:      messages,
 		lang:          lang,
 		warn:          warn,
@@ -39,6 +90,9 @@ func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		newRemote: func(r runner.SSH, bin string) *worktree.Remote {
 			return worktree.NewRemote(cliMessages, r, bin, instanceID)
 		},
+		waitLimit:    defaultHostWaitLimit,
+		pollInterval: defaultHostPollInterval,
+		queue:        newAdmissionQueue(),
 	}
 }
 
@@ -50,28 +104,101 @@ func (p hostPlacer) resolve(name string) (state.Host, *worktree.Remote, error) {
 	if host.Bin == "" {
 		return state.Host{}, nil, &hostNotProvisionedError{Name: name}
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host.SSH)
+	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host)
 	if err != nil {
 		return state.Host{}, nil, err
 	}
 	return host, p.newRemote(transport, host.Bin), nil
 }
 
-func (p hostPlacer) Ready(name string) error {
+func (p hostPlacer) Ready(ctx context.Context, name string) (*state.HostSlot, error) {
 	if name == "" {
-		return nil
+		return state.NoHostSlot(), nil
 	}
+	host, _ := p.st.FindHost(name)
+	if host.WhenFull != state.FullWait {
+		return p.admit(ctx, name)
+	}
+	return p.awaitRoom(ctx, name)
+}
+
+func (p hostPlacer) awaitRoom(ctx context.Context, name string) (*state.HostSlot, error) {
+	ticket := p.queue.join(name)
+	defer p.queue.leave(name, ticket)
+	limit := time.NewTimer(p.waitLimit)
+	defer limit.Stop()
+	poll := time.NewTicker(p.pollInterval)
+	defer poll.Stop()
+	var last error
+	for {
+		if p.queue.isNext(name, ticket) {
+			slot, err := p.admit(ctx, name)
+			if err == nil || !retryableAdmission(err) {
+				return slot, err
+			}
+			last = err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, withLastAttempt(ctx.Err(), last)
+		case <-limit.C:
+			return nil, withLastAttempt(errHostWaitLimit, last)
+		case <-poll.C:
+		}
+	}
+}
+
+func withLastAttempt(cause, last error) error {
+	if last == nil {
+		return cause
+	}
+	return fmt.Errorf("%w: %w", cause, last)
+}
+
+func retryableAdmission(err error) bool {
+	return errors.Is(err, errHostFull) || errors.Is(err, errHostUnreachable)
+}
+
+func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, error) {
 	host, _, err := p.resolve(name)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if p.sourceVersion == nil {
+	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host)
+	if err != nil {
+		return nil, err
+	}
+	if host.KeyChanged != "" {
+		return nil, withDetail(errHostKeyChanged, fmt.Sprintf("host %q, pinned %s, now %s", name, host.HostKey, host.KeyChanged))
+	}
+	if host.HostKey == "" {
+		warnCatalog(p.warn, p.cli, p.lang, clitext.HostWarnUnpinned, clitext.Params{clitext.ParamHost: name})
+	}
+	if verifyErr := p.verifyBinary(ctx, host, transport); verifyErr != nil {
+		return nil, verifyErr
+	}
+	if p.sourceVersion != nil {
+		if want := p.sourceVersion(); want != "" && host.Version != want {
+			return nil, &hostVersionMismatchError{Name: name, Have: host.Version, Want: want}
+		}
+	}
+	slot, err := p.st.ReserveHostSlot(name, host.MaxSessions)
+	if errors.Is(err, state.ErrHostFull) {
+		return nil, withDetail(errHostFull, fmt.Sprintf("host %q holds its %d sessions", name, host.MaxSessions))
+	}
+	return slot, err
+}
+
+func (p hostPlacer) verifyBinary(ctx context.Context, host state.Host, transport runner.SSH) error {
+	if host.BinSHA256 == "" {
+		warnCatalog(p.warn, p.cli, p.lang, clitext.HostBinaryUnrecorded, clitext.Params{clitext.ParamHost: host.Name})
 		return nil
 	}
-	if want := p.sourceVersion(); want != "" && host.Version != want {
-		return &hostVersionMismatchError{Name: name, Have: host.Version, Want: want}
+	err := transport.VerifyBinary(ctx, host.Bin, host.BinSHA256)
+	if err == nil || !runner.IsTransportFailure(err) {
+		return err
 	}
-	return nil
+	return fmt.Errorf("%w: %w", errHostUnreachable, err)
 }
 
 func (p hostPlacer) Worktrees(name string) (manager.Worktrees, error) {
@@ -118,13 +245,30 @@ func binIf(hook bool, bin string) string {
 	return bin
 }
 
+func (p hostPlacer) CheckProject(name, project string) error {
+	if name == "" {
+		return nil
+	}
+	host, ok := p.st.FindHost(name)
+	if !ok {
+		return unknownHost(p.st, name)
+	}
+	return checkProject(host, project)
+}
+
 func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo string) error {
-	if name == "" || project == "" {
+	if name == "" {
 		return nil
 	}
 	host, _, err := p.resolve(name)
 	if err != nil {
 		return err
+	}
+	if projectErr := checkProject(host, project); projectErr != nil {
+		return projectErr
+	}
+	if project == "" {
+		return nil
 	}
 	run, err := runnerFor(p.messages, p.lang, p.warn, p.layout, host)
 	if err != nil {
@@ -137,8 +281,8 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if err != nil {
 		return wrapHost(p.messages, err, "hosts.clone", map[string]any{"Project": project, "Host": name})
 	}
-	if _, err := capture(ctx, run, "git", "clone", origin, repo); err != nil {
-		return err
+	if _, cloneErr := capture(ctx, run, "git", "clone", origin, repo); cloneErr != nil {
+		return cloneErr
 	}
 	return nil
 }
@@ -159,4 +303,25 @@ func originOf(ctx context.Context, dir string) (string, error) {
 		return "", &noOriginError{Dir: dir}
 	}
 	return url, nil
+}
+
+func checkProject(host state.Host, project string) error {
+	if project == "" {
+		if restrictsProjects(host) {
+			return withDetail(errProjectMissing, fmt.Sprintf("host %q", host.Name))
+		}
+		return nil
+	}
+	if !projectAllowed(host, project) {
+		return withDetail(errProjectNotAllowed, fmt.Sprintf("%q on host %q", project, host.Name))
+	}
+	return nil
+}
+
+func restrictsProjects(host state.Host) bool {
+	return len(host.Projects) > 0 && !host.AllProjects
+}
+
+func projectAllowed(host state.Host, project string) bool {
+	return len(host.Projects) == 0 || slices.Contains(host.Projects, project)
 }

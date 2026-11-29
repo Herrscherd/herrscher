@@ -1,8 +1,5 @@
 package clitext
 
-// ParamTrust names the command that tells git to trust a folder it calls dubious.
-const ParamTrust = "Trust"
-
 // Keys of the state format migration, announced in the daemon log and on the output of serve.
 const (
 	MigrationStarted               = "cli.migration.started"

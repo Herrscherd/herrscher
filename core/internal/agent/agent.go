@@ -253,8 +253,9 @@ type Agent struct {
 	// default, not a rule.
 	Host string
 	// Account is the default account profile of this agent's sessions, from <home>/account. Empty = the vendor default.
-	Account      string
-	ContextDelta ContextDelta
+	Account           string
+	ContextDelta      ContextDelta
+	ContextDeltaValue string
 }
 
 // ContextDelta is the per-agent setting of the context delta, from <home>/context-delta. Inherit leaves the daemon's default in force.

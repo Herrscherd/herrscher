@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 )
 
 const (
@@ -172,6 +173,9 @@ func localizedReason(trans translator, err error) string {
 	if keyed, ok := errors.AsType[keyedError](err); ok {
 		return trans.t(keyed.key, keyed.params)
 	}
+	if switchErr, ok := errors.AsType[config.ContextDeltaValueError](err); ok {
+		return trans.t(contextDeltaReasonKey(switchErr.Source), map[string]any{"Value": switchErr.Raw})
+	}
 	message := err.Error()
 	var detailed reasonError
 	if errors.As(err, &detailed) {
@@ -183,6 +187,18 @@ func localizedReason(trans translator, err error) string {
 		}
 	}
 	return message
+}
+
+func contextDeltaReasonKey(source config.ContextDeltaSource) string {
+	switch source {
+	case config.ContextDeltaFromEnv:
+		return "tui.reason.context_delta_env"
+	case config.ContextDeltaFromAgentFile:
+		return "tui.reason.context_delta_agent"
+	case config.ContextDeltaFromConfig:
+		return "tui.reason.context_delta_config"
+	}
+	return "tui.reason.context_delta_config"
 }
 
 // Language sets the language the TUI renders its texts in. The zero value

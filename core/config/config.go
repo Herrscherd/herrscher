@@ -200,14 +200,25 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// ContextDeltaValueError reports a contextDelta.enabled that is not true or false. Raw is the JSON text the file holds for it.
+// ContextDeltaSource names where a context delta switch was read, and is the label the English message shows.
+type ContextDeltaSource string
+
+// The places a context delta switch can be read from, in the order the operator meets them.
+const (
+	ContextDeltaFromConfig    ContextDeltaSource = "contextDelta.enabled in config.json"
+	ContextDeltaFromEnv       ContextDeltaSource = "HERRSCHER_CONTEXT_DELTA"
+	ContextDeltaFromAgentFile ContextDeltaSource = "the agent's context-delta file"
+)
+
+// ContextDeltaValueError reports a context delta switch whose value no source accepts. Source says where it was read and Raw is the value as written, JSON text for config.json.
 type ContextDeltaValueError struct {
-	Raw string
+	Source ContextDeltaSource
+	Raw    string
 }
 
-// Error names the failure by its marker; the host renders the words a person reads.
-func (ContextDeltaValueError) Error() string {
-	return "contextdelta-enabled-value"
+// Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
+func (e ContextDeltaValueError) Error() string {
+	return fmt.Sprintf("invalid value %s for %s", e.Raw, e.Source)
 }
 
 func unmarshalCause(clean []byte, err error) error {
@@ -223,7 +234,7 @@ func unmarshalCause(clean []byte, err error) error {
 	if json.Unmarshal(clean, &probe) != nil || probe.ContextDelta == nil {
 		return err
 	}
-	return ContextDeltaValueError{Raw: string(probe.ContextDelta.Enabled)}
+	return ContextDeltaValueError{Source: ContextDeltaFromConfig, Raw: string(probe.ContextDelta.Enabled)}
 }
 
 func validateLoaded(cfg Config) error {

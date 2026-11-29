@@ -28,12 +28,12 @@ func (h homeFS) close() error {
 	return h.root.Close()
 }
 
-func withHome(home string, use func(homeFS) error) error {
-	h, err := openHome(home)
+func withHome(dir string, use func(homeFS) error) error {
+	opened, err := openHome(dir)
 	if err != nil {
 		return err
 	}
-	return errors.Join(use(h), h.close())
+	return errors.Join(use(opened), opened.close())
 }
 
 func (h homeFS) symlinkedComponent(rel string) (string, bool, error) {

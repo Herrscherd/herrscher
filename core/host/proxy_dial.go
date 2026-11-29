@@ -1,7 +1,6 @@
 package host
 
 import (
-	"bytes"
 	"context"
 	"io"
 	"os/exec"
@@ -13,9 +12,10 @@ import (
 )
 
 const (
-	proxyCloseGrace = 200 * time.Millisecond
-	proxyWaitDelay  = time.Second
-	proxyLoginBin   = "herrscher"
+	proxyCloseGrace  = 200 * time.Millisecond
+	proxyWaitDelay   = time.Second
+	proxyLoginBin    = "herrscher"
+	proxyStderrLimit = 64 << 10
 )
 
 // ProxyConn is a daemon socket reached through `ssh <target> <bin> proxy <channel>`:
@@ -38,7 +38,7 @@ func DialProxy(ctx context.Context, target, bin string, channel ProxyChannel) (*
 		bin = proxyLoginBin
 	}
 	procCtx, cancel := context.WithCancel(ctx)
-	cmd := runner.SSH{Target: target}.Command(procCtx, "", bin, proxyVerb, channel.String())
+	cmd := runner.SSH{Target: target}.Command(procCtx, "", bin, ProxyVerb, channel.String())
 	killed := &atomic.Bool{}
 	cmd.Cancel = func() error {
 		killed.Store(true)
@@ -112,17 +112,21 @@ func (c *ProxyConn) Close() error {
 
 type syncBuffer struct {
 	mu  sync.Mutex
-	buf bytes.Buffer
+	buf []byte
 }
 
 func (b *syncBuffer) Write(data []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.buf.Write(data)
+	b.buf = append(b.buf, data...)
+	if excess := len(b.buf) - proxyStderrLimit; excess > 0 {
+		b.buf = b.buf[excess:]
+	}
+	return len(data), nil
 }
 
 func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.buf.String()
+	return string(b.buf)
 }

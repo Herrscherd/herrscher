@@ -9,8 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-const proxyVerb = "proxy"
-
 func runProxy(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
 	if len(args) != 1 {

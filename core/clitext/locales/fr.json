@@ -6470,5 +6470,20 @@
     "id": "cli.host.fault.proxy_unknown_channel",
     "description": "Erreur : le nom de canal de proxy n'est ni command ni events",
     "other": "canal de proxy inconnu : utilisez command ou events"
+  },
+  {
+    "id": "cli.host.fault.proxy_dial_failed",
+    "description": "Erreur : le socket du démon d'un canal de proxy existe mais ne peut pas être ouvert",
+    "other": "le socket du démon herrscher ne peut pas être ouvert"
+  },
+  {
+    "id": "cli.host.fault.proxy_unsupported_platform",
+    "description": "Erreur : herrscher proxy est refusé sous Windows",
+    "other": "herrscher proxy n'est pas disponible sous Windows : la route a besoin d'une socket qui sait fermer son côté écriture"
+  },
+  {
+    "id": "cli.host.fault.proxy_no_half_close",
+    "description": "Erreur : une socket de proxy ne peut pas fermer son côté écriture, le démon ne verrait pas la fin de l'entrée",
+    "other": "la socket ne peut pas fermer son côté écriture"
   }
 ]

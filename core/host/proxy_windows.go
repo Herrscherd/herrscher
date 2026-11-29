@@ -1,0 +1,14 @@
+//go:build windows
+
+package host
+
+import (
+	"context"
+	"io"
+)
+
+// RunProxy refuses at once on Windows, where the daemon pipes are byte streams that cannot
+// end their write side, so the daemon would never see end of input. No channel is opened.
+func RunProxy(_ context.Context, _ RuntimeLayout, _, _ string, _ ProxyChannel, _ io.Reader, _ io.Writer) error {
+	return errProxyUnsupportedPlatform
+}

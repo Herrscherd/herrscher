@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,12 +17,11 @@ import (
 )
 
 const (
-	proxyStandInEnv    = "HERRSCHER_TEST_SSH_STAND_IN"
-	proxyStandInRoot   = "HERRSCHER_TEST_SSH_ROOT"
-	proxyStandInStatus = "HERRSCHER_TEST_SSH_STATUS"
-	proxyStandInBin    = "HERRSCHER_TEST_SSH_BIN"
-	proxyTestTarget    = "build1"
-	proxyTestBin       = "/home/build/.herrscher/bin/herrscher"
+	proxyStandInEnv  = "HERRSCHER_TEST_SSH_STAND_IN"
+	proxyStandInRoot = "HERRSCHER_TEST_SSH_ROOT"
+	proxyStandInBin  = "HERRSCHER_TEST_SSH_BIN"
+	proxyTestTarget  = "build1"
+	proxyTestBin     = "/home/build/.herrscher/bin/herrscher"
 )
 
 func TestMain(m *testing.M) {
@@ -31,10 +29,7 @@ func TestMain(m *testing.M) {
 		m.Run()
 		return
 	}
-	status := []byte(strconv.Itoa(runSSHStandIn()))
-	if err := os.WriteFile(os.Getenv(proxyStandInStatus), status, 0o600); err != nil {
-		panic(err)
-	}
+	os.Exit(runSSHStandIn())
 }
 
 func runSSHStandIn() int {
@@ -69,15 +64,13 @@ func installSSHStandIn(t *testing.T, layout runtimedir.Layout, bin string) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	status := filepath.Join(dir, "status")
-	script := "#!/bin/sh\n'" + binary + "' \"$@\"\nexit \"$(cat '" + status + "')\"\n"
+	script := "#!/bin/sh\nexec '" + binary + "' \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(proxyStandInEnv, "1")
 	t.Setenv(proxyStandInRoot, layout.Dir())
-	t.Setenv(proxyStandInStatus, status)
 	t.Setenv(proxyStandInBin, bin)
 }
 
@@ -116,7 +109,7 @@ func TestDialProxyCarriesACommandOverSSH(t *testing.T) {
 	}
 }
 
-func TestDialProxyStreamsEventsAndStopsOnClose(t *testing.T) {
+func TestDialProxyStreamsEventsAndCloseIsCleanWhenTheDaemonEnds(t *testing.T) {
 	layout := testRuntime(t)
 	installSSHStandIn(t, layout, proxyTestBin)
 	serveProxyDaemon(t, EventsSocketPathIn(layout, ""), func(conn net.Conn) {
@@ -147,6 +140,69 @@ func TestDialProxyStreamsEventsAndStopsOnClose(t *testing.T) {
 	}
 	if err := conn.Close(); err != nil {
 		t.Fatalf("Close after a stopped stream = %v, want nil", err)
+	}
+}
+
+func TestDialProxyCloseKillsAChannelTheDaemonKeepsOpen(t *testing.T) {
+	layout := testRuntime(t)
+	installSSHStandIn(t, layout, proxyTestBin)
+	release := make(chan struct{})
+	serveProxyDaemon(t, EventsSocketPathIn(layout, ""), func(conn net.Conn) {
+		_, writeErr := io.WriteString(conn, `{"session":"a","seq":7}`+"\n")
+		logCleanup(writeErr)
+		<-release
+	})
+	t.Cleanup(func() { close(release) })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	conn, err := DialProxy(ctx, proxyTestTarget, proxyTestBin, ProxyEvents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event != `{"session":"a","seq":7}`+"\n" {
+		t.Fatalf("event = %q", event)
+	}
+	closed := make(chan error, 1)
+	go func() {
+		closed <- conn.Close()
+	}()
+	select {
+	case closeErr := <-closed:
+		if closeErr != nil {
+			t.Fatalf("Close on a channel the daemon keeps open = %v, want nil after the kill", closeErr)
+		}
+	case <-time.After(proxyTestTimeout):
+		t.Fatal("Close did not stop the channel the daemon keeps open")
+	}
+}
+
+func TestSyncBufferKeepsTheTailOfAStderrOverItsLimit(t *testing.T) {
+	var buf syncBuffer
+	if _, err := buf.Write([]byte("short\n")); err != nil {
+		t.Fatal(err)
+	}
+	if got := buf.String(); got != "short\n" {
+		t.Fatalf("stderr = %q, want the short output whole", got)
+	}
+	filler := []byte(strings.Repeat("x", 4096))
+	for range proxyStderrLimit / len(filler) {
+		if _, err := buf.Write(filler); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := buf.Write([]byte("the daemon reason\n")); err != nil {
+		t.Fatal(err)
+	}
+	got := buf.String()
+	if len(got) != proxyStderrLimit {
+		t.Fatalf("stderr holds %d bytes, want the limit %d", len(got), proxyStderrLimit)
+	}
+	if !strings.HasSuffix(got, "the daemon reason\n") {
+		t.Fatalf("stderr = %q, want the end of the output", got[len(got)-40:])
 	}
 }
 

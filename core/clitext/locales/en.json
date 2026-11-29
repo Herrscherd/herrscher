@@ -6470,5 +6470,20 @@
     "id": "cli.host.fault.proxy_unknown_channel",
     "description": "Error: a proxy channel name is not command or events",
     "other": "unknown proxy channel: use command or events"
+  },
+  {
+    "id": "cli.host.fault.proxy_dial_failed",
+    "description": "Error: the daemon socket of a proxy channel exists but cannot be opened",
+    "other": "the herrscher daemon socket cannot be opened"
+  },
+  {
+    "id": "cli.host.fault.proxy_unsupported_platform",
+    "description": "Error: herrscher proxy is refused on Windows",
+    "other": "herrscher proxy is not available on Windows: the route needs a socket that can end its write side"
+  },
+  {
+    "id": "cli.host.fault.proxy_no_half_close",
+    "description": "Error: a proxy socket cannot end its write side, so the daemon would not see end of input",
+    "other": "the socket cannot end its write side"
   }
 ]

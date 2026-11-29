@@ -161,17 +161,9 @@ func (s Service) Admit(ctx context.Context, caller Caller, request Request) (Dri
 }
 
 func (s Service) admit(caller Caller, request Request) (Drive, Path, error) {
-	if !caller.isOperator() && caller.Incarnation == "" {
-		return Drive{}, Path{}, ErrNoIncarnation
-	}
-	drive, err := s.catalog.Find(request.Drive)
+	drive, err := s.admitCaller(caller, request)
 	if err != nil {
 		return Drive{}, Path{}, err
-	}
-	if !caller.isOperator() {
-		if held := drive.AccessOf(caller.Agent); !held.Allows(request.need()) {
-			return Drive{}, Path{}, &AccessDeniedError{Drive: request.Drive, Agent: caller.Agent, Need: request.need(), Held: held}
-		}
 	}
 	path, err := ParsePath(request.Path)
 	if err != nil {
@@ -191,6 +183,20 @@ func (s Service) admit(caller Caller, request Request) (Drive, Path, error) {
 		}
 	}
 	return drive, path, nil
+}
+
+func (s Service) admitCaller(caller Caller, request Request) (Drive, error) {
+	if !caller.isOperator() && caller.Incarnation == "" {
+		return Drive{}, ErrNoIncarnation
+	}
+	drive, err := s.catalog.Find(request.Drive)
+	if err != nil || caller.isOperator() {
+		return drive, err
+	}
+	if held := drive.AccessOf(caller.Agent); !held.Allows(request.need()) {
+		return Drive{}, &AccessDeniedError{Drive: request.Drive, Agent: caller.Agent, Need: request.need(), Held: held}
+	}
+	return drive, nil
 }
 
 // JournalError reports an operation whose journal entry could not be

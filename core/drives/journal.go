@@ -120,14 +120,14 @@ type Entry struct {
 	Time        time.Time `json:"time"`
 	Incarnation string    `json:"incarnation,omitempty"`
 	Session     string    `json:"session,omitempty"`
-	Agent      string    `json:"agent,omitempty"`
-	Drive      string    `json:"drive"`
-	Path       string    `json:"path,omitempty"`
-	Op         Op        `json:"op"`
-	Bytes      int64     `json:"bytes,omitempty"`
-	Outcome    Outcome   `json:"outcome"`
-	Reason     string    `json:"reason,omitempty"`
-	Suppressed int       `json:"suppressed,omitempty"`
+	Agent       string    `json:"agent,omitempty"`
+	Drive       string    `json:"drive"`
+	Path        string    `json:"path,omitempty"`
+	Op          Op        `json:"op"`
+	Bytes       int64     `json:"bytes,omitempty"`
+	Outcome     Outcome   `json:"outcome"`
+	Reason      string    `json:"reason,omitempty"`
+	Suppressed  int       `json:"suppressed,omitempty"`
 }
 
 func (e *Entry) carriesNoData() bool {

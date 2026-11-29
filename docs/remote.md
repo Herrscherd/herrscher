@@ -396,6 +396,14 @@ configured it. Without that listener, no device can reach the daemon.
   request is refused above 4 KiB. The code is passed on the command line, so a
   process of the same user can read it in `/proc/<pid>/cmdline` while the command
   runs. That is why approval needs more than the code.
+- **Daemon fingerprint.** `device pair` also prints the daemon's fingerprint: the
+  SHA-256 of the public key of the device authority, in 64 hexadecimal digits in
+  groups of four. The operator types it on the device with the code, and the device
+  accepts only a daemon whose authority carries it. The authority is the pinned part
+  rather than the server certificate, because the server certificate is reissued when
+  the listening address changes and each year, while the authority keeps its key for
+  five years and signs every device certificate. A pin written down once therefore
+  holds through those reissues.
 - **Approval.** `device approve <code>` only shows the pending request: its name,
   its role and the short fingerprint of the device's key. Nothing is signed.
   `device approve <code> --fingerprint <fingerprint>` signs, and only when the
@@ -537,21 +545,27 @@ configured it. Without that listener, no device can reach the daemon.
   role. A log line never carries the pairing code or a key.
 - **Not yet.** The Tailscale route, the renewal of certificates, the per-device
   telemetry, the route and DNS-SD announcements, the approval channel and the
-  frontend are later pieces of #319. A server certificate that names the listening
-  host is also not there yet: see the limits of the listener below.
+  frontend are later pieces of #319.
 
 ## Network listener
 
 The daemon serves paired devices on a TCP address over mutual TLS. It is off by
 default: the `deviceListen` key of `config.json` names the address as `host:port`,
-and the empty value opens no socket. When an address is set, the daemon refuses to
-start if its device authority cannot provide a valid server certificate, and the
-refusal names the cause. It never falls back to listening without TLS.
+and the empty value opens no socket. When an address is set, the daemon checks the
+listener before it starts anything else. It refuses to start if its device authority
+cannot provide a valid server certificate for the address, and the refusal names the
+cause. It refuses an address with no host or an unspecified one such as `0.0.0.0` or
+`::`, because no device could check a certificate for an address it does not reach:
+name the host devices reach, as an IP address or a DNS name. It never falls back to
+listening without TLS.
 
 The connection, in order:
 
 - The TLS handshake requires TLS 1.3. The daemon presents its server certificate,
-  signed by the device authority and valid for one year. A client may present a
+  signed by the device authority and valid for one year, followed by the authority
+  certificate. The server certificate names the configured host (as an IP address or a
+  DNS name) and the loopback addresses. It is reissued when the address changes, under
+  the same authority, so the pin of the authority still holds. A client may present a
   client certificate, and the daemon verifies it against the authority.
 - **Pairing.** A connection without a client certificate can do one thing: pair. It
   sends one JSON line, `{"code": "<pairing code>", "csr": "<base64 DER request>"}`.
@@ -562,6 +576,18 @@ The connection, in order:
   closes, so the code cannot be used twice. Until the approval, the daemon answers
   `pending` after thirty seconds and the device asks again. Nothing else is served
   without a client certificate: any other first line is refused.
+- **Refusals.** Every refused code gets the same answer, `refused`, whether the window
+  is closed, expired, already redeemed or the code is wrong. The daemon's log keeps
+  the reason for the operator, so an unknown client cannot learn whether a window is
+  open. Five wrong codes close the window, so an anonymous client can close a window
+  it does not know by sending five wrong codes within its ten minutes. That denies
+  the pairing without opening anything: the operator opens a new window with
+  `device pair`. Pairing attempts pass a budget of ten at once, refilled at one every
+  six seconds, and an attempt past the budget gets `busy`. At most sixteen connections
+  may be unauthenticated at once. A connection beyond that is closed at once.
+- **Timeouts.** A connection must finish its handshake and send its first line within
+  ten seconds, or it is cut with a `malformed` answer. A first line longer than 8 KiB
+  is refused as `malformed`.
 - **Device channels.** A connection with a client certificate opens with one line,
   `{"channel": "command"}` or `{"channel": "events"}`, and the daemon answers
   `{"status": "open"}` or a refusal. A command channel then speaks the protocol of
@@ -572,28 +598,29 @@ The connection, in order:
   it does to any caller that is not the local operator. A device whose role does not
   watch sessions is refused on the events channel.
 - **Revocation and expiry.** A device that is revoked, or that has not connected for
-  thirty days, is refused at the handshake. A connection that is already open is
-  closed within a second of the device's revocation or expiry.
+  thirty days, is refused at the handshake. A connection that is already open, on either
+  channel, is closed within a second of the device's revocation or expiry, and its
+  event subscription is released with it.
 - **Last seen.** Each authenticated connection records the device as seen, so
   `device list` shows when it last connected. The record is written once per
   connection, not per command.
 
-Secrets never leave the daemon through a device. `env get` shows a secret key as
-`(set, hidden)` whatever the role, and `env set` and `env unset` write a secret
-without returning it. A device runs those verbs only if its role does.
+Secrets through a device: `env get` shows a secret key as `(set, hidden)` whatever
+the role, and `env set` and `env unset` write a secret without returning it. A device
+runs those verbs only if its role does. The tests run the verbs of the env, device,
+role and schedule families as an owner device and check that the value of a known
+secret appears in no answer. The other verbs have not been checked against that rule,
+so this document does not promise that no verb can print a secret.
 
 Limits of this first version:
 
-- **Trust on pairing.** A device does not verify the daemon during pairing, because
-  it does not hold the authority yet. The pairing code, read out by the operator, is
-  the only secret of that exchange, so whoever sees the code on the wire can take
-  the pairing while the window is open. Keep the window short and close it with
-  `device deny` when a pairing is not expected. Later, the device pins the authority
-  it receives.
-- **Server name.** The server certificate names `localhost` and the loopback
-  addresses. A device on another host cannot verify it yet, so a remote device
-  reaches the listener through a loopback address, for example through the ssh
-  route, until the certificate names the listening host.
-- **Client library.** `host.PairDevice` and `host.DialDevice` are the Go client for
-  the protocol. They are the reference for other clients, not a command for devices.
+- **Trust on pairing.** The device trusts the daemon it pairs with only because the
+  operator typed the daemon's fingerprint, which the operator read from the daemon's
+  screen. The pairing code is not what protects the exchange: it only opens the window.
+  A device that is given the wrong fingerprint refuses the daemon and sends no code,
+  so an attacker in the middle gets nothing from the device. Keep the window short and
+  close it with `device deny` when a pairing is not expected.
+- **Client library.** `host.PairDevice(ctx, addr, code, pin, key)` takes the pin the
+  operator typed, and `host.DialDevice` opens a channel with the credentials it
+  returned. They are the Go reference for the protocol, not a command for devices.
 

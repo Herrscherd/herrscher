@@ -198,7 +198,13 @@ Nothing runs unrecorded. An operation is journaled before its result is given:
   machine.
 
 The journal lives in `drives/journal/`, with files of its own for each session
-and for you. Writes that reached the drive, done or failed, go to
+and for you. A session is known there by its incarnation, the identity the
+daemon's state gives each session it creates, never by its name: a session
+that takes the name of a closed one, by `session create` or
+`session handoff --to`, starts a journal of its own, sees nothing of the
+earlier one's through `drive log`, and joins none of its tree. Every entry
+keeps the name the session had, for display. A session the state gives no
+incarnation reaches no drive at all. Writes that reached the drive, done or failed, go to
 `<session>.writes.jsonl`, and nothing else fills it. Listings, reads, refusals
 and the writes that never left the machine go to `<session>.jsonl`. Each file
 is rotated at 4 MiB and keeps eight previous files (`.1` to `.8`), so a
@@ -210,7 +216,12 @@ No single delegation tree can delete the record of another session:
   delegated, counts against 128 MiB; past it, the sessions of that tree are
   refused with an error that names the tree, and every other tree and you keep
   working; the sessions a closed session delegated stay one tree, named after
-  it and shown by `drive usage` as no longer held; a parent cycle, which only a
+  it and shown by `drive usage` as no longer held, and a later session of the
+  same name is a tree of its own; which session delegated which is recorded in
+  `drives/journal/lineage.json` the first time a drive operation runs after the
+  delegation, so a delegation, a close and a reuse of the name that all happen
+  before any drive operation leave the delegated session under the new holder
+  of the name; a parent cycle, which only a
   hand edited `state.json` holds, is one tree under the member whose name
   sorts first;
 - the files of a session are removed by age only once the daemon no longer
@@ -229,9 +240,11 @@ No single delegation tree can delete the record of another session:
 - your files are never removed; you are never refused.
 
 The way out of a refusal is yours: `herrscher drive usage` lists the journal
-each session holds, under the root of its tree, with `unknown` for a session
-the daemon no longer holds, and the size of each tree and in all.
-`herrscher drive prune --session <name>` removes the journal of one session,
+each session holds, under the root of its tree, with `unknown (last named …)`
+for a session the daemon no longer holds and `unknown` for a file no record
+names, and the size of each tree and in all.
+`herrscher drive prune --session <name>` removes the journal of the session
+that holds the name now, never that of an earlier session of the same name,
 and `herrscher drive prune --gone` that of every session the daemon no longer
 holds; each prune is written to your journal, and your own files are never
 pruned. Both verbs are yours alone: a session is never let run them, not even

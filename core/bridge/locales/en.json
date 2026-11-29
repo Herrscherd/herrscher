@@ -13,5 +13,10 @@
     "id": "approval.no_answer",
     "description": "A tool call is refused because the operator did not answer within the hook wait, Wait carries the duration",
     "other": "nobody answered within {{.Wait}}"
+  },
+  {
+    "id": "delegation.roles_unreadable",
+    "description": "The worker-models file of an agent cannot be read, so its worker roles are not offered, Name is the agent, Detail the cause",
+    "other": "worker roles of {{.Name}} are unavailable, so a delegation to them is refused: {{.Detail}}"
   }
 ]

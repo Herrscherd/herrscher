@@ -13,5 +13,10 @@
     "id": "approval.no_answer",
     "description": "Un appel d'outil est refusé parce que l'opérateur n'a pas répondu pendant l'attente du hook, Wait porte la durée",
     "other": "personne n'a répondu dans {{.Wait}}"
+  },
+  {
+    "id": "delegation.roles_unreadable",
+    "description": "Le fichier worker-models d'un agent ne se lit pas, donc ses rôles de worker ne sont pas proposés, Name est l'agent, Detail la cause",
+    "other": "les rôles de worker de {{.Name}} sont indisponibles, une délégation vers eux est refusée : {{.Detail}}"
   }
 ]

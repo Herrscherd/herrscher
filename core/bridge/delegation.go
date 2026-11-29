@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/internal/trailer"
 )
@@ -25,14 +26,14 @@ const delegationRoleIntro = "Some agents below list worker roles. A role runs it
 	"as in \"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\". Use only the roles listed for that agent."
 
 type workerRoster interface {
-	AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string)
+	AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
 }
 
-func delegationBlock(roster contracts.RosterProvider) string {
+func delegationBlock(roster contracts.RosterProvider, lang i18n.Language) string {
 	if roster == nil {
 		return ""
 	}
-	agents, roles := rosterAgents(roster)
+	agents, roles, unreadable := rosterAgents(roster)
 	if len(agents) == 0 {
 		return ""
 	}
@@ -44,11 +45,19 @@ func delegationBlock(roster contracts.RosterProvider) string {
 		out.WriteString(delegationRoleIntro)
 	}
 	out.WriteString("\nAvailable agents:\n")
-	for _, a := range agents {
-		out.WriteString(delegationLine(a, roles[a.Name]))
+	for _, info := range agents {
+		out.WriteString(delegationLine(info, roles[info.Name]))
+		if cause, broken := unreadable[info.Name]; broken {
+			out.WriteString(unreadableRolesLine(info.Name, cause, lang))
+		}
 	}
 	out.WriteString("</delegation>")
 	return out.String()
+}
+
+func unreadableRolesLine(agent, cause string, lang i18n.Language) string {
+	text := newBridgeMessages().render(lang, "delegation.roles_unreadable", map[string]any{"Name": agent, detailParam: cause})
+	return "    " + text + "\n"
 }
 
 func hasWorkerRoles(roles map[string]map[string]string) bool {
@@ -60,11 +69,11 @@ func hasWorkerRoles(roles map[string]map[string]string) bool {
 	return false
 }
 
-func rosterAgents(roster contracts.RosterProvider) ([]contracts.AgentInfo, map[string]map[string]string) {
+func rosterAgents(roster contracts.RosterProvider) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
 	if workers, ok := roster.(workerRoster); ok {
 		return workers.AgentsWithWorkerRoles()
 	}
-	return roster.Agents(), nil
+	return roster.Agents(), nil, nil
 }
 
 func delegationLine(agent contracts.AgentInfo, roles map[string]string) string {

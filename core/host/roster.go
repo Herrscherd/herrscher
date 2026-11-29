@@ -21,17 +21,25 @@ func NewRoster(root string) contracts.RosterProvider {
 	return storeRoster{store: agent.NewStore(root)}
 }
 
-func (r storeRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string) {
+func (r storeRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
 	list, err := r.store.List()
 	if err != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	out := make([]contracts.AgentInfo, 0, len(list))
 	var roles map[string]map[string]string
+	var unreadable map[string]string
 	for i := range list {
 		entry := &list[i]
 		out = append(out, contracts.AgentInfo{Name: entry.Name, Backend: entry.Backend, Tags: entry.Tags})
-		if entry.WorkerModelsErr != nil || len(entry.WorkerModels) == 0 {
+		if entry.WorkerModelsErr != nil {
+			if unreadable == nil {
+				unreadable = make(map[string]string)
+			}
+			unreadable[entry.Name] = entry.WorkerModelsErr.Error()
+			continue
+		}
+		if len(entry.WorkerModels) == 0 {
 			continue
 		}
 		if roles == nil {
@@ -39,10 +47,10 @@ func (r storeRoster) AgentsWithWorkerRoles() ([]contracts.AgentInfo, map[string]
 		}
 		roles[entry.Name] = entry.WorkerModels
 	}
-	return out, roles
+	return out, roles, unreadable
 }
 
 func (r storeRoster) Agents() []contracts.AgentInfo {
-	agents, _ := r.AgentsWithWorkerRoles()
+	agents, _, _ := r.AgentsWithWorkerRoles()
 	return agents
 }

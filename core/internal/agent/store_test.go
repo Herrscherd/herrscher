@@ -482,3 +482,21 @@ func TestUserBudgetFromEnv(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkerModelsDirectoryIsRefusedWithTheDirectorySentinel(t *testing.T) {
+	store := NewStore(t.TempDir())
+	created, err := store.Create(CreateSpec{Name: "scripter", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	if err = os.Mkdir(filepath.Join(created.Home, workerModelsFile), 0o755); err != nil {
+		t.Fatalf("make worker-models directory: %v", err)
+	}
+	got, ok := store.Get("scripter")
+	if !ok || got.WorkerModelsErr == nil {
+		t.Fatal("a worker-models directory must be refused")
+	}
+	if !errors.Is(got.WorkerModelsErr, ErrWorkerModelsIsDirectory) {
+		t.Fatalf("refusal = %v, want the directory sentinel", got.WorkerModelsErr)
+	}
+}

@@ -183,9 +183,17 @@ func readWorkerModels(home string) (map[string]string, error) {
 		return make(map[string]string), nil
 	}
 	if err != nil {
-		return nil, &WorkerModelsError{Path: path, Err: err}
+		return nil, &WorkerModelsError{Path: path, Err: unreadableWorkerModels(path, err)}
 	}
 	return parseWorkerModels(path, string(buf))
+}
+
+func unreadableWorkerModels(path string, readErr error) error {
+	info, statErr := os.Stat(path)
+	if statErr == nil && info.IsDir() {
+		return fmt.Errorf("%w: %w", ErrWorkerModelsIsDirectory, readErr)
+	}
+	return readErr
 }
 
 func parseWorkerModels(path, content string) (map[string]string, error) {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
-	"syscall"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -298,7 +297,7 @@ func unreadableKey(err error) string {
 	switch {
 	case errors.Is(err, fs.ErrPermission):
 		return "worker_models.unreadable_permission"
-	case errors.Is(err, syscall.EISDIR):
+	case errors.Is(err, agent.ErrWorkerModelsIsDirectory):
 		return "worker_models.unreadable_directory"
 	}
 	return "worker_models.unreadable_other"

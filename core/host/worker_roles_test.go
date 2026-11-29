@@ -85,6 +85,23 @@ func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T)
 	}
 }
 
+func directoryWorkerModelsCause(t *testing.T) error {
+	t.Helper()
+	store := agent.NewStore(t.TempDir())
+	created, err := store.Create(agent.CreateSpec{Name: "scripter", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	if err = os.Mkdir(filepath.Join(created.Home, "worker-models"), 0o755); err != nil {
+		t.Fatalf("make worker-models directory: %v", err)
+	}
+	got, ok := store.Get("scripter")
+	if !ok || got.WorkerModelsErr == nil {
+		t.Fatal("a worker-models directory must be refused")
+	}
+	return got.WorkerModelsErr
+}
+
 func TestUnreadableWorkerModelsCauseIsLocalizedAndCarriesNoOSText(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "agent", "worker-models")
 	cases := []struct {
@@ -93,18 +110,30 @@ func TestUnreadableWorkerModelsCauseIsLocalizedAndCarriesNoOSText(t *testing.T) 
 	}{
 		{
 			name:  "permission",
-			cause: &fs.PathError{Op: "open", Path: path, Err: fs.ErrPermission},
+			cause: &agent.WorkerModelsError{Path: path, Err: &fs.PathError{Op: "open", Path: path, Err: fs.ErrPermission}},
 			en:    "worker-models of agent scripter cannot be read: permission denied",
 			fr:    "worker-models de l'agent scripter ne se lit pas : permission refusée",
 		},
 		{
 			name:  "directory",
-			cause: &fs.PathError{Op: "read", Path: path, Err: syscall.EISDIR},
+			cause: directoryWorkerModelsCause(t),
 			en:    "worker-models of agent scripter cannot be read: it is a directory",
 			fr:    "worker-models de l'agent scripter ne se lit pas : c'est un répertoire",
 		},
 		{
 			name:  "generic",
+			cause: &agent.WorkerModelsError{Path: path, Err: &fs.PathError{Op: "read", Path: path, Err: syscall.EIO}},
+			en:    "worker-models of agent scripter cannot be read",
+			fr:    "worker-models de l'agent scripter ne se lit pas",
+		},
+		{
+			name:  "unknown reason without an OS error",
+			cause: &agent.WorkerModelsError{Path: path, Line: 2, Reason: agent.WorkerModelsReason("unknown")},
+			en:    "worker-models of agent scripter cannot be read",
+			fr:    "worker-models de l'agent scripter ne se lit pas",
+		},
+		{
+			name:  "untyped cause carrying OS text",
 			cause: &fs.PathError{Op: "read", Path: path, Err: syscall.EIO},
 			en:    "worker-models of agent scripter cannot be read",
 			fr:    "worker-models de l'agent scripter ne se lit pas",
@@ -112,14 +141,15 @@ func TestUnreadableWorkerModelsCauseIsLocalizedAndCarriesNoOSText(t *testing.T) 
 	}
 	messages := newHostMessages()
 	for _, tc := range cases {
-		refusal := &workerModelsError{messages: messages, Agent: "scripter", Cause: &agent.WorkerModelsError{Path: path, Err: tc.cause}}
-		if got := refusal.render(messages, i18n.English); got != tc.en {
-			t.Fatalf("%s cause in English = %q, want %q", tc.name, got, tc.en)
+		refusal := &workerModelsError{messages: messages, Agent: "scripter", Cause: tc.cause}
+		english := refusal.render(messages, i18n.English)
+		if english != tc.en {
+			t.Fatalf("%s cause in English = %q, want %q", tc.name, english, tc.en)
 		}
-		if got := refusal.render(messages, i18n.French); got != tc.fr {
-			t.Fatalf("%s cause in French = %q, want %q", tc.name, got, tc.fr)
+		if french := refusal.render(messages, i18n.French); french != tc.fr {
+			t.Fatalf("%s cause in French = %q, want %q", tc.name, french, tc.fr)
 		}
-		for _, text := range []string{refusal.render(messages, i18n.English), refusal.render(messages, i18n.French)} {
+		for _, text := range []string{english, refusal.render(messages, i18n.French)} {
 			if strings.Contains(text, path) || strings.Contains(text, "input/output error") {
 				t.Fatalf("%s cause carries OS text or the path: %q", tc.name, text)
 			}

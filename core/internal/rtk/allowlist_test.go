@@ -1,7 +1,7 @@
 package rtk
 
 import (
-	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -25,7 +25,7 @@ func TestPlanForCondensesTheListedCommands(t *testing.T) {
 
 func TestPlanForKeepsTheArgvAsWritten(t *testing.T) {
 	plan, ok := PlanFor("git log -3 --oneline")
-	if !ok || !reflect.DeepEqual(plan.Argv, []string{"git", "log", "-3", "--oneline"}) {
+	if !ok || !slices.Equal(plan.Argv, []string{"git", "log", "-3", "--oneline"}) {
 		t.Fatalf("PlanFor argv = %+v, %v", plan, ok)
 	}
 }

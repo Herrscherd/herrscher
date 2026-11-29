@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,8 +60,7 @@ func Run(ctx context.Context, job Job) (int, error) {
 	code, runErr := execute(ctx, job.Argv, raw)
 	closeErr := raw.Close()
 	if runErr != nil {
-		_ = os.Remove(raw.Name())
-		return exitNotStarted, runErr
+		return exitNotStarted, errors.Join(runErr, os.Remove(raw.Name()))
 	}
 	if closeErr != nil {
 		return exitUnstorable, closeErr
@@ -131,7 +131,9 @@ func prune(dir string, keep int) {
 		return modTime(b).Compare(modTime(a))
 	})
 	for _, stale := range kept[keep:] {
-		_ = os.Remove(filepath.Join(dir, stale.Name()))
+		if err := os.Remove(filepath.Join(dir, stale.Name())); err != nil {
+			slog.Warn("stale condensed output not removed", "file", stale.Name(), "err", err)
+		}
 	}
 }
 

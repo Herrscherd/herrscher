@@ -10,9 +10,9 @@ import (
 
 const exitNotStartedForTest = 127
 
-func condenseEnv(t *testing.T) (stateDir string) {
+func condenseEnv(t *testing.T) string {
 	t.Helper()
-	stateDir = t.TempDir()
+	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
 	t.Setenv(SessionVar, "s1")
 	return stateDir
@@ -105,7 +105,10 @@ func TestCondenseShowsTheRTKFilterAndKeepsTheRawFile(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("condensed files = %v, err %v", entries, err)
 	}
-	content, _ := os.ReadFile(filepath.Join(stateDir, "condensed", "s1", entries[0].Name()))
+	content, err := os.ReadFile(filepath.Join(stateDir, "condensed", "s1", entries[0].Name()))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if string(content) != "raw-line\n" {
 		t.Fatalf("raw file = %q", content)
 	}

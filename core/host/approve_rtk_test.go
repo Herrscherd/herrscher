@@ -15,10 +15,10 @@ import (
 
 const testSettingsName = "settings.json"
 
-func rtkCounterDir(t *testing.T) (dir, counter string) {
+func rtkCounterDir(t *testing.T) (string, string) {
 	t.Helper()
-	dir = t.TempDir()
-	counter = filepath.Join(t.TempDir(), "calls")
+	dir := t.TempDir()
+	counter := filepath.Join(t.TempDir(), "calls")
 	body := "#!/bin/sh\necho call >> " + counter + "\nexit 1\n"
 	if err := os.WriteFile(filepath.Join(dir, rtk.Binary), []byte(body), 0o755); err != nil {
 		t.Fatal(err)
@@ -52,12 +52,17 @@ func writeClaudeSettings(t *testing.T, dir, name, body string) {
 	}
 }
 
-func rtkHookBashPayload(command string) string {
-	return `{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":` + jsonString(command) + `}}`
+func rtkHookBashPayload(t *testing.T, command string) string {
+	t.Helper()
+	return `{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":` + jsonString(t, command) + `}}`
 }
 
-func jsonString(value string) string {
-	raw, _ := json.Marshal(value)
+func jsonString(t *testing.T, value string) string {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return string(raw)
 }
 
@@ -73,7 +78,7 @@ func runHookWithDecision(t *testing.T, cwd, command, decision string, rtkOn bool
 		return `{"decision":"` + decision + `"}`, true, nil
 	}
 	var out, errOut strings.Builder
-	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(rtkHookBashPayload(command)), &out, &errOut, func() string { return "" }, time.Second, ask, rtkRewriter(rtkOn))
+	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(rtkHookBashPayload(t, command)), &out, &errOut, func() string { return "" }, time.Second, ask, rtkRewriter(rtkOn))
 	if err != nil {
 		t.Fatalf("runPermissionHook: %v", err)
 	}
@@ -89,7 +94,10 @@ func runHookWithDecision(t *testing.T, cwd, command, decision string, rtkOn bool
 	if answer.HookSpecificOutput.PermissionDecision != decision {
 		t.Fatalf("decision = %q, want %q", answer.HookSpecificOutput.PermissionDecision, decision)
 	}
-	command2, _ := answer.HookSpecificOutput.UpdatedInput[inputCommand].(string)
+	command2, ok := answer.HookSpecificOutput.UpdatedInput[inputCommand].(string)
+	if !ok {
+		return answer.HookSpecificOutput.UpdatedInput, ""
+	}
 	return answer.HookSpecificOutput.UpdatedInput, command2
 }
 
@@ -232,7 +240,7 @@ func TestAnUnansweredHookNeverRewrites(t *testing.T) {
 		return "", false, nil
 	}
 	var out, errOut strings.Builder
-	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(rtkHookBashPayload("rg foo")), &out, &errOut, func() string { return "" }, time.Second, noDaemon, rtkRewriter(true))
+	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(rtkHookBashPayload(t, "rg foo")), &out, &errOut, func() string { return "" }, time.Second, noDaemon, rtkRewriter(true))
 	if err != nil {
 		t.Fatalf("runPermissionHook: %v", err)
 	}

@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -119,8 +118,8 @@ func Pipe(ctx context.Context, binary, filter string, input []byte) ([]byte, boo
 	cmd := exec.CommandContext(bounded, binary, pipeSubcommand, pipeFilterFlag, filter)
 	cmd.Stdin = bytes.NewReader(input)
 	cmd.Stdout = stdout
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	isolateProcessGroup(cmd)
+	cmd.Cancel = func() error { return killProcessGroup(cmd) }
 	cmd.WaitDelay = pipeGrace
 	if err := cmd.Run(); err != nil {
 		slog.Debug("rtk pipe did not filter, the output is kept as written", "filter", filter, "err", err)

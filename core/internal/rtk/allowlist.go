@@ -10,17 +10,17 @@ type Plan struct {
 	Argv   []string
 }
 
-var gitFilters = map[string]string{
-	"status": "git-status",
-	"log":    "git-log",
-	"diff":   "git-diff",
+func rgRefused() []string {
+	return []string{"--pre", "--pre-glob", "--hostname-bin"}
 }
 
-var (
-	rgRefused   = []string{"--pre", "--pre-glob", "--hostname-bin"}
-	findRefused = []string{"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
-	gitRefused  = []string{"-c", "-C", "-P", "--paginate", "--output", "--ext-diff", "--textconv", "--exec-path"}
-)
+func findRefused() []string {
+	return []string{"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
+}
+
+func gitRefused() []string {
+	return []string{"-c", "-C", "-P", "--paginate", "--output", "--ext-diff", "--textconv", "--exec-path"}
+}
 
 // PlanFor returns the condensed plan of a command that is one simple command with no shell syntax, runs a read-only program with none of its refused flags, and has an rtk filter. Anything else returns false and runs as written.
 func PlanFor(command string) (Plan, bool) {
@@ -41,11 +41,11 @@ func PlanFor(command string) (Plan, bool) {
 func filterFor(program string, args []string) (string, bool) {
 	switch program {
 	case "rg":
-		return "rg", noneOf(args, rgRefused)
+		return "rg", noneOf(args, rgRefused())
 	case "grep":
 		return "grep", true
 	case "find":
-		return "find", noneOf(args, findRefused)
+		return "find", noneOf(args, findRefused())
 	case "git":
 		return gitFilter(args)
 	}
@@ -53,17 +53,21 @@ func filterFor(program string, args []string) (string, bool) {
 }
 
 func gitFilter(args []string) (string, bool) {
-	if len(args) == 0 {
+	if len(args) == 0 || !noneOf(args[1:], gitRefused()) {
 		return "", false
 	}
-	filter, ok := gitFilters[args[0]]
-	if !ok || !noneOf(args[1:], gitRefused) {
-		return "", false
+	switch args[0] {
+	case "status":
+		return "git-status", true
+	case "log":
+		return "git-log", true
+	case "diff":
+		return "git-diff", true
 	}
-	return filter, true
+	return "", false
 }
 
-func noneOf(args []string, refused []string) bool {
+func noneOf(args, refused []string) bool {
 	for _, arg := range args {
 		for _, flag := range refused {
 			if arg == flag || strings.HasPrefix(arg, flag+"=") {

@@ -97,9 +97,18 @@ messages: it copies bytes in both directions.
 
 Trust model: the route is trusted as local. The ssh login authenticates the
 client, and the proxy runs as the user that owns the daemon, so it reaches the
-sockets exactly as a process on this machine would. Scopes do not apply on this
-route, since they belong to the network routes. The session tokens stay in the
-daemon: the proxy forwards whatever token the client sends and never creates one.
+sockets exactly as a process on this machine would. The command socket answers as
+the local operator, the principal `local` that always holds the `owner` role, as
+`herrscher <verb>` does on this machine: the proxy adds no check and removes none.
+The session tokens stay in the daemon: the proxy forwards whatever token the
+client sends and never creates one.
+
+The route runs on Unix only. On Windows `herrscher proxy` refuses at once, with the
+message that the route is not available there and exit status 1: a named pipe in
+byte mode cannot end its write side, so the daemon would never see the end of
+input. The remote machine is the one that runs `herrscher proxy`, and remote hosts
+are provisioned with sh, so the limit does not stop a Windows client from dialling
+a Unix daemon with `host.DialProxy`.
 
 Ending a channel:
 
@@ -118,7 +127,8 @@ Go code that opens the route calls `host.DialProxy(ctx, target, bin, channel)`. 
 starts `ssh <target> <bin> proxy <channel>`, where `bin` is the binary that
 `host add` recorded in `~/.herrscher/bin`, so the login PATH does not matter. An
 empty `bin` falls back to `herrscher` on the login PATH. The returned connection
-reads what the daemon answers and writes to it.
+reads what the daemon answers and writes to it. Its `Stderr` keeps the last 64 KiB
+of what the remote proxy wrote to its standard error.
 
 The approval channel comes with its server and is not part of this route yet.
 Meanwhile `herrscher approve` goes through the command socket, which

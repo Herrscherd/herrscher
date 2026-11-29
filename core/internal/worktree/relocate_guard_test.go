@@ -451,20 +451,7 @@ func TestPlanOffersToRelinkACopiedWorktreeToAnEntryWithNoGitdirOnlyWhenItsHeadIs
 	for _, tc := range cases {
 		for loss, loseGitdir := range gitdirLosses {
 			t.Run(tc.name+" "+loss, func(t *testing.T) {
-				original := initRepo(t)
-				bareAlphaWorktree(t, original)
-				copied := filepath.Join(t.TempDir(), "copy")
-				if out, err := exec.CommandContext(t.Context(), "cp", "-a", original, copied).CombinedOutput(); err != nil {
-					t.Fatalf("cp: %v\n%s", err, out)
-				}
-				if err := os.RemoveAll(filepath.Join(copied, ".git", "worktrees", "alpha")); err != nil {
-					t.Fatal(err)
-				}
-				gone := filepath.Join(t.TempDir(), "alpha")
-				gitIn(t, copied, append([]string{"worktree", "add", gone}, tc.addGoneArg...)...)
-				if err := os.RemoveAll(gone); err != nil {
-					t.Fatal(err)
-				}
+				copied := copyWithGoneAlphaEntry(t, tc.addGoneArg)
 				if err := loseGitdir(filepath.Join(copied, ".git", "worktrees", "alpha", "gitdir")); err != nil {
 					t.Fatal(err)
 				}
@@ -475,4 +462,23 @@ func TestPlanOffersToRelinkACopiedWorktreeToAnEntryWithNoGitdirOnlyWhenItsHeadIs
 			})
 		}
 	}
+}
+
+func copyWithGoneAlphaEntry(t *testing.T, addGoneArg []string) string {
+	t.Helper()
+	original := initRepo(t)
+	bareAlphaWorktree(t, original)
+	copied := filepath.Join(t.TempDir(), "copy")
+	if out, err := exec.CommandContext(t.Context(), "cp", "-a", original, copied).CombinedOutput(); err != nil {
+		t.Fatalf("cp: %v\n%s", err, out)
+	}
+	if err := os.RemoveAll(filepath.Join(copied, ".git", "worktrees", "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(t.TempDir(), "alpha")
+	gitIn(t, copied, append([]string{"worktree", "add", gone}, addGoneArg...)...)
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+	return copied
 }

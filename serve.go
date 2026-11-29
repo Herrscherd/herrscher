@@ -515,32 +515,38 @@ func stateFlagPath(args []string) string {
 func scanFlag(args []string, name, def string) string {
 	found := def
 	for idx := 0; idx < len(args); idx++ {
-		flagName, value, inline, ok := splitFlagArg(args[idx])
+		parsed, ok := splitFlagArg(args[idx])
 		if !ok {
 			break
 		}
-		if !inline {
+		if !parsed.inline {
 			if idx+1 >= len(args) {
 				break
 			}
 			idx++
-			value = args[idx]
+			parsed.value = args[idx]
 		}
-		if flagName == name {
-			found = value
+		if parsed.name == name {
+			found = parsed.value
 		}
 	}
 	return found
 }
 
-func splitFlagArg(arg string) (name, value string, inline, ok bool) {
+type flagArg struct {
+	name   string
+	value  string
+	inline bool
+}
+
+func splitFlagArg(arg string) (flagArg, bool) {
 	if arg == "--" || len(arg) < 2 || arg[0] != '-' {
-		return "", "", false, false
+		return flagArg{}, false
 	}
 	trimmed := strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")
 	if trimmed == "" || trimmed[0] == '-' || trimmed[0] == '=' {
-		return "", "", false, false
+		return flagArg{}, false
 	}
-	name, value, inline = strings.Cut(trimmed, "=")
-	return name, value, inline, true
+	name, value, inline := strings.Cut(trimmed, "=")
+	return flagArg{name: name, value: value, inline: inline}, true
 }

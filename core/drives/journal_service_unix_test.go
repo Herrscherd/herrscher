@@ -451,3 +451,26 @@ func TestACycleCannotSplitTheQuotaOfATree(t *testing.T) {
 		}
 	}
 }
+
+func TestTheSiblingsOfAGoneParentShareItsQuota(t *testing.T) {
+	fake, service, _ := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	service = service.Tracking(tree{"worker-a": "closed", "worker-b": "closed"})
+	journal := service.Catalog().Journal()
+	sparseJournal(t, journal, "worker-a", TreeQuotaBytes/2+1)
+	sparseJournal(t, journal, "worker-b", TreeQuotaBytes/2+1)
+	sparseJournal(t, journal, "ghost", 10)
+	for _, session := range []string{"worker-a", "worker-b"} {
+		_, err := service.Read(t.Context(), Caller{Session: session, Worktree: t.TempDir()}, "gdrive", "a.md")
+		if quota, refused := errors.AsType[*TreeQuotaError](err); !refused || quota.Tree != "closed" {
+			t.Fatalf("%s: err = %v, want the tree of the gone parent closed refused", session, err)
+		}
+	}
+	report, err := service.Usage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Trees["closed (no longer held)"] <= TreeQuotaBytes || report.Trees["unknown"] != 10 {
+		t.Fatalf("trees = %v, want the gone parent marked and the ghost unknown", report.Trees)
+	}
+}

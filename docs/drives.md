@@ -209,8 +209,10 @@ No single delegation tree can delete the record of another session:
 - the journal a delegation tree holds, its root session and every session it
   delegated, counts against 128 MiB; past it, the sessions of that tree are
   refused with an error that names the tree, and every other tree and you keep
-  working; a parent cycle, which only a hand edited `state.json` holds, is one
-  tree under the member whose name sorts first;
+  working; the sessions a closed session delegated stay one tree, named after
+  it and shown by `drive usage` as no longer held; a parent cycle, which only a
+  hand edited `state.json` holds, is one tree under the member whose name
+  sorts first;
 - the files of a session are removed by age only once the daemon no longer
   holds that session and none of its files has been written for 30 days; the
   check runs at most once an hour, by the daemon alone, which knows its

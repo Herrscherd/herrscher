@@ -10,7 +10,10 @@ import (
 	"time"
 )
 
-const unknownSession = "unknown"
+const (
+	unknownSession = "unknown"
+	goneTreeSuffix = " (no longer held)"
+)
 
 // Directory is what the daemon knows of its sessions: each one held, with the
 // session that delegated it, empty for none.
@@ -19,7 +22,8 @@ type Directory interface {
 }
 
 // TreeRoots names the root of the delegation tree of every session of parents,
-// walking each chain once. A parent the map does not hold ends the chain. The
+// walking each chain once. A parent the map does not hold ends the chain and
+// names the tree, so the sessions it delegated stay one tree once it is gone. The
 // members of a parent cycle, which only a hand edited state can hold, and the
 // sessions under them, share the cycle member that sorts first, so a cycle
 // can never split the quota of a tree.
@@ -51,8 +55,11 @@ func chainToRoot(parents, roots map[string]string, session string) ([]string, st
 		onChain[current] = len(chain)
 		chain = append(chain, current)
 		parent := parents[current]
-		if _, parentHeld := parents[parent]; parent == "" || !parentHeld {
+		if parent == "" {
 			return chain, current
+		}
+		if _, parentHeld := parents[parent]; !parentHeld {
+			return chain, parent
 		}
 		current = parent
 	}
@@ -144,11 +151,10 @@ func (s Service) roomAfterCapPrune(ctx context.Context, now time.Time) (Usage, e
 }
 
 func treeBytes(usage Usage, roots map[string]string, tree string) int64 {
-	held := usage.Keys[fileKey(tree)]
+	var held int64
 	if _, rooted := roots[tree]; !rooted {
-		return held
+		held = usage.Keys[fileKey(tree)]
 	}
-	held = 0
 	for session, root := range roots {
 		if root == tree {
 			held += usage.Keys[fileKey(session)]
@@ -181,8 +187,12 @@ func (s Service) Usage() (Report, error) {
 	names := map[string]string{fileKey(""): operatorFile}
 	trees := map[string]string{fileKey(""): operatorFile}
 	if s.directory != nil {
-		for session, root := range TreeRoots(s.directory.Parents()) {
+		parents := s.directory.Parents()
+		for session, root := range TreeRoots(parents) {
 			names[fileKey(session)] = session
+			if _, held := parents[root]; !held {
+				root += goneTreeSuffix
+			}
 			trees[fileKey(session)] = root
 		}
 	}

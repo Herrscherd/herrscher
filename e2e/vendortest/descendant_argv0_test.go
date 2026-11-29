@@ -12,6 +12,8 @@ func TestDescendantTokenOf(t *testing.T) {
 		{name: "round trip of DescendantArgv0", argv0: DescendantArgv0("abc123"), token: "abc123", ok: true},
 		{name: "empty token", argv0: DescendantMarker + "= sleep", token: "", ok: false},
 		{name: "token with a space", argv0: DescendantMarker + "=ab cd sleep", token: "", ok: false},
+		{name: "token with a tab", argv0: DescendantMarker + "=ab\tcd sleep", token: "", ok: false},
+		{name: "token with a newline", argv0: DescendantMarker + "=ab\ncd sleep", token: "", ok: false},
 		{name: "no marker prefix", argv0: "other=abc123 sleep", token: "", ok: false},
 		{name: "no sleep suffix", argv0: DescendantMarker + "=abc123", token: "", ok: false},
 		{name: "empty", argv0: "", token: "", ok: false},

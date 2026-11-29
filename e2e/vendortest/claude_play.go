@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 type turnOutcome uint8
@@ -251,7 +252,7 @@ func DescendantTokenOf(argv0 string) (string, bool) {
 		return "", false
 	}
 	token, found := strings.CutPrefix(head, DescendantMarker+"=")
-	if !found || token == "" || strings.ContainsRune(token, ' ') {
+	if !found || token == "" || strings.ContainsFunc(token, unicode.IsSpace) {
 		return "", false
 	}
 	return token, true

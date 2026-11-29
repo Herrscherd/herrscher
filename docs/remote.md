@@ -127,7 +127,7 @@ Go code that opens the route calls `host.DialProxy(ctx, target, bin, channel)`. 
 starts `ssh <target> <bin> proxy <channel>`, where `bin` is the binary that
 `host add` recorded in `~/.herrscher/bin`, so the login PATH does not matter. An
 empty `bin` falls back to `herrscher` on the login PATH. The returned connection
-reads what the daemon answers and writes to it. Its `Stderr` keeps the last 64 KiB
+reads what the daemon answers and writes to it. Its `Stderr()` method keeps the last 64 KiB
 of what the remote proxy wrote to its standard error.
 
 The approval channel comes with its server and is not part of this route yet.

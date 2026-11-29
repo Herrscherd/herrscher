@@ -432,12 +432,22 @@
   {
     "id": "serve.instance_id_remedy.flag",
     "description": "How to ask for the stored instance id when the command takes the -instance flag, Have is the stored id",
-    "other": "The -instance flag wins over HERRSCHER_INSTANCE_ID, which wins over \"instance\" in config.json, and any of them wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): -instance {{.Have}} or HERRSCHER_INSTANCE_ID={{.Have}} is enough unless a setting above it asks for another id"
+    "other": "The -instance flag wins over HERRSCHER_INSTANCE_ID, which wins over \"instance\" in config.json, and any of them wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): herrscher serve -instance {{.Have}} or HERRSCHER_INSTANCE_ID={{.Have}} is enough unless a setting above it asks for another id"
   },
   {
     "id": "serve.instance_id_remedy.env",
     "description": "How to ask for the stored instance id when the command takes no -instance flag, Have is the stored id",
     "other": "HERRSCHER_INSTANCE_ID wins over \"instance\" in config.json, and either wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): HERRSCHER_INSTANCE_ID={{.Have}} is enough"
+  },
+  {
+    "id": "serve.instance_id_invalid",
+    "description": "An instance id asked for by a setting is not a valid id, Value is the id and Source names the setting",
+    "other": "the instance id \"{{.Value}}\" asked for by {{.Source}} is not a valid id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash); fix that setting, then start again"
+  },
+  {
+    "id": "serve.instance_id_invalid_owner",
+    "description": "The instance id derived from an owner id is not a valid id, Value is the owner id, Derived the id built from it and Source names the setting",
+    "other": "the instance id \"{{.Derived}}\" built from {{.Source}} (\"{{.Value}}\") is not a valid id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash); fix that setting or set HERRSCHER_INSTANCE_ID, then start again"
   },
   {
     "id": "serve.id_source.instance_flag",

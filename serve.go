@@ -95,32 +95,24 @@ func homeRef(cfg config.Config) *host.HomeRef {
 }
 
 func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, open *openWindow, cfg config.Config, langs language.Languages) error {
-	translator := messages.For(langs.Operator)
-	platform := platformtext.For(langs.Operator)
-	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
-	flags.String("config", config.DefaultPath(), translator.Text(clitext.ServeFlagConfig, nil))
-
-	statePath := flags.String("state", host.DefaultStatePath(), translator.Text(clitext.ServeFlagState, nil))
-	defaultCmd := flags.String("cmd", or(cfg.Cmd, "claude"), translator.Text(clitext.ServeFlagCmd, nil))
-	healthAddr := flags.String("health-addr", cfg.HealthAddr, translator.Text(clitext.ServeFlagHealthAddr, nil))
-	statusChannel := flags.String("status-channel", cfg.StatusChannel, translator.Text(clitext.ServeFlagStatusChannel, nil))
-	instanceFlag := flags.String("instance", "", platform.Text(platformtext.ServeFlagInstance))
-	flags.String("env-file", "", platform.Text(platformtext.ServeFlagEnvFile))
-	if err := errors.Join(translator.Err(), platform.Err()); err != nil {
+	usage, err := serveFlagUsageIn(messages, langs.Operator)
+	if err != nil {
 		return err
 	}
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	parsed := defineServeFlags(flags, cfg, usage)
+	if parseErr := flags.Parse(args); parseErr != nil {
+		if errors.Is(parseErr, flag.ErrHelp) {
 			return nil
 		}
-		return err
+		return parseErr
 	}
-	models := host.ModelDiscoveryFor(hostMessages, *statePath)
-	instance := host.FirstIDSetting(host.IDSetting{Value: *instanceFlag, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
+	models := host.ModelDiscoveryFor(hostMessages, *parsed.state)
+	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *statePath, instance.Value, open)
+	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *parsed.state, instance.Value, open)
 	if attached || err != nil {
 		return err
 	}
@@ -135,18 +127,18 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		return err
 	}
 
-	credentials := forgecreds.New(*statePath)
+	credentials := forgecreds.New(*parsed.state)
 	opts := host.Options{
 		Forge:               credentials,
 		Warnings:            os.Stderr,
-		StatePath:           *statePath,
+		StatePath:           *parsed.state,
 		Runtime:             layout,
 		Language:            langs.Operator,
 		DefaultLanguage:     langs.Default,
 		Models:              models,
-		DefaultCmd:          *defaultCmd,
-		HealthAddr:          *healthAddr,
-		StatusChannel:       *statusChannel,
+		DefaultCmd:          *parsed.cmd,
+		HealthAddr:          *parsed.healthAddr,
+		StatusChannel:       *parsed.statusChannel,
 		Instance:            instance,
 		InstanceFlag:        open == nil,
 		Owner:               owner,
@@ -157,14 +149,14 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		ForegroundBound:     foreground != nil,
 		ContributedCommands: extra,
 		HostCommands:        hostVerbs(),
-		ConfigPath:          scanFlag(args, "config", config.DefaultPath()),
+		ConfigPath:          *parsed.config,
 	}
 
 	withCompactionConfig(&opts, cfg)
 
 	openOnForeground(open, foreground)
 	models.StartBackground(ctx, contracts.Default.Backends())
-	return runHubForeground(ctx, messages, hostMessages, *statePath, gws, closers, foreground, opts)
+	return runHubForeground(ctx, messages, hostMessages, *parsed.state, gws, closers, foreground, opts)
 }
 
 func openOnForeground(open *openWindow, foreground contracts.Foreground) {
@@ -512,14 +504,61 @@ func stateFlagPath(args []string) string {
 	return scanFlag(args, "state", host.DefaultStatePath())
 }
 
+type serveFlagUsage struct {
+	config, state, cmd, healthAddr, statusChannel, instance, envFile string
+}
+
+func serveFlagUsageIn(messages *clitext.Messages, lang i18n.Language) (serveFlagUsage, error) {
+	translator := messages.For(lang)
+	platform := platformtext.For(lang)
+	usage := serveFlagUsage{
+		config:        translator.Text(clitext.ServeFlagConfig, nil),
+		state:         translator.Text(clitext.ServeFlagState, nil),
+		cmd:           translator.Text(clitext.ServeFlagCmd, nil),
+		healthAddr:    translator.Text(clitext.ServeFlagHealthAddr, nil),
+		statusChannel: translator.Text(clitext.ServeFlagStatusChannel, nil),
+		instance:      platform.Text(platformtext.ServeFlagInstance),
+		envFile:       platform.Text(platformtext.ServeFlagEnvFile),
+	}
+	return usage, errors.Join(translator.Err(), platform.Err())
+}
+
+type serveFlagValues struct {
+	config, state, cmd, healthAddr, statusChannel, instance *string
+}
+
+func defineServeFlags(flags *flag.FlagSet, cfg config.Config, usage serveFlagUsage) serveFlagValues {
+	flags.String("env-file", "", usage.envFile)
+	return serveFlagValues{
+		config:        flags.String("config", config.DefaultPath(), usage.config),
+		state:         flags.String("state", host.DefaultStatePath(), usage.state),
+		cmd:           flags.String("cmd", or(cfg.Cmd, "claude"), usage.cmd),
+		healthAddr:    flags.String("health-addr", cfg.HealthAddr, usage.healthAddr),
+		statusChannel: flags.String("status-channel", cfg.StatusChannel, usage.statusChannel),
+		instance:      flags.String("instance", "", usage.instance),
+	}
+}
+
+func serveFlagSet() *flag.FlagSet {
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	defineServeFlags(flags, config.Config{}, serveFlagUsage{})
+	return flags
+}
+
 func scanFlag(args []string, name, def string) string {
+	return scanFlagIn(serveFlagSet(), args, name, def)
+}
+
+func scanFlagIn(flags *flag.FlagSet, args []string, name, def string) string {
 	found := def
 	for idx := 0; idx < len(args); idx++ {
 		parsed, ok := splitFlagArg(args[idx])
 		if !ok {
 			break
 		}
-		if !parsed.inline {
+		if !parsed.inline && isBoolFlag(flags, parsed.name) {
+			parsed.value = "true"
+		} else if !parsed.inline {
 			if idx+1 >= len(args) {
 				break
 			}
@@ -531,6 +570,15 @@ func scanFlag(args []string, name, def string) string {
 		}
 	}
 	return found
+}
+
+func isBoolFlag(flags *flag.FlagSet, name string) bool {
+	defined := flags.Lookup(name)
+	if defined == nil {
+		return false
+	}
+	boolean, ok := defined.Value.(interface{ IsBoolFlag() bool })
+	return ok && boolean.IsBoolFlag()
 }
 
 type flagArg struct {

@@ -86,6 +86,10 @@ func dialCommandSocket(ctx context.Context, messages *hostMessages, layout Runti
 	if err := ensureRuntimeDir(messages, layout, path); err != nil {
 		return nil, err
 	}
+	return dialSocketAt(ctx, path)
+}
+
+func dialSocketAt(ctx context.Context, path string) (net.Conn, error) {
 	var d net.Dialer
 	return d.DialContext(ctx, "unix", path)
 }

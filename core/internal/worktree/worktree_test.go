@@ -55,9 +55,14 @@ func TestPathAlwaysCurrentName(t *testing.T) {
 
 func initRepo(t *testing.T) string {
 	t.Helper()
+	return initRepoWith(t)
+}
+
+func initRepoWith(t *testing.T, initFlags ...string) string {
+	t.Helper()
 	dir := t.TempDir()
 	for _, args := range [][]string{
-		{"init"},
+		append([]string{"init"}, initFlags...),
 		{"config", "user.email", "t@example.com"},
 		{"config", "user.name", "t"},
 		{"commit", "--allow-empty", "-m", "init"},

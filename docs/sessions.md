@@ -353,9 +353,16 @@ daemon refuse a format 0 file and ask to restart the daemon, since only the
 daemon has the gateways and the lock the migration needs. `herrscher "<task>"`
 with no daemon running (both the window and `--print`) takes the state lock
 itself, so it migrates the file first, as `serve` would. When this path writes
-an id (a fresh state, or a migration), it takes the instance lock first and so
-needs the runtime directory; with an id already stored it writes nothing, takes
-no instance lock, and runs even when the runtime directory cannot be used. No command, and no
+an id, it guards it against a running daemon of that id. A migration takes the
+instance lock and so needs the runtime directory. A fresh state takes the
+instance lock when the runtime directory is usable; when it is not (missing and
+impossible to create, not a directory, a symbolic link, another account's, open
+to its group or others, or a lock file that cannot be opened, such as in a 0500
+directory or on a read-only file system), it checks the command and event
+sockets of that id instead, refuses and writes nothing if a daemon answers, and
+goes on otherwise. A lock held by another daemon always refuses. With an id
+already stored it writes nothing, takes no instance lock, and runs even when the
+runtime directory cannot be used. No command, and no
 load of the file, ever writes a format 0 file back: only the migration does, so
 a command run while `serve` migrates cannot overwrite what the migration wrote.
 That is also what an upgrade with the old daemon still running looks like: the

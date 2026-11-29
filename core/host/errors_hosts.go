@@ -1,9 +1,12 @@
 package host
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 )
 
 type gatewayEnvUnsupportedError struct {
@@ -242,6 +245,39 @@ func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Langu
 	}
 	remedy := messages.text(lang, remedyKey, map[string]any{"Have": e.Have})
 	return messages.text(lang, key, map[string]any{"Have": e.Have, "Want": e.Want, sourceParam: messages.text(lang, sourceKey, nil), "Remedy": remedy})
+}
+
+type requestedInstanceInvalidError struct {
+	messages  *hostMessages
+	invalid   *instanceid.InvalidIDError
+	sourceKey string
+}
+
+func requestedIDError(messages *hostMessages, ids idRequest, err error) error {
+	invalid, ok := errors.AsType[*instanceid.InvalidIDError](err)
+	if !ok {
+		return err
+	}
+	return &requestedInstanceInvalidError{messages: messages, invalid: invalid, sourceKey: ids.requestKey()}
+}
+
+func (e *requestedInstanceInvalidError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *requestedInstanceInvalidError) Unwrap() error {
+	return e.invalid
+}
+
+func (e *requestedInstanceInvalidError) render(messages *hostMessages, lang i18n.Language) string {
+	source := messages.text(lang, e.sourceKey, nil)
+	if e.invalid.Owner {
+		return messages.text(lang, "serve.instance_id_invalid_owner", map[string]any{"Value": e.invalid.Value, "Derived": e.invalid.Derived, sourceParam: source})
+	}
+	return messages.text(lang, "serve.instance_id_invalid", map[string]any{"Value": e.invalid.Value, sourceParam: source})
 }
 
 func (e *sessionsWithoutInstanceError) Error() string {

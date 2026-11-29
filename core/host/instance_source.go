@@ -50,7 +50,7 @@ func (o Options) idRequest() idRequest {
 }
 
 func (r idRequest) remedyKey() string {
-	if r.instanceFlag || r.instance.From == IDFromFlag {
+	if r.instanceFlag {
 		return "serve.instance_id_remedy.flag"
 	}
 	return "serve.instance_id_remedy.env"

@@ -432,12 +432,22 @@
   {
     "id": "serve.instance_id_remedy.flag",
     "description": "Comment demander l'identifiant d'instance stocké quand la commande accepte le drapeau -instance, Have est l'identifiant stocké",
-    "other": "Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID, qui l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : -instance {{.Have}} ou HERRSCHER_INSTANCE_ID={{.Have}} suffit, sauf si un réglage au-dessus demande un autre identifiant"
+    "other": "Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID, qui l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : herrscher serve -instance {{.Have}} ou HERRSCHER_INSTANCE_ID={{.Have}} suffit, sauf si un réglage au-dessus demande un autre identifiant"
   },
   {
     "id": "serve.instance_id_remedy.env",
     "description": "Comment demander l'identifiant d'instance stocké quand la commande n'accepte pas de drapeau -instance, Have est l'identifiant stocké",
     "other": "HERRSCHER_INSTANCE_ID l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : HERRSCHER_INSTANCE_ID={{.Have}} suffit"
+  },
+  {
+    "id": "serve.instance_id_invalid",
+    "description": "Un id d'instance demandé par un réglage n'est pas un id valide, Value est l'id et Source nomme le réglage",
+    "other": "l'id d'instance « {{.Value}} » demandé par {{.Source}} n'est pas un id valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête) ; corrige ce réglage, puis relance"
+  },
+  {
+    "id": "serve.instance_id_invalid_owner",
+    "description": "L'id d'instance tiré d'un id de propriétaire n'est pas un id valide, Value est l'id du propriétaire, Derived l'id qui en est tiré et Source nomme le réglage",
+    "other": "l'id d'instance « {{.Derived}} » tiré de {{.Source}} (« {{.Value}} ») n'est pas un id valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête) ; corrige ce réglage ou fixe HERRSCHER_INSTANCE_ID, puis relance"
   },
   {
     "id": "serve.id_source.instance_flag",

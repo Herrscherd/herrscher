@@ -150,6 +150,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"seed.late_usage":                    {"Name"},
 		"seed.late_resume":                   {"Name"},
 		"serve.instance_id_mismatch":         {"Have", "Remedy", "Source", "Want"},
+		"serve.instance_id_invalid":          {"Source", "Value"},
+		"serve.instance_id_invalid_owner":    {"Derived", "Source", "Value"},
 		"serve.instance_persist":             {"Detail"},
 		"serve.load_state":                   {"Detail"},
 		"serve.resolve_instance":             {"Detail"},

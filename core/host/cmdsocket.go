@@ -126,9 +126,12 @@ var errInstanceLocked = errors.New("another daemon already holds the lock of thi
 
 func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) error {
 	for _, path := range []string{CommandSocketPathIn(layout, instID), EventsSocketPathIn(layout, instID)} {
-		if socketAnswers(ctx, messages, layout, path) {
-			return wrapHost(messages, errSocketTaken, "daemon.socket_taken", map[string]any{pathParam: path})
+		conn, err := dialSocketAt(ctx, path)
+		if err != nil {
+			continue
 		}
+		logCleanup(conn.Close())
+		return wrapHost(messages, errSocketTaken, "daemon.socket_taken", map[string]any{pathParam: path})
 	}
 	return nil
 }

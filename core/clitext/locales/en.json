@@ -6397,7 +6397,7 @@
   {
     "id": "cli.instance.unset",
     "description": "Refusal of an operator command on a state that records no instance id while none is configured",
-    "other": "state {{.Path}} records no instance id yet, and no instance or owner setting sets one (HERRSCHER_INSTANCE_ID, \"instance\" in config.json, HERRSCHER_OWNER_ID, \"owner\" in config.json); only herrscher serve generates an id, so that a command run first cannot fix an id serve would then refuse. Start herrscher serve once, or set HERRSCHER_INSTANCE_ID, then run this command again"
+    "other": "state {{.Path}} records no instance id yet, and no instance or owner setting sets one (HERRSCHER_INSTANCE_ID, \"instance\" in config.json, HERRSCHER_OWNER_ID, \"owner\" in config.json); only herrscher serve generates an id (and herrscher \"<task>\" or --print with no daemon running, which hold the state lock and stand in for it), so that a command run first cannot fix an id serve would then refuse. Start herrscher serve once, or set HERRSCHER_INSTANCE_ID, then run this command again"
   },
   {
     "id": "cli.migration.instance_running",

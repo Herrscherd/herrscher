@@ -53,5 +53,9 @@ func removeSocketFiles(_ RuntimeLayout, _ string, _ []string) error {
 }
 
 func dialCommandSocket(ctx context.Context, _ *hostMessages, _ RuntimeLayout, path string) (net.Conn, error) {
+	return dialSocketAt(ctx, path)
+}
+
+func dialSocketAt(ctx context.Context, path string) (net.Conn, error) {
 	return winio.DialPipeContext(ctx, path)
 }

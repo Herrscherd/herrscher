@@ -338,6 +338,36 @@ func TestAnInstanceIDMismatchNamesTheSettingThatAskedForTheOtherID(t *testing.T)
 	}
 }
 
+func TestAnInvalidRequestedInstanceIDNamesTheSettingThatGaveIt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	cases := map[string]struct {
+		ids   idRequest
+		named map[i18n.Language]string
+	}{
+		"flag":         {ids: idRequest{instance: IDSetting{Value: "Bad", From: IDFromFlag}, instanceFlag: true}, named: map[i18n.Language]string{i18n.English: `"Bad" asked for by the -instance flag`, i18n.French: "« Bad » demandé par le drapeau -instance"}},
+		"config":       {ids: idRequest{instance: IDSetting{Value: "Bad", From: IDFromConfig}}, named: map[i18n.Language]string{i18n.English: `"Bad" asked for by "instance" in config.json`, i18n.French: "« Bad » demandé par « instance » dans config.json"}},
+		"owner config": {ids: idRequest{owner: IDSetting{Value: "Owner!", From: IDFromConfig}}, named: map[i18n.Language]string{i18n.English: `built from the owner id in "owner" of config.json ("Owner!")`, i18n.French: "tiré de l'identifiant du propriétaire dans « owner » de config.json (« Owner! »)"}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), tc.ids, nil)
+			invalid, ok := errors.AsType[*requestedInstanceInvalidError](err)
+			if !ok {
+				t.Fatalf("resolve = %v, want an invalid requested id", err)
+			}
+			for lang, named := range tc.named {
+				text := invalid.render(newHostMessages(), lang)
+				if !strings.Contains(text, named) {
+					t.Fatalf("%s: %q does not contain %q", lang, text, named)
+				}
+				if tc.ids.instance.From != IDFromEnv && strings.Contains(text, "HERRSCHER_INSTANCE_ID \"") {
+					t.Fatalf("%s: %q blames HERRSCHER_INSTANCE_ID", lang, text)
+				}
+			}
+		})
+	}
+}
+
 func TestAnInstanceIDMismatchOffersTheInstanceFlagOnlyToACallerThatTakesIt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	if err := state.NewState(path).SetInstanceID("u5"); err != nil {
@@ -362,7 +392,7 @@ func TestAnInstanceIDMismatchOffersTheInstanceFlagOnlyToACallerThatTakesIt(t *te
 			if !strings.Contains(text, "HERRSCHER_INSTANCE_ID=u5") {
 				t.Fatalf("%s %s: %q gives no environment remedy", name, lang, text)
 			}
-			if got := strings.Contains(text, "-instance u5"); got != caller.wantFlag {
+			if got := strings.Contains(text, "herrscher serve -instance u5"); got != caller.wantFlag {
 				t.Fatalf("%s %s: %q offers -instance = %v, want %v", name, lang, text, got, caller.wantFlag)
 			}
 		}
@@ -373,7 +403,7 @@ func TestARefusalForLackOfAnInstanceIDNamesEverySettingThatSetsOne(t *testing.T)
 	path := filepath.Join(t.TempDir(), "state.json")
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		unset := renderMigrationText(clitext.NewMessages(), lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: path})
-		for _, setting := range []string{"HERRSCHER_INSTANCE_ID", "HERRSCHER_OWNER_ID", "config.json"} {
+		for _, setting := range []string{"HERRSCHER_INSTANCE_ID", "HERRSCHER_OWNER_ID", "config.json", "herrscher serve", "--print"} {
 			if !strings.Contains(unset, setting) {
 				t.Fatalf("%s: %q does not name %s", lang, unset, setting)
 			}

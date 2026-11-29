@@ -2,6 +2,7 @@ package instanceid
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -79,6 +80,28 @@ func TestResolve(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Fatalf("Resolve(%q,%q) = %q, want %q", tt.explicit, tt.owner, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResolveReportsAnInvalidIDWithoutNamingASetting(t *testing.T) {
+	cases := map[string]struct {
+		explicit, owner string
+		want            InvalidIDError
+	}{
+		"explicit": {explicit: "Bad", want: InvalidIDError{Value: "Bad"}},
+		"owner":    {owner: "Owner!", want: InvalidIDError{Value: "Owner!", Derived: "uOwner!", Owner: true}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := Resolve(tc.explicit, tc.owner)
+			invalid, ok := errors.AsType[*InvalidIDError](err)
+			if !ok || *invalid != tc.want {
+				t.Fatalf("Resolve = %v, want %+v", err, tc.want)
+			}
+			if strings.Contains(err.Error(), "HERRSCHER_") {
+				t.Fatalf("%q names a setting the caller may not have used", err)
 			}
 		})
 	}

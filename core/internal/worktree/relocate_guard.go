@@ -3,6 +3,7 @@ package worktree
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -177,14 +178,14 @@ func validEntryName(name string) bool {
 func entryFreeFor(ctx context.Context, adminDir, worktreePath, originalRepo string, branches []string) (bool, error) {
 	raw, err := os.ReadFile(filepath.Clean(filepath.Join(adminDir, adminGitdirName)))
 	if os.IsNotExist(err) {
-		return entryHeadOnBranch(adminDir, branches)
+		return entryHeadOnBranch(ctx, adminDir, branches)
 	}
 	if err != nil {
 		return false, err
 	}
 	linked := strings.TrimSpace(string(raw))
 	if linked == "" {
-		return entryHeadOnBranch(adminDir, branches)
+		return entryHeadOnBranch(ctx, adminDir, branches)
 	}
 	if !filepath.IsAbs(linked) {
 		linked = filepath.Join(adminDir, linked)
@@ -206,15 +207,19 @@ func entryFreeFor(ctx context.Context, adminDir, worktreePath, originalRepo stri
 	return entryPrunableOnBranch(ctx, filepath.Dir(filepath.Dir(adminDir)), linkedFolder, branches)
 }
 
-func entryHeadOnBranch(adminDir string, branches []string) (bool, error) {
-	raw, err := os.ReadFile(filepath.Clean(filepath.Join(adminDir, "HEAD")))
-	if os.IsNotExist(err) {
+func entryHeadOnBranch(ctx context.Context, adminDir string, branches []string) (bool, error) {
+	if _, err := os.Lstat(filepath.Join(adminDir, "HEAD")); os.IsNotExist(err) {
+		return false, nil
+	}
+	cmd := exec.CommandContext(ctx, "git", "--git-dir="+adminDir, "symbolic-ref", "-q", "HEAD")
+	out, err := cmd.Output()
+	if _, refused := errors.AsType[*exec.ExitError](err); refused {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	ref, ok := strings.CutPrefix(strings.TrimSpace(string(raw)), "ref: refs/heads/")
+	ref, ok := strings.CutPrefix(strings.TrimSpace(string(out)), "refs/heads/")
 	return ok && slices.Contains(branches, ref), nil
 }
 

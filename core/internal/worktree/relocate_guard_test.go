@@ -448,25 +448,42 @@ func TestPlanOffersToRelinkACopiedWorktreeToAnEntryWithNoGitdirOnlyWhenItsHeadIs
 		"missing gitdir": os.Remove,
 		"empty gitdir":   func(path string) error { return os.WriteFile(path, nil, 0o600) },
 	}
-	for _, tc := range cases {
-		for loss, loseGitdir := range gitdirLosses {
-			t.Run(tc.name+" "+loss, func(t *testing.T) {
-				copied := copyWithGoneAlphaEntry(t, tc.addGoneArg)
-				if err := loseGitdir(filepath.Join(copied, ".git", "worktrees", "alpha", "gitdir")); err != nil {
-					t.Fatal(err)
+	refFormats := map[string][]string{
+		"files":    nil,
+		"reftable": {"--ref-format=reftable"},
+	}
+	for format, initFlags := range refFormats {
+		t.Run(format, func(t *testing.T) {
+			if initFlags != nil && !gitSupportsInit(t, initFlags) {
+				t.Skipf("git init %v is not supported by this git", initFlags)
+			}
+			for _, tc := range cases {
+				for loss, loseGitdir := range gitdirLosses {
+					t.Run(tc.name+" "+loss, func(t *testing.T) {
+						copied := copyWithGoneAlphaEntry(t, tc.addGoneArg, initFlags...)
+						if err := loseGitdir(filepath.Join(copied, ".git", "worktrees", "alpha", "gitdir")); err != nil {
+							t.Fatal(err)
+						}
+						_, err := NewWorktreer(clitext.NewMessages(), "inst").PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: filepath.Join(copied, sessionsDir, "alpha")})
+						if key := relocationFailureKey(t, err); key != string(tc.want) {
+							t.Fatalf("refusal key = %s, want %s: %v", key, tc.want, err)
+						}
+					})
 				}
-				_, err := NewWorktreer(clitext.NewMessages(), "inst").PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: filepath.Join(copied, sessionsDir, "alpha")})
-				if key := relocationFailureKey(t, err); key != string(tc.want) {
-					t.Fatalf("refusal key = %s, want %s: %v", key, tc.want, err)
-				}
-			})
-		}
+			}
+		})
 	}
 }
 
-func copyWithGoneAlphaEntry(t *testing.T, addGoneArg []string) string {
+func gitSupportsInit(t *testing.T, initFlags []string) bool {
 	t.Helper()
-	original := initRepo(t)
+	probe := filepath.Join(t.TempDir(), "probe")
+	return exec.CommandContext(t.Context(), "git", append([]string{"init", "-q"}, append(initFlags, probe)...)...).Run() == nil
+}
+
+func copyWithGoneAlphaEntry(t *testing.T, addGoneArg []string, initFlags ...string) string {
+	t.Helper()
+	original := initRepoWith(t, initFlags...)
 	bareAlphaWorktree(t, original)
 	copied := filepath.Join(t.TempDir(), "copy")
 	if out, err := exec.CommandContext(t.Context(), "cp", "-a", original, copied).CombinedOutput(); err != nil {

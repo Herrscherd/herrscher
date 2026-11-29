@@ -43,7 +43,7 @@ func chooseInstanceID(messages *hostMessages, hostState *state.State, ids idRequ
 		}
 		return instanceid.Generate(), instanceGenerated, nil
 	case err != nil:
-		return "", instanceStored, err
+		return "", instanceStored, requestedIDError(messages, ids, err)
 	case stored == "":
 		return resolved, instanceConfigured, nil
 	case stored != resolved:
@@ -485,10 +485,21 @@ func resolveInstanceID(messages *hostMessages, announcer stateAnnouncer, hostSta
 
 func claimOperatorInstance(ctx context.Context, messages *hostMessages, layout RuntimeLayout, instID string) (func(), error) {
 	release, err := claimInstance(ctx, messages, layout, instID)
-	if _, unusable := errors.AsType[*runtimedir.UnsafeError](err); unusable {
-		return func() {}, nil
+	if !instanceLockUnusable(err) {
+		return release, err
 	}
-	return release, err
+	if takenErr := refuseTakenInstance(ctx, messages, layout, instID); takenErr != nil {
+		return nil, takenErr
+	}
+	return func() {}, nil
+}
+
+func instanceLockUnusable(err error) bool {
+	if _, unsafe := errors.AsType[*runtimedir.UnsafeError](err); unsafe {
+		return true
+	}
+	_, unopenable := errors.AsType[*lockOpenError](err)
+	return unopenable
 }
 
 func pickInstanceID(messages *hostMessages, hostState *state.State, ids idRequest) (string, instanceOrigin, error) {

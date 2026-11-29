@@ -24,7 +24,6 @@ const (
 	ParamAddress     = "Address"
 	ParamRoute       = "Route"
 	ParamTrust       = "Trust"
-	ParamFingerprint = "Fingerprint"
 )
 
 func discoverKeys() map[Key][]string {

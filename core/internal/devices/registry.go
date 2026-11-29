@@ -49,9 +49,16 @@ type Window struct {
 
 // Request is a device that redeemed the window's code and waits for an operator.
 type Request struct {
-	CSR         []byte    `json:"csr"`
-	Fingerprint string    `json:"fingerprint"`
-	RedeemedAt  time.Time `json:"redeemedAt"`
+	CSR         []byte       `json:"csr"`
+	Fingerprint string       `json:"fingerprint"`
+	RedeemedAt  time.Time    `json:"redeemedAt"`
+	Tailnet     *TailnetNode `json:"tailnet,omitempty"`
+}
+
+// TailnetNode is the Tailscale node a device paired from, with the login of the user that owns it.
+type TailnetNode struct {
+	StableID string `json:"stableId"`
+	Login    string `json:"login,omitempty"`
 }
 
 // Device is one paired device as the daemon records it.
@@ -62,8 +69,9 @@ type Device struct {
 	Serial      string    `json:"serial"`
 	CreatedAt   time.Time `json:"createdAt"`
 	LastSeen    time.Time `json:"lastSeen"`
-	Revoked     bool      `json:"revoked,omitempty"`
-	RevokedAt   time.Time `json:"revokedAt,omitempty"`
+	Revoked     bool         `json:"revoked,omitempty"`
+	RevokedAt   time.Time    `json:"revokedAt,omitempty"`
+	Tailnet     *TailnetNode `json:"tailnet,omitempty"`
 }
 
 // Status is what a device's record says about whether it may connect.
@@ -144,6 +152,11 @@ func (r *Registry) OpenWindow(now time.Time, name string, role authz.Role, rnd i
 
 // Redeem takes the window's code and the request of a device that asks to be paired.
 func (r *Registry) Redeem(now time.Time, code PairingCode, der []byte) error {
+	return r.RedeemFrom(now, code, der, nil)
+}
+
+// RedeemFrom is Redeem for a request that came from the Tailscale node, or from no node when node is nil.
+func (r *Registry) RedeemFrom(now time.Time, code PairingCode, der []byte, node *TailnetNode) error {
 	window, err := r.window(now, code)
 	if err != nil {
 		return err
@@ -165,6 +178,7 @@ func (r *Registry) Redeem(now time.Time, code PairingCode, der []byte) error {
 		CSR:         append([]byte(nil), der...),
 		Fingerprint: ShortFingerprint(csr.RawSubjectPublicKeyInfo),
 		RedeemedAt:  now,
+		Tailnet:     copyNode(node),
 	}
 	return nil
 }
@@ -173,6 +187,12 @@ func (r *Registry) Redeem(now time.Time, code PairingCode, der []byte) error {
 // or, once an operator has approved the request, hands over the certificate and closes the window. Until then it
 // returns ErrAwaitingApproval and the device asks again.
 func (r *Registry) Pair(now time.Time, code PairingCode, der []byte) ([]byte, error) {
+	return r.PairFrom(now, code, der, nil)
+}
+
+// PairFrom is Pair for a device that connects from the Tailscale node, or from no node when node is nil. A request
+// that redeems the code from a node keeps that node, which the approved device is then bound to.
+func (r *Registry) PairFrom(now time.Time, code PairingCode, der []byte, node *TailnetNode) ([]byte, error) {
 	window, err := r.window(now, code)
 	if err != nil {
 		return nil, err
@@ -181,7 +201,7 @@ func (r *Registry) Pair(now time.Time, code PairingCode, der []byte) ([]byte, er
 		return r.handOver(window, der)
 	}
 	if window.Pending == nil {
-		if redeemErr := r.Redeem(now, code, der); redeemErr != nil {
+		if redeemErr := r.RedeemFrom(now, code, der, node); redeemErr != nil {
 			return nil, redeemErr
 		}
 		return nil, ErrAwaitingApproval
@@ -261,6 +281,7 @@ func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerpr
 		Serial:      cert.SerialNumber.Text(serialRadix),
 		CreatedAt:   now,
 		LastSeen:    now,
+		Tailnet:     copyNode(window.Pending.Tailnet),
 	}
 	enrolment := Enrolment{
 		Device:      device,
@@ -343,6 +364,30 @@ func (r *Registry) Find(deviceID DeviceID) (Device, bool) {
 		return Device{}, false
 	}
 	return r.Devices[idx], true
+}
+
+// CheckTailnetNode accepts a connection from the Tailscale node stableID only for a device paired from that node. A
+// device paired outside the tailnet has no node and is refused on the tailnet route.
+func (r *Registry) CheckTailnetNode(deviceID DeviceID, stableID string) error {
+	device, found := r.Find(deviceID)
+	if !found {
+		return ErrUnknownDevice
+	}
+	if device.Tailnet == nil {
+		return ErrOutsideTailnet
+	}
+	if device.Tailnet.StableID != stableID {
+		return ErrTailnetNodeMismatch
+	}
+	return nil
+}
+
+func copyNode(node *TailnetNode) *TailnetNode {
+	if node == nil {
+		return nil
+	}
+	copied := *node
+	return &copied
 }
 
 // Authenticate returns the identifier and principal of the device a verified client certificate names.

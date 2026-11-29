@@ -188,7 +188,6 @@ No token reaches a bridge on a remote machine: `remoteEnvBlock` does not carry
 `HERRSCHER_SESSION_TOKEN`, so the bridge's local hook has no credential to present.
 Its approvals go through the asker that the turn attaches (`core/bridge/approval.go`).
 
-
 ## Route ssh
 
 `herrscher proxy <command|events>` relays one local socket of the daemon over its
@@ -244,7 +243,6 @@ last 64 KiB of what the remote proxy wrote to its standard error.
 The approval channel comes with its server and is not part of this route yet.
 Meanwhile `herrscher approve` goes through the command socket, which
 `herrscher proxy command` relays.
-
 
 ## Plugins on another machine
 

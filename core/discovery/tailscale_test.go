@@ -104,12 +104,24 @@ func TestTheTailscaleStatusRefusalIsTyped(t *testing.T) {
 	}
 }
 
-func TestTheTailscaleStatusIsReadWithinItsLimit(t *testing.T) {
-	padding := strings.Repeat(" ", tailscaleMaxBody+1)
-	socket := serveUnix(t, func(w http.ResponseWriter, _ *http.Request) error {
-		_, err := w.Write([]byte(padding + "{}"))
+func serveTailscaleStatusOfSize(t *testing.T, size int) string {
+	t.Helper()
+	body := []byte(strings.Repeat(" ", size-len("{}")) + "{}")
+	return serveUnix(t, func(w http.ResponseWriter, _ *http.Request) error {
+		_, err := w.Write(body)
 		return err
 	})
+}
+
+func TestATailscaleStatusAtItsLimitIsRead(t *testing.T) {
+	socket := serveTailscaleStatusOfSize(t, tailscaleMaxBody)
+	if _, err := (Tailscale{Socket: socket}).Find(context.Background()); err != nil {
+		t.Fatalf("a status of exactly the limit must be read, got %v", err)
+	}
+}
+
+func TestATailscaleStatusAboveItsLimitIsTooLarge(t *testing.T) {
+	socket := serveTailscaleStatusOfSize(t, tailscaleMaxBody+1)
 	if _, err := (Tailscale{Socket: socket}).Find(context.Background()); !errors.Is(err, ErrTailscaleTooLarge) {
 		t.Fatalf("got %v, want ErrTailscaleTooLarge", err)
 	}

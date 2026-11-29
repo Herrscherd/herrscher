@@ -282,9 +282,9 @@ Nothing announces a daemon today. The DNS-SD browse above is in place, but no
 daemon publishes the service it looks for, and `device pair` does not publish
 anything either. The announcement, its records and its ten-minute window are
 therefore not part of this release. They come back with the wiring to
-`device pair` tracked in #320, behind a config flag that is off by default. Until then,
-a machine on the local network is found only through the ssh configuration, the
-tailnet or an address the operator adds by hand.
+`device pair` tracked in #320, behind a config flag that is off by default.
+Until then, a machine on the local network is found only through the ssh
+configuration, the tailnet or an address the operator adds by hand.
 
 ### What discovery never does
 

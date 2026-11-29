@@ -299,6 +299,8 @@ func unreadableKey(err error) string {
 		return "worker_models.unreadable_permission"
 	case errors.Is(err, agent.ErrWorkerModelsIsDirectory):
 		return "worker_models.unreadable_directory"
+	case errors.Is(err, agent.ErrWorkerModelsDanglingLink):
+		return "worker_models.unreadable_dangling_link"
 	}
 	return "worker_models.unreadable_other"
 }

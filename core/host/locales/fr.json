@@ -240,6 +240,11 @@
     "other": "worker-models de l'agent {{.Name}} ne se lit pas"
   },
   {
+    "id": "worker_models.unreadable_dangling_link",
+    "description": "Le chemin worker-models est un lien symbolique dont la cible n'existe pas, Name est l'agent",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas : son lien ne mène à rien"
+  },
+  {
     "id": "worker_models.missing_separator",
     "description": "Une ligne worker-models n'a pas de signe égal, Name est l'agent, Line le numéro de ligne",
     "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : attendu rôle=modèle"

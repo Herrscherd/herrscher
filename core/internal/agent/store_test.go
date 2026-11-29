@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -498,5 +499,26 @@ func TestWorkerModelsDirectoryIsRefusedWithTheDirectorySentinel(t *testing.T) {
 	}
 	if !errors.Is(got.WorkerModelsErr, ErrWorkerModelsIsDirectory) {
 		t.Fatalf("refusal = %v, want the directory sentinel", got.WorkerModelsErr)
+	}
+}
+
+func TestWorkerModelsDanglingSymlinkIsRefusedWithTheDanglingLinkSentinel(t *testing.T) {
+	store := NewStore(t.TempDir())
+	created, err := store.Create(CreateSpec{Name: "scripter", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	if err = os.Symlink(filepath.Join(t.TempDir(), "absent"), filepath.Join(created.Home, workerModelsFile)); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symbolic link creation is not permitted in this Windows session: %v", err)
+		}
+		t.Fatalf("make dangling worker-models link: %v", err)
+	}
+	got, ok := store.Get("scripter")
+	if !ok || got.WorkerModelsErr == nil {
+		t.Fatal("a dangling worker-models link must be refused, not read as no roles")
+	}
+	if !errors.Is(got.WorkerModelsErr, ErrWorkerModelsDanglingLink) {
+		t.Fatalf("refusal = %v, want the dangling link sentinel", got.WorkerModelsErr)
 	}
 }

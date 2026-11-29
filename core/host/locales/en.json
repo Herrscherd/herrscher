@@ -240,6 +240,11 @@
     "other": "worker-models of agent {{.Name}} cannot be read"
   },
   {
+    "id": "worker_models.unreadable_dangling_link",
+    "description": "A worker-models path is a symbolic link whose target does not exist, Name is the agent",
+    "other": "worker-models of agent {{.Name}} cannot be read: its link points to nothing"
+  },
+  {
     "id": "worker_models.missing_separator",
     "description": "A worker-models line has no equal sign, Name is the agent, Line the line number",
     "other": "worker-models of agent {{.Name}}, line {{.Line}}: expected role=model"

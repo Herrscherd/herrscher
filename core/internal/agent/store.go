@@ -180,12 +180,19 @@ func readWorkerModels(home string) (map[string]string, error) {
 	path := filepath.Join(home, workerModelsFile)
 	buf, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return make(map[string]string), nil
+		return absentWorkerModels(path)
 	}
 	if err != nil {
 		return nil, &WorkerModelsError{Path: path, Err: unreadableWorkerModels(path, err)}
 	}
 	return parseWorkerModels(path, string(buf))
+}
+
+func absentWorkerModels(path string) (map[string]string, error) {
+	if info, statErr := os.Lstat(path); statErr == nil && info.Mode()&fs.ModeSymlink != 0 {
+		return nil, &WorkerModelsError{Path: path, Err: ErrWorkerModelsDanglingLink}
+	}
+	return make(map[string]string), nil
 }
 
 func unreadableWorkerModels(path string, readErr error) error {

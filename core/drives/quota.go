@@ -2,7 +2,6 @@ package drives
 
 import (
 	"context"
-	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -15,10 +14,18 @@ const (
 	goneTreeSuffix = " (no longer held)"
 )
 
-// Directory is what the daemon knows of its sessions: each one held, with the
+// Held is one session the daemon holds: its name, its incarnation, the
+// identity no later session of the same name shares, and the name of the
 // session that delegated it, empty for none.
+type Held struct {
+	Name        string
+	Incarnation string
+	Parent      string
+}
+
+// Directory is what the daemon knows of its sessions.
 type Directory interface {
-	Parents() map[string]string
+	Held() []Held
 }
 
 // TreeRoots names the root of the delegation tree of every session of parents,
@@ -65,8 +72,22 @@ func chainToRoot(parents, roots map[string]string, session string) ([]string, st
 	}
 }
 
-func (s Service) sessions() []string {
-	return slices.Collect(maps.Keys(s.directory.Parents()))
+func (s Service) liveIncarnations() []string {
+	held := s.directory.Held()
+	live := make([]string, 0, len(held))
+	for _, session := range held {
+		live = append(live, session.Incarnation)
+	}
+	return live
+}
+
+func (s Service) heldNamed(name string) (Held, bool) {
+	for _, session := range s.directory.Held() {
+		if session.Name == name {
+			return session, true
+		}
+	}
+	return Held{}, false
 }
 
 type usageCache struct {
@@ -124,13 +145,17 @@ func (s Service) checkRoom(ctx context.Context, caller Caller, now time.Time) er
 	if s.directory == nil {
 		return nil
 	}
-	roots := TreeRoots(s.directory.Parents())
-	tree, held := roots[caller.Session]
-	if !held {
-		tree = caller.Session
+	lineage, err := s.lineage(ctx)
+	if err != nil {
+		return err
+	}
+	roots := TreeRoots(lineage.parents())
+	tree, rooted := roots[caller.Incarnation]
+	if !rooted {
+		tree = caller.Incarnation
 	}
 	if bytes := treeBytes(usage, roots, tree); bytes > TreeQuotaBytes {
-		return &TreeQuotaError{Tree: tree, Bytes: bytes}
+		return &TreeQuotaError{Tree: lineage.treeName(tree), Bytes: bytes}
 	}
 	return nil
 }
@@ -141,7 +166,7 @@ func (s Service) roomAfterCapPrune(ctx context.Context, now time.Time) (Usage, e
 	if err != nil || usage.Total <= JournalMaxBytes || s.directory == nil {
 		return usage, err
 	}
-	removal, pruneErr := journal.RemoveGone(ctx, s.sessions())
+	removal, pruneErr := journal.RemoveGone(ctx, s.liveIncarnations())
 	if removal.Files > 0 || pruneErr != nil {
 		if _, recordErr := s.recordPrune(ctx, "sessions gone from the daemon, at the size cap", removal, pruneErr); recordErr != nil {
 			return Usage{}, recordErr
@@ -177,9 +202,10 @@ type Report struct {
 	Total    int64            `json:"total"`
 }
 
-// Usage measures the journal and names each file key through the sessions the
-// daemon holds; the files of a session it no longer holds are unknown.
-func (s Service) Usage() (Report, error) {
+// Usage measures the journal and names each file through the lineage of the
+// sessions: a session the daemon holds by its name, one it no longer holds as
+// unknown with the last name it had, and a file no lineage names as unknown.
+func (s Service) Usage(ctx context.Context) (Report, error) {
 	usage, err := s.catalog.Journal().Measure()
 	if err != nil {
 		return Report{}, err
@@ -187,13 +213,13 @@ func (s Service) Usage() (Report, error) {
 	names := map[string]string{fileKey(""): operatorFile}
 	trees := map[string]string{fileKey(""): operatorFile}
 	if s.directory != nil {
-		parents := s.directory.Parents()
-		for session, root := range TreeRoots(parents) {
-			names[fileKey(session)] = session
-			if _, held := parents[root]; !held {
-				root += goneTreeSuffix
-			}
-			trees[fileKey(session)] = root
+		lineage, lineageErr := s.lineage(ctx)
+		if lineageErr != nil {
+			return Report{}, lineageErr
+		}
+		for incarnation, root := range TreeRoots(lineage.parents()) {
+			names[fileKey(incarnation)] = lineage.sessionName(incarnation)
+			trees[fileKey(incarnation)] = lineage.treeName(root)
 		}
 	}
 	report := Report{Trees: make(map[string]int64), Total: usage.Total}
@@ -212,10 +238,31 @@ func (s Service) Usage() (Report, error) {
 	return report, nil
 }
 
-// PruneSession removes the journal of one session, and records the removal in the operator's journal.
-func (s Service) PruneSession(ctx context.Context, session string) (Removal, error) {
-	removal, err := s.catalog.Journal().RemoveSession(ctx, session)
-	return s.recordPrune(ctx, "session "+session, removal, err)
+// PruneSession removes the journal of the session the daemon holds under
+// name, and records the removal in the operator's journal. The journal of an
+// earlier session of the same name is left to drive prune --gone.
+func (s Service) PruneSession(ctx context.Context, name string) (Removal, error) {
+	if name == "" {
+		return Removal{}, ErrOperatorJournal
+	}
+	if s.directory == nil {
+		return Removal{}, ErrNoDirectory
+	}
+	held, ok := s.heldNamed(name)
+	if !ok {
+		return Removal{}, &NotHeldError{Name: name}
+	}
+	removal, err := s.catalog.Journal().RemoveSession(ctx, held.Incarnation)
+	return s.recordPrune(ctx, "session "+name, removal, err)
+}
+
+// NotHeldError reports a prune of a session name the daemon does not hold now.
+type NotHeldError struct {
+	Name string
+}
+
+func (e *NotHeldError) Error() string {
+	return "the daemon holds no session named " + strconv.Quote(e.Name) + " now: `herrscher drive prune --gone` removes the journal of the sessions it no longer holds"
 }
 
 // PruneGone removes the journal of every session the daemon no longer holds, and records the removal.
@@ -223,7 +270,7 @@ func (s Service) PruneGone(ctx context.Context) (Removal, error) {
 	if s.directory == nil {
 		return Removal{}, ErrNoDirectory
 	}
-	removal, err := s.catalog.Journal().RemoveGone(ctx, s.sessions())
+	removal, err := s.catalog.Journal().RemoveGone(ctx, s.liveIncarnations())
 	return s.recordPrune(ctx, "sessions gone from the daemon", removal, err)
 }
 

@@ -112,11 +112,14 @@ const (
 	OutcomeUnsent Outcome = "unsent"
 )
 
-// Entry is one line of the journal. Suppressed counts the refusals of the
+// Entry is one line of the journal. Incarnation is the identity of the
+// session that ran it, which no later session of the same name shares; Session
+// is its name then, kept for display. Suppressed counts the refusals of the
 // same session left out just before it, past RefusalsPerWindow.
 type Entry struct {
-	Time       time.Time `json:"time"`
-	Session    string    `json:"session,omitempty"`
+	Time        time.Time `json:"time"`
+	Incarnation string    `json:"incarnation,omitempty"`
+	Session     string    `json:"session,omitempty"`
 	Agent      string    `json:"agent,omitempty"`
 	Drive      string    `json:"drive"`
 	Path       string    `json:"path,omitempty"`
@@ -136,16 +139,20 @@ func (e *Entry) reachedTheRemoteAsWrite() bool {
 }
 
 // Filter narrows a journal read. An empty field matches every entry.
+// Incarnation reads the files of one session alone; Session matches the name
+// an entry was written under, which several sessions may have held in turn.
 type Filter struct {
-	Drive   string
-	Agent   string
-	Session string
+	Drive       string
+	Agent       string
+	Session     string
+	Incarnation string
 }
 
 func (f Filter) matches(entry *Entry) bool {
 	return (f.Drive == "" || f.Drive == entry.Drive) &&
 		(f.Agent == "" || f.Agent == entry.Agent) &&
-		(f.Session == "" || f.Session == entry.Session)
+		(f.Session == "" || f.Session == entry.Session) &&
+		(f.Incarnation == "" || f.Incarnation == entry.Incarnation)
 }
 
 // Log is what a journal read found: the entries, and the lines it could not read.
@@ -173,19 +180,19 @@ type sessionRate struct {
 	Suppressed int       `json:"suppressed"`
 }
 
-func fileKey(session string) string {
-	if session == "" {
+func fileKey(incarnation string) string {
+	if incarnation == "" {
 		return operatorFile
 	}
-	sum := sha256.Sum256([]byte(session))
+	sum := sha256.Sum256([]byte(incarnation))
 	return sessionPrefix + hex.EncodeToString(sum[:])[:sessionKeyHex]
 }
 
-// Reserve counts one operation of session and refuses it with an
-// OperationCapError past OperationsPerWindow, before anything runs. The
-// operator is never capped.
-func (j Journal) Reserve(ctx context.Context, session string, now time.Time) error {
-	if session == "" {
+// Reserve counts one operation of the session of incarnation and refuses it
+// with an OperationCapError past OperationsPerWindow, before anything runs. The
+// operator, with no incarnation, is never capped.
+func (j Journal) Reserve(ctx context.Context, incarnation string, now time.Time) error {
+	if incarnation == "" {
 		return nil
 	}
 	release, err := j.lock(ctx)
@@ -197,13 +204,13 @@ func (j Journal) Reserve(ctx context.Context, session string, now time.Time) err
 	if err != nil {
 		return err
 	}
-	rate := current(rates[session], now)
+	rate := current(rates[incarnation], now)
 	if rate.Operations >= OperationsPerWindow {
 		return &OperationCapError{Limit: OperationsPerWindow, Window: Window}
 	}
 	rate.Operations++
-	rates[session] = rate
-	return j.saveRates(prune(rates, session, now))
+	rates[incarnation] = rate
+	return j.saveRates(prune(rates, incarnation, now))
 }
 
 // Append records one entry. It fails when the entry could not be written, and
@@ -219,15 +226,15 @@ func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
 		return 0, err
 	}
 	defer release()
-	if entry.carriesNoData() && entry.Session != "" {
+	if entry.carriesNoData() && entry.Incarnation != "" {
 		keep, admitErr := j.admitRefusal(&entry)
 		if admitErr != nil || !keep {
 			return 0, admitErr
 		}
 	}
-	target := filepath.Join(j.dir, fileKey(entry.Session)+activitySuffix)
+	target := filepath.Join(j.dir, fileKey(entry.Incarnation)+activitySuffix)
 	if entry.reachedTheRemoteAsWrite() {
-		target = filepath.Join(j.dir, fileKey(entry.Session)+writesSuffix)
+		target = filepath.Join(j.dir, fileKey(entry.Incarnation)+writesSuffix)
 	}
 	line, err := json.Marshal(entry)
 	if err != nil {
@@ -256,7 +263,7 @@ func (j Journal) admitRefusal(entry *Entry) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	rate := current(rates[entry.Session], entry.Time)
+	rate := current(rates[entry.Incarnation], entry.Time)
 	keep := rate.Refusals < RefusalsPerWindow
 	if keep {
 		rate.Refusals++
@@ -264,8 +271,8 @@ func (j Journal) admitRefusal(entry *Entry) (bool, error) {
 	} else {
 		rate.Suppressed++
 	}
-	rates[entry.Session] = rate
-	return keep, j.saveRates(prune(rates, entry.Session, entry.Time))
+	rates[entry.Incarnation] = rate
+	return keep, j.saveRates(prune(rates, entry.Incarnation, entry.Time))
 }
 
 func current(rate sessionRate, now time.Time) sessionRate {
@@ -348,7 +355,7 @@ func rotateWhenFull(path string) error {
 // each newest first, and the reading stops once no file left can hold an entry
 // newer than the ones it keeps.
 func (j Journal) Read(filter Filter, limit int) (Log, error) {
-	files, err := j.files(filter.Session)
+	files, err := j.files(filter.Incarnation)
 	if err != nil {
 		return Log{}, err
 	}
@@ -373,15 +380,15 @@ func (j Journal) Read(filter Filter, limit int) (Log, error) {
 	return log, nil
 }
 
-func (j Journal) files(session string) ([]journalFile, error) {
+func (j Journal) files(incarnation string) ([]journalFile, error) {
 	found, err := j.journalFiles()
 	if err != nil {
 		return nil, err
 	}
-	key := fileKey(session)
+	key := fileKey(incarnation)
 	bases := make(map[string]journalFile)
 	for _, file := range found {
-		if session != "" && file.key() != key {
+		if incarnation != "" && file.key() != key {
 			continue
 		}
 		base := file.base()
@@ -466,20 +473,20 @@ type Removal struct {
 	Bytes int64
 }
 
-// RemoveSession removes every file of session. The operator's files are never removed.
-func (j Journal) RemoveSession(ctx context.Context, session string) (Removal, error) {
-	if session == "" {
+// RemoveSession removes every file of the session of incarnation. The operator's files are never removed.
+func (j Journal) RemoveSession(ctx context.Context, incarnation string) (Removal, error) {
+	if incarnation == "" {
 		return Removal{}, ErrOperatorJournal
 	}
-	key := fileKey(session)
+	key := fileKey(incarnation)
 	return j.remove(ctx, func(candidate string) bool { return candidate == key })
 }
 
-// RemoveGone removes every file of the sessions live does not name. The operator's files are never removed.
+// RemoveGone removes every file of the sessions whose incarnation live does not hold. The operator's files are never removed.
 func (j Journal) RemoveGone(ctx context.Context, live []string) (Removal, error) {
 	kept := make(map[string]bool, len(live))
-	for _, session := range live {
-		kept[fileKey(session)] = true
+	for _, incarnation := range live {
+		kept[fileKey(incarnation)] = true
 	}
 	return j.remove(ctx, func(candidate string) bool { return !kept[candidate] })
 }
@@ -512,7 +519,7 @@ func (j Journal) remove(ctx context.Context, drop func(string) bool) (Removal, e
 	return removal, nil
 }
 
-// PruneWhenDue prunes the journal at most once an hour. live lists the
+// PruneWhenDue prunes the journal at most once an hour. live lists the incarnations of the
 // sessions the daemon still holds, whose files are never removed whatever the
 // clock says; nil means the caller does not know them.
 func (j Journal) PruneWhenDue(ctx context.Context, now time.Time, live []string) error {
@@ -540,8 +547,8 @@ func (j Journal) pruneFiles(now time.Time, live []string) error {
 		return err
 	}
 	kept := make(map[string]bool, len(live))
-	for _, session := range live {
-		kept[fileKey(session)] = true
+	for _, incarnation := range live {
+		kept[fileKey(incarnation)] = true
 	}
 	newest := make(map[string]time.Time)
 	for _, file := range files {
@@ -549,6 +556,7 @@ func (j Journal) pruneFiles(now time.Time, live []string) error {
 			newest[key] = file.modified
 		}
 	}
+	removed := make(map[string]bool)
 	for _, file := range files {
 		key := file.key()
 		if key == operatorFile || kept[key] || now.Sub(newest[key]) <= JournalRetention {
@@ -557,8 +565,31 @@ func (j Journal) pruneFiles(now time.Time, live []string) error {
 		if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
+		removed[key] = true
 	}
-	return nil
+	return j.forgetLineage(func(incarnation string) bool {
+		key := fileKey(incarnation)
+		_, hadFiles := newest[key]
+		return !kept[key] && (removed[key] || !hadFiles)
+	})
+}
+
+func (j Journal) forgetLineage(gone func(string) bool) error {
+	records, err := j.loadLineage()
+	if err != nil {
+		return err
+	}
+	changed := false
+	for incarnation := range records {
+		if gone(incarnation) {
+			delete(records, incarnation)
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return j.saveLineage(records)
 }
 
 func newestEntries(path string, filter Filter, limit int, log *Log) ([]Entry, error) {

@@ -29,6 +29,8 @@ var (
 	ErrNoWorktree = errors.New("the session has no worktree to hold the file")
 	// ErrLocalPathOutside reports a session path that leaves its worktree, or an operator path that is not absolute.
 	ErrLocalPathOutside = errors.New("a session names a file inside its worktree, the operator an absolute path")
+	// ErrNoIncarnation reports a session the daemon holds no identity for, which never reaches a drive since its journal could be read by a later session of the same name.
+	ErrNoIncarnation = errors.New("this session has no persisted identity in the daemon's state, so it reaches no drive")
 	// ErrNoDirectory reports a prune of the sessions gone from a service that does not know the daemon's sessions.
 	ErrNoDirectory = errors.New("only the daemon, which knows its sessions, prunes the journal of the sessions gone")
 	// ErrNotRegularFile reports a write source that is not a regular file.
@@ -54,9 +56,10 @@ func (e *AccessDeniedError) Error() string {
 // Caller is who runs a drive operation. A caller with no session is the
 // operator, who holds write access on every drive.
 type Caller struct {
-	Session  string
-	Agent    string
-	Worktree string
+	Session     string
+	Incarnation string
+	Agent       string
+	Worktree    string
 }
 
 func (c Caller) isOperator() bool { return c.Session == "" }
@@ -155,6 +158,9 @@ func (s Service) Admit(ctx context.Context, caller Caller, request Request) (Dri
 }
 
 func (s Service) admit(caller Caller, request Request) (Drive, Path, error) {
+	if !caller.isOperator() && caller.Incarnation == "" {
+		return Drive{}, Path{}, ErrNoIncarnation
+	}
 	drive, err := s.catalog.Find(request.Drive)
 	if err != nil {
 		return Drive{}, Path{}, err
@@ -216,7 +222,7 @@ func (s Service) reserve(ctx context.Context, caller Caller, request Request) er
 	now := time.Now().UTC()
 	err := s.checkRoom(ctx, caller, now)
 	if err == nil {
-		err = s.catalog.Journal().Reserve(ctx, caller.Session, now)
+		err = s.catalog.Journal().Reserve(ctx, caller.Incarnation, now)
 	}
 	if err != nil {
 		s.record(ctx, caller, Entry{Drive: request.Drive, Path: request.Path, Op: request.Op, Outcome: OutcomeRefused, Reason: err.Error()})
@@ -426,6 +432,7 @@ func (s Service) record(ctx context.Context, caller Caller, entry Entry) {
 func (s Service) append(ctx context.Context, caller Caller, entry Entry) error {
 	entry.Time = time.Now().UTC()
 	entry.Session = caller.Session
+	entry.Incarnation = caller.Incarnation
 	entry.Agent = caller.Agent
 	if runes := []rune(entry.Reason); len(runes) > reasonRunes {
 		entry.Reason = string(runes[:reasonRunes])
@@ -435,9 +442,9 @@ func (s Service) append(ctx context.Context, caller Caller, entry Entry) error {
 	if err != nil {
 		return err
 	}
-	s.usage.add(fileKey(entry.Session), written)
+	s.usage.add(fileKey(entry.Incarnation), written)
 	if s.directory != nil {
-		if err := journal.PruneWhenDue(context.WithoutCancel(ctx), entry.Time, s.sessions()); err != nil {
+		if err := journal.PruneWhenDue(context.WithoutCancel(ctx), entry.Time, s.liveIncarnations()); err != nil {
 			slog.Warn("drive journal prune", "err", err)
 		}
 	}

@@ -72,13 +72,16 @@ type stateDirectory struct {
 	store *state.State
 }
 
-func (d stateDirectory) Parents() map[string]string {
+func (d stateDirectory) Held() []drives.Held {
 	sessions := d.store.SnapshotSessions()
-	parents := make(map[string]string, len(sessions))
+	held := make([]drives.Held, 0, len(sessions))
 	for index := range sessions {
-		parents[sessions[index].Name] = sessions[index].Parent
+		if sessions[index].Incarnation == "" {
+			continue
+		}
+		held = append(held, drives.Held{Name: sessions[index].Name, Incarnation: sessions[index].Incarnation, Parent: sessions[index].Parent})
 	}
-	return parents
+	return held
 }
 
 type driveVerbs struct {
@@ -198,6 +201,7 @@ func driveCallerOf(store *state.State, principal authz.Principal) drives.Caller 
 	}
 	if sess, ok := store.FindSession(principal.Session); ok {
 		caller.Agent = sess.Agent
+		caller.Incarnation = sess.Incarnation
 		if sess.Host == "" || sess.Host == state.LocalHost {
 			caller.Worktree = sess.Worktree
 		}
@@ -322,9 +326,15 @@ func (d driveVerbs) log(ctx context.Context, input contracts.Input) (contracts.R
 		}
 		limit = min(parsed, driveLogMaximum)
 	}
-	filter := drives.Filter{Drive: firstOf(input.Get(paramDrive), input.Rest), Agent: strings.TrimSpace(input.Get(paramDriveAgent)), Session: strings.TrimSpace(input.Get(paramSession))}
-	if caller := d.caller(ctx); caller.Session != "" {
-		filter.Session = caller.Session
+	filter := drives.Filter{Drive: firstOf(input.Get(paramDrive), input.Rest), Agent: strings.TrimSpace(input.Get(paramDriveAgent))}
+	caller := d.caller(ctx)
+	switch named := strings.TrimSpace(input.Get(paramSession)); {
+	case caller.Session != "" && caller.Incarnation == "":
+		return contracts.Result{}, drives.ErrNoIncarnation
+	case caller.Session != "":
+		filter.Incarnation = caller.Incarnation
+	case named != "":
+		filter = d.sessionFilter(filter, named)
 	}
 	log, err := d.service.Log(filter, limit)
 	if err != nil {
@@ -349,6 +359,17 @@ func (d driveVerbs) log(ctx context.Context, input contracts.Input) (contracts.R
 		lines = append(lines, d.text(clitext.HostDriveLogUnreadable, clitext.Params{clitext.ParamCount: log.Unreadable}))
 	}
 	return contracts.DataResult(strings.Join(lines, "\n")), nil
+}
+
+func (d driveVerbs) sessionFilter(filter drives.Filter, name string) drives.Filter {
+	if d.store != nil {
+		if sess, held := d.store.FindSession(name); held && sess.Incarnation != "" {
+			filter.Incarnation = sess.Incarnation
+			return filter
+		}
+	}
+	filter.Session = name
+	return filter
 }
 
 func journalLine(entry *drives.Entry) string {
@@ -391,8 +412,8 @@ func (d driveVerbs) grant(ctx context.Context, input contracts.Input) (contracts
 	return contracts.DataResult(d.text(clitext.HostDriveGranted, clitext.Params{clitext.ParamDrive: target.drive, clitext.ParamAgent: named, clitext.ParamAccess: access.String()})), nil
 }
 
-func (d driveVerbs) usage(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	report, err := d.service.Usage()
+func (d driveVerbs) usage(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	report, err := d.service.Usage(ctx)
 	if err != nil {
 		return contracts.Result{}, err
 	}

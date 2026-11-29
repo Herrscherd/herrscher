@@ -437,7 +437,7 @@ func (s Service) append(ctx context.Context, caller Caller, entry Entry) error {
 	}
 	s.usage.add(fileKey(entry.Session), written)
 	if s.directory != nil {
-		if err := journal.PruneWhenDue(context.WithoutCancel(ctx), entry.Time, s.directory.Sessions()); err != nil {
+		if err := journal.PruneWhenDue(context.WithoutCancel(ctx), entry.Time, s.sessions()); err != nil {
 			slog.Warn("drive journal prune", "err", err)
 		}
 	}

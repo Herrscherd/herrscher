@@ -72,29 +72,13 @@ type stateDirectory struct {
 	store *state.State
 }
 
-func (d stateDirectory) Sessions() []string {
-	sessions := d.store.SnapshotSessions()
-	names := make([]string, 0, len(sessions))
-	for index := range sessions {
-		names = append(names, sessions[index].Name)
-	}
-	return names
-}
-
-func (d stateDirectory) Root(session string) string {
+func (d stateDirectory) Parents() map[string]string {
 	sessions := d.store.SnapshotSessions()
 	parents := make(map[string]string, len(sessions))
 	for index := range sessions {
 		parents[sessions[index].Name] = sessions[index].Parent
 	}
-	for range parents {
-		parent, known := parents[session]
-		if !known || parent == "" {
-			return session
-		}
-		session = parent
-	}
-	return session
+	return parents
 }
 
 type driveVerbs struct {

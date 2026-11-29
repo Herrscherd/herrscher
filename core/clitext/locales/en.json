@@ -6359,7 +6359,7 @@
   {
     "id": "cli.host.drive.pruned",
     "description": "Reply of drive prune",
-    "one": "1 journal file removed, {{.Bytes}} bytes; the removal is in your own journal.",
+    "one": "{{.Count}} journal file removed, {{.Bytes}} bytes; the removal is in your own journal.",
     "other": "{{.Count}} journal files removed, {{.Bytes}} bytes; the removal is in your own journal."
   },
   {
@@ -6450,13 +6450,13 @@
   {
     "id": "cli.host.drive.log_unreadable",
     "description": "Line under drive log when journal lines could not be read",
-    "one": "1 journal line could not be read and is left out.",
+    "one": "{{.Count}} journal line could not be read and is left out.",
     "other": "{{.Count}} journal lines could not be read and are left out."
   },
   {
     "id": "cli.host.drive.log_suppressed",
     "description": "Note on a journal entry after refusals that were left out",
-    "one": "(the 1 refusal of this session just before was left out)",
+    "one": "(the {{.Count}} refusal of this session just before was left out)",
     "other": "(the {{.Count}} refusals of this session just before were left out)"
   },
   {
@@ -6502,13 +6502,13 @@
   {
     "id": "cli.health.facts.drives",
     "description": "Facts of the drives line of health",
-    "one": "{{.Version}}, drives: 1",
+    "one": "{{.Version}}, drives: {{.Count}}",
     "other": "{{.Version}}, drives: {{.Count}}"
   },
   {
     "id": "cli.health.facts.drives_no_rclone",
     "description": "Facts of the drives line of health when rclone does not run",
-    "one": "{{.Command}} does not run, drives: 1. Install rclone or set HERRSCHER_RCLONE.",
+    "one": "{{.Command}} does not run, drives: {{.Count}}. Install rclone or set HERRSCHER_RCLONE.",
     "other": "{{.Command}} does not run, drives: {{.Count}}. Install rclone or set HERRSCHER_RCLONE."
   },
   {

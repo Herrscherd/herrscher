@@ -2,6 +2,8 @@ package drives
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -10,11 +12,58 @@ import (
 
 const unknownSession = "unknown"
 
-// Directory is what the daemon knows of its sessions: their names, and the
-// root of the delegation tree each one belongs to.
+// Directory is what the daemon knows of its sessions: each one held, with the
+// session that delegated it, empty for none.
 type Directory interface {
-	Sessions() []string
-	Root(session string) string
+	Parents() map[string]string
+}
+
+// TreeRoots names the root of the delegation tree of every session of parents,
+// walking each chain once. A parent the map does not hold ends the chain. The
+// members of a parent cycle, which only a hand edited state can hold, and the
+// sessions under them, share the cycle member that sorts first, so a cycle
+// can never split the quota of a tree.
+func TreeRoots(parents map[string]string) map[string]string {
+	roots := make(map[string]string, len(parents))
+	for session := range parents {
+		if _, done := roots[session]; done {
+			continue
+		}
+		var chain []string
+		onChain := make(map[string]int)
+		current := session
+		root := ""
+		for {
+			if known, done := roots[current]; done {
+				root = known
+				break
+			}
+			if at, looped := onChain[current]; looped {
+				root = slices.Min(chain[at:])
+				break
+			}
+			onChain[current] = len(chain)
+			chain = append(chain, current)
+			parent, held := parents[current]
+			if !held || parent == "" {
+				root = current
+				break
+			}
+			if _, parentHeld := parents[parent]; !parentHeld {
+				root = current
+				break
+			}
+			current = parent
+		}
+		for _, member := range chain {
+			roots[member] = root
+		}
+	}
+	return roots
+}
+
+func (s Service) sessions() []string {
+	return slices.Collect(maps.Keys(s.directory.Parents()))
 }
 
 type usageCache struct {
@@ -72,9 +121,13 @@ func (s Service) checkRoom(ctx context.Context, caller Caller, now time.Time) er
 	if s.directory == nil {
 		return nil
 	}
-	tree := s.directory.Root(caller.Session)
-	if held := s.treeBytes(usage, tree); held > TreeQuotaBytes {
-		return &TreeQuotaError{Tree: tree, Bytes: held}
+	roots := TreeRoots(s.directory.Parents())
+	tree, held := roots[caller.Session]
+	if !held {
+		tree = caller.Session
+	}
+	if bytes := treeBytes(usage, roots, tree); bytes > TreeQuotaBytes {
+		return &TreeQuotaError{Tree: tree, Bytes: bytes}
 	}
 	return nil
 }
@@ -85,7 +138,7 @@ func (s Service) roomAfterCapPrune(ctx context.Context, now time.Time) (Usage, e
 	if err != nil || usage.Total <= JournalMaxBytes || s.directory == nil {
 		return usage, err
 	}
-	removal, pruneErr := journal.RemoveGone(ctx, s.directory.Sessions())
+	removal, pruneErr := journal.RemoveGone(ctx, s.sessions())
 	if removal.Files > 0 || pruneErr != nil {
 		if _, recordErr := s.recordPrune(ctx, "sessions gone from the daemon, at the size cap", removal, pruneErr); recordErr != nil {
 			return Usage{}, recordErr
@@ -94,10 +147,14 @@ func (s Service) roomAfterCapPrune(ctx context.Context, now time.Time) (Usage, e
 	return s.usage.current(journal, now)
 }
 
-func (s Service) treeBytes(usage Usage, tree string) int64 {
-	var held int64
-	for _, session := range s.directory.Sessions() {
-		if s.directory.Root(session) == tree {
+func treeBytes(usage Usage, roots map[string]string, tree string) int64 {
+	held := usage.Keys[fileKey(tree)]
+	if _, rooted := roots[tree]; !rooted {
+		return held
+	}
+	held = 0
+	for session, root := range roots {
+		if root == tree {
 			held += usage.Keys[fileKey(session)]
 		}
 	}
@@ -128,9 +185,9 @@ func (s Service) Usage() (Report, error) {
 	names := map[string]string{fileKey(""): operatorFile}
 	trees := map[string]string{fileKey(""): operatorFile}
 	if s.directory != nil {
-		for _, session := range s.directory.Sessions() {
+		for session, root := range TreeRoots(s.directory.Parents()) {
 			names[fileKey(session)] = session
-			trees[fileKey(session)] = s.directory.Root(session)
+			trees[fileKey(session)] = root
 		}
 	}
 	report := Report{Trees: make(map[string]int64), Total: usage.Total}
@@ -160,7 +217,7 @@ func (s Service) PruneGone(ctx context.Context) (Removal, error) {
 	if s.directory == nil {
 		return Removal{}, ErrNoDirectory
 	}
-	removal, err := s.catalog.Journal().RemoveGone(ctx, s.directory.Sessions())
+	removal, err := s.catalog.Journal().RemoveGone(ctx, s.sessions())
 	return s.recordPrune(ctx, "sessions gone from the daemon", removal, err)
 }
 

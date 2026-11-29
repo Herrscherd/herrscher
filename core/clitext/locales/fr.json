@@ -6359,7 +6359,7 @@
   {
     "id": "cli.host.drive.pruned",
     "description": "Reply of drive prune",
-    "one": "1 fichier du journal retiré, {{.Bytes}} octets ; le retrait figure dans ton propre journal.",
+    "one": "{{.Count}} fichier du journal retiré, {{.Bytes}} octets ; le retrait figure dans ton propre journal.",
     "other": "{{.Count}} fichiers du journal retirés, {{.Bytes}} octets ; le retrait figure dans ton propre journal."
   },
   {
@@ -6450,13 +6450,13 @@
   {
     "id": "cli.host.drive.log_unreadable",
     "description": "Line under drive log when journal lines could not be read",
-    "one": "1 ligne du journal est illisible et a été écartée.",
+    "one": "{{.Count}} ligne du journal est illisible et a été écartée.",
     "other": "{{.Count}} lignes du journal sont illisibles et ont été écartées."
   },
   {
     "id": "cli.host.drive.log_suppressed",
     "description": "Note on a journal entry after refusals that were left out",
-    "one": "(le refus de cette session juste avant a été écarté)",
+    "one": "({{.Count}} refus de cette session écarté juste avant)",
     "other": "(les {{.Count}} refus de cette session juste avant ont été écartés)"
   },
   {
@@ -6502,13 +6502,13 @@
   {
     "id": "cli.health.facts.drives",
     "description": "Facts of the drives line of health",
-    "one": "{{.Version}}, drives : 1",
+    "one": "{{.Version}}, drives : {{.Count}}",
     "other": "{{.Version}}, drives : {{.Count}}"
   },
   {
     "id": "cli.health.facts.drives_no_rclone",
     "description": "Facts of the drives line of health when rclone does not run",
-    "one": "{{.Command}} ne se lance pas, drives : 1. Installe rclone ou renseigne HERRSCHER_RCLONE.",
+    "one": "{{.Command}} ne se lance pas, drives : {{.Count}}. Installe rclone ou renseigne HERRSCHER_RCLONE.",
     "other": "{{.Command}} ne se lance pas, drives : {{.Count}}. Installe rclone ou renseigne HERRSCHER_RCLONE."
   },
   {

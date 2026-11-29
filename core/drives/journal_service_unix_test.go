@@ -256,19 +256,8 @@ func TestOnlyAServiceThatKnowsTheLiveSessionsPrunes(t *testing.T) {
 
 type tree map[string]string
 
-func (d tree) Sessions() []string {
-	return slices.Collect(maps.Keys(d))
-}
-
-func (d tree) Root(session string) string {
-	for range len(d) {
-		parent := d[session]
-		if parent == "" {
-			return session
-		}
-		session = parent
-	}
-	return session
+func (d tree) Parents() map[string]string {
+	return maps.Clone(d)
 }
 
 func sparseJournal(t *testing.T, journal Journal, session string, size int64) {
@@ -417,4 +406,47 @@ func countOp(entries []Entry, op Op) int {
 		}
 	}
 	return count
+}
+
+type countingTree struct {
+	tree
+	calls *int
+}
+
+func (d countingTree) Parents() map[string]string {
+	*d.calls++
+	return d.tree.Parents()
+}
+
+func TestAnOperationReadsTheSessionsOnceForItsAccounting(t *testing.T) {
+	fake, service, _ := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	sessions := make(tree)
+	for index := range 300 {
+		sessions["s"+strconv.Itoa(index)] = ""
+	}
+	sessions["worker"] = "s0"
+	calls := 0
+	service = service.Tracking(countingTree{tree: sessions, calls: &calls})
+	if _, err := service.Read(t.Context(), Caller{Session: "worker", Worktree: t.TempDir()}, "gdrive", "a.md"); err != nil {
+		t.Fatal(err)
+	}
+	if calls > 3 {
+		t.Fatalf("one read asked for the sessions %d times, want a constant", calls)
+	}
+}
+
+func TestACycleCannotSplitTheQuotaOfATree(t *testing.T) {
+	fake, service, _ := journalRig(t)
+	fake.Put(t, "gdrive", "a.md", "x")
+	service = service.Tracking(tree{"a": "b", "b": "a"})
+	journal := service.Catalog().Journal()
+	sparseJournal(t, journal, "a", TreeQuotaBytes/2+1)
+	sparseJournal(t, journal, "b", TreeQuotaBytes/2+1)
+	for _, session := range []string{"a", "b"} {
+		_, err := service.Read(t.Context(), Caller{Session: session, Worktree: t.TempDir()}, "gdrive", "a.md")
+		if quota, refused := errors.AsType[*TreeQuotaError](err); !refused || quota.Tree != "a" {
+			t.Fatalf("%s: err = %v, want the cycle refused as the tree a", session, err)
+		}
+	}
 }

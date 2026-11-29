@@ -204,12 +204,13 @@ and the writes that never left the machine go to `<session>.jsonl`. Each file
 is rotated at 4 MiB and keeps eight previous files (`.1` to `.8`), so a
 session's own pace only ever rotates that session's own oldest entries away.
 
-Nothing a session can do deletes another session's record:
+No single delegation tree can delete the record of another session:
 
 - the journal a delegation tree holds, its root session and every session it
   delegated, counts against 128 MiB; past it, the sessions of that tree are
   refused with an error that names the tree, and every other tree and you keep
-  working;
+  working; a parent cycle, which only a hand edited `state.json` holds, is one
+  tree under the member whose name sorts first;
 - the files of a session are removed by age only once the daemon no longer
   holds that session and none of its files has been written for 30 days; the
   check runs at most once an hour, by the daemon alone, which knows its
@@ -218,7 +219,11 @@ Nothing a session can do deletes another session's record:
 - past 512 MiB in all, the files of every session the daemon no longer holds
   are removed at once, without the 30 days, and the removal is written to your
   journal; if the journal is still past 512 MiB, every session operation is
-  refused with an error that says it is full;
+  refused with an error that says it is full. This is the one case where
+  sessions remove records they did not write: five trees or more, each within
+  its quota, can together bring the journal to 512 MiB and so take away the
+  journal of the sessions gone from the daemon before their 30 days. The
+  journal of a session the daemon still holds, and yours, are never taken;
 - your files are never removed; you are never refused.
 
 The way out of a refusal is yours: `herrscher drive usage` lists the journal

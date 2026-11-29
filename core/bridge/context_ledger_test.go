@@ -301,6 +301,16 @@ func TestContextDeltaKeepsSendingOnlyTheDeltaWhileTheInputIsHigh(t *testing.T) {
 	}
 }
 
+func TestContextDeltaResendsEverythingWhenTheResumeTokenIsEmpty(t *testing.T) {
+	backend := &ledgerBackend{token: "", script: usageScript(120_000, 120_000)}
+	aff := deltaAffordances(newContextLedger(true))
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	if text := backend.contexts()[1]; !strings.Contains(text, "MEM ONE") {
+		t.Fatalf("turn 2 context = %q, want the full context after a turn that left no resume token", text)
+	}
+}
+
 func TestContextDeltaResendsEverythingWhenTheInputDropsSharply(t *testing.T) {
 	backend := &ledgerBackend{token: "vendor-1", script: usageScript(90_000, 30_000)}
 	aff := deltaAffordances(newContextLedger(true))

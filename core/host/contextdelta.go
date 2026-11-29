@@ -13,12 +13,6 @@ const EnvContextDelta = "HERRSCHER_CONTEXT_DELTA"
 
 const valueParam = "Value"
 
-type contextDeltaValueError struct{}
-
-func (contextDeltaValueError) Error() string {
-	return "context-delta-value"
-}
-
 type contextDeltaSwitch int
 
 const (
@@ -43,7 +37,7 @@ func parseContextDeltaSwitch(raw string) contextDeltaSwitch {
 func resolveContextDelta(owner *hostMessages, raw string, fallback bool, where string) (bool, error) {
 	parsed := parseContextDeltaSwitch(raw)
 	if parsed == contextDeltaUnknown {
-		return false, wrapHost(owner, contextDeltaValueError{}, where, map[string]any{nameParam: EnvContextDelta, valueParam: strings.TrimSpace(raw)})
+		return false, wrapHost(owner, config.ContextDeltaValueError{Raw: strings.TrimSpace(raw)}, where, map[string]any{nameParam: EnvContextDelta, valueParam: strings.TrimSpace(raw)})
 	}
 	if parsed == contextDeltaUnset {
 		return fallback, nil
@@ -66,7 +60,7 @@ func AgentContextDelta(owner *Messages, agentsRoot, name, rawEnv string) (bool, 
 		return global, nil
 	}
 	if found.ContextDelta == agent.ContextDeltaUnknown {
-		return false, wrapHost(owner.owner, contextDeltaValueError{}, "session.context_delta_file", map[string]any{nameParam: name, pathParam: filepath.Join(found.Home, "context-delta")})
+		return false, wrapHost(owner.owner, config.ContextDeltaValueError{}, "session.context_delta_file", map[string]any{nameParam: name, pathParam: filepath.Join(found.Home, "context-delta")})
 	}
 	if found.ContextDelta == agent.ContextDeltaInherit {
 		return global, nil

@@ -441,6 +441,19 @@ The switch is off by default. The first setting that is present wins:
 The key is written in the sample `config.json` that `herrscher config` prints, beside
 `contextLimits`, so an operator finds it where the other settings are.
 
+### Before you turn it on
+
+The limit below was accepted in review 4 of #328. Read it before turning the switch on:
+
+- A compaction the bridge itself signals (`compactwire.EventRequest`) always forces a full
+  resend on the next turn: the route through `turnRouter.route` ends in `ledger.reset`.
+- Only a vendor compaction the stream does not signal is exposed. The turn during which the
+  vendor compacts sends only the changed blocks, and the fall is seen on the next usage
+  report. A block the vendor dropped can be missing from that one prompt.
+- A subagent's usage can cause one extra full resend, or hide a real fall until the next
+  reset. See [Subagent usage](#subagent-usage). The fix is the parent-only filter, which
+  waits for the contracts lot of #209.
+
 ### Delta effective only with usage reports
 
 The delta applies to a session only once its backend has reported input tokens during that
@@ -477,11 +490,11 @@ Sources are the module versions pinned in `go.mod` at the time of writing.
 
 ### What counts as history kept
 
-A backend keeps history for this feature when it exposes a non-empty resume token
-(`contracts.ResumeAware`). That signal is a proxy: the bridge cannot see the vendor's
-history, only the token. The explicit capability flag (`KeepsHistory`) comes from the
-contracts lot of #209; until it lands, a backend that answers without a token gets the
-full context on every turn.
+A backend keeps history for this feature when it implements `contracts.ResumeAware`. That
+signal is a proxy: the bridge cannot see the vendor's history, only the token. The ledger
+does not check the token before it reads the backend as keeping history: a turn that
+leaves the token empty resets the ledger, so the next turn sends the full context. The
+explicit capability flag (`KeepsHistory`) comes from the contracts lot of #209.
 
 ### Digests and reset triggers
 

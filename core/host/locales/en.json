@@ -527,7 +527,7 @@
   {
     "id": "serve.context_delta",
     "description": "The context delta setting in the environment is neither on nor off, Name gives the variable and Value the value received",
-    "other": "herrscher serve: {{.Name}} takes on or off, not \"{{.Value}}\""
+    "other": "{{.Name}} takes on or off, not \"{{.Value}}\""
   },
   {
     "id": "serve.outbox",

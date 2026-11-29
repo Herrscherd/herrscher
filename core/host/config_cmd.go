@@ -47,6 +47,11 @@ func configPathOr(path string) string {
 	return config.DefaultPath()
 }
 
+// LoadConfig reads the configuration at path, or the default one when path is empty. A contextDelta.enabled that is not a boolean comes back as a localized error that names the key and the value.
+func LoadConfig(messages *Messages, path string) (config.Config, error) {
+	return loadHubConfig(messages.owner, path)
+}
+
 func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	configured, err := config.Load(configPathOr(path))
 	if switchErr, ok := errors.AsType[config.ContextDeltaValueError](err); ok {

@@ -48,7 +48,7 @@ func withCompactionConfig(opts *host.Options, cfg config.Config) {
 type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error
 
 func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, serve serveFunc) error {
-	cfg, err := config.Load(scanFlag(args, "config", config.DefaultPath()))
+	cfg, err := host.LoadConfig(hostMessages, scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
 		return err
 	}
@@ -303,7 +303,7 @@ func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Langua
 }
 
 func loadOperator() (config.Config, language.Languages, error) {
-	cfg, err := config.Load(config.DefaultPath())
+	cfg, err := host.LoadConfig(host.NewMessages(), config.DefaultPath())
 	if err != nil {
 		return config.Config{}, language.Languages{}, err
 	}

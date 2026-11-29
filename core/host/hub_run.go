@@ -140,9 +140,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return wrapHost(messages, err, "serve.compaction", nil)
 	}
 	sessions.compaction = policy
-	cfg, err := config.Load(config.DefaultPath())
+	cfg, contextDelta, err := hubSettings(messages, options.ConfigPath)
 	if err != nil {
-		return wrapHost(messages, err, "serve.config", nil)
+		return err
 	}
 	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
 	defer stopTelemetry()
@@ -157,14 +157,10 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}
 	kinds := contributedKinds(options.ContributedCommands)
 	specs := renderedSpecs(reg, options.Language, log)
-	configured, contextDelta, err := hubSettings(messages, options.ConfigPath)
-	if err != nil {
-		return err
-	}
-	selfTools := measuredSelfTools(reg, configured, envx.Getenv)
+	selfTools := measuredSelfTools(reg, cfg, envx.Getenv)
 	measured := selfTools()
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta))
-	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, configured), log))
+	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
 	if ta := terminalAdmin(gws); ta != nil {
 		deps.handler.SetTerminalAdmin(ta)

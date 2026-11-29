@@ -66,7 +66,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	if err != nil {
 		return err
 	}
-	cfg, err := config.Load(config.DefaultPath())
+	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
 	if err != nil {
 		return err
 	}

@@ -32,6 +32,7 @@ const (
 	backendKindReset    = "reset"
 	backendKindUsage    = "usage"
 	backendKindResult   = "result"
+	backendKindNotice   = contracts.BackendKindNotice
 )
 
 type turnController struct {
@@ -354,7 +355,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 		case backendKindReset:
 			streamed = nil
 			aff.ledger.reset()
-		case contracts.BackendKindNotice:
+		case backendKindNotice:
 			aff.ledger.reset()
 		case backendKindUsage:
 			if event.InTokens > 0 {
@@ -493,7 +494,7 @@ func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, to
 		}
 	case backendKindReset:
 		sink.Emit(contracts.Event{T: eventwire.EventReset})
-	case contracts.BackendKindNotice:
+	case backendKindNotice:
 		if event.Notice != nil {
 			sink.Emit(contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(event.Notice.Code), 10)})
 		}

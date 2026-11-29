@@ -341,7 +341,7 @@ func flatten(symbol rune) rune {
 }
 
 func escape(text string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(strings.Map(dropControl, text))
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "＜", "&lt;", "＞", "&gt;").Replace(strings.Map(dropControl, text))
 }
 
 func dropControl(symbol rune) rune {

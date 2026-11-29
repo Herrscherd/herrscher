@@ -659,7 +659,7 @@ func TestReplyAndObserverShareOneReviewLoop(t *testing.T) {
 	lang := fixedLanguage(i18n.English)
 	table := newSessionTable(newHostMessages(), clitext.NewMessages(), lang, st)
 	loop := table.reviewLoopFor()
-	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(&fakePRForge{}), nil, nil, table.reviewLoopFor())
+	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(&fakePRForge{}), nil, nil, table.reviewLoopFor(), func(string, string) bool { return false }, nil)
 	if watcher.reviews != loop {
 		t.Fatal("the watcher and the reply command do not share one review loop")
 	}

@@ -239,13 +239,27 @@ func (r *replay) spawnDescendants(turn Turn) error {
 	return nil
 }
 
+// DescendantArgv0 is the argv0 of a descendant started by spawn, carrying its token.
+func DescendantArgv0(token string) string {
+	return DescendantMarker + "=" + token + " sleep"
+}
+
+// DescendantTokenOf returns the token that DescendantArgv0 put in argv0.
+func DescendantTokenOf(argv0 string) (string, bool) {
+	head, found := strings.CutSuffix(argv0, " sleep")
+	if !found {
+		return "", false
+	}
+	return strings.CutPrefix(head, DescendantMarker+"=")
+}
+
 func (r *replay) spawn(pidFile string) error {
 	if r.files.Log == "" {
 		return errNoLog
 	}
 	token := rand.Text()
 	child := exec.CommandContext(context.Background(), "sleep", descendantSleepArg)
-	child.Args[0] = DescendantMarker + "=" + token + " sleep"
+	child.Args[0] = DescendantArgv0(token)
 	if err := child.Start(); err != nil {
 		return fmt.Errorf("cannot start the descendant: %w", err)
 	}

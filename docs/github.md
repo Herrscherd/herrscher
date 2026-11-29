@@ -548,7 +548,9 @@ from the environment that it passes to the processes it starts, such as the
 agents. On Linux the daemon also declares itself not dumpable and sets its core
 size limit to zero, so a process of the same user that is not root cannot read
 its environment in `/proc` or attach to it with `ptrace`, and no core file
-holds the secrets. The zero core size limit is inherited by the processes herrscher starts, such as the agents, `git` and `gh`, so they write no core file either. Until that declaration runs, early in startup, the initial
+holds the secrets. The zero core size limit is inherited by the processes
+herrscher starts, such as the agents, `git` and `gh`, so they write no core
+file either. Until that declaration runs, early in startup, the initial
 environment stays readable by the same user. Root still can read everything,
 and the protection is absent on other systems, so the real boundary is the
 isolation of the agents from the user that runs herrscher.

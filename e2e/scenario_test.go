@@ -85,7 +85,15 @@ func placeInstanceBinary(dir, instance, target string) error {
 	if err := os.MkdirAll(instanceDir, 0o700); err != nil {
 		return err
 	}
-	return os.Symlink(target, filepath.Join(instanceDir, "herrscher"))
+	path := filepath.Join(instanceDir, "herrscher")
+	if linkErr := os.Link(target, path); linkErr == nil {
+		return nil
+	}
+	content, err := os.ReadFile(target)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, content, 0o700)
 }
 
 const (

@@ -79,7 +79,7 @@ func descendantNotExpired(pidPath string) error {
 }
 
 func descendantEntry(token string) string {
-	return vendortest.DescendantMarker + "=" + token
+	return vendortest.DescendantArgv0(token)
 }
 
 func readDescendant(path string) (int, string, error) {
@@ -124,7 +124,7 @@ func descendantAliveIn(root string, pid int, entry string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("cannot read the command of %d: %w", pid, err)
 	}
-	return line == entry+" sleep "+descendantSleepArgument(), nil
+	return line == entry+" "+descendantSleepArgument(), nil
 }
 
 func descendantSleepArgument() string {
@@ -225,7 +225,7 @@ func TestDescendantAliveIgnoresAMarkedProcessOfAnotherProgram(t *testing.T) {
 	root := t.TempDir()
 	const pid = 4244
 	entry := descendantEntry("probe")
-	plantSleepStatus(t, root, pid, "sudo", entry+"\x00sleep\x00"+descendantSleepArgument()+"\x00", 0o600)
+	plantSleepStatus(t, root, pid, "sudo", entry+"\x00"+descendantSleepArgument()+"\x00", 0o600)
 	alive, err := descendantAliveIn(root, pid, entry)
 	if err != nil || alive {
 		t.Fatalf("a marked process of another program of our uid was taken for the descendant: alive=%v err=%v", alive, err)
@@ -234,7 +234,8 @@ func TestDescendantAliveIgnoresAMarkedProcessOfAnotherProgram(t *testing.T) {
 
 func startProbeSleep(t *testing.T, entry string) int {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", "-c", `exec -a "$0 sleep" sleep "$1"`, entry, descendantSleepArgument())
+	cmd := exec.CommandContext(t.Context(), "sleep", descendantSleepArgument())
+	cmd.Args[0] = entry
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +258,7 @@ func awaitMarker(t *testing.T, pid int, entry string) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		line, err := commandLine(procRoot, pid)
-		if err == nil && strings.HasPrefix(line, entry+" sleep") {
+		if err == nil && strings.HasPrefix(line, entry+" ") {
 			return
 		}
 		if time.Now().After(deadline) {

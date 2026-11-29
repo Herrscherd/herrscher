@@ -15,13 +15,11 @@ import (
 
 func descendantToken(t *testing.T, child *exec.Cmd) string {
 	t.Helper()
-	for _, entry := range child.Args {
-		if value, found := strings.CutPrefix(entry, DescendantMarker+"="); found {
-			return value
-		}
+	token, found := DescendantTokenOf(child.Args[0])
+	if !found {
+		t.Fatalf("the descendant carries no %s token in its argv0 %q", DescendantMarker, child.Args[0])
 	}
-	t.Fatalf("the descendant carries no %s", DescendantMarker)
-	return ""
+	return token
 }
 
 func TestSpawnGivesEachDescendantItsOwnToken(t *testing.T) {

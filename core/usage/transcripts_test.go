@@ -351,21 +351,22 @@ func forgetsPastTheRetention(t *testing.T, root string) {
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	file := indexedFile(t, index, transcript)
+	file := indexedFile(t, index, filepath.Join(home, claudeTranscripts), filepath.Join("p", "a"+fileExt))
 	if len(index.seen) != 0 || len(file.Records) != 0 {
 		t.Fatalf("seen = %d keys, records = %d, want both pruned past the retention", len(index.seen), len(file.Records))
 	}
 }
 
-func indexedFile(t *testing.T, index *TranscriptIndex, path string) *transcriptFile {
+func indexedFile(t *testing.T, index *TranscriptIndex, dir, name string) *transcriptFile {
 	t.Helper()
-	resolved, err := filepath.EvalSymlinks(path)
+	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, ok := index.byResolvedPath[resolved]
+	key := filepath.Join(resolved, name)
+	file, ok := index.byResolvedPath[key]
 	if !ok {
-		t.Fatalf("%s is not indexed under %s", path, resolved)
+		t.Fatalf("%s is not indexed under %s", name, key)
 	}
 	return file
 }

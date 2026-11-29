@@ -26,6 +26,7 @@ const (
 	roleParam   = "Role"
 	ruleParam   = "Rule"
 	countParam  = "Count"
+	sourceParam = "Source"
 )
 
 const nilErrorText = "<nil>"

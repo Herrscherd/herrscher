@@ -6357,7 +6357,7 @@
   {
     "id": "cli.instance.unset",
     "description": "Refus d'une commande d'opérateur sur un état sans id d'instance alors qu'aucun n'est configuré",
-    "other": "l'état {{.Path}} n'enregistre pas encore d'id d'instance, et ni HERRSCHER_INSTANCE_ID ni HERRSCHER_OWNER_ID n'en fixent un ; seul herrscher serve choisit et écrit l'id, pour qu'une commande lancée avant ne fige pas un id que serve refuserait ensuite. Lance herrscher serve une fois, ou fixe HERRSCHER_INSTANCE_ID, puis relance cette commande"
+    "other": "l'état {{.Path}} n'enregistre pas encore d'id d'instance, et ni HERRSCHER_INSTANCE_ID ni HERRSCHER_OWNER_ID n'en fixent un ; seul herrscher serve génère un id, pour qu'une commande lancée avant ne fige pas un id que serve refuserait ensuite. Lance herrscher serve une fois, ou fixe HERRSCHER_INSTANCE_ID, puis relance cette commande"
   },
   {
     "id": "cli.migration.instance_running",

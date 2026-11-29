@@ -29,7 +29,7 @@ const (
 	instanceGenerated
 )
 
-func chooseInstanceID(messages *hostMessages, hostState *state.State, optID, ownerID string) (string, instanceOrigin, error) {
+func chooseInstanceID(messages *hostMessages, hostState *state.State, optID, ownerID string, sources IDSources) (string, instanceOrigin, error) {
 	stored := hostState.InstanceID
 	if stored != "" && !instanceid.Validate(stored) {
 		return "", instanceStored, &storedInstanceInvalidError{path: hostState.Path(), value: stored}
@@ -46,7 +46,7 @@ func chooseInstanceID(messages *hostMessages, hostState *state.State, optID, own
 	case stored == "":
 		return resolved, instanceConfigured, nil
 	case stored != resolved:
-		return "", instanceStored, &instanceIDMismatchError{messages: messages, Have: stored, Want: resolved, Sessions: len(hostState.SnapshotSessions())}
+		return "", instanceStored, &instanceIDMismatchError{messages: messages, Have: stored, Want: resolved, Sessions: len(hostState.SnapshotSessions()), sourceKey: sources.requestKey(optID)}
 	}
 	return stored, instanceStored, nil
 }
@@ -77,6 +77,7 @@ func renderMigrationText(cliMessages *clitext.Messages, lang i18n.Language, key 
 type migrationInputs struct {
 	optID           string
 	ownerID         string
+	sources         IDSources
 	defaultGateways []string
 	configWorkspace string
 	forge           contracts.ForgeCredentials
@@ -105,7 +106,7 @@ func migrateHubStateClaimed(ctx context.Context, messages *hostMessages, announc
 	if !store.Outdated() {
 		return instanceClaim{}, nil
 	}
-	instID, origin, err := chooseInstanceID(messages, store, inputs.optID, inputs.ownerID)
+	instID, origin, err := chooseInstanceID(messages, store, inputs.optID, inputs.ownerID, inputs.sources)
 	if err != nil {
 		return instanceClaim{}, migrationCheckRefusal(announcer.cliMessages, err)
 	}
@@ -440,11 +441,17 @@ type sessionsWithoutInstanceError struct {
 	path     string
 }
 
-func operatorInstanceID(messages *hostMessages, announcer stateAnnouncer, hostState *state.State, options Options) (string, error) {
+func operatorInstanceID(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, hostState *state.State, options Options) (string, error) {
 	if options.OwnsState {
-		return resolveInstanceID(messages, announcer, hostState, options.InstanceID, options.Owner)
+		claim := func(instID string) (func(), error) { return claimInstance(ctx, messages, options.Runtime, instID) }
+		instID, release, err := resolveInstanceID(messages, announcer, hostState, options.InstanceID, options.Owner, options.IDSources, claim)
+		if err != nil {
+			return "", err
+		}
+		release()
+		return instID, nil
 	}
-	instID, origin, err := chooseInstanceID(messages, hostState, options.InstanceID, options.Owner)
+	instID, origin, err := chooseInstanceID(messages, hostState, options.InstanceID, options.Owner, options.IDSources)
 	switch {
 	case err != nil:
 		return "", err
@@ -456,19 +463,45 @@ func operatorInstanceID(messages *hostMessages, announcer stateAnnouncer, hostSt
 	return instID, nil
 }
 
-func resolveInstanceID(messages *hostMessages, announcer stateAnnouncer, hostState *state.State, optID, ownerID string) (string, error) {
-	instID, origin, err := chooseInstanceID(messages, hostState, optID, ownerID)
-	if err != nil || origin == instanceStored {
-		return instID, err
+func resolveInstanceID(messages *hostMessages, announcer stateAnnouncer, hostState *state.State, optID, ownerID string, sources IDSources, claim func(instID string) (func(), error)) (string, func(), error) {
+	instID, origin, err := pickInstanceID(messages, hostState, optID, ownerID, sources)
+	if err != nil {
+		return "", nil, err
 	}
-	if len(hostState.SnapshotSessions()) > 0 && optID == "" {
-		return "", &sessionsWithoutInstanceError{messages: messages, path: hostState.Path()}
+	release := func() {}
+	if claim != nil {
+		release, err = claim(instID)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	if err := persistInstanceID(messages, announcer, hostState, instID, origin); err != nil {
+		release()
+		return "", nil, err
+	}
+	return instID, release, nil
+}
+
+func pickInstanceID(messages *hostMessages, hostState *state.State, optID, ownerID string, sources IDSources) (string, instanceOrigin, error) {
+	instID, origin, err := chooseInstanceID(messages, hostState, optID, ownerID, sources)
+	if err != nil {
+		return "", origin, err
+	}
+	if origin != instanceStored && len(hostState.SnapshotSessions()) > 0 && optID == "" {
+		return "", origin, &sessionsWithoutInstanceError{messages: messages, path: hostState.Path()}
+	}
+	return instID, origin, nil
+}
+
+func persistInstanceID(messages *hostMessages, announcer stateAnnouncer, hostState *state.State, instID string, origin instanceOrigin) error {
+	if origin == instanceStored {
+		return nil
 	}
 	if err := hostState.SetInstanceID(instID); err != nil {
-		return "", wrapHost(messages, err, "serve.instance_persist", nil)
+		return wrapHost(messages, err, "serve.instance_persist", nil)
 	}
 	if origin == instanceGenerated {
 		announcer.announce(clitext.InstanceGenerated, clitext.Params{clitext.ParamValue: instID})
 	}
-	return instID, nil
+	return nil
 }

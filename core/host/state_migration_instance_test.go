@@ -1,9 +1,11 @@
 package host
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -76,7 +79,7 @@ func TestAnOperatorCommandWritesItsConfiguredIDWithTheFirstChangeItSaves(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := operatorInstanceID(newHostMessages(), discardAnnouncer(), store, Options{InstanceID: "work"})
+	got, err := operatorInstanceID(t.Context(), newHostMessages(), discardAnnouncer(), store, Options{InstanceID: "work"})
 	if err != nil || got != "work" {
 		t.Fatalf("operatorInstanceID = %q, %v, want work", got, err)
 	}
@@ -89,7 +92,7 @@ func TestAnOperatorCommandWritesItsConfiguredIDWithTheFirstChangeItSaves(t *test
 	if stored := loadForMigration(t, path).InstanceID; stored != "work" {
 		t.Fatalf("the state saved by the command records the id %q, want work", stored)
 	}
-	_, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678")
+	_, _, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678", IDSources{}, nil)
 	if mismatch, ok := errors.AsType[*instanceIDMismatchError](err); !ok || mismatch.Have != "work" {
 		t.Fatalf("serve with only an owner after the command = %v, want the mismatch that keeps work", err)
 	}
@@ -97,7 +100,7 @@ func TestAnOperatorCommandWritesItsConfiguredIDWithTheFirstChangeItSaves(t *test
 
 func TestAnOperatorCommandNeverWritesAGeneratedID(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	_, err := operatorInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), Options{})
+	_, err := operatorInstanceID(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), Options{})
 	if unset, ok := errors.AsType[*instanceUnsetError](err); !ok || unset.path != path {
 		t.Fatalf("operatorInstanceID with no id anywhere = %v, want the refusal that asks to start serve", err)
 	}
@@ -109,7 +112,7 @@ func TestServeRefusesToPickAnIDForAStateWhoseSessionsRecordNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, owner := range []string{"", "999912345678"} {
-		_, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", owner)
+		_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", owner, IDSources{}, nil)
 		if _, ok := errors.AsType[*sessionsWithoutInstanceError](err); !ok {
 			t.Fatalf("serve with owner %q = %v, want the refusal naming the missing id", owner, err)
 		}
@@ -120,7 +123,7 @@ func TestServeRefusesToPickAnIDForAStateWhoseSessionsRecordNone(t *testing.T) {
 	if stored := loadForMigration(t, path).InstanceID; stored != "" {
 		t.Fatalf("a refused start wrote the id %q", stored)
 	}
-	if got, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "work", ""); err != nil || got != "work" {
+	if got, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "work", "", IDSources{}, nil); err != nil || got != "work" {
 		t.Fatalf("serve with HERRSCHER_INSTANCE_ID=work = %q, %v, want work", got, err)
 	}
 }
@@ -186,7 +189,7 @@ func TestAnInstanceIDMismatchNamesTheStoredIDAndOrphansOnlyRealSessions(t *testi
 	if err := state.NewState(path).SetInstanceID("u5"); err != nil {
 		t.Fatal(err)
 	}
-	_, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678")
+	_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678", IDSources{}, nil)
 	if err == nil || !strings.Contains(err.Error(), "HERRSCHER_INSTANCE_ID=u5") || strings.Contains(err.Error(), "orphan") {
 		t.Fatalf("mismatch on a state with no session = %v, want the remedy and no orphaned session", err)
 	}
@@ -194,11 +197,11 @@ func TestAnInstanceIDMismatchNamesTheStoredIDAndOrphansOnlyRealSessions(t *testi
 	if addErr := store.AddSession(state.Session{Name: "a", ChannelID: "c1", Gateways: []string{"chat"}}); addErr != nil {
 		t.Fatal(addErr)
 	}
-	_, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678")
+	_, _, err = resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), "", "999912345678", IDSources{}, nil)
 	if err == nil || !strings.Contains(err.Error(), "HERRSCHER_INSTANCE_ID=u5") || !strings.Contains(err.Error(), "orphan") {
 		t.Fatalf("mismatch on a state with a session = %v, want the remedy and the orphaned sessions", err)
 	}
-	if fr := newHostMessages().text(i18n.French, "serve.instance_id_mismatch_unused", map[string]any{"Have": "u5", "Want": "u1"}); !strings.Contains(fr, "HERRSCHER_INSTANCE_ID=u5") {
+	if fr := newHostMessages().text(i18n.French, "serve.instance_id_mismatch_unused", map[string]any{"Have": "u5", "Want": "u1", "Source": "HERRSCHER_INSTANCE_ID"}); !strings.Contains(fr, "HERRSCHER_INSTANCE_ID=u5") {
 		t.Fatalf("french mismatch %q gives no remedy", fr)
 	}
 }
@@ -228,5 +231,110 @@ func TestAMigrationReportsAnInstanceClaimThatFailsForAnotherReasonAsItself(t *te
 	}
 	if !loadForMigration(t, path).Outdated() {
 		t.Fatal("a failed claim rewrote the state")
+	}
+}
+
+func TestAStartRefusedByTheInstanceLockWritesNoID(t *testing.T) {
+	starts := map[string]func(path string, layout RuntimeLayout) error{
+		"serve": func(path string, layout RuntimeLayout) error {
+			return RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, Owner: "999912345678", Warnings: io.Discard})
+		},
+		"prompt owning the state": func(path string, layout RuntimeLayout) error {
+			_, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{StatePath: path, Runtime: layout, Owner: "999912345678", Warnings: io.Discard, OwnsState: true})
+			return err
+		},
+	}
+	for name, start := range starts {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "state.json")
+			layout := testRuntime(t)
+			release, err := lockInstance(newHostMessages(), layout, "u12345678")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer release()
+			if startErr := start(path, layout); startErr == nil {
+				t.Fatal("start with the id held by another daemon succeeded")
+			}
+			if stored := loadForMigration(t, path).InstanceID; stored != "" {
+				t.Fatalf("a start refused by the instance lock wrote the id %q", stored)
+			}
+		})
+	}
+}
+
+func TestASessionWriteWithNoLocalIDReachesTheDaemonNamedByTheCommandSocket(t *testing.T) {
+	layout := testRuntime(t)
+	socket := layout.Socket("herrscher-command-agent")
+	var config net.ListenConfig
+	listener, err := config.Listen(t.Context(), "unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Setenv(control.CommandSocketVar, socket)
+	received := make(chan string, 1)
+	go answerOneCommand(listener, received)
+	path := filepath.Join(t.TempDir(), "state.json")
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: layout, StatePath: path, Warnings: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, dispatchErr := reg.Dispatch(t.Context(), []string{"session", "create", "--name", "a"}); dispatchErr != nil {
+		t.Fatalf("session create with the command socket set = %v, want it forwarded", dispatchErr)
+	}
+	select {
+	case line := <-received:
+		if !strings.Contains(line, `"create"`) {
+			t.Fatalf("daemon received %q, want the session create", line)
+		}
+	default:
+		t.Fatal("session create never dialed the daemon of the command socket")
+	}
+}
+
+func answerOneCommand(listener net.Listener, received chan<- string) {
+	conn, err := listener.Accept()
+	if err != nil {
+		return
+	}
+	defer func() { logCleanup(conn.Close()) }()
+	line, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil {
+		return
+	}
+	received <- line
+	_, writeErr := conn.Write([]byte(`{"ok":"created"}` + "\n"))
+	logCleanup(writeErr)
+}
+
+func TestAnInstanceIDMismatchNamesTheSettingThatAskedForTheOtherID(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(path).SetInstanceID("u5"); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		optID, ownerID string
+		sources        IDSources
+		named          map[i18n.Language]string
+	}{
+		{optID: "other", sources: IDSources{Instance: IDFromFlag}, named: map[i18n.Language]string{i18n.English: "asked for by the -instance flag", i18n.French: "demandé par le drapeau -instance"}},
+		{optID: "other", sources: IDSources{Instance: IDFromEnv}, named: map[i18n.Language]string{i18n.English: "asked for by HERRSCHER_INSTANCE_ID;", i18n.French: "demandé par HERRSCHER_INSTANCE_ID ;"}},
+		{optID: "other", sources: IDSources{Instance: IDFromConfig}, named: map[i18n.Language]string{i18n.English: `asked for by "instance" in config.json`, i18n.French: "demandé par « instance » dans config.json"}},
+		{ownerID: "999912345678", sources: IDSources{Owner: IDFromConfig}, named: map[i18n.Language]string{i18n.English: `asked for by the owner id in "owner" of config.json`, i18n.French: "demandé par l'identifiant du propriétaire dans « owner » de config.json"}},
+	}
+	for _, tc := range cases {
+		_, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), loadForMigration(t, path), tc.optID, tc.ownerID, tc.sources, nil)
+		mismatch, ok := errors.AsType[*instanceIDMismatchError](err)
+		if !ok {
+			t.Fatalf("resolve with %+v = %v, want the mismatch", tc.sources, err)
+		}
+		for lang, named := range tc.named {
+			text := mismatch.render(newHostMessages(), lang)
+			flagWins := map[i18n.Language]string{i18n.English: "The -instance flag wins over HERRSCHER_INSTANCE_ID", i18n.French: "Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID"}[lang]
+			if !strings.Contains(text, named) || !strings.Contains(text, flagWins) || !strings.Contains(text, "-instance u5") {
+				t.Fatalf("%s mismatch %q, want it to name %q and say the flag wins", lang, text, named)
+			}
+		}
 	}
 }

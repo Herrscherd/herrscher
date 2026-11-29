@@ -241,7 +241,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	hostState.ApplyDefaults(home, options.Workspace, options.Source)
 
-	instID, err := operatorInstanceID(messages, announcer, hostState, options)
+	instID, err := operatorInstanceID(ctx, messages, announcer, hostState, options)
 	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
 		return nil, localizeStateFormatError(cliMessages, lang, err)
 	}
@@ -263,10 +263,10 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		deps.handler.SetTerminalAdmin(ta)
 	}
 	deps.handler.SetGatewayAdmins(gatewayAdmins(gws))
-	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime))
 	if instanceUnset {
 		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderMigrationText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
 	}
+	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime))
 	return reg, nil
 }
 

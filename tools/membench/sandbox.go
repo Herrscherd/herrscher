@@ -19,6 +19,7 @@ const (
 	agedNodeText    = "---\ntype: fact\ntitle: old fact\nlastSeen: 2001-01-01T00:00:00Z\n---\nThe old fact.\n"
 	repoDir         = "membench-repo"
 	memoryAgentEnv  = "TERMINAL_MEMORY_AGENT"
+	e2eRuntimeRoot  = "HERRSCHER_E2E_RUNTIME_ROOT"
 )
 
 type sandbox struct {
@@ -115,6 +116,9 @@ func (s sandbox) environ(model, owner string, assignments []string) []string {
 		"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
 		"ENABLE_CLAUDEAI_MCP_SERVERS=false",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+	}
+	if root := os.Getenv(e2eRuntimeRoot); root != "" {
+		env = append(env, e2eRuntimeRoot+"="+root)
 	}
 	return append(env, assignments...)
 }

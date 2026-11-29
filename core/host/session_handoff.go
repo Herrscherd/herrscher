@@ -237,7 +237,7 @@ func (d handoffDeps) checkedArgs(source, target, parent string, input contracts.
 func (d handoffDeps) launch(ctx context.Context, source string, input contracts.Input, account string, args map[string]string) (string, string, error) {
 	brief, err := d.brief(ctx, source)
 	if err != nil {
-		return "", "", wrapHost(d.messages, err, "handoff.brief_from", map[string]any{"Source": source})
+		return "", "", wrapHost(d.messages, err, "handoff.brief_from", map[string]any{sourceParam: source})
 	}
 	reply, err := d.create(ctx, contracts.Input{Args: args})
 	if err != nil {
@@ -262,7 +262,7 @@ func inheritedAccountError(messages *hostMessages, input contracts.Input, source
 	if _, given := input.Lookup("account"); given || account == "" || !isAccountRefusal(err) {
 		return err
 	}
-	return wrapHost(messages, err, "handoff.account_inherited", map[string]any{"Account": account, "Source": source, "Command": retryCommand(source, input)})
+	return wrapHost(messages, err, "handoff.account_inherited", map[string]any{"Account": account, sourceParam: source, "Command": retryCommand(source, input)})
 }
 
 func retryCommand(source string, input contracts.Input) string {

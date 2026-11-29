@@ -377,3 +377,60 @@ func TestPlanOffersToRelinkAWorktreeWithRelativeLinksMovedWithoutGit(t *testing.
 		t.Fatalf("moved worktree is on %q, want session/inst/alpha", got)
 	}
 }
+
+func TestPlanOffersToRelinkACopiedWorktreeToAGoneEntryOnlyWhenThatEntryIsOnTheSessionBranch(t *testing.T) {
+	cases := []struct {
+		name       string
+		addGoneArg []string
+		want       clitext.Key
+	}{
+		{name: "gone entry of another worktree on its own branch", addGoneArg: []string{"-b", "someone-else"}, want: clitext.WorktreeRelocateForeignUnlinked},
+		{name: "gone entry on the session branch", addGoneArg: []string{"session/alpha"}, want: clitext.WorktreeRelocateForeignRepository},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			original := initRepo(t)
+			bareAlphaWorktree(t, original)
+			copied := filepath.Join(t.TempDir(), "copy")
+			if out, err := exec.CommandContext(t.Context(), "cp", "-a", original, copied).CombinedOutput(); err != nil {
+				t.Fatalf("cp: %v\n%s", err, out)
+			}
+			if err := os.RemoveAll(filepath.Join(copied, ".git", "worktrees", "alpha")); err != nil {
+				t.Fatal(err)
+			}
+			gone := filepath.Join(t.TempDir(), "alpha")
+			gitIn(t, copied, append([]string{"worktree", "add", gone}, tc.addGoneArg...)...)
+			if err := os.RemoveAll(gone); err != nil {
+				t.Fatal(err)
+			}
+			_, err := NewWorktreer(clitext.NewMessages(), "inst").PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: filepath.Join(copied, sessionsDir, "alpha")})
+			if key := relocationFailureKey(t, err); key != string(tc.want) {
+				t.Fatalf("refusal key = %s, want %s: %v", key, tc.want, err)
+			}
+		})
+	}
+}
+
+func TestPlanOffersNoRelinkForAMovedWorktreeWhoseGitEntryLeavesTheWorktreesFolder(t *testing.T) {
+	for _, link := range []string{"gitdir: ..", "gitdir: ../..", "gitdir: ."} {
+		t.Run(link, func(t *testing.T) {
+			repo := initRepo(t)
+			from := bareAlphaWorktree(t, repo)
+			w := NewWorktreer(clitext.NewMessages(), "inst")
+			to := w.Path(repo, "alpha")
+			if err := os.MkdirAll(filepath.Dir(to), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(from, to); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(to, ".git"), []byte(link+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := w.PlanBareRelocation(t.Context(), BareSession{Name: "alpha", Path: from})
+			if key := relocationFailureKey(t, err); key == string(clitext.WorktreeRelocateMovedUnlinked) {
+				t.Fatalf("a .git entry %q got the relink command: %v", link, err)
+			}
+		})
+	}
+}

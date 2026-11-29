@@ -93,6 +93,23 @@ func (options Options) withDefaultGateways(gws []Deps) Options {
 	return options
 }
 
+func claimServedInstance(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, store *state.State, options Options, migrationClaim instanceClaim) (string, func(), error) {
+	instID, origin, err := pickInstanceID(messages, store, options.InstanceID, options.Owner, options.IDSources)
+	if err != nil {
+		migrationClaim.drop()
+		return "", nil, wrapHost(messages, err, "serve.resolve_instance", nil)
+	}
+	release, err := holdInstance(ctx, messages, options.Runtime, instID, migrationClaim)
+	if err != nil {
+		return "", nil, err
+	}
+	if persistErr := persistInstanceID(messages, announcer, store, instID, origin); persistErr != nil {
+		release()
+		return "", nil, persistErr
+	}
+	return instID, release, nil
+}
+
 func holdInstance(ctx context.Context, messages *hostMessages, layout RuntimeLayout, instID string, migrationClaim instanceClaim) (func(), error) {
 	if migrationClaim.held() {
 		return migrationClaim.drop, nil
@@ -126,12 +143,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, base, monitor, partDir, options.StatePath)
 
-	instID, err := resolveInstanceID(messages, announcer, store, options.InstanceID, options.Owner)
-	if err != nil {
-		migrationClaim.drop()
-		return wrapHost(messages, err, "serve.resolve_instance", nil)
-	}
-	releaseInstance, err := holdInstance(ctx, messages, options.Runtime, instID, migrationClaim)
+	instID, releaseInstance, err := claimServedInstance(ctx, messages, announcer, store, options, migrationClaim)
 	if err != nil {
 		return err
 	}

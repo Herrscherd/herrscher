@@ -215,6 +215,8 @@ type instanceIDMismatchError struct {
 	Have     string
 	Want     string
 	Sessions int
+
+	sourceKey string
 }
 
 func (e *instanceIDMismatchError) Error() string {
@@ -229,7 +231,11 @@ func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Langu
 	if e.Sessions == 0 {
 		key = "serve.instance_id_mismatch_unused"
 	}
-	return messages.text(lang, key, map[string]any{"Have": e.Have, "Want": e.Want})
+	sourceKey := e.sourceKey
+	if sourceKey == "" {
+		sourceKey = IDSources{}.requestKey(e.Want)
+	}
+	return messages.text(lang, key, map[string]any{"Have": e.Have, "Want": e.Want, sourceParam: messages.text(lang, sourceKey, nil)})
 }
 
 func (e *sessionsWithoutInstanceError) Error() string {

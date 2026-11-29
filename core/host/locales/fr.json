@@ -421,13 +421,48 @@
   },
   {
     "id": "serve.instance_id_mismatch",
-    "description": "L'identifiant d'instance de l'état diffère de celui demandé, Have est celui stocké et Want celui demandé",
-    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant fixé au premier démarrage, mais « {{.Want}} » a été demandé, par HERRSCHER_INSTANCE_ID ou à partir de HERRSCHER_OWNER_ID ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Mets HERRSCHER_INSTANCE_ID={{.Have}}, qui l'emporte sur HERRSCHER_OWNER_ID, ou retire le réglage qui demande « {{.Want}} », puis relance"
+    "description": "L'identifiant d'instance de l'état diffère de celui demandé, Have est celui stocké et Want celui demandé, Source nomme le réglage qui a demandé Want",
+    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Demande « {{.Have}} » à la place, ou retire le réglage qui demande « {{.Want}} », puis relance. Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID, qui l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : -instance {{.Have}} ou HERRSCHER_INSTANCE_ID={{.Have}} suffit, sauf si un réglage au-dessus demande un autre identifiant"
   },
   {
     "id": "serve.instance_id_mismatch_unused",
-    "description": "L'identifiant d'instance de l'état diffère de celui demandé alors que l'état n'a aucune session, Have est celui stocké et Want celui demandé",
-    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant fixé au premier démarrage, mais « {{.Want}} » a été demandé, par HERRSCHER_INSTANCE_ID ou à partir de HERRSCHER_OWNER_ID ; aucune session ne vit encore dessous, mais l'identifiant ne change plus une fois écrit. Mets HERRSCHER_INSTANCE_ID={{.Have}}, qui l'emporte sur HERRSCHER_OWNER_ID, ou retire le réglage qui demande « {{.Want}} », puis relance"
+    "description": "L'identifiant d'instance de l'état diffère de celui demandé alors que l'état n'a aucune session, Have est celui stocké et Want celui demandé, Source nomme le réglage qui a demandé Want",
+    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; aucune session ne vit encore dessous, mais l'identifiant ne change plus une fois écrit. Demande « {{.Have}} » à la place, ou retire le réglage qui demande « {{.Want}} », puis relance. Le drapeau -instance l'emporte sur HERRSCHER_INSTANCE_ID, qui l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : -instance {{.Have}} ou HERRSCHER_INSTANCE_ID={{.Have}} suffit, sauf si un réglage au-dessus demande un autre identifiant"
+  },
+  {
+    "id": "serve.id_source.instance_flag",
+    "description": "L'identifiant d'instance demandé vient du drapeau -instance",
+    "other": "le drapeau -instance"
+  },
+  {
+    "id": "serve.id_source.instance_env",
+    "description": "L'identifiant d'instance demandé vient de la variable HERRSCHER_INSTANCE_ID",
+    "other": "HERRSCHER_INSTANCE_ID"
+  },
+  {
+    "id": "serve.id_source.instance_config",
+    "description": "L'identifiant d'instance demandé vient du champ instance de config.json",
+    "other": "« instance » dans config.json"
+  },
+  {
+    "id": "serve.id_source.instance_unknown",
+    "description": "L'identifiant d'instance demandé vient d'un réglage inconnu",
+    "other": "le drapeau -instance, HERRSCHER_INSTANCE_ID ou « instance » dans config.json"
+  },
+  {
+    "id": "serve.id_source.owner_env",
+    "description": "L'identifiant d'instance demandé est dérivé de la variable HERRSCHER_OWNER_ID",
+    "other": "l'identifiant du propriétaire dans HERRSCHER_OWNER_ID"
+  },
+  {
+    "id": "serve.id_source.owner_config",
+    "description": "L'identifiant d'instance demandé est dérivé du champ owner de config.json",
+    "other": "l'identifiant du propriétaire dans « owner » de config.json"
+  },
+  {
+    "id": "serve.id_source.owner_unknown",
+    "description": "L'identifiant d'instance demandé est dérivé d'un identifiant de propriétaire dont le réglage est inconnu",
+    "other": "l'identifiant du propriétaire dans HERRSCHER_OWNER_ID ou « owner » de config.json"
   },
   {
     "id": "serve.instance_unset_with_sessions",

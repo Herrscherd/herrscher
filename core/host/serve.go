@@ -106,6 +106,9 @@ type Options struct {
 	Workspace string
 	Source    string
 
+	// IDSources records where InstanceID and Owner came from, so an instance id mismatch names the setting to change.
+	IDSources IDSources
+
 	// RemoteCategories lists plugin categories served out-of-process; RunHub
 	// spawns and supervises a plugin-host child per entry. Empty => all in-proc.
 	RemoteCategories map[contracts.Category]bool
@@ -243,6 +246,7 @@ func hubMigrationInputs(ctx context.Context, messages *hostMessages, opts Option
 	return migrationInputs{
 		optID:           opts.InstanceID,
 		ownerID:         opts.Owner,
+		sources:         opts.IDSources,
 		defaultGateways: opts.DefaultGateways,
 		configWorkspace: opts.Workspace,
 		forge:           forgeCredentials(opts.Forge),

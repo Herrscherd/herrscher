@@ -69,26 +69,36 @@ writes the new file atomically. Each change is announced on the output of
 `serve` and in the daemon log, in the operator language:
 
 - **Instance id.** A state without an instance id gets one. It comes from
-  `HERRSCHER_INSTANCE_ID`, else from `HERRSCHER_OWNER_ID`, else it is generated
+  `serve -instance`, else `HERRSCHER_INSTANCE_ID`, else `"instance"` in
+  `config.json`, else the owner id (`HERRSCHER_OWNER_ID`, else `"owner"` in
+  `config.json`), else it is generated
   once (`h` and eight random characters) and written into the state, before
   anything moves. An id already stored must be a valid id (lowercase letters,
   digits and dashes, at most 16 characters, no leading dash): a state edited
   by hand to hold `../x` is refused, since paths built from it would leave
-  `.herrscher-sessions`. Only `herrscher serve` picks and writes an id (and
+  `.herrscher-sessions`. Only `herrscher serve` generates an id (and
   `herrscher "<task>"` with no daemon, which holds the state lock and stands in
   for it): an operator command takes the stored id, or the configured one,
   which it writes with the first change it saves, so sessions it creates are
   never left under an id the state does not record. It never generates an id:
   with neither a stored nor a configured id, commands that only read (`models
-  list`, `session list`, ...) still run and write nothing, and commands that
-  write refuse, so a command run before the first `serve` cannot freeze a
-  generated id that `serve` with an owner would then refuse. A `serve` that
+  list`, `session list`, ...) still run and write nothing, and session
+  commands that write refuse (other writes, such as `role`, `host`, `approve`
+  or `schedule`, run and save a state that still records no id), so a command
+  run before the first `serve` cannot freeze a generated id that `serve` with
+  an owner would then refuse. When `HERRSCHER_COMMAND_SOCKET` names a daemon,
+  as it does inside an agent, a session write goes to that daemon first and
+  is refused only if no daemon answers. A `serve` that
   finds sessions in a state with no id refuses to pick one unless
   `HERRSCHER_INSTANCE_ID` names it. `serve` reads `HERRSCHER_INSTANCE_ID`
   after loading its `--env-file`, so an id set in the service env file is the
   one the migration writes. Once written, the id never changes: a different
   `HERRSCHER_INSTANCE_ID`, or an owner filled in later whose derived id
-  differs, refuses the start and names the stored id to set. A daemon
+  differs, refuses the start; the refusal names the stored id to ask for and
+  the setting that asked for the other one. `serve` reads `HERRSCHER_STATE_DIR`
+  from its `--env-file` too, so the state and `config.json` it uses are the
+  ones of that folder, unless `-state` or `-config` names others. A `serve`
+  refused because another daemon holds the instance lock writes no id. A daemon
   never runs without an id any more: the id-less layout, its bare branch names
   and its bare socket names are gone.
 - **Sessions of the id-less layout.** A session whose worktree is

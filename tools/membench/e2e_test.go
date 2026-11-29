@@ -8,8 +8,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const rawArchiveDir = "raw"
@@ -25,7 +27,25 @@ func buildBinaries(tb testing.TB) binaries {
 	goBuild(tb, "../..", herrscher, "-tags", "e2e", ".")
 	goBuild(tb, "../..", filepath.Join(dir, "claude"), "./e2e/vendortest/cmd/claude")
 	tb.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	tb.Setenv(e2eRuntimeRoot, shortRuntimeRoot(tb))
 	return binaries{herrscher: herrscher}
+}
+
+func shortRuntimeRoot(tb testing.TB) string {
+	tb.Helper()
+	root := filepath.Join(os.TempDir(), "hmb"+strconv.FormatInt(time.Now().UnixNano(), 36))
+	if err := os.Mkdir(root, dirMode); err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() {
+		if removeErr := os.RemoveAll(root); removeErr != nil {
+			tb.Error(removeErr)
+		}
+	})
+	if err := os.Mkdir(filepath.Join(root, strconv.Itoa(os.Getuid())), dirMode); err != nil {
+		tb.Fatal(err)
+	}
+	return root
 }
 
 func goBuild(tb testing.TB, dir, out string, args ...string) {

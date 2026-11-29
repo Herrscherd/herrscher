@@ -32,11 +32,11 @@ func isolatedRuntimeRoot(t *testing.T) string {
 
 func serveChild(t *testing.T) (*exec.Cmd, *bufio.Scanner) {
 	t.Helper()
-	child, lines, _ := serveChildWith(t, nil, nil)
+	child, lines, _ := serveChildWith(t, nil, nil, "")
 	return child, lines
 }
 
-func serveChildWith(t *testing.T, envContent, stateContent []byte) (*exec.Cmd, *bufio.Scanner, string) {
+func serveChildWith(t *testing.T, envContent, stateContent []byte, instanceFlag string) (*exec.Cmd, *bufio.Scanner, string) {
 	t.Helper()
 	runtimeRoot := isolatedRuntimeRoot(t)
 	dir := t.TempDir()
@@ -73,6 +73,7 @@ func serveChildWith(t *testing.T, envContent, stateContent []byte) (*exec.Cmd, *
 		"HERRSCHER_STATE_DIR=" + stateDir,
 		testRuntimeRootKey + "=" + runtimeRoot,
 		"PATH=" + os.Getenv("PATH"),
+		serveInstanceFlagKey + "=" + instanceFlag,
 	}
 	startErr := child.Start()
 	if closeErr := logsWriter.Close(); closeErr != nil {
@@ -129,8 +130,21 @@ func TestServeStoppedByInterruptExitsAsInterrupted(t *testing.T) {
 }
 
 func TestServeMigratesAnOldStateUnderTheInstanceIDOfItsEnvFile(t *testing.T) {
+	if got := migratedInstanceID(t, ""); got != "work" {
+		t.Fatalf("state after serve records the id %q, want work from the env file", got)
+	}
+}
+
+func TestServeMigratesAnOldStateUnderItsInstanceFlagOverTheEnvFile(t *testing.T) {
+	if got := migratedInstanceID(t, "flagged"); got != "flagged" {
+		t.Fatalf("state after serve -instance flagged records the id %q, want the flag to win over the env file", got)
+	}
+}
+
+func migratedInstanceID(t *testing.T, instanceFlag string) string {
+	t.Helper()
 	format0 := []byte(`{"home": {"id": "h", "type": "category"}, "sessions": []}`)
-	child, lines, statePath := serveChildWith(t, []byte("HERRSCHER_INSTANCE_ID=work\n"), format0)
+	child, lines, statePath := serveChildWith(t, []byte("HERRSCHER_INSTANCE_ID=work\n"), format0, instanceFlag)
 	if code := stopOnceUp(t, child, lines, syscall.SIGTERM); code != 0 {
 		t.Fatalf("serve exited %d, want 0", code)
 	}
@@ -145,7 +159,8 @@ func TestServeMigratesAnOldStateUnderTheInstanceIDOfItsEnvFile(t *testing.T) {
 	if err := json.Unmarshal(data, &migrated); err != nil {
 		t.Fatal(err)
 	}
-	if migrated.InstanceID != "work" || migrated.Format == 0 {
-		t.Fatalf("state after serve = format %d id %q, want it migrated under work:\n%s", migrated.Format, migrated.InstanceID, data)
+	if migrated.Format == 0 {
+		t.Fatalf("state after serve is still format 0:\n%s", data)
 	}
+	return migrated.InstanceID
 }

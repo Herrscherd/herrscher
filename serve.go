@@ -48,6 +48,11 @@ func withCompactionConfig(opts *host.Options, cfg config.Config) {
 type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error
 
 func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, serve serveFunc) error {
+	if envFile := scanFlag(args, "env-file", ""); envFile != "" {
+		if err := loadEnvFile(messages, envFile, clitext.ClientLanguage()); err != nil {
+			return err
+		}
+	}
 	cfg, err := config.Load(scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
 		return err
@@ -100,7 +105,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	healthAddr := flags.String("health-addr", cfg.HealthAddr, translator.Text(clitext.ServeFlagHealthAddr, nil))
 	statusChannel := flags.String("status-channel", cfg.StatusChannel, translator.Text(clitext.ServeFlagStatusChannel, nil))
 	instanceFlag := flags.String("instance", "", platform.Text(platformtext.ServeFlagInstance))
-	envFile := flags.String("env-file", "", platform.Text(platformtext.ServeFlagEnvFile))
+	flags.String("env-file", "", platform.Text(platformtext.ServeFlagEnvFile))
 	if err := errors.Join(translator.Err(), platform.Err()); err != nil {
 		return err
 	}
@@ -110,17 +115,12 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		}
 		return err
 	}
-	if *envFile != "" {
-		if loadErr := loadEnvFile(messages, *envFile, langs.Operator); loadErr != nil {
-			return loadErr
-		}
-	}
 	models := host.ModelDiscoveryFor(hostMessages, *statePath)
-	instanceID := or(*instanceFlag, or(envx.Get("INSTANCE_ID"), cfg.Instance))
-	owner := or(envx.Get("OWNER_ID"), cfg.Owner)
+	instance := firstIDSetting(idSetting{*instanceFlag, host.IDFromFlag}, idSetting{envx.Get("INSTANCE_ID"), host.IDFromEnv}, idSetting{cfg.Instance, host.IDFromConfig})
+	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *statePath, instanceID, open)
+	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *statePath, instance.value, open)
 	if attached || err != nil {
 		return err
 	}
@@ -147,8 +147,9 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		DefaultCmd:          *defaultCmd,
 		HealthAddr:          *healthAddr,
 		StatusChannel:       *statusChannel,
-		InstanceID:          instanceID,
-		Owner:               owner,
+		InstanceID:          instance.value,
+		Owner:               owner.value,
+		IDSources:           host.IDSources{Instance: instance.from, Owner: owner.from},
 		Home:                home,
 		Workspace:           cfg.Workspace,
 		Source:              cfg.Source,
@@ -318,14 +319,17 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		return nil, err
 	}
 	home := homeRef(cfg)
+	instance := firstIDSetting(idSetting{envx.Get("INSTANCE_ID"), host.IDFromEnv}, idSetting{cfg.Instance, host.IDFromConfig})
+	owner := ownerIDSetting(cfg)
 	return host.NewRegistry(ctx, messages, hostMessages, gws, host.Options{
 		Forge:      forgecreds.New(host.DefaultStatePath()),
 		Warnings:   os.Stderr,
 		Runtime:    layout,
 		StatePath:  host.DefaultStatePath(),
 		DefaultCmd: or(cfg.Cmd, "claude"),
-		InstanceID: or(envx.Get("INSTANCE_ID"), cfg.Instance),
-		Owner:      or(envx.Get("OWNER_ID"), cfg.Owner),
+		InstanceID: instance.value,
+		Owner:      owner.value,
+		IDSources:  host.IDSources{Instance: instance.from, Owner: owner.from},
 		Home:       home,
 		Workspace:  cfg.Workspace,
 		Source:     cfg.Source,
@@ -491,6 +495,24 @@ func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 		return nil, renderError(messages, lang, errNoGateway, clitext.ServeNoGateway, nil)
 	}
 	return sets, nil
+}
+
+type idSetting struct {
+	value string
+	from  host.IDSource
+}
+
+func firstIDSetting(settings ...idSetting) idSetting {
+	for _, setting := range settings {
+		if setting.value != "" {
+			return setting
+		}
+	}
+	return idSetting{}
+}
+
+func ownerIDSetting(cfg config.Config) idSetting {
+	return firstIDSetting(idSetting{envx.Get("OWNER_ID"), host.IDFromEnv}, idSetting{cfg.Owner, host.IDFromConfig})
 }
 
 func stateFlagPath(args []string) string {

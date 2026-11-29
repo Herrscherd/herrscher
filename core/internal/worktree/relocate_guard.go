@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,7 +83,7 @@ func (w *Worktreer) checkSameRepository(ctx context.Context, plan Relocation, wo
 		clitext.ParamTarget: strconv.Quote(repositoryOfGitDir(own)),
 		clitext.ParamRepo:   strconv.Quote(plan.Repo),
 	}
-	adminDir, err := adminDirIn(ctx, worktreePath, own, expected)
+	adminDir, err := adminDirIn(ctx, plan, worktreePath, own, expected)
 	if err != nil {
 		return NewFailure(w.messages, clitext.WorktreeInspect, clitext.Params{clitext.ParamPath: strconv.Quote(worktreePath), clitext.ParamErr: err}, err)
 	}
@@ -99,7 +100,7 @@ func (w *Worktreer) movedWorktreeUnlinked(ctx context.Context, plan Relocation, 
 	if err != nil {
 		return inspectFailure
 	}
-	adminDir, err := usableAdminDir(ctx, filepath.Join(expected, worktreesDirName, linkedEntryName(plan)), plan.ToPath, "")
+	adminDir, err := usableAdminDir(ctx, filepath.Join(expected, worktreesDirName), linkedEntryName(plan), plan.ToPath, "", plan.sessionBranches())
 	if err != nil || adminDir == "" {
 		return inspectFailure
 	}
@@ -121,10 +122,18 @@ func linkedEntryName(plan Relocation) string {
 	if !ok || strings.TrimSpace(target) == "" {
 		return filepath.Base(plan.FromPath)
 	}
-	return filepath.Base(filepath.Clean(strings.TrimSpace(target)))
+	linked := strings.TrimSpace(target)
+	if !filepath.IsAbs(linked) {
+		linked = filepath.Join(plan.ToPath, linked)
+	}
+	linked = filepath.Clean(linked)
+	if filepath.Base(filepath.Dir(linked)) != worktreesDirName {
+		return ""
+	}
+	return filepath.Base(linked)
 }
 
-func adminDirIn(ctx context.Context, worktreePath, ownCommon, expectedCommon string) (string, error) {
+func adminDirIn(ctx context.Context, plan Relocation, worktreePath, ownCommon, expectedCommon string) (string, error) {
 	out, err := exec.CommandContext(ctx, "git", "-C", worktreePath, "rev-parse", "--path-format=absolute", "--git-dir").Output()
 	if err != nil {
 		return "", err
@@ -136,10 +145,14 @@ func adminDirIn(ctx context.Context, worktreePath, ownCommon, expectedCommon str
 	if filepath.Dir(gitDir) != filepath.Join(ownCommon, worktreesDirName) {
 		return "", nil
 	}
-	return usableAdminDir(ctx, filepath.Join(expectedCommon, worktreesDirName, filepath.Base(gitDir)), worktreePath, repositoryOfGitDir(ownCommon))
+	return usableAdminDir(ctx, filepath.Join(expectedCommon, worktreesDirName), filepath.Base(gitDir), worktreePath, repositoryOfGitDir(ownCommon), plan.sessionBranches())
 }
 
-func usableAdminDir(ctx context.Context, adminDir, worktreePath, originalRepo string) (string, error) {
+func usableAdminDir(ctx context.Context, worktreesDir, entryName, worktreePath, originalRepo string, branches []string) (string, error) {
+	if !validEntryName(entryName) {
+		return "", nil
+	}
+	adminDir := filepath.Join(worktreesDir, entryName)
 	info, err := os.Lstat(adminDir)
 	if os.IsNotExist(err) {
 		return "", nil
@@ -150,14 +163,18 @@ func usableAdminDir(ctx context.Context, adminDir, worktreePath, originalRepo st
 	if !info.IsDir() {
 		return "", nil
 	}
-	free, err := entryFreeFor(ctx, adminDir, worktreePath, originalRepo)
+	free, err := entryFreeFor(ctx, adminDir, worktreePath, originalRepo, branches)
 	if err != nil || !free {
 		return "", err
 	}
 	return adminDir, nil
 }
 
-func entryFreeFor(ctx context.Context, adminDir, worktreePath, originalRepo string) (bool, error) {
+func validEntryName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
+}
+
+func entryFreeFor(ctx context.Context, adminDir, worktreePath, originalRepo string, branches []string) (bool, error) {
 	raw, err := os.ReadFile(filepath.Clean(filepath.Join(adminDir, adminGitdirName)))
 	if os.IsNotExist(err) {
 		return true, nil
@@ -186,7 +203,7 @@ func entryFreeFor(ctx context.Context, adminDir, worktreePath, originalRepo stri
 			return inside, insideErr
 		}
 	}
-	return entryPrunable(ctx, filepath.Dir(filepath.Dir(adminDir)), linkedFolder)
+	return entryPrunableOnBranch(ctx, filepath.Dir(filepath.Dir(adminDir)), linkedFolder, branches)
 }
 
 func insideFolder(path, folder string) (bool, error) {
@@ -202,7 +219,7 @@ func insideFolder(path, folder string) (bool, error) {
 	return false, nil
 }
 
-func entryPrunable(ctx context.Context, commonDir, folder string) (bool, error) {
+func entryPrunableOnBranch(ctx context.Context, commonDir, folder string, branches []string) (bool, error) {
 	cmd := exec.CommandContext(ctx, "git", "--git-dir="+commonDir, subWorktree, "list", "--porcelain", "-z")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -210,18 +227,37 @@ func entryPrunable(ctx context.Context, commonDir, folder string) (bool, error) 
 	if err != nil {
 		return false, reason(stderr.String(), err)
 	}
-	current := false
+	current, prunable, onBranch := false, false, false
 	for field := range bytes.SplitSeq(out, []byte{0}) {
 		line := string(field)
 		if listed, ok := strings.CutPrefix(line, "worktree "); ok {
+			if current {
+				break
+			}
 			current = samePath(filepath.Clean(filepath.FromSlash(listed)), folder)
 			continue
 		}
-		if current && (line == "prunable" || strings.HasPrefix(line, "prunable ")) {
-			return true, nil
+		if !current {
+			continue
+		}
+		if line == "prunable" || strings.HasPrefix(line, "prunable ") {
+			prunable = true
+		}
+		if branch, ok := strings.CutPrefix(line, "branch refs/heads/"); ok {
+			onBranch = slices.Contains(branches, branch)
 		}
 	}
-	return false, nil
+	return prunable && onBranch, nil
+}
+
+func (plan Relocation) sessionBranches() []string {
+	var branches []string
+	for _, branch := range []string{plan.FromBranch, plan.ToBranch} {
+		if branch != "" {
+			branches = append(branches, branch)
+		}
+	}
+	return branches
 }
 
 func relinkCommand(worktreePath, adminDir string) string {

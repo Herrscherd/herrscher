@@ -24,23 +24,27 @@ type DeviceCredentials struct {
 }
 
 // PairDevice asks the daemon listening at addr to pair the device whose key is key, with the code that the operator
-// read out. It asks again until the operator approves the request or ctx ends, then returns the certificate the daemon
-// signed. The daemon's certificate is not verified at this step, since the device does not hold the authority yet: the
-// code the operator typed is the only secret of the exchange.
-func PairDevice(ctx context.Context, addr string, code devices.PairingCode, key *ecdsa.PrivateKey) (DeviceCredentials, error) {
+// read out. The daemon is accepted only if its authority carries pin, the fingerprint the operator read from the
+// daemon next to the code: the connection is refused before any code or request is sent otherwise. PairDevice asks
+// again until the operator approves the request or ctx ends, then returns the certificate the daemon signed.
+func PairDevice(ctx context.Context, addr string, code devices.PairingCode, pin devices.AuthorityPin, key *ecdsa.PrivateKey) (DeviceCredentials, error) {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return DeviceCredentials{}, err
+	}
 	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "herrscher device"}}, key)
 	if err != nil {
 		return DeviceCredentials{}, err
 	}
 	hello := deviceHello{Code: code.String(), CSR: csr}
 	for {
-		reply, err := exchangePairing(ctx, addr, hello)
+		reply, err := exchangePairing(ctx, addr, host, pin, hello)
 		if err != nil {
 			return DeviceCredentials{}, err
 		}
 		switch reply.Status {
 		case deviceStatusIssued:
-			return credentialsFrom(reply, key)
+			return credentialsFrom(reply, pin, key, time.Now())
 		case deviceStatusPending:
 		default:
 			return DeviceCredentials{}, reasonError(reply.Reason)
@@ -73,8 +77,8 @@ func DialDevice(ctx context.Context, addr string, credentials DeviceCredentials,
 	return bufferedConn{Conn: raw, reader: reader}, nil
 }
 
-func exchangePairing(ctx context.Context, addr string, hello deviceHello) (deviceReply, error) {
-	raw, err := (&tls.Dialer{Config: pairingTLSConfig()}).DialContext(ctx, "tcp", addr)
+func exchangePairing(ctx context.Context, addr, host string, pin devices.AuthorityPin, hello deviceHello) (deviceReply, error) {
+	raw, err := (&tls.Dialer{Config: pairingTLSConfig(pin, host)}).DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return deviceReply{}, err
 	}
@@ -85,13 +89,6 @@ func exchangePairing(ctx context.Context, addr string, hello deviceHello) (devic
 	return reply, err
 }
 
-func pairingTLSConfig() *tls.Config {
-	return &tls.Config{
-		InsecureSkipVerify: true,
-		MinVersion:         tls.VersionTLS13,
-	}
-}
-
 func deviceClientTLS(credentials DeviceCredentials) *tls.Config {
 	return &tls.Config{
 		Certificates: []tls.Certificate{credentials.Certificate},
@@ -100,7 +97,7 @@ func deviceClientTLS(credentials DeviceCredentials) *tls.Config {
 	}
 }
 
-func credentialsFrom(reply deviceReply, key *ecdsa.PrivateKey) (DeviceCredentials, error) {
+func credentialsFrom(reply deviceReply, pin devices.AuthorityPin, key *ecdsa.PrivateKey, now time.Time) (DeviceCredentials, error) {
 	leaf, err := x509.ParseCertificate(reply.Certificate)
 	if err != nil {
 		return DeviceCredentials{}, errors.Join(devices.ErrReplyMalformed, err)
@@ -108,6 +105,16 @@ func credentialsFrom(reply deviceReply, key *ecdsa.PrivateKey) (DeviceCredential
 	authority, err := x509.ParseCertificate(reply.Authority)
 	if err != nil {
 		return DeviceCredentials{}, errors.Join(devices.ErrReplyMalformed, err)
+	}
+	if !pin.Matches(authority) {
+		return DeviceCredentials{}, devices.ErrAuthorityPinMismatch
+	}
+	publicKey, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	if err != nil {
+		return DeviceCredentials{}, err
+	}
+	if err := devices.VerifyIssued(authority, leaf, publicKey, now); err != nil {
+		return DeviceCredentials{}, err
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(authority)

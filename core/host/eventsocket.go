@@ -69,17 +69,27 @@ func newJournaledEventSocket(journal *eventJournal) *eventSocket {
 }
 
 func (s *eventSocket) add(conn net.Conn) {
+	s.attach(conn)
+}
+
+func (s *eventSocket) attach(conn net.Conn) (func(), <-chan struct{}) {
+	done := make(chan struct{})
 	sub := &subscriber{conn: conn, ch: make(chan []byte, subscriberBuffer)}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
 		logCleanup(conn.Close())
-		return
+		close(done)
+		return func() {}, done
 	}
 	s.subs[sub] = struct{}{}
 	upTo := s.journal.current()
 	s.mu.Unlock()
-	go s.serve(sub, upTo)
+	go func() {
+		defer close(done)
+		s.serve(sub, upTo)
+	}()
+	return func() { s.remove(sub) }, done
 }
 
 func (s *eventSocket) serve(sub *subscriber, upTo uint64) {

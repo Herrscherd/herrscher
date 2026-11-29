@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,12 +32,18 @@ type deviceRig struct {
 	t        *testing.T
 	st       *state.State
 	reg      *cli.Registry
+	hub      *hub
 	addr     string
 	envFile  string
 	listener *deviceListener
 }
 
 func newDeviceRig(t *testing.T, clock func() time.Time) deviceRig {
+	t.Helper()
+	return newDeviceRigAt(t, "127.0.0.1:0", clock, deviceWireTimeout)
+}
+
+func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire time.Duration) deviceRig {
 	t.Helper()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
@@ -48,7 +55,7 @@ func newDeviceRig(t *testing.T, clock func() time.Time) deviceRig {
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	lang := fixedLanguage(i18n.English)
-	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st); err != nil {
+	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, time.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err = addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
@@ -60,17 +67,18 @@ func newDeviceRig(t *testing.T, clock func() time.Time) deviceRig {
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
 	ctx, cancel := context.WithCancel(t.Context())
-	listener, err := openDeviceListener(ctx, newHostMessages(), "127.0.0.1:0", st, clock)
+	listener, err := openDeviceListener(ctx, newHostMessages(), address, st, clock)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
 	}
+	listener.wireTimeout = wire
 	released := serveDevices(ctx, listener, h)
 	t.Cleanup(func() {
 		cancel()
 		<-released
 	})
-	return deviceRig{t: t, st: st, reg: reg, addr: listener.listener.Addr().String(), envFile: envFile, listener: listener}
+	return deviceRig{t: t, st: st, reg: reg, hub: h, addr: listener.listener.Addr().String(), envFile: envFile, listener: listener}
 }
 
 type pairOutcome struct {
@@ -98,7 +106,7 @@ func (r deviceRig) pairAndApprove(role string) (DeviceCredentials, devices.Pairi
 	key := newDeviceKey(r.t)
 	done := make(chan pairOutcome, 1)
 	go func() {
-		creds, err := PairDevice(r.t.Context(), r.addr, parsed, key)
+		creds, err := PairDevice(r.t.Context(), r.addr, parsed, r.pin(), key)
 		done <- pairOutcome{creds: creds, err: err}
 	}()
 	waitForDevice(r.t, func() bool {
@@ -119,6 +127,10 @@ func (r deviceRig) pairAndApprove(role string) (DeviceCredentials, devices.Pairi
 		r.t.Fatal("the device did not receive its certificate after the approval")
 	}
 	return DeviceCredentials{}, devices.PairingCode{}
+}
+
+func (r deviceRig) pin() devices.AuthorityPin {
+	return devices.PinOf(r.listener.authority.AuthorityCertificate())
 }
 
 func (r deviceRig) deviceID() devices.DeviceID {
@@ -225,11 +237,18 @@ func TestAnUnpairedConnectionCanOnlyPair(t *testing.T) {
 }
 
 func TestAPairingCodeIsRefusedOnceItsWindowHasExpired(t *testing.T) {
-	rig := newDeviceRig(t, func() time.Time { return time.Now().Add(11 * time.Minute) })
+	var later atomic.Bool
+	rig := newDeviceRig(t, func() time.Time {
+		if later.Load() {
+			return time.Now().Add(11 * time.Minute)
+		}
+		return time.Now()
+	})
 	_, parsed := rig.openWindow("observer")
-	_, err := PairDevice(rig.t.Context(), rig.addr, parsed, newDeviceKey(t))
-	if !errors.Is(err, devices.ErrPairingExpired) {
-		t.Fatalf("an expired code = %v, want ErrPairingExpired", err)
+	later.Store(true)
+	_, err := PairDevice(rig.t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t))
+	if !errors.Is(err, devices.ErrDaemonRefused) {
+		t.Fatalf("an expired code = %v, want the generic refusal", err)
 	}
 }
 
@@ -240,7 +259,7 @@ func TestAWrongPairingCodeIsRefusedAndCounted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PairDevice(rig.t.Context(), rig.addr, wrong, newDeviceKey(t)); !errors.Is(err, devices.ErrWrongCode) {
+	if _, err := PairDevice(rig.t.Context(), rig.addr, wrong, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("a wrong code = %v, want ErrWrongCode", err)
 	}
 	if rig.st.DeviceRegistry().Pairing.Failures != 1 {
@@ -251,7 +270,7 @@ func TestAWrongPairingCodeIsRefusedAndCounted(t *testing.T) {
 func TestACollectedCodeCannotBeReplayed(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	_, parsed := rig.pairAndApprove("observer")
-	if _, err := PairDevice(rig.t.Context(), rig.addr, parsed, newDeviceKey(t)); !errors.Is(err, devices.ErrNoPairingWindow) {
+	if _, err := PairDevice(rig.t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("a replayed code = %v, want ErrNoPairingWindow", err)
 	}
 }
@@ -382,7 +401,7 @@ func dialDaemon(t *testing.T, addr string, roots *x509.CertPool) net.Conn {
 
 func (r deviceRig) revoke(id devices.DeviceID) {
 	r.t.Helper()
-	if err := r.st.UpdateDevices(func(registry *devices.Registry) error {
+	if err := r.st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		return registry.Revoke(time.Now(), id)
 	}); err != nil {
 		r.t.Fatalf("revoke: %v", err)

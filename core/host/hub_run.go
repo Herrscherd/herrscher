@@ -108,6 +108,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return wrapHost(messages, err, "serve.load_state", nil)
 	}
+	cfg, devicesListener, err := loadConfigAndListen(ctx, messages, store)
+	if err != nil {
+		return err
+	}
+	defer closeDeviceListener(devicesListener)
 
 	self, execErr := os.Executable()
 	logCleanup(execErr)
@@ -137,10 +142,6 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return wrapHost(messages, err, "serve.compaction", nil)
 	}
 	sessions.compaction = policy
-	cfg, err := config.Load(config.DefaultPath())
-	if err != nil {
-		return wrapHost(messages, err, "serve.config", nil)
-	}
 	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
@@ -205,10 +206,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if startErr := intake.start(ctx, stopHub, webhook, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); startErr != nil {
 		return startErr
 	}
-	sockets, devicesReleased, err := serveHubEndpoints(ctx, messages, options.Runtime, instID, runningHub, store, cfg.DeviceListen)
+	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {
 		return err
 	}
+	devicesReleased := serveDevices(ctx, devicesListener, runningHub)
 	liveStopped := make(chan struct{})
 	go func() {
 		defer close(liveStopped)

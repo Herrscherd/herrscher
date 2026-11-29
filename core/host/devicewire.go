@@ -24,6 +24,7 @@ const (
 	reasonChannel    = "channel"
 	reasonRefused    = "refused"
 	reasonBadRequest = "bad_request"
+	reasonBusy       = "busy"
 
 	deviceHelloBytes  = 8192
 	deviceWireTimeout = 10 * time.Second
@@ -68,6 +69,7 @@ func deviceReasons() []reasonRule {
 		{devices.ErrDeviceExpired, "device_expired"},
 		{devices.ErrForbiddenVerb, reasonForbidden},
 		{devices.ErrNoSuchChannel, reasonChannel},
+		{devices.ErrPairingThrottled, reasonBusy},
 	}
 }
 

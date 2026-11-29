@@ -6995,7 +6995,12 @@
   {
     "id": "cli.host.device.paired",
     "description": "Reply of a host command, paired",
-    "other": "code d'appairage {{.Code}}, valable dix minutes. Saisissez-le sur l'appareil, puis lancez `device approve` avec le même code une fois que `device list` affiche l'empreinte que l'appareil affiche. L'appareil recevra le rôle `{{.Role}}`."
+    "other": "code d'appairage {{.Code}}, valable dix minutes. Donnez à l'appareil l'empreinte du démon {{.Fingerprint}} avec le code : l'appareil refuse tout démon qui ne la montre pas. Saisissez le code sur l'appareil, puis lancez `device approve` avec le même code une fois que `device list` affiche l'empreinte que l'appareil affiche. L'appareil recevra le rôle `{{.Role}}`."
+  },
+  {
+    "id": "cli.host.fault.device_unspecified_host",
+    "description": "Error of a host command, device listener on an unspecified host",
+    "other": "l'écoute des appareils a besoin d'un hôte que les appareils joignent, par exemple 192.0.2.10 dans deviceListen, et non une adresse vide ou non spécifiée"
   },
   {
     "id": "cli.host.device.approved",

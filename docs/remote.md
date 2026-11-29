@@ -338,7 +338,7 @@ Nothing announces a daemon today. The DNS-SD browse above is in place, but no
 daemon publishes the service it looks for, and `device pair` does not publish
 anything either. The announcement, its records and its ten-minute window are
 therefore not part of this release. They come back with the wiring to
-`device pair` tracked in #320, behind a config flag that is off by default.
+`device pair` tracked in #319, behind a config flag that is off by default.
 Until then, a machine on the local network is found only through the ssh
 configuration, the tailnet or an address the operator adds by hand.
 
@@ -395,7 +395,9 @@ configured it. Without that listener, no device can reach the daemon.
   code records the device's certificate request as pending and signs nothing. A
   request is refused above 4 KiB. The code is passed on the command line, so a
   process of the same user can read it in `/proc/<pid>/cmdline` while the command
-  runs. That is why approval needs more than the code.
+  runs. That is why approval needs more than the code. When `deviceListen` is empty,
+  `device pair` still opens the window, since an ssh route may need it, but it prints
+  a warning: no device reaches the daemon until the listener is configured.
 - **Daemon fingerprint.** `device pair` also prints the daemon's fingerprint: the
   SHA-256 of the public key of the device authority, in 64 hexadecimal digits in
   groups of four. The operator types it on the device with the code, and the device
@@ -415,8 +417,9 @@ configured it. Without that listener, no device can reach the daemon.
   as the device record, so a device is never registered without its role. If the
   save fails, the daemon's memory goes back to what was saved. `device deny <code>`
   closes the window without granting anything.
-- **Authority.** The authority is an ECDSA P-256 key, created at the first
-  approval attempt that carries a fingerprint, before any signature. P-256 rather
+- **Authority.** The authority is an ECDSA P-256 key, created by `device pair`
+  before its window opens, so the fingerprint that command prints is the one the
+  device pins. Nothing is signed at that point. P-256 rather
   than Ed25519 because the Secure Enclave and the platform keystores of phones
   sign with P-256 keys, and the Go TLS stack accepts P-256 for client
   certificates. Its files live in a `devices` subdirectory of the state directory,
@@ -431,8 +434,9 @@ configured it. Without that listener, no device can reach the daemon.
   certificate. A partial pair is rebuilt when no device has been enrolled under
   it. Once devices are paired, a partial or absent authority is refused with a
   message and nothing is rebuilt, since replacing it would unpair the devices
-  already signed. The server certificate signed by the authority is not a CA, and
-  clients will pin it later.
+  already signed. The server certificate signed by the authority is not a CA. A
+  device pins the authority at pairing, so a server certificate reissued under the
+  same authority needs no new pin.
 - **Keys are not exposed by the commands, and that is all.** No command prints a
   key, and no log line carries one. This holds against the commands, not against
   a process of the same user: such a process can read the authority's key file,
@@ -585,6 +589,15 @@ The connection, in order:
   `device pair`. Pairing attempts pass a budget of ten at once, refilled at one every
   six seconds, and an attempt past the budget gets `busy`. At most sixteen connections
   may be unauthenticated at once. A connection beyond that is closed at once.
+- **Pre-authentication slots.** The sixteen slots are held by every connection that has
+  not yet authenticated. A connection that stays silent holds its slot for at most ten
+  seconds, the handshake and first line limit below. A connection that starts a pairing
+  and waits for approval holds its slot for up to thirty seconds more, while the daemon
+  answers `pending`. A client that opens sixteen such connections therefore keeps the
+  listener from accepting any other unauthenticated connection for that long. This
+  denial of service is not prevented: it costs an attacker nothing but connections,
+  and it ends by itself when the slots are released. A connection that has authenticated
+  releases its slot at once, so a paired device is never blocked by it.
 - **Timeouts.** A connection must finish its handshake and send its first line within
   ten seconds, or it is cut with a `malformed` answer. A first line longer than 8 KiB
   is refused as `malformed`.
@@ -605,21 +618,36 @@ The connection, in order:
   `device list` shows when it last connected. The record is written once per
   connection, not per command.
 
-Secrets through a device: `env get` shows a secret key as `(set, hidden)` whatever
-the role, and `env set` and `env unset` write a secret without returning it. A device
-runs those verbs only if its role does. The tests run the verbs of the env, device,
-role and schedule families as an owner device and check that the value of a known
-secret appears in no answer. The other verbs have not been checked against that rule,
-so this document does not promise that no verb can print a secret.
+Secrets through a device. The write-only guarantee covers the secret values that
+herrscher manages itself: the values of `env`, the key references of `config`, and
+the presence of the tokens that `agent show` reports. `env get` shows a secret key as
+`(set, hidden)` whatever the role, and `env set` and `env unset` write a secret without
+returning it. A device runs those verbs only if its role does. The tests run the verbs
+of the env, device, role and schedule families as an owner device and check that the
+value of a known secret appears in no answer.
+
+Nothing filters the content of transcripts and lists. `session log`, `history`,
+`scrollback`, `watch`, `approve list`, `memory search` and `schedule list` print what
+they read. A secret that appeared in a session, a transcript, a memory or a schedule is
+therefore readable by any device with at least the `observer` role. Keeping such a
+secret out of sessions is the operator's job, and no device guarantee covers it.
+
+The other verbs have not been checked against the rule for managed secrets, so this
+document does not promise that no verb can print a secret.
 
 Limits of this first version:
 
 - **Trust on pairing.** The device trusts the daemon it pairs with only because the
   operator typed the daemon's fingerprint, which the operator read from the daemon's
-  screen. The pairing code is not what protects the exchange: it only opens the window.
+  screen. Once paired, the device accepts only a daemon whose authority matches that pin. The pairing code is not what protects the exchange: it only opens the window.
   A device that is given the wrong fingerprint refuses the daemon and sends no code,
   so an attacker in the middle gets nothing from the device. Keep the window short and
   close it with `device deny` when a pairing is not expected.
+- **Secrets in transcripts and lists.** As described above, a secret that a session
+  printed is visible to every device that can watch sessions. The write-only guarantee
+  does not extend to it.
+- **Pre-authentication slots.** Sixteen unauthenticated connections can hold the
+  listener for up to thirty seconds at a time, as described above.
 - **Client library.** `host.PairDevice(ctx, addr, code, pin, key)` takes the pin the
   operator typed, and `host.DialDevice` opens a channel with the credentials it
   returned. They are the Go reference for the protocol, not a command for devices.

@@ -363,7 +363,7 @@ func indexedFile(t *testing.T, index *TranscriptIndex, path string) *transcriptF
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, ok := index.files[resolved]
+	file, ok := index.byResolvedPath[resolved]
 	if !ok {
 		t.Fatalf("%s is not indexed under %s", path, resolved)
 	}
@@ -400,7 +400,7 @@ func TestTranscriptIndexCountsAnUnreadableSubdirectory(t *testing.T) {
 func TestTranscriptIndexKeepsTheSeenKeysOfTheHourItStillCounts(t *testing.T) {
 	cutoff := time.Date(2026, 7, 10, 10, 30, 0, 0, time.UTC)
 	index := &TranscriptIndex{
-		files: make(map[string]*transcriptFile),
+		byResolvedPath: make(map[string]*transcriptFile),
 		seen: map[uint64]int64{
 			1: cutoff.Add(-15 * time.Minute).Unix(),
 			2: cutoff.Add(-31 * time.Minute).Unix(),

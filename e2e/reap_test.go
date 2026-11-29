@@ -28,6 +28,8 @@ func TestReapInstanceKillsAndNamesWhatCarriesTheInstance(t *testing.T) {
 			t.Fatal(startErr)
 		}
 	}
+	awaitMarker(t, carrier.Process.Pid, instanceToken(instance))
+	awaitMarker(t, bystander.Process.Pid, instanceToken(instance+"-other"))
 	stopped, survivors, err := reapInstance(procRoot, instance, reapGrace)
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +76,7 @@ func TestSettleStopsAStillRunningProcessWithSIGINTBeforeAnySIGKILL(t *testing.T)
 	if startErr := running.Start(); startErr != nil {
 		t.Fatal(startErr)
 	}
+	awaitMarker(t, running.Process.Pid, instanceToken(instance))
 	root := t.TempDir()
 	before, err := hashedEntries(root)
 	if err != nil {
@@ -403,6 +406,7 @@ func TestSettleDoesNotWaitForAProcessToExitByItself(t *testing.T) {
 	if startErr := running.Start(); startErr != nil {
 		t.Fatal(startErr)
 	}
+	awaitMarker(t, running.Process.Pid, instanceToken(instance))
 	reaped := false
 	t.Cleanup(func() {
 		if reaped {

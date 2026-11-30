@@ -140,6 +140,8 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	bridgeIn := make(chan contracts.Event)
 	fromBridge := make(chan contracts.Event, bridgeEventBuffer)
 	driver := newSessionDriver(runtime.messages, runtime.cliMessages, sess.Name, nil, toBridge, fromBridge, runtime.warnings)
+	runtime.sessions.observe(sess.Name, driver)
+	defer runtime.sessions.forget(sess.Name, driver)
 	oneShot := runtime.persists
 	driver.persists = oneShot
 	defer awaitOneShotWrites(runtime.messages, oneShot, runtime.warnings, runtime.languageOf(sess))
@@ -259,8 +261,12 @@ func attachOneShotTaps(driver *sessionDriver, sess state.Session, runtime oneSho
 		}
 	}
 	if runtime.publish != nil {
-		driver.emitTap = func(e contracts.Event) {
-			gate.admit(lateEventKey, func() { runtime.publish(sess.Name, e) })
+		driver.emitTap = func(event contracts.Event) {
+			if event.T == eventwire.EventApprovalAnswer {
+				runtime.publish(sess.Name, event)
+				return
+			}
+			gate.admit(lateEventKey, func() { runtime.publish(sess.Name, event) })
 		}
 	}
 	if runtime.recordUsage != nil {

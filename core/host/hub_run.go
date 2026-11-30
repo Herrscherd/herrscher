@@ -188,9 +188,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer CloseKeyProxy(ctx, log, keys)
 	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forgeCredentials(options.Forge))
 	inputs.selfTools = selfTools
+	inputs.rtk = measuredRTK
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx))
+	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, instID, nil, func() string { return sourceVersionOf(ctx, store) })

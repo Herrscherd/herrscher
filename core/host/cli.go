@@ -61,7 +61,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	reg := cli.NewRegistry(sessions.cliMessages)
+	reg := newRegistry(sessions.cliMessages)
 	if err := addVerbs(reg, hdl.Commands()...); err != nil {
 		return nil, hostDeps{}, err
 	}
@@ -117,6 +117,15 @@ func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts
 		}
 	}
 	return addVerbs(reg, extra...)
+}
+
+func newRegistry(messages *clitext.Messages) *cli.Registry {
+	reg := cli.NewRegistry(messages)
+	reg.MarkSecret([]string{nsEnv, "set"}, paramValue)
+	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
+	reg.MarkSecret([]string{nsAgent, verbCreate}, "mcp")
+	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
+	return reg
 }
 
 func addVerbs(reg *cli.Registry, cmds ...contracts.Cmd) error {

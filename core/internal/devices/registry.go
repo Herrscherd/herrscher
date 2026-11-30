@@ -63,15 +63,16 @@ type TailnetNode struct {
 
 // Device is one paired device as the daemon records it.
 type Device struct {
-	ID          DeviceID     `json:"id"`
-	Name        string       `json:"name,omitempty"`
-	Fingerprint string       `json:"fingerprint"`
-	Serial      string       `json:"serial"`
-	CreatedAt   time.Time    `json:"createdAt"`
-	LastSeen    time.Time    `json:"lastSeen"`
-	Revoked     bool         `json:"revoked,omitempty"`
-	RevokedAt   time.Time    `json:"revokedAt,omitempty"`
-	Tailnet     *TailnetNode `json:"tailnet,omitempty"`
+	ID            DeviceID     `json:"id"`
+	Name          string       `json:"name,omitempty"`
+	Fingerprint   string       `json:"fingerprint"`
+	Serial        string       `json:"serial"`
+	CreatedAt     time.Time    `json:"createdAt"`
+	LastSeen      time.Time    `json:"lastSeen"`
+	CertExpiresAt time.Time    `json:"certExpiresAt,omitempty"`
+	Revoked       bool         `json:"revoked,omitempty"`
+	RevokedAt     time.Time    `json:"revokedAt,omitempty"`
+	Tailnet       *TailnetNode `json:"tailnet,omitempty"`
 }
 
 // Status is what a device's record says about whether it may connect.
@@ -94,8 +95,8 @@ type Enrolment struct {
 	Certificate *x509.Certificate
 }
 
-// Signer certifies the key of a request for the device id, valid from now on.
-type Signer func(csr *x509.CertificateRequest, deviceID DeviceID, now time.Time) (*x509.Certificate, error)
+// Signer certifies the key of a request for the device id, valid from now until validUntil.
+type Signer func(csr *x509.CertificateRequest, deviceID DeviceID, now, validUntil time.Time) (*x509.Certificate, error)
 
 // String is the machine name of the status, which the device listing prints as JSON.
 func (s Status) String() string {
@@ -270,7 +271,7 @@ func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerpr
 	if err != nil {
 		return Enrolment{}, err
 	}
-	cert, err := sign(csr, deviceID, now)
+	cert, err := sign(csr, deviceID, now, now.Add(clientCertValidity))
 	if err != nil {
 		return Enrolment{}, err
 	}

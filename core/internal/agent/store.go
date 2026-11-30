@@ -158,6 +158,14 @@ func readAccount(home string) string {
 	return strings.TrimSpace(string(buf))
 }
 
+func readRTK(home string) bool {
+	buf, err := os.ReadFile(filepath.Join(home, rtkFile))
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(string(buf)), "on")
+}
+
 func readContextDeltaValue(home string) string {
 	buf, err := os.ReadFile(filepath.Join(home, ContextDeltaFile))
 	if err != nil {
@@ -180,7 +188,7 @@ func parseContextDelta(value string) ContextDelta {
 
 func readAgent(name, home string) Agent {
 	value := readContextDeltaValue(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value}
 }
 
 func readHost(home string) string {

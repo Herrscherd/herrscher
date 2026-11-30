@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -76,7 +78,7 @@ func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMess
 	case "remove":
 		return removeWorktree(ctx, worktrees, file)
 	case "materialize":
-		return materializeWorktree(ctx, hostMessages.owner, file.worktreePath)
+		return materializeWorktree(ctx, hostMessages, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
 	default:
 		return &unknownWorktreeSubcommandError{Sub: file.sub}
 	}
@@ -97,12 +99,12 @@ func removeWorktree(ctx context.Context, wt *worktree.Worktreer, f worktreeFlags
 	return emitJSON(map[string]bool{"removed": true})
 }
 
-func materializeWorktree(ctx context.Context, messages *hostMessages, worktreePath string) error {
+func materializeWorktree(ctx context.Context, messages *Messages, cliMessages *clitext.Messages, lang i18n.Language, worktreePath string, src io.Reader) error {
 	if worktreePath == "" {
 		return errWorktreeMaterializeRequired
 	}
-	if err := extractTar(messages, os.Stdin, worktreePath); err != nil {
-		return err
+	if err := extractTar(messages.owner, src, worktreePath); err != nil {
+		return messages.Localize(cliMessages, lang, err)
 	}
 	if err := agent.EnsureGitExcludes(ctx, worktreePath); err != nil {
 		return err

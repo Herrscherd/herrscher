@@ -7,11 +7,14 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -192,4 +195,71 @@ func TestApprovalDeskAskerKeepsTwoConcurrentRequestsApart(t *testing.T) {
 			t.Fatalf("answers went to %v, want each request answered once", seen)
 		}
 	})
+}
+
+func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.T) {
+	desk, approvalTab, _ := newTestDesk(t)
+	events := make(chan contracts.Event, 8)
+	failure := errors.New("stop after the approval was settled")
+	runtime := oneShotSeedRuntime{
+		desk:        desk,
+		sessions:    desk.sessions,
+		messages:    newHostMessages(),
+		cliMessages: clitext.NewMessages(),
+		warnings:    io.Discard,
+		persists:    newPersistWrites(),
+		publish: func(session string, event contracts.Event) {
+			if session == "seed" && strings.HasPrefix(event.T, "approval") {
+				events <- event
+			}
+		},
+		backend: func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
+			asker, ok := contracts.ApprovalAskerFrom(ctx)
+			if !ok {
+				return nil, errors.New("the seed backend has no asker")
+			}
+			asker(ctx, contracts.ApprovalRequest{ID: "req-seed", Tool: "Bash", Subject: "git push"})
+			return nil, failure
+		},
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Name: "seed", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+		done <- err
+	}()
+	pending := awaitPendingLive(t, approvalTab, 1)
+	if !answerApproval(approvalTab, pending[0].ID, approval.Allow) {
+		t.Fatal("the question vanished before the operator answered")
+	}
+	select {
+	case runErr := <-done:
+		if !errors.Is(runErr, failure) {
+			t.Fatalf("the one-shot seed ended with %v, want the backend failure", runErr)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the one-shot seed did not end after its approval was answered")
+	}
+
+	opened := awaitOneShotEvent(t, events)
+	if opened.T != eventwire.EventApproval || opened.Value != pending[0].ID {
+		t.Fatalf("the one-shot approval event = %+v, want approval %s on seed", opened, pending[0].ID)
+	}
+	if subject := awaitOneShotEvent(t, events); subject.T != eventwire.EventApprovalSubject {
+		t.Fatalf("the second one-shot event = %+v, want the subject", subject)
+	}
+	answer := awaitOneShotEvent(t, events)
+	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending[0].ID || answer.Text != approval.Allow.String() {
+		t.Fatalf("the last one-shot event = %+v, want allow for %s", answer, pending[0].ID)
+	}
+}
+
+func awaitOneShotEvent(t *testing.T, events <-chan contracts.Event) contracts.Event {
+	t.Helper()
+	select {
+	case event := <-events:
+		return event
+	case <-time.After(5 * time.Second):
+		t.Fatal("no approval event reached the one-shot stream")
+		return contracts.Event{}
+	}
 }

@@ -186,6 +186,8 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return runHost(ctx, layout, messages, hostMessages, args)
 	case "approve":
 		return runApprove(ctx, layout, messages, hostMessages, args)
+	case condenseVerb:
+		return runCondense(ctx, hostMessages, args)
 	case "role":
 		return runRole(ctx, layout, messages, hostMessages, args)
 	case "memory":

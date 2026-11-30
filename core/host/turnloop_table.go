@@ -14,6 +14,7 @@ import (
 type sessionTable struct {
 	mu          sync.Mutex
 	m           map[string]*sessionDriver
+	watchers    map[string]*sessionDriver
 	messages    *hostMessages
 	cliMessages *clitext.Messages
 	checkpoints checkpoint.Store
@@ -78,6 +79,38 @@ func (t *sessionTable) lookup(name string) *sessionDriver {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.m[name]
+}
+
+func (t *sessionTable) observe(name string, driver *sessionDriver) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.watchers == nil {
+		t.watchers = make(map[string]*sessionDriver)
+	}
+	t.watchers[name] = driver
+}
+
+func (t *sessionTable) forget(name string, driver *sessionDriver) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.watchers[name] == driver {
+		delete(t.watchers, name)
+	}
+}
+
+func (t *sessionTable) approvalDriver(name string) *sessionDriver {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if driver := t.m[name]; driver != nil {
+		return driver
+	}
+	return t.watchers[name]
 }
 
 func (t *sessionTable) claimIdle(session string) (func(), bool) {

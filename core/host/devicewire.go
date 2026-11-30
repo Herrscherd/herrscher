@@ -14,6 +14,7 @@ import (
 const (
 	DeviceChannelCommand = "command"
 	DeviceChannelEvents  = "events"
+	DeviceChannelRenew   = "renew"
 
 	deviceStatusOpen    = "open"
 	deviceStatusPending = "pending"

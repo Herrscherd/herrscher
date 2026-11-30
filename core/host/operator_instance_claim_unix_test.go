@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"io/fs"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,28 +134,21 @@ func TestARegistryThatOwnsAFreshStateWritesNoIDWhenADaemonOfThatIDAnswersOnAnUnu
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "state.json")
 			layout := testRuntime(t)
-			var config net.ListenConfig
-			listener, err := config.Listen(t.Context(), "unix", CommandSocketPathIn(layout, "inst"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() {
-				if closeErr := listener.Close(); closeErr != nil {
-					t.Error(closeErr)
-				}
-			}()
+			answeringListener(t, CommandSocketPathIn(layout, "inst"))
 			chmodRuntime(t, layout, unusable)
-			err = ownedStateRegistry(t, path, "inst", layout)
-			if !errors.Is(err, errSocketTaken) {
-				t.Fatalf("registry over a fresh state while a daemon of that id answers = %v, want the socket refused", err)
-			}
-			if text := err.Error(); !strings.Contains(text, "Stop that daemon, or pick another instance id with HERRSCHER_INSTANCE_ID") || strings.Contains(text, "--instance") {
-				t.Errorf("refusal = %q, want the HERRSCHER_INSTANCE_ID remedy and no --instance", text)
-			}
-			if stored := loadForMigration(t, path).InstanceID; stored != "" {
-				t.Fatalf("a refused registry wrote the id %q", stored)
-			}
+			assertTakenSocketRefusal(t, ownedStateRegistry(t, path, "inst", layout))
+			assertNoIDWritten(t, path)
 		})
+	}
+}
+
+func assertTakenSocketRefusal(t *testing.T, err error) {
+	t.Helper()
+	if !errors.Is(err, errSocketTaken) {
+		t.Fatalf("registry over a fresh state while a daemon of that id answers = %v, want the socket refused", err)
+	}
+	if text := err.Error(); !strings.Contains(text, "Stop that daemon, or pick another instance id with HERRSCHER_INSTANCE_ID") || strings.Contains(text, "--instance") {
+		t.Errorf("refusal = %q, want the HERRSCHER_INSTANCE_ID remedy and no --instance", text)
 	}
 }
 

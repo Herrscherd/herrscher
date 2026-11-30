@@ -79,6 +79,13 @@ func readServedInstance(statePath string) servedInstance {
 	return servedInstance{id: id, unreadable: err}
 }
 
+func (s servedInstance) unreadableNotice(messages *clitext.Messages, lang i18n.Language) (string, bool) {
+	if s.unreadable == nil {
+		return "", false
+	}
+	return host.StateUnreadableText(messages, lang, s.unreadable), true
+}
+
 func watchServedInstance(ctx context.Context, statePath string, ticks <-chan time.Time, check func(served servedInstance) error) error {
 	for {
 		if err := check(readServedInstance(statePath)); err != nil {
@@ -106,8 +113,8 @@ func daemonDownText(messages *clitext.Messages, lang i18n.Language, socket strin
 }
 
 func daemonDownNotice(messages *clitext.Messages, lang i18n.Language, layout host.RuntimeLayout, served servedInstance, socketText func(*clitext.Messages, i18n.Language, string) (string, error)) (string, error) {
-	if served.unreadable != nil {
-		return host.StateUnreadableText(messages, lang, served.unreadable), nil
+	if text, unreadable := served.unreadableNotice(messages, lang); unreadable {
+		return text, nil
 	}
 	if served.id == "" {
 		return messages.Text(lang, clitext.HealthDaemonUnnamed, nil)

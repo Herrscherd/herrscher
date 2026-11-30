@@ -405,31 +405,55 @@ configured it. Without that listener, no device can reach the daemon.
   is shown masked (a secret value, or a clone URL that lost its credentials, query or
   fragment), `--always` writes no rule: the request is allowed this time only, and the
   daemon logs a warning that says so, since a rule would either keep the hidden part or
-  match any value in its place. The
-  `always` choice offered for such a request names no rule either.
+  match any value in its place. The `always` choice is not offered at all for such a
+  request, so the menu shows the other choices only. `approve allow --always` still answers
+  it, once, with that warning.
   A tool command (`Bash`, a hook, or the command of `session shell`) and the `cmd` of
   `agent create`, `session create` and `session switch` are shown with their secret forms
   masked, on the stream, in `approve list`, to the risk judge and in the daemon's log. The
   rest of the command stays readable, byte for byte, so the operator can still judge it.
   The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
   are these, and only these:
-  - an option whose name has a segment `token`, `secret`, `password`, `passwd`, `pass`,
-    `key`, `auth`, `credential` or `apikey` (segments split on `-` and `_`, case ignored),
-    as `--api-key X`, `--api-key=X` or `--db-pass 'X'`: its value becomes `…` and its name stays;
-  - an environment assignment `NAME=VALUE` whose name has such a segment, as `GITHUB_TOKEN=X`;
+  - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or
+    `--db-pass 'X'`: its value becomes `…` and its name stays. The name is split on `-` and
+    `_` (case ignored), and a segment counts as a secret word in two ways. The long words
+    `token`, `secret`, `password`, `passwd`, `apikey` and `credential` count when the segment
+    ends with them, so `--githubtoken` and `--sessiontoken` are masked. The short words
+    `pass`, `key` and `auth` count only when the segment is the whole word, so `--pass`,
+    `--ssh-key` and `--auth-token` are masked, but `--author` is not. `--max-tokens`,
+    `--keyboard` and `--passes 3` stay visible;
+  - an environment assignment `NAME=VALUE` whose name holds a secret word by that same
+    rule, as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay
+    visible. A query string parameter such as `?token=X` or `&token=X` is read the same way;
+  - a quoted value, single or double quoted, runs to its closing quote, and a double quote
+    may be escaped with a backslash, so `--token "a\"b c"` is masked whole. A quote that is
+    never closed runs to the end of the line;
+  - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
+    `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X` or `Authorization: Basic X` header, and an `X-Api-Key: X`
     header, quoted or not;
-  - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, when the command names one;
-  - a URL with a user and a password, reduced as a clone URL is;
+  - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, spaced or attached as
+    `-pX`, when the command names one. The command word must stand at the start of the
+    line, after a space, `;`, `&`, `|`, `(` or `/`, and be followed by a space or the end of
+    the line, so `cp -p a mysql-backup` keeps its `-p`;
+  - the password of `curl -u user:pass` or `curl --user user:pass`, spaced, quoted or with an
+    equals sign. Only the part after the first `:` is masked: `curl -u user:…`. A value
+    without `:`, such as `curl -u user`, stays visible. It applies only on a `curl` line;
+  - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
+    and a password is reduced as a clone URL is, and one that does not parse is shown as
+    `…`, so a password that holds `%`, `#` or a bad port does not leak;
   - a token of a known shape anywhere in the command: the prefixes `ghp_`, `gho_`,
     `github_pat_`, `glpat-`, `xoxb-`, `xoxp-`, `sk-` and `AKIA`, followed by at least 16
     characters of the token.
 
+  A path that follows a secret name is masked too, on purpose: `PASSWORD_FILE=/path` and
+  `--key-file path` show `…`, because the name says the value is secret and the heuristic does
+  not tell a file path from a secret.
+
   This is a heuristic of defense in depth, not a guarantee: it masks the forms listed above
-  and no other. A secret written another way, such as a bare positional value, a `-pX`
-  attached to its option, or a token of another shape, is still shown. A command without
-  a secret is shown exactly as it was typed, so `--keep`, `--author`, `KEYBOARD=fr` and
-  `--passes 3` stay visible.
+  and no other. A secret written another way, such as a bare positional value or a token of
+  another shape, is still shown. A command without a secret is shown exactly as it was typed,
+  so `--keep`, `--author`, `KEYBOARD=fr` and `--passes 3` stay visible.
   A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its

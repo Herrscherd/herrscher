@@ -409,14 +409,16 @@ the permissions of the operator. Run it only on agents whose `mcp.json` you trus
 
 ### Lint exclusions
 
-The MCP weight code adds three path exclusions to `.golangci.yml`, and each one stays for
-the reason in this table. No other exclusion in the file is described here.
+The MCP weight code adds three path exclusions to `.golangci.yml`, and the context delta notice
+adds one more. Each one stays for the reason in this table. No other exclusion in the file is
+described here.
 
 | Path | Linter | Reason |
 |---|---|---|
 | `core/internal/mcpweight/rpc.go` | gosec G204 | `start` runs the server command that the agent's `mcp.json` declares, with its arguments after `{{WORKTREE}}` substitution. No shell is involved, and the operator trusts that file, as `--deep` says. |
 | `core/internal/mcpweight/config.go` | gosec G304 | `ReadServers` reads the `mcp.json` at the path the agent home defines. |
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |
+| `core/clitext/config_notice.go` | gochecknoglobals | `configNoticeMu` and `configNoticeWriters` record which writers already received the notice for an invalid `contextDelta.enabled`. `ClientLanguage` runs dozens of times in one CLI process, and only process-wide state lets those calls print the notice once per stream. Nothing else reads the record. |
 
 ## Context resend on change
 

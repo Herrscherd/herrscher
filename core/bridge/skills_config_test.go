@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,7 +28,10 @@ func TestNewSkillEngineConfigStates(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got := newSkillEngine(nil)
+			got, err := newSkillEngine(nil)
+			if err != nil && !errors.Is(err, errSkillsOff) {
+				t.Fatal(err)
+			}
 			if (got == nil) != tc.wantNil {
 				t.Fatalf("newSkillEngine nil=%v, want nil=%v", got == nil, tc.wantNil)
 			}

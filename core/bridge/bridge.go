@@ -124,7 +124,8 @@ func RunUntilClosedIn(ctx context.Context, dir string, newBackend BackendFactory
 				lang = languageOf(event.Value)
 				continue
 			}
-			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, eng: newSkillEngineIn(resp, dir)}
+			eng, skillErr := newSkillEngineIn(resp, dir)
+			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, eng: eng, aff: affordances{skillErr: skillErr}}
 			if turnErr := router.route(ctx, event, lang); turnErr != nil {
 				return turnErr
 			}

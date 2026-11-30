@@ -147,13 +147,13 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 		return fmt.Errorf("working directory: %w", err)
 	}
 	ProjectLearnedSkills(ctx, orch, cwd)
-	eng := newSkillEngine(backend)
+	eng, skillErr := newSkillEngine(backend)
 	var pin *scopePin
 	if opts.Scope != nil && !opts.ProjectPinned {
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
 	}
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl, eng,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta)}, pin)
+		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillErr: skillErr}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -176,6 +176,7 @@ type affordances struct {
 	outbox    outboundSettings
 	approvals *approvalChannel
 	ledger    *contextLedger
+	skillErr  error
 }
 
 type scopePin struct {
@@ -377,7 +378,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 		}
 	}
 	turn.emitFiles(ctx, sink)
-	out = finishTurnReply(ctx, orch, eng, strings.TrimSpace(out))
+	out = withSkillNotice(finishTurnReply(ctx, orch, eng, strings.TrimSpace(out)), aff.skillErr, lang)
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizes(), Resume: resumeToken(backend), Project: settledProject})
 	if orch != nil {
 		if err := orch.Observe(ctx, prompt, out); err != nil {

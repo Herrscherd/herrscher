@@ -150,6 +150,11 @@
     "other": "herrscher: {{.Message}}"
   },
   {
+    "id": "cli.config.context_delta",
+    "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
+    "other": "herrscher: config.json {{.Path}}: {{.Name}} takes true or false, not {{.Value}}"
+  },
+  {
     "id": "cli.command.unknown",
     "description": "Error for a command that no verb handles",
     "other": "unknown command {{.Name}}"

@@ -461,7 +461,9 @@ func forwardWithin(ctx context.Context, timeout time.Duration, layout host.Runti
 func configuredInstanceID() string {
 	instance := envx.Get("INSTANCE_ID")
 	if instance == "" {
-		if cfg, err := config.Load(config.DefaultPath()); err == nil {
+		cfg, err := config.Load(config.DefaultPath())
+		clitext.ReportConfigError(os.Stderr, err)
+		if err == nil {
 			instance = cfg.Instance
 		}
 	}

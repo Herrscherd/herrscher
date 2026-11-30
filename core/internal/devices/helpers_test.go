@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"io"
@@ -18,6 +19,11 @@ import (
 func loadAuthority(stateDir string, now time.Time, rnd io.Reader, enrolled bool) (*devices.Authority, error) {
 	gate := &devices.AuthorityGate{}
 	return gate.LoadOrCreate(context.Background(), stateDir, now, rnd, enrolled)
+}
+
+func loadListener(stateDir string, now time.Time, rnd io.Reader, enrolled bool, host string) (*devices.Authority, tls.Certificate, error) {
+	gate := &devices.AuthorityGate{}
+	return gate.LoadListener(context.Background(), stateDir, now, rnd, enrolled, host)
 }
 
 func epochInstant() time.Time {

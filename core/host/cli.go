@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -97,7 +98,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState); err != nil {
+	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {

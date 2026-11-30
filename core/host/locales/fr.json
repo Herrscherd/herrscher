@@ -605,6 +605,11 @@
     "other": "proxy de clés : {{.Detail}}"
   },
   {
+    "id": "serve.device_listen",
+    "description": "L'écoute réseau des appareils ne démarre pas, Detail donne la cause",
+    "other": "écoute des appareils impossible : {{.Detail}}"
+  },
+  {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "résolution de la boîte de sortie des tours impossible : {{.Detail}}"

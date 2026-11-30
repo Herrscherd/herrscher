@@ -141,6 +141,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return wrapHost(messages, err, "serve.load_state", nil)
 	}
+	cfg, devicesListener, err := loadConfigAndListen(ctx, messages, store)
+	if err != nil {
+		return err
+	}
+	defer closeDeviceListener(devicesListener)
 
 	self, execErr := os.Executable()
 	logCleanup(execErr)
@@ -165,10 +170,6 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return wrapHost(messages, err, "serve.compaction", nil)
 	}
 	sessions.compaction = policy
-	cfg, err := config.Load(config.DefaultPath())
-	if err != nil {
-		return wrapHost(messages, err, "serve.config", nil)
-	}
 	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
@@ -237,6 +238,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return err
 	}
+	devicesReleased := serveDevices(ctx, devicesListener, runningHub)
 	liveStopped := make(chan struct{})
 	go func() {
 		defer close(liveStopped)
@@ -267,7 +269,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	startHubProbes(ctx, messages, gws, options, store, monitor, instID)
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
-	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, sockets, log)
+	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	<-prWatchStopped
 	<-resumesStopped
 	return errors.Join(stopErr, webhookFailure(ctx))

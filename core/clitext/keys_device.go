@@ -34,6 +34,7 @@ const (
 	DeviceFaultUnsupportedKey        = "cli.host.fault.device_unsupported_key"
 	DeviceFaultUnknown               = "cli.host.fault.device_unknown"
 	DeviceFaultAuthority             = "cli.host.fault.device_authority"
+	DeviceFaultUnspecifiedHost       = "cli.host.fault.device_unspecified_host"
 	CmdHelpDevicePair                = "cli.help.cmd.device.pair"
 	CmdHelpDeviceApprove             = "cli.help.cmd.device.approve"
 	CmdHelpDeviceDeny                = "cli.help.cmd.device.deny"
@@ -46,6 +47,7 @@ const (
 	CmdParamDeviceRevokeID           = "cli.help.param.device.revoke.id"
 	HostDevicePreview                = "cli.host.device.preview"
 	HostDeviceFirstGrant             = "cli.host.device.first_grant"
+	HostDeviceNoListener             = "cli.host.device.no_listener"
 	HostDeviceUnnamed                = "cli.host.device.unnamed"
 	DeviceFaultRandom                = "cli.host.fault.device_random_source"
 	DeviceFaultSigning               = "cli.host.fault.device_signing"
@@ -69,7 +71,7 @@ const (
 
 func deviceKeys() map[Key][]string {
 	return map[Key][]string{
-		HostDevicePaired:                 {ParamCode, ParamRole},
+		HostDevicePaired:                 {ParamCode, ParamRole, ParamFingerprint},
 		HostDeviceApproved:               {ParamID, ParamName, ParamRole, ParamFingerprint},
 		HostDeviceDenied:                 nil,
 		HostDeviceRevoked:                {ParamID},
@@ -95,6 +97,7 @@ func deviceKeys() map[Key][]string {
 		DeviceFaultUnsupportedKey:        nil,
 		DeviceFaultUnknown:               nil,
 		DeviceFaultAuthority:             nil,
+		DeviceFaultUnspecifiedHost:       nil,
 		CmdHelpDevicePair:                nil,
 		CmdHelpDeviceApprove:             nil,
 		CmdHelpDeviceDeny:                nil,
@@ -108,6 +111,7 @@ func deviceKeys() map[Key][]string {
 		HostDevicePreview:                {ParamName, ParamRole, ParamFingerprint},
 		HostDeviceUnnamed:                nil,
 		HostDeviceFirstGrant:             nil,
+		HostDeviceNoListener:             nil,
 		DeviceFaultRandom:                nil,
 		DeviceFaultSigning:               nil,
 		DeviceFaultFingerprint:           nil,

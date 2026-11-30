@@ -7318,7 +7318,12 @@
   {
     "id": "cli.host.device.paired",
     "description": "Reply of a host command, paired",
-    "other": "pairing code {{.Code}}, valid for ten minutes. Type it on the device, then run `device approve` with the same code once `device list` shows the fingerprint the device shows. The device is granted `{{.Role}}`."
+    "other": "pairing code {{.Code}}, valid for ten minutes. Give the device the daemon fingerprint {{.Fingerprint}} with the code: the device refuses any daemon whose authority does not match it. Type the code on the device, then run `device approve` with the same code once `device list` shows the fingerprint the device shows. The device is granted `{{.Role}}`."
+  },
+  {
+    "id": "cli.host.fault.device_unspecified_host",
+    "description": "Error of a host command, device listener on an unspecified host",
+    "other": "the device listener needs a host that devices reach, such as 192.0.2.10 in deviceListen, not an empty or unspecified address"
   },
   {
     "id": "cli.host.device.approved",
@@ -7504,6 +7509,11 @@
     "id": "cli.host.device.first_grant",
     "description": "Reply or error of a device command: first grant",
     "other": "this is the first role: from now on every gateway account without one is `observer`, and so is the account that approved this device if it holds no role. Name the others with `role grant` before they find out."
+  },
+  {
+    "id": "cli.host.device.no_listener",
+    "description": "Reply of a device command: no device listener is configured",
+    "other": "no device listener is configured: the device cannot reach this daemon until `deviceListen` in config.json names a host and a port"
   },
   {
     "id": "cli.host.fault.device_random_source",

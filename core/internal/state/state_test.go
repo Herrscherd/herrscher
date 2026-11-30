@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestLoadStateBackfillsSessionID(t *testing.T) {
@@ -48,6 +49,32 @@ func TestLoadStateLeavesAnOldFormatFileAsItWas(t *testing.T) {
 	}
 	if !bytes.Equal(onDisk, legacy) {
 		t.Fatalf("loading a format 0 file rewrote it:\n%s", onDisk)
+	}
+}
+
+func TestReadStateBackfillsInMemoryAndLeavesTheFileUntouched(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	legacy := []byte(`{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`)
+	if err := os.WriteFile(path, legacy, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mtime := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(path, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	read, err := ReadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess, ok := read.FindSession("alpha"); !ok || sess.Incarnation == "" {
+		t.Fatalf("ReadState session = %+v, want alpha with an incarnation backfilled in memory", sess)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if onDisk := mustRead(t, path); !bytes.Equal(onDisk, legacy) || !info.ModTime().Equal(mtime) {
+		t.Fatalf("ReadState rewrote the file (mtime %v, was %v):\n%s", info.ModTime(), mtime, onDisk)
 	}
 }
 

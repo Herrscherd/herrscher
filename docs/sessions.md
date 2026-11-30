@@ -267,6 +267,13 @@ It refuses, writes nothing, and says what to do instead of guessing, when:
   `HERRSCHER_INSTANCE_ID` to another id);
 - a session has a channel and no binding, and this `serve` builds no channel
   gateway to bind it to;
+- a session has a channel and no binding, and a configured channel gateway did
+  not build (for `serve`, still down once its startup retries are over; for
+  `herrscher "<task>"`, any gateway that failed to build). The migration binds
+  such a session to every configured channel gateway, so binding it while one
+  is down would leave that gateway out for good: start again once it is
+  reachable. A gateway nobody configured is not waited for, and a state with no
+  session to bind is migrated whatever gateway is down;
 - git cannot read the checkpoint refs of a session's folder for another reason
   than the folder being in no repository: a worktree whose repository moved, a
   folder git calls of dubious ownership, a folder it may not read. The refusal
@@ -352,7 +359,10 @@ every command, with the file and both formats named. Commands run outside the
 daemon refuse a format 0 file and ask to restart the daemon, since only the
 daemon has the gateways and the lock the migration needs. `herrscher "<task>"`
 with no daemon running (both the window and `--print`) takes the state lock
-itself, so it migrates the file first, as `serve` would. When this path writes
+itself, so it migrates the file first, as `serve` would. It checks the settings
+`serve` checks before touching the state first (the config file, the context
+delta, the compaction stages, the key sources, the issue triggers, the tailnet
+address), so a setting `serve` would refuse leaves the old file untouched. When this path writes
 an id, it guards it against a running daemon of that id. A migration takes the
 instance lock and so needs the runtime directory. A fresh state takes the
 instance lock when the runtime directory is usable. Two failures are tolerated:
@@ -375,10 +385,12 @@ takes no instance lock, and runs even when the runtime directory cannot be used.
 No command, and no load of the file, ever writes a format 0 file back: only the
 migration does, so a command run while `serve` migrates cannot overwrite what
 the migration wrote. A client that only reads the file (`health`, `usage`, the
-prompt and proxy paths, an operator verb run without the state lock) never
-writes it either, not even to give a session the incarnation it lacks: only
-`serve`, under its lock, saves that backfill. Such a client also finds the
-stored instance id in a state directory it cannot write to.
+proxy paths, an operator verb that only reads) never writes it either, not even
+to give a session the incarnation it lacks. That backfill is saved by whatever
+writes the state under its lock: `serve`, a prompt run while no daemon holds the
+state lock, and an operator verb that writes, which saves it along with its own
+change. Such a client also finds the stored instance id in a state directory it
+cannot write to.
 That is also what an upgrade with the old daemon still running looks like: the
 new client finds no daemon on the socket of the new instance id, falls back to
 running the command itself, and meets the old file. `herrscher serve` cannot

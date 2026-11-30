@@ -128,13 +128,16 @@ answers of [Approvals](approvals.md). Once you allow it:
   machine. The daemon posts the link it prints for the operator alone, through
   each gateway bound to the session that can keep a message out of every
   session (the `OperatorPoster` port of the gateway): Discord marks the post so
-  it never enters the channel context or the quoted reply of a turn, and the
-  daemon deletes it once the sign in ends, done, failed or cancelled. It never
+  it never enters the channel context, the quoted reply of a turn or its own
+  `channel read`, and Telegram, which never reads a message back, drops a
+  forward of it. The daemon deletes the post once the sign in ends, done,
+  failed or cancelled; a deletion that fails is tried once more, and if it
+  fails again you are asked on the gateways, by a message without the link,
+  to delete it by hand. It never
   goes through a port a session reads back, on the events socket or in its
   journal, so neither the agent's result nor `session watch`, `session log`,
   `session history`, `herrscher attach` or a paired device ever shows it. A
-  session none of whose gateways can do that, such as one bound to Telegram
-  alone, is refused before you are asked, with the advice to add the drive
+  session none of whose gateways can do that is refused before you are asked, with the advice to add the drive
   from your terminal; a post that reaches no gateway ends the sign in at once. Open the link in a browser on
   the daemon's machine, or from another machine through a tunnel to that
   port, `ssh -L 53682:127.0.0.1:53682 <daemon host>`: the tunnel listens on

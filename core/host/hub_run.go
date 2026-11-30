@@ -152,8 +152,8 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 	if err != nil {
 		return hubSettings{}, wrapHost(messages, err, "serve.compaction", nil)
 	}
-	if err = checkHubKeys(ctx, messages, cfg); err != nil {
-		return hubSettings{}, err
+	if keysErr := checkHubKeys(ctx, messages, cfg); keysErr != nil {
+		return hubSettings{}, keysErr
 	}
 	if settings.issueTargets, err = checkedIssueTriggerTargets(messages, cfg.IssueTriggers); err != nil {
 		return hubSettings{}, err

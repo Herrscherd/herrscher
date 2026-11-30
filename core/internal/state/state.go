@@ -292,7 +292,8 @@ func readState(path string) (*State, bool, error) {
 			seen[fresh.Sessions[idx].ID] = true
 		}
 	}
-	return fresh, fresh.ensureSessionIncarnationsLocked(), nil
+	backfilled := fresh.ensureSessionIncarnationsLocked()
+	return fresh, backfilled, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {

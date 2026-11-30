@@ -44,10 +44,10 @@ func runUsage(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 	if err != nil {
 		return err
 	}
-	instance := host.ServedInstanceID(host.DefaultStatePath(), "")
-	snapshot, err := fetchUsage(ctx, hostMessages, layout, instance, opts)
+	served := readServedInstance(host.DefaultStatePath())
+	snapshot, err := fetchUsage(ctx, hostMessages, layout, served.id, opts)
 	if host.IsDaemonNotRunning(err) {
-		return usageDaemonDown(layout, messages, lang, instance)
+		return usageDaemonDown(layout, messages, lang, served)
 	}
 	if err != nil {
 		return err
@@ -66,8 +66,8 @@ func usageDaemonDownText(messages *clitext.Messages, lang i18n.Language, socket 
 	return messages.Text(lang, clitext.SpendDaemonDown, clitext.Params{clitext.ParamSocket: termpaint.Escape(socket).String()})
 }
 
-func usageDaemonDown(layout host.RuntimeLayout, messages *clitext.Messages, lang i18n.Language, instance string) error {
-	text, err := daemonDownNotice(messages, lang, layout, instance, usageDaemonDownText)
+func usageDaemonDown(layout host.RuntimeLayout, messages *clitext.Messages, lang i18n.Language, served servedInstance) error {
+	text, err := daemonDownNotice(messages, lang, layout, served, usageDaemonDownText)
 	if err != nil {
 		return err
 	}

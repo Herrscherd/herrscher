@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -13,7 +14,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -87,6 +90,43 @@ func ServedInstanceID(statePath, optID string) string {
 		return hostState.InstanceID
 	}
 	return optID
+}
+
+// StoredInstanceID reports the instance id frozen into the state at statePath,
+// empty for a state that holds none, and an error when the state cannot be read.
+func StoredInstanceID(statePath string) (string, error) {
+	hostState, err := state.LoadState(statePath)
+	if err != nil {
+		return "", &stateUnreadableError{path: statePath, cause: err}
+	}
+	return hostState.InstanceID, nil
+}
+
+type stateUnreadableError struct {
+	path  string
+	cause error
+}
+
+func (e *stateUnreadableError) Error() string {
+	return "state " + e.path + " unreadable: " + e.cause.Error()
+}
+
+func (e *stateUnreadableError) Unwrap() error { return e.cause }
+
+// StateUnreadableText renders in lang why StoredInstanceID could not read the state.
+func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err error) string {
+	if text, ok := stateFormatText(cliMessages, lang, err); ok {
+		return text
+	}
+	unreadable, ok := errors.AsType[*stateUnreadableError](err)
+	if !ok {
+		return err.Error()
+	}
+	detail := unreadable.cause
+	if pathErr, isPath := errors.AsType[*fs.PathError](detail); isPath {
+		detail = pathErr.Err
+	}
+	return renderMigrationText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path, clitext.ParamDetail: detail.Error()})
 }
 
 // DaemonDispatch runs one operator command inside the running daemon and returns

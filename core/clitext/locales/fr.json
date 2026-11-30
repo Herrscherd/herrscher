@@ -4097,6 +4097,11 @@
     "other": "cet état n'enregistre encore aucun identifiant d'instance : aucun démon herrscher ne l'a servi, ou il démarre encore. Démarrez-le avec `herrscher serve`, ou réessayez dans un instant"
   },
   {
+    "id": "cli.health.state_unreadable",
+    "description": "Erreur quand aucun démon ne répond et que le fichier d'état est illisible, si bien qu'aucun identifiant d'instance ni aucun socket ne peut être nommé",
+    "other": "impossible de lire l'état {{.Path}} ({{.Detail}}) : l'instance et son socket restent inconnus. Réparez le fichier ou ses droits, puis réessayez"
+  },
+  {
     "id": "cli.health.unknown_service",
     "description": "Error for a health service no check matches, Name is the argument",
     "other": "health: service {{.Name}} inconnu"

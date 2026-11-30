@@ -102,12 +102,36 @@ type Proxy struct {
 
 // Open loads every configured key and starts serving; it returns ErrDisabled when the proxy is off.
 func Open(ctx context.Context, keys *config.KeysConfig, loader Loader, log *slog.Logger) (*Proxy, error) {
+	loaded, err := Load(ctx, keys, loader)
+	if err != nil {
+		return nil, err
+	}
+	return loaded.Serve(ctx, log)
+}
+
+// Loaded holds every configured key, read and checked, before the proxy listens.
+type Loaded struct {
+	providers map[string]Route
+}
+
+// Load reads every configured key without binding a listener; it returns ErrDisabled when the proxy is off.
+func Load(ctx context.Context, keys *config.KeysConfig, loader Loader) (Loaded, error) {
 	if !keys.ProxyEnabled() {
-		return nil, ErrDisabled
+		return Loaded{}, ErrDisabled
 	}
 	providers, err := loadProviders(ctx, keys, loader)
 	if err != nil {
-		return nil, err
+		return Loaded{}, err
+	}
+	return Loaded{providers: providers}, nil
+}
+
+// Serve binds the loopback listener and starts forwarding with the loaded keys;
+// it returns ErrDisabled for the zero Loaded that a disabled Load leaves.
+func (l Loaded) Serve(ctx context.Context, log *slog.Logger) (*Proxy, error) {
+	providers := l.providers
+	if providers == nil {
+		return nil, ErrDisabled
 	}
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {

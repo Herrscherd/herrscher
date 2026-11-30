@@ -174,6 +174,44 @@ func TestTheDaemonRefusesToStartWithoutTailscaled(t *testing.T) {
 	}
 }
 
+func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "ts.sock")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(listener)
+	go holdConnectionsSilently(listener)
+	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
+	started := time.Now()
+	_, err = resolveDeviceRoutes(t.Context(), newHostMessages(), cfg, tailscale.Client{Socket: socket}, 50*time.Millisecond)
+	if !errors.Is(err, tailscale.ErrUnavailable) {
+		t.Fatalf("lookup on a silent tailscaled = %v, want ErrUnavailable", err)
+	}
+	if wrapped, ok := errors.AsType[*hostWrapError](err); !ok || wrapped.key != "serve.device_tailscale" {
+		t.Fatalf("lookup on a silent tailscaled = %v, want the serve.device_tailscale remedy", err)
+	}
+	if waited := time.Since(started); waited > 5*time.Second {
+		t.Fatalf("lookup on a silent tailscaled took %v, want the deadline to cut it", waited)
+	}
+}
+
+func holdConnectionsSilently(listener net.Listener) {
+	var held []net.Conn
+	defer func() {
+		for _, conn := range held {
+			closeRead(conn)
+		}
+	}()
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		held = append(held, conn)
+	}
+}
+
 func TestTheDaemonRefusesToStartWithoutATailnetAddress(t *testing.T) {
 	fake := newFakeTailscaled()
 	fake.setStatus(`{"Self":{"DNSName":"herrscher.tailnet.test.","TailscaleIPs":[]}}`)
@@ -530,7 +568,7 @@ func TestARenewalFromAnotherTailnetNodeIsRefusedAndChangesNothing(t *testing.T) 
 }
 
 func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
-	routes, err := resolveDeviceRoutes(ctx, messages, cfg, client)
+	routes, err := resolveDeviceRoutes(ctx, messages, cfg, client, tailnetStartupTimeout)
 	if err != nil {
 		return nil, err
 	}

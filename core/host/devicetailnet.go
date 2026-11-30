@@ -16,6 +16,7 @@ import (
 
 const (
 	tailnetWhoisTimeout    = 3 * time.Second
+	tailnetStartupTimeout  = 5 * time.Second
 	tailnetRecheckInterval = 30 * time.Second
 )
 

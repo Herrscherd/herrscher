@@ -4,6 +4,8 @@ package host
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -11,29 +13,79 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestABadContextDeltaSettingRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
+	t.Setenv(EnvContextDelta, "sometimes")
+	requireRefusedBeforeMigration(t, Options{}, "")
+}
+
+func TestAnUnknownCompactionStageRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
+	requireRefusedBeforeMigration(t, Options{CompactStack: []string{"nosuchstage"}}, "")
+}
+
+func TestAnUnreadableKeySourceRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
+	const keyEnv = "HERRSCHER_TEST_UNSET_KEY"
+	t.Setenv(keyEnv, "")
+	requireRefusedBeforeMigration(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "key_env": "`+keyEnv+`"}]}}}}`)
+}
+
+func requireRefusedBeforeMigration(t *testing.T, options Options, configJSON string) {
+	t.Helper()
 	path := writeFormat0State(t, []map[string]any{}, nil)
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(EnvContextDelta, "sometimes")
+	if configJSON != "" {
+		options.ConfigPath = filepath.Join(t.TempDir(), "config.json")
+		if writeErr := os.WriteFile(options.ConfigPath, []byte(configJSON), 0o600); writeErr != nil {
+			t.Fatal(writeErr)
+		}
+	}
 	var warnings bytes.Buffer
-	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, Warnings: &warnings})
+	options.StatePath, options.Runtime, options.Instance, options.Warnings = path, testRuntime(t), IDSetting{Value: "inst"}, &warnings
+	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, options)
 	if err == nil {
-		t.Fatal("start with an unknown context delta setting succeeded")
+		t.Fatal("start with a bad setting succeeded")
 	}
 	after, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(before, after) {
-		t.Fatalf("a start refused for its context delta setting rewrote the state:\n%s", after)
+		t.Fatalf("a start refused for a bad setting rewrote the state:\n%s", after)
 	}
 	if warnings.Len() != 0 {
-		t.Fatalf("a start refused for its context delta setting announced %q", warnings.String())
+		t.Fatalf("a start refused for a bad setting announced %q", warnings.String())
+	}
+}
+
+func TestASecondServeOnATakenInstanceReportsTheInstanceBeforeBindingDevices(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(path).SetInstanceID("inst"); err != nil {
+		t.Fatal(err)
+	}
+	layout := testRuntime(t)
+	release, err := lockInstance(newHostMessages(), layout, "inst")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	var listenConfig net.ListenConfig
+	taken, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(taken)
+	configPath := filepath.Join(t.TempDir(), "config.json")
+	if writeErr := os.WriteFile(configPath, []byte(`{"deviceListen": "`+taken.Addr().String()+`"}`), 0o600); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
+	if !errors.Is(err, errInstanceLocked) {
+		t.Fatalf("second serve on a taken instance = %v, want errInstanceLocked", err)
 	}
 }
 

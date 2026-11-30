@@ -48,8 +48,7 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if opts.watch {
 		return watchHealth(ctx, layout, messages, hostMessages, statePath, opts, lang)
 	}
-	instance := host.ServedInstanceID(statePath, "")
-	code, err := checkHealth(ctx, layout, messages, hostMessages, instance, opts, lang, os.Stdout)
+	code, err := checkHealth(ctx, layout, messages, hostMessages, readServedInstance(statePath), opts, lang, os.Stdout)
 	if err != nil {
 		return err
 	}
@@ -62,17 +61,27 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, statePath string, opts healthOptions, lang i18n.Language) error {
 	ticker := time.NewTicker(healthWatchInterval)
 	defer ticker.Stop()
-	return watchServedInstance(ctx, statePath, ticker.C, func(instance string) error {
-		if _, err := checkHealth(ctx, layout, messages, hostMessages, instance, opts, lang, os.Stdout); err != nil {
+	return watchServedInstance(ctx, statePath, ticker.C, func(served servedInstance) error {
+		if _, err := checkHealth(ctx, layout, messages, hostMessages, served, opts, lang, os.Stdout); err != nil {
 			return err
 		}
 		return writeRefreshed(messages, os.Stdout, lang)
 	})
 }
 
-func watchServedInstance(ctx context.Context, statePath string, ticks <-chan time.Time, check func(instance string) error) error {
+type servedInstance struct {
+	id         string
+	unreadable error
+}
+
+func readServedInstance(statePath string) servedInstance {
+	id, err := host.StoredInstanceID(statePath)
+	return servedInstance{id: id, unreadable: err}
+}
+
+func watchServedInstance(ctx context.Context, statePath string, ticks <-chan time.Time, check func(served servedInstance) error) error {
 	for {
-		if err := check(host.ServedInstanceID(statePath, "")); err != nil {
+		if err := check(readServedInstance(statePath)); err != nil {
 			return err
 		}
 		select {
@@ -96,17 +105,20 @@ func daemonDownText(messages *clitext.Messages, lang i18n.Language, socket strin
 	return messages.Text(lang, clitext.HealthDaemonDown, clitext.Params{clitext.ParamSocket: termpaint.Escape(socket).String()})
 }
 
-func daemonDownNotice(messages *clitext.Messages, lang i18n.Language, layout host.RuntimeLayout, instance string, socketText func(*clitext.Messages, i18n.Language, string) (string, error)) (string, error) {
-	if instance == "" {
+func daemonDownNotice(messages *clitext.Messages, lang i18n.Language, layout host.RuntimeLayout, served servedInstance, socketText func(*clitext.Messages, i18n.Language, string) (string, error)) (string, error) {
+	if served.unreadable != nil {
+		return host.StateUnreadableText(messages, lang, served.unreadable), nil
+	}
+	if served.id == "" {
 		return messages.Text(lang, clitext.HealthDaemonUnnamed, nil)
 	}
-	return socketText(messages, lang, host.CommandSocketPathIn(layout, instance))
+	return socketText(messages, lang, host.CommandSocketPathIn(layout, served.id))
 }
 
-func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, instance string, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
-	snapshot, err := fetchHealth(ctx, hostMessages, layout, instance, opts)
+func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, served servedInstance, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
+	snapshot, err := fetchHealth(ctx, hostMessages, layout, served.id, opts)
 	if host.IsDaemonNotRunning(err) {
-		text, textErr := daemonDownNotice(messages, lang, layout, instance, daemonDownText)
+		text, textErr := daemonDownNotice(messages, lang, layout, served, daemonDownText)
 		if textErr != nil {
 			return 0, textErr
 		}

@@ -15,8 +15,8 @@ func TestHealthWatchPicksUpTheInstanceIDTheDaemonRecordsAfterTheWatchStarted(t *
 	ticks := make(chan time.Time)
 	var seen []string
 	firstChecked := make(chan struct{})
-	check := func(instance string) error {
-		seen = append(seen, instance)
+	check := func(served servedInstance) error {
+		seen = append(seen, served.id)
 		switch len(seen) {
 		case 1:
 			close(firstChecked)

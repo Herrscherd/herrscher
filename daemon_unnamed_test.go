@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestADaemonDownNoticeWithoutARecordedIDNamesNoSocket(t *testing.T) {
 	layout := testRuntime(t)
 	for name, socketText := range map[string]func(*clitext.Messages, i18n.Language, string) (string, error){"health": daemonDownText, "usage": usageDaemonDownText} {
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-			text, err := daemonDownNotice(clitext.NewMessages(), lang, layout, "", socketText)
+			text, err := daemonDownNotice(clitext.NewMessages(), lang, layout, servedInstance{}, socketText)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -37,5 +38,67 @@ func TestADaemonDownNoticeWithoutARecordedIDNamesNoSocket(t *testing.T) {
 				t.Errorf("%s %s notice without an id = %q, want no socket path", name, lang, text)
 			}
 		}
+	}
+}
+
+func TestADaemonDownNoticeOnAnUnreadableStateNamesTheStateInsteadOfAMissingID(t *testing.T) {
+	layout := testRuntime(t)
+	unnamed, err := clitext.NewMessages().Text(i18n.English, clitext.HealthDaemonUnnamed, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct {
+		body string
+		mode os.FileMode
+		want string
+	}{
+		"corrupt":    {body: `{"format": `, mode: 0o600, want: "cannot read the state"},
+		"newer":      {body: `{"format": 9, "sessions": []}`, mode: 0o600, want: "format 9"},
+		"unreadable": {body: `{"format": 1, "instanceID": "work", "sessions": []}`, mode: 0o000, want: "permission denied"},
+	}
+	for name, tc := range cases {
+		statePath := filepath.Join(t.TempDir(), "state.json")
+		if err := os.WriteFile(statePath, []byte(tc.body), tc.mode); err != nil {
+			t.Fatal(err)
+		}
+		if tc.mode == 0o000 && os.Geteuid() == 0 {
+			continue
+		}
+		served := readServedInstance(statePath)
+		if served.unreadable == nil {
+			t.Fatalf("%s state read as instance %q, want it reported unreadable", name, served.id)
+		}
+		text, err := daemonDownNotice(clitext.NewMessages(), i18n.English, layout, served, daemonDownText)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text == unnamed || !strings.Contains(text, statePath) || !strings.Contains(text, tc.want) {
+			t.Errorf("%s state notice = %q, want %q and the state path", name, text, tc.want)
+		}
+		french, err := daemonDownNotice(clitext.NewMessages(), i18n.French, layout, served, daemonDownText)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if french == text || !strings.Contains(french, statePath) {
+			t.Errorf("%s state french notice = %q, want it localized with the state path", name, french)
+		}
+	}
+}
+
+func TestADaemonDownNoticeOnAStateWithoutAnIDStillSaysNoIDYet(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(statePath, []byte(`{"format": 1, "home": {"id": "h", "type": "category"}, "sessions": []}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	served := readServedInstance(statePath)
+	if served.unreadable != nil || served.id != "" {
+		t.Fatalf("state without an id read as %+v, want no id and no error", served)
+	}
+	text, err := daemonDownNotice(clitext.NewMessages(), i18n.English, testRuntime(t), served, daemonDownText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want, _ := clitext.NewMessages().Text(i18n.English, clitext.HealthDaemonUnnamed, nil); text != want {
+		t.Fatalf("notice on a state without an id = %q, want the no-id-yet notice", text)
 	}
 }

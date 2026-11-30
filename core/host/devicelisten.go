@@ -202,7 +202,7 @@ type deviceRoutes struct {
 	tailnet *tailnetAddresses
 }
 
-func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config.Config, client tailscale.Client) (deviceRoutes, error) {
+func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config.Config, client tailscale.Client, lookupTimeout time.Duration) (deviceRoutes, error) {
 	var routes deviceRoutes
 	if cfg.DeviceListen != "" {
 		host, _, err := net.SplitHostPort(cfg.DeviceListen)
@@ -212,7 +212,9 @@ func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config
 		routes.hosts = append(routes.hosts, host)
 	}
 	if cfg.DeviceTailscale.Port != 0 {
-		found, err := readTailnetAddresses(ctx, client)
+		lookupCtx, cancel := context.WithTimeout(ctx, lookupTimeout)
+		found, err := readTailnetAddresses(lookupCtx, client)
+		cancel()
 		if err != nil {
 			return deviceRoutes{}, wrapHost(messages, err, "serve.device_tailscale", nil)
 		}

@@ -66,13 +66,17 @@ type issueTriggers struct {
 	targets []issuetrigger.Target
 }
 
-func newIssueTriggers(messages *hostMessages, options Options, triggers map[string]config.IssueTriggerConfig, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time) (issueTriggers, error) {
+func checkedIssueTriggerTargets(messages *hostMessages, triggers map[string]config.IssueTriggerConfig) ([]issuetrigger.Target, error) {
 	targets, err := issueTriggerTargets(triggers)
 	if err != nil {
-		return issueTriggers{}, wrapHost(messages, err, "serve.issue_trigger", map[string]any{detailParam: err.Error()})
+		return nil, wrapHost(messages, err, "serve.issue_trigger", map[string]any{detailParam: err.Error()})
 	}
+	return targets, nil
+}
+
+func newIssueTriggers(messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time) issueTriggers {
 	poller := issuetrigger.NewPoller(store, GitHubOpener(options.Forge), runningHub, sessions.Seed, issueTriggerTask(messages, options.languageSource()), clock)
-	return issueTriggers{poller: poller, targets: targets}, nil
+	return issueTriggers{poller: poller, targets: targets}
 }
 
 func (t issueTriggers) scheduler(store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration) *scheduler {

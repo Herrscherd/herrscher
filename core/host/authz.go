@@ -122,6 +122,7 @@ func notASessionArgs() map[string]bool {
 		"host set name":         true,
 		"host trust name":       true,
 		"host rm name":          true,
+		"drive add name":        true,
 		"approve allow session": true,
 		"approve rule session":  true,
 		"schedule add name":     true,

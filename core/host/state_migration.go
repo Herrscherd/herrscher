@@ -492,6 +492,9 @@ func claimOperatorInstance(ctx context.Context, messages *hostMessages, layout R
 	if socket != "" {
 		return nil, &socketInUnusableDirError{messages: messages, socket: socket, probeErr: probeErr, dirErr: err, remedyKey: ids.socketTakenRemedyKey()}
 	}
+	if instanceLockHeldElsewhere(layout, instID) {
+		return nil, wrapHost(messages, errInstanceLocked, "daemon.instance_locked", map[string]any{pathParam: layout.Lock(instID)})
+	}
 	return func() {}, nil
 }
 

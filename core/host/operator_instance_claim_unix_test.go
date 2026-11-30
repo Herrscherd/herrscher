@@ -88,6 +88,13 @@ func unusableRuntimes() map[string]unusableRuntime {
 	}
 }
 
+func (u unusableRuntime) cause(layout RuntimeLayout) string {
+	if u.mode&0o200 == 0 {
+		return layout.Lock("inst")
+	}
+	return "chmod 700 " + layout.Dir()
+}
+
 func chmodRuntime(t *testing.T, layout RuntimeLayout, unusable unusableRuntime) {
 	t.Helper()
 	if unusable.needsUID && os.Geteuid() == 0 {
@@ -136,19 +143,29 @@ func TestARegistryThatOwnsAFreshStateWritesNoIDWhenADaemonOfThatIDAnswersOnAnUnu
 			layout := testRuntime(t)
 			answeringListener(t, CommandSocketPathIn(layout, "inst"))
 			chmodRuntime(t, layout, unusable)
-			assertTakenSocketRefusal(t, ownedStateRegistry(t, path, "inst", layout))
+			assertTakenSocketRefusal(t, ownedStateRegistry(t, path, "inst", layout), unusable.cause(layout))
 			assertNoIDWritten(t, path)
 		})
 	}
 }
 
-func assertTakenSocketRefusal(t *testing.T, err error) {
+func assertTakenSocketRefusal(t *testing.T, err error, cause string) {
 	t.Helper()
 	if !errors.Is(err, errSocketTaken) {
 		t.Fatalf("registry over a fresh state while a daemon of that id answers = %v, want the socket refused", err)
 	}
 	if text := err.Error(); !strings.Contains(text, "Stop that daemon, or pick another instance id with HERRSCHER_INSTANCE_ID") || strings.Contains(text, "--instance") {
 		t.Errorf("refusal = %q, want the HERRSCHER_INSTANCE_ID remedy and no --instance", text)
+	}
+	assertRefusalNamesCause(t, err, cause)
+}
+
+func assertRefusalNamesCause(t *testing.T, err error, cause string) {
+	t.Helper()
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		if text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error(); !strings.Contains(text, cause) {
+			t.Errorf("%s refusal = %q, want it to name the runtime dir problem %q", lang, text, cause)
+		}
 	}
 }
 
@@ -225,4 +242,64 @@ func TestAFreshStateOnAnOpenRuntimeDirIsRefusedWhenALiveSocketCannotBeProbed(t *
 	if text := err.Error(); !strings.Contains(text, "cannot be checked") || !strings.Contains(text, "HERRSCHER_INSTANCE_ID") {
 		t.Errorf("refusal = %q, want the probe failure and the HERRSCHER_INSTANCE_ID remedy", text)
 	}
+	assertRefusalNamesCause(t, err, unusableRuntime{mode: 0o777}.cause(layout))
+}
+
+func TestAFreshStateOnARuntimeDirOwnedByAnotherAccountIsRefusedWithTheUnsafeDirText(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root owns /")
+	}
+	layout, err := RuntimeAt("/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertUnsafeRuntimeRefusal(t, layout, runtimedir.KindForeignOwner, map[i18n.Language]string{
+		i18n.English: "another account created it",
+		i18n.French:  "un autre compte l'a créé",
+	})
+}
+
+func TestAFreshStateOnARuntimeDirThatIsAFileIsRefusedWithTheUnsafeDirText(t *testing.T) {
+	file := filepath.Join(testRuntime(t).Dir(), "run")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := RuntimeAt(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertUnsafeRuntimeRefusal(t, layout, runtimedir.KindNotDir, map[i18n.Language]string{
+		i18n.English: "cannot be used: ",
+		i18n.French:  "inutilisable : ",
+	})
+}
+
+func assertUnsafeRuntimeRefusal(t *testing.T, layout RuntimeLayout, kind runtimedir.Kind, wants map[i18n.Language]string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "state.json")
+	err := ownedStateRegistry(t, path, "inst", layout)
+	if unsafe, isUnsafe := errors.AsType[*runtimedir.UnsafeError](err); !isUnsafe || unsafe.Kind != kind {
+		t.Fatalf("registry on runtime dir %s = %v, want the %s refusal", layout.Dir(), err, kind)
+	}
+	assertNoIDWritten(t, path)
+	for lang, want := range wants {
+		if text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error(); !strings.Contains(text, want) || !strings.Contains(text, layout.Dir()) || kind == runtimedir.KindNotDir && !strings.Contains(text, "is not a directory") {
+			t.Errorf("%s text = %q, want %q naming %s", lang, text, want, layout.Dir())
+		}
+	}
+}
+
+func TestARegistryThatOwnsAFreshStateWritesNoIDWhileAnotherProcessHoldsTheLockOfAnOpenAccessRuntimeDir(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	layout := testRuntime(t)
+	release, err := lockInstance(newHostMessages(), layout, "inst")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	chmodRuntime(t, layout, unusableRuntime{mode: 0o755})
+	if err := ownedStateRegistry(t, path, "inst", layout); !errors.Is(err, errInstanceLocked) {
+		t.Fatalf("registry over a fresh state while the lock of that id is held = %v, want the instance refused as locked", err)
+	}
+	assertNoIDWritten(t, path)
 }

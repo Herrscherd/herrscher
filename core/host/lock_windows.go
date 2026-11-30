@@ -26,3 +26,5 @@ func lockInstance(messages *hostMessages, _ runtimedir.Layout, instanceID string
 	}
 	return func() { logCleanup(windows.CloseHandle(handle)) }, nil
 }
+
+func instanceLockHeldElsewhere(runtimedir.Layout, string) bool { return false }

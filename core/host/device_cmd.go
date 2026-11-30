@@ -33,8 +33,21 @@ type deviceView struct {
 	Fingerprint string    `json:"fingerprint"`
 	CreatedAt   time.Time `json:"createdAt"`
 	LastSeen    time.Time `json:"lastSeen"`
+	Route       string    `json:"route"`
+	Node        string    `json:"node,omitempty"`
+	Login       string    `json:"login,omitempty"`
+	Certificate string    `json:"certificate"`
+	CertExpiry  time.Time `json:"certExpiresAt"`
+	LifetimeEnd time.Time `json:"lifetimeEndsAt"`
 	lifecycle   devices.Status
+	certState   devices.CertState
+	nearingEnd  bool
 }
+
+const (
+	pairingRouteLocal   = "local"
+	pairingRouteTailnet = "tailnet"
+)
 
 type pendingView struct {
 	Name        string    `json:"name,omitempty"`
@@ -48,44 +61,58 @@ type deviceListing struct {
 	Pending *pendingView `json:"pending,omitempty"`
 }
 
-func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
+type deviceVerbs struct {
+	cliMessages *clitext.Messages
+	lang        languageSource
+	store       *state.State
+	gate        *devices.AuthorityGate
+	clock       func() time.Time
+	listening   func() bool
+}
+
+func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() bool) error {
 	if err := addRoleCommands(reg, cliMessages, lang, store); err != nil {
 		return err
 	}
-	return addDeviceCommands(reg, cliMessages, lang, store)
+	return addDeviceCommands(reg, cliMessages, lang, store, clock, listening)
 }
 
-func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
-	gate := &devices.AuthorityGate{}
+func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() bool) error {
+	verbs := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening}
 	return addVerbs(
 		reg,
-		devicePairVerb(cliMessages, lang, store),
-		deviceApproveVerb(cliMessages, lang, store, gate),
-		deviceDenyVerb(cliMessages, lang, store),
-		deviceListVerb(cliMessages, lang, store),
-		deviceRevokeVerb(cliMessages, lang, store),
+		devicePairVerb(verbs),
+		deviceApproveVerb(verbs),
+		deviceDenyVerb(verbs),
+		deviceListVerb(verbs),
+		deviceRevokeVerb(verbs),
 	)
 }
 
-func devicePairVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func devicePairVerb(verbs deviceVerbs) contracts.Cmd {
 	return contracts.New("device", "pair").
 		Help(clitext.CmdHelpDevicePair).
 		ValueParam("name", clitext.CmdParamDevicePairName, false).
 		ValueParam("role", clitext.CmdParamDevicePairRole, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(pairDevice(cliMessages, lang(), store, input))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(verbs.pair(ctx, verbs.lang(), input))
 		})
 }
 
-func pairDevice(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contracts.Input) (string, error) {
 	name := strings.TrimSpace(input.Get("name"))
 	role := strings.TrimSpace(input.Get("role"))
 	if role == "" {
 		role = string(authz.RoleApprover)
 	}
+	now := v.clock()
+	authority, err := v.gate.LoadOrCreate(ctx, v.store.PrivateDir(), now, rand.Reader, enrolledDevices(v.store))
+	if err != nil {
+		return "", err
+	}
 	var code devices.PairingCode
-	err := store.UpdateDevices(func(registry *devices.Registry) error {
-		opened, openErr := registry.OpenWindow(time.Now(), name, authz.Role(role), rand.Reader)
+	err = v.store.UpdateDevices(now, func(registry *devices.Registry) error {
+		opened, openErr := registry.OpenWindow(now, name, authz.Role(role), rand.Reader)
 		code = opened
 		return openErr
 	})
@@ -93,46 +120,57 @@ func pairDevice(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 		return "", err
 	}
 	slog.Info("device pairing window opened", "name", name, "role", role)
-	return replyText(cliMessages, lang).Text(clitext.HostDevicePaired, clitext.Params{clitext.ParamCode: code.String(), clitext.ParamRole: role}), nil
+	pin := devices.PinOf(authority.AuthorityCertificate())
+	text := replyText(v.cliMessages, lang)
+	out := text.Text(clitext.HostDevicePaired, clitext.Params{
+		clitext.ParamCode:        code.String(),
+		clitext.ParamRole:        role,
+		clitext.ParamFingerprint: pin.String(),
+	})
+	if !v.listening() {
+		out += "\n" + text.Text(clitext.HostDeviceNoListener, nil)
+	}
+	return out, nil
 }
 
-func deviceApproveVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, gate *devices.AuthorityGate) contracts.Cmd {
+func deviceApproveVerb(verbs deviceVerbs) contracts.Cmd {
 	return contracts.New("device", "approve").
 		Help(clitext.CmdHelpDeviceApprove).
 		ValueParam("code", clitext.CmdParamDeviceApproveCode, false).
 		ValueParam("fingerprint", clitext.CmdParamDeviceApproveFingerprint, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(approveDevice(ctx, cliMessages, lang(), store, gate, input))
+			return cli.Data(verbs.approve(ctx, verbs.lang(), input))
 		})
 }
 
-func approveDevice(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, gate *devices.AuthorityGate, input contracts.Input) (string, error) {
+func (v deviceVerbs) approve(ctx context.Context, lang i18n.Language, input contracts.Input) (string, error) {
 	code, err := codeOperand(input)
 	if err != nil {
 		return "", err
 	}
 	typed := strings.TrimSpace(input.Get("fingerprint"))
 	if typed == "" {
-		return previewDevice(cliMessages, lang, store, code)
+		return v.preview(lang, code)
 	}
 	fingerprint, err := devices.ParseFingerprint(typed)
 	if err != nil {
 		return "", err
 	}
-	return signDevice(ctx, cliMessages, lang, store, gate, code, fingerprint)
+	return v.sign(ctx, lang, code, fingerprint)
 }
 
-func previewDevice(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, code devices.PairingCode) (string, error) {
+func (v deviceVerbs) preview(lang i18n.Language, code devices.PairingCode) (string, error) {
 	var preview devices.Preview
-	err := store.UpdateDevices(func(registry *devices.Registry) error {
-		shown, previewErr := registry.Preview(time.Now(), code)
+	now := v.clock()
+	err := v.store.UpdateDevices(now, func(registry *devices.Registry) error {
+		shown, previewErr := registry.Preview(now, code)
 		preview = shown
 		return previewErr
 	})
 	if err != nil {
 		return "", err
 	}
-	text := replyText(cliMessages, lang)
+	text := replyText(v.cliMessages, lang)
 	name := preview.Name
 	if name == "" {
 		name = text.Text(clitext.HostDeviceUnnamed, nil)
@@ -144,16 +182,17 @@ func previewDevice(cliMessages *clitext.Messages, lang i18n.Language, store *sta
 	}), nil
 }
 
-func signDevice(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, gate *devices.AuthorityGate, code devices.PairingCode, fingerprint devices.Fingerprint) (string, error) {
-	enrolment, first, err := store.EnrollDevice(func(registry *devices.Registry) (devices.Enrolment, error) {
-		sign := func(csr *x509.CertificateRequest, deviceID devices.DeviceID, signedAt time.Time) (*x509.Certificate, error) {
-			authority, authorityErr := gate.LoadOrCreate(ctx, store.PrivateDir(), signedAt, rand.Reader, len(registry.Devices) > 0)
+func (v deviceVerbs) sign(ctx context.Context, lang i18n.Language, code devices.PairingCode, fingerprint devices.Fingerprint) (string, error) {
+	now := v.clock()
+	enrolment, first, err := v.store.EnrollDevice(now, func(registry *devices.Registry) (devices.Enrolment, error) {
+		sign := func(csr *x509.CertificateRequest, deviceID devices.DeviceID, signedAt, validUntil time.Time) (*x509.Certificate, error) {
+			authority, authorityErr := v.gate.LoadOrCreate(ctx, v.store.PrivateDir(), signedAt, rand.Reader, len(registry.Devices) > 0)
 			if authorityErr != nil {
 				return nil, authorityErr
 			}
-			return authority.SignClient(csr, deviceID, signedAt, rand.Reader)
+			return authority.SignClientUntil(csr, deviceID, signedAt, validUntil, rand.Reader)
 		}
-		return registry.Approve(time.Now(), code, fingerprint, rand.Reader, sign)
+		return registry.Approve(now, code, fingerprint, rand.Reader, sign)
 	})
 	if err != nil {
 		return "", err
@@ -164,7 +203,7 @@ func signDevice(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 		name = enrolment.Device.ID.String()
 	}
 	slog.Info("device approved", "device", enrolment.Device.ID.String(), "role", role)
-	text := replyText(cliMessages, lang)
+	text := replyText(v.cliMessages, lang)
 	out := text.Text(clitext.HostDeviceApproved, clitext.Params{
 		clitext.ParamID:          enrolment.Device.ID.String(),
 		clitext.ParamName:        name,
@@ -177,50 +216,62 @@ func signDevice(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 	return out, nil
 }
 
-func deviceDenyVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func deviceDenyVerb(verbs deviceVerbs) contracts.Cmd {
 	return contracts.New("device", verbDeny).
 		Help(clitext.CmdHelpDeviceDeny).
 		ValueParam("code", clitext.CmdParamDeviceDenyCode, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(denyDevice(cliMessages, lang(), store, input))
+			return cli.Data(verbs.deny(verbs.lang(), input))
 		})
 }
 
-func denyDevice(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func (v deviceVerbs) deny(lang i18n.Language, input contracts.Input) (string, error) {
 	code, err := codeOperand(input)
 	if err != nil {
 		return "", err
 	}
+	now := v.clock()
 	var closed devices.Window
-	err = store.UpdateDevices(func(registry *devices.Registry) error {
+	err = v.store.UpdateDevices(now, func(registry *devices.Registry) error {
 		if registry.Pairing != nil {
 			closed = *registry.Pairing
 		}
-		return registry.Deny(time.Now(), code)
+		return registry.Deny(now, code)
 	})
 	if err != nil {
 		return "", err
 	}
 	slog.Info("device pairing window closed without a grant", "name", closed.Name, "role", string(closed.Role), "redeemed", closed.Pending != nil)
-	return replyText(cliMessages, lang).Text(clitext.HostDeviceDenied, nil), nil
+	return replyText(v.cliMessages, lang).Text(clitext.HostDeviceDenied, nil), nil
 }
 
-func deviceListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func deviceListVerb(verbs deviceVerbs) contracts.Cmd {
 	return contracts.New("device", "list").
 		Help(clitext.CmdHelpDeviceList).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(listDevices(cliMessages, lang(), store, input.JSON))
+			return cli.Data(verbs.list(verbs.lang(), input.JSON))
 		})
 }
 
-func listDevices(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
-	now := time.Now()
-	registry := store.DeviceRegistry()
-	names := store.RoleNames()
+func (v deviceVerbs) list(lang i18n.Language, asJSON bool) (string, error) {
+	now := v.clock()
+	names := v.store.RoleNames()
+	var listing deviceListing
+	v.store.ViewDevices(func(registry *devices.Registry) {
+		listing = listingOf(registry, names, now)
+	})
+	if asJSON {
+		body, err := json.Marshal(listing)
+		return string(body), err
+	}
+	return renderDeviceListing(v.cliMessages, lang, listing), nil
+}
+
+func listingOf(registry *devices.Registry, names map[string]string, now time.Time) deviceListing {
 	listing := deviceListing{Devices: make([]deviceView, 0, len(registry.Devices))}
 	for idx := range registry.Devices {
 		device := &registry.Devices[idx]
-		listing.Devices = append(listing.Devices, deviceView{
+		view := deviceView{
 			ID:          device.ID.String(),
 			Name:        device.Name,
 			Role:        string(authz.RoleOf(device.ID.Principal(), names)),
@@ -228,8 +279,20 @@ func listDevices(cliMessages *clitext.Messages, lang i18n.Language, store *state
 			Fingerprint: device.Fingerprint,
 			CreatedAt:   device.CreatedAt,
 			LastSeen:    device.LastSeen,
+			Route:       pairingRouteLocal,
+			Certificate: device.CertStateAt(now).String(),
+			CertExpiry:  device.CertExpiry(),
+			LifetimeEnd: device.LifetimeEndsAt(),
 			lifecycle:   device.StatusAt(now),
-		})
+			certState:   device.CertStateAt(now),
+			nearingEnd:  device.LifetimeNearing(now),
+		}
+		if device.Tailnet != nil {
+			view.Route = pairingRouteTailnet
+			view.Node = device.Tailnet.StableID
+			view.Login = device.Tailnet.Login
+		}
+		listing.Devices = append(listing.Devices, view)
 	}
 	if registry.Pairing != nil && registry.Pairing.Pending != nil {
 		listing.Pending = &pendingView{
@@ -239,11 +302,50 @@ func listDevices(cliMessages *clitext.Messages, lang i18n.Language, store *state
 			RedeemedAt:  registry.Pairing.Pending.RedeemedAt,
 		}
 	}
-	if asJSON {
-		body, err := json.Marshal(listing)
-		return string(body), err
+	return listing
+}
+
+func routeLine(text *clitext.Translator, device *deviceView) string {
+	if device.Route == pairingRouteTailnet {
+		login := device.Login
+		if login == "" {
+			login = "-"
+		}
+		return text.Text(clitext.HostDeviceRouteTailnet, clitext.Params{
+			clitext.ParamNode:  device.Node,
+			clitext.ParamLogin: login,
+		})
 	}
-	return renderDeviceListing(cliMessages, lang, listing), nil
+	return text.Text(clitext.HostDeviceRouteLocal, nil)
+}
+
+func certLine(text *clitext.Translator, device *deviceView) string {
+	return text.Text(certStateKey(device.certState), clitext.Params{
+		clitext.ParamWhen: device.CertExpiry.Format(time.RFC3339),
+	})
+}
+
+func lifetimeLine(text *clitext.Translator, device *deviceView) string {
+	return text.Text(lifetimeKey(device.nearingEnd), clitext.Params{clitext.ParamWhen: device.LifetimeEnd.Format(time.RFC3339)})
+}
+
+func lifetimeKey(nearingEnd bool) clitext.Key {
+	if nearingEnd {
+		return clitext.HostDeviceLifetimeNearing
+	}
+	return clitext.HostDeviceLifetime
+}
+
+func certStateKey(certState devices.CertState) clitext.Key {
+	switch certState {
+	case devices.CertRenewalDue:
+		return clitext.HostDeviceCertDue
+	case devices.CertExpired:
+		return clitext.HostDeviceCertExpired
+	case devices.CertValid:
+		return clitext.HostDeviceCertValid
+	}
+	return clitext.HostDeviceCertValid
 }
 
 func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, listing deviceListing) string {
@@ -266,6 +368,9 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 			clitext.ParamWhen:   device.LastSeen.Format(time.RFC3339),
 		})
 		body.WriteString("- " + row + "\n")
+		body.WriteString(routeLine(text, device) + "\n")
+		body.WriteString(certLine(text, device) + "\n")
+		body.WriteString(lifetimeLine(text, device) + "\n")
 	}
 	if listing.Pending != nil {
 		body.WriteString(text.Text(clitext.HostDevicePending, clitext.Params{
@@ -277,16 +382,16 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 	return body.String()
 }
 
-func deviceRevokeVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func deviceRevokeVerb(verbs deviceVerbs) contracts.Cmd {
 	return contracts.New("device", "revoke").
 		Help(clitext.CmdHelpDeviceRevoke).
 		ValueParam("id", clitext.CmdParamDeviceRevokeID, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(revokeDevice(cliMessages, lang(), store, input))
+			return cli.Data(verbs.revoke(verbs.lang(), input))
 		})
 }
 
-func revokeDevice(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func (v deviceVerbs) revoke(lang i18n.Language, input contracts.Input) (string, error) {
 	operand := strings.TrimSpace(firstOf(input.Get("id"), input.Rest))
 	if operand == "" {
 		return "", errDeviceIDMissing
@@ -295,14 +400,15 @@ func revokeDevice(cliMessages *clitext.Messages, lang i18n.Language, store *stat
 	if err != nil {
 		return "", err
 	}
-	err = store.UpdateDevices(func(registry *devices.Registry) error {
-		return registry.Revoke(time.Now(), deviceID)
+	now := v.clock()
+	err = v.store.UpdateDevices(now, func(registry *devices.Registry) error {
+		return registry.Revoke(now, deviceID)
 	})
 	if err != nil {
 		return "", err
 	}
-	slog.Info("device revoked", "device", deviceID.String(), "role", store.RoleNames()[deviceID.Principal().ID])
-	return replyText(cliMessages, lang).Text(clitext.HostDeviceRevoked, clitext.Params{clitext.ParamID: deviceID.String()}), nil
+	slog.Info("device revoked", "device", deviceID.String(), "role", v.store.RoleNames()[deviceID.Principal().ID])
+	return replyText(v.cliMessages, lang).Text(clitext.HostDeviceRevoked, clitext.Params{clitext.ParamID: deviceID.String()}), nil
 }
 
 func codeOperand(input contracts.Input) (devices.PairingCode, error) {

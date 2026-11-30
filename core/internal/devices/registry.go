@@ -1,6 +1,7 @@
 package devices
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/subtle"
@@ -43,25 +44,35 @@ type Window struct {
 	ExpiresAt time.Time  `json:"expiresAt"`
 	Failures  int        `json:"failures,omitempty"`
 	Pending   *Request   `json:"pending,omitempty"`
+	Issued    []byte     `json:"issued,omitempty"`
 }
 
 // Request is a device that redeemed the window's code and waits for an operator.
 type Request struct {
-	CSR         []byte    `json:"csr"`
-	Fingerprint string    `json:"fingerprint"`
-	RedeemedAt  time.Time `json:"redeemedAt"`
+	CSR         []byte       `json:"csr"`
+	Fingerprint string       `json:"fingerprint"`
+	RedeemedAt  time.Time    `json:"redeemedAt"`
+	Tailnet     *TailnetNode `json:"tailnet,omitempty"`
+}
+
+// TailnetNode is the Tailscale node a device paired from, with the login of the user that owns it.
+type TailnetNode struct {
+	StableID string `json:"stableId"`
+	Login    string `json:"login,omitempty"`
 }
 
 // Device is one paired device as the daemon records it.
 type Device struct {
-	ID          DeviceID  `json:"id"`
-	Name        string    `json:"name,omitempty"`
-	Fingerprint string    `json:"fingerprint"`
-	Serial      string    `json:"serial"`
-	CreatedAt   time.Time `json:"createdAt"`
-	LastSeen    time.Time `json:"lastSeen"`
-	Revoked     bool      `json:"revoked,omitempty"`
-	RevokedAt   time.Time `json:"revokedAt,omitempty"`
+	ID            DeviceID     `json:"id"`
+	Name          string       `json:"name,omitempty"`
+	Fingerprint   string       `json:"fingerprint"`
+	Serial        string       `json:"serial"`
+	CreatedAt     time.Time    `json:"createdAt"`
+	LastSeen      time.Time    `json:"lastSeen"`
+	CertExpiresAt time.Time    `json:"certExpiresAt,omitempty"`
+	Revoked       bool         `json:"revoked,omitempty"`
+	RevokedAt     time.Time    `json:"revokedAt,omitempty"`
+	Tailnet       *TailnetNode `json:"tailnet,omitempty"`
 }
 
 // Status is what a device's record says about whether it may connect.
@@ -84,8 +95,8 @@ type Enrolment struct {
 	Certificate *x509.Certificate
 }
 
-// Signer certifies the key of a request for the device id, valid from now on.
-type Signer func(csr *x509.CertificateRequest, deviceID DeviceID, now time.Time) (*x509.Certificate, error)
+// Signer certifies the key of a request for the device id, valid from now until validUntil.
+type Signer func(csr *x509.CertificateRequest, deviceID DeviceID, now, validUntil time.Time) (*x509.Certificate, error)
 
 // String is the machine name of the status, which the device listing prints as JSON.
 func (s Status) String() string {
@@ -142,11 +153,16 @@ func (r *Registry) OpenWindow(now time.Time, name string, role authz.Role, rnd i
 
 // Redeem takes the window's code and the request of a device that asks to be paired.
 func (r *Registry) Redeem(now time.Time, code PairingCode, der []byte) error {
+	return r.RedeemFrom(now, code, der, nil)
+}
+
+// RedeemFrom is Redeem for a request that came from the Tailscale node, or from no node when node is nil.
+func (r *Registry) RedeemFrom(now time.Time, code PairingCode, der []byte, node *TailnetNode) error {
 	window, err := r.window(now, code)
 	if err != nil {
 		return err
 	}
-	if window.Pending != nil {
+	if window.Pending != nil || window.Issued != nil {
 		return ErrPairingAlreadyRedeemed
 	}
 	if len(der) > maxRequestBytes {
@@ -163,8 +179,54 @@ func (r *Registry) Redeem(now time.Time, code PairingCode, der []byte) error {
 		CSR:         append([]byte(nil), der...),
 		Fingerprint: ShortFingerprint(csr.RawSubjectPublicKeyInfo),
 		RedeemedAt:  now,
+		Tailnet:     copyNode(node),
 	}
 	return nil
+}
+
+// Pair is the device side of the pairing: it redeems the code with the request of a device that has no certificate yet,
+// or, once an operator has approved the request, hands over the certificate and closes the window. Until then it
+// returns ErrAwaitingApproval and the device asks again.
+func (r *Registry) Pair(now time.Time, code PairingCode, der []byte) ([]byte, error) {
+	return r.PairFrom(now, code, der, nil)
+}
+
+// PairFrom is Pair for a device that connects from the Tailscale node, or from no node when node is nil. A request
+// that redeems the code from a node keeps that node, which the approved device is then bound to.
+func (r *Registry) PairFrom(now time.Time, code PairingCode, der []byte, node *TailnetNode) ([]byte, error) {
+	window, err := r.window(now, code)
+	if err != nil {
+		return nil, err
+	}
+	if window.Issued != nil {
+		return r.handOver(window, der)
+	}
+	if window.Pending == nil {
+		if redeemErr := r.RedeemFrom(now, code, der, node); redeemErr != nil {
+			return nil, redeemErr
+		}
+		return nil, ErrAwaitingApproval
+	}
+	if !bytes.Equal(window.Pending.CSR, der) {
+		return nil, ErrPairingAlreadyRedeemed
+	}
+	return nil, ErrAwaitingApproval
+}
+
+func (r *Registry) handOver(window *Window, der []byte) ([]byte, error) {
+	csr, err := x509.ParseCertificateRequest(der)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadRequest, err)
+	}
+	issued, err := x509.ParseCertificate(window.Issued)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadRequest, err)
+	}
+	if !bytes.Equal(issued.RawSubjectPublicKeyInfo, csr.RawSubjectPublicKeyInfo) {
+		return nil, ErrPairingAlreadyRedeemed
+	}
+	r.Pairing = nil
+	return window.Issued, nil
 }
 
 // Preview is what an operator reads before approving: the name and role the window was opened with, and the fingerprint the device shows.
@@ -186,7 +248,7 @@ func (r *Registry) Preview(now time.Time, code PairingCode) (Preview, error) {
 	return Preview{Name: window.Name, Role: window.Role, Fingerprint: window.Pending.Fingerprint}, nil
 }
 
-// Approve registers the pending device under a fresh identifier and closes the window.
+// Approve registers the pending device under a fresh identifier and keeps the certificate it signed in the window until the device collects it through Pair.
 func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerprint, rnd io.Reader, sign Signer) (Enrolment, error) {
 	window, err := r.window(now, code)
 	if err != nil {
@@ -209,7 +271,7 @@ func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerpr
 	if err != nil {
 		return Enrolment{}, err
 	}
-	cert, err := sign(csr, deviceID, now)
+	cert, err := sign(csr, deviceID, now, now.Add(clientCertValidity))
 	if err != nil {
 		return Enrolment{}, err
 	}
@@ -220,6 +282,7 @@ func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerpr
 		Serial:      cert.SerialNumber.Text(serialRadix),
 		CreatedAt:   now,
 		LastSeen:    now,
+		Tailnet:     copyNode(window.Pending.Tailnet),
 	}
 	enrolment := Enrolment{
 		Device:      device,
@@ -228,7 +291,8 @@ func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerpr
 		Certificate: cert,
 	}
 	r.Devices = append(r.Devices, device)
-	r.Pairing = nil
+	window.Pending = nil
+	window.Issued = cert.Raw
 	return enrolment, nil
 }
 
@@ -256,6 +320,7 @@ func (r *Registry) Revoke(now time.Time, deviceID DeviceID) error {
 
 // Purge removes the devices whose retention is over and returns their identifiers, so their roles can go too.
 func (r *Registry) Purge(now time.Time) []DeviceID {
+	r.dropExpiredWindow(now)
 	kept := make([]Device, 0, len(r.Devices))
 	var purged []DeviceID
 	for idx := range r.Devices {
@@ -268,6 +333,12 @@ func (r *Registry) Purge(now time.Time) []DeviceID {
 	}
 	r.Devices = kept
 	return purged
+}
+
+func (r *Registry) dropExpiredWindow(now time.Time) {
+	if r.Pairing != nil && r.Pairing.Issued != nil && !now.Before(r.Pairing.ExpiresAt) {
+		r.Pairing.Issued = nil
+	}
 }
 
 func (d Device) retentionOverAt(now time.Time) bool {
@@ -296,34 +367,58 @@ func (r *Registry) Find(deviceID DeviceID) (Device, bool) {
 	return r.Devices[idx], true
 }
 
-// Authenticate turns a client certificate the authority verified into the principal of its device.
-func (r *Registry) Authenticate(client VerifiedClient, now time.Time) (authz.Principal, error) {
+// CheckTailnetNode accepts a connection from the Tailscale node stableID only for a device paired from that node. A
+// device paired outside the tailnet has no node and is refused on the tailnet route.
+func (r *Registry) CheckTailnetNode(deviceID DeviceID, stableID string) error {
+	device, found := r.Find(deviceID)
+	if !found {
+		return ErrUnknownDevice
+	}
+	if device.Tailnet == nil {
+		return ErrOutsideTailnet
+	}
+	if device.Tailnet.StableID != stableID {
+		return ErrTailnetNodeMismatch
+	}
+	return nil
+}
+
+func copyNode(node *TailnetNode) *TailnetNode {
+	if node == nil {
+		return nil
+	}
+	copied := *node
+	return &copied
+}
+
+// Authenticate returns the identifier and principal of the device a verified client certificate names.
+func (r *Registry) Authenticate(client VerifiedClient, now time.Time) (DeviceID, authz.Principal, error) {
 	cert := client.cert
 	if cert == nil {
-		return authz.Principal{}, ErrUntrustedCertificate
+		return DeviceID{}, authz.Principal{}, ErrUntrustedCertificate
 	}
 	if now.Before(cert.NotBefore) || now.After(cert.NotAfter) {
-		return authz.Principal{}, ErrCertificateExpired
+		return DeviceID{}, authz.Principal{}, ErrCertificateExpired
 	}
 	deviceID, err := ParseDeviceID(cert.Subject.CommonName)
 	if err != nil {
-		return authz.Principal{}, fmt.Errorf("%w: %w", ErrUnknownDevice, err)
+		return DeviceID{}, authz.Principal{}, fmt.Errorf("%w: %w", ErrUnknownDevice, err)
 	}
 	device, found := r.Find(deviceID)
 	if !found {
-		return authz.Principal{}, ErrUnknownDevice
+		return DeviceID{}, authz.Principal{}, ErrUnknownDevice
 	}
 	switch device.StatusAt(now) {
 	case StatusRevoked:
-		return authz.Principal{}, ErrDeviceRevoked
+		return DeviceID{}, authz.Principal{}, ErrDeviceRevoked
 	case StatusExpired:
-		return authz.Principal{}, ErrDeviceExpired
+		return DeviceID{}, authz.Principal{}, ErrDeviceExpired
 	case StatusActive:
 	}
 	if cert.SerialNumber.Text(serialRadix) != device.Serial || KeyFingerprint(cert.RawSubjectPublicKeyInfo) != device.Fingerprint {
-		return authz.Principal{}, ErrCertificateMismatch
+		return DeviceID{}, authz.Principal{}, ErrCertificateMismatch
 	}
-	return deviceID.Principal(), nil
+	return deviceID, deviceID.Principal(), nil
 }
 
 func (r *Registry) window(now time.Time, code PairingCode) (*Window, error) {

@@ -8,8 +8,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 )
 
-// UpdateDevices runs update on the device registry under the state lock and saves it, restoring memory if the save fails.
-func (s *State) UpdateDevices(update func(*devices.Registry) error) error {
+// UpdateDevices runs update on the device registry under the state lock, saves it, and judges retention at now.
+func (s *State) UpdateDevices(now time.Time, update func(*devices.Registry) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.Devices == nil {
@@ -17,7 +17,7 @@ func (s *State) UpdateDevices(update func(*devices.Registry) error) error {
 	}
 	before, rolesBefore := cloneRegistry(*s.Devices), cloneRoles(s.Roles)
 	updateErr := update(s.Devices)
-	s.purgeDevicesLocked(time.Now())
+	s.purgeDevicesLocked(now)
 	if saveErr := s.saveLocked(); saveErr != nil {
 		*s.Devices, s.Roles = before, rolesBefore
 		return errors.Join(updateErr, saveErr)
@@ -40,8 +40,19 @@ func (s *State) PrivateDir() string {
 	return filepath.Dir(s.path)
 }
 
-// EnrollDevice approves a device and grants its role in one save, restoring memory if the save fails.
-func (s *State) EnrollDevice(enroll func(*devices.Registry) (devices.Enrolment, error)) (devices.Enrolment, bool, error) {
+// ViewDevices calls view on the device registry under the state lock, without copying it.
+func (s *State) ViewDevices(view func(*devices.Registry)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Devices == nil {
+		view(&devices.Registry{})
+		return
+	}
+	view(s.Devices)
+}
+
+// EnrollDevice approves a device and grants its role in one save, judging retention at now.
+func (s *State) EnrollDevice(now time.Time, enroll func(*devices.Registry) (devices.Enrolment, error)) (devices.Enrolment, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.Devices == nil {
@@ -56,7 +67,7 @@ func (s *State) EnrollDevice(enroll func(*devices.Registry) (devices.Enrolment, 
 		}
 		return devices.Enrolment{}, false, enrollErr
 	}
-	s.purgeDevicesLocked(time.Now())
+	s.purgeDevicesLocked(now)
 	first := len(s.Roles) == 0
 	if s.Roles == nil {
 		s.Roles = make(map[string]RoleAssignment)

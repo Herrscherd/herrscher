@@ -4,6 +4,7 @@ package clitext
 const (
 	ParamCode        = "Code"
 	ParamFingerprint = "Fingerprint"
+	ParamNode        = "Node"
 )
 
 // Keys of the replies and help texts of the device commands.
@@ -14,10 +15,17 @@ const (
 	HostDeviceRevoked                = "cli.host.device.revoked"
 	HostDeviceNone                   = "cli.host.device.none"
 	HostDeviceRow                    = "cli.host.device.row"
+	HostDeviceRouteLocal             = "cli.host.device.route_local"
+	HostDeviceRouteTailnet           = "cli.host.device.route_tailnet"
 	HostDevicePending                = "cli.host.device.pending"
 	HostDeviceStatusActive           = "cli.host.device.status_active"
 	HostDeviceStatusExpired          = "cli.host.device.status_expired"
 	HostDeviceStatusRevoked          = "cli.host.device.status_revoked"
+	HostDeviceCertValid              = "cli.host.device.cert_valid"
+	HostDeviceCertDue                = "cli.host.device.cert_due"
+	HostDeviceCertExpired            = "cli.host.device.cert_expired"
+	HostDeviceLifetime               = "cli.host.device.lifetime"
+	HostDeviceLifetimeNearing        = "cli.host.device.lifetime_nearing"
 	HostDeviceIDMissing              = "cli.host.fault.device_id_missing"
 	HostDeviceCodeMissing            = "cli.host.fault.device_code_missing"
 	DeviceFaultMalformedID           = "cli.host.fault.device_malformed_id"
@@ -34,6 +42,7 @@ const (
 	DeviceFaultUnsupportedKey        = "cli.host.fault.device_unsupported_key"
 	DeviceFaultUnknown               = "cli.host.fault.device_unknown"
 	DeviceFaultAuthority             = "cli.host.fault.device_authority"
+	DeviceFaultUnspecifiedHost       = "cli.host.fault.device_unspecified_host"
 	CmdHelpDevicePair                = "cli.help.cmd.device.pair"
 	CmdHelpDeviceApprove             = "cli.help.cmd.device.approve"
 	CmdHelpDeviceDeny                = "cli.help.cmd.device.deny"
@@ -46,6 +55,7 @@ const (
 	CmdParamDeviceRevokeID           = "cli.help.param.device.revoke.id"
 	HostDevicePreview                = "cli.host.device.preview"
 	HostDeviceFirstGrant             = "cli.host.device.first_grant"
+	HostDeviceNoListener             = "cli.host.device.no_listener"
 	HostDeviceUnnamed                = "cli.host.device.unnamed"
 	DeviceFaultRandom                = "cli.host.fault.device_random_source"
 	DeviceFaultSigning               = "cli.host.fault.device_signing"
@@ -65,20 +75,29 @@ const (
 	DeviceFaultAuthorityMissing      = "cli.host.fault.device_authority_missing"
 	DeviceFaultRequestTooLarge       = "cli.host.fault.device_request_too_large"
 	DeviceFaultName                  = "cli.host.fault.device_name"
+	DeviceFaultTailscaleUnavailable  = "cli.host.fault.device_tailscale_unavailable"
+	DeviceFaultTailnetAddress        = "cli.host.fault.device_tailnet_address"
 )
 
 func deviceKeys() map[Key][]string {
 	return map[Key][]string{
-		HostDevicePaired:                 {ParamCode, ParamRole},
+		HostDevicePaired:                 {ParamCode, ParamRole, ParamFingerprint},
 		HostDeviceApproved:               {ParamID, ParamName, ParamRole, ParamFingerprint},
 		HostDeviceDenied:                 nil,
 		HostDeviceRevoked:                {ParamID},
 		HostDeviceNone:                   nil,
 		HostDeviceRow:                    {ParamID, ParamName, ParamRole, ParamStatus, ParamWhen},
+		HostDeviceRouteLocal:             nil,
+		HostDeviceRouteTailnet:           {ParamNode, ParamLogin},
 		HostDevicePending:                {ParamName, ParamRole, ParamFingerprint},
 		HostDeviceStatusActive:           nil,
 		HostDeviceStatusExpired:          nil,
 		HostDeviceStatusRevoked:          nil,
+		HostDeviceCertValid:              {ParamWhen},
+		HostDeviceCertDue:                {ParamWhen},
+		HostDeviceCertExpired:            {ParamWhen},
+		HostDeviceLifetime:               {ParamWhen},
+		HostDeviceLifetimeNearing:        {ParamWhen},
 		HostDeviceIDMissing:              nil,
 		HostDeviceCodeMissing:            nil,
 		DeviceFaultMalformedID:           nil,
@@ -95,6 +114,7 @@ func deviceKeys() map[Key][]string {
 		DeviceFaultUnsupportedKey:        nil,
 		DeviceFaultUnknown:               nil,
 		DeviceFaultAuthority:             nil,
+		DeviceFaultUnspecifiedHost:       nil,
 		CmdHelpDevicePair:                nil,
 		CmdHelpDeviceApprove:             nil,
 		CmdHelpDeviceDeny:                nil,
@@ -108,6 +128,7 @@ func deviceKeys() map[Key][]string {
 		HostDevicePreview:                {ParamName, ParamRole, ParamFingerprint},
 		HostDeviceUnnamed:                nil,
 		HostDeviceFirstGrant:             nil,
+		HostDeviceNoListener:             nil,
 		DeviceFaultRandom:                nil,
 		DeviceFaultSigning:               nil,
 		DeviceFaultFingerprint:           nil,
@@ -126,5 +147,7 @@ func deviceKeys() map[Key][]string {
 		DeviceFaultAuthorityMissing:      nil,
 		DeviceFaultRequestTooLarge:       nil,
 		DeviceFaultName:                  nil,
+		DeviceFaultTailscaleUnavailable:  nil,
+		DeviceFaultTailnetAddress:        nil,
 	}
 }

@@ -338,7 +338,7 @@ Nothing announces a daemon today. The DNS-SD browse above is in place, but no
 daemon publishes the service it looks for, and `device pair` does not publish
 anything either. The announcement, its records and its ten-minute window are
 therefore not part of this release. They come back with the wiring to
-`device pair` tracked in #320, behind a config flag that is off by default.
+`device pair` tracked in #319, behind a config flag that is off by default.
 Until then, a machine on the local network is found only through the ssh
 configuration, the tailnet or an address the operator adds by hand.
 
@@ -359,10 +359,10 @@ configuration, the tailnet or an address the operator adds by hand.
 
 ## Trust model of devices
 
-A device is a client that drives the daemon from another machine. This section
-describes what the daemon does today. The pairing, the registry and the authority
-are in place, but no network listener accepts a device yet, so no device can
-authenticate, and the signed certificate is not handed to anyone yet.
+A device is a client that drives the daemon from another machine. The pairing,
+the registry and the authority are in place, and the network listener described
+in [Network listener](#network-listener) serves a device once the operator has
+configured it. Without that listener, no device can reach the daemon.
 
 - **Principal and roles.** A device is the principal `device:<id>`. It is minted
   only from a client certificate that the daemon's own authority verified, and a
@@ -395,7 +395,17 @@ authenticate, and the signed certificate is not handed to anyone yet.
   code records the device's certificate request as pending and signs nothing. A
   request is refused above 4 KiB. The code is passed on the command line, so a
   process of the same user can read it in `/proc/<pid>/cmdline` while the command
-  runs. That is why approval needs more than the code.
+  runs. That is why approval needs more than the code. When `deviceListen` is empty,
+  `device pair` still opens the window, since an ssh route may need it, but it prints
+  a warning: no device reaches the daemon until the listener is configured.
+- **Daemon fingerprint.** `device pair` also prints the daemon's fingerprint: the
+  SHA-256 of the public key of the device authority, in 64 hexadecimal digits in
+  groups of four. The operator types it on the device with the code, and the device
+  accepts only a daemon whose authority carries it. The authority is the pinned part
+  rather than the server certificate, because the server certificate is reissued when
+  the listening address changes and each year, while the authority keeps its key for
+  five years and signs every device certificate. A pin written down once therefore
+  holds through those reissues.
 - **Approval.** `device approve <code>` only shows the pending request: its name,
   its role and the short fingerprint of the device's key. Nothing is signed.
   `device approve <code> --fingerprint <fingerprint>` signs, and only when the
@@ -407,8 +417,9 @@ authenticate, and the signed certificate is not handed to anyone yet.
   as the device record, so a device is never registered without its role. If the
   save fails, the daemon's memory goes back to what was saved. `device deny <code>`
   closes the window without granting anything.
-- **Authority.** The authority is an ECDSA P-256 key, created at the first
-  approval attempt that carries a fingerprint, before any signature. P-256 rather
+- **Authority.** The authority is an ECDSA P-256 key, created by `device pair`
+  before its window opens, so the fingerprint that command prints is the one the
+  device pins. Nothing is signed at that point. P-256 rather
   than Ed25519 because the Secure Enclave and the platform keystores of phones
   sign with P-256 keys, and the Go TLS stack accepts P-256 for client
   certificates. Its files live in a `devices` subdirectory of the state directory,
@@ -423,8 +434,9 @@ authenticate, and the signed certificate is not handed to anyone yet.
   certificate. A partial pair is rebuilt when no device has been enrolled under
   it. Once devices are paired, a partial or absent authority is refused with a
   message and nothing is rebuilt, since replacing it would unpair the devices
-  already signed. The server certificate signed by the authority is not a CA, and
-  clients will pin it later.
+  already signed. The server certificate signed by the authority is not a CA. A
+  device pins the authority at pairing, so a server certificate reissued under the
+  same authority needs no new pin.
 - **Keys are not exposed by the commands, and that is all.** No command prints a
   key, and no log line carries one. This holds against the commands, not against
   a process of the same user: such a process can read the authority's key file,
@@ -521,9 +533,11 @@ authenticate, and the signed certificate is not handed to anyone yet.
   only the spellings it names, and a process of the same user can always do what
   the daemon can.
 - **Certificates.** A client certificate is valid for thirty days and states that
-  it is not a CA. It is not renewed yet. The approval signs it, but nothing keeps
-  or delivers it: the network listener of a later pull request will hand it to the
-  device. Until then, a paired device has no certificate the daemon can present.
+  it is not a CA. The device renews it itself in the last third of that validity,
+  as described in [Renewing a certificate](#renewing-a-certificate). The approval
+  signs it and keeps it in the pairing window until the device collects it over the
+  listener, then the window closes and the copy is gone. A window that expires
+  before collection drops the certificate with it.
 - **Expiry, revocation and retention.** A device that has not connected for thirty
   days is expired, and so is a device an operator revokes. Either refuses the
   certificate at every connection. `device revoke` keeps the device's role in the
@@ -534,7 +548,240 @@ authenticate, and the signed certificate is not handed to anyone yet.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The mTLS listener, the ssh route and the Tailscale route are later
-  pieces of #320. Until the listener is wired, no request reaches the pairing from
-  the network, the daemon refuses any device it does not know, and nobody holds a
-  certificate.
+- **Not yet.** The per-device telemetry, the route and DNS-SD announcements, the
+  approval channel and the frontend are later pieces of #319.
+
+### Renewing a certificate
+
+A device renews its own client certificate, without an operator, over a connection
+that its current certificate authenticates. It opens the `renew` channel and sends a
+new certificate request. The daemon checks the request, signs it for the same device
+identifier and role, records the serial, the key fingerprint and the expiry of the new
+certificate in place of the old ones, and replies with the new certificate and the
+authority. `RenewDevice` in the `host` package is the device side of the exchange. It
+pins the authority as pairing does, and it refuses a certificate that the pinned
+authority did not sign for the new key.
+
+- **Window.** A renewal is accepted only in the last third of the validity, which is
+  the last ten days of a thirty-day certificate. Before the window the daemon refuses
+  the renewal with the generic `refused` reason and writes nothing. `RenewalDue` and
+  `DeviceCredentials.RenewalDue` give a device the same answer on its side.
+- **One certificate per device.** The record holds one certificate per device, so there
+  is never an interval in which two certificates are valid. Once the new one is
+  recorded, the old one stops authenticating at once, not at its expiry: its next
+  connection is refused as a certificate mismatch, even when the device renewed with the
+  same key, and an open connection that used it is closed within a second. The cost is
+  that a reply lost on the way leaves the device with a certificate that is refused, so
+  it pairs again. A device that keeps its credentials on disk must write the new
+  certificate atomically, a temporary file then a rename, and only then count the
+  renewal as done.
+- **Pairing limit.** A pairing lasts one year from the approval, the constant
+  `maxDeviceLifetime`. No renewal runs a certificate past that limit: the expiry of the
+  renewed certificate is cut to it. Once the limit is reached the certificate expires,
+  it is refused with the `certificate_expired` reason, and the device pairs again with
+  `device pair`, then `device approve` on the operator's side. The limit bounds how long
+  a stolen certificate and its key stay useful without a revocation: whoever holds them
+  can renew only until the limit. A device paired before this limit existed keeps its
+  pairing date, so its limit is a year after its approval as well.
+- **Expired certificates.** A certificate past its expiry, whether its own or the pairing
+  limit, cannot be renewed. Every channel refuses it with the `certificate_expired`
+  reason, and the operator's text says to pair the device again, as above.
+- **Revocation.** A revoked device is refused before any channel opens, whatever the
+  window.
+- **The request.** The daemon checks that the request is signed with the key it
+  carries, and it ignores the subject and the names the request asks for: the new
+  certificate names the authenticated device identifier and no other name. The key must
+  be ECDSA P-256, as for pairing.
+- **Budget.** Each device has three renewal attempts in a burst and then one every ten
+  minutes. Only an attempt from an authenticated device that is in its window takes from
+  that budget, so a device outside its window, or one whose certificate is refused,
+  cannot use up the budget of another device. An attempt past its device's budget is
+  refused as busy. The budget is kept per device for every route together, so the local
+  and the tailnet route draw on the same one. An attempt takes from the device budget
+  only once the guard admits it, so a guard refusal spends nothing. A guard caps all
+  devices together at thirty attempts in a burst, refilled at one a minute. A device whose budget has refilled is forgotten, so the table stays
+  bounded. The budget bounds the writes: an attempt that takes from it writes the state
+  file, whether it renews or fails on the request, while a refusal before the window
+  writes nothing.
+- **Tailscale route.** A renewal over the tailnet route goes through the same checks as
+  any authenticated connection there. The pinned tailnet node must match, and a device
+  paired outside the tailnet is refused.
+- **Listing and journal.** `device list` shows the expiry of each certificate and the
+  pairing limit. It marks a certificate in its window as renewal due, an expired one as
+  expired, and a pairing in its last renewal window as approaching its limit. The daemon
+  logs each renewal with the device identifier and the new expiry, never a key.
+- **Records written before expiries were kept.** Such a device has no stored expiry.
+  Its expiry is read as thirty days after enrolment, which is when its certificate
+  expires, so the state is not rewritten.
+
+## Network listener
+
+The daemon serves paired devices on a TCP address over mutual TLS. It is off by
+default: the `deviceListen` key of `config.json` names the address as `host:port`,
+and the empty value opens no socket. When an address is set, the daemon checks the
+listener before it starts anything else. It refuses to start if its device authority
+cannot provide a valid server certificate for the address, and the refusal names the
+cause. It refuses an address with no host or an unspecified one such as `0.0.0.0` or
+`::`, because no device could check a certificate for an address it does not reach:
+name the host devices reach, as an IP address or a DNS name. It never falls back to
+listening without TLS.
+
+The connection, in order:
+
+- The TLS handshake requires TLS 1.3. The daemon presents its server certificate,
+  signed by the device authority and valid for one year, followed by the authority
+  certificate. The server certificate names the configured host (as an IP address or a
+  DNS name) and the loopback addresses, and with the tailnet route the tailnet addresses
+  and name (see [Tailscale route](#tailscale-route)). It is reissued when those names
+  change, under the same authority, so the pin of the authority still holds. A client may present a
+  client certificate. The handshake does not judge it: the daemon verifies it against the
+  authority and its own clock before it serves the connection, so an expired certificate
+  gets its `certificate_expired` reason and not a TLS alert.
+- **Pairing.** A connection without a client certificate can do one thing: pair. It
+  sends one JSON line, `{"code": "<pairing code>", "csr": "<base64 DER request>"}`.
+  The daemon redeems the code with the same limits as `device pair`: five wrong codes
+  close the window, and a window lasts ten minutes. Once `herrscher device approve`
+  has run, the same connection, or a new one that sends the same code and request,
+  receives the signed certificate and the authority certificate. The window then
+  closes, so the code cannot be used twice. Until the approval, the daemon answers
+  `pending` after thirty seconds and the device asks again. Nothing else is served
+  without a client certificate: any other first line is refused.
+- **Refusals.** Every refused code gets the same answer, `refused`, whether the window
+  is closed, expired, already redeemed or the code is wrong. The daemon's log keeps
+  the reason for the operator, so an unknown client cannot learn whether a window is
+  open. Five wrong codes close the window, so an anonymous client can close a window
+  it does not know by sending five wrong codes within its ten minutes. That denies
+  the pairing without opening anything: the operator opens a new window with
+  `device pair`. Pairing attempts pass a budget of ten at once, refilled at one every
+  six seconds, and an attempt past the budget gets `busy`. At most sixteen connections
+  may be unauthenticated at once. A connection beyond that is closed at once.
+- **Pre-authentication slots.** The sixteen slots are held by every connection that has
+  not yet authenticated. A connection that stays silent holds its slot for at most ten
+  seconds, the handshake and first line limit below. A connection that starts a pairing
+  and waits for approval holds its slot for up to thirty seconds more, while the daemon
+  answers `pending`. A client that opens sixteen such connections therefore keeps the
+  listener from accepting any other unauthenticated connection for that long. This
+  denial of service is not prevented: it costs an attacker nothing but connections,
+  and it ends by itself when the slots are released. A connection that has authenticated
+  releases its slot at once, so a paired device is never blocked by it.
+- **Timeouts.** A connection must finish its handshake and send its first line within
+  ten seconds, or it is cut with a `malformed` answer. A first line longer than 8 KiB
+  is refused as `malformed`.
+- **Device channels.** A connection with a client certificate opens with one line,
+  `{"channel": "command"}` or `{"channel": "events"}`, and the daemon answers
+  `{"status": "open"}` or a refusal. A command channel then speaks the protocol of
+  the local command socket: one request line with `argv`, one answer line. An events
+  channel then streams events as the event socket does. Commands run as the principal
+  `device:<id>`, so the role of the device decides what it runs, and the answer
+  barrier of the approvals (`RequiresHuman`, `refuseUnsafeAnswer`) applies to it as
+  it does to any caller that is not the local operator. A device whose role does not
+  watch sessions is refused on the events channel.
+- **Revocation and expiry.** A device that is revoked, or that has not connected for
+  thirty days, is refused before its channel opens. A connection that is already open, on either
+  channel, is closed within a second of the device's revocation or expiry, and its
+  event subscription is released with it. A renewal closes the connections that
+  authenticated with the certificate it replaces, in the same way.
+- **Last seen.** Each authenticated connection records the device as seen, so
+  `device list` shows when it last connected. The record is written once per
+  connection, not per command.
+
+Secrets through a device. The write-only guarantee covers the secret values that
+herrscher manages itself: the values of `env`, the key references of `config`, and
+the presence of the tokens that `agent show` reports. `env get` shows a secret key as
+`(set, hidden)` whatever the role, and `env set` and `env unset` write a secret without
+returning it. A device runs those verbs only if its role does. The tests run the verbs
+of the env, device, role and schedule families as an owner device and check that the
+value of a known secret appears in no answer.
+
+Nothing filters the content of transcripts and lists. `session log`, `history`,
+`scrollback`, `watch`, `approve list`, `memory search` and `schedule list` print what
+they read. A secret that appeared in a session, a transcript, a memory or a schedule is
+therefore readable by any device with at least the `observer` role. Keeping such a
+secret out of sessions is the operator's job, and no device guarantee covers it.
+
+The other verbs have not been checked against the rule for managed secrets, so this
+document does not promise that no verb can print a secret.
+
+Limits of this first version:
+
+- **Trust on pairing.** The device trusts the daemon it pairs with only because the
+  operator typed the daemon's fingerprint, which the operator read from the daemon's
+  screen. Once paired, the device accepts only a daemon whose authority matches that pin. The pairing code is not what protects the exchange: it only opens the window.
+  A device that is given the wrong fingerprint refuses the daemon and sends no code,
+  so an attacker in the middle gets nothing from the device. Keep the window short and
+  close it with `device deny` when a pairing is not expected.
+- **Secrets in transcripts and lists.** As described above, a secret that a session
+  printed is visible to every device that can watch sessions. The write-only guarantee
+  does not extend to it.
+- **Pre-authentication slots.** Sixteen unauthenticated connections can hold the
+  listener for up to thirty seconds at a time, as described above.
+- **Client library.** `host.PairDevice(ctx, addr, code, pin, key)` takes the pin the
+  operator typed, and `host.DialDevice` opens a channel with the credentials it
+  returned. They are the Go reference for the protocol, not a command for devices.
+
+## Tailscale route
+
+The device listener can also serve devices on the tailnet. The route is off by
+default. The `deviceTailscale` key of `config.json` takes a `port`, and the default
+`{"port": 0}` opens no socket. With a port set, the daemon listens on the tailnet
+addresses of this node, IPv4 and IPv6, and never on `0.0.0.0`. It reads those
+addresses from the local API of tailscaled, the same socket that discovery reads,
+so the config names only the port.
+
+When the route is on, the daemon refuses to start if tailscaled is absent or stopped,
+or if this node has no tailnet address. The refusal is a typed error, translated like
+the others. The daemon never falls back to another interface.
+
+The server certificate names the tailnet addresses and the node's MagicDNS name, the
+`DNSName` of the status without its trailing dot. It is issued under the same
+authority as the local route and reissued when those names change, so both routes
+present one certificate.
+
+The connection, on the tailnet route, in order:
+
+- **Peer identity.** Before reading anything, the daemon asks tailscaled, through
+  `whois`, which node and user own the peer address. A peer that tailscaled does not
+  know is closed at once, pairing included. An error from `whois`, or no answer within
+  three seconds, also refuses the connection.
+- **Certificate.** The rest is the protocol of the local route: pairing, the command
+  and events channels, the roles, revocation and the pre-authentication slots are the
+  same code. A client certificate is verified against the authority as before.
+- **Node pinning.** A device paired through this route keeps the stable ID of the
+  node it paired from and the login of that node's user. On this route, a connection
+  presenting a valid certificate from another node of the tailnet is refused, so a
+  certificate copied to another machine does not work there. The local route does not
+  pin (see below). `device list` shows the route, the node and the login of each
+  device.
+
+What each check establishes:
+
+- Tailscale establishes that the peer is a node of this tailnet, and tailscaled
+  attributes an address to a node and a user. The daemon trusts that answer and does
+  not read the tailnet's access rules.
+- The certificate establishes that the device holds a key that the daemon's authority
+  signed for an approved device.
+- Together, a connection comes from the node the device paired from, and the device
+  holds its certificate. Neither check is enough alone.
+
+A device paired outside the tailnet, through the local route, has no node. The
+tailnet route refuses it, because accepting it would let its certificate work from
+any node of the tailnet. Such a device keeps working on the local route, and an
+operator who wants it on the tailnet pairs it again through the tailnet route.
+
+Node pinning applies to the tailnet route only. The local route does not ask
+tailscaled and does not compare nodes: a device that paired over the tailnet is
+admitted there on its certificate alone. The `route ssh` path reaches the device
+through the local loopback, so it depends on this and keeps working for such a
+device. An operator who needs the node guarantee for every connection must not
+place `deviceListen` on an address that the network can reach. Keep it on the
+loopback, or leave the tailnet route as the only one that serves the device.
+
+The identity is also checked while a connection stays open. Every 30 seconds, the
+daemon asks tailscaled again who owns the peer address. The connection closes when
+that `whois` fails, times out, or answers with a node other than the one the device
+paired from. A connection whose node leaves the tailnet therefore closes within that
+interval. Revoking or expiring the device closes the connection too, as on the local
+route.
+
+State written before the node field existed loads unchanged. Such a device has no
+node, so it is refused on the tailnet route until it is paired again there.

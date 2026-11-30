@@ -20,7 +20,7 @@ func TestAFailedCodeIsSavedAndStillCountedAfterAReload(t *testing.T) {
 	}
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
 	var code devices.PairingCode
-	if err = st.UpdateDevices(func(registry *devices.Registry) error {
+	if err = st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		opened, openErr := registry.OpenWindow(now, "phone", authz.RoleApprover, rand.Reader)
 		code = opened
 		return openErr
@@ -36,7 +36,7 @@ func TestAFailedCodeIsSavedAndStillCountedAfterAReload(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	err = st.UpdateDevices(func(registry *devices.Registry) error {
+	err = st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		return registry.Deny(now, wrong)
 	})
 	if !errors.Is(err, devices.ErrWrongCode) {
@@ -58,7 +58,7 @@ func TestTheDeviceRegistryIsReadBackFromTheStateFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
-	if err = st.UpdateDevices(func(registry *devices.Registry) error {
+	if err = st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		_, openErr := registry.OpenWindow(now, "phone", authz.RoleObserver, rand.Reader)
 		return openErr
 	}); err != nil {
@@ -87,7 +87,7 @@ func TestEnrollingADeviceGrantsItsRoleInTheSameSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	enrolled, first, err := st.EnrollDevice(func(registry *devices.Registry) (devices.Enrolment, error) {
+	enrolled, first, err := st.EnrollDevice(time.Now(), func(registry *devices.Registry) (devices.Enrolment, error) {
 		device := devices.Device{ID: id, Name: "phone", LastSeen: time.Now()}
 		registry.Devices = append(registry.Devices, device)
 		return devices.Enrolment{Device: device, Role: authz.RoleApprover}, nil
@@ -116,7 +116,7 @@ func TestAFailedEnrollmentPersistsNeitherTheDeviceNorItsRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = st.EnrollDevice(func(*devices.Registry) (devices.Enrolment, error) {
+	_, _, err = st.EnrollDevice(time.Now(), func(*devices.Registry) (devices.Enrolment, error) {
 		return devices.Enrolment{}, devices.ErrFingerprintMismatch
 	})
 	if !errors.Is(err, devices.ErrFingerprintMismatch) {
@@ -138,7 +138,7 @@ func TestAFailedSaveRestoresTheRegistryInMemory(t *testing.T) {
 	}
 	st.write = func(string, []byte, os.FileMode) error { return errors.New("disk full") }
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
-	err = st.UpdateDevices(func(registry *devices.Registry) error {
+	err = st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		_, openErr := registry.OpenWindow(now, "phone", authz.RoleApprover, rand.Reader)
 		return openErr
 	})
@@ -160,7 +160,7 @@ func TestAFailedEnrollmentSaveRestoresTheDeviceAndItsRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = st.EnrollDevice(func(registry *devices.Registry) (devices.Enrolment, error) {
+	_, _, err = st.EnrollDevice(time.Now(), func(registry *devices.Registry) (devices.Enrolment, error) {
 		device := devices.Device{ID: id, LastSeen: time.Now()}
 		registry.Devices = append(registry.Devices, device)
 		return devices.Enrolment{Device: device, Role: authz.RoleApprover}, nil
@@ -182,7 +182,7 @@ func TestADeviceWhoseRetentionIsOverIsPurgedWithItsRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.UpdateDevices(func(registry *devices.Registry) error {
+	if err := st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		registry.Devices = append(registry.Devices, devices.Device{ID: id, LastSeen: time.Now()})
 		return nil
 	}); err != nil {
@@ -191,7 +191,7 @@ func TestADeviceWhoseRetentionIsOverIsPurgedWithItsRole(t *testing.T) {
 	st.mu.Lock()
 	st.Roles = map[string]RoleAssignment{id.Principal().ID: {Role: "observer"}}
 	st.mu.Unlock()
-	if err := st.UpdateDevices(func(registry *devices.Registry) error {
+	if err := st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		registry.Devices[0].LastSeen = time.Now().Add(-61 * 24 * time.Hour)
 		return nil
 	}); err != nil {

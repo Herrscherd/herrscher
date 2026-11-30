@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -213,5 +214,45 @@ func TestAccountFallbackIsOffUnlessEnabled(t *testing.T) {
 				t.Fatalf("AccountFallback() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestDeviceListenIsOffUnlessAnAddressIsSet(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DeviceListen != "" {
+		t.Fatalf("DeviceListen = %q, want the empty address that listens for no device", cfg.DeviceListen)
+	}
+}
+
+func TestLoadReadsDeviceListen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"deviceListen": "192.0.2.10:8443"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DeviceListen != "192.0.2.10:8443" {
+		t.Fatalf("DeviceListen = %q, want the configured address", cfg.DeviceListen)
+	}
+}
+
+func TestLoadRefusesADeviceListenAddressWithoutAUsablePort(t *testing.T) {
+	for _, address := range []string{"8443", "host:", "host:0", "host:70000", "host:port"} {
+		path := filepath.Join(t.TempDir(), "config.json")
+		if err := os.WriteFile(path, []byte(`{"deviceListen": "`+address+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(path); !errors.Is(err, errDeviceListenAddress) {
+			t.Fatalf("Load(%q) = %v, want errDeviceListenAddress", address, err)
+		}
 	}
 }

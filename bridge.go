@@ -57,16 +57,17 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		}
 	}
 
+	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
+	if err != nil {
+		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+	}
+
 	host.CaptureGatewayCreds()
 	host.CaptureAnnounceKey()
 
 	log := host.Logger(*verbose).With("component", "bridge", "session", *session)
 
 	resolver, err := newResolver(messages, hostMessages, log)
-	if err != nil {
-		return err
-	}
-	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
 		return err
 	}
@@ -92,9 +93,10 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	if orch != nil {
 		defer closeLogged(log, "orchestrator", orch)
 	}
-	rosterRoot := *agentsRoot
-	if rosterRoot == "" {
-		rosterRoot = host.DefaultAgentsRoot()
+	rosterRoot := agentsRootOrDefault(*agentsRoot)
+	contextDelta, err := host.AgentContextDelta(hostMessages, rosterRoot, *agent, os.Getenv(host.EnvContextDelta))
+	if err != nil {
+		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	opts := bridge.Options{
 		Channel:          *channel,
@@ -102,6 +104,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		Roster:           host.NewRoster(rosterRoot),
 		Capabilities:     os.Getenv(host.EnvCapabilities),
 		SelfToolsBytes:   selfToolsBytes(),
+		ContextDelta:     contextDelta,
 		LaunchProject:    *project,
 		ProjectPinned:    *projectPinned,
 		MemoryAgent:      *agent,
@@ -112,6 +115,13 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}
 	}
 	return runBridgeWithOutbox(ctx, newBackend, orch, opts, *statePath)
+}
+
+func agentsRootOrDefault(root string) string {
+	if root != "" {
+		return root
+	}
+	return host.DefaultAgentsRoot()
 }
 
 type backendFlags struct {

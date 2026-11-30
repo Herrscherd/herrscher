@@ -3,7 +3,9 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -52,9 +54,29 @@ func TestMaterializeRefusesInRootSymlinkedParents(t *testing.T) {
 	}
 	for _, tc := range symlinkedParentCases() {
 		t.Run(tc.name, func(t *testing.T) {
-			inside, err := materializeOverInRootParent(t, tc.parent, tc.run)
+			inside, err := materializeOverInRootParent(t, tc.parent, symlinkRelative, tc.run)
 			if _, ok := errors.AsType[*SymlinkedFileError](err); !ok {
 				t.Fatalf("want a SymlinkedFileError for the in-home symlink %s, got %v", tc.parent, err)
+			}
+			requireNothingWritten(t, inside)
+		})
+	}
+}
+
+func TestMaterializeRefusesInRootJunctionParents(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("a junction is a Windows reparse point")
+	}
+	if _, err := exec.LookPath("cmd"); err != nil {
+		t.Skip("cmd is unavailable, so mklink cannot create a junction")
+	}
+	for _, tc := range symlinkedParentCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			inside, err := materializeOverInRootParent(t, tc.parent, func(inside, path string) error {
+				return junctionTo(t.Context(), inside, path)
+			}, tc.run)
+			if _, ok := errors.AsType[*SymlinkedFileError](err); !ok {
+				t.Fatalf("want a SymlinkedFileError for the in-home junction %s, got %v", tc.parent, err)
 			}
 			requireNothingWritten(t, inside)
 		})
@@ -97,25 +119,37 @@ func materializeOverSymlinkedParent(t *testing.T, parent string, run func(contex
 	return outside, run(t.Context(), a, wt)
 }
 
-func materializeOverInRootParent(t *testing.T, parent string, run func(context.Context, Agent, string) error) (string, error) {
+func symlinkRelative(inside, path string) error {
+	target, err := filepath.Rel(filepath.Dir(path), inside)
+	if err != nil {
+		return err
+	}
+	return os.Symlink(target, path)
+}
+
+func junctionTo(ctx context.Context, inside, path string) error {
+	out, err := exec.CommandContext(ctx, "cmd", "/c", "mklink", "/J", path, inside).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("mklink /J %s: %w: %s", path, err, out)
+	}
+	return nil
+}
+
+func materializeOverInRootParent(t *testing.T, parent string, link func(inside, path string) error, run func(context.Context, Agent, string) error) (string, error) {
 	t.Helper()
 	a := profiledAgent(t, `{"worker": ["alpha"]}`)
 	a.Role = RoleWorker
 	writeAgentFile(t, a, userFile, "USER NOTES")
 	wt := t.TempDir()
-	link := filepath.Join(wt, parent)
+	path := filepath.Join(wt, parent)
 	inside := filepath.Join(wt, "inside", parent)
 	if err := os.MkdirAll(inside, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	target, err := filepath.Rel(filepath.Dir(link), inside)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(target, link); err != nil {
+	if err := link(inside, path); err != nil {
 		t.Fatal(err)
 	}
 	return inside, run(t.Context(), a, wt)

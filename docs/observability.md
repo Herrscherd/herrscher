@@ -441,13 +441,14 @@ grok approval hook `.grok/hooks/herrscher-approve.json`. The session is not prov
 and nothing is written through the link, so neither its target nor its mode changes. The
 writes go through an `os.Root` on the worktree or on the agent's home, so a path that
 resolves outside it is refused even when a component is replaced by a link after the
-check. A link inside the home is not confined by `os.Root`, which follows it: the component
-walk refuses it before the write, on every platform. On Windows, `os.Root` does not follow a
-reparse point in the path, junctions included; the write fails with its own error, which is
-not a `SymlinkedFileError`, so that refusal is not localized. The component walk reads
-`Lstat`, which on Go 1.27 reports a junction as irregular and not as a symbolic link
-(`GODEBUG=winsymlink=0` restores the symbolic link report), so the walk does not name a
-junction either. The daemon logs one line, `mcp profile applied`, with the
+check. A link inside the home is followed by `os.Root`, so the component walk refuses it before
+the write: a symbolic link as a symbolic link, and on Windows a junction too, since `Lstat`
+reports a junction as irregular on Go 1.27 (`GODEBUG=winsymlink=0` reports it as a symbolic
+link instead). The refusal is the same `SymlinkedFileError` on both platforms. On Windows,
+`os.Root` follows a junction that stays inside the root and refuses one that leaves it, so the
+walk is what keeps an in-home junction out. A link created after the walk, inside the home, is
+followed by `os.Root` as well, and the write lands inside the home. The Windows junction test
+runs only where `cmd` creates junctions, and the Windows CI job does not run it. The daemon logs one line, `mcp profile applied`, with the
 session, the role, the kept servers and the dropped ones, and the session's banner names
 the same servers.
 

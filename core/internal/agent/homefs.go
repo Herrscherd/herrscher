@@ -47,7 +47,7 @@ func (h homeFS) symlinkedComponent(rel string) (string, bool, error) {
 		if err != nil {
 			return "", false, fmt.Errorf("inspect %s: %w", current, err)
 		}
-		if info.Mode()&fs.ModeSymlink != 0 {
+		if info.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
 			return current, true, nil
 		}
 	}

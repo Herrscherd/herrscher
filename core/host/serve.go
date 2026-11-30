@@ -294,7 +294,6 @@ func wireCoordination(hubCore *hub, deps hostDeps, st *state.State, sessions *se
 
 func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID string, hubCore *hub) (<-chan struct{}, error) {
 	events := newJournaledEventSocket(hubCore.eventJournal())
-	events.lineage = hubCore.lineage
 	eventsListener, err := openSocket(ctx, hubCore.messages, layout, EventsSocketPathIn(layout, instID))
 	if err != nil {
 		return nil, err

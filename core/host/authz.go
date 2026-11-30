@@ -288,10 +288,6 @@ func (h *hub) inSubtree(caller, target string) bool {
 	return inSubtreeOf(h.st, caller, target)
 }
 
-func (h *hub) lineage(target string) []string {
-	return lineageOf(h.st, target)
-}
-
 func inSubtreeOf(store *state.State, caller, target string) bool {
 	return slices.Contains(lineageOf(store, target), caller)
 }

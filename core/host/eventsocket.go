@@ -8,7 +8,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -16,7 +15,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 type wireEvent struct {
@@ -50,7 +48,6 @@ const (
 type subscriber struct {
 	conn       net.Conn
 	ch         chan []byte
-	principal  authz.Principal
 	priorityMu sync.Mutex
 	priority   [][]byte
 	dropped    atomic.Bool
@@ -61,7 +58,6 @@ type eventSocket struct {
 	subs    map[*subscriber]struct{}
 	closed  bool
 	journal *eventJournal
-	lineage func(session string) []string
 }
 
 func newEventSocket() *eventSocket {
@@ -73,12 +69,12 @@ func newJournaledEventSocket(journal *eventJournal) *eventSocket {
 }
 
 func (s *eventSocket) add(conn net.Conn) {
-	s.attach(conn, authz.Principal{ID: authz.LocalPrincipal}, func() {})
+	s.attach(conn, func() {})
 }
 
-func (s *eventSocket) attach(conn net.Conn, principal authz.Principal, onHangUp func()) (func(), <-chan struct{}) {
+func (s *eventSocket) attach(conn net.Conn, onHangUp func()) (func(), <-chan struct{}) {
 	done := make(chan struct{})
-	sub := &subscriber{conn: conn, ch: make(chan []byte, subscriberBuffer), principal: principal}
+	sub := &subscriber{conn: conn, ch: make(chan []byte, subscriberBuffer)}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -148,36 +144,11 @@ func (s *eventSocket) catchUp(sub *subscriber, upTo uint64) (cursorOutcome, bool
 func (s *eventSocket) replay(sub *subscriber, cursor EventCursor, upTo uint64) bool {
 	held := s.journal.catchUp(cursor, upTo)
 	for idx := range held {
-		if !visibleTo(sub, held[idx], s.lineageOf(held[idx])) {
-			continue
-		}
 		if !sub.write(held[idx]) {
 			return false
 		}
 	}
 	return true
-}
-
-func approvalKind(kind string) bool {
-	switch kind {
-	case eventwire.EventApproval, eventwire.EventApprovalRisk, eventwire.EventApprovalSubject, eventwire.EventApprovalAnswer:
-		return true
-	}
-	return false
-}
-
-func (s *eventSocket) lineageOf(event wireEvent) []string {
-	if s.lineage == nil || !approvalKind(event.T) {
-		return nil
-	}
-	return s.lineage(event.Session)
-}
-
-func visibleTo(sub *subscriber, event wireEvent, lineage []string) bool {
-	if sub.principal.Session == "" || !approvalKind(event.T) {
-		return true
-	}
-	return slices.Contains(lineage, sub.principal.Session)
 }
 
 func readCursor(conn net.Conn) (EventCursor, cursorOutcome) {
@@ -284,10 +255,6 @@ func (s *eventSocket) Publish(session string, event contracts.Event) {
 	if s == nil {
 		return
 	}
-	var lineage []string
-	if s.lineage != nil && approvalKind(event.T) {
-		lineage = s.lineage(session)
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stamped := s.journal.record(session, event)
@@ -299,9 +266,6 @@ func (s *eventSocket) Publish(session string, event contracts.Event) {
 		return
 	}
 	for sub := range s.subs {
-		if !visibleTo(sub, stamped, lineage) {
-			continue
-		}
 		if event.Coordination != nil {
 			sub.enqueuePriority(line)
 			continue

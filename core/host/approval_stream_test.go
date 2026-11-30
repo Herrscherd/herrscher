@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -163,59 +162,6 @@ func TestStreamSubjectIsBoundedWhateverTheTool(t *testing.T) {
 	}
 }
 
-func TestSessionSubscriberSeesOnlyItsSubtreeApprovals(t *testing.T) {
-	es := newEventSocket()
-	es.lineage = fixedLineage(map[string][]string{"B": {"B", "A"}, "C": {"C"}})
-	t.Cleanup(es.closeAll)
-
-	local, localClient := net.Pipe()
-	t.Cleanup(func() { closeRead(localClient) })
-	es.add(local)
-
-	session, sessionClient := net.Pipe()
-	t.Cleanup(func() { closeRead(sessionClient) })
-	sub := &subscriber{conn: session, ch: make(chan []byte, subscriberBuffer), principal: authz.SessionPrincipal("A")}
-	es.subs[sub] = struct{}{}
-	go es.serve(sub, es.journal.current(), func() {})
-
-	es.Publish("C", contracts.Event{T: eventwire.EventApproval, Value: "idC"})
-	es.Publish("B", contracts.Event{T: eventwire.EventApproval, Value: "idB"})
-
-	if got := readStreamedEvents(t, sessionClient, 1)[0]; got.Value != "idB" || got.Session != "B" {
-		t.Fatalf("session A saw %+v, want only its delegate B's approval", got)
-	}
-	both := readStreamedEvents(t, localClient, 2)
-	if both[0].Value != "idC" || both[1].Value != "idB" {
-		t.Fatalf("local saw %+v, want both approvals", both)
-	}
-}
-
-func TestSessionSubscriberReplayHidesOtherSubtreesApprovals(t *testing.T) {
-	journal := newEventJournal()
-	es := newJournaledEventSocket(journal)
-	es.lineage = fixedLineage(map[string][]string{"B": {"B"}})
-	es.Publish("B", contracts.Event{T: eventwire.EventApproval, Value: "idB"})
-	es.Publish("B", contracts.Event{T: eventwire.EventChunk, Text: "after"})
-
-	server, client := net.Pipe()
-	t.Cleanup(func() { closeRead(client) })
-	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer), principal: authz.SessionPrincipal("A")}
-	go es.replay(sub, EventCursor{Session: "B"}, journal.current())
-
-	logCleanup(client.SetReadDeadline(time.Now().Add(5 * time.Second)))
-	line, err := bufio.NewReader(client).ReadBytes('\n')
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got wireEvent
-	if err := json.Unmarshal(line, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.T != eventwire.EventChunk {
-		t.Fatalf("the replay gave session A %+v first, want the chunk: the approval is B's", got.Event)
-	}
-}
-
 func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	es := newEventSocket()
 	defer es.closeAll()
@@ -278,24 +224,14 @@ func TestApprovalLineageFollowsDelegationAndStopsOnACycle(t *testing.T) {
 		{Name: "a", Parent: "b"},
 		{Name: "b", Parent: "a"},
 	}, nil)
-	h := &hub{st: st}
-	if got := h.lineage("grandchild"); !slices.Equal(got, []string{"grandchild", "worker", "lead"}) {
+	if got := lineageOf(st, "grandchild"); !slices.Equal(got, []string{"grandchild", "worker", "lead"}) {
 		t.Fatalf("lineage of grandchild = %v, want its delegation chain", got)
 	}
-	if got := h.lineage("stranger"); !slices.Equal(got, []string{"stranger"}) {
+	if got := lineageOf(st, "stranger"); !slices.Equal(got, []string{"stranger"}) {
 		t.Fatalf("lineage of stranger = %v, want itself alone", got)
 	}
-	if got := h.lineage("a"); len(got) > 3 || !slices.Contains(got, "a") {
-		t.Fatalf("lineage across a cycle = %v, want a bounded walk", got)
-	}
-}
-
-func fixedLineage(lineages map[string][]string) func(string) []string {
-	return func(session string) []string {
-		if lineage, ok := lineages[session]; ok {
-			return lineage
-		}
-		return []string{session}
+	if got := lineageOf(st, "a"); !slices.Equal(got, []string{"a", "b"}) {
+		t.Fatalf("lineage across a cycle = %v, want the walk stopped at its loop", got)
 	}
 }
 
@@ -320,5 +256,63 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	}
 	if last.T != eventwire.EventApprovalAnswer || last.Text != approval.Deny.String() {
 		t.Fatalf("a late subscriber must see the approval closed last, got %+v", last)
+	}
+}
+
+func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
+	es := newEventSocket()
+	defer es.closeAll()
+	server, client := net.Pipe()
+	defer closeRead(client)
+	es.add(server)
+
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English), emitTap: eventTap(es.Publish, "seed")}
+	sessions.observe("seed", driver)
+	approvals := newApprovalTable(io.Discard)
+	approvals.warn = &bytes.Buffer{}
+	out := askInBackground(approvals, sessions, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
+	pending := onlyPending(t, approvals)
+
+	opened := readStreamedEvents(t, client, 2)
+	if opened[0].T != eventwire.EventApproval || opened[0].Value != pending.ID || opened[0].Session != "seed" {
+		t.Fatalf("one-shot approval event = %+v, want approval %s on seed", opened[0], pending.ID)
+	}
+	if !answerApprovalPick(approvals, "seed", approvalPickPrefix+pending.ID+":deny") {
+		t.Fatal("the deny button must settle the pending call")
+	}
+	awaitAsk(t, out)
+	answer := readStreamedEvents(t, client, 1)[0]
+	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending.ID || answer.Text != approval.Deny.String() || answer.Session != "seed" {
+		t.Fatalf("answer event = %+v, want deny on seed", answer)
+	}
+}
+
+func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing.T) {
+	es := newEventSocket()
+	defer es.closeAll()
+	server, client := net.Pipe()
+	defer closeRead(client)
+	es.add(server)
+
+	runtime := oneShotSeedRuntime{messages: newHostMessages(), warnings: io.Discard, publish: es.Publish}
+	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English)}
+	gate := attachOneShotTaps(driver, state.Session{Name: "seed"}, runtime)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.observe("seed", driver)
+	approvals := newApprovalTable(io.Discard)
+	approvals.warn = &bytes.Buffer{}
+	out := askInBackground(approvals, sessions, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
+	pending := onlyPending(t, approvals)
+	readStreamedEvents(t, client, 2)
+
+	gate.shut()
+	if !answerApprovalPick(approvals, "seed", approvalPickPrefix+pending.ID+":deny") {
+		t.Fatal("the deny button must settle the pending call")
+	}
+	awaitAsk(t, out)
+	answer := readStreamedEvents(t, client, 1)[0]
+	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending.ID || answer.Text != approval.Deny.String() {
+		t.Fatalf("answer event = %+v, want the closed approval %s to reach the stream", answer, pending.ID)
 	}
 }

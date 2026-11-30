@@ -86,7 +86,7 @@ func (d *sessionDriver) publishApproval(events []contracts.Event) {
 }
 
 func answerPublisher(sessions *sessionTable, session, approvalID string) func(outcome string) {
-	driver := sessions.lookup(session)
+	driver := sessions.approvalDriver(session)
 	if driver == nil {
 		return func(string) {}
 	}
@@ -128,7 +128,7 @@ func emitApprovalEvent(gateway contracts.Gateway, conv contracts.Conversation, e
 }
 
 func askApprovalOn(ctx context.Context, sessions *sessionTable, session, approvalID string, req approval.Request, deadline time.Time) {
-	driver := sessions.lookup(session)
+	driver := sessions.approvalDriver(session)
 	if driver == nil {
 		return
 	}

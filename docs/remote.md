@@ -379,17 +379,24 @@ configured it. Without that listener, no device can reach the daemon.
   `session:` are. A device holds a role through `role grant`, like any principal.
   `approver` runs what `observer` runs, plus `approve allow` and `approve deny`.
   A device with no assignment is an `observer`, even in an empty table.
-- **Who sees an approval.** A device whose role may watch the event stream sees
-  the approvals of every session on the daemon: `observer`, `approver`, `operator`
-  and `owner`, and the local operator. Each one sees the tool and its command or
-  path, clipped at 200 characters, and the outcome. A parameter declared secret, the
-  `value` of `env set` and `config set`, is shown as `…` wherever it was written, as
-  `--value X`, `--value=X` or a positional token, and the key stays. The chat
-  gateways of the session still get the full subject. `approve list` and the
-  session overview show the same masked form. A connection whose principal is a
-  session sees only the approvals of its own subtree, as `approve list` does; the
-  text of the other sessions is not filtered. The stream keeps its events in memory only, up
-  to 512 per session and 1 MiB per session, for 64 sessions at most. A late
+- **Who sees an approval.** The event socket trusts the uid of the daemon, as the
+  command socket does: any process of that user, an agent included, reads the
+  whole stream, the approvals and the text of every session. A device sees the
+  stream only when its role may `session watch`: `observer`, `approver`, `operator`
+  and `owner`. Such a device sees the approvals of every session, with the tool and
+  its command or path clipped at 200 characters, and the outcome. A parameter
+  declared secret is shown as `…` wherever it was written, as `--value X`,
+  `--value=X` or a positional token, and its key stays. The declared secrets are the
+  `value` of `env set` and `config set`, the `mcp` and `cmd` of `agent create`, the
+  `cmd` and `clone` of `session create`, and the `cmd` of `session switch`. `approve list` and the session overview show
+  the same masked form. The chat gateways of the session still get the subject
+  clipped at 200 characters, as before this change: the raw value of an `env set`
+  reaches the chat, while the stream and `approve list` never show it. A tool command
+  such as `Bash`, or the command of `session shell`, is shown as it is, clipped, on
+  the stream and in the chat, so a secret typed in plain text inside such a command
+  is not masked. A one-shot seed's
+  approvals are published under its own name. The stream keeps its events in memory
+  only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its
   outcome, so it is not shown as still waiting.
 - **No role table.** While nothing holds a role, the device verbs and the role

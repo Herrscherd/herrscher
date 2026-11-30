@@ -2,17 +2,30 @@ package host
 
 import (
 	"context"
+	"io"
+	"slices"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func noopCommand(path []string, params ...string) contracts.Cmd {
+	return noopWith(path, true, params)
+}
+
+func optionalNoopCommand(path []string, params ...string) contracts.Cmd {
+	return noopWith(path, false, params)
+}
+
+func noopWith(path []string, required bool, params []string) contracts.Cmd {
 	builder := contracts.New(path...)
 	for _, name := range params {
-		builder = builder.Param(name, "", true)
+		builder = builder.Param(name, "", required)
 	}
 	return builder.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, nil
@@ -26,6 +39,8 @@ func redactionHub(t *testing.T) *hub {
 		noopCommand([]string{nsEnv, "set"}, paramKey, paramValue),
 		noopCommand([]string{nsConfig, "set"}, paramKey, paramValue),
 		noopCommand([]string{"notes", "write"}, "path"),
+		optionalNoopCommand([]string{"agent", "create"}, "name", "mcp", "cmd"),
+		optionalNoopCommand([]string{nsSession, "create"}, "name", "clone", "cmd"),
 	} {
 		if err := reg.Add(cmd); err != nil {
 			t.Fatal(err)
@@ -57,6 +72,9 @@ func TestSecretValuesAreNeverDisplayed(t *testing.T) {
 		{name: "env set with a positional value", args: []string{"env", "set", "--key", "API_HOST", "hunter2"}, want: "env set"},
 		{name: "config set with --value=", args: []string{"config", "set", "--value=hunter2", "--key", "mail.password"}, want: "config set --key mail.password --value …"},
 		{name: "config set with --value X", args: []string{"config", "set", "--key", "mail.password", "--value", "hunter2"}, want: "config set --key mail.password --value …"},
+		{name: "agent create with an MCP command line", args: []string{"agent", "create", "--name", "a1", "--mcp", "npx srv --token hunter2"}, want: "agent create --mcp … --name a1"},
+		{name: "agent create with a backend command", args: []string{"agent", "create", "--name", "a1", "--cmd", "claude --api-key hunter2"}, want: "agent create --cmd … --name a1"},
+		{name: "session create with a clone URL holding a token", args: []string{"session", "create", "--name", "s2", "--clone", "https://u:hunter2@host.example/r.git"}, want: "session create --clone … --name s2"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,5 +93,55 @@ func TestOtherVerbsKeepTheirSubject(t *testing.T) {
 	h := redactionHub(t)
 	if got := shownFor(t, h, "notes", "write", "--path", "a.md"); got != "notes write --path a.md" {
 		t.Fatalf("displayed subject = %q, want the verb whole", got)
+	}
+}
+
+func mustBeSecret(path []string, name string) bool {
+	if len(path) > 0 && path[len(path)-1] == "set" && name == paramValue {
+		return true
+	}
+	return slices.Contains(secretParamsOf(strings.Join(path, " ")), name)
+}
+
+func secretParamsOf(verb string) []string {
+	switch verb {
+	case "agent create":
+		return []string{"mcp", "cmd"}
+	case "session create":
+		return []string{"cmd", "clone"}
+	case "session switch":
+		return []string{"cmd"}
+	}
+	return nil
+}
+
+func TestEverySecretParamOfTheRealRegistryIsMarked(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	st := state.NewState(t.TempDir() + "/s.json")
+	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	reg, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "claude", Language: i18n.English}, st, sup, "", nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	specs, err := reg.Specs(i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, spec := range specs {
+		for _, param := range spec.Params {
+			if !mustBeSecret(spec.Path, param.Name) {
+				continue
+			}
+			checked++
+			input := contracts.Input{Args: map[string]string{param.Name: "hunter2"}}
+			if slices.Contains(reg.Redacted(spec.Path, input), "hunter2") {
+				t.Errorf("%s --%s is not marked secret: its value would be displayed", strings.Join(spec.Path, " "), param.Name)
+			}
+		}
+	}
+	if checked < 7 {
+		t.Fatalf("the guard saw %d secret params, want at least the seven known ones", checked)
 	}
 }

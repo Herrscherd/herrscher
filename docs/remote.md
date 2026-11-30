@@ -262,9 +262,18 @@ empty `bin` falls back to `herrscher` on the login PATH. The returned connection
 reads what the daemon answers and writes to it. Its `Stderr()` method keeps the
 last 64 KiB of what the remote proxy wrote to its standard error.
 
-The approval channel comes with its server and is not part of this route yet.
-Meanwhile `herrscher approve` goes through the command socket, which
-`herrscher proxy command` relays.
+The route has no approval channel, by choice. A client follows the approvals
+waiting for an answer on the event stream: `herrscher proxy events` relays the
+daemon's event socket, which carries an `approval` event with the identifier and
+the deadline, then `approval_risk` and `approval_subject` (the request, such as
+`Bash(make test)`), all with the session's name. The outcome follows as
+`approval_answer`, whose text is `allow` or `deny`, `expired` when the deadline passed
+with no answer, or `ended` when the session finished or was cancelled first. The
+client answers with
+`approve allow|deny <id>` through the command socket, which `herrscher proxy
+command` relays. The approval socket is the agent's side of a session, where the
+session asks for a decision. The proxy relays only the command and events
+channels, so a client cannot pose as the agent asking.
 
 ## Plugins on another machine
 
@@ -392,6 +401,40 @@ configured it. Without that listener, no device can reach the daemon.
   `session:` are. A device holds a role through `role grant`, like any principal.
   `approver` runs what `observer` runs, plus `approve allow` and `approve deny`.
   A device with no assignment is an `observer`, even in an empty table.
+- **Who sees an approval.** The event socket trusts the uid of the daemon, as the
+  command socket does: any process of that user, an agent included, reads the
+  whole stream, the approvals and the text of every session. A device sees the
+  stream only when its role may `session watch`: `observer`, `approver`, `operator`
+  and `owner`. Such a device sees the approvals of every session, with the tool and
+  its command or path clipped at 200 characters, and the outcome. A parameter
+  declared secret is shown as `…` wherever it was written, as `--value X`,
+  `--value=X` or a positional token, and its key stays. The declared secrets are the
+  `value` of `env set` and `config set`, and the `mcp` of `agent create`. On a command
+  that declares a clone URL, a positional URL is read as a clone and any other
+  positional token is shown as `…`. On a command that declares a secret but no clone
+  URL, every positional token is shown as `…`, URLs included. The `clone` of `session create` is not hidden
+  whole: the user and password of a URL are removed, and its query and fragment are
+  dropped, or replaced by `?…` when there was a query. So `https://u:token@host/r.git?access_token=x`
+  is shown as `https://host/r.git?…`, while `git@host:r.git` stays as it is. A URL that
+  does not parse but holds an `@`, a `?` or a `#` after its scheme is shown as `…`.
+  `approve list` and the session overview show the same masked form.
+  For a herrscher verb, the risk judge of the smart mode and the warnings it logs get
+  that same masked form, so the secret values of those verbs reach neither the judge nor
+  the daemon's log through the judge. The chat gateways of the session still get the subject
+  clipped at 200 characters, as before this change: the raw value of an `env set` reaches
+  the chat, while the stream and `approve list` never show it. The warnings about a rule
+  that cannot be saved after `approve allow --always` still log the subject as it was
+  written, secret values included.
+  A tool command (`Bash`, a hook, or the command of `session shell`) goes out as it is,
+  clipped at 200 characters, everywhere: on the stream, in the chat, to the risk judge and
+  in the daemon's log. A token typed in plain text in such a command is therefore not
+  masked on any of those paths. The `cmd` of `agent create`, `session create` and
+  `session switch` is shown as it is too, clipped, because it is the thing the operator
+  approves and must read to judge it, as `session shell --cmd` already is.
+  A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
+  only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
+  subscriber replays them, and an approval answered meanwhile replays with its
+  outcome, so it is not shown as still waiting.
 - **No role table.** While nothing holds a role, the device verbs and the role
   verbs are refused to every principal except the local operator, with a message
   that points to `role grant` from the local shell. A gateway account keeps the
@@ -570,8 +613,8 @@ configured it. Without that listener, no device can reach the daemon.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The per-device telemetry, the route and DNS-SD announcements, the
-  approval channel and the frontend are later pieces of #319.
+- **Not yet.** The per-device telemetry, the route and DNS-SD announcements and the
+  frontend are later pieces of #319.
 
 ### Renewing a certificate
 

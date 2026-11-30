@@ -1136,6 +1136,31 @@
     "other": "herrscher : la session a lancé {{.Subject}}, et l'appel a échoué : {{.Detail}}"
   },
   {
+    "id": "condense.usage",
+    "description": "Le verbe condense a été appelé sans ses séparateurs --filter et --, ou sans commande après eux",
+    "other": "herrscher condense : usage : condense --filter <filtre> -- <commande> [arguments]"
+  },
+  {
+    "id": "condense.no_session",
+    "description": "Le verbe condense refuse de tourner quand son processus ne porte pas d'identité de session, Variable nomme la variable d'environnement absente",
+    "other": "herrscher condense : {{.Variable}} absent de l'environnement, la commande n'est donc pas lancée"
+  },
+  {
+    "id": "condense.failed",
+    "description": "Le verbe condense n'a pas pu lancer la commande ni garder sa sortie complète, Detail donne la cause",
+    "other": "herrscher condense : {{.Detail}}"
+  },
+  {
+    "id": "condense.marker",
+    "description": "La ligne qui termine la sortie condensée, nommant le fichier qui garde la sortie complète, Path est ce fichier",
+    "other": "[sortie complète : {{.Path}}]"
+  },
+  {
+    "id": "condense.skipped",
+    "description": "La ligne affichée après une sortie plus grande que la taille donnée à rtk, affichée telle quelle, Limit est cette taille en octets",
+    "other": "[sortie de plus de {{.Limit}} octets, non condensée]"
+  },
+  {
     "id": "serve.issue_trigger",
     "description": "Les réglages des déclencheurs d'issues du fichier de configuration sont illisibles, Detail donne la cause",
     "other": "déclencheurs d'issues : {{.Detail}}"

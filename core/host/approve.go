@@ -39,6 +39,7 @@ type approvalVerdict struct {
 	decision approval.Decision
 	reason   string
 	scope    approvalScope
+	closed   string
 }
 
 type approvalScope uint8
@@ -139,16 +140,16 @@ func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, sessi
 		return risk.Decision()
 	}
 	if t.judge == nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", displayedRequestParams(req))
 		return fallback
 	}
 	risk, err := t.judge(ctx, req)
 	if errors.Is(err, errNoRiskModel) {
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", displayedRequestParams(req))
 		return fallback
 	}
 	if err != nil {
-		params := requestParams(req)
+		params := displayedRequestParams(req)
 		params["Detail"] = err.Error()
 		warnTo(t.messages, t.warn, t.lang(), "approval.smart_rate_failed", params)
 		return fallback
@@ -203,6 +204,7 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 		return approval.Deny, refusal
 	}
 	defer release()
+	publishAnswer := answerPublisher(sessions, session, pending.id)
 
 	octx, cancel := context.WithTimeout(ctx, wait)
 	askApprovalOn(octx, sessions, session, pending.id, req, pending.deadline)
@@ -213,15 +215,18 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 		verdict, refused = buffered, ""
 	}
 	if refused != "" {
+		publishAnswer(verdict.closed)
 		return approval.Deny, refused
 	}
 	if verdict.decision != approval.Allow {
+		publishAnswer(approval.Deny.String())
 		reason := verdict.reason
 		if reason == "" {
 			reason = approvals.text("approval.denied", requestParams(req))
 		}
 		return approval.Deny, reason
 	}
+	publishAnswer(approval.Allow.String())
 	approvals.remember(sessions, pending, verdict.scope)
 	return approval.Allow, ""
 }
@@ -233,9 +238,9 @@ func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApprov
 	case <-time.After(wait):
 		params := requestParams(pending.req)
 		params["Wait"] = humanWait(wait)
-		return approvalVerdict{}, t.text("approval.timeout", params)
+		return approvalVerdict{closed: approvalExpired}, t.text("approval.timeout", params)
 	case <-ctx.Done():
-		return approvalVerdict{}, t.text("approval.ended", requestParams(pending.req))
+		return approvalVerdict{closed: approvalEnded}, t.text("approval.ended", requestParams(pending.req))
 	}
 }
 
@@ -363,7 +368,7 @@ func (t *approvalTable) addRule(req approval.Request) {
 		return
 	}
 	if err := t.rules.AddApprovalRule(rule.String()); err != nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{"Request": describeRequest(req), "Rule": rule.String(), "Detail": err.Error()})
+		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{requestParam: describeRequest(req), "Rule": rule.String(), "Detail": err.Error()})
 	}
 }
 
@@ -404,7 +409,7 @@ func pendingApprovals(approvals *approvalTable) []PendingApproval {
 			ID:      pending.id,
 			Session: pending.session,
 			Tool:    pending.req.Tool,
-			Subject: clip(pending.req.Subject),
+			Subject: clip(displayedSubject(pending.req)),
 			Age:     time.Since(pending.asked).Truncate(time.Second),
 		})
 	}
@@ -473,14 +478,26 @@ func newApprovalID() string {
 }
 
 func describeRequest(req approval.Request) string {
-	if req.Subject == "" {
-		return req.Tool
+	return describeSubject(req.Tool, req.Subject)
+}
+
+func displayedRequest(req approval.Request) string {
+	return describeSubject(req.Tool, displayedSubject(req))
+}
+
+func describeSubject(tool, subject string) string {
+	if subject == "" {
+		return tool
 	}
-	return req.Tool + "(" + clip(req.Subject) + ")"
+	return tool + "(" + clip(subject) + ")"
 }
 
 func requestParams(req approval.Request) map[string]any {
-	return map[string]any{"Request": describeRequest(req)}
+	return map[string]any{requestParam: describeRequest(req)}
+}
+
+func displayedRequestParams(req approval.Request) map[string]any {
+	return map[string]any{requestParam: displayedRequest(req)}
 }
 
 func clip(text string) string {

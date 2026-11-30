@@ -177,6 +177,11 @@ func loadOrCreateAuthority(dir string, now time.Time, rnd io.Reader, enrolled bo
 
 // SignClient certifies the key of a device's request for the identifier deviceID, for thirty days from now.
 func (a *Authority) SignClient(csr *x509.CertificateRequest, deviceID DeviceID, now time.Time, rnd io.Reader) (*x509.Certificate, error) {
+	return a.SignClientUntil(csr, deviceID, now, now.Add(clientCertValidity), rnd)
+}
+
+// SignClientUntil certifies the key of a device's request for the identifier deviceID, from now until validUntil.
+func (a *Authority) SignClientUntil(csr *x509.CertificateRequest, deviceID DeviceID, now, validUntil time.Time, rnd io.Reader) (*x509.Certificate, error) {
 	if err := checkRequest(csr); err != nil {
 		return nil, err
 	}
@@ -188,7 +193,7 @@ func (a *Authority) SignClient(csr *x509.CertificateRequest, deviceID DeviceID, 
 		SerialNumber:          serial,
 		Subject:               pkix.Name{CommonName: deviceID.String()},
 		NotBefore:             now.Add(-clockSkew),
-		NotAfter:              now.Add(clientCertValidity),
+		NotAfter:              validUntil,
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 		BasicConstraintsValid: true,

@@ -219,3 +219,73 @@ func TestARecordWrittenBeforeExpiriesWereKeptExpiresThirtyDaysAfterEnrolment(t *
 		t.Fatalf("legacy state = %v, want valid", got)
 	}
 }
+
+func renewUntilLimit(t *testing.T, registry *devices.Registry, authority *devices.Authority, certificate *x509.Certificate, limit time.Time) *x509.Certificate {
+	t.Helper()
+	for certificate.NotAfter.Before(limit) {
+		at := certificate.NotAfter.Add(-5 * renewalDay)
+		verified, err := authority.VerifyClient(certificate, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		csr, _ := requestFor(t, elliptic.P256())
+		renewal, err := registry.Renew(at, verified, csr.Raw, signerFor(authority))
+		if err != nil {
+			t.Fatalf("renew inside the window: %v", err)
+		}
+		if renewal.Certificate.NotAfter.After(limit) {
+			t.Fatalf("renewed expiry %v runs past the pairing limit %v", renewal.Certificate.NotAfter, limit)
+		}
+		certificate = renewal.Certificate
+	}
+	return certificate
+}
+
+func TestARenewalNeverRunsACertificatePastTheEndOfThePairingLifetime(t *testing.T) {
+	registry, authority, enrolment := pairedRegistry(t)
+	limit := registry.Devices[0].LifetimeEndsAt()
+
+	last := renewUntilLimit(t, registry, authority, enrolment.Certificate, limit)
+	if !last.NotAfter.Equal(limit) {
+		t.Fatalf("the last expiry = %v, want the pairing limit %v", last.NotAfter, limit)
+	}
+}
+
+func TestARenewalAfterThePairingLifetimeIsRefusedAndTheDeviceMustPairAgain(t *testing.T) {
+	registry, authority, enrolment := pairedRegistry(t)
+	limit := registry.Devices[0].LifetimeEndsAt()
+	last := renewUntilLimit(t, registry, authority, enrolment.Certificate, limit)
+	verified, err := authority.VerifyClient(last, limit.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	csr, _ := requestFor(t, elliptic.P256())
+
+	if _, err := registry.Renew(limit.Add(time.Hour), verified, csr.Raw, signerFor(authority)); !errors.Is(err, devices.ErrCertificateExpired) {
+		t.Fatalf("renew past the pairing limit = %v, want ErrCertificateExpired", err)
+	}
+}
+
+func TestALegacyRecordRenewsAndGainsAnExpiryAndKeepsItsLifetime(t *testing.T) {
+	registry, authority, enrolment := pairedRegistry(t)
+	registry.Devices[0].CertExpiresAt = time.Time{}
+	created := registry.Devices[0].CreatedAt
+	at := enrolment.Certificate.NotAfter.Add(-5 * renewalDay)
+	verified, err := authority.VerifyClient(enrolment.Certificate, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	csr, _ := requestFor(t, elliptic.P256())
+
+	renewal, err := registry.Renew(at, verified, csr.Raw, signerFor(authority))
+	if err != nil {
+		t.Fatalf("renew a legacy record: %v", err)
+	}
+	device := registry.Devices[0]
+	if !device.CertExpiresAt.Equal(renewal.Certificate.NotAfter) {
+		t.Fatalf("the renewed record keeps expiry %v, want %v", device.CertExpiresAt, renewal.Certificate.NotAfter)
+	}
+	if !device.CreatedAt.Equal(created) || !device.LifetimeEndsAt().Equal(created.Add(365*renewalDay)) {
+		t.Fatal("renewing a legacy record must keep the pairing date and so its lifetime")
+	}
+}

@@ -320,6 +320,21 @@ func TestTheRenewalPredicateSaysWhenToRenew(t *testing.T) {
 	}
 }
 
+func TestTheDeviceListingShowsThePairingLimitAndMarksItWhenItNears(t *testing.T) {
+	rig, _, _ := pairedTwentyFiveDaysAgo(t)
+	record := deviceRecord(t, rig)
+	names := rig.st.RoleNames()
+	limit := record.LifetimeEndsAt()
+	far := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, limit.Add(-100*renewalTestDay))
+	if out := renderDeviceListing(clitext.NewMessages(), i18n.English, far); !strings.Contains(out, "pairing limit "+limit.Format(time.RFC3339)) {
+		t.Fatalf("listing lacks the pairing limit:\n%s", out)
+	}
+	near := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, limit.Add(-renewalTestDay))
+	if out := renderDeviceListing(clitext.NewMessages(), i18n.English, near); !strings.Contains(out, "pairing limit "+limit.Format(time.RFC3339)+", approaching") {
+		t.Fatalf("listing does not mark the pairing limit as near:\n%s", out)
+	}
+}
+
 func TestTheDeviceListingShowsTheExpiryAndMarksTheDevicesDueOrExpired(t *testing.T) {
 	rig, _, _ := pairedTwentyFiveDaysAgo(t)
 	record := deviceRecord(t, rig)

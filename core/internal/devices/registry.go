@@ -95,8 +95,8 @@ type Enrolment struct {
 	Certificate *x509.Certificate
 }
 
-// Signer certifies the key of a request for the device id, valid from now on.
-type Signer func(csr *x509.CertificateRequest, deviceID DeviceID, now time.Time) (*x509.Certificate, error)
+// Signer certifies the key of a request for the device id, valid from now until validUntil.
+type Signer func(csr *x509.CertificateRequest, deviceID DeviceID, now, validUntil time.Time) (*x509.Certificate, error)
 
 // String is the machine name of the status, which the device listing prints as JSON.
 func (s Status) String() string {
@@ -271,7 +271,7 @@ func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerpr
 	if err != nil {
 		return Enrolment{}, err
 	}
-	cert, err := sign(csr, deviceID, now)
+	cert, err := sign(csr, deviceID, now, now.Add(clientCertValidity))
 	if err != nil {
 		return Enrolment{}, err
 	}

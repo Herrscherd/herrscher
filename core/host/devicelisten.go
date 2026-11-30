@@ -542,8 +542,8 @@ func (d *deviceListener) refuseRenewal(conn net.Conn, cause error) {
 }
 
 func (d *deviceListener) signer() devices.Signer {
-	return func(csr *x509.CertificateRequest, deviceID devices.DeviceID, signedAt time.Time) (*x509.Certificate, error) {
-		return d.authority.SignClient(csr, deviceID, signedAt, rand.Reader)
+	return func(csr *x509.CertificateRequest, deviceID devices.DeviceID, signedAt, validUntil time.Time) (*x509.Certificate, error) {
+		return d.authority.SignClientUntil(csr, deviceID, signedAt, validUntil, rand.Reader)
 	}
 }
 

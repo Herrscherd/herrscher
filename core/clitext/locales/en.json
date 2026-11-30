@@ -7078,6 +7078,16 @@
     "other": "expired, a new pairing is required"
   },
   {
+    "id": "cli.host.device.lifetime",
+    "description": "Reply of a host command, the limit after which the device must pair again",
+    "other": "pairing limit {{.When}}"
+  },
+  {
+    "id": "cli.host.device.lifetime_nearing",
+    "description": "Reply of a host command, the device nears the limit after which it must pair again",
+    "other": "pairing limit {{.When}}, approaching, pair again after it"
+  },
+  {
     "id": "cli.host.fault.device_id_missing",
     "description": "Error of a host command, device id missing",
     "other": "name a device (see `device list`)"

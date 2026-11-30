@@ -6,7 +6,10 @@ import (
 	"time"
 )
 
-const renewalWindow = clientCertValidity / 3
+const (
+	renewalWindow     = clientCertValidity / 3
+	maxDeviceLifetime = 365 * 24 * time.Hour
+)
 
 // CertState is what a device's certificate says about whether it may keep authenticating and whether it is time to renew it.
 type CertState uint8
@@ -59,6 +62,17 @@ func (d Device) CertExpiry() time.Time {
 	return d.CertExpiresAt
 }
 
+// LifetimeEndsAt is when the device's pairing ends, a year after it was paired. No renewal runs a certificate past it, so
+// a device whose pairing has ended must pair again.
+func (d Device) LifetimeEndsAt() time.Time {
+	return d.CreatedAt.Add(maxDeviceLifetime)
+}
+
+// LifetimeNearing reports whether the device's pairing is in its last renewal window at now.
+func (d Device) LifetimeNearing(now time.Time) bool {
+	return RenewalDue(d.LifetimeEndsAt(), now)
+}
+
 // CertStateAt reports the state of the device's certificate at now.
 func (d Device) CertStateAt(now time.Time) CertState {
 	expiry := d.CertExpiry()
@@ -101,14 +115,22 @@ func (r *Registry) Renew(now time.Time, client VerifiedClient, der []byte, sign 
 	if checkErr := checkRequest(csr); checkErr != nil {
 		return Renewal{}, checkErr
 	}
-	cert, err := sign(csr, deviceID, now)
+	idx := r.indexOf(deviceID)
+	cert, err := sign(csr, deviceID, now, r.Devices[idx].renewalValidUntil(now))
 	if err != nil {
 		return Renewal{}, err
 	}
-	idx := r.indexOf(deviceID)
 	r.Devices[idx].Serial = SerialOf(cert)
 	r.Devices[idx].Fingerprint = KeyFingerprint(cert.RawSubjectPublicKeyInfo)
 	r.Devices[idx].CertExpiresAt = cert.NotAfter
 	r.Devices[idx].LastSeen = now
 	return Renewal{Device: deviceID, Certificate: cert}, nil
+}
+
+func (d Device) renewalValidUntil(now time.Time) time.Time {
+	limit := d.LifetimeEndsAt()
+	if next := now.Add(clientCertValidity); next.Before(limit) {
+		return next
+	}
+	return limit
 }

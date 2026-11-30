@@ -5,6 +5,7 @@
 package metrics
 
 import (
+	"cmp"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -27,6 +28,14 @@ type Registry struct {
 	latency  []int64
 	latCount int64
 	latNext  int
+
+	commandMu sync.Mutex
+	commands  map[commandKey]int64
+}
+
+type commandKey struct {
+	outcome string
+	role    string
 }
 
 // NewRegistry returns an empty Registry.
@@ -91,6 +100,27 @@ func (r *Registry) RemoteLatency(latency time.Duration) {
 	r.mu.Unlock()
 }
 
+// DeviceCommand counts one remote command of a device by its outcome and the role
+// the device held. The labels are bounded: no device identifier is a label.
+func (r *Registry) DeviceCommand(outcome, role string) {
+	if r == nil {
+		return
+	}
+	r.commandMu.Lock()
+	defer r.commandMu.Unlock()
+	if r.commands == nil {
+		r.commands = make(map[commandKey]int64)
+	}
+	r.commands[commandKey{outcome: outcome, role: role}]++
+}
+
+// DeviceCommandCount is the number of remote commands with one outcome and one role.
+type DeviceCommandCount struct {
+	Outcome string `json:"outcome"`
+	Role    string `json:"role"`
+	Count   int64  `json:"count"`
+}
+
 // Latency summarizes the remote-call latency reservoir.
 type Latency struct {
 	Count int64 `json:"count"`
@@ -100,13 +130,14 @@ type Latency struct {
 
 // Snapshot is an immutable view of the registry, embedded in the health surface.
 type Snapshot struct {
-	TurnsStarted   int64   `json:"turns_started"`
-	TurnsCompleted int64   `json:"turns_completed"`
-	TurnsAbandoned int64   `json:"turns_abandoned"`
-	BridgeRestarts int64   `json:"bridge_restarts"`
-	RemoteAttempts int64   `json:"remote_attempts"`
-	RemoteFailures int64   `json:"remote_failures"`
-	RemoteLatency  Latency `json:"remote_latency"`
+	TurnsStarted   int64                `json:"turns_started"`
+	TurnsCompleted int64                `json:"turns_completed"`
+	TurnsAbandoned int64                `json:"turns_abandoned"`
+	BridgeRestarts int64                `json:"bridge_restarts"`
+	RemoteAttempts int64                `json:"remote_attempts"`
+	RemoteFailures int64                `json:"remote_failures"`
+	RemoteLatency  Latency              `json:"remote_latency"`
+	DeviceCommands []DeviceCommandCount `json:"device_commands,omitempty"`
 }
 
 // Snapshot returns a point-in-time copy of the metrics.
@@ -126,7 +157,24 @@ func (r *Registry) Snapshot() Snapshot {
 		RemoteAttempts: r.remoteAttempts.Load(),
 		RemoteFailures: r.remoteFailures.Load(),
 		RemoteLatency:  Latency{Count: count, P50MS: percentile(samples, percentileP50), P95MS: percentile(samples, percentileP95)},
+		DeviceCommands: r.deviceCommands(),
 	}
+}
+
+func (r *Registry) deviceCommands() []DeviceCommandCount {
+	r.commandMu.Lock()
+	defer r.commandMu.Unlock()
+	if len(r.commands) == 0 {
+		return nil
+	}
+	counts := make([]DeviceCommandCount, 0, len(r.commands))
+	for key, count := range r.commands {
+		counts = append(counts, DeviceCommandCount{Outcome: key.outcome, Role: key.role, Count: count})
+	}
+	slices.SortFunc(counts, func(a, b DeviceCommandCount) int {
+		return cmp.Or(cmp.Compare(a.Outcome, b.Outcome), cmp.Compare(a.Role, b.Role))
+	})
+	return counts
 }
 
 const (

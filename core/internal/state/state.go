@@ -243,17 +243,39 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 }
 
 // LoadState reads state from path; a missing file yields an empty state. A file of an older format is never written back here: only its migration rewrites it.
+// A current file whose sessions lacked an incarnation is saved with the ones it is given, so only the owner of the
+// state, under its lock, loads it this way; a client reads it with [ReadState].
 func LoadState(path string) (*State, error) {
-	fresh := NewState(path)
-	buf, err := os.ReadFile(filepath.Clean(path))
-	if os.IsNotExist(err) {
-		return fresh, nil
-	}
+	fresh, backfilled, err := readState(path)
 	if err != nil {
 		return nil, err
 	}
+	if backfilled && fresh.Format >= CurrentFormat {
+		if err := fresh.saveLocked(); err != nil {
+			return nil, fmt.Errorf("persist session incarnation backfill: %w", err)
+		}
+	}
+	return fresh, nil
+}
+
+// ReadState reads state from path as [LoadState] does but never writes the file, for a client that does not own the
+// state: the incarnations it backfills live in memory until a later save writes them.
+func ReadState(path string) (*State, error) {
+	fresh, _, err := readState(path)
+	return fresh, err
+}
+
+func readState(path string) (*State, bool, error) {
+	fresh := NewState(path)
+	buf, err := os.ReadFile(filepath.Clean(path))
+	if os.IsNotExist(err) {
+		return fresh, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
 	if err := fresh.decode(buf); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if fresh.Format < CurrentFormat {
 		fresh.original = buf
@@ -270,12 +292,7 @@ func LoadState(path string) (*State, error) {
 			seen[fresh.Sessions[idx].ID] = true
 		}
 	}
-	if fresh.ensureSessionIncarnationsLocked() && fresh.Format >= CurrentFormat {
-		if err := fresh.saveLocked(); err != nil {
-			return nil, fmt.Errorf("persist session incarnation backfill: %w", err)
-		}
-	}
-	return fresh, nil
+	return fresh, fresh.ensureSessionIncarnationsLocked(), nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {

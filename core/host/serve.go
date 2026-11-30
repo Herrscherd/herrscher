@@ -149,7 +149,7 @@ type HomeRef struct {
 
 // StoredOperatorLanguage returns the operator language set with /set lang in the state file at statePath, "" when none is.
 func StoredOperatorLanguage(statePath string) (string, error) {
-	persisted, err := state.LoadState(statePath)
+	persisted, err := state.ReadState(statePath)
 	if err != nil {
 		return "", err
 	}

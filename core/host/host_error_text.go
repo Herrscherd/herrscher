@@ -241,6 +241,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrCertificateMismatch, clitext.DeviceFaultCertificateMismatch},
 		{devices.ErrUntrustedCertificate, clitext.DeviceFaultUntrusted},
 		{tailscale.ErrUnavailable, clitext.DeviceFaultTailscaleUnavailable},
+		{tailscale.ErrTimeout, clitext.DeviceFaultTailscaleTimeout},
 		{tailscale.ErrNoAddress, clitext.DeviceFaultTailnetAddress},
 	}
 }

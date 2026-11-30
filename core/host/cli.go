@@ -220,7 +220,7 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, gws []Deps, options Options) (*cli.Registry, error) {
 	messages := hostMessages.owner
 	lang := options.operatorLanguage()
-	hostState, err := state.LoadState(options.StatePath)
+	hostState, err := loadOperatorState(options)
 	if err != nil {
 		return nil, localizeStateFormatError(cliMessages, lang, err)
 	}
@@ -269,6 +269,13 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime))
 	return reg, nil
+}
+
+func loadOperatorState(options Options) (*state.State, error) {
+	if options.OwnsState {
+		return state.LoadState(options.StatePath)
+	}
+	return state.ReadState(options.StatePath)
 }
 
 func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {

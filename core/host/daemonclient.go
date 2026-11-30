@@ -56,7 +56,7 @@ var launchProjectRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 // launched from. It is empty when dir is not a repository directly under that
 // daemon's workspace root, and the daemon then keeps its own default placement.
 func LaunchProject(ctx context.Context, statePath, dir string) string {
-	hostState, err := state.LoadState(statePath)
+	hostState, err := state.ReadState(statePath)
 	if err != nil || hostState.Workspace == "" || dir == "" {
 		return ""
 	}
@@ -82,20 +82,17 @@ func isDirectlyUnder(path, root string) bool {
 // only the fallback for a state file that holds no id yet, in which case no
 // daemon has booted on it and nothing is listening either.
 func ServedInstanceID(statePath, optID string) string {
-	hostState, err := state.LoadState(statePath)
-	if err != nil {
+	hostState, err := state.ReadState(statePath)
+	if err != nil || hostState.InstanceID == "" {
 		return optID
 	}
-	if hostState.InstanceID != "" {
-		return hostState.InstanceID
-	}
-	return optID
+	return hostState.InstanceID
 }
 
 // StoredInstanceID reports the instance id frozen into the state at statePath,
 // empty for a state that holds none, and an error when the state cannot be read.
 func StoredInstanceID(statePath string) (string, error) {
-	hostState, err := state.LoadState(statePath)
+	hostState, err := state.ReadState(statePath)
 	if err != nil {
 		return "", &stateUnreadableError{path: statePath, cause: err}
 	}

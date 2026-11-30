@@ -162,7 +162,7 @@ func mergeInto(dst, src map[string]string) {
 }
 
 func persistedSessions(messages *hostMessages) ([]state.Session, error) {
-	persisted, err := state.LoadState(DefaultStatePath())
+	persisted, err := state.ReadState(DefaultStatePath())
 	if err != nil {
 		return nil, wrapHost(messages, err, "session.read", nil)
 	}

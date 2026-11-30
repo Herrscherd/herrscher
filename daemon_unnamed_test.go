@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -103,5 +104,62 @@ func TestADaemonDownNoticeOnAStateWithoutAnIDStillSaysNoIDYet(t *testing.T) {
 	}
 	if text := downNotice(t, i18n.English, testRuntime(t), served); text != unnamedNotice(t) {
 		t.Fatalf("notice on a state without an id = %q, want the no-id-yet notice", text)
+	}
+}
+
+const stateWithoutIncarnation = `{"format": 1, "instanceID": "work", "sessions": [{"id": "s_a", "name": "a"}]}`
+
+func TestReadingTheServedInstanceLeavesTheDaemonStateUntouched(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(statePath, []byte(stateWithoutIncarnation), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(statePath, past, past); err != nil {
+		t.Fatal(err)
+	}
+	served := readServedInstance(statePath)
+	if served.unreadable != nil || served.id != "work" {
+		t.Fatalf("served instance = %+v, want work", served)
+	}
+	after, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != stateWithoutIncarnation {
+		t.Fatalf("reading the served instance rewrote the state:\n%s", after)
+	}
+	info, err := os.Stat(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.ModTime().Equal(past) {
+		t.Fatalf("reading the served instance touched the state: mtime %v, want %v", info.ModTime(), past)
+	}
+}
+
+func TestAReadableIDInAReadOnlyStateDirIsFound(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes into a read-only directory")
+	}
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "state.json")
+	if err := os.WriteFile(statePath, []byte(stateWithoutIncarnation), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+	served := readServedInstance(statePath)
+	if served.unreadable != nil || served.id != "work" {
+		t.Fatalf("served instance in a read-only dir = %+v, want work", served)
+	}
+	if id := host.ServedInstanceID(statePath, "fallback"); id != "work" {
+		t.Fatalf("ServedInstanceID in a read-only dir = %q, want work", id)
 	}
 }

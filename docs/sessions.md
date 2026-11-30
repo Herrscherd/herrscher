@@ -373,8 +373,12 @@ refuses, also when the runtime directory is open to its group or others and the
 lock file already there is held. With an id already stored it writes nothing,
 takes no instance lock, and runs even when the runtime directory cannot be used.
 No command, and no load of the file, ever writes a format 0 file back: only the
-migration does, so
-a command run while `serve` migrates cannot overwrite what the migration wrote.
+migration does, so a command run while `serve` migrates cannot overwrite what
+the migration wrote. A client that only reads the file (`health`, `usage`, the
+prompt and proxy paths, an operator verb run without the state lock) never
+writes it either, not even to give a session the incarnation it lacks: only
+`serve`, under its lock, saves that backfill. Such a client also finds the
+stored instance id in a state directory it cannot write to.
 That is also what an upgrade with the old daemon still running looks like: the
 new client finds no daemon on the socket of the new instance id, falls back to
 running the command itself, and meets the old file. `herrscher serve` cannot

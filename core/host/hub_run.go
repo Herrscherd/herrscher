@@ -135,7 +135,6 @@ type hubSettings struct {
 	cfg          config.Config
 	contextDelta bool
 	compaction   compactionPolicy
-	keys         keyproxy.Loaded
 	issueTargets []issuetrigger.Target
 	routes       deviceRoutes
 }
@@ -153,7 +152,7 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 	if err != nil {
 		return hubSettings{}, wrapHost(messages, err, "serve.compaction", nil)
 	}
-	if settings.keys, err = loadHubKeys(ctx, messages, cfg); err != nil {
+	if err = checkHubKeys(ctx, messages, cfg); err != nil {
 		return hubSettings{}, err
 	}
 	if settings.issueTargets, err = checkedIssueTriggerTargets(messages, cfg.IssueTriggers); err != nil {
@@ -163,6 +162,13 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 		return hubSettings{}, err
 	}
 	return settings, nil
+}
+
+func checkHubKeys(ctx context.Context, messages *hostMessages, cfg config.Config) error {
+	if err := keyproxy.Check(ctx, cfg.Keys, keyproxy.OSLoader()); err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
+		return wrapHost(messages, err, "serve.key_proxy", nil)
+	}
+	return nil
 }
 
 func loadHubKeys(ctx context.Context, messages *hostMessages, cfg config.Config) (keyproxy.Loaded, error) {
@@ -204,6 +210,10 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return err
 	}
 	defer releaseInstance()
+	loadedKeys, err := loadHubKeys(ctx, messages, cfg)
+	if err != nil {
+		return err
+	}
 	devicesListeners, err := listenOnDeviceRoutes(ctx, messages, cfg, store, settings.routes, tailnet)
 	if err != nil {
 		return err
@@ -251,7 +261,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if fallback := accountFallbackFor(cfg, options.usage, gws); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}
-	keys, err := settings.keys.Serve(ctx, log)
+	keys, err := loadedKeys.Serve(ctx, log)
 	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
 		return wrapHost(messages, err, "serve.key_proxy", nil)
 	}

@@ -126,6 +126,35 @@ func Load(ctx context.Context, keys *config.KeysConfig, loader Loader) (Loaded, 
 	return Loaded{providers: providers}, nil
 }
 
+// Check validates every provider and reads every static key source, env or file,
+// without running any key_cmd; it returns ErrDisabled when the proxy is off.
+func Check(ctx context.Context, keys *config.KeysConfig, loader Loader) error {
+	if !keys.ProxyEnabled() {
+		return ErrDisabled
+	}
+	for name, provider := range keys.Providers {
+		if err := checkProvider(ctx, name, provider, loader); err != nil {
+			return fmt.Errorf("keys.providers.%s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func checkProvider(ctx context.Context, name string, provider config.ProviderKeys, loader Loader) error {
+	if _, _, err := providerDefaults(name, provider.BaseURL); err != nil {
+		return err
+	}
+	for _, source := range provider.Sources {
+		if len(source.KeyCmd) > 0 {
+			continue
+		}
+		if _, err := loader.Load(ctx, source); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Serve binds the loopback listener and starts forwarding with the loaded keys;
 // it returns ErrDisabled for the zero Loaded that a disabled Load leaves.
 func (l Loaded) Serve(ctx context.Context, log *slog.Logger) (*Proxy, error) {

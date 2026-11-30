@@ -4,6 +4,7 @@ package host
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
 func TestABadContextDeltaSettingRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
@@ -116,6 +118,59 @@ func TestAStartThatFailsAfterTheMigrationReleasesTheInstanceItClaimed(t *testing
 		t.Fatalf("instance lock after the failed start = %v, want it released", err)
 	}
 	release()
+}
+
+func TestASecondServeOnATakenInstanceRunsNoKeyCommand(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(path).SetInstanceID("inst"); err != nil {
+		t.Fatal(err)
+	}
+	layout := testRuntime(t)
+	release, err := lockInstance(newHostMessages(), layout, "inst")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	marker := filepath.Join(t.TempDir(), "ran")
+	configPath := writeKeyCommandConfig(t, "touch "+marker+"; echo sk-test")
+	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
+	if !errors.Is(err, errInstanceLocked) {
+		t.Fatalf("second serve on a taken instance = %v, want errInstanceLocked", err)
+	}
+	if _, statErr := os.Stat(marker); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("a serve refused for a taken instance ran the key command (stat = %v)", statErr)
+	}
+}
+
+func TestAFailingKeyCommandReleasesTheInstanceItClaimed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(path).SetInstanceID("inst"); err != nil {
+		t.Fatal(err)
+	}
+	layout := testRuntime(t)
+	configPath := writeKeyCommandConfig(t, "exit 3")
+	err := RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
+	if !errors.Is(err, keyproxy.ErrKeyCommand) {
+		t.Fatalf("serve with a failing key command = %v, want ErrKeyCommand", err)
+	}
+	release, err := lockInstance(newHostMessages(), layout, "inst")
+	if err != nil {
+		t.Fatalf("instance lock after the failed key command = %v, want it released", err)
+	}
+	release()
+}
+
+func writeKeyCommandConfig(t *testing.T, script string) string {
+	t.Helper()
+	encoded, err := json.Marshal(map[string]any{"keys": map[string]any{"providers": map[string]any{"anthropic": map[string]any{"sources": []map[string]any{{"name": "main", "key_cmd": []string{"sh", "-c", script}}}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(t.TempDir(), "config.json")
+	if writeErr := os.WriteFile(configPath, encoded, 0o600); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	return configPath
 }
 
 func keepLeakedFilesOpen(t *testing.T) {

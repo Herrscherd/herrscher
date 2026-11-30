@@ -36,6 +36,7 @@ type fakeTailscaled struct {
 	hang     bool
 	whois    int
 	lastAddr string
+	statusQ  string
 }
 
 func newFakeTailscaled() *fakeTailscaled {
@@ -75,9 +76,18 @@ func (f *fakeTailscaled) askedAddress() string {
 	return f.lastAddr
 }
 
+func (f *fakeTailscaled) askedStatusQuery() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.statusQ
+}
+
 func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	status, stableID, unknown, broken, hang := f.status, f.stableID, f.unknown, f.broken, f.hang
+	if r.URL.Path == tailscale.StatusPath {
+		f.statusQ = r.URL.RawQuery
+	}
 	if r.URL.Path == "/localapi/v0/whois" {
 		f.whois++
 		f.lastAddr = r.URL.Query().Get("addr")
@@ -185,14 +195,30 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
 	started := time.Now()
 	_, err = resolveDeviceRoutes(t.Context(), newHostMessages(), cfg, tailscale.Client{Socket: socket}, 50*time.Millisecond)
-	if !errors.Is(err, tailscale.ErrUnavailable) {
-		t.Fatalf("lookup on a silent tailscaled = %v, want ErrUnavailable", err)
+	if !errors.Is(err, tailscale.ErrTimeout) || errors.Is(err, tailscale.ErrUnavailable) {
+		t.Fatalf("lookup on a silent tailscaled = %v, want ErrTimeout and not ErrUnavailable", err)
 	}
 	if wrapped, ok := errors.AsType[*hostWrapError](err); !ok || wrapped.key != "serve.device_tailscale" {
 		t.Fatalf("lookup on a silent tailscaled = %v, want the serve.device_tailscale remedy", err)
 	}
 	if waited := time.Since(started); waited > 5*time.Second {
 		t.Fatalf("lookup on a silent tailscaled took %v, want the deadline to cut it", waited)
+	}
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		if !strings.Contains(text, "tailscale status") || !strings.Contains(text, "deviceTailscale") {
+			t.Errorf("%s text for a silent tailscaled = %q, want the timeout remedy", lang, text)
+		}
+	}
+}
+
+func TestTheStartupLookupAsksTailscaledForItsOwnNodeOnly(t *testing.T) {
+	fake := newFakeTailscaled()
+	if _, err := readTailnetAddresses(t.Context(), fake.client(t)); err != nil {
+		t.Fatal(err)
+	}
+	if query := fake.askedStatusQuery(); query != tailscale.SelfQuery {
+		t.Fatalf("status query at startup = %q, want %q", query, tailscale.SelfQuery)
 	}
 }
 

@@ -18,6 +18,7 @@ import (
 const (
 	DefaultSocket = "/var/run/tailscale/tailscaled.sock"
 	StatusPath    = "/localapi/v0/status"
+	SelfQuery     = "peers=false"
 	whoisPath     = "/localapi/v0/whois"
 	apiOrigin     = "http://local-tailscaled.sock"
 	MaxBody       = 4 << 20
@@ -28,6 +29,7 @@ var (
 	ErrStatus      = errors.New("tailscale refused its request")
 	ErrTooLarge    = errors.New("tailscale answer is too large to read")
 	ErrUnavailable = errors.New("tailscaled does not answer on its socket")
+	ErrTimeout     = errors.New("tailscaled did not answer in time")
 	ErrNoAddress   = errors.New("this node has no address on the tailnet")
 	ErrUnknownPeer = errors.New("tailscale does not know the peer")
 )
@@ -95,13 +97,27 @@ func (c Client) Get(ctx context.Context, path string) ([]byte, int, error) {
 	return body, response.StatusCode, nil
 }
 
-// Status reads the local node of tailscaled. A daemon that is absent or stopped is ErrUnavailable.
+// Status reads the local node of tailscaled and its peers. A daemon that is absent or stopped is ErrUnavailable,
+// one that does not answer before the deadline of ctx is ErrTimeout.
 func (c Client) Status(ctx context.Context) (Status, error) {
-	body, _, err := c.Get(ctx, StatusPath)
-	if err != nil {
-		if errors.Is(err, ErrStatus) || errors.Is(err, ErrTooLarge) {
-			return Status{}, err
-		}
+	return c.readStatus(ctx, StatusPath)
+}
+
+// Self reads the local node of tailscaled alone, without asking for its peers; it fails as [Client.Status] does.
+func (c Client) Self(ctx context.Context) (Node, error) {
+	status, err := c.readStatus(ctx, StatusPath+"?"+SelfQuery)
+	return status.Self, err
+}
+
+func (c Client) readStatus(ctx context.Context, path string) (Status, error) {
+	body, _, err := c.Get(ctx, path)
+	switch {
+	case err == nil:
+	case errors.Is(err, ErrStatus), errors.Is(err, ErrTooLarge):
+		return Status{}, err
+	case errors.Is(err, context.DeadlineExceeded):
+		return Status{}, fmt.Errorf("%w: %w", ErrTimeout, err)
+	default:
 		return Status{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	var status Status

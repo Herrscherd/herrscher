@@ -38,15 +38,15 @@ type tailnetAddresses struct {
 }
 
 func readTailnetAddresses(ctx context.Context, client tailscale.Client) (tailnetAddresses, error) {
-	status, err := client.Status(ctx)
+	self, err := client.Self(ctx)
 	if err != nil {
 		return tailnetAddresses{}, err
 	}
-	addresses, err := status.Self.Addresses()
+	addresses, err := self.Addresses()
 	if err != nil {
 		return tailnetAddresses{}, err
 	}
-	return tailnetAddresses{IPs: addresses, DNSName: status.Self.MagicDNSName()}, nil
+	return tailnetAddresses{IPs: addresses, DNSName: self.MagicDNSName()}, nil
 }
 
 func (a tailnetAddresses) hosts() []string {

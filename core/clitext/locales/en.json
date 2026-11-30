@@ -7891,6 +7891,11 @@
     "other": "tailscaled does not answer on its socket: start Tailscale on this machine"
   },
   {
+    "id": "cli.host.fault.device_tailscale_timeout",
+    "description": "Error of a device command: the tailscaled daemon did not answer before the startup deadline",
+    "other": "tailscaled did not answer within 5 s: check `tailscale status`, restart tailscaled, or remove deviceTailscale from config.json"
+  },
+  {
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "this node has no address on the tailnet"

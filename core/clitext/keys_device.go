@@ -21,7 +21,6 @@ const (
 	HostDeviceStatusActive           = "cli.host.device.status_active"
 	HostDeviceStatusExpired          = "cli.host.device.status_expired"
 	HostDeviceStatusRevoked          = "cli.host.device.status_revoked"
-	HostDeviceCert                   = "cli.host.device.cert"
 	HostDeviceCertValid              = "cli.host.device.cert_valid"
 	HostDeviceCertDue                = "cli.host.device.cert_due"
 	HostDeviceCertExpired            = "cli.host.device.cert_expired"
@@ -94,10 +93,9 @@ func deviceKeys() map[Key][]string {
 		HostDeviceStatusActive:           nil,
 		HostDeviceStatusExpired:          nil,
 		HostDeviceStatusRevoked:          nil,
-		HostDeviceCert:                   {ParamStatus, ParamWhen},
-		HostDeviceCertValid:              nil,
-		HostDeviceCertDue:                nil,
-		HostDeviceCertExpired:            nil,
+		HostDeviceCertValid:              {ParamWhen},
+		HostDeviceCertDue:                {ParamWhen},
+		HostDeviceCertExpired:            {ParamWhen},
 		HostDeviceLifetime:               {ParamWhen},
 		HostDeviceLifetimeNearing:        {ParamWhen},
 		HostDeviceIDMissing:              nil,

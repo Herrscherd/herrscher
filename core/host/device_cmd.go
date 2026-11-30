@@ -320,9 +320,8 @@ func routeLine(text *clitext.Translator, device *deviceView) string {
 }
 
 func certLine(text *clitext.Translator, device *deviceView) string {
-	return text.Text(clitext.HostDeviceCert, clitext.Params{
-		clitext.ParamStatus: text.Text(certStateKey(device.certState), nil),
-		clitext.ParamWhen:   device.CertExpiry.Format(time.RFC3339),
+	return text.Text(certStateKey(device.certState), clitext.Params{
+		clitext.ParamWhen: device.CertExpiry.Format(time.RFC3339),
 	})
 }
 

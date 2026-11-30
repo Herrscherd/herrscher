@@ -7058,24 +7058,19 @@
     "other": "révoqué"
   },
   {
-    "id": "cli.host.device.cert",
-    "description": "Reply of a host command, the state and expiry of the device's certificate",
-    "other": "certificat : {{.Status}}, valide jusqu'au {{.When}}"
-  },
-  {
     "id": "cli.host.device.cert_valid",
     "description": "Reply of a host command, certificate state valid",
-    "other": "valide"
+    "other": "certificat valide jusqu'au {{.When}}"
   },
   {
     "id": "cli.host.device.cert_due",
     "description": "Reply of a host command, certificate state renewal due",
-    "other": "renouvellement dû"
+    "other": "certificat à renouveler, expire le {{.When}}"
   },
   {
     "id": "cli.host.device.cert_expired",
     "description": "Reply of a host command, certificate state expired",
-    "other": "expiré, un nouvel appairage est requis"
+    "other": "certificat a expiré le {{.When}}, un nouvel appairage est requis"
   },
   {
     "id": "cli.host.device.lifetime",

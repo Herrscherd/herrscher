@@ -335,19 +335,30 @@ func TestTheDeviceListingShowsThePairingLimitAndMarksItWhenItNears(t *testing.T)
 	}
 }
 
-func TestTheDeviceListingShowsTheExpiryAndMarksTheDevicesDueOrExpired(t *testing.T) {
+func TestTheDeviceListingStatesEachCertificateStateInItsOwnSentence(t *testing.T) {
 	rig, _, _ := pairedTwentyFiveDaysAgo(t)
 	record := deviceRecord(t, rig)
 	names := rig.st.RoleNames()
-	at := record.CertExpiry().Add(-renewalTestDay)
-	listing := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, at)
-	out := renderDeviceListing(clitext.NewMessages(), i18n.English, listing)
-	if !strings.Contains(out, "certificate: renewal due, valid until "+record.CertExpiry().Format(time.RFC3339)) {
-		t.Fatalf("listing lacks the renewal due marker:\n%s", out)
+	expiry := record.CertExpiry().Format(time.RFC3339)
+	cases := []struct {
+		name string
+		at   time.Time
+		lang i18n.Language
+		want string
+	}{
+		{"valid", record.CertExpiry().Add(-11 * renewalTestDay), i18n.English, "certificate valid until " + expiry},
+		{"due", record.CertExpiry().Add(-renewalTestDay), i18n.English, "certificate due for renewal, expires " + expiry},
+		{"expired", record.CertExpiry().Add(time.Hour), i18n.English, "certificate expired on " + expiry + ", a new pairing is required"},
+		{"valid in French", record.CertExpiry().Add(-11 * renewalTestDay), i18n.French, "certificat valide jusqu'au " + expiry},
+		{"due in French", record.CertExpiry().Add(-renewalTestDay), i18n.French, "certificat à renouveler, expire le " + expiry},
+		{"expired in French", record.CertExpiry().Add(time.Hour), i18n.French, "certificat a expiré le " + expiry + ", un nouvel appairage est requis"},
 	}
-	expired := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, record.CertExpiry().Add(time.Hour))
-	if out := renderDeviceListing(clitext.NewMessages(), i18n.English, expired); !strings.Contains(out, "certificate: expired") {
-		t.Fatalf("listing lacks the expired marker:\n%s", out)
+	for _, tc := range cases {
+		listing := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, tc.at)
+		out := renderDeviceListing(clitext.NewMessages(), tc.lang, listing)
+		if !strings.Contains(out, tc.want) {
+			t.Fatalf("%s: listing lacks %q:\n%s", tc.name, tc.want, out)
+		}
 	}
 }
 

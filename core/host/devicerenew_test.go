@@ -125,16 +125,18 @@ func TestAnExpiredCertificateCannotBeRenewed(t *testing.T) {
 }
 
 func TestAnExpiredCertificateIsRefusedWithItsReasonOnTheWireOnTheRealClock(t *testing.T) {
-	rig := newDeviceRig(t, time.Now)
+	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
+	rig := newDeviceRig(t, clock.Now)
 	creds, _ := rig.pairAndApprove("observer")
 	key := newDeviceKey(t)
-	past := time.Now().Add(-3 * time.Hour)
-	leaf, err := rig.listener.authority.SignClientUntil(signedCSR(t, key), deviceRecord(t, rig).ID, past, past.Add(time.Hour), rand.Reader)
+	issuedAt := clock.Now().Add(time.Hour)
+	leaf, err := rig.listener.authority.SignClientUntil(signedCSR(t, key), deviceRecord(t, rig).ID, issuedAt, issuedAt.Add(time.Hour), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	expired := creds
 	expired.Certificate = tls.Certificate{Certificate: [][]byte{leaf.Raw}, PrivateKey: key}
+	clock.Set(time.Now())
 
 	if _, err := DialDevice(t.Context(), rig.addr, expired, DeviceChannelCommand); !errors.Is(err, devices.ErrCertificateExpired) {
 		t.Fatalf("an expired certificate on the real clock = %v, want ErrCertificateExpired", err)

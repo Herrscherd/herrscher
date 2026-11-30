@@ -402,8 +402,10 @@ configured it. Without that listener, no device can reach the daemon.
   clipped at 200 characters, as before this change: the raw value of an `env set` reaches
   the chat, while the stream and `approve list` never show it. The warnings logged after
   `approve allow --always` use that same masked form too. When the subject of the request
-  holds a secret, `--always` writes no rule: the request is allowed this time only, and
-  the daemon logs a warning that says so, since a rule would match any value. The
+  is shown masked (a secret value, or a clone URL that lost its credentials, query or
+  fragment), `--always` writes no rule: the request is allowed this time only, and the
+  daemon logs a warning that says so, since a rule would either keep the hidden part or
+  match any value in its place. The
   `always` choice offered for such a request names no rule either.
   A tool command (`Bash`, a hook, or the command of `session shell`) goes out as it is,
   clipped at 200 characters, everywhere: on the stream, in the chat, to the risk judge and

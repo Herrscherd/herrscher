@@ -912,8 +912,8 @@
   },
   {
     "id": "approval.secret_not_ruled",
-    "description": "A request allowed always whose subject holds a secret cannot become a rule, because a rule would match any value: the request is allowed once and no rule is written, Request names the tool and its subject with the secret masked",
-    "other": "approvals: {{.Request}} was allowed once: its subject holds a secret, so no rule is written, since a rule would match any value"
+    "description": "A request allowed always whose subject is shown masked cannot become a rule, because a rule would either keep the hidden part or match any value: the request is allowed once and no rule is written, Request names the tool and its subject with the secret masked",
+    "other": "approvals: {{.Request}} was allowed once: its subject is shown masked, so no rule is written, since a rule must neither keep the hidden part nor match any value in its place"
   },
   {
     "id": "approval.smart_no_model",

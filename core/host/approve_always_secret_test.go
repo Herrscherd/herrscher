@@ -41,6 +41,24 @@ func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 	}
 }
 
+func TestAlwaysOnACloneURLWithCredentialsWritesNoRule(t *testing.T) {
+	var warn bytes.Buffer
+	rules := &recordingRules{}
+	approvals := newApprovalTable(&warn).withRules(rules)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	req := secretVerbRequest(t, "session", "create", "--name", "s2", "--clone", "https://u:hunter2@example.com/o/r.git")
+	approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: req}, scopeAlways)
+	if len(rules.rules) != 0 {
+		t.Fatalf("rules written %q, want none", rules.rules)
+	}
+	if strings.Contains(warn.String(), "hunter2") {
+		t.Fatalf("warning %q carries the secret", warn.String())
+	}
+	if !strings.Contains(warn.String(), "https://example.com/o/r.git") {
+		t.Fatalf("warning %q does not name the clone by its host and path", warn.String())
+	}
+}
+
 func TestAlwaysOnAPlainSubjectWritesItsRule(t *testing.T) {
 	rules := &recordingRules{}
 	approvals := newApprovalTable(io.Discard).withRules(rules)
@@ -64,8 +82,8 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 		want  string
 	}{
 		{name: "a session scope without a driver", scope: scopeSession, want: `session "s1" is not running`},
-		{name: "an always scope without a rule store", scope: scopeAlways, want: "holds a secret"},
-		{name: "an always scope whose store refuses", scope: scopeAlways, rules: failingRules{}, want: "holds a secret"},
+		{name: "an always scope without a rule store", scope: scopeAlways, want: "shown masked"},
+		{name: "an always scope with a rule store it never reaches", scope: scopeAlways, rules: &recordingRules{}, want: "shown masked"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -79,6 +97,9 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 			}
 			if !strings.Contains(got, tt.want) {
 				t.Fatalf("warning %q, want it to contain %q", got, tt.want)
+			}
+			if recorded, ok := tt.rules.(*recordingRules); ok && len(recorded.rules) != 0 {
+				t.Fatalf("rules written %q, want none", recorded.rules)
 			}
 		})
 	}

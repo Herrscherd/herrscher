@@ -369,10 +369,11 @@ sockets and writes nothing: a runtime directory that is a symbolic link, belongs
 to another account or is not a directory (with the text that names it and says
 how to fix it), and a lock file that is a symbolic link, belongs to another
 account, or fails for any other reason. A lock held by another daemon always
-refuses. With an id
-already stored it writes nothing, takes no instance lock, and runs even when the
-runtime directory cannot be used. No command, and no
-load of the file, ever writes a format 0 file back: only the migration does, so
+refuses, also when the runtime directory is open to its group or others and the
+lock file already there is held. With an id already stored it writes nothing,
+takes no instance lock, and runs even when the runtime directory cannot be used.
+No command, and no load of the file, ever writes a format 0 file back: only the
+migration does, so
 a command run while `serve` migrates cannot overwrite what the migration wrote.
 That is also what an upgrade with the old daemon still running looks like: the
 new client finds no daemon on the socket of the new instance id, falls back to

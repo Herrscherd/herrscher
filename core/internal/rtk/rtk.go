@@ -108,7 +108,7 @@ func fileHasUserHook(path string) bool {
 	return false
 }
 
-// Pipe filters input through `rtk pipe -f filter` and returns the filtered bytes, false when rtk does not answer within pipeWait, answers more than maxPipeOutput bytes, or fails. On Unix rtk runs in its own process group, killed as a whole when the wait expires. On Windows its processes are put in a job object right after start, and a process created by rtk before that assignment is outside the job; rtk pipe does not fork, so that window is theoretical, and the job is terminated when the wait expires and again when the call returns, with no claim that no process survives on Windows.
+// Pipe filters input through `rtk pipe -f filter` and returns the filtered bytes, false when rtk does not answer within pipeWait, answers more than maxPipeOutput bytes, or fails. On Unix rtk runs in its own process group, killed as a whole when the wait expires. On Windows its processes are put in a job object right after start, and a process created by rtk before that assignment is outside the job; rtk pipe does not fork, so that window is theoretical, and the job is terminated when the wait expires and again when the call returns. A process started by rtk before the job assignment may survive on Windows.
 func Pipe(ctx context.Context, binary, filter string, input io.Reader) ([]byte, bool) {
 	bounded, cancel := context.WithTimeout(ctx, pipeWait)
 	defer cancel()

@@ -344,3 +344,20 @@ func TestMaterializeWithoutBinaryWritesNoGrokHook(t *testing.T) {
 		t.Fatalf("a bypass session got a .grok directory, err = %v", err)
 	}
 }
+
+func TestInjectApprovalHookKeepsTheNeighbourInASharedGroup(t *testing.T) {
+	prior := []byte(`{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"/opt/guard/check.sh"},{"type":"command","command":"/old/herrscher approve hook"}]}]}}`)
+	out, err := injectApprovalHook(prior, "/bin/herrscher", false)
+	if err != nil {
+		t.Fatalf("injectApprovalHook: %v", err)
+	}
+	if !strings.Contains(string(out), "/opt/guard/check.sh") {
+		t.Fatalf("the neighbour in the shared group was dropped:\n%s", out)
+	}
+	if strings.Contains(string(out), "/old/herrscher") {
+		t.Fatalf("the old herrscher hook survived:\n%s", out)
+	}
+	if strings.Count(string(out), "approve hook") != 1 || !strings.Contains(string(out), "'/bin/herrscher' approve hook") {
+		t.Fatalf("want exactly the current hook:\n%s", out)
+	}
+}

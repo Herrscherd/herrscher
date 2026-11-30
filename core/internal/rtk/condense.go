@@ -121,12 +121,25 @@ func openPrivateDir(parent *os.Root, name string) (*os.Root, error) {
 	if info.Mode()&fs.ModeSymlink != 0 || !info.IsDir() {
 		return nil, fmt.Errorf("%s: %w", name, errNotADirectory)
 	}
-	if info.Mode().Perm() != dirMode {
-		if chmodErr := parent.Chmod(name, dirMode); chmodErr != nil {
-			return nil, chmodErr
-		}
+	dir, err := parent.OpenRoot(name)
+	if err != nil {
+		return nil, err
 	}
-	return parent.OpenRoot(name)
+	if err := tightenOpenedDir(dir); err != nil {
+		return nil, errors.Join(err, dir.Close())
+	}
+	return dir, nil
+}
+
+func tightenOpenedDir(dir *os.Root) error {
+	info, err := dir.Stat(".")
+	if err != nil {
+		return err
+	}
+	if info.Mode().Perm() == dirMode {
+		return nil
+	}
+	return dir.Chmod(".", dirMode)
 }
 
 func createRaw(dir *os.Root) (string, *os.File, error) {

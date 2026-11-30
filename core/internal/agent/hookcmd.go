@@ -7,14 +7,6 @@ const (
 	herrscherWindowsName = "herrscher.exe"
 )
 
-func isInstalledApprovalCommand(command, herrscherBin string) bool {
-	if herrscherBin == "" {
-		return false
-	}
-	words, ok := approvalWords(command)
-	return ok && words[0] == herrscherBin
-}
-
 func isApprovalHookCommand(command string) bool {
 	words, ok := approvalWords(command)
 	return ok && isHerrscherBinaryName(words[0])

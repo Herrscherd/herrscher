@@ -98,8 +98,8 @@ func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte,
 	}
 	kept := make([]any, 0, len(pre)+1)
 	for _, entry := range pre {
-		if !isApprovalHookEntry(entry) {
-			kept = append(kept, entry)
+		if group, keep := withoutApprovalHooks(entry); keep {
+			kept = append(kept, group)
 		}
 	}
 	hooks[preToolUse] = append(kept, approvalGroup(approvalHandler(herrscherBin, rtk)))
@@ -107,25 +107,38 @@ func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte,
 	return json.MarshalIndent(doc, "", "  ")
 }
 
-func isApprovalHookEntry(entry any) bool {
+func withoutApprovalHooks(entry any) (any, bool) {
 	section, ok := entry.(map[string]any)
 	if !ok {
-		return false
+		return entry, true
 	}
 	list, ok := section[keyHooks].([]any)
 	if !ok {
+		return entry, true
+	}
+	kept := make([]any, 0, len(list))
+	for _, hook := range list {
+		if !isApprovalHook(hook) {
+			kept = append(kept, hook)
+		}
+	}
+	switch {
+	case len(kept) == len(list):
+		return entry, true
+	case len(kept) == 0:
+		return nil, false
+	}
+	section[keyHooks] = kept
+	return section, true
+}
+
+func isApprovalHook(hook any) bool {
+	hookMap, ok := hook.(map[string]any)
+	if !ok {
 		return false
 	}
-	for _, h := range list {
-		hookMap, ok := h.(map[string]any)
-		if !ok {
-			continue
-		}
-		if cmd, ok := hookMap[keyCommand].(string); ok && isApprovalHookCommand(cmd) {
-			return true
-		}
-	}
-	return false
+	cmd, ok := hookMap[keyCommand].(string)
+	return ok && isApprovalHookCommand(cmd)
 }
 
 // SelfBin is the herrscher binary running this process, which is what a hook

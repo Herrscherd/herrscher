@@ -5,32 +5,6 @@ import (
 	"testing"
 )
 
-func TestIsInstalledApprovalCommandMatchesOnlyTheHerrscherVerbWords(t *testing.T) {
-	cases := map[string]bool{
-		`'/bin/herrscher' approve hook`:               true,
-		`'/bin/herrscher' approve hook --rtk`:         true,
-		`/usr/local/bin/herrscher approve hook`:       false,
-		`/bin/herrscher approve hook`:                 true,
-		`'/usr/bin/lint' approve hook`:                false,
-		`'/opt/herrscher-lint/tool' approve hook`:     false,
-		`'/usr/bin/herrscher-lint' approve hook`:      false,
-		`'/bin/herrscher' approve hook --debug`:       false,
-		`'/bin/herrscher' approve hook --rtk --debug`: false,
-		`'/bin/herrscher' approve`:                    false,
-		`'/bin/herrscher' approve hooks`:              false,
-		`echo '/bin/herrscher' approve hook`:          false,
-		`'/bin/herrscher' approve hook; rm -rf x`:     false,
-		`'/bin/my approve hook'`:                      false,
-		`'/bin/herrscher approve hook`:                false,
-		``:                                            false,
-	}
-	for command, want := range cases {
-		if got := isInstalledApprovalCommand(command, "/bin/herrscher"); got != want {
-			t.Errorf("isInstalledApprovalCommand(%q) = %v, want %v", command, got, want)
-		}
-	}
-}
-
 func TestInjectApprovalHookKeepsANeighbouringHookThatNamesTheVerb(t *testing.T) {
 	prior := []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"'/usr/bin/lint' approve hook"}]}]}}`)
 	out, err := injectApprovalHook(prior, "/bin/herrscher", true)
@@ -73,27 +47,6 @@ func TestShellWordsRefusesWhatItCannotReadStatically(t *testing.T) {
 	}
 }
 
-func TestIsInstalledApprovalCommandMatchesTheInstalledPathWithQuotes(t *testing.T) {
-	if !isInstalledApprovalCommand(`'/opt/it'\''s/herrscher' approve hook`, "/opt/it's/herrscher") {
-		t.Fatal("the quoted installed path is not recognised")
-	}
-}
-
-func TestIsInstalledApprovalCommandRecognisesTheDoubleQuotedForm(t *testing.T) {
-	cases := map[string]bool{
-		`"/bin/herrscher" approve hook`:           true,
-		`"/bin/herrscher" approve "hook" "--rtk"`: true,
-		`"$HOME/herrscher" approve hook`:          false,
-		`echo "/bin/herrscher" approve hook`:      false,
-		`"/bin/herrscher approve hook"`:           false,
-	}
-	for command, want := range cases {
-		if got := isInstalledApprovalCommand(command, "/bin/herrscher"); got != want {
-			t.Errorf("isInstalledApprovalCommand(%s) = %v, want %v", command, got, want)
-		}
-	}
-}
-
 func TestInjectApprovalHookKeepsANeighbouringHookWithTheSameVerbs(t *testing.T) {
 	prior := []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"'/usr/bin/lint' approve hook"}]}]}}`)
 	out, err := injectApprovalHook(prior, "/bin/herrscher", false)
@@ -109,6 +62,10 @@ func TestIsApprovalHookCommandRecognisesEveryHerrscherInstallPath(t *testing.T) 
 	cases := map[string]bool{
 		`'/old/herrscher' approve hook`:           true,
 		`'/old/herrscher' approve hook --rtk`:     true,
+		`'/opt/it'\''s/herrscher' approve hook`:   true,
+		`"/old/herrscher" approve "hook" "--rtk"`: true,
+		`"$HOME/herrscher" approve hook`:          false,
+		`"/old/herrscher approve hook"`:           false,
 		`'C:\tools\herrscher.exe' approve hook`:   true,
 		`/usr/local/bin/herrscher approve hook`:   true,
 		`'/usr/bin/herrscher-lint' approve hook`:  false,

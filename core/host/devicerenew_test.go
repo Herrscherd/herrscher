@@ -254,6 +254,27 @@ func TestTheRenewalLimiterForgetsDevicesWhoseBudgetIsBackAtFull(t *testing.T) {
 	}
 }
 
+func TestTheReplacedCertificateStopsAuthenticatingWhenTheSameKeyRenews(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	open, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	if err != nil {
+		t.Fatalf("DialDevice before the renewal: %v", err)
+	}
+	defer closeRead(open)
+	renewalNow(clock)
+	key := creds.Certificate.PrivateKey.(*ecdsa.PrivateKey)
+
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, key); err != nil {
+		t.Fatalf("renew with the same key: %v", err)
+	}
+	if _, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand); !errors.Is(err, devices.ErrCertificateMismatch) {
+		t.Fatalf("the replaced certificate under the same key = %v, want ErrCertificateMismatch", err)
+	}
+	if err := waitForClose(open); err != nil {
+		t.Fatalf("the connection opened with the replaced certificate was not closed: %v", err)
+	}
+}
+
 func TestTheClientRefusesADaemonWhoseAuthorityIsNotThePinnedOne(t *testing.T) {
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	renewalNow(clock)

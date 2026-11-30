@@ -102,7 +102,7 @@ func TestCommandsAndSSHRemotesStayReadable(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "agent create shows its backend command", args: []string{"agent", "create", "--name", "a1", "--cmd", "claude --api-key hunter2"}, want: `agent create --cmd "claude --api-key hunter2" --name a1`},
+		{name: "agent create shows its backend command with the secret masked", args: []string{"agent", "create", "--name", "a1", "--cmd", "claude --api-key hunter2"}, want: `agent create --cmd "claude --api-key …" --name a1`},
 		{name: "session create shows its backend command", args: []string{"session", "create", "--name", "s2", "--cmd", "claude"}, want: "session create --cmd claude --name s2"},
 		{name: "a clone over ssh shows its remote", args: []string{"session", "create", "--name", "s2", "--clone", "git@host.example:team/r.git"}, want: "session create --clone git@host.example:team/r.git --name s2"},
 		{name: "a clone without credentials stays as it is", args: []string{"session", "create", "--name", "s2", "--clone", "https://host.example/r.git"}, want: "session create --clone https://host.example/r.git --name s2"},

@@ -407,12 +407,29 @@ configured it. Without that listener, no device can reach the daemon.
   daemon logs a warning that says so, since a rule would either keep the hidden part or
   match any value in its place. The
   `always` choice offered for such a request names no rule either.
-  A tool command (`Bash`, a hook, or the command of `session shell`) goes out as it is,
-  clipped at 200 characters, everywhere: on the stream, in the chat, to the risk judge and
-  in the daemon's log. A token typed in plain text in such a command is therefore not
-  masked on any of those paths. The `cmd` of `agent create`, `session create` and
-  `session switch` is shown as it is too, clipped, because it is the thing the operator
-  approves and must read to judge it, as `session shell --cmd` already is.
+  A tool command (`Bash`, a hook, or the command of `session shell`) and the `cmd` of
+  `agent create`, `session create` and `session switch` are shown with their secret forms
+  masked, on the stream, in `approve list`, to the risk judge and in the daemon's log. The
+  rest of the command stays readable, byte for byte, so the operator can still judge it.
+  The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
+  are these, and only these:
+  - an option whose name has a segment `token`, `secret`, `password`, `passwd`, `pass`,
+    `key`, `auth`, `credential` or `apikey` (segments split on `-` and `_`, case ignored),
+    as `--api-key X`, `--api-key=X` or `--db-pass 'X'`: its value becomes `…` and its name stays;
+  - an environment assignment `NAME=VALUE` whose name has such a segment, as `GITHUB_TOKEN=X`;
+  - an `Authorization: Bearer X` or `Authorization: Basic X` header, and an `X-Api-Key: X`
+    header, quoted or not;
+  - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, when the command names one;
+  - a URL with a user and a password, reduced as a clone URL is;
+  - a token of a known shape anywhere in the command: the prefixes `ghp_`, `gho_`,
+    `github_pat_`, `glpat-`, `xoxb-`, `xoxp-`, `sk-` and `AKIA`, followed by at least 16
+    characters of the token.
+
+  This is a heuristic of defense in depth, not a guarantee: it masks the forms listed above
+  and no other. A secret written another way, such as a bare positional value, a `-pX`
+  attached to its option, or a token of another shape, is still shown. A command without
+  a secret is shown exactly as it was typed, so `--keep`, `--author`, `KEYBOARD=fr` and
+  `--passes 3` stay visible.
   A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its

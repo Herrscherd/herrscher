@@ -1,0 +1,82 @@
+package cli
+
+import "testing"
+
+func TestRedactCommandMasksEachKnownForm(t *testing.T) {
+	tests := []struct {
+		name string
+		line string
+		want string
+	}{
+		{name: "option with a separate value", line: "tool --api-key hunter2", want: "tool --api-key …"},
+		{name: "option with an inline value", line: "tool --api-key=hunter2", want: "tool --api-key=…"},
+		{name: "option with a quoted value holding spaces", line: "tool --token 'a b c'", want: "tool --token …"},
+		{name: "option with a double quoted value", line: `tool --secret "a b"`, want: "tool --secret …"},
+		{name: "option whose name ends in a secret word", line: "tool --db-pass hunter2", want: "tool --db-pass …"},
+		{name: "option named pass by itself", line: "tool --pass=hunter2", want: "tool --pass=…"},
+		{name: "option named key by itself", line: "tool --key hunter2", want: "tool --key …"},
+		{name: "option with an ssh key segment", line: "tool --ssh-key hunter2", want: "tool --ssh-key …"},
+		{name: "option with a password", line: "tool --password hunter2", want: "tool --password …"},
+		{name: "option with a credential", line: "tool --credential hunter2", want: "tool --credential …"},
+		{name: "option with an auth segment", line: "tool --auth-token hunter2", want: "tool --auth-token …"},
+		{name: "option followed by another option", line: "tool --token --password hunter2", want: "tool --token --password …"},
+		{name: "env assignment with a token", line: "GITHUB_TOKEN=hunter2 gh pr list", want: "GITHUB_TOKEN=… gh pr list"},
+		{name: "env assignment with a long name", line: "AWS_SECRET_ACCESS_KEY=hunter2 aws s3 ls", want: "AWS_SECRET_ACCESS_KEY=… aws s3 ls"},
+		{name: "env assignment inside a quoted command", line: "bash -c 'GITHUB_TOKEN=hunter2 run'", want: "bash -c 'GITHUB_TOKEN=… run'"},
+		{name: "bearer header in single quotes", line: "curl -H 'Authorization: Bearer hunter2' https://x.example", want: "curl -H 'Authorization: Bearer …' https://x.example"},
+		{name: "basic header in double quotes", line: `curl -H "Authorization: Basic hunter2" https://x.example`, want: `curl -H "Authorization: Basic …" https://x.example`},
+		{name: "bearer header unquoted", line: "curl -H Authorization:Bearer hunter2 https://x.example", want: "curl -H Authorization:Bearer … https://x.example"},
+		{name: "x-api-key header in quotes", line: "curl -H 'X-Api-Key: hunter2'", want: "curl -H 'X-Api-Key: …'"},
+		{name: "x-api-key header unquoted", line: "curl -H X-Api-Key: hunter2", want: "curl -H X-Api-Key: …"},
+		{name: "url with a user and a password", line: "git clone https://u:hunter2@host.example/r.git", want: "git clone https://host.example/r.git"},
+		{name: "mysql short password", line: "mysql -u root -p hunter2 db", want: "mysql -u root -p … db"},
+		{name: "github token anywhere", line: "echo ghp_abcdefghijklmnopqrstuvwxyz0123456789", want: "echo …"},
+		{name: "github fine grained token", line: "echo github_pat_abcdefghijklmnopqrst", want: "echo …"},
+		{name: "gitlab token", line: "echo glpat-abcdefghijklmnopqrst", want: "echo …"},
+		{name: "slack bot token", line: "echo xoxb-1234567890-abcdefghij", want: "echo …"},
+		{name: "slack user token", line: "echo xoxp-1234567890-abcdefghij", want: "echo …"},
+		{name: "openai style key", line: "echo sk-abcdefghijklmnopqrstuvwx", want: "echo …"},
+		{name: "aws access key", line: "echo AKIAIOSFODNN7EXAMPLE", want: "echo …"},
+		{name: "several secrets in one line", line: "TOKEN=a1 curl -H 'Authorization: Bearer b2' --password c3", want: "TOKEN=… curl -H 'Authorization: Bearer …' --password …"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := RedactCommand(tt.line); got != tt.want {
+				t.Fatalf("RedactCommand(%q) = %q, want %q", tt.line, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRedactCommandLeavesALineWithoutSecretAsItIs(t *testing.T) {
+	tests := []string{
+		"go test ./...",
+		"git commit --author 'Ada Lovelace' -m keep",
+		"tool --keep yes",
+		"KEYBOARD=fr make",
+		"tool --passes 3",
+		"mkdir -p dir/sub",
+		"ssh -p 2222 host.example",
+		"tool --max-tokens 100",
+		"echo task-manager-configuration",
+		"echo 'hello world'",
+		"curl https://host.example/r.git?page=2",
+		"git push git@host.example:team/r.git",
+		"tool --key=",
+		"",
+	}
+	for _, line := range tests {
+		t.Run(line, func(t *testing.T) {
+			if got := RedactCommand(line); got != line {
+				t.Fatalf("RedactCommand(%q) = %q, want the line whole", line, got)
+			}
+		})
+	}
+}
+
+func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
+	got := RedactCommand("tool --api-key hunter2 --keep yes")
+	if got != "tool --api-key … --keep yes" {
+		t.Fatalf("RedactCommand = %q, want only the value of --api-key masked", got)
+	}
+}

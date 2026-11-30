@@ -22,6 +22,7 @@ const (
 	paramReason    = "reason"
 	keyParam       = "Key"
 	reasonParam    = "Reason"
+	requestParam   = "Request"
 	envFileVar     = "HERRSCHER_ENV_FILE"
 	envFileMode    = 0o600
 	hiddenEnvValue = "(set, hidden)"

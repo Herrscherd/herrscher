@@ -8,6 +8,8 @@ const (
 	paramSession    = "session"
 	paramAgent      = "agent"
 	nsSession       = "session"
+	nsAgent         = "agent"
+	verbCreate      = "create"
 	nsApprove       = "approve"
 	verbAllow       = "allow"
 	verbDeny        = "deny"

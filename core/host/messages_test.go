@@ -279,6 +279,11 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"selftools.ran_direct":              {"Subject"},
 		"selftools.failed_direct":           {"Subject", "Detail"},
 		"selftools.restart_resumed":         nil,
+		"condense.usage":                    nil,
+		"condense.no_session":               {"Variable"},
+		"condense.failed":                   {"Detail"},
+		"condense.marker":                   {"Path"},
+		"condense.skipped":                  {"Limit"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

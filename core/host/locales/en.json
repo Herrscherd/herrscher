@@ -1061,6 +1061,31 @@
     "other": "herrscher: the session ran {{.Subject}}, and it failed: {{.Detail}}"
   },
   {
+    "id": "condense.usage",
+    "description": "The condense verb was called without its --filter and -- separators, or without a command after them",
+    "other": "herrscher condense: usage: condense --filter <filter> -- <command> [arguments]"
+  },
+  {
+    "id": "condense.no_session",
+    "description": "The condense verb refuses to run when its process carries no session identity, Variable names the environment variable that is missing",
+    "other": "herrscher condense: {{.Variable}} is absent from the environment, so the command is not run"
+  },
+  {
+    "id": "condense.failed",
+    "description": "The condense verb could not run the command or keep its complete output, Detail is the cause",
+    "other": "herrscher condense: {{.Detail}}"
+  },
+  {
+    "id": "condense.marker",
+    "description": "The line the condensed output ends with, naming the file that keeps the complete output, Path is that file",
+    "other": "[full output: {{.Path}}]"
+  },
+  {
+    "id": "condense.skipped",
+    "description": "The line printed after an output above the size rtk is given, printed as written, Limit is that size in bytes",
+    "other": "[output above {{.Limit}} bytes, not condensed]"
+  },
+  {
     "id": "serve.issue_trigger",
     "description": "The issue trigger settings of the config file cannot be read, Detail carries the cause",
     "other": "issue triggers: {{.Detail}}"

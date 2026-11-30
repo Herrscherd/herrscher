@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -174,15 +175,16 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		}
 	}
 	subject := callSubject(path, input, args)
+	shown := h.displaySubject(path, input, subject)
 	allowed, why := authz.Decide(req, role)
 	if allowed {
 		if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
 			return admission{}, err
 		}
-		return h.admitted(principal.Session, path, subject, role, req.Contributed)
+		return h.admitted(principal.Session, path, shown, role, req.Contributed)
 	}
 	if authz.Escalable(req, role) && h.desk != nil {
-		return h.escalate(ctx, principal.Session, path, subject)
+		return h.escalate(ctx, principal.Session, path, subject, shown)
 	}
 	return admission{}, &accessDeniedError{Reason: why}
 }
@@ -204,16 +206,23 @@ func (h *hub) admitted(session string, path []string, subject string, role authz
 	return admission{session: session, verb: strings.Join(path, " "), subject: subject, how: how}, nil
 }
 
-func (h *hub) escalate(ctx context.Context, session string, path []string, subject string) (admission, error) {
-	decision, reason := h.desk.decideVerb(ctx, session, approval.Request{Tool: approval.VerbTool, Subject: subject})
+func (h *hub) displaySubject(path []string, input contracts.Input, subject string) string {
+	if h.reg == nil || !h.reg.Secretive(path) {
+		return subject
+	}
+	return verbSubject(h.reg.Redacted(path, input))
+}
+
+func (h *hub) escalate(ctx context.Context, session string, path []string, subject, shown string) (admission, error) {
+	decision, reason := h.desk.decideVerb(ctx, session, approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: shown})
 	if decision != approval.Allow {
-		h.announceSelfCall(session, "selftools.refused", subject, reason)
+		h.announceSelfCall(session, "selftools.refused", shown, reason)
 		return admission{}, &accessDeniedError{Reason: reason}
 	}
 	if err := h.selfRestarts.admit(session, strings.Join(path, " ")); err != nil {
 		return admission{}, err
 	}
-	return admission{session: session, verb: strings.Join(path, " "), subject: subject, how: admittedAsked}, nil
+	return admission{session: session, verb: strings.Join(path, " "), subject: shown, how: admittedAsked}, nil
 }
 
 func listsApprovalRules(path []string, input contracts.Input) bool {
@@ -281,11 +290,13 @@ func (h *hub) inSubtree(caller, target string) bool {
 }
 
 func inSubtreeOf(store *state.State, caller, target string) bool {
-	if caller == target {
-		return true
-	}
+	return slices.Contains(lineageOf(store, target), caller)
+}
+
+func lineageOf(store *state.State, target string) []string {
+	lineage := []string{target}
 	if store == nil {
-		return false
+		return lineage
 	}
 	parents := make(map[string]string)
 	sessions := store.SnapshotSessions()
@@ -294,17 +305,14 @@ func inSubtreeOf(store *state.State, caller, target string) bool {
 		parents[s.Name] = s.Parent
 	}
 	cur := target
-	for range parents {
+	for {
 		parent, ok := parents[cur]
-		if !ok || parent == "" {
-			return false
+		if !ok || parent == "" || slices.Contains(lineage, parent) {
+			return lineage
 		}
-		if parent == caller {
-			return true
-		}
+		lineage = append(lineage, parent)
 		cur = parent
 	}
-	return false
 }
 
 func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error {

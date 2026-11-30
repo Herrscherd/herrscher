@@ -407,6 +407,69 @@ What is not measured:
 `--deep` runs the commands declared in the agent's `mcp.json` on this machine, with
 the permissions of the operator. Run it only on agents whose `mcp.json` you trust.
 
+### Role profiles
+
+An agent home may hold a `mcp-profiles.json` that maps a role to the names of the MCP
+servers a session of that role keeps:
+
+```json
+{"worker": ["filesystem", "github"]}
+```
+
+The file is optional and off by default. Without it, for a session whose role has no
+entry, and for a session with no role, every server of `mcp.json` is kept, as before.
+The role of a session is the delegation role the coordinator gives it: a session spawned
+by a lead is a `worker`, and a top-level session has no role. `worker` is the only role
+the provisioning assigns, so it is the only key the file accepts. Any other key (`lead`,
+`Worker`, `workers`, a typo) is refused, and so is a `null` entry: the error names the
+key and the accepted roles, and it applies to every session of the agent. A lead keeps
+every server, because a lead is only recognised once its workers report, after its
+session is provisioned.
+
+When a session is provisioned with a role that has an entry, its `.mcp.json` and its
+`.codex/config.toml` both keep only those servers, and the servers left out are written
+to neither file. Each kept server keeps every field it declares in `mcp.json`, `env` and
+`headers` included. The other top-level keys of `mcp.json` are kept with their values, but
+the file is rewritten: its keys come out sorted, it is reindented with two spaces, and it
+is written without HTML escaping. Both files are written with mode `0600`, since they can
+carry `env` values, even when a file of that name already existed with a wider mode. Only
+the kept servers are validated, so a dropped server never blocks the session. Each file the
+provisioning writes is refused when it is a symbolic link, and so is any directory on its
+path that is one: `.mcp.json`, `.codex/config.toml`, `.claude/settings.json`,
+`.claude/settings.local.json`, `.claude/CLAUDE.md`, `.claude/USER.md`, `AGENTS.md` and the
+grok approval hook `.grok/hooks/herrscher-approve.json`. The session is not provisioned,
+and nothing is written through the link, so neither its target nor its mode changes. The
+writes go through an `os.Root` on the worktree or on the agent's home, so a path that
+resolves outside it is refused even when a component is replaced by a link after the
+check. A link inside the home is followed by `os.Root`, so the component walk refuses it before
+the write. The walk refuses any component that `Lstat` reports as a symbolic link or as irregular.
+On Windows, the irregular case covers every reparse point, not only junctions: `Lstat` reports a
+junction as irregular on Go 1.27 (`GODEBUG=winsymlink=0` reports it as a symbolic link instead),
+and so does a cloud on-demand file or an app execution alias. This broad refusal is intended, and
+it applies to reads as well as to writes, so such a file is refused with the same
+`SymlinkedFileError` rather than read or replaced. On Windows, `os.Root` follows a junction that
+stays inside the root and refuses one that leaves it, so the walk is what keeps an in-home
+junction out. A link created after the walk, inside the home, is followed by `os.Root` as well,
+and the write lands inside the home. The Windows junction test
+(`TestMaterializeRefusesInRootJunctionParents`) runs in the `windows-lock` CI job, where `cmd`
+creates the junction. The daemon logs one line, `mcp profile applied`, with the
+session, the role, the kept servers and the dropped ones, and the session's banner names
+the same servers.
+
+An entry that names a server `mcp.json` does not declare is an error, and the session is
+not provisioned: the message names the agent, the role and the server, in the operator's
+language, and nothing is written, not even the git excludes. A malformed
+`mcp-profiles.json` is an error too, for every session of the agent. So is an entry that
+names a server by an empty name, written as `null`, `""` or blanks: the message names the
+agent and the role, and nothing is written.
+
+`herrscher mcp weight --agent <name> --role <role>` measures the servers a session of that
+role keeps, with the same flags otherwise. A role that is not assignable is refused. The
+text report ends with the kept and the dropped servers of the role, or with the note that
+no profile matches the role and every server is loaded. `--json` reports only the kept
+servers, and has no note. `--deep` launches only the kept servers. When `mcp.json` does
+not exist, the report is the same as without a role: an empty list.
+
 ### Lint exclusions
 
 The MCP weight code adds three path exclusions to `.golangci.yml`, and each one stays for

@@ -71,15 +71,25 @@ func (d Device) CertStateAt(now time.Time) CertState {
 	return CertValid
 }
 
+// RenewalAllowed returns the device that a client certificate authenticates, when that certificate is in its renewal
+// window at now. It writes nothing, so a refused attempt leaves the record as it was.
+func (r *Registry) RenewalAllowed(now time.Time, client VerifiedClient) (DeviceID, error) {
+	deviceID, _, err := r.Authenticate(client, now)
+	if err != nil {
+		return DeviceID{}, err
+	}
+	if !RenewalDue(client.cert.NotAfter, now) {
+		return DeviceID{}, ErrRenewalNotDue
+	}
+	return deviceID, nil
+}
+
 // Renew certifies the key of a request the device sends over its own valid certificate, while that certificate is in its
 // renewal window. The new certificate replaces the old one in the record, so the old one stops authenticating.
 func (r *Registry) Renew(now time.Time, client VerifiedClient, der []byte, sign Signer) (Renewal, error) {
-	deviceID, _, err := r.Authenticate(client, now)
+	deviceID, err := r.RenewalAllowed(now, client)
 	if err != nil {
 		return Renewal{}, err
-	}
-	if !RenewalDue(client.cert.NotAfter, now) {
-		return Renewal{}, ErrRenewalNotDue
 	}
 	if len(der) > maxRequestBytes {
 		return Renewal{}, ErrRequestTooLarge
@@ -99,5 +109,6 @@ func (r *Registry) Renew(now time.Time, client VerifiedClient, der []byte, sign 
 	r.Devices[idx].Serial = SerialOf(cert)
 	r.Devices[idx].Fingerprint = KeyFingerprint(cert.RawSubjectPublicKeyInfo)
 	r.Devices[idx].CertExpiresAt = cert.NotAfter
+	r.Devices[idx].LastSeen = now
 	return Renewal{Device: deviceID, Certificate: cert}, nil
 }

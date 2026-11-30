@@ -26,8 +26,10 @@ const (
 	maxPreAuthConns      = 16
 	pairingBurst         = 10
 	pairingRefillEvery   = 6 * time.Second
-	renewalBurst         = 3
-	renewalRefillEvery   = 10 * time.Minute
+	renewalDeviceBurst   = 3
+	renewalDeviceRefill  = 10 * time.Minute
+	renewalGuardBurst    = 30
+	renewalGuardRefill   = time.Minute
 )
 
 type deviceListener struct {
@@ -39,7 +41,7 @@ type deviceListener struct {
 	wireTimeout time.Duration
 	slots       preAuthSlots
 	budget      *refillBudget
-	renewals    *refillBudget
+	renewals    *renewalLimiter
 	tailnet     *tailnetRoute
 }
 
@@ -81,14 +83,61 @@ func newRefillBudget(burst int, every time.Duration) *refillBudget {
 func (b *refillBudget) take(now time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	elapsed := max(now.Sub(b.last), 0)
-	b.tokens = min(float64(b.burst), b.tokens+elapsed.Seconds()/b.every.Seconds())
-	b.last = now
+	b.refill(now)
 	if b.tokens < 1 {
 		return false
 	}
 	b.tokens--
 	return true
+}
+
+func (b *refillBudget) fullAt(now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.refill(now)
+	return b.tokens >= float64(b.burst)
+}
+
+func (b *refillBudget) refill(now time.Time) {
+	elapsed := max(now.Sub(b.last), 0)
+	b.tokens = min(float64(b.burst), b.tokens+elapsed.Seconds()/b.every.Seconds())
+	b.last = now
+}
+
+type renewalLimiter struct {
+	mu      sync.Mutex
+	guard   *refillBudget
+	devices map[devices.DeviceID]*refillBudget
+}
+
+func newRenewalLimiter() *renewalLimiter {
+	return &renewalLimiter{
+		guard:   newRefillBudget(renewalGuardBurst, renewalGuardRefill),
+		devices: make(map[devices.DeviceID]*refillBudget),
+	}
+}
+
+func (l *renewalLimiter) take(deviceID devices.DeviceID, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.forgetFull(now)
+	budget, tracked := l.devices[deviceID]
+	if !tracked {
+		budget = newRefillBudget(renewalDeviceBurst, renewalDeviceRefill)
+		l.devices[deviceID] = budget
+	}
+	if !budget.take(now) {
+		return false
+	}
+	return l.guard.take(now)
+}
+
+func (l *renewalLimiter) forgetFull(now time.Time) {
+	for deviceID, budget := range l.devices {
+		if budget.fullAt(now) {
+			delete(l.devices, deviceID)
+		}
+	}
 }
 
 func openDeviceListener(ctx context.Context, messages *hostMessages, address string, store *state.State, clock func() time.Time) (*deviceListener, error) {
@@ -128,7 +177,7 @@ func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *devi
 		wireTimeout: deviceWireTimeout,
 		slots:       newPreAuthSlots(),
 		budget:      newRefillBudget(pairingBurst, pairingRefillEvery),
-		renewals:    newRefillBudget(renewalBurst, renewalRefillEvery),
+		renewals:    newRenewalLimiter(),
 		tailnet:     tailnet,
 	}
 }
@@ -386,6 +435,10 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 		d.refuse(conn, err)
 		return
 	}
+	if hello.Channel == DeviceChannelRenew {
+		d.renew(conn, verified, hello.CSR, now, node)
+		return
+	}
 	deviceID, principal, err := d.authenticate(verified, now, node)
 	if err != nil {
 		d.refuse(conn, err)
@@ -415,8 +468,6 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 		}
 		detach()
 		<-finished
-	case DeviceChannelRenew:
-		d.renew(conn, verified, hello.CSR, now)
 	default:
 		writeDeviceReply(conn, deviceReply{Reason: reasonChannel})
 	}
@@ -447,26 +498,47 @@ func (d *deviceListener) refuse(conn net.Conn, cause error) {
 	writeDeviceReply(conn, deviceReply{Reason: reason})
 }
 
-func (d *deviceListener) renew(conn net.Conn, client devices.VerifiedClient, csr []byte, now time.Time) {
-	if !d.renewals.take(now) {
+func (d *deviceListener) renew(conn net.Conn, client devices.VerifiedClient, csr []byte, now time.Time, node *devices.TailnetNode) {
+	deviceID, err := d.renewable(client, now, node)
+	if err != nil {
+		d.refuseRenewal(conn, err)
+		return
+	}
+	if !d.renewals.take(deviceID, now) {
 		slog.Info("device renewal throttled")
 		writeDeviceReply(conn, deviceReply{Reason: reasonBusy})
 		return
 	}
 	var renewal devices.Renewal
-	err := d.store.UpdateDevices(now, func(registry *devices.Registry) error {
+	err = d.store.UpdateDevices(now, func(registry *devices.Registry) error {
 		issued, renewErr := registry.Renew(now, client, csr, d.signer())
 		renewal = issued
 		return renewErr
 	})
 	if err != nil {
-		reason := refusalReason(err)
-		slog.Info("device renewal refused", "reason", reason)
-		writeDeviceReply(conn, deviceReply{Reason: reason})
+		d.refuseRenewal(conn, err)
 		return
 	}
 	slog.Info("device certificate renewed", "device", renewal.Device.String(), "expires", renewal.Certificate.NotAfter.Format(time.RFC3339))
 	writeDeviceReply(conn, deviceReply{Status: deviceStatusIssued, Certificate: renewal.Certificate.Raw, Authority: d.authority.AuthorityCertificate().Raw})
+}
+
+func (d *deviceListener) renewable(client devices.VerifiedClient, now time.Time, node *devices.TailnetNode) (devices.DeviceID, error) {
+	var deviceID devices.DeviceID
+	var err error
+	d.store.ViewDevices(func(registry *devices.Registry) {
+		deviceID, err = registry.RenewalAllowed(now, client)
+		if err == nil && node != nil {
+			err = registry.CheckTailnetNode(deviceID, node.StableID)
+		}
+	})
+	return deviceID, err
+}
+
+func (d *deviceListener) refuseRenewal(conn net.Conn, cause error) {
+	reason := refusalReason(cause)
+	slog.Info("device renewal refused", "reason", reason)
+	writeDeviceReply(conn, deviceReply{Reason: reason})
 }
 
 func (d *deviceListener) signer() devices.Signer {

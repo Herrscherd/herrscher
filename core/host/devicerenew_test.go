@@ -170,16 +170,87 @@ func TestTheOldCertificateStopsAuthenticatingAndItsOpenConnectionIsClosed(t *tes
 	}
 }
 
-func TestARenewalIsRateLimited(t *testing.T) {
+func TestAttemptsOutsideTheWindowNeverUseUpTheBudgetOfTheDevice(t *testing.T) {
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	clock.Set(deviceRecord(t, rig).CertExpiry().Add(-11 * renewalTestDay))
-	for range renewalBurst {
+	for range renewalDeviceBurst + 2 {
 		if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 			t.Fatalf("an attempt before the window = %v, want ErrDaemonRefused", err)
 		}
 	}
-	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrPairingThrottled) {
-		t.Fatalf("the attempt past the budget = %v, want ErrPairingThrottled", err)
+	renewalNow(clock)
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); err != nil {
+		t.Fatalf("renew in the window after refused attempts: %v", err)
+	}
+}
+
+func TestADeviceInItsWindowExhaustsItsOwnRenewalBudget(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	renewalNow(clock)
+	key := newDeviceKey(t)
+	broken := signedRequest(t, key, pkix.Name{CommonName: "herrscher device"}, nil)
+	broken[len(broken)-1] ^= 0xff
+	for range renewalDeviceBurst {
+		if _, err := renewWith(t.Context(), rig.addr, rig.pin(), creds, key, broken); !errors.Is(err, devices.ErrBadRequest) {
+			t.Fatalf("a broken request in the window = %v, want ErrBadRequest", err)
+		}
+	}
+	if _, err := renewWith(t.Context(), rig.addr, rig.pin(), creds, key, broken); !errors.Is(err, devices.ErrPairingThrottled) {
+		t.Fatalf("the attempt past the device budget = %v, want ErrPairingThrottled", err)
+	}
+}
+
+func TestADeviceOutsideItsWindowDoesNotThrottleAnotherDeviceInItsWindow(t *testing.T) {
+	rig, clock, inWindow := pairedTwentyFiveDaysAgo(t)
+	clock.Set(time.Now().Add(-10 * renewalTestDay))
+	outside, _ := rig.pairAndApprove("observer")
+	renewalNow(clock)
+	for range renewalDeviceBurst + 2 {
+		if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), outside, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+			t.Fatalf("the device outside its window = %v, want ErrDaemonRefused", err)
+		}
+	}
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), inWindow, newDeviceKey(t)); err != nil {
+		t.Fatalf("the device in its window was throttled by another device: %v", err)
+	}
+}
+
+func TestTheRenewalGuardCapsAllDevicesTogether(t *testing.T) {
+	limiter := newRenewalLimiter()
+	at := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	for range renewalGuardBurst {
+		id, err := devices.NewDeviceID(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !limiter.take(id, at) {
+			t.Fatal("a device within the guard was refused")
+		}
+	}
+	id, err := devices.NewDeviceID(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limiter.take(id, at) {
+		t.Fatal("the guard did not cap the renewals of all devices")
+	}
+}
+
+func TestTheRenewalLimiterForgetsDevicesWhoseBudgetIsBackAtFull(t *testing.T) {
+	limiter := newRenewalLimiter()
+	at := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	first, err := devices.NewDeviceID(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := devices.NewDeviceID(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limiter.take(first, at)
+	limiter.take(second, at.Add(renewalDeviceRefill))
+	if len(limiter.devices) != 1 {
+		t.Fatalf("tracked devices = %d, want only the one still spending its budget", len(limiter.devices))
 	}
 }
 

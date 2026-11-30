@@ -92,21 +92,25 @@ func refuseUndeclaredDriveAddFlags(args []string) error {
 	return nil
 }
 
-func parseDriveAddInput(input contracts.Input) (driveAddRequest, error) {
+func driveAddName(input contracts.Input) (drives.Name, error) {
 	rawName := strings.TrimSpace(input.Get(paramName))
 	rest := input.Rest
 	if rawName == "" && len(rest) > 0 {
 		rawName, rest = strings.TrimSpace(rest[0]), rest[1:]
 	}
 	if len(rest) > 0 {
-		return driveAddRequest{}, errDriveAddParameter
+		return drives.Name{}, errDriveAddParameter
 	}
 	if rawName == "" {
-		return driveAddRequest{}, errDriveNameMissing
+		return drives.Name{}, errDriveNameMissing
 	}
+	return drives.ParseName(rawName)
+}
+
+func parseDriveAddInput(input contracts.Input) (driveAddRequest, error) {
 	var request driveAddRequest
 	var err error
-	if request.name, err = drives.ParseName(rawName); err != nil {
+	if request.name, err = driveAddName(input); err != nil {
 		return driveAddRequest{}, err
 	}
 	rawKind := strings.TrimSpace(input.Get(paramDriveKind))
@@ -125,17 +129,25 @@ func parseDriveAddInput(input contracts.Input) (driveAddRequest, error) {
 	if request.folders, err = drives.ParseFolders(input.Get(paramDriveFolders)); err != nil {
 		return driveAddRequest{}, err
 	}
+	if request.settings, err = driveAddSettings(input); err != nil {
+		return driveAddRequest{}, err
+	}
+	return request, nil
+}
+
+func driveAddSettings(input contracts.Input) ([]driveAddSetting, error) {
+	var settings []driveAddSetting
 	for _, flag := range driveAddSettingFlags() {
 		value := strings.TrimSpace(input.Get(flag))
 		if value == "" {
 			continue
 		}
 		if strings.ContainsFunc(value, unprintable) {
-			return driveAddRequest{}, errDriveAddValue
+			return nil, errDriveAddValue
 		}
-		request.settings = append(request.settings, driveAddSetting{flag: flag, value: value})
+		settings = append(settings, driveAddSetting{flag: flag, value: value})
 	}
-	return request, nil
+	return settings, nil
 }
 
 func (r driveAddRequest) drive() drives.Drive {
@@ -223,8 +235,8 @@ func (d driveVerbs) signIn(ctx context.Context, caller drives.Caller, request dr
 	if err == nil {
 		err = d.recordSignedIn(ctx, drive)
 	}
-	if err := d.service.RecordAdd(ctx, caller, drive.Name, drives.OutcomeDone, err); err != nil {
-		return contracts.Result{}, err
+	if journalErr := d.service.RecordAdd(ctx, caller, drive.Name, drives.OutcomeDone, err); journalErr != nil {
+		return contracts.Result{}, journalErr
 	}
 	return contracts.DataResult(d.text(clitext.HostDriveSignedIn, clitext.Params{clitext.ParamDrive: drive.Name, clitext.ParamKind: drive.Kind.String(), clitext.ParamAccess: drive.Default.String()})), nil
 }

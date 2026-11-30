@@ -42,7 +42,7 @@ const (
 	DriveAccountRequired      = "cli.drive.account_required"
 	DriveAccessKeyMissing     = "cli.drive.access_key_missing"
 	DriveUsernameMissing      = "cli.drive.username_missing"
-	DrivePasswordPrompt       = "cli.drive.password_prompt"
+	DriveProtonPrompt         = "cli.drive.password_prompt"
 	DriveCodePrompt           = "cli.drive.code_prompt"
 	HealthDrivesFacts         = "cli.health.facts.drives"
 	CmdHelpDriveAdd           = "cli.help.cmd.drive.add"
@@ -102,7 +102,7 @@ func driveKeys() map[Key][]string {
 		DriveAccountRequired:                   nil,
 		DriveAccessKeyMissing:                  nil,
 		DriveUsernameMissing:                   nil,
-		DrivePasswordPrompt:                    nil,
+		DriveProtonPrompt:                      nil,
 		DriveCodePrompt:                        nil,
 		HealthDrivesFacts:                      {ParamVersion, ParamCount},
 		"cli.host.fault.drive_name_missing":    nil,

@@ -42,7 +42,7 @@ func (r Rclone) SignIn(ctx context.Context, name string, kind Kind, onLink func(
 		return err
 	}
 	defer release()
-	args := append(append([]string{"config", "create", name, kind.RcloneType()}, OAuthParams(kind)...), authNoBrowser)
+	args := append(append([]string{rcloneConfigCmd, rcloneCreateCmd, name, kind.RcloneType()}, OAuthParams(kind)...), authNoBrowser)
 	cmd := r.prepare(ctx, args)
 	watcher := &linkWatcher{onLink: onLink}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(nil), io.Discard, watcher
@@ -73,7 +73,7 @@ func (r Rclone) CreateProtonRemote(ctx context.Context, name string, login Proto
 		return err
 	}
 	defer release()
-	createErr := r.runQuiet(ctx, operationConfigNew, []string{askPasswordOff, "config", "create", name, protonRcloneType, "username=" + login.Username})
+	createErr := r.runQuiet(ctx, operationConfigNew, []string{askPasswordOff, rcloneConfigCmd, rcloneCreateCmd, name, protonRcloneType, "username=" + login.Username})
 	if createErr == nil {
 		_, createErr = r.WithoutConfig().With(protonEnvironment(name, obscured, login.Code)).Stat(ctx, name+":")
 	}

@@ -171,7 +171,7 @@ func TestTheSignInTokenNeverLeavesRclone(t *testing.T) {
 	call := rig.signInThroughTheOperator(t)
 
 	config, err := os.ReadFile(rig.catalog.RcloneConfig())
-	if err != nil || !strings.Contains(string(config), drivestest.Token) {
+	if err != nil || !strings.Contains(string(config), drivestest.SignInProof) {
 		t.Fatalf("the configuration does not hold the token rclone wrote: %q, %v", config, err)
 	}
 	journal, err := json.Marshal(rig.journal(t))
@@ -190,7 +190,7 @@ func TestTheSignInTokenNeverLeavesRclone(t *testing.T) {
 		"notices": strings.Join(rig.events.all(), "\n"),
 	}
 	for where, text := range seen {
-		if strings.Contains(text, drivestest.Token) {
+		if strings.Contains(text, drivestest.SignInProof) {
 			t.Fatalf("the token reached the %s: %q", where, text)
 		}
 	}
@@ -222,7 +222,7 @@ func TestACancelledSignInKillsRcloneAndLeavesNoRemote(t *testing.T) {
 	signIn.Complete(t)
 	time.Sleep(300 * time.Millisecond)
 	config, err := os.ReadFile(rig.catalog.RcloneConfig())
-	if err != nil || strings.Contains(string(config), drivestest.Token) {
+	if err != nil || strings.Contains(string(config), drivestest.SignInProof) {
 		t.Fatalf("rclone outlived the cancel and wrote its token: %q, %v", config, err)
 	}
 	rig.noDrive(t, "box")

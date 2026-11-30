@@ -33,6 +33,8 @@ const (
 	rcloneLockSuffix   = ".lock"
 	rcloneGateSuffix   = ".gate"
 	askPasswordOff     = "--ask-password=false"
+	rcloneConfigCmd    = "config"
+	rcloneCreateCmd    = "create"
 )
 
 var (
@@ -227,7 +229,7 @@ func (r Rclone) DeleteRemote(ctx context.Context, name string) error {
 }
 
 func (r Rclone) deleteHeld(ctx context.Context, name string) error {
-	return r.runQuiet(ctx, "config delete", []string{askPasswordOff, "config", "delete", name})
+	return r.runQuiet(ctx, "config delete", []string{askPasswordOff, rcloneConfigCmd, "delete", name})
 }
 
 func (r Rclone) runQuiet(ctx context.Context, operation string, args []string) error {
@@ -255,7 +257,7 @@ func (r Rclone) CreateRemote(ctx context.Context, name, rcloneType string, param
 		return err
 	}
 	defer release()
-	cmd := r.prepare(ctx, append([]string{"config", "create", name, rcloneType}, params...))
+	cmd := r.prepare(ctx, append([]string{rcloneConfigCmd, rcloneCreateCmd, name, rcloneType}, params...))
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = term.In, term.Out, term.Err
 	if runErr := cmd.Run(); runErr != nil {
 		return &RcloneError{Op: "config create", Code: exitCode(runErr), Cause: runErr}

@@ -195,7 +195,7 @@ func protonLogin(messages *clitext.Messages, lang i18n.Language, request driveAd
 	if request.username == "" {
 		return drives.ProtonLogin{}, renderError(messages, lang, errDriveUsername, clitext.DriveUsernameMissing, nil)
 	}
-	password, err := driveSecret(messages, lang, request.secretEnv, clitext.DrivePasswordPrompt)
+	password, err := driveSecret(messages, lang, request.secretEnv, clitext.DriveProtonPrompt)
 	if err != nil {
 		return drives.ProtonLogin{}, err
 	}

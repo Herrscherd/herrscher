@@ -18,8 +18,8 @@ const (
 	dirMode  = 0o700
 )
 
-// Token is the token the fake writes into the configuration when a browser sign in completes.
-const Token = "ya29.fake-signed-in-token"
+// SignInProof is the token the fake writes into the configuration when a browser sign in completes.
+const SignInProof = "ya29.fake-signed-in-token"
 
 // Rclone is an installed fake rclone: Command runs it, Root holds one directory
 // per remote, and Log is the file where each run appends its arguments and the

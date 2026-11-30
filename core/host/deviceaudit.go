@@ -39,6 +39,13 @@ func deviceRoute(node *devices.TailnetNode) string {
 	return pairingRouteLocal
 }
 
+func (h *hub) instant() time.Time {
+	if h.now == nil {
+		return time.Now()
+	}
+	return h.now()
+}
+
 func (h *hub) beginDeviceCall(who deviceIdentity, args []string) deviceCall {
 	verb, subverb := h.commandVerb(args)
 	return deviceCall{
@@ -47,7 +54,7 @@ func (h *hub) beginDeviceCall(who deviceIdentity, args []string) deviceCall {
 		role:    authz.RoleOf(who.principal, h.roleNames()),
 		verb:    verb,
 		subverb: subverb,
-		started: time.Now(),
+		started: h.instant(),
 	}
 }
 
@@ -83,7 +90,7 @@ func (h *hub) endDeviceCall(ctx context.Context, call deviceCall, err error) {
 }
 
 func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome otelexport.CommandOutcome) {
-	ended := time.Now()
+	ended := h.instant()
 	role := roleLabel(call.role)
 	slog.Info("device command",
 		"device", call.who.id.String(),

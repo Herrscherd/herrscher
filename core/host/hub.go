@@ -44,6 +44,7 @@ type hub struct {
 	reg         *cli.Registry
 	metrics     *metrics.Registry
 	deviceSpans commandExporter
+	now         func() time.Time
 	warnings    io.Writer
 	messages    *hostMessages
 	cliMessages *clitext.Messages

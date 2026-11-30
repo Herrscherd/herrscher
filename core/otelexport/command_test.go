@@ -7,6 +7,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
@@ -86,14 +87,27 @@ func TestExportCommandMarksOnlyAnErroredCommandAsFailed(t *testing.T) {
 		command := sampleCommand()
 		command.Outcome = outcome
 		exporter.ExportCommand(context.Background(), command)
-		status := memory.GetSpans()[0].Status.Code
-		if (status == codes.Error) != failed {
-			t.Errorf("outcome %q: status %v, failed = %v", outcome, status, failed)
+		status := memory.GetSpans()[0].Status
+		if (status.Code == codes.Error) != failed {
+			t.Errorf("outcome %q: status %v, failed = %v", outcome, status.Code, failed)
+		}
+		if status.Description != "" {
+			t.Errorf("outcome %q: status description = %q, want none", outcome, status.Description)
 		}
 	}
 }
 
-func TestDisabledExporterExportsNoCommand(_ *testing.T) {
-	var exporter Exporter
+func TestDisabledExporterRecordsNoCommandSpan(t *testing.T) {
+	memory := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(memory))
+	t.Cleanup(func() {
+		if err := provider.Shutdown(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
+	exporter := Exporter{tracer: provider.Tracer(tracerName)}
 	exporter.ExportCommand(context.Background(), sampleCommand())
+	if spans := memory.GetSpans(); len(spans) != 0 {
+		t.Fatalf("a disabled exporter recorded %d spans, want none", len(spans))
+	}
 }

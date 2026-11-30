@@ -785,3 +785,67 @@ route.
 
 State written before the node field existed loads unchanged. Such a device has no
 node, so it is refused on the tailnet route until it is paired again there.
+
+## Audit
+
+Every command a device sends on its command channel leaves one audit entry, on the
+local route and on the tailnet route alike. The entry is written to the daemon log, at
+Info level, as a `device command` line with these keys: `device` (the device ID), `name`
+(the name given at pairing, empty when there is none), `role`, `route` (`local` or
+`tailnet`), `verb` and `subverb`, `outcome`, and `duration`.
+
+The outcome is one of:
+
+- `accepted`: the command ran.
+- `refused_role`: the device's role does not run the command, or the role table gives the
+  device no role at all (grant one with `role grant`).
+- `refused_human`: the command is an answer that only the owner may give, such as an
+  approval about the devices or the roles.
+- `error`: the command ran or was looked up and failed, including an unknown verb.
+
+The verb is the name the command registry resolved, never the text the device typed. A
+verb the registry does not know is recorded as `unknown`, so a mistyped secret in the verb
+position does not reach the log either.
+
+**Never logged:** the arguments of a command, their values, and any secret. `env set`
+records the verb `env` and the subverb `set`, nothing after them. A secret written
+through a device appears in no audit entry, no span and no counter. The tests hold this
+against the log, the span and the counts.
+
+When an OpenTelemetry exporter is configured (see [Turn telemetry](env.md#turn-telemetry-opentelemetry)
+in the environment reference), each device command is also one span, named
+`herrscher.device.command`, of kind server, with the same fields under stable attribute
+names:
+
+- `herrscher.device.id`, `herrscher.device.name`, `herrscher.device.role`,
+  `herrscher.device.route`;
+- `herrscher.command.verb`, `herrscher.command.subverb`, `herrscher.command.outcome`.
+
+The span starts when the daemon begins the command and ends once the command has run, so its
+duration is the duration of the command. Only an `error` outcome marks the span as failed: a
+refusal is the access working, not a fault. The export only queues the span, so the command
+never waits for the collector. A daemon without an endpoint opens no connection and exports
+nothing; its log line is written either way.
+
+Counts are kept per outcome and per role in the in-process counter `device_commands`, which
+the health snapshot shows (see [Health](observability.md#health-one-command-away)). It is not
+an OpenTelemetry metric: the dependency set has no metrics SDK, and a second exporter for one
+counter would split the export path in two. Its labels are the outcome and the role, never the
+device, so its size depends on the number of roles and outcomes, not on the number of devices.
+For a count per device, count the spans by `herrscher.device.id`.
+
+Two choices sit outside the device audit:
+
+- **Local socket commands are not audited.** The `local` principal (the operator at the
+  shell) and the `session:` principals (sessions calling herrscher from their own socket)
+  do not produce `device command` entries or spans. The case the audit answers is which
+  device ran what; the operator and the sessions run many commands each turn, and a
+  session's turns already reach the collector through turn telemetry.
+- **Lifecycle events keep their existing log lines.** Pairing accepted or refused,
+  renewal, revocation and a refused connection are already logged with a stable reason.
+  They are not turned into spans or counts. A renewal, for instance, logs the device and
+  its new expiry, and nothing more.
+
+To turn the export on, follow [Turn telemetry](env.md#turn-telemetry-opentelemetry): the
+device spans use the same endpoint, protocol and `OTEL_*` variables as turn spans, and the
+`telemetry` key of `config.json` turns both off.

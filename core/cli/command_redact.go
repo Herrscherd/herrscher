@@ -14,13 +14,16 @@ const (
 	tokenGroup  = 2
 	bounds      = 2
 
-	doubleQuoted    = `"(?:\\.?|[^"\\])*"?`
-	singleQuoted    = `'[^']*'?`
-	bareValue       = `[^\s'"&;|]+`
-	dashedBareValue = `-?[^\s'"&;|-][^\s'"&;|]*`
-	assignedValue   = doubleQuoted + `|` + singleQuoted + `|` + bareValue
-	spacedValue     = doubleQuoted + `|` + singleQuoted + `|` + dashedBareValue
-	delimiter       = `(^|[\s'"(;&|?])`
+	doubleQuoted  = `"(?:\\.?|[^"\\])*"?`
+	singleQuoted  = `'[^']*'?`
+	escaped       = `\\.?`
+	bareChar      = `[^\s'"&;|\\]`
+	bareStart     = `[^\s'"&;|\\-]`
+	piece         = doubleQuoted + `|` + singleQuoted + `|` + escaped
+	assignedValue = `(?:` + piece + `|` + bareChar + `)+`
+	spacedValue   = `-?(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
+	unsignedValue = `(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
+	delimiter     = `(^|[\s'"(;&|?])`
 )
 
 var (
@@ -28,13 +31,14 @@ var (
 	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)([^\s'"]+)`)
 	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)=(` + assignedValue + `)`)
 	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|])(--[A-Za-z0-9][A-Za-z0-9_.-]*)\s+(` + spacedValue + `)`)
-	mysqlShortPassword  = regexp.MustCompile(`(^|[\s'"(;&|])(-p)\s*(` + spacedValue + `)`)
-	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-u|--user)(?:\s+|=))(` + assignedValue + `)`)
+	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)\s+(` + unsignedValue + `)`)
+	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)(` + assignedValue + `)`)
+	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-u\s*|--user(?:\s+|=)))(` + assignedValue + `)`)
 	mysqlCommand        = regexp.MustCompile(`(^|[\s'"(;&|/])mysql(?:dump|admin)?(?:\s|$)`)
 	curlCommand         = regexp.MustCompile(`(^|[\s'"(;&|/])curl(?:\s|$)`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
-	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_-])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
+	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
 )
 
 // RedactCommand masks the secret values of a command line and leaves the rest
@@ -47,7 +51,8 @@ func RedactCommand(line string) string {
 	text = maskValues(text, optionEquals, valueGroup, namedSecret)
 	text = maskValues(text, optionSpaced, valueGroup, namedSecret)
 	if mysqlCommand.MatchString(line) {
-		text = maskValues(text, mysqlShortPassword, valueGroup, always)
+		text = maskValues(text, mysqlSpacedPassword, valueGroup, always)
+		text = maskValues(text, mysqlAttachedPass, valueGroup, always)
 	}
 	if curlCommand.MatchString(line) {
 		text = replaceValues(text, curlUserPassword, valueGroup, hidePassword)
@@ -78,8 +83,18 @@ func isSecretSegment(segment string) bool {
 	case "pass", "key", "auth":
 		return true
 	}
-	return slices.ContainsFunc([]string{"token", "secret", "password", "passwd", "apikey", "credential"}, func(word string) bool {
-		return strings.HasSuffix(segment, word)
+	if strings.HasPrefix(segment, "authoriz") || strings.HasPrefix(segment, "authent") {
+		return true
+	}
+	return slices.ContainsFunc([]string{
+		"token",
+		"secret", "secrets",
+		"password", "passwords",
+		"passwd", "passwds",
+		"apikey", "apikeys",
+		"credential", "credentials",
+	}, func(suffix string) bool {
+		return strings.HasSuffix(segment, suffix)
 	})
 }
 

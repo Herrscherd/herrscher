@@ -50,6 +50,7 @@ type deviceServer struct {
 	certificate tls.Certificate
 	store       *state.State
 	clock       func() time.Time
+	renewals    *renewalLimiter
 }
 
 type preAuthSlots chan struct{}
@@ -91,6 +92,13 @@ func (b *refillBudget) take(now time.Time) bool {
 	return true
 }
 
+func (b *refillBudget) available(now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.refill(now)
+	return b.tokens >= 1
+}
+
 func (b *refillBudget) fullAt(now time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -124,12 +132,14 @@ func (l *renewalLimiter) take(deviceID devices.DeviceID, now time.Time) bool {
 	budget, tracked := l.devices[deviceID]
 	if !tracked {
 		budget = newRefillBudget(renewalDeviceBurst, renewalDeviceRefill)
-		l.devices[deviceID] = budget
 	}
-	if !budget.take(now) {
+	if !budget.available(now) || !l.guard.available(now) {
 		return false
 	}
-	return l.guard.take(now)
+	budget.take(now)
+	l.guard.take(now)
+	l.devices[deviceID] = budget
+	return true
 }
 
 func (l *renewalLimiter) forgetFull(now time.Time) {
@@ -157,7 +167,7 @@ func loadDeviceServer(ctx context.Context, messages *hostMessages, store *state.
 	if err != nil {
 		return deviceServer{}, wrapHost(messages, err, "serve.device_listen", nil)
 	}
-	return deviceServer{authority: authority, certificate: certificate, store: store, clock: clock}, nil
+	return deviceServer{authority: authority, certificate: certificate, store: store, clock: clock, renewals: newRenewalLimiter()}, nil
 }
 
 func listenLocal(ctx context.Context, messages *hostMessages, server deviceServer, address string) (*deviceListener, error) {
@@ -177,7 +187,7 @@ func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *devi
 		wireTimeout: deviceWireTimeout,
 		slots:       newPreAuthSlots(),
 		budget:      newRefillBudget(pairingBurst, pairingRefillEvery),
-		renewals:    newRenewalLimiter(),
+		renewals:    s.renewals,
 		tailnet:     tailnet,
 	}
 }
@@ -251,7 +261,7 @@ func enrolledDevices(store *state.State) bool {
 func deviceTLSConfig(authority *devices.Authority, certificate tls.Certificate) *tls.Config {
 	return &tls.Config{
 		Certificates: []tls.Certificate{certificate},
-		ClientAuth:   tls.VerifyClientCertIfGiven,
+		ClientAuth:   tls.RequestClientCert,
 		ClientCAs:    authority.ClientPool(),
 		MinVersion:   tls.VersionTLS13,
 	}

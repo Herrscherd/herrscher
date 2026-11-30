@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"errors"
@@ -118,8 +119,93 @@ func TestAnExpiredCertificateCannotBeRenewed(t *testing.T) {
 	expiry := deviceRecord(t, rig).CertExpiry()
 	clock.Set(expiry.Add(time.Hour))
 
-	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrUntrustedCertificate) {
-		t.Fatalf("renew with an expired certificate = %v, want ErrUntrustedCertificate", err)
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrCertificateExpired) {
+		t.Fatalf("renew with an expired certificate = %v, want ErrCertificateExpired", err)
+	}
+}
+
+func TestAnExpiredCertificateIsRefusedWithItsReasonOnTheWireOnTheRealClock(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	key := newDeviceKey(t)
+	past := time.Now().Add(-3 * time.Hour)
+	leaf, err := rig.listener.authority.SignClientUntil(signedCSR(t, key), deviceRecord(t, rig).ID, past, past.Add(time.Hour), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := creds
+	expired.Certificate = tls.Certificate{Certificate: [][]byte{leaf.Raw}, PrivateKey: key}
+
+	if _, err := DialDevice(t.Context(), rig.addr, expired, DeviceChannelCommand); !errors.Is(err, devices.ErrCertificateExpired) {
+		t.Fatalf("an expired certificate on the real clock = %v, want ErrCertificateExpired", err)
+	}
+}
+
+func TestPastTheLifetimeLimitTheCertificateIsRefusedAsExpired(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	clock.Set(deviceRecord(t, rig).LifetimeEndsAt().Add(time.Hour))
+
+	if _, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand); !errors.Is(err, devices.ErrCertificateExpired) {
+		t.Fatalf("past the lifetime limit = %v, want ErrCertificateExpired", err)
+	}
+}
+
+func TestAnExpiredCertificateOfAnotherAuthorityStaysUntrustedOnTheWire(t *testing.T) {
+	rig := newDeviceRig(t, time.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	key := newDeviceKey(t)
+	past := time.Now().Add(-3 * time.Hour)
+	foreign := newAuthorityFor(t, past)
+	leaf, err := foreign.SignClientUntil(signedCSR(t, key), deviceRecord(t, rig).ID, past, past.Add(time.Hour), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forged := creds
+	forged.Certificate = tls.Certificate{Certificate: [][]byte{leaf.Raw}, PrivateKey: key}
+
+	if _, err := DialDevice(t.Context(), rig.addr, forged, DeviceChannelCommand); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("an expired certificate of another authority = %v, want ErrUntrustedCertificate", err)
+	}
+}
+
+func TestTheRenewalBudgetIsSharedByEveryRoute(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	renewalNow(clock)
+	other := listenBeside(t, rig, clock.Now)
+	key := newDeviceKey(t)
+	broken := signedRequest(t, key, pkix.Name{CommonName: "herrscher device"}, nil)
+	broken[len(broken)-1] ^= 0xff
+	for range renewalDeviceBurst {
+		if _, err := renewWith(t.Context(), rig.addr, rig.pin(), creds, key, broken); !errors.Is(err, devices.ErrBadRequest) {
+			t.Fatalf("a broken request on the first route = %v, want ErrBadRequest", err)
+		}
+	}
+	if _, err := renewWith(t.Context(), other, rig.pin(), creds, key, broken); !errors.Is(err, devices.ErrPairingThrottled) {
+		t.Fatalf("the budget spent on one route did not refuse the other = %v, want ErrPairingThrottled", err)
+	}
+}
+
+func TestAGuardRefusalLeavesTheDeviceBudgetIntact(t *testing.T) {
+	limiter := newRenewalLimiter()
+	at := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	for range renewalGuardBurst {
+		id, err := devices.NewDeviceID(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		limiter.take(id, at)
+	}
+	device, err := devices.NewDeviceID(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limiter.take(device, at) {
+		t.Fatal("the guard was exhausted but a renewal was allowed")
+	}
+	for step := range renewalDeviceBurst {
+		if !limiter.take(device, at.Add(time.Duration(step+1)*renewalGuardRefill)) {
+			t.Fatalf("the guard refusal spent the device budget: attempt %d refused", step+1)
+		}
 	}
 }
 
@@ -401,6 +487,29 @@ func newAuthorityFor(t *testing.T, now time.Time) *devices.Authority {
 		t.Fatal(err)
 	}
 	return authority
+}
+
+func listenBeside(t *testing.T, rig deviceRig, clock func() time.Time) string {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	server, err := loadDeviceServer(ctx, newHostMessages(), rig.st, clock, []string{"127.0.0.1"})
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	server.renewals = rig.listener.renewals
+	tcp, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	listener := server.listen(tcp, nil)
+	released := serveDevices(ctx, listener, rig.hub)
+	t.Cleanup(func() {
+		cancel()
+		<-released
+	})
+	return tcp.Addr().String()
 }
 
 func waitForClose(conn net.Conn) error {

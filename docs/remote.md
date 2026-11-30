@@ -583,9 +583,11 @@ authority did not sign for the new key.
   a stolen certificate and its key stay useful without a revocation: whoever holds them
   can renew only until the limit. A device paired before this limit existed keeps its
   pairing date, so its limit is a year after its approval as well.
-- **Expired certificates.** A certificate past its expiry is refused at the handshake
-  and cannot be renewed. The device must pair again, as above.
-- **Revocation.** A revoked device is refused at the handshake, whatever the window.
+- **Expired certificates.** A certificate past its expiry, whether its own or the pairing
+  limit, cannot be renewed. Every channel refuses it with the `certificate_expired`
+  reason, and the operator's text says to pair the device again, as above.
+- **Revocation.** A revoked device is refused before any channel opens, whatever the
+  window.
 - **The request.** The daemon checks that the request is signed with the key it
   carries, and it ignores the subject and the names the request asks for: the new
   certificate names the authenticated device identifier and no other name. The key must
@@ -594,8 +596,10 @@ authority did not sign for the new key.
   minutes. Only an attempt from an authenticated device that is in its window takes from
   that budget, so a device outside its window, or one whose certificate is refused,
   cannot use up the budget of another device. An attempt past its device's budget is
-  refused as busy. A guard caps all devices together at thirty attempts in a burst, refilled
-  at one a minute. A device whose budget has refilled is forgotten, so the table stays
+  refused as busy. The budget is kept per device for every route together, so the local
+  and the tailnet route draw on the same one. An attempt takes from the device budget
+  only once the guard admits it, so a guard refusal spends nothing. A guard caps all
+  devices together at thirty attempts in a burst, refilled at one a minute. A device whose budget has refilled is forgotten, so the table stays
   bounded. The budget bounds the writes: an attempt that takes from it writes the state
   file, whether it renews or fails on the request, while a refusal before the window
   writes nothing.
@@ -630,7 +634,9 @@ The connection, in order:
   DNS name) and the loopback addresses, and with the tailnet route the tailnet addresses
   and name (see [Tailscale route](#tailscale-route)). It is reissued when those names
   change, under the same authority, so the pin of the authority still holds. A client may present a
-  client certificate, and the daemon verifies it against the authority.
+  client certificate. The handshake does not judge it: the daemon verifies it against the
+  authority and its own clock before it serves the connection, so an expired certificate
+  gets its `certificate_expired` reason and not a TLS alert.
 - **Pairing.** A connection without a client certificate can do one thing: pair. It
   sends one JSON line, `{"code": "<pairing code>", "csr": "<base64 DER request>"}`.
   The daemon redeems the code with the same limits as `device pair`: five wrong codes
@@ -671,7 +677,7 @@ The connection, in order:
   it does to any caller that is not the local operator. A device whose role does not
   watch sessions is refused on the events channel.
 - **Revocation and expiry.** A device that is revoked, or that has not connected for
-  thirty days, is refused at the handshake. A connection that is already open, on either
+  thirty days, is refused before its channel opens. A connection that is already open, on either
   channel, is closed within a second of the device's revocation or expiry, and its
   event subscription is released with it. A renewal closes the connections that
   authenticated with the certificate it replaces, in the same way.

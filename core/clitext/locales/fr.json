@@ -7265,7 +7265,7 @@
   {
     "id": "cli.host.fault.device_certificate_expired",
     "description": "Reply or error of a device command: device certificate expired",
-    "other": "le certificat client est hors de sa période de validité"
+    "other": "le certificat client a expiré, réappairez l'appareil"
   },
   {
     "id": "cli.host.fault.device_certificate_mismatch",

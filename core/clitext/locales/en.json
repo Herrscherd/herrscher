@@ -7293,6 +7293,31 @@
     "other": "revoked"
   },
   {
+    "id": "cli.host.device.cert_valid",
+    "description": "Reply of a host command, certificate state valid",
+    "other": "certificate valid until {{.When}}"
+  },
+  {
+    "id": "cli.host.device.cert_due",
+    "description": "Reply of a host command, certificate state renewal due",
+    "other": "certificate due for renewal, expires {{.When}}"
+  },
+  {
+    "id": "cli.host.device.cert_expired",
+    "description": "Reply of a host command, certificate state expired",
+    "other": "certificate expired on {{.When}}, a new pairing is required"
+  },
+  {
+    "id": "cli.host.device.lifetime",
+    "description": "Reply of a host command, the limit after which the device must pair again",
+    "other": "pairing limit {{.When}}"
+  },
+  {
+    "id": "cli.host.device.lifetime_nearing",
+    "description": "Reply of a host command, the device nears the limit after which it must pair again",
+    "other": "pairing limit {{.When}}, approaching, pair again after it"
+  },
+  {
     "id": "cli.host.fault.device_id_missing",
     "description": "Error of a host command, device id missing",
     "other": "name a device (see `device list`)"
@@ -7475,7 +7500,7 @@
   {
     "id": "cli.host.fault.device_certificate_expired",
     "description": "Reply or error of a device command: device certificate expired",
-    "other": "the client certificate is outside its validity period"
+    "other": "the client certificate has expired, pair the device again"
   },
   {
     "id": "cli.host.fault.device_certificate_mismatch",

@@ -262,7 +262,7 @@ func TestAFailedSigningKeepsTheRequestForAnotherTry(t *testing.T) {
 	if err := registry.Redeem(epochInstant(), code, csr.Raw); err != nil {
 		t.Fatal(err)
 	}
-	failing := func(*x509.CertificateRequest, devices.DeviceID, time.Time) (*x509.Certificate, error) {
+	failing := func(*x509.CertificateRequest, devices.DeviceID, time.Time, time.Time) (*x509.Certificate, error) {
 		return nil, errors.New("disk full")
 	}
 	if _, err := registry.Approve(epochInstant(), code, fingerprintFor(t, csr), rand.Reader, failing); err == nil {
@@ -483,7 +483,7 @@ func TestAWrongFingerprintSignsNothingAndCountsAsAnAttempt(t *testing.T) {
 	other, _ := requestFor(t, elliptic.P256())
 	wrong := fingerprintFor(t, other)
 	signed := false
-	sign := func(*x509.CertificateRequest, devices.DeviceID, time.Time) (*x509.Certificate, error) {
+	sign := func(*x509.CertificateRequest, devices.DeviceID, time.Time, time.Time) (*x509.Certificate, error) {
 		signed = true
 		return nil, errors.New("must not sign")
 	}
@@ -507,7 +507,7 @@ func TestFiveWrongFingerprintsCloseTheWindow(t *testing.T) {
 	}
 	other, _ := requestFor(t, elliptic.P256())
 	wrong := fingerprintFor(t, other)
-	noSign := func(*x509.CertificateRequest, devices.DeviceID, time.Time) (*x509.Certificate, error) {
+	noSign := func(*x509.CertificateRequest, devices.DeviceID, time.Time, time.Time) (*x509.Certificate, error) {
 		return nil, errors.New("must not sign")
 	}
 	for range 4 {

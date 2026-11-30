@@ -555,38 +555,56 @@ configured it. Without that listener, no device can reach the daemon.
 
 A device renews its own client certificate, without an operator, over a connection
 that its current certificate authenticates. It opens the `renew` channel and sends a
-new certificate request. The daemon signs the request for the same device identifier
-and role, records the serial, the key fingerprint and the expiry of the new certificate
-in place of the old ones, and replies with the new certificate and the authority.
-`RenewDevice` in the `host` package is the device side of the exchange. It pins the
-authority as pairing does, and it refuses a certificate that the pinned authority did
-not sign for the new key.
+new certificate request. The daemon checks the request, signs it for the same device
+identifier and role, records the serial, the key fingerprint and the expiry of the new
+certificate in place of the old ones, and replies with the new certificate and the
+authority. `RenewDevice` in the `host` package is the device side of the exchange. It
+pins the authority as pairing does, and it refuses a certificate that the pinned
+authority did not sign for the new key.
 
 - **Window.** A renewal is accepted only in the last third of the validity, which is
   the last ten days of a thirty-day certificate. Before the window the daemon refuses
-  the renewal with the generic `refused` reason and changes nothing. `RenewalDue`
-  and `DeviceCredentials.RenewalDue` give a device the same answer on its side.
-- **The old certificate.** The record holds one certificate per device. Once the new
-  one is recorded, the old one stops authenticating: its next connection is refused
-  as a certificate mismatch, and an open connection that used it is closed within a
-  second. If the reply is lost, the device keeps the old certificate, which is then
-  refused, so it pairs again.
+  the renewal with the generic `refused` reason and writes nothing. `RenewalDue` and
+  `DeviceCredentials.RenewalDue` give a device the same answer on its side.
+- **One certificate per device.** The record holds one certificate per device, so there
+  is never an interval in which two certificates are valid. Once the new one is
+  recorded, the old one stops authenticating at once, not at its expiry: its next
+  connection is refused as a certificate mismatch, even when the device renewed with the
+  same key, and an open connection that used it is closed within a second. The cost is
+  that a reply lost on the way leaves the device with a certificate that is refused, so
+  it pairs again. A device that keeps its credentials on disk must write the new
+  certificate atomically, a temporary file then a rename, and only then count the
+  renewal as done.
+- **Pairing limit.** A pairing lasts one year from the approval, the constant
+  `maxDeviceLifetime`. No renewal runs a certificate past that limit: the expiry of the
+  renewed certificate is cut to it. Once the limit is reached the certificate expires,
+  it is refused with the `certificate_expired` reason, and the device pairs again with
+  `device pair`, then `device approve` on the operator's side. The limit bounds how long
+  a stolen certificate and its key stay useful without a revocation: whoever holds them
+  can renew only until the limit. A device paired before this limit existed keeps its
+  pairing date, so its limit is a year after its approval as well.
 - **Expired certificates.** A certificate past its expiry is refused at the handshake
-  and cannot be renewed. The device must pair again: `device pair`, then
-  `device approve` on the operator's side.
+  and cannot be renewed. The device must pair again, as above.
 - **Revocation.** A revoked device is refused at the handshake, whatever the window.
 - **The request.** The daemon checks that the request is signed with the key it
   carries, and it ignores the subject and the names the request asks for: the new
   certificate names the authenticated device identifier and no other name. The key must
   be ECDSA P-256, as for pairing.
-- **Rate limit.** The listener accepts three renewal attempts in a burst and then one
-  every ten minutes. An attempt past that budget is refused as busy. Each attempt
-  writes the state file, so the limit bounds those writes.
+- **Budget.** Each device has three renewal attempts in a burst and then one every ten
+  minutes. Only an attempt from an authenticated device that is in its window takes from
+  that budget, so a device outside its window, or one whose certificate is refused,
+  cannot use up the budget of another device. An attempt past its device's budget is
+  refused as busy. A guard caps all devices together at thirty attempts in a burst, refilled
+  at one a minute. A device whose budget has refilled is forgotten, so the table stays
+  bounded. The budget bounds the writes: an attempt that takes from it writes the state
+  file, whether it renews or fails on the request, while a refusal before the window
+  writes nothing.
 - **Tailscale route.** A renewal over the tailnet route goes through the same checks as
   any authenticated connection there. The pinned tailnet node must match, and a device
   paired outside the tailnet is refused.
-- **Listing and journal.** `device list` shows the expiry of each certificate, and marks
-  a certificate in its window as renewal due and an expired one as expired. The daemon
+- **Listing and journal.** `device list` shows the expiry of each certificate and the
+  pairing limit. It marks a certificate in its window as renewal due, an expired one as
+  expired, and a pairing in its last renewal window as approaching its limit. The daemon
   logs each renewal with the device identifier and the new expiry, never a key.
 - **Records written before expiries were kept.** Such a device has no stored expiry.
   Its expiry is read as thirty days after enrolment, which is when its certificate

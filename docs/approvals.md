@@ -66,8 +66,8 @@ rules bite there. Grok Build gets the Claude hook's command in
 `failClosed`, because Grok lets a call run when a hook times out or crashes. It
 carries the same `--rtk` flag as the Claude hook when the agent's rtk switch is
 on, and none when the switch is off or when the hook is written without an agent
-(`MaterializeHook`). The Grok backend runs its CLI with folder trust off, so that project hook loads in a
-headless run, and the hook asks about Grok's tools under their Claude names
+(`MaterializeHook`). The Grok backend runs its CLI with folder trust off, so
+that project hook loads in a headless run, and the hook asks about Grok's tools under their Claude names
 (`run_terminal_command` is `Bash`; `read_file` and `hashline_read` are `Read`;
 `search_replace` and `hashline_edit` are `Edit`; `write` is `Write`; `grep` and
 `hashline_grep` are `Grep`; `list_dir` is `LS`; `todo_write` is `TodoWrite`;

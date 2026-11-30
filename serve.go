@@ -112,7 +112,8 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *parsed.state, instance.Value, open)
+	attach := daemonAttach{runner: newAttachRunner(messages, hostMessages, slog.Default()), interactive: term.IsTerminal(int(os.Stdout.Fd()))}
+	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *parsed.state, instance.Value, open, attach)
 	if attached || err != nil {
 		return err
 	}
@@ -168,17 +169,22 @@ func openOnForeground(open *openWindow, foreground contracts.Foreground) {
 	}
 }
 
-func lockOrAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath, instanceID string, open *openWindow) (func(), bool, error) {
+type daemonAttach struct {
+	runner      attachRunner
+	interactive bool
+}
+
+func lockOrAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath, instanceID string, open *openWindow, attach daemonAttach) (func(), bool, error) {
 	unlock, err := host.LockState(hostMessages, statePath)
 	if err == nil {
 		return unlock, false, nil
 	}
-	if term.IsTerminal(int(os.Stdout.Fd())) {
+	if attach.interactive && host.IsStateLockHeld(err) {
 		var opts []tui.Option
 		if open != nil {
 			opts = append(opts, tui.OpenOn(open.session, open.text))
 		}
-		aerr := newAttachRunner(messages, hostMessages, slog.Default()).runAttached(ctx, layout, host.ServedInstanceID(statePath, instanceID), statePath, opts...)
+		aerr := attach.runner.runAttached(ctx, layout, host.ServedInstanceID(statePath, instanceID), statePath, opts...)
 		if aerr == nil {
 			return nil, true, nil
 		}
@@ -372,6 +378,9 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 
 func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
 	unlock, lockErr := host.LockState(hostMessages, host.DefaultStatePath())
+	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
+		return nil, hostMessages.Localize(messages, lang, lockErr)
+	}
 	if lockErr != nil {
 		return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, false)
 	}

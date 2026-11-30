@@ -911,6 +911,11 @@
     "other": "approbations : {{.Request}} a été autorisé une fois : la règle « {{.Rule}} » n'a pas été enregistrée : {{.Detail}}"
   },
   {
+    "id": "approval.secret_not_ruled",
+    "description": "Une demande autorisée toujours dont le sujet porte un secret ne peut pas devenir une règle, car une règle correspondrait à n'importe quelle valeur : la demande est autorisée une fois et aucune règle n'est écrite, Request nomme l'outil et son sujet, le secret masqué",
+    "other": "approbations : {{.Request}} a été autorisé une fois : son sujet est affiché masqué, donc aucune règle n'est écrite, car une règle ne doit ni garder la partie cachée ni accepter n'importe quelle valeur à sa place"
+  },
+  {
     "id": "approval.smart_no_model",
     "description": "Le mode smart n'a pas de modèle pour évaluer une demande d'outil, elle est donc décidée comme en mode demande, Request nomme l'outil et son sujet",
     "other": "approbations : le mode smart n'a pas de modèle pour évaluer {{.Request}}, il est donc décidé comme en mode demande"

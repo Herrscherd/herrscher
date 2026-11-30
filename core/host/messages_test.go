@@ -261,6 +261,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"approval.no_exact_subject":         {"Request"},
 		"approval.no_rule_store":            {"Request"},
 		"approval.rule_not_saved":           {"Request", "Rule", "Detail"},
+		"approval.secret_not_ruled":         {"Request"},
 		"approval.smart_no_model":           {"Request"},
 		"approval.smart_rate_failed":        {"Request", "Detail"},
 		"hook.decision_unwritable":          {"Decision"},

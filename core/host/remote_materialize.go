@@ -108,7 +108,24 @@ func extractRegularMember(messages *hostMessages, reader *tar.Reader, hdr *tar.H
 	if mkdirErr := root.MkdirAll(filepath.Dir(name), privateDirMode); mkdirErr != nil {
 		return mkdirErr
 	}
+	if err := refuseLinkMember(root, name); err != nil {
+		return err
+	}
 	return writeTarMember(reader, hdr, root, name)
+}
+
+func refuseLinkMember(root *os.Root, name string) error {
+	info, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		return &agent.SymlinkedFileError{Path: filepath.Join(root.Name(), name)}
+	}
+	return nil
 }
 
 func writeTarMember(reader *tar.Reader, hdr *tar.Header, root *os.Root, name string) error {

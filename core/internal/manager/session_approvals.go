@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -37,10 +38,18 @@ func (h *Handler) approvalsNote(ctx context.Context, req createRequest, space wo
 	case agentName == "":
 		if err := agent.MaterializeHook(ctx, space.path, agent.SelfBin()); err != nil {
 			h.log.Warn("materialize hook failed", "session", name, "err", err)
-			return "\n\n" + h.text(clitext.SessionApprovalsHookFailed, clitext.Params{clitext.ParamErr: err.Error(), clitext.ParamName: name})
+			return h.hookFailedNote(h.currentLanguage(), name, err)
 		}
 	}
 	return ""
+}
+
+func (h *Handler) hookFailedNote(lang i18n.Language, name string, err error) string {
+	detail := err.Error()
+	if key, params, ok := MaterializeProblem(err, ""); ok {
+		detail = h.textIn(lang, key, params)
+	}
+	return "\n\n" + h.textIn(lang, clitext.SessionApprovalsHookFailed, clitext.Params{clitext.ParamErr: detail, clitext.ParamName: name})
 }
 
 func (h *Handler) switchApprovalsNote(sess state.Session) string {

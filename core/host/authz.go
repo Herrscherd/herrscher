@@ -366,21 +366,23 @@ func withDevicePrincipal(ctx context.Context, principal authz.Principal) context
 }
 
 type asDevice struct {
-	disp      resultDispatcher
-	principal authz.Principal
-	lang      languageSource
-	messages  *clitext.Messages
+	hub      *hub
+	who      deviceIdentity
+	lang     languageSource
+	messages *clitext.Messages
 }
 
 func (asDevice) cancelsOnHangUp() bool { return true }
 
 func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
-	res, err := a.disp.Dispatch(withDevicePrincipal(ctx, a.principal), args)
+	call := a.hub.beginDeviceCall(a.who, args)
+	res, err := a.hub.Dispatch(withDevicePrincipal(ctx, a.who.principal), args)
+	a.hub.endDeviceCall(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.lang())
 }
 
-func (h *hub) deviceCommands(principal authz.Principal) asDevice {
-	return asDevice{disp: h, principal: principal, lang: h.textLanguage(), messages: h.cliMessages}
+func (h *hub) deviceCommands(who deviceIdentity) asDevice {
+	return asDevice{hub: h, who: who, lang: h.textLanguage(), messages: h.cliMessages}
 }
 
 func (h *hub) mayWatchEvents(principal authz.Principal) bool {

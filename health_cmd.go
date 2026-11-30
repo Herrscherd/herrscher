@@ -44,10 +44,11 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if cwd, cwdErr := os.Getwd(); cwdErr == nil {
 		opts.repo = host.CheckoutOrigin(ctx, cwd)
 	}
-	instance := host.ServedInstanceID(host.DefaultStatePath(), "")
+	statePath := host.DefaultStatePath()
 	if opts.watch {
-		return watchHealth(ctx, layout, messages, hostMessages, instance, opts, lang)
+		return watchHealth(ctx, layout, messages, hostMessages, statePath, opts, lang)
 	}
+	instance := host.ServedInstanceID(statePath, "")
 	code, err := checkHealth(ctx, layout, messages, hostMessages, instance, opts, lang, os.Stdout)
 	if err != nil {
 		return err
@@ -58,20 +59,26 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	return nil
 }
 
-func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, instance string, opts healthOptions, lang i18n.Language) error {
+func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, statePath string, opts healthOptions, lang i18n.Language) error {
 	ticker := time.NewTicker(healthWatchInterval)
 	defer ticker.Stop()
-	for {
+	return watchServedInstance(ctx, statePath, ticker.C, func(instance string) error {
 		if _, err := checkHealth(ctx, layout, messages, hostMessages, instance, opts, lang, os.Stdout); err != nil {
 			return err
 		}
-		if err := writeRefreshed(messages, os.Stdout, lang); err != nil {
+		return writeRefreshed(messages, os.Stdout, lang)
+	})
+}
+
+func watchServedInstance(ctx context.Context, statePath string, ticks <-chan time.Time, check func(instance string) error) error {
+	for {
+		if err := check(host.ServedInstanceID(statePath, "")); err != nil {
 			return err
 		}
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-ticker.C:
+		case <-ticks:
 		}
 	}
 }

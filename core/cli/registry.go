@@ -31,6 +31,56 @@ type Registry struct {
 	cmds       []contracts.Cmd
 	helpParams map[clitext.Key]clitext.Params
 	messages   *clitext.Messages
+	secrets    map[string]map[string]bool
+}
+
+// RedactedValue stands in for a value that a rendering must not show.
+const RedactedValue = "…"
+
+// MarkSecret declares the params of the command at path whose values a rendering must never show.
+func (r *Registry) MarkSecret(path []string, names ...string) {
+	if r.secrets == nil {
+		r.secrets = make(map[string]map[string]bool)
+	}
+	marked := r.secrets[key(path)]
+	if marked == nil {
+		marked = make(map[string]bool)
+		r.secrets[key(path)] = marked
+	}
+	for _, name := range names {
+		marked[name] = true
+	}
+}
+
+// Secretive reports whether the command at path declares a secret param.
+func (r *Registry) Secretive(path []string) bool {
+	return len(r.secrets[key(path)]) > 0
+}
+
+// Redacted returns the argv a parsed invocation of path stands for, with every secret value replaced by RedactedValue,
+// wherever the value was written: as a named flag in either form, or as a positional token.
+func (r *Registry) Redacted(path []string, input contracts.Input) []string {
+	marked := r.secrets[key(path)]
+	tokens := append([]string{}, path...)
+	names := make([]string, 0, len(input.Args))
+	for name := range input.Args {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		value := input.Args[name]
+		if marked[name] {
+			value = RedactedValue
+		}
+		tokens = append(tokens, "--"+name, value)
+	}
+	for _, token := range input.Rest {
+		if len(marked) > 0 {
+			token = RedactedValue
+		}
+		tokens = append(tokens, token)
+	}
+	return tokens
 }
 
 // NewRegistry returns an empty Registry whose usage errors and help texts render through messages.

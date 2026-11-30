@@ -2,10 +2,10 @@ package host
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
@@ -85,35 +85,37 @@ func (d *sessionDriver) publishApproval(events []contracts.Event) {
 	}
 }
 
-func publishApprovalOutcome(sessions *sessionTable, session, approvalID, outcome string) {
+func answerPublisher(sessions *sessionTable, session, approvalID string) func(outcome string) {
 	driver := sessions.lookup(session)
 	if driver == nil {
-		return
+		return func(string) {}
 	}
-	driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswer, Value: approvalID, Text: outcome}})
+	return func(outcome string) {
+		driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswer, Value: approvalID, Text: outcome}})
+	}
 }
 
 const (
-	redactedValue   = "…"
 	approvalExpired = "expired"
-	verbAndKeyWords = 3
+	approvalEnded   = "ended"
 )
 
-func streamSubject(req approval.Request) string {
-	if req.Tool != approval.VerbTool || !carriesValue(req.Subject) {
-		return describeRequest(req)
+func displayedSubject(req approval.Request) string {
+	if req.Tool != approval.VerbTool {
+		return req.Subject
 	}
-	words := strings.Fields(req.Subject)
-	return approval.VerbTool + "(" + strings.Join(words[:min(len(words), verbAndKeyWords)], " ") + " " + redactedValue + ")"
+	if req.Shown == "" {
+		return cli.RedactedValue
+	}
+	return req.Shown
 }
 
-func carriesValue(subject string) bool {
-	for _, verb := range []string{verbEnvSet, verbEnvUnset, "config set"} {
-		if strings.HasPrefix(subject, verb+" ") {
-			return true
-		}
+func streamSubject(req approval.Request) string {
+	subject := displayedSubject(req)
+	if subject == "" {
+		return clip(req.Tool)
 	}
-	return false
+	return clip(req.Tool + "(" + subject + ")")
 }
 
 func emitApprovalEvent(gateway contracts.Gateway, conv contracts.Conversation, event contracts.Event) {

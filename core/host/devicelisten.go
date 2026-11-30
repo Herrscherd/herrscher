@@ -471,7 +471,7 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 			return
 		}
 		writeDeviceReply(conn, deviceReply{Status: deviceStatusOpen})
-		detach, finished := d.hub.eventSocket.attach(stream, stopWatch)
+		detach, finished := d.hub.eventSocket.attach(stream, principal, stopWatch)
 		select {
 		case <-watched:
 		case <-finished:

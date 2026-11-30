@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type streamedEvent struct {
@@ -50,8 +53,8 @@ func readStreamedEvents(t *testing.T, conn net.Conn, want int) []streamedEvent {
 	return got
 }
 
-func newApprovalStreamDriver(publish func(string, contracts.Event), gateways ...contracts.GatewaySet) *sessionDriver {
-	return &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), gateways: gateways, emitTap: eventTap(publish, "s1")}
+func newApprovalStreamDriver(publish func(string, contracts.Event)) *sessionDriver {
+	return &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), emitTap: eventTap(publish, "s1")}
 }
 
 func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
@@ -112,9 +115,10 @@ func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{}}
 	var tapped []contracts.Event
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}, emitTap: func(e contracts.Event) { tapped = append(tapped, e) }}
-	driver.askApproval(context.Background(), "id1", approval.Request{Tool: approval.VerbTool, Subject: "env set API_HOST hunter2"}, time.Now().Add(time.Minute))
+	req := approval.Request{Tool: approval.VerbTool, Subject: "env set --key API_HOST --value hunter2", Shown: "env set --key API_HOST --value …"}
+	driver.askApproval(context.Background(), "id1", req, time.Now().Add(time.Minute))
 
-	if !hasSubjectEvent(gw.emitted, "id1", "Herrscher(env set API_HOST hunter2)") {
+	if !hasSubjectEvent(gw.emitted, "id1", "Herrscher(env set --key API_HOST --value hunter2)") {
 		t.Fatalf("the chat gateway must keep the full subject: %+v", gw.emitted)
 	}
 	for _, event := range tapped {
@@ -122,22 +126,21 @@ func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 			t.Fatalf("the event stream carries the env value: %+v", event)
 		}
 	}
-	if !hasSubjectEvent(tapped, "id1", "Herrscher(env set API_HOST …)") {
-		t.Fatalf("the event stream subject = %+v, want the key without its value", tapped)
+	if !hasSubjectEvent(tapped, "id1", "Herrscher(env set --key API_HOST --value …)") {
+		t.Fatalf("the event stream subject = %+v, want the displayed subject", tapped)
 	}
 }
 
-func TestStreamSubjectHidesValuesOnlyOfValueVerbs(t *testing.T) {
+func TestStreamSubjectShowsOnlyTheDisplayedSubject(t *testing.T) {
 	tests := []struct {
 		name string
 		req  approval.Request
 		want string
 	}{
-		{name: "env set hides the value", req: approval.Request{Tool: approval.VerbTool, Subject: "env set API_HOST hunter2"}, want: "Herrscher(env set API_HOST …)"},
-		{name: "config set hides the value", req: approval.Request{Tool: approval.VerbTool, Subject: "config set mail.password s3cret"}, want: "Herrscher(config set mail.password …)"},
-		{name: "env unset keeps the key", req: approval.Request{Tool: approval.VerbTool, Subject: "env unset API_HOST"}, want: "Herrscher(env unset API_HOST …)"},
-		{name: "other verbs are shown whole", req: approval.Request{Tool: approval.VerbTool, Subject: "drive write notes/a.md"}, want: "Herrscher(drive write notes/a.md)"},
-		{name: "tools are shown whole", req: approval.Request{Tool: "Bash", Subject: "env set X y"}, want: "Bash(env set X y)"},
+		{name: "a verb shows its displayed form", req: approval.Request{Tool: approval.VerbTool, Subject: "drive write notes/a.md", Shown: "drive write notes/a.md"}, want: "Herrscher(drive write notes/a.md)"},
+		{name: "a verb without a displayed form is hidden", req: approval.Request{Tool: approval.VerbTool, Subject: "env set API_HOST hunter2"}, want: "Herrscher(…)"},
+		{name: "a tool shows its subject", req: approval.Request{Tool: "Bash", Subject: "make test"}, want: "Bash(make test)"},
+		{name: "a tool without subject shows its name", req: approval.Request{Tool: "Bash"}, want: "Bash"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,6 +148,154 @@ func TestStreamSubjectHidesValuesOnlyOfValueVerbs(t *testing.T) {
 				t.Fatalf("streamSubject = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestStreamSubjectIsBoundedWhateverTheTool(t *testing.T) {
+	long := strings.Repeat("x", 3*subjectMaxLen)
+	for _, req := range []approval.Request{
+		{Tool: "Bash", Subject: long},
+		{Tool: approval.VerbTool, Subject: long, Shown: long},
+	} {
+		if got := []rune(streamSubject(req)); len(got) > subjectMaxLen+1 {
+			t.Fatalf("streamSubject(%s) has %d runes, want at most %d", req.Tool, len(got), subjectMaxLen+1)
+		}
+	}
+}
+
+func TestSessionSubscriberSeesOnlyItsSubtreeApprovals(t *testing.T) {
+	es := newEventSocket()
+	es.lineage = fixedLineage(map[string][]string{"B": {"B", "A"}, "C": {"C"}})
+	t.Cleanup(es.closeAll)
+
+	local, localClient := net.Pipe()
+	t.Cleanup(func() { closeRead(localClient) })
+	es.add(local)
+
+	session, sessionClient := net.Pipe()
+	t.Cleanup(func() { closeRead(sessionClient) })
+	sub := &subscriber{conn: session, ch: make(chan []byte, subscriberBuffer), principal: authz.SessionPrincipal("A")}
+	es.subs[sub] = struct{}{}
+	go es.serve(sub, es.journal.current(), func() {})
+
+	es.Publish("C", contracts.Event{T: eventwire.EventApproval, Value: "idC"})
+	es.Publish("B", contracts.Event{T: eventwire.EventApproval, Value: "idB"})
+
+	if got := readStreamedEvents(t, sessionClient, 1)[0]; got.Value != "idB" || got.Session != "B" {
+		t.Fatalf("session A saw %+v, want only its delegate B's approval", got)
+	}
+	both := readStreamedEvents(t, localClient, 2)
+	if both[0].Value != "idC" || both[1].Value != "idB" {
+		t.Fatalf("local saw %+v, want both approvals", both)
+	}
+}
+
+func TestSessionSubscriberReplayHidesOtherSubtreesApprovals(t *testing.T) {
+	journal := newEventJournal()
+	es := newJournaledEventSocket(journal)
+	es.lineage = fixedLineage(map[string][]string{"B": {"B"}})
+	es.Publish("B", contracts.Event{T: eventwire.EventApproval, Value: "idB"})
+	es.Publish("B", contracts.Event{T: eventwire.EventChunk, Text: "after"})
+
+	server, client := net.Pipe()
+	t.Cleanup(func() { closeRead(client) })
+	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer), principal: authz.SessionPrincipal("A")}
+	go es.replay(sub, EventCursor{Session: "B"}, journal.current())
+
+	logCleanup(client.SetReadDeadline(time.Now().Add(5 * time.Second)))
+	line, err := bufio.NewReader(client).ReadBytes('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got wireEvent
+	if err := json.Unmarshal(line, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.T != eventwire.EventChunk {
+		t.Fatalf("the replay gave session A %+v first, want the chunk: the approval is B's", got.Event)
+	}
+}
+
+func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
+	es := newEventSocket()
+	defer es.closeAll()
+	server, client := net.Pipe()
+	defer closeRead(client)
+	es.add(server)
+
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	driver := newApprovalStreamDriver(es.Publish)
+	sessions.register("s1", driver)
+	approvals := newApprovalTable(io.Discard)
+	approvals.warn = &bytes.Buffer{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	out := make(chan askResult, 1)
+	go func() {
+		decision, reason := askApproval(ctx, approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute, 0)
+		out <- askResult{decision: decision, reason: reason}
+	}()
+	pending := onlyPending(t, approvals)
+	sessions.unregister("s1", driver)
+	cancel()
+	awaitAsk(t, out)
+
+	answer := readStreamedEvents(t, client, 3)[2]
+	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending.ID || answer.Text != approvalEnded {
+		t.Fatalf("answer event = %+v, want the session end of %s", answer, pending.ID)
+	}
+	if left := pendingApprovals(approvals); len(left) != 0 {
+		t.Fatalf("a closed approval is still pending: %+v", left)
+	}
+}
+
+func TestApprovalListHidesSecretValues(t *testing.T) {
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
+	approvals := newApprovalTable(io.Discard)
+	approvals.warn = &bytes.Buffer{}
+	req := approval.Request{Tool: approval.VerbTool, Subject: "config set --key mail.password --value hunter2", Shown: "config set --key mail.password --value …"}
+	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
+	pending := onlyPending(t, approvals)
+
+	listed, err := listApprovals(clitext.NewMessages(), i18n.English, approvals, func(string) bool { return true }, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(listed, "hunter2") || !strings.Contains(listed, "mail.password") {
+		t.Fatalf("approve list = %s, want the key without its value", listed)
+	}
+	answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":deny")
+	awaitAsk(t, out)
+}
+
+func TestApprovalLineageFollowsDelegationAndStopsOnACycle(t *testing.T) {
+	st := authzState(t, []state.Session{
+		{Name: "lead"},
+		{Name: "worker", Parent: "lead"},
+		{Name: "grandchild", Parent: "worker"},
+		{Name: "stranger"},
+		{Name: "a", Parent: "b"},
+		{Name: "b", Parent: "a"},
+	}, nil)
+	h := &hub{st: st}
+	if got := h.lineage("grandchild"); !slices.Equal(got, []string{"grandchild", "worker", "lead"}) {
+		t.Fatalf("lineage of grandchild = %v, want its delegation chain", got)
+	}
+	if got := h.lineage("stranger"); !slices.Equal(got, []string{"stranger"}) {
+		t.Fatalf("lineage of stranger = %v, want itself alone", got)
+	}
+	if got := h.lineage("a"); len(got) > 3 || !slices.Contains(got, "a") {
+		t.Fatalf("lineage across a cycle = %v, want a bounded walk", got)
+	}
+}
+
+func fixedLineage(lineages map[string][]string) func(string) []string {
+	return func(session string) []string {
+		if lineage, ok := lineages[session]; ok {
+			return lineage
+		}
+		return []string{session}
 	}
 }
 

@@ -245,8 +245,9 @@ waiting for an answer on the event stream: `herrscher proxy events` relays the
 daemon's event socket, which carries an `approval` event with the identifier and
 the deadline, then `approval_risk` and `approval_subject` (the request, such as
 `Bash(make test)`), all with the session's name. The outcome follows as
-`approval_answer`, whose text is `allow`, `deny`, or `expired` when no answer came
-before the deadline or the session ended first. The client answers with
+`approval_answer`, whose text is `allow` or `deny`, `expired` when the deadline passed
+with no answer, or `ended` when the session finished or was cancelled first. The
+client answers with
 `approve allow|deny <id>` through the command socket, which `herrscher proxy
 command` relays. The approval socket is the agent's side of a session, where the
 session asks for a decision. The proxy relays only the command and events
@@ -381,10 +382,13 @@ configured it. Without that listener, no device can reach the daemon.
 - **Who sees an approval.** A device whose role may watch the event stream sees
   the approvals of every session on the daemon: `observer`, `approver`, `operator`
   and `owner`, and the local operator. Each one sees the tool and its command or
-  path, clipped at 200 characters, and the outcome. The stream replaces the value
-  of an `env set`, an `env unset` or a `config set` with `…` and keeps the key. The
-  chat gateways of the session still get the full subject. `approve list` gives the
-  same pending requests on demand. The stream keeps its events in memory only, up
+  path, clipped at 200 characters, and the outcome. A parameter declared secret, the
+  `value` of `env set` and `config set`, is shown as `…` wherever it was written, as
+  `--value X`, `--value=X` or a positional token, and the key stays. The chat
+  gateways of the session still get the full subject. `approve list` and the
+  session overview show the same masked form. A connection whose principal is a
+  session sees only the approvals of its own subtree, as `approve list` does; the
+  text of the other sessions is not filtered. The stream keeps its events in memory only, up
   to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its
   outcome, so it is not shown as still waiting.

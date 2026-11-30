@@ -39,6 +39,7 @@ type approvalVerdict struct {
 	decision approval.Decision
 	reason   string
 	scope    approvalScope
+	closed   string
 }
 
 type approvalScope uint8
@@ -203,6 +204,7 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 		return approval.Deny, refusal
 	}
 	defer release()
+	publishAnswer := answerPublisher(sessions, session, pending.id)
 
 	octx, cancel := context.WithTimeout(ctx, wait)
 	askApprovalOn(octx, sessions, session, pending.id, req, pending.deadline)
@@ -213,18 +215,18 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 		verdict, refused = buffered, ""
 	}
 	if refused != "" {
-		publishApprovalOutcome(sessions, session, pending.id, approvalExpired)
+		publishAnswer(verdict.closed)
 		return approval.Deny, refused
 	}
 	if verdict.decision != approval.Allow {
-		publishApprovalOutcome(sessions, session, pending.id, approval.Deny.String())
+		publishAnswer(approval.Deny.String())
 		reason := verdict.reason
 		if reason == "" {
 			reason = approvals.text("approval.denied", requestParams(req))
 		}
 		return approval.Deny, reason
 	}
-	publishApprovalOutcome(sessions, session, pending.id, approval.Allow.String())
+	publishAnswer(approval.Allow.String())
 	approvals.remember(sessions, pending, verdict.scope)
 	return approval.Allow, ""
 }
@@ -236,9 +238,9 @@ func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApprov
 	case <-time.After(wait):
 		params := requestParams(pending.req)
 		params["Wait"] = humanWait(wait)
-		return approvalVerdict{}, t.text("approval.timeout", params)
+		return approvalVerdict{closed: approvalExpired}, t.text("approval.timeout", params)
 	case <-ctx.Done():
-		return approvalVerdict{}, t.text("approval.ended", requestParams(pending.req))
+		return approvalVerdict{closed: approvalEnded}, t.text("approval.ended", requestParams(pending.req))
 	}
 }
 
@@ -407,7 +409,7 @@ func pendingApprovals(approvals *approvalTable) []PendingApproval {
 			ID:      pending.id,
 			Session: pending.session,
 			Tool:    pending.req.Tool,
-			Subject: clip(pending.req.Subject),
+			Subject: clip(displayedSubject(pending.req)),
 			Age:     time.Since(pending.asked).Truncate(time.Second),
 		})
 	}

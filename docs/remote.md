@@ -387,15 +387,21 @@ configured it. Without that listener, no device can reach the daemon.
   its command or path clipped at 200 characters, and the outcome. A parameter
   declared secret is shown as `…` wherever it was written, as `--value X`,
   `--value=X` or a positional token, and its key stays. The declared secrets are the
-  `value` of `env set` and `config set`, the `mcp` and `cmd` of `agent create`, the
-  `cmd` and `clone` of `session create`, and the `cmd` of `session switch`. `approve list` and the session overview show
-  the same masked form. The chat gateways of the session still get the subject
+  `value` of `env set` and `config set`, and the `mcp` of `agent create`. The `clone`
+  of `session create` is not hidden whole: only the user and password of a URL are
+  removed, so `https://u:token@host/r.git` is shown as `https://host/r.git`, while
+  `git@host:r.git` and a URL without credentials stay as they are. A URL that does
+  not parse but holds an `@` is shown as `…`. `approve list` and the session overview
+  show the same masked form. The risk judge of the smart mode and the warnings it
+  logs get the same masked form, so a secret value never reaches the model that rates
+  a call nor the daemon's log. The chat gateways of the session still get the subject
   clipped at 200 characters, as before this change: the raw value of an `env set`
-  reaches the chat, while the stream and `approve list` never show it. A tool command
-  such as `Bash`, or the command of `session shell`, is shown as it is, clipped, on
-  the stream and in the chat, so a secret typed in plain text inside such a command
-  is not masked. A one-shot seed's
-  approvals are published under its own name. The stream keeps its events in memory
+  reaches the chat, while the stream and `approve list` never show it. The `cmd` of
+  `agent create`, `session create` and `session switch` is shown as it is, clipped, because
+  it is the thing the operator approves and must read to judge it, as `session shell --cmd`
+  already is. A token typed in plain text in a command (`cmd`, a tool command such as
+  `Bash`, or the command of `session shell`) is therefore not masked, on the stream and in
+  the chat alike. A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its
   outcome, so it is not shown as still waiting.

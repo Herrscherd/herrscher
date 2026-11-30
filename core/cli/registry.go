@@ -28,10 +28,11 @@ var (
 
 // Registry holds the commands a process can run, keyed by their verb path.
 type Registry struct {
-	cmds       []contracts.Cmd
-	helpParams map[clitext.Key]clitext.Params
-	messages   *clitext.Messages
-	secrets    map[string]map[string]bool
+	cmds        []contracts.Cmd
+	helpParams  map[clitext.Key]clitext.Params
+	messages    *clitext.Messages
+	secrets     map[string]map[string]bool
+	credentials map[string]map[string]bool
 }
 
 // RedactedValue stands in for a value that a rendering must not show.
@@ -52,15 +53,33 @@ func (r *Registry) MarkSecret(path []string, names ...string) {
 	}
 }
 
-// Secretive reports whether the command at path declares a secret param.
+// MarkCredentialURL declares the params of the command at path whose URL values a rendering shows without their
+// user and password, the rest of the URL staying as it is.
+func (r *Registry) MarkCredentialURL(path []string, names ...string) {
+	if r.credentials == nil {
+		r.credentials = make(map[string]map[string]bool)
+	}
+	marked := r.credentials[key(path)]
+	if marked == nil {
+		marked = make(map[string]bool)
+		r.credentials[key(path)] = marked
+	}
+	for _, name := range names {
+		marked[name] = true
+	}
+}
+
+// Secretive reports whether the command at path declares a secret or a URL param whose credentials are hidden.
 func (r *Registry) Secretive(path []string) bool {
-	return len(r.secrets[key(path)]) > 0
+	return len(r.secrets[key(path)]) > 0 || len(r.credentials[key(path)]) > 0
 }
 
 // Redacted returns the argv a parsed invocation of path stands for, with every secret value replaced by RedactedValue,
-// wherever the value was written: as a named flag in either form, or as a positional token.
+// wherever the value was written: as a named flag in either form, or as a positional token. A URL param declared with
+// MarkCredentialURL keeps its URL but loses the user and password in it.
 func (r *Registry) Redacted(path []string, input contracts.Input) []string {
 	marked := r.secrets[key(path)]
+	credentials := r.credentials[key(path)]
 	tokens := append([]string{}, path...)
 	names := make([]string, 0, len(input.Args))
 	for name := range input.Args {
@@ -69,14 +88,20 @@ func (r *Registry) Redacted(path []string, input contracts.Input) []string {
 	sort.Strings(names)
 	for _, name := range names {
 		value := input.Args[name]
-		if marked[name] {
+		switch {
+		case marked[name]:
 			value = RedactedValue
+		case credentials[name]:
+			value = redactCredentials(value)
 		}
 		tokens = append(tokens, "--"+name, value)
 	}
 	for _, token := range input.Rest {
-		if len(marked) > 0 {
+		switch {
+		case len(marked) > 0:
 			token = RedactedValue
+		default:
+			token = redactCredentials(token)
 		}
 		tokens = append(tokens, token)
 	}

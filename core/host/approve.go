@@ -140,16 +140,16 @@ func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, sessi
 		return risk.Decision()
 	}
 	if t.judge == nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", displayedRequestParams(req))
 		return fallback
 	}
 	risk, err := t.judge(ctx, req)
 	if errors.Is(err, errNoRiskModel) {
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", displayedRequestParams(req))
 		return fallback
 	}
 	if err != nil {
-		params := requestParams(req)
+		params := displayedRequestParams(req)
 		params["Detail"] = err.Error()
 		warnTo(t.messages, t.warn, t.lang(), "approval.smart_rate_failed", params)
 		return fallback
@@ -368,7 +368,7 @@ func (t *approvalTable) addRule(req approval.Request) {
 		return
 	}
 	if err := t.rules.AddApprovalRule(rule.String()); err != nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{"Request": describeRequest(req), "Rule": rule.String(), "Detail": err.Error()})
+		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{requestParam: describeRequest(req), "Rule": rule.String(), "Detail": err.Error()})
 	}
 }
 
@@ -478,14 +478,26 @@ func newApprovalID() string {
 }
 
 func describeRequest(req approval.Request) string {
-	if req.Subject == "" {
-		return req.Tool
+	return describeSubject(req.Tool, req.Subject)
+}
+
+func displayedRequest(req approval.Request) string {
+	return describeSubject(req.Tool, displayedSubject(req))
+}
+
+func describeSubject(tool, subject string) string {
+	if subject == "" {
+		return tool
 	}
-	return req.Tool + "(" + clip(req.Subject) + ")"
+	return tool + "(" + clip(subject) + ")"
 }
 
 func requestParams(req approval.Request) map[string]any {
-	return map[string]any{"Request": describeRequest(req)}
+	return map[string]any{requestParam: describeRequest(req)}
+}
+
+func displayedRequestParams(req approval.Request) map[string]any {
+	return map[string]any{requestParam: displayedRequest(req)}
 }
 
 func clip(text string) string {

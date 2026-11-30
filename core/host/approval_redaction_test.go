@@ -73,8 +73,9 @@ func TestSecretValuesAreNeverDisplayed(t *testing.T) {
 		{name: "config set with --value=", args: []string{"config", "set", "--value=hunter2", "--key", "mail.password"}, want: "config set --key mail.password --value …"},
 		{name: "config set with --value X", args: []string{"config", "set", "--key", "mail.password", "--value", "hunter2"}, want: "config set --key mail.password --value …"},
 		{name: "agent create with an MCP command line", args: []string{"agent", "create", "--name", "a1", "--mcp", "npx srv --token hunter2"}, want: "agent create --mcp … --name a1"},
-		{name: "agent create with a backend command", args: []string{"agent", "create", "--name", "a1", "--cmd", "claude --api-key hunter2"}, want: "agent create --cmd … --name a1"},
-		{name: "session create with a clone URL holding a token", args: []string{"session", "create", "--name", "s2", "--clone", "https://u:hunter2@host.example/r.git"}, want: "session create --clone … --name s2"},
+		{name: "session create with a clone URL holding a token", args: []string{"session", "create", "--name", "s2", "--clone", "https://u:hunter2@host.example/r.git"}, want: "session create --clone https://host.example/r.git --name s2"},
+		{name: "session create with a clone URL whose password breaks the parse", args: []string{"session", "create", "--name", "s2", "--clone", "https://u:hunter2%zz@host.example/r.git"}, want: "session create --clone … --name s2"},
+		{name: "session create with a clone URL whose password has a slash", args: []string{"session", "create", "--name", "s2", "--clone", "https://u:hun/ter2@host.example/r.git"}, want: "session create --clone … --name s2"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -86,6 +87,38 @@ func TestSecretValuesAreNeverDisplayed(t *testing.T) {
 				t.Fatalf("displayed subject = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestCommandsAndSSHRemotesStayReadable(t *testing.T) {
+	h := redactionHub(t)
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "agent create shows its backend command", args: []string{"agent", "create", "--name", "a1", "--cmd", "claude --api-key hunter2"}, want: `agent create --cmd "claude --api-key hunter2" --name a1`},
+		{name: "session create shows its backend command", args: []string{"session", "create", "--name", "s2", "--cmd", "claude"}, want: "session create --cmd claude --name s2"},
+		{name: "a clone over ssh shows its remote", args: []string{"session", "create", "--name", "s2", "--clone", "git@host.example:team/r.git"}, want: "session create --clone git@host.example:team/r.git --name s2"},
+		{name: "a clone without credentials stays as it is", args: []string{"session", "create", "--name", "s2", "--clone", "https://host.example/r.git"}, want: "session create --clone https://host.example/r.git --name s2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := shownFor(t, h, tt.args...); got != tt.want {
+				t.Fatalf("displayed subject = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSessionSwitchShowsItsCommand(t *testing.T) {
+	reg := newRegistry(clitext.NewMessages())
+	if err := reg.Add(noopCommand([]string{nsSession, "switch"}, "cmd")); err != nil {
+		t.Fatal(err)
+	}
+	h := &hub{reg: reg}
+	if got := shownFor(t, h, "session", "switch", "--cmd", "claude"); got != "session switch --cmd claude" {
+		t.Fatalf("displayed subject = %q, want the command whole", got)
 	}
 }
 
@@ -106,11 +139,9 @@ func mustBeSecret(path []string, name string) bool {
 func secretParamsOf(verb string) []string {
 	switch verb {
 	case "agent create":
-		return []string{"mcp", "cmd"}
+		return []string{"mcp"}
 	case "session create":
-		return []string{"cmd", "clone"}
-	case "session switch":
-		return []string{"cmd"}
+		return []string{"clone"}
 	}
 	return nil
 }
@@ -135,13 +166,13 @@ func TestEverySecretParamOfTheRealRegistryIsMarked(t *testing.T) {
 				continue
 			}
 			checked++
-			input := contracts.Input{Args: map[string]string{param.Name: "hunter2"}}
-			if slices.Contains(reg.Redacted(spec.Path, input), "hunter2") {
+			input := contracts.Input{Args: map[string]string{param.Name: "https://u:hunter2@host.example/r.git"}}
+			if strings.Contains(strings.Join(reg.Redacted(spec.Path, input), " "), "hunter2") {
 				t.Errorf("%s --%s is not marked secret: its value would be displayed", strings.Join(spec.Path, " "), param.Name)
 			}
 		}
 	}
-	if checked < 7 {
-		t.Fatalf("the guard saw %d secret params, want at least the seven known ones", checked)
+	if checked < 4 {
+		t.Fatalf("the guard saw %d secret params, want at least the four known ones", checked)
 	}
 }

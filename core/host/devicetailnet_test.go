@@ -518,7 +518,7 @@ func TestARenewalFromAnotherTailnetNodeIsRefusedAndChangesNothing(t *testing.T) 
 	creds, _ := rig.pairAndApprove("observer")
 	renewalNow(clock)
 	before := deviceRecord(t, rig)
-	fake.setStableID("nNodeB")
+	fake.setStableID("nNodeC")
 
 	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrTailnetNodeMismatch) {
 		t.Fatalf("renew from another node = %v, want ErrTailnetNodeMismatch", err)

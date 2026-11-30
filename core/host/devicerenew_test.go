@@ -262,7 +262,10 @@ func TestTheReplacedCertificateStopsAuthenticatingWhenTheSameKeyRenews(t *testin
 	}
 	defer closeRead(open)
 	renewalNow(clock)
-	key := creds.Certificate.PrivateKey.(*ecdsa.PrivateKey)
+	key, isECDSA := creds.Certificate.PrivateKey.(*ecdsa.PrivateKey)
+	if !isECDSA {
+		t.Fatal("the device credentials must carry an ECDSA key")
+	}
 
 	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, key); err != nil {
 		t.Fatalf("renew with the same key: %v", err)

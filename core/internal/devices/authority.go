@@ -1,6 +1,7 @@
 package devices
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -211,15 +212,35 @@ func (a *Authority) VerifyClient(cert *x509.Certificate, now time.Time) (Verifie
 	if cert == nil {
 		return VerifiedClient{}, ErrUntrustedCertificate
 	}
-	_, err := cert.Verify(x509.VerifyOptions{
-		Roots:       a.ClientPool(),
-		CurrentTime: now,
-		KeyUsages:   []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-	})
-	if err != nil {
+	_, err := cert.Verify(a.clientVerifyOptions(now))
+	switch {
+	case err == nil:
+		return VerifiedClient{cert: cert}, nil
+	case a.chainsOutsideValidity(cert, err):
+		return VerifiedClient{}, fmt.Errorf("%w: %w", ErrCertificateExpired, err)
+	default:
 		return VerifiedClient{}, fmt.Errorf("%w: %w", ErrUntrustedCertificate, err)
 	}
-	return VerifiedClient{cert: cert}, nil
+}
+
+func (a *Authority) clientVerifyOptions(instant time.Time) x509.VerifyOptions {
+	return x509.VerifyOptions{
+		Roots:       a.ClientPool(),
+		CurrentTime: instant,
+		KeyUsages:   []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}
+}
+
+func (a *Authority) chainsOutsideValidity(cert *x509.Certificate, verifyErr error) bool {
+	var invalid x509.CertificateInvalidError
+	if !errors.As(verifyErr, &invalid) || invalid.Reason != x509.Expired || invalid.Cert == nil {
+		return false
+	}
+	if !bytes.Equal(invalid.Cert.Raw, cert.Raw) {
+		return false
+	}
+	_, err := cert.Verify(a.clientVerifyOptions(cert.NotBefore))
+	return err == nil
 }
 
 // ClientPool is the pool of the authority's own certificate, the roots a client certificate must chain to.

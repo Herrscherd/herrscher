@@ -214,18 +214,31 @@ func TestVerifyClientRefusesACertificateFromAnotherAuthority(t *testing.T) {
 	}
 }
 
-func TestVerifyClientRefusesAnExpiredCertificate(t *testing.T) {
+func TestVerifyClientNamesAnExpiredCertificateOfThisAuthority(t *testing.T) {
 	authority := newAuthority(t, epochInstant())
 	csr, _ := requestFor(t, elliptic.P256())
 	cert, err := authority.SignClient(csr, mustDeviceID(t), epochInstant(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := authority.VerifyClient(cert, cert.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrUntrustedCertificate) {
-		t.Fatalf("expired certificate = %v, want ErrUntrustedCertificate", err)
+	if _, err := authority.VerifyClient(cert, cert.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrCertificateExpired) {
+		t.Fatalf("expired certificate = %v, want ErrCertificateExpired", err)
 	}
 	if _, err := authority.VerifyClient(nil, epochInstant()); !errors.Is(err, devices.ErrUntrustedCertificate) {
 		t.Fatalf("nil certificate = %v, want ErrUntrustedCertificate", err)
+	}
+}
+
+func TestVerifyClientRefusesAnExpiredCertificateOfAnotherAuthority(t *testing.T) {
+	mine := newAuthority(t, epochInstant())
+	other := newAuthority(t, epochInstant())
+	csr, _ := requestFor(t, elliptic.P256())
+	foreign, err := other.SignClient(csr, mustDeviceID(t), epochInstant(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mine.VerifyClient(foreign, foreign.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("expired foreign certificate = %v, want ErrUntrustedCertificate", err)
 	}
 }
 

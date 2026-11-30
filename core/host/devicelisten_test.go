@@ -99,7 +99,7 @@ func (f deviceFixture) rig(addr string, listener *deviceListener) deviceRig {
 	return deviceRig{t: f.t, st: f.st, reg: f.reg, hub: f.hub, addr: addr, envFile: f.envFile, listener: listener}
 }
 
-func listeningDevices() bool { return true }
+func listeningDevices() (bool, error) { return true, nil }
 
 type pairOutcome struct {
 	creds DeviceCredentials

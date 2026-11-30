@@ -91,7 +91,7 @@ type driveVerbs struct {
 	lang     languageSource
 }
 
-func addAccessAndDriveCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() bool, partDir string) error {
+func addAccessAndDriveCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), partDir string) error {
 	if err := addAccessCommands(reg, cliMessages, lang, store, clock, listening); err != nil {
 		return err
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -129,6 +130,28 @@ func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []cl
 	return specs
 }
 
+type hubSettings struct {
+	cfg          config.Config
+	contextDelta bool
+	routes       deviceRoutes
+}
+
+func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, configPath string, tailnet tailscale.Client) (hubSettings, error) {
+	cfg, err := loadHubConfig(messages, configPath)
+	if err != nil {
+		return hubSettings{}, err
+	}
+	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, cfg)
+	if err != nil {
+		return hubSettings{}, err
+	}
+	routes, err := resolveDeviceRoutes(ctx, messages, cfg, tailnet)
+	if err != nil {
+		return hubSettings{}, err
+	}
+	return hubSettings{cfg: cfg, contextDelta: contextDelta, routes: routes}, nil
+}
+
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
@@ -145,19 +168,23 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	options = options.withDefaultGateways(gws)
 	announcer := stateAnnouncer{cliMessages: cliMessages, lang: options.operatorLanguage(), log: log, out: options.Warnings}
+	tailnet := tailscale.Client{Socket: tailscale.DefaultSocket}
+	settings, err := hubSettingsBeforeState(ctx, messages, options.ConfigPath, tailnet)
+	if err != nil {
+		return err
+	}
+	cfg, contextDelta := settings.cfg, settings.contextDelta
 	store, migrationClaim, err := loadHubState(ctx, messages, announcer, options)
 	if err != nil {
 		return wrapHost(messages, err, "serve.load_state", nil)
 	}
-	cfg, devicesListeners, err := loadConfigAndListen(ctx, messages, store, options.ConfigPath)
+	pendingClaim := migrationClaim
+	defer func() { pendingClaim.drop() }()
+	devicesListeners, err := listenOnDeviceRoutes(ctx, messages, cfg, store, settings.routes, tailnet)
 	if err != nil {
 		return err
 	}
 	defer closeDeviceListeners(devicesListeners)
-	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, cfg)
-	if err != nil {
-		return err
-	}
 
 	self, execErr := os.Executable()
 	logCleanup(execErr)
@@ -165,7 +192,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, messages.sshVersion, base, monitor, partDir, options.StatePath)
 
-	instID, releaseInstance, err := claimServedInstance(ctx, messages, announcer, store, options, migrationClaim)
+	instID, releaseInstance, err := claimServedInstance(ctx, messages, announcer, store, options, pendingClaim)
+	pendingClaim = instanceClaim{}
 	if err != nil {
 		return err
 	}

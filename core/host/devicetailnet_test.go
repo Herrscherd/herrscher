@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -526,4 +527,12 @@ func TestARenewalFromAnotherTailnetNodeIsRefusedAndChangesNothing(t *testing.T) 
 	if after := deviceRecord(t, rig); after.Serial != before.Serial {
 		t.Fatal("a renewal refused on the tailnet must keep the certificate the record holds")
 	}
+}
+
+func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
+	routes, err := resolveDeviceRoutes(ctx, messages, cfg, client)
+	if err != nil {
+		return nil, err
+	}
+	return listenOnDeviceRoutes(ctx, messages, cfg, store, routes, client)
 }

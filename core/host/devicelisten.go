@@ -123,10 +123,10 @@ func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *devi
 	}
 }
 
-func loadConfigAndListen(ctx context.Context, messages *hostMessages, store *state.State) (config.Config, []*deviceListener, error) {
-	cfg, err := config.Load(config.DefaultPath())
+func loadConfigAndListen(ctx context.Context, messages *hostMessages, store *state.State, path string) (config.Config, []*deviceListener, error) {
+	cfg, err := loadHubConfig(messages, path)
 	if err != nil {
-		return config.Config{}, nil, wrapHost(messages, err, "serve.config", nil)
+		return config.Config{}, nil, err
 	}
 	listeners, err := listenForDevices(ctx, messages, cfg, store, tailscale.Client{Socket: tailscale.DefaultSocket})
 	return cfg, listeners, err

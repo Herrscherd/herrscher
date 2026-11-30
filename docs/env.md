@@ -33,6 +33,7 @@ The variables below are the ones the host and the bundled plugins read.
 | `HERRSCHER_SELF_TOOLS` | on | `off` (or `0`, `false`, `no`) stops declaring the `herrscher` MCP server in session worktrees; it wins over `selfTools.enabled` in `config.json`. See [Self tools](self-tools.md). | Host |
 | `HERRSCHER_SELF_TOOLS_EXPOSE` | `core` | `all` gives every daemon verb a tool of its own in `herrscher mcp`; `core` gives the everyday reads a tool and reaches the rest through `herrscher_run`. Wins over `selfTools.expose`. | `herrscher mcp`, Host |
 | `HERRSCHER_SELF_TOOLS_BYTES` | set by the daemon | The weight of the self tools declarations, handed to each bridge so it reports it in the turn's context sizes. | Bridge |
+| `HERRSCHER_CONTEXT_DELTA` | off | Accepted values, case and surrounding spaces ignored: `1`, `true`, `on` or `yes` turn the daemon default on, so an injected context block is resent only when its content changed in the same session, for backends that keep their own history; `0`, `false`, `off` or `no` turn it off for every session whose `context-delta` file is absent or empty, whatever `config.json` says. Empty or unset leaves the next setting in force. Precedence: the agent's `<home>/context-delta` file, then this variable, then `contextDelta.enabled` in `config.json`. Any other value (for example `maybe`) stops the daemon from starting with an error naming the variable; an unknown value in the agent file stops that session from starting. See [Observability](observability.md#context-resend-on-change). | Host, Bridge |
 
 Each agent can have its own bot on a gateway. Its token is the variable
 `<KIND>_BOT_TOKEN_<NAME>`, the gateway kind and the agent name in capitals with
@@ -257,6 +258,10 @@ The `config.json` key `telemetry.enabled` takes priority over the environment:
 `false` turns the export off even when an endpoint is set, and a missing key or `true`
 leaves the decision to the variables below. Use the key when the daemon runs as a
 service, since a service unit usually carries only `PATH`.
+
+The key is read from the file the daemon was started with: `serve --config <path>`
+when that flag is given, the default `config.json` otherwise. The telemetry and the
+daemon read the same file.
 
 ```json
 {

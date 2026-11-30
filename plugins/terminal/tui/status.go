@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -34,10 +35,17 @@ func (m *model) windowOf(info contracts.SessionInfo) int {
 func (m *model) loadContextLimits(path string, env func(string) string) {
 	cfg, err := config.Load(path)
 	if err != nil {
-		m.flash = m.tr.t("tui.status.limits_ignored", map[string]any{tplArgReason: localizedReason(m.tr, err)})
+		m.flash = limitsFlash(m.tr, err)
 		cfg = config.Config{}
 	}
 	m.limits = contextwindow.NewLimits(env(contextwindow.EnvVar()), cfg.ContextLimits)
+}
+
+func limitsFlash(trans translator, err error) string {
+	if _, ok := errors.AsType[config.ContextDeltaValueError](err); ok {
+		return localizedReason(trans, err)
+	}
+	return trans.t("tui.status.limits_ignored", map[string]any{tplArgReason: localizedReason(trans, err)})
 }
 
 const (

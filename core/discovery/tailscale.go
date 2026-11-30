@@ -4,26 +4,22 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"io/fs"
-	"net"
-	"net/http"
-	"strings"
+
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
 const (
-	tailscaleSocketPath = "/var/run/tailscale/tailscaled.sock"
-	tailscaleStatusURL  = "http://local-tailscaled.sock/localapi/v0/status"
-	tailscaleMaxBody    = 4 << 20
+	tailscaleSocketPath = tailscale.DefaultSocket
+	tailscaleMaxBody    = tailscale.MaxBody
 )
 
 // ErrTailscaleStatus reports a status request that tailscaled answered with a
 // status other than 200 OK.
-var ErrTailscaleStatus = errors.New("tailscale refused its status request")
+var ErrTailscaleStatus = tailscale.ErrStatus
 
 // ErrTailscaleTooLarge reports a tailscale status larger than the source reads.
-var ErrTailscaleTooLarge = errors.New("tailscale status is too large to read")
+var ErrTailscaleTooLarge = tailscale.ErrTooLarge
 
 // Tailscale lists the online peers of the tailnet through the local API of
 // tailscaled. Without Tailscale on the machine, the socket is missing and the
@@ -62,51 +58,15 @@ func (source Tailscale) Find(ctx context.Context) ([]Candidate, error) {
 }
 
 func (source Tailscale) status(ctx context.Context) ([]byte, error) {
-	client := &http.Client{Transport: &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			var dialer net.Dialer
-			return dialer.DialContext(ctx, "unix", source.Socket)
-		},
-	}}
-	defer client.CloseIdleConnections()
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, tailscaleStatusURL, http.NoBody)
-	if err != nil {
-		return nil, err
+	body, _, err := tailscale.Client{Socket: source.Socket}.Get(ctx, tailscale.StatusPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
 	}
-	response, err := client.Do(request)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	if response.StatusCode != http.StatusOK {
-		return nil, errors.Join(fmt.Errorf("%w: %s", ErrTailscaleStatus, response.Status), response.Body.Close())
-	}
-	body, readErr := io.ReadAll(io.LimitReader(response.Body, tailscaleMaxBody+1))
-	if err := errors.Join(readErr, response.Body.Close()); err != nil {
-		return nil, err
-	}
-	if len(body) > tailscaleMaxBody {
-		return nil, ErrTailscaleTooLarge
-	}
-	return body, nil
-}
-
-type tailscalePeer struct {
-	HostName     string   `json:"HostName"`
-	DNSName      string   `json:"DNSName"`
-	TailscaleIPs []string `json:"TailscaleIPs"`
-	Online       bool     `json:"Online"`
-}
-
-type tailscaleStatus struct {
-	Peer map[string]tailscalePeer `json:"Peer"`
+	return body, err
 }
 
 func candidatesFromTailscaleStatus(body []byte) ([]Candidate, error) {
-	var status tailscaleStatus
+	var status tailscale.Status
 	if err := json.Unmarshal(body, &status); err != nil {
 		return nil, err
 	}
@@ -128,8 +88,8 @@ func candidatesFromTailscaleStatus(body []byte) ([]Candidate, error) {
 	return found, nil
 }
 
-func tailscaleAddress(peer tailscalePeer) string {
-	if name := strings.TrimSuffix(peer.DNSName, "."); name != "" {
+func tailscaleAddress(peer tailscale.Node) string {
+	if name := peer.MagicDNSName(); name != "" {
 		return name
 	}
 	if len(peer.TailscaleIPs) > 0 {

@@ -525,6 +525,11 @@
     "other": "écoute des appareils impossible : {{.Detail}}"
   },
   {
+    "id": "serve.device_tailscale",
+    "description": "The tailnet route of the device listener does not start, Detail carries the cause",
+    "other": "écoute des appareils sur le tailnet impossible : {{.Detail}}"
+  },
+  {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "résolution de la boîte de sortie des tours impossible : {{.Detail}}"

@@ -108,11 +108,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return wrapHost(messages, err, "serve.load_state", nil)
 	}
-	cfg, devicesListener, err := loadConfigAndListen(ctx, messages, store)
+	cfg, devicesListeners, err := loadConfigAndListen(ctx, messages, store)
 	if err != nil {
 		return err
 	}
-	defer closeDeviceListener(devicesListener)
+	defer closeDeviceListeners(devicesListeners)
 
 	self, execErr := os.Executable()
 	logCleanup(execErr)
@@ -210,7 +210,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return err
 	}
-	devicesReleased := serveDevices(ctx, devicesListener, runningHub)
+	devicesReleased := serveDeviceListeners(ctx, devicesListeners, runningHub)
 	liveStopped := make(chan struct{})
 	go func() {
 		defer close(liveStopped)

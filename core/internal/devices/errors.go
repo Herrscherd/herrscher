@@ -118,3 +118,9 @@ var ErrUnspecifiedHost = errors.New("the device listener needs the host devices 
 
 // ErrPairingThrottled reports a pairing attempt refused because the daemon limits how often it takes them.
 var ErrPairingThrottled = errors.New("the daemon refuses pairing attempts for a while")
+
+// ErrOutsideTailnet reports a device paired outside the tailnet, which the tailnet route therefore refuses.
+var ErrOutsideTailnet = errors.New("the device was paired outside the tailnet, so the tailnet route refuses it")
+
+// ErrTailnetNodeMismatch reports a connection from a Tailscale node other than the one the device paired from.
+var ErrTailnetNodeMismatch = errors.New("the connection comes from another tailnet node than the one the device paired from")

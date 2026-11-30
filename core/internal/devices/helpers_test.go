@@ -23,7 +23,7 @@ func loadAuthority(stateDir string, now time.Time, rnd io.Reader, enrolled bool)
 
 func loadListener(stateDir string, now time.Time, rnd io.Reader, enrolled bool, host string) (*devices.Authority, tls.Certificate, error) {
 	gate := &devices.AuthorityGate{}
-	return gate.LoadListener(context.Background(), stateDir, now, rnd, enrolled, host)
+	return gate.LoadListener(context.Background(), stateDir, now, rnd, enrolled, []string{host})
 }
 
 func epochInstant() time.Time {

@@ -94,6 +94,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errDriveAddFolder, "cli.host.fault.drive_add_folder"},
 		{errDriveSignInBusy, "cli.host.fault.drive_sign_in_busy"},
 		{errDriveSignInLate, "cli.host.fault.drive_sign_in_late"},
+		{errDriveSignInNowhere, "cli.host.fault.drive_sign_in_nowhere"},
 		{errGatewayOnlyNoModel, "cli.host.fault.gateway_only_no_model"},
 		{errFanoutNoTasks, "cli.host.fault.fanout_no_tasks"},
 		{errRouteEmptyTask, "cli.host.fault.route_empty_task"},

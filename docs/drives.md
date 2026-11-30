@@ -125,13 +125,17 @@ answers of [Approvals](approvals.md). Once you allow it:
   `rclone authorize <type> --auth-no-open-browser`, with no lock on the rclone
   configuration, so every other drive verb keeps running while it waits for
   you. rclone serves the sign in callback on `127.0.0.1:53682` of the daemon's
-  machine. The daemon posts the link it prints straight to the gateways the
-  session is bound to (Discord, Telegram...), in the session's channel, as an
-  approval question is posted. It never goes on the events socket nor in its
+  machine. The daemon posts the link it prints for the operator alone, through
+  each gateway bound to the session that can keep a message out of every
+  session (the `OperatorPoster` port of the gateway): Discord marks the post so
+  it never enters the channel context or the quoted reply of a turn, and the
+  daemon deletes it once the sign in ends, done, failed or cancelled. It never
+  goes through a port a session reads back, on the events socket or in its
   journal, so neither the agent's result nor `session watch`, `session log`,
   `session history`, `herrscher attach` or a paired device ever shows it. A
-  session bound to no gateway is refused before rclone runs, and a post that
-  reaches no gateway ends the sign in at once. Open the link in a browser on
+  session none of whose gateways can do that, such as one bound to Telegram
+  alone, is refused before you are asked, with the advice to add the drive
+  from your terminal; a post that reaches no gateway ends the sign in at once. Open the link in a browser on
   the daemon's machine, or from another machine through a tunnel to that
   port, `ssh -L 53682:127.0.0.1:53682 <daemon host>`: the tunnel listens on
   your machine's loopback, so it serves both `http://127.0.0.1:53682` and

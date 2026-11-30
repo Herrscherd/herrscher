@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -27,6 +28,7 @@ const (
 	paramDriveUsername       = "username"
 	paramGlobalJSON          = "json"
 	driveSignInWait          = 10 * time.Minute
+	operatorWithdrawWait     = 30 * time.Second
 	plainDriveAddPunctuation = "._/:@+=-"
 	driveConfigFileMode      = 0o600
 	noticeDriveSignIn        = "selftools.drive_sign_in"
@@ -38,13 +40,14 @@ const (
 )
 
 var (
-	errDriveAddOutside   = errors.New("drive add from the daemon is how a session asks the operator for a drive; from a terminal, run `herrscher drive add`")
-	errDriveAddParameter = errors.New("drive add takes a name, --kind, --folders, --agents and, for s3 or r2, --access-key, --region, --endpoint, --provider and --account, or --username for proton; never a secret, which the operator types in a terminal")
-	errDriveAddKind      = errors.New("drive add needs --kind")
-	errDriveAddValue     = errors.New("a drive add setting holds a character other than ASCII letters, digits and . _ / : @ + = -")
-	errDriveAddFolder    = errors.New("a drive add folder holds a backquote")
-	errDriveSignInBusy   = errors.New("another drive sign in is waiting for the operator: try again once it ends")
-	errDriveSignInLate   = errors.New("the operator did not sign in before the deadline, so nothing was connected")
+	errDriveAddOutside    = errors.New("drive add from the daemon is how a session asks the operator for a drive; from a terminal, run `herrscher drive add`")
+	errDriveAddParameter  = errors.New("drive add takes a name, --kind, --folders, --agents and, for s3 or r2, --access-key, --region, --endpoint, --provider and --account, or --username for proton; never a secret, which the operator types in a terminal")
+	errDriveAddKind       = errors.New("drive add needs --kind")
+	errDriveAddValue      = errors.New("a drive add setting holds a character other than ASCII letters, digits and . _ / : @ + = -")
+	errDriveAddFolder     = errors.New("a drive add folder holds a backquote")
+	errDriveSignInBusy    = errors.New("another drive sign in is waiting for the operator: try again once it ends")
+	errDriveSignInLate    = errors.New("the operator did not sign in before the deadline, so nothing was connected")
+	errDriveSignInNowhere = errors.New("none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the drive from a terminal with `herrscher drive add`")
 )
 
 type driveAddRequest struct {
@@ -192,6 +195,9 @@ func (h *hub) guardDriveAdd(session string, input contracts.Input, args []string
 	if caller := driveCallerOf(h.st, authz.SessionPrincipal(session)); caller.Incarnation == "" {
 		return drives.ErrNoIncarnation
 	}
+	if request.kind.SignsInWithOAuth() && (h.sessions == nil || !h.sessions.reachesOperator(session)) {
+		return errDriveSignInNowhere
+	}
 	return driveService(h.partDir, h.st).Catalog().Free(request.name)
 }
 
@@ -233,23 +239,10 @@ func (d driveVerbs) signIn(ctx context.Context, caller drives.Caller, request dr
 	}
 	defer d.signIns.Unlock()
 	if !d.notices.reachesOperator(caller.Session) {
-		return contracts.Result{}, errEnvRequestUnheard
+		return contracts.Result{}, errDriveSignInNowhere
 	}
-	timed, cancel := context.WithTimeoutCause(ctx, driveSignInWait, errDriveSignInLate)
-	defer cancel()
-	signInCtx, abort := context.WithCancelCause(timed)
-	defer abort(nil)
 	drive := request.drive()
-	onLink := func(link string) {
-		if !d.notices.postToOperator(signInCtx, caller.Session, noticeDriveSignIn, map[string]any{noticeParamDrive: drive.Name, noticeParamKind: drive.Kind.String(), noticeParamLink: link}) {
-			abort(errEnvRequestUnheard)
-		}
-	}
-	claim := func() error { return d.service.Catalog().Free(request.name) }
-	err := d.service.Rclone().SignIn(signInCtx, drive.Name, drive.Kind, claim, onLink)
-	if cause := context.Cause(signInCtx); err != nil && cause != nil {
-		err = errors.Join(cause, err)
-	}
+	err := d.runSignIn(ctx, caller.Session, request.name, drive)
 	if err == nil {
 		err = d.recordSignedIn(ctx, drive)
 	}
@@ -257,6 +250,51 @@ func (d driveVerbs) signIn(ctx context.Context, caller drives.Caller, request dr
 		return contracts.Result{}, journalErr
 	}
 	return contracts.DataResult(d.text(clitext.HostDriveSignedIn, clitext.Params{clitext.ParamDrive: drive.Name, clitext.ParamKind: drive.Kind.String(), clitext.ParamAccess: drive.Default.String()})), nil
+}
+
+func (d driveVerbs) runSignIn(ctx context.Context, session string, name drives.Name, drive drives.Drive) error {
+	timed, cancel := context.WithTimeoutCause(ctx, driveSignInWait, errDriveSignInLate)
+	defer cancel()
+	signInCtx, abort := context.WithCancelCause(timed)
+	defer abort(nil)
+	links := &operatorLinks{}
+	defer links.withdraw(ctx)
+	onLink := func(link string) {
+		withdraw, posted := d.notices.postToOperator(signInCtx, session, noticeDriveSignIn, map[string]any{noticeParamDrive: drive.Name, noticeParamKind: drive.Kind.String(), noticeParamLink: link})
+		links.keep(withdraw)
+		if !posted {
+			abort(errDriveSignInNowhere)
+		}
+	}
+	claim := func() error { return d.service.Catalog().Free(name) }
+	err := d.service.Rclone().SignIn(signInCtx, drive.Name, drive.Kind, claim, onLink)
+	if cause := context.Cause(signInCtx); err != nil && cause != nil {
+		err = errors.Join(cause, err)
+	}
+	return err
+}
+
+type operatorLinks struct {
+	mu        sync.Mutex
+	withdraws []func(context.Context)
+}
+
+func (l *operatorLinks) keep(withdraw func(context.Context)) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.withdraws = append(l.withdraws, withdraw)
+}
+
+func (l *operatorLinks) withdraw(ctx context.Context) {
+	l.mu.Lock()
+	withdraws := l.withdraws
+	l.withdraws = nil
+	l.mu.Unlock()
+	withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operatorWithdrawWait)
+	defer cancel()
+	for _, withdraw := range withdraws {
+		withdraw(withdrawCtx)
+	}
 }
 
 func (d driveVerbs) recordSignedIn(ctx context.Context, drive drives.Drive) error {

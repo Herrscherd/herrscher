@@ -83,24 +83,44 @@ func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway co
 	renderer.handle(ctx, event)
 }
 
-func (d *sessionDriver) hasGateways() bool {
-	return slices.ContainsFunc(d.gateways, func(gateway contracts.GatewaySet) bool { return gateway.Gateway != nil })
+type operatorPost struct {
+	poster contracts.OperatorPoster
+	conv   contracts.Conversation
+	id     contracts.MessageID
 }
 
-func (d *sessionDriver) postToGateways(ctx context.Context, text string) bool {
-	posted := false
+func (d *sessionDriver) postsForOperator() bool {
+	return slices.ContainsFunc(d.gateways, func(gateway contracts.GatewaySet) bool {
+		_, private := gateway.Gateway.(contracts.OperatorPoster)
+		return private
+	})
+}
+
+func (d *sessionDriver) postForOperator(ctx context.Context, text string) []operatorPost {
+	var posts []operatorPost
 	for _, gateway := range d.gateways {
-		if gateway.Gateway == nil {
+		poster, private := gateway.Gateway.(contracts.OperatorPoster)
+		if !private {
 			continue
 		}
 		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
-		if _, err := gateway.Gateway.Post(ctx, conv, text); err != nil {
-			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
-			continue
+		posted, err := poster.PostForOperator(ctx, conv, text)
+		if posted != "" {
+			posts = append(posts, operatorPost{poster: poster, conv: conv, id: posted})
 		}
-		posted = true
+		if err != nil {
+			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", conv.Gateway, "err", err)
+		}
 	}
-	return posted
+	return posts
+}
+
+func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) {
+	for _, post := range posts {
+		if err := post.poster.WithdrawForOperator(ctx, post.conv, post.id); err != nil {
+			d.noticeLog.Warn("operator post not withdrawn", keySession, d.name, "gateway", post.conv.Gateway, "err", err)
+		}
+	}
 }
 
 func outsideBoundGateways(origin contracts.Conversation, gws []contracts.GatewaySet) bool {

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -96,44 +97,76 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 }
 
 type operatorGateway struct {
+	plainGateway
+
+	private   []string
+	withdrawn []contracts.MessageID
+}
+
+type plainGateway struct {
 	mu      sync.Mutex
 	posts   []string
 	emitted []string
 }
 
-func (g *operatorGateway) Manifest() contracts.Manifest {
+func (g *operatorGateway) PostForOperator(_ context.Context, conv contracts.Conversation, text string) (contracts.MessageID, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.private = append(g.private, conv.Gateway+": "+text)
+	return contracts.MessageID("private-" + strconv.Itoa(len(g.private))), nil
+}
+
+func (g *operatorGateway) WithdrawForOperator(_ context.Context, _ contracts.Conversation, msg contracts.MessageID) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.withdrawn = append(g.withdrawn, msg)
+	return nil
+}
+
+func (g *operatorGateway) operatorPosts() ([]string, []contracts.MessageID) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.private), slices.Clone(g.withdrawn)
+}
+
+func (g *plainGateway) Manifest() contracts.Manifest {
 	return contracts.Manifest{Kind: "chat"}
 }
 
-func (g *operatorGateway) Post(_ context.Context, conv contracts.Conversation, text string) (contracts.MessageID, error) {
+func (g *plainGateway) Post(_ context.Context, conv contracts.Conversation, text string) (contracts.MessageID, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.posts = append(g.posts, conv.Gateway+": "+text)
 	return "", nil
 }
 
-func (g *operatorGateway) Reply(context.Context, contracts.Conversation, contracts.MessageID, string) (contracts.MessageID, error) {
+func (g *plainGateway) Reply(context.Context, contracts.Conversation, contracts.MessageID, string) (contracts.MessageID, error) {
 	return "", nil
 }
 
-func (g *operatorGateway) React(context.Context, contracts.Conversation, contracts.MessageID, string) error {
+func (g *plainGateway) React(context.Context, contracts.Conversation, contracts.MessageID, string) error {
 	return nil
 }
 
-func (g *operatorGateway) Menu(context.Context, contracts.Conversation, contracts.MessageID, string, []contracts.Choice) error {
+func (g *plainGateway) Menu(context.Context, contracts.Conversation, contracts.MessageID, string, []contracts.Choice) error {
 	return nil
 }
 
-func (g *operatorGateway) EmitTo(_ contracts.Conversation, event contracts.Event) {
+func (g *plainGateway) EmitTo(_ contracts.Conversation, event contracts.Event) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.emitted = append(g.emitted, event.Text)
 }
 
-func (g *operatorGateway) received() []string {
+func (g *plainGateway) received() []string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return append(slices.Clone(g.posts), g.emitted...)
+}
+
+func (g *operatorGateway) received() []string {
+	private, _ := g.operatorPosts()
+	return append(g.plainGateway.received(), private...)
 }
 
 func (r driveRig) journal(t *testing.T) []drives.Entry {

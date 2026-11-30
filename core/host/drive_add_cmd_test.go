@@ -7,12 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/drives"
 	"github.com/Herrscherd/herrscher/core/drives/drivestest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -151,17 +154,16 @@ func TestTheSignInLinkReachesTheGatewaysAndNeverTheAgent(t *testing.T) {
 	if !strings.Contains(call.out, "box") {
 		t.Fatalf("result = %q, want the connected drive named", call.out)
 	}
-	sent := 0
-	for _, post := range rig.gateway.received() {
-		if strings.Contains(post, fakeSignInLink) {
-			sent++
-			if !strings.HasPrefix(post, "chat: ") || !strings.Contains(post, "ssh -L 53682:127.0.0.1:53682") || !strings.Contains(post, "http://localhost:53682") {
-				t.Fatalf("the link post does not say how to reach the callback: %q", post)
-			}
-		}
+	private, withdrawn := rig.gateway.operatorPosts()
+	if len(private) != 1 || !strings.Contains(private[0], fakeSignInLink) || !strings.HasPrefix(private[0], "chat: ") ||
+		!strings.Contains(private[0], "ssh -L 53682:127.0.0.1:53682") || !strings.Contains(private[0], "http://localhost:53682") {
+		t.Fatalf("operator posts = %q, want the link posted once for the operator alone, with how to reach the callback", private)
 	}
-	if sent != 1 {
-		t.Fatalf("gateway = %q, want the link posted once to the session's gateway", rig.gateway.received())
+	if plain := strings.Join(rig.gateway.plainGateway.received(), "\n"); strings.Contains(plain, "53682") {
+		t.Fatalf("the link went through a port a session reads back: %q", plain)
+	}
+	if len(withdrawn) != 1 || withdrawn[0] != "private-1" {
+		t.Fatalf("withdrawn = %v, want the link post withdrawn once the sign in ended", withdrawn)
 	}
 	drive, err := rig.catalog.Find("box")
 	if err != nil || drive.Kind != drives.KindDropbox || drive.Default != drives.AccessRead {
@@ -451,5 +453,26 @@ func TestAHostileDriveAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
 		if strings.Contains(notice, "PWNED") {
 			t.Fatalf("a hostile value reached the gateways: %q", notice)
 		}
+	}
+}
+
+func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
+	rig := newDriveAddRig(t)
+	plain := &plainGateway{}
+	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: plain}}, nil, nil, io.Discard))
+	rig.fake.HoldSignIns(t)
+
+	out, err := rig.dispatch(t, "drive", "add", "box", "--kind", "dropbox")
+	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {
+		t.Fatalf("drive add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
+	}
+	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+		t.Fatalf("the operator was asked about a sign in whose link could not be sent: %+v", pending)
+	}
+	if runs := rig.fake.Runs(t); len(runs) != 0 {
+		t.Fatalf("rclone ran: %q", runs)
+	}
+	if got := strings.Join(plain.received(), "\n"); strings.Contains(got, "53682") {
+		t.Fatalf("the link reached a gateway that cannot keep it from the session: %q", got)
 	}
 }

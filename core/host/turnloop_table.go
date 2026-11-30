@@ -160,12 +160,16 @@ func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
 
 func (t *sessionTable) reachesOperator(session string) bool {
 	driver := t.lookup(session)
-	return driver != nil && driver.hasGateways()
+	return driver != nil && driver.postsForOperator()
 }
 
-func (t *sessionTable) postToOperator(ctx context.Context, session, text string) bool {
+func (t *sessionTable) postToOperator(ctx context.Context, session, text string) (func(context.Context), bool) {
 	driver := t.lookup(session)
-	return driver != nil && driver.postToGateways(ctx, text)
+	if driver == nil {
+		return func(context.Context) {}, false
+	}
+	posts := driver.postForOperator(ctx, text)
+	return func(withdrawCtx context.Context) { driver.withdrawForOperator(withdrawCtx, posts) }, len(posts) > 0
 }
 
 func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) bool {

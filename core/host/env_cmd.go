@@ -200,7 +200,7 @@ type noticeFunc func(session, key string, params map[string]any)
 
 type operatorChannel struct {
 	reaches func(session string) bool
-	post    func(ctx context.Context, session, key string, params map[string]any) bool
+	post    func(ctx context.Context, session, key string, params map[string]any) (func(context.Context), bool)
 }
 
 type noticeSlot struct {
@@ -239,9 +239,12 @@ func (s *noticeSlot) reachesOperator(session string) bool {
 	return channel.reaches != nil && channel.post != nil && channel.reaches(session)
 }
 
-func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, params map[string]any) bool {
+func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, params map[string]any) (func(context.Context), bool) {
 	channel := s.operatorFor()
-	return channel.post != nil && channel.post(ctx, session, key, params)
+	if channel.post == nil {
+		return func(context.Context) {}, false
+	}
+	return channel.post(ctx, session, key, params)
 }
 
 func (s *noticeSlot) deliver(pick func() noticeFunc, session, key string, params map[string]any) bool {

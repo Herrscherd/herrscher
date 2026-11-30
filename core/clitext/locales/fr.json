@@ -6757,6 +6757,11 @@
     "other": "l'opérateur ne s'est pas connecté avant l'échéance, rien n'a été branché"
   },
   {
+    "id": "cli.host.fault.drive_sign_in_nowhere",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "aucune passerelle de la session ne sait poster un message qu'aucune session ne lit, le lien de connexion n'a donc nulle part où aller sans risque : branche le drive depuis un terminal avec `herrscher drive add`"
+  },
+  {
     "id": "cli.host.config.set",
     "description": "Reply of config set",
     "other": "{{.Key}} réglé dans {{.Path}}. Le démon le lit à son prochain démarrage : `herrscher service restart`."

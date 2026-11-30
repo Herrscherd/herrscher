@@ -171,9 +171,11 @@ is asked every time, of a steward too. It takes no secret: a parameter that
 is not one of its own, such as `--password` or `--token`, is refused before
 the question, and so is a setting with a character other than ASCII letters,
 digits and `. _ / : @ + = -`, or a folder with a backtick. Once allowed, a
-Google Drive, Dropbox or OneDrive sign in posts its link straight to the
-session's gateways, never on the events socket nor in its journal, so the
-agent sees neither the link, not even through `session watch`, nor the token; an S3, R2 or Proton drive posts the command for the operator to
+Google Drive, Dropbox or OneDrive sign in posts its link for the operator
+alone, through the gateways that keep such a post out of every turn
+(Discord does; a session with no such gateway is refused), and withdraws it
+when the sign in ends, so the agent sees neither the link, not even through
+`session watch` or the channel context, nor the token; an S3, R2 or Proton drive posts the command for the operator to
 type, and records nothing. The drives, the
 paths and the journal are described in [Drives](drives.md).
 

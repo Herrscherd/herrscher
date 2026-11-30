@@ -270,10 +270,10 @@ func TestMigrateFormatRefusesAChannelSessionWithNoGatewayToBind(t *testing.T) {
 
 func TestMigrateFormatRefusesToBindAChannelSessionWhileAConfiguredGatewayIsDown(t *testing.T) {
 	path, original := copyFixture(t, "format0-unbound")
-	_, err := loadPinned(t, path, "alice").MigrateFormat(FormatMigration{InstanceID: "alice", DefaultGateways: []string{"slack"}, UnbuiltGateways: []string{"discord"}})
+	_, err := loadPinned(t, path, "alice").MigrateFormat(FormatMigration{InstanceID: "alice", DefaultGateways: []string{"chat"}, UnbuiltGateways: []string{"forum"}})
 	unbuilt, ok := errors.AsType[*GatewaysUnbuiltError](err)
-	if !ok || unbuilt.Session != "triage" || !slices.Equal(unbuilt.Gateways, []string{"discord"}) {
-		t.Fatalf("MigrateFormat = %v, want a GatewaysUnbuiltError naming triage and discord", err)
+	if !ok || unbuilt.Session != "triage" || !slices.Equal(unbuilt.Gateways, []string{"forum"}) {
+		t.Fatalf("MigrateFormat = %v, want a GatewaysUnbuiltError naming triage and forum", err)
 	}
 	if got := mustRead(t, path); !bytes.Equal(got, original) {
 		t.Fatalf("a refused migration rewrote the file:\n%s", got)
@@ -282,7 +282,7 @@ func TestMigrateFormatRefusesToBindAChannelSessionWhileAConfiguredGatewayIsDown(
 
 func TestADownGatewayDoesNotBlockAMigrationWithNoSessionToBind(t *testing.T) {
 	path, _ := copyFixture(t, "format0-repo")
-	_, err := loadPinned(t, path, "alice").MigrateFormat(FormatMigration{InstanceID: "alice", UnbuiltGateways: []string{"discord"}})
+	_, err := loadPinned(t, path, "alice").MigrateFormat(FormatMigration{InstanceID: "alice", UnbuiltGateways: []string{"forum"}})
 	if err != nil {
 		t.Fatalf("MigrateFormat with no session to bind and a down gateway = %v, want it carried out", err)
 	}

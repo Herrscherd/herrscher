@@ -43,6 +43,22 @@ func TestNewSkillEngineReportsNothingForAValidContextDelta(t *testing.T) {
 	}
 }
 
+func TestSkillConfigNoticeNeverNamesTheConfigPath(t *testing.T) {
+	isolateBridgeConfig(t, `{"contextDelta": {"enabled": "yes"}}`)
+	_, skillErr := newSkillEngine(plainBackend{})
+	sink := &recordSink{}
+	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{skillErr: skillErr}, nil, i18n.English); err != nil {
+		t.Fatalf("runOneTurn: %v", err)
+	}
+	reply := replyText(t, sink)
+	if !strings.Contains(reply, "contextDelta.enabled") {
+		t.Fatalf("reply = %q, want the notice", reply)
+	}
+	if strings.Contains(reply, config.DefaultPath()) {
+		t.Fatalf("reply = %q, must not name the config path to the channel", reply)
+	}
+}
+
 func TestTurnReplyCarriesTheSkillConfigNotice(t *testing.T) {
 	sink := &recordSink{}
 	aff := affordances{skillErr: config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}}

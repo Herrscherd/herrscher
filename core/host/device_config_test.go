@@ -29,7 +29,7 @@ func TestDevicePairRefusesToOpenAWindowWhenContextDeltaIsInvalid(t *testing.T) {
 	if !errors.As(err, &switchErr) || switchErr.Raw != `"maybe"` {
 		t.Fatalf("device pair with an invalid contextDelta = %v, want the ContextDeltaValueError for \"maybe\"", err)
 	}
-	if pending := st.DeviceRegistry().Pairing; pending != nil && pending.Pending != nil {
+	if st.DeviceRegistry().Pairing != nil {
 		t.Fatal("a pairing window must not open while config.json cannot be read")
 	}
 	english := err.Error()
@@ -48,7 +48,7 @@ func TestDevicePairRefusesToOpenAWindowWhenConfigIsUnreadable(t *testing.T) {
 	if _, err := dispatchDevice(t, reg, "device", "pair"); err == nil {
 		t.Fatal("device pair with an unreadable config.json must fail, not assume no listener")
 	}
-	if pending := st.DeviceRegistry().Pairing; pending != nil && pending.Pending != nil {
+	if st.DeviceRegistry().Pairing != nil {
 		t.Fatal("a pairing window must not open while config.json cannot be read")
 	}
 }

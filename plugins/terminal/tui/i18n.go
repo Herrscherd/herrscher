@@ -174,7 +174,7 @@ func localizedReason(trans translator, err error) string {
 		return trans.t(keyed.key, keyed.params)
 	}
 	if switchErr, ok := errors.AsType[config.ContextDeltaValueError](err); ok {
-		return contextDeltaReason(trans, switchErr.Source, switchErr.Raw)
+		return contextDeltaReason(trans, switchErr.Source, switchErr.Shown())
 	}
 	message := err.Error()
 	var detailed reasonError

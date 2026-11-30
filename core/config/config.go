@@ -218,9 +218,20 @@ type ContextDeltaValueError struct {
 	Raw    string
 }
 
+const contextDeltaShownLimit = 64
+
+// Shown is Raw cut to a short prefix, so an oversized value cannot flood a notice.
+func (e ContextDeltaValueError) Shown() string {
+	runes := []rune(e.Raw)
+	if len(runes) <= contextDeltaShownLimit {
+		return e.Raw
+	}
+	return string(runes[:contextDeltaShownLimit]) + "…"
+}
+
 // Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
 func (e ContextDeltaValueError) Error() string {
-	return fmt.Sprintf("invalid value %s for %s", e.Raw, e.Source)
+	return fmt.Sprintf("invalid value %s for %s", e.Shown(), e.Source)
 }
 
 func unmarshalCause(clean []byte, err error) error {

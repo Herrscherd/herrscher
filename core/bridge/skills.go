@@ -61,8 +61,7 @@ func skillConfigNotice(err error, lang i18n.Language) (string, bool) {
 	}
 	return newBridgeMessages().render(lang, "skills.config_context_delta", map[string]any{
 		nameParam:  "contextDelta.enabled",
-		valueParam: switchErr.Raw,
-		pathParam:  config.DefaultPath(),
+		valueParam: switchErr.Shown(),
 	}), true
 }
 

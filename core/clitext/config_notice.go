@@ -3,8 +3,8 @@ package clitext
 import (
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
+	"os"
 	"sync"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -15,7 +15,7 @@ import (
 
 var (
 	configNoticeMu      sync.Mutex
-	configNoticeWriters = make(map[io.Writer]bool)
+	configNoticeWriters = make(map[*os.File]bool)
 )
 
 // ConfigContextDeltaText renders in lang the notice for a config.json contextDelta.enabled that is not true or false, and reports false for any other error.
@@ -26,7 +26,7 @@ func ConfigContextDeltaText(messages *Messages, lang i18n.Language, err error) (
 	}
 	text, textErr := messages.Text(lang, ConfigContextDelta, Params{
 		ParamName:  "contextDelta.enabled",
-		ParamValue: switchErr.Raw,
+		ParamValue: switchErr.Shown(),
 		ParamPath:  config.DefaultPath(),
 	})
 	if textErr != nil {
@@ -35,19 +35,19 @@ func ConfigContextDeltaText(messages *Messages, lang i18n.Language, err error) (
 	return text, true
 }
 
-// ReportConfigError writes the notice for an invalid contextDelta.enabled to w, once per writer, and ignores any other error.
-func ReportConfigError(writer io.Writer, err error) {
+// ReportConfigError writes the notice for an invalid contextDelta.enabled to file, once per file, and ignores any other error.
+func ReportConfigError(file *os.File, err error) {
 	text, ok := ConfigContextDeltaText(NewMessages(), language.ForClient(""), err)
 	if !ok {
 		return
 	}
 	configNoticeMu.Lock()
 	defer configNoticeMu.Unlock()
-	if configNoticeWriters[writer] {
+	if configNoticeWriters[file] {
 		return
 	}
-	configNoticeWriters[writer] = true
-	if _, writeErr := fmt.Fprintln(writer, text); writeErr != nil {
+	configNoticeWriters[file] = true
+	if _, writeErr := fmt.Fprintln(file, text); writeErr != nil {
 		slog.Warn("config notice not written", "err", writeErr)
 	}
 }

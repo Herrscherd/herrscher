@@ -16,7 +16,7 @@
   },
   {
     "id": "skills.config_context_delta",
-    "description": "Les compétences de ce tour sont désactivées parce que config.json contextDelta.enabled n'est ni true ni false, Name donne la clé, Value le texte JSON reçu et Path le fichier",
-    "other": "herrscher : compétences désactivées, config.json {{.Path}} : {{.Name}} accepte true ou false, pas {{.Value}}"
+    "description": "Les compétences de ce tour sont désactivées parce que config.json contextDelta.enabled n'est ni true ni false, Name donne la clé et Value le texte JSON reçu",
+    "other": "herrscher : compétences désactivées, config.json : {{.Name}} accepte true ou false, pas {{.Value}}"
   }
 ]

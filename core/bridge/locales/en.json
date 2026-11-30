@@ -16,7 +16,7 @@
   },
   {
     "id": "skills.config_context_delta",
-    "description": "The skills of this turn are off because config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
-    "other": "herrscher: skills are off, config.json {{.Path}}: {{.Name}} takes true or false, not {{.Value}}"
+    "description": "The skills of this turn are off because config.json contextDelta.enabled is not true or false, Name gives the key and Value the JSON text received",
+    "other": "herrscher: skills are off, config.json: {{.Name}} takes true or false, not {{.Value}}"
   }
 ]

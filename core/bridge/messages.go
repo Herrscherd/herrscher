@@ -14,7 +14,6 @@ var bridgeLocales embed.FS
 const (
 	detailParam = "Detail"
 	nameParam   = "Name"
-	pathParam   = "Path"
 	valueParam  = "Value"
 )
 

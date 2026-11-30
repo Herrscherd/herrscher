@@ -151,7 +151,7 @@
   },
   {
     "id": "cli.config.context_delta",
-    "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
+    "description": "Le contextDelta.enabled de config.json n'est ni true ni false, Name donne la clé, Value le texte JSON reçu et Path le fichier",
     "other": "herrscher : config.json {{.Path}} : {{.Name}} accepte true ou false, pas {{.Value}}"
   },
   {

@@ -1,7 +1,6 @@
 package clitext
 
 import (
-	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -94,17 +93,43 @@ func TestConfigContextDeltaTextIgnoresOtherErrors(t *testing.T) {
 	}
 }
 
-func TestReportConfigErrorWritesOncePerWriter(t *testing.T) {
+func TestReportConfigErrorWritesOncePerFile(t *testing.T) {
 	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
-	var first, second, unrelated bytes.Buffer
-	ReportConfigError(&first, err)
-	ReportConfigError(&first, err)
-	ReportConfigError(&second, err)
-	ReportConfigError(&unrelated, errors.New("boom"))
-	if strings.Count(first.String(), "\n") != 1 || strings.Count(second.String(), "\n") != 1 {
-		t.Fatalf("first = %q, second = %q, want one line each", first.String(), second.String())
+	first, second, unrelated := createNoticeFile(t), createNoticeFile(t), createNoticeFile(t)
+	ReportConfigError(first, err)
+	ReportConfigError(first, err)
+	ReportConfigError(second, err)
+	ReportConfigError(unrelated, errors.New("boom"))
+	if got := fileText(t, first); strings.Count(got, "\n") != 1 {
+		t.Fatalf("first = %q, want one line", got)
 	}
-	if unrelated.Len() != 0 {
-		t.Fatalf("unrelated = %q, want nothing", unrelated.String())
+	if got := fileText(t, second); strings.Count(got, "\n") != 1 {
+		t.Fatalf("second = %q, want one line", got)
 	}
+	if got := fileText(t, unrelated); got != "" {
+		t.Fatalf("unrelated = %q, want nothing", got)
+	}
+}
+
+func createNoticeFile(t *testing.T) *os.File {
+	t.Helper()
+	file, err := os.Create(filepath.Join(t.TempDir(), "notice"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := file.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return file
+}
+
+func fileText(t *testing.T, file *os.File) string {
+	t.Helper()
+	out, err := os.ReadFile(file.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }

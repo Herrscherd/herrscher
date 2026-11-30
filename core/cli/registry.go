@@ -97,15 +97,20 @@ func (r *Registry) Redacted(path []string, input contracts.Input) []string {
 		tokens = append(tokens, "--"+name, value)
 	}
 	for _, token := range input.Rest {
-		switch {
-		case len(marked) > 0:
-			token = RedactedValue
-		default:
-			token = redactCredentials(token)
-		}
-		tokens = append(tokens, token)
+		tokens = append(tokens, r.redactPositional(path, len(credentials) > 0, token))
 	}
 	return tokens
+}
+
+func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token string) string {
+	switch {
+	case hasCredentialURL && isURL(token):
+		return redactCredentials(token)
+	case r.Secretive(path):
+		return RedactedValue
+	default:
+		return redactCredentials(token)
+	}
 }
 
 // NewRegistry returns an empty Registry whose usage errors and help texts render through messages.

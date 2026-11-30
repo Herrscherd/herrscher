@@ -1,0 +1,64 @@
+package cli
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+func TestRedactedHidesABarePositionalTokenOfAMarkedCommand(t *testing.T) {
+	reg := NewRegistry(nil)
+	reg.MarkCredentialURL([]string{"session", "create"}, "clone")
+	reg.MarkSecret([]string{"agent", "create"}, "mcp")
+	tests := []struct {
+		name  string
+		path  []string
+		input contracts.Input
+		want  []string
+	}{
+		{
+			name:  "session create",
+			path:  []string{"session", "create"},
+			input: contracts.Input{Args: map[string]string{"name": "s2"}, Rest: []string{"hunter2"}},
+			want:  []string{"session", "create", "--name", "s2", RedactedValue},
+		},
+		{
+			name:  "agent create",
+			path:  []string{"agent", "create"},
+			input: contracts.Input{Args: map[string]string{"name": "a1"}, Rest: []string{"hunter2"}},
+			want:  []string{"agent", "create", "--name", "a1", RedactedValue},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := reg.Redacted(tt.path, tt.input)
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("Redacted = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRedactedKeepsTheHostOfAPositionalCloneURLAndDropsItsToken(t *testing.T) {
+	reg := NewRegistry(nil)
+	reg.MarkCredentialURL([]string{"session", "create"}, "clone")
+	input := contracts.Input{Args: map[string]string{"name": "s2"}, Rest: []string{"https://u:hunter2@host.example/r.git"}}
+	got := strings.Join(reg.Redacted([]string{"session", "create"}, input), " ")
+	if !strings.Contains(got, "host.example/r.git") {
+		t.Fatalf("Redacted = %q, want the host and path shown", got)
+	}
+	if strings.Contains(got, "hunter2") || strings.Contains(got, "u:") {
+		t.Fatalf("Redacted = %q, want the user and password dropped", got)
+	}
+}
+
+func TestRedactedLeavesAPositionalTokenOfAnUnmarkedCommandAsItIs(t *testing.T) {
+	reg := NewRegistry(nil)
+	input := contracts.Input{Rest: []string{"hunter2"}}
+	got := reg.Redacted([]string{"notes", "write"}, input)
+	if !slices.Equal(got, []string{"notes", "write", "hunter2"}) {
+		t.Fatalf("Redacted = %q, want the token whole", got)
+	}
+}

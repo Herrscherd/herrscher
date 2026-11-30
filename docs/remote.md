@@ -387,21 +387,28 @@ configured it. Without that listener, no device can reach the daemon.
   its command or path clipped at 200 characters, and the outcome. A parameter
   declared secret is shown as `…` wherever it was written, as `--value X`,
   `--value=X` or a positional token, and its key stays. The declared secrets are the
-  `value` of `env set` and `config set`, and the `mcp` of `agent create`. The `clone`
-  of `session create` is not hidden whole: only the user and password of a URL are
-  removed, so `https://u:token@host/r.git` is shown as `https://host/r.git`, while
-  `git@host:r.git` and a URL without credentials stay as they are. A URL that does
-  not parse but holds an `@` is shown as `…`. `approve list` and the session overview
-  show the same masked form. The risk judge of the smart mode and the warnings it
-  logs get the same masked form, so a secret value never reaches the model that rates
-  a call nor the daemon's log. The chat gateways of the session still get the subject
-  clipped at 200 characters, as before this change: the raw value of an `env set`
-  reaches the chat, while the stream and `approve list` never show it. The `cmd` of
-  `agent create`, `session create` and `session switch` is shown as it is, clipped, because
-  it is the thing the operator approves and must read to judge it, as `session shell --cmd`
-  already is. A token typed in plain text in a command (`cmd`, a tool command such as
-  `Bash`, or the command of `session shell`) is therefore not masked, on the stream and in
-  the chat alike. A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
+  `value` of `env set` and `config set`, and the `mcp` of `agent create`. On a command
+  that declares a secret or a clone URL, a positional token is shown as `…` too, unless
+  it is a URL, which is read as a clone. The `clone` of `session create` is not hidden
+  whole: the user and password of a URL are removed, and its query and fragment are
+  dropped, or replaced by `?…` when there was a query. So `https://u:token@host/r.git?access_token=x`
+  is shown as `https://host/r.git?…`, while `git@host:r.git` stays as it is. A URL that
+  does not parse but holds an `@`, a `?` or a `#` after its scheme is shown as `…`.
+  `approve list` and the session overview show the same masked form.
+  For a herrscher verb, the risk judge of the smart mode and the warnings it logs get
+  that same masked form, so the secret values of those verbs reach neither the judge nor
+  the daemon's log through the judge. The chat gateways of the session still get the subject
+  clipped at 200 characters, as before this change: the raw value of an `env set` reaches
+  the chat, while the stream and `approve list` never show it. The warnings about a rule
+  that cannot be saved after `approve allow --always` still log the subject as it was
+  written, secret values included.
+  A tool command (`Bash`, a hook, or the command of `session shell`) goes out as it is,
+  clipped at 200 characters, everywhere: on the stream, in the chat, to the risk judge and
+  in the daemon's log. A token typed in plain text in such a command is therefore not
+  masked on any of those paths. The `cmd` of `agent create`, `session create` and
+  `session switch` is shown as it is too, clipped, because it is the thing the operator
+  approves and must read to judge it, as `session shell --cmd` already is.
+  A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its
   outcome, so it is not shown as still waiting.

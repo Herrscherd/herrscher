@@ -53,7 +53,7 @@ func Install(tb testing.TB) Rclone {
 	}
 	tb.Setenv("FAKE_RCLONE_ROOT", fake.Root)
 	tb.Setenv("FAKE_RCLONE_LOG", fake.Log)
-	tb.Setenv("FAKE_RCLONE_TOKEN", Token)
+	tb.Setenv("FAKE_RCLONE_TOKEN", SignInProof)
 	return fake
 }
 

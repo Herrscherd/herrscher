@@ -388,8 +388,9 @@ configured it. Without that listener, no device can reach the daemon.
   declared secret is shown as `…` wherever it was written, as `--value X`,
   `--value=X` or a positional token, and its key stays. The declared secrets are the
   `value` of `env set` and `config set`, and the `mcp` of `agent create`. On a command
-  that declares a secret or a clone URL, a positional token is shown as `…` too, unless
-  it is a URL, which is read as a clone. The `clone` of `session create` is not hidden
+  that declares a clone URL, a positional URL is read as a clone and any other
+  positional token is shown as `…`. On a command that declares a secret but no clone
+  URL, every positional token is shown as `…`, URLs included. The `clone` of `session create` is not hidden
   whole: the user and password of a URL are removed, and its query and fragment are
   dropped, or replaced by `?…` when there was a query. So `https://u:token@host/r.git?access_token=x`
   is shown as `https://host/r.git?…`, while `git@host:r.git` stays as it is. A URL that

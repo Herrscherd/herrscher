@@ -440,9 +440,9 @@
     "other": "HERRSCHER_INSTANCE_ID l'emporte sur « instance » dans config.json, et chacun l'emporte sur l'identifiant du propriétaire (HERRSCHER_OWNER_ID, puis « owner » dans config.json) : HERRSCHER_INSTANCE_ID={{.Have}} suffit"
   },
   {
-    "id": "serve.socket_taken.foreign_dir",
-    "description": "Quelque chose répond sur un socket d'instance dans un répertoire d'exécution qui n'appartient pas à herrscher (lien symbolique ou répertoire d'un autre compte), Path est le socket, Detail l'erreur du répertoire et Remedy la façon de choisir un autre identifiant",
-    "other": "quelque chose répond déjà sur {{.Path}}, dans un répertoire d'exécution qui n'appartient pas à herrscher : ce n'est peut-être pas un démon herrscher, et herrscher ne pourra jamais utiliser ce répertoire : {{.Detail}} Répare le répertoire comme indiqué, ou {{.Remedy}}."
+    "id": "serve.socket_unprobed.unusable_dir",
+    "description": "Un socket d'instance ne peut pas être sondé alors que le verrou de cette instance ne peut pas être pris dans le répertoire d'exécution, Path est le socket, Probe l'erreur de connexion, Detail l'erreur du verrou et Remedy la façon de choisir un autre identifiant",
+    "other": "le socket {{.Path}} de cette instance ne peut pas être vérifié ({{.Probe}}), et le verrou de cette instance ne peut pas y être pris : {{.Detail}} Répare le répertoire, ou {{.Remedy}}."
   },
   {
     "id": "serve.socket_taken.unusable_dir",

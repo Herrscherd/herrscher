@@ -440,9 +440,9 @@
     "other": "HERRSCHER_INSTANCE_ID wins over \"instance\" in config.json, and either wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): HERRSCHER_INSTANCE_ID={{.Have}} is enough"
   },
   {
-    "id": "serve.socket_taken.foreign_dir",
-    "description": "Something answers on an instance socket inside a runtime directory herrscher does not own (a symbolic link or another account's directory), Path is the socket, Detail the runtime directory error and Remedy how to pick another id",
-    "other": "something already answers on {{.Path}}, in a runtime directory herrscher does not own, so it may not be a herrscher daemon and herrscher can never use that directory: {{.Detail}} Fix the directory as described, or {{.Remedy}}."
+    "id": "serve.socket_unprobed.unusable_dir",
+    "description": "An instance socket cannot be probed while the lock of that instance cannot be taken in the runtime directory, Path is the socket, Probe the dial error, Detail the lock error and Remedy how to pick another id",
+    "other": "the socket {{.Path}} of this instance cannot be checked ({{.Probe}}), and the lock of this instance cannot be taken there: {{.Detail}} Fix the directory, or {{.Remedy}}."
   },
   {
     "id": "serve.socket_taken.unusable_dir",

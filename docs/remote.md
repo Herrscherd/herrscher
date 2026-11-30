@@ -221,7 +221,11 @@ The command socket takes the same line as on this machine: a JSON object with
 `argv`, and optionally `token` and `lang`, then one answer line. The events socket
 takes the cursor line that `SubscribeSessionEvents` writes first, the session and
 the sequence number already seen, then streams. The proxy never reads these
-messages: it copies bytes in both directions.
+messages: it copies bytes in both directions. It finds the sockets of the daemon
+serving the remote user's state with the same instance rule as the operator CLI:
+the id stored in that state, otherwise `HERRSCHER_INSTANCE_ID` or `instance` in
+`config.json`. With no id at all it reports that no daemon answers, without
+dialling anything.
 
 Trust model: the route is trusted as local. The ssh login authenticates the
 client, and the proxy runs as the user that owns the daemon, so it reaches the

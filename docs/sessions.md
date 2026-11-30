@@ -355,12 +355,21 @@ with no daemon running (both the window and `--print`) takes the state lock
 itself, so it migrates the file first, as `serve` would. When this path writes
 an id, it guards it against a running daemon of that id. A migration takes the
 instance lock and so needs the runtime directory. A fresh state takes the
-instance lock when the runtime directory is usable; when it is not (missing and
-impossible to create, not a directory, a symbolic link, another account's, open
-to its group or others, or a lock file that cannot be opened, such as in a 0500
-directory or on a read-only file system), it checks the command and event
-sockets of that id instead, refuses and writes nothing if a daemon answers, and
-goes on otherwise. A lock held by another daemon always refuses. With an id
+instance lock when the runtime directory is usable. Two failures are tolerated:
+a runtime directory of this account that is open to its group or others, or
+missing and impossible to create, and a lock file that cannot be opened for lack
+of permission or because the file system is read only (a 0500 directory, a
+read-only mount). In those cases it checks the command and event sockets of that
+id instead: a socket that is absent or refuses the connection means no daemon,
+and the id is written; a socket that answers refuses, and so does a socket that
+cannot be checked (a 0000 socket, too many open files, a dial that times out).
+That refusal names the runtime directory problem and says to pick another id
+with `HERRSCHER_INSTANCE_ID`. Every other failure refuses without checking the
+sockets and writes nothing: a runtime directory that is a symbolic link, belongs
+to another account or is not a directory (with the text that names it and says
+how to fix it), and a lock file that is a symbolic link, belongs to another
+account, or fails for any other reason. A lock held by another daemon always
+refuses. With an id
 already stored it writes nothing, takes no instance lock, and runs even when the
 runtime directory cannot be used. No command, and no
 load of the file, ever writes a format 0 file back: only the migration does, so

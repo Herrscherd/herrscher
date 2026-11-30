@@ -400,7 +400,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 
 	local := layout.Socket("herrscher-e2e-proxy.sock")
 	serveTestCommandSocket(ctx, t, layout, local, &fakeDispatcher{out: "reached the daemon"}, defaultCommandReadTimeout)
-	remote := runtimedir.Name(remoteSocketDir(ctx, t, layout, target), "herrscher-command")
+	remote := runtimedir.Name(remoteSocketDir(ctx, t, layout, target), "herrscher-command-"+e2eProxyInstance)
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
 	if prep := run.PrepareForwards(ctx); prep != nil {
@@ -408,7 +408,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	}
 	holdForward(ctx, t, run, remote)
 
-	conn, err := DialProxy(ctx, target, provisioned.Bin, ProxyCommand)
+	conn, err := DialProxy(ctx, target, remoteProxyWithInstance(ctx, t, target, provisioned.Bin), ProxyCommand)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,6 +428,21 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	if closeErr := conn.Close(); closeErr != nil {
 		t.Fatalf("Close = %v, want nil when the remote proxy returns, stderr %q", closeErr, conn.Stderr())
 	}
+}
+
+const e2eProxyInstance = "e2e-proxy"
+
+func remoteProxyWithInstance(ctx context.Context, t *testing.T, target, bin string) string {
+	t.Helper()
+	run := runner.SSH{Target: target}
+	script := `d=$(mktemp -d) && mkdir "$d/state" && printf '#!/bin/sh\nHERRSCHER_STATE_DIR="%s" HERRSCHER_INSTANCE_ID="%s" exec "%s" "$@"\n' "$d/state" "$1" "$2" > "$d/herrscher" && chmod 700 "$d/herrscher" && echo "$d"`
+	out, err := capture(ctx, run, "sh", "-c", script, "sh", e2eProxyInstance, bin)
+	if err != nil {
+		t.Fatalf("write the remote proxy wrapper: %v", err)
+	}
+	dir := strings.TrimSpace(out)
+	t.Cleanup(func() { _, rmErr := capture(context.WithoutCancel(ctx), run, "rm", "-rf", dir); logCleanup(rmErr) })
+	return dir + "/herrscher"
 }
 
 func holdForward(ctx context.Context, t *testing.T, run runner.SSH, remote string) {

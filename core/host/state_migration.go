@@ -488,8 +488,9 @@ func claimOperatorInstance(ctx context.Context, messages *hostMessages, layout R
 	if !instanceLockUnusable(err) {
 		return release, err
 	}
-	if socket := answeringInstanceSocket(ctx, layout, instID); socket != "" {
-		return nil, &socketInUnusableDirError{messages: messages, socket: socket, dirErr: err, remedyKey: ids.socketTakenRemedyKey()}
+	socket, probeErr := probeInstanceSockets(ctx, layout, instID)
+	if socket != "" {
+		return nil, &socketInUnusableDirError{messages: messages, socket: socket, probeErr: probeErr, dirErr: err, remedyKey: ids.socketTakenRemedyKey()}
 	}
 	return func() {}, nil
 }
@@ -497,6 +498,7 @@ func claimOperatorInstance(ctx context.Context, messages *hostMessages, layout R
 type socketInUnusableDirError struct {
 	messages  *hostMessages
 	socket    string
+	probeErr  error
 	dirErr    error
 	remedyKey string
 }
@@ -509,6 +511,9 @@ func (e *socketInUnusableDirError) Error() string {
 }
 
 func (e *socketInUnusableDirError) Unwrap() []error {
+	if e.probeErr != nil {
+		return []error{e.probeErr, e.dirErr}
+	}
 	return []error{errSocketTaken, e.dirErr}
 }
 
@@ -518,20 +523,16 @@ func (e *socketInUnusableDirError) render(messages *hostMessages, lang i18n.Lang
 		detailParam: errorTextIn(messages, lang, e.dirErr),
 		"Remedy":    messages.text(lang, e.remedyKey, nil),
 	}
-	return messages.text(lang, socketInUnusableDirKey(e.dirErr), params)
-}
-
-func socketInUnusableDirKey(dirErr error) string {
-	unsafe, ok := errors.AsType[*runtimedir.UnsafeError](dirErr)
-	if ok && (unsafe.Kind == runtimedir.KindForeignOwner || unsafe.Kind == runtimedir.KindSymlink) {
-		return "serve.socket_taken.foreign_dir"
+	if e.probeErr == nil {
+		return messages.text(lang, "serve.socket_taken.unusable_dir", params)
 	}
-	return "serve.socket_taken.unusable_dir"
+	params["Probe"] = e.probeErr.Error()
+	return messages.text(lang, "serve.socket_unprobed.unusable_dir", params)
 }
 
 func instanceLockUnusable(err error) bool {
-	if _, unsafe := errors.AsType[*runtimedir.UnsafeError](err); unsafe {
-		return true
+	if unsafe, isUnsafe := errors.AsType[*runtimedir.UnsafeError](err); isUnsafe {
+		return unsafe.Kind == runtimedir.KindOpenAccess || unsafe.Kind == runtimedir.KindOther
 	}
 	_, unopenable := errors.AsType[*lockOpenError](err)
 	return unopenable

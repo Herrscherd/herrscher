@@ -3,10 +3,12 @@ package host
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
 )
@@ -67,13 +69,20 @@ func (e *lockOpenError) Unwrap() error {
 	return e.err
 }
 
+func lockOpenFailure(err error) error {
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
+		return &lockOpenError{err: err}
+	}
+	return err
+}
+
 func takeLock(messages *hostMessages, path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), privateDirMode); err != nil {
 		return nil, wrapHost(messages, err, "lock.dir", nil)
 	}
 	lockFile, err := filelock.Open(path)
 	if err != nil {
-		return nil, wrapHost(messages, &lockOpenError{err: err}, "lock.unsafe", map[string]any{pathParam: path, detailParam: err.Error()})
+		return nil, wrapHost(messages, lockOpenFailure(err), "lock.unsafe", map[string]any{pathParam: path, detailParam: err.Error()})
 	}
 	locked, err := filelock.TryLock(lockFile)
 	if err != nil {

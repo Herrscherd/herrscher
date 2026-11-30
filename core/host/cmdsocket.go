@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"sync"
+	"syscall"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -132,23 +134,44 @@ func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout run
 }
 
 func answeringInstanceSocket(ctx context.Context, layout runtimedir.Layout, instID string) string {
-	for _, path := range []string{CommandSocketPathIn(layout, instID), EventsSocketPathIn(layout, instID)} {
-		if socketDialsWithin(ctx, path) {
+	for _, path := range instanceSockets(layout, instID) {
+		if dialWithin(ctx, path) == nil {
 			return path
 		}
 	}
 	return ""
 }
 
-func socketDialsWithin(ctx context.Context, path string) bool {
+func probeInstanceSockets(ctx context.Context, layout runtimedir.Layout, instID string) (string, error) {
+	for _, path := range instanceSockets(layout, instID) {
+		err := dialWithin(ctx, path)
+		if err == nil {
+			return path, nil
+		}
+		if !socketAbsent(err) {
+			return path, err
+		}
+	}
+	return "", nil
+}
+
+func instanceSockets(layout runtimedir.Layout, instID string) []string {
+	return []string{CommandSocketPathIn(layout, instID), EventsSocketPathIn(layout, instID)}
+}
+
+func dialWithin(ctx context.Context, path string) error {
 	dialCtx, cancel := context.WithTimeout(ctx, commandDialTimeout)
 	defer cancel()
 	conn, err := dialSocketAt(dialCtx, path)
 	if err != nil {
-		return false
+		return err
 	}
 	logCleanup(conn.Close())
-	return true
+	return nil
+}
+
+func socketAbsent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED)
 }
 
 func ensureSocketFree(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) error {

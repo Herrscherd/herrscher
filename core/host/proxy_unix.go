@@ -7,15 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"os"
-	"syscall"
 )
 
 // RunProxy relays stdin and stdout to the daemon socket of channel on this machine.
 // The daemon is the one serving statePath, found with the same instance rule as the
-// operator CLI. When stdin ends before the daemon closes, every byte read from it is
+// operator CLI; a state with no instance id yet has no daemon to reach. When stdin ends before the daemon closes, every byte read from it is
 // sent and the daemon then sees end of input. The call returns once the daemon closes
 // its side, or with the context error when ctx ends first; it does not wait for stdin
 // to end. A read of stdin still blocked at that point keeps its goroutine alive until
@@ -25,9 +23,13 @@ import (
 // implements io.Closer, the call closes it, which ends a read that the file can
 // interrupt. It fails with a daemon-absent error when nothing listens.
 func RunProxy(ctx context.Context, layout RuntimeLayout, statePath, optID string, channel ProxyChannel, stdin io.Reader, stdout io.Writer) error {
-	path, err := proxySocketPath(layout, ServedInstanceID(statePath, optID), channel)
+	instanceID := ServedInstanceID(statePath, optID)
+	path, err := proxySocketPath(layout, instanceID, channel)
 	if err != nil {
 		return err
+	}
+	if instanceID == "" {
+		return errProxyDaemonAbsent
 	}
 	conn, err := dialProxySocket(ctx, layout, path)
 	if err != nil {
@@ -52,7 +54,7 @@ func proxyDialError(ctx context.Context, dialErr error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
-	if errors.Is(dialErr, fs.ErrNotExist) || errors.Is(dialErr, syscall.ECONNREFUSED) {
+	if socketAbsent(dialErr) {
 		return errProxyDaemonAbsent
 	}
 	return fmt.Errorf("%w: %w", errProxyDialFailed, dialErr)

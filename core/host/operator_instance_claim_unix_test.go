@@ -5,6 +5,7 @@ package host
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -157,7 +160,7 @@ func TestARegistryThatOwnsAFreshStateWritesNoIDWhenADaemonOfThatIDAnswersOnAnUnu
 	}
 }
 
-func symlinkedRuntime(t *testing.T) (RuntimeLayout, RuntimeLayout) {
+func symlinkedRuntime(t *testing.T) RuntimeLayout {
 	t.Helper()
 	target := testRuntime(t)
 	link := filepath.Join(testRuntime(t).Dir(), "run")
@@ -168,29 +171,66 @@ func symlinkedRuntime(t *testing.T) (RuntimeLayout, RuntimeLayout) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return layout, target
+	return layout
 }
 
-func TestAFreshStateRefusedOnASymlinkedRuntimeDirNamesTheDirectoryAndTheEnvRemedy(t *testing.T) {
-	layout, target := symlinkedRuntime(t)
-	answeringListener(t, CommandSocketPathIn(target, "inst"))
-	err := ownedStateRegistry(t, filepath.Join(t.TempDir(), "state.json"), "inst", layout)
-	if !errors.Is(err, errSocketTaken) {
-		t.Fatalf("registry on a symlinked runtime dir with a listener = %v, want the socket refused", err)
+func assertNoIDWritten(t *testing.T, path string) {
+	t.Helper()
+	if stored := loadForMigration(t, path).InstanceID; stored != "" {
+		t.Fatalf("a refused registry wrote the id %q", stored)
 	}
-	wants := map[i18n.Language][]string{
-		i18n.English: {"herrscher does not own", "symbolic link", "HERRSCHER_INSTANCE_ID"},
-		i18n.French:  {"n'appartient pas à herrscher", "lien symbolique", "HERRSCHER_INSTANCE_ID"},
+}
+
+func TestAFreshStateOnASymlinkedRuntimeDirIsRefusedWithTheUnsafeDirTextWithoutProbing(t *testing.T) {
+	layout := symlinkedRuntime(t)
+	path := filepath.Join(t.TempDir(), "state.json")
+	err := ownedStateRegistry(t, path, "inst", layout)
+	unsafe, isUnsafe := errors.AsType[*runtimedir.UnsafeError](err)
+	if !isUnsafe || unsafe.Kind != runtimedir.KindSymlink {
+		t.Fatalf("registry on a symlinked runtime dir = %v, want the symlink refusal", err)
 	}
-	for lang, parts := range wants {
-		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
-		for _, part := range parts {
-			if !strings.Contains(text, part) {
-				t.Errorf("%s text = %q, want %q", lang, text, part)
-			}
+	assertNoIDWritten(t, path)
+	wants := map[i18n.Language]string{
+		i18n.English: "it is a symbolic link",
+		i18n.French:  "lien symbolique",
+	}
+	for lang, want := range wants {
+		if text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error(); !strings.Contains(text, want) || strings.Contains(text, "--instance") {
+			t.Errorf("%s text = %q, want %q and no --instance", lang, text, want)
 		}
-		if strings.Contains(text, "--instance") || strings.Contains(text, "same instance") || strings.Contains(text, "même instance") {
-			t.Errorf("%s text = %q, want no --instance remedy nor the same-instance guess", lang, text)
-		}
+	}
+}
+
+func TestAFreshStateWithASymlinkedInstanceLockInAPrivateRuntimeDirIsRefused(t *testing.T) {
+	layout := testRuntime(t)
+	if err := os.Symlink(filepath.Join(t.TempDir(), "elsewhere"), layout.Lock("inst")); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := ownedStateRegistry(t, path, "inst", layout); !errors.Is(err, filelock.ErrSymlink) {
+		t.Fatalf("registry with a symlinked instance lock = %v, want the symlink refusal", err)
+	}
+	assertNoIDWritten(t, path)
+}
+
+func TestAFreshStateOnAnOpenRuntimeDirIsRefusedWhenALiveSocketCannotBeProbed(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root dials a 0000 socket")
+	}
+	layout := testRuntime(t)
+	socket := CommandSocketPathIn(layout, "inst")
+	answeringListener(t, socket)
+	if err := os.Chmod(socket, 0); err != nil {
+		t.Fatal(err)
+	}
+	chmodRuntime(t, layout, unusableRuntime{mode: 0o777})
+	path := filepath.Join(t.TempDir(), "state.json")
+	err := ownedStateRegistry(t, path, "inst", layout)
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("registry with a 0000 live socket = %v, want the probe refusal", err)
+	}
+	assertNoIDWritten(t, path)
+	if text := err.Error(); !strings.Contains(text, "cannot be checked") || !strings.Contains(text, "HERRSCHER_INSTANCE_ID") {
+		t.Errorf("refusal = %q, want the probe failure and the HERRSCHER_INSTANCE_ID remedy", text)
 	}
 }

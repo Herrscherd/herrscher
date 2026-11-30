@@ -277,7 +277,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.instance_id_mismatch_unused":  {"Have", "Remedy", "Source", "Want"},
 		"serve.instance_id_remedy.flag":      {"Have"},
 		"serve.instance_id_remedy.env":       {"Have"},
-		"serve.socket_taken.foreign_dir":     {"Detail", "Path", "Remedy"},
+		"serve.socket_unprobed.unusable_dir": {"Detail", "Path", "Probe", "Remedy"},
 		"serve.socket_taken.unusable_dir":    {"Detail", "Path", "Remedy"},
 		"serve.socket_taken_remedy.flag":     nil,
 		"serve.socket_taken_remedy.env":      nil,

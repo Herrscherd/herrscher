@@ -400,9 +400,13 @@ configured it. Without that listener, no device can reach the daemon.
   that same masked form, so the secret values of those verbs reach neither the judge nor
   the daemon's log through the judge. The chat gateways of the session still get the subject
   clipped at 200 characters, as before this change: the raw value of an `env set` reaches
-  the chat, while the stream and `approve list` never show it. The warnings about a rule
-  that cannot be saved after `approve allow --always` still log the subject as it was
-  written, secret values included.
+  the chat, while the stream and `approve list` never show it. The warnings logged after
+  `approve allow --always` use that same masked form too. When the subject of the request
+  is shown masked (a secret value, or a clone URL that lost its credentials, query or
+  fragment), `--always` writes no rule: the request is allowed this time only, and the
+  daemon logs a warning that says so, since a rule would either keep the hidden part or
+  match any value in its place. The
+  `always` choice offered for such a request names no rule either.
   A tool command (`Bash`, a hook, or the command of `session shell`) goes out as it is,
   clipped at 200 characters, everywhere: on the stream, in the chat, to the risk judge and
   in the daemon's log. A token typed in plain text in such a command is therefore not

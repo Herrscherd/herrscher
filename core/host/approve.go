@@ -348,7 +348,7 @@ func (t *approvalTable) remember(sessions *sessionTable, pending *pendingApprova
 			driver.remember(pending.req)
 			return
 		}
-		params := requestParams(pending.req)
+		params := displayedRequestParams(pending.req)
 		params["Session"] = pending.session
 		warnTo(t.messages, t.warn, t.lang(), "approval.session_not_running", params)
 	case scopeAlways:
@@ -358,18 +358,26 @@ func (t *approvalTable) remember(sessions *sessionTable, pending *pendingApprova
 }
 
 func (t *approvalTable) addRule(req approval.Request) {
+	if hidesSubject(req) {
+		warnTo(t.messages, t.warn, t.lang(), "approval.secret_not_ruled", displayedRequestParams(req))
+		return
+	}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)
 	if !ok {
-		warnTo(t.messages, t.warn, t.lang(), "approval.no_exact_subject", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.no_exact_subject", displayedRequestParams(req))
 		return
 	}
 	if t.rules == nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.no_rule_store", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.no_rule_store", displayedRequestParams(req))
 		return
 	}
 	if err := t.rules.AddApprovalRule(rule.String()); err != nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{requestParam: describeRequest(req), "Rule": rule.String(), "Detail": err.Error()})
+		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err.Error()})
 	}
+}
+
+func hidesSubject(req approval.Request) bool {
+	return req.Subject != "" && displayedSubject(req) != req.Subject
 }
 
 func (s *sessionTable) verdict(session string, req approval.Request) (approval.Risk, bool) {
@@ -519,7 +527,7 @@ func approvalChoices(approvalID string, req approval.Request) []contracts.Choice
 }
 
 func scopeLabel(scope approvalScope, req approval.Request) string {
-	if scope != scopeAlways {
+	if scope != scopeAlways || hidesSubject(req) {
 		return scope.String()
 	}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)

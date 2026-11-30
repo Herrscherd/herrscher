@@ -78,6 +78,7 @@ func renderMigrationText(cliMessages *clitext.Messages, lang i18n.Language, key 
 type migrationInputs struct {
 	ids             idRequest
 	defaultGateways []string
+	unbuiltGateways []string
 	configWorkspace string
 	forge           contracts.ForgeCredentials
 	claim           func(instID string) (func(), error)
@@ -142,7 +143,7 @@ func claimMigrationInstance(cliMessages *clitext.Messages, claim func(string) (f
 }
 
 func migrateClaimed(ctx context.Context, announcer stateAnnouncer, store *state.State, inputs migrationInputs, instID string, origin instanceOrigin) error {
-	migration := state.FormatMigration{InstanceID: instID, DefaultGateways: inputs.defaultGateways, ConfigWorkspace: inputs.configWorkspace}
+	migration := state.FormatMigration{InstanceID: instID, DefaultGateways: inputs.defaultGateways, UnbuiltGateways: inputs.unbuiltGateways, ConfigWorkspace: inputs.configWorkspace}
 	if checkErr := store.CheckMigration(migration); checkErr != nil {
 		return migrationCheckRefusal(announcer.cliMessages, checkErr)
 	}
@@ -231,6 +232,9 @@ func carryOutMigration(ctx context.Context, worktrees *worktree.Worktreer, annou
 }
 
 func migrationCheckRefusal(cliMessages *clitext.Messages, err error) error {
+	if unbuilt, ok := errors.AsType[*state.GatewaysUnbuiltError](err); ok {
+		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationGatewaysUnbuilt, params: clitext.Params{clitext.ParamName: strconv.Quote(unbuilt.Session), clitext.ParamKind: strings.Join(unbuilt.Gateways, ", ")}}
+	}
 	if unbound, ok := errors.AsType[*state.NoGatewayToBindError](err); ok {
 		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationNoGateway, params: clitext.Params{clitext.ParamName: strconv.Quote(unbound.Session)}}
 	}

@@ -215,6 +215,9 @@ func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config
 		lookupCtx, cancel := context.WithTimeout(ctx, lookupTimeout)
 		found, err := readTailnetAddresses(lookupCtx, client)
 		cancel()
+		if errors.Is(err, tailscale.ErrTimeout) {
+			err = &tailscale.TimeoutError{After: lookupTimeout, Err: err}
+		}
 		if err != nil {
 			return deviceRoutes{}, wrapHost(messages, err, "serve.device_tailscale", nil)
 		}

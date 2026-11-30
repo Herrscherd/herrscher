@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
+	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -139,6 +140,26 @@ type hubSettings struct {
 	routes       deviceRoutes
 }
 
+func serveSettingsBeforeState(ctx context.Context, messages *hostMessages, options Options, tailnet tailscale.Client) (issuewebhook.Config, hubSettings, error) {
+	webhook, err := hubPreflight(messages, options)
+	if err != nil {
+		return issuewebhook.Config{}, hubSettings{}, err
+	}
+	settings, err := hubSettingsBeforeState(ctx, messages, options, tailnet)
+	if err != nil {
+		return issuewebhook.Config{}, hubSettings{}, err
+	}
+	return webhook, settings, nil
+}
+
+func checkServeSettingsBeforeMigration(ctx context.Context, messages *hostMessages, options Options) error {
+	if _, _, err := schedulerSettings(messages); err != nil {
+		return err
+	}
+	_, _, err := serveSettingsBeforeState(ctx, messages, options, tailscale.Client{Socket: tailscale.DefaultSocket})
+	return err
+}
+
 func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options Options, tailnet tailscale.Client) (hubSettings, error) {
 	cfg, err := loadHubConfig(messages, options.ConfigPath)
 	if err != nil {
@@ -182,7 +203,8 @@ func loadHubKeys(ctx context.Context, messages *hostMessages, cfg config.Config)
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
-	webhook, err := hubPreflight(messages, options)
+	tailnet := tailscale.Client{Socket: tailscale.DefaultSocket}
+	webhook, settings, err := serveSettingsBeforeState(ctx, messages, options, tailnet)
 	if err != nil {
 		return err
 	}
@@ -195,11 +217,6 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	options = options.withDefaultGateways(gws)
 	announcer := stateAnnouncer{cliMessages: cliMessages, lang: options.operatorLanguage(), log: log, out: options.Warnings}
-	tailnet := tailscale.Client{Socket: tailscale.DefaultSocket}
-	settings, err := hubSettingsBeforeState(ctx, messages, options, tailnet)
-	if err != nil {
-		return err
-	}
 	cfg, contextDelta := settings.cfg, settings.contextDelta
 	store, migrationClaim, err := loadHubState(ctx, messages, announcer, options)
 	if err != nil {

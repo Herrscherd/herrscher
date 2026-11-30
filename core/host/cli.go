@@ -241,6 +241,9 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		if !options.OwnsState {
 			return nil, localizeStateFormatError(cliMessages, lang, &statePendingMigrationError{path: options.StatePath})
 		}
+		if checkErr := checkServeSettingsBeforeMigration(ctx, messages, options); checkErr != nil {
+			return nil, localizeServeError(messages, cliMessages, lang, checkErr)
+		}
 		if migrateErr := migrateHubState(ctx, messages, announcer, hostState, hubMigrationInputs(ctx, messages, options)); migrateErr != nil {
 			return nil, localizeServeError(messages, cliMessages, lang, migrateErr)
 		}

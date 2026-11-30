@@ -125,6 +125,10 @@ type Options struct {
 	// platform kinds), so the manager package never names a gateway itself.
 	DefaultGateways []string
 
+	// UnbuiltGateways are the configured gateway kinds that did not build; a format migration that would bind a
+	// session to the gateways at hand refuses while one is missing.
+	UnbuiltGateways []string
+
 	// ContributedCommands are the plugin verbs to graft onto the daemon's
 	// registry, already namespaced by CollectCommands. The caller collects them
 	// because only the composition root still holds the unwrapped gateways; by
@@ -249,6 +253,7 @@ func hubMigrationInputs(ctx context.Context, messages *hostMessages, opts Option
 	return migrationInputs{
 		ids:             opts.idRequest(),
 		defaultGateways: opts.DefaultGateways,
+		unbuiltGateways: channelKinds(opts.UnbuiltGateways),
 		configWorkspace: opts.Workspace,
 		forge:           forgeCredentials(opts.Forge),
 		claim: func(instID string) (func(), error) {
@@ -477,6 +482,16 @@ func nonTerminalKinds(all []Deps) []string {
 		}
 		if dep.Gateway.Manifest().Kind != kindTerminal {
 			out = append(out, dep.Gateway.Manifest().Kind)
+		}
+	}
+	return out
+}
+
+func channelKinds(kinds []string) []string {
+	var out []string
+	for _, kind := range kinds {
+		if kind != kindTerminal {
+			out = append(out, kind)
 		}
 	}
 	return out

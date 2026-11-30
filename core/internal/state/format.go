@@ -21,6 +21,17 @@ func (e *NoGatewayToBindError) Error() string {
 	return fmt.Sprintf("session %q carries a channel but no gateway binding, and no gateway is built to bind it to", e.Session)
 }
 
+// GatewaysUnbuiltError reports a session with a channel and no gateway binding while configured channel gateways
+// did not build, so binding it now would leave them out for good.
+type GatewaysUnbuiltError struct {
+	Session  string
+	Gateways []string
+}
+
+func (e *GatewaysUnbuiltError) Error() string {
+	return fmt.Sprintf("session %q carries a channel but no gateway binding, and the configured gateways %s did not build", e.Session, strings.Join(e.Gateways, ", "))
+}
+
 // NewerFormatError reports a state file written by a newer build than this one.
 type NewerFormatError struct {
 	Path      string
@@ -61,6 +72,7 @@ type Relocation struct {
 type FormatMigration struct {
 	InstanceID      string
 	DefaultGateways []string
+	UnbuiltGateways []string
 	ConfigWorkspace string
 	Relocated       map[string]Relocation
 }
@@ -169,11 +181,14 @@ func (s *State) checkMigrationLocked(migration FormatMigration) error {
 	if s.InstanceID == "" && migration.InstanceID == "" {
 		return errNoInstanceID
 	}
-	if len(migration.DefaultGateways) > 0 {
-		return nil
-	}
 	for idx := range s.Sessions {
-		if needsGatewayBinding(s.Sessions[idx]) {
+		if !needsGatewayBinding(s.Sessions[idx]) {
+			continue
+		}
+		if len(migration.UnbuiltGateways) > 0 {
+			return &GatewaysUnbuiltError{Session: s.Sessions[idx].Name, Gateways: slices.Clone(migration.UnbuiltGateways)}
+		}
+		if len(migration.DefaultGateways) == 0 {
 			return &NoGatewayToBindError{Session: s.Sessions[idx].Name}
 		}
 	}

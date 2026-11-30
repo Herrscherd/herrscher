@@ -209,6 +209,19 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 		if !strings.Contains(text, "tailscale status") || !strings.Contains(text, "deviceTailscale") {
 			t.Errorf("%s text for a silent tailscaled = %q, want the timeout remedy", lang, text)
 		}
+		if deadline := clitext.FormatDuration(lang, 50*time.Millisecond); !strings.Contains(text, deadline) {
+			t.Errorf("%s text for a silent tailscaled = %q, want the lookup deadline %q", lang, text, deadline)
+		}
+	}
+}
+
+func TestTheStartupTimeoutTextNamesTheStartupDeadline(t *testing.T) {
+	err := wrapHost(newHostMessages(), &tailscale.TimeoutError{After: tailnetStartupTimeout, Err: tailscale.ErrTimeout}, "serve.device_tailscale", nil)
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		if deadline := clitext.FormatDuration(lang, tailnetStartupTimeout); !strings.Contains(text, deadline) {
+			t.Errorf("%s startup timeout text = %q, want the startup deadline %q", lang, text, deadline)
+		}
 	}
 }
 

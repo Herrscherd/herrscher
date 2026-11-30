@@ -6457,6 +6457,11 @@
     "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et aucune passerelle de salon n'est construite ; lance herrscher serve avec la passerelle de ce salon configurée, la migration la liera"
   },
   {
+    "id": "cli.migration.gateways_unbuilt",
+    "description": "Refus de la migration : une passerelle de salon configurée n'a pas démarré",
+    "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et ces passerelles configurées n'ont pas démarré : {{.Kind}} ; la migration lie une telle session à toutes les passerelles de salon configurées, relance donc une fois qu'elles sont joignables"
+  },
+  {
     "id": "cli.migration.remote_worktree",
     "description": "Annonce de migration : worktree d'une session distante que l'opérateur déplace à la main",
     "other": "herrscher : migration : la session {{.Name}} vit sur l'hôte {{.Host}}, que la migration n'atteint pas ; l'état pointe maintenant vers {{.To}}, et tant que ces commandes ne sont pas lancées sur {{.Host}} la session échoue à démarrer là-bas et réessaie : mkdir -p {{.Where}} && git -C {{.Repo}} worktree move {{.From}} {{.To}} && git -C {{.Repo}} branch -m {{.Branch}} {{.Target}} (garde le nom de la branche si elle porte une pull request ouverte)"
@@ -7958,7 +7963,7 @@
   {
     "id": "cli.host.fault.device_tailscale_timeout",
     "description": "Error of a device command: the tailscaled daemon did not answer before the startup deadline",
-    "other": "tailscaled n'a pas répondu en 5 s : vérifiez `tailscale status`, redémarrez tailscaled ou retirez deviceTailscale de config.json"
+    "other": "tailscaled n'a pas répondu en {{.Duration}} : vérifiez `tailscale status`, redémarrez tailscaled ou retirez deviceTailscale de config.json"
   },
   {
     "id": "cli.host.fault.device_tailnet_address",

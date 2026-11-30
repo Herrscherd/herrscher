@@ -18,6 +18,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
+type stateOwningStart struct {
+	name string
+	run  func(t *testing.T, options Options) error
+}
+
+func stateOwningStarts() []stateOwningStart {
+	return []stateOwningStart{
+		{"serve", func(t *testing.T, options Options) error {
+			return RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, options)
+		}},
+		{"prompt registry", func(t *testing.T, options Options) error {
+			options.OwnsState = true
+			_, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, options)
+			return err
+		}},
+	}
+}
+
 func TestABadContextDeltaSettingRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
 	t.Setenv(EnvContextDelta, "sometimes")
 	requireRefusedBeforeMigration(t, Options{}, "")
@@ -33,34 +51,42 @@ func TestAnUnreadableKeySourceRefusesTheStartBeforeTheMigrationWritesAnything(t 
 	requireRefusedBeforeMigration(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "key_env": "`+keyEnv+`"}]}}}}`)
 }
 
-func requireRefusedBeforeMigration(t *testing.T, options Options, configJSON string) {
+func TestABadIssueTriggerRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
+	requireRefusedBeforeMigration(t, Options{}, `{"issueTriggers": {"owner/repo": {"period": "soon"}}}`)
+}
+
+func requireRefusedBeforeMigration(t *testing.T, base Options, configJSON string) {
 	t.Helper()
-	path := writeFormat0State(t, []map[string]any{}, nil)
-	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if configJSON != "" {
-		options.ConfigPath = filepath.Join(t.TempDir(), "config.json")
-		if writeErr := os.WriteFile(options.ConfigPath, []byte(configJSON), 0o600); writeErr != nil {
-			t.Fatal(writeErr)
-		}
-	}
-	var warnings bytes.Buffer
-	options.StatePath, options.Runtime, options.Instance, options.Warnings = path, testRuntime(t), IDSetting{Value: "inst"}, &warnings
-	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, options)
-	if err == nil {
-		t.Fatal("start with a bad setting succeeded")
-	}
-	after, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(before, after) {
-		t.Fatalf("a start refused for a bad setting rewrote the state:\n%s", after)
-	}
-	if warnings.Len() != 0 {
-		t.Fatalf("a start refused for a bad setting announced %q", warnings.String())
+	for _, start := range stateOwningStarts() {
+		t.Run(start.name, func(t *testing.T) {
+			path := writeFormat0State(t, []map[string]any{}, nil)
+			before, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			options := base
+			if configJSON != "" {
+				options.ConfigPath = filepath.Join(t.TempDir(), "config.json")
+				if writeErr := os.WriteFile(options.ConfigPath, []byte(configJSON), 0o600); writeErr != nil {
+					t.Fatal(writeErr)
+				}
+			}
+			var warnings bytes.Buffer
+			options.StatePath, options.Runtime, options.Instance, options.Warnings = path, testRuntime(t), IDSetting{Value: "inst"}, &warnings
+			if err := start.run(t, options); err == nil {
+				t.Fatal("start with a bad setting succeeded")
+			}
+			after, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(before, after) {
+				t.Fatalf("a start refused for a bad setting rewrote the state:\n%s", after)
+			}
+			if warnings.Len() != 0 {
+				t.Fatalf("a start refused for a bad setting announced %q", warnings.String())
+			}
+		})
 	}
 }
 

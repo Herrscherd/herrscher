@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // The constants name the local API of tailscaled on Linux and bound the size of its answers.
@@ -33,6 +34,16 @@ var (
 	ErrNoAddress   = errors.New("this node has no address on the tailnet")
 	ErrUnknownPeer = errors.New("tailscale does not know the peer")
 )
+
+// TimeoutError is a read of tailscaled cut by a deadline of After; it matches ErrTimeout through Err.
+type TimeoutError struct {
+	After time.Duration
+	Err   error
+}
+
+func (e *TimeoutError) Error() string { return e.Err.Error() }
+
+func (e *TimeoutError) Unwrap() error { return e.Err }
 
 // Client talks to the local API of tailscaled over its unix socket.
 type Client struct {
@@ -97,13 +108,8 @@ func (c Client) Get(ctx context.Context, path string) ([]byte, int, error) {
 	return body, response.StatusCode, nil
 }
 
-// Status reads the local node of tailscaled and its peers. A daemon that is absent or stopped is ErrUnavailable,
-// one that does not answer before the deadline of ctx is ErrTimeout.
-func (c Client) Status(ctx context.Context) (Status, error) {
-	return c.readStatus(ctx, StatusPath)
-}
-
-// Self reads the local node of tailscaled alone, without asking for its peers; it fails as [Client.Status] does.
+// Self reads the local node of tailscaled alone, without asking for its peers. A daemon that is absent or stopped
+// is ErrUnavailable, one that does not answer before the deadline of ctx is ErrTimeout, and a cancelled ctx stays context.Canceled.
 func (c Client) Self(ctx context.Context) (Node, error) {
 	status, err := c.readStatus(ctx, StatusPath+"?"+SelfQuery)
 	return status.Self, err
@@ -114,6 +120,8 @@ func (c Client) readStatus(ctx context.Context, path string) (Status, error) {
 	switch {
 	case err == nil:
 	case errors.Is(err, ErrStatus), errors.Is(err, ErrTooLarge):
+		return Status{}, err
+	case errors.Is(err, context.Canceled):
 		return Status{}, err
 	case errors.Is(err, context.DeadlineExceeded):
 		return Status{}, fmt.Errorf("%w: %w", ErrTimeout, err)

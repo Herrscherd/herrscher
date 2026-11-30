@@ -14,6 +14,7 @@ const (
 	MigrationNewerFormat           = "cli.migration.newer_format"
 	MigrationPending               = "cli.migration.pending"
 	MigrationNoGateway             = "cli.migration.no_gateway"
+	MigrationGatewaysUnbuilt       = "cli.migration.gateways_unbuilt"
 	MigrationRemoteWorktree        = "cli.migration.remote_worktree"
 	MigrationRemoteScratch         = "cli.migration.remote_scratch"
 	MigrationConversationReset     = "cli.migration.conversation_reset"
@@ -54,6 +55,7 @@ func migrationKeys() map[Key][]string {
 		MigrationNewerFormat:           {ParamPath, ParamHave, ParamWant},
 		MigrationPending:               {ParamPath},
 		MigrationNoGateway:             {ParamName},
+		MigrationGatewaysUnbuilt:       {ParamName, ParamKind},
 		MigrationRemoteWorktree:        {ParamName, ParamHost, ParamRepo, ParamFrom, ParamTo, ParamWhere, ParamBranch, ParamTarget},
 		MigrationRemoteScratch:         {ParamName, ParamHost, ParamFrom, ParamTo, ParamWhere},
 		MigrationConversationReset:     {ParamName, ParamPath},

@@ -149,7 +149,7 @@ func deviceKeys() map[Key][]string {
 		DeviceFaultRequestTooLarge:       nil,
 		DeviceFaultName:                  nil,
 		DeviceFaultTailscaleUnavailable:  nil,
-		DeviceFaultTailscaleTimeout:      nil,
+		DeviceFaultTailscaleTimeout:      {ParamDuration},
 		DeviceFaultTailnetAddress:        nil,
 	}
 }

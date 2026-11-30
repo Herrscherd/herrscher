@@ -6457,6 +6457,11 @@
     "other": "session {{.Name}}: it has a channel but no bound gateway, and no channel gateway is built; run herrscher serve with the gateway of that channel configured, the migration will bind it"
   },
   {
+    "id": "cli.migration.gateways_unbuilt",
+    "description": "Migration refusal: a configured channel gateway did not build",
+    "other": "session {{.Name}}: it has a channel but no bound gateway, and these configured gateways did not build: {{.Kind}}; the migration binds such a session to every configured channel gateway, so start again once they are reachable"
+  },
+  {
     "id": "cli.migration.remote_worktree",
     "description": "Migration notice: a remote session worktree the operator moves by hand",
     "other": "herrscher: migration: session {{.Name}} lives on host {{.Host}}, which the migration does not reach; the state now points to {{.To}}, and until these commands are run on {{.Host}} the session fails to start there and keeps retrying: mkdir -p {{.Where}} && git -C {{.Repo}} worktree move {{.From}} {{.To}} && git -C {{.Repo}} branch -m {{.Branch}} {{.Target}} (keep the branch name if it carries an open pull request)"
@@ -7958,7 +7963,7 @@
   {
     "id": "cli.host.fault.device_tailscale_timeout",
     "description": "Error of a device command: the tailscaled daemon did not answer before the startup deadline",
-    "other": "tailscaled did not answer within 5 s: check `tailscale status`, restart tailscaled, or remove deviceTailscale from config.json"
+    "other": "tailscaled did not answer within {{.Duration}}: check `tailscale status`, restart tailscaled, or remove deviceTailscale from config.json"
   },
   {
     "id": "cli.host.fault.device_tailnet_address",

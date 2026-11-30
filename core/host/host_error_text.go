@@ -174,9 +174,11 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	text := errorTextIn(messages, resolved, err)
 	isLocal := isLocalized(err)
 	translated := false
-	if phrase, original, ok := symlinkPhrase(cliMessages, resolved, err); ok {
-		text = strings.Replace(text, original, phrase, 1)
-		translated = true
+	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase} {
+		if phrase, original, ok := phraseOf(cliMessages, resolved, err); ok {
+			text = strings.Replace(text, original, phrase, 1)
+			translated = true
+		}
 	}
 	for _, table := range [...][]hostErrorKey{hostErrorKeys(), deviceErrorKeys()} {
 		for _, known := range table {
@@ -207,6 +209,18 @@ func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error)
 		return "", "", false
 	}
 	return phrase, linkErr.Error(), true
+}
+
+func tailscaleTimeoutPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+	timeout, found := errors.AsType[*tailscale.TimeoutError](err)
+	if !found {
+		return "", "", false
+	}
+	phrase, textErr := cliMessages.Text(lang, clitext.DeviceFaultTailscaleTimeout, clitext.Params{clitext.ParamDuration: clitext.FormatDuration(lang, timeout.After)})
+	if textErr != nil {
+		return "", "", false
+	}
+	return phrase, tailscale.ErrTimeout.Error(), true
 }
 
 func localizeCommandErrors(messages *hostMessages, cliMessages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
@@ -258,7 +272,6 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrCertificateMismatch, clitext.DeviceFaultCertificateMismatch},
 		{devices.ErrUntrustedCertificate, clitext.DeviceFaultUntrusted},
 		{tailscale.ErrUnavailable, clitext.DeviceFaultTailscaleUnavailable},
-		{tailscale.ErrTimeout, clitext.DeviceFaultTailscaleTimeout},
 		{tailscale.ErrNoAddress, clitext.DeviceFaultTailnetAddress},
 	}
 }

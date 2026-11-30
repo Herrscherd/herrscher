@@ -271,13 +271,16 @@ func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, ss
 	return sup
 }
 
-func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, selfToolsBytes int, selfToolsExposure string) []string {
+func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, selfToolsBytes int, selfToolsExposure string, contextDelta bool) []string {
 	bridgeEnv := append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...)
 	if pair := CapabilityEnvPair(specs, func(family string) bool { return kinds[family] }); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
 	}
 	if selfToolsBytes > 0 {
 		bridgeEnv = append(bridgeEnv, EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), EnvSelfToolsExpose+"="+selfToolsExposure)
+	}
+	if contextDelta {
+		bridgeEnv = append(bridgeEnv, EnvContextDelta+"=1")
 	}
 	return bridgeEnv
 }
@@ -301,6 +304,7 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 		return nil, err
 	}
 	hubCore.eventPublisher = events.Publish
+	hubCore.eventSocket = events
 	hubCore.sessions.notices.bind(events.Publish)
 	eventsReleased := acceptEvents(ctx, eventsListener, events)
 	commandsReleased := acceptCommands(ctx, commandsListener, hubCore.operatorCommands(), defaultCommandReadTimeout, hubCore.teardownGrace, hubCore.warnCommandHandlerOverrun).released

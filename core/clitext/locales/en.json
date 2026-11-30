@@ -2038,6 +2038,96 @@
     "other": "forget a host (refused while sessions still run on it)"
   },
   {
+    "id": "cli.help.cmd.host.discover",
+    "description": "Help of the command host discover",
+    "other": "look for hosts on the local network, the tailnet and in the ssh config, without adding any"
+  },
+  {
+    "id": "cli.discover.intro",
+    "description": "Reply of host discover, before the candidates",
+    "other": "nothing is written: run one of these commands to register a host"
+  },
+  {
+    "id": "cli.discover.none",
+    "description": "Reply of host discover, when nothing was found",
+    "other": "no host found on the local network, on the tailnet or in the ssh config"
+  },
+  {
+    "id": "cli.discover.candidate",
+    "description": "Reply of host discover, one candidate line",
+    "other": "{{.Name}} at {{.Address}}, route {{.Route}}, {{.Trust}}, {{.Fingerprint}}"
+  },
+  {
+    "id": "cli.discover.add_hint",
+    "description": "Reply of host discover, the command that adds a candidate",
+    "other": "add it with: {{.Command}}"
+  },
+  {
+    "id": "cli.discover.unverified",
+    "description": "Reply of host discover, a candidate is not verified",
+    "other": "unverified"
+  },
+  {
+    "id": "cli.discover.fingerprint",
+    "description": "Reply of host discover, a known fingerprint",
+    "other": "fingerprint {{.Fingerprint}}"
+  },
+  {
+    "id": "cli.discover.fingerprint_unknown",
+    "description": "Reply of host discover, no fingerprint known",
+    "other": "fingerprint unknown"
+  },
+  {
+    "id": "cli.discover.source_unavailable",
+    "description": "Reply of host discover, a source could not be read",
+    "other": "source {{.Source}} unavailable ({{.Reason}}), its hosts are not listed"
+  },
+  {
+    "id": "cli.discover.add_unsafe",
+    "description": "Reply of host discover, a name or address is not a plain host name, so no command is proposed",
+    "other": "not a plain host name, register it by hand"
+  },
+  {
+    "id": "cli.discover.dropped",
+    "description": "Reply of host discover, candidates dropped beyond the local network limit",
+    "other": "{{.Count}} more candidate(s) ignored, the local network limit is reached"
+  },
+  {
+    "id": "cli.discover.reason.failed",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "unknown failure"
+  },
+  {
+    "id": "cli.discover.reason.deadline",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "no answer before the deadline"
+  },
+  {
+    "id": "cli.discover.reason.canceled",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "interrupted"
+  },
+  {
+    "id": "cli.discover.reason.refused",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "connection refused, the daemon may have stopped"
+  },
+  {
+    "id": "cli.discover.reason.not_regular",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "not a regular file"
+  },
+  {
+    "id": "cli.discover.reason.too_large",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "file above one megabyte"
+  },
+  {
+    "id": "cli.discover.reason.status",
+    "description": "Reply of host discover, why a source could not be read",
+    "other": "refused its status request"
+  },
+  {
     "id": "cli.help.param.host.add.name",
     "description": "Help of the --name param of the command host add",
     "other": "host name (unique; `local` is reserved); also takes a bare argument"
@@ -6292,6 +6382,241 @@
     "other": "dotted key to remove"
   },
   {
+    "id": "cli.help.cmd.drive.list",
+    "description": "Help of the command drive list",
+    "other": "list the connected drives, their folders and the access each agent holds"
+  },
+  {
+    "id": "cli.help.cmd.drive.ls",
+    "description": "Help of the command drive ls",
+    "other": "list one folder of a drive"
+  },
+  {
+    "id": "cli.help.cmd.drive.read",
+    "description": "Help of the command drive read",
+    "other": "read a file of a drive, as text or copied to a file with --to"
+  },
+  {
+    "id": "cli.help.cmd.drive.write",
+    "description": "Help of the command drive write",
+    "other": "write a local file to a drive, each write put to the operator"
+  },
+  {
+    "id": "cli.help.cmd.drive.log",
+    "description": "Help of the command drive log",
+    "other": "show what each session read and wrote on the drives"
+  },
+  {
+    "id": "cli.help.cmd.drive.grant",
+    "description": "Help of the command drive grant",
+    "other": "set the access of an agent on a drive: none, read or write"
+  },
+  {
+    "id": "cli.help.cmd.drive.remove",
+    "description": "Help of the command drive remove",
+    "other": "disconnect a drive and forget its token or key"
+  },
+  {
+    "id": "cli.help.cmd.drive.usage",
+    "description": "Help of the command drive usage",
+    "other": "the size of the drive journal per session, per delegation tree and in all; operator only"
+  },
+  {
+    "id": "cli.help.cmd.drive.prune",
+    "description": "Help of the command drive prune",
+    "other": "remove the drive journal of one session, or of every session gone; operator only, never the operator's own journal"
+  },
+  {
+    "id": "cli.help.param.drive.prune_session",
+    "description": "Help of the parameter session of drive prune",
+    "other": "the session whose journal is removed"
+  },
+  {
+    "id": "cli.help.param.drive.prune_gone",
+    "description": "Help of the parameter gone of drive prune",
+    "other": "remove the journal of every session the daemon no longer holds"
+  },
+  {
+    "id": "cli.host.drive.usage_tree",
+    "description": "Line of drive usage for one delegation tree",
+    "other": "tree {{.Name}}: {{.Bytes}} bytes"
+  },
+  {
+    "id": "cli.host.drive.usage_total",
+    "description": "Last line of drive usage",
+    "other": "in all: {{.Bytes}} bytes, of the {{.Limit}} past which sessions are refused"
+  },
+  {
+    "id": "cli.host.drive.pruned",
+    "description": "Reply of drive prune",
+    "one": "{{.Count}} journal file removed, {{.Bytes}} bytes; the removal is in your own journal.",
+    "other": "{{.Count}} journal files removed, {{.Bytes}} bytes; the removal is in your own journal."
+  },
+  {
+    "id": "cli.host.fault.drive_prune_target",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "name what to prune: --session <name>, or --gone for every session the daemon no longer holds"
+  },
+  {
+    "id": "cli.help.param.drive.drive",
+    "description": "Help of the parameter drive of the drive verbs",
+    "other": "the drive, as `drive list` names it"
+  },
+  {
+    "id": "cli.help.param.drive.path",
+    "description": "Help of the parameter path of the drive verbs",
+    "other": "a path inside the drive, such as Neublox/notes.md"
+  },
+  {
+    "id": "cli.help.param.drive.to",
+    "description": "Help of the parameter to of drive read",
+    "other": "copy the file there: a path in the session's worktree, or an absolute path for the operator"
+  },
+  {
+    "id": "cli.help.param.drive.from",
+    "description": "Help of the parameter from of drive write",
+    "other": "the file to send: a path in the session's worktree, or an absolute path for the operator"
+  },
+  {
+    "id": "cli.help.param.drive.agent",
+    "description": "Help of the parameter agent of drive grant and drive log",
+    "other": "an agent name, or * for every agent the drive does not name"
+  },
+  {
+    "id": "cli.help.param.drive.access",
+    "description": "Help of the parameter access of drive grant",
+    "other": "none, read or write"
+  },
+  {
+    "id": "cli.help.param.drive.session",
+    "description": "Help of the parameter session of drive log",
+    "other": "only the entries of this session"
+  },
+  {
+    "id": "cli.help.param.drive.limit",
+    "description": "Help of the parameter limit of drive log",
+    "other": "the most entries to show, 50 by default"
+  },
+  {
+    "id": "cli.host.drive.none",
+    "description": "Reply of drive list when no drive is visible",
+    "other": "No drive. The operator connects one with `herrscher drive add <name> --kind <kind>`."
+  },
+  {
+    "id": "cli.host.drive.empty_folder",
+    "description": "Reply of drive ls on an empty folder",
+    "other": "{{.Drive}}:{{.Path}} is empty."
+  },
+  {
+    "id": "cli.host.drive.truncated",
+    "description": "Line under a drive listing cut at its limit",
+    "other": "Only the first {{.Limit}} entries are shown."
+  },
+  {
+    "id": "cli.host.drive.copied",
+    "description": "Reply of drive read --to",
+    "other": "{{.Bytes}} bytes of {{.Drive}}:{{.Path}} copied to {{.To}}."
+  },
+  {
+    "id": "cli.host.drive.wrote",
+    "description": "Reply of drive write",
+    "other": "{{.Bytes}} bytes written to {{.Drive}}:{{.Path}}."
+  },
+  {
+    "id": "cli.host.drive.granted",
+    "description": "Reply of drive grant",
+    "other": "{{.Agent}} now holds {{.Access}} access on {{.Drive}}."
+  },
+  {
+    "id": "cli.host.drive.removed",
+    "description": "Reply of drive remove",
+    "other": "{{.Drive}} is disconnected, and its token or key is gone from herrscher's rclone configuration."
+  },
+  {
+    "id": "cli.host.drive.log_empty",
+    "description": "Reply of drive log with no entry",
+    "other": "The drive journal holds no entry."
+  },
+  {
+    "id": "cli.host.drive.log_unreadable",
+    "description": "Line under drive log when journal lines could not be read",
+    "one": "{{.Count}} journal line could not be read and is left out.",
+    "other": "{{.Count}} journal lines could not be read and are left out."
+  },
+  {
+    "id": "cli.host.drive.log_suppressed",
+    "description": "Note on a journal entry after refusals that were left out",
+    "one": "(the {{.Count}} refusal of this session just before was left out)",
+    "other": "(the {{.Count}} refusals of this session just before were left out)"
+  },
+  {
+    "id": "cli.host.fault.drive_mixed_forms",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "name the drive and the path once each, either as words or as --drive and --path, and nothing more"
+  },
+  {
+    "id": "cli.drive.usage",
+    "description": "Usage of herrscher drive add",
+    "other": "usage: herrscher drive add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n  s3: --access-key <id> [--secret-env VAR] [--region R] [--endpoint URL] [--provider P]\n  r2: --account <id> --access-key <id> [--secret-env VAR]\nThe other drive verbs (list, ls, read, write, log, grant, remove) run in the daemon: herrscher drive list."
+  },
+  {
+    "id": "cli.drive.added",
+    "description": "Reply of herrscher drive add",
+    "other": "{{.Drive}} ({{.Kind}}) is connected. Agents hold {{.Access}} access; change it with `herrscher drive grant {{.Drive}} --agent <name> --access read`."
+  },
+  {
+    "id": "cli.drive.secret_prompt",
+    "description": "Prompt for the secret access key, typed without echo",
+    "other": "Secret access key: "
+  },
+  {
+    "id": "cli.drive.secret_missing",
+    "description": "Refusal when no secret is given",
+    "other": "No secret access key: set {{.Name}}, or run the command in a terminal to type it."
+  },
+  {
+    "id": "cli.drive.sign_in_starting",
+    "description": "Line before rclone opens the browser sign in",
+    "other": "rclone now signs in to {{.Kind}} in your browser. The token stays in herrscher's own rclone configuration."
+  },
+  {
+    "id": "cli.drive.account_required",
+    "description": "Refusal of an r2 drive without an account id",
+    "other": "An r2 drive needs --account, the Cloudflare account id."
+  },
+  {
+    "id": "cli.drive.access_key_missing",
+    "description": "Refusal of a key drive without an access key id",
+    "other": "An s3 or r2 drive needs --access-key, the access key id."
+  },
+  {
+    "id": "cli.health.facts.drives",
+    "description": "Facts of the drives line of health",
+    "one": "{{.Version}}, drives: {{.Count}}",
+    "other": "{{.Version}}, drives: {{.Count}}"
+  },
+  {
+    "id": "cli.health.facts.drives_no_rclone",
+    "description": "Facts of the drives line of health when rclone does not run",
+    "one": "{{.Command}} does not run, drives: {{.Count}}. Install rclone or set HERRSCHER_RCLONE.",
+    "other": "{{.Command}} does not run, drives: {{.Count}}. Install rclone or set HERRSCHER_RCLONE."
+  },
+  {
+    "id": "cli.host.fault.drive_name_missing",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "name a drive (see `drive list`)"
+  },
+  {
+    "id": "cli.host.fault.drive_agent_missing",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "name an agent, or * for every agent the drive does not name"
+  },
+  {
+    "id": "cli.host.fault.drive_local_forbidden",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "only a session or the operator's own terminal reads into or writes from a local file"
+  },
+  {
     "id": "cli.host.config.set",
     "description": "Reply of config set",
     "other": "{{.Key}} set in {{.Path}}. The daemon reads it at its next start: `herrscher service restart`."
@@ -6608,6 +6933,41 @@
     "other": "rule {{.Rule}} added for session {{.Name}} alone"
   },
   {
+    "id": "cli.usage.proxy",
+    "description": "Usage line: proxy",
+    "other": "relay one daemon socket over stdin and stdout, for a route over ssh"
+  },
+  {
+    "id": "cli.host.fault.proxy_daemon_absent",
+    "description": "Error: the daemon does not answer on this machine for a proxy channel",
+    "other": "the herrscher daemon does not answer on this machine: start it with herrscher serve"
+  },
+  {
+    "id": "cli.proxy.usage",
+    "description": "Usage line of herrscher proxy",
+    "other": "usage: herrscher proxy <command|events>"
+  },
+  {
+    "id": "cli.host.fault.proxy_unknown_channel",
+    "description": "Error: a proxy channel name is not command or events",
+    "other": "unknown proxy channel: use command or events"
+  },
+  {
+    "id": "cli.host.fault.proxy_dial_failed",
+    "description": "Error: the daemon socket of a proxy channel exists but cannot be opened",
+    "other": "the herrscher daemon socket cannot be opened"
+  },
+  {
+    "id": "cli.host.fault.proxy_unsupported_platform",
+    "description": "Error: herrscher proxy is refused on Windows",
+    "other": "herrscher proxy is not available on Windows: the route needs a socket that can end its write side"
+  },
+  {
+    "id": "cli.host.fault.proxy_no_half_close",
+    "description": "Error: a proxy socket cannot end its write side, so the daemon would not see end of input",
+    "other": "the socket cannot end its write side"
+  },
+  {
     "id": "cli.host.key.presented",
     "description": "Reply of host add, the host key shown before registration",
     "other": "host key of {{.Host}}: {{.Fingerprint}}. Check it on the machine itself, then repeat this command with --host-key {{.Fingerprint}} to pin it"
@@ -6885,7 +7245,12 @@
   {
     "id": "cli.host.device.paired",
     "description": "Reply of a host command, paired",
-    "other": "pairing code {{.Code}}, valid for ten minutes. Type it on the device, then run `device approve` with the same code once `device list` shows the fingerprint the device shows. The device is granted `{{.Role}}`."
+    "other": "pairing code {{.Code}}, valid for ten minutes. Give the device the daemon fingerprint {{.Fingerprint}} with the code: the device refuses any daemon whose authority does not match it. Type the code on the device, then run `device approve` with the same code once `device list` shows the fingerprint the device shows. The device is granted `{{.Role}}`."
+  },
+  {
+    "id": "cli.host.fault.device_unspecified_host",
+    "description": "Error of a host command, device listener on an unspecified host",
+    "other": "the device listener needs a host that devices reach, such as 192.0.2.10 in deviceListen, not an empty or unspecified address"
   },
   {
     "id": "cli.host.device.approved",
@@ -6913,6 +7278,16 @@
     "other": "{{.ID}}  {{.Name}}  {{.Role}}  {{.Status}}  last seen {{.When}}"
   },
   {
+    "id": "cli.host.device.route_local",
+    "description": "Reply of a host command, the route of a device paired through the local listener",
+    "other": "route: local listener"
+  },
+  {
+    "id": "cli.host.device.route_tailnet",
+    "description": "Reply of a host command, the route of a device paired through the tailnet",
+    "other": "route: tailnet (node {{.Node}}, login {{.Login}})"
+  },
+  {
     "id": "cli.host.device.pending",
     "description": "Reply of a host command, pending",
     "other": "waiting for approval: {{.Name}} as `{{.Role}}`, key fingerprint {{.Fingerprint}}"
@@ -6931,6 +7306,31 @@
     "id": "cli.host.device.status_revoked",
     "description": "Reply of a host command, status revoked",
     "other": "revoked"
+  },
+  {
+    "id": "cli.host.device.cert_valid",
+    "description": "Reply of a host command, certificate state valid",
+    "other": "certificate valid until {{.When}}"
+  },
+  {
+    "id": "cli.host.device.cert_due",
+    "description": "Reply of a host command, certificate state renewal due",
+    "other": "certificate due for renewal, expires {{.When}}"
+  },
+  {
+    "id": "cli.host.device.cert_expired",
+    "description": "Reply of a host command, certificate state expired",
+    "other": "certificate expired on {{.When}}, a new pairing is required"
+  },
+  {
+    "id": "cli.host.device.lifetime",
+    "description": "Reply of a host command, the limit after which the device must pair again",
+    "other": "pairing limit {{.When}}"
+  },
+  {
+    "id": "cli.host.device.lifetime_nearing",
+    "description": "Reply of a host command, the device nears the limit after which it must pair again",
+    "other": "pairing limit {{.When}}, approaching, pair again after it"
   },
   {
     "id": "cli.host.fault.device_id_missing",
@@ -7073,6 +7473,11 @@
     "other": "this is the first role: from now on every gateway account without one is `observer`, and so is the account that approved this device if it holds no role. Name the others with `role grant` before they find out."
   },
   {
+    "id": "cli.host.device.no_listener",
+    "description": "Reply of a device command: no device listener is configured",
+    "other": "no device listener is configured: the device cannot reach this daemon until `deviceListen` in config.json names a host and a port"
+  },
+  {
     "id": "cli.host.fault.device_random_source",
     "description": "Reply or error of a device command: device random source",
     "other": "the operating system's random source failed: try again"
@@ -7110,7 +7515,7 @@
   {
     "id": "cli.host.fault.device_certificate_expired",
     "description": "Reply or error of a device command: device certificate expired",
-    "other": "the client certificate is outside its validity period"
+    "other": "the client certificate has expired, pair the device again"
   },
   {
     "id": "cli.host.fault.device_certificate_mismatch",
@@ -7166,5 +7571,15 @@
     "id": "cli.host.fault.device_name",
     "description": "Error of a device command: device_name",
     "other": "a device name is at most 64 characters and holds no control or non-printable character"
+  },
+  {
+    "id": "cli.host.fault.device_tailscale_unavailable",
+    "description": "Error of a device command: the tailscaled daemon does not answer on its socket",
+    "other": "tailscaled does not answer on its socket: start Tailscale on this machine"
+  },
+  {
+    "id": "cli.host.fault.device_tailnet_address",
+    "description": "Error of a device command: the node has no address on the tailnet",
+    "other": "this node has no address on the tailnet"
   }
 ]

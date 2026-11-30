@@ -20,6 +20,8 @@ const (
 	ServiceSelfTools = "self-tools"
 	// ServiceRTK names the check of the rtk CLI that condenses agent command output, in [GroupCore].
 	ServiceRTK = "rtk"
+	// ServiceDrives names the check of the drives and of the rclone that reaches them, in [GroupCore].
+	ServiceDrives = "drives"
 )
 
 // Check is one service checked, for one account when the service has accounts.
@@ -50,6 +52,7 @@ type Facts struct {
 	ForgeReset          time.Time
 	SelfTools           *SelfTools
 	RTK                 *RTK
+	Drives              *Drives
 }
 
 // RTK is the state of the rtk CLI: whether it is on the PATH, its version, and whether the operator's own Claude settings (~/.claude/settings.json) already run it through a hook.
@@ -57,6 +60,13 @@ type RTK struct {
 	Present  bool
 	Version  string
 	UserHook bool
+}
+
+// Drives is what the drives check found: the rclone version, or the command that did not run, and the number of drives connected.
+type Drives struct {
+	Rclone  string
+	Command string
+	Count   int
 }
 
 // SelfTools is what a session's herrscher MCP server lists: whether sessions get it, the exposure, the tools and the bytes their declarations add to each turn.

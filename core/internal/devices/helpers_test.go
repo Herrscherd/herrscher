@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"io"
@@ -18,6 +19,11 @@ import (
 func loadAuthority(stateDir string, now time.Time, rnd io.Reader, enrolled bool) (*devices.Authority, error) {
 	gate := &devices.AuthorityGate{}
 	return gate.LoadOrCreate(context.Background(), stateDir, now, rnd, enrolled)
+}
+
+func loadListener(stateDir string, now time.Time, rnd io.Reader, enrolled bool, host string) (*devices.Authority, tls.Certificate, error) {
+	gate := &devices.AuthorityGate{}
+	return gate.LoadListener(context.Background(), stateDir, now, rnd, enrolled, []string{host})
 }
 
 func epochInstant() time.Time {
@@ -69,8 +75,8 @@ func newAuthority(t *testing.T, now time.Time) *devices.Authority {
 }
 
 func signerFor(authority *devices.Authority) devices.Signer {
-	return func(csr *x509.CertificateRequest, id devices.DeviceID, now time.Time) (*x509.Certificate, error) {
-		return authority.SignClient(csr, id, now, rand.Reader)
+	return func(csr *x509.CertificateRequest, id devices.DeviceID, now, validUntil time.Time) (*x509.Certificate, error) {
+		return authority.SignClientUntil(csr, id, now, validUntil, rand.Reader)
 	}
 }
 

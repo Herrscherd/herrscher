@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -80,6 +81,11 @@ func hostErrorKeys() []hostErrorKey {
 		{errSeedArchivedSession, "cli.host.fault.seed_archived_session"},
 		{errNoBackendPlugin, "cli.host.fault.no_backend_plugin"},
 		{errHostNoneRegistered, "cli.host.fault.host_none_registered"},
+		{errDriveNameMissing, "cli.host.fault.drive_name_missing"},
+		{errDriveMixedForms, "cli.host.fault.drive_mixed_forms"},
+		{errDrivePruneTarget, "cli.host.fault.drive_prune_target"},
+		{errDriveAgentMissing, "cli.host.fault.drive_agent_missing"},
+		{errDriveLocalForbidden, "cli.host.fault.drive_local_forbidden"},
 		{errGatewayOnlyNoModel, "cli.host.fault.gateway_only_no_model"},
 		{errFanoutNoTasks, "cli.host.fault.fanout_no_tasks"},
 		{errRouteEmptyTask, "cli.host.fault.route_empty_task"},
@@ -99,6 +105,11 @@ func hostErrorKeys() []hostErrorKey {
 		{errHandoffQuota, "cli.host.fault.handoff_quota"},
 		{errShellRefused, "cli.host.fault.shell_refused"},
 		{errDaemonEventsUnreachable, "cli.host.fault.daemon_events_unreachable"},
+		{errProxyDaemonAbsent, "cli.host.fault.proxy_daemon_absent"},
+		{errProxyDialFailed, "cli.host.fault.proxy_dial_failed"},
+		{errProxyUnsupportedPlatform, "cli.host.fault.proxy_unsupported_platform"},
+		{errProxyNoHalfClose, "cli.host.fault.proxy_no_half_close"},
+		{errUnknownProxyChannel, "cli.host.fault.proxy_unknown_channel"},
 		{errSocketTaken, "cli.host.fault.socket_taken"},
 		{errInstanceLocked, "cli.host.fault.instance_locked"},
 		{errNoRuntimeLayout, "cli.host.fault.no_runtime_dir"},
@@ -215,6 +226,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrUnknownDevice, clitext.DeviceFaultUnknown},
 		{devices.ErrAuthorityFiles, clitext.DeviceFaultAuthority},
 		{devices.ErrAuthorityExpired, clitext.DeviceFaultAuthority},
+		{devices.ErrUnspecifiedHost, clitext.DeviceFaultUnspecifiedHost},
 		{devices.ErrRandomSource, clitext.DeviceFaultRandom},
 		{devices.ErrAuthorityMissing, clitext.DeviceFaultAuthorityMissing},
 		{devices.ErrRequestTooLarge, clitext.DeviceFaultRequestTooLarge},
@@ -227,5 +239,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrCertificateExpired, clitext.DeviceFaultCertificateExpired},
 		{devices.ErrCertificateMismatch, clitext.DeviceFaultCertificateMismatch},
 		{devices.ErrUntrustedCertificate, clitext.DeviceFaultUntrusted},
+		{tailscale.ErrUnavailable, clitext.DeviceFaultTailscaleUnavailable},
+		{tailscale.ErrNoAddress, clitext.DeviceFaultTailnetAddress},
 	}
 }

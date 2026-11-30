@@ -130,6 +130,8 @@ func notASessionArgs() map[string]bool {
 		"schedule run name":     true,
 		"schedule pause name":   true,
 		"schedule resume name":  true,
+		"drive log session":     true,
+		"drive prune session":   true,
 	}
 }
 
@@ -166,24 +168,25 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		if listsApprovalRules(path, input) {
 			return admission{}, nil
 		}
-		if err := h.guardSessionCall(principal.Session, strings.Join(path, " "), input); err != nil {
+		if err := h.guardSessionCall(ctx, principal.Session, strings.Join(path, " "), input); err != nil {
 			return admission{}, err
 		}
 	}
+	subject := callSubject(path, input, args)
 	allowed, why := authz.Decide(req, role)
 	if allowed {
 		if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
 			return admission{}, err
 		}
-		return h.admitted(principal.Session, path, args, role, req.Contributed)
+		return h.admitted(principal.Session, path, subject, role, req.Contributed)
 	}
 	if authz.Escalable(req, role) && h.desk != nil {
-		return h.escalate(ctx, principal.Session, path, args)
+		return h.escalate(ctx, principal.Session, path, subject)
 	}
 	return admission{}, &accessDeniedError{Reason: why}
 }
 
-func (h *hub) admitted(session string, path, args []string, role authz.Role, contributed bool) (admission, error) {
+func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool) (admission, error) {
 	if session == "" {
 		return admission{}, nil
 	}
@@ -197,11 +200,10 @@ func (h *hub) admitted(session string, path, args []string, role authz.Role, con
 	if role == authz.RoleSteward && !authz.AgentRuns(path, contributed) {
 		how = admittedSteward
 	}
-	return admission{session: session, verb: strings.Join(path, " "), subject: verbSubject(args), how: how}, nil
+	return admission{session: session, verb: strings.Join(path, " "), subject: subject, how: how}, nil
 }
 
-func (h *hub) escalate(ctx context.Context, session string, path, args []string) (admission, error) {
-	subject := verbSubject(args)
+func (h *hub) escalate(ctx context.Context, session string, path []string, subject string) (admission, error) {
 	decision, reason := h.desk.decideVerb(ctx, session, approval.Request{Tool: approval.VerbTool, Subject: subject})
 	if decision != approval.Allow {
 		h.announceSelfCall(session, "selftools.refused", subject, reason)
@@ -217,10 +219,21 @@ func listsApprovalRules(path []string, input contracts.Input) bool {
 	return strings.Join(path, " ") == "approve rule" && input.Get("rule") == "" && input.Get("rm") == "" && len(input.Rest) == 0
 }
 
+func unprintable(char rune) bool {
+	return !strconv.IsPrint(char)
+}
+
+func callSubject(path []string, input contracts.Input, args []string) string {
+	if canonical, ok := canonicalDriveSubject(path, input); ok {
+		return canonical
+	}
+	return verbSubject(args)
+}
+
 func verbSubject(args []string) string {
 	quoted := make([]string, 0, len(args))
 	for _, token := range args {
-		if token == "" || strings.ContainsAny(token, " \t\"'\\") {
+		if token == "" || strings.ContainsAny(token, " \t\"'\\") || strings.ContainsFunc(token, unprintable) {
 			token = strconv.Quote(token)
 		}
 		quoted = append(quoted, token)
@@ -346,4 +359,35 @@ func answeredApproval(path []string, input contracts.Input) (string, approvalSco
 
 func (h *hub) localized(err error) error {
 	return localizeHostError(h.messages, h.cliMessages, h.textLanguage()(), err)
+}
+
+func withDevicePrincipal(ctx context.Context, principal authz.Principal) context.Context {
+	return context.WithValue(ctx, corePrincipalKey{}, principal)
+}
+
+type asDevice struct {
+	disp      resultDispatcher
+	principal authz.Principal
+	lang      languageSource
+	messages  *clitext.Messages
+}
+
+func (asDevice) cancelsOnHangUp() bool { return true }
+
+func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
+	res, err := a.disp.Dispatch(withDevicePrincipal(ctx, a.principal), args)
+	return cli.Render(a.messages, res, err, a.lang())
+}
+
+func (h *hub) deviceCommands(principal authz.Principal) asDevice {
+	return asDevice{disp: h, principal: principal, lang: h.textLanguage(), messages: h.cliMessages}
+}
+
+func (h *hub) mayWatchEvents(principal authz.Principal) bool {
+	role := authz.RoleOf(principal, h.roleNames())
+	if role == authz.RoleNone {
+		return false
+	}
+	allowed, _ := authz.Decide(authz.Request{Principal: principal, Path: []string{nsSession, "watch"}}, role)
+	return allowed
 }

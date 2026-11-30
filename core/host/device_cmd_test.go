@@ -10,10 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -30,15 +27,45 @@ var pairingCodePattern = regexp.MustCompile(`[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{
 
 func deviceRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	t.Helper()
+	return deviceRegistryListening(t, listeningDevices)
+}
+
+func deviceRegistryListening(t *testing.T, listening func() bool) (*cli.Registry, *state.State) {
+	t.Helper()
 	st, err := state.LoadState(t.TempDir() + "/state.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now, listening); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
+}
+
+func TestDevicePairWarnsWhenNoDeviceListenerIsConfigured(t *testing.T) {
+	reg, _ := deviceRegistryListening(t, func() bool { return false })
+	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
+	if err != nil {
+		t.Fatalf("device pair: %v", err)
+	}
+	if pairingCodePattern.FindString(out) == "" {
+		t.Fatalf("device pair without a listener refused the window instead of warning:\n%s", out)
+	}
+	if !strings.Contains(out, "deviceListen") {
+		t.Fatalf("device pair without a listener did not warn about deviceListen:\n%s", out)
+	}
+}
+
+func TestDevicePairDoesNotWarnWhenADeviceListenerIsConfigured(t *testing.T) {
+	reg, _ := deviceRegistryListening(t, func() bool { return true })
+	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
+	if err != nil {
+		t.Fatalf("device pair: %v", err)
+	}
+	if strings.Contains(out, "deviceListen") {
+		t.Fatalf("device pair warned about deviceListen although one is configured:\n%s", out)
+	}
 }
 
 func dispatchDevice(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
@@ -66,7 +93,7 @@ func redeemWith(t *testing.T, st *state.State, code string) string {
 		t.Fatal(err)
 	}
 	csr := phoneRequest(t)
-	if err := st.UpdateDevices(func(registry *devices.Registry) error {
+	if err := st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		return registry.Redeem(time.Now(), parsed, csr.Raw)
 	}); err != nil {
 		t.Fatalf("redeem: %v", err)
@@ -103,11 +130,6 @@ func wrongFingerprintLike(fingerprint string) string {
 		return "B" + fingerprint[1:]
 	}
 	return "A" + fingerprint[1:]
-}
-
-func devicesDirExists(st *state.State) bool {
-	_, err := os.Stat(filepath.Join(st.PrivateDir(), "devices"))
-	return !errors.Is(err, fs.ErrNotExist)
 }
 
 func TestPairPrintsACodeThatGrantsApproverByDefault(t *testing.T) {
@@ -150,8 +172,8 @@ func TestApproveWithoutAFingerprintOnlyShowsTheRequestAndSignsNothing(t *testing
 	if !strings.Contains(out, fingerprint) || !strings.Contains(out, "telephone") {
 		t.Fatalf("the preview must show the name and the fingerprint the device shows: %q", out)
 	}
-	if len(st.DeviceRegistry().Devices) != 0 || devicesDirExists(st) {
-		t.Fatal("a preview must not sign, nor create the authority")
+	if len(st.DeviceRegistry().Devices) != 0 {
+		t.Fatal("a preview must not sign a device")
 	}
 	if st.DeviceRegistry().Pairing == nil || st.DeviceRegistry().Pairing.Pending == nil {
 		t.Fatal("a preview must leave the request waiting")
@@ -168,9 +190,6 @@ func TestAWrongFingerprintSignsNothingAndCountsAsAnAttempt(t *testing.T) {
 	}
 	if len(st.DeviceRegistry().Devices) != 0 {
 		t.Fatal("a wrong fingerprint must not register a device")
-	}
-	if devicesDirExists(st) {
-		t.Fatal("a wrong fingerprint must not create the authority")
 	}
 	if st.DeviceRegistry().Pairing.Failures != 1 {
 		t.Fatal("a wrong fingerprint must be saved as one attempt")

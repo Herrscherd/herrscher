@@ -293,7 +293,7 @@ func TestASignInNeverOverwritesARemoteAddedWhileItWaited(t *testing.T) {
 func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	rig := newDriveAddRig(t)
 	gateway, daemonSide := net.Pipe()
-	t.Cleanup(func() { _ = gateway.Close() })
+	t.Cleanup(func() { logCleanup(gateway.Close()) })
 	rig.eventSockets.add(daemonSide)
 	received := make(chan string, 64)
 	go func() {
@@ -314,7 +314,7 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 			t.Fatal("the link never reached a live subscriber of the event socket")
 		}
 	}
-	watched, err := rig.dispatch(t, "session", "watch", "s1")
+	watched, err := rig.dispatch(t, "session", "watch", "--name", "s1")
 	if err != nil {
 		t.Fatalf("session watch: %v", err)
 	}

@@ -213,15 +213,18 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 		verdict, refused = buffered, ""
 	}
 	if refused != "" {
+		publishApprovalOutcome(sessions, session, pending.id, approvalExpired)
 		return approval.Deny, refused
 	}
 	if verdict.decision != approval.Allow {
+		publishApprovalOutcome(sessions, session, pending.id, approval.Deny.String())
 		reason := verdict.reason
 		if reason == "" {
 			reason = approvals.text("approval.denied", requestParams(req))
 		}
 		return approval.Deny, reason
 	}
+	publishApprovalOutcome(sessions, session, pending.id, approval.Allow.String())
 	approvals.remember(sessions, pending, verdict.scope)
 	return approval.Allow, ""
 }

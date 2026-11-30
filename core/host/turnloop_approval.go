@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -44,15 +45,15 @@ func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req 
 	opts := approvalChoices(approvalID, req)
 	prompt := d.hostText("approval.prompt", requestParams(req))
 	hint := d.hostText("approval.hint", map[string]any{"Command": "approve allow|deny " + approvalID, "Help": "approve allow --help"})
+	d.publishApproval(d.approvalEvents(approvalID, req, deadline, streamSubject(req)))
+	announcements := d.approvalEvents(approvalID, req, deadline, describeRequest(req))
 	for _, gateway := range d.gateways {
 		channel := d.renderChannel(gateway)
 		if gateway.Gateway != nil {
 			conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
-			announceApprovalDeadline(gateway.Gateway, conv, approvalID, deadline)
-			if risk, ok := d.verdict(req); ok {
-				announceApprovalRisk(gateway.Gateway, conv, approvalID, risk)
+			for idx := range announcements {
+				emitApprovalEvent(gateway.Gateway, conv, announcements[idx])
 			}
-			announceApprovalSubject(gateway.Gateway, conv, approvalID, describeRequest(req))
 		}
 		if mr, ok := gateway.Reader.(contracts.MenuRouter); ok && channel != "" {
 			if _, err := mr.RouteMenu(ctx, channel, "", prompt, d.name, opts); err == nil {
@@ -67,16 +68,52 @@ func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req 
 	}
 }
 
-func announceApprovalDeadline(gateway contracts.Gateway, conv contracts.Conversation, approvalID string, deadline time.Time) {
-	emitApprovalEvent(gateway, conv, contracts.Event{T: eventwire.EventApproval, Value: approvalID, Text: deadline.UTC().Format(time.RFC3339)})
+func (d *sessionDriver) approvalEvents(approvalID string, req approval.Request, deadline time.Time, subject string) []contracts.Event {
+	events := []contracts.Event{{T: eventwire.EventApproval, Value: approvalID, Text: deadline.UTC().Format(time.RFC3339)}}
+	if risk, ok := d.verdict(req); ok {
+		events = append(events, contracts.Event{T: eventwire.EventApprovalRisk, Value: approvalID, Text: risk.String()})
+	}
+	return append(events, contracts.Event{T: eventwire.EventApprovalSubject, Value: approvalID, Text: subject})
 }
 
-func announceApprovalRisk(gateway contracts.Gateway, conv contracts.Conversation, approvalID string, risk approval.Risk) {
-	emitApprovalEvent(gateway, conv, contracts.Event{T: eventwire.EventApprovalRisk, Value: approvalID, Text: risk.String()})
+func (d *sessionDriver) publishApproval(events []contracts.Event) {
+	if d.emitTap == nil {
+		return
+	}
+	for idx := range events {
+		d.emitTap(events[idx])
+	}
 }
 
-func announceApprovalSubject(gateway contracts.Gateway, conv contracts.Conversation, approvalID, subject string) {
-	emitApprovalEvent(gateway, conv, contracts.Event{T: eventwire.EventApprovalSubject, Value: approvalID, Text: subject})
+func publishApprovalOutcome(sessions *sessionTable, session, approvalID, outcome string) {
+	driver := sessions.lookup(session)
+	if driver == nil {
+		return
+	}
+	driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswer, Value: approvalID, Text: outcome}})
+}
+
+const (
+	redactedValue   = "…"
+	approvalExpired = "expired"
+	verbAndKeyWords = 3
+)
+
+func streamSubject(req approval.Request) string {
+	if req.Tool != approval.VerbTool || !carriesValue(req.Subject) {
+		return describeRequest(req)
+	}
+	words := strings.Fields(req.Subject)
+	return approval.VerbTool + "(" + strings.Join(words[:min(len(words), verbAndKeyWords)], " ") + " " + redactedValue + ")"
+}
+
+func carriesValue(subject string) bool {
+	for _, verb := range []string{verbEnvSet, verbEnvUnset, "config set"} {
+		if strings.HasPrefix(subject, verb+" ") {
+			return true
+		}
+	}
+	return false
 }
 
 func emitApprovalEvent(gateway contracts.Gateway, conv contracts.Conversation, event contracts.Event) {

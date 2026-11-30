@@ -240,9 +240,17 @@ empty `bin` falls back to `herrscher` on the login PATH. The returned connection
 reads what the daemon answers and writes to it. Its `Stderr()` method keeps the
 last 64 KiB of what the remote proxy wrote to its standard error.
 
-The approval channel comes with its server and is not part of this route yet.
-Meanwhile `herrscher approve` goes through the command socket, which
-`herrscher proxy command` relays.
+The route has no approval channel, by choice. A client follows the approvals
+waiting for an answer on the event stream: `herrscher proxy events` relays the
+daemon's event socket, which carries an `approval` event with the identifier and
+the deadline, then `approval_risk` and `approval_subject` (the request, such as
+`Bash(make test)`), all with the session's name. The outcome follows as
+`approval_answer`, whose text is `allow`, `deny`, or `expired` when no answer came
+before the deadline or the session ended first. The client answers with
+`approve allow|deny <id>` through the command socket, which `herrscher proxy
+command` relays. The approval socket is the agent's side of a session, where the
+session asks for a decision. The proxy relays only the command and events
+channels, so a client cannot pose as the agent asking.
 
 ## Plugins on another machine
 
@@ -370,6 +378,16 @@ configured it. Without that listener, no device can reach the daemon.
   `session:` are. A device holds a role through `role grant`, like any principal.
   `approver` runs what `observer` runs, plus `approve allow` and `approve deny`.
   A device with no assignment is an `observer`, even in an empty table.
+- **Who sees an approval.** A device whose role may watch the event stream sees
+  the approvals of every session on the daemon: `observer`, `approver`, `operator`
+  and `owner`, and the local operator. Each one sees the tool and its command or
+  path, clipped at 200 characters, and the outcome. The stream replaces the value
+  of an `env set`, an `env unset` or a `config set` with `…` and keeps the key. The
+  chat gateways of the session still get the full subject. `approve list` gives the
+  same pending requests on demand. The stream keeps its events in memory only, up
+  to 512 per session and 1 MiB per session, for 64 sessions at most. A late
+  subscriber replays them, and an approval answered meanwhile replays with its
+  outcome, so it is not shown as still waiting.
 - **No role table.** While nothing holds a role, the device verbs and the role
   verbs are refused to every principal except the local operator, with a message
   that points to `role grant` from the local shell. A gateway account keeps the
@@ -548,8 +566,8 @@ configured it. Without that listener, no device can reach the daemon.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The per-device telemetry, the route and DNS-SD announcements, the
-  approval channel and the frontend are later pieces of #319.
+- **Not yet.** The per-device telemetry, the route and DNS-SD announcements and the
+  frontend are later pieces of #319.
 
 ### Renewing a certificate
 

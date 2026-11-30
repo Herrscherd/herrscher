@@ -73,6 +73,18 @@ type Config struct {
 	SelfTools *SelfToolsConfig `json:"selfTools,omitempty"`
 
 	IssueTriggers map[string]IssueTriggerConfig `json:"issueTriggers,omitempty"`
+
+	ContextDelta *ContextDeltaConfig `json:"contextDelta,omitempty"`
+}
+
+// ContextDeltaConfig configures the context delta: a block is sent only when it changed since the previous turn of a session that keeps its history. A nil Enabled means off.
+type ContextDeltaConfig struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// ContextDeltaEnabled reports whether the configuration turns the context delta on.
+func (c Config) ContextDeltaEnabled() bool {
+	return c.ContextDelta != nil && c.ContextDelta.Enabled != nil && *c.ContextDelta.Enabled
 }
 
 // SelfToolsConfig configures the herrscher MCP server a session gets. A nil Enabled means on; Expose is core or all.
@@ -180,13 +192,51 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return cfg, fmt.Errorf("read %s: %w", path, err)
 	}
-	if err := json.Unmarshal(stripComments(buf), &cfg); err != nil {
-		return cfg, fmt.Errorf("parse %s: %w", path, err)
+	clean := stripComments(buf)
+	if err := json.Unmarshal(clean, &cfg); err != nil {
+		return cfg, fmt.Errorf("parse %s: %w", path, unmarshalCause(clean, err))
 	}
 	if err := validateLoaded(cfg); err != nil {
 		return cfg, fmt.Errorf("parse %s: %w", path, err)
 	}
 	return cfg, nil
+}
+
+// ContextDeltaSource names where a context delta switch was read, and is the label the English message shows.
+type ContextDeltaSource string
+
+// The places a context delta switch can be read from, in the order the operator meets them.
+const (
+	ContextDeltaFromConfig    ContextDeltaSource = "contextDelta.enabled in config.json"
+	ContextDeltaFromEnv       ContextDeltaSource = "HERRSCHER_CONTEXT_DELTA"
+	ContextDeltaFromAgentFile ContextDeltaSource = "the agent's context-delta file"
+)
+
+// ContextDeltaValueError reports a context delta switch whose value no source accepts. Source says where it was read and Raw is the value as written, JSON text for config.json.
+type ContextDeltaValueError struct {
+	Source ContextDeltaSource
+	Raw    string
+}
+
+// Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
+func (e ContextDeltaValueError) Error() string {
+	return fmt.Sprintf("invalid value %s for %s", e.Raw, e.Source)
+}
+
+func unmarshalCause(clean []byte, err error) error {
+	typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err)
+	if !ok || typeErr.Field != "contextDelta.enabled" {
+		return err
+	}
+	var probe struct {
+		ContextDelta *struct {
+			Enabled json.RawMessage `json:"enabled"`
+		} `json:"contextDelta"`
+	}
+	if json.Unmarshal(clean, &probe) != nil || probe.ContextDelta == nil {
+		return err
+	}
+	return ContextDeltaValueError{Source: ContextDeltaFromConfig, Raw: string(probe.ContextDelta.Enabled)}
 }
 
 func validateLoaded(cfg Config) error {
@@ -325,6 +375,12 @@ func Template(cmd, healthAddr string) string {
   // the TUI gauge. HERRSCHER_CONTEXT_LIMIT overrides every entry. Omit to use the
   // built-in sizes.
   // "contextLimits": { "codex": 400000 },
+
+  // Context delta, off by default: a backend that keeps its history then gets only
+  // the context blocks that changed since the previous turn, once it has reported
+  // input tokens in the session. Precedence: <home>/context-delta in an agent's
+  // home, then HERRSCHER_CONTEXT_DELTA, then this key.
+  // "contextDelta": { "enabled": true },
 
   // Default session home (category or forum). Uncomment and fill to pin it:
   // "home": { "id": "123456789012345678", "type": "category" },

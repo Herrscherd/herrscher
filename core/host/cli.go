@@ -237,16 +237,8 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		options.DefaultGateways = nonTerminalKinds(gws)
 	}
 	announcer := stateAnnouncer{cliMessages: cliMessages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
-	if hostState.Outdated() {
-		if !options.OwnsState {
-			return nil, localizeStateFormatError(cliMessages, lang, &statePendingMigrationError{path: options.StatePath})
-		}
-		if checkErr := checkServeSettingsBeforeMigration(ctx, messages, options); checkErr != nil {
-			return nil, localizeServeError(messages, cliMessages, lang, checkErr)
-		}
-		if migrateErr := migrateHubState(ctx, messages, announcer, hostState, hubMigrationInputs(ctx, messages, options)); migrateErr != nil {
-			return nil, localizeServeError(messages, cliMessages, lang, migrateErr)
-		}
+	if migrateErr := migrateOperatorState(ctx, messages, announcer, hostState, options); migrateErr != nil {
+		return nil, migrateErr
 	}
 	var home *state.HomeRef
 	if options.Home != nil {
@@ -281,6 +273,23 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime))
 	return reg, nil
+}
+
+func migrateOperatorState(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, hostState *state.State, options Options) error {
+	if !hostState.Outdated() {
+		return nil
+	}
+	cliMessages, lang := announcer.cliMessages, announcer.lang
+	if !options.OwnsState {
+		return localizeStateFormatError(cliMessages, lang, &statePendingMigrationError{path: options.StatePath})
+	}
+	if checkErr := checkServeSettingsBeforeMigration(ctx, messages, options); checkErr != nil {
+		return localizeServeError(messages, cliMessages, lang, checkErr)
+	}
+	if migrateErr := migrateHubState(ctx, messages, announcer, hostState, hubMigrationInputs(ctx, messages, options)); migrateErr != nil {
+		return localizeServeError(messages, cliMessages, lang, migrateErr)
+	}
+	return nil
 }
 
 func loadOperatorState(options Options) (*state.State, error) {

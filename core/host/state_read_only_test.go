@@ -47,43 +47,63 @@ func (f readOnlyStateFile) requireUntouched(t *testing.T) {
 	}
 }
 
+func readLaunchProject(t *testing.T, path string) {
+	t.Helper()
+	LaunchProject(t.Context(), path, t.TempDir())
+}
+
+func readStoredOperatorLanguage(t *testing.T, path string) {
+	t.Helper()
+	if lang, err := StoredOperatorLanguage(path); err != nil || lang != "fr" {
+		t.Fatalf("StoredOperatorLanguage = %q, %v, want fr", lang, err)
+	}
+}
+
+func readServedInstance(t *testing.T, path string) {
+	t.Helper()
+	if got := ServedInstanceID(path, ""); got != "inst" {
+		t.Fatalf("ServedInstanceID = %q, want inst", got)
+	}
+}
+
+func readStoredInstance(t *testing.T, path string) {
+	t.Helper()
+	if got, err := StoredInstanceID(path); err != nil || got != "inst" {
+		t.Fatalf("StoredInstanceID = %q, %v, want inst", got, err)
+	}
+}
+
+func readPersistedSessions(t *testing.T, path string) {
+	t.Helper()
+	t.Setenv("HERRSCHER_STATE_DIR", filepath.Dir(path))
+	sessions, err := persistedSessions(newHostMessages())
+	if err != nil || len(sessions) != 1 || sessions[0].Incarnation == "" {
+		t.Fatalf("persistedSessions = %+v, %v, want alpha with an incarnation backfilled in memory", sessions, err)
+	}
+}
+
+func runOperatorReadVerb(t *testing.T, path string) {
+	t.Helper()
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reg.Dispatch(t.Context(), []string{"session", "list"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestReadOnlyClientsLeaveAStateWithAMissingIncarnationUntouched(t *testing.T) {
 	readers := []struct {
 		name string
 		read func(t *testing.T, path string)
 	}{
-		{"launch project", func(t *testing.T, path string) { LaunchProject(t.Context(), path, t.TempDir()) }},
-		{"stored operator language", func(t *testing.T, path string) {
-			if lang, err := StoredOperatorLanguage(path); err != nil || lang != "fr" {
-				t.Fatalf("StoredOperatorLanguage = %q, %v, want fr", lang, err)
-			}
-		}},
-		{"served instance", func(t *testing.T, path string) {
-			if got := ServedInstanceID(path, ""); got != "inst" {
-				t.Fatalf("ServedInstanceID = %q, want inst", got)
-			}
-		}},
-		{"stored instance", func(t *testing.T, path string) {
-			if got, err := StoredInstanceID(path); err != nil || got != "inst" {
-				t.Fatalf("StoredInstanceID = %q, %v, want inst", got, err)
-			}
-		}},
-		{"persisted sessions", func(t *testing.T, path string) {
-			t.Setenv("HERRSCHER_STATE_DIR", filepath.Dir(path))
-			sessions, err := persistedSessions(newHostMessages())
-			if err != nil || len(sessions) != 1 || sessions[0].Incarnation == "" {
-				t.Fatalf("persistedSessions = %+v, %v, want alpha with an incarnation backfilled in memory", sessions, err)
-			}
-		}},
-		{"operator read verb", func(t *testing.T, path string) {
-			reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := reg.Dispatch(t.Context(), []string{"session", "list"}); err != nil {
-				t.Fatal(err)
-			}
-		}},
+		{"launch project", readLaunchProject},
+		{"stored operator language", readStoredOperatorLanguage},
+		{"served instance", readServedInstance},
+		{"stored instance", readStoredInstance},
+		{"persisted sessions", readPersistedSessions},
+		{"operator read verb", runOperatorReadVerb},
 	}
 	for _, reader := range readers {
 		t.Run(reader.name, func(t *testing.T) {

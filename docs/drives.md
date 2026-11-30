@@ -77,7 +77,10 @@ herrscher drive add pd --kind proton --username alice@proton.me --folders Docume
   input, then, under the exclusive lock, runs `rclone config create <name>
   protondrive username=<username>` and one stat of the root of the drive with
   the obscured password and the code as `RCLONE_CONFIG_<NAME>_PASSWORD` and
-  `RCLONE_CONFIG_<NAME>_2FA` in the environment of that run alone. rclone signs
+  `RCLONE_CONFIG_<NAME>_2FA` in the environment of that run alone. That
+  environment is readable, for as long as the run lasts, by any process of
+  your account through `/proc/<pid>/environ`, as `drives/rclone.conf` is;
+  what it keeps out of is the process list other accounts see. rclone signs
   in and keeps the session it gets (its tokens and the key it derives) in
   `drives/rclone.conf`, and refreshes them itself. Neither the password nor the
   code is written anywhere: when Proton ends the session, the verbs fail with
@@ -102,7 +105,12 @@ kind, the folders and the default access, it takes only `--access-key`,
 `--region`, `--endpoint`, `--provider` and `--account` for `s3` and `r2`, and
 `--username` for `proton`. Any other parameter, such as `--secret-access-key`,
 `--password`, `--2fa` or `--token`, is refused before you are asked anything,
-so no secret reaches a question or a gateway. The bucket of an `s3` or `r2`
+so no secret reaches a question or a gateway. Every value, and each folder,
+holds only ASCII letters, digits and `.`, `_`, `/`, `:`, `@`, `+`, `=`, `-`
+(and `,` between folders): a quote, a backtick, a `$`, a space or any other
+character is refused before the question, so the command posted for you to
+type can carry nothing a shell or a Markdown renderer would read otherwise.
+A folder with a space in its name is added from your terminal. The bucket of an `s3` or `r2`
 drive is the first segment of `--folders`, as for your own command. A name
 the catalogue or the rclone configuration already holds is refused before the
 question too.
@@ -111,20 +119,30 @@ Every `drive add` of a session is put to you, of a `steward` too, with the four
 answers of [Approvals](approvals.md). Once you allow it:
 
 - for `gdrive`, `dropbox` and `onedrive`, the daemon runs
-  `rclone config create <name> <type> config_auth_no_browser=true` under the
-  exclusive lock, with no terminal. rclone serves the sign in callback on
-  `127.0.0.1:53682` of the daemon's machine and writes the token into
-  `drives/rclone.conf` itself, so the token never passes through herrscher:
-  not in the arguments of a process, the journal, a log or the verb's output.
-  The link rclone prints goes to the session's gateways as a notice, and only
-  there: the agent's result never holds it. Open it in a browser on the
-  daemon's machine, or from another machine through a tunnel to that port,
+  `rclone authorize <type> --auth-no-open-browser`, with no lock on the rclone
+  configuration, so every other drive verb keeps running while it waits for
+  you. rclone serves the sign in callback on `127.0.0.1:53682` of the daemon's
+  machine. The link it prints goes to the session's gateways as a notice that
+  is sent live and never journaled, so neither the agent's result nor
+  `session watch`, `session log` or `session history` ever holds it; a gateway
+  that is not connected at that moment misses it, and the call then ends at
+  its deadline. Open it in a browser on the daemon's machine, or from another
+  machine through a tunnel to that port,
   `ssh -L 53682:127.0.0.1:53682 <daemon host>`, since rclone only listens on
   the daemon's loopback. One sign in runs at a time; a second is refused while
   the first waits. You have ten minutes. A call the agent cancels, or one that
-  reaches the deadline, kills rclone and removes what it wrote of the remote.
-  OneDrive takes the drive rclone offers first; to pick another, add it from
-  your terminal.
+  reaches the deadline, kills rclone, and nothing has been written.
+  Once you signed in, the token rclone printed stays in the daemon's memory,
+  and under a short exclusive lock the daemon checks again that neither the
+  catalogue nor the configuration holds the name, then has rclone write the
+  remote: `rclone config create <name> <type> config_is_local=false
+  --non-interactive`, then `rclone config update <name> --continue` with the
+  token as `RCLONE_RESULT` in the environment of that one run, never in its
+  arguments, a log, the journal or the verb's output, and the default answer
+  to each question rclone asks after it. A name taken while you signed in
+  makes the add fail without touching the remote that took it; any other
+  failure there removes the remote this add created. OneDrive takes the drive
+  rclone offers first; to pick another, add it from your terminal.
 - for `s3`, `r2` and `proton`, which need a secret only you type, nothing is
   recorded and rclone does not run. The exact `herrscher drive add` command,
   its non secret flags filled in and quoted for the shell, is posted on the

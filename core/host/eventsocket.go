@@ -278,6 +278,25 @@ func (s *eventSocket) Publish(session string, event contracts.Event) {
 	}
 }
 
+func (s *eventSocket) PublishLive(session string, event contracts.Event) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	line, err := marshalSessionEvent(session, event)
+	if err != nil {
+		return
+	}
+	for sub := range s.subs {
+		select {
+		case sub.ch <- line:
+		default:
+			sub.dropped.Store(true)
+		}
+	}
+}
+
 func (s *eventSocket) closeAll() {
 	s.mu.Lock()
 	s.closed = true

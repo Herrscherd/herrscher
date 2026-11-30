@@ -26,9 +26,12 @@ import (
 type driveRig struct {
 	escalationRig
 
-	fake     drivestest.Rclone
-	catalog  drives.Catalog
-	worktree string
+	fake         drivestest.Rclone
+	catalog      drives.Catalog
+	worktree     string
+	hub          *hub
+	eventSockets *eventSocket
+	partDir      string
 }
 
 func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
@@ -58,10 +61,24 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 	if err := addVerbs(reg, newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices).commands()...); err != nil {
 		t.Fatal(err)
 	}
+	journal := newEventJournal()
+	if err := addVerbs(reg, sessionWatchVerb(newHostMessages(), st, journal)); err != nil {
+		t.Fatal(err)
+	}
+	eventSockets := newJournaledEventSocket(journal)
 	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
+	journaled := func(session string, event contracts.Event) {
+		events.publish(session, event)
+		eventSockets.Publish(session, event)
+	}
+	live := func(session string, event contracts.Event) {
+		events.publish(session, event)
+		eventSockets.PublishLive(session, event)
+	}
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, livePublisher: live, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
+	notices.bindOperatorOnly(h.announceOperatorOnly)
 	socket := filepath.Join(t.TempDir(), "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -71,6 +88,9 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 		fake:          fake,
 		catalog:       catalog,
 		worktree:      worktree,
+		hub:           h,
+		eventSockets:  eventSockets,
+		partDir:       partDir,
 	}
 }
 

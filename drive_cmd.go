@@ -159,7 +159,7 @@ func connectDrive(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 		}
 		terminal := drives.Terminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}
 		return recordSignedIn(ctx, catalog, drive, func(rclone drives.Rclone) error {
-			return rclone.CreateRemote(ctx, drive.Name, request.kind.RcloneType(), drives.OAuthParams(request.kind), terminal)
+			return rclone.CreateRemote(ctx, drive.Name, request.kind.RcloneType(), drives.OAuthParams(request.kind), terminal, func() error { return catalog.Free(request.name) })
 		})
 	case request.kind == drives.KindProton:
 		login, err := protonLogin(messages, lang, request)
@@ -167,7 +167,7 @@ func connectDrive(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 			return err
 		}
 		return recordSignedIn(ctx, catalog, drive, func(rclone drives.Rclone) error {
-			return rclone.CreateProtonRemote(ctx, drive.Name, login)
+			return rclone.CreateProtonRemote(ctx, drive.Name, login, func() error { return catalog.Free(request.name) })
 		})
 	}
 	remote, err := keyRemote(messages, lang, request)

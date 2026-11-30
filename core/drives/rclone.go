@@ -82,6 +82,7 @@ type Rclone struct {
 	config   string
 	env      []string
 	unlocked bool
+	held     bool
 }
 
 // NewRclone builds the runner. command is split on spaces, and an empty one runs rclone from PATH.
@@ -103,6 +104,11 @@ func (r Rclone) With(env []string) Rclone {
 // which never reads nor writes the configuration, so it takes no lock on it.
 func (r Rclone) WithoutConfig() Rclone {
 	r.unlocked = true
+	return r
+}
+
+func (r Rclone) lockHeld() Rclone {
+	r.held = true
 	return r
 }
 
@@ -250,13 +256,17 @@ type Terminal struct {
 }
 
 // CreateRemote runs rclone config create in the terminal, which signs in
-// through the browser for an OAuth kind. The other runs wait until it ends.
-func (r Rclone) CreateRemote(ctx context.Context, name, rcloneType string, params []string, term Terminal) error {
+// through the browser for an OAuth kind, once claim holds under the exclusive
+// lock. The other runs wait until it ends.
+func (r Rclone) CreateRemote(ctx context.Context, name, rcloneType string, params []string, term Terminal, claim Claim) error {
 	release, err := r.exclusive(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
+	if err := claim(); err != nil {
+		return err
+	}
 	cmd := r.prepare(ctx, append([]string{rcloneConfigCmd, rcloneCreateCmd, name, rcloneType}, params...))
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = term.In, term.Out, term.Err
 	if runErr := cmd.Run(); runErr != nil {
@@ -266,7 +276,7 @@ func (r Rclone) CreateRemote(ctx context.Context, name, rcloneType string, param
 }
 
 func (r Rclone) shared(ctx context.Context) (func(), error) {
-	if r.unlocked {
+	if r.unlocked || r.held {
 		return func() {}, nil
 	}
 	if err := ensureDir(r.config); err != nil {
@@ -415,3 +425,5 @@ func (t *tailBuffer) Write(chunk []byte) (int, error) {
 }
 
 func (t *tailBuffer) String() string { return t.buf.String() }
+
+func (t *tailBuffer) Bytes() []byte { return t.buf.Bytes() }

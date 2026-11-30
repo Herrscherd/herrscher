@@ -127,6 +127,14 @@ func (h *hub) announceSelfCall(session, key, subject, detail string) {
 	h.announce(session, key, map[string]any{"Subject": subject, "Detail": detail})
 }
 
+func (h *hub) announceOperatorOnly(session, key string, params map[string]any) {
+	if h.livePublisher == nil || session == "" {
+		return
+	}
+	text := h.messages.text(h.sessionLanguageSource(session)(), key, params)
+	h.livePublisher(session, contracts.Event{T: eventwire.EventNotice, Text: text})
+}
+
 func (h *hub) announce(session, key string, params map[string]any) {
 	if h.eventPublisher == nil || session == "" {
 		return

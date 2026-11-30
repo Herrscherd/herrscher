@@ -6689,7 +6689,7 @@
   {
     "id": "cli.host.fault.drive_add_value",
     "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "a drive add value holds a control or invisible character"
+    "other": "a drive add value holds a character other than ASCII letters, digits and . _ / : @ + = - (and , between folders)"
   },
   {
     "id": "cli.host.fault.drive_sign_in_busy",

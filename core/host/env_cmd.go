@@ -195,32 +195,49 @@ func refuseSecretFromSession(ctx context.Context, key string) error {
 	return nil
 }
 
+type noticeFunc func(session, key string, params map[string]any)
+
 type noticeSlot struct {
-	mu     sync.Mutex
-	notify func(session, key string, params map[string]any)
+	mu           sync.Mutex
+	notify       noticeFunc
+	operatorOnly noticeFunc
 }
 
-func (s *noticeSlot) bind(notify func(session, key string, params map[string]any)) {
+func (s *noticeSlot) bind(notify noticeFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.notify = notify
 }
 
-func (s *noticeSlot) ready() bool {
+func (s *noticeSlot) bindOperatorOnly(notify noticeFunc) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.operatorOnly = notify
+}
+
+func (s *noticeSlot) send(session, key string, params map[string]any) bool {
+	return s.deliver(func() noticeFunc { return s.notify }, session, key, params)
+}
+
+func (s *noticeSlot) sendOperatorOnly(session, key string, params map[string]any) bool {
+	return s.deliver(func() noticeFunc { return s.operatorOnly }, session, key, params)
+}
+
+func (s *noticeSlot) operatorOnlyReady() bool {
 	if s == nil {
 		return false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.notify != nil
+	return s.operatorOnly != nil
 }
 
-func (s *noticeSlot) send(session, key string, params map[string]any) bool {
+func (s *noticeSlot) deliver(pick func() noticeFunc, session, key string, params map[string]any) bool {
 	if s == nil {
 		return false
 	}
 	s.mu.Lock()
-	notify := s.notify
+	notify := pick()
 	s.mu.Unlock()
 	if notify == nil {
 		return false

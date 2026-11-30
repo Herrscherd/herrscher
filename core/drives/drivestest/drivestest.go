@@ -137,6 +137,12 @@ func (s SignIn) Started() bool {
 	return err == nil
 }
 
+// Finished reports whether a held sign in went on to print its token.
+func (s SignIn) Finished() bool {
+	_, err := os.Stat(s.path + ".finished")
+	return err == nil
+}
+
 // Complete lets every held sign in finish, as if the operator signed in.
 func (s SignIn) Complete(tb testing.TB) {
 	tb.Helper()

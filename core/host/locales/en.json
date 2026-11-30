@@ -1043,7 +1043,7 @@
   {
     "id": "selftools.drive_add_requested",
     "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
-    "other": "herrscher: the session asks you to connect {{.Kind}} as the drive {{.Drive}}. It needs a secret only you type, so run this in a terminal on the daemon's machine: `{{.Command}}`"
+    "other": "herrscher: the session asks you to connect {{.Kind}} as the drive {{.Drive}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```"
   },
   {
     "id": "selftools.restart_resumed",

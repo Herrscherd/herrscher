@@ -3,9 +3,11 @@
 package host
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"strings"
 	"testing"
@@ -14,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/drives"
 	"github.com/Herrscherd/herrscher/core/drives/drivestest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const fakeSignInLink = "http://127.0.0.1:53682/auth?state=fakestate"
@@ -186,7 +189,7 @@ func TestTheSignInTokenNeverLeavesRclone(t *testing.T) {
 		"result":  call.out,
 		"journal": string(journal),
 		"log":     logged,
-		"argv":    strings.Join(rig.fake.Runs(t), "\n"),
+		"argv":    strings.Join(argvLines(rig.fake.Runs(t)), "\n"),
 		"notices": strings.Join(rig.events.all(), "\n"),
 	}
 	for where, text := range seen {
@@ -199,6 +202,16 @@ func TestTheSignInTokenNeverLeavesRclone(t *testing.T) {
 	}
 }
 
+func argvLines(runs []string) []string {
+	var argv []string
+	for _, line := range runs {
+		if !strings.HasPrefix(line, "RCLONE_") {
+			argv = append(argv, line)
+		}
+	}
+	return argv
+}
+
 func TestACancelledSignInKillsRcloneAndLeavesNoRemote(t *testing.T) {
 	rig := newDriveAddRig(t)
 	signIn := rig.fake.HoldSignIns(t)
@@ -206,30 +219,112 @@ func TestACancelledSignInKillsRcloneAndLeavesNoRemote(t *testing.T) {
 	done := rig.callAsync(ctx, t, "drive", "add", "box", "--kind", "gdrive")
 	rig.allowOnly(t, "drive add box --kind gdrive")
 	waitFor(t, "the sign in", signIn.Started)
-	held, err := rig.catalog.HasRemote(mustDriveName(t, "box"))
-	if err != nil || !held {
-		t.Fatalf("the waiting sign in wrote no remote yet: %v, %v", held, err)
-	}
 
 	hangUp()
 	if call := <-done; call.err == nil {
 		t.Fatal("a cancelled sign in reported success")
 	}
-	waitFor(t, "the removal of the half written remote", func() bool {
-		taken, readErr := rig.catalog.HasRemote(mustDriveName(t, "box"))
-		return readErr == nil && !taken
-	})
-	signIn.Complete(t)
-	time.Sleep(300 * time.Millisecond)
-	config, err := os.ReadFile(rig.catalog.RcloneConfig())
-	if err != nil || strings.Contains(string(config), drivestest.SignInProof) {
-		t.Fatalf("rclone outlived the cancel and wrote its token: %q, %v", config, err)
-	}
-	rig.noDrive(t, "box")
 	waitFor(t, "the failed add in the journal", func() bool {
 		entries := rig.journal(t)
 		return len(entries) == 1 && entries[0].Op == drives.OpAdd && entries[0].Outcome == drives.OutcomeFailed
 	})
+	signIn.Complete(t)
+	time.Sleep(300 * time.Millisecond)
+	if signIn.Finished() {
+		t.Fatal("rclone authorize outlived the cancel")
+	}
+	rig.noDrive(t, "box")
+	if runs := strings.Join(argvLines(rig.fake.Runs(t)), "\n"); strings.Contains(runs, "config create") {
+		t.Fatalf("a cancelled sign in wrote to the configuration: %q", runs)
+	}
+}
+
+func TestADriveLsRunsWhileASignInWaits(t *testing.T) {
+	rig := newDriveRig(t, drives.Drive{Name: "existing", Kind: drives.KindGoogleDrive, Default: drives.AccessRead})
+	rig.fake.Put(t, "existing", "a.md", "x")
+	signIn := rig.fake.HoldSignIns(t)
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "dropbox")
+	rig.allowOnly(t, "drive add box --kind dropbox")
+	waitFor(t, "the sign in", signIn.Started)
+
+	listed := rig.callAsync(t.Context(), t, "drive", "ls", "existing")
+	select {
+	case call := <-listed:
+		if call.err != nil || !strings.Contains(call.out, "a.md") {
+			t.Fatalf("drive ls = %q, %v", call.out, call.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("drive ls waited on the sign in")
+	}
+	if !rig.hub.dispatchMu.TryLock() {
+		t.Fatal("the waiting sign in holds the hub's dispatch lock")
+	}
+	rig.hub.dispatchMu.Unlock()
+	signIn.Complete(t)
+	if call := <-done; call.err != nil {
+		t.Fatalf("the sign in failed: %v", call.err)
+	}
+}
+
+func TestASignInNeverOverwritesARemoteAddedWhileItWaited(t *testing.T) {
+	rig := newDriveAddRig(t)
+	signIn := rig.fake.HoldSignIns(t)
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "dropbox")
+	rig.allowOnly(t, "drive add box --kind dropbox")
+	waitFor(t, "the sign in", signIn.Started)
+	theirs := "[box]\ntype = dropbox\ntoken = {\"access_token\":\"theirs\"}\n"
+	if err := os.WriteFile(rig.catalog.RcloneConfig(), []byte(theirs), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	signIn.Complete(t)
+	if call := <-done; call.err == nil || !strings.Contains(call.err.Error(), drives.ErrRemoteExists.Error()) {
+		t.Fatalf("the sign in = %q, %v, want it refused on the name taken meanwhile", call.out, call.err)
+	}
+	config, err := os.ReadFile(rig.catalog.RcloneConfig())
+	if err != nil || string(config) != theirs {
+		t.Fatalf("the configuration = %q, %v, want the other remote untouched", config, err)
+	}
+	if runs := strings.Join(argvLines(rig.fake.Runs(t)), "\n"); strings.Contains(runs, "config create") || strings.Contains(runs, "config delete") {
+		t.Fatalf("the sign in touched the configuration: %q", runs)
+	}
+}
+
+func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
+	rig := newDriveAddRig(t)
+	gateway, daemonSide := net.Pipe()
+	t.Cleanup(func() { _ = gateway.Close() })
+	rig.eventSockets.add(daemonSide)
+	received := make(chan string, 64)
+	go func() {
+		scanner := bufio.NewScanner(gateway)
+		for scanner.Scan() {
+			received <- scanner.Text()
+		}
+		close(received)
+	}()
+	rig.signInThroughTheOperator(t)
+
+	reached := false
+	for !reached {
+		select {
+		case line := <-received:
+			reached = strings.Contains(line, fakeSignInLink)
+		case <-time.After(5 * time.Second):
+			t.Fatal("the link never reached a live subscriber of the event socket")
+		}
+	}
+	watched, err := rig.dispatch(t, "session", "watch", "s1")
+	if err != nil {
+		t.Fatalf("session watch: %v", err)
+	}
+	if strings.Contains(watched, "53682") || !strings.Contains(watched, "drive add box") {
+		t.Fatalf("session watch as the session = %q, want the add announced and never the link", watched)
+	}
+	transcript := state.ReadTranscript(state.TranscriptPath(rig.partDir, "s1"), 0)
+	if raw, err := json.Marshal(transcript); err != nil || strings.Contains(string(raw), "53682") {
+		t.Fatalf("the transcript that session log and session history read holds the link: %s, %v", raw, err)
+	}
 }
 
 func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
@@ -278,8 +373,8 @@ func TestATypedSecretDriveFromASessionPostsTheCommandAndCreatesNothing(t *testin
 		command string
 	}{
 		{
-			argv:    []string{"drive", "add", "backups", "--kind", "s3", "--access-key", "AKID", "--region", "eu;touch${IFS}x", "--folders", "my-bucket/herrscher"},
-			command: "herrscher drive add backups --kind s3 --folders my-bucket/herrscher --access-key AKID --region 'eu;touch${IFS}x'",
+			argv:    []string{"drive", "add", "backups", "--kind", "s3", "--access-key", "AKID", "--region", "eu-west-3", "--folders", "my-bucket/herrscher"},
+			command: "herrscher drive add backups --kind s3 --folders my-bucket/herrscher --access-key AKID --region eu-west-3",
 		},
 		{
 			argv:    []string{"drive", "add", "assets", "--kind", "r2", "--account", "acct", "--access-key", "AKID", "--agents", "read"},
@@ -300,7 +395,7 @@ func TestATypedSecretDriveFromASessionPostsTheCommandAndCreatesNothing(t *testin
 		if !strings.Contains(call.out, "operator") {
 			t.Fatalf("%v: result = %q, want the agent told the operator was asked", tc.argv, call.out)
 		}
-		if !strings.Contains(strings.Join(rig.events.all(), "\n"), "`"+tc.command+"`") {
+		if !strings.Contains(strings.Join(rig.events.all(), "\n"), "```\n"+tc.command+"\n```") {
 			t.Fatalf("%v: notices = %q, want the command %s", tc.argv, rig.events.all(), tc.command)
 		}
 		rig.noDrive(t, tc.argv[2])
@@ -315,6 +410,20 @@ func TestATypedSecretDriveFromASessionPostsTheCommandAndCreatesNothing(t *testin
 	for _, entry := range entries {
 		if entry.Op != drives.OpAdd || entry.Outcome != drives.OutcomeRequested || entry.Incarnation == "" {
 			t.Fatalf("journal entry = %+v, want a requested add under the session's incarnation", entry)
+		}
+	}
+}
+
+func TestAHostileDriveAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
+	rig := newDriveAddRig(t)
+	for _, hostile := range []string{"x`; touch PWNED; #", "x'; touch PWNED; #", `x"y`, `x\y`, "x$(id)", "x y", "x;y", "x\ny", "x\ty", "x|y", "x&y", "x>y"} {
+		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "s3", "--access-key", "AKID", "--region", hostile)
+		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "s3", "--access-key", "AKID", "--folders", "bucket/"+hostile)
+		rig.refusedWithoutAQuestion(t, "drive", "add", "pd", "--kind", "proton", "--username", hostile)
+	}
+	for _, notice := range rig.events.all() {
+		if strings.Contains(notice, "PWNED") {
+			t.Fatalf("a hostile value reached the gateways: %q", notice)
 		}
 	}
 }

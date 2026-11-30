@@ -60,7 +60,7 @@ func AgentContextDelta(owner *Messages, agentsRoot, name, rawEnv string) (bool, 
 		return global, nil
 	}
 	if found.ContextDelta == agent.ContextDeltaUnknown {
-		return false, wrapHost(owner.owner, config.ContextDeltaValueError{Source: config.ContextDeltaFromAgentFile, Raw: found.ContextDeltaValue}, "session.context_delta_file", map[string]any{nameParam: name, pathParam: filepath.Join(found.Home, "context-delta")})
+		return false, wrapHost(owner.owner, config.ContextDeltaValueError{Source: config.ContextDeltaFromAgentFile, Raw: found.ContextDeltaValue}, "session.context_delta_file", map[string]any{nameParam: name, pathParam: filepath.Join(found.Home, agent.ContextDeltaFile)})
 	}
 	if found.ContextDelta == agent.ContextDeltaInherit {
 		return global, nil

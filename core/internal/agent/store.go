@@ -159,7 +159,7 @@ func readAccount(home string) string {
 }
 
 func readContextDeltaValue(home string) string {
-	buf, err := os.ReadFile(filepath.Join(home, contextDeltaFile))
+	buf, err := os.ReadFile(filepath.Join(home, ContextDeltaFile))
 	if err != nil {
 		return ""
 	}

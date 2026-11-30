@@ -122,9 +122,14 @@ func newTailnetRig(t *testing.T, client tailscale.Client) deviceRig {
 
 func newTailnetRigEvery(t *testing.T, client tailscale.Client, every time.Duration) deviceRig {
 	t.Helper()
-	fixture := newDeviceFixture(t)
+	return newTailnetRigAt(t, client, every, time.Now)
+}
+
+func newTailnetRigAt(t *testing.T, client tailscale.Client, every time.Duration, clock func() time.Time) deviceRig {
+	t.Helper()
+	fixture := newDeviceFixtureAt(t, clock)
 	ctx, cancel := context.WithCancel(t.Context())
-	server, err := loadDeviceServer(ctx, newHostMessages(), fixture.st, time.Now, tailnetTestAddresses().hosts())
+	server, err := loadDeviceServer(ctx, newHostMessages(), fixture.st, clock, tailnetTestAddresses().hosts())
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -490,4 +495,35 @@ func freeLocalPort(t *testing.T) int {
 	}
 	logCleanup(listener.Close())
 	return address.Port
+}
+
+func TestARenewalOverTheTailnetFromThePinnedNodeSucceeds(t *testing.T) {
+	fake := newFakeTailscaled()
+	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
+	rig := newTailnetRigAt(t, fake.client(t), 0, clock.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	renewalNow(clock)
+
+	renewed, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t))
+	if err != nil {
+		t.Fatalf("renew over the tailnet from the pinned node: %v", err)
+	}
+	requireNoSchedules(t, deviceCommand(t, renewed, rig.addr, "schedule", "list"))
+}
+
+func TestARenewalFromAnotherTailnetNodeIsRefusedAndChangesNothing(t *testing.T) {
+	fake := newFakeTailscaled()
+	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
+	rig := newTailnetRigAt(t, fake.client(t), 0, clock.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	renewalNow(clock)
+	before := deviceRecord(t, rig)
+	fake.setStableID("nNodeC")
+
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrTailnetNodeMismatch) {
+		t.Fatalf("renew from another node = %v, want ErrTailnetNodeMismatch", err)
+	}
+	if after := deviceRecord(t, rig); after.Serial != before.Serial {
+		t.Fatal("a renewal refused on the tailnet must keep the certificate the record holds")
+	}
 }

@@ -441,7 +441,13 @@ grok approval hook `.grok/hooks/herrscher-approve.json`. The session is not prov
 and nothing is written through the link, so neither its target nor its mode changes. The
 writes go through an `os.Root` on the worktree or on the agent's home, so a path that
 resolves outside it is refused even when a component is replaced by a link after the
-check. The daemon logs one line, `mcp profile applied`, with the
+check. A link inside the home is not confined by `os.Root`, which follows it: the component
+walk refuses it before the write, on every platform. On Windows, `os.Root` does not follow a
+reparse point in the path, junctions included; the write fails with its own error, which is
+not a `SymlinkedFileError`, so that refusal is not localized. The component walk reads
+`Lstat`, which on Go 1.27 reports a junction as irregular and not as a symbolic link
+(`GODEBUG=winsymlink=0` restores the symbolic link report), so the walk does not name a
+junction either. The daemon logs one line, `mcp profile applied`, with the
 session, the role, the kept servers and the dropped ones, and the session's banner names
 the same servers.
 

@@ -911,6 +911,11 @@
     "other": "approvals: {{.Request}} was allowed once: the rule \"{{.Rule}}\" was not saved: {{.Detail}}"
   },
   {
+    "id": "approval.secret_not_ruled",
+    "description": "A request allowed always whose subject holds a secret cannot become a rule, because a rule would match any value: the request is allowed once and no rule is written, Request names the tool and its subject with the secret masked",
+    "other": "approvals: {{.Request}} was allowed once: its subject holds a secret, so no rule is written, since a rule would match any value"
+  },
+  {
     "id": "approval.smart_no_model",
     "description": "Smart mode has no model to rate a tool request, so the request is decided as in ask mode, Request names the tool and its subject",
     "other": "approvals: smart mode has no model to rate {{.Request}}, so it is decided as in ask mode"

@@ -610,6 +610,11 @@
     "other": "device listener: {{.Detail}}"
   },
   {
+    "id": "serve.device_tailscale",
+    "description": "The tailnet route of the device listener does not start, Detail carries the cause",
+    "other": "tailnet device listener: {{.Detail}}"
+  },
+  {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "resolve turn outbox: {{.Detail}}"

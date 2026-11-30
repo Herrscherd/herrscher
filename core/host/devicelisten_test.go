@@ -45,6 +45,32 @@ func newDeviceRig(t *testing.T, clock func() time.Time) deviceRig {
 
 func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire time.Duration) deviceRig {
 	t.Helper()
+	fixture := newDeviceFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	listener, err := openDeviceListener(ctx, newHostMessages(), address, fixture.st, clock)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	listener.wireTimeout = wire
+	released := serveDevices(ctx, listener, fixture.hub)
+	t.Cleanup(func() {
+		cancel()
+		<-released
+	})
+	return fixture.rig(listener.listener.Addr().String(), listener)
+}
+
+type deviceFixture struct {
+	t       *testing.T
+	st      *state.State
+	reg     *cli.Registry
+	hub     *hub
+	envFile string
+}
+
+func newDeviceFixture(t *testing.T) deviceFixture {
+	t.Helper()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -66,19 +92,11 @@ func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire t
 	}
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
-	ctx, cancel := context.WithCancel(t.Context())
-	listener, err := openDeviceListener(ctx, newHostMessages(), address, st, clock)
-	if err != nil {
-		cancel()
-		t.Fatal(err)
-	}
-	listener.wireTimeout = wire
-	released := serveDevices(ctx, listener, h)
-	t.Cleanup(func() {
-		cancel()
-		<-released
-	})
-	return deviceRig{t: t, st: st, reg: reg, hub: h, addr: listener.listener.Addr().String(), envFile: envFile, listener: listener}
+	return deviceFixture{t: t, st: st, reg: reg, hub: h, envFile: envFile}
+}
+
+func (f deviceFixture) rig(addr string, listener *deviceListener) deviceRig {
+	return deviceRig{t: f.t, st: f.st, reg: f.reg, hub: f.hub, addr: addr, envFile: f.envFile, listener: listener}
 }
 
 func listeningDevices() bool { return true }
@@ -178,6 +196,11 @@ func deviceCommand(t *testing.T, creds DeviceCredentials, addr string, argv ...s
 		t.Fatalf("DialDevice: %v", err)
 	}
 	defer closeRead(conn)
+	return writeCommand(t, conn, argv...)
+}
+
+func writeCommand(t *testing.T, conn net.Conn, argv ...string) cmdResponse {
+	t.Helper()
 	payload, err := json.Marshal(cmdRequest{Argv: argv})
 	if err != nil {
 		t.Fatal(err)

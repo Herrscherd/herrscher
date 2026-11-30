@@ -290,6 +290,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.id_source.owner_unknown":      nil,
 		"serve.instance_unset_with_sessions": {"Path"},
 		"serve.device_listen":                {"Detail"},
+		"serve.device_tailscale":             {"Detail"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

@@ -71,10 +71,12 @@ func (g *AuthorityGate) LoadOrCreate(ctx context.Context, stateDir string, now t
 	return authority, err
 }
 
-// LoadListener loads or creates the authority, then the server certificate for host, reissued when it does not name host.
-func (g *AuthorityGate) LoadListener(ctx context.Context, stateDir string, now time.Time, rnd io.Reader, enrolled bool, host string) (*Authority, tls.Certificate, error) {
-	if unspecifiedHost(host) {
-		return nil, tls.Certificate{}, ErrUnspecifiedHost
+// LoadListener loads or creates the authority, then the server certificate for hosts, reissued when it does not name every host.
+func (g *AuthorityGate) LoadListener(ctx context.Context, stateDir string, now time.Time, rnd io.Reader, enrolled bool, hosts []string) (*Authority, tls.Certificate, error) {
+	for _, host := range hosts {
+		if unspecifiedHost(host) {
+			return nil, tls.Certificate{}, ErrUnspecifiedHost
+		}
 	}
 	var authority *Authority
 	var server tls.Certificate
@@ -85,7 +87,7 @@ func (g *AuthorityGate) LoadListener(ctx context.Context, stateDir string, now t
 			return loadErr
 		}
 		var serverErr error
-		server, serverErr = loadOrIssueServerCertificate(dir, authority, host, now, rnd)
+		server, serverErr = loadOrIssueServerCertificate(dir, authority, hosts, now, rnd)
 		return serverErr
 	})
 	return authority, server, err
@@ -245,7 +247,7 @@ func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, 
 	return createAuthorityCertificate(now, rnd, certPath, keyPath)
 }
 
-func loadOrIssueServerCertificate(dir string, authority *Authority, host string, now time.Time, rnd io.Reader) (tls.Certificate, error) {
+func loadOrIssueServerCertificate(dir string, authority *Authority, hosts []string, now time.Time, rnd io.Reader) (tls.Certificate, error) {
 	certPath := filepath.Join(dir, serverCertFile)
 	keyPath := filepath.Join(dir, serverKeyFile)
 	state, err := pairStateOf(certPath, keyPath)
@@ -254,11 +256,11 @@ func loadOrIssueServerCertificate(dir string, authority *Authority, host string,
 	}
 	if state == pairComplete {
 		server, key, readErr := readPair(certPath, keyPath)
-		if readErr == nil && now.Before(server.NotAfter) && server.CheckSignatureFrom(authority.caCert) == nil && server.VerifyHostname(host) == nil {
+		if readErr == nil && now.Before(server.NotAfter) && server.CheckSignatureFrom(authority.caCert) == nil && namesAll(server, hosts) {
 			return serverTLS(server, key, authority.caCert), nil
 		}
 	}
-	server, key, err := issueServerCertificate(authority.caCert, authority.caKey, host, now, rnd, certPath, keyPath)
+	server, key, err := issueServerCertificate(authority.caCert, authority.caKey, hosts, now, rnd, certPath, keyPath)
 	if err != nil {
 		return tls.Certificate{}, err
 	}
@@ -343,7 +345,16 @@ func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath 
 	return cert, key, nil
 }
 
-func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, host string, now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
+func namesAll(server *x509.Certificate, hosts []string) bool {
+	for _, host := range hosts {
+		if server.VerifyHostname(host) != nil {
+			return false
+		}
+	}
+	return true
+}
+
+func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, hosts []string, now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rnd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrRandomSource, err)
@@ -352,7 +363,7 @@ func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, h
 	if err != nil {
 		return nil, nil, err
 	}
-	dnsNames, ips := serverNames(host)
+	dnsNames, ips := serverNames(hosts)
 	template := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               pkix.Name{CommonName: "herrscher daemon"},
@@ -379,13 +390,17 @@ func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, h
 	return cert, key, nil
 }
 
-func serverNames(host string) ([]string, []net.IP) {
+func serverNames(hosts []string) ([]string, []net.IP) {
 	dnsNames := []string{"localhost"}
 	ips := []net.IP{net.ParseIP("127.0.0.1"), net.IPv6loopback}
-	if ip := net.ParseIP(host); ip != nil {
-		return dnsNames, append(ips, ip)
+	for _, host := range hosts {
+		if ip := net.ParseIP(host); ip != nil {
+			ips = append(ips, ip)
+			continue
+		}
+		dnsNames = append(dnsNames, host)
 	}
-	return append(dnsNames, host), ips
+	return dnsNames, ips
 }
 
 func writePair(certPath, keyPath string, der []byte, key *ecdsa.PrivateKey) error {

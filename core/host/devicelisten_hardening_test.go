@@ -55,7 +55,7 @@ func TestPairingRefusesADaemonWhoseAuthorityIsNotPinned(t *testing.T) {
 func TestPairingRefusesACertificateNotSignedByThePinnedAuthority(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	_, parsed := rig.openWindow("observer")
-	pinned, daemonCertificate, err := (&devices.AuthorityGate{}).LoadListener(t.Context(), rig.st.PrivateDir(), time.Now(), rand.Reader, true, "127.0.0.1")
+	pinned, daemonCertificate, err := (&devices.AuthorityGate{}).LoadListener(t.Context(), rig.st.PrivateDir(), time.Now(), rand.Reader, true, []string{"127.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +365,7 @@ func eventSubscribers(h *hub) int {
 
 func listenerCertificate(t *testing.T, stateDir, host string) tls.Certificate {
 	t.Helper()
-	_, certificate, err := (&devices.AuthorityGate{}).LoadListener(t.Context(), stateDir, time.Now(), rand.Reader, false, host)
+	_, certificate, err := (&devices.AuthorityGate{}).LoadListener(t.Context(), stateDir, time.Now(), rand.Reader, false, []string{host})
 	if err != nil {
 		t.Fatal(err)
 	}

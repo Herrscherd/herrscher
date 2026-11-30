@@ -43,6 +43,7 @@ type hub struct {
 	partDir     string
 	reg         *cli.Registry
 	metrics     *metrics.Registry
+	deviceSpans commandExporter
 	warnings    io.Writer
 	messages    *hostMessages
 	cliMessages *clitext.Messages

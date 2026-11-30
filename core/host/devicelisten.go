@@ -464,7 +464,7 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 	switch hello.Channel {
 	case DeviceChannelCommand:
 		writeDeviceReply(conn, deviceReply{Status: deviceStatusOpen})
-		handleCommandConn(watchCtx, stream, d.hub.deviceCommands(principal), defaultCommandReadTimeout)
+		handleCommandConn(watchCtx, stream, d.hub.deviceCommands(deviceIdentity{id: deviceID, principal: principal, route: deviceRoute(node)}), defaultCommandReadTimeout)
 	case DeviceChannelEvents:
 		if !d.hub.mayWatchEvents(principal) {
 			writeDeviceReply(conn, deviceReply{Reason: reasonForbidden})

@@ -515,9 +515,9 @@ the permissions of the operator. Run it only on agents whose `mcp.json` you trus
 
 ### Lint exclusions
 
-The file `.golangci.yml` holds the path exclusions. The table gives the reason for each
-exclusion that covers the rtk and agent MCP code. This table does not count the
-exclusions, so it does not go stale when one is added.
+The file `.golangci.yml` holds the path exclusions. The table below gives the reason for the
+exclusions that cover the `mcpweight` and `rtk` packages only; the other exclusions are not
+listed, and adding one to `.golangci.yml` does not require changing the table.
 
 | Path | Linter | Reason |
 |---|---|---|

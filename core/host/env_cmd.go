@@ -206,6 +206,15 @@ func (s *noticeSlot) bind(notify func(session, key string, params map[string]any
 	s.notify = notify
 }
 
+func (s *noticeSlot) ready() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.notify != nil
+}
+
 func (s *noticeSlot) send(session, key string, params map[string]any) bool {
 	if s == nil {
 		return false

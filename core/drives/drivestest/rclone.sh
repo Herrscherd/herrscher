@@ -5,9 +5,17 @@ cmd=""
 target=""
 count=-1
 stat=0
+config=""
+signin=0
+rtype=""
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--config | --max-depth | --size) shift ;;
+	--config)
+		shift
+		config=$1
+		;;
+	--max-depth | --size) shift ;;
+	config_auth_no_browser=true) signin=1 ;;
 	--count)
 		shift
 		count=$1
@@ -19,6 +27,10 @@ while [ $# -gt 0 ]; do
 			cmd=$1
 		elif [ "$cmd" = config ] && [ -z "$sub" ]; then
 			sub=$1
+		elif [ "$cmd" = config ] && [ -n "$target" ] && [ -z "$rtype" ]; then
+			rtype=$1
+		elif [ "$cmd" = config ] && [ -n "$target" ]; then
+			:
 		else
 			target=$1
 		fi
@@ -79,7 +91,30 @@ rcat)
 	mkdir -p "$(dirname "$path")"
 	cat >"$path"
 	;;
-config) printf 'end config %s\n' "$sub" >>"$FAKE_RCLONE_LOG" ;;
+obscure) printf 'obscured-%s\n' "$(od -An -tx1 | tr -d ' \n')" ;;
+config)
+	case "$sub" in
+	create)
+		printf '[%s]\ntype = %s\n' "$target" "$rtype" >>"$config"
+		if [ "$signin" = 1 ]; then
+			echo "2026/01/01 00:00:00 NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=fakestate" >&2
+			echo "2026/01/01 00:00:00 NOTICE: Waiting for code..." >&2
+			if [ -n "$FAKE_RCLONE_SIGNIN" ]; then
+				: >"$FAKE_RCLONE_SIGNIN.started"
+				while [ ! -e "$FAKE_RCLONE_SIGNIN" ]; do sleep 0.05; done
+			fi
+			printf 'token = {"access_token":"%s"}\n' "$FAKE_RCLONE_TOKEN" >>"$config"
+			printf '[%s]\ntype = %s\ntoken = {"access_token":"%s"}\n' "$target" "$rtype" "$FAKE_RCLONE_TOKEN"
+		fi
+		;;
+	delete)
+		if [ -f "$config" ]; then
+			awk -v header="[$target]" '/^\[/ { skip = ($0 == header) } !skip' "$config" >"$config.fake" && mv "$config.fake" "$config"
+		fi
+		;;
+	esac
+	printf 'end config %s\n' "$sub" >>"$FAKE_RCLONE_LOG"
+	;;
 *)
 	echo "fake rclone: unknown command $cmd" >&2
 	exit 1

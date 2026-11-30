@@ -41,7 +41,18 @@ const (
 	DriveSignInStarting       = "cli.drive.sign_in_starting"
 	DriveAccountRequired      = "cli.drive.account_required"
 	DriveAccessKeyMissing     = "cli.drive.access_key_missing"
+	DriveUsernameMissing      = "cli.drive.username_missing"
+	DrivePasswordPrompt       = "cli.drive.password_prompt"
+	DriveCodePrompt           = "cli.drive.code_prompt"
 	HealthDrivesFacts         = "cli.health.facts.drives"
+	CmdHelpDriveAdd           = "cli.help.cmd.drive.add"
+	CmdParamDriveNew          = "cli.help.param.drive.new"
+	CmdParamDriveKind         = "cli.help.param.drive.kind"
+	CmdParamDriveFolders      = "cli.help.param.drive.folders"
+	CmdParamDriveAgents       = "cli.help.param.drive.agents"
+	CmdParamDriveSetting      = "cli.help.param.drive.setting"
+	HostDriveAddRequested     = "cli.host.drive.add_requested"
+	HostDriveSignedIn         = "cli.host.drive.signed_in"
 	HealthDrivesNoRclone      = "cli.health.facts.drives_no_rclone"
 )
 
@@ -90,11 +101,28 @@ func driveKeys() map[Key][]string {
 		DriveSignInStarting:                    {ParamKind},
 		DriveAccountRequired:                   nil,
 		DriveAccessKeyMissing:                  nil,
+		DriveUsernameMissing:                   nil,
+		DrivePasswordPrompt:                    nil,
+		DriveCodePrompt:                        nil,
 		HealthDrivesFacts:                      {ParamVersion, ParamCount},
 		"cli.host.fault.drive_name_missing":    nil,
 		"cli.host.fault.drive_mixed_forms":     nil,
 		"cli.host.fault.drive_agent_missing":   nil,
 		"cli.host.fault.drive_local_forbidden": nil,
 		HealthDrivesNoRclone:                   {ParamCommand, ParamCount},
+		CmdHelpDriveAdd:                        nil,
+		CmdParamDriveNew:                       nil,
+		CmdParamDriveKind:                      nil,
+		CmdParamDriveFolders:                   nil,
+		CmdParamDriveAgents:                    nil,
+		CmdParamDriveSetting:                   nil,
+		HostDriveAddRequested:                  {ParamDrive, ParamKind},
+		HostDriveSignedIn:                      {ParamDrive, ParamKind, ParamAccess},
+		"cli.host.fault.drive_add_outside":     nil,
+		"cli.host.fault.drive_add_parameter":   nil,
+		"cli.host.fault.drive_add_kind":        nil,
+		"cli.host.fault.drive_add_value":       nil,
+		"cli.host.fault.drive_sign_in_busy":    nil,
+		"cli.host.fault.drive_sign_in_late":    nil,
 	}
 }

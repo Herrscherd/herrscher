@@ -3,6 +3,7 @@ package drivestest
 
 import (
 	"embed"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,9 @@ const (
 	dirMode  = 0o700
 )
 
+// Token is the token the fake writes into the configuration when a browser sign in completes.
+const Token = "ya29.fake-signed-in-token"
+
 // Rclone is an installed fake rclone: Command runs it, Root holds one directory
 // per remote, and Log is the file where each run appends its arguments and the
 // RCLONE_ variables it saw.
@@ -24,6 +28,11 @@ type Rclone struct {
 	Command string
 	Root    string
 	Log     string
+}
+
+// Obscured is what the fake rclone obscure prints for secret.
+func Obscured(secret string) string {
+	return "obscured-" + hex.EncodeToString([]byte(secret))
 }
 
 // Install writes the fake rclone in a temporary directory and points the environment of the test at it.
@@ -44,6 +53,7 @@ func Install(tb testing.TB) Rclone {
 	}
 	tb.Setenv("FAKE_RCLONE_ROOT", fake.Root)
 	tb.Setenv("FAKE_RCLONE_LOG", fake.Log)
+	tb.Setenv("FAKE_RCLONE_TOKEN", Token)
 	return fake
 }
 
@@ -104,5 +114,33 @@ func (h Hold) Release(tb testing.TB) {
 	tb.Helper()
 	if err := os.WriteFile(h.path, nil, fileMode); err != nil {
 		tb.Fatalf("release the fake hold: %v", err)
+	}
+}
+
+// SignIn makes every browser sign in of the fake wait for the operator until
+// Complete, so a test can see what happens while it waits.
+type SignIn struct {
+	path string
+}
+
+// HoldSignIns installs a hold on the browser sign ins of the fake.
+func (r Rclone) HoldSignIns(tb testing.TB) SignIn {
+	tb.Helper()
+	signIn := SignIn{path: filepath.Join(filepath.Dir(r.Log), "signin")}
+	tb.Setenv("FAKE_RCLONE_SIGNIN", signIn.path)
+	return signIn
+}
+
+// Started reports whether a sign in is waiting for the operator.
+func (s SignIn) Started() bool {
+	_, err := os.Stat(s.path + ".started")
+	return err == nil
+}
+
+// Complete lets every held sign in finish, as if the operator signed in.
+func (s SignIn) Complete(tb testing.TB) {
+	tb.Helper()
+	if err := os.WriteFile(s.path, nil, fileMode); err != nil {
+		tb.Fatalf("complete the fake sign in: %v", err)
 	}
 }

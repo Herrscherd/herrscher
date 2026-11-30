@@ -54,12 +54,14 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab); err != nil {
 		t.Fatalf("addApproveCommands: %v", err)
 	}
-	if err := addVerbs(reg, newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir).commands()...); err != nil {
+	notices := &noticeSlot{}
+	if err := addVerbs(reg, newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices).commands()...); err != nil {
 		t.Fatal(err)
 	}
 	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
+	notices.bind(h.announce)
 	socket := filepath.Join(t.TempDir(), "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -350,7 +352,7 @@ func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake.Put(t, "gdrive", "a.md", "x")
-	verbs := newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir)
+	verbs := newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{})
 	dest := filepath.Join(t.TempDir(), "copy")
 	input := contracts.Input{Args: map[string]string{paramDriveTo: dest}, Rest: []string{"gdrive", "a.md"}}
 	for name, ctx := range map[string]context.Context{"no principal": t.Context(), "a gateway human": contracts.WithPrincipal(t.Context(), "chat:42")} {
@@ -396,7 +398,7 @@ func TestTheDriveListingNeverShowsAKeyDrivesSettings(t *testing.T) {
 	if err := catalog.AddKeyDrive(t.Context(), drives.Drive{Name: "r2", Kind: drives.KindR2}, drives.KeyRemote{Kind: drives.KindR2, AccessKeyID: "AKIDVISIBLE", Secret: "s", Endpoint: drives.R2Endpoint("acct")}); err != nil {
 		t.Fatal(err)
 	}
-	verbs := newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir)
+	verbs := newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{})
 	for name, ctx := range map[string]context.Context{"operator": withLocalPrincipal(t.Context()), "gateway human": contracts.WithPrincipal(t.Context(), "chat:42")} {
 		for _, asJSON := range []bool{false, true} {
 			res, err := verbs.list(ctx, contracts.Input{JSON: asJSON})
@@ -455,7 +457,7 @@ func operatorUsageRig(t *testing.T) (driveVerbs, drives.Catalog) {
 			t.Fatal(appendErr)
 		}
 	}
-	return newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir), catalog
+	return newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}), catalog
 }
 
 func resultText(t *testing.T, res contracts.Result, err error) string {

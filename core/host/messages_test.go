@@ -271,6 +271,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"selftools.failed_asked":            {"Subject", "Detail"},
 		"selftools.failed_steward":          {"Subject", "Detail"},
 		"selftools.env_requested":           {"Key", "Reason"},
+		"selftools.drive_sign_in":           {"Drive", "Kind", "Link"},
+		"selftools.drive_add_requested":     {"Drive", "Kind", "Command"},
 		"selftools.ran_direct":              {"Subject"},
 		"selftools.failed_direct":           {"Subject", "Detail"},
 		"selftools.restart_resumed":         nil,

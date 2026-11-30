@@ -223,11 +223,19 @@ func (r Rclone) DeleteRemote(ctx context.Context, name string) error {
 		return err
 	}
 	defer release()
-	cmd := r.prepare(ctx, []string{askPasswordOff, "config", "delete", name})
+	return r.deleteHeld(ctx, name)
+}
+
+func (r Rclone) deleteHeld(ctx context.Context, name string) error {
+	return r.runQuiet(ctx, "config delete", []string{askPasswordOff, "config", "delete", name})
+}
+
+func (r Rclone) runQuiet(ctx context.Context, operation string, args []string) error {
+	cmd := r.prepare(ctx, args)
 	errOut := &tailBuffer{limit: stderrBytes}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(nil), io.Discard, errOut
 	if runErr := cmd.Run(); runErr != nil {
-		return rcloneFailure("config delete", runErr, errOut.String())
+		return rcloneFailure(operation, runErr, errOut.String())
 	}
 	return nil
 }

@@ -585,6 +585,11 @@
     "other": "key proxy: {{.Detail}}"
   },
   {
+    "id": "serve.device_listen",
+    "description": "The device listener does not start, Detail carries the cause",
+    "other": "device listener: {{.Detail}}"
+  },
+  {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "resolve turn outbox: {{.Detail}}"

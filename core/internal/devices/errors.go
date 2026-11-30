@@ -26,6 +26,9 @@ var ErrPairingExpired = errors.New("the pairing code has expired")
 // ErrPairingAlreadyRedeemed reports a pairing code presented again after a request already came in with it.
 var ErrPairingAlreadyRedeemed = errors.New("the pairing code was already redeemed")
 
+// ErrAwaitingApproval reports a device whose request waits for an operator's approval, so it asks again later.
+var ErrAwaitingApproval = errors.New("the device request is waiting for an operator to approve it")
+
 // ErrNothingPending reports an approval when no device has redeemed the code.
 var ErrNothingPending = errors.New("no device is waiting for approval")
 
@@ -85,3 +88,33 @@ var ErrAuthorityMissing = errors.New("the device authority is missing although d
 
 // ErrRequestTooLarge reports a certificate request larger than any device request can legitimately be.
 var ErrRequestTooLarge = errors.New("the certificate request is too large")
+
+// ErrMalformedRequest reports a request line the daemon could not read as a device request.
+var ErrMalformedRequest = errors.New("the daemon refused a malformed request")
+
+// ErrForbiddenVerb reports a verb that the device's role does not run.
+var ErrForbiddenVerb = errors.New("this device may not run that verb")
+
+// ErrNoSuchChannel reports a channel name the daemon does not serve to devices.
+var ErrNoSuchChannel = errors.New("the daemon has no such channel")
+
+// ErrDaemonRefused reports a connection the daemon refused without a reason it names.
+var ErrDaemonRefused = errors.New("the daemon refused the connection")
+
+// ErrReplyMalformed reports a reply from the daemon that does not decode.
+var ErrReplyMalformed = errors.New("the daemon's reply is malformed")
+
+// ErrMalformedPin reports an authority pin that is not 32 bytes of hexadecimal.
+var ErrMalformedPin = errors.New("malformed authority pin")
+
+// ErrAuthorityPinMismatch reports a daemon whose authority does not carry the pin the device was given.
+var ErrAuthorityPinMismatch = errors.New("the daemon's authority does not match the pin the device was given")
+
+// ErrDaemonUnverified reports a daemon certificate that does not chain to its authority for the host the device dialled.
+var ErrDaemonUnverified = errors.New("the daemon's certificate does not verify for the address the device dialled")
+
+// ErrUnspecifiedHost reports a listen address without a host, or with an unspecified one such as 0.0.0.0 or ::.
+var ErrUnspecifiedHost = errors.New("the device listener needs the host devices reach, not an empty or unspecified address")
+
+// ErrPairingThrottled reports a pairing attempt refused because the daemon limits how often it takes them.
+var ErrPairingThrottled = errors.New("the daemon refuses pairing attempts for a while")

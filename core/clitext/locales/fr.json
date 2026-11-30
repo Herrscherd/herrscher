@@ -6995,7 +6995,12 @@
   {
     "id": "cli.host.device.paired",
     "description": "Reply of a host command, paired",
-    "other": "code d'appairage {{.Code}}, valable dix minutes. Saisissez-le sur l'appareil, puis lancez `device approve` avec le même code une fois que `device list` affiche l'empreinte que l'appareil affiche. L'appareil recevra le rôle `{{.Role}}`."
+    "other": "code d'appairage {{.Code}}, valable dix minutes. Donnez à l'appareil l'empreinte du démon {{.Fingerprint}} avec le code : l'appareil refuse tout démon dont l'autorité ne correspond pas. Saisissez le code sur l'appareil, puis lancez `device approve` avec le même code une fois que `device list` affiche l'empreinte que l'appareil affiche. L'appareil recevra le rôle `{{.Role}}`."
+  },
+  {
+    "id": "cli.host.fault.device_unspecified_host",
+    "description": "Error of a host command, device listener on an unspecified host",
+    "other": "l'écoute des appareils a besoin d'un hôte que les appareils joignent, par exemple 192.0.2.10 dans deviceListen, et non une adresse vide ou non spécifiée"
   },
   {
     "id": "cli.host.device.approved",
@@ -7176,6 +7181,11 @@
     "id": "cli.host.device.preview",
     "description": "Reply or error of a device command: preview",
     "other": "en attente d'approbation : {{.Name}} comme `{{.Role}}`. Vérifiez que l'appareil affiche l'empreinte {{.Fingerprint}}, puis approuvez avec `device approve <code> --fingerprint {{.Fingerprint}}`. Rien n'est encore signé."
+  },
+  {
+    "id": "cli.host.device.no_listener",
+    "description": "Reply of a device command: no device listener is configured",
+    "other": "aucune écoute des appareils n'est configurée : l'appareil ne pourra joindre ce démon qu'après que `deviceListen` dans config.json aura nommé un hôte et un port"
   },
   {
     "id": "cli.host.device.first_grant",

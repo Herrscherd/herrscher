@@ -1,0 +1,386 @@
+package host
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"log/slog"
+	"net"
+	"sync"
+	"time"
+
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	devicePairHold       = 30 * time.Second
+	devicePollInterval   = 250 * time.Millisecond
+	deviceStatusInterval = time.Second
+	maxPreAuthConns      = 16
+	pairingBurst         = 10
+	pairingRefillEvery   = 6 * time.Second
+)
+
+type deviceListener struct {
+	listener    net.Listener
+	authority   *devices.Authority
+	store       *state.State
+	hub         *hub
+	clock       func() time.Time
+	wireTimeout time.Duration
+	slots       preAuthSlots
+	budget      *pairingBudget
+}
+
+type preAuthSlots chan struct{}
+
+func newPreAuthSlots() preAuthSlots {
+	return make(preAuthSlots, maxPreAuthConns)
+}
+
+func (s preAuthSlots) take() (func(), bool) {
+	select {
+	case s <- struct{}{}:
+	default:
+		return nil, false
+	}
+	var once sync.Once
+	return func() { once.Do(func() { <-s }) }, true
+}
+
+type pairingBudget struct {
+	mu     sync.Mutex
+	tokens float64
+	last   time.Time
+}
+
+func (b *pairingBudget) take(now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	elapsed := max(now.Sub(b.last), 0)
+	b.tokens = min(pairingBurst, b.tokens+elapsed.Seconds()/pairingRefillEvery.Seconds())
+	b.last = now
+	if b.tokens < 1 {
+		return false
+	}
+	b.tokens--
+	return true
+}
+
+func openDeviceListener(ctx context.Context, messages *hostMessages, address string, store *state.State, clock func() time.Time) (*deviceListener, error) {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, wrapHost(messages, err, "serve.device_listen", nil)
+	}
+	authority, certificate, err := (&devices.AuthorityGate{}).LoadListener(ctx, store.PrivateDir(), clock(), rand.Reader, enrolledDevices(store), host)
+	if err != nil {
+		return nil, wrapHost(messages, err, "serve.device_listen", nil)
+	}
+	tcp, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
+	if err != nil {
+		return nil, wrapHost(messages, err, "serve.device_listen", nil)
+	}
+	return &deviceListener{
+		listener:    tls.NewListener(tcp, deviceTLSConfig(authority, certificate)),
+		authority:   authority,
+		store:       store,
+		clock:       clock,
+		wireTimeout: deviceWireTimeout,
+		slots:       newPreAuthSlots(),
+		budget:      &pairingBudget{tokens: pairingBurst},
+	}, nil
+}
+
+func loadConfigAndListen(ctx context.Context, messages *hostMessages, store *state.State) (config.Config, *deviceListener, error) {
+	cfg, err := config.Load(config.DefaultPath())
+	if err != nil {
+		return config.Config{}, nil, wrapHost(messages, err, "serve.config", nil)
+	}
+	listener, err := listenForDevices(ctx, messages, cfg.DeviceListen, store)
+	return cfg, listener, err
+}
+
+func deviceListenConfigured() bool {
+	cfg, err := config.Load(config.DefaultPath())
+	return err == nil && cfg.DeviceListen != ""
+}
+
+func listenForDevices(ctx context.Context, messages *hostMessages, address string, store *state.State) (*deviceListener, error) {
+	var listener *deviceListener
+	if address != "" {
+		opened, err := openDeviceListener(ctx, messages, address, store, time.Now)
+		if err != nil {
+			return nil, err
+		}
+		listener = opened
+	}
+	return listener, nil
+}
+
+func enrolledDevices(store *state.State) bool {
+	enrolled := false
+	store.ViewDevices(func(registry *devices.Registry) {
+		enrolled = len(registry.Devices) > 0
+	})
+	return enrolled
+}
+
+func deviceTLSConfig(authority *devices.Authority, certificate tls.Certificate) *tls.Config {
+	return &tls.Config{
+		Certificates: []tls.Certificate{certificate},
+		ClientAuth:   tls.VerifyClientCertIfGiven,
+		ClientCAs:    authority.ClientPool(),
+		MinVersion:   tls.VersionTLS13,
+	}
+}
+
+func serveDevices(ctx context.Context, listener *deviceListener, hubCore *hub) <-chan struct{} {
+	if listener == nil {
+		released := make(chan struct{})
+		close(released)
+		return released
+	}
+	return listener.serve(ctx, hubCore)
+}
+
+func closeDeviceListener(listener *deviceListener) {
+	if listener != nil {
+		closeRead(listener.listener)
+	}
+}
+
+func (d *deviceListener) serve(ctx context.Context, hubCore *hub) <-chan struct{} {
+	d.hub = hubCore
+	released := make(chan struct{})
+	accepting := make(chan struct{})
+	var handlers sync.WaitGroup
+	conns := newOpenConns()
+	go func() {
+		defer close(accepting)
+		for {
+			conn, err := d.listener.Accept()
+			if err != nil {
+				return
+			}
+			release, admitted := d.slots.take()
+			if !admitted {
+				logCleanup(conn.Close())
+				continue
+			}
+			conns.add(conn)
+			handlers.Add(1)
+			go func() {
+				defer handlers.Done()
+				defer conns.remove(conn)
+				d.handle(ctx, conn, release)
+			}()
+		}
+	}()
+	go func() {
+		<-ctx.Done()
+		closeRead(d.listener)
+		<-accepting
+		conns.closeAll()
+		handlers.Wait()
+		close(released)
+	}()
+	return released
+}
+
+func (d *deviceListener) handle(ctx context.Context, raw net.Conn, release func()) {
+	defer closeRead(raw)
+	defer release()
+	conn, isTLS := raw.(*tls.Conn)
+	if !isTLS {
+		return
+	}
+	logCleanup(conn.SetDeadline(time.Now().Add(d.wireTimeout)))
+	if err := conn.HandshakeContext(ctx); err != nil {
+		slog.Debug("device handshake failed", "err", err)
+		return
+	}
+	reader := bufio.NewReaderSize(conn, deviceHelloBytes)
+	hello, err := readDeviceHello(reader)
+	if err != nil {
+		writeDeviceReply(conn, deviceReply{Reason: reasonMalformed})
+		return
+	}
+	logCleanup(conn.SetDeadline(time.Time{}))
+	peers := conn.ConnectionState().PeerCertificates
+	if len(peers) == 0 {
+		d.pair(ctx, conn, hello)
+		return
+	}
+	d.serveDevice(ctx, conn, bufferedConn{Conn: conn, reader: reader}, peers[0], hello, release)
+}
+
+func (d *deviceListener) pair(ctx context.Context, conn net.Conn, hello deviceHello) {
+	if !d.budget.take(d.clock()) {
+		slog.Info("device pairing throttled")
+		writeDeviceReply(conn, deviceReply{Reason: reasonBusy})
+		return
+	}
+	code, err := devices.ParsePairingCode(hello.Code)
+	if err != nil {
+		d.refusePairing(conn, err)
+		return
+	}
+	certificate, err := d.redeem(code, hello.CSR)
+	if errors.Is(err, devices.ErrAwaitingApproval) {
+		certificate, err = d.awaitCertificate(ctx, code, hello.CSR)
+	}
+	switch {
+	case errors.Is(err, devices.ErrAwaitingApproval):
+		writeDeviceReply(conn, deviceReply{Status: deviceStatusPending})
+	case err != nil:
+		d.refusePairing(conn, err)
+	default:
+		writeDeviceReply(conn, deviceReply{Status: deviceStatusIssued, Certificate: certificate, Authority: d.authority.AuthorityCertificate().Raw})
+	}
+}
+
+func (d *deviceListener) refusePairing(conn net.Conn, cause error) {
+	slog.Info("device pairing refused", "reason", refusalReason(cause))
+	writeDeviceReply(conn, deviceReply{Reason: reasonRefused})
+}
+
+func (d *deviceListener) redeem(code devices.PairingCode, csr []byte) ([]byte, error) {
+	now := d.clock()
+	var certificate []byte
+	err := d.store.UpdateDevices(now, func(registry *devices.Registry) error {
+		issued, pairErr := registry.Pair(now, code, csr)
+		certificate = issued
+		return pairErr
+	})
+	return certificate, err
+}
+
+func (d *deviceListener) awaitCertificate(ctx context.Context, code devices.PairingCode, csr []byte) ([]byte, error) {
+	hold := time.NewTimer(devicePairHold)
+	defer hold.Stop()
+	poll := time.NewTicker(devicePollInterval)
+	defer poll.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-hold.C:
+			return nil, devices.ErrAwaitingApproval
+		case <-poll.C:
+			if !d.approved() {
+				continue
+			}
+			certificate, err := d.redeem(code, csr)
+			if !errors.Is(err, devices.ErrAwaitingApproval) {
+				return certificate, err
+			}
+		}
+	}
+}
+
+func (d *deviceListener) approved() bool {
+	issued := false
+	d.store.ViewDevices(func(registry *devices.Registry) {
+		issued = registry.Pairing != nil && registry.Pairing.Issued != nil
+	})
+	return issued
+}
+
+func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream net.Conn, cert *x509.Certificate, hello deviceHello, release func()) {
+	now := d.clock()
+	verified, err := d.authority.VerifyClient(cert, now)
+	if err != nil {
+		d.refuse(conn, err)
+		return
+	}
+	deviceID, principal, err := d.authenticate(verified, now)
+	if err != nil {
+		d.refuse(conn, err)
+		return
+	}
+	release()
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	watched := d.watchStatus(watchCtx, deviceID, stream)
+	defer func() {
+		stopWatch()
+		<-watched
+	}()
+	switch hello.Channel {
+	case DeviceChannelCommand:
+		writeDeviceReply(conn, deviceReply{Status: deviceStatusOpen})
+		handleCommandConn(watchCtx, stream, d.hub.deviceCommands(principal), defaultCommandReadTimeout)
+	case DeviceChannelEvents:
+		if !d.hub.mayWatchEvents(principal) {
+			writeDeviceReply(conn, deviceReply{Reason: reasonForbidden})
+			return
+		}
+		writeDeviceReply(conn, deviceReply{Status: deviceStatusOpen})
+		detach, finished := d.hub.eventSocket.attach(stream, stopWatch)
+		select {
+		case <-watched:
+		case <-finished:
+		}
+		detach()
+		<-finished
+	default:
+		writeDeviceReply(conn, deviceReply{Reason: reasonChannel})
+	}
+}
+
+func (d *deviceListener) authenticate(verified devices.VerifiedClient, now time.Time) (devices.DeviceID, authz.Principal, error) {
+	var deviceID devices.DeviceID
+	var principal authz.Principal
+	var authErr error
+	d.store.ViewDevices(func(registry *devices.Registry) {
+		deviceID, principal, authErr = registry.Authenticate(verified, now)
+	})
+	if authErr != nil {
+		return devices.DeviceID{}, authz.Principal{}, authErr
+	}
+	if err := d.store.UpdateDevices(now, func(reg *devices.Registry) error { return reg.Seen(deviceID, now) }); err != nil {
+		return devices.DeviceID{}, authz.Principal{}, err
+	}
+	return deviceID, principal, nil
+}
+
+func (d *deviceListener) refuse(conn net.Conn, cause error) {
+	reason := refusalReason(cause)
+	slog.Info("device connection refused", "reason", reason)
+	writeDeviceReply(conn, deviceReply{Reason: reason})
+}
+
+func (d *deviceListener) watchStatus(ctx context.Context, deviceID devices.DeviceID, conn net.Conn) <-chan struct{} {
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		ticker := time.NewTicker(deviceStatusInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if !d.activeDevice(deviceID) {
+					closeRead(conn)
+					return
+				}
+			}
+		}
+	}()
+	return finished
+}
+
+func (d *deviceListener) activeDevice(deviceID devices.DeviceID) bool {
+	active := false
+	d.store.ViewDevices(func(registry *devices.Registry) {
+		device, found := registry.Find(deviceID)
+		active = found && device.StatusAt(d.clock()) == devices.StatusActive
+	})
+	return active
+}

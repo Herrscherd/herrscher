@@ -42,6 +42,7 @@ type Config struct {
 	// Daemon knobs (precedence: explicit flag > env > this > built-in default).
 	Cmd           string         `json:"cmd"`
 	HealthAddr    string         `json:"healthAddr"`
+	DeviceListen  string         `json:"deviceListen"`
 	StatusChannel string         `json:"statusChannel"`
 	Instance      string         `json:"instance"`
 	Owner         string         `json:"owner"`
@@ -202,6 +203,9 @@ func validateLoaded(cfg Config) error {
 	if err := ValidateKeys(cfg.Keys); err != nil {
 		return err
 	}
+	if err := ValidateDeviceListen(cfg.DeviceListen); err != nil {
+		return fmt.Errorf("deviceListen: %w", err)
+	}
 	if err := validateOutboundFileMaxMB(cfg.OutboundFileMaxMB); err != nil {
 		return fmt.Errorf("outboundFileMaxMB: %w", err)
 	}
@@ -290,6 +294,9 @@ func Template(cmd, healthAddr string) string {
 
   // Health endpoint address; "" disables it.
   "healthAddr": ` + healthJSON + `,
+
+  // Address where paired devices reach the daemon over mTLS, host:port; "" disables it.
+  "deviceListen": "",
 
   // Self-updating status embed channel id; "" disables it.
   "statusChannel": "",

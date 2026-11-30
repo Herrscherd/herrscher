@@ -52,6 +52,7 @@ type hub struct {
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
+	eventSocket    *eventSocket
 
 	gate budgetGate
 

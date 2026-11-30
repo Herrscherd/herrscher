@@ -75,8 +75,8 @@ func newAuthority(t *testing.T, now time.Time) *devices.Authority {
 }
 
 func signerFor(authority *devices.Authority) devices.Signer {
-	return func(csr *x509.CertificateRequest, id devices.DeviceID, now time.Time) (*x509.Certificate, error) {
-		return authority.SignClient(csr, id, now, rand.Reader)
+	return func(csr *x509.CertificateRequest, id devices.DeviceID, now, validUntil time.Time) (*x509.Certificate, error) {
+		return authority.SignClientUntil(csr, id, now, validUntil, rand.Reader)
 	}
 }
 

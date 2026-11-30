@@ -533,10 +533,11 @@ configured it. Without that listener, no device can reach the daemon.
   only the spellings it names, and a process of the same user can always do what
   the daemon can.
 - **Certificates.** A client certificate is valid for thirty days and states that
-  it is not a CA. It is not renewed yet. The approval signs it and keeps it in the
-  pairing window until the device collects it over the listener, then the window
-  closes and the copy is gone. A window that expires before collection drops the
-  certificate with it.
+  it is not a CA. The device renews it itself in the last third of that validity,
+  as described in [Renewing a certificate](#renewing-a-certificate). The approval
+  signs it and keeps it in the pairing window until the device collects it over the
+  listener, then the window closes and the copy is gone. A window that expires
+  before collection drops the certificate with it.
 - **Expiry, revocation and retention.** A device that has not connected for thirty
   days is expired, and so is a device an operator revokes. Either refuses the
   certificate at every connection. `device revoke` keeps the device's role in the
@@ -547,8 +548,71 @@ configured it. Without that listener, no device can reach the daemon.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The renewal of certificates, the per-device telemetry, the route and
-  DNS-SD announcements, the approval channel and the frontend are later pieces of #319.
+- **Not yet.** The per-device telemetry, the route and DNS-SD announcements, the
+  approval channel and the frontend are later pieces of #319.
+
+### Renewing a certificate
+
+A device renews its own client certificate, without an operator, over a connection
+that its current certificate authenticates. It opens the `renew` channel and sends a
+new certificate request. The daemon checks the request, signs it for the same device
+identifier and role, records the serial, the key fingerprint and the expiry of the new
+certificate in place of the old ones, and replies with the new certificate and the
+authority. `RenewDevice` in the `host` package is the device side of the exchange. It
+pins the authority as pairing does, and it refuses a certificate that the pinned
+authority did not sign for the new key.
+
+- **Window.** A renewal is accepted only in the last third of the validity, which is
+  the last ten days of a thirty-day certificate. Before the window the daemon refuses
+  the renewal with the generic `refused` reason and writes nothing. `RenewalDue` and
+  `DeviceCredentials.RenewalDue` give a device the same answer on its side.
+- **One certificate per device.** The record holds one certificate per device, so there
+  is never an interval in which two certificates are valid. Once the new one is
+  recorded, the old one stops authenticating at once, not at its expiry: its next
+  connection is refused as a certificate mismatch, even when the device renewed with the
+  same key, and an open connection that used it is closed within a second. The cost is
+  that a reply lost on the way leaves the device with a certificate that is refused, so
+  it pairs again. A device that keeps its credentials on disk must write the new
+  certificate atomically, a temporary file then a rename, and only then count the
+  renewal as done.
+- **Pairing limit.** A pairing lasts one year from the approval, the constant
+  `maxDeviceLifetime`. No renewal runs a certificate past that limit: the expiry of the
+  renewed certificate is cut to it. Once the limit is reached the certificate expires,
+  it is refused with the `certificate_expired` reason, and the device pairs again with
+  `device pair`, then `device approve` on the operator's side. The limit bounds how long
+  a stolen certificate and its key stay useful without a revocation: whoever holds them
+  can renew only until the limit. A device paired before this limit existed keeps its
+  pairing date, so its limit is a year after its approval as well.
+- **Expired certificates.** A certificate past its expiry, whether its own or the pairing
+  limit, cannot be renewed. Every channel refuses it with the `certificate_expired`
+  reason, and the operator's text says to pair the device again, as above.
+- **Revocation.** A revoked device is refused before any channel opens, whatever the
+  window.
+- **The request.** The daemon checks that the request is signed with the key it
+  carries, and it ignores the subject and the names the request asks for: the new
+  certificate names the authenticated device identifier and no other name. The key must
+  be ECDSA P-256, as for pairing.
+- **Budget.** Each device has three renewal attempts in a burst and then one every ten
+  minutes. Only an attempt from an authenticated device that is in its window takes from
+  that budget, so a device outside its window, or one whose certificate is refused,
+  cannot use up the budget of another device. An attempt past its device's budget is
+  refused as busy. The budget is kept per device for every route together, so the local
+  and the tailnet route draw on the same one. An attempt takes from the device budget
+  only once the guard admits it, so a guard refusal spends nothing. A guard caps all
+  devices together at thirty attempts in a burst, refilled at one a minute. A device whose budget has refilled is forgotten, so the table stays
+  bounded. The budget bounds the writes: an attempt that takes from it writes the state
+  file, whether it renews or fails on the request, while a refusal before the window
+  writes nothing.
+- **Tailscale route.** A renewal over the tailnet route goes through the same checks as
+  any authenticated connection there. The pinned tailnet node must match, and a device
+  paired outside the tailnet is refused.
+- **Listing and journal.** `device list` shows the expiry of each certificate and the
+  pairing limit. It marks a certificate in its window as renewal due, an expired one as
+  expired, and a pairing in its last renewal window as approaching its limit. The daemon
+  logs each renewal with the device identifier and the new expiry, never a key.
+- **Records written before expiries were kept.** Such a device has no stored expiry.
+  Its expiry is read as thirty days after enrolment, which is when its certificate
+  expires, so the state is not rewritten.
 
 ## Network listener
 
@@ -570,7 +634,9 @@ The connection, in order:
   DNS name) and the loopback addresses, and with the tailnet route the tailnet addresses
   and name (see [Tailscale route](#tailscale-route)). It is reissued when those names
   change, under the same authority, so the pin of the authority still holds. A client may present a
-  client certificate, and the daemon verifies it against the authority.
+  client certificate. The handshake does not judge it: the daemon verifies it against the
+  authority and its own clock before it serves the connection, so an expired certificate
+  gets its `certificate_expired` reason and not a TLS alert.
 - **Pairing.** A connection without a client certificate can do one thing: pair. It
   sends one JSON line, `{"code": "<pairing code>", "csr": "<base64 DER request>"}`.
   The daemon redeems the code with the same limits as `device pair`: five wrong codes
@@ -611,9 +677,10 @@ The connection, in order:
   it does to any caller that is not the local operator. A device whose role does not
   watch sessions is refused on the events channel.
 - **Revocation and expiry.** A device that is revoked, or that has not connected for
-  thirty days, is refused at the handshake. A connection that is already open, on either
+  thirty days, is refused before its channel opens. A connection that is already open, on either
   channel, is closed within a second of the device's revocation or expiry, and its
-  event subscription is released with it.
+  event subscription is released with it. A renewal closes the connections that
+  authenticated with the certificate it replaces, in the same way.
 - **Last seen.** Each authenticated connection records the device as seen, so
   `device list` shows when it last connected. The record is written once per
   connection, not per command.
@@ -718,3 +785,82 @@ route.
 
 State written before the node field existed loads unchanged. Such a device has no
 node, so it is refused on the tailnet route until it is paired again there.
+
+## Audit
+
+Every command a device sends on its command channel leaves one audit entry, on the
+local route and on the tailnet route alike. The entry is written to the daemon log, at
+Info level, as a `device command` line with these keys: `device` (the device ID), `name`
+(the name given at pairing, empty when there is none), `role`, `route` (`local` or
+`tailnet`), `verb` and `subverb`, `outcome`, and `duration`.
+
+A line that is not a valid request, because it is not JSON or its `argv` is empty, leaves
+an entry too, with the verb `unknown` and the outcome `error`. Its content is never logged.
+
+The `role` is one of `owner`, `operator`, `approver` or `observer`. The value `none` is the
+role of a principal that holds no role at all. A device never has it: a device with no
+grant is an `observer`, so no device entry carries `none`. It is there only so that the
+field is never empty.
+
+The outcome is one of:
+
+- `accepted`: the command ran.
+- `refused_role`: the device's role does not run the command. A device with no grant is an
+  `observer`; grant it a role with `role grant`.
+- `refused_human`: the command is an answer that only the owner may give, such as an
+  approval about the devices or the roles. An `operator` is refused here, and the entry
+  carries the role `operator`.
+- `error`: the command ran or was looked up and failed, including an unknown verb, a line
+  that is not a valid request, and a command the device cut off by hanging up.
+
+When the device hangs up while its command runs, the command's context is cancelled. A
+command that stops because of it returns an error, so its outcome is `error`. A command that
+finishes anyway keeps the outcome its result gives. If a command panics, the daemon stops
+and writes no entry for it: the audit does not recover panics, by design.
+
+The verb is the name the command registry resolved, never the text the device typed. A
+verb the registry does not know is recorded as `unknown`, so a mistyped secret in the verb
+position does not reach the log either.
+
+**Never logged:** the arguments of a command, their values, and any secret. `env set`
+records the verb `env` and the subverb `set`, nothing after them. A secret written
+through a device appears in no audit entry, no span and no counter. The tests hold this
+against the log, the span and the counts.
+
+When an OpenTelemetry exporter is configured (see [Turn telemetry](env.md#turn-telemetry-opentelemetry)
+in the environment reference), each device command is also one span, named
+`herrscher.device.command`, of kind server, with the same fields under stable attribute
+names:
+
+- `herrscher.device.id`, `herrscher.device.name`, `herrscher.device.role`,
+  `herrscher.device.route`;
+- `herrscher.command.verb`, `herrscher.command.subverb`, `herrscher.command.outcome`.
+
+The span starts when the daemon begins the command and ends once the command has run, so its
+duration is the duration of the command. Only an `error` outcome marks the span as failed: a
+refusal is the access working, not a fault. The export only queues the span, so the command
+never waits for the collector. A daemon without an endpoint opens no connection and exports
+nothing; its log line is written either way.
+
+Counts are kept per outcome and per role in the in-process counter `device_commands`, which
+the health snapshot shows (see [Health](observability.md#health-one-command-away)). It is not
+an OpenTelemetry metric: the dependency set has no metrics SDK, and a second exporter for one
+counter would split the export path in two. Its labels are the outcome and the role, never the
+device, so its size depends on the number of roles and outcomes, not on the number of devices.
+For a count per device, count the spans by `herrscher.device.id`.
+
+Two choices sit outside the device audit:
+
+- **Local socket commands are not audited.** The `local` principal (the operator at the
+  shell) and the `session:` principals (sessions calling herrscher from their own socket)
+  do not produce `device command` entries or spans. The case the audit answers is which
+  device ran what; the operator and the sessions run many commands each turn, and a
+  session's turns already reach the collector through turn telemetry.
+- **Lifecycle events keep their existing log lines.** Pairing accepted or refused,
+  renewal, revocation and a refused connection are already logged with a stable reason.
+  They are not turned into spans or counts. A renewal, for instance, logs the device and
+  its new expiry, and nothing more.
+
+To turn the export on, follow [Turn telemetry](env.md#turn-telemetry-opentelemetry): the
+device spans use the same endpoint, protocol and `OTEL_*` variables as turn spans, and the
+`telemetry` key of `config.json` turns both off.

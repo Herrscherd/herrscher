@@ -1038,7 +1038,7 @@
   {
     "id": "selftools.drive_sign_in",
     "description": "Notice: the link the operator opens to sign in to a drive a session asked for",
-    "other": "herrscher: the session asks to connect {{.Kind}} as the drive {{.Drive}}, and you allowed it. Open this link in a browser on the daemon's machine, or through an SSH tunnel to its port 53682 (`ssh -L 53682:127.0.0.1:53682 <daemon host>`), and sign in. The session never sees this link nor the token: {{.Link}}"
+    "other": "herrscher: the session asks to connect {{.Kind}} as the drive {{.Drive}}, and you allowed it. Open this link in a browser on the daemon's machine, or from another machine through an SSH tunnel to its port 53682 (`ssh -L 53682:127.0.0.1:53682 <daemon host>`), which serves both http://127.0.0.1:53682 and http://localhost:53682 on your side, since Dropbox and OneDrive send you back to localhost. Then sign in. The session never sees this link nor the token: {{.Link}}"
   },
   {
     "id": "selftools.drive_add_requested",

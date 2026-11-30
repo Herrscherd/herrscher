@@ -1038,7 +1038,7 @@
   {
     "id": "selftools.drive_sign_in",
     "description": "Notice: the link the operator opens to sign in to a drive a session asked for",
-    "other": "herrscher : la session demande de brancher {{.Kind}} comme drive {{.Drive}}, et tu l'as permis. Ouvre ce lien dans un navigateur de la machine du démon, ou par un tunnel SSH vers son port 53682 (`ssh -L 53682:127.0.0.1:53682 <machine du démon>`), et connecte-toi. La session ne voit ni ce lien ni le jeton : {{.Link}}"
+    "other": "herrscher : la session demande de brancher {{.Kind}} comme drive {{.Drive}}, et tu l'as permis. Ouvre ce lien dans un navigateur de la machine du démon, ou depuis une autre machine par un tunnel SSH vers son port 53682 (`ssh -L 53682:127.0.0.1:53682 <machine du démon>`), qui sert à la fois http://127.0.0.1:53682 et http://localhost:53682 de ton côté, car Dropbox et OneDrive te renvoient vers localhost. Puis connecte-toi. La session ne voit ni ce lien ni le jeton : {{.Link}}"
   },
   {
     "id": "selftools.drive_add_requested",

@@ -6739,7 +6739,12 @@
   {
     "id": "cli.host.fault.drive_add_value",
     "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "une valeur de drive add contient un caractère autre que les lettres ASCII, les chiffres et . _ / : @ + = - (et , entre les dossiers)"
+    "other": "un réglage de drive add contient un caractère autre que les lettres ASCII, les chiffres et . _ / : @ + = -"
+  },
+  {
+    "id": "cli.host.fault.drive_add_folder",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "un dossier de drive add contient un accent grave"
   },
   {
     "id": "cli.host.fault.drive_sign_in_busy",

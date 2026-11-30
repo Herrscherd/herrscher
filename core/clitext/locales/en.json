@@ -6739,7 +6739,12 @@
   {
     "id": "cli.host.fault.drive_add_value",
     "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "a drive add value holds a character other than ASCII letters, digits and . _ / : @ + = - (and , between folders)"
+    "other": "a drive add setting holds a character other than ASCII letters, digits and . _ / : @ + = -"
+  },
+  {
+    "id": "cli.host.fault.drive_add_folder",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "a drive add folder holds a backquote"
   },
   {
     "id": "cli.host.fault.drive_sign_in_busy",

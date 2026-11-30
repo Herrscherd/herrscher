@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -80,6 +81,26 @@ func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway co
 		d.renderers[key] = renderer
 	}
 	renderer.handle(ctx, event)
+}
+
+func (d *sessionDriver) hasGateways() bool {
+	return slices.ContainsFunc(d.gateways, func(gateway contracts.GatewaySet) bool { return gateway.Gateway != nil })
+}
+
+func (d *sessionDriver) postToGateways(ctx context.Context, text string) bool {
+	posted := false
+	for _, gateway := range d.gateways {
+		if gateway.Gateway == nil {
+			continue
+		}
+		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+		if _, err := gateway.Gateway.Post(ctx, conv, text); err != nil {
+			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
+			continue
+		}
+		posted = true
+	}
+	return posted
 }
 
 func outsideBoundGateways(origin contracts.Conversation, gws []contracts.GatewaySet) bool {

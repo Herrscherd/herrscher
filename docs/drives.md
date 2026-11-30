@@ -105,12 +105,15 @@ kind, the folders and the default access, it takes only `--access-key`,
 `--region`, `--endpoint`, `--provider` and `--account` for `s3` and `r2`, and
 `--username` for `proton`. Any other parameter, such as `--secret-access-key`,
 `--password`, `--2fa` or `--token`, is refused before you are asked anything,
-so no secret reaches a question or a gateway. Every value, and each folder,
-holds only ASCII letters, digits and `.`, `_`, `/`, `:`, `@`, `+`, `=`, `-`
-(and `,` between folders): a quote, a backtick, a `$`, a space or any other
-character is refused before the question, so the command posted for you to
-type can carry nothing a shell or a Markdown renderer would read otherwise.
-A folder with a space in its name is added from your terminal. The bucket of an `s3` or `r2`
+so no secret reaches a question or a gateway. Every setting holds only ASCII
+letters, digits and `.`, `_`, `/`, `:`, `@`, `+`, `=`, `-`: a quote, a
+backtick, a `$`, a space or any other character is refused before the
+question. A folder may hold what a drive path holds, spaces and accented
+letters included (`Données/Mon Drive/Rapports 2025`), but never a backtick;
+a control or invisible character, and a `..` segment, are refused as for any
+drive path. The posted command quotes the folders for the shell and sits in a
+fenced code block, so it carries nothing a shell or a Markdown renderer would
+read otherwise. The bucket of an `s3` or `r2`
 drive is the first segment of `--folders`, as for your own command. A name
 the catalogue or the rclone configuration already holds is refused before the
 question too.
@@ -122,14 +125,18 @@ answers of [Approvals](approvals.md). Once you allow it:
   `rclone authorize <type> --auth-no-open-browser`, with no lock on the rclone
   configuration, so every other drive verb keeps running while it waits for
   you. rclone serves the sign in callback on `127.0.0.1:53682` of the daemon's
-  machine. The link it prints goes to the session's gateways as a notice that
-  is sent live and never journaled, so neither the agent's result nor
-  `session watch`, `session log` or `session history` ever holds it; a gateway
-  that is not connected at that moment misses it, and the call then ends at
-  its deadline. Open it in a browser on the daemon's machine, or from another
-  machine through a tunnel to that port,
-  `ssh -L 53682:127.0.0.1:53682 <daemon host>`, since rclone only listens on
-  the daemon's loopback. One sign in runs at a time; a second is refused while
+  machine. The daemon posts the link it prints straight to the gateways the
+  session is bound to (Discord, Telegram...), in the session's channel, as an
+  approval question is posted. It never goes on the events socket nor in its
+  journal, so neither the agent's result nor `session watch`, `session log`,
+  `session history`, `herrscher attach` or a paired device ever shows it. A
+  session bound to no gateway is refused before rclone runs, and a post that
+  reaches no gateway ends the sign in at once. Open the link in a browser on
+  the daemon's machine, or from another machine through a tunnel to that
+  port, `ssh -L 53682:127.0.0.1:53682 <daemon host>`: the tunnel listens on
+  your machine's loopback, so it serves both `http://127.0.0.1:53682` and
+  `http://localhost:53682`, where Dropbox and OneDrive send you back, while
+  rclone only listens on the daemon's loopback. One sign in runs at a time; a second is refused while
   the first waits. You have ten minutes. A call the agent cancels, or one that
   reaches the deadline, kills rclone, and nothing has been written.
   Once you signed in, the token rclone printed stays in the daemon's memory,

@@ -28,7 +28,6 @@ const (
 	paramGlobalJSON          = "json"
 	driveSignInWait          = 10 * time.Minute
 	plainDriveAddPunctuation = "._/:@+=-"
-	folderSeparator          = ","
 	driveConfigFileMode      = 0o600
 	noticeDriveSignIn        = "selftools.drive_sign_in"
 	noticeDriveAddRequest    = "selftools.drive_add_requested"
@@ -42,7 +41,8 @@ var (
 	errDriveAddOutside   = errors.New("drive add from the daemon is how a session asks the operator for a drive; from a terminal, run `herrscher drive add`")
 	errDriveAddParameter = errors.New("drive add takes a name, --kind, --folders, --agents and, for s3 or r2, --access-key, --region, --endpoint, --provider and --account, or --username for proton; never a secret, which the operator types in a terminal")
 	errDriveAddKind      = errors.New("drive add needs --kind")
-	errDriveAddValue     = errors.New("a drive add value holds a character other than ASCII letters, digits and . _ / : @ + = - (and , between folders)")
+	errDriveAddValue     = errors.New("a drive add setting holds a character other than ASCII letters, digits and . _ / : @ + = -")
+	errDriveAddFolder    = errors.New("a drive add folder holds a backquote")
 	errDriveSignInBusy   = errors.New("another drive sign in is waiting for the operator: try again once it ends")
 	errDriveSignInLate   = errors.New("the operator did not sign in before the deadline, so nothing was connected")
 )
@@ -129,8 +129,8 @@ func parseDriveAddInput(input contracts.Input) (driveAddRequest, error) {
 		}
 	}
 	rawFolders := input.Get(paramDriveFolders)
-	if !plainDriveAddValue(rawFolders, folderSeparator) {
-		return driveAddRequest{}, errDriveAddValue
+	if strings.ContainsRune(rawFolders, '`') {
+		return driveAddRequest{}, errDriveAddFolder
 	}
 	if request.folders, err = drives.ParseFolders(rawFolders); err != nil {
 		return driveAddRequest{}, err
@@ -148,7 +148,7 @@ func driveAddSettings(input contracts.Input) ([]driveAddSetting, error) {
 		if value == "" {
 			continue
 		}
-		if !plainDriveAddValue(value, "") {
+		if !plainDriveAddValue(value) {
 			return nil, errDriveAddValue
 		}
 		settings = append(settings, driveAddSetting{flag: flag, value: value})
@@ -156,10 +156,10 @@ func driveAddSettings(input contracts.Input) ([]driveAddSetting, error) {
 	return settings, nil
 }
 
-func plainDriveAddValue(value, extra string) bool {
+func plainDriveAddValue(value string) bool {
 	return !strings.ContainsFunc(value, func(char rune) bool {
 		plain := (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9') || strings.ContainsRune(plainDriveAddPunctuation, char)
-		return !plain && !strings.ContainsRune(extra, char)
+		return !plain
 	})
 }
 
@@ -232,14 +232,18 @@ func (d driveVerbs) signIn(ctx context.Context, caller drives.Caller, request dr
 		return contracts.Result{}, errDriveSignInBusy
 	}
 	defer d.signIns.Unlock()
-	if !d.notices.operatorOnlyReady() {
+	if !d.notices.reachesOperator(caller.Session) {
 		return contracts.Result{}, errEnvRequestUnheard
 	}
-	signInCtx, cancel := context.WithTimeoutCause(ctx, driveSignInWait, errDriveSignInLate)
+	timed, cancel := context.WithTimeoutCause(ctx, driveSignInWait, errDriveSignInLate)
 	defer cancel()
+	signInCtx, abort := context.WithCancelCause(timed)
+	defer abort(nil)
 	drive := request.drive()
 	onLink := func(link string) {
-		d.notices.sendOperatorOnly(caller.Session, noticeDriveSignIn, map[string]any{noticeParamDrive: drive.Name, noticeParamKind: drive.Kind.String(), noticeParamLink: link})
+		if !d.notices.postToOperator(signInCtx, caller.Session, noticeDriveSignIn, map[string]any{noticeParamDrive: drive.Name, noticeParamKind: drive.Kind.String(), noticeParamLink: link}) {
+			abort(errEnvRequestUnheard)
+		}
 	}
 	claim := func() error { return d.service.Catalog().Free(request.name) }
 	err := d.service.Rclone().SignIn(signInCtx, drive.Name, drive.Kind, claim, onLink)

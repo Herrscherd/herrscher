@@ -197,10 +197,15 @@ func refuseSecretFromSession(ctx context.Context, key string) error {
 
 type noticeFunc func(session, key string, params map[string]any)
 
+type operatorChannel struct {
+	reaches func(session string) bool
+	post    func(ctx context.Context, session, key string, params map[string]any) bool
+}
+
 type noticeSlot struct {
-	mu           sync.Mutex
-	notify       noticeFunc
-	operatorOnly noticeFunc
+	mu       sync.Mutex
+	notify   noticeFunc
+	operator operatorChannel
 }
 
 func (s *noticeSlot) bind(notify noticeFunc) {
@@ -209,27 +214,33 @@ func (s *noticeSlot) bind(notify noticeFunc) {
 	s.notify = notify
 }
 
-func (s *noticeSlot) bindOperatorOnly(notify noticeFunc) {
+func (s *noticeSlot) bindOperator(channel operatorChannel) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.operatorOnly = notify
+	s.operator = channel
 }
 
 func (s *noticeSlot) send(session, key string, params map[string]any) bool {
 	return s.deliver(func() noticeFunc { return s.notify }, session, key, params)
 }
 
-func (s *noticeSlot) sendOperatorOnly(session, key string, params map[string]any) bool {
-	return s.deliver(func() noticeFunc { return s.operatorOnly }, session, key, params)
-}
-
-func (s *noticeSlot) operatorOnlyReady() bool {
+func (s *noticeSlot) operatorFor() operatorChannel {
 	if s == nil {
-		return false
+		return operatorChannel{}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.operatorOnly != nil
+	return s.operator
+}
+
+func (s *noticeSlot) reachesOperator(session string) bool {
+	channel := s.operatorFor()
+	return channel.reaches != nil && channel.post != nil && channel.reaches(session)
+}
+
+func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, params map[string]any) bool {
+	channel := s.operatorFor()
+	return channel.post != nil && channel.post(ctx, session, key, params)
 }
 
 func (s *noticeSlot) deliver(pick func() noticeFunc, session, key string, params map[string]any) bool {

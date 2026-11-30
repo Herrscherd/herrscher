@@ -304,7 +304,6 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 		return nil, err
 	}
 	hubCore.eventPublisher = events.Publish
-	hubCore.livePublisher = events.PublishLive
 	hubCore.eventSocket = events
 	hubCore.sessions.notices.bind(events.Publish)
 	eventsReleased := acceptEvents(ctx, eventsListener, events)

@@ -122,6 +122,7 @@ func driveKeys() map[Key][]string {
 		"cli.host.fault.drive_add_parameter":   nil,
 		"cli.host.fault.drive_add_kind":        nil,
 		"cli.host.fault.drive_add_value":       nil,
+		"cli.host.fault.drive_add_folder":      nil,
 		"cli.host.fault.drive_sign_in_busy":    nil,
 		"cli.host.fault.drive_sign_in_late":    nil,
 	}

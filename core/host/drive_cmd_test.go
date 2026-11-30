@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,6 +32,7 @@ type driveRig struct {
 	worktree     string
 	hub          *hub
 	eventSockets *eventSocket
+	gateway      *operatorGateway
 	partDir      string
 }
 
@@ -72,13 +74,11 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 		events.publish(session, event)
 		eventSockets.Publish(session, event)
 	}
-	live := func(session string, event contracts.Event) {
-		events.publish(session, event)
-		eventSockets.PublishLive(session, event)
-	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, livePublisher: live, selfRestarts: newSelfRestarts(st)})
+	gateway := &operatorGateway{}
+	sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard))
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
-	notices.bindOperatorOnly(h.announceOperatorOnly)
+	notices.bindOperator(h.operatorChannel())
 	socket := filepath.Join(t.TempDir(), "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -90,8 +90,50 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 		worktree:      worktree,
 		hub:           h,
 		eventSockets:  eventSockets,
+		gateway:       gateway,
 		partDir:       partDir,
 	}
+}
+
+type operatorGateway struct {
+	mu      sync.Mutex
+	posts   []string
+	emitted []string
+}
+
+func (g *operatorGateway) Manifest() contracts.Manifest {
+	return contracts.Manifest{Kind: "chat"}
+}
+
+func (g *operatorGateway) Post(_ context.Context, conv contracts.Conversation, text string) (contracts.MessageID, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.posts = append(g.posts, conv.Gateway+": "+text)
+	return "", nil
+}
+
+func (g *operatorGateway) Reply(context.Context, contracts.Conversation, contracts.MessageID, string) (contracts.MessageID, error) {
+	return "", nil
+}
+
+func (g *operatorGateway) React(context.Context, contracts.Conversation, contracts.MessageID, string) error {
+	return nil
+}
+
+func (g *operatorGateway) Menu(context.Context, contracts.Conversation, contracts.MessageID, string, []contracts.Choice) error {
+	return nil
+}
+
+func (g *operatorGateway) EmitTo(_ contracts.Conversation, event contracts.Event) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.emitted = append(g.emitted, event.Text)
+}
+
+func (g *operatorGateway) received() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return append(slices.Clone(g.posts), g.emitted...)
 }
 
 func (r driveRig) journal(t *testing.T) []drives.Entry {

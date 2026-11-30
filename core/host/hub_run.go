@@ -204,9 +204,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	deps.notices.bind(func(session, key string, params map[string]any) {
 		runningHub.announce(session, key, params)
 	})
-	deps.notices.bindOperatorOnly(func(session, key string, params map[string]any) {
-		runningHub.announceOperatorOnly(session, key, params)
-	})
+	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime

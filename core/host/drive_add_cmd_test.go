@@ -134,7 +134,7 @@ func TestARefusedDriveAddRunsNothing(t *testing.T) {
 		t.Fatalf("rclone ran after a refusal: %q", runs)
 	}
 	rig.noDrive(t, "box")
-	for _, notice := range rig.events.all() {
+	for _, notice := range append(rig.events.all(), rig.gateway.received()...) {
 		if strings.Contains(notice, "53682") {
 			t.Fatalf("a refused add sent a sign in link: %q", notice)
 		}
@@ -152,16 +152,16 @@ func TestTheSignInLinkReachesTheGatewaysAndNeverTheAgent(t *testing.T) {
 		t.Fatalf("result = %q, want the connected drive named", call.out)
 	}
 	sent := 0
-	for _, notice := range rig.events.all() {
-		if strings.Contains(notice, fakeSignInLink) {
+	for _, post := range rig.gateway.received() {
+		if strings.Contains(post, fakeSignInLink) {
 			sent++
-			if !strings.Contains(notice, "ssh -L 53682:127.0.0.1:53682") {
-				t.Fatalf("the link notice does not say how to reach the callback: %q", notice)
+			if !strings.HasPrefix(post, "chat: ") || !strings.Contains(post, "ssh -L 53682:127.0.0.1:53682") || !strings.Contains(post, "http://localhost:53682") {
+				t.Fatalf("the link post does not say how to reach the callback: %q", post)
 			}
 		}
 	}
 	if sent != 1 {
-		t.Fatalf("notices = %q, want the link sent once to the session's gateways", rig.events.all())
+		t.Fatalf("gateway = %q, want the link posted once to the session's gateway", rig.gateway.received())
 	}
 	drive, err := rig.catalog.Find("box")
 	if err != nil || drive.Kind != drives.KindDropbox || drive.Default != drives.AccessRead {
@@ -191,6 +191,7 @@ func TestTheSignInTokenNeverLeavesRclone(t *testing.T) {
 		"log":     logged,
 		"argv":    strings.Join(argvLines(rig.fake.Runs(t)), "\n"),
 		"notices": strings.Join(rig.events.all(), "\n"),
+		"gateway": strings.Join(rig.gateway.received(), "\n"),
 	}
 	for where, text := range seen {
 		if strings.Contains(text, drivestest.SignInProof) {
@@ -292,12 +293,12 @@ func TestASignInNeverOverwritesARemoteAddedWhileItWaited(t *testing.T) {
 
 func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	rig := newDriveAddRig(t)
-	gateway, daemonSide := net.Pipe()
-	t.Cleanup(func() { logCleanup(gateway.Close()) })
+	follower, daemonSide := net.Pipe()
+	t.Cleanup(func() { logCleanup(follower.Close()) })
 	rig.eventSockets.add(daemonSide)
 	received := make(chan string, 64)
 	go func() {
-		scanner := bufio.NewScanner(gateway)
+		scanner := bufio.NewScanner(follower)
 		for scanner.Scan() {
 			received <- scanner.Text()
 		}
@@ -305,14 +306,8 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	}()
 	rig.signInThroughTheOperator(t)
 
-	reached := false
-	for !reached {
-		select {
-		case line := <-received:
-			reached = strings.Contains(line, fakeSignInLink)
-		case <-time.After(5 * time.Second):
-			t.Fatal("the link never reached a live subscriber of the event socket")
-		}
+	if posted := strings.Join(rig.gateway.received(), "\n"); !strings.Contains(posted, fakeSignInLink) {
+		t.Fatalf("the session's gateway never got the link: %q", posted)
 	}
 	watched, err := rig.dispatch(t, "session", "watch", "--name", "s1")
 	if err != nil {
@@ -324,6 +319,31 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	transcript := state.ReadTranscript(state.TranscriptPath(rig.partDir, "s1"), 0)
 	if raw, err := json.Marshal(transcript); err != nil || strings.Contains(string(raw), "53682") {
 		t.Fatalf("the transcript that session log and session history read holds the link: %s, %v", raw, err)
+	}
+	for _, line := range followedLines(t, received) {
+		var event wireEvent
+		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(event.Text, "53682") {
+			t.Fatalf("the events socket sent %q: every event a follower reads carries its seq and never the link", line)
+		}
+	}
+}
+
+func followedLines(t *testing.T, received <-chan string) []string {
+	t.Helper()
+	var lines []string
+	for {
+		select {
+		case line, open := <-received:
+			if !open {
+				return lines
+			}
+			lines = append(lines, line)
+		case <-time.After(500 * time.Millisecond):
+			if len(lines) == 0 {
+				t.Fatal("the follower read nothing: the add was never announced on the events socket")
+			}
+			return lines
+		}
 	}
 }
 
@@ -377,6 +397,10 @@ func TestATypedSecretDriveFromASessionPostsTheCommandAndCreatesNothing(t *testin
 			command: "herrscher drive add backups --kind s3 --folders my-bucket/herrscher --access-key AKID --region eu-west-3",
 		},
 		{
+			argv:    []string{"drive", "add", "rapports", "--kind", "s3", "--access-key", "AKID", "--folders", "Données/Mon Drive/Rapports 2025,l'équipe $HOME"},
+			command: "herrscher drive add rapports --kind s3 --folders 'Données/Mon Drive/Rapports 2025,l'\\''équipe $HOME' --access-key AKID",
+		},
+		{
 			argv:    []string{"drive", "add", "assets", "--kind", "r2", "--account", "acct", "--access-key", "AKID", "--agents", "read"},
 			command: "herrscher drive add assets --kind r2 --agents read --access-key AKID --account acct",
 		},
@@ -418,8 +442,10 @@ func TestAHostileDriveAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
 	rig := newDriveAddRig(t)
 	for _, hostile := range []string{"x`; touch PWNED; #", "x'; touch PWNED; #", `x"y`, `x\y`, "x$(id)", "x y", "x;y", "x\ny", "x\ty", "x|y", "x&y", "x>y"} {
 		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "s3", "--access-key", "AKID", "--region", hostile)
-		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "s3", "--access-key", "AKID", "--folders", "bucket/"+hostile)
 		rig.refusedWithoutAQuestion(t, "drive", "add", "pd", "--kind", "proton", "--username", hostile)
+	}
+	for _, hostile := range []string{"x`; touch PWNED; #", "x\ny", "x\ty", "x\u202ey", "x\u200by", "a/../b"} {
+		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "s3", "--access-key", "AKID", "--folders", "bucket/"+hostile)
 	}
 	for _, notice := range rig.events.all() {
 		if strings.Contains(notice, "PWNED") {

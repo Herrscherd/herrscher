@@ -33,6 +33,7 @@ const (
 	driveConfigFileMode      = 0o600
 	noticeDriveSignIn        = "selftools.drive_sign_in"
 	noticeDriveAddRequest    = "selftools.drive_add_requested"
+	noticeDriveLinkStays     = "selftools.drive_sign_in_link_stays"
 	noticeParamDrive         = "Drive"
 	noticeParamKind          = "Kind"
 	noticeParamLink          = "Link"
@@ -258,7 +259,11 @@ func (d driveVerbs) runSignIn(ctx context.Context, session string, name drives.N
 	signInCtx, abort := context.WithCancelCause(timed)
 	defer abort(nil)
 	links := &operatorLinks{}
-	defer links.withdraw(ctx)
+	defer func() {
+		if !links.withdraw(ctx) {
+			d.notices.tellOperator(context.WithoutCancel(ctx), session, noticeDriveLinkStays, map[string]any{noticeParamDrive: drive.Name})
+		}
+	}()
 	onLink := func(link string) {
 		withdraw, posted := d.notices.postToOperator(signInCtx, session, noticeDriveSignIn, map[string]any{noticeParamDrive: drive.Name, noticeParamKind: drive.Kind.String(), noticeParamLink: link})
 		links.keep(withdraw)
@@ -276,25 +281,27 @@ func (d driveVerbs) runSignIn(ctx context.Context, session string, name drives.N
 
 type operatorLinks struct {
 	mu        sync.Mutex
-	withdraws []func(context.Context)
+	withdraws []func(context.Context) bool
 }
 
-func (l *operatorLinks) keep(withdraw func(context.Context)) {
+func (l *operatorLinks) keep(withdraw func(context.Context) bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.withdraws = append(l.withdraws, withdraw)
 }
 
-func (l *operatorLinks) withdraw(ctx context.Context) {
+func (l *operatorLinks) withdraw(ctx context.Context) bool {
 	l.mu.Lock()
 	withdraws := l.withdraws
 	l.withdraws = nil
 	l.mu.Unlock()
 	withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operatorWithdrawWait)
 	defer cancel()
+	withdrawn := true
 	for _, withdraw := range withdraws {
-		withdraw(withdrawCtx)
+		withdrawn = withdraw(withdrawCtx) && withdrawn
 	}
+	return withdrawn
 }
 
 func (d driveVerbs) recordSignedIn(ctx context.Context, drive drives.Drive) error {

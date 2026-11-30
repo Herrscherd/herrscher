@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	telegram "github.com/Herrscherd/herrscher-telegram-gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/drives"
 	"github.com/Herrscherd/herrscher/core/drives/drivestest"
@@ -459,7 +460,7 @@ func TestAHostileDriveAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
 func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	rig := newDriveAddRig(t)
 	plain := &plainGateway{}
-	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: plain}}, nil, nil, io.Discard))
+	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}, nil, nil, io.Discard))
 	rig.fake.HoldSignIns(t)
 
 	out, err := rig.dispatch(t, "drive", "add", "box", "--kind", "dropbox")
@@ -474,5 +475,54 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	}
 	if got := strings.Join(plain.received(), "\n"); strings.Contains(got, "53682") {
 		t.Fatalf("the link reached a gateway that cannot keep it from the session: %q", got)
+	}
+}
+
+func TestATelegramOnlySessionMayAskForASignIn(t *testing.T) {
+	rig := newDriveAddRig(t)
+	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&telegram.Gateway{})}}, nil, nil, io.Discard))
+
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "dropbox")
+	pending := onlyPending(t, rig.approvals)
+	if pending.Subject != "drive add box --kind dropbox" {
+		t.Fatalf("pending = %+v, want the sign in put to the operator", pending)
+	}
+	answerApproval(rig.approvals, pending.ID, approval.Deny)
+	if call := <-done; call.err == nil || strings.Contains(call.err.Error(), "nowhere safe") {
+		t.Fatalf("drive add = %q, %v, want the operator's refusal, not the gateway's", call.out, call.err)
+	}
+}
+
+func TestALinkThatCannotBeWithdrawnIsReportedToTheOperatorWithoutTheLink(t *testing.T) {
+	rig := newDriveAddRig(t)
+	rig.gateway.mu.Lock()
+	rig.gateway.withdrawFails = 2
+	rig.gateway.mu.Unlock()
+	rig.signInThroughTheOperator(t)
+
+	_, withdrawn := rig.gateway.operatorPosts()
+	if len(withdrawn) != 2 {
+		t.Fatalf("withdraw attempts = %v, want the failed one retried once", withdrawn)
+	}
+	waitFor(t, "the notice that the link stays", func() bool {
+		return strings.Contains(strings.Join(rig.gateway.plainGateway.received(), "\n"), "Delete it by hand")
+	})
+	if plain := strings.Join(rig.gateway.plainGateway.received(), "\n"); strings.Contains(plain, "53682") {
+		t.Fatalf("the notice carried the link: %q", plain)
+	}
+}
+
+func TestALinkWithdrawnOnTheRetryNeedsNoNotice(t *testing.T) {
+	rig := newDriveAddRig(t)
+	rig.gateway.mu.Lock()
+	rig.gateway.withdrawFails = 1
+	rig.gateway.mu.Unlock()
+	rig.signInThroughTheOperator(t)
+
+	if _, withdrawn := rig.gateway.operatorPosts(); len(withdrawn) != 2 {
+		t.Fatalf("withdraw attempts = %v, want a retry after the failure", withdrawn)
+	}
+	if plain := strings.Join(rig.gateway.plainGateway.received(), "\n"); strings.Contains(plain, "by hand") {
+		t.Fatalf("a link withdrawn on the retry was reported as staying: %q", plain)
 	}
 }

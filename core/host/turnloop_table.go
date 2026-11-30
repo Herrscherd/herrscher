@@ -163,13 +163,19 @@ func (t *sessionTable) reachesOperator(session string) bool {
 	return driver != nil && driver.postsForOperator()
 }
 
-func (t *sessionTable) postToOperator(ctx context.Context, session, text string) (func(context.Context), bool) {
+func (t *sessionTable) postToOperator(ctx context.Context, session, text string) (func(context.Context) bool, bool) {
 	driver := t.lookup(session)
 	if driver == nil {
-		return func(context.Context) {}, false
+		return func(context.Context) bool { return true }, false
 	}
 	posts := driver.postForOperator(ctx, text)
-	return func(withdrawCtx context.Context) { driver.withdrawForOperator(withdrawCtx, posts) }, len(posts) > 0
+	return func(withdrawCtx context.Context) bool { return driver.withdrawForOperator(withdrawCtx, posts) }, len(posts) > 0
+}
+
+func (t *sessionTable) tellGateways(ctx context.Context, session, text string) {
+	if driver := t.lookup(session); driver != nil {
+		driver.postToGateways(ctx, text)
+	}
 }
 
 func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) bool {

@@ -91,15 +91,18 @@ type operatorPost struct {
 
 func (d *sessionDriver) postsForOperator() bool {
 	return slices.ContainsFunc(d.gateways, func(gateway contracts.GatewaySet) bool {
-		_, private := gateway.Gateway.(contracts.OperatorPoster)
-		return private
+		_, private := contracts.OperatorPosterOf(gateway.Gateway)
+		return gateway.Gateway != nil && private
 	})
 }
 
 func (d *sessionDriver) postForOperator(ctx context.Context, text string) []operatorPost {
 	var posts []operatorPost
 	for _, gateway := range d.gateways {
-		poster, private := gateway.Gateway.(contracts.OperatorPoster)
+		if gateway.Gateway == nil {
+			continue
+		}
+		poster, private := contracts.OperatorPosterOf(gateway.Gateway)
 		if !private {
 			continue
 		}
@@ -115,10 +118,29 @@ func (d *sessionDriver) postForOperator(ctx context.Context, text string) []oper
 	return posts
 }
 
-func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) {
+func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) bool {
+	withdrawn := true
 	for _, post := range posts {
-		if err := post.poster.WithdrawForOperator(ctx, post.conv, post.id); err != nil {
+		err := post.poster.WithdrawForOperator(ctx, post.conv, post.id)
+		if err != nil {
+			err = post.poster.WithdrawForOperator(ctx, post.conv, post.id)
+		}
+		if err != nil {
 			d.noticeLog.Warn("operator post not withdrawn", keySession, d.name, "gateway", post.conv.Gateway, "err", err)
+			withdrawn = false
+		}
+	}
+	return withdrawn
+}
+
+func (d *sessionDriver) postToGateways(ctx context.Context, text string) {
+	for _, gateway := range d.gateways {
+		if gateway.Gateway == nil {
+			continue
+		}
+		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+		if _, err := gateway.Gateway.Post(ctx, conv, text); err != nil {
+			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
 		}
 	}
 }

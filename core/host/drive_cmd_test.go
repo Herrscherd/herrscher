@@ -76,7 +76,7 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 		eventSockets.Publish(session, event)
 	}
 	gateway := &operatorGateway{}
-	sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard))
+	sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}, nil, nil, io.Discard))
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
@@ -99,8 +99,9 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 type operatorGateway struct {
 	plainGateway
 
-	private   []string
-	withdrawn []contracts.MessageID
+	private       []string
+	withdrawn     []contracts.MessageID
+	withdrawFails int
 }
 
 type plainGateway struct {
@@ -120,8 +121,14 @@ func (g *operatorGateway) WithdrawForOperator(_ context.Context, _ contracts.Con
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.withdrawn = append(g.withdrawn, msg)
+	if g.withdrawFails > 0 {
+		g.withdrawFails--
+		return errWithdrawRefused
+	}
 	return nil
 }
+
+var errWithdrawRefused = errors.New("the platform refused the deletion")
 
 func (g *operatorGateway) operatorPosts() ([]string, []contracts.MessageID) {
 	g.mu.Lock()

@@ -260,6 +260,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"approval.rule_not_saved":            {"Request", "Rule", "Detail"},
 		"approval.smart_no_model":            {"Request"},
 		"approval.smart_rate_failed":         {"Request", "Detail"},
+		"approval.secret_not_ruled":          {"Request"},
 		"hook.decision_unwritable":           {"Decision"},
 		"telemetry.endpoint_invalid":         nil,
 		"telemetry.protocol_unsupported":     nil,

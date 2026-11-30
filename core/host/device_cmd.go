@@ -36,7 +36,10 @@ type deviceView struct {
 	Route       string    `json:"route"`
 	Node        string    `json:"node,omitempty"`
 	Login       string    `json:"login,omitempty"`
+	Certificate string    `json:"certificate"`
+	CertExpiry  time.Time `json:"certExpiresAt"`
 	lifecycle   devices.Status
+	certState   devices.CertState
 }
 
 const (
@@ -275,7 +278,10 @@ func listingOf(registry *devices.Registry, names map[string]string, now time.Tim
 			CreatedAt:   device.CreatedAt,
 			LastSeen:    device.LastSeen,
 			Route:       pairingRouteLocal,
+			Certificate: device.CertStateAt(now).String(),
+			CertExpiry:  device.CertExpiry(),
 			lifecycle:   device.StatusAt(now),
+			certState:   device.CertStateAt(now),
 		}
 		if device.Tailnet != nil {
 			view.Route = pairingRouteTailnet
@@ -309,6 +315,25 @@ func routeLine(text *clitext.Translator, device *deviceView) string {
 	return text.Text(clitext.HostDeviceRouteLocal, nil)
 }
 
+func certLine(text *clitext.Translator, device *deviceView) string {
+	return text.Text(clitext.HostDeviceCert, clitext.Params{
+		clitext.ParamStatus: text.Text(certStateKey(device.certState), nil),
+		clitext.ParamWhen:   device.CertExpiry.Format(time.RFC3339),
+	})
+}
+
+func certStateKey(certState devices.CertState) clitext.Key {
+	switch certState {
+	case devices.CertRenewalDue:
+		return clitext.HostDeviceCertDue
+	case devices.CertExpired:
+		return clitext.HostDeviceCertExpired
+	case devices.CertValid:
+		return clitext.HostDeviceCertValid
+	}
+	return clitext.HostDeviceCertValid
+}
+
 func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, listing deviceListing) string {
 	text := replyText(cliMessages, lang)
 	if len(listing.Devices) == 0 && listing.Pending == nil {
@@ -330,6 +355,7 @@ func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, list
 		})
 		body.WriteString("- " + row + "\n")
 		body.WriteString(routeLine(text, device) + "\n")
+		body.WriteString(certLine(text, device) + "\n")
 	}
 	if listing.Pending != nil {
 		body.WriteString(text.Text(clitext.HostDevicePending, clitext.Params{

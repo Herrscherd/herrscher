@@ -26,6 +26,8 @@ const (
 	maxPreAuthConns      = 16
 	pairingBurst         = 10
 	pairingRefillEvery   = 6 * time.Second
+	renewalBurst         = 3
+	renewalRefillEvery   = 10 * time.Minute
 )
 
 type deviceListener struct {
@@ -36,7 +38,8 @@ type deviceListener struct {
 	clock       func() time.Time
 	wireTimeout time.Duration
 	slots       preAuthSlots
-	budget      *pairingBudget
+	budget      *refillBudget
+	renewals    *refillBudget
 	tailnet     *tailnetRoute
 }
 
@@ -63,17 +66,23 @@ func (s preAuthSlots) take() (func(), bool) {
 	return func() { once.Do(func() { <-s }) }, true
 }
 
-type pairingBudget struct {
+type refillBudget struct {
 	mu     sync.Mutex
 	tokens float64
 	last   time.Time
+	burst  int
+	every  time.Duration
 }
 
-func (b *pairingBudget) take(now time.Time) bool {
+func newRefillBudget(burst int, every time.Duration) *refillBudget {
+	return &refillBudget{tokens: float64(burst), burst: burst, every: every}
+}
+
+func (b *refillBudget) take(now time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	elapsed := max(now.Sub(b.last), 0)
-	b.tokens = min(pairingBurst, b.tokens+elapsed.Seconds()/pairingRefillEvery.Seconds())
+	b.tokens = min(float64(b.burst), b.tokens+elapsed.Seconds()/b.every.Seconds())
 	b.last = now
 	if b.tokens < 1 {
 		return false
@@ -118,7 +127,8 @@ func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *devi
 		clock:       s.clock,
 		wireTimeout: deviceWireTimeout,
 		slots:       newPreAuthSlots(),
-		budget:      &pairingBudget{tokens: pairingBurst},
+		budget:      newRefillBudget(pairingBurst, pairingRefillEvery),
+		renewals:    newRefillBudget(renewalBurst, renewalRefillEvery),
 		tailnet:     tailnet,
 	}
 }
@@ -383,7 +393,7 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 	}
 	release()
 	watchCtx, stopWatch := context.WithCancel(ctx)
-	watched := d.watchStatus(watchCtx, deviceID, stream, conn.RemoteAddr(), node)
+	watched := d.watchStatus(watchCtx, deviceID, devices.SerialOf(cert), stream, conn.RemoteAddr(), node)
 	defer func() {
 		stopWatch()
 		<-watched
@@ -405,6 +415,8 @@ func (d *deviceListener) serveDevice(ctx context.Context, conn *tls.Conn, stream
 		}
 		detach()
 		<-finished
+	case DeviceChannelRenew:
+		d.renew(conn, verified, hello.CSR, now)
 	default:
 		writeDeviceReply(conn, deviceReply{Reason: reasonChannel})
 	}
@@ -435,7 +447,35 @@ func (d *deviceListener) refuse(conn net.Conn, cause error) {
 	writeDeviceReply(conn, deviceReply{Reason: reason})
 }
 
-func (d *deviceListener) watchStatus(ctx context.Context, deviceID devices.DeviceID, conn net.Conn, remote net.Addr, node *devices.TailnetNode) <-chan struct{} {
+func (d *deviceListener) renew(conn net.Conn, client devices.VerifiedClient, csr []byte, now time.Time) {
+	if !d.renewals.take(now) {
+		slog.Info("device renewal throttled")
+		writeDeviceReply(conn, deviceReply{Reason: reasonBusy})
+		return
+	}
+	var renewal devices.Renewal
+	err := d.store.UpdateDevices(now, func(registry *devices.Registry) error {
+		issued, renewErr := registry.Renew(now, client, csr, d.signer())
+		renewal = issued
+		return renewErr
+	})
+	if err != nil {
+		reason := refusalReason(err)
+		slog.Info("device renewal refused", "reason", reason)
+		writeDeviceReply(conn, deviceReply{Reason: reason})
+		return
+	}
+	slog.Info("device certificate renewed", "device", renewal.Device.String(), "expires", renewal.Certificate.NotAfter.Format(time.RFC3339))
+	writeDeviceReply(conn, deviceReply{Status: deviceStatusIssued, Certificate: renewal.Certificate.Raw, Authority: d.authority.AuthorityCertificate().Raw})
+}
+
+func (d *deviceListener) signer() devices.Signer {
+	return func(csr *x509.CertificateRequest, deviceID devices.DeviceID, signedAt time.Time) (*x509.Certificate, error) {
+		return d.authority.SignClient(csr, deviceID, signedAt, rand.Reader)
+	}
+}
+
+func (d *deviceListener) watchStatus(ctx context.Context, deviceID devices.DeviceID, serial string, conn net.Conn, remote net.Addr, node *devices.TailnetNode) <-chan struct{} {
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
@@ -452,7 +492,7 @@ func (d *deviceListener) watchStatus(ctx context.Context, deviceID devices.Devic
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if !d.activeDevice(deviceID) {
+				if !d.activeDevice(deviceID, serial) {
 					closeRead(conn)
 					return
 				}
@@ -468,11 +508,11 @@ func (d *deviceListener) watchStatus(ctx context.Context, deviceID devices.Devic
 	return finished
 }
 
-func (d *deviceListener) activeDevice(deviceID devices.DeviceID) bool {
+func (d *deviceListener) activeDevice(deviceID devices.DeviceID, serial string) bool {
 	active := false
 	d.store.ViewDevices(func(registry *devices.Registry) {
 		device, found := registry.Find(deviceID)
-		active = found && device.StatusAt(d.clock()) == devices.StatusActive
+		active = found && device.StatusAt(d.clock()) == devices.StatusActive && device.Serial == serial
 	})
 	return active
 }

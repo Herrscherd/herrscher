@@ -1,0 +1,296 @@
+package host
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"errors"
+	"net"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+)
+
+const renewalTestDay = 24 * time.Hour
+
+type stepClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func newStepClock(at time.Time) *stepClock {
+	return &stepClock{now: at}
+}
+
+func (c *stepClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *stepClock) Set(at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = at
+}
+
+func pairedTwentyFiveDaysAgo(t *testing.T) (deviceRig, *stepClock, DeviceCredentials) {
+	t.Helper()
+	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
+	rig := newDeviceRig(t, clock.Now)
+	creds, _ := rig.pairAndApprove("observer")
+	return rig, clock, creds
+}
+
+func renewalNow(clock *stepClock) {
+	clock.Set(time.Now())
+}
+
+func deviceRecord(t *testing.T, rig deviceRig) devices.Device {
+	t.Helper()
+	registry := rig.st.DeviceRegistry()
+	if len(registry.Devices) == 0 {
+		t.Fatal("no device is paired")
+	}
+	return registry.Devices[0]
+}
+
+func TestADeviceInItsRenewalWindowGetsANewCertificateThatRunsItsRole(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	renewalNow(clock)
+
+	renewed, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t))
+	if err != nil {
+		t.Fatalf("renew in the window: %v", err)
+	}
+	if renewed.Certificate.Leaf.SerialNumber.Cmp(creds.Certificate.Leaf.SerialNumber) == 0 {
+		t.Fatal("the renewed certificate must carry a new serial")
+	}
+	if resp := deviceCommand(t, renewed, rig.addr, "schedule", "list"); resp.Err != nil {
+		t.Fatalf("the renewed certificate must run the observer's read verb: %v", *resp.Err)
+	}
+	record := deviceRecord(t, rig)
+	if !record.CertExpiry().Equal(renewed.Certificate.Leaf.NotAfter) {
+		t.Fatalf("the record expires at %v, the renewed certificate at %v", record.CertExpiry(), renewed.Certificate.Leaf.NotAfter)
+	}
+}
+
+func TestTheRenewedDeviceKeepsItsIdentifierAndTheCommonNameItAskedForIsIgnored(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	renewalNow(clock)
+	key := newDeviceKey(t)
+	csr := signedRequest(t, key, pkix.Name{CommonName: "someone-else"}, []string{"attacker.example"})
+
+	renewed, err := renewWith(t.Context(), rig.addr, rig.pin(), creds, key, csr)
+	if err != nil {
+		t.Fatalf("renew: %v", err)
+	}
+	if renewed.Certificate.Leaf.Subject.CommonName != deviceRecord(t, rig).ID.String() {
+		t.Fatalf("common name = %q, want the authenticated device id", renewed.Certificate.Leaf.Subject.CommonName)
+	}
+	if len(renewed.Certificate.Leaf.DNSNames) != 0 {
+		t.Fatalf("the names the request asked for were signed: %v", renewed.Certificate.Leaf.DNSNames)
+	}
+}
+
+func TestARenewalBeforeTheWindowIsRefusedAndChangesNothing(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	before := deviceRecord(t, rig)
+	clock.Set(before.CertExpiry().Add(-11 * renewalTestDay))
+
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+		t.Fatalf("renew before the window = %v, want ErrDaemonRefused", err)
+	}
+	if after := deviceRecord(t, rig); after.Serial != before.Serial {
+		t.Fatal("a refused renewal must keep the certificate the record holds")
+	}
+}
+
+func TestAnExpiredCertificateCannotBeRenewed(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	expiry := deviceRecord(t, rig).CertExpiry()
+	clock.Set(expiry.Add(time.Hour))
+
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("renew with an expired certificate = %v, want ErrUntrustedCertificate", err)
+	}
+}
+
+func TestARevokedDeviceCannotBeRenewed(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	renewalNow(clock)
+	id := deviceRecord(t, rig).ID
+	if err := rig.st.UpdateDevices(clock.Now(), func(registry *devices.Registry) error {
+		return registry.Revoke(clock.Now(), id)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDeviceRevoked) {
+		t.Fatalf("renew of a revoked device = %v, want ErrDeviceRevoked", err)
+	}
+}
+
+func TestARenewalRequestWhoseSignatureDoesNotCheckIsRefused(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	renewalNow(clock)
+	key := newDeviceKey(t)
+	csr := signedRequest(t, key, pkix.Name{CommonName: "herrscher device"}, nil)
+	csr[len(csr)-1] ^= 0xff
+
+	if _, err := renewWith(t.Context(), rig.addr, rig.pin(), creds, key, csr); !errors.Is(err, devices.ErrBadRequest) {
+		t.Fatalf("renew with a broken signature = %v, want ErrBadRequest", err)
+	}
+}
+
+func TestTheOldCertificateStopsAuthenticatingAndItsOpenConnectionIsClosed(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	open, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	if err != nil {
+		t.Fatalf("DialDevice before the renewal: %v", err)
+	}
+	defer closeRead(open)
+	renewalNow(clock)
+
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); err != nil {
+		t.Fatalf("renew: %v", err)
+	}
+	if _, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand); !errors.Is(err, devices.ErrCertificateMismatch) {
+		t.Fatalf("the replaced certificate = %v, want ErrCertificateMismatch", err)
+	}
+	if err := waitForClose(open); err != nil {
+		t.Fatalf("the connection opened with the replaced certificate was not closed: %v", err)
+	}
+}
+
+func TestARenewalIsRateLimited(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	clock.Set(deviceRecord(t, rig).CertExpiry().Add(-11 * renewalTestDay))
+	for range renewalBurst {
+		if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+			t.Fatalf("an attempt before the window = %v, want ErrDaemonRefused", err)
+		}
+	}
+	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrPairingThrottled) {
+		t.Fatalf("the attempt past the budget = %v, want ErrPairingThrottled", err)
+	}
+}
+
+func TestTheClientRefusesADaemonWhoseAuthorityIsNotThePinnedOne(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	renewalNow(clock)
+	before := deviceRecord(t, rig)
+	other := newAuthorityFor(t, clock.Now())
+	wrong := devices.PinOf(other.AuthorityCertificate())
+
+	if _, err := RenewDevice(t.Context(), rig.addr, wrong, creds, newDeviceKey(t)); err == nil {
+		t.Fatal("a daemon whose authority is not the pinned one was trusted")
+	}
+	if after := deviceRecord(t, rig); after.Serial != before.Serial {
+		t.Fatal("the renewal reached the daemon despite the authority mismatch")
+	}
+}
+
+func TestTheClientRefusesARenewedCertificateNotIssuedByThePinnedAuthority(t *testing.T) {
+	rig, clock, _ := pairedTwentyFiveDaysAgo(t)
+	pinned := rig.listener.authority
+	forger := newAuthorityFor(t, clock.Now())
+	key := newDeviceKey(t)
+	forged, err := forger.SignClient(signedCSR(t, key), deviceRecord(t, rig).ID, clock.Now(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := deviceReply{Status: deviceStatusIssued, Certificate: forged.Raw, Authority: pinned.AuthorityCertificate().Raw}
+
+	if _, err := credentialsFrom(reply, rig.pin(), key, clock.Now()); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("a certificate the pinned authority did not sign = %v, want ErrUntrustedCertificate", err)
+	}
+}
+
+func TestTheRenewalPredicateSaysWhenToRenew(t *testing.T) {
+	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
+	expiry := deviceRecord(t, rig).CertExpiry()
+	if creds.RenewalDue(clock.Now()) {
+		t.Fatal("a certificate issued twenty-five days ago is inside its window only from day twenty")
+	}
+	if !creds.RenewalDue(expiry.Add(-renewalTestDay)) {
+		t.Fatal("a certificate one day from expiry must be due for renewal")
+	}
+	if creds.RenewalDue(expiry.Add(time.Second)) {
+		t.Fatal("an expired certificate is not renewed in place")
+	}
+}
+
+func TestTheDeviceListingShowsTheExpiryAndMarksTheDevicesDueOrExpired(t *testing.T) {
+	rig, _, _ := pairedTwentyFiveDaysAgo(t)
+	record := deviceRecord(t, rig)
+	names := rig.st.RoleNames()
+	at := record.CertExpiry().Add(-renewalTestDay)
+	listing := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, at)
+	out := renderDeviceListing(clitext.NewMessages(), i18n.English, listing)
+	if !strings.Contains(out, "certificate: renewal due, valid until "+record.CertExpiry().Format(time.RFC3339)) {
+		t.Fatalf("listing lacks the renewal due marker:\n%s", out)
+	}
+	expired := listingOf(&devices.Registry{Devices: []devices.Device{record}}, names, record.CertExpiry().Add(time.Hour))
+	if out := renderDeviceListing(clitext.NewMessages(), i18n.English, expired); !strings.Contains(out, "certificate: expired") {
+		t.Fatalf("listing lacks the expired marker:\n%s", out)
+	}
+}
+
+func TestACertificateRecordedBeforeExpiriesWereKeptStillListsItsExpiry(t *testing.T) {
+	rig, _, _ := pairedTwentyFiveDaysAgo(t)
+	legacy := deviceRecord(t, rig)
+	legacy.CertExpiresAt = time.Time{}
+	want := legacy.CreatedAt.Add(30 * renewalTestDay)
+	out := renderDeviceListing(clitext.NewMessages(), i18n.English, listingOf(&devices.Registry{Devices: []devices.Device{legacy}}, rig.st.RoleNames(), legacy.CreatedAt))
+	if !strings.Contains(out, want.Format(time.RFC3339)) {
+		t.Fatalf("legacy listing does not show the thirty-day expiry %v:\n%s", want, out)
+	}
+}
+
+func signedCSR(t *testing.T, key *ecdsa.PrivateKey) *x509.CertificateRequest {
+	t.Helper()
+	csr, err := x509.ParseCertificateRequest(signedRequest(t, key, pkix.Name{CommonName: "herrscher device"}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return csr
+}
+
+func signedRequest(t *testing.T, key *ecdsa.PrivateKey, subject pkix.Name, dnsNames []string) []byte {
+	t.Helper()
+	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: subject, DNSNames: dnsNames}, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return der
+}
+
+func newAuthorityFor(t *testing.T, now time.Time) *devices.Authority {
+	t.Helper()
+	authority, err := (&devices.AuthorityGate{}).LoadOrCreate(context.Background(), t.TempDir(), now, rand.Reader, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return authority
+}
+
+func waitForClose(conn net.Conn) error {
+	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
+		return err
+	}
+	var buf [1]byte
+	_, err := conn.Read(buf[:])
+	var timeout net.Error
+	if errors.As(err, &timeout) && timeout.Timeout() {
+		return errors.New("the connection stayed open")
+	}
+	return nil
+}

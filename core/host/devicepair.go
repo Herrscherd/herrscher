@@ -94,6 +94,43 @@ func deviceClientTLS(credentials DeviceCredentials) *tls.Config {
 	}
 }
 
+// RenewDevice asks the daemon at addr, which carries pin, for a new client certificate over the device's current one, for
+// the key given. The daemon refuses the renewal unless the current certificate is in its renewal window.
+func RenewDevice(ctx context.Context, addr string, pin devices.AuthorityPin, credentials DeviceCredentials, key *ecdsa.PrivateKey) (DeviceCredentials, error) {
+	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "herrscher device"}}, key)
+	if err != nil {
+		return DeviceCredentials{}, err
+	}
+	return renewWith(ctx, addr, pin, credentials, key, csr)
+}
+
+func renewWith(ctx context.Context, addr string, pin devices.AuthorityPin, credentials DeviceCredentials, key *ecdsa.PrivateKey, csr []byte) (DeviceCredentials, error) {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return DeviceCredentials{}, err
+	}
+	raw, err := (&tls.Dialer{Config: renewalTLSConfig(pin, host, credentials.Certificate)}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return DeviceCredentials{}, err
+	}
+	defer closeRead(raw)
+	stopClose := closeOnDone(ctx, raw)
+	defer stopClose()
+	_, reply, err := sendDeviceHello(raw, deviceHello{Channel: DeviceChannelRenew, CSR: csr})
+	if err != nil {
+		return DeviceCredentials{}, err
+	}
+	if reply.Status != deviceStatusIssued {
+		return DeviceCredentials{}, reasonError(reply.Reason)
+	}
+	return credentialsFrom(reply, pin, key, time.Now())
+}
+
+// RenewalDue reports whether the device's certificate is in its renewal window at now, so that the device should renew it.
+func (c DeviceCredentials) RenewalDue(now time.Time) bool {
+	return c.Certificate.Leaf != nil && devices.RenewalDue(c.Certificate.Leaf.NotAfter, now)
+}
+
 func credentialsFrom(reply deviceReply, pin devices.AuthorityPin, key *ecdsa.PrivateKey, now time.Time) (DeviceCredentials, error) {
 	leaf, err := x509.ParseCertificate(reply.Certificate)
 	if err != nil {

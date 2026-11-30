@@ -533,10 +533,11 @@ configured it. Without that listener, no device can reach the daemon.
   only the spellings it names, and a process of the same user can always do what
   the daemon can.
 - **Certificates.** A client certificate is valid for thirty days and states that
-  it is not a CA. It is not renewed yet. The approval signs it and keeps it in the
-  pairing window until the device collects it over the listener, then the window
-  closes and the copy is gone. A window that expires before collection drops the
-  certificate with it.
+  it is not a CA. The device renews it itself in the last third of that validity,
+  as described in [Renewing a certificate](#renewing-a-certificate). The approval
+  signs it and keeps it in the pairing window until the device collects it over the
+  listener, then the window closes and the copy is gone. A window that expires
+  before collection drops the certificate with it.
 - **Expiry, revocation and retention.** A device that has not connected for thirty
   days is expired, and so is a device an operator revokes. Either refuses the
   certificate at every connection. `device revoke` keeps the device's role in the
@@ -547,8 +548,49 @@ configured it. Without that listener, no device can reach the daemon.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The renewal of certificates, the per-device telemetry, the route and
-  DNS-SD announcements, the approval channel and the frontend are later pieces of #319.
+- **Not yet.** The per-device telemetry, the route and DNS-SD announcements, the
+  approval channel and the frontend are later pieces of #319.
+
+### Renewing a certificate
+
+A device renews its own client certificate, without an operator, over a connection
+that its current certificate authenticates. It opens the `renew` channel and sends a
+new certificate request. The daemon signs the request for the same device identifier
+and role, records the serial, the key fingerprint and the expiry of the new certificate
+in place of the old ones, and replies with the new certificate and the authority.
+`RenewDevice` in the `host` package is the device side of the exchange. It pins the
+authority as pairing does, and it refuses a certificate that the pinned authority did
+not sign for the new key.
+
+- **Window.** A renewal is accepted only in the last third of the validity, which is
+  the last ten days of a thirty-day certificate. Before the window the daemon refuses
+  the renewal with the generic `refused` reason and changes nothing. `RenewalDue`
+  and `DeviceCredentials.RenewalDue` give a device the same answer on its side.
+- **The old certificate.** The record holds one certificate per device. Once the new
+  one is recorded, the old one stops authenticating: its next connection is refused
+  as a certificate mismatch, and an open connection that used it is closed within a
+  second. If the reply is lost, the device keeps the old certificate, which is then
+  refused, so it pairs again.
+- **Expired certificates.** A certificate past its expiry is refused at the handshake
+  and cannot be renewed. The device must pair again: `device pair`, then
+  `device approve` on the operator's side.
+- **Revocation.** A revoked device is refused at the handshake, whatever the window.
+- **The request.** The daemon checks that the request is signed with the key it
+  carries, and it ignores the subject and the names the request asks for: the new
+  certificate names the authenticated device identifier and no other name. The key must
+  be ECDSA P-256, as for pairing.
+- **Rate limit.** The listener accepts three renewal attempts in a burst and then one
+  every ten minutes. An attempt past that budget is refused as busy. Each attempt
+  writes the state file, so the limit bounds those writes.
+- **Tailscale route.** A renewal over the tailnet route goes through the same checks as
+  any authenticated connection there. The pinned tailnet node must match, and a device
+  paired outside the tailnet is refused.
+- **Listing and journal.** `device list` shows the expiry of each certificate, and marks
+  a certificate in its window as renewal due and an expired one as expired. The daemon
+  logs each renewal with the device identifier and the new expiry, never a key.
+- **Records written before expiries were kept.** Such a device has no stored expiry.
+  Its expiry is read as thirty days after enrolment, which is when its certificate
+  expires, so the state is not rewritten.
 
 ## Network listener
 
@@ -613,7 +655,8 @@ The connection, in order:
 - **Revocation and expiry.** A device that is revoked, or that has not connected for
   thirty days, is refused at the handshake. A connection that is already open, on either
   channel, is closed within a second of the device's revocation or expiry, and its
-  event subscription is released with it.
+  event subscription is released with it. A renewal closes the connections that
+  authenticated with the certificate it replaces, in the same way.
 - **Last seen.** Each authenticated connection records the device as seen, so
   `device list` shows when it last connected. The record is written once per
   connection, not per command.

@@ -7058,6 +7058,26 @@
     "other": "revoked"
   },
   {
+    "id": "cli.host.device.cert",
+    "description": "Reply of a host command, the state and expiry of the device's certificate",
+    "other": "certificate: {{.Status}}, valid until {{.When}}"
+  },
+  {
+    "id": "cli.host.device.cert_valid",
+    "description": "Reply of a host command, certificate state valid",
+    "other": "valid"
+  },
+  {
+    "id": "cli.host.device.cert_due",
+    "description": "Reply of a host command, certificate state renewal due",
+    "other": "renewal due"
+  },
+  {
+    "id": "cli.host.device.cert_expired",
+    "description": "Reply of a host command, certificate state expired",
+    "other": "expired, a new pairing is required"
+  },
+  {
     "id": "cli.host.fault.device_id_missing",
     "description": "Error of a host command, device id missing",
     "other": "name a device (see `device list`)"

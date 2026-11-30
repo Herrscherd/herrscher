@@ -150,6 +150,112 @@ daemon cannot be reached. An unreachable daemon is reported on stderr with the
 socket it was looked for, so a stopped daemon reads as a finding rather than a
 silent failure.
 
+## Condensed tool output, through rtk
+
+Long Bash output fills an agent's context fast. herrscher can condense the Bash output
+of an agent with [rtk](https://github.com/rtk-ai/rtk) before the model reads it. The
+behaviour below was checked with rtk 1.0.1.
+
+herrscher never gives rtk the command. rtk never runs the agent's command, so it cannot
+add flags to it. herrscher runs the command itself, keeps every byte of its output, and
+gives rtk only that output, on standard input, through `rtk pipe -f <filter>`.
+
+### Switch
+
+The switch is off by default and is set per agent: writing `on` into the agent's `rtk`
+file in its home directory turns it on. Any other content, or no file, keeps it off.
+Sessions started without an agent stay off and never rewrite a command.
+
+### What is condensed
+
+When the switch is on, the approval hook rewrites an allowed Bash command to
+`herrscher condense --filter <filter> -- <argv>` only if all of these hold. Otherwise the
+command is allowed as written, and the approval decision is the same either way:
+
+- the command is one simple command with no shell syntax: none of `; & | ` $ < > ( ) ' " \ * ? [ ] { } ~ #`, and no newline or carriage return;
+- its program and subcommand have a filter in the table below, and no argument is a refused flag;
+- no `ask` or `deny` rule of the Claude settings matches the command (see below);
+- the command is not already run by one of the user's own Claude hooks (a `PreToolUse` hook whose command contains `rtk hook` or `rtk-rewrite`);
+- rtk is on the PATH when the hook runs.
+
+| Program and subcommand | rtk filter | Refused flags, also as `flag=value` |
+|---|---|---|
+| `rg` | `rg` | `--pre`, `--pre-glob`, `--hostname-bin` |
+| `grep` | `grep` | none |
+| `find` | `find` | `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf`, `-fls` |
+| `git status` | `git-status` | `-c`, `-C`, `-P`, `--paginate`, `--output`, `--ext-diff`, `--textconv`, `--exec-path`, `--show-signature` |
+| `git log` | `git-log` | the same list as `git status` |
+| `git diff` | `git-diff` | the same list as `git status` |
+
+The refused flags were checked against the `--help` of the installed tools. Each one
+either runs a program (`--pre`, `--hostname-bin`, `-exec`, `-ok`, `-c`, `--paginate`,
+`--exec-path`, `--ext-diff`, `--textconv`, `--show-signature` through gpg), writes a file (`-fprint*`, `-fls`,
+`--output`, `-delete`), or changes what git runs (`-C`, `-P`). The command with a refused
+flag runs as written.
+
+Not condensed, so they run as written: `ls`, `cat`, `head`, `tail`, `wc`, `tree`, `gh`,
+`git show`, `git branch`, `curl`, `wget`, package managers, and any command that writes.
+rtk 1.0.1 would rewrite `cat`, `head` and `tail` to `rtk read`, which herrscher does not
+use, and no filter was measured for the others in this version. This list is a follow-up,
+not a claim that these commands are unsafe.
+
+### Claude rules
+
+The `ask` and `deny` rules of `permissions` in `~/.claude/settings.json` (the operator's
+file) and in the session project's `.claude/settings.json` and `.claude/settings.local.json`
+are read before any rewrite. If one of them has a `Bash(...)` rule that matches the original
+command, the command is not rewritten: it runs as written and Claude Code applies its own
+rules, as it would without herrscher. A settings file that exists but cannot be read or
+parsed also blocks the rewrite. Rules are read from the original command, before any
+rewrite.
+
+### What the agent sees
+
+`herrscher condense` runs the command once, with standard output and standard error going
+to the same file. It then prints the output that `rtk pipe -f <filter>` gives back, or the
+raw output when rtk fails, and ends with a marker that names the complete output:
+
+```
+[full output: <state dir>/condensed/<session>/out-<random>.raw]
+```
+
+The command's exit code is the exit code of `herrscher condense`.
+
+- The complete output is a file of raw bytes, kept under the daemon's state directory
+  in `condensed/<session>/`. The directory is `0700` and the files are `0600`. A wider
+  directory is narrowed to `0700`, and a symlink or a file in its place is refused, with
+  nothing written to its target. The state directory is `HERRSCHER_STATE_DIR` when it is
+  set, and otherwise `~/.config/herrscher`.
+- The directory keeps the 50 most recent outputs of a session. An older one is removed
+  when a newer one is written. The whole directory is removed when the session is removed.
+- rtk runs under a 2-second timeout with its output capped at 1 MiB. On Unix its process
+  group is killed when the timeout expires. On Windows rtk's processes are put in a job
+  object right after start; a process rtk creates before that assignment is outside the
+  job. rtk pipe does not fork, so that window is theoretical. The job is terminated when
+  the timeout expires and again when the call returns. A process started by rtk before the
+  job assignment may survive on Windows. On a timeout, a failure, or an overflow, the raw
+  output is shown instead.
+- rtk is given the complete output only up to 8 MiB (`MaxCondensedInput`). An output
+  above that is printed as written, followed by a line stating the limit, and rtk does not
+  run on it. The marker still names the complete output.
+- The agent's command itself has no timeout: it runs until it exits, as it would without
+  herrscher.
+- The file holds the command's output only. The exit code is returned to the agent, not
+  written into the file.
+- A command that cannot start returns exit code 127, and the error is printed to standard error.
+
+### Health
+
+`herrscher health` shows a line for rtk with the state: the version when rtk is on the
+PATH, a note when your own Claude hook already runs rtk, or a note when rtk is not on the
+PATH, in which case agent Bash output is not condensed. The line reads only the operator's
+settings file (`~/.claude/settings.json`), because a health check has no session and so no
+project. The approval hook also reads the session's project settings, so a project hook can
+affect a rewrite but not the health line.
+
+Agent Bash output reaches the model unchanged when the switch is off, when rtk is absent,
+or when the command is not condensed.
+
 ## Usage, from the ledger
 
 `herrscher usage` asks the running daemon for the figures it recorded in the usage
@@ -472,14 +578,16 @@ not exist, the report is the same as without a role: an empty list.
 
 ### Lint exclusions
 
-The MCP weight code adds three path exclusions to `.golangci.yml`, and each one stays for
-the reason in this table. No other exclusion in the file is described here.
+The file `.golangci.yml` holds the path exclusions. The table below gives the reason for the
+exclusions that cover the `mcpweight` and `rtk` packages only; the other exclusions are not
+listed, and adding one to `.golangci.yml` does not require changing the table.
 
 | Path | Linter | Reason |
 |---|---|---|
 | `core/internal/mcpweight/rpc.go` | gosec G204 | `start` runs the server command that the agent's `mcp.json` declares, with its arguments after `{{WORKTREE}}` substitution. No shell is involved, and the operator trusts that file, as `--deep` says. |
 | `core/internal/mcpweight/config.go` | gosec G304 | `ReadServers` reads the `mcp.json` at the path the agent home defines. |
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |
+| `core/internal/rtk/rtk.go`, `core/internal/rtk/condense.go`, `core/internal/rtk/rules.go` | gosec G204, G304 | `rtk.go` runs the rtk binary that `exec.LookPath` finds, with the fixed `pipe -f <filter>` arguments and no shell, and reads the Claude settings and the version output. `condense.go` runs the argv of the agent's command, after its allowlist check, with no shell, and reads the complete output that it has just written. `rules.go` reads the Claude settings files at the paths `SettingsPaths` gives: the operator's `~/.claude/settings.json` and the session project's `.claude/` files. |
 
 ## Context resend on change
 

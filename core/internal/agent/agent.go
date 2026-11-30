@@ -31,6 +31,7 @@ const (
 	hostFile         = "host"
 	modelFile        = "model"
 	accountFile      = "account"
+	rtkFile          = "rtk"
 	contextDeltaFile = "context-delta"
 )
 
@@ -40,7 +41,11 @@ const (
 	keyHooks        = "hooks"
 	keyCommand      = "command"
 	preToolUse      = "PreToolUse"
-	approveHookVerb = " approve hook"
+	approveWord     = "approve"
+	hookWord        = "hook"
+	rtkFlagWord     = "--rtk"
+	approveHookVerb = " " + approveWord + " " + hookWord
+	rtkHookFlag     = " " + rtkFlagWord
 )
 
 const (
@@ -69,7 +74,7 @@ func shellSingleQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-func injectApprovalHook(settings []byte, herrscherBin string) ([]byte, error) {
+func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte, error) {
 	var doc map[string]any
 	if err := json.Unmarshal(settings, &doc); err != nil {
 		return nil, fmt.Errorf("settings.json: %w", err)
@@ -95,34 +100,47 @@ func injectApprovalHook(settings []byte, herrscherBin string) ([]byte, error) {
 	}
 	kept := make([]any, 0, len(pre)+1)
 	for _, entry := range pre {
-		if !isApprovalHook(entry) {
-			kept = append(kept, entry)
+		if group, keep := withoutApprovalHooks(entry); keep {
+			kept = append(kept, group)
 		}
 	}
-	hooks[preToolUse] = append(kept, approvalGroup(approvalHandler(herrscherBin)))
+	hooks[preToolUse] = append(kept, approvalGroup(approvalHandler(herrscherBin, rtk)))
 	doc[keyHooks] = hooks
 	return json.MarshalIndent(doc, "", "  ")
 }
 
-func isApprovalHook(entry any) bool {
+func withoutApprovalHooks(entry any) (any, bool) {
 	section, ok := entry.(map[string]any)
 	if !ok {
-		return false
+		return entry, true
 	}
 	list, ok := section[keyHooks].([]any)
 	if !ok {
+		return entry, true
+	}
+	kept := make([]any, 0, len(list))
+	for _, hook := range list {
+		if !isApprovalHook(hook) {
+			kept = append(kept, hook)
+		}
+	}
+	switch {
+	case len(kept) == len(list):
+		return entry, true
+	case len(kept) == 0:
+		return nil, false
+	}
+	section[keyHooks] = kept
+	return section, true
+}
+
+func isApprovalHook(hook any) bool {
+	hookMap, ok := hook.(map[string]any)
+	if !ok {
 		return false
 	}
-	for _, h := range list {
-		hookMap, ok := h.(map[string]any)
-		if !ok {
-			continue
-		}
-		if cmd, ok := hookMap[keyCommand].(string); ok && strings.HasSuffix(cmd, approveHookVerb) {
-			return true
-		}
-	}
-	return false
+	cmd, ok := hookMap[keyCommand].(string)
+	return ok && isApprovalHookCommand(cmd)
 }
 
 // SelfBin is the herrscher binary running this process, which is what a hook
@@ -181,28 +199,32 @@ func writeApprovalHooks(home homeFS, herrscherBin string) error {
 	case !os.IsNotExist(err):
 		return fmt.Errorf("read %s: %w", rel, err)
 	}
-	out, err := injectApprovalHook(cur, herrscherBin)
+	out, err := injectApprovalHook(cur, herrscherBin, false)
 	if err != nil {
 		return err
 	}
 	if err := home.write(rel, out, fileMode); err != nil {
 		return fmt.Errorf("write %s: %w", rel, err)
 	}
-	return writeGrokHook(home, herrscherBin)
+	return writeGrokHook(home, herrscherBin, false)
 }
 
 const grokHookFile = "herrscher-approve.json"
 
-func grokHook(herrscherBin string) ([]byte, error) {
-	handler := approvalHandler(herrscherBin)
+func grokHook(herrscherBin string, rtk bool) ([]byte, error) {
+	handler := approvalHandler(herrscherBin, rtk)
 	handler["failClosed"] = true
 	return json.MarshalIndent(map[string]any{keyHooks: map[string]any{preToolUse: []any{approvalGroup(handler)}}}, "", "  ")
 }
 
-func approvalHandler(herrscherBin string) map[string]any {
+func approvalHandler(herrscherBin string, rtk bool) map[string]any {
+	command := shellSingleQuote(herrscherBin) + approveHookVerb
+	if rtk {
+		command += rtkHookFlag
+	}
 	return map[string]any{
 		"type":     keyCommand,
-		keyCommand: shellSingleQuote(herrscherBin) + approveHookVerb,
+		keyCommand: command,
 		"timeout":  hookWaitSeconds,
 	}
 }
@@ -211,8 +233,8 @@ func approvalGroup(handler map[string]any) map[string]any {
 	return map[string]any{"matcher": "*", keyHooks: []any{handler}}
 }
 
-func writeGrokHook(home homeFS, herrscherBin string) error {
-	out, err := grokHook(herrscherBin)
+func writeGrokHook(home homeFS, herrscherBin string, rtk bool) error {
+	out, err := grokHook(herrscherBin, rtk)
 	if err != nil {
 		return err
 	}
@@ -250,6 +272,7 @@ type Agent struct {
 	Host string
 	// Account is the default account profile of this agent's sessions, from <home>/account. Empty = the vendor default.
 	Account string
+	RTK     bool
 	// Role is the delegation role of the session being provisioned, RoleWorker for a session a lead spawned and empty otherwise. It selects the MCP servers the session keeps, see SelectMCP.
 	Role              string
 	ContextDelta      ContextDelta
@@ -349,7 +372,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 		return err
 	}
 	if herrscherBin != "" {
-		if err := writeGrokHook(home, herrscherBin); err != nil {
+		if err := writeGrokHook(home, herrscherBin, a.RTK); err != nil {
 			return err
 		}
 	}
@@ -371,7 +394,7 @@ func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string) err
 	}
 	out := []byte(strings.ReplaceAll(string(buf), worktreeToken, jsonStringInner(worktreePath)))
 	if herrscherBin != "" {
-		if out, err = injectApprovalHook(out, herrscherBin); err != nil {
+		if out, err = injectApprovalHook(out, herrscherBin, a.RTK); err != nil {
 			return err
 		}
 	}

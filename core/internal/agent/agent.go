@@ -206,13 +206,13 @@ func writeApprovalHooks(home homeFS, herrscherBin string) error {
 	if err := home.write(rel, out, fileMode); err != nil {
 		return fmt.Errorf("write %s: %w", rel, err)
 	}
-	return writeGrokHook(home, herrscherBin)
+	return writeGrokHook(home, herrscherBin, false)
 }
 
 const grokHookFile = "herrscher-approve.json"
 
-func grokHook(herrscherBin string) ([]byte, error) {
-	handler := approvalHandler(herrscherBin, false)
+func grokHook(herrscherBin string, rtk bool) ([]byte, error) {
+	handler := approvalHandler(herrscherBin, rtk)
 	handler["failClosed"] = true
 	return json.MarshalIndent(map[string]any{keyHooks: map[string]any{preToolUse: []any{approvalGroup(handler)}}}, "", "  ")
 }
@@ -233,8 +233,8 @@ func approvalGroup(handler map[string]any) map[string]any {
 	return map[string]any{"matcher": "*", keyHooks: []any{handler}}
 }
 
-func writeGrokHook(home homeFS, herrscherBin string) error {
-	out, err := grokHook(herrscherBin)
+func writeGrokHook(home homeFS, herrscherBin string, rtk bool) error {
+	out, err := grokHook(herrscherBin, rtk)
 	if err != nil {
 		return err
 	}
@@ -372,7 +372,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 		return err
 	}
 	if herrscherBin != "" {
-		if err := writeGrokHook(home, herrscherBin); err != nil {
+		if err := writeGrokHook(home, herrscherBin, a.RTK); err != nil {
 			return err
 		}
 	}

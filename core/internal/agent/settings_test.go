@@ -323,6 +323,30 @@ func TestMaterializeWritesTheGrokHookFailingClosedWithTheClaudeCommand(t *testin
 	}
 }
 
+func TestMaterializeWritesTheRTKFlagInTheGrokHookOnlyWhenTheSwitchIsOn(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		rtk     bool
+		command string
+	}{
+		{name: "switch on", rtk: true, command: "'/far/bin/herrscher' approve hook --rtk"},
+		{name: "switch off", rtk: false, command: "'/far/bin/herrscher' approve hook"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			writeHomeFiles(t, home)
+			dst := t.TempDir()
+			agent := Agent{Name: "a", Home: home, RTK: tc.rtk}
+			if err := agent.MaterializeIntoAs(dst, "/far/worktree", "/far/bin/herrscher"); err != nil {
+				t.Fatalf("MaterializeIntoAs: %v", err)
+			}
+			if command, _ := grokHookCommand(t, dst); command != tc.command {
+				t.Fatalf("grok command = %q, want %q", command, tc.command)
+			}
+		})
+	}
+}
+
 func TestMaterializeHookAlsoWritesTheGrokHook(t *testing.T) {
 	dir := t.TempDir()
 	if err := MaterializeHook(t.Context(), dir, "/usr/local/bin/herrscher"); err != nil {

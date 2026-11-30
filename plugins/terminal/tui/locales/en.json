@@ -2470,6 +2470,18 @@
     "other": "unknown key"
   },
   {
+    "id": "tui.reason.context_delta_config",
+    "other": "contextDelta.enabled in config.json is {{.Value}}, which is not a boolean"
+  },
+  {
+    "id": "tui.reason.context_delta_env",
+    "other": "HERRSCHER_CONTEXT_DELTA is {{.Value}}, which is neither on nor off"
+  },
+  {
+    "id": "tui.reason.context_delta_agent",
+    "other": "the agent's context-delta file holds {{.Value}}, which is neither on nor off"
+  },
+  {
     "id": "tui.reason.invalid_color",
     "other": "invalid colour"
   },

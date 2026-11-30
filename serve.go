@@ -53,9 +53,9 @@ func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 			return err
 		}
 	}
-	cfg, err := config.Load(scanFlag(args, "config", config.DefaultPath()))
+	cfg, err := host.LoadConfig(hostMessages, scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
-		return err
+		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	langs, err := serveLanguages(slog.Default(), cfg, args)
 	if err != nil {
@@ -296,10 +296,10 @@ func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Langua
 	return gws, closers, foreground, extra, nil
 }
 
-func loadOperator() (config.Config, language.Languages, error) {
-	cfg, err := config.Load(config.DefaultPath())
+func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (config.Config, language.Languages, error) {
+	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
 	if err != nil {
-		return config.Config{}, language.Languages{}, err
+		return config.Config{}, language.Languages{}, hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	langs, err := prepareLanguages(slog.Default(), cfg, host.DefaultStatePath())
 	return cfg, langs, err
@@ -329,7 +329,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 }
 
 func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
-	cfg, langs, err := loadOperator()
+	cfg, langs, err := loadOperator(messages, hostMessages)
 	if err != nil {
 		return err
 	}
@@ -357,7 +357,7 @@ type verbDispatcher interface {
 func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, task task) error {
 	name := sessionNameFor(task.Text)
 	if task.printsTo(term.IsTerminal(int(os.Stdout.Fd())) && hasTerminalGateway()) {
-		cfg, langs, err := loadOperator()
+		cfg, langs, err := loadOperator(messages, hostMessages)
 		if err != nil {
 			return err
 		}
@@ -399,7 +399,7 @@ func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *c
 		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeSessionStarted, clitext.Params{clitext.ParamName: name}))
 		return newAttachRunner(messages, hostMessages, slog.Default()).runAttached(ctx, layout, instance, statePath, tui.OpenOn(name, text))
 	}
-	cfg, langs, err := loadOperator()
+	cfg, langs, err := loadOperator(messages, hostMessages)
 	if err != nil {
 		unlock()
 		return err

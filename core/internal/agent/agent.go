@@ -23,16 +23,17 @@ import (
 )
 
 const (
-	soulFile     = "SOUL.md"
-	userFile     = "USER.md"
-	mcpFile      = "mcp.json"
-	settingsFile = "settings.json"
-	tagsFile     = "TAGS"
-	backendFile  = "backend"
-	cmdFile      = "cmd"
-	hostFile     = "host"
-	modelFile    = "model"
-	accountFile  = "account"
+	soulFile         = "SOUL.md"
+	userFile         = "USER.md"
+	mcpFile          = "mcp.json"
+	settingsFile     = "settings.json"
+	tagsFile         = "TAGS"
+	backendFile      = "backend"
+	cmdFile          = "cmd"
+	hostFile         = "host"
+	modelFile        = "model"
+	accountFile      = "account"
+	contextDeltaFile = "context-delta"
 )
 
 const worktreeToken = "{{WORKTREE}}"
@@ -250,8 +251,21 @@ type Agent struct {
 	// default, not a rule.
 	Host string
 	// Account is the default account profile of this agent's sessions, from <home>/account. Empty = the vendor default.
-	Account string
+	Account           string
+	ContextDelta      ContextDelta
+	ContextDeltaValue string
 }
+
+// ContextDelta is the per-agent setting of the context delta, from <home>/context-delta. Inherit leaves the daemon's default in force.
+type ContextDelta int
+
+// ContextDelta values: Inherit defers to the daemon default, On and Off override it, and Unknown is a file holding another value, which the session refuses to start with.
+const (
+	ContextDeltaInherit ContextDelta = iota
+	ContextDeltaOn
+	ContextDeltaOff
+	ContextDeltaUnknown
+)
 
 // Materialize provisions the agent into a session worktree by writing the files
 // Claude Code and Codex read from its working directory:

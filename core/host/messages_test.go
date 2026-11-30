@@ -291,6 +291,9 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.instance_unset_with_sessions": {"Path"},
 		"serve.device_listen":                {"Detail"},
 		"serve.device_tailscale":             {"Detail"},
+		"serve.config_context_delta":         {"Name", "Path", "Value"},
+		"serve.context_delta":                {"Name", "Value"},
+		"session.context_delta_file":         {"Name", "Path"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

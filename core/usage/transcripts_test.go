@@ -327,7 +327,20 @@ func TestTranscriptIndexSavesOnlyWhatChanged(t *testing.T) {
 }
 
 func TestTranscriptIndexForgetsWhatIsPastTheRetention(t *testing.T) {
-	root := t.TempDir()
+	forgetsPastTheRetention(t, t.TempDir())
+}
+
+func TestTranscriptIndexForgetsWhatIsPastTheRetentionBehindASymlink(t *testing.T) {
+	target := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	forgetsPastTheRetention(t, link)
+}
+
+func forgetsPastTheRetention(t *testing.T, root string) {
+	t.Helper()
 	home := filepath.Join(root, "claude")
 	transcript := filepath.Join(home, claudeTranscripts, "p", "a"+fileExt)
 	now := time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC).Add(Retention + 24*time.Hour)
@@ -338,9 +351,24 @@ func TestTranscriptIndexForgetsWhatIsPastTheRetention(t *testing.T) {
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	if len(index.seen) != 0 || len(index.files[transcript].Records) != 0 {
-		t.Fatalf("seen = %d keys, records = %d, want both pruned past the retention", len(index.seen), len(index.files[transcript].Records))
+	file := indexedFile(t, index, filepath.Join(home, claudeTranscripts), filepath.Join("p", "a"+fileExt))
+	if len(index.seen) != 0 || len(file.Records) != 0 {
+		t.Fatalf("seen = %d keys, records = %d, want both pruned past the retention", len(index.seen), len(file.Records))
 	}
+}
+
+func indexedFile(t *testing.T, index *TranscriptIndex, dir, name string) *transcriptFile {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := filepath.Join(resolved, name)
+	file, ok := index.byResolvedPath[key]
+	if !ok {
+		t.Fatalf("%s is not indexed under %s", name, key)
+	}
+	return file
 }
 
 func TestTranscriptIndexCountsAnUnreadableSubdirectory(t *testing.T) {
@@ -373,7 +401,7 @@ func TestTranscriptIndexCountsAnUnreadableSubdirectory(t *testing.T) {
 func TestTranscriptIndexKeepsTheSeenKeysOfTheHourItStillCounts(t *testing.T) {
 	cutoff := time.Date(2026, 7, 10, 10, 30, 0, 0, time.UTC)
 	index := &TranscriptIndex{
-		files: make(map[string]*transcriptFile),
+		byResolvedPath: make(map[string]*transcriptFile),
 		seen: map[uint64]int64{
 			1: cutoff.Add(-15 * time.Minute).Unix(),
 			2: cutoff.Add(-31 * time.Minute).Unix(),

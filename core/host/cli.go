@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -95,7 +96,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addRoleCommands(reg, sessions.cliMessages, options.live.Get, hostState); err != nil {
+	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
@@ -197,7 +198,7 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 		if !ok {
 			return supervisor.Placement{}, false
 		}
-		return supervisor.Placement{SSH: host.SSH, Bin: host.Bin}, true
+		return supervisor.Placement{SSH: host.SSH, Bin: host.Bin, HostKey: host.HostKey, KnownHosts: host.KnownHosts, BinSHA256: host.BinSHA256}, true
 	})
 	sup.SetGateResolver(func(vendor string) string {
 		grain, _ := GateFor(vendor)
@@ -233,13 +234,13 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 
 	self, execErr := os.Executable()
 	logCleanup(execErr)
-	sup := supervisor.NewSupervisor(ctx, self, options.Runtime)
+	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, messages.sshVersion)
 	sup.SetStatePath(options.StatePath)
 	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = nonTerminalKinds(gws)
 	}
-	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages))
+	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
 	if err != nil {
 		return nil, err
 	}
@@ -268,5 +269,6 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err := addCheckpointCommands(reg, sessions.cliMessages, options.live.Get, hostState, sessions); err != nil {
 		return err
 	}
-	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices)
+	reviews := sessions.reviewLoopFor()
+	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, reviews)
 }

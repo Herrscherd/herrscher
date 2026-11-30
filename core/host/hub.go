@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -46,9 +47,12 @@ type hub struct {
 	messages    *hostMessages
 	cliMessages *clitext.Messages
 	sink        *warningSink
+	hosts       manager.Hosts
+	stopped     <-chan struct{}
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
+	eventSocket    *eventSocket
 
 	gate budgetGate
 
@@ -99,6 +103,10 @@ type hubOption func(*hub)
 
 func withWarnings(w io.Writer) hubOption {
 	return func(h *hub) { h.warnings = w }
+}
+
+func withLifetime(ctx context.Context) hubOption {
+	return func(h *hub) { h.stopped = ctx.Done() }
 }
 
 func withForge(credentials *forgecreds.Credentials) hubOption {
@@ -405,6 +413,13 @@ func (h *hub) Resume(name string) error {
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
 	}
+	waiting, stopWaiting := h.untilStopped()
+	defer stopWaiting()
+	place, err := h.resumeSlot(waiting, sess)
+	if err != nil {
+		return err
+	}
+	defer place.Release()
 	live := sess
 	live.Archived = false
 	return h.goLiveStarted(context.Background(), live, func() error {
@@ -413,8 +428,38 @@ func (h *hub) Resume(name string) error {
 		}
 		end := h.persists.begin()
 		defer end()
-		return h.st.SetArchived(name, false)
+		return h.st.ResumeSessionInSlot(name, place)
 	})
+}
+
+func (h *hub) untilStopped() (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.Background())
+	if h.stopped == nil {
+		return ctx, cancel
+	}
+	exited := make(chan struct{})
+	go func() {
+		defer close(exited)
+		select {
+		case <-h.stopped:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, func() {
+		cancel()
+		<-exited
+	}
+}
+
+func (h *hub) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {
+	if !sess.Archived || sess.Host == "" || h.hosts == nil {
+		return state.NoHostSlot(), nil
+	}
+	if err := h.hosts.CheckProject(sess.Host, sess.Project); err != nil {
+		return nil, err
+	}
+	return h.hosts.Ready(ctx, sess.Host)
 }
 
 func (h *hub) Interrupt(name string) bool {

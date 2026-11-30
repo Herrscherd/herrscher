@@ -9,9 +9,12 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -87,6 +90,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errCacheLockBusy, "cli.host.fault.cache_lock_busy"},
 		{filelock.ErrNotOwned, "cli.host.fault.lock_not_owned"},
 		{filelock.ErrSymlink, "cli.host.fault.lock_symlink"},
+		{filelock.ErrUnsupportedPlatform, "cli.host.fault.lock_unsupported_platform"},
 		{errNoPendingChoice, "cli.host.fault.no_pending_choice"},
 		{errHandoffTargets, "cli.host.fault.handoff_targets"},
 		{errHandoffAgentTargets, "cli.host.fault.handoff_agent_targets"},
@@ -96,9 +100,16 @@ func hostErrorKeys() []hostErrorKey {
 		{errHandoffQuota, "cli.host.fault.handoff_quota"},
 		{errShellRefused, "cli.host.fault.shell_refused"},
 		{errDaemonEventsUnreachable, "cli.host.fault.daemon_events_unreachable"},
+		{errProxyDaemonAbsent, "cli.host.fault.proxy_daemon_absent"},
+		{errProxyDialFailed, "cli.host.fault.proxy_dial_failed"},
+		{errProxyUnsupportedPlatform, "cli.host.fault.proxy_unsupported_platform"},
+		{errProxyNoHalfClose, "cli.host.fault.proxy_no_half_close"},
+		{errUnknownProxyChannel, "cli.host.fault.proxy_unknown_channel"},
 		{errSocketTaken, "cli.host.fault.socket_taken"},
 		{errInstanceLocked, "cli.host.fault.instance_locked"},
 		{errNoRuntimeLayout, "cli.host.fault.no_runtime_dir"},
+		{errIssueWebhookStopped, "cli.host.fault.issue_webhook_stopped"},
+		{errOrphanClaimRelease, "cli.host.fault.orphan_claim_release"},
 		{errHubClosed, "cli.host.fault.hub_closed"},
 		{supervisor.ErrStillStopping, "cli.host.fault.still_stopping"},
 		{errEmptyShellCommand, "cli.host.fault.empty_shell_command"},
@@ -106,6 +117,12 @@ func hostErrorKeys() []hostErrorKey {
 		{errRemoteShellSession, "cli.host.fault.remote_shell_session"},
 		{errUnsupportedLang, "cli.host.fault.unsupported_lang"},
 		{usage.ErrEmptyValue, "cli.host.fault.usage_empty_value"},
+		{errDeviceIDMissing, clitext.HostDeviceIDMissing},
+		{errDeviceCodeMissing, clitext.HostDeviceCodeMissing},
+		{errDeviceNeedsRoles, clitext.DeviceFaultNeedsRoles},
+		{errScopedAnswerRole, clitext.FaultScopedAnswerRole},
+		{errHumanAnswerRole, clitext.FaultHumanAnswerRole},
+		{errRoleNeedsLocal, clitext.FaultRoleNeedsLocal},
 		{errEnvKey, "cli.host.fault.env_key"},
 		{errEnvValue, "cli.host.fault.env_value"},
 		{errEnvNoFile, "cli.host.fault.env_no_file"},
@@ -115,6 +132,30 @@ func hostErrorKeys() []hostErrorKey {
 		{errEnvRequestUnheard, "cli.host.fault.env_request_unheard"},
 		{errEnvQuote, "cli.host.fault.env_quote"},
 		{errSelfToolsSilent, "cli.host.fault.self_tools_silent"},
+		{errHostKeyMismatch, clitext.HostFaultKeyMismatch},
+		{errHostKeyChanged, clitext.HostFaultKeyChanged},
+		{errHostKeyPinMissing, clitext.HostFaultKeyPinMissing},
+		{errHostFull, clitext.HostFaultHostFull},
+		{errHostWaitLimit, clitext.HostFaultWaitLimit},
+		{errProjectNotAllowed, clitext.HostFaultProjectDenied},
+		{errProjectMissing, clitext.HostFaultProjectMissing},
+		{errMaxSessionsInvalid, clitext.HostFaultMaxInvalid},
+		{errHostUnreachable, clitext.HostFaultUnreachable},
+		{errSetConflict, clitext.HostFaultSetConflict},
+		{errSetNothing, clitext.HostFaultSetNothing},
+		{errHostKeyFormat, clitext.HostFaultKeyFormat},
+		{errProjectsEmpty, clitext.HostFaultProjectsEmpty},
+		{errProjectsRequired, clitext.HostFaultProjectsRequired},
+		{errProjectName, clitext.HostFaultProjectName},
+		{state.ErrUnknownHost, clitext.HostFaultUnknownHost},
+		{state.ErrHostExists, clitext.HostFaultHostExists},
+		{runner.ErrDigestCommand, clitext.HostFaultDigestCommand},
+		{runner.ErrLoadUnreadable, clitext.HostFaultLoadUnread},
+		{state.ErrUnknownFullPolicy, clitext.HostFaultWhenFullInvalid},
+		{runner.ErrHostKeyUnreadable, clitext.HostFaultKeyUnreadable},
+		{runner.ErrBinaryChanged, clitext.HostFaultBinaryChanged},
+		{runner.ErrDigestUnreadable, clitext.HostFaultDigestUnread},
+		{runner.ErrKnownHostsPath, clitext.HostFaultKnownHostsPath},
 	}
 }
 
@@ -126,16 +167,18 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	text := errorTextIn(messages, resolved, err)
 	isLocal := isLocalized(err)
 	translated := false
-	for _, known := range hostErrorKeys() {
-		if !errors.Is(err, known.sentinel) {
-			continue
+	for _, table := range [...][]hostErrorKey{hostErrorKeys(), deviceErrorKeys()} {
+		for _, known := range table {
+			if !errors.Is(err, known.sentinel) {
+				continue
+			}
+			phrase, textErr := cliMessages.Text(resolved, clitext.Key(known.key), nil)
+			if textErr != nil {
+				continue
+			}
+			text = strings.Replace(text, known.sentinel.Error(), phrase, 1)
+			translated = true
 		}
-		phrase, textErr := cliMessages.Text(resolved, clitext.Key(known.key), nil)
-		if textErr != nil {
-			continue
-		}
-		text = strings.Replace(text, known.sentinel.Error(), phrase, 1)
-		translated = true
 	}
 	if !translated && !isLocal {
 		return err
@@ -158,4 +201,40 @@ func commandErrorLanguage(store *state.State, operator i18n.Language, input cont
 		return operator
 	}
 	return namedSessionLanguage(store, name, operator)
+}
+
+func deviceErrorKeys() []hostErrorKey {
+	return []hostErrorKey{
+		{devices.ErrMalformedDeviceID, clitext.DeviceFaultMalformedID},
+		{devices.ErrMalformedCode, clitext.DeviceFaultMalformedCode},
+		{devices.ErrUngrantableRole, clitext.DeviceFaultRole},
+		{devices.ErrInvalidName, clitext.DeviceFaultName},
+		{devices.ErrPairingOpen, clitext.DeviceFaultWindowOpen},
+		{devices.ErrNoPairingWindow, clitext.DeviceFaultNoWindow},
+		{devices.ErrPairingExpired, clitext.DeviceFaultExpired},
+		{devices.ErrPairingAlreadyRedeemed, clitext.DeviceFaultRedeemed},
+		{devices.ErrNothingPending, clitext.DeviceFaultNothingPending},
+		{devices.ErrWrongCode, clitext.DeviceFaultWrongCode},
+		{devices.ErrTooManyAttempts, clitext.DeviceFaultTooMany},
+		{devices.ErrBadRequest, clitext.DeviceFaultBadRequest},
+		{devices.ErrUnsupportedKey, clitext.DeviceFaultUnsupportedKey},
+		{devices.ErrUnknownDevice, clitext.DeviceFaultUnknown},
+		{devices.ErrAuthorityFiles, clitext.DeviceFaultAuthority},
+		{devices.ErrAuthorityExpired, clitext.DeviceFaultAuthority},
+		{devices.ErrUnspecifiedHost, clitext.DeviceFaultUnspecifiedHost},
+		{devices.ErrRandomSource, clitext.DeviceFaultRandom},
+		{devices.ErrAuthorityMissing, clitext.DeviceFaultAuthorityMissing},
+		{devices.ErrRequestTooLarge, clitext.DeviceFaultRequestTooLarge},
+		{devices.ErrSigning, clitext.DeviceFaultSigning},
+		{devices.ErrFingerprintMismatch, clitext.DeviceFaultFingerprint},
+		{devices.ErrMalformedFingerprint, clitext.DeviceFaultMalformedFingerprint},
+		{devices.ErrUnsupportedSignature, clitext.DeviceFaultSignature},
+		{devices.ErrDeviceRevoked, clitext.DeviceFaultRevoked},
+		{devices.ErrDeviceExpired, clitext.DeviceFaultInactive},
+		{devices.ErrCertificateExpired, clitext.DeviceFaultCertificateExpired},
+		{devices.ErrCertificateMismatch, clitext.DeviceFaultCertificateMismatch},
+		{devices.ErrUntrustedCertificate, clitext.DeviceFaultUntrusted},
+		{tailscale.ErrUnavailable, clitext.DeviceFaultTailscaleUnavailable},
+		{tailscale.ErrNoAddress, clitext.DeviceFaultTailnetAddress},
+	}
 }

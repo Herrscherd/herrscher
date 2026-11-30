@@ -40,14 +40,16 @@ type HomeRef struct {
 type Config struct {
 	Language string `json:"language,omitempty"`
 	// Daemon knobs (precedence: explicit flag > env > this > built-in default).
-	Cmd           string         `json:"cmd"`
-	HealthAddr    string         `json:"healthAddr"`
-	StatusChannel string         `json:"statusChannel"`
-	Instance      string         `json:"instance"`
-	Owner         string         `json:"owner"`
-	CompactAt     *int           `json:"compactAt,omitempty"`
-	CompactStack  []string       `json:"compactStack,omitempty"`
-	ContextLimits map[string]int `json:"contextLimits,omitempty"`
+	Cmd             string          `json:"cmd"`
+	HealthAddr      string          `json:"healthAddr"`
+	DeviceListen    string          `json:"deviceListen"`
+	DeviceTailscale DeviceTailscale `json:"deviceTailscale"`
+	StatusChannel   string          `json:"statusChannel"`
+	Instance        string          `json:"instance"`
+	Owner           string          `json:"owner"`
+	CompactAt       *int            `json:"compactAt,omitempty"`
+	CompactStack    []string        `json:"compactStack,omitempty"`
+	ContextLimits   map[string]int  `json:"contextLimits,omitempty"`
 	// Stale threshold for `session clean`: sessions inactive longer than this
 	// many days are reported as stale. 0 disables stale detection. Unset (zero)
 	// means the built-in default (14) is applied by the caller.
@@ -252,6 +254,12 @@ func validateLoaded(cfg Config) error {
 	if err := ValidateKeys(cfg.Keys); err != nil {
 		return err
 	}
+	if err := ValidateDeviceListen(cfg.DeviceListen); err != nil {
+		return fmt.Errorf("deviceListen: %w", err)
+	}
+	if err := cfg.DeviceTailscale.Validate(); err != nil {
+		return fmt.Errorf("deviceTailscale: %w", err)
+	}
 	if err := validateOutboundFileMaxMB(cfg.OutboundFileMaxMB); err != nil {
 		return fmt.Errorf("outboundFileMaxMB: %w", err)
 	}
@@ -340,6 +348,13 @@ func Template(cmd, healthAddr string) string {
 
   // Health endpoint address; "" disables it.
   "healthAddr": ` + healthJSON + `,
+
+  // Address where paired devices reach the daemon over mTLS, host:port; "" disables it.
+  "deviceListen": "",
+
+  // Tailscale route of the device listener: the daemon listens on the tailnet addresses of this node at this port,
+  // and a device paired through it may then only connect from the tailnet node it paired from. 0 disables it.
+  "deviceTailscale": {"port": 0},
 
   // Self-updating status embed channel id; "" disables it.
   "statusChannel": "",

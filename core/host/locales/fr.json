@@ -530,6 +530,16 @@
     "other": "{{.Name}} accepte on ou off, pas \"{{.Value}}\""
   },
   {
+    "id": "serve.device_listen",
+    "description": "L'écoute réseau des appareils ne démarre pas, Detail donne la cause",
+    "other": "écoute des appareils impossible : {{.Detail}}"
+  },
+  {
+    "id": "serve.device_tailscale",
+    "description": "The tailnet route of the device listener does not start, Detail carries the cause",
+    "other": "écoute des appareils sur le tailnet impossible : {{.Detail}}"
+  },
+  {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "résolution de la boîte de sortie des tours impossible : {{.Detail}}"
@@ -1044,6 +1054,11 @@
     "id": "serve.issue_trigger",
     "description": "Les réglages des déclencheurs d'issues du fichier de configuration sont illisibles, Detail donne la cause",
     "other": "déclencheurs d'issues : {{.Detail}}"
+  },
+  {
+    "id": "serve.webhook",
+    "description": "Le webhook des issues ne démarre pas : ses réglages sont invalides ou son adresse ne peut pas être ouverte, Detail donne la cause",
+    "other": "webhook des issues : {{.Detail}}"
   },
   {
     "id": "serve.issue_task",

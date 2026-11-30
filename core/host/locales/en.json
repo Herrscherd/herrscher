@@ -530,6 +530,16 @@
     "other": "{{.Name}} takes on or off, not \"{{.Value}}\""
   },
   {
+    "id": "serve.device_listen",
+    "description": "The device listener does not start, Detail carries the cause",
+    "other": "device listener: {{.Detail}}"
+  },
+  {
+    "id": "serve.device_tailscale",
+    "description": "The tailnet route of the device listener does not start, Detail carries the cause",
+    "other": "tailnet device listener: {{.Detail}}"
+  },
+  {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "resolve turn outbox: {{.Detail}}"
@@ -1044,6 +1054,11 @@
     "id": "serve.issue_trigger",
     "description": "The issue trigger settings of the config file cannot be read, Detail carries the cause",
     "other": "issue triggers: {{.Detail}}"
+  },
+  {
+    "id": "serve.webhook",
+    "description": "The issue webhook cannot start: its settings are invalid or its address cannot be bound, Detail carries the cause",
+    "other": "issue webhook: {{.Detail}}"
   },
   {
     "id": "serve.issue_task",

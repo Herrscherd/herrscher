@@ -205,6 +205,9 @@ linters:
       - path: ^core/config/document\.go$
         linters: [gosec]
         text: "^G703:"
+      - path: ^core/host/devicepair_tls\.go$
+        linters: [gosec]
+        text: "^G402:"
       - path: ^(host_verbs|core/host/selftools)\.go$
         linters: [gosec]
         text: "^G204:"
@@ -315,6 +318,12 @@ linters:
       - path: ^core/host/announcekey\.go$
         linters: [gochecknoglobals]
         text: "capturedAnnounce"
+      - path: ^core/host/webhookkey\.go$
+        linters: [gochecknoglobals]
+        text: "capturedWebhook"
+      - path: ^core/host/webhookkey\.go$
+        linters: [gosec]
+        text: "^G101:"
 
 formatters:
   enable:

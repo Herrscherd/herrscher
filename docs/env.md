@@ -226,12 +226,24 @@ These variables are read by the GitHub forge when no token was saved by
 | `GITHUB_TOKEN` | unset | Used when `GH_TOKEN` is unset, with the same host rule. | Forge credentials |
 | `GH_HOST` | unset | A GitHub host, besides `github.com`, that `GH_TOKEN` and `GITHUB_TOKEN` apply to, for example `ghe.example.com`. Unset, they apply to `github.com` only. Also listed by `herrscher connect status`. | Forge credentials |
 
+## Issue webhook
+
+These variables turn on the GitHub webhook that opens sessions from issues as
+soon as they are announced. Both are read when `herrscher serve` starts. The
+setup is described in [Webhook deliveries](github.md#webhook-deliveries).
+
+| Variable | Default | Meaning | Read by |
+|----------|---------|---------|---------|
+| `HERRSCHER_WEBHOOK_ADDR` | unset (the webhook is off) | The address the webhook listens on, as `host:port`, for example `127.0.0.1:8787`. Bind it to a loopback or private address and put a TLS reverse proxy in front, forwarding `/webhooks/github`. Without a value, `HERRSCHER_WEBHOOK_SECRET` is not read. | Host |
+| `HERRSCHER_WEBHOOK_SECRET` | unset (required with the address) | The secret each GitHub delivery is signed with, at least 16 bytes. Set it to the same value in the webhook settings on GitHub. herrscher reads it once at startup and removes it from the environment passed to the processes it starts. On Linux herrscher declares itself not dumpable and sets its core size limit to zero early in startup, so a process of the same user that is not root cannot read its environment in `/proc` or attach to it with `ptrace`, and no core file holds the secrets. This zero core size limit is inherited by the processes herrscher starts, such as the agents, `git` and `gh`; root still can read everything, so the agents must be isolated from that user for real protection. Until that declaration runs, the initial environment stays readable by the same user. If the kernel refuses the declaration, herrscher prints a warning and starts anyway. An address without a secret, or a secret shorter than 16 bytes, stops the start with a clear message. | Host |
+
 ## Host: logging and env file
 
 | Variable | Default | Meaning | Read by |
 |----------|---------|---------|---------|
 | `HERRSCHER_LOG` | `info` | Structured (`log/slog`) log level on stderr: `debug\|info\|warn\|error`. The bridge's `-v` flag forces `debug`. | Host + bridge |
 | `HERRSCHER_LIMITS_TIMEOUT` | `10s` | Cap of one reading of an account's limits, counted from its start, as a Go duration between `1s` and `5m`. Read when the daemon starts, so a change takes a restart. A malformed or out of range value is reported in the daemon log and the default applies. | Host |
+| `HERRSCHER_REVIEW_AUTHORS` | none (⇒ only the owner and the members of the repository) | Comma-separated logins whose review comments also reach the session agent, compared without regard to case. A bot is refused even when listed. Read when the daemon starts, so a change takes a restart. See [Review threads of a session](github.md#review-threads-of-a-session). | Host |
 | `HERRSCHER_ENV_FILE` | `./.env` | Path of the `.env` file to load. Resolved to an absolute path and re-exported, so each `bridge` subprocess (whose cwd is a session worktree) loads the *same* file. An implicit `./.env` is best-effort; an explicit `$HERRSCHER_ENV_FILE` is authoritative (a load failure is fatal). | Host |
 
 ## Turn telemetry (OpenTelemetry)

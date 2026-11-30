@@ -101,9 +101,14 @@ func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []cl
 func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
-	if options.Runtime.Dir() == "" {
-		return errNoRuntimeLayout
+	webhook, err := hubPreflight(messages, options)
+	if err != nil {
+		return err
 	}
+	ctx, stopHub := context.WithCancelCause(ctx)
+	intake := &issueIntake{}
+	defer intake.wait()
+	defer stopHub(nil)
 	log := base.With("component", "serve")
 	monitor := health.NewHealth(time.Now())
 
@@ -111,12 +116,21 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return wrapHost(messages, err, "serve.load_state", nil)
 	}
+	cfg, devicesListeners, err := loadConfigAndListen(ctx, messages, store, options.ConfigPath)
+	if err != nil {
+		return err
+	}
+	defer closeDeviceListeners(devicesListeners)
+	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, cfg)
+	if err != nil {
+		return err
+	}
 
 	self, execErr := os.Executable()
 	logCleanup(execErr)
 	startRemotePluginHosts(ctx, self, options.RemoteCategories, base)
 	partDir := filepath.Dir(options.StatePath)
-	sup := newHubSupervisor(ctx, self, options.Runtime, base, monitor, partDir, options.StatePath)
+	sup := newHubSupervisor(ctx, self, options.Runtime, messages.sshVersion, base, monitor, partDir, options.StatePath)
 
 	instID, err := resolveInstanceID(messages, store, options.InstanceID, options.Owner, log)
 	if err != nil {
@@ -130,7 +144,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	options = options.withDefaultGateways(gws)
 	approvals := newApprovalTable(options.Warnings).withRules(store).withMessages(messages, options.languageSource())
-	sessions := newSessionTable(messages, cliMessages)
+	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
 	options.usage = newUsageSource(messages, partDir)
 	stopUsageWatch := options.usage.startWatch(ctx)
@@ -140,10 +154,6 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return wrapHost(messages, err, "serve.compaction", nil)
 	}
 	sessions.compaction = policy
-	cfg, contextDelta, err := hubSettings(messages, options.ConfigPath)
-	if err != nil {
-		return err
-	}
 	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
@@ -180,9 +190,10 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.selfTools = selfTools
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx))
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
+	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, instID, nil, func() string { return sourceVersionOf(ctx, store) })
 	runningHub.models = options.modelDiscovery(messages)
 	runningHub.seedBackend = func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
 		return newSeedBackendWithToken(seedCtx, messages, sess, keys, runningHub.models, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)))
@@ -201,23 +212,23 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	sched, err := newIssueScheduler(messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick)
-	if err != nil {
-		return err
+	if startErr := intake.start(ctx, stopHub, webhook, messages, options, cfg.IssueTriggers, store, runningHub, sessions, clock, tick, log); startErr != nil {
+		return startErr
 	}
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {
 		return err
 	}
+	devicesReleased := serveDeviceListeners(ctx, devicesListeners, runningHub)
 	liveStopped := make(chan struct{})
 	go func() {
 		defer close(liveStopped)
 		<-ctx.Done()
 		runningHub.stopLive()
 	}()
-	deps.schedSlot.sched = sched
-	go sched.Run(ctx)
-	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices)
+	deps.schedSlot.sched = intake.sched
+	intake.startScheduler(ctx)
+	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify)
 	prWatchStopped := make(chan struct{})
 	go func() {
 		defer close(prWatchStopped)
@@ -239,19 +250,10 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	startHubProbes(ctx, messages, gws, options, store, monitor, instID)
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
-	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, sockets, log)
+	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	<-prWatchStopped
 	<-resumesStopped
-	return stopErr
-}
-
-func hubSettings(messages *hostMessages, path string) (config.Config, bool, error) {
-	configured, err := loadHubConfig(messages, path)
-	if err != nil {
-		return config.Config{}, false, err
-	}
-	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, configured)
-	return configured, contextDelta, err
+	return errors.Join(stopErr, webhookFailure(ctx))
 }
 
 func logResolvedInstance(log *slog.Logger, instID string) {

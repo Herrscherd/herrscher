@@ -21,15 +21,10 @@ func TestReapInstanceKillsAndNamesWhatCarriesTheInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	carrier := exec.CommandContext(t.Context(), "sleep", "60")
-	carrier.Env = []string{instanceEnv + "=" + instance}
-	bystander := exec.CommandContext(t.Context(), "sleep", "60")
-	bystander.Env = []string{instanceEnv + "=" + instance + "-other"}
-	for _, cmd := range []*exec.Cmd{carrier, bystander} {
-		if startErr := cmd.Start(); startErr != nil {
-			t.Fatal(startErr)
-		}
-	}
+	carrier := markedSleep(t.Context(), instance)
+	bystander := markedSleep(t.Context(), instance+"-other")
+	startListed(t, carrier, instance)
+	startListed(t, bystander, instance+"-other")
 	stopped, survivors, err := reapInstance(procRoot, instance, reapGrace)
 	if err != nil {
 		t.Fatal(err)
@@ -72,11 +67,7 @@ func TestSettleStopsAStillRunningProcessWithSIGINTBeforeAnySIGKILL(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	running := exec.CommandContext(t.Context(), "sleep", "60")
-	running.Env = []string{instanceEnv + "=" + instance}
-	if startErr := running.Start(); startErr != nil {
-		t.Fatal(startErr)
-	}
+	running := startListed(t, markedSleep(t.Context(), instance), instance)
 	root := t.TempDir()
 	before, err := hashedEntries(root)
 	if err != nil {
@@ -93,8 +84,7 @@ func TestSettleStopsAStillRunningProcessWithSIGINTBeforeAnySIGKILL(t *testing.T)
 
 func ignoringINT(t *testing.T, instance string) *exec.Cmd {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", `trap "" INT; echo ready; exec sleep 60`)
-	cmd.Env = []string{instanceEnv + "=" + instance}
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", `trap "" INT; echo ready; exec -a "$0 sleep" sleep 60`, instanceToken(instance))
 	return startReady(t, cmd)
 }
 
@@ -111,9 +101,9 @@ func stoppedBy(t *testing.T, cmd *exec.Cmd) syscall.Signal {
 	return status.Signal()
 }
 
-func TestProcessesInReportsAnUnreadableEnvironment(t *testing.T) {
+func TestProcessesInReportsAnUnreadableCommandLine(t *testing.T) {
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "7", "environ"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "7", "cmdline"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	fakeStat(t, root, 7, fakeStart)
@@ -149,8 +139,7 @@ func TestSettleInterruptsTheDaemonBeforeKillingIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	daemon := exec.CommandContext(t.Context(), "sh", "-c", "sleep 60 >/dev/null 2>&1 & child=$!; trap 'kill $child; exit 130' INT; echo ready; wait", "sh", "serve")
-	daemon.Env = []string{instanceEnv + "=" + instance}
+	daemon := exec.CommandContext(t.Context(), "sh", "-c", "sleep 60 >/dev/null 2>&1 & child=$!; trap 'kill $child; exit 130' INT; echo ready; wait", "sh", "serve", instanceToken(instance))
 	daemon.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	t.Cleanup(func() { stopDaemon(t, daemon) })
 	startReady(t, daemon)
@@ -392,8 +381,7 @@ func TestSettleReportsAProcessThatExitsAfterSIGINTAsStopped(t *testing.T) {
 
 func exitingAfterINT(t *testing.T, instance string) *exec.Cmd {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", `trap 'sleep 1; exit 0' INT; echo ready; while :; do sleep 0.05; done`)
-	cmd.Env = []string{instanceEnv + "=" + instance}
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", `trap 'sleep 1; exit 0' INT; echo ready; while :; do sleep 0.05; done`, instanceToken(instance))
 	return startReady(t, cmd)
 }
 
@@ -402,14 +390,11 @@ func TestSettleDoesNotWaitForAProcessToExitByItself(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	running := exec.CommandContext(t.Context(), "cat")
-	running.Env = []string{instanceEnv + "=" + instance}
+	running := exec.CommandContext(t.Context(), "bash", "-c", `exec -a "$0 cat" cat`, instanceToken(instance))
 	if _, pipeErr := running.StdinPipe(); pipeErr != nil {
 		t.Fatal(pipeErr)
 	}
-	if startErr := running.Start(); startErr != nil {
-		t.Fatal(startErr)
-	}
+	startListed(t, running, instance)
 	reaped := false
 	t.Cleanup(func() {
 		if reaped {

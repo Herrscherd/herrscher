@@ -4,5 +4,5 @@ package filelock
 
 import "os"
 
-// TryLock reports the lock as taken: this platform offers no file lock here.
-func TryLock(*os.File) (bool, error) { return true, nil }
+// TryLock fails on this platform, which offers no file lock to take.
+func TryLock(*os.File) (bool, error) { return false, ErrUnsupportedPlatform }

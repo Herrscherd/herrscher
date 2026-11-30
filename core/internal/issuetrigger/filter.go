@@ -2,6 +2,8 @@
 package issuetrigger
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -26,6 +28,37 @@ func MentionFilter(login contracts.ForgeLogin) Filter {
 
 // Key identifies the filter in the persisted watches of its repository.
 func (f Filter) Key() string { return f.key }
+
+// Matches reports whether issue, whose texts may mention a login, is selected by the filter. A label filter reads the labels of the issue, a mention filter reads the texts.
+func (f Filter) Matches(issue contracts.Issue, texts []string) bool {
+	if !f.mentioned.IsZero() {
+		return slices.ContainsFunc(texts, func(text string) bool { return mentions(text, f.mentioned) })
+	}
+	return slices.ContainsFunc(f.labels, func(label string) bool {
+		return slices.ContainsFunc(issue.Labels, func(own string) bool { return strings.EqualFold(own, label) })
+	})
+}
+
+func mentions(text string, login contracts.ForgeLogin) bool {
+	lowered := strings.ToLower(text)
+	needle := "@" + strings.ToLower(login.String())
+	for from := 0; ; {
+		found := strings.Index(lowered[from:], needle)
+		if found < 0 {
+			return false
+		}
+		start := from + found
+		end := start + len(needle)
+		if (start == 0 || !isLoginByte(lowered[start-1])) && (end == len(lowered) || !isLoginByte(lowered[end])) {
+			return true
+		}
+		from = end
+	}
+}
+
+func isLoginByte(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '-' || b == '_'
+}
 
 func (f Filter) query(since time.Time) contracts.IssueQuery {
 	return contracts.IssueQuery{

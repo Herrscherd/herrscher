@@ -102,6 +102,8 @@ jobs:
         run: go test -v -count=1 -run '^TestConfiguredBridgeCancellationTerminatesDescendantHoldingWorktree$' ./core/internal/supervisor/
       - name: Proxy route refuses every channel on Windows
         run: go test -v -count=1 -run '^TestProxyRefusesEveryChannelOnWindows$' ./core/host/
+      - name: Agent home refuses links and junctions before os.Root (reparse points)
+        run: go test -v -count=1 -run '^TestMaterializeRefuses' ./core/internal/agent/
   js-wasm-lock:
     runs-on: ubuntu-latest
     steps:

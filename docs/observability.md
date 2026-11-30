@@ -442,13 +442,17 @@ and nothing is written through the link, so neither its target nor its mode chan
 writes go through an `os.Root` on the worktree or on the agent's home, so a path that
 resolves outside it is refused even when a component is replaced by a link after the
 check. A link inside the home is followed by `os.Root`, so the component walk refuses it before
-the write: a symbolic link as a symbolic link, and on Windows a junction too, since `Lstat`
-reports a junction as irregular on Go 1.27 (`GODEBUG=winsymlink=0` reports it as a symbolic
-link instead). The refusal is the same `SymlinkedFileError` on both platforms. On Windows,
-`os.Root` follows a junction that stays inside the root and refuses one that leaves it, so the
-walk is what keeps an in-home junction out. A link created after the walk, inside the home, is
-followed by `os.Root` as well, and the write lands inside the home. The Windows junction test
-runs only where `cmd` creates junctions, and the Windows CI job does not run it. The daemon logs one line, `mcp profile applied`, with the
+the write. The walk refuses any component that `Lstat` reports as a symbolic link or as irregular.
+On Windows, the irregular case covers every reparse point, not only junctions: `Lstat` reports a
+junction as irregular on Go 1.27 (`GODEBUG=winsymlink=0` reports it as a symbolic link instead),
+and so does a cloud on-demand file or an app execution alias. This broad refusal is intended, and
+it applies to reads as well as to writes, so such a file is refused with the same
+`SymlinkedFileError` rather than read or replaced. On Windows, `os.Root` follows a junction that
+stays inside the root and refuses one that leaves it, so the walk is what keeps an in-home
+junction out. A link created after the walk, inside the home, is followed by `os.Root` as well,
+and the write lands inside the home. The Windows junction test
+(`TestMaterializeRefusesInRootJunctionParents`) runs in the `windows-lock` CI job, where `cmd`
+creates the junction. The daemon logs one line, `mcp profile applied`, with the
 session, the role, the kept servers and the dropped ones, and the session's banner names
 the same servers.
 

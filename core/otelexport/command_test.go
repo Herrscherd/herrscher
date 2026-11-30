@@ -40,9 +40,7 @@ func onlySpan(t *testing.T, memory *tracetest.InMemoryExporter) map[attribute.Ke
 
 func TestExportCommandCarriesTheStableAttributes(t *testing.T) {
 	exporter, memory := recordingExporter(t)
-	if err := exporter.ExportCommand(context.Background(), sampleCommand()); err != nil {
-		t.Fatal(err)
-	}
+	exporter.ExportCommand(context.Background(), sampleCommand())
 	attrs := onlySpan(t, memory)
 	want := map[attribute.Key]string{
 		"herrscher.device.id":       "dev-1",
@@ -68,9 +66,7 @@ func TestExportCommandOmitsEmptyOptionalAttributes(t *testing.T) {
 	command := sampleCommand()
 	command.Name = ""
 	command.Subverb = ""
-	if err := exporter.ExportCommand(context.Background(), command); err != nil {
-		t.Fatal(err)
-	}
+	exporter.ExportCommand(context.Background(), command)
 	attrs := onlySpan(t, memory)
 	for _, key := range []attribute.Key{"herrscher.device.name", "herrscher.command.subverb"} {
 		if _, present := attrs[key]; present {
@@ -89,9 +85,7 @@ func TestExportCommandMarksOnlyAnErroredCommandAsFailed(t *testing.T) {
 		exporter, memory := recordingExporter(t)
 		command := sampleCommand()
 		command.Outcome = outcome
-		if err := exporter.ExportCommand(context.Background(), command); err != nil {
-			t.Fatal(err)
-		}
+		exporter.ExportCommand(context.Background(), command)
 		status := memory.GetSpans()[0].Status.Code
 		if (status == codes.Error) != failed {
 			t.Errorf("outcome %q: status %v, failed = %v", outcome, status, failed)
@@ -99,9 +93,7 @@ func TestExportCommandMarksOnlyAnErroredCommandAsFailed(t *testing.T) {
 	}
 }
 
-func TestDisabledExporterExportsNoCommand(t *testing.T) {
+func TestDisabledExporterExportsNoCommand(_ *testing.T) {
 	var exporter Exporter
-	if err := exporter.ExportCommand(context.Background(), sampleCommand()); err != nil {
-		t.Fatalf("disabled exporter returned %v", err)
-	}
+	exporter.ExportCommand(context.Background(), sampleCommand())
 }

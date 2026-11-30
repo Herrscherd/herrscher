@@ -794,14 +794,29 @@ Info level, as a `device command` line with these keys: `device` (the device ID)
 (the name given at pairing, empty when there is none), `role`, `route` (`local` or
 `tailnet`), `verb` and `subverb`, `outcome`, and `duration`.
 
+A line that is not a valid request, because it is not JSON or its `argv` is empty, leaves
+an entry too, with the verb `unknown` and the outcome `error`. Its content is never logged.
+
+The `role` is one of `owner`, `operator`, `approver` or `observer`. The value `none` is the
+role of a principal that holds no role at all. A device never has it: a device with no
+grant is an `observer`, so no device entry carries `none`. It is there only so that the
+field is never empty.
+
 The outcome is one of:
 
 - `accepted`: the command ran.
-- `refused_role`: the device's role does not run the command, or the role table gives the
-  device no role at all (grant one with `role grant`).
+- `refused_role`: the device's role does not run the command. A device with no grant is an
+  `observer`; grant it a role with `role grant`.
 - `refused_human`: the command is an answer that only the owner may give, such as an
-  approval about the devices or the roles.
-- `error`: the command ran or was looked up and failed, including an unknown verb.
+  approval about the devices or the roles. An `operator` is refused here, and the entry
+  carries the role `operator`.
+- `error`: the command ran or was looked up and failed, including an unknown verb, a line
+  that is not a valid request, and a command the device cut off by hanging up.
+
+When the device hangs up while its command runs, the command's context is cancelled. A
+command that stops because of it returns an error, so its outcome is `error`. A command that
+finishes anyway keeps the outcome its result gives. If a command panics, the daemon stops
+and writes no entry for it: the audit does not recover panics, by design.
 
 The verb is the name the command registry resolved, never the text the device typed. A
 verb the registry does not know is recorded as `unknown`, so a mistyped secret in the verb

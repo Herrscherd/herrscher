@@ -55,11 +55,15 @@ func TestEmptyLatencyIsZero(t *testing.T) {
 func TestNilRegistryIsNoOp(t *testing.T) {
 	var r *Registry
 	r.TurnStarted()
+	r.TurnCompleted()
+	r.TurnAbandoned()
 	r.BridgeRestart()
 	r.RemoteAttempt()
 	r.RemoteFailure()
 	r.RemoteLatency(time.Second)
-	if got := r.Snapshot(); got.TurnsStarted != 0 || got.RemoteLatency != (Latency{}) || len(got.DeviceCommands) != 0 {
+	r.DeviceCommand("accepted", "owner")
+	got := r.Snapshot()
+	if got.TurnsStarted != 0 || got.TurnsCompleted != 0 || got.TurnsAbandoned != 0 || got.BridgeRestarts != 0 || got.RemoteAttempts != 0 || got.RemoteFailures != 0 || got.RemoteLatency != (Latency{}) || got.DeviceCommands != nil {
 		t.Fatalf("nil registry snapshot should be zero, got %+v", got)
 	}
 }

@@ -14,7 +14,7 @@ import (
 const unknownVerb = "unknown"
 
 type commandExporter interface {
-	ExportCommand(context.Context, otelexport.Command) error
+	ExportCommand(context.Context, otelexport.Command)
 }
 
 type deviceIdentity struct {
@@ -79,8 +79,11 @@ func (h *hub) deviceName(deviceID devices.DeviceID) string {
 }
 
 func (h *hub) endDeviceCall(ctx context.Context, call deviceCall, err error) {
+	h.recordDeviceCall(ctx, call, commandOutcomeOf(err))
+}
+
+func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome otelexport.CommandOutcome) {
 	ended := time.Now()
-	outcome := commandOutcomeOf(err)
 	role := roleLabel(call.role)
 	slog.Info("device command",
 		"device", call.who.id.String(),
@@ -96,7 +99,7 @@ func (h *hub) endDeviceCall(ctx context.Context, call deviceCall, err error) {
 	if h.deviceSpans == nil {
 		return
 	}
-	exported := h.deviceSpans.ExportCommand(ctx, otelexport.Command{
+	h.deviceSpans.ExportCommand(ctx, otelexport.Command{
 		Device:  call.who.id.String(),
 		Name:    call.name,
 		Role:    role,
@@ -107,9 +110,10 @@ func (h *hub) endDeviceCall(ctx context.Context, call deviceCall, err error) {
 		Started: call.started,
 		Ended:   ended,
 	})
-	if exported != nil {
-		slog.Warn("device command not exported to telemetry", "device", call.who.id.String(), "err", exported)
-	}
+}
+
+func (a asDevice) auditMalformed(ctx context.Context) {
+	a.hub.recordDeviceCall(ctx, a.hub.beginDeviceCall(a.who, nil), otelexport.CommandErrored)
 }
 
 func commandOutcomeOf(err error) otelexport.CommandOutcome {

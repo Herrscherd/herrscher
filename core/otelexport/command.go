@@ -44,17 +44,16 @@ const (
 	commandOutcome     = attribute.Key("herrscher.command.outcome")
 )
 
-// ExportCommand sends one device command as a span. It only queues the span, so it never waits for the collector. A disabled exporter does nothing and reports no error.
-func (e Exporter) ExportCommand(ctx context.Context, command Command) error {
+// ExportCommand sends one device command as a span. It only queues the span, so it never waits for the collector. A disabled exporter does nothing.
+func (e Exporter) ExportCommand(ctx context.Context, command Command) {
 	if !e.Enabled() {
-		return nil
+		return
 	}
 	_, span := e.tracer.Start(ctx, commandSpanName, trace.WithSpanKind(trace.SpanKindServer), trace.WithTimestamp(command.Started), trace.WithAttributes(commandAttributes(command)...))
 	if command.Outcome == CommandErrored {
 		span.SetStatus(codes.Error, "")
 	}
 	span.End(trace.WithTimestamp(command.Ended))
-	return nil
 }
 
 func commandAttributes(command Command) []attribute.KeyValue {

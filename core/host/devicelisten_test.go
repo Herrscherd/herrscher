@@ -210,7 +210,12 @@ func writeCommand(t *testing.T, conn net.Conn, argv ...string) cmdResponse {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = conn.Write(append(payload, '\n')); err != nil {
+	return writeRawCommand(t, conn, payload)
+}
+
+func writeRawCommand(t *testing.T, conn net.Conn, payload []byte) cmdResponse {
+	t.Helper()
+	if _, err := conn.Write(append(payload, '\n')); err != nil {
 		t.Fatal(err)
 	}
 	line, err := bufio.NewReader(conn).ReadBytes('\n')

@@ -422,3 +422,13 @@ func TestTheServerCertificateIsReissuedUnderTheSameAuthorityWhenTheHostChanges(t
 		t.Fatal("reissuing the server certificate must keep the authority, so the pin still holds")
 	}
 }
+
+func TestVerifyClientRefusesTheServerCertificateOfItsOwnAuthority(t *testing.T) {
+	authority, server, err := loadListener(t.TempDir(), epochInstant(), rand.Reader, false, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.VerifyClient(server.Leaf, epochInstant()); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("the server certificate presented as a client = %v, want ErrUntrustedCertificate", err)
+	}
+}

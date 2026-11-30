@@ -57,6 +57,11 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		}
 	}
 
+	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
+	if err != nil {
+		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+	}
+
 	host.CaptureGatewayCreds()
 	host.CaptureAnnounceKey()
 
@@ -65,10 +70,6 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	resolver, err := newResolver(messages, hostMessages, log)
 	if err != nil {
 		return err
-	}
-	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
-	if err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	keys, err := keyproxy.Open(ctx, cfg.Keys, keyproxy.OSLoader(), log)
 	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {

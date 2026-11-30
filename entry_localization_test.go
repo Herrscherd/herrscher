@@ -42,6 +42,18 @@ func TestRunBridgeRefusesAContextDeltaThatIsNotABooleanInBothLanguages(t *testin
 	}
 }
 
+func TestRunBridgeLeavesTheAnnounceKeyInTheEnvironmentWhenItRefusesTheConfig(t *testing.T) {
+	const secret = "a-long-enough-announce-secret-value-0123456789"
+	t.Setenv("HERRSCHER_ANNOUNCE_KEY", secret)
+	refusedEntryOutput(t, "en", func() error {
+		return runBridge(context.Background(), clitext.NewMessages(), host.NewMessages(), nil)
+	})
+	got, ok := os.LookupEnv("HERRSCHER_ANNOUNCE_KEY")
+	if !ok || got != secret {
+		t.Fatalf("a refused config entry consumed the announce key: set=%v value=%q", ok, got)
+	}
+}
+
 func refusedEntryOutput(t *testing.T, lang string, enter func() error) string {
 	t.Helper()
 	stateDir := t.TempDir()

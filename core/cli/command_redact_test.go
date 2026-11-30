@@ -73,6 +73,11 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "curl attached user and password", line: "curl -uuser:hunter2", want: "curl -uuser:…"},
 		{name: "known token after a dash", line: "tool --x-ghp_abcdefghijklmnopqrstuvwx", want: "tool --x-…"},
 		{name: "curl user inside an echo", line: "echo curl -u a:b", want: "echo curl -u a:…"},
+		{name: "env option with an equals sign", line: "docker run --env=GITHUB_TOKEN=hunter2 img", want: "docker run --env=GITHUB_TOKEN=… img"},
+		{name: "option inside a double-quoted script keeps its closing quote", line: `bash -c "tool --token X"`, want: `bash -c "tool --token …"`},
+		{name: "env inside a single-quoted script keeps its closing quote", line: "bash -c 'GITHUB_TOKEN=hunter2'", want: "bash -c 'GITHUB_TOKEN=…'"},
+		{name: "url with an at sign only in its query is masked whole on purpose", line: "curl https://host.example?x=a@b", want: "curl …"},
+		{name: "authorization token header", line: "curl -H 'Authorization: token hunter2' https://x.example", want: "curl -H 'Authorization: token …' https://x.example"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -99,6 +104,7 @@ func TestRedactCommandLeavesALineWithoutSecretAsItIs(t *testing.T) {
 		"tool --token --keep yes",
 		"tool --max-tokens=100",
 		"tool --max-tokens 5",
+		"curl https://host.example/p#a@b",
 		"tool --author x",
 		"tool --keyboard",
 		"mysql -p -h host db",

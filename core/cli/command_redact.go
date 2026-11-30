@@ -14,8 +14,8 @@ const (
 	tokenGroup  = 2
 	bounds      = 2
 
-	doubleQuoted  = `"(?:\\.?|[^"\\])*"?`
-	singleQuoted  = `'[^']*'?`
+	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.|[^"\\])+\z)`
+	singleQuoted  = `'(?:[^']*'|[^']+\z)`
 	escaped       = `\\.?`
 	bareChar      = `[^\s'"&;|\\]`
 	bareStart     = `[^\s'"&;|\\-]`
@@ -23,11 +23,11 @@ const (
 	assignedValue = `(?:` + piece + `|` + bareChar + `)+`
 	spacedValue   = `-?(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
 	unsignedValue = `(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
-	delimiter     = `(^|[\s'"(;&|?])`
+	delimiter     = `(^|[\s'"(;&|?=])`
 )
 
 var (
-	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic)\s+)([^\s'"]+)`)
+	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)([^\s'"]+)`)
 	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)([^\s'"]+)`)
 	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)=(` + assignedValue + `)`)
 	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|])(--[A-Za-z0-9][A-Za-z0-9_.-]*)\s+(` + spacedValue + `)`)

@@ -427,16 +427,20 @@ configured it. Without that listener, no device can reach the daemon.
     `--authentication-token` are masked. `--keyboard` and `--passes 3` stay visible;
   - an environment assignment `NAME=VALUE` whose name holds a secret word by that same
     rule, as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay
-    visible. A query string parameter such as `?token=X` or `&token=X` is read the same way;
+    visible. A query string parameter such as `?token=X` or `&token=X`, and the value of an
+    option that sets a variable, as `--env=GITHUB_TOKEN=X`, are read the same way;
   - a value is a run of pieces read left to right: a double-quoted string, where a backslash
     escapes the next character; a single-quoted string; a backslash with the character after
     it; or bare characters that are neither a space nor one of `'"&;|`. The whole run is
     masked, so `--token "a\"b c"`, `--password=abc"def ghi"` and `TOKEN=abc'def ghi' cmd` each
-    show `…` for every piece. A quote that is never closed runs to the end of the line. A
+    show `…` for every piece. A quote that is never closed runs to the end of the line, and a
+    lone quote at the end of the line closes the script around the value, so
+    `bash -c "tool --token X"` shows `bash -c "tool --token …"`. A
     backslash-escaped space stays part of the value, so `--token a\ b c` shows `--token … c`;
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
-  - an `Authorization: Bearer X` or `Authorization: Basic X` header, and an `X-Api-Key: X`
+  - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
+    header, and an `X-Api-Key: X`
     header, quoted or not;
   - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, spaced as `-p X` or attached
     as `-pX`, when the command names one. The command word must stand at the start of the
@@ -451,7 +455,9 @@ configured it. Without that listener, no device can reach the daemon.
     `echo curl -u a:…`;
   - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
     and a password is reduced as a clone URL is, and one that does not parse is shown as
-    `…`, so a password that holds `%`, `#` or a bad port does not leak;
+    `…`, so a password that holds `%`, `#` or a bad port does not leak. The authority is read
+    up to the first `/` only, so a URL with an `@` in its query and no `/` before it, as
+    `https://host.example?x=a@b`, is shown as `…` too: masking too much beats a leak;
   - a token of a known shape anywhere in the command, even right after a `-`: the prefixes
     `ghp_`, `gho_`, `github_pat_`, `glpat-`, `xoxb-`, `xoxp-`, `sk-` and `AKIA`, followed by
     at least 16 characters of the token.

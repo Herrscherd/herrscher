@@ -13,8 +13,10 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -25,6 +27,7 @@ const (
 	remoteEventTimeout = 30 * time.Second
 	e2eHostName        = "e2e"
 	e2eSessionName     = "e2e-session"
+	e2eFirstTurn       = "start"
 )
 
 func e2eSupervisor(ctx context.Context, layout RuntimeLayout, instID, target, bin string) *supervisor.Supervisor {
@@ -147,6 +150,7 @@ func holdLocalHub(ctx context.Context, t *testing.T, layout RuntimeLayout, instI
 	acceptor := control.Serve(ctx, listener)
 	go func() {
 		for conn := range acceptor.Conns() {
+			logCleanup(conn.Write(contracts.Event{T: eventwire.EventInput, Text: e2eFirstTurn}))
 			go func() {
 				<-ctx.Done()
 				closeRead(conn)

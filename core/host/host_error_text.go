@@ -186,6 +186,9 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 		return nil
 	}
 	resolved := i18n.Resolve(lang)
+	if stateText, ok := stateFormatText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: stateText, cause: err}
+	}
 	text := errorTextIn(messages, resolved, err)
 	isLocal := isLocalized(err)
 	translated := false

@@ -231,7 +231,7 @@ These variables are read by the GitHub forge when no token was saved by
 
 | Variable | Default | Meaning | Read by |
 |----------|---------|---------|---------|
-| `HERRSCHER_RCLONE` | `rclone` | The rclone command the drives run, split on spaces. It always gets `--config` on herrscher's own `drives/rclone.conf`, and no `RCLONE_` variable reaches it. See [Drives](drives.md). | Host, `herrscher drive add` |
+| `HERRSCHER_RCLONE` | `rclone` | The rclone command the drives run, split on spaces, read by the herrscher-rclone-drive plugin. It always gets `--config` on `drives/rclone.conf`, and no `RCLONE_` variable reaches it. See [Drives](drives.md). | Host, `herrscher drive add` |
 
 ## Issue webhook
 

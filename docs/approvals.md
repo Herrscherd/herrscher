@@ -114,6 +114,12 @@ behaved before this existed.
 
 A write to a connected drive is asked with the same four answers, one file at a
 time, whatever the mode of the session: see [Drives](drives.md#each-write-is-asked).
+The same holds for the write operation of every [connector](plugins.md#connectors):
+the question reads the canonical subject the connector gives the call, its
+family, its operation, its instance, its paths and then its other parameters,
+whatever form the agent typed, and an `allow --always` rule covers that exact
+call. An admin operation of a connector is never put to you on a session's
+behalf: only you run it.
 
 ## Who may change the approvals
 

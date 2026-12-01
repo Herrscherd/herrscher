@@ -19,6 +19,7 @@ require (
 	github.com/Herrscherd/herrscher-obsidian-memory v0.6.0
 	github.com/Herrscherd/herrscher-orchestrator v0.6.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
+	github.com/Herrscherd/herrscher-rclone-drive v0.0.0-20261201223904-c5d76b4aef76
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
 	github.com/Herrscherd/herrscher-telegram-gateway v0.5.0
 	github.com/Herrscherd/herrscher-transport v0.8.0
@@ -43,7 +44,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0
 	go.opentelemetry.io/proto/otlp v1.11.0
 	golang.org/x/image v0.45.0
-	golang.org/x/sys v0.48.0
+	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.46.0
 	golang.org/x/text v0.43.0
 	google.golang.org/grpc v1.83.2

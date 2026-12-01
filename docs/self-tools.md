@@ -28,9 +28,10 @@ line of its own. The list is read again at each `tools/list`.
   `session_list`, `session_info`, `session_who`, `session_log`,
   `session_history`, `agent_list`, `models_list`, `skill_list`,
   `schedule_list`, `approve_list`, `memory_search`, `config_get`, `env_get`,
-  `session_issue_list`, `session_issue_show`, `drive_list`, `drive_ls`,
-  `drive_read` and `drive_log`. A test keeps every one of them
-  a verb the agent runs without asking.
+  `session_issue_list` and `session_issue_show`. A test keeps every one of them
+  a verb the agent runs without asking. Every [connector](plugins.md#connectors)
+  adds its own: the `list` and `log` of its family and each of its read
+  operations, such as `drive_list`, `drive_ls`, `drive_read` and `drive_log`.
   `HERRSCHER_SELF_TOOLS_EXPOSE=all`, or `selfTools.expose` in `config.json`,
   gives every verb a tool, at the cost of more schemas in each turn. The daemon
   settles the exposure and hands it to each session, so the server and the
@@ -114,8 +115,9 @@ The daemon decides each call under the role of the session, as it decides the
 `herrscher role grant session:<name> steward` lets one session configure the
 daemon without asking. A `steward` runs what an `operator` runs, with these
 exceptions on top of the verbs never run for a session, still put to the
-operator: `drive add`, `drive write` and `drive remove`, so every drive
-connected and every write to a drive is asked; `approve rule` and `approve mode`, which change the policy every
+operator: the `add` and `remove` of every connector family and each of its
+write operations, such as `drive add`, `drive write` and `drive remove`, so
+every instance connected and every write to one is asked; `approve rule` and `approve mode`, which change the policy every
 session answers to; `session create`, which opens a session outside the
 steward's subtree; and `config set|unset` and `env set|unset`, which decide who
 commands the daemon (the owner, the gateway allow lists) and where the API keys
@@ -160,9 +162,18 @@ tools wait for the approval deadline plus twenty minutes.
 against its service and opens no sign-in. `herrscher setup check` runs the same
 report in a terminal.
 
-## Drives
+## Connectors and drives
 
-`drive list`, `drive ls`, `drive read` and `drive log` are reads the agent
+Every verb of a [connector](plugins.md#connectors) is gated by what its
+plugin declares, never by the rule that lets the agent run the verbs a plugin
+contributes. The `list` and `log` of a family and each operation the
+connector declares a read run at once, within the access the agent holds on
+the instance, and each has a tool of its own. A write operation needs `write`
+access and is asked every time, of a steward and of a bypass session too, as
+are `add` and `remove`. An admin operation, `grant`, `usage` and `prune` are
+never run for a session, not even with the operator's approval.
+
+For drives: `drive list`, `drive ls`, `drive read` and `drive log` are reads the agent
 runs at once, within the access its agent holds on each drive, and each has a
 tool of its own. `drive write` needs `write` access and is asked every time,
 of a steward too; `drive remove` is asked, and `drive grant` is never run for

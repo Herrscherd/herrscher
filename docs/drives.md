@@ -5,15 +5,24 @@ Drive, Dropbox, OneDrive, Proton Drive, an S3 bucket or Cloudflare R2, with an a
 each agent: none, read or write. The agent reaches it through its
 [self tools](self-tools.md), and every write is put to you first.
 
+Drives are the `drive` family of [connectors](plugins.md#connectors). The
+[herrscher-rclone-drive](https://github.com/Herrscherd/herrscher-rclone-drive)
+plugin declares the kinds and the operations `ls`, `read` and `write`, and
+owns rclone; herrscher gives them their verbs, their tools, the access, the
+questions, the local files, the journal and its quotas, as it does for every
+connector. Everything below holds as it did before the drives became a
+plugin, with the same files under `drives/`.
+
 ## What it needs
 
-herrscher drives [rclone](https://rclone.org). Install it once
+herrscher drives [rclone](https://rclone.org), through the
+herrscher-rclone-drive plugin compiled into the binary. Install it once
 (`sudo pacman -S rclone`, `brew install rclone`, or the script of rclone.org)
 and check it with `herrscher health`, whose `drives` line gives the rclone
 version and the number of drives. `HERRSCHER_RCLONE` names another command,
 split on spaces.
 
-herrscher keeps its own rclone configuration, `drives/rclone.conf` beside
+The plugin keeps its own rclone configuration, `drives/rclone.conf` beside
 `state.json`, readable by you alone, and never touches the one in
 `~/.config/rclone`. Every rclone it starts gets `--config` on that file and an
 environment with every `RCLONE_` variable removed, so your own rclone setup
@@ -21,7 +30,7 @@ neither leaks in nor gets written.
 
 Only rclone writes that file: `rclone config create` when you sign in,
 `rclone config delete` when you remove a drive, and rclone itself when it
-refreshes a token. herrscher never edits it. Every rclone run that may refresh a
+refreshes a token. Neither herrscher nor the plugin ever edits it. Every rclone run that may refresh a
 token holds a shared lock, `drives/rclone.conf.lock`, and a sign in or a
 removal holds it alone, so neither runs while a refresh may rewrite the file.
 A sign in or a removal that waits closes a gate, `drives/rclone.conf.gate`,

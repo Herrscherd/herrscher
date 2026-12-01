@@ -12,6 +12,7 @@ reinstalls the binary. Restart the service afterwards to run it.
 | Orchestrator | `Orchestrator` | [herrscher-orchestrator] |
 | Skills | playbooks only | [herrscher-superset-skills] |
 | Compactor | `Compactor` | [herrscher-jev-compactor] |
+| Connector | `Connector` | [herrscher-rclone-drive] |
 
 ## Versions and pins
 
@@ -63,6 +64,52 @@ is added, listed, pinned and removed by the same commands as any other.
 What a plugin hands over is decided at startup rather than at compile time. A
 factory that looks at the machine and finds the tool its playbook describes is
 not installed returns nothing, and the daemon says which plugin declined and why.
+
+## Connectors
+
+A connector plugin brings an external capability an agent reads from or acts
+on: a drive, a bucket, a calendar, a mailbox. It declares and herrscher does
+everything else, the same way for every connector, with no change to the core:
+
+| The plugin declares | herrscher derives |
+|---|---|
+| a family, such as `drive` | the verbs `<family> <operation>` on the command line and the daemon, the operator's verbs `<family> list\|log\|grant\|remove\|add\|usage\|prune`, and a line in `herrscher health` |
+| its kinds, each with its sign in | `herrscher <family> add <name> --kind <kind>` in your terminal, which asks each secret without echo or reads it from `--<key>-env`, never from a flag, and stores it in `<family>s/secrets.json`; for a kind that signs in through a link, the add a session asks for, with the link posted to you alone |
+| each operation's effect: read, write or admin | a read runs under read access and gets a [self tool](self-tools.md); a write needs write access and is [asked](approvals.md) every time, of a steward and a bypass session too; an admin operation is yours alone and never asked on a session's behalf |
+| each parameter's role | the instance and the access the agent holds on it, none, read or write, granted by you alone; paths checked inside the folders the instance exposes before any question; local files opened in the session's worktree only, never through a link, a FIFO, `.git` or a file that steers the agent; the canonical subject of the question |
+| nothing more | the [journal](drives.md#the-journal) of every call, under the session's incarnation, written before the result is returned, within the quota of the session's delegation tree |
+
+The plugin never sees a verb, a session, an access, a question, the journal
+nor a local path: it gets a checked call and returns JSON data or a stream.
+Its files, such as a vendor configuration, live in the directory herrscher
+keeps for the family, `<family>s/` beside `state.json`, which its kinds and
+its hooks receive. A connector whose family is a verb of herrscher, or of an
+earlier connector, is refused at startup and logged.
+
+Writing one takes a declaration and one function per operation:
+
+```go
+func init() {
+	target := contracts.OperationParam{Name: "book", Help: "notes.param.book", Role: contracts.ParamTarget, Required: true}
+	key := contracts.OperationParam{Name: "key", Help: "notes.param.key", Role: contracts.ParamScopedPath, Required: true}
+	contracts.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "notes", Category: contracts.CategoryConnector},
+		Catalog:  locales,
+		Connector: contracts.NewConnector("notes",
+			[]contracts.ConnectorKind{{Name: "memory", Help: "notes.kind.memory"}},
+			openNotes,
+			contracts.NewOperation(contracts.OperationSpec{Name: "get", Help: "notes.op.get", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, key}}, getNote),
+		),
+	})
+}
+```
+
+That is `herrscher notes get <book> <key>`, a `notes_get` self tool, `notes
+list`, `notes grant`, the journal and the rest. The contract and its checks
+are in herrscher-contracts (`connector.go`, and `connectortest` for the
+plugin's own tests); [herrscher-rclone-drive] is the reference connector, and
+[Drives](drives.md) what it looks like to the operator. A kind that signs in
+with OAuth is refused for now: herrscher does not run that sign in yet.
 
 ## Languages
 
@@ -176,7 +223,7 @@ These verbs are distinct from the runtime commands (`serve`, `bridge`, `session`
 ### See also
 
 - Writing a plugin: implement a contracts port and register it.
-- The plugin model: the six categories and how they self-register.
+- The plugin model: the categories and how they self-register.
 - Layout & wiring: how the module and its plugin siblings fit together.
 
 [herrscher-discord-gateway]: https://github.com/Herrscherd/herrscher-discord-gateway
@@ -191,3 +238,4 @@ These verbs are distinct from the runtime commands (`serve`, `bridge`, `session`
 [herrscher-orchestrator]: https://github.com/Herrscherd/herrscher-orchestrator
 [herrscher-superset-skills]: https://github.com/Herrscherd/herrscher-superset-skills
 [herrscher-jev-compactor]: https://github.com/Herrscherd/herrscher-jev-compactor
+[herrscher-rclone-drive]: https://github.com/Herrscherd/herrscher-rclone-drive

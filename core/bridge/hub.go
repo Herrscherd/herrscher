@@ -347,10 +347,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	sink = turnEventSink{EventSink: sink, identity: event}
 	settledProject := pin.settle(turnCtx, event.Text)
-	var memCtx string
-	if orch != nil {
-		memCtx = orch.Context(turnCtx)
-	}
+	memCtx := memoryContext(turnCtx, orch)
 	turn := beginTurnOutbox(backend, aff.outbox)
 	defer turn.discard()
 	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), event.Text, composeTurnContext(memCtx, eng, aff, event.Text, lang))
@@ -392,12 +389,24 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(finishTurnReply(ctx, orch, eng, strings.TrimSpace(out)), aff.skillErr, lang)
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizes(), Resume: resumeToken(backend), Project: settledProject})
-	if orch != nil {
-		if err := orch.Observe(ctx, prompt, out); err != nil {
-			logger.Warn("memory observe failed; this turn was not recorded to memory", "err", err)
-		}
-	}
+	observeTurn(ctx, orch, &prompt, out)
 	return failure
+}
+
+func memoryContext(ctx context.Context, orch contracts.Orchestrator) string {
+	if orch == nil {
+		return ""
+	}
+	return orch.Context(ctx)
+}
+
+func observeTurn(ctx context.Context, orch contracts.Orchestrator, prompt *contracts.Prompt, reply string) {
+	if orch == nil {
+		return
+	}
+	if err := orch.Observe(ctx, *prompt, reply); err != nil {
+		logger.Warn("memory observe failed; this turn was not recorded to memory", "err", err)
+	}
 }
 
 func refuseSkillBudget(sink contracts.EventSink, event contracts.Event, aff affordances, lang i18n.Language) error {

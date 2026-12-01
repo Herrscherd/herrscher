@@ -46,9 +46,9 @@ func runSeedOneTurn(t *testing.T, sess state.Session, runtime oneShotSeedRuntime
 
 func seedRefusals(events []contracts.Event) []string {
 	var texts []string
-	for _, event := range events {
-		if event.Outcome == contracts.TurnFailed {
-			texts = append(texts, event.Text)
+	for i := range events {
+		if events[i].Outcome == contracts.TurnFailed {
+			texts = append(texts, events[i].Text)
 		}
 	}
 	return texts

@@ -73,7 +73,7 @@ func Claude(args []string, streams Streams, files Files) int {
 		return exitOf(streams.Err, err)
 	}
 	if !streamJSON(args) {
-		return exitOf(streams.Err, replay.oneShot(streams.Out, args))
+		return exitOf(streams.Err, replay.oneShot(streams.Out, streams.In, args))
 	}
 	return replay.stream(streams)
 }
@@ -97,13 +97,17 @@ func streamJSON(args []string) bool {
 	return false
 }
 
-func oneShotPrompt(args []string) string {
+func oneShotPrompt(args []string, stdin io.Reader) (string, error) {
 	for index := range len(args) - 1 {
 		if args[index] == "-p" && !strings.HasPrefix(args[index+1], "-") {
-			return args[index+1]
+			return args[index+1], nil
 		}
 	}
-	return ""
+	if stdin == nil {
+		return "", nil
+	}
+	text, err := io.ReadAll(stdin)
+	return string(text), err
 }
 
 func flagValue(args []string, name string) string {

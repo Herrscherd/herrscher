@@ -283,7 +283,7 @@ func TestOneShotRepliesWithTheTextOfTheTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if callErr := r.oneShot(&out, args); callErr != nil {
+	if callErr := r.oneShot(&out, nil, args); callErr != nil {
 		t.Fatal(callErr)
 	}
 	var reply event

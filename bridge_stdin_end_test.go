@@ -3,7 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
-	"io"
+	"errors"
 	"os"
 	"os/exec"
 	"testing"
@@ -15,8 +15,8 @@ func TestRemoteBridgeEndsWithItsStdinAndItsChildren(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = reader.Close() }()
-	if _, err := io.WriteString(writer, "HS_TEST_STDIN_END=1\n\n"); err != nil {
+	defer closeQuietly(reader)
+	if _, err := writer.WriteString("HS_TEST_STDIN_END=1\n\n"); err != nil {
 		t.Fatal(err)
 	}
 	stdin := bufio.NewReader(reader)
@@ -29,7 +29,11 @@ func TestRemoteBridgeEndsWithItsStdinAndItsChildren(t *testing.T) {
 	if err := child.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = child.Process.Kill() })
+	t.Cleanup(func() {
+		if err := child.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			t.Error(err)
+		}
+	})
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +41,10 @@ func TestRemoteBridgeEndsWithItsStdinAndItsChildren(t *testing.T) {
 	waited := make(chan error, 1)
 	go func() { waited <- child.Wait() }()
 	select {
-	case <-waited:
+	case err := <-waited:
+		if err == nil {
+			t.Fatal("the child of the remote bridge exited on its own instead of being ended")
+		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("the child of the remote bridge outlived the closed stdin")
 	}
@@ -48,8 +55,8 @@ func TestBridgeKeepsRunningWhileItsStdinIsOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = reader.Close() }()
-	defer func() { _ = writer.Close() }()
+	defer closeQuietly(reader)
+	defer closeQuietly(writer)
 	stdin := bufio.NewReader(reader)
 	ctx := endWhenStdinCloses(context.Background(), stdin)
 	select {

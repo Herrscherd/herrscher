@@ -10,6 +10,7 @@ import (
 )
 
 func TestEveryBridgeEnvKeyIsAllowedOrRemovedForRemoteRuns(t *testing.T) {
+	resetGatewayCapture(t)
 	captureGatewayCreds(func(k string) string {
 		return map[string]string{EnvGatewayURL: "https://gateway.example", EnvGatewayToken: "gw-token"}[k]
 	}, func(string) error { return nil })

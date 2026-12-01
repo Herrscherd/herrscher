@@ -310,7 +310,9 @@ func endWhenStdinCloses(ctx context.Context, stdin io.Reader) context.Context {
 	ctx, cancel := context.WithCancel(ctx)
 	go func() {
 		defer cancel()
-		_, _ = io.Copy(io.Discard, stdin)
+		if _, err := io.Copy(io.Discard, stdin); err != nil {
+			return
+		}
 	}()
 	return ctx
 }

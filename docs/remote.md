@@ -437,7 +437,8 @@ configured it. Without that listener, no device can reach the daemon.
     name written alone between quotes, as `"--token" X`,
     `"--token"=X` or a short option such as `"-H"`, `"-b"`, `"-u"` or `"-p"`, is read
     as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
-    word, a positional, and stays shown;
+    word, a positional, and stays shown. An empty quoted value, as `--token "" X`, stays
+    shown too;
   - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
     as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay visible.
     The password variables `MYSQL_PWD` and `SSHPASS` are masked by their exact name, while
@@ -500,8 +501,10 @@ configured it. Without that listener, no device can reach the daemon.
     `curl a; grep -H 'token: x' f` masks the grep pattern;
   - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
     or attached as `-pX`, when the command names one. The command word must stand at the
-    start of the line, after a space, a quote, `;`, `&`, `|`, `(`, `/` or `\`, and be
-    followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its `-p`.
+    start of the line, after a space, a quote, a backtick, `;`, `&`, `|`, `(`, `/` or `\`,
+    and be followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its
+    `-p`. A backtick also ends a value and counts as a boundary before an option or a
+    variable, so a command substitution in backticks is read like one in `$(…)`.
     This rule holds for every command named here, `curl` and `wget` included: the name is
     read in any case, with an optional `.exe` and an optional closing quote, so
     `curl.exe`, `"curl"`, `\curl` and `CURL` count. Only the options after the command

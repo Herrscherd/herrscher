@@ -26,18 +26,19 @@ const (
 
 	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
+	backtick      = "`"
 	curlFlags     = `-[0-9#aBfgGhIijJklLMnNOpqRsSvVZ]*`
-	commandStart  = `(?i)(^|[\s'"(;&|/\\])(?:`
+	commandStart  = `(?i)(^|[\s'"(;&|` + backtick + `/\\])(?:`
 	commandEnd    = `)(?:\.exe)?['"]?(?:\s|$)`
 	ansiQuoted    = `\$'(?:\\.|[^'\\])*(?:'|\\?\z)`
 	escaped       = `\\.?`
-	bareChar      = `[^\s'"&;|\\]`
-	bareStart     = `[^\s'"&;|\\-]`
+	bareChar      = `[^\s'"&;|` + backtick + `\\]`
+	bareStart     = `[^\s'"&;|` + backtick + `\\-]`
 	piece         = doubleQuoted + `|` + singleQuoted + `|` + escaped
 	assignedValue = `(?:` + piece + `|` + bareChar + `)+`
 	spacedValue   = `-?(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
 	unsignedValue = `(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
-	delimiter     = `(^|[\s'"(;&|?=])`
+	delimiter     = `(^|[\s'"(;&|` + backtick + `?=])`
 	headerOption  = `(?:` + curlFlags + `H['"]?[ \t]*|--(?:proxy-)?header['"]?(?:[ \t]+|=))`
 	schemeWord    = `(?i:bearer|basic|token|digest)`
 )
@@ -46,19 +47,19 @@ var (
 	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)([^\s'"]+)`)
 	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)([^\s'"]+)`)
 	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?=(` + assignedValue + `)`)
-	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|])(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?\s+(` + spacedValue + `)`)
-	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)['"]?\s+(` + unsignedValue + `)`)
-	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)(` + assignedValue + `)`)
-	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:` + curlFlags + `[uU]['"]?\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
+	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?\s+(` + spacedValue + `)`)
+	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `/])(-p)['"]?\s+(` + unsignedValue + `)`)
+	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `/])(-p)(` + assignedValue + `)`)
+	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])((?:` + curlFlags + `[uU]['"]?\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
 	passwordCommands    = regexp.MustCompile(commandStart + `mysql(?:dump|admin)?|sshpass` + commandEnd)
 	curlCommand         = regexp.MustCompile(commandStart + `curl` + commandEnd)
 	headerCommand       = regexp.MustCompile(commandStart + `curl|wget` + commandEnd)
-	headerWord          = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `()(` + assignedValue + `)`)
-	spacedHeader        = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `([A-Za-z][A-Za-z0-9_.-]*):(?:[ \t]*` + schemeWord + `[ \t]+|[ \t]+)(` + assignedValue + `)`)
+	headerWord          = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])` + headerOption + `()(` + assignedValue + `)`)
+	spacedHeader        = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])` + headerOption + `([A-Za-z][A-Za-z0-9_.-]*):(?:[ \t]*` + schemeWord + `[ \t]+|[ \t]+)(` + assignedValue + `)`)
 	secretHeaderStart   = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_.-]*):[ \t]*(?:` + schemeWord + `[ \t]+)?`)
 	bareScheme          = regexp.MustCompile(`^` + schemeWord + `$`)
-	curlCookieSpaced    = regexp.MustCompile(`(^|[\s'"(;&|])(` + curlFlags + `b)['"]?[ \t]+(` + unsignedValue + `)`)
-	curlCookieAttached  = regexp.MustCompile(`(^|[\s'"(;&|])(` + curlFlags + `b)(` + assignedValue + `)`)
+	curlCookieSpaced    = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])(` + curlFlags + `b)['"]?[ \t]+(` + unsignedValue + `)`)
+	curlCookieAttached  = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])(` + curlFlags + `b)(` + assignedValue + `)`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	urlScheme           = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://`)
@@ -112,12 +113,14 @@ func redactCommand(line string, depth int) string {
 		return RedactedValue
 	}
 	text, quoted := hideQuoted(line, marks)
+	raw := func(value string) string { return restoreQuoted(value, quoted, marks, unchangedQuote) }
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
 	text = maskValues(text, authorizationHeader, headerValueGroup, always)
 	text = maskValues(text, apiKeyHeader, headerValueGroup, always)
 	text = maskNamedValues(text, optionEquals, 0)
-	text = maskValues(text, optionSpaced, valueGroup, namedSecret)
-	raw := func(value string) string { return restoreQuoted(value, quoted, marks, unchangedQuote) }
+	text = maskValues(text, optionSpaced, valueGroup, func(groups []string) bool {
+		return !isEmptyQuote(raw(groups[valueGroup])) && namedSecret(groups)
+	})
 	text = afterCommand(line, text, passwordCommands, func(tail string) string {
 		tail = maskValues(tail, mysqlSpacedPassword, valueGroup, always)
 		return maskValues(tail, mysqlAttachedPass, valueGroup, attachedValue)
@@ -328,6 +331,10 @@ func withoutPublicSuffix(segments []string) []string {
 		return segments[:len(segments)-2]
 	}
 	return segments
+}
+
+func isEmptyQuote(value string) bool {
+	return value == `""` || value == `''`
 }
 
 func namedSecret(groups []string) bool {

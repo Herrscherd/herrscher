@@ -52,8 +52,10 @@ func (r *selfRestarts) admit(session, verb string) error {
 	return r.store.RecordSelfRestart(session, now, now.Add(-selfRestartWindow))
 }
 
-func (h *hub) guardSessionCall(ctx context.Context, session, verb string, input contracts.Input) error {
+func (h *hub) guardSessionCall(ctx context.Context, session, verb string, input contracts.Input, args []string) error {
 	switch verb {
+	case verbDriveAdd:
+		return h.guardDriveAdd(session, input, args)
 	case verbDriveLs, verbDriveRead, verbDriveWrite:
 		return h.guardDrive(ctx, session, verb, input)
 	case verbEnvSet, verbEnvUnset:
@@ -123,6 +125,24 @@ func clippedSubject(subject string) string {
 
 func (h *hub) announceSelfCall(session, key, subject, detail string) {
 	h.announce(session, key, map[string]any{"Subject": subject, "Detail": detail})
+}
+
+func (h *hub) operatorChannel() operatorChannel {
+	return operatorChannel{
+		reaches: func(session string) bool { return h.sessions != nil && h.sessions.reachesOperator(session) },
+		post: func(ctx context.Context, session, key string, params map[string]any) (func(context.Context) bool, bool) {
+			if h.sessions == nil {
+				return func(context.Context) bool { return true }, false
+			}
+			text := h.messages.text(h.sessionLanguageSource(session)(), key, params)
+			return h.sessions.postToOperator(ctx, session, text, h.operatorPosts)
+		},
+		tell: func(ctx context.Context, session, key string, params map[string]any) {
+			if h.sessions != nil {
+				h.sessions.tellGateways(ctx, session, h.messages.text(h.sessionLanguageSource(session)(), key, params))
+			}
+		},
+	}
 }
 
 func (h *hub) announce(session, key string, params map[string]any) {

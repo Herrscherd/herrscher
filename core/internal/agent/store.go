@@ -274,30 +274,32 @@ func readRTK(home string) bool {
 	return strings.EqualFold(strings.TrimSpace(string(buf)), "on")
 }
 
-func readContextDeltaValue(home string) string {
-	buf, err := os.ReadFile(filepath.Join(home, ContextDeltaFile))
+func readSwitchValue(home, file string) string {
+	buf, err := os.ReadFile(filepath.Join(home, file))
 	if err != nil {
 		return ""
 	}
 	return strings.TrimSpace(string(buf))
 }
 
-func parseContextDelta(value string) ContextDelta {
-	switch strings.ToLower(value) {
+// ParseSwitch reads a switch value written in a per-agent file or in the environment. It ignores surrounding spaces and case, and returns SwitchUnknown for a value it does not know.
+func ParseSwitch(value string) Switch {
+	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "on", "1", "true", "yes":
-		return ContextDeltaOn
+		return SwitchOn
 	case "off", "0", "false", "no":
-		return ContextDeltaOff
+		return SwitchOff
 	case "":
-		return ContextDeltaInherit
+		return SwitchInherit
 	}
-	return ContextDeltaUnknown
+	return SwitchUnknown
 }
 
 func readAgent(name, home string) Agent {
-	value := readContextDeltaValue(home)
+	value := readSwitchValue(home, ContextDeltaFile)
+	stable := readSwitchValue(home, StablePrefixFile)
 	workerModels, workerModelsErr := readWorkerModels(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable}
 }
 
 func readHost(home string) string {

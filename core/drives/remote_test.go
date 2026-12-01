@@ -192,7 +192,7 @@ func TestEveryListingAndReadIsRecordedWhileOnlyEmptyEntriesAreCapped(t *testing.
 			reads++
 		case OutcomeUnsent:
 			unsent++
-		case OutcomeRefused, OutcomeFailed:
+		case OutcomeRefused, OutcomeFailed, OutcomeRequested:
 		}
 	}
 	if reads != RefusalsPerWindow+10 || unsent != RefusalsPerWindow {

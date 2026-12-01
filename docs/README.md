@@ -9,6 +9,8 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Remote sessions](remote.md) | Sessions that run on another machine, the trust model, plugins there. |
 | [Approvals](approvals.md) | Tool calls under policy, who may change approvals, the daemon that knows its callers. |
 | [Observability](observability.md) | Following a session, health, usage, model routing. |
+| [Context placement](context-placement.md) | Where each backend puts the injected context, the stable prefix and its switch. |
+| [Context tokens](context.md) | What goes into a turn's context, how to measure it, and each switch that reduces it. |
 | [Terminal UI](terminal-ui.md) | The window, its keys, the keys not bound yet, and the terminal's own files. |
 | [GitHub connection](github.md) | Connecting the GitHub App, the token sources, status, logout, GitHub Enterprise. |
 | [GitHub gateway study](github-gateway.md) | Feasibility of a GitHub gateway on the gateway port, what blocks it, and the order before building it. |
@@ -20,5 +22,5 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Budgets](budgets.md) | Spend and token caps for sessions, and how a paused session resumes. |
 | [Memory bench](memory-bench.md) | Measuring the memory settings against each other, under a hard spend ceiling. |
 | [Self tools](self-tools.md) | The MCP server a session uses to read and configure its own daemon, and what it may change. |
-| [Drives](drives.md) | Google Drive, Dropbox, OneDrive, S3 and R2 folders, the access of each agent, each write asked, the journal. |
+| [Drives](drives.md) | Google Drive, Dropbox, OneDrive, Proton Drive, S3 and R2 folders, the access of each agent, each write asked, the journal. |
 | [Environment variables](env.md) | Every variable the binary reads, its default, and who reads it. |

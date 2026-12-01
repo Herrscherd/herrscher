@@ -7,6 +7,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	discord "github.com/Herrscherd/herrscher-discord-gateway"
+	telegram "github.com/Herrscherd/herrscher-telegram-gateway"
 
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -70,5 +72,18 @@ func TestContributedCommandsSurviveDegrading(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != "fake channel read" {
 		t.Fatalf("the plugin's verb must reach the daemon namespaced under its kind, got %v", got)
+	}
+}
+
+func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
+	sets := []host.Deps{{Gateway: &discord.Gateway{}}, {Gateway: &telegram.Gateway{}}, {Gateway: talker{}}}
+	gws, _, _, _, err := bindGateways(testMessages(), sets, i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range []bool{true, true, false} {
+		if _, got := contracts.OperatorPosterOf(gws[index].Gateway); got != want {
+			t.Fatalf("gateway %d: OperatorPosterOf after binding = %v, want %v", index, got, want)
+		}
 	}
 }

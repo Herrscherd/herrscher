@@ -24,6 +24,15 @@ import (
 
 var errModelNotRoutable = errors.New("cannot be routed through the remote backend resolver")
 
+func agentSwitches(hostMessages *host.Messages, rosterRoot, name string) (bool, bool, error) {
+	contextDelta, err := host.AgentContextDelta(hostMessages, rosterRoot, name, os.Getenv(host.EnvContextDelta))
+	if err != nil {
+		return false, false, err
+	}
+	stablePrefix, err := host.AgentStablePrefix(hostMessages, rosterRoot, name, os.Getenv(host.EnvStablePrefix))
+	return contextDelta, stablePrefix, err
+}
+
 func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	translator := messages.For(clitext.ClientLanguage())
 	flags := flag.NewFlagSet("bridge", flag.ContinueOnError)
@@ -96,7 +105,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		defer closeLogged(log, "orchestrator", orch)
 	}
 	rosterRoot := agentsRootOrDefault(*agentsRoot)
-	contextDelta, err := host.AgentContextDelta(hostMessages, rosterRoot, *agent, os.Getenv(host.EnvContextDelta))
+	contextDelta, stablePrefix, err := agentSwitches(hostMessages, rosterRoot, *agent)
 	if err != nil {
 		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
@@ -107,6 +116,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		Capabilities:     os.Getenv(host.EnvCapabilities),
 		SelfToolsBytes:   selfToolsBytes(),
 		ContextDelta:     contextDelta,
+		StablePrefix:     stablePrefix,
 		LaunchProject:    *project,
 		ProjectPinned:    *projectPinned,
 		MemoryAgent:      *agent,

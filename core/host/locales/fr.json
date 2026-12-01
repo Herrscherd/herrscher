@@ -585,13 +585,18 @@
     "other": "proxy de clés : {{.Detail}}"
   },
   {
-    "id": "serve.config_context_delta",
+    "id": "serve.config_switch",
     "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
     "other": "chargement de la configuration {{.Path}} : {{.Name}} accepte true ou false, pas {{.Value}}"
   },
   {
     "id": "serve.context_delta",
     "description": "The context delta setting in the environment is neither on nor off, Name gives the variable and Value the value received",
+    "other": "{{.Name}} accepte on ou off, pas \"{{.Value}}\""
+  },
+  {
+    "id": "serve.stable_prefix",
+    "description": "The stable prefix setting in the environment is neither on nor off, Name gives the variable and Value the value received",
     "other": "{{.Name}} accepte on ou off, pas \"{{.Value}}\""
   },
   {
@@ -618,6 +623,11 @@
     "id": "session.context_delta_file",
     "description": "The agent's context-delta file is neither on nor off, Name gives the agent and Path the file; the session does not start",
     "other": "agent {{.Name}} : le fichier context-delta {{.Path}} accepte on ou off, la session ne démarre pas"
+  },
+  {
+    "id": "session.stable_prefix_file",
+    "description": "The agent's stable-prefix file is neither on nor off, Name gives the agent and Path the file; the session does not start",
+    "other": "agent {{.Name}} : le fichier stable-prefix {{.Path}} accepte on ou off, la session ne démarre pas"
   },
   {
     "id": "session.since",
@@ -1109,6 +1119,21 @@
     "id": "selftools.env_requested",
     "description": "Notice: a session asks the operator to set a secret",
     "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
+  },
+  {
+    "id": "selftools.drive_sign_in",
+    "description": "Notice: the link the operator opens to sign in to a drive a session asked for",
+    "other": "herrscher : la session demande de brancher {{.Kind}} comme drive {{.Drive}}, et tu l'as permis. Ouvre ce lien dans un navigateur de la machine du démon, ou depuis une autre machine par un tunnel SSH vers son port 53682 (`ssh -L 53682:127.0.0.1:53682 <machine du démon>`), qui sert à la fois http://127.0.0.1:53682 et http://localhost:53682 de ton côté, car Dropbox et OneDrive te renvoient vers localhost. Puis connecte-toi. La session ne voit ni ce lien ni le jeton : {{.Link}}"
+  },
+  {
+    "id": "selftools.drive_sign_in_link_stays",
+    "description": "Notice: the sign in link posted for the operator could not be removed",
+    "other": "herrscher : la connexion du drive {{.Drive}} est finie, mais le message qui t'en portait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main."
+  },
+  {
+    "id": "selftools.drive_add_requested",
+    "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
+    "other": "herrscher : la session te demande de brancher {{.Kind}} comme drive {{.Drive}}. Il faut un secret que toi seul tapes, alors lance ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```"
   },
   {
     "id": "selftools.restart_resumed",

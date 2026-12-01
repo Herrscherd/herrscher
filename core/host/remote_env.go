@@ -1,5 +1,5 @@
 package host
 
 func remoteBridgeEnvNames() []string {
-	return []string{EnvCapabilities, EnvSelfToolsBytes, EnvSelfToolsExpose, EnvContextDelta}
+	return []string{EnvCapabilities, EnvSelfToolsBytes, EnvSelfToolsExpose, EnvContextDelta, EnvStablePrefix}
 }

@@ -1,0 +1,318 @@
+# Context tokens
+
+Every turn sends the model more than the user's message. This guide says what
+herrscher puts in that context, how to measure it, and which switches reduce it.
+
+herrscher does not control the vendor CLI's own system prompt or its tool
+schemas. It controls the blocks it writes into each turn, the MCP files it
+writes into a session worktree, and the approval hook.
+
+Status: the measurements are shipped. The reductions are shipped too, and each
+one stays off until you set it for an agent or for the daemon.
+
+## What goes into a turn
+
+The bridge composes `Prompt.Context` for each turn from named blocks:
+
+| Block | What it holds | How its size is known |
+|-------|---------------|-----------------------|
+| memory | Recalled memory for the message | Estimated from the text |
+| skills | The skills menu and the expansions of the skills the message uses | Estimated from the text |
+| delegation | The agents a lead can delegate to, with their worker roles | Estimated from the text |
+| capabilities | The summary of the daemon's verbs, from `HERRSCHER_CAPABILITIES` | Estimated from the text |
+| identity | The user identity block | Estimated from the text |
+| self tools | The `herrscher` MCP server declaration | Its size in bytes, from `HERRSCHER_SELF_TOOLS_BYTES` |
+
+One-shot claude turns go out once. Before herrscher-claude-backend v0.20.0, a
+one-shot claude turn went out twice, as the last argument and on standard input.
+v0.20.0 sends it once, on standard input. This is a fix, not a reduction, so it
+has no switch. A command that reads only its arguments receives an empty turn, and
+a command that exits with an error makes the turn fail with that error. The command
+setting is described in [Environment](env.md).
+
+The context goes after the conversation history, in front of the current user
+message, in each backend that reads it: claude, codex, cursor, grok and
+antigravity. pixellab reads none of it. No backend places it before the history. The
+[placement table](observability.md#where-each-backend-places-the-context) lists
+each backend.
+
+Outside herrscher's control: the vendor CLI's system prompt, the vendor's own
+tool schemas (except the MCP servers herrscher declares), and the vendor's own
+history and compaction. herrscher sees the vendor's compaction only through
+usage reports.
+
+## Measuring
+
+### `/context` in the terminal UI
+
+`/context` shows the session's window used against its size, one row per part,
+a cache row, and the free room. The
+[terminal UI](terminal-ui.md#context-and-what-fills-it) describes the rows.
+
+- Host parts (memory, skills and the host blocks) show a `~` before the number.
+  That number is an estimate of about four bytes per token. It is not a vendor count.
+  A host part with no tokens shows a bare `0`, without the `~`.
+- The total comes from the backend's count of input tokens. The backend does not
+  split it by part.
+- `n/a` means nothing has been measured yet, for example before the first turn.
+- The cache row shows the share of the last prompt read from the prompt cache.
+
+After a turn, `herrscher session history --json` gives each turn's sizes under
+`injected`.
+
+### `herrscher usage`
+
+`herrscher usage` reads the usage ledger of the running daemon. The view is the
+argument: `herrscher usage tokens`, for example.
+
+| View | Shows |
+|------|-------|
+| `limits` | The quota windows of each account. The default. |
+| `cost` | Spend by account, model and session, with each session's cache share. |
+| `tokens` | Tokens in and out by model and session, with each session's injected tokens. |
+| `compaction` | Each compaction stage and how it ended. |
+
+For each session, `cacheRatio` is the cache read over the session's input. The
+input here counts the plain input, the cache read and the cache write together.
+Injected tokens per turn are `injection.tokens` divided by `injection.turns`.
+The text views show the first eight sessions. `--json` gives every row under
+`spend.sessionRows`. Turns recorded before the measurement existed show `n/a`.
+See [Usage](observability.md#usage-from-the-ledger).
+
+### MCP schema weight
+
+`herrscher mcp weight --agent <name>` lists each MCP server of the agent's
+`mcp.json`. Add `--role worker` to measure only what a worker keeps, and `--json`
+for the raw report. The daemon must be running.
+
+- Without `--deep`, no server process starts. Each server is only listed.
+- With `--deep`, each stdio server is started and asked for its tool list. Only
+  stdio servers are measured. HTTP and SSE servers are listed as not measured.
+- Sizes are estimates at about four bytes per token.
+- `--deep` runs the commands from `mcp.json` with the operator's permissions.
+  Use it only on a configuration you trust.
+
+See [MCP tool weight](observability.md#mcp-tool-weight-per-agent).
+
+## Reductions
+
+Each reduction has a switch and is off until you set it. None of them hides an
+error. Where output is condensed, the full output stays on disk.
+
+### 1. Resend a block only when it changed
+
+The bridge keeps a digest of each block per session. When the backend keeps its
+history, a block that has not changed since it was last sent is left out of the
+prompt. The backend still has it in memory, and `/context` still counts it at
+its full size.
+
+**Switch and default.** Off. Three settings, the first one present wins:
+
+1. `<home>/context-delta` in the agent's home, holding `on` or `off`. `1`,
+   `true`, `yes`, `0`, `false` and `no` also work. An empty or absent file
+   leaves the next setting in force. Any other value stops that session from starting.
+2. `HERRSCHER_CONTEXT_DELTA` in the daemon's environment, with the same values.
+   Any other value stops the daemon from starting.
+3. `contextDelta.enabled` in `~/.config/herrscher/config.json`:
+
+```jsonc
+"contextDelta": { "enabled": true }
+```
+
+The agent's file applies to every session of that agent. The bridge reads it when a
+session starts, so restart a session to apply a change.
+
+**Cost and risk.**
+
+- It takes effect only once the backend has reported input tokens in the session.
+  A backend that reports none gets the full context every turn.
+- The full context is sent again after a session change, a resume token change,
+  a backend notice, a backend reset of its attempt during the turn, a failed turn,
+  a compaction or prune herrscher signalled, a slash command, or an input that
+  falls below three quarters of the previous one.
+- A vendor compaction that herrscher does not see can remove a block from the
+  prompt for one turn. A subagent's usage can cause one extra resend, or hide a
+  real fall. Read [before you turn it on](observability.md#before-you-turn-it-on)
+  and [subagent usage](observability.md#subagent-usage) first.
+
+Details: [Context resend on change](observability.md#context-resend-on-change).
+
+### 2. Condense Bash output with rtk
+
+For a read-only Bash command with a known filter, herrscher runs the command
+once, keeps its full output on disk, and returns the output that
+[rtk](https://github.com/rtk-ai/rtk) filters from it. The file path comes with
+the output. The commands covered are `rg`, `grep`, `find`, `git status`,
+`git log` and `git diff`. The other commands run as written.
+
+**Switch and default.** Off. Write `on` into `<home>/rtk` in the agent's home. Case does not matter, and
+surrounding spaces are ignored. Any other content, or no file, keeps it off. There is no daemon variable, no
+config key and no per-session setting. The approval hook is written when a
+session is provisioned, so set the file before the session starts.
+
+Requirements: rtk must be on the `PATH` when the hook runs. Without it, output
+is not condensed.
+
+**Cost and risk.**
+
+- Commands with a refused flag run as written, so their output is not condensed.
+- A `Bash(...)` `ask` or `deny` rule in the Claude settings stops the rewrite.
+  So does one of your own Claude hooks that already runs rtk.
+- Condensed output can drop lines the model wanted. The full output stays in
+  `<state dir>/condensed/<session>/`, the last 50 per session, and the marker
+  names its path.
+- rtk runs under a 2-second timeout and an output cap of 1 MiB. Above 8 MiB of
+  output, rtk is not run and the output is shown as written.
+
+Details: [Condensed tool output](observability.md#condensed-tool-output-through-rtk).
+For Grok Build, see [approvals](approvals.md).
+
+### 3. MCP profiles per role
+
+A worker session keeps only the MCP servers that its profile names. A top-level
+session keeps every server.
+
+**Switch and default.** No file, no change. Write `<home>/mcp-profiles.json` to
+enable it. There is no daemon variable, no config key and no per-session
+setting.
+
+```json
+{
+  "worker": ["docs", "github"]
+}
+```
+
+- Only `worker` is accepted. It is the only role that provisioning assigns, and
+  it goes to every session that a lead spawns.
+- A role missing from the file keeps every server.
+- A server name that `mcp.json` does not declare stops the session's provisioning,
+  with an error.
+- The filtered `.mcp.json` and the Codex config are written with mode `0600`.
+
+**Cost and risk.** A worker that needs a dropped server loses its tools. Check
+the result with `herrscher mcp weight --agent <name> --role worker` before you
+rely on it.
+
+Details: [Role profiles](observability.md#role-profiles).
+
+### 4. Small models for worker roles
+
+A lead can run a worker for mechanical work on a cheaper model.
+
+**Switch and default.** No file, no change. Write `<home>/worker-models` in the
+agent's home, one `role=model` per line:
+
+```
+research=claude-haiku-5-5
+```
+
+The lead then delegates with `⟢ delegate: <agent>/<role>`. The worker starts
+with the role's model as `--model`, on the agent's backend, or on the lead's
+backend if the agent has none. It does not inherit the lead's command.
+
+**Cost and risk.**
+
+- A model of another vendor than the backend is refused before any session is created.
+- A role that is not declared is refused the same way.
+- A malformed line is refused with the agent's name and the line number.
+  Delegation to any role of that agent is refused until the line is fixed.
+- The `⟢ route:` and `⟢ fanout:` trailers do not carry roles yet.
+
+Details: [Worker roles on a small model](sessions.md#worker-roles-on-a-small-model).
+
+### 5. A stable prefix for the cache
+
+The bridge puts the blocks that rarely change first: delegation, capabilities and
+identity, then skills and memory. A backend that caches a prefix of its input then
+reuses those bytes from one turn to the next, even when memory has changed. The order
+is described in [Context placement](context-placement.md#the-stable-prefix).
+
+**Switch and default.** Off. Three settings, the first one present wins:
+
+1. `<home>/stable-prefix` in the agent home, holding `on` or `off`, with the same
+   spellings as `context-delta`. An absent or empty file leaves the next setting in
+   force. Any other value stops that session from starting.
+2. `HERRSCHER_STABLE_PREFIX` in the daemon's environment, with the same spellings.
+   Unset or empty leaves the next setting in force. Any other value stops the daemon
+   from starting.
+3. `stablePrefix.enabled` in `~/.config/herrscher/config.json`:
+
+```jsonc
+"stablePrefix": { "enabled": true }
+```
+
+A `config.json` that cannot be parsed stops a bridge session from starting, switches
+included, as it does on master. The switch does not change that: the bridge reads the
+configuration before it reads the switches.
+
+`herrscher agent show <name>` prints the value of the `context-delta` and
+`stable-prefix` files, each as `on`, `off` or `inherit`, or as `invalid`, with the
+value received, for a file that stops the session. It shows which setting a session
+will use.
+
+**Cost and risk.**
+
+- The delegation block lists the live roster on every turn. Adding or removing an
+  agent, or changing its worker roles, changes the first block of the prefix, so the
+  next turn sends it again. Memory changes never do.
+- The benefit depends on the backend and is not measured here: no live cache
+  measurement is recorded yet.
+- It works with the resend switch above. With both on, the prefix keeps the stable
+  blocks in place and the resend leaves out a block that has not changed, so only
+  the changed memory is sent again.
+
+### Other switches that touch the context
+
+These existed before this work. They are listed here because they change the
+same blocks.
+
+- `skills.enabled` set to `false` in `config.json` turns off the skills injection.
+  It is read on every turn. See [Skills](skills.md#config).
+- `HERRSCHER_SELF_TOOLS` set to `off` stops declaring the `herrscher` MCP server
+  in session worktrees, which removes the self tools block. See [Environment variables](env.md).
+- `HERRSCHER_CONTEXT_LIMIT` and `contextLimits` set the window size. It drives
+  the percentages of `/context` and the threshold at which herrscher compacts,
+  so a compaction changes what later turns send. See
+  [Usage](observability.md#usage-from-the-ledger) for the compaction view.
+
+## Measured and not shipped
+
+**Deferred tool search.** The claude CLI 2.1.330 already turns deferred tool
+search on by default. One turn with 250 MCP tools measured:
+
+- `ENABLE_TOOL_SEARCH` unset, `auto` or `true`: 0.142 USD, about 17k cache-write tokens.
+- `ENABLE_TOOL_SEARCH=false`: 3.44 USD.
+
+Three PRs were closed without merge, and each closing comment gives this
+measurement as the reason: herrscher#363, herrscher-contracts#79 and
+herrscher-claude-backend#43. Herrscher does not set `ENABLE_TOOL_SEARCH`. The
+closing comments conclude that a switch which sets `auto` would change nothing.
+
+## In progress
+
+These items belong to [#209](https://github.com/Herrscherd/herrscher/issues/209).
+This section names them so the next reader knows where to look. It does not
+promise any behaviour. Each one will update this guide when it merges.
+
+- Tool output tokens per turn and per tool: herrscher#362.
+- The stable prefix and the context delta, herrscher#361. The prefix puts the stable
+  blocks first, and the delta resends only a block that changed. Both are off by
+  default. Their switches are the agent files `stable-prefix` and `context-delta`, the
+  environment variables `HERRSCHER_STABLE_PREFIX` and `HERRSCHER_CONTEXT_DELTA`, and
+  `config.json` (`stablePrefix.enabled` and `contextDelta.enabled`).
+  `herrscher agent show` prints each agent file's value as `on`, `off` or `inherit`, or as
+  `invalid`, with the value received, for a file that stops the session.
+  See items 1 and 5 under [Reductions](#reductions) and
+  [Context placement](context-placement.md#the-stable-prefix).
+- A token budget for the skills menu and expansions, and for memory recall: herrscher#335.
+
+## Epic end criteria
+
+From [#209](https://github.com/Herrscherd/herrscher/issues/209):
+
+- `/context` shows no `n/a` for the parts the host writes itself. Today they show
+  a number after the first turn, and `n/a` remains before it.
+- A before and after table on a fixed task set: input tokens per turn, cache
+  rate, cost per task, and the same success rate. No such table is recorded yet.
+  The table will be recorded in issue #209 once it is run.
+- Each reduction can be turned off, and none hides an error.

@@ -152,6 +152,8 @@ silent failure.
 
 ## Condensed tool output, through rtk
 
+The switch, its default and its risks, next to the other reductions, are in [Context tokens](context.md#2-condense-bash-output-with-rtk).
+
 Long Bash output fills an agent's context fast. herrscher can condense the Bash output
 of an agent with [rtk](https://github.com/rtk-ai/rtk) before the model reads it. The
 behaviour below was checked with rtk 1.0.1.
@@ -434,6 +436,8 @@ CLI, which only that backend's gate prevents.
 
 ## MCP tool weight, per agent
 
+The schema weight of each server in the context, with the reductions for it, is in [Context tokens](context.md#mcp-schema-weight).
+
 `herrscher mcp weight --agent <name>` reads the agent's `mcp.json` and reports, for each
 MCP server, the size of its tool definitions: the number of tools, the size in bytes of
 their raw JSON as the server sent it, and an estimated token count. These numbers are the
@@ -595,6 +599,8 @@ listed, and adding one to `.golangci.yml` does not require changing the table.
 
 ## Context resend on change
 
+The switch, its default and its risks, next to the other reductions, are in [Context tokens](context.md#1-resend-a-block-only-when-it-changed).
+
 Each turn, the bridge prepends a context block to the user message: memory recall,
 skills, delegation, capabilities, identity and self tools. A backend that keeps its own
 history still has a block sent on an earlier turn in front of the model. With the switch
@@ -613,8 +619,10 @@ The switch is off by default. The first setting that is present wins:
 3. `contextDelta.enabled` in `config.json`, `true` or `false`. Omitted means off. Any other
    value stops the daemon from starting, with an error that names the key and the value.
 
-The key is written in the sample `config.json` that `herrscher config` prints, beside
-`contextLimits`, so an operator finds it where the other settings are.
+The keys are written in the sample `config.json` that `herrscher config` prints, next to
+`contextLimits`, so an operator finds them where the other settings are. An unparsable
+`config.json` stops a bridge session from starting, switches included, as it does on
+master. The switch does not change that.
 
 ### Before you turn it on
 

@@ -220,8 +220,8 @@ at the end. Three promises describe it.
   separate connection.
 - **No key of the daemon reaches the host.** The environment sent to the bridge is an
   allowlist, not a denylist: only `HERRSCHER_CAPABILITIES`,
-  `HERRSCHER_SELF_TOOLS_BYTES`, `HERRSCHER_SELF_TOOLS_EXPOSE` and
-  `HERRSCHER_CONTEXT_DELTA` pass (`remoteBridgeEnvNames`, `core/host/remote_env.go`).
+  `HERRSCHER_SELF_TOOLS_BYTES`, `HERRSCHER_SELF_TOOLS_EXPOSE`, `HERRSCHER_CONTEXT_DELTA` and
+  `HERRSCHER_STABLE_PREFIX` pass (`remoteBridgeEnvNames`, `core/host/remote_env.go`).
   Every other key is dropped, a key added later included, so the gateway token, the
   gateway URL, the announcement key and the session token never get there. No command
   line argument carries one. ssh runs with `ForwardAgent=no` and `ForwardX11=no`, so

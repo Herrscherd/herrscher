@@ -122,9 +122,12 @@ The `e2e` build also reads two variables that the production binary ignores:
   of the prompt as `echo: <line>`. A `-p` call is a one-shot turn: it consumes a turn and
   runs its spawns, and it answers with the `text` steps of that turn joined by a blank
   line, or with the `echo` line when the turn has no text. Its other steps (`tool`,
-  `error`, `apierror`, `hang`, `crash`) are ignored. The health probe is the exception:
-  it is recognised by its argv, `--tools` and `--no-session-persistence`, as
-  herrscher-claude-backend v0.15.6 sends it, and it consumes no turn and spawns nothing.
+  `error`, `apierror`, `hang`, `crash`) are ignored. A one-shot turn reads its prompt from
+  standard input: the value of `-p` is the prompt only for the health probe, so a backend
+  that sends the turn in argv alone gets an empty prompt and fails the scenarios that grep
+  it. The health probe is the exception: it is recognised by its argv, `--tools` and
+  `--no-session-persistence`, as herrscher-claude-backend v0.15.6 sends it, and it consumes
+  no turn and spawns nothing.
   The one-shot mode is reached with `herrscher session create --backend oneshot` or
   `herrscher bridge --backend oneshot`, not with `CLAUDE_KIND`, which the stream backend
   of a session overrides. Every start and every prompt is appended to `$VENDORTEST_LOG`.

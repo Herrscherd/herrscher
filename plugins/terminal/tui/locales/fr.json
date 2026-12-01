@@ -2470,16 +2470,16 @@
     "other": "clé inconnue"
   },
   {
-    "id": "tui.reason.context_delta_config",
-    "other": "contextDelta.enabled dans config.json vaut {{.Value}}, ce qui n'est pas un booléen"
+    "id": "tui.reason.switch_config",
+    "other": "{{.Name}} dans config.json vaut {{.Value}}, ce qui n'est pas un booléen"
   },
   {
-    "id": "tui.reason.context_delta_env",
-    "other": "HERRSCHER_CONTEXT_DELTA vaut {{.Value}}, ce qui n'est ni activé ni désactivé"
+    "id": "tui.reason.switch_env",
+    "other": "{{.Name}} vaut {{.Value}}, ce qui n'est ni activé ni désactivé"
   },
   {
-    "id": "tui.reason.context_delta_agent",
-    "other": "le fichier context-delta de l'agent contient {{.Value}}, ce qui n'est ni activé ni désactivé"
+    "id": "tui.reason.switch_agent",
+    "other": "le fichier {{.Name}} de l'agent contient {{.Value}}, ce qui n'est ni activé ni désactivé"
   },
   {
     "id": "tui.reason.invalid_color",

@@ -348,6 +348,17 @@ func (s Service) Write(ctx context.Context, caller Caller, name, rawPath, source
 	return size, nil
 }
 
+// RecordAdd journals a drive a session connected, or asked the operator to
+// connect, under the session's incarnation. The entry holds the drive and the
+// outcome, never a setting. A failed add carries its error. An entry that
+// cannot be written is returned as a JournalError.
+func (s Service) RecordAdd(ctx context.Context, caller Caller, drive string, outcome Outcome, addErr error) error {
+	if !caller.isOperator() && caller.Incarnation == "" {
+		return ErrNoIncarnation
+	}
+	return s.finish(ctx, caller, Entry{Drive: drive, Op: OpAdd, Outcome: outcome}, addErr)
+}
+
 // Log reads the journal.
 func (s Service) Log(filter Filter, limit int) (Log, error) {
 	return s.catalog.Journal().Read(filter, limit)

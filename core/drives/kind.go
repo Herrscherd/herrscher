@@ -19,6 +19,8 @@ const (
 	KindS3
 	// KindR2 is Cloudflare R2, reached with an access key.
 	KindR2
+	// KindProton is Proton Drive, signed in once with a username, a password and a code, its session kept by rclone.
+	KindProton
 )
 
 const (
@@ -27,6 +29,8 @@ const (
 	kindOneDriveName    = "onedrive"
 	kindS3Name          = "s3"
 	kindR2Name          = "r2"
+	kindProtonName      = "proton"
+	protonRcloneType    = "protondrive"
 )
 
 // UnknownKindError reports a drive kind herrscher does not connect.
@@ -40,7 +44,7 @@ func (e *UnknownKindError) Error() string {
 
 // KindNames lists the kinds as an operator writes them.
 func KindNames() []string {
-	return []string{kindGoogleDriveName, kindDropboxName, kindOneDriveName, kindS3Name, kindR2Name}
+	return []string{kindGoogleDriveName, kindDropboxName, kindOneDriveName, kindS3Name, kindR2Name, kindProtonName}
 }
 
 // ParseKind reads a drive kind as an operator writes it.
@@ -56,6 +60,8 @@ func ParseKind(raw string) (Kind, error) {
 		return KindS3, nil
 	case kindR2Name:
 		return KindR2, nil
+	case kindProtonName:
+		return KindProton, nil
 	}
 	return 0, &UnknownKindError{Value: raw}
 }
@@ -72,6 +78,8 @@ func (k Kind) String() string {
 		return kindS3Name
 	case KindR2:
 		return kindR2Name
+	case KindProton:
+		return kindProtonName
 	}
 	return fmt.Sprintf("kind(%d)", int(k))
 }
@@ -81,7 +89,7 @@ func (k Kind) SignsInWithOAuth() bool {
 	switch k {
 	case KindGoogleDrive, KindDropbox, KindOneDrive:
 		return true
-	case KindS3, KindR2:
+	case KindS3, KindR2, KindProton:
 	}
 	return false
 }
@@ -97,6 +105,8 @@ func (k Kind) RcloneType() string {
 		return kindOneDriveName
 	case KindS3, KindR2:
 		return kindS3Name
+	case KindProton:
+		return protonRcloneType
 	}
 	return ""
 }

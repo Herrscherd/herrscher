@@ -17,7 +17,7 @@ func TestEveryBridgeEnvKeyIsAllowedOrRemovedForRemoteRuns(t *testing.T) {
 	t.Setenv(envAnnounceKey, "announce-value")
 
 	specs := []cli.Spec{{Path: []string{"session", "list"}}}
-	produced := hubBridgeEnv(specs, map[string]bool{"session": true}, 128, "core", true)
+	produced := hubBridgeEnv(specs, map[string]bool{"session": true}, 128, "core", true, true)
 	produced = append(produced, GatewayEnvPairs()...)
 	produced = append(produced, AnnounceKeyEnvPairs()...)
 	if len(GatewayEnvPairs()) == 0 || len(AnnounceKeyEnvPairs()) == 0 {
@@ -42,7 +42,7 @@ func TestDaemonCredentialsAreNeverAllowedForRemoteRuns(t *testing.T) {
 }
 
 func TestRemoteRunsKeepTheVariablesTheBridgeNeedsThere(t *testing.T) {
-	for _, needed := range []string{EnvCapabilities, EnvSelfToolsBytes, EnvSelfToolsExpose, EnvContextDelta} {
+	for _, needed := range []string{EnvCapabilities, EnvSelfToolsBytes, EnvSelfToolsExpose, EnvContextDelta, EnvStablePrefix} {
 		if !slices.Contains(remoteBridgeEnvNames(), needed) {
 			t.Fatalf("%s is dropped for remote runs, the far bridge cannot work without it", needed)
 		}

@@ -99,6 +99,9 @@ language.
 Routing with `⟢ route:` and `⟢ fanout:` does not carry roles yet; use
 `⟢ delegate:` with the role name.
 
+The other ways to cut what a session sends to the model are in
+[Context tokens](context.md#reductions).
+
 ## Choosing a session's vendor
 
 Without `--model`, a session's vendor is the first of these that is set:
@@ -165,7 +168,10 @@ herrscher agent show rin
 new rule from disk within 5 seconds, and the gateways keep the old one until
 then. A command run from an attached session reaches the daemon and takes
 effect at once. `agent show` prints the rule, the channels, and for each gateway
-whether a bot token is set, never the token itself. A file holding a rule that
+whether a bot token is set, never the token itself. It also prints the two context
+switches, `context-delta` and `stable-prefix`, each as `on`, `off` or `inherit` (the
+daemon default), or as `invalid` with the value received for a file that stops the
+session, so an operator sees what a session will use. A file holding a rule that
 is not one of the three is an error: the directory logs it and the agent answers
 nowhere, so a bad file cannot make an agent talk everywhere.
 

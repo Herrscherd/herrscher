@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -584,4 +585,28 @@ func (g *refusingOperatorGateway) WithdrawForOperator(ctx context.Context, conv 
 		return errWithdrawRefused
 	}
 	return g.operatorGateway.WithdrawForOperator(ctx, conv, msg)
+}
+
+func TestACorruptLedgerIsSetAsideAndTheNextLinkIsStillNoted(t *testing.T) {
+	ledger := newOperatorPostLedger(t.TempDir())
+	if err := os.MkdirAll(filepath.Dir(ledger.path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ledger.path, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ledger.add([]operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9"}})
+
+	records, err := ledger.load()
+	if err != nil || len(records) != 1 || records[0] != (operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-9"}) {
+		t.Fatalf("ledger = %+v, %v, want a fresh ledger holding the new link", records, err)
+	}
+	aside, err := os.Stat(ledger.path + ".corrupt")
+	if err != nil || aside.Mode().Perm() != 0o600 {
+		t.Fatalf("the corrupt ledger was not set aside readable by the owner alone: %v, %v", aside, err)
+	}
+	if raw, err := os.ReadFile(ledger.path + ".corrupt"); err != nil || string(raw) != "{not json" {
+		t.Fatalf("the corrupt ledger = %q, %v, want its bytes kept", raw, err)
+	}
 }

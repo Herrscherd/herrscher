@@ -11,7 +11,7 @@ require (
 	github.com/Herrscherd/herrscher-codex-backend v0.11.1
 	github.com/Herrscherd/herrscher-contracts v0.54.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
-	github.com/Herrscherd/herrscher-discord-gateway v0.34.1-0.20261130233053-cab298642eee
+	github.com/Herrscherd/herrscher-discord-gateway v0.35.0
 	github.com/Herrscherd/herrscher-github-forge v0.7.0
 	github.com/Herrscherd/herrscher-grok-backend v0.1.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
@@ -20,7 +20,7 @@ require (
 	github.com/Herrscherd/herrscher-orchestrator v0.6.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
-	github.com/Herrscherd/herrscher-telegram-gateway v0.4.1-0.20261130233203-447bb9136cbc
+	github.com/Herrscherd/herrscher-telegram-gateway v0.4.1-0.20261201163808-0df0cab0b210
 	github.com/Herrscherd/herrscher-transport v0.8.0
 	github.com/Microsoft/go-winio v0.6.2
 	github.com/charmbracelet/bubbles v1.0.0
@@ -52,7 +52,7 @@ require (
 
 require (
 	github.com/Herrscherd/dctl v1.11.0 // indirect
-	github.com/Herrscherd/tgctl v0.1.1-0.20261130220953-8fa231563702 // indirect
+	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.20.0 // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect

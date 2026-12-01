@@ -136,7 +136,9 @@ answers of [Approvals](approvals.md). Once you allow it:
   to delete it by hand. Until it is deleted, the post is listed in
   `drives/operator-posts.json` (its gateway, conversation and message id, never
   the link), so a daemon stopped during a sign in deletes it when it starts
-  again, through the same gateway. It never
+  again, through the same gateway. A list that cannot be read is moved aside as
+  `operator-posts.json.corrupt` (readable by you alone) and a new one started,
+  with one warning in the daemon's log. It never
   goes through a port a session reads back, on the events socket or in its
   journal, so neither the agent's result nor `session watch`, `session log`,
   `session history`, `herrscher attach` or a paired device ever shows it. A

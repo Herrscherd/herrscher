@@ -19,6 +19,7 @@ const (
 	operatorPostsFile     = "operator-posts.json"
 	operatorPostsFileMode = 0o600
 	operatorPostsDirMode  = 0o700
+	operatorPostsCorrupt  = ".corrupt"
 )
 
 type operatorPostRecord struct {
@@ -32,8 +33,9 @@ func recordOf(post operatorPost) operatorPostRecord {
 }
 
 type operatorPostLedger struct {
-	mu   sync.Mutex
-	path string
+	mu     sync.Mutex
+	path   string
+	warned sync.Once
 }
 
 func newOperatorPostLedger(partDir string) *operatorPostLedger {
@@ -91,9 +93,23 @@ func (l *operatorPostLedger) load() ([]operatorPostRecord, error) {
 	}
 	var records []operatorPostRecord
 	if err := json.Unmarshal(raw, &records); err != nil {
-		return nil, err
+		return nil, l.setAside(err)
 	}
 	return records, nil
+}
+
+func (l *operatorPostLedger) setAside(parseErr error) error {
+	aside := l.path + operatorPostsCorrupt
+	if err := os.Rename(l.path, aside); err != nil {
+		return errors.Join(parseErr, err)
+	}
+	if err := os.Chmod(aside, operatorPostsFileMode); err != nil {
+		return errors.Join(parseErr, err)
+	}
+	l.warned.Do(func() {
+		slog.Warn("the ledger of the posts for the operator was unreadable: it was set aside and a new one started", "aside", aside, "err", parseErr)
+	})
+	return nil
 }
 
 func (l *operatorPostLedger) save(records []operatorPostRecord) error {

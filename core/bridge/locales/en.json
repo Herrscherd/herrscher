@@ -46,6 +46,11 @@
     "other": "The skills budget of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove its skills-budget file."
   },
   {
+    "id": "skills.budget.directory",
+    "description": "Error when the directory of an agent is a symbolic link to a missing target, Agent is the agent and Detail the cause",
+    "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove the link that points to it."
+  },
+  {
     "id": "skills.budget.floor",
     "description": "Error when the menuTokens of the skills budget is below the fixed cost of the menu, Menu is the budget and Floor the least it needs",
     "other": "The skills menu budget ({{.Menu}} tokens) is below the {{.Floor}} tokens the menu needs even with no skill listed. Raise menuTokens in the agent's skills-budget file."

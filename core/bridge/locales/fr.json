@@ -46,6 +46,11 @@
     "other": "Le budget des compétences de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime son fichier skills-budget."
   },
   {
+    "id": "skills.budget.directory",
+    "description": "Erreur quand le répertoire d'un agent est un lien symbolique vers une cible absente, Agent est l'agent et Detail la cause",
+    "other": "Le répertoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime le lien qui le désigne."
+  },
+  {
     "id": "skills.budget.floor",
     "description": "Erreur quand menuTokens du budget des compétences est sous le coût fixe du menu, Menu est le budget et Floor le minimum requis",
     "other": "Le budget du menu des compétences ({{.Menu}} jetons) est inférieur aux {{.Floor}} jetons qu'il faut au menu, même sans aucune compétence. Augmente menuTokens dans le fichier skills-budget de l'agent."

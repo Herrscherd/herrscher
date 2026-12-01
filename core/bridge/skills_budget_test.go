@@ -247,8 +247,8 @@ func TestDanglingAgentHomeIsRefusedWithoutThePath(t *testing.T) {
 		lang i18n.Language
 		want string
 	}{
-		{"en", i18n.English, "The skills budget of agent alpha cannot be read ("},
-		{"fr", i18n.French, "Le budget des compétences de l'agent alpha est illisible ("},
+		{"en", i18n.English, "The directory of agent alpha cannot be read ("},
+		{"fr", i18n.French, "Le répertoire de l'agent alpha est illisible ("},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,5 +264,12 @@ func TestDanglingAgentHomeIsRefusedWithoutThePath(t *testing.T) {
 				t.Fatalf("reply = %q, must not name the agents root to the channel", reply)
 			}
 		})
+	}
+}
+
+func TestAbsentAgentDirectoryGivesNoBudgetReply(t *testing.T) {
+	budget, err := AgentSkillBudget(t.TempDir(), "alpha")
+	if err != nil || budget != (skills.Budget{}) {
+		t.Fatalf("an absent agent directory must give no budget, got %+v, %v", budget, err)
 	}
 }

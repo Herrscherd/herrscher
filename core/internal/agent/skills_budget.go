@@ -29,8 +29,9 @@ type SkillsBudget struct {
 // SkillsBudgetError reports a skills-budget file that cannot be read or does not
 // parse. It names the agent so the operator knows which file to fix.
 type SkillsBudgetError struct {
-	Name string
-	Err  error
+	Name      string
+	Directory bool
+	Err       error
 }
 
 func (e *SkillsBudgetError) Error() string {
@@ -40,17 +41,23 @@ func (e *SkillsBudgetError) Error() string {
 func (e *SkillsBudgetError) Unwrap() error { return e.Err }
 
 // SkillsBudget reads the skills budget of the named agent. It returns the zero
-// budget when the agent has no skills-budget file, and a *SkillsBudgetError when
-// the file exists but is unreadable, has unknown fields, trailing data or a
-// negative cap.
+// budget when the agent has no directory or no skills-budget file, and a
+// *SkillsBudgetError when the directory is a broken link or the file exists but
+// is unreadable, has unknown fields, trailing data or a negative cap.
 func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 	if !validateName(name) {
 		return SkillsBudget{}, &InvalidNameError{Name: name}
 	}
 	home := filepath.Join(s.root, name)
+	if _, err := os.Lstat(home); errors.Is(err, fs.ErrNotExist) {
+		return SkillsBudget{}, nil
+	}
+	if _, err := os.Stat(home); err != nil {
+		return SkillsBudget{}, &SkillsBudgetError{Name: name, Directory: true, Err: err}
+	}
 	path := filepath.Join(home, skillsBudgetFile)
 	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) && budgetAbsent(home, path) {
+	if errors.Is(err, fs.ErrNotExist) && fileAbsent(path) {
 		return SkillsBudget{}, nil
 	}
 	if err != nil {
@@ -63,10 +70,7 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 	return budget, nil
 }
 
-func budgetAbsent(home, path string) bool {
-	if _, err := os.Stat(home); err != nil {
-		return false
-	}
+func fileAbsent(path string) bool {
 	_, err := os.Lstat(path)
 	return errors.Is(err, fs.ErrNotExist)
 }

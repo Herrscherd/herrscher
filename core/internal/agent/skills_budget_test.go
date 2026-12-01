@@ -19,6 +19,14 @@ func writeSkillsBudget(t *testing.T, root, name, content string) {
 	}
 }
 
+func TestSkillsBudgetAbsentAgentDirectoryMeansOff(t *testing.T) {
+	root := t.TempDir()
+	got, err := NewStore(root).SkillsBudget("alpha")
+	if err != nil || got != (SkillsBudget{}) {
+		t.Fatalf("an agent without a directory must have no budget, got %+v, %v", got, err)
+	}
+}
+
 func TestSkillsBudgetAbsentFileMeansOff(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "alpha"), 0o700); err != nil {
@@ -131,7 +139,7 @@ func TestSkillsBudgetDanglingAgentHomeIsRefusedNotTakenAsAbsent(t *testing.T) {
 	if !ok {
 		t.Fatalf("a dangling agent home must be a *SkillsBudgetError, got %v", err)
 	}
-	if broken.Name != "alpha" || !errors.Is(broken, fs.ErrNotExist) {
+	if broken.Name != "alpha" || !broken.Directory || !errors.Is(broken, fs.ErrNotExist) {
 		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
 	}
 }

@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,11 +65,11 @@ func TestSkillRootsOrder(t *testing.T) {
 	}
 }
 
-func TestNewSkillEngineNilForNativeBackend(t *testing.T) {
-	if eng := newSkillEngine(nativeBackend{}); eng != nil {
-		t.Fatalf("native backend must get no engine")
+func TestSkillSessionNilForNativeBackend(t *testing.T) {
+	if eng, err := newSkillSession(nativeBackend{}, t.TempDir()).resolve(); eng != nil || !errors.Is(err, errSkillsOff) {
+		t.Fatalf("native backend must get no engine, err = %v", err)
 	}
-	if eng := newSkillEngine(plainBackend{}); eng == nil {
+	if eng, err := newSkillSession(plainBackend{}, t.TempDir()).resolve(); eng == nil || err != nil {
 		t.Fatalf("non-native backend must get an engine")
 	}
 }

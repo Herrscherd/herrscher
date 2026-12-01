@@ -1,12 +1,13 @@
 package bridge
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-func TestNewSkillEngineConfigStates(t *testing.T) {
+func TestSkillSessionConfigStates(t *testing.T) {
 	cases := []struct {
 		name    string
 		config  string
@@ -27,9 +28,12 @@ func TestNewSkillEngineConfigStates(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got := newSkillEngine(nil)
+			got, err := newSkillSession(nil, t.TempDir()).resolve()
+			if err != nil && !errors.Is(err, errSkillsOff) {
+				t.Fatal(err)
+			}
 			if (got == nil) != tc.wantNil {
-				t.Fatalf("newSkillEngine nil=%v, want nil=%v", got == nil, tc.wantNil)
+				t.Fatalf("skill engine nil=%v, want nil=%v", got == nil, tc.wantNil)
 			}
 		})
 	}

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -9,19 +10,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func skillPanelRoots() []string {
+func skillPanelRoots() ([]string, error) {
 	var roots []string
 	if home, err := os.UserHomeDir(); err == nil {
 		roots = append(roots, filepath.Join(home, ".claude", "skills"))
 	}
-	if cfg, err := config.Load(config.DefaultPath()); err == nil && cfg.Skills != nil {
+	cfg, err := config.Load(config.DefaultPath())
+	if err == nil && cfg.Skills != nil {
 		roots = append(roots, cfg.Skills.Roots...)
 	}
-	return roots
+	return roots, err
 }
 
 func (m *model) openSkills() {
-	rows := skills.Discover(skillPanelRoots())
+	roots, err := skillPanelRoots()
+	if _, invalid := errors.AsType[config.ContextDeltaValueError](err); invalid {
+		m.flash = localizedReason(m.tr, err)
+	}
+	rows := skills.Discover(roots)
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
 	m.skillsRows = rows
 	m.skillsIdx = 0

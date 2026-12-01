@@ -13,5 +13,10 @@
     "id": "approval.no_answer",
     "description": "A tool call is refused because the operator did not answer within the hook wait, Wait carries the duration",
     "other": "nobody answered within {{.Wait}}"
+  },
+  {
+    "id": "skills.config_context_delta",
+    "description": "The skills of this turn are off because config.json contextDelta.enabled is not true or false, Name gives the key and Value the JSON text received",
+    "other": "herrscher: skills are off, config.json: {{.Name}} takes true or false, not {{.Value}}"
   }
 ]

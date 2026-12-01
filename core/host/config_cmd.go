@@ -55,7 +55,7 @@ func LoadConfig(messages *Messages, path string) (config.Config, error) {
 func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	configured, err := config.Load(configPathOr(path))
 	if switchErr, ok := errors.AsType[config.ContextDeltaValueError](err); ok {
-		return config.Config{}, wrapHost(messages, switchErr, "serve.config_context_delta", map[string]any{nameParam: "contextDelta.enabled", valueParam: switchErr.Raw, pathParam: configPathOr(path)})
+		return config.Config{}, wrapHost(messages, switchErr, "serve.config_context_delta", map[string]any{nameParam: "contextDelta.enabled", valueParam: switchErr.Shown(), pathParam: configPathOr(path)})
 	}
 	if err != nil {
 		return config.Config{}, wrapHost(messages, err, "serve.config", nil)

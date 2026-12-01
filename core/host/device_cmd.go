@@ -67,17 +67,17 @@ type deviceVerbs struct {
 	store       *state.State
 	gate        *devices.AuthorityGate
 	clock       func() time.Time
-	listening   func() bool
+	listening   func() (bool, error)
 }
 
-func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() bool) error {
+func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error)) error {
 	if err := addRoleCommands(reg, cliMessages, lang, store); err != nil {
 		return err
 	}
 	return addDeviceCommands(reg, cliMessages, lang, store, clock, listening)
 }
 
-func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() bool) error {
+func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error)) error {
 	verbs := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening}
 	return addVerbs(
 		reg,
@@ -105,6 +105,10 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	if role == "" {
 		role = string(authz.RoleApprover)
 	}
+	listening, err := v.listening()
+	if err != nil {
+		return "", err
+	}
 	now := v.clock()
 	authority, err := v.gate.LoadOrCreate(ctx, v.store.PrivateDir(), now, rand.Reader, enrolledDevices(v.store))
 	if err != nil {
@@ -127,7 +131,7 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 		clitext.ParamRole:        role,
 		clitext.ParamFingerprint: pin.String(),
 	})
-	if !v.listening() {
+	if !listening {
 		out += "\n" + text.Text(clitext.HostDeviceNoListener, nil)
 	}
 	return out, nil

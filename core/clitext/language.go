@@ -3,6 +3,7 @@ package clitext
 import (
 	"context"
 	"log/slog"
+	"os"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -17,6 +18,7 @@ type callerLanguageKey struct{}
 func ClientLanguage() i18n.Language {
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
+		ReportConfigError(os.Stderr, err)
 		slog.Warn("config.json unreadable, client language falls back to LANG", "err", err)
 		return language.ForClient("")
 	}

@@ -34,23 +34,24 @@ import (
 const defaultTeardownGrace = service.StopTeardownGrace
 
 type hub struct {
-	forge       *forgecreds.Credentials
-	lang        i18n.Language
-	language    languageSource
-	st          *state.State
-	sup         *supervisor.Supervisor
-	gws         []Deps
-	partDir     string
-	reg         *cli.Registry
-	metrics     *metrics.Registry
-	deviceSpans commandExporter
-	now         func() time.Time
-	warnings    io.Writer
-	messages    *hostMessages
-	cliMessages *clitext.Messages
-	sink        *warningSink
-	hosts       manager.Hosts
-	stopped     <-chan struct{}
+	forge         *forgecreds.Credentials
+	lang          i18n.Language
+	language      languageSource
+	st            *state.State
+	sup           *supervisor.Supervisor
+	gws           []Deps
+	operatorPosts *operatorPostLedger
+	partDir       string
+	reg           *cli.Registry
+	metrics       *metrics.Registry
+	deviceSpans   commandExporter
+	now           func() time.Time
+	warnings      io.Writer
+	messages      *hostMessages
+	cliMessages   *clitext.Messages
+	sink          *warningSink
+	hosts         manager.Hosts
+	stopped       <-chan struct{}
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)

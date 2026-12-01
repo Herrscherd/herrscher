@@ -9,7 +9,7 @@ require (
 	github.com/Herrscherd/herrscher-antigravity-backend v0.1.1
 	github.com/Herrscherd/herrscher-claude-backend v0.19.1
 	github.com/Herrscherd/herrscher-codex-backend v0.11.1
-	github.com/Herrscherd/herrscher-contracts v0.53.1-0.20261130233014-eb5d848a0c42
+	github.com/Herrscherd/herrscher-contracts v0.54.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
 	github.com/Herrscherd/herrscher-discord-gateway v0.34.1-0.20261130233053-cab298642eee
 	github.com/Herrscherd/herrscher-github-forge v0.7.0

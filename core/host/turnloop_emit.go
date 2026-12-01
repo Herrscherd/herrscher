@@ -118,8 +118,8 @@ func (d *sessionDriver) postForOperator(ctx context.Context, text string) []oper
 	return posts
 }
 
-func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) bool {
-	withdrawn := true
+func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) []operatorPost {
+	var withdrawn []operatorPost
 	for _, post := range posts {
 		err := post.poster.WithdrawForOperator(ctx, post.conv, post.id)
 		if err != nil {
@@ -127,8 +127,9 @@ func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operato
 		}
 		if err != nil {
 			d.noticeLog.Warn("operator post not withdrawn", keySession, d.name, "gateway", post.conv.Gateway, "err", err)
-			withdrawn = false
+			continue
 		}
+		withdrawn = append(withdrawn, post)
 	}
 	return withdrawn
 }

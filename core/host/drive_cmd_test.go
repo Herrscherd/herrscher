@@ -77,7 +77,7 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 	}
 	gateway := &operatorGateway{}
 	sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}, nil, nil, io.Discard))
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, operatorPosts: newOperatorPostLedger(partDir), selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
 	socket := filepath.Join(t.TempDir(), "s1.sock")

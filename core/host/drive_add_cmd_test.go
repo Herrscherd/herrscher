@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -525,4 +527,61 @@ func TestALinkWithdrawnOnTheRetryNeedsNoNotice(t *testing.T) {
 	if plain := strings.Join(rig.gateway.plainGateway.received(), "\n"); strings.Contains(plain, "by hand") {
 		t.Fatalf("a link withdrawn on the retry was reported as staying: %q", plain)
 	}
+}
+
+func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
+	rig := newDriveAddRig(t)
+	signIn := rig.fake.HoldSignIns(t)
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "dropbox")
+	rig.allowOnly(t, "drive add box --kind dropbox")
+	waitFor(t, "the sign in", signIn.Started)
+	ledger := newOperatorPostLedger(rig.partDir)
+	waitFor(t, "the link in the ledger", func() bool {
+		records, err := ledger.load()
+		return err == nil && len(records) == 1 && records[0] == operatorPostRecord{Gateway: "chat", Conversation: "", Message: "private-1"}
+	})
+
+	signIn.Complete(t)
+	if call := <-done; call.err != nil {
+		t.Fatalf("the sign in failed: %v", call.err)
+	}
+	if _, err := os.Stat(ledger.path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the ledger outlived the withdrawal: %v", err)
+	}
+}
+
+func TestAStartWithdrawsTheLinksAStoppedDaemonLeft(t *testing.T) {
+	partDir := t.TempDir()
+	ledger := newOperatorPostLedger(partDir)
+	left := operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-7"}
+	stuck := operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-8"}
+	if err := ledger.save([]operatorPostRecord{left, stuck}); err != nil {
+		t.Fatal(err)
+	}
+	gateway := &operatorGateway{}
+	refusing := &refusingOperatorGateway{operatorGateway: gateway, stuck: contracts.MessageID(stuck.Message)}
+
+	ledger.withdrawLeft(t.Context(), []Deps{{Gateway: contracts.Degrade(refusing)}})
+
+	_, withdrawn := gateway.operatorPosts()
+	if !slices.Contains(withdrawn, contracts.MessageID(left.Message)) {
+		t.Fatalf("withdrawn = %v, want the link the stopped daemon left", withdrawn)
+	}
+	records, err := ledger.load()
+	if err != nil || len(records) != 1 || records[0] != stuck {
+		t.Fatalf("ledger = %+v, %v, want only the link that still could not be withdrawn", records, err)
+	}
+}
+
+type refusingOperatorGateway struct {
+	*operatorGateway
+
+	stuck contracts.MessageID
+}
+
+func (g *refusingOperatorGateway) WithdrawForOperator(ctx context.Context, conv contracts.Conversation, msg contracts.MessageID) error {
+	if msg == g.stuck {
+		return errWithdrawRefused
+	}
+	return g.operatorGateway.WithdrawForOperator(ctx, conv, msg)
 }

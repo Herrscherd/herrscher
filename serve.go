@@ -371,26 +371,6 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 	return dispatchAndPrint(ctx, messages, reg, append([]string{verb}, args...), langs.Client)
 }
 
-func runStateLockedVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
-	cfg, langs, err := loadOperator(messages, hostMessages)
-	if err != nil {
-		return err
-	}
-	unlock, lockErr := host.LockState(hostMessages, host.DefaultStatePath())
-	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
-		return hostMessages.Localize(messages, langs.Client, lockErr)
-	}
-	ownsState := lockErr == nil
-	if ownsState {
-		defer unlock()
-	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, ownsState)
-	if err != nil {
-		return err
-	}
-	return dispatchAndPrint(ctx, messages, reg, append([]string{verb}, args...), langs.Client)
-}
-
 func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
 	res, dispatchErr := reg.Dispatch(ctx, argv)
 	out, err := cli.Render(messages, res, dispatchErr, lang)

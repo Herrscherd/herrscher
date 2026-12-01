@@ -222,7 +222,7 @@ func TestTheProbeSendsNothingAfterTheHandshake(t *testing.T) {
 
 func TestTheProbesAreCappedInConcurrency(t *testing.T) {
 	port, _ := serveHolding(t)
-	peers := make([]Candidate, 2*probeConcurrency)
+	peers := make([]Candidate, 16)
 	for index := range peers {
 		peers[index] = Candidate{Name: "peer", Address: "127.0.0.1", Route: RouteTailnet}
 	}

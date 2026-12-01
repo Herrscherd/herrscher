@@ -2,11 +2,13 @@ package host
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/discovery"
@@ -166,5 +168,65 @@ func TestTheAddCommandLeavesPlainTargetsUnquoted(t *testing.T) {
 	command, ok := addCommand(plain)
 	if !ok || strings.Contains(command, "'") {
 		t.Fatalf("got %q, ok %v; want no quoting", command, ok)
+	}
+}
+
+func writeStateConfig(t *testing.T, body string) {
+	t.Helper()
+	stateDir := t.TempDir()
+	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
+	if err := os.WriteFile(filepath.Join(stateDir, "config.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWithoutTheFlagTheProbeUsesTheConfiguredTailnetPort(t *testing.T) {
+	writeStateConfig(t, `{"deviceTailscale":{"port":7443}}`)
+	port, err := tailnetProbePort(newHostMessages(), contracts.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if port != 7443 {
+		t.Fatalf("probed port %d, want the configured 7443", port)
+	}
+}
+
+func TestTheFlagWinsOverTheConfiguredTailnetPort(t *testing.T) {
+	writeStateConfig(t, `{"deviceTailscale":{"port":7443}}`)
+	port, err := tailnetProbePort(newHostMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: "8443"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if port != 8443 {
+		t.Fatalf("probed port %d, want the flag 8443", port)
+	}
+}
+
+func TestAnInvalidTailnetPortFlagProbesNothing(t *testing.T) {
+	writeStateConfig(t, `{"deviceTailscale":{"port":7443}}`)
+	for _, raw := range []string{"0", "65536", "-1", "port"} {
+		port, err := tailnetProbePort(newHostMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: raw}})
+		if !errors.Is(err, errTailnetPort) || port != 0 {
+			t.Fatalf("flag %q gave port %d and %v, want no port and errTailnetPort", raw, port, err)
+		}
+	}
+}
+
+func TestWithoutFlagOrConfiguredPortNothingIsProbed(t *testing.T) {
+	writeStateConfig(t, `{}`)
+	port, err := tailnetProbePort(newHostMessages(), contracts.Input{})
+	if err != nil || port != 0 {
+		t.Fatalf("got port %d and %v, want no probe", port, err)
+	}
+}
+
+func TestAMalformedConfigFailsTheDiscoveryWithoutTheFlag(t *testing.T) {
+	writeStateConfig(t, `{"deviceTailscale":`)
+	if _, err := tailnetProbePort(newHostMessages(), contracts.Input{}); err == nil {
+		t.Fatal("a malformed config.json was read as no port")
+	}
+	port, err := tailnetProbePort(newHostMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: "8443"}})
+	if err != nil || port != 8443 {
+		t.Fatalf("with the flag the config must not be read, got %d and %v", port, err)
 	}
 }

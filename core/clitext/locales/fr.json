@@ -2060,7 +2060,7 @@
   {
     "id": "cli.discover.verified",
     "description": "Réponse de host discover, un candidat répond comme un démon herrscher",
-    "other": "herrscher vérifié"
+    "other": "chaîne de démon herrscher, empreinte à confirmer à l'appairage"
   },
   {
     "id": "cli.discover.tailnet_not_probed",

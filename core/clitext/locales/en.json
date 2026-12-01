@@ -2060,7 +2060,7 @@
   {
     "id": "cli.discover.verified",
     "description": "Reply of host discover, a candidate answers as a herrscher daemon",
-    "other": "herrscher verified"
+    "other": "herrscher daemon chain, fingerprint to confirm at pairing"
   },
   {
     "id": "cli.discover.tailnet_not_probed",

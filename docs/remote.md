@@ -316,8 +316,9 @@ comes, whichever is first. A Ctrl-C does not interrupt a browse that is already
 running: the multicast library stops only on its own timer, so the command
 returns at most two seconds after the interrupt.
 
-A candidate is unverified unless the tailnet probe below confirmed it. A daemon that announces itself on the local network is unverified too. Names
-and addresses that come from the network are cleaned before they are shown:
+A candidate is unverified unless the tailnet probe below recognised its chain. A daemon that
+announces itself on the local network is unverified too. Names and addresses that come from the
+network are cleaned before they are shown:
 control characters, the C1 range, format characters (zero-width marks, the soft
 hyphen, bidirectional controls, the byte order mark) and line or paragraph
 separators are removed, so a machine cannot write to the terminal of the
@@ -356,6 +357,15 @@ the pin a device stores. Any other peer stays unverified and is still listed. A
 silent peer, a refused connection or a foreign certificate is not an error. At
 most 8 peers are probed at once, and each for at most one second. The probe runs
 where the tailnet source runs, on Linux.
+
+Verified means only that the chain has the shape a herrscher daemon serves. There is no trust anchor
+behind it: any machine can generate an authority with the same names and present it, and it is then
+shown as verified with the fingerprint of its own authority. The fingerprint is a hint to compare,
+never a proof: it is confirmed at pairing, and nothing is pinned or added by the discovery.
+
+Without the flag, the discovery reads `config.json` to find the port. A `config.json` that cannot be
+parsed fails the command with the error of the configuration, instead of probing nothing in silence.
+Passing `--tailnet-port` skips the configuration.
 
 ### Announcement of a daemon
 

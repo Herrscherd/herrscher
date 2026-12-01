@@ -70,6 +70,7 @@ func TestSkillsPanelNavClamps(t *testing.T) {
 func TestSkillPanelSeesTheRootsTheMenuScans(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
+	t.Setenv("HOME", t.TempDir())
 	extraRoot := t.TempDir()
 	writeSkill(t, filepath.Join(extraRoot, "extra"), "extra")
 	config := fmt.Sprintf(`{"skills":{"roots":[%q]}}`, extraRoot)

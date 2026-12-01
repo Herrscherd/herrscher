@@ -153,3 +153,52 @@ func TestSkillMenuAboveItsFloorIsAccepted(t *testing.T) {
 		t.Fatalf("a menu budget above its floor must build the engine, got %v, %v", eng, err)
 	}
 }
+
+func writeMenuSkill(t *testing.T, root, name, description string) {
+	t.Helper()
+	dir := filepath.Join(root, name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := "---\nname: " + name + "\ndescription: " + description + "\n---\nBODY\n"
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSkillMenuNoticeIsSingularWhenExactlyOneSkillIsHidden(t *testing.T) {
+	cases := []struct {
+		lang i18n.Language
+		want string
+		none string
+	}{
+		{lang: i18n.English, want: "Skill hidden from this list: 1.", none: "Skills hidden from this list"},
+		{lang: i18n.French, want: "Compétence masquée de cette liste : 1.", none: "Compétences masquées de cette liste"},
+	}
+	for _, tc := range cases {
+		root := t.TempDir()
+		writeMenuSkill(t, root, "alpha", "first skill")
+		writeMenuSkill(t, root, "beta", strings.Repeat("a long description of the second skill ", 12))
+		eng := skills.NewEngine([]string{root})
+		notes := newSkillNotices(tc.lang, newBridgeMessages())
+
+		floor := eng.MenuFloor(notes)
+		var menu string
+		found := false
+		for budget := floor; budget <= floor+4096 && !found; budget++ {
+			eng.SetBudget(skills.Budget{Menu: budget})
+			menu = eng.Menu("", notes)
+			listed := strings.Count(menu, "- alpha: ") + strings.Count(menu, "- beta: ")
+			found = listed == 1
+		}
+		if !found {
+			t.Fatalf("%s: no menu budget hides exactly one of the two skills", tc.lang)
+		}
+		if !strings.Contains(menu, tc.want) {
+			t.Fatalf("%s menu with one hidden skill must carry the singular notice %q, got %q", tc.lang, tc.want, menu)
+		}
+		if strings.Contains(menu, tc.none) {
+			t.Fatalf("%s menu with one hidden skill must not use the plural notice, got %q", tc.lang, menu)
+		}
+	}
+}

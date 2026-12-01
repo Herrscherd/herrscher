@@ -187,6 +187,7 @@ func TestRenderSkillCollapsesADescriptionThatWouldEscape(t *testing.T) {
 }
 
 func TestSkillRootsPutsLearnedBetweenRepoAndGlobal(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	roots := skills.Roots("/wt", []string{"/extra"})
 
 	if len(roots) != 4 {

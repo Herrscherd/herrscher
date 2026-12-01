@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"io"
+	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
@@ -93,18 +94,32 @@ func serveDaemon(t *testing.T, config *tls.Config) (int, <-chan int64) {
 				return
 			}
 			go func() {
-				defer func() { _ = conn.Close() }()
-				tlsConn := tls.Server(conn, config)
-				if err := tlsConn.Handshake(); err != nil {
-					served <- -1
-					return
-				}
-				received, _ := io.Copy(io.Discard, tlsConn)
-				served <- received
+				served <- serveOneDaemonConnection(conn, config)
 			}()
 		}
 	}()
 	return portOf(t, listener), served
+}
+
+func serveOneDaemonConnection(conn net.Conn, config *tls.Config) int64 {
+	tlsConn := tls.Server(conn, config)
+	defer closeTestConnection(tlsConn)
+	ctx, cancel := context.WithTimeout(context.Background(), SourceDeadline)
+	defer cancel()
+	if err := tlsConn.HandshakeContext(ctx); err != nil {
+		return -1
+	}
+	received, err := io.Copy(io.Discard, tlsConn)
+	if err != nil {
+		slog.Debug("the test daemon stopped reading", "err", err)
+	}
+	return received
+}
+
+func closeTestConnection(conn net.Conn) {
+	if err := conn.Close(); err != nil {
+		slog.Debug("closing a test connection", "err", err)
+	}
 }
 
 func serveHolding(t *testing.T) (int, *atomic.Int64) {
@@ -119,8 +134,10 @@ func serveHolding(t *testing.T) (int, *atomic.Int64) {
 			}
 			accepted.Add(1)
 			go func() {
-				_, _ = io.Copy(io.Discard, conn)
-				_ = conn.Close()
+				defer closeTestConnection(conn)
+				if _, err := io.Copy(io.Discard, conn); err != nil {
+					slog.Debug("draining a held connection", "err", err)
+				}
 			}()
 		}
 	}()

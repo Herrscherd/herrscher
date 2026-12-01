@@ -14,6 +14,8 @@ const (
 	AuthorityCommonName = "herrscher device authority"
 )
 
+const daemonChainLength = 2
+
 // ErrNotDaemonChain reports a certificate chain that a herrscher daemon does not serve.
 var ErrNotDaemonChain = errors.New("the certificate chain is not the one a herrscher daemon serves")
 
@@ -21,7 +23,7 @@ var ErrNotDaemonChain = errors.New("the certificate chain is not the one a herrs
 // herrscher daemon: the leaf must be the daemon's server certificate, and the second certificate the authority
 // that signed it. Any other chain is ErrNotDaemonChain.
 func DaemonAuthority(chain []*x509.Certificate) (*x509.Certificate, error) {
-	if len(chain) < 2 {
+	if len(chain) < daemonChainLength {
 		return nil, ErrNotDaemonChain
 	}
 	leaf, authority := chain[0], chain[1]

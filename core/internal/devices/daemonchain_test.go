@@ -1,6 +1,7 @@
 package devices_test
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/x509"
 	"errors"
@@ -32,7 +33,7 @@ func TestTheAuthorityOfAServedDaemonChainIsRecognised(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a daemon chain must name its authority: %v", err)
 	}
-	if string(found.RawSubjectPublicKeyInfo) != string(authority.AuthorityCertificate().RawSubjectPublicKeyInfo) {
+	if !bytes.Equal(found.RawSubjectPublicKeyInfo, authority.AuthorityCertificate().RawSubjectPublicKeyInfo) {
 		t.Fatal("the authority named by the chain is not the authority of the daemon")
 	}
 }

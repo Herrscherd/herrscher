@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"errors"
 	"log/slog"
 	"net"
 	"strconv"
@@ -18,8 +17,6 @@ const (
 	probeConcurrency = 8
 	probeTimeout     = time.Second
 )
-
-var errNotTLS = errors.New("the probe connection is not TLS")
 
 func verifyTailnetPeers(ctx context.Context, peers []Candidate, port int) {
 	slots := make(chan struct{}, probeConcurrency)
@@ -44,20 +41,19 @@ func verifyTailnetPeers(ctx context.Context, peers []Candidate, port int) {
 	probes.Wait()
 }
 
-func probeTailnetPeer(ctx context.Context, address string, port int) (fingerprint Fingerprint, err error) {
+func probeTailnetPeer(ctx context.Context, address string, port int) (Fingerprint, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
-	dialer := tls.Dialer{Config: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13}}
+	var fingerprint Fingerprint
+	dialer := tls.Dialer{Config: probeTLSConfig(&fingerprint)}
 	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(address, strconv.Itoa(port)))
 	if err != nil {
 		return Fingerprint{}, err
 	}
-	defer func() { err = errors.Join(err, conn.Close()) }()
-	tlsConn, ok := conn.(*tls.Conn)
-	if !ok {
-		return Fingerprint{}, errNotTLS
+	if err := conn.Close(); err != nil {
+		return Fingerprint{}, err
 	}
-	return daemonFingerprint(tlsConn.ConnectionState().PeerCertificates)
+	return fingerprint, nil
 }
 
 func daemonFingerprint(chain []*x509.Certificate) (Fingerprint, error) {

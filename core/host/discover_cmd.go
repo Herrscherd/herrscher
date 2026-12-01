@@ -36,12 +36,12 @@ func hostDiscoverVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 	return contracts.New("host", "discover").Reads().
 		Help(clitext.CmdHelpHostDiscover).
 		ValueParam(paramTailnetPort, clitext.CmdParamDiscoverTailnetPort, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			port, err := tailnetProbePort(messages, in)
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			port, err := tailnetProbePort(messages, input)
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			return cli.Data(discoverHosts(ctx, cliMessages, lang, port, in.JSON))
+			return cli.Data(discoverHosts(ctx, cliMessages, lang, port, input.JSON))
 		})
 }
 

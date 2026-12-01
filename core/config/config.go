@@ -76,6 +76,8 @@ type Config struct {
 	IssueTriggers map[string]IssueTriggerConfig `json:"issueTriggers,omitempty"`
 
 	ContextDelta *ContextDeltaConfig `json:"contextDelta,omitempty"`
+
+	StablePrefix *StablePrefixConfig `json:"stablePrefix,omitempty"`
 }
 
 // ContextDeltaConfig configures the context delta: a block is sent only when it changed since the previous turn of a session that keeps its history. A nil Enabled means off.
@@ -86,6 +88,16 @@ type ContextDeltaConfig struct {
 // ContextDeltaEnabled reports whether the configuration turns the context delta on.
 func (c Config) ContextDeltaEnabled() bool {
 	return c.ContextDelta != nil && c.ContextDelta.Enabled != nil && *c.ContextDelta.Enabled
+}
+
+// StablePrefixConfig configures the stable prefix: the blocks that do not change from one turn to the next (delegation, capabilities, identity) are injected before the blocks that do (skills, memory). A nil Enabled means off.
+type StablePrefixConfig struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// StablePrefixEnabled reports whether the configuration turns the stable prefix on.
+func (c Config) StablePrefixEnabled() bool {
+	return c.StablePrefix != nil && c.StablePrefix.Enabled != nil && *c.StablePrefix.Enabled
 }
 
 // SelfToolsConfig configures the herrscher MCP server a session gets. A nil Enabled means on; Expose is core or all.

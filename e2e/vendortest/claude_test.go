@@ -283,7 +283,7 @@ func TestOneShotRepliesWithTheTextOfTheTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if callErr := r.oneShot(&out, nil, args); callErr != nil {
+	if callErr := r.oneShot(strings.NewReader("say ping please"), &out, args); callErr != nil {
 		t.Fatal(callErr)
 	}
 	var reply event
@@ -293,6 +293,73 @@ func TestOneShotRepliesWithTheTextOfTheTurn(t *testing.T) {
 	if reply.Result != "Voici\n\nlà" {
 		t.Fatalf("got reply %q, want the text steps of the turn", reply.Result)
 	}
+}
+
+func TestOneShotReadsTheTurnFromStdinOnly(t *testing.T) {
+	files := scriptFiles(t, "text Voici\n")
+	args := []string{"-p"}
+	r, err := openReplay(files, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if callErr := r.oneShot(strings.NewReader("say ping please"), &out, args); callErr != nil {
+		t.Fatal(callErr)
+	}
+	if got := recordedPrompt(t, files); got != "say ping please" {
+		t.Fatalf("fake read prompt %q from a bare -p, want the turn from stdin", got)
+	}
+}
+
+func TestOneShotHealthProbeReadsArgvWhenStdinIsEmpty(t *testing.T) {
+	files := scriptFiles(t, "text Voici\n")
+	args := []string{"--tools", "", "--no-session-persistence", "-p", "say ping please"}
+	r, err := openReplay(files, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if callErr := r.oneShot(strings.NewReader(""), &out, args); callErr != nil {
+		t.Fatal(callErr)
+	}
+	if got := recordedPrompt(t, files); got != "say ping please" {
+		t.Fatalf("fake read prompt %q with empty stdin, want the argv value", got)
+	}
+}
+
+func TestOneShotTurnIsEmptyWhenStdinIsEmptyOutsideTheProbe(t *testing.T) {
+	files := scriptFiles(t, "text Voici\n")
+	args := []string{"-p", "say ping please"}
+	r, err := openReplay(files, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if callErr := r.oneShot(strings.NewReader(""), &out, args); callErr != nil {
+		t.Fatal(callErr)
+	}
+	if got := recordedPrompt(t, files); got != "" {
+		t.Fatalf("fake read prompt %q from a bare -p with empty stdin, want an empty turn: a backend that sends only argv must fail", got)
+	}
+}
+
+func recordedPrompt(tb testing.TB, files Files) string {
+	tb.Helper()
+	log, err := os.ReadFile(files.Log)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	for _, line := range strings.Split(string(log), "\n") {
+		if quoted, found := strings.CutPrefix(line, "prompt "); found {
+			prompt, unquoteErr := strconv.Unquote(quoted)
+			if unquoteErr != nil {
+				tb.Fatal(unquoteErr)
+			}
+			return prompt
+		}
+	}
+	tb.Fatalf("no prompt line in the record:\n%s", log)
+	return ""
 }
 
 func TestClaudeReportsScriptedInputTokens(t *testing.T) {

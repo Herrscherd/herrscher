@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -89,20 +90,22 @@ type driveVerbs struct {
 	store    *state.State
 	messages *clitext.Messages
 	lang     languageSource
+	notices  *noticeSlot
+	signIns  *sync.Mutex
 }
 
-func addAccessAndDriveCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer, partDir string, announced servedRoutes) error {
+func addAccessAndDriveCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer, partDir string, announced servedRoutes, notices *noticeSlot) error {
 	if err := addAccessCommands(reg, cliMessages, lang, store, clock, listening, announce); err != nil {
 		return err
 	}
 	if err := addVerbs(reg, routesVerb(cliMessages, lang, announced)); err != nil {
 		return err
 	}
-	return addVerbs(reg, newDriveVerbs(cliMessages, lang, store, partDir).commands()...)
+	return addVerbs(reg, newDriveVerbs(cliMessages, lang, store, partDir, notices).commands()...)
 }
 
-func newDriveVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string) driveVerbs {
-	return driveVerbs{service: driveService(partDir, store), store: store, messages: cliMessages, lang: lang}
+func newDriveVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot) driveVerbs {
+	return driveVerbs{service: driveService(partDir, store), store: store, messages: cliMessages, lang: lang, notices: notices, signIns: &sync.Mutex{}}
 }
 
 func (d driveVerbs) commands() []contracts.Cmd {
@@ -136,6 +139,7 @@ func (d driveVerbs) commands() []contracts.Cmd {
 		contracts.New(nsDrive, "remove").Help(clitext.CmdHelpDriveRemove).
 			ValueParam(paramDrive, clitext.CmdParamDriveName, false).
 			Do(d.remove),
+		d.addCommand(),
 		contracts.New(nsDrive, "usage").Help(clitext.CmdHelpDriveUsage).Reads().Do(d.usage),
 		contracts.New(nsDrive, "prune").Help(clitext.CmdHelpDrivePrune).
 			ValueParam(paramSession, clitext.CmdParamDrivePruneSession, false).
@@ -177,7 +181,7 @@ func driveVerbTakesPath(verb string) bool {
 
 func canonicalDriveSubject(path []string, input contracts.Input) (string, bool) {
 	verb := strings.Join(path, " ")
-	if len(path) == 0 || path[0] != nsDrive || verb == "drive list" || verb == "drive log" {
+	if len(path) == 0 || path[0] != nsDrive || verb == "drive list" || verb == "drive log" || verb == verbDriveAdd {
 		return "", false
 	}
 	target, err := driveTargetOf(input, driveVerbTakesPath(verb))

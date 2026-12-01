@@ -63,7 +63,7 @@ func TestOneShotRealPromptConsumesATurn(t *testing.T) {
 		}
 	})
 	var out bytes.Buffer
-	if callErr := r.oneShot(&out, nil, args); callErr != nil {
+	if callErr := r.oneShot(nil, &out, args); callErr != nil {
 		t.Fatal(callErr)
 	}
 	if _, statErr := os.Stat(filepath.Join(filepath.Dir(files.Log), "descendant.pid")); statErr != nil {

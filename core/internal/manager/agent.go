@@ -127,14 +127,16 @@ func (h *Handler) agentShowJSON(view agentView) (contracts.Result, error) {
 		channelRefs = append(channelRefs, channel.String())
 	}
 	buf, err := json.Marshal(struct {
-		Name     string          `json:"name"`
-		Tags     []string        `json:"tags"`
-		Backend  string          `json:"backend"`
-		Soul     string          `json:"soul"`
-		Reply    string          `json:"reply"`
-		Channels []string        `json:"channels"`
-		Tokens   map[string]bool `json:"tokens"`
-	}{view.agent.Name, tags, view.agent.Backend, view.soul, view.reply.String(), channelRefs, view.tokens})
+		Name         string          `json:"name"`
+		Tags         []string        `json:"tags"`
+		Backend      string          `json:"backend"`
+		Soul         string          `json:"soul"`
+		Reply        string          `json:"reply"`
+		Channels     []string        `json:"channels"`
+		Tokens       map[string]bool `json:"tokens"`
+		ContextDelta string          `json:"contextDelta"`
+		StablePrefix string          `json:"stablePrefix"`
+	}{view.agent.Name, tags, view.agent.Backend, view.soul, view.reply.String(), channelRefs, view.tokens, switchWord(view.agent.ContextDelta), switchWord(view.agent.StablePrefix)})
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -146,11 +148,40 @@ func (h *Handler) agentShowText(view agentView) string {
 	fmt.Fprintf(&out, "%s (%#q)\n", view.agent.Name, view.agent.Home)
 	out.WriteString(h.text(clitext.HostAgentShowReply, clitext.Params{clitext.ParamRule: view.reply.String()}) + "\n")
 	out.WriteString(h.channelsLine(view.channels) + "\n")
+	out.WriteString(h.switchLine("context-delta", view.agent.ContextDelta, view.agent.ContextDeltaValue) + "\n")
+	out.WriteString(h.switchLine("stable-prefix", view.agent.StablePrefix, view.agent.StablePrefixValue) + "\n")
 	for _, kind := range sortedKinds(view.tokens) {
 		out.WriteString(h.tokenLine(kind, view.tokens[kind]) + "\n")
 	}
 	out.WriteString("\n" + view.soul)
 	return out.String()
+}
+
+func (h *Handler) switchLine(file string, value agent.Switch, raw string) string {
+	state := h.text(clitext.HostAgentSwitchInherit, nil)
+	switch value {
+	case agent.SwitchOn:
+		state = h.text(clitext.HostAgentSwitchOn, nil)
+	case agent.SwitchOff:
+		state = h.text(clitext.HostAgentSwitchOff, nil)
+	case agent.SwitchUnknown:
+		state = h.text(clitext.HostAgentSwitchInvalid, clitext.Params{clitext.ParamValue: raw})
+	case agent.SwitchInherit:
+	}
+	return h.text(clitext.HostAgentShowSwitch, clitext.Params{clitext.ParamName: file, clitext.ParamState: state})
+}
+
+func switchWord(value agent.Switch) string {
+	switch value {
+	case agent.SwitchOn:
+		return "on"
+	case agent.SwitchOff:
+		return "off"
+	case agent.SwitchUnknown:
+		return "invalid"
+	case agent.SwitchInherit:
+	}
+	return "inherit"
 }
 
 func (h *Handler) tokenLine(kind string, set bool) string {

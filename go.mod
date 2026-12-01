@@ -7,11 +7,11 @@ toolchain go1.27.4
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.1.1
-	github.com/Herrscherd/herrscher-claude-backend v0.20.1-0.20261201200850-3cd273b1978f
+	github.com/Herrscherd/herrscher-claude-backend v0.21.0
 	github.com/Herrscherd/herrscher-codex-backend v0.11.1
-	github.com/Herrscherd/herrscher-contracts v0.53.1-0.20261201200026-af8c6218db8e
+	github.com/Herrscherd/herrscher-contracts v0.56.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
-	github.com/Herrscherd/herrscher-discord-gateway v0.34.0
+	github.com/Herrscherd/herrscher-discord-gateway v0.35.0
 	github.com/Herrscherd/herrscher-github-forge v0.7.0
 	github.com/Herrscherd/herrscher-grok-backend v0.1.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
@@ -20,7 +20,7 @@ require (
 	github.com/Herrscherd/herrscher-orchestrator v0.6.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
-	github.com/Herrscherd/herrscher-telegram-gateway v0.4.0
+	github.com/Herrscherd/herrscher-telegram-gateway v0.5.0
 	github.com/Herrscherd/herrscher-transport v0.8.0
 	github.com/Microsoft/go-winio v0.6.2
 	github.com/charmbracelet/bubbles v1.0.0
@@ -52,7 +52,7 @@ require (
 
 require (
 	github.com/Herrscherd/dctl v1.11.0 // indirect
-	github.com/Herrscherd/tgctl v0.1.0 // indirect
+	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.20.0 // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect

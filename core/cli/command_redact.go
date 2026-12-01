@@ -36,16 +36,17 @@ const (
 var (
 	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)([^\s'"]+)`)
 	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)([^\s'"]+)`)
-	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)=(` + assignedValue + `)`)
+	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?=(` + assignedValue + `)`)
 	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|])(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?\s+(` + spacedValue + `)`)
 	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)\s+(` + unsignedValue + `)`)
 	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)(` + assignedValue + `)`)
-	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[uU]\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
+	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[A-Za-z]*[uU]\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
 	mysqlCommand        = regexp.MustCompile(`(^|[\s'"(;&|/])mysql(?:dump|admin)?(?:\s|$)`)
 	curlCommand         = regexp.MustCompile(`(^|[\s'"(;&|/])curl(?:\s|$)`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	quotedString        = regexp.MustCompile(doubleQuoted + `|` + singleQuoted)
+	quotedURL           = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://[^/]*@`)
 	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*')$`)
 	secretOptionStart   = regexp.MustCompile(`^\s*(--[A-Za-z0-9][A-Za-z0-9_.-]*)=`)
 	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
@@ -149,12 +150,18 @@ func redactQuoted(quoted string, depth int) string {
 		return quote + RedactedValue + closing
 	}
 	if quote == "'" {
+		if quotedURL.MatchString(content) {
+			return quote + redactURLUser(content) + closing
+		}
 		if assigned, found := secretOptionPrefix(content); found {
 			return quote + assigned + RedactedValue + closing
 		}
 		return quote + redactCommand(content, depth+1) + closing
 	}
 	unescaped := unescapeDoubleQuoted(content)
+	if quotedURL.MatchString(unescaped) {
+		return quote + escapeDoubleQuoted(redactURLUser(unescaped)) + closing
+	}
 	if assigned, found := secretOptionPrefix(unescaped); found {
 		return quote + escapeDoubleQuoted(assigned) + RedactedValue + closing
 	}

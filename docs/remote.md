@@ -429,8 +429,9 @@ configured it. Without that listener, no device can reach the daemon.
     `--ssh-key`, `--auth-token` and `--oauth2-bearer` are masked, but `--author` is not. A
     segment that starts with `authoriz` or `authent` counts too, so `--authorization` and
     `--authentication-token` are masked. `--keyboard` and `--passes 3` stay visible. An
-    option name written alone between quotes, as `"--token" X`, is read as the option it
-    names;
+    option name written alone between quotes, as `"--token" X` or `"--token"=X`, is read
+    as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
+    word, a positional, and stays shown;
   - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
     as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay visible.
     A query string parameter such as `?token=X` or `&token=X`, and the value of an option
@@ -467,7 +468,8 @@ configured it. Without that listener, no device can reach the daemon.
     form masks any value;
   - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy
     forms `curl -U user:pass` and `curl --proxy-user user:pass`, spaced, quoted, attached
-    as `-uuser:pass`, or with an equals sign. Only the part after the first `:` is masked,
+    as `-uuser:pass`, at the end of a group of short flags as `-sSu user:pass`, or with an
+    equals sign. Only the part after the first `:` is masked,
     up to the end of the value, and a quote opened before the user is closed again, so
     `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as
     `curl -u user`, stays visible. It applies only on a line that names `curl`, anywhere in
@@ -475,7 +477,9 @@ configured it. Without that listener, no device can reach the daemon.
     `…` only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`;
   - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
     and a password is reduced as a clone URL is, and one that does not parse is shown as
-    `…`, so a password that holds `%`, `#` or a bad port does not leak. The authority is
+    `…`, so a password that holds `%`, `#` or a bad port does not leak. A quoted string that
+    starts with such a URL is read as one URL, spaces included, so `"https://u:pa ss@h/r"`
+    shows `"…"`. The authority is
     read up to the first `/` only, so a URL with an `@` in its query and no `/` before it,
     as `https://host.example?x=a@b`, is shown as `…` too: masking too much beats a leak;
   - a token of a known shape anywhere in the command, even right after a `-`: the prefixes

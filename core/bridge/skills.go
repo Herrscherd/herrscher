@@ -3,6 +3,7 @@ package bridge
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -47,10 +48,17 @@ func AgentSkillBudget(agentsRoot, name string) (skills.Budget, error) {
 
 func skillBudgetText(err error, messages *bridgeMessages, lang i18n.Language) string {
 	if broken, ok := errors.AsType[*agent.SkillsBudgetError](err); ok {
-		return messages.render(lang, "skills.budget.malformed", map[string]any{"Agent": broken.Name, detailParam: broken.Err.Error()})
+		return messages.render(lang, "skills.budget.malformed", map[string]any{"Agent": broken.Name, detailParam: budgetCause(broken.Err)})
 	}
 	if floor, ok := errors.AsType[*skillMenuFloorError](err); ok {
 		return messages.render(lang, "skills.budget.floor", map[string]any{"Menu": floor.menu, "Floor": floor.floor})
+	}
+	return err.Error()
+}
+
+func budgetCause(err error) string {
+	if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
+		return pathErr.Err.Error()
 	}
 	return err.Error()
 }

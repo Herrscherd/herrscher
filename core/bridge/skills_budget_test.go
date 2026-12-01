@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -167,5 +169,39 @@ func TestSkillMenuNoticeIsSingularWhenExactlyOneSkillIsHidden(t *testing.T) {
 		if strings.Contains(menu, tc.none) {
 			t.Fatalf("%s menu with one hidden skill must not use the plural notice, got %q", tc.lang, menu)
 		}
+	}
+}
+
+func TestUnreadableSkillsBudgetReplyNeverNamesTheAgentsRoot(t *testing.T) {
+	cases := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{"en", i18n.English, "The skills budget of agent alpha cannot be read ("},
+		{"fr", i18n.French, "Le budget des compétences de l'agent alpha est illisible ("},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, "alpha", "skills-budget"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			_, err := AgentSkillBudget(root, "alpha")
+			if err == nil {
+				t.Fatal("a skills-budget that cannot be read must be refused")
+			}
+			sink := &recordSink{}
+			if err := refuseSkillBudget(sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, affordances{skillErr: err, skillMessages: newBridgeMessages()}, tc.lang); err != nil {
+				t.Fatalf("refuseSkillBudget: %v", err)
+			}
+			reply := replyText(t, sink)
+			if !strings.Contains(reply, tc.want) {
+				t.Fatalf("reply = %q, want %q", reply, tc.want)
+			}
+			if strings.Contains(reply, root) {
+				t.Fatalf("reply = %q, must not name the agents root to the channel", reply)
+			}
+		})
 	}
 }

@@ -17,7 +17,7 @@ type HostSlot struct {
 func (s *State) ReserveHostSlot(name string, limit int) (*HostSlot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	taken := s.liveSessionsOnLocked(name) + s.hostSlots[name]
+	taken := s.hostTakenLocked(name)
 	if limit > 0 && taken >= limit {
 		return nil, fmt.Errorf("%w: host %q holds %d of %d sessions", ErrHostFull, name, taken, limit)
 	}
@@ -26,6 +26,17 @@ func (s *State) ReserveHostSlot(name string, limit int) (*HostSlot, error) {
 	}
 	s.hostSlots[name]++
 	return &HostSlot{st: s, host: name, held: true}, nil
+}
+
+// HostTaken counts the live sessions and held slots on a host, the count ReserveHostSlot refuses against.
+func (s *State) HostTaken(name string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.hostTakenLocked(name)
+}
+
+func (s *State) hostTakenLocked(name string) int {
+	return s.liveSessionsOnLocked(name) + s.hostSlots[name]
 }
 
 // NoHostSlot is the place held by a host that needs none, such as this machine.

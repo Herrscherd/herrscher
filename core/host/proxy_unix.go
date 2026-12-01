@@ -13,19 +13,9 @@ import (
 	"syscall"
 )
 
-// RunProxy relays stdin and stdout to the daemon socket of channel on this
-// machine. The daemon is the one serving statePath, found by the instance id that
-// state stores, or optID when it stores none; with neither there is no daemon to
-// reach. When stdin ends before the daemon closes, every byte read from it is
-// sent and the daemon then sees end of input. The call returns once the daemon
-// closes its side, or with the context error when ctx ends first; it does not
-// wait for stdin to end. A read of stdin still blocked at that point keeps its
-// goroutine alive until the read returns: the bytes it read are then written to
-// the closed socket, which fails, or the read reports end of input. A read that
-// never returns keeps the goroutine until the process exits, and input not yet
-// read by then is not sent. When stdin implements io.Closer, the call closes it,
-// which ends a read that the file can interrupt. It fails with a daemon-absent
-// error when nothing listens.
+// RunProxy relays stdin and stdout to the daemon socket of channel, found through the instance id of the daemon
+// serving statePath, and fails with a daemon-absent error when nothing listens. It returns once the daemon closes
+// its side or ctx ends, without waiting for stdin to end.
 func RunProxy(ctx context.Context, layout RuntimeLayout, statePath, optID string, channel ProxyChannel, stdin io.Reader, stdout io.Writer) error {
 	instanceID, err := ServedInstanceID(statePath, optID)
 	if err != nil {

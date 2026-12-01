@@ -156,3 +156,32 @@ func unsetForTest(t *testing.T, variable string) {
 		t.Fatal(err)
 	}
 }
+
+func TestLoadHostEnvTreatsAnUnmarkedOrLegacyMarkedDefaultEnvFileAsImplicit(t *testing.T) {
+	for _, marker := range []string{"", legacyImplicitMarker} {
+		outsideAnySession(t)
+		t.Chdir(t.TempDir())
+		defaultPath, err := filepath.Abs(defaultEnvFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(host.EnvFileVar, defaultPath)
+		t.Setenv(implicitEnvFileVar, marker)
+		if err := loadHostEnv(testMessages()); err != nil {
+			t.Fatalf("marker %q: a missing %s left by an older host must stay optional, got %v", marker, defaultPath, err)
+		}
+		if got := os.Getenv(implicitEnvFileVar); got != defaultPath {
+			t.Fatalf("marker %q: implicit marker = %q, want it rewritten to %q", marker, got, defaultPath)
+		}
+	}
+}
+
+func TestLoadHostEnvKeepsAnUnmarkedEnvFileOutsideTheWorkingDirectoryExplicit(t *testing.T) {
+	outsideAnySession(t)
+	t.Chdir(t.TempDir())
+	t.Setenv(host.EnvFileVar, filepath.Join(t.TempDir(), defaultEnvFile))
+	t.Setenv(implicitEnvFileVar, legacyImplicitMarker)
+	if err := loadHostEnv(testMessages()); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a missing env file that is not the working directory .env must stop the start, got %v", err)
+	}
+}

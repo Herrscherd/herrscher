@@ -156,11 +156,26 @@ func absolutePath(path string) string {
 	return path
 }
 
+const (
+	defaultEnvFile       = ".env"
+	legacyImplicitMarker = "1"
+)
+
 func hostEnvFile() (string, bool) {
 	if path := os.Getenv(host.EnvFileVar); path != "" {
-		return path, os.Getenv(implicitEnvFileVar) != path
+		return path, !implicitEnvFile(path, os.Getenv(implicitEnvFileVar))
 	}
-	return ".env", false
+	return defaultEnvFile, false
+}
+
+func implicitEnvFile(path, marker string) bool {
+	if marker == path {
+		return true
+	}
+	if marker != "" && marker != legacyImplicitMarker {
+		return false
+	}
+	return absolutePath(path) == absolutePath(defaultEnvFile)
 }
 
 func exportHostEnvFile(path string, explicit bool) error {

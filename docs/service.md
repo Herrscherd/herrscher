@@ -19,7 +19,7 @@ For an always-on deployment, don't run `serve` in the foreground: install a nati
 
 `--env-file` is stored in the unit as an absolute path, so a relative one is resolved against the directory you run `service install` from. The file does not have to exist yet: install writes the `0600` secrets template there, as it does for the default path, and leaves the service stopped until the required keys are filled in. Install refuses a path that names a folder, or a path whose folder cannot be created because a file stands in its way.
 
-An existing service whose env file was deleted, or whose unit names a relative env file, no longer starts. Repair it with `herrscher service install --env-file <absolute path>`.
+A service whose env file was deleted no longer starts. Reinstall it with `herrscher service install --env-file <absolute path>`.
 
 ## Per-OS units
 

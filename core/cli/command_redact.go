@@ -17,8 +17,9 @@ const (
 
 	maxQuoteDepth = 3
 
-	placeholderOpen  = "\uE000"
-	placeholderClose = "\uE001"
+	firstMark    = '\uE000'
+	lastFreeMark = '\uF8FF'
+	marksInPair  = 2
 
 	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
@@ -45,9 +46,35 @@ var (
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	quotedString        = regexp.MustCompile(doubleQuoted + `|` + singleQuoted)
-	placeholder         = regexp.MustCompile(placeholderOpen + `\d+` + placeholderClose)
+	secretOptionStart   = regexp.MustCompile(`^\s*(--[A-Za-z0-9][A-Za-z0-9_.-]*)=`)
 	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
+	defaultMarkPattern  = regexp.MustCompile("\uE000\\d+\uE001")
 )
+
+type quoteMarks struct {
+	open    string
+	close   string
+	pattern *regexp.Regexp
+}
+
+func marksFor(line string) (quoteMarks, bool) {
+	open, closing := string(firstMark), string(firstMark+1)
+	if !strings.ContainsAny(line, open+closing) {
+		return quoteMarks{open: open, close: closing, pattern: defaultMarkPattern}, true
+	}
+	var free []rune
+	for mark := firstMark + marksInPair; mark <= lastFreeMark && len(free) < marksInPair; mark++ {
+		if !strings.ContainsRune(line, mark) {
+			free = append(free, mark)
+		}
+	}
+	if len(free) < marksInPair {
+		return quoteMarks{}, false
+	}
+	open, closing = string(free[0]), string(free[1])
+	pattern := regexp.MustCompile(regexp.QuoteMeta(open) + `\d+` + regexp.QuoteMeta(closing))
+	return quoteMarks{open: open, close: closing, pattern: pattern}, true
+}
 
 // RedactCommand masks the secret values of a command line and leaves the rest
 // of it byte for byte. It is a defense-in-depth heuristic: it masks only the
@@ -57,7 +84,11 @@ func RedactCommand(line string) string {
 }
 
 func redactCommand(line string, depth int) string {
-	text, quoted := hideQuoted(line)
+	marks, found := marksFor(line)
+	if !found {
+		return RedactedValue
+	}
+	text, quoted := hideQuoted(line, marks)
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
 	text = maskValues(text, authorizationHeader, headerGroup, always)
 	text = maskValues(text, apiKeyHeader, headerGroup, always)
@@ -69,35 +100,32 @@ func redactCommand(line string, depth int) string {
 	}
 	if curlCommand.MatchString(line) {
 		text = replaceValues(text, curlUserPassword, valueGroup, func(groups []string) (string, bool) {
-			groups[valueGroup] = restoreQuoted(groups[valueGroup], quoted, func(raw string) string { return raw })
+			groups[valueGroup] = restoreQuoted(groups[valueGroup], quoted, marks, func(raw string) string { return raw })
 			return hidePassword(groups)
 		})
 	}
 	text = maskValues(text, envAssignment, valueGroup, namedSecret)
 	text = maskValues(text, knownToken, tokenGroup, always)
-	return restoreQuoted(text, quoted, func(raw string) string {
+	return restoreQuoted(text, quoted, marks, func(raw string) string {
 		return redactQuoted(raw, depth)
 	})
 }
 
-func hideQuoted(line string) (string, []string) {
-	if strings.ContainsAny(line, placeholderOpen+placeholderClose) {
-		return line, nil
-	}
+func hideQuoted(line string, marks quoteMarks) (string, []string) {
 	var quoted []string
 	text := quotedString.ReplaceAllStringFunc(line, func(raw string) string {
 		quoted = append(quoted, raw)
-		return placeholderOpen + strconv.Itoa(len(quoted)-1) + placeholderClose
+		return marks.open + strconv.Itoa(len(quoted)-1) + marks.close
 	})
 	return text, quoted
 }
 
-func restoreQuoted(text string, quoted []string, shown func(string) string) string {
+func restoreQuoted(text string, quoted []string, marks quoteMarks, shown func(string) string) string {
 	if len(quoted) == 0 {
 		return text
 	}
-	return placeholder.ReplaceAllStringFunc(text, func(mark string) string {
-		index, err := strconv.Atoi(strings.Trim(mark, placeholderOpen+placeholderClose))
+	return marks.pattern.ReplaceAllStringFunc(text, func(mark string) string {
+		index, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(mark, marks.open), marks.close))
 		if err != nil || index >= len(quoted) {
 			return RedactedValue
 		}
@@ -117,14 +145,28 @@ func redactQuoted(quoted string, depth int) string {
 		return quote + RedactedValue + closing
 	}
 	if quote == "'" {
+		if assigned, found := secretOptionPrefix(content); found {
+			return quote + assigned + RedactedValue + closing
+		}
 		return quote + redactCommand(content, depth+1) + closing
 	}
 	unescaped := unescapeDoubleQuoted(content)
+	if assigned, found := secretOptionPrefix(unescaped); found {
+		return quote + escapeDoubleQuoted(assigned) + RedactedValue + closing
+	}
 	redacted := redactCommand(unescaped, depth+1)
 	if redacted == unescaped {
 		return quoted
 	}
 	return quote + escapeDoubleQuoted(redacted) + closing
+}
+
+func secretOptionPrefix(content string) (string, bool) {
+	groups := secretOptionStart.FindStringSubmatch(content)
+	if len(groups) == 0 || len(groups[0]) == len(content) || !namesSecret(groups[1]) {
+		return "", false
+	}
+	return groups[0], true
 }
 
 func isClosed(content, quote string) bool {
@@ -196,6 +238,7 @@ func isSecretSegment(segment string) bool {
 		"secret", "secrets",
 		"password", "passwords",
 		"passwd", "passwds",
+		"passphrase", "passphrases",
 		"apikey", "apikeys",
 		"credential", "credentials",
 	}, func(suffix string) bool {

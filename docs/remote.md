@@ -417,11 +417,11 @@ configured it. Without that listener, no device can reach the daemon.
   - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or `--db-pass
     'X'`: its value becomes `…` and its name stays. The name is split on `-` and `_` (case
     ignored), and a segment counts as a secret word in these ways. The long words `token`,
-    `secret`, `password`, `passwd`, `apikey` and `credential` count when the segment ends
-    with them, so `--githubtoken` and `--sessiontoken` are masked. All but `token` also
-    count in the plural, so `--secrets` and `--credentials` are masked. `token` has no
-    plural on purpose: `--max-tokens 5` stays visible, because the token count of a model
-    CLI is not a secret. The short words `pass`, `key` and `auth` count only when the
+    `secret`, `password`, `passwd`, `passphrase`, `apikey` and `credential` count when the
+    segment ends with them, so `--githubtoken` and `--sessiontoken` are masked. All but
+    `token` also count in the plural, so `--secrets` and `--credentials` are masked. `token`
+    has no plural on purpose: `--max-tokens 5` stays visible, because the token count of a
+    model CLI is not a secret. The short words `pass`, `key` and `auth` count only when the
     segment is the whole word, so `--pass`, `--ssh-key` and `--auth-token` are masked, but
     `--author` is not. A segment that starts with `authoriz` or `authent` counts too, so
     `--authorization` and `--authentication-token` are masked. `--keyboard` and `--passes 3`
@@ -443,7 +443,13 @@ configured it. Without that listener, no device can reach the daemon.
     quotes, `\"` and `\\` are read as a quote and a backslash, so `echo "tool --token \"a
     b\" c"` masks the whole `a b`, and the shown string keeps its escaping. Quotes are read
     three levels deep; a fourth level of nested quotes is shown as `…` whole, secret or not,
-    so a deeply nested secret does not leak;
+    so a deeply nested secret does not leak. A quoted string that starts with a secret
+    option and `=` is one shell word, so everything after its `=` is masked, spaces
+    included: `tool "--token=a b" c` shows `tool "--token=…" c`. A quoted string that starts
+    with an assignment is still read as a script, so `bash -c 'GITHUB_TOKEN=x run'` keeps
+    `run`, and `env 'GITHUB_TOKEN=a b'` shows its `b`. A
+    line that already holds the private-use characters used to set the quoted strings aside
+    is read with other ones, so a forged mark changes nothing;
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`

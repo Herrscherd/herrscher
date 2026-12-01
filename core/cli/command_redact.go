@@ -45,6 +45,10 @@ var (
 	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[A-Za-z]*[uU]\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
 	mysqlCommand        = regexp.MustCompile(`(^|[\s'"(;&|/])mysql(?:dump|admin)?(?:\s|$)`)
 	curlCommand         = regexp.MustCompile(`(^|[\s'"(;&|/])curl(?:\s|$)`)
+	sshpassCommand      = regexp.MustCompile(`(^|[\s'"(;&|/])sshpass(?:\s|$)`)
+	namedHeader         = regexp.MustCompile(`(^|[\s(;&|])([A-Za-z][A-Za-z0-9-]*):([^\s'"/][^\s'"]*)`)
+	secretHeaderStart   = regexp.MustCompile(`^\s*([A-Za-z][A-Za-z0-9-]*):[ \t]*`)
+	authorizationScheme = regexp.MustCompile(`(?i)^(?:bearer|basic|token|digest)[ \t]+`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	urlScheme           = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://`)
@@ -101,9 +105,10 @@ func redactCommand(line string, depth int) string {
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
 	text = maskValues(text, authorizationHeader, headerGroup, always)
 	text = maskValues(text, apiKeyHeader, headerGroup, always)
+	text = maskValues(text, namedHeader, valueGroup, secretHeaderValue)
 	text = maskNamedValues(text, optionEquals, 0)
 	text = maskValues(text, optionSpaced, valueGroup, namedSecret)
-	if mysqlCommand.MatchString(line) {
+	if mysqlCommand.MatchString(line) || sshpassCommand.MatchString(line) {
 		text = maskValues(text, mysqlSpacedPassword, valueGroup, always)
 		text = maskValues(text, mysqlAttachedPass, valueGroup, always)
 	}
@@ -171,7 +176,7 @@ func redactQuoted(quoted string, depth int) string {
 		if quotedURL.MatchString(content) {
 			return quote + redactURLUser(redactKnownTokens(content)) + closing
 		}
-		if assigned, found := secretOptionPrefix(content); found {
+		if assigned, found := secretPrefix(content); found {
 			return quote + assigned + RedactedValue + closing
 		}
 		return quote + redactCommand(content, depth+1) + closing
@@ -188,7 +193,7 @@ func redactUnescaped(unescaped string, depth int) string {
 	if quotedURL.MatchString(unescaped) {
 		return redactURLUser(redactKnownTokens(unescaped))
 	}
-	if assigned, found := secretOptionPrefix(unescaped); found {
+	if assigned, found := secretPrefix(unescaped); found {
 		return assigned + RedactedValue
 	}
 	return redactCommand(unescaped, depth+1)
@@ -216,6 +221,22 @@ func commonSuffixLength(left, right string) int {
 		length++
 	}
 	return length
+}
+
+func secretPrefix(content string) (string, bool) {
+	if assigned, found := secretOptionPrefix(content); found {
+		return assigned, true
+	}
+	return secretHeaderPrefix(content)
+}
+
+func secretHeaderPrefix(content string) (string, bool) {
+	groups := secretHeaderStart.FindStringSubmatch(content)
+	if len(groups) == 0 || !namesSecret(groups[1]) {
+		return "", false
+	}
+	kept := groups[0] + authorizationScheme.FindString(content[len(groups[0]):])
+	return kept, len(kept) < len(content)
 }
 
 func secretOptionPrefix(content string) (string, bool) {
@@ -272,6 +293,10 @@ func always([]string) bool {
 	return true
 }
 
+func secretHeaderValue(groups []string) bool {
+	return namedSecret(groups) && !authorizationScheme.MatchString(groups[valueGroup]+" ")
+}
+
 func namedSecret(groups []string) bool {
 	return namesSecret(groups[nameGroup])
 }
@@ -287,7 +312,7 @@ func namesSecret(name string) bool {
 
 func isSecretSegment(segment string) bool {
 	switch segment {
-	case "pass", "key", "auth", "bearer":
+	case "pass", "key", "auth", "bearer", "cookie", "cookies":
 		return true
 	}
 	if strings.HasPrefix(segment, "authoriz") || strings.HasPrefix(segment, "authent") {

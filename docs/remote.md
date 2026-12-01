@@ -412,8 +412,8 @@ configured it. Without that listener, no device can reach the daemon.
   request, so the menu shows the other choices only. `approve allow --always` still answers
   it, once, with that warning.
   A tool command (`Bash`, a hook, or the command of `session shell`) and the `cmd` of
-  `agent create`, `session create` and `session switch` are shown with their secret forms
-  masked, on the stream, in `approve list`, to the risk judge and in the daemon's log. The
+  `agent create`, `session create` and `session switch`, and the `subject` of `approve ask`,
+  are shown with their secret forms masked, on the stream, in `approve list`, to the risk judge and in the daemon's log. The
   rest of the command stays readable, byte for byte, so the operator can still judge it.
   The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
   are these, and only these:
@@ -469,7 +469,16 @@ configured it. Without that listener, no device can reach the daemon.
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
     header, and an `X-Api-Key: X` header, quoted or not;
-  - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, spaced as `-p X` or attached
+  - a header whose name holds a secret word by the option rule, as `X-Auth-Token: X`,
+    `X-Auth-Token:X` or `Cookie: session=X`, so `cookie` and `cookies` count as short
+    secret words too, and `--session-cookie X` is masked. A header value that starts with
+    a scheme word, `Bearer`, `Basic`, `token` or `Digest`, keeps that word and masks the
+    rest, so `"Authorization: Digest a=1, b=2"` shows `"Authorization: Digest …"`. A
+    quoted string that starts with such a header masks its whole value, spaces and `;`
+    included, so `'Cookie: session=a; theme=b'` shows `'Cookie: …'`. A header with an
+    empty value stays as it is. A value that starts with `/`, as in `host:/path`, is not
+    read as a header;
+  - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X` or attached
     as `-pX`, when the command names one. The command word must stand at the start of the
     line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by a space or
     the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced form the

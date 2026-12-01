@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -13,6 +14,11 @@ const (
 	valueGroup  = 3
 	tokenGroup  = 2
 	bounds      = 2
+
+	maxQuoteDepth = 3
+
+	placeholderOpen  = "\uE000"
+	placeholderClose = "\uE001"
 
 	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
@@ -39,6 +45,7 @@ var (
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	quotedString        = regexp.MustCompile(doubleQuoted + `|` + singleQuoted)
+	placeholder         = regexp.MustCompile(placeholderOpen + `\d+` + placeholderClose)
 	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
 )
 
@@ -46,7 +53,11 @@ var (
 // of it byte for byte. It is a defense-in-depth heuristic: it masks only the
 // forms it names, so a secret written in another form still shows.
 func RedactCommand(line string) string {
-	text := quotedString.ReplaceAllStringFunc(line, redactQuotedContent)
+	return redactCommand(line, 0)
+}
+
+func redactCommand(line string, depth int) string {
+	text, quoted := hideQuoted(line)
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
 	text = maskValues(text, authorizationHeader, headerGroup, always)
 	text = maskValues(text, apiKeyHeader, headerGroup, always)
@@ -57,21 +68,102 @@ func RedactCommand(line string) string {
 		text = maskValues(text, mysqlAttachedPass, valueGroup, always)
 	}
 	if curlCommand.MatchString(line) {
-		text = replaceValues(text, curlUserPassword, valueGroup, hidePassword)
+		text = replaceValues(text, curlUserPassword, valueGroup, func(groups []string) (string, bool) {
+			groups[valueGroup] = restoreQuoted(groups[valueGroup], quoted, func(raw string) string { return raw })
+			return hidePassword(groups)
+		})
 	}
 	text = maskValues(text, envAssignment, valueGroup, namedSecret)
-	return maskValues(text, knownToken, tokenGroup, always)
+	text = maskValues(text, knownToken, tokenGroup, always)
+	return restoreQuoted(text, quoted, func(raw string) string {
+		return redactQuoted(raw, depth)
+	})
 }
 
-func redactQuotedContent(quoted string) string {
+func hideQuoted(line string) (string, []string) {
+	if strings.ContainsAny(line, placeholderOpen+placeholderClose) {
+		return line, nil
+	}
+	var quoted []string
+	text := quotedString.ReplaceAllStringFunc(line, func(raw string) string {
+		quoted = append(quoted, raw)
+		return placeholderOpen + strconv.Itoa(len(quoted)-1) + placeholderClose
+	})
+	return text, quoted
+}
+
+func restoreQuoted(text string, quoted []string, shown func(string) string) string {
+	if len(quoted) == 0 {
+		return text
+	}
+	return placeholder.ReplaceAllStringFunc(text, func(mark string) string {
+		index, err := strconv.Atoi(strings.Trim(mark, placeholderOpen+placeholderClose))
+		if err != nil || index >= len(quoted) {
+			return RedactedValue
+		}
+		return shown(quoted[index])
+	})
+}
+
+func redactQuoted(quoted string, depth int) string {
 	quote := quoted[:1]
 	content := quoted[1:]
 	closing := ""
-	if content != "" && strings.HasSuffix(content, quote) {
+	if isClosed(content, quote) {
 		closing = quote
 		content = content[:len(content)-1]
 	}
-	return quote + RedactCommand(content) + closing
+	if depth >= maxQuoteDepth {
+		return quote + RedactedValue + closing
+	}
+	if quote == "'" {
+		return quote + redactCommand(content, depth+1) + closing
+	}
+	unescaped := unescapeDoubleQuoted(content)
+	redacted := redactCommand(unescaped, depth+1)
+	if redacted == unescaped {
+		return quoted
+	}
+	return quote + escapeDoubleQuoted(redacted) + closing
+}
+
+func isClosed(content, quote string) bool {
+	if !strings.HasSuffix(content, quote) {
+		return false
+	}
+	if quote == "'" {
+		return true
+	}
+	body := content[:len(content)-1]
+	backslashes := len(body) - len(strings.TrimRight(body, `\`))
+	return backslashes%2 == 0
+}
+
+func unescapeDoubleQuoted(content string) string {
+	var out strings.Builder
+	for index := 0; index < len(content); index++ {
+		if content[index] == '\\' && index+1 < len(content) && (content[index+1] == '"' || content[index+1] == '\\') {
+			index++
+		}
+		out.WriteByte(content[index])
+	}
+	return out.String()
+}
+
+func escapeDoubleQuoted(text string) string {
+	var out strings.Builder
+	for index := range len(text) {
+		char := text[index]
+		switch {
+		case char == '"':
+			out.WriteString(`\"`)
+		case char == '\\' && (index+1 == len(text) || text[index+1] == '"' || text[index+1] == '\\'):
+			out.WriteString(`\\`)
+		default:
+			out.WriteByte(char)
+		}
+	}
+	return out.String()
 }
 
 func always([]string) bool {

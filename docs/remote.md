@@ -435,12 +435,15 @@ configured it. Without that listener, no device can reach the daemon.
     it; or bare characters that are neither a space nor one of `'"&;|`. The whole run is
     masked, so `--token "a\"b c"`, `--password=abc"def ghi"` and `TOKEN=abc'def ghi' cmd`
     each show `…` for every piece. A quote that is never closed runs to the end of the line,
-    even when the line ends on a backslash, and a lone quote at the end of the line closes
-    the script around the value, so `bash -c "tool --token X"` shows `bash -c "tool --token
-    …"`. A backslash-escaped space stays part of the value, so `--token a\ b c` shows
-    `--token … c`. A quoted string that is not masked whole is read again as a command of
-    its own, so a secret form nested in quotes, as `tool --msg "hi --token X"` or `bash -c
-    "tool --msg 'x --token X'"`, is masked inside its quotes;
+    even when the line ends on a backslash. A backslash-escaped space stays part of the
+    value, so `--token a\ b c` shows `--token … c`;
+  - a quoted string that is not a secret value is read again as a command of its own, and
+    its closing quote is kept, so `tool --msg "hi --token X"` shows `tool --msg "hi --token
+    …"` and `bash -c "tool --token X"` shows `bash -c "tool --token …"`. Inside double
+    quotes, `\"` and `\\` are read as a quote and a backslash, so `echo "tool --token \"a
+    b\" c"` masks the whole `a b`, and the shown string keeps its escaping. Quotes are read
+    three levels deep; a fourth level of nested quotes is shown as `…` whole, secret or not,
+    so a deeply nested secret does not leak;
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
@@ -471,8 +474,9 @@ configured it. Without that listener, no device can reach the daemon.
 
   This is a heuristic of defense in depth, not a guarantee: it masks the forms listed above
   and no other. A secret written another way, such as a bare positional value or a token of
-  another shape, is still shown. A command without a secret is shown exactly as it was
-  typed, so `--keep`, `--author`, `KEYBOARD=fr` and `--passes 3` stay visible.
+  another shape, is still shown. A command without a secret, and with at most three levels
+  of nested quotes, is shown exactly as it was typed, so `--keep`, `--author`,
+  `KEYBOARD=fr` and `--passes 3` stay visible.
 
   A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late

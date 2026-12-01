@@ -1,6 +1,10 @@
 package cli
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+)
 
 func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 	tests := []struct {
@@ -80,6 +84,9 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "secret option inside a quoted value of a plain option", line: `tool --msg "hi --token hunter2"`, want: `tool --msg "hi --token …"`},
 		{name: "secret option inside nested quotes", line: `bash -c "tool --msg 'x --token hunter2'"`, want: `bash -c "tool --msg 'x --token …'"`},
 		{name: "unclosed double quote ending on a backslash", line: `tool --token "abc\`, want: "tool --token …"},
+		{name: "secret with a space inside escaped quotes of a double-quoted script", line: `echo "tool --token \"a b\" c"`, want: `echo "tool --token … c"`},
+		{name: "secret inside escaped quotes keeps the script escaping", line: `bash -c "tool --msg \"x --token hunter2\" --v"`, want: `bash -c "tool --msg \"x --token …\" --v"`},
+		{name: "a fourth level of quotes is masked whole", line: `a "b \"c \\\"d \\\\\\\"e\\\\\\\" f\\\" g\" h" i`, want: `a "b \"c \\\"d \\\\\\\"…\\\\\\\" f\\\" g\" h" i`},
 		{name: "authorization token header", line: "curl -H 'Authorization: token hunter2' https://x.example", want: "curl -H 'Authorization: token …' https://x.example"},
 	}
 	for _, tt := range tests {
@@ -132,5 +139,16 @@ func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
 	got := RedactCommand("tool --api-key hunter2 --keep yes")
 	if got != "tool --api-key … --keep yes" {
 		t.Fatalf("RedactCommand = %q, want only the value of --api-key masked", got)
+	}
+}
+
+func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
+	line := `curl -d "` + strings.Repeat(`{\"k\":\"v\"}, `, 1000) + `" https://x.example`
+	start := time.Now()
+	if got := RedactCommand(line); got != line {
+		t.Fatalf("an escaped JSON body without secret changed: %q", got[:80])
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("RedactCommand took %v on %d bytes", elapsed, len(line))
 	}
 }

@@ -311,7 +311,7 @@ func TestOneShotReadsTheTurnFromStdinOnly(t *testing.T) {
 	}
 }
 
-func TestOneShotFallsBackToArgvWhenStdinIsEmpty(t *testing.T) {
+func TestOneShotHealthProbeReadsArgvWhenStdinIsEmpty(t *testing.T) {
 	files := scriptFiles(t, "text Voici\n")
 	args := []string{"--tools", "", "--no-session-persistence", "-p", "say ping please"}
 	r, err := openReplay(files, args)

@@ -123,7 +123,7 @@ func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err 
 	if pathErr, isPath := errors.AsType[*fs.PathError](detail); isPath {
 		detail = pathErr.Err
 	}
-	return renderMigrationText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path, clitext.ParamDetail: detail.Error()})
+	return renderText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path, clitext.ParamDetail: detail.Error()})
 }
 
 // DaemonDispatch runs one operator command inside the running daemon and returns

@@ -7,5 +7,3 @@ import (
 )
 
 func lockInstance(*hostMessages, runtimedir.Layout, string) (func(), error) { return func() {}, nil }
-
-func instanceLockHeldElsewhere(runtimedir.Layout, string) bool { return false }

@@ -50,7 +50,7 @@ func TestADaemonDownNoticeOnAnUnreadableStateNamesTheStateInsteadOfAMissingID(t 
 		want string
 	}{
 		"corrupt":    {body: `{"format": `, mode: 0o600, want: "cannot read the state"},
-		"newer":      {body: `{"format": 9, "sessions": []}`, mode: 0o600, want: "format 9"},
+		"newer":      {body: `{"format": 9, "sessions": []}`, mode: 0o600, want: "not in the format this herrscher reads"},
 		"unreadable": {body: `{"format": 1, "instanceID": "work", "sessions": []}`, mode: 0o000, want: "permission denied"},
 	}
 	for name, tc := range cases {

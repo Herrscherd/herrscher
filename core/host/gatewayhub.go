@@ -153,15 +153,6 @@ func (h *GatewayHub) AwaitPending(ctx context.Context, window time.Duration, not
 	return joined
 }
 
-// PendingKinds returns the kinds of the configured gateways that are still missing, in registration order.
-func (h *GatewayHub) PendingKinds() []string {
-	kinds := make([]string, 0, len(h.pending))
-	for idx := range h.pending {
-		kinds = append(kinds, h.pending[idx].Manifest.Kind)
-	}
-	return kinds
-}
-
 // Kinds returns the built gateway kinds in registration order.
 func (h *GatewayHub) Kinds() []string { return append([]string(nil), h.order...) }
 

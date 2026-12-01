@@ -24,7 +24,7 @@ func clearPublishedLanguage(t *testing.T) {
 
 func storeOperatorLanguage(t *testing.T, lang string) {
 	t.Helper()
-	body := `{"operator_lang":"` + lang + `"}`
+	body := `{"format":1,"operator_lang":"` + lang + `"}`
 	if err := os.WriteFile(filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "state.json"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestPrepareLanguagesWarnsOnceForAnInvalidConfigValue(t *testing.T) {
 func TestPrepareLanguagesReadsTheStateFileInUse(t *testing.T) {
 	clearPublishedLanguage(t)
 	custom := filepath.Join(t.TempDir(), "custom.json")
-	if err := os.WriteFile(custom, []byte(`{"operator_lang":"fr"}`), 0o600); err != nil {
+	if err := os.WriteFile(custom, []byte(`{"format":1,"operator_lang":"fr"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	storeOperatorLanguage(t, "en")
@@ -174,7 +174,7 @@ func TestPrepareLanguagesReadsTheStateFileInUse(t *testing.T) {
 func TestStateFlagSelectsTheStateFileServeReads(t *testing.T) {
 	clearPublishedLanguage(t)
 	custom := filepath.Join(t.TempDir(), "custom.json")
-	if err := os.WriteFile(custom, []byte(`{"operator_lang":"fr"}`), 0o600); err != nil {
+	if err := os.WriteFile(custom, []byte(`{"format":1,"operator_lang":"fr"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := stateFlagPath([]string{"-state", custom}); got != custom {
@@ -198,7 +198,7 @@ func TestStateFlagSelectsTheStateFileServeReads(t *testing.T) {
 func TestRunServeReadsTheLanguageFromTheStateFileItIsGiven(t *testing.T) {
 	clearPublishedLanguage(t)
 	custom := filepath.Join(t.TempDir(), "custom.json")
-	if err := os.WriteFile(custom, []byte(`{"operator_lang":"fr"}`), 0o600); err != nil {
+	if err := os.WriteFile(custom, []byte(`{"format":1,"operator_lang":"fr"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var served i18n.Language

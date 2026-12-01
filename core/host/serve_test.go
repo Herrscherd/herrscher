@@ -1,14 +1,11 @@
 package host
 
 import (
-	"bytes"
 	"context"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -84,78 +81,5 @@ func TestSeedTerminalHomeWhenForeground(t *testing.T) {
 	seedTerminalHome(st2, true)
 	if st2.Home.Type != "category" {
 		t.Fatalf("existing home overwritten: %+v", st2.Home)
-	}
-}
-
-func TestResolveInstanceID(t *testing.T) {
-	tests := []instanceIDCase{
-		{name: "fresh-state-freezes-explicit", optID: "alice", wantID: "alice", wantFrozen: "alice"},
-		{name: "fresh-state-derives-from-owner", ownerID: "343535234303787009", wantID: "u03787009", wantFrozen: "u03787009"},
-		{name: "existing-id-matches", stateID: "alice", optID: "alice", wantID: "alice", wantFrozen: "alice"},
-		{name: "existing-id-wins-without-inputs", stateID: "alice", wantID: "alice", wantFrozen: "alice"},
-		{name: "existing-id-differs-errors", stateID: "alice", optID: "bob", wantErr: true, wantFrozen: "alice"},
-		{name: "invalid-explicit-errors", optID: "Bad!", wantErr: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			st := state.NewState(t.TempDir() + "/s.json")
-			st.InstanceID = tt.stateID
-			got, _, err := resolveInstanceID(newHostMessages(), discardAnnouncer(), st, idRequest{instance: IDSetting{Value: tt.optID}, owner: IDSetting{Value: tt.ownerID}}, nil)
-			assertInstanceIDOutcome(t, tt, st, got, err)
-		})
-	}
-}
-
-func TestResolveInstanceIDGeneratesAndFreezesAnIDWhenNothingIsConfigured(t *testing.T) {
-	path := t.TempDir() + "/s.json"
-	st := state.NewState(path)
-	var out bytes.Buffer
-	announcer := discardAnnouncer()
-	announcer.out = &out
-	got, _, err := resolveInstanceID(newHostMessages(), announcer, st, idRequest{instance: IDSetting{Value: ""}, owner: IDSetting{Value: ""}}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !instanceid.Validate(got) {
-		t.Fatalf("generated id %q is not a valid instance id", got)
-	}
-	reloaded, err := state.LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if reloaded.InstanceID != got {
-		t.Fatalf("frozen id = %q, want the generated %q", reloaded.InstanceID, got)
-	}
-	if !strings.Contains(out.String(), got) {
-		t.Fatalf("serve output %q does not announce the generated id %q", out.String(), got)
-	}
-}
-
-type instanceIDCase struct {
-	name       string
-	stateID    string
-	optID      string
-	ownerID    string
-	wantID     string
-	wantFrozen string
-	wantErr    bool
-}
-
-func assertInstanceIDOutcome(t *testing.T, tt instanceIDCase, st *state.State, got string, err error) {
-	t.Helper()
-	if (err != nil) != tt.wantErr {
-		t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
-	}
-	if tt.wantErr {
-		if st.InstanceID != tt.wantFrozen {
-			t.Fatalf("state id mutated on error: got %q want %q", st.InstanceID, tt.wantFrozen)
-		}
-		return
-	}
-	if got != tt.wantID {
-		t.Fatalf("effective id = %q, want %q", got, tt.wantID)
-	}
-	if st.InstanceID != tt.wantFrozen {
-		t.Fatalf("frozen id = %q, want %q", st.InstanceID, tt.wantFrozen)
 	}
 }

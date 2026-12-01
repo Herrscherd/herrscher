@@ -280,17 +280,6 @@ func (e *requestedInstanceInvalidError) render(messages *hostMessages, lang i18n
 	return messages.text(lang, "serve.instance_id_invalid", map[string]any{"Value": e.invalid.Value, sourceParam: source})
 }
 
-func (e *sessionsWithoutInstanceError) Error() string {
-	if e == nil {
-		return nilErrorText
-	}
-	return e.render(e.messages, i18n.English)
-}
-
-func (e *sessionsWithoutInstanceError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "serve.instance_unset_with_sessions", map[string]any{"Path": e.path})
-}
-
 type remoteAccountError struct {
 	messages *hostMessages
 	Account  string

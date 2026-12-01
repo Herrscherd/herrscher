@@ -36,7 +36,7 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return &worktreeFlagsError{Sub: flags.sub}
 	}
 	if namespacedWorktreeSub(flags.sub) && !instanceid.Validate(flags.instance) {
-		text := renderMigrationText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(flags.instance)})
+		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(flags.instance)})
 		return &worktreeInstanceError{text: text}
 	}
 	return runWorktreeSub(ctx, cliMessages, hostMessages, flags)

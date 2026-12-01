@@ -75,7 +75,6 @@ type hub struct {
 
 	listenedSessions map[string]struct{}
 	closed           bool
-	dormantNoted     map[string]bool
 	deferred         []warningAwait
 
 	teardownGrace    time.Duration
@@ -415,9 +414,6 @@ func (h *hub) Resume(name string) error {
 	sess, ok := h.st.FindSession(name)
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
-	}
-	if err := refuseDormant(sess); err != nil {
-		return err
 	}
 	waiting, stopWaiting := h.untilStopped()
 	defer stopWaiting()

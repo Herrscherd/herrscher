@@ -99,11 +99,8 @@ type Options struct {
 	// InstanceFlag marks a caller that takes the -instance flag, so an instance id mismatch may offer it.
 	InstanceFlag bool
 
-	// OwnsState marks an operator registry built under the state lock, standing in for serve: it migrates an outdated state and picks and writes the instance id as serve does.
+	// OwnsState marks an operator registry built under the state lock, standing in for serve: it writes the instance id as serve does.
 	OwnsState bool
-
-	// LeavesMigrationToServe marks a registry that owns the state but refuses an outdated one, so only serve, which loads the gateway settings, migrates it.
-	LeavesMigrationToServe bool
 
 	// Declarative config.json defaults. Owner is the per-daemon instance-id
 	// fallback (env HERRSCHER_OWNER_ID takes precedence, resolved by the caller)
@@ -127,13 +124,6 @@ type Options struct {
 	// names none. The caller derives it from the built gateways (the concrete
 	// platform kinds), so the manager package never names a gateway itself.
 	DefaultGateways []string
-
-	// UnbuiltGateways are the configured gateway kinds that did not build; a format migration that would bind a
-	// session to the gateways at hand refuses while one is missing.
-	UnbuiltGateways []string
-
-	// GatewayFailures are the reasons the configured gateways did not build, shown with a refusal they explain.
-	GatewayFailures []string
 
 	// GatewayKinds are the gateway kinds this build registers, built or not: the kinds session gateways accepts.
 	GatewayKinds []string
@@ -243,34 +233,15 @@ func CloseKeyProxy(ctx context.Context, log *slog.Logger, keys *keyproxy.Proxy) 
 	}
 }
 
-func loadHubState(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, opts Options) (*state.State, instanceClaim, error) {
+func loadHubState(opts Options) (*state.State, error) {
 	logCleanup(atomicfile.Sweep(opts.StatePath))
 	store, err := state.LoadState(opts.StatePath)
 	if err != nil {
-		return nil, instanceClaim{}, err
-	}
-	claim, err := migrateHubStateClaimed(ctx, messages, announcer, store, hubMigrationInputs(ctx, messages, opts))
-	if err != nil {
-		return nil, instanceClaim{}, err
+		return nil, err
 	}
 	sweepTranscriptStaging(filepath.Dir(opts.StatePath))
 	applyHubDefaults(store, opts)
-	return store, claim, nil
-}
-
-func hubMigrationInputs(ctx context.Context, messages *hostMessages, opts Options) migrationInputs {
-	return migrationInputs{
-		ids:             opts.idRequest(),
-		defaultGateways: opts.DefaultGateways,
-		unbuiltGateways: channelKinds(opts.UnbuiltGateways),
-		gatewayFailures: opts.GatewayFailures,
-		rebindKinds:     channelKinds(opts.GatewayKinds),
-		configWorkspace: opts.Workspace,
-		forge:           forgeCredentials(opts.Forge),
-		claim: func(instID string) (func(), error) {
-			return claimInstance(ctx, messages, opts.Runtime, instID)
-		},
-	}
+	return store, nil
 }
 
 func applyHubDefaults(store *state.State, opts Options) {

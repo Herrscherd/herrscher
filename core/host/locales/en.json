@@ -440,26 +440,6 @@
     "other": "HERRSCHER_INSTANCE_ID wins over \"instance\" in config.json, and either wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): HERRSCHER_INSTANCE_ID={{.Have}} is enough"
   },
   {
-    "id": "serve.socket_unprobed.unusable_dir",
-    "description": "An instance socket cannot be probed while the lock of that instance cannot be taken in the runtime directory, Path is the socket, Probe the dial error, Detail the lock error and Remedy how to pick another id",
-    "other": "the socket {{.Path}} of this instance cannot be checked ({{.Probe}}), and the lock of this instance cannot be taken there: {{.Detail}} Fix the directory, or {{.Remedy}}."
-  },
-  {
-    "id": "serve.socket_taken.unusable_dir",
-    "description": "A daemon answers on an instance socket while the lock of that instance cannot be taken in the runtime directory, Path is the socket, Detail the lock error and Remedy how to pick another id",
-    "other": "another daemon already answers on {{.Path}}, and the lock of this instance cannot be taken there: {{.Detail}} Stop that daemon, or {{.Remedy}}."
-  },
-  {
-    "id": "serve.socket_taken_remedy.flag",
-    "description": "How to run beside a taken instance socket when the command takes the -instance flag",
-    "other": "pick another instance id with -instance or HERRSCHER_INSTANCE_ID"
-  },
-  {
-    "id": "serve.socket_taken_remedy.env",
-    "description": "How to run beside a taken instance socket when the command takes no -instance flag",
-    "other": "pick another instance id with HERRSCHER_INSTANCE_ID"
-  },
-  {
     "id": "serve.instance_id_invalid",
     "description": "An instance id asked for by a setting is not a valid id, Value is the id and Source names the setting",
     "other": "the instance id \"{{.Value}}\" asked for by {{.Source}} is not a valid id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash); fix that setting, then start again"
@@ -503,11 +483,6 @@
     "id": "serve.id_source.owner_unknown",
     "description": "The requested instance id was derived from an owner id whose setting is not known",
     "other": "the owner id in HERRSCHER_OWNER_ID or \"owner\" of config.json"
-  },
-  {
-    "id": "serve.instance_unset_with_sessions",
-    "description": "The state holds sessions but no instance id, and no instance setting names one; Path is the state file",
-    "other": "the state {{.Path}} holds sessions but records no instance id, and no instance setting names one (the -instance flag of serve, HERRSCHER_INSTANCE_ID, \"instance\" in config.json; an owner id is not enough), so serve would pick an id these sessions do not live under; set HERRSCHER_INSTANCE_ID to the id they were created under, the folder that holds them under .herrscher-sessions, then start again"
   },
   {
     "id": "remote.stage_agent",

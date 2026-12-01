@@ -9,9 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 // ErrStateLockBusy reports a command that writes the state under its lock while another process holds that lock and no daemon answered.
@@ -397,34 +395,6 @@ type seedTimedOutError struct {
 
 func (e *seedTimedOutError) Error() string {
 	return fmt.Sprintf("session %q created but seeding timed out; rolled back", e.Session)
-}
-
-type dormantSessionError struct {
-	Name string
-}
-
-func (e *dormantSessionError) Error() string {
-	if e == nil {
-		return nilErrorText
-	}
-	return e.render(nil, i18n.English)
-}
-
-func (e *dormantSessionError) Unwrap() error { return state.ErrSessionDormant }
-
-func (e *dormantSessionError) render(_ *hostMessages, lang i18n.Language) string {
-	text, err := clitext.Text(lang, clitext.SessionDormantRefused, clitext.Params{clitext.ParamName: e.Name})
-	if err != nil {
-		return fmt.Sprintf("session %s: %v", e.Name, state.ErrSessionDormant)
-	}
-	return text
-}
-
-func refuseDormant(sess state.Session) error {
-	if sess.Dormant {
-		return &dormantSessionError{Name: sess.Name}
-	}
-	return nil
 }
 
 type noParentError struct {

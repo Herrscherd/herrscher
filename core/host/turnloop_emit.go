@@ -62,9 +62,6 @@ func (d *sessionDriver) eachGateway(visit func(index int, gateway contracts.Gate
 }
 
 func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway contracts.GatewaySet, event contracts.Event) {
-	if !d.sends.passes(gateway, event) {
-		return
-	}
 	if rs, ok := gateway.Gateway.(contracts.RoutedEventSink); ok {
 		rs.EmitTo(contracts.Conversation{
 			Gateway: gateway.Gateway.Manifest().Kind,

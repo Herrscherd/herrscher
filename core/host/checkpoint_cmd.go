@@ -184,9 +184,6 @@ func rewindWhat(sess state.Session, input contracts.Input) (string, error) {
 	if what != whatCode && what != whatConversation && what != whatBoth {
 		return "", errWhatInvalid
 	}
-	if what != whatCode && sess.Dormant {
-		return "", refuseDormant(sess)
-	}
 	return what, nil
 }
 

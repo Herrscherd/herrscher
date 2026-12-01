@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -22,7 +21,6 @@ type liveSession struct {
 	released    <-chan struct{}
 	release     func()
 	gateways    []string
-	sends       *sendCutoff
 }
 
 var errHubClosed = errors.New("the daemon is shutting down and starts no session")
@@ -123,16 +121,6 @@ func (h *hub) retireLocked(name string, window teardownWindow) []retirement {
 	}
 	halted := h.haltBridgeWithin(name, window)
 	return []retirement{{name: name, live: live, haltOverran: !halted}}
-}
-
-func (h *hub) retireReboundLocked(name string, kept []string, window teardownWindow) []retirement {
-	h.mu.Lock()
-	live, ok := h.live[name]
-	h.mu.Unlock()
-	if ok {
-		live.sends.cutKinds(removedGateways(live.gateways, kept))
-	}
-	return h.retireLocked(name, window)
 }
 
 func (h *hub) forgetGoneRefusalsLocked() {
@@ -255,7 +243,7 @@ func (h *hub) closeLifecycleLocked() {
 }
 
 func (h *hub) startBridgeLocked(sess state.Session, wasLive bool, grace time.Duration) ([]retirement, error) {
-	if h.startBridge == nil || h.skippedDormantLocked(sess) {
+	if h.startBridge == nil {
 		return nil, nil
 	}
 	err := h.startBridge(sess, grace)
@@ -283,7 +271,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	if h.closed {
 		return errHubClosed
 	}
-	if h.isLive(sess.Name) || h.skippedDormantLocked(sess) {
+	if h.isLive(sess.Name) {
 		return nil
 	}
 	if h.stoppingBridge(sess.Name) != nil {
@@ -308,7 +296,6 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	}
 	bound := boundGateways(h.gws, sess.BoundGateways())
 	terms := liveModelTerms(h.st, h.models, sess.Name)
-	sends := &sendCutoff{}
 	h.announceInterruptedTurn(sess)
 	done := make(chan struct{})
 	h.trackStartup(startupRun{name: sess.Name, cancel: cancel, done: done})
@@ -318,7 +305,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		runSessionIdentified(sctx, h.sessions, sess.Name, sess.ChannelID, bound, acc, state.ParticipantsPath(h.partDir, sess.Name), h.metrics, h.coordinator,
 			h.liveSink(ctx, sess),
 			eventTap(h.eventPublisher, sess.Name),
-			sessionIdentity{incarnation: sess.Incarnation, agent: sess.Agent, terms: terms, language: liveSessionLanguage(h.st, sess.Name), operator: h.textLanguage(), sends: sends}, h.desk, h.gate, h.warnings)
+			sessionIdentity{incarnation: sess.Incarnation, agent: sess.Agent, terms: terms, language: liveSessionLanguage(h.st, sess.Name), operator: h.textLanguage()}, h.desk, h.gate, h.warnings)
 		if err := acc.Err(); err != nil {
 			h.acceptFailed(sess.Name, done, err)
 		}
@@ -329,23 +316,9 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		releaseCommandSockets(acc, commands, cancel, acceptor.stopped)
 	})
 	h.mu.Lock()
-	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets, gateways: sess.BoundGateways(), sends: sends}
+	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets, gateways: sess.BoundGateways()}
 	h.mu.Unlock()
 	return nil
-}
-
-func (h *hub) skippedDormantLocked(sess state.Session) bool {
-	if !sess.Dormant {
-		return false
-	}
-	if h.dormantNoted == nil {
-		h.dormantNoted = make(map[string]bool)
-	}
-	if !h.dormantNoted[sess.Name] {
-		h.dormantNoted[sess.Name] = true
-		slog.Info("session left dormant by the state migration is not started until session gateways binds it", "session", sess.Name)
-	}
-	return true
 }
 
 type startupRun struct {

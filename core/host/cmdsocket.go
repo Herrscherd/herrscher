@@ -146,19 +146,6 @@ func answeringInstanceSocket(ctx context.Context, layout runtimedir.Layout, inst
 	return ""
 }
 
-func probeInstanceSockets(ctx context.Context, layout runtimedir.Layout, instID string) (string, error) {
-	for _, path := range instanceSockets(layout, instID) {
-		err := dialWithin(ctx, path)
-		if err == nil {
-			return path, nil
-		}
-		if !socketAbsent(err) {
-			return path, err
-		}
-	}
-	return "", nil
-}
-
 func instanceSockets(layout runtimedir.Layout, instID string) []string {
 	return []string{CommandSocketPathIn(layout, instID), EventsSocketPathIn(layout, instID)}
 }

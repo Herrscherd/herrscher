@@ -4,7 +4,6 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -32,28 +31,13 @@ func isolatedRuntimeRoot(t *testing.T) string {
 
 func serveChild(t *testing.T) (*exec.Cmd, *bufio.Scanner) {
 	t.Helper()
-	child, lines, _ := serveChildWith(t, nil, nil, "")
-	return child, lines
-}
-
-func serveChildWith(t *testing.T, envContent, stateContent []byte, instanceFlag string) (*exec.Cmd, *bufio.Scanner, string) {
-	t.Helper()
 	runtimeRoot := isolatedRuntimeRoot(t)
 	dir := t.TempDir()
 	envFile := filepath.Join(dir, "herrscher.env")
-	if err := os.WriteFile(envFile, envContent, 0o600); err != nil {
+	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	stateDir := filepath.Join(dir, "state")
-	statePath := filepath.Join(stateDir, "state.json")
-	if stateContent != nil {
-		if err := os.MkdirAll(stateDir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(statePath, stateContent, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
 	logs, logsWriter, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +57,6 @@ func serveChildWith(t *testing.T, envContent, stateContent []byte, instanceFlag 
 		"HERRSCHER_STATE_DIR=" + stateDir,
 		testRuntimeRootKey + "=" + runtimeRoot,
 		"PATH=" + os.Getenv("PATH"),
-		serveInstanceFlagKey + "=" + instanceFlag,
 	}
 	startErr := child.Start()
 	if closeErr := logsWriter.Close(); closeErr != nil {
@@ -82,7 +65,7 @@ func serveChildWith(t *testing.T, envContent, stateContent []byte, instanceFlag 
 	if startErr != nil {
 		t.Fatal(startErr)
 	}
-	return child, bufio.NewScanner(logs), statePath
+	return child, bufio.NewScanner(logs)
 }
 
 func exitCodeAfter(t *testing.T, sig os.Signal) int {
@@ -127,40 +110,4 @@ func TestServeStoppedByInterruptExitsAsInterrupted(t *testing.T) {
 	if code := exitCodeAfter(t, os.Interrupt); code != exitInterrupted {
 		t.Fatalf("serve stopped by an interrupt exited %d, want %d", code, exitInterrupted)
 	}
-}
-
-func TestServeMigratesAnOldStateUnderTheInstanceIDOfItsEnvFile(t *testing.T) {
-	if got := migratedInstanceID(t, ""); got != "work" {
-		t.Fatalf("state after serve records the id %q, want work from the env file", got)
-	}
-}
-
-func TestServeMigratesAnOldStateUnderItsInstanceFlagOverTheEnvFile(t *testing.T) {
-	if got := migratedInstanceID(t, "flagged"); got != "flagged" {
-		t.Fatalf("state after serve -instance flagged records the id %q, want the flag to win over the env file", got)
-	}
-}
-
-func migratedInstanceID(t *testing.T, instanceFlag string) string {
-	t.Helper()
-	format0 := []byte(`{"home": {"id": "h", "type": "category"}, "sessions": []}`)
-	child, lines, statePath := serveChildWith(t, []byte("HERRSCHER_INSTANCE_ID=work\n"), format0, instanceFlag)
-	if code := stopOnceUp(t, child, lines, syscall.SIGTERM); code != 0 {
-		t.Fatalf("serve exited %d, want 0", code)
-	}
-	data, err := os.ReadFile(statePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var migrated struct {
-		Format     int    `json:"format"`
-		InstanceID string `json:"instanceID"`
-	}
-	if err := json.Unmarshal(data, &migrated); err != nil {
-		t.Fatal(err)
-	}
-	if migrated.Format == 0 {
-		t.Fatalf("state after serve is still format 0:\n%s", data)
-	}
-	return migrated.InstanceID
 }

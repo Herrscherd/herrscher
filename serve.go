@@ -232,8 +232,6 @@ type startedGateways struct {
 	closers    []contracts.Gateway
 	foreground contracts.Foreground
 	extra      []contracts.Cmd
-	unbuilt    []string
-	failures   []string
 }
 
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
@@ -248,31 +246,29 @@ func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 }
 
 func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Language) (startedGateways, error) {
-	raw, unbuilt := hubGateways(hub)
+	raw := hubGateways(hub)
 	gws, closers, foreground, extra, err := bindGateways(messages, raw, lang)
 	if err != nil {
 		return startedGateways{}, err
 	}
-	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra, unbuilt: unbuilt, failures: hub.Failures()}, nil
+	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra}, nil
 }
 
 func (started startedGateways) hubOptions(opts host.Options) host.Options {
 	opts.ForegroundBound = started.foreground != nil
-	opts.UnbuiltGateways = started.unbuilt
-	opts.GatewayFailures = started.failures
 	opts.GatewayKinds = registeredGatewayKinds()
 	opts.ContributedCommands = started.extra
 	return opts
 }
 
-func hubGateways(hub *host.GatewayHub) ([]host.Deps, []string) {
+func hubGateways(hub *host.GatewayHub) []host.Deps {
 	var sets []host.Deps
 	for _, kind := range hub.Kinds() {
 		if set, ok := hub.Get(kind); ok {
 			sets = append(sets, set)
 		}
 	}
-	return sets, hub.PendingKinds()
+	return sets
 }
 
 func runHubForeground(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, statePath string, gws []host.Deps, closers []contracts.Gateway, foreground contracts.Foreground, opts host.Options) error {
@@ -346,15 +342,7 @@ func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (conf
 	return cfg, langs, err
 }
 
-type stateAccess int
-
-const (
-	stateShared stateAccess = iota
-	stateOwned
-	stateOwnedWithoutMigration
-)
-
-func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language, access stateAccess) (*cli.Registry, error) {
+func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
 	built, err := buildGateways(ctx, messages, lang)
 	if err != nil {
 		return nil, err
@@ -363,20 +351,18 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	opts := host.Options{
-		Forge:                  forgecreds.New(host.DefaultStatePath()),
-		Warnings:               os.Stderr,
-		Runtime:                layout,
-		StatePath:              host.DefaultStatePath(),
-		DefaultCmd:             or(cfg.Cmd, "claude"),
-		Instance:               instance,
-		Owner:                  owner,
-		Home:                   home,
-		Workspace:              cfg.Workspace,
-		Source:                 cfg.Source,
-		OwnsState:              access != stateShared,
-		LeavesMigrationToServe: access == stateOwnedWithoutMigration,
-		GatewayFailures:        built.failures,
-		GatewayKinds:           registeredGatewayKinds(),
+		Forge:        forgecreds.New(host.DefaultStatePath()),
+		Warnings:     os.Stderr,
+		Runtime:      layout,
+		StatePath:    host.DefaultStatePath(),
+		DefaultCmd:   or(cfg.Cmd, "claude"),
+		Instance:     instance,
+		Owner:        owner,
+		Home:         home,
+		Workspace:    cfg.Workspace,
+		Source:       cfg.Source,
+		OwnsState:    ownsState,
+		GatewayKinds: registeredGatewayKinds(),
 	}
 	withCompactionConfig(&opts, cfg)
 	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)
@@ -387,7 +373,7 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return err
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, stateShared)
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, false)
 	if err != nil {
 		return err
 	}
@@ -403,12 +389,11 @@ func runStateLockedVerb(ctx context.Context, layout host.RuntimeLayout, messages
 	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
 		return hostMessages.Localize(messages, langs.Client, lockErr)
 	}
-	access := stateShared
-	if lockErr == nil {
+	ownsState := lockErr == nil
+	if ownsState {
 		defer unlock()
-		access = stateOwnedWithoutMigration
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, access)
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, ownsState)
 	if err != nil {
 		return err
 	}
@@ -455,10 +440,10 @@ func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages 
 		return nil, hostMessages.Localize(messages, lang, lockErr)
 	}
 	if lockErr != nil {
-		return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, stateShared)
+		return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, false)
 	}
 	defer unlock()
-	return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, stateOwned)
+	return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, true)
 }
 
 func createTaskSession(ctx context.Context, name string) []string {
@@ -486,7 +471,7 @@ func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *c
 		unlock()
 		return err
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, stateOwned)
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, true)
 	unlock()
 	if err != nil {
 		return err
@@ -563,8 +548,7 @@ func configuredInstanceID() string {
 }
 
 type builtGateways struct {
-	sets     []host.Deps
-	failures []string
+	sets []host.Deps
 }
 
 func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (builtGateways, error) {
@@ -572,11 +556,11 @@ func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	if err != nil {
 		return builtGateways{}, err
 	}
-	sets, _ := hubGateways(hub)
+	sets := hubGateways(hub)
 	if len(sets) == 0 {
 		return builtGateways{}, renderError(messages, lang, errNoGateway, clitext.ServeNoGateway, nil)
 	}
-	return builtGateways{sets: sets, failures: append(hub.Failures(), hub.Unconfigured()...)}, nil
+	return builtGateways{sets: sets}, nil
 }
 
 func registeredGatewayKinds() []string {

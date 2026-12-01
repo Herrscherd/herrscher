@@ -56,13 +56,6 @@ func (r idRequest) remedyKey() string {
 	return "serve.instance_id_remedy.env"
 }
 
-func (r idRequest) socketTakenRemedyKey() string {
-	if r.instanceFlag {
-		return "serve.socket_taken_remedy.flag"
-	}
-	return "serve.socket_taken_remedy.env"
-}
-
 func (r idRequest) requestKey() string {
 	if r.instance.Value != "" {
 		return instanceSourceKey(r.instance.From)

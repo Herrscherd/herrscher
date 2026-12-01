@@ -240,17 +240,14 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = nonTerminalKinds(gws)
 	}
-	announcer := stateAnnouncer{cliMessages: cliMessages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
-	if migrateErr := migrateOperatorState(ctx, messages, announcer, hostState, options); migrateErr != nil {
-		return nil, migrateErr
-	}
 	var home *state.HomeRef
 	if options.Home != nil {
 		home = &state.HomeRef{ID: options.Home.ID, Type: options.Home.Type}
 	}
 	hostState.ApplyDefaults(home, options.Workspace, options.Source)
 
-	instID, err := operatorInstanceID(ctx, messages, announcer, hostState, options)
+	announcer := stateAnnouncer{cliMessages: cliMessages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
+	instID, err := operatorInstanceID(messages, announcer, hostState, options)
 	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
 		return nil, localizeStateFormatError(cliMessages, lang, err)
 	}
@@ -270,32 +267,10 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	wireGatewayHandler(deps.handler, gws, options.GatewayKinds, false)
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderMigrationText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
+		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil
-}
-
-func migrateOperatorState(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, hostState *state.State, options Options) error {
-	if !hostState.Outdated() {
-		return nil
-	}
-	cliMessages, lang := announcer.cliMessages, announcer.lang
-	if !options.OwnsState {
-		return localizeStateFormatError(cliMessages, lang, &statePendingMigrationError{path: options.StatePath})
-	}
-	if options.LeavesMigrationToServe {
-		return localizeStateFormatError(cliMessages, lang, &statePendingServeError{path: options.StatePath})
-	}
-	if checkErr := checkServeSettingsBeforeMigration(ctx, messages, options); checkErr != nil {
-		return localizeServeError(messages, cliMessages, lang, checkErr)
-	}
-	inputs := hubMigrationInputs(ctx, messages, options)
-	inputs.defersBinding = true
-	if migrateErr := migrateHubState(ctx, messages, announcer, hostState, inputs); migrateErr != nil {
-		return localizeServeError(messages, cliMessages, lang, migrateErr)
-	}
-	return nil
 }
 
 func loadOperatorState(options Options) (*state.State, error) {

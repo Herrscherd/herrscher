@@ -170,7 +170,7 @@ func (d *sessionDriver) notifyBackendNotice(event contracts.Event) {
 
 func (d *sessionDriver) queueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice, fallback func() contracts.Event) bool {
 	sink, ok := gateway.Gateway.(contracts.NoticeSink)
-	if !ok || d.sends.cuts(gateway) {
+	if !ok {
 		return false
 	}
 	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
@@ -196,9 +196,6 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 }
 
 func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDelivery) {
-	if d.sends.cuts(delivery.gateway) {
-		return
-	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), noticeTimeout)
 	defer cancel()
 	_, err := delivery.sink.Notify(ctx, delivery.conv, delivery.lang(), delivery.notice)

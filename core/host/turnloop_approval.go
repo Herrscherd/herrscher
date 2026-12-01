@@ -48,9 +48,6 @@ func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req 
 	d.publishApproval(d.approvalEvents(approvalID, req, deadline, streamSubject(req)))
 	announcements := d.approvalEvents(approvalID, req, deadline, describeRequest(req))
 	for _, gateway := range d.gateways {
-		if d.sends.cuts(gateway) {
-			continue
-		}
 		d.announceApproval(ctx, gateway, announcements, prompt, hint, opts)
 	}
 }

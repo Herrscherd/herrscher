@@ -7,9 +7,6 @@ func (h *hub) RestartWithResume(name, token string) error {
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
 	}
-	if err := refuseDormant(sess); err != nil {
-		return err
-	}
 	h.goDead(name)
 	sess.ResumeToken = token
 	sess.InterruptedTurn = ""

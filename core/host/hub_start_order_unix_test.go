@@ -18,58 +18,33 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
-type stateOwningStart struct {
-	name string
-	run  func(t *testing.T, options Options) error
-}
-
 func startServe(t *testing.T, options Options) error {
 	t.Helper()
 	return RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, options)
 }
 
-func startPromptRegistry(t *testing.T, options Options) error {
-	t.Helper()
-	options.OwnsState = true
-	_, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, options)
-	return err
-}
-
-func stateOwningStarts() []stateOwningStart {
-	return []stateOwningStart{{"serve", startServe}, {"prompt registry", startPromptRegistry}}
-}
-
-func TestABadContextDeltaSettingRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
+func TestABadContextDeltaSettingRefusesTheStartBeforeItWritesAnything(t *testing.T) {
 	t.Setenv(EnvContextDelta, "sometimes")
-	requireRefusedBeforeMigration(t, Options{}, "")
+	requireRefusedBeforeAnyWrite(t, Options{}, "")
 }
 
-func TestAnUnknownCompactionStageRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
-	requireRefusedBeforeMigration(t, Options{CompactStack: []string{"nosuchstage"}}, "")
+func TestAnUnknownCompactionStageRefusesTheStartBeforeItWritesAnything(t *testing.T) {
+	requireRefusedBeforeAnyWrite(t, Options{CompactStack: []string{"nosuchstage"}}, "")
 }
 
-func TestAnUnreadableKeySourceRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
+func TestAnUnreadableKeySourceRefusesTheStartBeforeItWritesAnything(t *testing.T) {
 	const keyEnv = "HERRSCHER_TEST_UNSET_KEY"
 	t.Setenv(keyEnv, "")
-	requireRefusedBeforeMigration(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "key_env": "`+keyEnv+`"}]}}}}`)
+	requireRefusedBeforeAnyWrite(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "key_env": "`+keyEnv+`"}]}}}}`)
 }
 
-func TestABadIssueTriggerRefusesTheStartBeforeTheMigrationWritesAnything(t *testing.T) {
-	requireRefusedBeforeMigration(t, Options{}, `{"issueTriggers": {"owner/repo": {"period": "soon"}}}`)
+func TestABadIssueTriggerRefusesTheStartBeforeItWritesAnything(t *testing.T) {
+	requireRefusedBeforeAnyWrite(t, Options{}, `{"issueTriggers": {"owner/repo": {"period": "soon"}}}`)
 }
 
-func requireRefusedBeforeMigration(t *testing.T, base Options, configJSON string) {
+func requireRefusedBeforeAnyWrite(t *testing.T, options Options, configJSON string) {
 	t.Helper()
-	for _, start := range stateOwningStarts() {
-		t.Run(start.name, func(t *testing.T) {
-			requireStartRefusedBeforeMigration(t, start, base, configJSON)
-		})
-	}
-}
-
-func requireStartRefusedBeforeMigration(t *testing.T, start stateOwningStart, options Options, configJSON string) {
-	t.Helper()
-	path := writeFormat0State(t, []map[string]any{}, nil)
+	path := writeCurrentState(t)
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +57,7 @@ func requireStartRefusedBeforeMigration(t *testing.T, start stateOwningStart, op
 	}
 	var warnings bytes.Buffer
 	options.StatePath, options.Runtime, options.Instance, options.Warnings = path, testRuntime(t), IDSetting{Value: "inst"}, &warnings
-	if startErr := start.run(t, options); startErr == nil {
+	if startErr := startServe(t, options); startErr == nil {
 		t.Fatal("start with a bad setting succeeded")
 	}
 	after, err := os.ReadFile(path)
@@ -124,8 +99,8 @@ func TestASecondServeOnATakenInstanceReportsTheInstanceBeforeBindingDevices(t *t
 	}
 }
 
-func TestAStartThatFailsAfterTheMigrationReleasesTheInstanceItClaimed(t *testing.T) {
-	path := writeFormat0State(t, []map[string]any{}, nil)
+func TestAStartThatFailsAtItsDeviceListenerReleasesTheInstanceItClaimed(t *testing.T) {
+	path := writeCurrentState(t)
 	keepLeakedFilesOpen(t)
 	var listenConfig net.ListenConfig
 	taken, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -142,9 +117,6 @@ func TestAStartThatFailsAfterTheMigrationReleasesTheInstanceItClaimed(t *testing
 	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, Instance: IDSetting{Value: "inst"}, ConfigPath: configPath, Warnings: &warnings})
 	if err == nil {
 		t.Fatal("start on a device address already in use succeeded")
-	}
-	if loadForMigration(t, path).Outdated() {
-		t.Fatalf("the start failed before the migration (%v), want it to fail at the device listener", err)
 	}
 	release, err := lockInstance(newHostMessages(), layout, "inst")
 	if err != nil {
@@ -204,6 +176,15 @@ func writeKeyCommandConfig(t *testing.T, script string) string {
 		t.Fatal(writeErr)
 	}
 	return configPath
+}
+
+func writeCurrentState(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(path).SetInstanceID("inst"); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 func keepLeakedFilesOpen(t *testing.T) {

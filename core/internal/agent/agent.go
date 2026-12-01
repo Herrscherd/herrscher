@@ -37,6 +37,9 @@ const (
 // ContextDeltaFile is the file under an agent's home that holds its context delta setting.
 const ContextDeltaFile = "context-delta"
 
+// StablePrefixFile is the file under an agent's home that holds its stable prefix setting.
+const StablePrefixFile = "stable-prefix"
+
 const worktreeToken = "{{WORKTREE}}"
 
 const (
@@ -279,6 +282,8 @@ type Agent struct {
 	Role              string
 	ContextDelta      ContextDelta
 	ContextDeltaValue string
+	StablePrefix      StablePrefix
+	StablePrefixValue string
 }
 
 // ContextDelta is the per-agent setting of the context delta, from <home>/context-delta. Inherit leaves the daemon's default in force.
@@ -290,6 +295,17 @@ const (
 	ContextDeltaOn
 	ContextDeltaOff
 	ContextDeltaUnknown
+)
+
+// StablePrefix is the per-agent setting of the stable prefix, from <home>/stable-prefix. Inherit leaves the daemon's default in force.
+type StablePrefix int
+
+// StablePrefix values: Inherit defers to the daemon default, On and Off override it, and Unknown is a file holding another value, which the session refuses to start with.
+const (
+	StablePrefixInherit StablePrefix = iota
+	StablePrefixOn
+	StablePrefixOff
+	StablePrefixUnknown
 )
 
 // Materialize provisions the agent into a session worktree by writing the files

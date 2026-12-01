@@ -166,29 +166,65 @@ func readRTK(home string) bool {
 	return strings.EqualFold(strings.TrimSpace(string(buf)), "on")
 }
 
-func readContextDeltaValue(home string) string {
-	buf, err := os.ReadFile(filepath.Join(home, ContextDeltaFile))
+type switchState int
+
+const (
+	switchInherit switchState = iota
+	switchOn
+	switchOff
+	switchUnknown
+)
+
+func readSwitchValue(home, file string) string {
+	buf, err := os.ReadFile(filepath.Join(home, file))
 	if err != nil {
 		return ""
 	}
 	return strings.TrimSpace(string(buf))
 }
 
-func parseContextDelta(value string) ContextDelta {
+func parseSwitch(value string) switchState {
 	switch strings.ToLower(value) {
 	case "on", "1", "true", "yes":
-		return ContextDeltaOn
+		return switchOn
 	case "off", "0", "false", "no":
-		return ContextDeltaOff
+		return switchOff
 	case "":
+		return switchInherit
+	}
+	return switchUnknown
+}
+
+func parseContextDelta(value string) ContextDelta {
+	switch parseSwitch(value) {
+	case switchOn:
+		return ContextDeltaOn
+	case switchOff:
+		return ContextDeltaOff
+	case switchInherit:
 		return ContextDeltaInherit
+	case switchUnknown:
 	}
 	return ContextDeltaUnknown
 }
 
+func parseStablePrefix(value string) StablePrefix {
+	switch parseSwitch(value) {
+	case switchOn:
+		return StablePrefixOn
+	case switchOff:
+		return StablePrefixOff
+	case switchInherit:
+		return StablePrefixInherit
+	case switchUnknown:
+	}
+	return StablePrefixUnknown
+}
+
 func readAgent(name, home string) Agent {
-	value := readContextDeltaValue(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value}
+	value := readSwitchValue(home, ContextDeltaFile)
+	stable := readSwitchValue(home, StablePrefixFile)
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value, StablePrefix: parseStablePrefix(stable), StablePrefixValue: stable}
 }
 
 func readHost(home string) string {

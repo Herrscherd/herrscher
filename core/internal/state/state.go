@@ -269,7 +269,7 @@ func readState(path string) (*State, bool, error) {
 		return nil, false, err
 	}
 	if len(buf) == 0 {
-		return fresh, false, nil
+		return nil, false, &IncompatibleFormatError{Path: path, Found: 0, Supported: CurrentFormat}
 	}
 	if err := fresh.decode(buf); err != nil {
 		return nil, false, err

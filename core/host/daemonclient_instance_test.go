@@ -43,6 +43,17 @@ func TestServedInstanceIDReportsAFormatRefusal(t *testing.T) {
 	}
 }
 
+func TestAForwardedVerbReportsAStateRefusalAsHandled(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(p, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, handled, err := ForwardToDaemon(t.Context(), NewMessages(), isolatedRuntimeDir(t), p, "fallback", []string{"some-verb"})
+	if _, refused := errors.AsType[*state.IncompatibleFormatError](err); !refused || !handled {
+		t.Fatalf("ForwardToDaemon = handled %v, %v, want the refusal reported as handled", handled, err)
+	}
+}
+
 func TestAClientWithoutAnInstanceIDDialsNoSocket(t *testing.T) {
 	t.Setenv(control.CommandSocketVar, "")
 	layout := isolatedRuntimeDir(t)

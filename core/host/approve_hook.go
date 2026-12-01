@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -183,7 +184,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *Messages,
 	lang := language.Client(slog.Default(), "")
 	served, err := ServedInstanceID(DefaultStatePath(), "")
 	if err != nil {
-		return refuseHookWithText(owner.owner, out, errOut, lang, errorTextIn(owner.owner, lang, err))
+		return refuseHookWithText(owner.owner, out, errOut, lang, stateRefusalText(owner.owner, lang, err))
 	}
 	target := func() string {
 		return commandSocketTargetFrom(layout, func() string { return served })
@@ -248,4 +249,11 @@ func writeHookDecision(messages *hostMessages, out, errOut io.Writer, lang i18n.
 
 func isDecision(decision string) bool {
 	return decision == verbAllow || decision == verbDeny
+}
+
+func stateRefusalText(messages *hostMessages, lang i18n.Language, err error) string {
+	if text, ok := stateFormatText(clitext.NewMessages(), lang, err); ok {
+		return text
+	}
+	return errorTextIn(messages, lang, err)
 }

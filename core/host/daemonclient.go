@@ -168,10 +168,12 @@ func dispatchToOperatorDaemon(ctx context.Context, messages *hostMessages, layou
 // error the way DaemonDispatch folds it: false means the dial missed, so the
 // caller is free to answer as it did before there was a daemon to ask. A verb
 // that lives only inside a daemon must not claim to exist when none is running.
+// A state that cannot be read is reported as handled with its error, so the
+// refusal reaches the operator instead of reading as an unknown verb.
 func ForwardToDaemon(ctx context.Context, messages *Messages, layout RuntimeLayout, statePath, optID string, argv []string) (string, bool, error) {
 	instanceID, err := ServedInstanceID(statePath, optID)
 	if err != nil {
-		return "", false, err
+		return "", true, err
 	}
 	return dispatchToOperatorDaemon(ctx, messages.owner, layout, commandSocketTarget(layout, instanceID), argv)
 }

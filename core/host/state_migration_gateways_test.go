@@ -197,10 +197,10 @@ func TestServeOnATerminalOnlyInstallKeepsALegacyChannelSessionDormant(t *testing
 	if err != nil {
 		t.Fatalf("serve on a terminal-only install = %v, want the session kept dormant", err)
 	}
-	if sess := boundSession(t, path, "triage"); len(sess.Gateways) != 0 {
-		t.Fatalf("triage after serve = %+v, want no gateway", sess)
+	if sess := boundSession(t, path, "triage"); len(sess.Gateways) != 0 || !sess.Dormant {
+		t.Fatalf("triage after serve = %+v, want it dormant with no gateway", sess)
 	}
-	if !strings.Contains(out, "served by no gateway") || !strings.Contains(out, "herrscher session gateways triage <kind>...") {
+	if !strings.Contains(out, "does not run") || !strings.Contains(out, "herrscher session gateways triage <kind>...") {
 		t.Fatalf("serve announced:\n%s\nwant the dormant session and the command that binds it", out)
 	}
 }
@@ -217,7 +217,7 @@ func TestServeNamesTheCommandThatRebindsEachDormantSession(t *testing.T) {
 	for _, want := range []string{
 		"bind it with herrscher session gateways triage forum (keep only",
 		"bind it with herrscher session gateways ops forum (keep only",
-		"these sessions are kept dormant, served by no gateway until you bind them with the command named above: triage, ops",
+		"these sessions are kept dormant and do not run until you bind them with the command named above: triage, ops",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("serve announced:\n%s\nwant %q", out, want)

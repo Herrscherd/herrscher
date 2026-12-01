@@ -105,6 +105,8 @@ type Session struct {
 
 	Gateways []string `json:"gateways,omitempty"`
 
+	Dormant bool `json:"dormant,omitempty"`
+
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`

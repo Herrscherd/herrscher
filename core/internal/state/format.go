@@ -309,6 +309,7 @@ func (s *State) migrateSessionsLocked(migration FormatMigration) []FormatChange 
 func bindLegacySession(sess *Session, channelGateways []string) FormatChange {
 	if len(channelGateways) == 0 {
 		sess.Gateways = nil
+		sess.Dormant = true
 		return FormatChange{Kind: ChangeSessionDormant, Session: sess.Name}
 	}
 	sess.Gateways = slices.Clone(channelGateways)

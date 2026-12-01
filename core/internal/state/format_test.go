@@ -272,8 +272,14 @@ func TestMigrateFormatKeepsAChannelSessionNoChannelGatewayServesDormant(t *testi
 		t.Fatal(err)
 	}
 	sess, ok := reloaded.FindSession("triage")
-	if !ok || len(sess.Gateways) != 0 || reloaded.Outdated() {
-		t.Fatalf("triage after the migration = %+v (outdated %v), want it kept in format %d with no gateway", sess, reloaded.Outdated(), CurrentFormat)
+	if !ok || len(sess.Gateways) != 0 || !sess.Dormant || reloaded.Outdated() {
+		t.Fatalf("triage after the migration = %+v (outdated %v), want it kept dormant in format %d with no gateway", sess, reloaded.Outdated(), CurrentFormat)
+	}
+	if err := reloaded.SetSessionGateways("triage", []string{"forum"}); err != nil {
+		t.Fatal(err)
+	}
+	if rebound, _ := reloaded.FindSession("triage"); rebound.Dormant {
+		t.Fatal("binding the session to a gateway must wake it")
 	}
 }
 

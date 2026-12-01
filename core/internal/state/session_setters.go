@@ -315,6 +315,7 @@ func (s *State) SetSessionGateways(name string, gateways []string) error {
 			continue
 		}
 		s.Sessions[idx].Gateways = append([]string(nil), gateways...)
+		s.Sessions[idx].Dormant = s.Sessions[idx].Dormant && len(gateways) == 0
 		return s.saveLocked()
 	}
 	return fmt.Errorf("%w: %q", errNoSession, name)

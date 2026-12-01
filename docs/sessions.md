@@ -140,12 +140,16 @@ writes the new file atomically. Each change is announced on the output of
   When no channel gateway is built at all (a terminal-only install, or every
   channel gateway unconfigured), such a session is kept dormant instead of
   refused: it is written in format 1 with an empty binding, which means served
-  by no gateway, never every gateway. The daemon serves it on no gateway, it
-  stays in `session list` and can be closed. The migration announces each
-  dormant session with the exact command that binds it, naming every channel
-  gateway this build registers (`herrscher session gateways triage forum chat`,
-  to trim to the gateways that serve its channel), and ends with one line
-  listing every session it kept dormant. A build that registers no channel
+  by no gateway, never every gateway, and marked dormant. The daemon does not
+  start a dormant session at all: no bridge, no agent, no scheduled or
+  triggered turn and no loop runs for it (a schedule that fires for it is not
+  taken), and the daemon logs one line naming it. It stays in `session list`
+  and can be closed. Binding it with `session gateways` clears the mark, and
+  the daemon starts it as soon as that command is applied. The migration
+  announces each dormant session with the exact command that binds it, naming
+  every channel gateway this build registers (`herrscher session gateways
+  triage forum chat`, to trim to the gateways that serve its channel), and ends
+  with one line listing every session it kept dormant. A build that registers no channel
   gateway at all names the command as `herrscher session gateways <name>
   <kind>...`.
 - **Checkpoint refs.** The checkpoints and the undo point a local session

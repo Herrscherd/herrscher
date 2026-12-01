@@ -6494,17 +6494,17 @@
   {
     "id": "cli.migration.session_dormant",
     "description": "Migration : une session dont aucune passerelle de salon construite ne sert le salon est gardée en sommeil",
-    "other": "herrscher : migration : la session {{.Name}} a un salon qu'aucune passerelle de salon construite ici ne sert : elle est gardée, servie par aucune passerelle tant qu'elle n'est pas liée, et reste listable et fermable ; lie-la avec {{.Command}} (garde seulement les passerelles qui servent son salon)"
+    "other": "herrscher : migration : la session {{.Name}} a un salon qu'aucune passerelle de salon construite ici ne sert : elle est gardée mais ne tourne pas (ni agent, ni tour planifié ou déclenché) tant qu'elle n'est pas liée, et reste listable et fermable ; lie-la avec {{.Command}} (garde seulement les passerelles qui servent son salon)"
   },
   {
     "id": "cli.migration.session_dormant_no_channel",
     "description": "Migration : une session gardée en sommeil sur un build qui n'enregistre aucune passerelle de salon",
-    "other": "herrscher : migration : la session {{.Name}} a un salon qu'aucune passerelle de salon construite ici ne sert : elle est gardée, servie par aucune passerelle tant qu'elle n'est pas liée, et reste listable et fermable ; lie-la avec herrscher session gateways {{.Name}} <type>..."
+    "other": "herrscher : migration : la session {{.Name}} a un salon qu'aucune passerelle de salon construite ici ne sert : elle est gardée mais ne tourne pas (ni agent, ni tour planifié ou déclenché) tant qu'elle n'est pas liée, et reste listable et fermable ; lie-la avec herrscher session gateways {{.Name}} <type>..."
   },
   {
     "id": "cli.migration.dormant_summary",
     "description": "Migration : la liste des sessions gardées en sommeil, annoncée une fois la migration faite",
-    "other": "herrscher : migration : ces sessions sont gardées en sommeil, servies par aucune passerelle tant que tu ne les lies pas avec la commande donnée plus haut : {{.Name}}"
+    "other": "herrscher : migration : ces sessions sont gardées en sommeil et ne tournent pas tant que tu ne les lies pas avec la commande donnée plus haut : {{.Name}}"
   },
   {
     "id": "cli.migration.worktree_relocated",

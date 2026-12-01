@@ -6494,17 +6494,17 @@
   {
     "id": "cli.migration.session_dormant",
     "description": "Migration: a session whose channel no built channel gateway serves is kept dormant",
-    "other": "herrscher: migration: session {{.Name}} has a channel that no channel gateway built here serves: it is kept, served by no gateway until it is bound, and can still be listed and closed; bind it with {{.Command}} (keep only the gateways that serve its channel)"
+    "other": "herrscher: migration: session {{.Name}} has a channel that no channel gateway built here serves: it is kept but does not run (no agent, no scheduled or triggered turn) until it is bound, and can still be listed and closed; bind it with {{.Command}} (keep only the gateways that serve its channel)"
   },
   {
     "id": "cli.migration.session_dormant_no_channel",
     "description": "Migration: a session kept dormant on a build that registers no channel gateway",
-    "other": "herrscher: migration: session {{.Name}} has a channel that no channel gateway built here serves: it is kept, served by no gateway until it is bound, and can still be listed and closed; bind it with herrscher session gateways {{.Name}} <kind>..."
+    "other": "herrscher: migration: session {{.Name}} has a channel that no channel gateway built here serves: it is kept but does not run (no agent, no scheduled or triggered turn) until it is bound, and can still be listed and closed; bind it with herrscher session gateways {{.Name}} <kind>..."
   },
   {
     "id": "cli.migration.dormant_summary",
     "description": "Migration: the list of the sessions kept dormant, announced once the migration is done",
-    "other": "herrscher: migration: these sessions are kept dormant, served by no gateway until you bind them with the command named above: {{.Name}}"
+    "other": "herrscher: migration: these sessions are kept dormant and do not run until you bind them with the command named above: {{.Name}}"
   },
   {
     "id": "cli.migration.worktree_relocated",

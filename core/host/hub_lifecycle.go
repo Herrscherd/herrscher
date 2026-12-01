@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -243,7 +244,7 @@ func (h *hub) closeLifecycleLocked() {
 }
 
 func (h *hub) startBridgeLocked(sess state.Session, wasLive bool, grace time.Duration) ([]retirement, error) {
-	if h.startBridge == nil {
+	if h.startBridge == nil || h.skippedDormantLocked(sess) {
 		return nil, nil
 	}
 	err := h.startBridge(sess, grace)
@@ -271,7 +272,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	if h.closed {
 		return errHubClosed
 	}
-	if h.isLive(sess.Name) {
+	if h.isLive(sess.Name) || h.skippedDormantLocked(sess) {
 		return nil
 	}
 	if h.stoppingBridge(sess.Name) != nil {
@@ -319,6 +320,20 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets, gateways: sess.BoundGateways()}
 	h.mu.Unlock()
 	return nil
+}
+
+func (h *hub) skippedDormantLocked(sess state.Session) bool {
+	if !sess.Dormant {
+		return false
+	}
+	if h.dormantNoted == nil {
+		h.dormantNoted = make(map[string]bool)
+	}
+	if !h.dormantNoted[sess.Name] {
+		h.dormantNoted[sess.Name] = true
+		slog.Info("session left dormant by the state migration is not started until session gateways binds it", "session", sess.Name)
+	}
+	return true
 }
 
 type startupRun struct {

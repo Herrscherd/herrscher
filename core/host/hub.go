@@ -75,6 +75,7 @@ type hub struct {
 
 	listenedSessions map[string]struct{}
 	closed           bool
+	dormantNoted     map[string]bool
 	deferred         []warningAwait
 
 	teardownGrace    time.Duration

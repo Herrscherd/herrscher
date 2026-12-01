@@ -48,6 +48,9 @@ func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req 
 	d.publishApproval(d.approvalEvents(approvalID, req, deadline, streamSubject(req)))
 	announcements := d.approvalEvents(approvalID, req, deadline, describeRequest(req))
 	for _, gateway := range d.gateways {
+		if d.sends.isCut() {
+			return
+		}
 		channel := d.renderChannel(gateway)
 		if gateway.Gateway != nil {
 			conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}

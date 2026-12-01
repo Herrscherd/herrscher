@@ -102,6 +102,9 @@ func (d *sessionDriver) noticeUnsentFiles(ctx context.Context, index int, gatewa
 }
 
 func (d *sessionDriver) sendFileBatch(ctx context.Context, index int, gateway contracts.GatewaySet, sender contracts.FileSender, batch []contracts.OutboundFile) {
+	if d.sends.isCut() {
+		return
+	}
 	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
 	sendCtx, cancel := context.WithTimeout(ctx, fileSendTimeout)
 	defer cancel()

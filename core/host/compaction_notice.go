@@ -196,6 +196,9 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 }
 
 func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDelivery) {
+	if d.sends.isCut() {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), noticeTimeout)
 	defer cancel()
 	_, err := delivery.sink.Notify(ctx, delivery.conv, delivery.lang(), delivery.notice)

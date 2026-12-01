@@ -127,6 +127,7 @@ type sessionDriver struct {
 	compactRegistered func()
 	language          func() i18n.Language
 	operator          languageSource
+	sends             *sendCutoff
 	warnings          io.Writer
 	messages          *hostMessages
 	cliMessages       *clitext.Messages

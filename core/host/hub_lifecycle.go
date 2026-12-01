@@ -22,6 +22,7 @@ type liveSession struct {
 	released    <-chan struct{}
 	release     func()
 	gateways    []string
+	sends       *sendCutoff
 }
 
 var errHubClosed = errors.New("the daemon is shutting down and starts no session")
@@ -297,6 +298,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	}
 	bound := boundGateways(h.gws, sess.BoundGateways())
 	terms := liveModelTerms(h.st, h.models, sess.Name)
+	sends := &sendCutoff{}
 	h.announceInterruptedTurn(sess)
 	done := make(chan struct{})
 	h.trackStartup(startupRun{name: sess.Name, cancel: cancel, done: done})
@@ -306,7 +308,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		runSessionIdentified(sctx, h.sessions, sess.Name, sess.ChannelID, bound, acc, state.ParticipantsPath(h.partDir, sess.Name), h.metrics, h.coordinator,
 			h.liveSink(ctx, sess),
 			eventTap(h.eventPublisher, sess.Name),
-			sessionIdentity{incarnation: sess.Incarnation, agent: sess.Agent, terms: terms, language: liveSessionLanguage(h.st, sess.Name), operator: h.textLanguage()}, h.desk, h.gate, h.warnings)
+			sessionIdentity{incarnation: sess.Incarnation, agent: sess.Agent, terms: terms, language: liveSessionLanguage(h.st, sess.Name), operator: h.textLanguage(), sends: sends}, h.desk, h.gate, h.warnings)
 		if err := acc.Err(); err != nil {
 			h.acceptFailed(sess.Name, done, err)
 		}
@@ -317,7 +319,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		releaseCommandSockets(acc, commands, cancel, acceptor.stopped)
 	})
 	h.mu.Lock()
-	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets, gateways: sess.BoundGateways()}
+	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets, gateways: sess.BoundGateways(), sends: sends}
 	h.mu.Unlock()
 	return nil
 }
@@ -524,6 +526,7 @@ func (h *hub) dropLocked(name string, only <-chan struct{}) (liveSession, bool) 
 	}
 	h.mu.Unlock()
 	if ok {
+		live.sends.cutOff()
 		live.cancel()
 		live.release()
 	}

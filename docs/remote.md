@@ -503,9 +503,10 @@ configured it. Without that listener, no device can reach the daemon.
   - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
     or attached as `-pX`, when the command names one. A quoted attached form, such as
     `mysql "-p$(echo a b)" db` or `mysql "-pSEC"RET db`, shows `mysql "-p…" db`: the whole
-    word is masked and the words after it stay. An empty `""` or `''` glued before an
-    option or a value, as in `mysql ""-pX db` or `Authorization: Bearer ""X`, is read as
-    nothing. The command word must stand at the
+    word is masked and the words after it stay. One or more empty `""` or `''` at the start
+    of a word, as in `mysql ""-pX db` or `mysql ''""-pX db`, are read as nothing, and so are
+    empty quotes inside a header value, as in `Authorization: Bearer ""X`. Elsewhere in a
+    word they stay as written. The command word must stand at the
     start of the line, after a space, a quote, a backtick, `;`, `&`, `|`, `(`, `/` or `\`,
     and be followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its
     `-p`. A backtick also ends a value and counts as a boundary before an option or a

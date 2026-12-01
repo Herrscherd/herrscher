@@ -385,6 +385,9 @@ func afterWord(rest string) string {
 }
 
 func startsWord(before string) bool {
+	for strings.HasSuffix(before, `""`) || strings.HasSuffix(before, "''") {
+		before = before[:len(before)-2]
+	}
 	return before == "" || strings.ContainsRune(wordEnds, rune(before[len(before)-1]))
 }
 

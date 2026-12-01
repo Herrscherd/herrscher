@@ -108,6 +108,13 @@ is only considered when no readable declarer matches the mission, and then its
 refusal names the cause. A healthy agent is therefore never refused because another
 agent with the same tags is broken.
 
+The roster is read once per delegation block, and the agents, their roles and the
+causes all come from that one reading. A cause is a message the host localizes, and
+the shared roster contract has no field for it, so it travels through an optional
+method of the host roster instead of through `AgentInfo`. When the agents root cannot
+be listed at all, no agent is offered for that block and the daemon logs a warning
+in the journal.
+
 The role can be named in one place only. `⟢ delegate: scripter/research` with the
 role field set to `audit` is refused, and so is the same pair in a fan-out, while a
 role named twice with the same value is accepted. A delegation request that carries

@@ -40,8 +40,8 @@ type rolesRoster struct {
 	unreadable map[string]string
 }
 
-func (r rolesRoster) UnreadableWorkerRoles(_ i18n.Language) map[string]string {
-	return r.unreadable
+func (r rolesRoster) AgentsAndUnreadableWorkerRoles(_ i18n.Language) ([]contracts.AgentInfo, map[string]string) {
+	return r.agents, r.unreadable
 }
 
 type countingRoster struct {
@@ -53,6 +53,11 @@ type countingRoster struct {
 func (r *countingRoster) Agents() []contracts.AgentInfo {
 	r.rosterCalls++
 	return r.stubRoster.Agents()
+}
+
+func (r *countingRoster) AgentsAndUnreadableWorkerRoles(_ i18n.Language) ([]contracts.AgentInfo, map[string]string) {
+	r.rosterCalls++
+	return r.agents, nil
 }
 
 func TestDelegationBlockWarnsAboutAnAgentWhoseRolesCannotBeRead(t *testing.T) {

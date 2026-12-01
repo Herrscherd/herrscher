@@ -28,19 +28,19 @@ const delegationRoleIntro = "Some agents below list worker roles. A role runs it
 	"and \"⟢ route/<role>: <mission>\" to let the host pick, among the agents declaring that role, the best match. " +
 	"Use only the roles listed for an agent."
 
-type workerRoster interface {
-	UnreadableWorkerRoles(lang i18n.Language) map[string]string
+type rosterSnapshot interface {
+	AgentsAndUnreadableWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]string)
 }
 
 func delegationBlock(roster contracts.RosterProvider, lang i18n.Language) string {
 	if roster == nil {
 		return ""
 	}
-	agents, roles := groupRoster(roster.Agents())
+	rows, unreadable := readRoster(roster, lang)
+	agents, roles := groupRoster(rows)
 	if len(agents) == 0 {
 		return ""
 	}
-	unreadable := unreadableWorkerRoles(roster, lang)
 	var out strings.Builder
 	out.WriteString("<delegation>\n")
 	out.WriteString(delegationIntro)
@@ -89,11 +89,11 @@ func groupRoster(rows []contracts.AgentInfo) ([]contracts.AgentInfo, map[string]
 	return agents, roles
 }
 
-func unreadableWorkerRoles(roster contracts.RosterProvider, lang i18n.Language) map[string]string {
-	if workers, ok := roster.(workerRoster); ok {
-		return workers.UnreadableWorkerRoles(lang)
+func readRoster(roster contracts.RosterProvider, lang i18n.Language) ([]contracts.AgentInfo, map[string]string) {
+	if snapshot, ok := roster.(rosterSnapshot); ok {
+		return snapshot.AgentsAndUnreadableWorkerRoles(lang)
 	}
-	return nil
+	return roster.Agents(), nil
 }
 
 func delegationLine(agent contracts.AgentInfo, roles map[string]string) string {

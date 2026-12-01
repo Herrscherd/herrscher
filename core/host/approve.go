@@ -521,6 +521,9 @@ func approvalChoices(approvalID string, req approval.Request) []contracts.Choice
 	scopes := approvalScopes()
 	choices := make([]contracts.Choice, 0, len(scopes))
 	for _, scope := range scopes {
+		if scope == scopeAlways && hidesSubject(req) {
+			continue
+		}
 		choices = append(choices, contracts.Choice{Label: scopeLabel(scope, req), Value: approvalPickPrefix + approvalID + ":" + scope.String()})
 	}
 	return choices

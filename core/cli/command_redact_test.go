@@ -1,0 +1,212 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestRedactCommandMasksEachKnownForm(t *testing.T) {
+	tests := []struct {
+		name string
+		line string
+		want string
+	}{
+		{name: "option with a separate value", line: "tool --api-key hunter2", want: "tool --api-key …"},
+		{name: "secret option nested in the value of another option", line: "tool --args=--token=hunter2", want: "tool --args=--token=…"},
+		{name: "secret assignment nested in another assignment", line: "FOO=GITHUB_TOKEN=hunter2 cmd", want: "FOO=GITHUB_TOKEN=… cmd"},
+		{name: "secret assignment nested in an option value", line: "tool --env=GITHUB_TOKEN=hunter2", want: "tool --env=GITHUB_TOKEN=…"},
+		{name: "assignment revealed by a masked known token", line: "ghp_abcdefghijklmnopqr=GITHUB_TOKEN=hunter2", want: "…=GITHUB_TOKEN=…"},
+		{name: "unclosed quote inside nested quotes joins the masked value", line: `a "b 'c \"d 'e --token x' f\" g" h`, want: `a "b 'c \"d 'e --token …" h`},
+		{name: "known token inside a quoted credential url", line: `tool "https://u:p@h/x ghp_abcdefghijklmnopqr"`, want: `tool "https://h/x%20%E2%80%A6"`},
+		{name: "known token inside a single-quoted credential url", line: `tool 'https://u:p@h/x ghp_abcdefghijklmnopqr'`, want: `tool 'https://h/x%20%E2%80%A6'`},
+		{name: "assignment revealed once an unclosed quoted url is reduced", line: `'''https://u:p@h&TOKEN=v`, want: `'''https://h&TOKEN=…`},
+		{name: "credential url nested in a query", line: "curl https://h/cb?next=https://u:hunter2@h/x", want: "curl https://h/cb?next=https://h/x"},
+		{name: "quoted credential url nested in a query", line: `curl "https://h/cb?next=https://u:hunter2@h/x"`, want: `curl "https://h/cb?next=https://h/x"`},
+		{name: "credential url after another query parameter", line: "curl https://h/a?x=1&b=https://u:hunter2@h", want: "curl https://h/a?x=1&b=https://h"},
+		{name: "credential url glued after another url", line: "tool x://a;https://u:hunter2@h/r", want: "tool x://a;https://h/r"},
+		{name: "credential url glued after a clone url", line: "git clone ssh://h/r;https://u:hunter2@h/r", want: "git clone ssh://h/r;https://h/r"},
+		{name: "option with an inline value", line: "tool --api-key=hunter2", want: "tool --api-key=…"},
+		{name: "option with a quoted value holding spaces", line: "tool --token 'a b c'", want: "tool --token …"},
+		{name: "option with a double quoted value", line: `tool --secret "a b"`, want: "tool --secret …"},
+		{name: "option whose name ends in a secret word", line: "tool --db-pass hunter2", want: "tool --db-pass …"},
+		{name: "option named pass by itself", line: "tool --pass=hunter2", want: "tool --pass=…"},
+		{name: "option named key by itself", line: "tool --key hunter2", want: "tool --key …"},
+		{name: "option with an ssh key segment", line: "tool --ssh-key hunter2", want: "tool --ssh-key …"},
+		{name: "option with a password", line: "tool --password hunter2", want: "tool --password …"},
+		{name: "option with a credential", line: "tool --credential hunter2", want: "tool --credential …"},
+		{name: "option with an auth segment", line: "tool --auth-token hunter2", want: "tool --auth-token …"},
+		{name: "option followed by another option", line: "tool --token --password hunter2", want: "tool --token --password …"},
+		{name: "env assignment with a token", line: "GITHUB_TOKEN=hunter2 gh pr list", want: "GITHUB_TOKEN=… gh pr list"},
+		{name: "env assignment with a long name", line: "AWS_SECRET_ACCESS_KEY=hunter2 aws s3 ls", want: "AWS_SECRET_ACCESS_KEY=… aws s3 ls"},
+		{name: "env assignment inside a quoted command", line: "bash -c 'GITHUB_TOKEN=hunter2 run'", want: "bash -c 'GITHUB_TOKEN=… run'"},
+		{name: "bearer header in single quotes", line: "curl -H 'Authorization: Bearer hunter2' https://x.example", want: "curl -H 'Authorization: Bearer …' https://x.example"},
+		{name: "basic header in double quotes", line: `curl -H "Authorization: Basic hunter2" https://x.example`, want: `curl -H "Authorization: Basic …" https://x.example`},
+		{name: "bearer header unquoted", line: "curl -H Authorization:Bearer hunter2 https://x.example", want: "curl -H Authorization:Bearer … https://x.example"},
+		{name: "x-api-key header in quotes", line: "curl -H 'X-Api-Key: hunter2'", want: "curl -H 'X-Api-Key: …'"},
+		{name: "x-api-key header unquoted", line: "curl -H X-Api-Key: hunter2", want: "curl -H X-Api-Key: …"},
+		{name: "url with a user and a password", line: "git clone https://u:hunter2@host.example/r.git", want: "git clone https://host.example/r.git"},
+		{name: "mysql short password", line: "mysql -u root -p hunter2 db", want: "mysql -u root -p … db"},
+		{name: "github token anywhere", line: "echo ghp_abcdefghijklmnopqrstuvwxyz0123456789", want: "echo …"},
+		{name: "github fine grained token", line: "echo github_pat_abcdefghijklmnopqrst", want: "echo …"},
+		{name: "gitlab token", line: "echo glpat-abcdefghijklmnopqrst", want: "echo …"},
+		{name: "slack bot token", line: "echo xoxb-1234567890-abcdefghij", want: "echo …"},
+		{name: "slack user token", line: "echo xoxp-1234567890-abcdefghij", want: "echo …"},
+		{name: "openai style key", line: "echo sk-abcdefghijklmnopqrstuvwx", want: "echo …"},
+		{name: "aws access key", line: "echo AKIAIOSFODNN7EXAMPLE", want: "echo …"},
+		{name: "double quoted value with an escaped quote", line: `tool --token "a\"b c"`, want: "tool --token …"},
+		{name: "double quoted value unclosed runs to the end", line: `tool --token "a b c`, want: "tool --token …"},
+		{name: "single quoted value unclosed runs to the end", line: "tool --token 'a b c", want: "tool --token …"},
+		{name: "option with an equals and an escaped quote", line: `tool --token="a\"b c" run`, want: "tool --token=… run"},
+		{name: "env assignment with an escaped quote", line: `TOKEN="a\"b c" run`, want: "TOKEN=… run"},
+		{name: "value starting with one dash", line: "tool --token -abc", want: "tool --token …"},
+		{name: "env assignment in a query string", line: "curl https://host.example/r.git?token=hunter2", want: "curl https://host.example/r.git?token=…"},
+		{name: "env assignment after an ampersand in a query", line: "curl https://host.example/r.git?page=2&token=hunter2", want: "curl https://host.example/r.git?page=2&token=…"},
+		{name: "url with a password that does not parse", line: "git clone https://u:p%ss@host.example/r.git", want: "git clone …"},
+		{name: "url with a fragment marker in its password", line: "git clone https://u:pa#ss@host.example/r.git", want: "git clone …"},
+		{name: "url with a port that does not parse", line: "git clone https://u:hunter2@host.example:abc/r.git", want: "git clone …"},
+		{name: "curl user and password", line: "curl -u user:pass https://x.example", want: "curl -u user:… https://x.example"},
+		{name: "curl user option with an equals", line: "curl --user=user:pass https://x.example", want: "curl --user=user:… https://x.example"},
+		{name: "curl quoted user and password", line: "curl -u 'user:pass' https://x.example", want: "curl -u 'user:…' https://x.example"},
+		{name: "curl user and password split by quotes", line: `curl -u 'user:pa'"ss" https://x.example`, want: "curl -u 'user:…' https://x.example"},
+		{name: "mysql attached password", line: "mysql -phunter2 db", want: "mysql -p… db"},
+		{name: "quoted secret option with a space", line: `tool "--token=a b" c`, want: `tool "--token=…" c`},
+		{name: "single quoted secret option with a space", line: `tool '--token=a b' c`, want: `tool '--token=…' c`},
+		{name: "forged quote mark in the line", line: "\uE000 bash -c \"tool --token \\\"a b\\\"\"", want: "\uE000 bash -c \"tool --token …\""},
+		{name: "forged closing quote mark in the line", line: "\uE001 tool --token \"a b\" c", want: "\uE001 tool --token … c"},
+		{name: "forged whole quote mark in the line", line: "echo \uE0000\uE001 tool --token \"a b\"", want: "echo \uE0000\uE001 tool --token …"},
+		{name: "double quoted option name", line: `tool "--token" hunter2`, want: `tool "--token" …`},
+		{name: "single quoted option name", line: `tool '--token' hunter2`, want: `tool '--token' …`},
+		{name: "option name split on a dot", line: "tool --db.pass hunter2", want: "tool --db.pass …"},
+		{name: "curl proxy user", line: "curl --proxy-user a:hunter2 https://x.example", want: "curl --proxy-user a:… https://x.example"},
+		{name: "curl short proxy user", line: "curl -U a:hunter2 https://x.example", want: "curl -U a:… https://x.example"},
+		{name: "curl oauth2 bearer", line: "curl --oauth2-bearer hunter2 https://x.example", want: "curl --oauth2-bearer … https://x.example"},
+		{name: "curl user closed before its colon", line: `curl -u "a"b:c https://x.example`, want: `curl -u "a"b:… https://x.example`},
+		{name: "curl single quoted user closed before its colon", line: `curl -u 'a'b:c https://x.example`, want: `curl -u 'a'b:… https://x.example`},
+		{name: "curl user reopening another quote", line: `curl -u 'a'"b:c" https://x.example`, want: `curl -u 'a'"b:…" https://x.example`},
+		{name: "quoted option name before an equals", line: `tool "--token"=hunter2 x`, want: `tool "--token"=… x`},
+		{name: "quoted option name before a quoted value", line: `tool "--token"="hunter2" x`, want: `tool "--token"=… x`},
+		{name: "double quoted url with a space in its password", line: `git clone "https://u:pa ss@h.example/r"`, want: `git clone "…"`},
+		{name: "single quoted url with a space in its password", line: `git clone 'https://u:pa ss@h.example/r'`, want: `git clone '…'`},
+		{name: "curl grouped short flags ending in u", line: "curl -sSu user:pass https://x.example", want: "curl -sSu user:… https://x.example"},
+		{name: "escaped backslash kept before a masked value", line: `bash -c "printf \\n; tool --token X"`, want: `bash -c "printf \\n; tool --token …"`},
+		{name: "escaped backslash kept inside a word", line: `echo "a\\b --token X"`, want: `echo "a\\b --token …"`},
+		{name: "double escaped backslash kept", line: `bash -c "echo \\\\ tool --token X"`, want: `bash -c "echo \\\\ tool --token …"`},
+		{name: "quoted url without an at sign read as a command", line: `git clone "https://h.example/a --token hunter2"`, want: `git clone "https://h.example/a --token …"`},
+		{name: "single quoted url without an at sign read as a command", line: `git clone 'https://h.example/a --token hunter2'`, want: `git clone 'https://h.example/a --token …'`},
+		{name: "option named passphrase", line: "tool --passphrase hunter2 x", want: "tool --passphrase … x"},
+		{name: "mysqldump attached password", line: "mysqldump -phunter2 db", want: "mysqldump -p… db"},
+		{name: "mysql attached password by path", line: "/usr/bin/mysql -phunter2 db", want: "/usr/bin/mysql -p… db"},
+		{name: "option with a long secret word as suffix", line: "tool --githubtoken hunter2", want: "tool --githubtoken …"},
+		{name: "env assignment with a long secret word as suffix", line: "MYAPPSECRET=hunter2 run", want: "MYAPPSECRET=… run"},
+		{name: "key file option keeps its name", line: "tool --key-file /path/k", want: "tool --key-file …"},
+		{name: "password file env keeps its name", line: "PASSWORD_FILE=/path run", want: "PASSWORD_FILE=… run"},
+		{name: "several secrets in one line", line: "TOKEN=a1 curl -H 'Authorization: Bearer b2' --password c3", want: "TOKEN=… curl -H 'Authorization: Bearer …' --password …"},
+		{name: "option named authorization", line: "tool --authorization x", want: "tool --authorization …"},
+		{name: "option named authentication", line: "tool --authentication x", want: "tool --authentication …"},
+		{name: "option named authentication token", line: "tool --authentication-token x", want: "tool --authentication-token …"},
+		{name: "option named credentials", line: "tool --credentials u:x", want: "tool --credentials …"},
+		{name: "option named secrets", line: "tool --secrets x", want: "tool --secrets …"},
+		{name: "option named passwords", line: "tool --passwords x", want: "tool --passwords …"},
+		{name: "option named apikeys", line: "tool --apikeys x", want: "tool --apikeys …"},
+		{name: "option value with a quoted piece then a bare piece", line: `tool --password=abc"def ghi"`, want: "tool --password=…"},
+		{name: "env value with a bare piece then a quoted piece", line: "TOKEN=abc'def ghi' cmd", want: "TOKEN=… cmd"},
+		{name: "option value with an unclosed quote after a closed one", line: `tool --token="ab"cd" x`, want: "tool --token=…"},
+		{name: "spaced value with an escaped space", line: `tool --token a\ b c`, want: "tool --token … c"},
+		{name: "curl attached user and password", line: "curl -uuser:hunter2", want: "curl -uuser:…"},
+		{name: "known token after a dash", line: "tool --x-ghp_abcdefghijklmnopqrstuvwx", want: "tool --x-…"},
+		{name: "curl user inside an echo", line: "echo curl -u a:b", want: "echo curl -u a:…"},
+		{name: "env option with an equals sign", line: "docker run --env=GITHUB_TOKEN=hunter2 img", want: "docker run --env=GITHUB_TOKEN=… img"},
+		{name: "option inside a double-quoted script keeps its closing quote", line: `bash -c "tool --token X"`, want: `bash -c "tool --token …"`},
+		{name: "env inside a single-quoted script keeps its closing quote", line: "bash -c 'GITHUB_TOKEN=hunter2'", want: "bash -c 'GITHUB_TOKEN=…'"},
+		{name: "url with an at sign only in its query is masked whole on purpose", line: "curl https://host.example?x=a@b", want: "curl …"},
+		{name: "secret option inside a quoted value of a plain option", line: `tool --msg "hi --token hunter2"`, want: `tool --msg "hi --token …"`},
+		{name: "secret option inside nested quotes", line: `bash -c "tool --msg 'x --token hunter2'"`, want: `bash -c "tool --msg 'x --token …'"`},
+		{name: "unclosed double quote ending on a backslash", line: `tool --token "abc\`, want: "tool --token …"},
+		{name: "secret with a space inside escaped quotes of a double-quoted script", line: `echo "tool --token \"a b\" c"`, want: `echo "tool --token … c"`},
+		{name: "secret inside escaped quotes keeps the script escaping", line: `bash -c "tool --msg \"x --token hunter2\" --v"`, want: `bash -c "tool --msg \"x --token …\" --v"`},
+		{name: "a fourth level of quotes is masked whole", line: `a "b \"c \\\"d \\\\\\\"e\\\\\\\" f\\\" g\" h" i`, want: `a "b \"c \\\"d \\\\\\\"…\\\\\\\" f\\\" g\" h" i`},
+		{name: "authorization token header", line: "curl -H 'Authorization: token hunter2' https://x.example", want: "curl -H 'Authorization: token …' https://x.example"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := RedactCommand(tt.line); got != tt.want {
+				t.Fatalf("RedactCommand(%q) = %q, want %q", tt.line, got, tt.want)
+			}
+			if again := RedactCommand(tt.want); again != tt.want {
+				t.Fatalf("RedactCommand(%q) = %q, want the masked line unchanged", tt.want, again)
+			}
+		})
+	}
+}
+
+func TestRedactCommandLeavesALineWithoutSecretAsItIs(t *testing.T) {
+	tests := []string{
+		"go test ./...",
+		"git commit --author 'Ada Lovelace' -m keep",
+		"tool --keep yes",
+		"KEYBOARD=fr make",
+		"tool --passes 3",
+		"mkdir -p dir/sub",
+		"ssh -p 2222 host.example",
+		"tool --max-tokens 100",
+		"tool --keyboard fr",
+		"cp -p a mysql-backup",
+		"curl -u user https://x.example",
+		"tool --token --keep yes",
+		"tool --max-tokens=100",
+		"tool --max-tokens 5",
+		"curl https://host.example/p#a@b",
+		"tool --author x",
+		"tool --keyboard",
+		"mysql -p -h host db",
+		"MYAPP_TOKENS=3 run",
+		"echo task-manager-configuration",
+		"echo 'hello world'",
+		"curl https://host.example/r.git?page=2",
+		"\uE000 echo 'hello world' \uE001",
+		`tool "--keep=a b" c`,
+		`tool "--keep" yes`,
+		`git clone "https://h.example/a b@c"`,
+		"curl -sS https://x.example/a:b",
+		"tool --db.host x",
+		`tool "--token=" x`,
+		"git push git@host.example:team/r.git",
+		"tool --key=",
+		"",
+	}
+	for _, line := range tests {
+		t.Run(line, func(t *testing.T) {
+			if got := RedactCommand(line); got != line {
+				t.Fatalf("RedactCommand(%q) = %q, want the line whole", line, got)
+			}
+		})
+	}
+}
+
+func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
+	got := RedactCommand("tool --api-key hunter2 --keep yes")
+	if got != "tool --api-key … --keep yes" {
+		t.Fatalf("RedactCommand = %q, want only the value of --api-key masked", got)
+	}
+}
+
+func TestRedactCommandStaysFastOnChainedAssignments(t *testing.T) {
+	line := strings.Repeat("--a=B=", 300)
+	start := time.Now()
+	RedactCommand(line)
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("RedactCommand took %v on %d bytes of chained assignments", elapsed, len(line))
+	}
+}
+
+func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
+	line := `curl -d "` + strings.Repeat(`{\"k\":\"v\"}, `, 1000) + `" https://x.example`
+	start := time.Now()
+	if got := RedactCommand(line); got != line {
+		t.Fatalf("an escaped JSON body without secret changed: %q", got)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("RedactCommand took %v on %d bytes", elapsed, len(line))
+	}
+}

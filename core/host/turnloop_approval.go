@@ -102,7 +102,7 @@ const (
 
 func displayedSubject(req approval.Request) string {
 	if req.Tool != approval.VerbTool {
-		return req.Subject
+		return cli.RedactCommand(req.Subject)
 	}
 	if req.Shown == "" {
 		return cli.RedactedValue

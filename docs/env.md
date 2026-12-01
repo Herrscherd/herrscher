@@ -53,7 +53,7 @@ backend's vars are read.
 
 | Setting | Claude | Codex | Cursor | Grok | Antigravity | Meaning |
 |---------|--------|-------|--------|------|-------------|---------|
-| `cmd` | `CLAUDE_CMD` (`claude`) | `CODEX_CMD` (`codex`) | `CURSOR_CMD` (`cursor-agent`) | `GROK_CMD` (`grok`) | `ANTIGRAVITY_CMD` (`agy`) | Base command to run the agent. |
+| `cmd` | `CLAUDE_CMD` (`claude`) | `CODEX_CMD` (`codex`) | `CURSOR_CMD` (`cursor-agent`) | `GROK_CMD` (`grok`) | `ANTIGRAVITY_CMD` (`agy`) | Base command to run the agent. A oneshot `CLAUDE_CMD` receives the turn on standard input only, never as an argument: a command that reads only its arguments receives an empty turn. herrscher adds no error of its own: a command that exits with an error makes the turn fail with that error. |
 | `model` | `CLAUDE_MODEL` | `CODEX_MODEL` | `CURSOR_MODEL` | `GROK_MODEL` | `ANTIGRAVITY_MODEL` | Model override. Unset ⇒ the CLI's own default. |
 | `stream` | `CLAUDE_STREAM` (`true`) | `CODEX_STREAM` (`true`) | `CURSOR_STREAM` (`true`) | no setting, always streaming-json | no setting, always stream-json | Streaming mode: stream-json, persistent app-server and resume-based stream for Claude, Codex and Cursor; Grok and Antigravity always stream. For Claude and Codex, exactly the string `false` disables it. Cursor also takes `off` and every false spelling of a boolean (`0`, `f`, `false`), and refuses a value that is not a boolean. |
 | `dir` | `CLAUDE_DIR` | `CODEX_DIR` | `CURSOR_DIR` | `GROK_DIR` | `ANTIGRAVITY_DIR` | Working directory. |

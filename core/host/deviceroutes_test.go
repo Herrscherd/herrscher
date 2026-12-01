@@ -256,3 +256,17 @@ func TestTheRoutesTextNamesEachRouteAndTheAuthorityPin(t *testing.T) {
 		}
 	}
 }
+
+func TestAListenerBoundToEveryAddressIsAnnouncedByItsPortAlone(t *testing.T) {
+	for bound, want := range map[string]string{
+		"0.0.0.0:7443":   ":7443",
+		"[::]:7443":      ":7443",
+		"127.0.0.1:7443": "127.0.0.1:7443",
+		"[::1]:7443":     "[::1]:7443",
+		"host.lan:7443":  "host.lan:7443",
+	} {
+		if got := announcedAddress(bound); got != want {
+			t.Errorf("announcedAddress(%q) = %q, want %q", bound, got, want)
+		}
+	}
+}

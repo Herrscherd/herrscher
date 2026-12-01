@@ -182,5 +182,16 @@ func boundAddresses(listener net.Listener) []string {
 	if merged, ok := listener.(*mergedListener); ok {
 		return merged.addresses()
 	}
-	return []string{listener.Addr().String()}
+	return []string{announcedAddress(listener.Addr().String())}
+}
+
+func announcedAddress(bound string) string {
+	host, port, err := net.SplitHostPort(bound)
+	if err != nil {
+		return bound
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+		return net.JoinHostPort("", port)
+	}
+	return bound
 }

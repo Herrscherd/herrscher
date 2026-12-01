@@ -1006,7 +1006,9 @@ node, so it is refused on the tailnet route until it is paired again there.
 The daemon says which routes it serves, so that a client can pick one that works. The
 `routes` verb lists them, and the `issued` reply of a pairing carries the same list.
 
-- `direct`: the local listener (`deviceListen`), with the `host:port` it is bound to.
+- `direct`: the local listener (`deviceListen`), with the `host:port` it is bound to. A listener
+  bound to every address (`:7443`, `0.0.0.0:7443`, `[::]:7443`) is announced as `:7443`: the
+  client keeps the host it reached the daemon by and takes the port.
 - `tailscale`: the tailnet route, with one `host:port` per tailnet address it is bound to.
 - `ssh`: `herrscher proxy` over ssh. It has no address, since the client knows its own ssh
   target. It is announced on Unix only.

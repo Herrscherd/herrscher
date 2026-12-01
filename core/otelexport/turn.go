@@ -65,8 +65,8 @@ func (e Exporter) Export(ctx context.Context, turn Turn) error {
 		return err
 	}
 	ctx, span := e.tracer.Start(ctx, spanName(semconv.GenAIOperationNameInvokeAgent, turn.Session), trace.WithSpanKind(trace.SpanKindClient), trace.WithTimestamp(turn.Started), trace.WithAttributes(turnAttributes(turn)...))
-	for _, call := range turn.Calls {
-		e.exportCall(ctx, call, turn.Ended)
+	for index := range turn.Calls {
+		e.exportCall(ctx, turn.Calls[index], turn.Ended)
 	}
 	markOutcome(span, turn.Outcome)
 	span.End(trace.WithTimestamp(turn.Ended))

@@ -2974,5 +2974,9 @@
   {
     "id": "tui.context.tool_output_need",
     "other": "tailles des résultats d'outils, des backends qui les annoncent"
+  },
+  {
+    "id": "tui.context.tool_output_unmeasured",
+    "other": "{{.Unmeasured}} non mesurés"
   }
 ]

@@ -140,6 +140,8 @@ const (
 	ParamWait       = "Wait"
 	ParamModel      = "Model"
 	ParamCount      = "Count"
+	ParamCalls      = "Calls"
+	ParamUnmeasured = "Unmeasured"
 	ParamOS         = "OS"
 	ParamArch       = "Arch"
 	ParamOutput     = "Output"

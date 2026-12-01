@@ -7677,5 +7677,10 @@
     "description": "Usage report: how many tools the per-tool table leaves out, Count gives their number",
     "one": "and {{.Count}} more tool",
     "other": "and {{.Count}} more tools"
+  },
+  {
+    "id": "cli.spend.tool_output.calls_unmeasured",
+    "description": "Usage report, per-tool table: the calls of a tool that reported a size, then how many of its calls did not report one",
+    "other": "{{.Calls}} (not measured: {{.Unmeasured}})"
   }
 ]

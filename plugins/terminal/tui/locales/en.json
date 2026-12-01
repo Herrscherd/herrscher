@@ -2974,5 +2974,9 @@
   {
     "id": "tui.context.tool_output_need",
     "other": "sizes of tool results, from backends that report them"
+  },
+  {
+    "id": "tui.context.tool_output_unmeasured",
+    "other": "{{.Unmeasured}} not measured"
   }
 ]

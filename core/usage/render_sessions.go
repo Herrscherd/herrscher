@@ -66,14 +66,27 @@ func sessionToolTable(tools []ToolRow, text *renderer) []string {
 	table := &termpaint.Table{Right: map[int]bool{1: true, 2: true}}
 	table.Add(text.dimRow(text.text(clitext.SpendColTool, nil), text.text(clitext.SpendColCalls, nil), text.text(clitext.SpendColToolSize, nil))...)
 	for _, tool := range tools[:min(len(tools), shownToolRows)] {
-		tokens := text.text(clitext.SpendToolOutputEstimate, clitext.Params{clitext.ParamTokens: formatTokens(text.lang, tool.Tokens, text)})
-		table.Add("  "+termpaint.Escape(tool.Tool).String(), strconv.Itoa(tool.Calls), tokens)
+		table.Add("  "+termpaint.Escape(tool.Tool).String(), toolCallsCell(tool, text), toolSizeCell(tool, text))
 	}
 	lines := append([]string{termpaint.Paint(text.pal.Dim, text.text(clitext.SpendToolOutputTitle, nil))}, table.Lines()...)
 	if hidden := len(tools) - shownToolRows; hidden > 0 {
 		lines = append(lines, termpaint.Paint(text.pal.Dim, text.text(clitext.SpendMoreTools, clitext.Params{clitext.ParamCount: hidden})))
 	}
 	return lines
+}
+
+func toolCallsCell(tool ToolRow, text *renderer) string {
+	if tool.Unmeasured == 0 {
+		return strconv.Itoa(tool.Calls)
+	}
+	return text.text(clitext.SpendToolCallsUnmeasured, clitext.Params{clitext.ParamCalls: tool.Calls, clitext.ParamUnmeasured: tool.Unmeasured})
+}
+
+func toolSizeCell(tool ToolRow, text *renderer) string {
+	if tool.Calls == 0 {
+		return text.text(clitext.SpendNotSized, nil)
+	}
+	return text.text(clitext.SpendToolOutputEstimate, clitext.Params{clitext.ParamTokens: formatTokens(text.lang, tool.Tokens, text)})
 }
 
 func shownSessions(rows []SessionRow) []SessionRow {

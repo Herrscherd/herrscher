@@ -7677,5 +7677,10 @@
     "description": "Rapport d'usage : combien d'outils le tableau par outil laisse de côté, Count donne leur nombre",
     "one": "et {{.Count}} autre outil",
     "other": "et {{.Count}} autres outils"
+  },
+  {
+    "id": "cli.spend.tool_output.calls_unmeasured",
+    "description": "Rapport d'usage, tableau par outil : les appels d'un outil ayant annoncé une taille, puis combien de ses appels n'en ont pas annoncé",
+    "other": "{{.Calls}} (non mesurés : {{.Unmeasured}})"
   }
 ]

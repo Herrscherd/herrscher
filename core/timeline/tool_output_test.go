@@ -8,53 +8,78 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-func sizedStart(id, tool string) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: id, Tool: tool, State: contracts.ToolCallStarted, At: callAt()}}
+func sizedStart() contracts.Event {
+	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "a", Tool: "bash", State: contracts.ToolCallStarted, At: callAt()}}
 }
 
 func sizedDone(id string, size int) contracts.Event {
-	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second), OutputBytes: size}}
+	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second), OutputBytes: &size}}
+}
+
+func unsizedDone(id string) contracts.Event {
+	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second)}}
 }
 
 func TestAFinishedCallEstimatesItsOutputAtFourBytesPerToken(t *testing.T) {
 	var r Recorder
-	feed(t, &r, sizedStart("a", "bash"), sizedDone("a", 41))
-	if got := r.Calls()[0].OutputTokens; got != 11 {
-		t.Fatalf("output tokens = %d, want 11 for 41 bytes", got)
+	feed(t, &r, sizedStart(), sizedDone("a", 41))
+	call := r.Calls()[0]
+	if call.OutputTokens != 11 || !call.OutputMeasured {
+		t.Fatalf("call = %+v, want 11 measured output tokens for 41 bytes", call)
 	}
 }
 
-func TestACallWithoutASizeHasNoOutputEstimate(t *testing.T) {
+func TestACallWithoutASizeIsNotMeasured(t *testing.T) {
 	var r Recorder
-	feed(t, &r, sizedStart("a", "bash"), sizedDone("a", 0))
-	if got := r.Calls()[0].OutputTokens; got != 0 {
-		t.Fatalf("output tokens = %d, want 0 when the backend sends no size", got)
+	feed(t, &r, sizedStart(), unsizedDone("a"))
+	call := r.Calls()[0]
+	if call.OutputMeasured || call.OutputTokens != 0 {
+		t.Fatalf("call = %+v, want not measured when the backend sends no size", call)
+	}
+}
+
+func TestAnEmptyResultIsMeasuredAtZeroTokens(t *testing.T) {
+	var r Recorder
+	feed(t, &r, sizedStart(), sizedDone("a", 0))
+	call := r.Calls()[0]
+	if !call.OutputMeasured || call.OutputTokens != 0 {
+		t.Fatalf("call = %+v, want measured at zero tokens for an empty result", call)
 	}
 }
 
 func TestOutputsByToolSumsEachToolInTheOrderItRan(t *testing.T) {
 	calls := []Call{
-		{Tool: "bash", OutputTokens: 11},
-		{Tool: "read", OutputTokens: 2},
-		{Tool: "bash", OutputTokens: 1},
+		{Tool: "bash", OutputMeasured: true, OutputTokens: 11},
+		{Tool: "read", OutputMeasured: true, OutputTokens: 2},
+		{Tool: "bash", OutputMeasured: true, OutputTokens: 1},
 		{Tool: "read"},
 	}
 	got := OutputsByTool(calls)
-	want := []ToolOutput{{Tool: "bash", Calls: 2, Tokens: 12}, {Tool: "read", Calls: 1, Tokens: 2}}
+	want := []ToolOutput{{Tool: "bash", Calls: 2, Tokens: 12}, {Tool: "read", Calls: 1, Tokens: 2, Unmeasured: 1}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("outputs = %+v, want %+v", got, want)
 	}
 }
 
-func TestOutputsByToolIsEmptyWhenNoCallReportsASize(t *testing.T) {
-	if got := OutputsByTool([]Call{{Tool: "bash"}, {Tool: "read"}}); len(got) != 0 {
-		t.Fatalf("outputs = %+v, want none when no call reports a size", got)
+func TestOutputsByToolCountsUnmeasuredCallsOnTheirTool(t *testing.T) {
+	got := OutputsByTool([]Call{{Tool: "bash"}, {Tool: "read"}, {Tool: "bash"}})
+	want := []ToolOutput{{Tool: "bash", Unmeasured: 2}, {Tool: "read", Unmeasured: 1}}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("outputs = %+v, want %+v", got, want)
+	}
+}
+
+func TestOutputsByToolKeepsAMeasuredEmptyResult(t *testing.T) {
+	got := OutputsByTool([]Call{{Tool: "bash", OutputMeasured: true}})
+	want := ToolOutput{Tool: "bash", Calls: 1}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("outputs = %+v, want one measured call at zero tokens %+v", got, want)
 	}
 }
 
 func TestLastKeepsTheCallsOfTheTurnThatEnded(t *testing.T) {
 	var r Recorder
-	feed(t, &r, sizedStart("a", "bash"), sizedDone("a", 8))
+	feed(t, &r, sizedStart(), sizedDone("a", 8))
 	if _, err := r.Settle(doneReplyEvent(), AtGap); err != nil {
 		t.Fatal(err)
 	}

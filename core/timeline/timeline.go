@@ -25,16 +25,17 @@ var ErrFull = errors.New("timeline: the turn has more tool calls than it keeps")
 
 // Call is one tool call of a turn, open or finished.
 type Call struct {
-	ID           string                  `json:"id"`
-	Tool         string                  `json:"tool"`
-	Detail       string                  `json:"detail,omitempty"`
-	State        contracts.ToolCallState `json:"state"`
-	StartedAt    time.Time               `json:"started_at"`
-	EndedAt      *time.Time              `json:"ended_at,omitempty"`
-	DurationMs   *int64                  `json:"duration_ms,omitempty"`
-	Error        string                  `json:"error,omitempty"`
-	Tokens       int                     `json:"tokens"`
-	OutputTokens int                     `json:"output_tokens,omitempty"`
+	ID             string                  `json:"id"`
+	Tool           string                  `json:"tool"`
+	Detail         string                  `json:"detail,omitempty"`
+	State          contracts.ToolCallState `json:"state"`
+	StartedAt      time.Time               `json:"started_at"`
+	EndedAt        *time.Time              `json:"ended_at,omitempty"`
+	DurationMs     *int64                  `json:"duration_ms,omitempty"`
+	Error          string                  `json:"error,omitempty"`
+	Tokens         int                     `json:"tokens"`
+	OutputTokens   int                     `json:"output_tokens,omitempty"`
+	OutputMeasured bool                    `json:"output_measured,omitempty"`
 }
 
 // Finished reports whether the call has a result.
@@ -42,27 +43,29 @@ func (c Call) Finished() bool {
 	return c.EndedAt != nil
 }
 
-// ToolOutput is the estimated output of one tool over a turn: how many of its calls reported a size, and their estimated tokens.
+// ToolOutput is the estimated output of one tool over a turn: how many of its calls reported a size, how many did not, and the estimated tokens of those that did.
 type ToolOutput struct {
-	Tool   string `json:"tool"`
-	Calls  int    `json:"calls"`
-	Tokens int    `json:"tokens"`
+	Tool       string `json:"tool"`
+	Calls      int    `json:"calls"`
+	Unmeasured int    `json:"unmeasured,omitempty"`
+	Tokens     int    `json:"tokens"`
 }
 
-// OutputsByTool sums the estimated output tokens of the calls that reported a size, one entry per tool, in the order the tools first ran. A turn whose calls report no size gives no entry.
+// OutputsByTool sums the estimated output tokens of the calls that reported a size, one entry per tool, in the order the tools first ran. A call that reported no size counts as unmeasured on its tool, and a call that reported an empty result counts as measured at zero tokens.
 func OutputsByTool(calls []Call) []ToolOutput {
 	var outputs []ToolOutput
 	slot := make(map[string]int)
 	for index := range calls {
 		call := &calls[index]
-		if call.OutputTokens <= 0 {
-			continue
-		}
 		position, seen := slot[call.Tool]
 		if !seen {
 			position = len(outputs)
 			slot[call.Tool] = position
 			outputs = append(outputs, ToolOutput{Tool: call.Tool})
+		}
+		if !call.OutputMeasured {
+			outputs[position].Unmeasured++
+			continue
 		}
 		outputs[position].Calls++
 		outputs[position].Tokens += call.OutputTokens
@@ -234,7 +237,10 @@ func (r *Recorder) close(event contracts.Event) (Call, bool) {
 	entry.Error = BoundField(call.Error)
 	entry.EndedAt = &ended
 	entry.DurationMs = &elapsed
-	entry.OutputTokens = outputTokens(call.OutputBytes)
+	if call.OutputBytes != nil {
+		entry.OutputMeasured = true
+		entry.OutputTokens = outputTokens(*call.OutputBytes)
+	}
 	delete(r.openIndex, call.ID)
 	r.setMark()
 	return *entry, true
@@ -253,9 +259,6 @@ func BoundField(text string) string {
 }
 
 func outputTokens(size int) int {
-	if size <= 0 {
-		return 0
-	}
 	return contextwindow.EstimateBytes(size)
 }
 

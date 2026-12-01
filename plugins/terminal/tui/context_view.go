@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -180,22 +181,28 @@ func (m *model) contextToolOutputLine(limit, width int) string {
 		return m.contextRow(name, m.emptyContextBar(), unavailable, m.tr.t("tui.context.tool_output_need", nil), width)
 	}
 	outputs := timeline.OutputsByTool(target.calls.Last())
-	if len(outputs) == 0 {
-		return m.contextRow(name, m.emptyContextBar(), unavailable, m.tr.t("tui.context.tool_output_need", nil), width)
+	tokens, measured := 0, 0
+	for index := range outputs {
+		tokens += outputs[index].Tokens
+		measured += outputs[index].Calls
 	}
-	tokens := 0
-	for _, output := range outputs {
-		tokens += output.Tokens
+	if measured == 0 {
+		return m.contextRow(name, m.emptyContextBar(), unavailable, m.tr.t("tui.context.tool_output_need", nil), width)
 	}
 	ratio := contextRatio(tokens, limit)
 	bar := barGauge(ratio, palierStyle(ratio, m.st), m.st.dim, m.st.glyphs)
-	return m.contextRow(name, bar, estimatedTokens(tokens), toolOutputNote(outputs), width)
+	return m.contextRow(name, bar, estimatedTokens(tokens), m.toolOutputNote(outputs), width)
 }
 
-func toolOutputNote(outputs []timeline.ToolOutput) string {
+func (m *model) toolOutputNote(outputs []timeline.ToolOutput) string {
 	parts := make([]string, 0, len(outputs))
-	for _, output := range outputs {
-		parts = append(parts, output.Tool+" "+estimatedTokens(output.Tokens))
+	unmeasured := 0
+	for index := range outputs {
+		parts = append(parts, termpaint.Escape(outputs[index].Tool).String()+" "+estimatedTokens(outputs[index].Tokens))
+		unmeasured += outputs[index].Unmeasured
+	}
+	if unmeasured > 0 {
+		parts = append(parts, m.tr.t("tui.context.tool_output_unmeasured", map[string]any{"Unmeasured": unmeasured}))
 	}
 	return strings.Join(parts, ", ")
 }

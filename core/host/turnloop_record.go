@@ -78,7 +78,20 @@ func (d *sessionDriver) recordUsage(event contracts.Event) {
 func withToolOutputs(records []usage.Record, calls []timeline.Call) []usage.Record {
 	outputs := timeline.OutputsByTool(calls)
 	if len(records) > 0 && len(outputs) > 0 {
-		records[0].ToolOutputs = outputs
+		records[0].ToolOutputs = toolOutputRecords(outputs)
+	}
+	return records
+}
+
+func toolOutputRecords(outputs []timeline.ToolOutput) []usage.ToolOutput {
+	records := make([]usage.ToolOutput, 0, len(outputs))
+	for index := range outputs {
+		records = append(records, usage.ToolOutput{
+			Tool:       outputs[index].Tool,
+			Calls:      outputs[index].Calls,
+			Unmeasured: outputs[index].Unmeasured,
+			Tokens:     outputs[index].Tokens,
+		})
 	}
 	return records
 }

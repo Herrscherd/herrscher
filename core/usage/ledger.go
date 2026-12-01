@@ -13,8 +13,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 // Retention is how long a daily ledger file is kept before it is pruned.
@@ -46,16 +44,25 @@ type Record struct {
 	CacheCreate int64     `json:"cacheCreate"`
 	Cost        float64   `json:"cost"`
 
-	CacheCreateHour  int64                 `json:"cacheCreateHour,omitempty"`
-	Fast             bool                  `json:"fast,omitempty"`
-	LongTier         int64                 `json:"longTier,omitempty"`
-	Split            CostSplit             `json:"split,omitzero"`
-	Saved            float64               `json:"saved,omitempty"`
-	Compaction       *Compaction           `json:"compaction,omitempty"`
-	InjectedMeasured bool                  `json:"injectedMeasured,omitempty"`
-	InjectedTokens   int64                 `json:"injectedTokens,omitempty"`
-	ToolOutputs      []timeline.ToolOutput `json:"toolOutputs,omitempty"`
-	Unpriced         bool                  `json:"-"`
+	CacheCreateHour  int64        `json:"cacheCreateHour,omitempty"`
+	Fast             bool         `json:"fast,omitempty"`
+	LongTier         int64        `json:"longTier,omitempty"`
+	Split            CostSplit    `json:"split,omitzero"`
+	Saved            float64      `json:"saved,omitempty"`
+	Compaction       *Compaction  `json:"compaction,omitempty"`
+	InjectedMeasured bool         `json:"injectedMeasured,omitempty"`
+	InjectedTokens   int64        `json:"injectedTokens,omitempty"`
+	ToolOutputs      []ToolOutput `json:"toolOutputs,omitempty"`
+	Unpriced         bool         `json:"-"`
+}
+
+// ToolOutput is what one tool returned during one turn: how many of its calls reported a
+// size, how many did not, and their estimated tokens.
+type ToolOutput struct {
+	Tool       string `json:"tool"`
+	Calls      int    `json:"calls"`
+	Unmeasured int    `json:"unmeasured,omitempty"`
+	Tokens     int    `json:"tokens"`
 }
 
 // Ledger is the directory of daily JSON lines files, one file per UTC day.

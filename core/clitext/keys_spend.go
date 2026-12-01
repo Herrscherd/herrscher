@@ -81,6 +81,7 @@ const (
 	SpendToolOutputEstimate    = "cli.spend.tool_output.estimate"
 	SpendToolOutputTitle       = "cli.spend.tool_output.title"
 	SpendMoreTools             = "cli.spend.more_tools"
+	SpendToolCallsUnmeasured   = "cli.spend.tool_output.calls_unmeasured"
 )
 
 // Placeholder names of the quota and spend texts, as the catalogues write them.
@@ -181,5 +182,6 @@ func spendKeys() map[Key][]string {
 		SpendToolOutputEstimate:    {ParamTokens},
 		SpendToolOutputTitle:       nil,
 		SpendMoreTools:             {ParamCount},
+		SpendToolCallsUnmeasured:   {ParamCalls, ParamUnmeasured},
 	}
 }

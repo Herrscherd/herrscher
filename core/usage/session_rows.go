@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"maps"
 	"slices"
-
-	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 // TurnSize is an estimated size summed over the turns of a session that carry it: how many
@@ -40,14 +38,17 @@ type SessionRow struct {
 }
 
 // ToolRow is what one tool returned during the period: how many of its calls reported a
-// size, and their estimated tokens.
+// size, how many did not, and their estimated tokens.
 type ToolRow struct {
-	Tool   string `json:"tool"`
-	Calls  int    `json:"calls"`
-	Tokens int64  `json:"tokens"`
+	Tool       string `json:"tool"`
+	Calls      int    `json:"calls"`
+	Unmeasured int    `json:"unmeasured"`
+	Tokens     int64  `json:"tokens"`
 }
 
-// ToolRows gives each tool that reported a size its row over the records, most tokens first.
+// ToolRows gives each tool that ran during the records its row, most tokens first. The
+// rows are not bounded: the JSON lists every tool of the period, and the table shows the
+// first ones only.
 func ToolRows(records []Record) []ToolRow {
 	rows := make(map[string]ToolRow)
 	for index := range records {
@@ -55,6 +56,7 @@ func ToolRows(records []Record) []ToolRow {
 			row := rows[output.Tool]
 			row.Tool = output.Tool
 			row.Calls += output.Calls
+			row.Unmeasured += output.Unmeasured
 			row.Tokens += int64(output.Tokens)
 			rows[output.Tool] = row
 		}
@@ -92,7 +94,7 @@ func addToRow(row SessionRow, record *Record) SessionRow {
 		row.Injection.Turns++
 		row.Injection.Tokens += record.InjectedTokens
 	}
-	if tokens := outputTokens(record.ToolOutputs); tokens > 0 {
+	if tokens, measured := outputSize(record.ToolOutputs); measured > 0 {
 		row.Outputs.Turns++
 		row.Outputs.Tokens += tokens
 	}
@@ -112,12 +114,14 @@ func sortedSessionRows(rows map[string]SessionRow) []SessionRow {
 	return out
 }
 
-func outputTokens(outputs []timeline.ToolOutput) int64 {
-	var total int64
+func outputSize(outputs []ToolOutput) (int64, int) {
+	var tokens int64
+	var measured int
 	for _, output := range outputs {
-		total += int64(output.Tokens)
+		tokens += int64(output.Tokens)
+		measured += output.Calls
 	}
-	return total
+	return tokens, measured
 }
 
 func recordTokens(record Record) Tokens {

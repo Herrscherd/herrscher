@@ -505,7 +505,7 @@ configured it. Without that listener, no device can reach the daemon.
     and be followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its
     `-p`. A backtick also ends a value and counts as a boundary before an option or a
     variable, so a command substitution in backticks is read like one in `$(…)`.
-    A value that is a `$(…)` substitution counts as one value, spaces included, so
+    A value that is or holds a `$(…)` substitution counts as one value, spaces included, so
     `mysql -p $(echo -n X) db` and `-H "X-Api-Key: $(cat key)"` hide the whole
     substitution. One level of parentheses inside is read, as in `$(echo $(cat f) x)`,
     and a quoted string or an escaped `\)` inside it is skipped, so `$(echo "a)" X)` and

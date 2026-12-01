@@ -90,23 +90,13 @@ type Options struct {
 	CompactStack   []string
 	ContextLimits  map[string]int
 
-	// Instance is the explicit per-daemon namespace (-instance flag, then
-	// HERRSCHER_INSTANCE_ID, then "instance" in config.json) with where it was
-	// read. Once the state holds an id, that id wins, and a different value
-	// here, or a different id derived from the owner, refuses the start. On a
-	// state without one, an empty value takes the id from the owner, else serve
-	// generates one at its first start.
 	Instance IDSetting
 
-	// InstanceFlag marks a caller that takes the -instance flag, so an instance id mismatch may offer it.
 	InstanceFlag bool
 
-	// OwnsState marks an operator registry built under the state lock, standing in for serve: it writes the instance id as serve does.
 	OwnsState bool
 
 	// Declarative config.json defaults. Owner is the per-daemon instance-id
-	// fallback (env HERRSCHER_OWNER_ID takes precedence, resolved by the caller)
-	// with where it was read.
 	// Home, Workspace and Source seed state in-memory only if unset, so a live
 	// /set always wins (see state.ApplyDefaults).
 	Owner     IDSetting

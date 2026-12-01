@@ -622,7 +622,7 @@ The switch is off by default. The first setting that is present wins:
 The keys are written in the sample `config.json` that `herrscher config` prints, next to
 `contextLimits`, so an operator finds them where the other settings are. An unparsable
 `config.json` stops a bridge session from starting, switches included, as it does on
-master. The switch does not change that, and a separate change will fix it.
+master. The switch does not change that.
 
 ### Before you turn it on
 

@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
 func writeAgentStablePrefix(t *testing.T, root, name, setting string) {
@@ -20,7 +21,7 @@ func writeAgentStablePrefix(t *testing.T, root, name, setting string) {
 	if setting == "" {
 		return
 	}
-	if err := os.WriteFile(filepath.Join(home, "stable-prefix"), []byte(setting+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, agent.StablePrefixFile), []byte(setting+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -84,7 +85,7 @@ func TestAgentStablePrefixRejectsAnUnknownFileValue(t *testing.T) {
 	if err == nil {
 		t.Fatal("an unknown stable-prefix file value must be an error, not an inherited default")
 	}
-	file := filepath.Join(root, "eve", "stable-prefix")
+	file := filepath.Join(root, "eve", agent.StablePrefixFile)
 	english := NewMessages().Localize(clitext.NewMessages(), i18n.English, err).Error()
 	if !strings.Contains(english, "takes on or off") || !strings.Contains(english, file) {
 		t.Fatalf("English error = %q, want the file %q and the on or off rule", english, file)

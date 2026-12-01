@@ -236,7 +236,7 @@ is described in [Context placement](context-placement.md#the-stable-prefix).
 
 A `config.json` that cannot be parsed stops a bridge session from starting, switches
 included, as it does on master. The switch does not change that: the bridge reads the
-configuration before it reads the switches. A separate change will fix it.
+configuration before it reads the switches.
 
 `herrscher agent show <name>` prints the value of the `context-delta` and
 `stable-prefix` files, each as `on`, `off` or `inherit`, or as `invalid`, with the

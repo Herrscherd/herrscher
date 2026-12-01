@@ -14,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-func writeSwitchFile(t *testing.T, h *Handler, file, value string) {
+func writeRinSwitchFile(t *testing.T, h *Handler, file, value string) {
 	t.Helper()
 	candidate, ok := h.agents.Get("rin")
 	if !ok {
@@ -28,8 +28,8 @@ func writeSwitchFile(t *testing.T, h *Handler, file, value string) {
 func TestAgentShowReportsEachSwitchValue(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	createRin(t, h)
-	writeSwitchFile(t, h, agent.ContextDeltaFile, "on")
-	writeSwitchFile(t, h, agent.StablePrefixFile, "maybe")
+	writeRinSwitchFile(t, h, agent.ContextDeltaFile, "on")
+	writeRinSwitchFile(t, h, agent.StablePrefixFile, "maybe")
 	out, err := cli.Plain(h.agentShowRun(context.Background(), args("name", "rin")))
 	if err != nil {
 		t.Fatalf("show: %v", err)
@@ -56,7 +56,7 @@ func TestAgentShowReportsAnAbsentSwitchAsInherited(t *testing.T) {
 func TestAgentShowJSONCarriesEachSwitchValue(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	createRin(t, h)
-	writeSwitchFile(t, h, agent.StablePrefixFile, "off")
+	writeRinSwitchFile(t, h, agent.StablePrefixFile, "off")
 	out, err := cli.Plain(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "rin"}, JSON: true}))
 	if err != nil {
 		t.Fatalf("show: %v", err)
@@ -77,8 +77,8 @@ func TestAgentShowRendersOnAndOffThroughTheCatalogue(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	createRin(t, h)
 	h.SetLanguage(i18n.French)
-	writeSwitchFile(t, h, agent.ContextDeltaFile, "on")
-	writeSwitchFile(t, h, agent.StablePrefixFile, "off")
+	writeRinSwitchFile(t, h, agent.ContextDeltaFile, "on")
+	writeRinSwitchFile(t, h, agent.StablePrefixFile, "off")
 	out, err := cli.Plain(h.agentShowRun(context.Background(), args("name", "rin")))
 	if err != nil {
 		t.Fatalf("show: %v", err)

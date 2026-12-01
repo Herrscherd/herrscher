@@ -74,7 +74,7 @@ resolved.
 
 An unparsable `config.json` stops a bridge session from starting, switches included, as it
 does on master. This switch does not change that: the bridge reads the configuration
-before it reads the switches. A separate change will fix it.
+before it reads the switches.
 
 ## Follow-up: double send on the claude backend
 

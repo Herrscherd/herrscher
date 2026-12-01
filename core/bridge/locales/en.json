@@ -25,6 +25,11 @@
     "other": "herrscher: skills are off, config.json: {{.Name}} takes true or false, not {{.Value}}"
   },
   {
+    "id": "skills.config_unreadable",
+    "description": "The skills of this turn are off because config.json cannot be read or parsed; the error stays in the host log so the channel never sees the path",
+    "other": "herrscher: skills are off, config.json cannot be read, see the host log"
+  },
+  {
     "id": "skills.menu.more",
     "description": "Notice in the skill menu when a token budget hid skills, Count carries how many were hidden, Dirs the directories that hold every skill",
     "one": "Skill hidden from this list: {{.Count}}. Each skill is a folder with a SKILL.md file, and the hidden one sits in these directories: {{.Dirs}}.",

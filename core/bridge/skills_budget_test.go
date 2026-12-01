@@ -133,18 +133,6 @@ func TestSkillMenuAboveItsFloorIsAccepted(t *testing.T) {
 	}
 }
 
-func writeMenuSkill(t *testing.T, root, name, description string) {
-	t.Helper()
-	dir := filepath.Join(root, name)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	content := "---\nname: " + name + "\ndescription: " + description + "\n---\nBODY\n"
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSkillMenuNoticeIsSingularWhenExactlyOneSkillIsHidden(t *testing.T) {
 	cases := []struct {
 		lang i18n.Language
@@ -156,8 +144,8 @@ func TestSkillMenuNoticeIsSingularWhenExactlyOneSkillIsHidden(t *testing.T) {
 	}
 	for _, tc := range cases {
 		root := t.TempDir()
-		writeMenuSkill(t, root, "alpha", "first skill")
-		writeMenuSkill(t, root, "beta", strings.Repeat("a long description of the second skill ", 12))
+		writeTestSkill(t, root, "alpha", "first skill", "BODY\n")
+		writeTestSkill(t, root, "beta", strings.Repeat("a long description of the second skill ", 12), "BODY\n")
 		eng := skills.NewEngine([]string{root})
 		notes := newSkillNotices(tc.lang, newBridgeMessages())
 

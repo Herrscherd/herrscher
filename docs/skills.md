@@ -120,6 +120,11 @@ a native backend. Codex, cursor and antigravity ignore the setting.
 The engine is also nil when the feature is switched off in config. A nil engine means the
 memory context passes through `withSkills` unchanged.
 
+An unreadable `config.json` also turns the skills off for the turn, and the reply says so in the
+session language before the answer. The parse error itself goes to the host log only, so the
+channel never sees the path of the config file. The notice goes away on the first turn after
+the file is fixed.
+
 ## The `/skills` panel in the TUI
 
 In the terminal TUI, **`/skills`** opens a read-only modal panel listing the discovered

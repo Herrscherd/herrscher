@@ -153,10 +153,25 @@ func (s *skillSession) unreadable(err error) error {
 		s.warned = msg
 		logger.Warn("config unreadable; skills disabled", "err", err)
 	}
-	return errSkillsOff
+	return &skillConfigUnreadableError{err: err}
+}
+
+type skillConfigUnreadableError struct {
+	err error
+}
+
+func (e *skillConfigUnreadableError) Error() string {
+	return "config unreadable, skills disabled: " + e.err.Error()
+}
+
+func (e *skillConfigUnreadableError) Unwrap() []error {
+	return []error{errSkillsOff, e.err}
 }
 
 func skillConfigNotice(err error, lang i18n.Language) (string, bool) {
+	if _, ok := errors.AsType[*skillConfigUnreadableError](err); ok {
+		return newBridgeMessages().render(lang, "skills.config_unreadable", nil), true
+	}
 	switchErr, ok := errors.AsType[config.ContextDeltaValueError](err)
 	if !ok {
 		return "", false

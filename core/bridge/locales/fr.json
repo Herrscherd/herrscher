@@ -25,6 +25,11 @@
     "other": "herrscher : compétences désactivées, config.json : {{.Name}} accepte true ou false, pas {{.Value}}"
   },
   {
+    "id": "skills.config_unreadable",
+    "description": "Les compétences de ce tour sont désactivées parce que config.json ne peut être lu ou analysé ; l'erreur reste dans le journal de l'hôte pour que le canal ne voie jamais le chemin",
+    "other": "herrscher : compétences désactivées, config.json illisible, voir le journal de l'hôte"
+  },
+  {
     "id": "skills.menu.more",
     "description": "Avis dans le menu des compétences quand un budget de jetons en a masqué, Count porte leur nombre, Dirs les dossiers qui contiennent toutes les compétences",
     "one": "Compétence masquée de cette liste : {{.Count}}. Chaque compétence est un dossier contenant un fichier SKILL.md, et la masquée se trouve dans ces dossiers : {{.Dirs}}.",

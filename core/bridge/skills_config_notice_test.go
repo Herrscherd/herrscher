@@ -59,6 +59,37 @@ func TestSkillConfigNoticeNeverNamesTheConfigPath(t *testing.T) {
 	}
 }
 
+func TestAnUnreadableConfigIsAnnouncedInTheReplyWithoutItsPath(t *testing.T) {
+	cases := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{"en", i18n.English, "config.json cannot be read"},
+		{"fr", i18n.French, "config.json illisible"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateBridgeConfig(t, `{not json`)
+			_, skillErr := newSkillSession(plainBackend{}, t.TempDir(), nil).resolve()
+			if !errors.Is(skillErr, errSkillsOff) {
+				t.Fatalf("err = %v, want skills off", skillErr)
+			}
+			sink := &recordSink{}
+			if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{skillErr: skillErr}, nil, tc.lang); err != nil {
+				t.Fatalf("runOneTurn: %v", err)
+			}
+			reply := replyText(t, sink)
+			if !strings.HasPrefix(reply, errPrefix) || !strings.Contains(reply, tc.want) || !strings.HasSuffix(reply, "done") {
+				t.Fatalf("reply = %q, want the unreadable config notice before the answer", reply)
+			}
+			if strings.Contains(reply, config.DefaultPath()) {
+				t.Fatalf("reply = %q, must not name the config path to the channel", reply)
+			}
+		})
+	}
+}
+
 func TestTurnReplyCarriesTheSkillConfigNotice(t *testing.T) {
 	sink := &recordSink{}
 	aff := affordances{skillErr: config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}}

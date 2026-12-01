@@ -46,11 +46,17 @@ func (b *captureBackend) Close() error { return nil }
 
 func writeDemoSkill(t *testing.T, workspace, body string) {
 	t.Helper()
-	dir := filepath.Join(workspace, ".claude", "skills", "demo")
+	writeTestSkill(t, filepath.Join(workspace, ".claude", "skills"), "demo", "a demo", body)
+}
+
+func writeTestSkill(t *testing.T, root, name, description, body string) {
+	t.Helper()
+	dir := filepath.Join(root, name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: demo\ndescription: a demo\n---\n"+body), 0o644); err != nil {
+	content := "---\nname: " + name + "\ndescription: " + description + "\n---\n" + body
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

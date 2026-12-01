@@ -17,6 +17,7 @@ import (
 
 type kindedSink struct {
 	sinkRecorder
+
 	kind string
 }
 
@@ -26,8 +27,8 @@ func (k *kindedSink) emittedKinds() []string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	kinds := make([]string, len(k.emitted))
-	for idx, event := range k.emitted {
-		kinds[idx] = event.T
+	for idx := range k.emitted {
+		kinds[idx] = k.emitted[idx].T
 	}
 	return kinds
 }

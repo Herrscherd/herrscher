@@ -141,17 +141,20 @@ func (h *Handler) sessionListRun(_ context.Context, input contracts.Input) (cont
 	var out strings.Builder
 	out.WriteString(h.text(clitext.SessionListHeader, nil) + "\n")
 	for i := range sessions {
-		session := sessions[i]
-		fmt.Fprintf(&out, "• %s (%s) %s", session.Name, session.Type, channelRef(h.adminFor(session), session.ChannelID))
-		if session.PullRequest != 0 {
-			out.WriteString(" " + h.sessionPullRequestText(session))
-		}
-		if session.Dormant {
-			out.WriteString(" " + h.text(clitext.SessionListDormant, clitext.Params{clitext.ParamName: session.Name}))
-		}
-		out.WriteString("\n")
+		h.writeSessionLine(&out, sessions[i])
 	}
 	return contracts.DataResult(out.String()), nil
+}
+
+func (h *Handler) writeSessionLine(out *strings.Builder, session state.Session) {
+	fmt.Fprintf(out, "• %s (%s) %s", session.Name, session.Type, channelRef(h.adminFor(session), session.ChannelID))
+	if session.PullRequest != 0 {
+		out.WriteString(" " + h.sessionPullRequestText(session))
+	}
+	if session.Dormant {
+		out.WriteString(" " + h.text(clitext.SessionListDormant, clitext.Params{clitext.ParamName: session.Name}))
+	}
+	out.WriteString("\n")
 }
 
 func (h *Handler) sessionWhoRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

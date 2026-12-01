@@ -146,12 +146,9 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	if err != nil {
 		return "", err
 	}
-	what := input.Get(paramWhat)
-	if what != whatCode && what != whatConversation && what != whatBoth {
-		return "", errWhatInvalid
-	}
-	if what != whatCode && sess.Dormant {
-		return "", refuseDormant(sess)
+	what, err := rewindWhat(sess, input)
+	if err != nil {
+		return "", err
 	}
 	release, ok := sessions.claimIdle(sess.Name)
 	if !ok {
@@ -180,6 +177,17 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	}
 	params := clitext.Params{clitext.ParamName: sess.Name, clitext.ParamPosition: strconv.Itoa(position), clitext.ParamWhat: what}
 	return replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang)).Text(clitext.HostCheckpointRewound, params), nil
+}
+
+func rewindWhat(sess state.Session, input contracts.Input) (string, error) {
+	what := input.Get(paramWhat)
+	if what != whatCode && what != whatConversation && what != whatBoth {
+		return "", errWhatInvalid
+	}
+	if what != whatCode && sess.Dormant {
+		return "", refuseDormant(sess)
+	}
+	return what, nil
 }
 
 func restartWithConversation(ctx context.Context, messages *hostMessages, name, token string) error {

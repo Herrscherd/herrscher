@@ -47,8 +47,8 @@ func TestInstallWritesThePrivateTemplateAtANamedEnvFileThatDoesNotExistYet(t *te
 		t.Fatal(err)
 	}
 	cfg.EnvFile = named
-	if err := writeFile(clitext.NewMessages(), envFileWrite(cfg)); err != nil {
-		t.Fatal(err)
+	if writeErr := writeFile(clitext.NewMessages(), envFileWrite(cfg)); writeErr != nil {
+		t.Fatal(writeErr)
 	}
 	info, err := os.Stat(named)
 	if err != nil {

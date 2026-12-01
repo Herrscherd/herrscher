@@ -174,7 +174,8 @@ func absoluteEnvFileArgs(args []string) ([]string, error) {
 		}
 		prefix := strings.TrimSuffix(arg, value)
 		if !inline {
-			if idx++; idx == len(out) {
+			idx++
+			if idx == len(out) {
 				break
 			}
 			prefix, value = "", out[idx]

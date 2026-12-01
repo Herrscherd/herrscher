@@ -358,17 +358,25 @@ The announcement carries only this:
   pin that a device stores;
 - the port of the direct listener;
 - the same fingerprint as its only TXT field, `fp=`;
-- the address of the listener, or the addresses of the machine when the listener is
-  bound to every address.
+- the address of the listener, or, when the listener is bound to every address, the
+  addresses of the machine's interfaces except the loopback, link-local and tailnet
+  addresses (`100.64.0.0/10` and `fd7a:115c:a1e0::/48`, which the tailnet route
+  announces on its own).
 
 Its host name is derived from the fingerprint, so the machine's own name is not
 sent. It carries no user name, session name, version or path. A browse on the local
 network reads the announcement as a candidate, as the `lan` source above does.
 
-The announcement is off by default, which means only that it is not sent outside a
-window. To keep it off even during a window, set `deviceAnnounce` to `false` in
-`config.json`. The key is absent by default, which keeps the announcement on during
-windows.
+The addresses of container bridges and the IPv6 unique local addresses are not
+filtered out: a listener bound to every address announces them too. Bind the listener
+to one address to choose the only address announced.
+
+The announcement is on by default, but it is sent only while a window is open. To
+keep it off even during a window, set `deviceAnnounce` to `false` in `config.json`.
+The key is absent by default, which keeps the announcement on during windows.
+
+A daemon that restarts inside a window that is still open announces again, because
+the window is stored with the pairing state.
 
 `device pair` says what happened to the announcement. It says that the announcement
 is on, that `deviceAnnounce` is off, or that no direct listener runs, in which case

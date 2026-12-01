@@ -1,9 +1,18 @@
 package discovery
 
 import (
+	"errors"
 	"net"
 	"testing"
 )
+
+func TestAnAnnouncementRefusesAnEmptyAddressList(t *testing.T) {
+	for _, ips := range [][]net.IP{nil, {}} {
+		if _, err := Announcement(fakeFingerprint, 7443, ips); !errors.Is(err, errNoAddress) {
+			t.Errorf("addresses %v: got %v, want errNoAddress", ips, err)
+		}
+	}
+}
 
 func TestTheAnnouncementCarriesOnlyTheInstancePortAndFingerprint(t *testing.T) {
 	zone, err := Announcement(fakeFingerprint, 7443, []net.IP{net.ParseIP("192.0.2.20")})

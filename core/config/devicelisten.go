@@ -44,8 +44,9 @@ func (d DeviceTailscale) Validate() error {
 	return nil
 }
 
-// DeviceAnnounceEnabled reports whether the daemon may announce itself on the local network while a pairing window
-// is open. The announcement is on unless deviceAnnounce is set to false, and it is never sent outside a window.
+// DeviceAnnounceEnabled reports whether the daemon may announce itself on the local
+// network while a pairing window is open. The announcement is on unless deviceAnnounce
+// is set to false, and it is never sent outside a window.
 func (c Config) DeviceAnnounceEnabled() bool {
 	return c.DeviceAnnounce == nil || *c.DeviceAnnounce
 }

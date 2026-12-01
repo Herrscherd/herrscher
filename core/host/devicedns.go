@@ -4,22 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"log"
 	"log/slog"
 	"net"
 	"sync"
 	"time"
 
+	"github.com/hashicorp/mdns"
+
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/discovery"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/hashicorp/mdns"
 )
 
 const (
-	dnssdCheckInterval  = time.Second
-	dnssdFingerprintLen = 16
+	dnssdCheckInterval     = time.Second
+	dnssdFingerprintLen    = 16
+	tailnetFirstOctet      = 100
+	tailnetSecondOctetMask = 0xc0
+	tailnetSecondOctetBits = 0x40
+	tailnetIPv6Prefix      = "\xfd\x7a\x11\x5c\xa1\xe0"
 )
 
 var (
@@ -85,6 +89,10 @@ func (a *dnssdAnnouncer) Reconcile(now time.Time) error {
 	return a.openLocked(windowEnd)
 }
 
+func newAnnouncer(store *state.State, cfg config.Config, listeners []*deviceListener, start announceStarter) *dnssdAnnouncer {
+	return newDNSSDAnnouncer(store, cfg.DeviceAnnounceEnabled(), directAnnouncement(directListenerOf(listeners)), start)
+}
+
 func (a *dnssdAnnouncer) openLocked(windowEnd time.Time) error {
 	zone, err := a.zone()
 	if err == nil {
@@ -138,7 +146,9 @@ func (a *dnssdAnnouncer) run(ctx context.Context) <-chan struct{} {
 				a.close()
 				return
 			case now := <-ticker.C:
-				_ = a.Reconcile(now)
+				if err := a.Reconcile(now); err != nil {
+					slog.Debug("device announcement checked", "err", err)
+				}
 			}
 		}
 	}()
@@ -181,13 +191,16 @@ func announcedAddresses(bound net.IP) ([]net.IP, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errAnnounceNoAddress, err)
 	}
+	return announceableAddresses(addrs)
+}
+
+func announceableAddresses(addrs []net.Addr) ([]net.IP, error) {
 	var ips []net.IP
 	for _, addr := range addrs {
 		ipNet, ok := addr.(*net.IPNet)
-		if !ok || ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() {
-			continue
+		if ok && announceable(ipNet.IP) {
+			ips = append(ips, ipNet.IP)
 		}
-		ips = append(ips, ipNet.IP)
 	}
 	if len(ips) == 0 {
 		return nil, errAnnounceNoAddress
@@ -195,8 +208,22 @@ func announcedAddresses(bound net.IP) ([]net.IP, error) {
 	return ips, nil
 }
 
+func announceable(address net.IP) bool {
+	return !address.IsLoopback() && !address.IsLinkLocalUnicast() && !isTailnet(address)
+}
+
+func isTailnet(address net.IP) bool {
+	if ipv4 := address.To4(); ipv4 != nil {
+		return ipv4[0] == tailnetFirstOctet && ipv4[1]&tailnetSecondOctetMask == tailnetSecondOctetBits
+	}
+	return len(address) == net.IPv6len && string(address[:len(tailnetIPv6Prefix)]) == tailnetIPv6Prefix
+}
+
 func startMulticastAnnouncement(zone *mdns.MDNSService) (announceResponder, error) {
-	server, err := mdns.NewServer(&mdns.Config{Zone: zone, Logger: log.New(io.Discard, "", 0)})
+	server, err := mdns.NewServer(&mdns.Config{
+		Zone:   zone,
+		Logger: slog.NewLogLogger(slog.Default().Handler(), slog.LevelWarn),
+	})
 	if err != nil {
 		return nil, err
 	}

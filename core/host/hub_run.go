@@ -122,7 +122,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}
 	defer closeDeviceListeners(devicesListeners)
 	options.announced = announceDeviceRoutes(devicesListeners)
-	announcer := newDNSSDAnnouncer(store, cfg.DeviceAnnounceEnabled(), directAnnouncement(directListenerOf(devicesListeners)), startMulticastAnnouncement)
+	announcer := newAnnouncer(store, cfg, devicesListeners, startMulticastAnnouncement)
+	defer announcer.close()
 	options.announcer = announcer
 	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, cfg)
 	if err != nil {

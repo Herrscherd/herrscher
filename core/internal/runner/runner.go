@@ -57,6 +57,13 @@ type SSH struct {
 // Describe names the SSH runner for logs and status.
 func (s SSH) Describe() string { return s.Target }
 
+// OwnConnection returns a copy that opens its own ssh connection instead of joining the
+// multiplexed one, so the forwards it requests end with that connection.
+func (s SSH) OwnConnection() SSH {
+	s.ControlPath = ""
+	return s
+}
+
 func (s SSH) options() []string {
 	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
 	opts = append(opts, noAgentOrX11()...)

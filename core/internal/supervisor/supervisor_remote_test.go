@@ -62,8 +62,8 @@ func TestRemoteBridgeRunsOverSSHWithTheRemoteBinary(t *testing.T) {
 	if !strings.Contains(joined, "ExitOnForwardFailure=yes") {
 		t.Fatalf("a failed forward would not kill the launch: %s", joined)
 	}
-	if !strings.Contains(joined, "ControlMaster=auto") || strings.Contains(joined, "ControlPath=none") {
-		t.Fatalf("the launch does not reuse the multiplexed connection of its layout: %s", joined)
+	if !strings.Contains(joined, "ControlMaster=no") || !strings.Contains(joined, "ControlPath=none") {
+		t.Fatalf("the launch joins a multiplexed connection, whose forwards outlive the run: %s", joined)
 	}
 	if cmd.Dir != "" {
 		t.Fatalf("Dir = %q, want empty", cmd.Dir)

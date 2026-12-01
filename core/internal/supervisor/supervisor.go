@@ -3,6 +3,7 @@ package supervisor
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -326,6 +327,7 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 		s.localPrepare(ctx, sess)
 	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	defer closeRunStdin(cmd)
 	if err := cmd.Run(); err != nil {
 		slog.Warn("supervised command exited with error", "err", err)
 	}
@@ -433,7 +435,7 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	if err != nil {
 		return nil, err
 	}
-	cmd := transport.Command(ctx, workDir, append([]string{placement.Bin}, args...)...)
+	cmd := transport.OwnConnection().Command(ctx, workDir, append([]string{placement.Bin}, args...)...)
 	cmd.Stdin = stdin
 	tieRemoteToDaemon(cmd)
 	return cmd, nil
@@ -447,7 +449,7 @@ func holdStdin(ctx context.Context, block string) (*os.File, error) {
 	go writeEnvBlock(writer, block)
 	go func() {
 		<-ctx.Done()
-		closeStdinPipe(reader, writer)
+		closeStdinWriter(writer)
 	}()
 	return reader, nil
 }
@@ -458,9 +460,19 @@ func writeEnvBlock(writer *os.File, block string) {
 	}
 }
 
-func closeStdinPipe(reader, writer *os.File) {
-	if err := errors.Join(writer.Close(), reader.Close()); err != nil {
+func closeStdinWriter(writer *os.File) {
+	if err := writer.Close(); err != nil {
 		slog.Debug("remote bridge stdin pipe close", "err", err)
+	}
+}
+
+func closeRunStdin(cmd *exec.Cmd) {
+	closer, ok := cmd.Stdin.(io.Closer)
+	if !ok {
+		return
+	}
+	if err := closer.Close(); err != nil {
+		slog.Debug("remote bridge stdin close", "err", err)
 	}
 }
 

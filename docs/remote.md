@@ -209,8 +209,11 @@ Un runner distant est lancé pour une session, sans rien du démon, et il est d�
 - **Lancé pour une session.** Chaque lancement crée son propre processus ssh et ses
   propres sockets, nommés d'après la session. Un runner n'est jamais partagé ni
   réutilisé entre deux sessions, et rien n'est créé sur l'hôte avant ce lancement.
-  Une limite demeure : la connexion ssh multiplexée reste ouverte 60 secondes après
-  la dernière session (`ControlPersist=60`), sans runner ni socket.
+  La connexion ssh qui porte le runner n'est pas multiplexée (`OwnConnection`) : les
+  sockets forwardées vivent et meurent avec elle. Une connexion multiplexée, qui reste
+  ouverte 60 secondes après la dernière commande (`ControlPersist=60`), ne sert qu'à la
+  préparation et au nettoyage, sans runner ni socket ; si le runner la rejoignait, une
+  socket restée sur l'hôte serait réutilisée sans être recréée au lancement suivant.
 - **Aucune clé du démon n'arrive sur l'hôte.** L'environnement envoyé à la bridge est
   une liste d'autorisation, pas une liste d'exclusion : seules `HERRSCHER_CAPABILITIES`,
   `HERRSCHER_SELF_TOOLS_BYTES`, `HERRSCHER_SELF_TOOLS_EXPOSE` et `HERRSCHER_CONTEXT_DELTA`
@@ -247,8 +250,8 @@ Limites honnêtes :
 
 - L'utilisateur qui fait tourner herrscher sur l'hôte est de confiance. Il peut lire
   tout ce que la bridge voit, et ce modèle ne le protège pas.
-- ControlMaster mutualise la connexion ssh entre les sessions d'un même hôte. Ce
-  sont les processus et les sockets qui sont séparés, pas le transport.
+- ControlMaster mutualise la connexion ssh des commandes de préparation et de nettoyage
+  entre les sessions d'un même hôte. Le runner, lui, ouvre sa propre connexion.
 - Hors Linux, rien n'arme `Pdeathsig`. Si le démon meurt, le client ssh peut lui
   survivre avec son stdin ouvert, et la bridge distante continue jusqu'à la coupure de
   ce ssh. Au lancement suivant de la même session, le démon retire les sockets restées

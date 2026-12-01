@@ -217,4 +217,9 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 	awaitRemote(t, "the remote backend to end once its local ssh is gone", func() bool {
 		return !remoteProcessAlive(ctx, t, bare, pid)
 	})
+	awaitRemote(t, "the session to start its remote backend again", func() bool {
+		out, err := capture(ctx, bare, "cat", "--", pidFile)
+		next := strings.TrimSpace(out)
+		return err == nil && next != "" && next != pid && remoteProcessAlive(ctx, t, bare, next)
+	})
 }

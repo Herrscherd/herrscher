@@ -69,6 +69,22 @@ func TestSSHCarriesForwards(t *testing.T) {
 	}
 }
 
+func TestOwnConnectionForwardsThroughAConnectionOfItsOwn(t *testing.T) {
+	s := SSH{Target: "me@build1", ControlPath: "/run/user/1000/herrscher/cm/build1", Forwards: []Forward{
+		{Remote: "/tmp/hs-control.sock", Local: "/tmp/local.sock"},
+	}}
+	got := strings.Join(s.OwnConnection().Command(context.Background(), "", "true").Args, " ")
+	if !strings.Contains(got, "ControlPath=none") || strings.Contains(got, "ControlPersist") {
+		t.Fatalf("the forwarding launch joins a shared connection: %s", got)
+	}
+	if !strings.Contains(got, "-R /tmp/hs-control.sock:/tmp/local.sock") {
+		t.Fatalf("missing forward: %s", got)
+	}
+	if s.ControlPath == "" {
+		t.Fatal("OwnConnection changed the receiver")
+	}
+}
+
 func TestClearForwardsRemovesTheRemoteSockets(t *testing.T) {
 	s := SSH{Target: "me@build1", Forwards: []Forward{
 		{Remote: "/tmp/a.sock", Local: "/tmp/x"},

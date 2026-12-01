@@ -111,6 +111,7 @@ func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []cl
 type hubSettings struct {
 	cfg          config.Config
 	contextDelta bool
+	stablePrefix bool
 	compaction   compactionPolicy
 	issueTargets []issuetrigger.Target
 	routes       deviceRoutes
@@ -134,7 +135,7 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 		return hubSettings{}, err
 	}
 	settings := hubSettings{cfg: cfg}
-	if settings.contextDelta, err = contextDeltaSetting(messages, envx.Getenv, cfg); err != nil {
+	if settings.contextDelta, settings.stablePrefix, err = daemonSwitches(messages, envx.Getenv, cfg); err != nil {
 		return hubSettings{}, err
 	}
 	settings.compaction, err = newCompactionPolicy(ctx, messages, options.languageSource(), options.Warnings, options.CompactPercent, options.CompactStack, options.ContextLimits)
@@ -185,7 +186,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	options = options.withDefaultGateways(gws)
 	announcer := stateAnnouncer{cliMessages: cliMessages, lang: options.operatorLanguage(), log: log, out: options.Warnings}
-	cfg, contextDelta := settings.cfg, settings.contextDelta
+	cfg, contextDelta, stablePrefix := settings.cfg, settings.contextDelta, settings.stablePrefix
 	store, err := loadHubState(options)
 	if err != nil {
 		return wrapHost(messages, err, "serve.load_state", nil)
@@ -237,7 +238,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	specs := renderedSpecs(reg, options.Language, log)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv)
 	measured := selfTools()
-	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta))
+	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
 	wireGatewayHandler(deps.handler, gws)

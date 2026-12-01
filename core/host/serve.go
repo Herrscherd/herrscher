@@ -251,7 +251,7 @@ func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, ss
 	return sup
 }
 
-func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, selfToolsBytes int, selfToolsExposure string, contextDelta bool) []string {
+func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
 	bridgeEnv := append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...)
 	if pair := CapabilityEnvPair(specs, func(family string) bool { return kinds[family] }); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
@@ -261,6 +261,9 @@ func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, selfToolsBytes int, s
 	}
 	if contextDelta {
 		bridgeEnv = append(bridgeEnv, EnvContextDelta+"=1")
+	}
+	if stablePrefix {
+		bridgeEnv = append(bridgeEnv, EnvStablePrefix+"=1")
 	}
 	return bridgeEnv
 }

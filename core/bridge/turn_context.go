@@ -23,13 +23,17 @@ type turnContext struct {
 }
 
 func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances, lang i18n.Language) turnContext {
-	return turnContext{blocks: []injectedBlock{
-		{part: contracts.ContextMemory, text: memCtx},
-		{part: contracts.ContextSkills, text: skillsBlock(eng)},
+	memoryBlock := injectedBlock{part: contracts.ContextMemory, text: memCtx}
+	skillBlock := injectedBlock{part: contracts.ContextSkills, text: skillsBlock(eng)}
+	stable := []injectedBlock{
 		{part: contracts.ContextDelegation, text: delegationBlock(aff.roster, lang)},
 		{part: contracts.ContextCapabilities, text: capabilitiesBlock(aff.caps)},
 		{part: contracts.ContextIdentity, text: identityBlock(aff.user)},
-	}, selfToolsBytes: aff.selfTools}
+	}
+	if aff.stable {
+		return turnContext{blocks: append(stable, skillBlock, memoryBlock), selfToolsBytes: aff.selfTools}
+	}
+	return turnContext{blocks: append([]injectedBlock{memoryBlock, skillBlock}, stable...), selfToolsBytes: aff.selfTools}
 }
 
 func (c turnContext) String() string {

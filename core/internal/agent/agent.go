@@ -40,6 +40,9 @@ const (
 // ContextDeltaFile is the file under an agent's home that holds its context delta setting.
 const ContextDeltaFile = "context-delta"
 
+// StablePrefixFile is the file under an agent's home that holds its stable prefix setting.
+const StablePrefixFile = "stable-prefix"
+
 const worktreeToken = "{{WORKTREE}}"
 
 const (
@@ -278,19 +281,21 @@ type Agent struct {
 	RTK     bool
 	// Role is the delegation role of the session being provisioned, RoleWorker for a session a lead spawned and empty otherwise. It selects the MCP servers the session keeps, see SelectMCP.
 	Role              string
-	ContextDelta      ContextDelta
+	ContextDelta      Switch
 	ContextDeltaValue string
+	StablePrefix      Switch
+	StablePrefixValue string
 }
 
-// ContextDelta is the per-agent setting of the context delta, from <home>/context-delta. Inherit leaves the daemon's default in force.
-type ContextDelta int
+// Switch is a per-agent on or off setting read from a file under the agent's home. SwitchInherit leaves the daemon's default in force, SwitchOn and SwitchOff override it, and SwitchUnknown is a file holding another value, which the session refuses to start with.
+type Switch int
 
-// ContextDelta values: Inherit defers to the daemon default, On and Off override it, and Unknown is a file holding another value, which the session refuses to start with.
+// Switch values: SwitchInherit keeps the daemon default, SwitchOn and SwitchOff override it, and SwitchUnknown marks a value that is none of them.
 const (
-	ContextDeltaInherit ContextDelta = iota
-	ContextDeltaOn
-	ContextDeltaOff
-	ContextDeltaUnknown
+	SwitchInherit Switch = iota
+	SwitchOn
+	SwitchOff
+	SwitchUnknown
 )
 
 // Materialize provisions the agent into a session worktree by writing the files

@@ -3,7 +3,7 @@ exec herrscher session seed --name oneshot --task 'say ping please'
 stdout '"result":"Voici"'
 grep 'start -p' $WORK/claude.log
 ! grep 'stream-json' $WORK/claude.log
-grep 'say ping please' $WORK/claude.log
+grep 'prompt .*say ping please' $WORK/claude.log
 descendantgone $WORK/descendant.pid
 
 -- claude.script --

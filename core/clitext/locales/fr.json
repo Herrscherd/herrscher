@@ -150,13 +150,13 @@
     "other": "herrscher : {{.Message}}"
   },
   {
-    "id": "cli.config.context_delta_value",
-    "description": "Le contextDelta.enabled de config.json n'est ni true ni false, sans le chemin du fichier (la sortie d'outil peut être reprise par un modèle), Name donne la clé et Value le texte JSON reçu",
+    "id": "cli.config.switch_value",
+    "description": "Le switch de config.json n'est ni true ni false, sans le chemin du fichier (la sortie d'outil peut être reprise par un modèle), Name donne la clé et Value le texte JSON reçu",
     "other": "herrscher : config.json : {{.Name}} accepte true ou false, pas {{.Value}}"
   },
   {
-    "id": "cli.config.context_delta",
-    "description": "Le contextDelta.enabled de config.json n'est ni true ni false, Name donne la clé, Value le texte JSON reçu et Path le fichier",
+    "id": "cli.config.switch",
+    "description": "Le switch de config.json n'est ni true ni false, Name donne la clé, Value le texte JSON reçu et Path le fichier",
     "other": "herrscher : config.json {{.Path}} : {{.Name}} accepte true ou false, pas {{.Value}}"
   },
   {
@@ -2886,6 +2886,31 @@
     "id": "cli.host.agent.bot_set",
     "description": "Mot de agent show, un jeton de bot est défini",
     "other": "défini"
+  },
+  {
+    "id": "cli.host.agent.show_switch",
+    "description": "Ligne de agent show, le réglage on ou off d'un fichier de bascule, Name donne le fichier et State sa valeur effective",
+    "other": "{{.Name}} : {{.State}}"
+  },
+  {
+    "id": "cli.host.agent.switch_inherit",
+    "description": "État d'une ligne de bascule de agent show, l'agent n'a pas de fichier utilisable donc le défaut du démon s'applique",
+    "other": "hérite du défaut du démon"
+  },
+  {
+    "id": "cli.host.agent.switch_invalid",
+    "description": "État d'une ligne de bascule de agent show, le fichier contient une valeur ni on ni off, Value la donne",
+    "other": "invalide, {{.Value}} n'est ni on ni off"
+  },
+  {
+    "id": "cli.host.agent.switch_on",
+    "description": "État d'une ligne de bascule de agent show, le fichier contient on, la bascule est active",
+    "other": "activé"
+  },
+  {
+    "id": "cli.host.agent.switch_off",
+    "description": "État d'une ligne de bascule de agent show, le fichier contient off, la bascule est inactive",
+    "other": "désactivé"
   },
   {
     "id": "cli.host.agent.bot_not_set",

@@ -320,6 +320,7 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 		<-ctx.Done()
 		return
 	}
+	defer closeRunStdin(cmd)
 	if sess.Host != "" && !s.runRemotePrepare(ctx, sess) {
 		return
 	}
@@ -327,7 +328,6 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 		s.localPrepare(ctx, sess)
 	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-	defer closeRunStdin(cmd)
 	if err := cmd.Run(); err != nil {
 		slog.Warn("supervised command exited with error", "err", err)
 	}

@@ -311,7 +311,7 @@ func endWhenStdinCloses(ctx context.Context, stdin io.Reader) context.Context {
 	go func() {
 		defer cancel()
 		if _, err := io.Copy(io.Discard, stdin); err != nil {
-			return
+			slog.Debug("bridge stdin read ended with an error", "err", err)
 		}
 	}()
 	return ctx

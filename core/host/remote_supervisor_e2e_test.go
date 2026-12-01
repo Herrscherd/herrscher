@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -137,6 +138,23 @@ func holdingBackendScript(pidFile string) string {
 	return "#!/bin/sh\necho $$ > \"" + pidFile + "\"\nexec sleep 300\n"
 }
 
+func holdLocalHub(ctx context.Context, t *testing.T, layout RuntimeLayout, instID string) {
+	t.Helper()
+	listener, err := control.Listen(ctx, control.SocketPath(layout, instID, e2eSessionName))
+	if err != nil {
+		t.Fatalf("listen the local hub socket: %v", err)
+	}
+	acceptor := control.Serve(ctx, listener)
+	go func() {
+		for conn := range acceptor.Conns() {
+			go func() {
+				<-ctx.Done()
+				closeRead(conn)
+			}()
+		}
+	}()
+}
+
 func localSSHClients(t *testing.T, target string) []int {
 	t.Helper()
 	entries, err := os.ReadDir("/proc")
@@ -195,6 +213,7 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 	pidFile := work + "/backend.pid"
 	backend := work + "/backend"
 	installRemoteScript(ctx, t, bare, backend, holdingBackendScript(pidFile))
+	holdLocalHub(ctx, t, layout, instID)
 	sup := e2eSupervisor(ctx, layout, instID, target, bin)
 	sup.Start(e2eSession(work, backend))
 	t.Cleanup(func() { logCleanup(sup.Stop(e2eSessionName)) })

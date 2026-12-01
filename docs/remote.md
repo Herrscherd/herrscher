@@ -208,13 +208,16 @@ at the end. Three promises describe it.
 
 - **Started for one session.** Each launch starts its own ssh process and its own
   sockets, named after the session. A runner is never shared between two sessions nor
-  reused, and nothing is created on the host before that launch. The ssh connection
-  that carries the runner is its own (`OwnConnection`,
-  `TestOwnConnectionForwardsThroughAConnectionOfItsOwn`): its forwarded sockets live
-  and die with it. The multiplexed connection, which stays open 60 seconds after its
-  last command (`ControlPersist=60`), serves only the preparation and the cleanup,
-  with no runner and no socket. A runner that joined it would find, after a cut, a
-  forward still held by the master, and its next launch would not get its socket back.
+  reused, and no session resource is created on the host before that launch. The
+  preparation only creates the runtime directory (mode 0700), which the host's sessions
+  share. The ssh connection that carries the runner is its own (`OwnConnection`,
+  `TestOwnConnectionForwardsThroughAConnectionOfItsOwn`, which checks the arguments
+  only): the forwards it asks for belong to that ssh process. The multiplexed
+  connection, which stays open 60 seconds after its last command (`ControlPersist=60`),
+  serves only the preparation and the cleanup, with no runner and no socket. A forward
+  requested through the master is held by the master, not by the runner's process; this
+  is OpenSSH behaviour that no test here reproduces, and it is the reason for the
+  separate connection.
 - **No key of the daemon reaches the host.** The environment sent to the bridge is an
   allowlist, not a denylist: only `HERRSCHER_CAPABILITIES`,
   `HERRSCHER_SELF_TOOLS_BYTES`, `HERRSCHER_SELF_TOOLS_EXPOSE` and

@@ -65,3 +65,18 @@ func TestSkillSessionWarnsOnceWhileTheConfigStaysUnreadable(t *testing.T) {
 		t.Fatalf("warnings after a fix and a new break = %d, want 2", got)
 	}
 }
+
+func TestSkillSessionWarnsForEachDistinctUnreadableConfig(t *testing.T) {
+	isolateBridgeConfig(t, `{not json`)
+	path := filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "config.json")
+	buf := captureLog(t)
+	session := newSkillSession(plainBackend{}, t.TempDir())
+	requireSkillsOff(t, session)
+	if err := os.WriteFile(path, []byte(`{"skills": `), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requireSkillsOff(t, session)
+	if got := strings.Count(buf.String(), "config unreadable"); got != 2 {
+		t.Fatalf("warnings for two distinct unreadable configs with no clean read between = %d, want 2", got)
+	}
+}

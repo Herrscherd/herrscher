@@ -350,17 +350,17 @@ tailnet peer on port N. When the flag is absent, the `deviceTailscale.port` key 
 `config.json` is used instead, and when that is zero too, no peer is dialed and
 the output says that the tailnet was not probed. The probe opens a TLS connection,
 reads the certificate chain, and closes the connection without sending anything
-after the handshake. A peer whose chain is the one a herrscher daemon serves, its
-server certificate signed by the daemon's authority, is shown as verified, with
-the fingerprint of that authority: the same fingerprint as the announcement and
-the pin a device stores. Any other peer stays unverified and is still listed. A
+after the handshake. A peer whose chain has the shape a herrscher daemon serves, its
+server certificate signed by the authority that follows it, is marked as a herrscher daemon chain
+(`daemon_chain: true` in `--json`), with the fingerprint of that authority: the same fingerprint as
+the announcement and the pin a device stores. Any other peer stays unverified and is still listed. A
 silent peer, a refused connection or a foreign certificate is not an error. At
 most 8 peers are probed at once, and each for at most one second. The probe runs
 where the tailnet source runs, on Linux.
 
-Verified means only that the chain has the shape a herrscher daemon serves. There is no trust anchor
+The mark means only that the chain has the shape a herrscher daemon serves. There is no trust anchor
 behind it: any machine can generate an authority with the same names and present it, and it is then
-shown as verified with the fingerprint of its own authority. The fingerprint is a hint to compare,
+marked with the fingerprint of its own authority. The fingerprint is a hint to compare,
 never a proof: it is confirmed at pairing, and nothing is pinned or added by the discovery.
 
 Without the flag, the discovery reads `config.json` to find the port. A `config.json` that cannot be

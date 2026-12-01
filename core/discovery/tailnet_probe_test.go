@@ -8,12 +8,14 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -152,7 +154,7 @@ func TestAHerrscherDaemonIsVerifiedWithItsAuthorityFingerprint(t *testing.T) {
 	verifyTailnetPeers(context.Background(), peers, port)
 
 	want := devices.KeyFingerprint(authority.AuthorityCertificate().RawSubjectPublicKeyInfo)[:fingerprintLength]
-	if !peers[0].Verified {
+	if !peers[0].DaemonChain {
 		t.Fatalf("a peer serving a herrscher daemon certificate is not verified: %+v", peers[0])
 	}
 	if peers[0].Fingerprint.String() != want {
@@ -180,7 +182,7 @@ func TestAPeerPresentingAnotherCertificateStaysUnverified(t *testing.T) {
 
 	verifyTailnetPeers(context.Background(), peers, port)
 
-	if peers[0].Verified || !peers[0].Fingerprint.IsZero() {
+	if peers[0].DaemonChain || !peers[0].Fingerprint.IsZero() {
 		t.Fatalf("a foreign certificate was verified: %+v", peers[0])
 	}
 }
@@ -195,7 +197,7 @@ func TestASilentPeerStaysUnverifiedWithinTheDeadline(t *testing.T) {
 	verifyTailnetPeers(ctx, peers, port)
 	elapsed := time.Since(started)
 
-	if peers[0].Verified {
+	if peers[0].DaemonChain {
 		t.Fatal("a peer that never answers the handshake was verified")
 	}
 	if elapsed > SourceDeadline {
@@ -251,7 +253,7 @@ func TestTheTailscaleSourceVerifiesTheHerrscherPeersOnThePort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found) != 1 || !found[0].Verified {
+	if len(found) != 1 || !found[0].DaemonChain {
 		t.Fatalf("got %+v, want one verified peer", found)
 	}
 }
@@ -268,10 +270,20 @@ func TestWithoutAProbePortNoPeerIsDialed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found) != 1 || found[0].Verified {
+	if len(found) != 1 || found[0].DaemonChain {
 		t.Fatalf("got %+v, want one unverified peer", found)
 	}
 	if accepted.Load() != 0 {
 		t.Fatalf("a source without a probe port dialed %d peers on %s", accepted.Load(), strconv.Itoa(port))
+	}
+}
+
+func TestTheJSONMarksADaemonChainWithoutClaimingIdentity(t *testing.T) {
+	body, err := json.Marshal(Candidate{Name: "build1", Route: RouteTailnet, DaemonChain: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"daemon_chain":true`) || strings.Contains(string(body), "verified") {
+		t.Fatalf("the JSON of a recognised chain is %s, want daemon_chain and no verified key", body)
 	}
 }

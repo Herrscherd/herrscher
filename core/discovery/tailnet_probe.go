@@ -35,7 +35,7 @@ func verifyTailnetPeers(ctx context.Context, peers []Candidate, port int) {
 				return
 			}
 			peers[index].Fingerprint = fingerprint
-			peers[index].Verified = true
+			peers[index].DaemonChain = true
 		})
 	}
 	probes.Wait()

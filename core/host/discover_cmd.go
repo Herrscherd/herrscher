@@ -115,7 +115,7 @@ func formatDiscovery(translator *clitext.Translator, report discovery.Report, ta
 }
 
 func trustText(translator *clitext.Translator, candidate discovery.Candidate) string {
-	if candidate.Verified {
+	if candidate.DaemonChain {
 		return translator.Text(clitext.DiscoverVerified, nil)
 	}
 	return translator.Text(clitext.DiscoverUnverified, nil)

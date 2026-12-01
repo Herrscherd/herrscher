@@ -210,6 +210,71 @@
     "other": "délégation : {{.Detail}}"
   },
   {
+    "id": "delegate.role",
+    "description": "Une délégation vers un rôle de worker échoue, Name est l'agent, Role le rôle, Model le modèle du rôle, Detail la cause",
+    "other": "délégation en {{.Name}}/{{.Role}} (modèle {{.Model}}) : {{.Detail}}"
+  },
+  {
+    "id": "delegate.unknown_role",
+    "description": "Une délégation nomme un rôle de worker que l'agent ne configure pas, Agent est l'agent, Role le rôle",
+    "other": "le rôle {{.Role}} n'est pas configuré pour l'agent {{.Agent}}"
+  },
+  {
+    "id": "delegate.no_vendor",
+    "description": "Une délégation vers un rôle de worker n'a ni backend ni fournisseur du lead pour vérifier le modèle du rôle, Agent est l'agent, Role le rôle",
+    "other": "aucun backend ne se résout pour l'agent {{.Agent}}, le modèle du rôle {{.Role}} ne peut donc pas être vérifié"
+  },
+  {
+    "id": "worker_models.unreadable_permission",
+    "description": "Un fichier worker-models ne se lit pas car le système en refuse l'accès, Name est l'agent",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas : permission refusée"
+  },
+  {
+    "id": "worker_models.unreadable_directory",
+    "description": "Le chemin worker-models est un répertoire et non un fichier, Name est l'agent",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas : c'est un répertoire"
+  },
+  {
+    "id": "worker_models.unreadable_other",
+    "description": "Un fichier worker-models ne se lit pas pour une cause sans libellé localisé, Name est l'agent",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas"
+  },
+  {
+    "id": "worker_models.unreadable_dangling_link",
+    "description": "Le chemin worker-models est un lien symbolique dont la cible n'existe pas, Name est l'agent",
+    "other": "worker-models de l'agent {{.Name}} ne se lit pas : son lien ne mène à rien"
+  },
+  {
+    "id": "worker_models.missing_separator",
+    "description": "Une ligne worker-models n'a pas de signe égal, Name est l'agent, Line le numéro de ligne",
+    "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : attendu rôle=modèle"
+  },
+  {
+    "id": "worker_models.invalid_role",
+    "description": "Un rôle worker-models n'est pas fait de minuscules, chiffres et tirets commençant par une lettre, Name est l'agent, Line le numéro de ligne",
+    "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : un rôle est fait de minuscules, de chiffres et de tirets, et commence par une lettre"
+  },
+  {
+    "id": "worker_models.invalid_model",
+    "description": "Un modèle worker-models est vide ou contient un signe égal ou un espace, Name est l'agent, Line le numéro de ligne",
+    "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : le modèle est absent, ou contient un signe égal ou un espace"
+  },
+  {
+    "id": "worker_models.duplicate_role",
+    "description": "Un rôle worker-models est défini deux fois, Name est l'agent, Line le numéro de ligne",
+    "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : ce rôle est déjà défini plus haut"
+  },
+  {
+    "id": "model.unknown",
+    "description": "Un modèle que le catalogue n'offre pas sous la politique de route, Model est le modèle, Policy la politique de route",
+    "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »)"
+  },
+  {
+    "id": "model.backend_mismatch",
+    "description": "Un modèle qui appartient à un autre backend que celui demandé, Model est le modèle, Owner le backend qui le propose, Requested le backend demandé",
+    "other": "le modèle « {{.Model}} » appartient au backend « {{.Owner}} », mais le backend « {{.Requested}} » a été demandé ; choisis un modèle proposé par « {{.Requested}} » ou change de vendor"
+  },
+  {
     "id": "report.wrap",
     "description": "A report from a sub-session fails, Detail carries the cause",
     "other": "rapport : {{.Detail}}"

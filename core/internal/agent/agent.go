@@ -33,6 +33,7 @@ const (
 	accountFile       = "account"
 	rtkFile           = "rtk"
 	deferredToolsFile = "deferred-tools"
+	workerModelsFile  = "worker-models"
 )
 
 // ContextDeltaFile is the file under an agent's home that holds its context delta setting.
@@ -263,12 +264,14 @@ func materializedGitExcludes() []string {
 // Agent is a durable companion: a name, backend vendor, and the home directory
 // that stores its persona and provisioning files.
 type Agent struct {
-	Name    string
-	Home    string
-	Tags    []string
-	Backend string
-	Cmd     string
-	Model   string
+	Name            string
+	Home            string
+	Tags            []string
+	Backend         string
+	Cmd             string
+	Model           string
+	WorkerModels    map[string]string
+	WorkerModelsErr error
 	// Host is the default place this agent's sessions run, from <home>/host.
 	// Empty = this machine. A session's explicit --host still wins: this is a
 	// default, not a rule.

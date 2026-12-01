@@ -35,13 +35,6 @@ const (
 	SessionArchived               = "cli.session.archived"
 	SessionRenamed                = "cli.session.renamed"
 	SessionRenameSameName         = "cli.session.rename.same_name"
-	SessionGatewaysSet            = "cli.session.gateways.set"
-	SessionGatewaysUnchanged      = "cli.session.gateways.unchanged"
-	SessionGatewaysNotRunning     = "cli.session.gateways.not_running"
-	SessionGatewaysMissing        = "cli.session.gateways.missing"
-	SessionGatewaysUnknown        = "cli.session.gateways.unknown"
-	SessionGatewaysTerminal       = "cli.session.gateways.terminal"
-	SessionGatewaysTerminalOnly   = "cli.session.gateways.terminal_only"
 	SessionChannelLeftOpen        = "cli.session.channel.left_open"
 	SessionTranscriptLeft         = "cli.session.rename.transcript_left"
 	SessionParticipantsLeft       = "cli.session.rename.participants_left"
@@ -117,13 +110,6 @@ func sessionKeys() map[Key][]string {
 		SessionArchived:               {ParamName},
 		SessionRenamed:                {ParamName, ParamTo},
 		SessionRenameSameName:         {ParamName},
-		SessionGatewaysSet:            {ParamName, ParamKind},
-		SessionGatewaysUnchanged:      {ParamName, ParamKind},
-		SessionGatewaysNotRunning:     {ParamKind},
-		SessionGatewaysMissing:        nil,
-		SessionGatewaysUnknown:        {ParamKind, ParamWant},
-		SessionGatewaysTerminal:       {ParamKind},
-		SessionGatewaysTerminalOnly:   {ParamName},
 		SessionChannelLeftOpen:        {ParamErr},
 		SessionTranscriptLeft:         {ParamName, ParamErr},
 		SessionParticipantsLeft:       {ParamName, ParamErr},

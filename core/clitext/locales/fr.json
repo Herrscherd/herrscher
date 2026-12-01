@@ -1097,11 +1097,6 @@
     "other": "{{.Path}} créé à partir de .env.example : renseigne tes secrets"
   },
   {
-    "id": "cli.manage.env_write_failed",
-    "description": "Error: setup could not write the secrets",
-    "other": "écriture des secrets : {{.Err}}"
-  },
-  {
     "id": "cli.manage.route.policy_all",
     "description": "Help line of the all route policy in the wizard",
     "other": "modèles natifs et passerelle (version interne)"
@@ -1175,11 +1170,6 @@
     "id": "cli.session.list.empty",
     "description": "Affiché par session list quand aucune session n'existe",
     "other": "Aucune session active."
-  },
-  {
-    "id": "cli.session.list.dormant",
-    "description": "Marqueur d'une session dormante dans la liste des sessions, avec la commande qui la lie",
-    "other": "[dormante : lie-la avec herrscher session gateways {{.Name}} <kind>...]"
   },
   {
     "id": "cli.session.list.header",
@@ -1325,41 +1315,6 @@
     "id": "cli.session.rename.same_name",
     "description": "Réponse quand un renommage demande le nom que la session porte déjà",
     "other": "session **{{.Name}}** porte déjà ce nom"
-  },
-  {
-    "id": "cli.session.gateways.set",
-    "description": "Réponse quand session gateways lie une session",
-    "other": "session **{{.Name}}** liée aux passerelles {{.Kind}} ; si le daemon la sert, elle redémarre dessus maintenant, ce qui interrompt un tour en cours"
-  },
-  {
-    "id": "cli.session.gateways.unchanged",
-    "description": "Réponse quand session gateways nomme la liaison que la session a déjà",
-    "other": "la session **{{.Name}}** est déjà liée aux passerelles {{.Kind}} : rien n'a changé"
-  },
-  {
-    "id": "cli.session.gateways.not_running",
-    "description": "Avertissement de session gateways qui nomme une passerelle que le daemon lancé n'a pas construite",
-    "other": "attention : le daemon lancé ne sert pas {{.Kind}}, la session n'y est donc pas joignable tant que cette passerelle ne démarre pas ; vérifie ses réglages et relance herrscher serve"
-  },
-  {
-    "id": "cli.session.gateways.missing",
-    "description": "Refus de session gateways sans type de passerelle",
-    "other": "nomme au moins un type de passerelle : herrscher session gateways <nom> <type>..."
-  },
-  {
-    "id": "cli.session.gateways.unknown",
-    "description": "Refus de session gateways qui nomme un type de passerelle que ce build ne connaît pas",
-    "other": "type de passerelle inconnu {{.Kind}} ; les passerelles de salon que ce build connaît : {{.Want}}"
-  },
-  {
-    "id": "cli.session.gateways.terminal",
-    "description": "Refus de session gateways qui nomme le terminal",
-    "other": "{{.Kind}} n'est pas une passerelle de salon : session gateways ne peut pas y lier une session"
-  },
-  {
-    "id": "cli.session.gateways.terminal_only",
-    "description": "Refus de session gateways sur une session du terminal seul",
-    "other": "la session **{{.Name}}** vit dans le terminal seul : elle n'a pas de salon à lier à une passerelle"
   },
   {
     "id": "cli.session.channel.left_open",
@@ -2413,11 +2368,6 @@
     "other": "renommer une session : la ligne, sa transcription et son journal suivent, le pont redémarre sous le nouveau nom"
   },
   {
-    "id": "cli.help.cmd.session.gateways",
-    "description": "Help of the command session gateways",
-    "other": "choisir les passerelles de salon qui servent une session, en gardant son terminal : herrscher session gateways <nom> <type>... ; une session lancée redémarre sur elles, ce qui interrompt un tour en cours"
-  },
-  {
     "id": "cli.help.cmd.session.list",
     "description": "Help of the command session list",
     "other": "lister les sessions actives"
@@ -2676,11 +2626,6 @@
     "id": "cli.help.param.session.rename.to",
     "description": "Help of the --to param of the command session rename",
     "other": "nom de la nouvelle session (converti en identifiant)"
-  },
-  {
-    "id": "cli.help.param.session.gateways.name",
-    "description": "Help of the --name param of the command session gateways",
-    "other": "session à lier (ou le premier opérande)"
   },
   {
     "id": "cli.help.param.session.who.name",
@@ -3550,7 +3495,7 @@
   {
     "id": "cli.host.fault.state_lock_busy",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (verrou de l'état tenu par un autre processus)",
-    "other": "le verrou de l'état est tenu par un autre processus (un démon qui démarre ou migre, ou une autre commande herrscher) et aucun démon n'a répondu sur le socket de commande : réessaie dans un instant"
+    "other": "le verrou de l'état est tenu par un autre processus (un démon qui démarre, ou une autre commande herrscher) et aucun démon n'a répondu sur le socket de commande : réessaie dans un instant"
   },
   {
     "id": "cli.host.fault.rewind_needs_daemon",
@@ -3835,7 +3780,7 @@
   {
     "id": "cli.host.fault.daemon_instance_unrecorded",
     "description": "Le démon tient l'état mais n'a encore enregistré aucun identifiant d'instance, ses sockets ne peuvent donc pas être nommés",
-    "other": "le démon qui sert cet état n'a encore enregistré aucun identifiant d'instance, ses sockets ne peuvent donc pas être nommés : il démarre ou migre encore l'état, réessaie dans un instant"
+    "other": "le démon qui sert cet état n'a encore enregistré aucun identifiant d'instance, ses sockets ne peuvent donc pas être nommés : il démarre encore, réessaie dans un instant"
   },
   {
     "id": "cli.host.fault.shell_refused",
@@ -4106,11 +4051,6 @@
     "id": "cli.host.session.lang.reset",
     "description": "Réponse de session lang, retour à la langue de l'opérateur",
     "other": "la session {{.Name}} suit la langue de l'opérateur ({{.Lang}})"
-  },
-  {
-    "id": "cli.host.fault.unsupported_lang",
-    "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "langue non prise en charge, utilisez en, fr ou auto"
   },
   {
     "id": "cli.terminal.no_session_control",
@@ -6405,111 +6345,6 @@
     "id": "cli.session.pr.conclusion.other",
     "description": "Mot de conclusion de contrôle : terminé sans conclusion nommable",
     "other": "autre"
-  },
-  {
-    "id": "cli.worktree.relocate_target_exists",
-    "description": "Refus de la migration de l'état : la cible du worktree existe déjà",
-    "other": "session {{.Name}} : {{.Path}} existe déjà, la migration ne peut pas y déplacer {{.From}} ; déplace ou supprime {{.Path}} à la main, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_branch_exists",
-    "description": "Refus de la migration de l'état : la branche cible existe déjà",
-    "other": "session {{.Name}} : la branche {{.Branch}} existe déjà, la migration ne peut pas y renommer {{.From}} ; renomme ou supprime {{.Branch}} à la main, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_upstream",
-    "description": "Refus de la migration de l'état : la branche suit une branche distante",
-    "other": "session {{.Name}} : la branche {{.Branch}} suit une branche distante, la renommer couperait sa pull request ; fusionne ou ferme la pull request, retire le suivi avec {{.Command}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_failed",
-    "description": "Échec d'un déplacement pendant la migration de l'état",
-    "other": "session {{.Name}} : le déplacement a échoué : {{.Err}} {{.Output}}"
-  },
-  {
-    "id": "cli.worktree.relocate_name_is_instance",
-    "description": "Refus de migration : un nom de session est l'id d'instance",
-    "other": "session {{.Name}} : son nom, ou le dossier {{.Path}} où elle vit, est l'id d'instance {{.Value}}, et la disposition par instance rangerait toutes les autres sessions dedans ; donne un autre id à HERRSCHER_INSTANCE_ID, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_name_is_instance_pinned",
-    "description": "Refus de migration sur un état qui contient déjà son id d'instance : une session porte le nom de cet id",
-    "other": "session {{.Name}} : son nom, ou le dossier {{.Path}} où elle vit, est l'id d'instance {{.Value}}, que cet état contient déjà, donc l'id ne peut plus changer et la disposition par instance rangerait toutes les autres sessions dans celle-ci ; rien de plus n'a bougé. Arrête herrscher, retire l'entrée de {{.Name}} du fichier d'état, sors {{.Path}} du dépôt si tu gardes son travail, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_remote_branch",
-    "description": "Refus de migration : la branche a été poussée sur un remote",
-    "other": "session {{.Name}} : la branche {{.Branch}} est sur le remote {{.Target}}, et la renommer laisserait sa pull request sur l'ancienne branche ; une fois la pull request fusionnée ou fermée, supprime la branche là-bas avec {{.Command}} (ou {{.Recovery}} si elle n'y est déjà plus), puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_remote_unreachable",
-    "description": "Refus de migration : un remote n'a pas pu être interrogé sur la branche d'une pull request",
-    "other": "session {{.Name}} : la branche {{.Branch}} porte une pull request, et le remote {{.Target}} n'a pas pu dire s'il la garde encore : {{.Err}} {{.Output}} ; relance herrscher serve quand le remote répond, ou, si la pull request est fusionnée ou fermée, déplace la session toi-même, sans réseau : {{.Command}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_locked",
-    "description": "Refus de migration : git garde verrouillé le worktree à déplacer",
-    "other": "session {{.Name}} : git garde son worktree {{.Path}} verrouillé (git worktree lock), et git refuse de déplacer un worktree verrouillé ou de retirer l'entrée d'un worktree disparu ; rien n'a bougé. Si aucun autre outil n'a encore besoin de ce verrou, lève-le avec {{.Command}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_submodules",
-    "description": "Refus de migration : le worktree à déplacer contient des sous-modules",
-    "other": "session {{.Name}} : son worktree {{.Path}} contient des sous-modules, et git worktree move refuse de déplacer un tel worktree ; rien n'a bougé. Déplace-le toi-même : {{.Command}}. Le worktree part entier, avec ce que ses sous-modules ignorent, et rien n'est désinitialisé, donc les réglages de sous-modules du dépôt restent tels quels ; la dernière commande rattache chaque sous-module, imbriqués compris, à son dossier git, que le déplacement laisse derrière lui. Relance ensuite herrscher serve : il trouve le worktree à sa nouvelle place et continue"
-  },
-  {
-    "id": "cli.worktree.relocate_branch_blocked",
-    "description": "Refus de migration : une branche occupe la place du dossier de branches de l'instance",
-    "other": "session {{.Name}} : la branche {{.Branch}} existe, et git ne peut pas créer {{.Target}} tant qu'elle existe, puisqu'un nom de branche ne peut pas être aussi un dossier de noms de branches ; rien n'a bougé et aucun id n'a été écrit. Renomme-la avec {{.Command}}, ou choisis un autre id d'instance avec HERRSCHER_INSTANCE_ID, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_branch_blocked_pinned",
-    "description": "Refus de migration sur un état qui contient déjà son id d'instance : une branche occupe la place du dossier de branches de l'instance",
-    "other": "session {{.Name}} : la branche {{.Branch}} existe, et git ne peut pas créer {{.Target}} tant qu'elle existe, puisqu'un nom de branche ne peut pas être aussi un dossier de noms de branches ; rien de plus n'a bougé. L'état contient déjà son id d'instance, donc un autre id serait refusé : renomme la branche avec {{.Command}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_instance_folder",
-    "description": "Refus de migration : le dossier de l'id d'instance contient déjà quelque chose que l'instance ne possède pas",
-    "other": "session {{.Name}} : {{.Path}}, le dossier que l'id d'instance {{.Value}} donne aux sessions de ce dépôt, existe déjà en tant que worktree git, entrée .git ou autre chose qu'un dossier, et y déplacer la session y rangerait son travail, que la suppression de ce worktree effacerait ; rien n'a bougé et aucun id n'a été écrit. Écarte {{.Path}}, ou donne un autre id à HERRSCHER_INSTANCE_ID, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_instance_folder_pinned",
-    "description": "Refus de migration sur un état qui contient déjà son id d'instance : le dossier de cet id contient quelque chose que l'instance ne possède pas",
-    "other": "session {{.Name}} : {{.Path}}, le dossier que l'id d'instance {{.Value}} donne aux sessions de ce dépôt, existe déjà en tant que worktree git, entrée .git ou autre chose qu'un dossier, et y déplacer la session y rangerait son travail, que la suppression de ce worktree effacerait ; rien de plus n'a bougé. L'état contient déjà l'id {{.Value}}, donc un autre id serait refusé : supprime ce worktree ou écarte {{.Path}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_foreign_repository",
-    "description": "Refus de migration : le worktree à déplacer appartient à un autre dépôt que celui où il se trouve",
-    "other": "session {{.Name}} : le worktree {{.Path}} appartient au dépôt {{.Target}}, pas à {{.Repo}} où il se trouve (une copie du dépôt garde les liens de l'original), donc git ne peut pas le déplacer depuis {{.Repo}} ; rien n'a bougé et aucun id n'a été écrit. Si le dossier doit appartenir à {{.Repo}}, rattache ce seul worktree avec {{.Command}}, qui laisse les autres worktrees des deux dépôts tels quels ; sinon sors le dossier de {{.Repo}}. Puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_foreign_repository_pinned",
-    "description": "Refus de migration sur un état qui contient déjà son id d'instance : le worktree à déplacer appartient à un autre dépôt que celui où il se trouve",
-    "other": "session {{.Name}} : le worktree {{.Path}} appartient au dépôt {{.Target}}, pas à {{.Repo}} où il se trouve (une copie du dépôt garde les liens de l'original), donc git ne peut pas le déplacer depuis {{.Repo}} ; rien de plus n'a bougé. Si le dossier doit appartenir à {{.Repo}}, rattache ce seul worktree avec {{.Command}}, qui laisse les autres worktrees des deux dépôts tels quels ; sinon sors le dossier de {{.Repo}}. Puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_head_gone",
-    "description": "Refus de migration : le worktree déplacé est sur une branche qui n'existe plus",
-    "other": "session {{.Name}} : son worktree {{.Path}} est sur {{.Tip}}, une branche qui n'existe plus, comme le laisse un renommage de branche arrêté en route ; rien de plus n'a bougé. Si {{.Branch}} porte le travail de la session, fais-y pointer le worktree avec {{.Command}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_foreign_unlinked",
-    "description": "Refus de migration : le worktree à déplacer appartient à un autre dépôt, et le dépôt où il se trouve n'a aucune entrée pour lui",
-    "other": "session {{.Name}} : le worktree {{.Path}} appartient au dépôt {{.Target}}, pas à {{.Repo}} où il se trouve, et {{.Repo}} n'a aucune entrée de worktree à laquelle le rattacher, donc git ne peut pas le déplacer depuis {{.Repo}} ; rien n'a bougé et aucun id n'a été écrit. Sors le dossier de {{.Repo}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_moved_unlinked",
-    "description": "Refus de migration : le worktree a été déplacé sans git et son lien .git relatif n'atteint plus le dépôt, qui garde encore son entrée",
-    "other": "session {{.Name}} : son worktree {{.Path}} a été déplacé sans git, et son lien .git n'atteint plus le dépôt {{.Repo}} ({{.Err}}) ; rien de plus n'a bougé. Rattache-le à son entrée avec {{.Command}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_foreign_unlinked_pinned",
-    "description": "Refus de migration sur un état qui contient déjà son id d'instance : le worktree à déplacer appartient à un autre dépôt, qui n'a aucune entrée pour lui",
-    "other": "session {{.Name}} : le worktree {{.Path}} appartient au dépôt {{.Target}}, pas à {{.Repo}} où il se trouve, et {{.Repo}} n'a aucune entrée de worktree à laquelle le rattacher, donc git ne peut pas le déplacer depuis {{.Repo}} ; rien de plus n'a bougé. Sors le dossier de {{.Repo}}, puis relance herrscher serve"
-  },
-  {
-    "id": "cli.worktree.relocate_branches_gone",
-    "description": "Refus de migration : le worktree déplacé est sur une branche qui n'existe plus, et l'autre nom de la branche de session a disparu aussi",
-    "other": "session {{.Name}} : son worktree {{.Path}} est sur {{.Tip}}, une branche qui n'existe plus, et {{.Branch}}, l'autre nom de la branche de session, n'existe pas non plus, donc aucune branche de ce dépôt n'est connue pour porter le travail de la session ; rien de plus n'a bougé. Fais pointer le worktree vers la branche qui porte ce travail avec git symbolic-ref HEAD, ou sors le dossier {{.Path}} du dépôt, puis relance herrscher serve"
   },
   {
     "id": "cli.worktree.instance_invalid",

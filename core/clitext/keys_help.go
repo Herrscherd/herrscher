@@ -58,7 +58,6 @@ const (
 	CmdHelpSessionOverview                = "cli.help.cmd.session.overview"
 	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
 	CmdHelpSessionRename                  = "cli.help.cmd.session.rename"
-	CmdHelpSessionGateways                = "cli.help.cmd.session.gateways"
 	CmdHelpSessionResume                  = "cli.help.cmd.session.resume"
 	CmdHelpSessionRewind                  = "cli.help.cmd.session.rewind"
 	CmdHelpSessionScrollback              = "cli.help.cmd.session.scrollback"
@@ -201,7 +200,6 @@ const (
 	CmdParamSessionPickValue              = "cli.help.param.session.pick.value"
 	CmdParamSessionRenameName             = "cli.help.param.session.rename.name"
 	CmdParamSessionRenameTo               = "cli.help.param.session.rename.to"
-	CmdParamSessionGatewaysName           = "cli.help.param.session.gateways.name"
 	CmdParamSessionResumeName             = "cli.help.param.session.resume.name"
 	CmdParamSessionRewindName             = "cli.help.param.session.rewind.name"
 	CmdParamSessionRewindTo               = "cli.help.param.session.rewind.to"
@@ -311,7 +309,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionOverview:                nil,
 		CmdHelpSessionPick:                    nil,
 		CmdHelpSessionRename:                  nil,
-		CmdHelpSessionGateways:                nil,
 		CmdHelpSessionResume:                  nil,
 		CmdHelpSessionRewind:                  nil,
 		CmdHelpSessionScrollback:              nil,
@@ -454,7 +451,6 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionPickValue:              nil,
 		CmdParamSessionRenameName:             nil,
 		CmdParamSessionRenameTo:               nil,
-		CmdParamSessionGatewaysName:           nil,
 		CmdParamSessionResumeName:             nil,
 		CmdParamSessionRewindName:             nil,
 		CmdParamSessionRewindTo:               nil,

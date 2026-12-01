@@ -1,54 +1,61 @@
-//go:build !windows
-
 package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/drives"
-	"github.com/Herrscherd/herrscher/core/drives/drivestest"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-func TestAProtonDriveSignsInWithoutThePasswordOrTheCodeInArgv(t *testing.T) {
-	fake := drivestest.Install(t)
-	t.Setenv("HERRSCHER_RCLONE", fake.Command)
+func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
 	t.Setenv("PROTON_PASSWORD", "hunter2")
 	t.Setenv("PROTON_CODE", "246810")
-	fake.Put(t, "pd", "notes.md", "x")
+	fake := connectorstest.New(t, "drive")
 
-	err := runDriveAdd(t.Context(), testMessages(), []string{"pd", "--kind", "proton", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--code-env", "PROTON_CODE"})
+	err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"pd", "--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--code-env", "PROTON_CODE"})
 	if err != nil {
 		t.Fatalf("drive add: %v", err)
 	}
+	runs := fake.SignIns()
+	if len(runs) != 1 || runs[0].Linked() || runs[0].Secrets["secret"].Reveal() != "hunter2" || runs[0].Secrets["code"].Reveal() != "246810" || runs[0].Config.Settings.Get("username") != "alice" {
+		t.Fatalf("sign ins = %+v, want one terminal sign in with the password, the code and the username", runs)
+	}
+	dir := host.ConnectorDir(host.DefaultStatePath(), "drive")
+	instance, err := connectors.Open(dir, "drive").Find("pd")
+	if err != nil || instance.Kind != connectorstest.KindTyped || instance.Settings["username"] != "alice" {
+		t.Fatalf("Find(pd) = %+v, %v, want the typed instance with its username", instance, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "secrets.json")); err == nil {
+		t.Fatal("a sign in only secret was stored")
+	}
+	catalogue, err := os.ReadFile(filepath.Join(dir, "drives.json"))
+	if err != nil || strings.Contains(string(catalogue), "hunter2") || strings.Contains(string(catalogue), "246810") {
+		t.Fatalf("drives.json = %q, %v, want neither the password nor the code", catalogue, err)
+	}
+}
 
-	runs := fake.Runs(t)
-	for _, line := range runs {
-		if !strings.HasPrefix(line, "RCLONE_") && (strings.Contains(line, "hunter2") || strings.Contains(line, "246810")) {
-			t.Fatalf("a secret reached argv: %q", line)
-		}
+func TestAKeySecretIsReadFromTheVariableTheOperatorNames(t *testing.T) {
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Setenv("BUCKET_SECRET", "s3cr3t")
+	fake := connectorstest.New(t, "drive")
+
+	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"bucket", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET"}); err != nil {
+		t.Fatalf("drive add: %v", err)
 	}
-	joined := strings.Join(runs, "\n")
-	for _, want := range []string{
-		"config create pd protondrive username=alice",
-		"RCLONE_CONFIG_PD_PASSWORD=" + drivestest.Obscured("hunter2"),
-		"RCLONE_CONFIG_PD_2FA=246810",
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("runs = %q, want %q", runs, want)
-		}
+	raw, err := os.ReadFile(filepath.Join(host.ConnectorDir(host.DefaultStatePath(), "drive"), "secrets.json"))
+	if err != nil || string(raw) != `{"bucket":"s3cr3t"}` {
+		t.Fatalf("secrets.json = %q, %v, want the secret under the instance", raw, err)
 	}
-	catalog := drives.Open(host.DrivesDir(host.DefaultStatePath()))
-	drive, err := catalog.Find("pd")
-	if err != nil || drive.Kind != drives.KindProton || len(drive.Settings) != 0 {
-		t.Fatalf("Find(pd) = %+v, %v, want a proton drive with no setting of its own", drive, err)
+	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"other", "--kind", "keyed", "--region", "eu", "--secret-env", "UNSET_SECRET"}); err == nil {
+		t.Fatal("an add whose variable holds nothing succeeded")
 	}
-	config, err := os.ReadFile(catalog.RcloneConfig())
-	if err != nil || strings.Contains(string(config), "hunter2") || strings.Contains(string(config), "246810") {
-		t.Fatalf("herrscher's rclone configuration = %q, %v, want neither the password nor the code", config, err)
+	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"spaced", "--kind", "keyed", "--region", "e u", "--secret-env", "BUCKET_SECRET"}); err == nil {
+		t.Fatal("an add with a setting holding a space succeeded")
 	}
 }

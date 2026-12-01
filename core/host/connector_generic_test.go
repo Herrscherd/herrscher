@@ -1,0 +1,136 @@
+//go:build !windows
+
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"sync"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+)
+
+type memoryNotes struct {
+	mu    sync.Mutex
+	texts map[string]string
+}
+
+func notesConnector(store *memoryNotes) *contracts.Connector {
+	target := contracts.OperationParam{Name: "book", Help: "notes.param.book", Role: contracts.ParamTarget, Required: true}
+	key := contracts.OperationParam{Name: "key", Help: "notes.param.key", Role: contracts.ParamScopedPath, Required: true}
+	text := contracts.OperationParam{Name: "text", Help: "notes.param.text", Role: contracts.ParamValue, Required: true}
+	return contracts.NewConnector("notes",
+		[]contracts.ConnectorKind{{Name: "memory", Help: "notes.kind.memory"}},
+		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryNotes, error) { return store, nil },
+		contracts.NewOperation(contracts.OperationSpec{Name: "get", Help: "notes.op.get", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, key}},
+			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
+				notes.mu.Lock()
+				defer notes.mu.Unlock()
+				saved, found := notes.texts[call.Path("key").String()]
+				if !found {
+					return contracts.OperationOutput{}, contracts.ErrConnectorNotFound
+				}
+				return contracts.OperationOutput{Data: saved}, nil
+			}),
+		contracts.NewOperation(contracts.OperationSpec{Name: "put", Help: "notes.op.put", Effect: contracts.EffectWrite, Params: []contracts.OperationParam{target, key, text}},
+			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
+				saved, _ := call.Value("text")
+				notes.mu.Lock()
+				defer notes.mu.Unlock()
+				notes.texts[call.Path("key").String()] = saved
+				return contracts.OperationOutput{}, nil
+			}),
+		contracts.NewOperation(contracts.OperationSpec{Name: "purge", Help: "notes.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, key}},
+			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
+				notes.mu.Lock()
+				defer notes.mu.Unlock()
+				delete(notes.texts, call.Path("key").String())
+				return contracts.OperationOutput{}, nil
+			}),
+	)
+}
+
+func newNotesRig(t *testing.T, access connectors.Access) (driveRig, *memoryNotes) {
+	t.Helper()
+	store := &memoryNotes{texts: map[string]string{"ideas/today": "write the port"}}
+	return newConnectorRig(t, notesConnector(store), connectors.Instance{Name: "mine", Kind: "memory", Default: access}), store
+}
+
+func TestASecondConnectorGetsItsVerbsAndToolsWithNoHostChange(t *testing.T) {
+	rig, _ := newNotesRig(t, connectors.AccessRead)
+	specs, err := rig.hub.reg.Specs(i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := make(map[string]bool)
+	for _, spec := range specs {
+		if spec.Path[0] == "notes" {
+			tools[strings.Join(spec.Path, " ")] = spec.Tool
+		}
+	}
+	want := map[string]bool{"notes get": true, "notes list": true, "notes log": true, "notes put": false, "notes purge": false, "notes add": false, "notes grant": false, "notes remove": false, "notes usage": false, "notes prune": false}
+	for verb, tool := range want {
+		if got, declared := tools[verb]; !declared || got != tool {
+			t.Errorf("%s: declared %v, self tool %v, want declared with self tool %v", verb, declared, got, tool)
+		}
+	}
+	out, err := rig.dispatch(t, "notes", "get", "mine", "ideas/today")
+	if err != nil || out != `"write the port"` {
+		t.Fatalf("notes get = %q, %v, want the note as its JSON data", out, err)
+	}
+	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+		t.Fatalf("a read asked the operator: %+v", pending)
+	}
+}
+
+func TestASecondConnectorsWriteIsAskedUnderItsCanonicalSubjectAndJournaled(t *testing.T) {
+	rig, store := newNotesRig(t, connectors.AccessWrite)
+	done := rig.dispatchAsync(t, []string{"notes", "put", "--key", "ideas/tomorrow", "--book", "mine", "--text", "ship it"})
+	pending := onlyPending(t, rig.approvals)
+	if pending.Tool != approval.VerbTool || pending.Subject != `notes put mine ideas/tomorrow --text "ship it"` {
+		t.Fatalf("pending = %+v, want the write asked under its canonical subject", pending)
+	}
+	answerApproval(rig.approvals, pending.ID, approval.Allow)
+	if err := <-done; err != nil {
+		t.Fatalf("the approved write failed: %v", err)
+	}
+	store.mu.Lock()
+	saved := store.texts["ideas/tomorrow"]
+	store.mu.Unlock()
+	if saved != "ship it" {
+		t.Fatalf("the note holds %q, want the approved write", saved)
+	}
+	entries := rig.journal(t)
+	if len(entries) != 1 || entries[0].Op != "put" || entries[0].Instance != "mine" || entries[0].Path != "ideas/tomorrow" || entries[0].Outcome != connectors.OutcomeDone || entries[0].Incarnation == "" {
+		t.Fatalf("journal = %+v, want the write under the session's incarnation", entries)
+	}
+	raw, err := json.Marshal(entries)
+	if err != nil || strings.Contains(string(raw), "ship it") {
+		t.Fatalf("the journal holds the value of the write: %s, %v", raw, err)
+	}
+}
+
+func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
+	rig, store := newNotesRig(t, connectors.AccessRead)
+	rig.refusedWithoutAQuestion(t, "notes", "put", "mine", "ideas/today", "--text", "overwritten")
+	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
+		t.Fatal(err)
+	}
+	rig.refusedWithoutAQuestion(t, "notes", "purge", "mine", "ideas/today")
+	rig.refusedWithoutAQuestion(t, "notes", "grant", "mine", "--agent", "karamon", "--access", "write")
+	store.mu.Lock()
+	saved := store.texts["ideas/today"]
+	store.mu.Unlock()
+	if saved != "write the port" {
+		t.Fatalf("the note changed to %q", saved)
+	}
+	out, err := rig.dispatch(t, "notes", "log")
+	if err != nil || !strings.Contains(out, "put mine:ideas/today  refused") {
+		t.Fatalf("notes log = %q, %v, want the refused write journaled", out, err)
+	}
+}

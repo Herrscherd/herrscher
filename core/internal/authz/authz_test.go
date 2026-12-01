@@ -540,3 +540,48 @@ func TestSessionEndIsRefusedToAgentAndFollowsSessionClose(t *testing.T) {
 		}
 	}
 }
+
+func TestAConnectorVerbIsGatedByItsClassAlone(t *testing.T) {
+	session := SessionPrincipal("s1")
+	human := Principal{ID: "chat:42"}
+	cases := []struct {
+		role      Role
+		principal Principal
+		class     ConnectorClass
+		runs      bool
+		escalable bool
+	}{
+		{RoleAgent, session, ConnectorRead, true, false},
+		{RoleAgent, session, ConnectorAsk, false, true},
+		{RoleAgent, session, ConnectorOperatorOnly, false, false},
+		{RoleSteward, session, ConnectorRead, true, false},
+		{RoleSteward, session, ConnectorAsk, false, true},
+		{RoleSteward, session, ConnectorOperatorOnly, false, false},
+		{RoleObserver, human, ConnectorRead, true, false},
+		{RoleObserver, human, ConnectorAsk, false, false},
+		{RoleApprover, human, ConnectorAsk, false, false},
+		{RoleOperator, human, ConnectorAsk, true, false},
+		{RoleOperator, human, ConnectorOperatorOnly, true, false},
+		{RoleOwner, human, ConnectorOperatorOnly, true, false},
+	}
+	for _, tc := range cases {
+		req := Request{Principal: tc.principal, Path: []string{"calendar", "invite"}, Connector: tc.class}
+		if runs, _ := Decide(req, tc.role); runs != tc.runs {
+			t.Errorf("%s on a %d verb runs %v, want %v", tc.role, tc.class, runs, tc.runs)
+		}
+		if escalable := Escalable(req, tc.role); escalable != tc.escalable {
+			t.Errorf("%s on a %d verb is escalable %v, want %v", tc.role, tc.class, escalable, tc.escalable)
+		}
+	}
+}
+
+func TestAConnectorVerbNeverRunsAsAContributedOne(t *testing.T) {
+	req := Request{Principal: SessionPrincipal("s1"), Path: []string{"drive", "write"}, Contributed: true, Connector: ConnectorAsk}
+	if runs, _ := Decide(req, RoleAgent); runs {
+		t.Fatal("a connector write ran for the agent role because its family looked contributed")
+	}
+	_, why := Decide(Request{Principal: SessionPrincipal("s1"), Path: []string{"drive", "grant"}, Connector: ConnectorOperatorOnly}, RoleSteward)
+	if !strings.Contains(why, "never run for a session") {
+		t.Fatalf("refusal = %q, want the operator-only reason", why)
+	}
+}

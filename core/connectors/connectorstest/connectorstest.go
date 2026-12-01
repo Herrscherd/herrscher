@@ -56,6 +56,7 @@ type Fake struct {
 	hold   chan struct{}
 	held   chan struct{}
 	unsent bool
+	broken bool
 }
 
 // New installs a fake connector of family whose instances live in a temporary directory.
@@ -252,8 +253,23 @@ func (f *Fake) forget(_ context.Context, config contracts.ConnectorConfig) error
 	return err
 }
 
+// ErrToolDown reports the command of the fake that does not run.
+var ErrToolDown = errors.New("the fake command does not run")
+
 func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.broken {
+		return contracts.ConnectorTool{Command: "fake", Remedy: "fake.remedy"}, ErrToolDown
+	}
 	return contracts.ConnectorTool{Command: "fake", Version: Version}, nil
+}
+
+// BreakTool makes the command the fake drives fail to run.
+func (f *Fake) BreakTool() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.broken = true
 }
 
 func (f *Fake) waitHold(ctx context.Context) error {

@@ -9,14 +9,15 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-func TestTheCountedDriveMessagesSayTheirCountAtZeroAndOne(t *testing.T) {
+func TestTheCountedConnectorMessagesSayTheirCountAtZeroAndOne(t *testing.T) {
 	messages := NewMessages()
 	keys := map[Key]Params{
-		HostDrivePruned:        {ParamBytes: 0},
-		HostDriveLogUnreadable: {},
-		HostDriveLogSuppressed: {},
-		HealthDrivesFacts:      {ParamVersion: "rclone vX"},
-		HealthDrivesNoRclone:   {ParamCommand: "rclone"},
+		HostConnectorPruned:        {ParamBytes: 0},
+		HostConnectorLogUnreadable: {},
+		HostConnectorLogSuppressed: {},
+		HealthConnectorFacts:       {ParamVersion: "tool vX", ParamName: "drives"},
+		HealthConnectorNoTool:      {ParamCommand: "tool", ParamName: "drives"},
+		HealthConnectorCount:       {ParamName: "drives"},
 	}
 	for _, lang := range []i18n.Language{i18n.French, i18n.English} {
 		for key, params := range keys {

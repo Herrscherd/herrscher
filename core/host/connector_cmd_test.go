@@ -19,8 +19,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/drives"
-	"github.com/Herrscherd/herrscher/core/drives/drivestest"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -28,8 +28,8 @@ import (
 type driveRig struct {
 	escalationRig
 
-	fake         drivestest.Rclone
-	catalog      drives.Catalog
+	fake         *connectorstest.Fake
+	catalog      connectors.Catalog
 	worktree     string
 	hub          *hub
 	eventSockets *eventSocket
@@ -37,10 +37,16 @@ type driveRig struct {
 	partDir      string
 }
 
-func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
+func newDriveRig(t *testing.T, drive connectors.Instance) driveRig {
 	t.Helper()
-	fake := drivestest.Install(t)
-	t.Setenv("HERRSCHER_RCLONE", fake.Command)
+	fake := connectorstest.New(t, "drive")
+	rig := newConnectorRig(t, fake.Connector(), drive)
+	rig.fake = fake
+	return rig
+}
+
+func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connectors.Instance) driveRig {
+	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
 	if err != nil {
@@ -50,8 +56,8 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 	if err := st.AddSession(state.Session{Name: "s1", Agent: "karamon", Worktree: worktree}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	catalog := drives.Open(DrivesDir(filepath.Join(partDir, "state.json")))
-	if err := catalog.Add(t.Context(), drive); err != nil {
+	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), connector.Family()), connector.Family())
+	if err := catalog.Add(t.Context(), drive, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
@@ -61,7 +67,8 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 		t.Fatalf("addApproveCommands: %v", err)
 	}
 	notices := &noticeSlot{}
-	if err := addVerbs(reg, newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices).commands()...); err != nil {
+	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
+	if err := hosted.register(reg); err != nil {
 		t.Fatal(err)
 	}
 	journal := newEventJournal()
@@ -77,7 +84,7 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 	}
 	gateway := &operatorGateway{}
 	sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}, nil, nil, io.Discard))
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, operatorPosts: newOperatorPostLedger(partDir), selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
 	socket := filepath.Join(t.TempDir(), "s1.sock")
@@ -86,7 +93,6 @@ func newDriveRig(t *testing.T, drive drives.Drive) driveRig {
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
 	return driveRig{
 		escalationRig: escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, events: events},
-		fake:          fake,
 		catalog:       catalog,
 		worktree:      worktree,
 		hub:           h,
@@ -176,9 +182,9 @@ func (g *operatorGateway) received() []string {
 	return append(g.plainGateway.received(), private...)
 }
 
-func (r driveRig) journal(t *testing.T) []drives.Entry {
+func (r driveRig) journal(t *testing.T) []connectors.Entry {
 	t.Helper()
-	log, err := r.catalog.Journal().Read(drives.Filter{}, 0)
+	log, err := r.catalog.Journal().Read(connectors.Filter{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +192,7 @@ func (r driveRig) journal(t *testing.T) []drives.Entry {
 }
 
 func TestASessionReadsADriveItsAgentMayRead(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Folders: []string{"Neublox"}, Agents: map[string]drives.Access{"karamon": drives.AccessRead}})
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Folders: []string{"Neublox"}, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}})
 	rig.fake.Put(t, "gdrive", "Neublox/notes.md", "hello from the drive")
 
 	out, err := rig.dispatch(t, "drive", "read", "gdrive", "Neublox/notes.md")
@@ -200,7 +206,7 @@ func TestASessionReadsADriveItsAgentMayRead(t *testing.T) {
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
 		t.Fatalf("a read asked the operator: %+v", pending)
 	}
-	if entries := rig.journal(t); len(entries) != 1 || entries[0].Agent != "karamon" || entries[0].Session != "s1" || entries[0].Op != drives.OpRead {
+	if entries := rig.journal(t); len(entries) != 1 || entries[0].Agent != "karamon" || entries[0].Session != "s1" || entries[0].Op != connectors.Op("read") {
 		t.Fatalf("journal = %+v, want the read of s1 as karamon", entries)
 	}
 	if notices := rig.events.all(); len(notices) != 0 {
@@ -209,7 +215,7 @@ func TestASessionReadsADriveItsAgentMayRead(t *testing.T) {
 }
 
 func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Agents: map[string]drives.Access{"karamon": drives.AccessRead}, Default: drives.AccessNone})
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}, Default: connectors.AccessNone})
 	rig.fake.Put(t, "gdrive", "a.md", "x")
 	if err := os.WriteFile(filepath.Join(rig.worktree, "out.md"), []byte("y"), 0o600); err != nil {
 		t.Fatal(err)
@@ -225,7 +231,7 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 		t.Fatalf("the remote file changed to %q", got)
 	}
 	entries := rig.journal(t)
-	if len(entries) != 1 || entries[0].Outcome != drives.OutcomeRefused || entries[0].Op != drives.OpWrite {
+	if len(entries) != 1 || entries[0].Outcome != connectors.OutcomeRefused || entries[0].Op != connectors.Op("write") {
 		t.Fatalf("journal = %+v, want one refused write", entries)
 	}
 }
@@ -252,7 +258,7 @@ func (r driveRig) writeSource(t *testing.T, content string) {
 
 func newWriterRig(t *testing.T) driveRig {
 	t.Helper()
-	return newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Folders: []string{"Neublox"}, Agents: map[string]drives.Access{"karamon": drives.AccessWrite}})
+	return newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Folders: []string{"Neublox"}, Agents: map[string]connectors.Access{"karamon": connectors.AccessWrite}})
 }
 
 func TestTheAlwaysRulePassesTheSameWriteWithoutAskingAgain(t *testing.T) {
@@ -276,7 +282,7 @@ func TestTheAlwaysRulePassesTheSameWriteWithoutAskingAgain(t *testing.T) {
 	if rules := rig.store.ApprovalRules(); len(rules) != 1 || !strings.Contains(rules[0], strings.Join(argv, " ")) {
 		t.Fatalf("rules = %v, want the exact write", rules)
 	}
-	if entries := rig.journal(t); len(entries) != 2 || entries[0].Op != drives.OpWrite || entries[1].Outcome != drives.OutcomeDone {
+	if entries := rig.journal(t); len(entries) != 2 || entries[0].Op != connectors.Op("write") || entries[1].Outcome != connectors.OutcomeDone {
 		t.Fatalf("journal = %+v, want the two writes", entries)
 	}
 }
@@ -296,23 +302,6 @@ func TestAWriteToAnotherFileIsAskedAgainAndARefusalSendsNothing(t *testing.T) {
 	}
 }
 
-func TestNoDriveVerbPrintsTheTokenOfTheRemote(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Default: drives.AccessRead})
-	token := `{"access_token":"ya29.leak","refresh_token":"1//leak"}`
-	if err := os.WriteFile(rig.catalog.RcloneConfig(), []byte("[gdrive]\ntype = drive\ntoken = "+token+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	rig.fake.Put(t, "gdrive", "a.md", "x")
-	for _, argv := range [][]string{{"drive", "list"}, {"drive", "list", "--json"}, {"drive", "ls", "gdrive"}, {"drive", "read", "gdrive", "a.md"}, {"drive", "log"}} {
-		out, err := rig.dispatch(t, argv...)
-		if err != nil {
-			t.Fatalf("%v: %v", argv, err)
-		}
-		if strings.Contains(out, "leak") {
-			t.Fatalf("%v printed the token: %q", argv, out)
-		}
-	}
-}
 
 func (r driveRig) refusedWithoutAQuestion(t *testing.T, argv ...string) {
 	t.Helper()
@@ -357,7 +346,7 @@ func TestAWriteIsAskedUnderOneSubjectWhateverItsForm(t *testing.T) {
 }
 
 func TestAFolderRuleCoversTheFolderAndNothingElse(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Agents: map[string]drives.Access{"karamon": drives.AccessWrite}})
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessWrite}})
 	rig.writeSource(t, "x")
 	if err := rig.store.AddApprovalRule("allow Herrscher(drive write gdrive Neublox/*)"); err != nil {
 		t.Fatal(err)
@@ -382,7 +371,7 @@ func TestAPathOutsideTheFoldersIsRefusedBeforeAnyQuestion(t *testing.T) {
 }
 
 func TestAReadNeverReplacesTheApprovalHook(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Agents: map[string]drives.Access{"karamon": drives.AccessRead}})
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}})
 	rig.fake.Put(t, "gdrive", "hook.json", `{"hooks":{}}`)
 	for _, dest := range []string{".claude/settings.local.json", ".git", ".codex/config.toml", ".grok/hooks/x.json", ".cursor/mcp.json", ".mcp.json", ".herrscher/x", "AGENTS.md"} {
 		rig.refusedWithoutAQuestion(t, "drive", "read", "gdrive", "hook.json", "--to", dest)
@@ -394,7 +383,7 @@ func TestAReadNeverReplacesTheApprovalHook(t *testing.T) {
 }
 
 func TestASessionNeverGrantsDriveAccessEvenAsSteward(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive})
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked})
 	for _, steward := range []bool{false, true} {
 		if steward {
 			if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
@@ -404,7 +393,7 @@ func TestASessionNeverGrantsDriveAccessEvenAsSteward(t *testing.T) {
 		rig.refusedWithoutAQuestion(t, "drive", "grant", "gdrive", "--agent", "karamon", "--access", "write")
 	}
 	drive, err := rig.catalog.Find("gdrive")
-	if err != nil || drive.AccessOf("karamon") != drives.AccessNone {
+	if err != nil || drive.AccessOf("karamon") != connectors.AccessNone {
 		t.Fatalf("access = %v, %v, want none", drive.AccessOf("karamon"), err)
 	}
 }
@@ -427,10 +416,10 @@ func TestAStewardIsAskedForEveryWriteAndRemoval(t *testing.T) {
 }
 
 func TestASessionReadsItsOwnJournalEntriesAlone(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Default: drives.AccessRead})
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	current, _ := rig.store.FindSession("s1")
 	for session, incarnation := range map[string]string{"s1": current.Incarnation, "s2": "inc_s2"} {
-		if err := rig.catalog.Journal().Append(t.Context(), drives.Entry{Time: time.Now(), Incarnation: incarnation, Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}); err != nil {
+		if err := rig.catalog.Journal().Append(t.Context(), connectors.Entry{Time: time.Now(), Incarnation: incarnation, Session: session, Instance: "gdrive", Path: "from-" + session, Op: connectors.Op("read"), Outcome: connectors.OutcomeDone}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -445,78 +434,8 @@ func TestASessionReadsItsOwnJournalEntriesAlone(t *testing.T) {
 	}
 }
 
-func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
-	fake := drivestest.Install(t)
-	t.Setenv("HERRSCHER_RCLONE", fake.Command)
-	partDir := t.TempDir()
-	catalog := drives.Open(DrivesDir(filepath.Join(partDir, "state.json")))
-	if err := catalog.Add(t.Context(), drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive}); err != nil {
-		t.Fatal(err)
-	}
-	fake.Put(t, "gdrive", "a.md", "x")
-	verbs := newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{})
-	dest := filepath.Join(t.TempDir(), "copy")
-	input := contracts.Input{Args: map[string]string{paramDriveTo: dest}, Rest: []string{"gdrive", "a.md"}}
-	for name, ctx := range map[string]context.Context{"no principal": t.Context(), "a gateway human": contracts.WithPrincipal(t.Context(), "chat:42")} {
-		if _, err := verbs.read(ctx, input); !errors.Is(err, errDriveLocalForbidden) {
-			t.Errorf("%s: err = %v, want errDriveLocalForbidden", name, err)
-		}
-	}
-	if _, err := verbs.read(withLocalPrincipal(t.Context()), input); err != nil {
-		t.Fatalf("the operator's terminal: %v", err)
-	}
-	if raw, err := os.ReadFile(dest); err != nil || string(raw) != "x" {
-		t.Fatalf("copy = %q, %v", raw, err)
-	}
-}
 
-func TestTheDrivesCheckDegradesOnlyWhenADriveNeedsRclone(t *testing.T) {
-	partDir := t.TempDir()
-	t.Setenv("HERRSCHER_RCLONE", filepath.Join(t.TempDir(), "absent"))
-	probe := drivesProbe(driveService(partDir, nil))
-	report, facts := probe.Run(t.Context(), false)
-	if report.State != contracts.HealthOK || facts.Drives == nil || facts.Drives.Count != 0 || facts.Drives.Rclone != "" {
-		t.Fatalf("no drive and no rclone: %+v, %+v, want ok", report, facts.Drives)
-	}
-	if err := drives.Open(filepath.Join(partDir, drivesDirName)).Add(t.Context(), drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive}); err != nil {
-		t.Fatal(err)
-	}
-	report, facts = drivesProbe(driveService(partDir, nil)).Run(t.Context(), false)
-	if report.State != contracts.HealthDegraded || facts.Drives.Count != 1 {
-		t.Fatalf("a drive and no rclone: %+v, %+v, want degraded", report, facts.Drives)
-	}
-	fake := drivestest.Install(t)
-	t.Setenv("HERRSCHER_RCLONE", fake.Command)
-	report, facts = drivesProbe(driveService(partDir, nil)).Run(t.Context(), false)
-	if report.State != contracts.HealthOK || facts.Drives.Rclone == "" {
-		t.Fatalf("a drive and rclone: %+v, %+v, want ok with the version", report, facts.Drives)
-	}
-}
 
-func TestTheDriveListingNeverShowsAKeyDrivesSettings(t *testing.T) {
-	drivestest.Install(t)
-	partDir := t.TempDir()
-	catalog := drives.Open(DrivesDir(filepath.Join(partDir, "state.json")))
-	if err := catalog.AddKeyDrive(t.Context(), drives.Drive{Name: "r2", Kind: drives.KindR2}, drives.KeyRemote{Kind: drives.KindR2, AccessKeyID: "AKIDVISIBLE", Secret: "s", Endpoint: drives.R2Endpoint("acct")}); err != nil {
-		t.Fatal(err)
-	}
-	verbs := newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{})
-	for name, ctx := range map[string]context.Context{"operator": withLocalPrincipal(t.Context()), "gateway human": contracts.WithPrincipal(t.Context(), "chat:42")} {
-		for _, asJSON := range []bool{false, true} {
-			res, err := verbs.list(ctx, contracts.Input{JSON: asJSON})
-			if err != nil {
-				t.Fatal(err)
-			}
-			out, err := cli.Text(res, i18n.English)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if strings.Contains(out, "AKIDVISIBLE") || strings.Contains(out, "acct") || !strings.Contains(out, "r2") {
-				t.Fatalf("%s, json %v: %q shows a setting or misses the drive", name, asJSON, out)
-			}
-		}
-	}
-}
 
 func TestAQuestionSubjectQuotesWhatCouldDisguiseIt(t *testing.T) {
 	for _, token := range []string{"out.md\nallow", "\u202edm.tuo", "a\u200bb"} {
@@ -528,15 +447,14 @@ func TestAQuestionSubjectQuotesWhatCouldDisguiseIt(t *testing.T) {
 }
 
 func TestASessionNeverReadsTheUsageNorPrunesTheJournal(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Default: drives.AccessRead})
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	for _, argv := range [][]string{{"drive", "usage"}, {"drive", "prune", "--gone"}, {"drive", "prune", "--session", "s1"}} {
 		rig.refusedWithoutAQuestion(t, argv...)
 	}
 }
 
-func operatorUsageRig(t *testing.T) (driveVerbs, drives.Catalog) {
+func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 	t.Helper()
-	drivestest.Install(t)
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
 	if err != nil {
@@ -551,15 +469,15 @@ func operatorUsageRig(t *testing.T) (driveVerbs, drives.Catalog) {
 			t.Fatal(addErr)
 		}
 	}
-	catalog := drives.Open(DrivesDir(filepath.Join(partDir, "state.json")))
+	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), "drive"), "drive")
 	worker, _ := st.FindSession("worker")
 	for session, incarnation := range map[string]string{"worker": worker.Incarnation, "ghost": "inc_ghost"} {
-		entry := drives.Entry{Time: time.Now(), Incarnation: incarnation, Session: session, Drive: "gdrive", Path: "from-" + session, Op: drives.OpRead, Outcome: drives.OutcomeDone}
+		entry := connectors.Entry{Time: time.Now(), Incarnation: incarnation, Session: session, Instance: "gdrive", Path: "from-" + session, Op: connectors.Op("read"), Outcome: connectors.OutcomeDone}
 		if appendErr := catalog.Journal().Append(t.Context(), entry); appendErr != nil {
 			t.Fatal(appendErr)
 		}
 	}
-	return newDriveVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}), catalog
+	return newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, connectorstest.New(t, "drive").Connector()), catalog
 }
 
 func resultText(t *testing.T, res contracts.Result, err error) string {
@@ -588,15 +506,15 @@ func TestTheOperatorSeesTheJournalUsage(t *testing.T) {
 func TestTheOperatorPrunesTheSessionsGone(t *testing.T) {
 	verbs, catalog := operatorUsageRig(t)
 	ctx := withLocalPrincipal(t.Context())
-	if _, err := verbs.prune(ctx, contracts.Input{Args: make(map[string]string)}); !errors.Is(err, errDrivePruneTarget) {
+	if _, err := verbs.prune(ctx, contracts.Input{Args: make(map[string]string)}); !errors.Is(err, errConnectorPruneTarget) {
 		t.Fatalf("a prune naming nothing: err = %v", err)
 	}
-	res, err := verbs.prune(ctx, contracts.Input{Args: map[string]string{paramDriveGone: "true"}})
+	res, err := verbs.prune(ctx, contracts.Input{Args: map[string]string{paramConnectorGone: "true"}})
 	out := resultText(t, res, err)
 	if !strings.Contains(out, "1 journal file removed") {
 		t.Fatalf("prune = %q", out)
 	}
-	log, readErr := catalog.Journal().Read(drives.Filter{}, 0)
+	log, readErr := catalog.Journal().Read(connectors.Filter{}, 0)
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
@@ -610,12 +528,12 @@ func TestTheOperatorPrunesTheSessionsGone(t *testing.T) {
 }
 
 func TestASessionReusingANameSeesNothingOfThePreviousHolder(t *testing.T) {
-	rig := newDriveRig(t, drives.Drive{Name: "gdrive", Kind: drives.KindGoogleDrive, Default: drives.AccessRead})
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	current, ok := rig.store.FindSession("s1")
 	if !ok || current.Incarnation == "" {
 		t.Fatalf("s1 has no incarnation: %+v", current)
 	}
-	earlier := drives.Entry{Time: time.Now(), Incarnation: "inc_the_earlier_s1", Session: "s1", Drive: "payroll", Path: "salaries.xlsx", Op: drives.OpRead, Outcome: drives.OutcomeDone}
+	earlier := connectors.Entry{Time: time.Now(), Incarnation: "inc_the_earlier_s1", Session: "s1", Instance: "payroll", Path: "salaries.xlsx", Op: connectors.Op("read"), Outcome: connectors.OutcomeDone}
 	if err := rig.catalog.Journal().Append(t.Context(), earlier); err != nil {
 		t.Fatal(err)
 	}
@@ -627,5 +545,78 @@ func TestASessionReusingANameSeesNothingOfThePreviousHolder(t *testing.T) {
 		if strings.Contains(out, "salaries") || strings.Contains(out, "payroll") {
 			t.Fatalf("%v showed the earlier s1's journal: %q", argv, out)
 		}
+	}
+}
+
+func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
+	rig := newDriveRig(t, connectors.Instance{Name: "other", Kind: connectorstest.KindLinked})
+	secret, err := contracts.NewConnectorSecret("ya29.leak")
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := connectorService(rig.partDir, rig.store, rig.fake.Connector())
+	keyed := connectors.Instance{Name: "gdrive", Kind: connectorstest.KindKeyed, Default: connectors.AccessRead, Settings: map[string]string{"region": "eu-leak"}}
+	if err := service.Add(t.Context(), keyed, map[string]contracts.ConnectorSecret{"secret": secret}); err != nil {
+		t.Fatal(err)
+	}
+	rig.fake.Put(t, "gdrive", "a.md", "x")
+	for _, argv := range [][]string{{"drive", "list"}, {"drive", "list", "--json"}, {"drive", "ls", "gdrive"}, {"drive", "ls", "gdrive", "--json"}, {"drive", "read", "gdrive", "a.md"}, {"drive", "log"}} {
+		out, err := rig.dispatch(t, argv...)
+		if err != nil {
+			t.Fatalf("%v: %v", argv, err)
+		}
+		if strings.Contains(out, "leak") {
+			t.Fatalf("%v printed a secret or a setting: %q", argv, out)
+		}
+	}
+	if lent := rig.fake.Lent(); len(lent) == 0 || lent[0] != "ya29.leak" {
+		t.Fatalf("the plugin was lent %q, want the secret", lent)
+	}
+}
+
+func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
+	fake := connectorstest.New(t, "drive")
+	partDir := t.TempDir()
+	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), "drive"), "drive")
+	if err := catalog.Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked}, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	fake.Put(t, "gdrive", "a.md", "x")
+	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
+	read, _ := verbs.connector().Operation("read")
+	dest := filepath.Join(t.TempDir(), "copy")
+	input := contracts.Input{Args: map[string]string{"to": dest}, Rest: []string{"gdrive", "a.md"}}
+	for name, ctx := range map[string]context.Context{"no principal": t.Context(), "a gateway human": contracts.WithPrincipal(t.Context(), "chat:42")} {
+		if _, err := verbs.runOperation(ctx, read, input); !errors.Is(err, errConnectorLocalForbidden) {
+			t.Errorf("%s: err = %v, want errConnectorLocalForbidden", name, err)
+		}
+	}
+	if _, err := verbs.runOperation(withLocalPrincipal(t.Context()), read, input); err != nil {
+		t.Fatalf("the operator's terminal: %v", err)
+	}
+	if raw, err := os.ReadFile(dest); err != nil || string(raw) != "x" {
+		t.Fatalf("copy = %q, %v", raw, err)
+	}
+}
+
+func TestTheConnectorCheckDegradesOnlyWhenAnInstanceNeedsItsCommand(t *testing.T) {
+	partDir := t.TempDir()
+	fake := connectorstest.New(t, "drive")
+	fake.BreakTool()
+	service := connectorService(partDir, nil, fake.Connector())
+	report, facts := connectorProbe(service).Run(t.Context(), false)
+	if report.State != contracts.HealthOK || facts.Connector == nil || facts.Connector.Count != 0 || facts.Connector.Version != "" || facts.Connector.Name != "drives" {
+		t.Fatalf("no instance and no command: %+v, %+v, want ok", report, facts.Connector)
+	}
+	if err := service.Catalog().Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked}, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	report, facts = connectorProbe(service).Run(t.Context(), false)
+	if report.State != contracts.HealthDegraded || facts.Connector.Count != 1 || facts.Connector.Remedy != "fake.remedy" {
+		t.Fatalf("an instance and no command: %+v, %+v, want degraded with the remedy", report, facts.Connector)
+	}
+	report, facts = connectorProbe(connectorService(partDir, nil, connectorstest.New(t, "drive").Connector())).Run(t.Context(), false)
+	if report.State != contracts.HealthOK || facts.Connector.Version != connectorstest.Version {
+		t.Fatalf("an instance and its command: %+v, %+v, want ok with the version", report, facts.Connector)
 	}
 }

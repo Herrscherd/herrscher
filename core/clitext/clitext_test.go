@@ -35,7 +35,7 @@ func TestEveryDeclaredKeyHasItsTextInEveryLanguage(t *testing.T) {
 }
 
 func TestEveryKeyFileIsDeclaredOnce(t *testing.T) {
-	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), helpKeys(), hostErrKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), mcpKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), driveKeys(), routeKeys()}
+	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), helpKeys(), hostErrKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), mcpKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys()}
 	total := 0
 	for _, group := range groups {
 		total += len(group)
@@ -198,12 +198,14 @@ func TestPluginVerbHelpRendersInFrench(t *testing.T) {
 	}
 }
 
-func TestPluginKeyRefusesParams(t *testing.T) {
-	registerPlugins(t, verbPlugin("fake", "Do the thing", "Fais la chose"))
+func TestPluginKeyRendersTheParamsItIsGiven(t *testing.T) {
+	registerPlugins(t, verbPlugin("fake", "{{.Drive}} is empty.", "{{.Drive}} est vide."))
 	translator := NewMessages().For(i18n.French)
-	translator.Text("fake.verb.help", Params{ParamErr: "boom"})
-	if !errors.Is(translator.Err(), ErrParamsMismatch) {
-		t.Fatalf("Err() = %v, want ErrParamsMismatch", translator.Err())
+	if got := translator.Text("fake.verb.help", Params{"Drive": "gdrive"}); got != "gdrive est vide." {
+		t.Fatalf("plugin key with params = %q, want the connector's text with its params", got)
+	}
+	if err := translator.Err(); err != nil {
+		t.Fatalf("Err() = %v, want nil", err)
 	}
 }
 

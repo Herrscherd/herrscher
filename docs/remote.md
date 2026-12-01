@@ -415,17 +415,19 @@ configured it. Without that listener, no device can reach the daemon.
   The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
   are these, and only these:
   - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or `--db-pass
-    'X'`: its value becomes `…` and its name stays. The name is split on `-` and `_` (case
-    ignored), and a segment counts as a secret word in these ways. The long words `token`,
-    `secret`, `password`, `passwd`, `passphrase`, `apikey` and `credential` count when the
-    segment ends with them, so `--githubtoken` and `--sessiontoken` are masked. All but
-    `token` also count in the plural, so `--secrets` and `--credentials` are masked. `token`
-    has no plural on purpose: `--max-tokens 5` stays visible, because the token count of a
-    model CLI is not a secret. The short words `pass`, `key` and `auth` count only when the
-    segment is the whole word, so `--pass`, `--ssh-key` and `--auth-token` are masked, but
-    `--author` is not. A segment that starts with `authoriz` or `authent` counts too, so
-    `--authorization` and `--authentication-token` are masked. `--keyboard` and `--passes 3`
-    stay visible;
+    'X'`: its value becomes `…` and its name stays. The name is split on `-`, `_` and `.`
+    (case ignored), so `--db.pass X` is masked, and a segment counts as a secret word in
+    these ways. The long words `token`, `secret`, `password`, `passwd`, `passphrase`,
+    `apikey` and `credential` count when the segment ends with them, so `--githubtoken` and
+    `--sessiontoken` are masked. All but `token` also count in the plural, so `--secrets`
+    and `--credentials` are masked. `token` has no plural on purpose: `--max-tokens 5` stays
+    visible, because the token count of a model CLI is not a secret. The short words `pass`,
+    `key`, `auth` and `bearer` count only when the segment is the whole word, so `--pass`,
+    `--ssh-key`, `--auth-token` and `--oauth2-bearer` are masked, but `--author` is not. A
+    segment that starts with `authoriz` or `authent` counts too, so `--authorization` and
+    `--authentication-token` are masked. `--keyboard` and `--passes 3` stay visible. An
+    option name written alone between quotes, as `"--token" X`, is read as the option it
+    names;
   - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
     as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay visible.
     A query string parameter such as `?token=X` or `&token=X`, and the value of an option
@@ -460,7 +462,8 @@ configured it. Without that listener, no device can reach the daemon.
     the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced form the
     value cannot start with `-`, so `mysql -p -h host db` stays visible, while the attached
     form masks any value;
-  - the password of `curl -u user:pass` or `curl --user user:pass`, spaced, quoted, attached
+  - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy
+    forms `curl -U user:pass` and `curl --proxy-user user:pass`, spaced, quoted, attached
     as `-uuser:pass`, or with an equals sign. Only the part after the first `:` is masked,
     up to the end of the value, and a quote opened before the user is closed again, so
     `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as

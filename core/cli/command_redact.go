@@ -37,15 +37,16 @@ var (
 	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)([^\s'"]+)`)
 	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)([^\s'"]+)`)
 	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)=(` + assignedValue + `)`)
-	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|])(--[A-Za-z0-9][A-Za-z0-9_.-]*)\s+(` + spacedValue + `)`)
+	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|])(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?\s+(` + spacedValue + `)`)
 	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)\s+(` + unsignedValue + `)`)
 	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)(` + assignedValue + `)`)
-	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-u\s*|--user(?:\s+|=)))(` + assignedValue + `)`)
+	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[uU]\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
 	mysqlCommand        = regexp.MustCompile(`(^|[\s'"(;&|/])mysql(?:dump|admin)?(?:\s|$)`)
 	curlCommand         = regexp.MustCompile(`(^|[\s'"(;&|/])curl(?:\s|$)`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	quotedString        = regexp.MustCompile(doubleQuoted + `|` + singleQuoted)
+	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*')$`)
 	secretOptionStart   = regexp.MustCompile(`^\s*(--[A-Za-z0-9][A-Za-z0-9_.-]*)=`)
 	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
 	defaultMarkPattern  = regexp.MustCompile("\uE000\\d+\uE001")
@@ -114,6 +115,9 @@ func redactCommand(line string, depth int) string {
 func hideQuoted(line string, marks quoteMarks) (string, []string) {
 	var quoted []string
 	text := quotedString.ReplaceAllStringFunc(line, func(raw string) string {
+		if quotedOptionName.MatchString(raw) {
+			return raw
+		}
 		quoted = append(quoted, raw)
 		return marks.open + strconv.Itoa(len(quoted)-1) + marks.close
 	})
@@ -227,7 +231,7 @@ func namesSecret(name string) bool {
 
 func isSecretSegment(segment string) bool {
 	switch segment {
-	case "pass", "key", "auth":
+	case "pass", "key", "auth", "bearer":
 		return true
 	}
 	if strings.HasPrefix(segment, "authoriz") || strings.HasPrefix(segment, "authent") {
@@ -247,7 +251,7 @@ func isSecretSegment(segment string) bool {
 }
 
 func isNameSeparator(char rune) bool {
-	return char == '-' || char == '_'
+	return char == '-' || char == '_' || char == '.'
 }
 
 func hidePassword(groups []string) (string, bool) {

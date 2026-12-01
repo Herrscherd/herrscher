@@ -6537,6 +6537,36 @@
     "other": "débrancher un drive et oublier son jeton ou sa clé"
   },
   {
+    "id": "cli.help.cmd.drive.add",
+    "description": "Help of the command drive add",
+    "other": "demander à l'opérateur de brancher un drive : une connexion dans le navigateur pour gdrive, dropbox ou onedrive, une commande à taper pour s3, r2 ou proton ; aucun secret ne passe jamais"
+  },
+  {
+    "id": "cli.help.param.drive.new",
+    "description": "Help of the parameter name of drive add",
+    "other": "le nom du nouveau drive : 1 à 32 minuscules, chiffres, - ou _"
+  },
+  {
+    "id": "cli.help.param.drive.kind",
+    "description": "Help of the parameter kind of drive add",
+    "other": "gdrive, dropbox, onedrive, s3, r2 ou proton"
+  },
+  {
+    "id": "cli.help.param.drive.folders",
+    "description": "Help of the parameter folders of drive add",
+    "other": "les dossiers que voient les agents, séparés par des virgules ; tout le drive sans cette option"
+  },
+  {
+    "id": "cli.help.param.drive.agents",
+    "description": "Help of the parameter agents of drive add",
+    "other": "l'accès de chaque agent que le drive ne nomme pas : none, read ou write"
+  },
+  {
+    "id": "cli.help.param.drive.setting",
+    "description": "Help of the non secret settings of drive add",
+    "other": "un réglage qui n'est pas un secret : l'identifiant de clé, la région, l'endpoint, le fournisseur ou le compte de s3 ou r2, le nom d'utilisateur de proton"
+  },
+  {
     "id": "cli.help.cmd.drive.usage",
     "description": "Help of the command drive usage",
     "other": "la taille du journal des drives par session, par arbre de délégation et en tout ; réservé à l'opérateur"
@@ -6653,6 +6683,16 @@
     "other": "{{.Drive}} est débranché, et son jeton ou sa clé a quitté la configuration rclone de herrscher."
   },
   {
+    "id": "cli.host.drive.add_requested",
+    "description": "Reply of drive add for a kind whose secret the operator types",
+    "other": "L'opérateur a reçu la demande de brancher {{.Drive}} ({{.Kind}}) depuis un terminal, car il faut un secret qu'aucune session ne voit. Rien n'est enregistré avant qu'il le fasse."
+  },
+  {
+    "id": "cli.host.drive.signed_in",
+    "description": "Reply of drive add once the operator signed in",
+    "other": "{{.Drive}} ({{.Kind}}) est branché : l'opérateur s'est connecté. Les agents ont l'accès {{.Access}} ; seul l'opérateur le change."
+  },
+  {
     "id": "cli.host.drive.log_empty",
     "description": "Reply of drive log with no entry",
     "other": "Le journal des drives ne contient aucune entrée."
@@ -6677,7 +6717,7 @@
   {
     "id": "cli.drive.usage",
     "description": "Usage of herrscher drive add",
-    "other": "usage : herrscher drive add <nom> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n  s3 : --access-key <id> [--secret-env VAR] [--region R] [--endpoint URL] [--provider P]\n  r2 : --account <id> --access-key <id> [--secret-env VAR]\nLes autres verbes (list, ls, read, write, log, grant, remove) passent par le démon : herrscher drive list."
+    "other": "usage : herrscher drive add <nom> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n  s3 : --access-key <id> [--secret-env VAR] [--region R] [--endpoint URL] [--provider P]\n  r2 : --account <id> --access-key <id> [--secret-env VAR]\n  proton : --username <adresse> [--secret-env VAR] [--code-env VAR]\nLes autres verbes (list, ls, read, write, log, grant, remove) passent par le démon : herrscher drive list."
   },
   {
     "id": "cli.drive.added",
@@ -6692,7 +6732,7 @@
   {
     "id": "cli.drive.secret_missing",
     "description": "Refusal when no secret is given",
-    "other": "Aucune clé d'accès secrète : renseigne {{.Name}}, ou lance la commande dans un terminal pour la taper."
+    "other": "Aucun secret donné : renseigne {{.Name}}, ou lance la commande dans un terminal pour le taper."
   },
   {
     "id": "cli.drive.sign_in_starting",
@@ -6708,6 +6748,21 @@
     "id": "cli.drive.access_key_missing",
     "description": "Refusal of a key drive without an access key id",
     "other": "Un drive s3 ou r2 demande --access-key, l'identifiant de la clé d'accès."
+  },
+  {
+    "id": "cli.drive.username_missing",
+    "description": "Refusal of a proton drive without a username",
+    "other": "Un drive proton demande --username, l'adresse du compte Proton."
+  },
+  {
+    "id": "cli.drive.password_prompt",
+    "description": "Prompt for the Proton password, typed without echo",
+    "other": "Mot de passe Proton : "
+  },
+  {
+    "id": "cli.drive.code_prompt",
+    "description": "Prompt for the Proton two factor code, typed without echo",
+    "other": "Code à deux facteurs (vide si le compte n'en a pas) : "
   },
   {
     "id": "cli.health.facts.drives",
@@ -6735,6 +6790,46 @@
     "id": "cli.host.fault.drive_local_forbidden",
     "description": "Erreur d'une commande drive rendue à l'opérateur",
     "other": "seuls une session et le terminal de l'opérateur lisent vers un fichier local ou écrivent depuis un fichier local"
+  },
+  {
+    "id": "cli.host.fault.drive_add_outside",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "drive add côté démon sert à une session pour demander un drive à l'opérateur ; depuis un terminal, lance `herrscher drive add`"
+  },
+  {
+    "id": "cli.host.fault.drive_add_parameter",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "drive add prend un nom, --kind, --folders, --agents et, pour s3 ou r2, --access-key, --region, --endpoint, --provider et --account, ou --username pour proton ; jamais un secret, que l'opérateur tape dans un terminal"
+  },
+  {
+    "id": "cli.host.fault.drive_add_kind",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "drive add demande --kind"
+  },
+  {
+    "id": "cli.host.fault.drive_add_value",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "un réglage de drive add contient un caractère autre que les lettres ASCII, les chiffres et . _ / : @ + = -"
+  },
+  {
+    "id": "cli.host.fault.drive_add_folder",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "un dossier de drive add contient un accent grave"
+  },
+  {
+    "id": "cli.host.fault.drive_sign_in_busy",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "une autre connexion à un drive attend déjà l'opérateur : réessaie quand elle sera finie"
+  },
+  {
+    "id": "cli.host.fault.drive_sign_in_late",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "l'opérateur ne s'est pas connecté avant l'échéance, rien n'a été branché"
+  },
+  {
+    "id": "cli.host.fault.drive_sign_in_nowhere",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "aucune passerelle de la session ne sait poster un message qu'aucune session ne lit, le lien de connexion n'a donc nulle part où aller sans risque : branche le drive depuis un terminal avec `herrscher drive add`"
   },
   {
     "id": "cli.host.config.set",

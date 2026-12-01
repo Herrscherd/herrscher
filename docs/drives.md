@@ -1,7 +1,7 @@
 # Drives
 
 A session sees its worktree and its memory. A drive adds a folder of Google
-Drive, Dropbox, OneDrive, an S3 bucket or Cloudflare R2, with an access set for
+Drive, Dropbox, OneDrive, Proton Drive, an S3 bucket or Cloudflare R2, with an access set for
 each agent: none, read or write. The agent reaches it through its
 [self tools](self-tools.md), and every write is put to you first.
 
@@ -26,11 +26,12 @@ token holds a shared lock, `drives/rclone.conf.lock`, and a sign in or a
 removal holds it alone, so neither runs while a refresh may rewrite the file.
 A sign in or a removal that waits closes a gate, `drives/rclone.conf.gate`,
 that every new run passes first, so a steady flow of reads cannot keep it
-waiting. A sign in in progress makes the OAuth drive verbs wait until it ends.
+waiting. A sign in in progress makes the verbs of the OAuth and Proton drives
+wait until it ends.
 An S3 or R2 drive never touches the file, so it takes no lock and never
 waits.
 
-The OAuth tokens live in `drives/rclone.conf`. An S3 or R2 drive never enters
+The OAuth tokens and the Proton sessions live in `drives/rclone.conf`. An S3 or R2 drive never enters
 it: its settings are kept with the drive in `drives/drives.json`, its secret in
 `drives/secrets.json` (0600), and both reach rclone as `RCLONE_CONFIG_<NAME>_*`
 variables in the environment of each run, which only your account can read.
@@ -43,7 +44,8 @@ approval question or on a gateway.
 ## Connecting a drive
 
 `herrscher drive add` runs in your terminal, not in the daemon, so the sign in
-and the secret stay between you and rclone.
+and the secret stay between you and rclone. Typed in a session's shell, it goes
+to the daemon instead and asks you, as [below](#a-session-asks-for-a-drive).
 
 ```bash
 herrscher drive add gdrive --kind gdrive --folders Neublox,Karamon --agents read
@@ -51,9 +53,10 @@ herrscher drive add box --kind dropbox
 herrscher drive add work --kind onedrive --folders Shared/Reports
 herrscher drive add assets --kind r2 --account <cloudflare account id> --access-key <key id> --folders assets-bucket/game
 herrscher drive add backups --kind s3 --access-key <key id> --region eu-west-3 --folders my-bucket/herrscher
+herrscher drive add pd --kind proton --username alice@proton.me --folders Documents
 ```
 
-- `--kind` is `gdrive`, `dropbox`, `onedrive`, `s3` or `r2`.
+- `--kind` is `gdrive`, `dropbox`, `onedrive`, `proton`, `s3` or `r2`.
 - `gdrive`, `dropbox` and `onedrive` sign in through the browser: herrscher
   runs `rclone config create` attached to your terminal, rclone opens the sign
   in page and writes the token into herrscher's configuration. Google Drive
@@ -66,6 +69,23 @@ herrscher drive add backups --kind s3 --access-key <key id> --region eu-west-3 -
   store that is not AWS, and `--provider` (`AWS` by default, any provider
   rclone knows otherwise). An empty value, or one with a space or a control
   character, is refused.
+- `proton` signs in to Proton Drive with `--username`, the password and, for
+  an account with two factor authentication, the current code. Both are typed
+  in the terminal without echo, or read from the variables that `--secret-env`
+  (the password) and `--code-env` (the code) name, so neither is ever a flag
+  value. herrscher hands the password to `rclone obscure -` on its standard
+  input, then, under the exclusive lock, runs `rclone config create <name>
+  protondrive username=<username>` and one stat of the root of the drive with
+  the obscured password and the code as `RCLONE_CONFIG_<NAME>_PASSWORD` and
+  `RCLONE_CONFIG_<NAME>_2FA` in the environment of that run alone. That
+  environment is readable, for as long as the run lasts, by any process of
+  your account through `/proc/<pid>/environ`, as `drives/rclone.conf` is;
+  what it keeps out of is the process list other accounts see. rclone signs
+  in and keeps the session it gets (its tokens and the key it derives) in
+  `drives/rclone.conf`, and refreshes them itself. Neither the password nor the
+  code is written anywhere: when Proton ends the session, the verbs fail with
+  rclone's message, and you remove the drive and add it again. A sign in that
+  fails removes the remote, so no half written remote is left.
 - `--folders` lists the folders the agents see, comma separated, relative to
   the root of the remote (for `s3` and `r2`, the bucket comes first). Without
   it, the whole remote is exposed.
@@ -74,6 +94,83 @@ herrscher drive add backups --kind s3 --access-key <key id> --region eu-west-3 -
 
 A drive name is 1 to 32 lowercase letters, digits, `-` or `_`. It is also the
 name of the rclone remote.
+
+## A session asks for a drive
+
+A session cannot connect a drive by itself, but it can ask:
+`drive add <name> --kind <kind> [--folders A,B] [--agents none|read|write]`,
+through `herrscher_run` or `herrscher drive add` in its shell, which goes to the
+daemon instead of running locally. It takes no secret: besides the name, the
+kind, the folders and the default access, it takes only `--access-key`,
+`--region`, `--endpoint`, `--provider` and `--account` for `s3` and `r2`, and
+`--username` for `proton`. Any other parameter, such as `--secret-access-key`,
+`--password`, `--2fa` or `--token`, is refused before you are asked anything,
+so no secret reaches a question or a gateway. Every setting holds only ASCII
+letters, digits and `.`, `_`, `/`, `:`, `@`, `+`, `=`, `-`: a quote, a
+backtick, a `$`, a space or any other character is refused before the
+question. A folder may hold what a drive path holds, spaces and accented
+letters included (`Données/Mon Drive/Rapports 2025`), but never a backtick;
+a control or invisible character, and a `..` segment, are refused as for any
+drive path. The posted command quotes the folders for the shell and sits in a
+fenced code block, so it carries nothing a shell or a Markdown renderer would
+read otherwise. The bucket of an `s3` or `r2`
+drive is the first segment of `--folders`, as for your own command. A name
+the catalogue or the rclone configuration already holds is refused before the
+question too.
+
+Every `drive add` of a session is put to you, of a `steward` too, with the four
+answers of [Approvals](approvals.md). Once you allow it:
+
+- for `gdrive`, `dropbox` and `onedrive`, the daemon runs
+  `rclone authorize <type> --auth-no-open-browser`, with no lock on the rclone
+  configuration, so every other drive verb keeps running while it waits for
+  you. rclone serves the sign in callback on `127.0.0.1:53682` of the daemon's
+  machine. The daemon posts the link it prints for the operator alone, through
+  each gateway bound to the session that can keep a message out of every
+  session (the `OperatorPoster` port of the gateway): Discord marks the post so
+  it never enters the channel context, the quoted reply of a turn or its own
+  `channel read`, and Telegram, which never reads a message back, drops a
+  forward of it. The daemon deletes the post once the sign in ends, done,
+  failed or cancelled; a deletion that fails is tried once more, and if it
+  fails again you are asked on the gateways, by a message without the link,
+  to delete it by hand. Until it is deleted, the post is listed in
+  `drives/operator-posts.json` (its gateway, conversation and message id, never
+  the link), so a daemon stopped during a sign in deletes it when it starts
+  again, through the same gateway. A list that cannot be read is moved aside as
+  `operator-posts.json.corrupt` (readable by you alone) and a new one started,
+  with one warning in the daemon's log. It never
+  goes through a port a session reads back, on the events socket or in its
+  journal, so neither the agent's result nor `session watch`, `session log`,
+  `session history`, `herrscher attach` or a paired device ever shows it. A
+  session none of whose gateways can do that is refused before you are asked, with the advice to add the drive
+  from your terminal; a post that reaches no gateway ends the sign in at once. Open the link in a browser on
+  the daemon's machine, or from another machine through a tunnel to that
+  port, `ssh -L 53682:127.0.0.1:53682 <daemon host>`: the tunnel listens on
+  your machine's loopback, so it serves both `http://127.0.0.1:53682` and
+  `http://localhost:53682`, where Dropbox and OneDrive send you back, while
+  rclone only listens on the daemon's loopback. One sign in runs at a time; a second is refused while
+  the first waits. You have ten minutes. A call the agent cancels, or one that
+  reaches the deadline, kills rclone, and nothing has been written.
+  Once you signed in, the token rclone printed stays in the daemon's memory,
+  and under a short exclusive lock the daemon checks again that neither the
+  catalogue nor the configuration holds the name, then has rclone write the
+  remote: `rclone config create <name> <type> config_is_local=false
+  --non-interactive`, then `rclone config update <name> --continue` with the
+  token as `RCLONE_RESULT` in the environment of that one run, never in its
+  arguments, a log, the journal or the verb's output, and the default answer
+  to each question rclone asks after it. A name taken while you signed in
+  makes the add fail without touching the remote that took it; any other
+  failure there removes the remote this add created. OneDrive takes the drive
+  rclone offers first; to pick another, add it from your terminal.
+- for `s3`, `r2` and `proton`, which need a secret only you type, nothing is
+  recorded and rclone does not run. The exact `herrscher drive add` command,
+  its non secret flags filled in and quoted for the shell, is posted on the
+  session's gateways for you to run in a terminal on the daemon's machine, and
+  the agent is told you were asked.
+
+Each add a session runs, connected, failed or asked of you, is a line of the
+journal under the session's incarnation, with the drive and the outcome
+(`done`, `failed` or `requested`) and never a setting.
 
 ## Who sees what
 
@@ -108,6 +205,7 @@ location itself, `<drive>:<path>`, and passes it after `--`.
 | `drive read <drive> <path> --to <file>` | copies the file, 64 MiB at most, into the session's worktree | needs read |
 | `drive write <drive> <path> --from <file>` | sends a file of the session's worktree, 64 MiB at most | needs write, and asks you |
 | `drive log [--drive d] [--agent a] [--session s] [--limit n]` | the journal, 50 entries by default | sees its own entries |
+| `drive add <name> --kind <kind> ...` | connects a drive, or asks you to, see above | asks you |
 | `drive grant <drive> --agent <name> --access <level>` | sets an access | never |
 | `drive remove <drive>` | disconnects the drive and deletes its token or key | asks you |
 | `drive usage` | the journal per session, per delegation tree and in all | never |
@@ -165,7 +263,7 @@ about to use, in that order, never about the arguments as typed.
 - The access, the path and the source are checked before the question. A
   session whose agent holds less than `write`, a path outside the folders, or a
   protected source is refused at once and you are not asked.
-- A `steward` session is asked too: `drive write` and `drive remove` are among
+- A `steward` session is asked too: `drive add`, `drive write` and `drive remove` are among
   the verbs a steward still puts to you, and `drive grant` is never run for it. A `bypass`
   session asks as well, since the approval mode of a session does not decide its
   self tool calls.

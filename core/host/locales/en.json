@@ -1121,6 +1121,21 @@
     "other": "herrscher: the session asks you to set {{.Key}} in the daemon's settings file. Run `herrscher env set --key {{.Key}} --value …` in a terminal, then `herrscher service restart`. {{.Reason}}"
   },
   {
+    "id": "selftools.drive_sign_in",
+    "description": "Notice: the link the operator opens to sign in to a drive a session asked for",
+    "other": "herrscher: the session asks to connect {{.Kind}} as the drive {{.Drive}}, and you allowed it. Open this link in a browser on the daemon's machine, or from another machine through an SSH tunnel to its port 53682 (`ssh -L 53682:127.0.0.1:53682 <daemon host>`), which serves both http://127.0.0.1:53682 and http://localhost:53682 on your side, since Dropbox and OneDrive send you back to localhost. Then sign in. The session never sees this link nor the token: {{.Link}}"
+  },
+  {
+    "id": "selftools.drive_sign_in_link_stays",
+    "description": "Notice: the sign in link posted for the operator could not be removed",
+    "other": "herrscher: the sign in for the drive {{.Drive}} has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand."
+  },
+  {
+    "id": "selftools.drive_add_requested",
+    "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
+    "other": "herrscher: the session asks you to connect {{.Kind}} as the drive {{.Drive}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```"
+  },
+  {
     "id": "selftools.restart_resumed",
     "description": "Turn handed to a session after the daemon restart it asked for",
     "other": "herrscher: the daemon is back after the restart you asked for. Carry on with the task you were on."

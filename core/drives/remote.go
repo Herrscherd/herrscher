@@ -30,7 +30,7 @@ var (
 	// ErrRemoteExists reports a name herrscher's rclone configuration already holds.
 	ErrRemoteExists = errors.New("herrscher's rclone configuration already holds a remote of that name")
 	// ErrNotKeyKind reports a key remote asked for a kind that signs in with OAuth.
-	ErrNotKeyKind = errors.New("this kind signs in through the browser, not with an access key")
+	ErrNotKeyKind = errors.New("this kind is not reached with an access key")
 	// ErrSecretMissing reports a key drive whose secret herrscher no longer holds.
 	ErrSecretMissing = errors.New("the secret of this drive is missing: remove it and add it again")
 )
@@ -85,6 +85,30 @@ func (c Catalog) HasRemote(name Name) (bool, error) {
 		}
 	}
 	return false, scanner.Err()
+}
+
+// Free reports whether name may be added: neither the catalogue nor
+// herrscher's rclone configuration holds it. It returns ErrDriveExists or
+// ErrRemoteExists when one does.
+func (c Catalog) Free(name Name) error {
+	if err := c.Ensure(); err != nil {
+		return err
+	}
+	_, findErr := c.Find(name.String())
+	if findErr == nil {
+		return ErrDriveExists
+	}
+	if _, missing := errors.AsType[*NotFoundError](findErr); !missing {
+		return findErr
+	}
+	taken, err := c.HasRemote(name)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return ErrRemoteExists
+	}
+	return nil
 }
 
 // AddKeyDrive records an S3 or R2 drive, its secret first and the drive
@@ -193,7 +217,7 @@ func keySettings(remote KeyRemote) (map[string]string, error) {
 				settings[key] = value
 			}
 		}
-	case KindGoogleDrive, KindDropbox, KindOneDrive:
+	case KindGoogleDrive, KindDropbox, KindOneDrive, KindProton:
 	}
 	if settings == nil {
 		return nil, ErrNotKeyKind

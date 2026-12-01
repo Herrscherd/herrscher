@@ -114,8 +114,8 @@ The daemon decides each call under the role of the session, as it decides the
 `herrscher role grant session:<name> steward` lets one session configure the
 daemon without asking. A `steward` runs what an `operator` runs, with these
 exceptions on top of the verbs never run for a session, still put to the
-operator: `drive write` and `drive remove`, so every write to a drive is
-asked; `approve rule` and `approve mode`, which change the policy every
+operator: `drive add`, `drive write` and `drive remove`, so every drive
+connected and every write to a drive is asked; `approve rule` and `approve mode`, which change the policy every
 session answers to; `session create`, which opens a session outside the
 steward's subtree; and `config set|unset` and `env set|unset`, which decide who
 commands the daemon (the owner, the gateway allow lists) and where the API keys
@@ -166,7 +166,17 @@ report in a terminal.
 runs at once, within the access its agent holds on each drive, and each has a
 tool of its own. `drive write` needs `write` access and is asked every time,
 of a steward too; `drive remove` is asked, and `drive grant` is never run for
-a session, as it grants rights. The drives, the
+a session, as it grants rights. `drive add` goes through `herrscher_run` and
+is asked every time, of a steward too. It takes no secret: a parameter that
+is not one of its own, such as `--password` or `--token`, is refused before
+the question, and so is a setting with a character other than ASCII letters,
+digits and `. _ / : @ + = -`, or a folder with a backtick. Once allowed, a
+Google Drive, Dropbox or OneDrive sign in posts its link for the operator
+alone, through the gateways that keep such a post out of every turn
+(Discord and Telegram do; a session with no such gateway is refused), and
+withdraws it when the sign in ends, so the agent sees neither the link, not even through
+`session watch` or the channel context, nor the token; an S3, R2 or Proton drive posts the command for the operator to
+type, and records nothing. The drives, the
 paths and the journal are described in [Drives](drives.md).
 
 ## Issues and review threads

@@ -196,23 +196,70 @@ func refuseSecretFromSession(ctx context.Context, key string) error {
 	return nil
 }
 
-type noticeSlot struct {
-	mu     sync.Mutex
-	notify func(session, key string, params map[string]any)
+type noticeFunc func(session, key string, params map[string]any)
+
+type operatorChannel struct {
+	reaches func(session string) bool
+	post    func(ctx context.Context, session, key string, params map[string]any) (func(context.Context) bool, bool)
+	tell    func(ctx context.Context, session, key string, params map[string]any)
 }
 
-func (s *noticeSlot) bind(notify func(session, key string, params map[string]any)) {
+type noticeSlot struct {
+	mu       sync.Mutex
+	notify   noticeFunc
+	operator operatorChannel
+}
+
+func (s *noticeSlot) bind(notify noticeFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.notify = notify
 }
 
+func (s *noticeSlot) bindOperator(channel operatorChannel) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.operator = channel
+}
+
 func (s *noticeSlot) send(session, key string, params map[string]any) bool {
+	return s.deliver(func() noticeFunc { return s.notify }, session, key, params)
+}
+
+func (s *noticeSlot) operatorFor() operatorChannel {
+	if s == nil {
+		return operatorChannel{}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.operator
+}
+
+func (s *noticeSlot) reachesOperator(session string) bool {
+	channel := s.operatorFor()
+	return channel.reaches != nil && channel.post != nil && channel.reaches(session)
+}
+
+func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, params map[string]any) (func(context.Context) bool, bool) {
+	channel := s.operatorFor()
+	if channel.post == nil {
+		return func(context.Context) bool { return true }, false
+	}
+	return channel.post(ctx, session, key, params)
+}
+
+func (s *noticeSlot) tellOperator(ctx context.Context, session, key string, params map[string]any) {
+	if channel := s.operatorFor(); channel.tell != nil {
+		channel.tell(ctx, session, key, params)
+	}
+}
+
+func (s *noticeSlot) deliver(pick func() noticeFunc, session, key string, params map[string]any) bool {
 	if s == nil {
 		return false
 	}
 	s.mu.Lock()
-	notify := s.notify
+	notify := pick()
 	s.mu.Unlock()
 	if notify == nil {
 		return false

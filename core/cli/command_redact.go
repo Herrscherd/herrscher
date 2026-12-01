@@ -16,6 +16,8 @@ const (
 	bounds      = 2
 
 	maxQuoteDepth = 3
+	maxPasses     = 4
+	maxNesting    = 3
 
 	firstMark    = '\uE000'
 	lastFreeMark = '\uF8FF'
@@ -79,7 +81,15 @@ func marksFor(line string) (quoteMarks, bool) {
 // of it byte for byte. It is a defense-in-depth heuristic: it masks only the
 // forms it names, so a secret written in another form still shows.
 func RedactCommand(line string) string {
-	return redactCommand(line, 0)
+	shown := line
+	for range maxPasses {
+		next := redactCommand(shown, 0)
+		if next == shown {
+			return shown
+		}
+		shown = next
+	}
+	return RedactedValue
 }
 
 func redactCommand(line string, depth int) string {
@@ -91,7 +101,7 @@ func redactCommand(line string, depth int) string {
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
 	text = maskValues(text, authorizationHeader, headerGroup, always)
 	text = maskValues(text, apiKeyHeader, headerGroup, always)
-	text = maskValues(text, optionEquals, valueGroup, namedSecret)
+	text = maskNamedValues(text, optionEquals, 0)
 	text = maskValues(text, optionSpaced, valueGroup, namedSecret)
 	if mysqlCommand.MatchString(line) {
 		text = maskValues(text, mysqlSpacedPassword, valueGroup, always)
@@ -103,7 +113,7 @@ func redactCommand(line string, depth int) string {
 			return hidePassword(groups)
 		})
 	}
-	text = maskValues(text, envAssignment, valueGroup, namedSecret)
+	text = maskNamedValues(text, envAssignment, 0)
 	text = redactKnownTokens(text)
 	return restoreQuoted(text, quoted, marks, func(raw string) string {
 		return redactQuoted(raw, depth)
@@ -159,7 +169,7 @@ func redactQuoted(quoted string, depth int) string {
 	}
 	if quote == "'" {
 		if quotedURL.MatchString(content) {
-			return quote + redactURLUser(content) + closing
+			return quote + redactURLUser(redactKnownTokens(content)) + closing
 		}
 		if assigned, found := secretOptionPrefix(content); found {
 			return quote + assigned + RedactedValue + closing
@@ -176,7 +186,7 @@ func redactQuoted(quoted string, depth int) string {
 
 func redactUnescaped(unescaped string, depth int) string {
 	if quotedURL.MatchString(unescaped) {
-		return redactURLUser(unescaped)
+		return redactURLUser(redactKnownTokens(unescaped))
 	}
 	if assigned, found := secretOptionPrefix(unescaped); found {
 		return assigned + RedactedValue
@@ -364,6 +374,20 @@ func hasUserinfo(raw string) bool {
 	_, afterScheme, found := strings.Cut(raw, "://")
 	authority, _, _ := strings.Cut(afterScheme, "/")
 	return found && strings.Contains(authority, "@")
+}
+
+func maskNamedValues(text string, pattern *regexp.Regexp, nesting int) string {
+	return replaceValues(text, pattern, valueGroup, func(groups []string) (string, bool) {
+		if namedSecret(groups) {
+			return RedactedValue, true
+		}
+		if nesting >= maxNesting {
+			return "", false
+		}
+		value := groups[valueGroup]
+		nested := maskNamedValues(maskNamedValues(value, optionEquals, nesting+1), envAssignment, nesting+1)
+		return nested, nested != value
+	})
 }
 
 func maskValues(text string, pattern *regexp.Regexp, value int, secret func([]string) bool) string {

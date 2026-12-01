@@ -13,6 +13,14 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		want string
 	}{
 		{name: "option with a separate value", line: "tool --api-key hunter2", want: "tool --api-key …"},
+		{name: "secret option nested in the value of another option", line: "tool --args=--token=hunter2", want: "tool --args=--token=…"},
+		{name: "secret assignment nested in another assignment", line: "FOO=GITHUB_TOKEN=hunter2 cmd", want: "FOO=GITHUB_TOKEN=… cmd"},
+		{name: "secret assignment nested in an option value", line: "tool --env=GITHUB_TOKEN=hunter2", want: "tool --env=GITHUB_TOKEN=…"},
+		{name: "assignment revealed by a masked known token", line: "ghp_abcdefghijklmnopqr=GITHUB_TOKEN=hunter2", want: "…=GITHUB_TOKEN=…"},
+		{name: "unclosed quote inside nested quotes joins the masked value", line: `a "b 'c \"d 'e --token x' f\" g" h`, want: `a "b 'c \"d 'e --token …" h`},
+		{name: "known token inside a quoted credential url", line: `tool "https://u:p@h/x ghp_abcdefghijklmnopqr"`, want: `tool "https://h/x%20%E2%80%A6"`},
+		{name: "known token inside a single-quoted credential url", line: `tool 'https://u:p@h/x ghp_abcdefghijklmnopqr'`, want: `tool 'https://h/x%20%E2%80%A6'`},
+		{name: "assignment revealed once an unclosed quoted url is reduced", line: `'''https://u:p@h&TOKEN=v`, want: `'''https://h&TOKEN=…`},
 		{name: "credential url nested in a query", line: "curl https://h/cb?next=https://u:hunter2@h/x", want: "curl https://h/cb?next=https://h/x"},
 		{name: "quoted credential url nested in a query", line: `curl "https://h/cb?next=https://u:hunter2@h/x"`, want: `curl "https://h/cb?next=https://h/x"`},
 		{name: "credential url after another query parameter", line: "curl https://h/a?x=1&b=https://u:hunter2@h", want: "curl https://h/a?x=1&b=https://h"},
@@ -125,6 +133,9 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 			if got := RedactCommand(tt.line); got != tt.want {
 				t.Fatalf("RedactCommand(%q) = %q, want %q", tt.line, got, tt.want)
 			}
+			if again := RedactCommand(tt.want); again != tt.want {
+				t.Fatalf("RedactCommand(%q) = %q, want the masked line unchanged", tt.want, again)
+			}
 		})
 	}
 }
@@ -177,6 +188,15 @@ func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
 	got := RedactCommand("tool --api-key hunter2 --keep yes")
 	if got != "tool --api-key … --keep yes" {
 		t.Fatalf("RedactCommand = %q, want only the value of --api-key masked", got)
+	}
+}
+
+func TestRedactCommandStaysFastOnChainedAssignments(t *testing.T) {
+	line := strings.Repeat("--a=B=", 4000)
+	start := time.Now()
+	RedactCommand(line)
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("RedactCommand took %v on %d bytes of chained assignments", elapsed, len(line))
 	}
 }
 

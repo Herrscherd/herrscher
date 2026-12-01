@@ -457,7 +457,14 @@ configured it. Without that listener, no device can reach the daemon.
     with an assignment is still read as a script, so `bash -c 'GITHUB_TOKEN=x run'` keeps
     `run`, and `env 'GITHUB_TOKEN=a b'` shows its `b`. A
     line that already holds the private-use characters used to set the quoted strings aside
-    is read with other ones, so a forged mark changes nothing;
+    is read with other ones, so a forged mark changes nothing. A quote left open inside
+    nested quotes runs to the end of its enclosing string and joins the value before it, so
+    `a "b 'c \"d 'e --token x' f\" g" h` shows `a "b 'c \"d 'e --token …" h`: more is
+    masked, nothing leaks;
+  - the value of an option with `=` or of an assignment that is not a secret is read again
+    for a secret option or assignment nested in it, so `tool --args=--token=X` shows
+    `tool --args=--token=…` and `FOO=GITHUB_TOKEN=X cmd` shows `FOO=GITHUB_TOKEN=… cmd`. Values are read three levels
+    deep, so a secret behind a fourth `name=` stays visible;
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
@@ -489,7 +496,12 @@ configured it. Without that listener, no device can reach the daemon.
     `https://h/cb?next=https://h/x`;
   - a token of a known shape anywhere in the command, even right after a `-`: the prefixes
     `ghp_`, `gho_`, `github_pat_`, `glpat-`, `xoxb-`, `xoxp-`, `sk-` and `AKIA`, followed by
-    at least 16 characters of the token.
+    at least 16 characters of the token. Inside a quoted URL, a token of a known shape is
+    masked before the URL is reduced.
+
+  The whole line is read again until it no longer changes, at most four times, since
+  masking one value can reveal another form; a line still changing after four reads is
+  shown as `…`. A masked line read again is shown as it is.
 
   A path that follows a secret name is masked too, on purpose: `PASSWORD_FILE=/path` and
   `--key-file path` show `…`, because the name says the value is secret and the heuristic

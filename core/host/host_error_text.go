@@ -57,6 +57,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errBridgeGone, "cli.host.fault.bridge_gone"},
 		{errHistoryTimeout, "cli.host.fault.history_timeout"},
 		{errTooManyEdits, "cli.host.fault.too_many_edits"},
+		{errTailnetPort, "cli.host.fault.tailnet_port"},
 		{errHealthNotReady, "cli.host.fault.health_not_ready"},
 		{errNoCompactorFactory, "cli.host.fault.no_compactor_factory"},
 		{errNilCompactor, "cli.host.fault.nil_compactor"},

@@ -3,6 +3,7 @@ package state
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -204,6 +205,27 @@ func TestQualifiedName(t *testing.T) {
 				t.Fatalf("QualifiedName(%q) with id %q = %q, want %q", tt.logical, tt.instanceID, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestSetInstanceIDRefusesAnotherID(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.json")
+	s := NewState(path)
+	if err := s.SetInstanceID("alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetInstanceID("bob"); !errors.Is(err, ErrInstanceIDRecorded) {
+		t.Fatalf("SetInstanceID(bob) = %v, want ErrInstanceIDRecorded", err)
+	}
+	if err := s.SetInstanceID("alice"); err != nil {
+		t.Fatalf("SetInstanceID(alice) again = %v, want nil", err)
+	}
+	got, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.InstanceID != "alice" {
+		t.Fatalf("InstanceID on disk = %q, want alice", got.InstanceID)
 	}
 }
 

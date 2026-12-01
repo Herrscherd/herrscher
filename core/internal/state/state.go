@@ -517,11 +517,17 @@ func (s *State) AdoptInstanceID(instanceID string) {
 	s.InstanceID = instanceID
 }
 
-// SetInstanceID records the per-daemon instance id and persists it. The id is meant to be frozen after first resolution;
-// callers enforce that invariant.
+// ErrInstanceIDRecorded reports a SetInstanceID that would replace the instance id the state already records.
+var ErrInstanceIDRecorded = errors.New("state already records a different instance id")
+
+// SetInstanceID records the per-daemon instance id and persists it. A state that already records another id refuses
+// the change with [ErrInstanceIDRecorded], since the id is frozen once resolved.
 func (s *State) SetInstanceID(instanceID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.InstanceID != "" && s.InstanceID != instanceID {
+		return ErrInstanceIDRecorded
+	}
 	s.InstanceID = instanceID
 	return s.saveLocked()
 }

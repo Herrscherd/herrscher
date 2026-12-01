@@ -67,7 +67,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	switch sub {
 	case cmdInstall:
 		cfg.DefaultCmd = *defaultCmd
-		return installService(ctx, messages, cfg, flagGiven(flags, "env-file"))
+		return service.Install(ctx, messages, cfg)
 	case "uninstall":
 		if err := service.Uninstall(ctx, messages, cfg); err != nil {
 			return err
@@ -79,17 +79,6 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	default:
 		return unknownSubcommand(messages, lang, sub)
 	}
-}
-
-func installService(ctx context.Context, messages *clitext.Messages, cfg service.Config, envFileNamed bool) error {
-	if envFileNamed {
-		named, err := service.NamedEnvFile(messages, cfg, cfg.EnvFile)
-		if err != nil {
-			return err
-		}
-		cfg.EnvFile = named
-	}
-	return service.Install(ctx, messages, cfg)
 }
 
 func serviceUsageError(messages *clitext.Messages, lang i18n.Language) error {
@@ -137,12 +126,4 @@ func runServiceUpdate(ctx context.Context, messages *clitext.Messages, cfg servi
 	v := service.SourceVersion(ctx, *source)
 	fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServiceUpdateRebuilt, clitext.Params{clitext.ParamVersion: v}))
 	return nil
-}
-
-func flagGiven(flags *flag.FlagSet, name string) bool {
-	given := false
-	flags.Visit(func(f *flag.Flag) {
-		given = given || f.Name == name
-	})
-	return given
 }

@@ -315,7 +315,6 @@ func TestMacPlan(t *testing.T) {
 		"<key>Label</key><string>com.vskstudio.herrscher</string>",
 		"<key>RunAtLoad</key><true/>",
 		fmt.Sprintf("<key>ExitTimeOut</key><integer>%g</integer>", StopTimeout.Seconds()),
-		"<key>ThrottleInterval</key><integer>30</integer>",
 		"<string>/home/me/.local/bin/herrscher</string>",
 		"<string>serve</string>",
 		"<string>--env-file</string>",
@@ -916,18 +915,5 @@ func TestDefaultConfigNamesThePluginWithARawHelpKey(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "plugin gamma setting token") {
 		t.Fatalf("DefaultConfig() error %q does not name the plugin and setting", err)
-	}
-}
-
-func TestTheOwnerSettingWarnsThatTheInstanceIDIsFixedAtTheFirstStart(t *testing.T) {
-	for lang, want := range map[i18n.Language]string{i18n.English: "first start", i18n.French: "premier"} {
-		vars, failures := hostEnvVars(clitext.NewMessages().For(lang), make(map[string]bool))
-		if len(failures) > 0 {
-			t.Fatal(failures)
-		}
-		idx := slices.IndexFunc(vars, func(value EnvVar) bool { return value.Key == "HERRSCHER_OWNER_ID" })
-		if idx < 0 || !strings.Contains(vars[idx].Help, want) || !strings.Contains(vars[idx].Help, "HERRSCHER_INSTANCE_ID") {
-			t.Fatalf("%s: owner help = %+v, want it to say the instance id is fixed at the first start", lang, vars)
-		}
 	}
 }

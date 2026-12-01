@@ -48,11 +48,6 @@ func withCompactionConfig(opts *host.Options, cfg config.Config) {
 type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error
 
 func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, serve serveFunc) error {
-	if envFile := scanFlag(args, "env-file", ""); envFile != "" {
-		if err := loadServeEnvFile(messages, absolutePath(envFile)); err != nil {
-			return err
-		}
-	}
 	cfg, err := host.LoadConfig(hostMessages, scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
 		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
@@ -62,13 +57,6 @@ func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 		return err
 	}
 	return serve(ctx, layout, messages, hostMessages, args, cfg, langs)
-}
-
-func loadServeEnvFile(messages *clitext.Messages, path string) error {
-	if err := loadEnvFile(messages, path, clitext.ClientLanguage()); err != nil {
-		return err
-	}
-	return exportHostEnvFile(path, true)
 }
 
 func serveDaemon(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error {
@@ -113,6 +101,11 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 			return nil
 		}
 		return parseErr
+	}
+	if *parsed.envFile != "" {
+		if loadErr := loadEnvFile(messages, *parsed.envFile, langs.Operator); loadErr != nil {
+			return loadErr
+		}
 	}
 	models := host.ModelDiscoveryFor(hostMessages, *parsed.state)
 	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
@@ -597,12 +590,12 @@ func serveFlagUsageIn(messages *clitext.Messages, lang i18n.Language) (serveFlag
 }
 
 type serveFlagValues struct {
-	config, state, cmd, healthAddr, statusChannel, instance *string
+	config, state, cmd, healthAddr, statusChannel, instance, envFile *string
 }
 
 func defineServeFlags(flags *flag.FlagSet, cfg config.Config, usage serveFlagUsage) serveFlagValues {
-	flags.String("env-file", "", usage.envFile)
 	return serveFlagValues{
+		envFile:       flags.String("env-file", "", usage.envFile),
 		config:        flags.String("config", config.DefaultPath(), usage.config),
 		state:         flags.String("state", host.DefaultStatePath(), usage.state),
 		cmd:           flags.String("cmd", or(cfg.Cmd, "claude"), usage.cmd),

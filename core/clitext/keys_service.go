@@ -12,7 +12,6 @@ const (
 	ServiceUpdateRebuilt          = "cli.service.update.rebuilt"
 	ServiceFlagHealthAddr         = "cli.service.flag.health_addr"
 	ServiceFlagEnvFile            = "cli.service.flag.env_file"
-	ServiceEnvFileUnusable        = "cli.service.env_file_unusable"
 	ServiceFlagCmd                = "cli.service.flag.cmd"
 	ServiceFlagSource             = "cli.service.flag.source"
 	ServiceFlagNoPull             = "cli.service.flag.no_pull"
@@ -51,7 +50,6 @@ func serviceKeys() map[Key][]string {
 		ServiceUpdateRebuilt:          {ParamVersion},
 		ServiceFlagHealthAddr:         nil,
 		ServiceFlagEnvFile:            nil,
-		ServiceEnvFileUnusable:        {ParamPath, ParamErr},
 		ServiceFlagCmd:                nil,
 		ServiceFlagSource:             nil,
 		ServiceFlagNoPull:             nil,

@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -223,7 +222,7 @@ func stackFlagsSet(flags *flag.FlagSet) bool {
 }
 
 func envTarget() string {
-	if p := os.Getenv(host.EnvFileVar); p != "" {
+	if p := os.Getenv("HERRSCHER_ENV_FILE"); p != "" {
 		return p
 	}
 	return ".env"

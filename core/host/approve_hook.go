@@ -46,7 +46,6 @@ const (
 	hookForeignPeer          = "hook.approval_foreign_peer"
 	hookRequestTooLarge      = "hook.approval_request_too_large"
 	hookApprovalUnreadable   = "hook.approval_answer_unreadable"
-	hookStartupFailed        = "hook.startup_failed"
 )
 
 const (
@@ -188,12 +187,6 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *Messages,
 	return runPermissionHook(ctx, owner, stdin, out, errOut, target, hookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
 		return dispatchToOperatorDaemon(c, owner.owner, layout, target(), argv)
 	}, rtkRewriter(options.RTK))
-}
-
-// RefuseApprovalHookAtStartup writes the deny decision for a hook that failed before it could ask, so the tool call is refused rather than let through.
-func RefuseApprovalHookAtStartup(owner *Messages, out, errOut io.Writer, cause error) error {
-	lang := language.Client(slog.Default(), "")
-	return refuseHook(owner.owner, out, errOut, lang, hookStartupFailed, map[string]any{detailParam: cause.Error()})
 }
 
 func approvalSocketFailureKey(err error) string {

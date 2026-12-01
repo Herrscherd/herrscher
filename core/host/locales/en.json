@@ -916,11 +916,6 @@
     "other": "herrscher: the approval was cancelled before an answer came, so this tool call is refused"
   },
   {
-    "id": "hook.startup_failed",
-    "description": "The approval hook refuses a tool call because the herrscher process failed before it could ask, Detail names the failure",
-    "other": "herrscher: the approval hook could not start ({{.Detail}}), so this tool call is refused"
-  },
-  {
     "id": "hook.daemon_failed",
     "description": "The approval hook refuses a tool call because the daemon returned an error",
     "other": "herrscher: the daemon could not answer, so this tool call is refused"

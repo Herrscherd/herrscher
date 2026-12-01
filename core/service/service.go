@@ -602,8 +602,6 @@ func linuxPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
 	}, nil
 }
 
-const macThrottleSeconds = "30"
-
 func macPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
 	plist := filepath.Join(cfg.Home, "Library", "LaunchAgents", macLabel+".plist")
 	logPath := filepath.Join(cfg.Home, ".local", "state", "herrscher", "herrscher.log")
@@ -623,7 +621,6 @@ func macPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
 		"  </dict>\n" +
 		"  <key>RunAtLoad</key><true/>\n" +
 		"  <key>KeepAlive</key><true/>\n" +
-		"  <key>ThrottleInterval</key><integer>" + macThrottleSeconds + "</integer>\n" +
 		"  <key>ExitTimeOut</key><integer>" + stopSeconds() + "</integer>\n" +
 		"  <key>StandardOutPath</key><string>" + xmlEscape(logPath) + "</string>\n" +
 		"  <key>StandardErrorPath</key><string>" + xmlEscape(logPath) + "</string>\n" +
@@ -832,53 +829,6 @@ func renderHelp(translator *clitext.Translator, key string) (string, error) {
 		return "", nil
 	}
 	return translator.Render(clitext.Key(key), nil)
-}
-
-// ErrEnvFileUnusable reports an env file named for the service that install cannot write its template to.
-var ErrEnvFileUnusable = errors.New("the env file named for the service cannot be used")
-
-// ErrEnvFileIsDirectory reports an env file path that names a directory.
-var ErrEnvFileIsDirectory = errors.New("the env file path is a directory")
-
-// ErrEnvFileParentNotDirectory reports an env file path whose folder cannot be created because a file stands in its way.
-var ErrEnvFileParentNotDirectory = errors.New("a file stands where the env file folder would go")
-
-// NamedEnvFile returns the env file the operator named for the service as an absolute path; install writes its 0600 template when it does not exist yet.
-func NamedEnvFile(messages *clitext.Messages, cfg Config, path string) (string, error) {
-	absolute, err := filepath.Abs(path)
-	if err == nil {
-		err = envFileWritable(absolute)
-	}
-	if err != nil {
-		return "", messages.Failure(cfg.language(), fmt.Errorf("%w: %w", ErrEnvFileUnusable, err), clitext.ServiceEnvFileUnusable, clitext.Params{clitext.ParamPath: path, clitext.ParamErr: err.Error()})
-	}
-	return absolute, nil
-}
-
-func envFileWritable(path string) error {
-	info, err := os.Stat(path)
-	switch {
-	case err == nil && info.IsDir():
-		return ErrEnvFileIsDirectory
-	case err == nil:
-		return nil
-	}
-	return folderCreatable(filepath.Dir(path))
-}
-
-func folderCreatable(dir string) error {
-	info, err := os.Stat(dir)
-	switch {
-	case err == nil && info.IsDir():
-		return nil
-	case err == nil:
-		return fmt.Errorf("%w: %s", ErrEnvFileParentNotDirectory, dir)
-	}
-	parent := filepath.Dir(dir)
-	if parent == dir {
-		return err
-	}
-	return folderCreatable(parent)
 }
 
 // Install runs the install plan for the current OS: it writes the unit/launcher

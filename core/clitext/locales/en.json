@@ -205,11 +205,6 @@
     "other": "open env file: {{.Err}}"
   },
   {
-    "id": "cli.env.file_missing",
-    "description": "Error when the env file named by HERRSCHER_ENV_FILE or --env-file does not exist",
-    "other": "the env file {{.Path}} does not exist: if it moved, point the installed service at its new place with `herrscher service install --env-file <new path>`, otherwise fix HERRSCHER_ENV_FILE or --env-file"
-  },
-  {
     "id": "cli.env.set_failed",
     "description": "Error when a variable of the env file cannot be set",
     "other": "set {{.Key}}: {{.Err}}"
@@ -573,11 +568,6 @@
     "id": "cli.service.flag.env_file",
     "description": "Description of the --env-file flag of herrscher service",
     "other": "path to the 0600 secrets file the service sources"
-  },
-  {
-    "id": "cli.service.env_file_unusable",
-    "description": "Error when service install is given an env file path it cannot write its template to",
-    "other": "the env file {{.Path}} cannot be used for the service ({{.Err}}): name a file, not a folder, in a folder that can be created"
   },
   {
     "id": "cli.service.flag.cmd",

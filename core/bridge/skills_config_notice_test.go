@@ -170,3 +170,36 @@ func replyTexts(sink *recordSink) []string {
 	}
 	return texts
 }
+
+func TestUnreadableConfigNoticeClearsOnceTheConfigIsFixed(t *testing.T) {
+	cases := []struct {
+		name string
+		want string
+	}{
+		{"en", "config.json cannot be read"},
+		{"fr", "config.json illisible"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateBridgeConfig(t, `{not json`)
+			backend := &configFixingBackend{path: filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "config.json")}
+			in := make(chan contracts.Event, 3)
+			in <- contracts.Event{T: eventwire.EventLanguage, Value: tc.name}
+			in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+			in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+			close(in)
+			sink := &recordSink{}
+			runHubTurnsCtl(context.Background(), in, sink, backend, nil, &turnController{}, sessionAffordances(newSkillSession(backend, t.TempDir(), nil)), nil)
+			replies := replyTexts(sink)
+			if len(replies) != 2 {
+				t.Fatalf("replies = %q, want two", replies)
+			}
+			if !strings.HasPrefix(replies[0], errPrefix) || !strings.Contains(replies[0], tc.want) {
+				t.Fatalf("first reply = %q, want the unreadable config notice", replies[0])
+			}
+			if replies[1] != "done" {
+				t.Fatalf("second reply = %q, want the answer alone once the config is fixed", replies[1])
+			}
+		})
+	}
+}

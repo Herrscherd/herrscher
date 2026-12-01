@@ -48,6 +48,12 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 	if !validateName(name) {
 		return SkillsBudget{}, &InvalidNameError{Name: name}
 	}
+	if _, err := os.Lstat(s.root); errors.Is(err, fs.ErrNotExist) {
+		return SkillsBudget{}, nil
+	}
+	if _, err := os.Stat(s.root); err != nil {
+		return SkillsBudget{}, &SkillsBudgetError{Name: name, Directory: true, Err: err}
+	}
 	home := filepath.Join(s.root, name)
 	if _, err := os.Lstat(home); errors.Is(err, fs.ErrNotExist) {
 		return SkillsBudget{}, nil

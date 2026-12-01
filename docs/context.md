@@ -260,6 +260,7 @@ will use.
 - It works with the resend switch above. With both on, the prefix keeps the stable
   blocks in place and the resend leaves out a block that has not changed, so only
   the changed memory is sent again.
+
 ### 6. A token budget for the skills
 
 The skills menu and the bodies of the active skills can be capped, per agent.
@@ -282,12 +283,15 @@ means no budget, and so does an agent without a directory.
 - A menu that does not fit the cap lists fewer skills, and the notice names the
   directories that hold the others. An active skill always stays listed.
 - A body that does not fit is cut, with a line that gives the path to read it in full.
+- With a menu budget, the menu depends on the message, so the skills block can change
+  every turn. It sits after the stable blocks, so the prefix holds.
 - A `menuTokens` below the menu's fixed cost is refused for the turn, and so is
-  a broken file or a broken agent directory. The reply names the agent, never the path.
+  a broken file, or a broken agents or agent directory. The reply names the agent, never the path.
 
 Details: [Budgets](skills.md#budgets).
 
-The memory recall budget is not part of this reduction.
+The memory recall budget is not implemented here. It needs a new interface in the
+contracts, `MessageContext`, which does not exist yet.
 
 ### Other switches that touch the context
 
@@ -323,16 +327,8 @@ This section names them so the next reader knows where to look. It does not
 promise any behaviour. Each one will update this guide when it merges.
 
 - Tool output tokens per turn and per tool: herrscher#362.
-- The stable prefix and the context delta, herrscher#361. The prefix puts the stable
-  blocks first, and the delta resends only a block that changed. Both are off by
-  default. Their switches are the agent files `stable-prefix` and `context-delta`, the
-  environment variables `HERRSCHER_STABLE_PREFIX` and `HERRSCHER_CONTEXT_DELTA`, and
-  `config.json` (`stablePrefix.enabled` and `contextDelta.enabled`).
-  `herrscher agent show` prints each agent file's value as `on`, `off` or `inherit`, or as
-  `invalid`, with the value received, for a file that stops the session.
-  See items 1 and 5 under [Reductions](#reductions) and
-  [Context placement](context-placement.md#the-stable-prefix).
-- A token budget for memory recall: herrscher#335. The skills budget is reduction 6 above.
+- A token budget for memory recall: herrscher#335, not implemented. It needs a new
+  interface in the contracts (`MessageContext`) first.
 
 ## Epic end criteria
 

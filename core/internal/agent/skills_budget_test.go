@@ -143,3 +143,19 @@ func TestSkillsBudgetDanglingAgentHomeIsRefusedNotTakenAsAbsent(t *testing.T) {
 		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
 	}
 }
+
+func TestSkillsBudgetDanglingAgentsRootIsRefusedNotTakenAsAbsent(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "agents")
+	if err := os.Symlink(filepath.Join(parent, "gone"), root); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, err := NewStore(root).SkillsBudget("alpha")
+	broken, ok := errors.AsType[*SkillsBudgetError](err)
+	if !ok {
+		t.Fatalf("a dangling agents root must be a *SkillsBudgetError, got %v", err)
+	}
+	if broken.Name != "alpha" || !broken.Directory || !errors.Is(broken, fs.ErrNotExist) {
+		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
+	}
+}

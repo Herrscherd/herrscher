@@ -273,3 +273,30 @@ func TestAbsentAgentDirectoryGivesNoBudgetReply(t *testing.T) {
 		t.Fatalf("an absent agent directory must give no budget, got %+v, %v", budget, err)
 	}
 }
+
+func TestDanglingAgentsRootIsRefusedWithoutThePath(t *testing.T) {
+	cases := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{"en", i18n.English, "The directory of agent alpha cannot be read ("},
+		{"fr", i18n.French, "Le répertoire de l'agent alpha est illisible ("},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			parent := t.TempDir()
+			root := filepath.Join(parent, "agents")
+			if err := os.Symlink(filepath.Join(parent, "gone"), root); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			reply := refusedBudgetReply(t, root, tc.lang)
+			if !strings.Contains(reply, tc.want) {
+				t.Fatalf("reply = %q, want %q", reply, tc.want)
+			}
+			if strings.Contains(reply, parent) || strings.Contains(reply, root) {
+				t.Fatalf("reply = %q, must not name the agents root to the channel", reply)
+			}
+		})
+	}
+}

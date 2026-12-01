@@ -170,9 +170,13 @@ on every input turn, so an edit applies from the next turn on without restarting
 - A missing file means **no budget**: the menu lists every skill and every body is injected
   in full, exactly as before budgets existed. A symbolic link whose target is missing is not a
   missing file: it is refused like any file that cannot be read.
-- The agent's directory, `<agents>/<name>`, is read first. A directory that does not exist at all
-  means **no budget**, as for a missing file. A directory that is a symbolic link to a missing
-  target is refused: the reply names the agent's directory, and the file is never read.
+- The agents directory, `<agents>`, is checked first, with the same rules. A directory that does
+  not exist at all means **no budget**. A directory that is a symbolic link to a missing target
+  is refused.
+- The agent's directory, `<agents>/<name>`, is read next, with the same rules. A directory that
+  does not exist at all means **no budget**, as for a missing file. A directory that is a symbolic
+  link to a missing target is refused: the reply names the agent, never its path, and the file is
+  never read.
 - A zero field leaves that block unbounded.
 - A file that cannot be read, has an unknown field, trailing data, a negative cap or a wrong
   type is **refused**: the turn gets a localized reply that names the agent and the file to

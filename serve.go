@@ -181,7 +181,11 @@ func lockOrAttach(ctx context.Context, layout host.RuntimeLayout, messages *clit
 		if open != nil {
 			opts = append(opts, tui.OpenOn(open.session, open.text))
 		}
-		aerr := attach.runner.runAttached(ctx, layout, host.ServedInstanceID(statePath, instanceID), statePath, opts...)
+		served, stateErr := host.ServedInstanceID(statePath, instanceID)
+		if stateErr != nil {
+			return nil, false, hostMessages.Localize(messages, lang, stateErr)
+		}
+		aerr := attach.runner.runAttached(ctx, layout, served, statePath, opts...)
 		if aerr == nil {
 			return nil, true, nil
 		}
@@ -430,7 +434,10 @@ func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *c
 		return hostMessages.Localize(messages, lang, lerr)
 	}
 	if lerr != nil {
-		instance := host.ServedInstanceID(statePath, "")
+		instance, stateErr := host.ServedInstanceID(statePath, "")
+		if stateErr != nil {
+			return hostMessages.Localize(messages, lang, stateErr)
+		}
 		if _, err := host.DaemonDispatch(ctx, hostMessages, layout, instance, createTaskSession(ctx, name)); err != nil {
 			return hostMessages.Localize(messages, lang, err)
 		}

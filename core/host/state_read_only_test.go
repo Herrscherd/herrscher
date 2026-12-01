@@ -61,8 +61,8 @@ func readStoredOperatorLanguage(t *testing.T, path string) {
 
 func readServedInstance(t *testing.T, path string) {
 	t.Helper()
-	if got := ServedInstanceID(path, ""); got != "inst" {
-		t.Fatalf("ServedInstanceID = %q, want inst", got)
+	if got, err := ServedInstanceID(path, ""); err != nil || got != "inst" {
+		t.Fatalf("ServedInstanceID = %q, %v, want inst", got, err)
 	}
 }
 

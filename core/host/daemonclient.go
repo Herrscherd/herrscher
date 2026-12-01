@@ -80,13 +80,21 @@ func isDirectlyUnder(path, root string) bool {
 // ServedInstanceID reports the instance id the daemon serving statePath froze
 // into its state file, so a client finds the sockets it listens on. optID is
 // only the fallback for a state file that holds no id yet, in which case no
-// daemon has booted on it and nothing is listening either.
-func ServedInstanceID(statePath, optID string) string {
-	hostState, err := state.ReadState(statePath)
-	if err != nil || hostState.InstanceID == "" {
-		return optID
+// daemon has booted on it and nothing is listening either. A state that cannot
+// be read, a format refusal included, is an error and names no daemon. An empty
+// statePath names no state file, so optID is the answer.
+func ServedInstanceID(statePath, optID string) (string, error) {
+	if statePath == "" {
+		return optID, nil
 	}
-	return hostState.InstanceID
+	hostState, err := state.ReadState(statePath)
+	if err != nil {
+		return "", err
+	}
+	if hostState.InstanceID == "" {
+		return optID, nil
+	}
+	return hostState.InstanceID, nil
 }
 
 // StoredInstanceID reports the instance id frozen into the state at statePath,
@@ -161,7 +169,11 @@ func dispatchToOperatorDaemon(ctx context.Context, messages *hostMessages, layou
 // caller is free to answer as it did before there was a daemon to ask. A verb
 // that lives only inside a daemon must not claim to exist when none is running.
 func ForwardToDaemon(ctx context.Context, messages *Messages, layout RuntimeLayout, statePath, optID string, argv []string) (string, bool, error) {
-	return dispatchToOperatorDaemon(ctx, messages.owner, layout, commandSocketTarget(layout, ServedInstanceID(statePath, optID)), argv)
+	instanceID, err := ServedInstanceID(statePath, optID)
+	if err != nil {
+		return "", false, err
+	}
+	return dispatchToOperatorDaemon(ctx, messages.owner, layout, commandSocketTarget(layout, instanceID), argv)
 }
 
 // SubscribeDaemonEvents dials the daemon's events socket and streams what it

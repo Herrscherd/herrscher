@@ -159,7 +159,8 @@ func TestAReadableIDInAReadOnlyStateDirIsFound(t *testing.T) {
 	if served.unreadable != nil || served.id != "work" {
 		t.Fatalf("served instance in a read-only dir = %+v, want work", served)
 	}
-	if id := host.ServedInstanceID(statePath, "fallback"); id != "work" {
-		t.Fatalf("ServedInstanceID in a read-only dir = %q, want work", id)
+	id, err := host.ServedInstanceID(statePath, "fallback")
+	if err != nil || id != "work" {
+		t.Fatalf("ServedInstanceID in a read-only dir = %q, %v, want work", id, err)
 	}
 }

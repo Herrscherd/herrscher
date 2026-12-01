@@ -27,7 +27,10 @@ import (
 // which ends a read that the file can interrupt. It fails with a daemon-absent
 // error when nothing listens.
 func RunProxy(ctx context.Context, layout RuntimeLayout, statePath, optID string, channel ProxyChannel, stdin io.Reader, stdout io.Writer) error {
-	instanceID := ServedInstanceID(statePath, optID)
+	instanceID, err := ServedInstanceID(statePath, optID)
+	if err != nil {
+		return err
+	}
 	path, err := proxySocketPath(layout, instanceID, channel)
 	if err != nil {
 		return err

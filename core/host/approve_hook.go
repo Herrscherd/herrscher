@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -181,9 +180,14 @@ func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut 
 
 // RunApprovalHook is RunPermissionHook wired to the operator daemon.
 func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *Messages, stdin io.Reader, out, errOut io.Writer, options HookOptions) error {
-	target := sync.OnceValue(func() string {
-		return commandSocketTargetFrom(layout, func() string { return ServedInstanceID(DefaultStatePath(), "") })
-	})
+	lang := language.Client(slog.Default(), "")
+	served, err := ServedInstanceID(DefaultStatePath(), "")
+	if err != nil {
+		return refuseHookWithText(owner.owner, out, errOut, lang, errorTextIn(owner.owner, lang, err))
+	}
+	target := func() string {
+		return commandSocketTargetFrom(layout, func() string { return served })
+	}
 	return runPermissionHook(ctx, owner, stdin, out, errOut, target, hookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
 		return dispatchToOperatorDaemon(c, owner.owner, layout, target(), argv)
 	}, rtkRewriter(options.RTK))

@@ -6,10 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"io/fs"
 	"net"
 	"sync"
-	"syscall"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -159,10 +157,6 @@ func dialWithin(ctx context.Context, path string) error {
 	}
 	logCleanup(conn.Close())
 	return nil
-}
-
-func socketAbsent(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED)
 }
 
 func ensureSocketFree(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) error {

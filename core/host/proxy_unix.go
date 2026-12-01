@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
+	"syscall"
 )
 
 // RunProxy relays stdin and stdout to the daemon socket of channel on this
@@ -114,4 +116,8 @@ func closeWriteSide(conn net.Conn) error {
 		return errProxyNoHalfClose
 	}
 	return half.CloseWrite()
+}
+
+func socketAbsent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED)
 }

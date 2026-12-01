@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -24,20 +25,49 @@ var ErrFull = errors.New("timeline: the turn has more tool calls than it keeps")
 
 // Call is one tool call of a turn, open or finished.
 type Call struct {
-	ID         string                  `json:"id"`
-	Tool       string                  `json:"tool"`
-	Detail     string                  `json:"detail,omitempty"`
-	State      contracts.ToolCallState `json:"state"`
-	StartedAt  time.Time               `json:"started_at"`
-	EndedAt    *time.Time              `json:"ended_at,omitempty"`
-	DurationMs *int64                  `json:"duration_ms,omitempty"`
-	Error      string                  `json:"error,omitempty"`
-	Tokens     int                     `json:"tokens"`
+	ID           string                  `json:"id"`
+	Tool         string                  `json:"tool"`
+	Detail       string                  `json:"detail,omitempty"`
+	State        contracts.ToolCallState `json:"state"`
+	StartedAt    time.Time               `json:"started_at"`
+	EndedAt      *time.Time              `json:"ended_at,omitempty"`
+	DurationMs   *int64                  `json:"duration_ms,omitempty"`
+	Error        string                  `json:"error,omitempty"`
+	Tokens       int                     `json:"tokens"`
+	OutputTokens int                     `json:"output_tokens,omitempty"`
 }
 
 // Finished reports whether the call has a result.
 func (c Call) Finished() bool {
 	return c.EndedAt != nil
+}
+
+// ToolOutput is the estimated output of one tool over a turn: how many of its calls reported a size, and their estimated tokens.
+type ToolOutput struct {
+	Tool   string `json:"tool"`
+	Calls  int    `json:"calls"`
+	Tokens int    `json:"tokens"`
+}
+
+// OutputsByTool sums the estimated output tokens of the calls that reported a size, one entry per tool, in the order the tools first ran. A turn whose calls report no size gives no entry.
+func OutputsByTool(calls []Call) []ToolOutput {
+	var outputs []ToolOutput
+	slot := make(map[string]int)
+	for index := range calls {
+		call := &calls[index]
+		if call.OutputTokens <= 0 {
+			continue
+		}
+		position, seen := slot[call.Tool]
+		if !seen {
+			position = len(outputs)
+			slot[call.Tool] = position
+			outputs = append(outputs, ToolOutput{Tool: call.Tool})
+		}
+		outputs[position].Calls++
+		outputs[position].Tokens += call.OutputTokens
+	}
+	return outputs
 }
 
 // Label is the call as one line: its tool, then its detail when it has one.
@@ -55,6 +85,12 @@ type Recorder struct {
 	marked     bool
 	full       bool
 	handed     []bool
+	last       []Call
+}
+
+// Last returns the calls of the turn before the current one, the ones that ended it.
+func (r *Recorder) Last() []Call {
+	return slices.Clone(r.last)
 }
 
 // Apply feeds one event of the turn to the recorder, and returns a copy of the call it started or finished, whether it touched a call, and ErrFull on the first call the turn cannot keep.
@@ -116,8 +152,9 @@ func (r *Recorder) Settle(event contracts.Event, handover Handover) ([]Call, err
 	case handover.hands(event):
 		return r.drain(), err
 	case endsTurn(event):
+		turn := r.Calls()
 		calls := r.end()
-		*r = Recorder{}
+		*r = Recorder{last: turn}
 		return calls, err
 	}
 	return nil, err
@@ -197,6 +234,7 @@ func (r *Recorder) close(event contracts.Event) (Call, bool) {
 	entry.Error = BoundField(call.Error)
 	entry.EndedAt = &ended
 	entry.DurationMs = &elapsed
+	entry.OutputTokens = outputTokens(call.OutputBytes)
 	delete(r.openIndex, call.ID)
 	r.setMark()
 	return *entry, true
@@ -212,6 +250,13 @@ func BoundField(text string) string {
 		cut--
 	}
 	return strings.Clone(text[:cut])
+}
+
+func outputTokens(size int) int {
+	if size <= 0 {
+		return 0
+	}
+	return contextwindow.EstimateBytes(size)
 }
 
 func (r *Recorder) tokensSinceMark() int {

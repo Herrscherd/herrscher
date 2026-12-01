@@ -4404,8 +4404,8 @@
   },
   {
     "id": "cli.spend.injected.estimate",
-    "description": "Usage report note: the injected tokens per turn are estimated at about four bytes per token, not counted by the vendor",
-    "other": "L'injection par tour est une estimation à environ quatre octets par jeton, et non un décompte du fournisseur"
+    "description": "Usage report note: the sizes per turn (injected, tool output) are estimated at about four bytes per token, not counted by the vendor",
+    "other": "les tailles par tour sont des estimations à environ quatre octets par jeton, et non des décomptes du fournisseur"
   },
   {
     "id": "cli.spend.not_sized",
@@ -7641,5 +7641,41 @@
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "ce nœud n'a pas d'adresse sur le tailnet"
+  },
+  {
+    "id": "cli.spend.col.tool_output",
+    "description": "En-tête de colonne du rapport d'usage : les jetons des sorties d'outils par tour d'une session, estimés",
+    "other": "SORTIES D'OUTILS PAR TOUR"
+  },
+  {
+    "id": "cli.spend.col.tool",
+    "description": "En-tête de colonne du tableau par outil : le nom de l'outil",
+    "other": "OUTIL"
+  },
+  {
+    "id": "cli.spend.col.calls",
+    "description": "En-tête de colonne du tableau par outil : combien d'appels de l'outil ont annoncé une taille",
+    "other": "APPELS"
+  },
+  {
+    "id": "cli.spend.col.tool_size",
+    "description": "En-tête de colonne du tableau par outil : les jetons estimés renvoyés par l'outil",
+    "other": "JETONS"
+  },
+  {
+    "id": "cli.spend.tool_output.estimate",
+    "description": "Une ligne : les jetons estimés renvoyés par un outil, marqués comme estimation par le tilde de tête",
+    "other": "~{{.Tokens}}"
+  },
+  {
+    "id": "cli.spend.tool_output.title",
+    "description": "Titre du tableau par outil du rapport d'usage : les jetons renvoyés par les outils, estimés",
+    "other": "Sorties d'outils par outil"
+  },
+  {
+    "id": "cli.spend.more_tools",
+    "description": "Rapport d'usage : combien d'outils le tableau par outil laisse de côté, Count donne leur nombre",
+    "one": "et {{.Count}} autre outil",
+    "other": "et {{.Count}} autres outils"
   }
 ]

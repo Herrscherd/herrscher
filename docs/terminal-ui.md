@@ -116,7 +116,8 @@ backend, which reports one count of input tokens per turn, not a breakdown. The
 parts the host writes itself are sized by the host at the end of each turn:
 `memory` (the recall block), `skills` (the menu and the loaded skills) and
 `host` (the delegation, capabilities and identity blocks, and any block a newer
-host adds). Their figures start with `~`: they are estimates at about four bytes
+host adds), and `tool output` (the estimated tokens the tools of the last turn
+returned, with each tool's name and its estimate). Their figures start with `~`: they are estimates at about four bytes
 per token, not counts from the vendor. Every turn reply sizes all of them, so a
 part the host left empty on the last turn reads `0`. A reply that carries no
 sizes, such as a posted notice or a reply from a daemon that does not measure

@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 const (
@@ -112,7 +113,7 @@ func (m *model) contextView() string {
 	for _, category := range contextCategories() {
 		lines = append(lines, m.contextCategoryLine(category, limit, width))
 	}
-	lines = append(lines, m.contextCacheLine(width), m.contextFreeLine(used, limit, width))
+	lines = append(lines, m.contextToolOutputLine(limit, width), m.contextCacheLine(width), m.contextFreeLine(used, limit, width))
 	if note := m.lastCompactNote(); note != "" {
 		lines = append(lines, m.st.dim.Render(note))
 	}
@@ -170,6 +171,33 @@ func (m *model) contextCategoryLine(category contextCategory, limit, width int) 
 	ratio := contextRatio(tokens, limit)
 	bar := barGauge(ratio, palierStyle(ratio, m.st), m.st.dim, m.st.glyphs)
 	return m.contextRow(m.tr.t(category.nameKey, nil), bar, estimatedTokens(tokens), m.tr.t("tui.context.host_estimate", nil), width)
+}
+
+func (m *model) contextToolOutputLine(limit, width int) string {
+	name := m.tr.t("tui.context.tool_output", nil)
+	target := m.tabs[m.active]
+	if target == nil {
+		return m.contextRow(name, m.emptyContextBar(), unavailable, m.tr.t("tui.context.tool_output_need", nil), width)
+	}
+	outputs := timeline.OutputsByTool(target.calls.Last())
+	if len(outputs) == 0 {
+		return m.contextRow(name, m.emptyContextBar(), unavailable, m.tr.t("tui.context.tool_output_need", nil), width)
+	}
+	tokens := 0
+	for _, output := range outputs {
+		tokens += output.Tokens
+	}
+	ratio := contextRatio(tokens, limit)
+	bar := barGauge(ratio, palierStyle(ratio, m.st), m.st.dim, m.st.glyphs)
+	return m.contextRow(name, bar, estimatedTokens(tokens), toolOutputNote(outputs), width)
+}
+
+func toolOutputNote(outputs []timeline.ToolOutput) string {
+	parts := make([]string, 0, len(outputs))
+	for _, output := range outputs {
+		parts = append(parts, output.Tool+" "+estimatedTokens(output.Tokens))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func estimatedTokens(tokens int) string {

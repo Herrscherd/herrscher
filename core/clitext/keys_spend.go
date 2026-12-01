@@ -74,6 +74,13 @@ const (
 	SpendInjectedEstimate      = "cli.spend.injected.estimate"
 	SpendNotSized              = "cli.spend.not_sized"
 	SpendMoreSessions          = "cli.spend.more_sessions"
+	SpendColToolOutput         = "cli.spend.col.tool_output"
+	SpendColTool               = "cli.spend.col.tool"
+	SpendColCalls              = "cli.spend.col.calls"
+	SpendColToolSize           = "cli.spend.col.tool_size"
+	SpendToolOutputEstimate    = "cli.spend.tool_output.estimate"
+	SpendToolOutputTitle       = "cli.spend.tool_output.title"
+	SpendMoreTools             = "cli.spend.more_tools"
 )
 
 // Placeholder names of the quota and spend texts, as the catalogues write them.
@@ -167,5 +174,12 @@ func spendKeys() map[Key][]string {
 		SpendInjectedEstimate:      nil,
 		SpendNotSized:              nil,
 		SpendMoreSessions:          {ParamCount},
+		SpendColToolOutput:         nil,
+		SpendColTool:               nil,
+		SpendColCalls:              nil,
+		SpendColToolSize:           nil,
+		SpendToolOutputEstimate:    {ParamTokens},
+		SpendToolOutputTitle:       nil,
+		SpendMoreTools:             {ParamCount},
 	}
 }

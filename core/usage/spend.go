@@ -61,6 +61,7 @@ type Spend struct {
 	Accounts []Share      `json:"accounts,omitempty"`
 	Models   []Share      `json:"models,omitempty"`
 	Rows     []SessionRow `json:"sessionRows,omitempty"`
+	Tools    []ToolRow    `json:"toolOutputs,omitempty"`
 	Split    CostSplit    `json:"split,omitzero"`
 	Saved    float64      `json:"saved,omitempty"`
 	Unpriced []string     `json:"unpriced,omitempty"`

@@ -281,7 +281,8 @@ and the default is the limits of each account:
 
 Each session name of the period has a row, in the `cost` view with its cost and the share
 of its input read from the prompt cache, and in the `tokens` view with its tokens and the
-tokens the host injected into its prompt per turn. The rows come from the herrscher usage
+tokens the host injected into its prompt per turn, and the tokens its tools returned per
+turn. The rows come from the herrscher usage
 ledger only, so the cost of a row is the cost written with each of its turns. The rows
 need not add up to the period total: where the vendor transcripts cover an account, the
 total prices those turns from the transcripts, not from the ledger, and a row carries no
@@ -303,6 +304,9 @@ text views show the first eight, with a line for the sessions they leave out.
   tokens injected over those turns. The average the text views show is `tokens` divided
   by `turns`. The JSON gives no average: a consumer divides, and skips the division when
   `turns` is 0, which the text views show as `n/a`.
+- `outputs`: `turns` and `tokens`, the same shape for the tokens the tools of its turns
+  returned: the turns in which a tool call reported a size, and the estimated tokens of
+  their results.
 
 The injected figure is an estimate, marked `~`. The host measures each block it writes
 into the prompt of a turn (memory, skills, delegation, capabilities, identity), at about
@@ -310,6 +314,19 @@ four bytes per token, not a count from the vendor, and records their total in th
 ledger with the cost of that turn. The average is that total over the turns of the period
 that carry a measurement. It comes from the same ledger records as the cost of the row, and
 a name reused after a delete adds the measured turns of both sessions, as it adds the cost.
+
+The tool output figure is an estimate too, marked `~`. A backend that fills the size of a
+tool result on its finished call gives the host the bytes of that result, and the host
+estimates them at about four bytes per token, as it does the injected blocks. The sizes
+of one turn are summed per tool name: the calls of a tool in that turn give one count and
+one estimated total. The usage ledger keeps those sums on the first record of the turn,
+under `toolOutputs`, and the `tokens` view lists the tools of the period, most tokens
+first, with their call count and their estimated tokens, under `spend.toolOutputs` in
+`--json`, each `{"tool", "calls", "tokens"}`. A zero size means the backend did not measure
+the result, so a result that really is empty adds nothing either. A backend that does not
+fill the size, such as one not yet updated, leaves its turns out, and a session whose turns
+carry no size reads `n/a`. The tool table shows the first eight tools and a line for the
+ones it leaves out.
 A turn with no ledger record, such as one with no usage, is not counted. A record written
 before this version carries no measurement and is left out: a session whose turns all
 predate it reads `n/a`.

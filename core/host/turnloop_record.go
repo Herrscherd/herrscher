@@ -68,11 +68,19 @@ func (d *sessionDriver) recordUsage(event contracts.Event) {
 	if d.sink.Usage == nil {
 		return
 	}
-	records := usageRecords(d.name, time.Now().UTC(), d.modelNow().model, event)
+	records := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().model, event), d.calls.Calls())
 	if len(records) == 0 {
 		return
 	}
 	d.sink.Usage(records)
+}
+
+func withToolOutputs(records []usage.Record, calls []timeline.Call) []usage.Record {
+	outputs := timeline.OutputsByTool(calls)
+	if len(records) > 0 && len(outputs) > 0 {
+		records[0].ToolOutputs = outputs
+	}
+	return records
 }
 
 func usageRecords(session string, when time.Time, model string, event contracts.Event) []usage.Record {

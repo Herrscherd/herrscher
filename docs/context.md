@@ -23,6 +23,13 @@ The bridge composes `Prompt.Context` for each turn from named blocks:
 | identity | The user identity block | Estimated from the text |
 | self tools | The `herrscher` MCP server declaration | Its size in bytes, from `HERRSCHER_SELF_TOOLS_BYTES` |
 
+One-shot claude turns go out once. Before herrscher-claude-backend v0.20.0, a
+one-shot claude turn went out twice, as the last argument and on standard input.
+v0.20.0 sends it once, on standard input. This is a fix, not a reduction, so it
+has no switch. A command that reads only its arguments receives an empty turn, and
+a command that exits with an error makes the turn fail with that error. The command
+setting is described in [Environment](env.md).
+
 The context goes after the conversation history, in front of the current user
 message, in each backend that reads it: claude, codex, cursor, grok and
 antigravity. pixellab reads none of it. No backend places it before the history. The
@@ -212,13 +219,6 @@ backend if the agent has none. It does not inherit the lead's command.
 - The `⟢ route:` and `⟢ fanout:` trailers do not carry roles yet.
 
 Details: [Worker roles on a small model](sessions.md#worker-roles-on-a-small-model).
-
-### 5. One-shot claude turns go out once
-
-herrscher pins herrscher-claude-backend v0.20.0. A one-shot claude turn is sent
-once, on standard input, and no longer also as the last argument. A command that
-reads only its arguments gets an empty turn, with no error. The command setting is
-described in [Environment](env.md).
 
 ### Other switches that touch the context
 

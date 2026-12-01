@@ -91,8 +91,11 @@ type driveVerbs struct {
 	lang     languageSource
 }
 
-func addAccessAndDriveCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), partDir string) error {
+func addAccessAndDriveCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), partDir string, announced servedRoutes) error {
 	if err := addAccessCommands(reg, cliMessages, lang, store, clock, listening); err != nil {
+		return err
+	}
+	if err := addVerbs(reg, routesVerb(cliMessages, lang, announced)); err != nil {
 		return err
 	}
 	return addVerbs(reg, newDriveVerbs(cliMessages, lang, store, partDir).commands()...)

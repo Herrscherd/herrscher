@@ -22,9 +22,6 @@ func (s *Supervisor) startUntil(sess state.Session, expired <-chan time.Time) er
 }
 
 func (s *Supervisor) startWithin(ctx context.Context, sess state.Session, expired <-chan time.Time) bool {
-	if sess.Dormant {
-		return true
-	}
 	for {
 		s.mu.Lock()
 		run, running := s.runs[sess.Name]

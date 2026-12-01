@@ -96,9 +96,6 @@ func sessionJSONRow(session state.Session) sessionJSON {
 	if session.PausedReason != "" {
 		status = "paused"
 	}
-	if session.Dormant {
-		status = "dormant"
-	}
 	if session.Archived {
 		status = "archived"
 	}
@@ -150,9 +147,6 @@ func (h *Handler) writeSessionLine(out *strings.Builder, session state.Session) 
 	fmt.Fprintf(out, "• %s (%s) %s", session.Name, session.Type, channelRef(h.adminFor(session), session.ChannelID))
 	if session.PullRequest != 0 {
 		out.WriteString(" " + h.sessionPullRequestText(session))
-	}
-	if session.Dormant {
-		out.WriteString(" " + h.text(clitext.SessionListDormant, clitext.Params{clitext.ParamName: session.Name}))
 	}
 	out.WriteString("\n")
 }

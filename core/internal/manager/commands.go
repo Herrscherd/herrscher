@@ -56,10 +56,6 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("name", clitext.CmdParamSessionRenameName, true).
 			Param("to", clitext.CmdParamSessionRenameTo, true).
 			Do(h.sessionRenameRun),
-		contracts.New("session", "gateways").
-			Help(clitext.CmdHelpSessionGateways).
-			Param("name", clitext.CmdParamSessionGatewaysName, false).
-			Do(h.sessionGatewaysRun),
 		contracts.New("session", "list").
 			Help(clitext.CmdHelpSessionList).
 			Do(h.sessionListRun),

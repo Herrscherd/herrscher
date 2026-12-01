@@ -119,9 +119,9 @@ session starts, so restart a session to apply a change.
 - It takes effect only once the backend has reported input tokens in the session.
   A backend that reports none gets the full context every turn.
 - The full context is sent again after a session change, a resume token change,
-  a backend notice, a failed turn, a compaction or prune herrscher signalled, a
-  slash command, or
-  an input that falls below three quarters of the previous one.
+  a backend notice, a backend reset of its attempt during the turn, a failed turn,
+  a compaction or prune herrscher signalled, a slash command, or an input that
+  falls below three quarters of the previous one.
 - A vendor compaction that herrscher does not see can remove a block from the
   prompt for one turn. A subagent's usage can cause one extra resend, or hide a
   real fall. Read [before you turn it on](observability.md#before-you-turn-it-on)
@@ -229,17 +229,15 @@ same blocks.
 ## Measured and not shipped
 
 **Deferred tool search.** The claude CLI 2.1.330 already turns deferred tool
-search on by default. Measured with 250 MCP tools:
+search on by default. One turn with 250 MCP tools measured:
 
-| Setting of `ENABLE_TOOL_SEARCH` | Cost of one turn | Cache creation tokens |
-|----------------------------------|------------------|-----------------------|
-| unset, `auto` or `true` | 0.142 USD | 17,086 |
-| `false` | 3.44 USD | 429,964 |
+- `ENABLE_TOOL_SEARCH` unset, `auto` or `true`: 0.142 USD, about 17k cache-write tokens.
+- `ENABLE_TOOL_SEARCH=false`: 3.44 USD.
 
-Herrscher sets nothing, and it must never set `ENABLE_TOOL_SEARCH` to `false`.
-Three PRs were closed for that reason: herrscher#363, herrscher-contracts#79 and
-herrscher-claude-backend#43. The maintainers kept the raw outputs of that
-measurement. They are not cited here.
+Three PRs were closed without merge, and each closing comment gives this
+measurement as the reason: herrscher#363, herrscher-contracts#79 and
+herrscher-claude-backend#43. Herrscher does not set `ENABLE_TOOL_SEARCH`. The
+closing comments conclude that a switch which sets `auto` would change nothing.
 
 ## In progress
 

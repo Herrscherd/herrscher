@@ -269,12 +269,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta))
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
-	if ta := terminalAdmin(gws); ta != nil {
-		deps.handler.SetTerminalAdmin(ta)
-	}
-	deps.handler.SetGatewayAdmins(gatewayAdmins(gws))
-	deps.handler.SetGatewayKinds(options.GatewayKinds)
-	deps.handler.SetRunningGateways(kindsOf(gws))
+	wireGatewayHandler(deps.handler, gws, options.GatewayKinds, true)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
 	if fallback := accountFallbackFor(cfg, options.usage, gws); fallback != nil {

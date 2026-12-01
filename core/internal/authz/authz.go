@@ -175,7 +175,7 @@ func neverForSessions() []string {
 }
 
 func stewardAsks() []string {
-	return []string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset", "drive write", "drive remove"}
+	return []string{"approve rule", "approve mode", sessionCreate, "session gateways", "config set", "config unset", "env set", "env unset", "drive write", "drive remove"}
 }
 
 func isNeverForSessions(verb string) bool {

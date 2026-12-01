@@ -264,11 +264,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if err != nil {
 		return nil, err
 	}
-	if ta := terminalAdmin(gws); ta != nil {
-		deps.handler.SetTerminalAdmin(ta)
-	}
-	deps.handler.SetGatewayAdmins(gatewayAdmins(gws))
-	deps.handler.SetGatewayKinds(options.GatewayKinds)
+	wireGatewayHandler(deps.handler, gws, options.GatewayKinds, false)
 	if instanceUnset {
 		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderMigrationText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
 	}

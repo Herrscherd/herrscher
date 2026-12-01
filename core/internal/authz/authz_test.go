@@ -232,6 +232,7 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 	}{
 		{[]string{"session", "list"}, runs, runs},
 		{[]string{"session", "create"}, asks, asks},
+		{[]string{"session", "gateways"}, asks, asks},
 		{[]string{"session", "set-budget"}, asks, runs},
 		{[]string{"schedule", "add"}, asks, runs},
 		{[]string{"schedule", "list"}, runs, runs},

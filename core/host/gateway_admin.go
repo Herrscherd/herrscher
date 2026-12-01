@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 )
 
 var errGatewayHasNoChannels = clitext.SentinelError("this gateway manages no channels")
@@ -52,4 +53,15 @@ func gatewayAdmins(gws []Deps) map[string]contracts.ChannelAdmin {
 		admins[kind] = postingAdmin{gateway: dep.Gateway, kind: kind}
 	}
 	return admins
+}
+
+func wireGatewayHandler(handler *manager.Handler, gws []Deps, kinds []string, running bool) {
+	if admin := terminalAdmin(gws); admin != nil {
+		handler.SetTerminalAdmin(admin)
+	}
+	handler.SetGatewayAdmins(gatewayAdmins(gws))
+	handler.SetGatewayKinds(kinds)
+	if running {
+		handler.SetRunningGateways(kindsOf(gws))
+	}
 }

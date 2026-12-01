@@ -61,9 +61,13 @@ session's worktree, with or without an agent: a session created without `--agent
 now gets one written into `.claude/settings.local.json`, which is local to the
 worktree and never touches a tracked settings file. Codex is asked over the
 app-server, which requests an approval per command and per patch, so the same
-rules bite there. Grok Build gets the same hook command in
+rules bite there. Grok Build gets the Claude hook's command in
 `.grok/hooks/herrscher-approve.json`, written beside the Claude one with
-`failClosed`, because Grok lets a call run when a hook times out or crashes. The
+`failClosed`, because Grok lets a call run when a hook times out or crashes. It
+carries the same `--rtk` flag as the Claude hook when the agent's rtk switch is
+on, and none when the switch is off or when the hook is written without an agent
+(`MaterializeHook`). Whether Grok Build applies the rewritten command the hook
+returns is not verified; if it does not, the call runs without condensation. The
 Grok backend runs its CLI with folder trust off, so that project hook loads in a
 headless run, and the hook asks about Grok's tools under their Claude names
 (`run_terminal_command` is `Bash`; `read_file` and `hashline_read` are `Read`;
@@ -107,6 +111,9 @@ daemon's rules, and a session asking for a rule always gets one of that kind.
 Flags come after the id or before it: `approve allow --session <id>` works too.
 With no rule configured nothing is ever asked, which is exactly how herrscher
 behaved before this existed.
+
+A write to a connected drive is asked with the same four answers, one file at a
+time, whatever the mode of the session: see [Drives](drives.md#each-write-is-asked).
 
 ## Who may change the approvals
 

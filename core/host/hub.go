@@ -43,6 +43,8 @@ type hub struct {
 	partDir     string
 	reg         *cli.Registry
 	metrics     *metrics.Registry
+	deviceSpans commandExporter
+	now         func() time.Time
 	warnings    io.Writer
 	messages    *hostMessages
 	cliMessages *clitext.Messages
@@ -52,6 +54,7 @@ type hub struct {
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
+	eventSocket    *eventSocket
 
 	gate budgetGate
 

@@ -1,22 +1,28 @@
 package tui
 
 import (
+	"errors"
 	"sort"
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func skillPanelRoots(cwd string) []string {
+func skillPanelRoots(cwd string) ([]string, error) {
+	cfg, err := config.Load(config.DefaultPath())
 	var extra []string
-	if cfg, err := config.Load(config.DefaultPath()); err == nil && cfg.Skills != nil {
+	if err == nil && cfg.Skills != nil {
 		extra = cfg.Skills.Roots
 	}
-	return skills.Roots(cwd, extra)
+	return skills.Roots(cwd, extra), err
 }
 
 func (m *model) openSkills() {
-	rows := skills.Discover(skillPanelRoots(m.sessionDir(m.active)))
+	roots, err := skillPanelRoots(m.sessionDir(m.active))
+	if _, invalid := errors.AsType[config.ContextDeltaValueError](err); invalid {
+		m.flash = localizedReason(m.tr, err)
+	}
+	rows := skills.Discover(roots)
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
 	m.skillsRows = rows
 	m.skillsIdx = 0

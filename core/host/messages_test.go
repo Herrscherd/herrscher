@@ -162,8 +162,13 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.scheduler_clock":             {"Detail"},
 		"serve.scheduler_tick":              {"Detail"},
 		"serve.config":                      {"Detail"},
+		"serve.config_context_delta":        {"Name", "Path", "Value"},
+		"serve.context_delta":               {"Name", "Value"},
 		"serve.key_proxy":                   {"Detail"},
 		"serve.outbox":                      {"Detail"},
+		"session.context_delta_file":        {"Name", "Path"},
+		"serve.device_listen":               {"Detail"},
+		"serve.device_tailscale":            {"Detail"},
 		"session.percent":                   {"Detail", "Raw"},
 		"session.since":                     {"Detail", "Raw"},
 		"session.go_live":                   {"Detail", "Name"},
@@ -256,6 +261,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"approval.no_exact_subject":         {"Request"},
 		"approval.no_rule_store":            {"Request"},
 		"approval.rule_not_saved":           {"Request", "Rule", "Detail"},
+		"approval.secret_not_ruled":         {"Request"},
 		"approval.smart_no_model":           {"Request"},
 		"approval.smart_rate_failed":        {"Request", "Detail"},
 		"hook.decision_unwritable":          {"Decision"},
@@ -272,6 +278,11 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"selftools.ran_direct":              {"Subject"},
 		"selftools.failed_direct":           {"Subject", "Detail"},
 		"selftools.restart_resumed":         nil,
+		"condense.usage":                    nil,
+		"condense.no_session":               {"Variable"},
+		"condense.failed":                   {"Detail"},
+		"condense.marker":                   {"Path"},
+		"condense.skipped":                  {"Limit"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -30,33 +29,27 @@ func writeLongSkills(t *testing.T, workspace string, count int) {
 }
 
 func TestSkillCatalogIsLoadedOncePerSessionAcrossTurns(t *testing.T) {
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
+	isolateBridgeConfig(t, `{}`)
 	workspace := t.TempDir()
 	writeLongSkills(t, workspace, 3)
-	messages := newBridgeMessages()
-	before, err := messages.catalog()
+	floor := menuFloorFor(skills.NewEngine(skills.Roots(workspace, nil)), newBridgeMessages())
+	session := newSkillSession(plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: floor + 1}))
+
+	before, err := session.messages.catalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	floorEngine := skills.NewEngine(skills.Roots(workspace, nil))
-	floor := max(
-		floorEngine.MenuFloor(newSkillNotices(i18n.English, messages)),
-		floorEngine.MenuFloor(newSkillNotices(i18n.French, messages)),
-	)
-	budget := skills.Budget{Menu: floor + 1}
+	in := make(chan contracts.Event, 2)
+	in <- contracts.Event{T: eventwire.EventInput, Text: "first turn"}
+	in <- contracts.Event{T: eventwire.EventInput, Text: "second turn"}
+	close(in)
+	sink := &recordSink{}
+	runHubTurnsCtl(context.Background(), in, sink, plainBackend{}, nil, &turnController{}, sessionAffordances(session), nil)
 
-	input := make(chan contracts.Event, 2)
-	input <- contracts.Event{T: eventwire.EventInput, Text: "first turn"}
-	input <- contracts.Event{T: eventwire.EventInput, Text: "second turn"}
-	close(input)
-	out := make(chan contracts.Event, 64)
-
-	setup := skillSetup{dir: workspace, budget: budget, messages: messages}
-	if err = serveTurns(context.Background(), setup, plainBackend{}, nil, input, out); err != nil {
-		t.Fatalf("serveTurns: %v", err)
+	if refusals := refusedReplies(sink.events); len(refusals) != 0 {
+		t.Fatalf("a budget covering the floor must not refuse any turn, got %q", refusals)
 	}
-	after, err := messages.catalog()
+	after, err := session.messages.catalog()
 	if err != nil {
 		t.Fatal(err)
 	}

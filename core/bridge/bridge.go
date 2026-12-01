@@ -13,11 +13,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
-	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 var (
@@ -56,6 +54,10 @@ type Options struct {
 	Capabilities string
 	// SelfToolsBytes is the size of the herrscher MCP server's declarations the vendor sends with each turn, reported in the context sizes.
 	SelfToolsBytes int
+	// ContextDelta sends each host block only when it changed since the previous
+	// turn, for a session whose backend keeps its history across turns. False sends
+	// every block on every turn.
+	ContextDelta bool
 	// Scope decides which memory project a session's conversation is actually
 	// about, on its first prompt. It is injected because the answer lives in the
 	// vault and the bridge package holds no memory of its own, which is also
@@ -76,9 +78,7 @@ type Options struct {
 	OutboxRoot       string
 	OutboundMaxBytes int64
 	ApprovalWait     time.Duration
-	// SkillsBudget caps the skill text injected each turn, read from the agent's
-	// skills-budget file. The zero budget leaves the skills unbounded.
-	SkillsBudget skills.Budget
+	SkillsBudget     BudgetReader
 }
 
 // Run is the bridge entry point: a pure backend runner. It requires a hub socket
@@ -102,38 +102,20 @@ func RunUntilClosed(ctx context.Context, newBackend BackendFactory, orch contrac
 	if err != nil {
 		cwd = "."
 	}
-	return RunUntilClosedIn(ctx, cwd, skills.Budget{}, clitext.ClientLanguage(), newBackend, orch, channel, input, out)
+	return RunUntilClosedIn(ctx, cwd, nil, newBackend, orch, channel, input, out)
 }
 
-// RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory, capped by budget. A skills budget error is rendered in lang.
-func RunUntilClosedIn(ctx context.Context, dir string, budget skills.Budget, lang i18n.Language, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+// RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory.
+func RunUntilClosedIn(ctx context.Context, dir string, budget BudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	resp, err := newBackend(channel)
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)
 	}
 	defer closeAndWarn(resp)
 
-	messages := newBridgeMessages()
-	skillsIn := skillSetup{dir: dir, budget: budget, messages: messages}
-	_, err = skillsIn.engine(resp)
-	if skillsFailure(err) != nil {
-		return LocalizeSkillBudgetError(err, lang)
-	}
-	return serveTurns(ctx, skillsIn, resp, orch, input, out)
-}
-
-type skillSetup struct {
-	dir      string
-	budget   skills.Budget
-	messages *bridgeMessages
-}
-
-func (s skillSetup) engine(backend contracts.Backend) (*skills.Engine, error) {
-	return newSkillEngineIn(backend, s.dir, s.budget, s.messages)
-}
-
-func serveTurns(ctx context.Context, skillsIn skillSetup, backend contracts.Backend, orch contracts.Orchestrator, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	var lang i18n.Language
+	skill := newSkillSession(resp, dir, budget)
+	aff := affordances{skillSess: skill, skillMessages: skill.messages}
 	for {
 		select {
 		case event, open := <-input:
@@ -144,8 +126,9 @@ func serveTurns(ctx context.Context, skillsIn skillSetup, backend contracts.Back
 				lang = languageOf(event.Value)
 				continue
 			}
-			if err := routeInput(ctx, skillsIn, backend, orch, out, event, lang); err != nil {
-				return err
+			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, aff: aff}
+			if turnErr := router.route(ctx, event, lang); turnErr != nil {
+				return turnErr
 			}
 		case <-ctx.Done():
 			return ctx.Err()
@@ -153,21 +136,11 @@ func serveTurns(ctx context.Context, skillsIn skillSetup, backend contracts.Back
 	}
 }
 
-func routeInput(ctx context.Context, skillsIn skillSetup, backend contracts.Backend, orch contracts.Orchestrator, out chan<- contracts.Event, event contracts.Event, lang i18n.Language) error {
-	eng, err := skillsIn.engine(backend)
-	if skillsFailure(err) != nil {
-		return LocalizeSkillBudgetError(err, lang)
-	}
-	router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: backend, orch: orch, eng: eng, aff: affordances{skillMessages: skillsIn.messages}}
-	return router.route(ctx, event, lang)
-}
-
 type turnRouter struct {
 	sink    contracts.EventSink
 	backend contracts.Backend
 	orch    contracts.Orchestrator
 	ctrl    *turnController
-	eng     *skills.Engine
 	aff     affordances
 	pin     *scopePin
 }
@@ -176,12 +149,17 @@ func (r turnRouter) route(ctx context.Context, event contracts.Event, lang i18n.
 	switch event.T {
 	case compactwire.EventRequest:
 		runCompact(ctx, r.sink, r.backend, r.ctrl, r.aff.approvals, lang, event)
+		r.aff.ledger.reset()
 	case historywire.EventRead:
 		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, event)
 	case historywire.EventPrune:
 		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, event)
+		r.aff.ledger.reset()
 	case eventwire.EventInput:
-		return runOneTurn(ctx, r.sink, r.backend, r.orch, event, r.ctrl, r.eng, r.aff, r.pin, lang)
+		eng, skillErr := r.aff.skillState()
+		aff := r.aff
+		aff.skillErr = skillErr
+		return runOneTurn(ctx, r.sink, r.backend, r.orch, event, r.ctrl, eng, aff, r.pin, lang)
 	}
 	return nil
 }

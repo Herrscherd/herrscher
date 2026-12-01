@@ -186,6 +186,8 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return runHost(ctx, layout, messages, hostMessages, args)
 	case "approve":
 		return runApprove(ctx, layout, messages, hostMessages, args)
+	case condenseVerb:
+		return runCondense(ctx, hostMessages, args)
 	case "role":
 		return runRole(ctx, layout, messages, hostMessages, args)
 	case "memory":
@@ -206,8 +208,12 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return runWhoami(ctx, messages, args)
 	case connectVerb:
 		return runConnect(ctx, messages, args)
+	case driveVerb:
+		return runDrive(ctx, layout, messages, hostMessages, args)
 	case mcpVerb:
 		return runMCP(ctx, layout, messages, hostMessages, args)
+	case host.ProxyVerb:
+		return runProxy(ctx, layout, messages, hostMessages, args)
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }

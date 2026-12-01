@@ -188,6 +188,71 @@ No token reaches a bridge on a remote machine: `remoteEnvBlock` does not carry
 `HERRSCHER_SESSION_TOKEN`, so the bridge's local hook has no credential to present.
 Its approvals go through the asker that the turn attaches (`core/bridge/approval.go`).
 
+## Route ssh
+
+`herrscher proxy <command|events>` relays one local socket of the daemon over its
+standard input and output. A client that wants to drive a daemon on another machine
+runs it through ssh, one channel per socket, so no port opens on either side:
+
+```bash
+ssh build1 herrscher proxy command    # one request line in, one answer out
+ssh build1 herrscher proxy events     # NDJSON stream of events
+```
+
+The command socket takes the same line as on this machine: a JSON object with
+`argv`, and optionally `token` and `lang`, then one answer line. The events socket
+takes the cursor line that `SubscribeSessionEvents` writes first, the session and
+the sequence number already seen, then streams. The proxy never reads these
+messages: it copies bytes in both directions.
+
+Trust model: the route is trusted as local. The ssh login authenticates the
+client, and the proxy runs as the user that owns the daemon, so it reaches the
+sockets exactly as a process on this machine would. The command socket answers as
+the local operator, the principal `local` that always holds the `owner` role, as
+`herrscher <verb>` does on this machine: the proxy adds no check and removes none.
+The session tokens stay in the daemon: the proxy forwards whatever token the
+client sends and never creates one.
+
+The route runs on Unix only. On Windows `herrscher proxy` refuses at once, with the
+message that the route is not available there and exit status 1: a named pipe in
+byte mode cannot end its write side, so the daemon would never see the end of
+input. The remote machine is the one that runs `herrscher proxy`, and remote hosts
+are provisioned with sh, so the limit does not stop a Windows client from dialling
+a Unix daemon with `host.DialProxy`.
+
+Ending a channel:
+
+- Closing stdin ends the request side. When stdin ends before the daemon closes,
+  every byte read from it is sent first, and the daemon then sees end of input on
+  its socket.
+- The proxy returns when the daemon closes its side, with status 0. It does not wait
+  for stdin to end: a read still blocked on stdin, such as a terminal or a pipe that
+  stays open, is left behind with the process, and input not yet read by then is not
+  sent.
+- When no daemon listens for the channel, the proxy prints that the daemon does
+  not answer on this machine and exits with status 1. The client learns the
+  daemon is absent from that exit status, not from a socket that hangs.
+
+Go code that opens the route calls `host.DialProxy(ctx, target, bin, channel)`. It
+starts `ssh <target> <bin> proxy <channel>`, where `bin` is the binary that
+`host add` recorded in `~/.herrscher/bin`, so the login PATH does not matter. An
+empty `bin` falls back to `herrscher` on the login PATH. The returned connection
+reads what the daemon answers and writes to it. Its `Stderr()` method keeps the
+last 64 KiB of what the remote proxy wrote to its standard error.
+
+The route has no approval channel, by choice. A client follows the approvals
+waiting for an answer on the event stream: `herrscher proxy events` relays the
+daemon's event socket, which carries an `approval` event with the identifier and
+the deadline, then `approval_risk` and `approval_subject` (the request, such as
+`Bash(make test)`), all with the session's name. The outcome follows as
+`approval_answer`, whose text is `allow` or `deny`, `expired` when the deadline passed
+with no answer, or `ended` when the session finished or was cancelled first. The
+client answers with
+`approve allow|deny <id>` through the command socket, which `herrscher proxy
+command` relays. The approval socket is the agent's side of a session, where the
+session asks for a decision. The proxy relays only the command and events
+channels, so a client cannot pose as the agent asking.
+
 ## Plugins on another machine
 
 A plugin category can run in a plugin-host on another machine. Name the category
@@ -207,12 +272,106 @@ settings guard it:
   authenticated announcement advertises. Without it, the host dials loopback
   addresses only, so plaintext traffic never leaves the machine.
 
+## Discovery
+
+`herrscher host discover` lists the machines a session could run on. It reads
+three sources and proposes what it finds, without adding anything. Every source
+has the same deadline of two seconds. A source that does not answer by then, or
+that fails, is listed as unavailable with its reason (no answer before the
+deadline, connection refused, not a regular file, file above one megabyte, a
+refused status request, an unknown failure), while the others are still shown.
+The sources:
+
+- **Local network (`lan`):** a DNS-SD browse for `_herrscher._tcp` lasting two
+  seconds. It only sends multicast questions and changes nothing on the network.
+  The browse reads answers as they arrive. The multicast library drops an answer
+  when its buffer is full, so a burst of more than 256 answers that the reader
+  has not taken yet is lost without a message. The browse keeps at most 256
+  announced daemons: each further one is dropped and counted, and the output
+  says how many were ignored. No daemon announces itself yet (see below), so
+  this browse finds nothing on a network where no other herrscher publishes.
+- **Tailnet (`tailnet`):** the online peers that tailscaled reports on its local
+  socket, read up to 4 MiB. This source exists on Linux only: the socket path it
+  reads is the Linux one, and on macOS and Windows the source is not added at
+  all, so no tailnet peer is listed there. Without Tailscale on a Linux machine,
+  this source is empty and silent. A socket that accepts and never answers is
+  unavailable, and so is a socket left behind by a tailscaled that stopped, which
+  refuses connections.
+- **SSH configuration (`ssh`):** the concrete `Host` aliases of `~/.ssh/config`.
+  Patterns with wildcards (`*`, `?`) or negations (`!`) are skipped, and files
+  named by `Include` directives are not followed. A path that is not a regular
+  file, such as a named pipe, is unavailable without being read, and so is a file
+  above one megabyte. The source is left out when the home directory is unknown.
+
+The deadline holds for every source, including a read of `~/.ssh/config` that
+blocks inside the system call, for instance on a hung network mount. Such a read
+cannot be interrupted: the command reports the source unavailable and returns at
+the deadline, and the blocked read stays in its own goroutine until the system
+call returns. This is the one exception to the rule that a source stops with its
+context. The other sources stop with it.
+
+The browse ends when its two seconds elapse or when the deadline of its context
+comes, whichever is first. A Ctrl-C does not interrupt a browse that is already
+running: the multicast library stops only on its own timer, so the command
+returns at most two seconds after the interrupt.
+
+Every candidate is unverified, including a daemon that announces itself. Names
+and addresses that come from the network are cleaned before they are shown:
+control characters, the C1 range, format characters (zero-width marks, the soft
+hyphen, bidirectional controls, the byte order mark) and line or paragraph
+separators are removed, so a machine cannot write to the terminal of the
+operator. Addresses are compared in lowercase without the trailing dot.
+
+Candidates that share a route, a name, an address and an ssh target are listed
+once. The same machine found on two routes stays on two lines, one per route,
+because each route leads to a different `herrscher host add` command. The lines are
+not merged across routes.
+
+The output shows the route, the fingerprint when one is announced, and the
+`herrscher host add` command that would register the candidate. The command is
+proposed only when the name and the target are plain host names (letters, digits,
+`.`, `-`, `_`, `@` and `:`, starting with a letter or a digit), or an IPv6 address
+in square brackets such as `[::1]` or `user@[::1]`, whose content must parse as an
+IPv6 address. A name or target that contains square brackets is written between
+single quotes in the proposed command, so that a shell does not read the brackets
+as a glob. Any other name gets no command, only a line that says so. The ssh
+alias and the tailnet name shown are the real ones. The placeholders stay for what
+the operator still has to choose: `NAME` for a daemon found on the local network,
+`USER` when no ssh alias exists, and `PATH_TO_WORKSPACE` for the workspace. They
+are plain upper-case words on purpose: a shell reads `<name>` as a redirection
+when the line is pasted. Nothing is written until the command runs.
+
+### Announcement of a daemon: not published yet
+
+Nothing announces a daemon today. The DNS-SD browse above is in place, but no
+daemon publishes the service it looks for, and `device pair` does not publish
+anything either. The announcement, its records and its ten-minute window are
+therefore not part of this release. They come back with the wiring to
+`device pair` tracked in #319, behind a config flag that is off by default.
+Until then, a machine on the local network is found only through the ssh
+configuration, the tailnet or an address the operator adds by hand.
+
+### What discovery never does
+
+- It never trusts a machine it finds. A daemon on the local network still needs
+  to be paired or added, and its key checked, before a session runs there.
+- It never adds a host, and it never writes the ssh configuration or the tailnet.
+- It never reads the content of a session, a token or a secret from a peer.
+- It never checks a host key. Every ssh command the daemon runs for a host uses
+  `BatchMode=yes` (`core/internal/runner/runner.go`), so ssh refuses an unknown
+  host key instead of asking the operator, and nothing is accepted on first use.
+  The host key must therefore already be in `known_hosts` before the command that
+  uses the host. Pinning a key in the host record is not wired yet.
+- The fingerprint shown with a candidate (`fp`, when a daemon announces one) is
+  informative. Nothing compares it with the key the machine presents, so a
+  matching or a different fingerprint changes nothing for the operator.
+
 ## Trust model of devices
 
-A device is a client that drives the daemon from another machine. This section
-describes what the daemon does today. The pairing, the registry and the authority
-are in place, but no network listener accepts a device yet, so no device can
-authenticate, and the signed certificate is not handed to anyone yet.
+A device is a client that drives the daemon from another machine. The pairing,
+the registry and the authority are in place, and the network listener described
+in [Network listener](#network-listener) serves a device once the operator has
+configured it. Without that listener, no device can reach the daemon.
 
 - **Principal and roles.** A device is the principal `device:<id>`. It is minted
   only from a client certificate that the daemon's own authority verified, and a
@@ -220,6 +379,147 @@ authenticate, and the signed certificate is not handed to anyone yet.
   `session:` are. A device holds a role through `role grant`, like any principal.
   `approver` runs what `observer` runs, plus `approve allow` and `approve deny`.
   A device with no assignment is an `observer`, even in an empty table.
+- **Who sees an approval.** The event socket trusts the uid of the daemon, as the
+  command socket does: any process of that user, an agent included, reads the
+  whole stream, the approvals and the text of every session. A device sees the
+  stream only when its role may `session watch`: `observer`, `approver`, `operator`
+  and `owner`. Such a device sees the approvals of every session, with the tool and
+  its command or path clipped at 200 characters, and the outcome. A parameter
+  declared secret is shown as `…` wherever it was written, as `--value X`,
+  `--value=X` or a positional token, and its key stays. The declared secrets are the
+  `value` of `env set` and `config set`, and the `mcp` of `agent create`. On a command
+  that declares a clone URL, a positional URL is read as a clone and any other
+  positional token is shown as `…`. On a command that declares a secret but no clone
+  URL, every positional token is shown as `…`, URLs included. On a command that declares
+  neither, a positional token is one word, not a command line: only the user and password
+  of a URL and a token of a known shape are masked in it, so `use --token to auth` stays
+  as it is. The `clone` of `session create` is not hidden
+  whole: the user and password of a URL are removed, and its query and fragment are
+  dropped, or replaced by `?…` when there was a query. So `https://u:token@host/r.git?access_token=x`
+  is shown as `https://host/r.git?…`, while `git@host:r.git` stays as it is. A URL that
+  does not parse but holds an `@`, a `?` or a `#` after its scheme is shown as `…`.
+  `approve list` and the session overview show the same masked form.
+  For a herrscher verb, the risk judge of the smart mode and the warnings it logs get
+  that same masked form, so the secret values of those verbs reach neither the judge nor
+  the daemon's log through the judge. The chat gateways of the session still get the subject
+  clipped at 200 characters, as before this change: the raw value of an `env set` reaches
+  the chat, while the stream and `approve list` never show it. The warnings logged after
+  `approve allow --always` use that same masked form too. When the subject of the request
+  is shown masked (a secret value, or a clone URL that lost its credentials, query or
+  fragment), `--always` writes no rule: the request is allowed this time only, and the
+  daemon logs a warning that says so, since a rule would either keep the hidden part or
+  match any value in its place. The `always` choice is not offered at all for such a
+  request, so the menu shows the other choices only. `approve allow --always` still answers
+  it, once, with that warning.
+  A tool command (`Bash`, a hook, or the command of `session shell`) and the `cmd` of
+  `agent create`, `session create` and `session switch` are shown with their secret forms
+  masked, on the stream, in `approve list`, to the risk judge and in the daemon's log. The
+  rest of the command stays readable, byte for byte, so the operator can still judge it.
+  The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
+  are these, and only these:
+  - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or `--db-pass
+    'X'`: its value becomes `…` and its name stays. The name is split on `-`, `_` and `.`
+    (case ignored), so `--db.pass X` is masked, and a segment counts as a secret word in
+    these ways. The long words `token`, `secret`, `password`, `passwd`, `passphrase`,
+    `apikey` and `credential` count when the segment ends with them, so `--githubtoken` and
+    `--sessiontoken` are masked. All but `token` also count in the plural, so `--secrets`
+    and `--credentials` are masked. `token` has no plural on purpose: `--max-tokens 5` stays
+    visible, because the token count of a model CLI is not a secret. The short words `pass`,
+    `key`, `auth` and `bearer` count only when the segment is the whole word, so `--pass`,
+    `--ssh-key`, `--auth-token` and `--oauth2-bearer` are masked, but `--author` is not. A
+    segment that starts with `authoriz` or `authent` counts too, so `--authorization` and
+    `--authentication-token` are masked. `--keyboard` and `--passes 3` stay visible. An
+    option name written alone between quotes, as `"--token" X` or `"--token"=X`, is read
+    as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
+    word, a positional, and stays shown;
+  - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
+    as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay visible.
+    A query string parameter such as `?token=X` or `&token=X`, and the value of an option
+    that sets a variable, as `--env=GITHUB_TOKEN=X`, are read the same way;
+  - a value is a run of pieces read left to right: a double-quoted string, where a backslash
+    escapes the next character; a single-quoted string; a backslash with the character after
+    it; or bare characters that are neither a space nor one of `'"&;|`. The whole run is
+    masked, so `--token "a\"b c"`, `--password=abc"def ghi"` and `TOKEN=abc'def ghi' cmd`
+    each show `…` for every piece. A quote that is never closed runs to the end of the line,
+    even when the line ends on a backslash. A backslash-escaped space stays part of the
+    value, so `--token a\ b c` shows `--token … c`;
+  - a quoted string that is not a secret value is read again as a command of its own, and
+    its closing quote is kept, so `tool --msg "hi --token X"` shows `tool --msg "hi --token
+    …"` and `bash -c "tool --token X"` shows `bash -c "tool --token …"`. Inside double
+    quotes, `\"` and `\\` are read as a quote and a backslash, so `echo "tool --token \"a
+    b\" c"` masks the whole `a b`, and the shown string keeps its escaping byte for byte
+    around the masked part. When one double-quoted string holds two masked values, the
+    text between them is shown with `\\` read as one backslash. Quotes are read
+    three levels deep; a fourth level of nested quotes is shown as `…` whole, secret or not,
+    so a deeply nested secret does not leak. A quoted string that starts with a secret
+    option and `=` is one shell word, so everything after its `=` is masked, spaces
+    included: `tool "--token=a b" c` shows `tool "--token=…" c`. A quoted string that starts
+    with an assignment is still read as a script, so `bash -c 'GITHUB_TOKEN=x run'` keeps
+    `run`, and `env 'GITHUB_TOKEN=a b'` shows its `b`. A
+    line that already holds the private-use characters used to set the quoted strings aside
+    is read with other ones, so a forged mark changes nothing. A quote left open inside
+    nested quotes runs to the end of its enclosing string and joins the value before it, so
+    `a "b 'c \"d 'e --token x' f\" g" h` shows `a "b 'c \"d 'e --token …" h`: more is
+    masked, nothing leaks;
+  - the value of an option with `=` or of an assignment that is not a secret is read again
+    for a secret option or assignment nested in it, so `tool --args=--token=X` shows
+    `tool --args=--token=…` and `FOO=GITHUB_TOKEN=X cmd` shows `FOO=GITHUB_TOKEN=… cmd`. Values are read three levels
+    deep, so a secret behind a fourth `name=` stays visible;
+  - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
+    `--` is read as the next option, so `--token --keep` keeps `--keep`;
+  - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
+    header, and an `X-Api-Key: X` header, quoted or not;
+  - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, spaced as `-p X` or attached
+    as `-pX`, when the command names one. The command word must stand at the start of the
+    line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by a space or
+    the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced form the
+    value cannot start with `-`, so `mysql -p -h host db` stays visible, while the attached
+    form masks any value;
+  - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy
+    forms `curl -U user:pass` and `curl --proxy-user user:pass`, spaced, quoted, attached
+    as `-uuser:pass`, at the end of a group of short flags as `-sSu user:pass`, or with an
+    equals sign. Only the part after the first `:` is masked,
+    up to the end of the value, and a quote opened before the user is closed again, so
+    `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as
+    `curl -u user`, stays visible. It applies only on a line that names `curl`, anywhere in
+    the line, so `echo curl -u a:b` shows `echo curl -u a:…`. A quote is closed after the
+    `…` only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`;
+  - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
+    and a password is reduced as a clone URL is, and one that does not parse is shown as
+    `…`, so a password that holds `%`, `#` or a bad port does not leak. A quoted string that
+    starts with such a URL is read as one URL, spaces included, so `"https://u:pa ss@h/r"`
+    shows `"…"`. The authority is
+    read up to the first `/` only, so a URL with an `@` in its query and no `/` before it,
+    as `https://host.example?x=a@b`, is shown as `…` too: masking too much beats a leak. Each
+    `scheme://` inside a word starts a URL of its own, so a URL with credentials nested in
+    the query of another, as `https://h/cb?next=https://u:p@h/x`, shows
+    `https://h/cb?next=https://h/x`;
+  - a token of a known shape anywhere in the command, even right after a `-`: the prefixes
+    `ghp_`, `gho_`, `github_pat_`, `glpat-`, `xoxb-`, `xoxp-`, `sk-` and `AKIA`, followed by
+    at least 16 characters of the token. Inside a quoted URL, a token of a known shape is
+    masked before the URL is reduced.
+
+  The whole line is read again until it no longer changes, at most four times, since
+  masking one value can reveal another form; a line still changing after four reads is
+  shown as `…`. A masked line read again is shown as it is.
+
+  A path that follows a secret name is masked too, on purpose: `PASSWORD_FILE=/path` and
+  `--key-file path` show `…`, because the name says the value is secret and the heuristic
+  does not tell a file path from a secret.
+
+  This is a heuristic of defense in depth, not a guarantee: it masks the forms listed above
+  and no other. A secret written another way, such as a bare positional value or a token of
+  another shape, is still shown. A word cut by quotes or backslashes is not joined back
+  before it is read, so `--to"ken" X`, `TO"KEN"=X` or a known token split by quotes stays
+  visible: such a split is a deliberate disguise, not a secret typed by mistake, and it is
+  out of reach of this heuristic. A command without a secret, and with at most three levels
+  of nested quotes, is shown exactly as it was typed, so `--keep`, `--author`,
+  `KEYBOARD=fr` and `--passes 3` stay visible.
+
+  A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
+  only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
+  subscriber replays them, and an approval answered meanwhile replays with its
+  outcome, so it is not shown as still waiting.
 - **No role table.** While nothing holds a role, the device verbs and the role
   verbs are refused to every principal except the local operator, with a message
   that points to `role grant` from the local shell. A gateway account keeps the
@@ -245,7 +545,17 @@ authenticate, and the signed certificate is not handed to anyone yet.
   code records the device's certificate request as pending and signs nothing. A
   request is refused above 4 KiB. The code is passed on the command line, so a
   process of the same user can read it in `/proc/<pid>/cmdline` while the command
-  runs. That is why approval needs more than the code.
+  runs. That is why approval needs more than the code. When `deviceListen` is empty,
+  `device pair` still opens the window, since an ssh route may need it, but it prints
+  a warning: no device reaches the daemon until the listener is configured.
+- **Daemon fingerprint.** `device pair` also prints the daemon's fingerprint: the
+  SHA-256 of the public key of the device authority, in 64 hexadecimal digits in
+  groups of four. The operator types it on the device with the code, and the device
+  accepts only a daemon whose authority carries it. The authority is the pinned part
+  rather than the server certificate, because the server certificate is reissued when
+  the listening address changes and each year, while the authority keeps its key for
+  five years and signs every device certificate. A pin written down once therefore
+  holds through those reissues.
 - **Approval.** `device approve <code>` only shows the pending request: its name,
   its role and the short fingerprint of the device's key. Nothing is signed.
   `device approve <code> --fingerprint <fingerprint>` signs, and only when the
@@ -257,8 +567,9 @@ authenticate, and the signed certificate is not handed to anyone yet.
   as the device record, so a device is never registered without its role. If the
   save fails, the daemon's memory goes back to what was saved. `device deny <code>`
   closes the window without granting anything.
-- **Authority.** The authority is an ECDSA P-256 key, created at the first
-  approval attempt that carries a fingerprint, before any signature. P-256 rather
+- **Authority.** The authority is an ECDSA P-256 key, created by `device pair`
+  before its window opens, so the fingerprint that command prints is the one the
+  device pins. Nothing is signed at that point. P-256 rather
   than Ed25519 because the Secure Enclave and the platform keystores of phones
   sign with P-256 keys, and the Go TLS stack accepts P-256 for client
   certificates. Its files live in a `devices` subdirectory of the state directory,
@@ -273,8 +584,9 @@ authenticate, and the signed certificate is not handed to anyone yet.
   certificate. A partial pair is rebuilt when no device has been enrolled under
   it. Once devices are paired, a partial or absent authority is refused with a
   message and nothing is rebuilt, since replacing it would unpair the devices
-  already signed. The server certificate signed by the authority is not a CA, and
-  clients will pin it later.
+  already signed. The server certificate signed by the authority is not a CA. A
+  device pins the authority at pairing, so a server certificate reissued under the
+  same authority needs no new pin.
 - **Keys are not exposed by the commands, and that is all.** No command prints a
   key, and no log line carries one. This holds against the commands, not against
   a process of the same user: such a process can read the authority's key file,
@@ -371,9 +683,11 @@ authenticate, and the signed certificate is not handed to anyone yet.
   only the spellings it names, and a process of the same user can always do what
   the daemon can.
 - **Certificates.** A client certificate is valid for thirty days and states that
-  it is not a CA. It is not renewed yet. The approval signs it, but nothing keeps
-  or delivers it: the network listener of a later pull request will hand it to the
-  device. Until then, a paired device has no certificate the daemon can present.
+  it is not a CA. The device renews it itself in the last third of that validity,
+  as described in [Renewing a certificate](#renewing-a-certificate). The approval
+  signs it and keeps it in the pairing window until the device collects it over the
+  listener, then the window closes and the copy is gone. A window that expires
+  before collection drops the certificate with it.
 - **Expiry, revocation and retention.** A device that has not connected for thirty
   days is expired, and so is a device an operator revokes. Either refuses the
   certificate at every connection. `device revoke` keeps the device's role in the
@@ -384,7 +698,319 @@ authenticate, and the signed certificate is not handed to anyone yet.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The mTLS listener, the ssh route and the Tailscale route are later
-  pieces of #320. Until the listener is wired, no request reaches the pairing from
-  the network, the daemon refuses any device it does not know, and nobody holds a
-  certificate.
+- **Not yet.** The per-device telemetry, the route and DNS-SD announcements and the
+  frontend are later pieces of #319.
+
+### Renewing a certificate
+
+A device renews its own client certificate, without an operator, over a connection
+that its current certificate authenticates. It opens the `renew` channel and sends a
+new certificate request. The daemon checks the request, signs it for the same device
+identifier and role, records the serial, the key fingerprint and the expiry of the new
+certificate in place of the old ones, and replies with the new certificate and the
+authority. `RenewDevice` in the `host` package is the device side of the exchange. It
+pins the authority as pairing does, and it refuses a certificate that the pinned
+authority did not sign for the new key.
+
+- **Window.** A renewal is accepted only in the last third of the validity, which is
+  the last ten days of a thirty-day certificate. Before the window the daemon refuses
+  the renewal with the generic `refused` reason and writes nothing. `RenewalDue` and
+  `DeviceCredentials.RenewalDue` give a device the same answer on its side.
+- **One certificate per device.** The record holds one certificate per device, so there
+  is never an interval in which two certificates are valid. Once the new one is
+  recorded, the old one stops authenticating at once, not at its expiry: its next
+  connection is refused as a certificate mismatch, even when the device renewed with the
+  same key, and an open connection that used it is closed within a second. The cost is
+  that a reply lost on the way leaves the device with a certificate that is refused, so
+  it pairs again. A device that keeps its credentials on disk must write the new
+  certificate atomically, a temporary file then a rename, and only then count the
+  renewal as done.
+- **Pairing limit.** A pairing lasts one year from the approval, the constant
+  `maxDeviceLifetime`. No renewal runs a certificate past that limit: the expiry of the
+  renewed certificate is cut to it. Once the limit is reached the certificate expires,
+  it is refused with the `certificate_expired` reason, and the device pairs again with
+  `device pair`, then `device approve` on the operator's side. The limit bounds how long
+  a stolen certificate and its key stay useful without a revocation: whoever holds them
+  can renew only until the limit. A device paired before this limit existed keeps its
+  pairing date, so its limit is a year after its approval as well.
+- **Expired certificates.** A certificate past its expiry, whether its own or the pairing
+  limit, cannot be renewed. Every channel refuses it with the `certificate_expired`
+  reason, and the operator's text says to pair the device again, as above.
+- **Revocation.** A revoked device is refused before any channel opens, whatever the
+  window.
+- **The request.** The daemon checks that the request is signed with the key it
+  carries, and it ignores the subject and the names the request asks for: the new
+  certificate names the authenticated device identifier and no other name. The key must
+  be ECDSA P-256, as for pairing.
+- **Budget.** Each device has three renewal attempts in a burst and then one every ten
+  minutes. Only an attempt from an authenticated device that is in its window takes from
+  that budget, so a device outside its window, or one whose certificate is refused,
+  cannot use up the budget of another device. An attempt past its device's budget is
+  refused as busy. The budget is kept per device for every route together, so the local
+  and the tailnet route draw on the same one. An attempt takes from the device budget
+  only once the guard admits it, so a guard refusal spends nothing. A guard caps all
+  devices together at thirty attempts in a burst, refilled at one a minute. A device whose budget has refilled is forgotten, so the table stays
+  bounded. The budget bounds the writes: an attempt that takes from it writes the state
+  file, whether it renews or fails on the request, while a refusal before the window
+  writes nothing.
+- **Tailscale route.** A renewal over the tailnet route goes through the same checks as
+  any authenticated connection there. The pinned tailnet node must match, and a device
+  paired outside the tailnet is refused.
+- **Listing and journal.** `device list` shows the expiry of each certificate and the
+  pairing limit. It marks a certificate in its window as renewal due, an expired one as
+  expired, and a pairing in its last renewal window as approaching its limit. The daemon
+  logs each renewal with the device identifier and the new expiry, never a key.
+- **Records written before expiries were kept.** Such a device has no stored expiry.
+  Its expiry is read as thirty days after enrolment, which is when its certificate
+  expires, so the state is not rewritten.
+
+## Network listener
+
+The daemon serves paired devices on a TCP address over mutual TLS. It is off by
+default: the `deviceListen` key of `config.json` names the address as `host:port`,
+and the empty value opens no socket. When an address is set, the daemon checks the
+listener before it starts anything else. It refuses to start if its device authority
+cannot provide a valid server certificate for the address, and the refusal names the
+cause. It refuses an address with no host or an unspecified one such as `0.0.0.0` or
+`::`, because no device could check a certificate for an address it does not reach:
+name the host devices reach, as an IP address or a DNS name. It never falls back to
+listening without TLS.
+
+The connection, in order:
+
+- The TLS handshake requires TLS 1.3. The daemon presents its server certificate,
+  signed by the device authority and valid for one year, followed by the authority
+  certificate. The server certificate names the configured host (as an IP address or a
+  DNS name) and the loopback addresses, and with the tailnet route the tailnet addresses
+  and name (see [Tailscale route](#tailscale-route)). It is reissued when those names
+  change, under the same authority, so the pin of the authority still holds. A client may present a
+  client certificate. The handshake does not judge it: the daemon verifies it against the
+  authority and its own clock before it serves the connection, so an expired certificate
+  gets its `certificate_expired` reason and not a TLS alert.
+- **Pairing.** A connection without a client certificate can do one thing: pair. It
+  sends one JSON line, `{"code": "<pairing code>", "csr": "<base64 DER request>"}`.
+  The daemon redeems the code with the same limits as `device pair`: five wrong codes
+  close the window, and a window lasts ten minutes. Once `herrscher device approve`
+  has run, the same connection, or a new one that sends the same code and request,
+  receives the signed certificate and the authority certificate. The window then
+  closes, so the code cannot be used twice. Until the approval, the daemon answers
+  `pending` after thirty seconds and the device asks again. Nothing else is served
+  without a client certificate: any other first line is refused.
+- **Refusals.** Every refused code gets the same answer, `refused`, whether the window
+  is closed, expired, already redeemed or the code is wrong. The daemon's log keeps
+  the reason for the operator, so an unknown client cannot learn whether a window is
+  open. Five wrong codes close the window, so an anonymous client can close a window
+  it does not know by sending five wrong codes within its ten minutes. That denies
+  the pairing without opening anything: the operator opens a new window with
+  `device pair`. Pairing attempts pass a budget of ten at once, refilled at one every
+  six seconds, and an attempt past the budget gets `busy`. At most sixteen connections
+  may be unauthenticated at once. A connection beyond that is closed at once.
+- **Pre-authentication slots.** The sixteen slots are held by every connection that has
+  not yet authenticated. A connection that stays silent holds its slot for at most ten
+  seconds, the handshake and first line limit below. A connection that starts a pairing
+  and waits for approval holds its slot for up to thirty seconds more, while the daemon
+  answers `pending`. A client that opens sixteen such connections therefore keeps the
+  listener from accepting any other unauthenticated connection for that long. This
+  denial of service is not prevented: it costs an attacker nothing but connections,
+  and it ends by itself when the slots are released. A connection that has authenticated
+  releases its slot at once, so a paired device is never blocked by it.
+- **Timeouts.** A connection must finish its handshake and send its first line within
+  ten seconds, or it is cut with a `malformed` answer. A first line longer than 8 KiB
+  is refused as `malformed`.
+- **Device channels.** A connection with a client certificate opens with one line,
+  `{"channel": "command"}` or `{"channel": "events"}`, and the daemon answers
+  `{"status": "open"}` or a refusal. A command channel then speaks the protocol of
+  the local command socket: one request line with `argv`, one answer line. An events
+  channel then streams events as the event socket does. Commands run as the principal
+  `device:<id>`, so the role of the device decides what it runs, and the answer
+  barrier of the approvals (`RequiresHuman`, `refuseUnsafeAnswer`) applies to it as
+  it does to any caller that is not the local operator. A device whose role does not
+  watch sessions is refused on the events channel.
+- **Revocation and expiry.** A device that is revoked, or that has not connected for
+  thirty days, is refused before its channel opens. A connection that is already open, on either
+  channel, is closed within a second of the device's revocation or expiry, and its
+  event subscription is released with it. A renewal closes the connections that
+  authenticated with the certificate it replaces, in the same way.
+- **Last seen.** Each authenticated connection records the device as seen, so
+  `device list` shows when it last connected. The record is written once per
+  connection, not per command.
+
+Secrets through a device. The write-only guarantee covers the secret values that
+herrscher manages itself: the values of `env`, the key references of `config`, and
+the presence of the tokens that `agent show` reports. `env get` shows a secret key as
+`(set, hidden)` whatever the role, and `env set` and `env unset` write a secret without
+returning it. A device runs those verbs only if its role does. The tests run the verbs
+of the env, device, role and schedule families as an owner device and check that the
+value of a known secret appears in no answer.
+
+Nothing filters the content of transcripts and lists. `session log`, `history`,
+`scrollback`, `watch`, `approve list`, `memory search` and `schedule list` print what
+they read. A secret that appeared in a session, a transcript, a memory or a schedule is
+therefore readable by any device with at least the `observer` role. Keeping such a
+secret out of sessions is the operator's job, and no device guarantee covers it.
+
+The other verbs have not been checked against the rule for managed secrets, so this
+document does not promise that no verb can print a secret.
+
+Limits of this first version:
+
+- **Trust on pairing.** The device trusts the daemon it pairs with only because the
+  operator typed the daemon's fingerprint, which the operator read from the daemon's
+  screen. Once paired, the device accepts only a daemon whose authority matches that pin. The pairing code is not what protects the exchange: it only opens the window.
+  A device that is given the wrong fingerprint refuses the daemon and sends no code,
+  so an attacker in the middle gets nothing from the device. Keep the window short and
+  close it with `device deny` when a pairing is not expected.
+- **Secrets in transcripts and lists.** As described above, a secret that a session
+  printed is visible to every device that can watch sessions. The write-only guarantee
+  does not extend to it.
+- **Pre-authentication slots.** Sixteen unauthenticated connections can hold the
+  listener for up to thirty seconds at a time, as described above.
+- **Client library.** `host.PairDevice(ctx, addr, code, pin, key)` takes the pin the
+  operator typed, and `host.DialDevice` opens a channel with the credentials it
+  returned. They are the Go reference for the protocol, not a command for devices.
+
+## Tailscale route
+
+The device listener can also serve devices on the tailnet. The route is off by
+default. The `deviceTailscale` key of `config.json` takes a `port`, and the default
+`{"port": 0}` opens no socket. With a port set, the daemon listens on the tailnet
+addresses of this node, IPv4 and IPv6, and never on `0.0.0.0`. It reads those
+addresses from the local API of tailscaled, the same socket that discovery reads,
+so the config names only the port.
+
+When the route is on, the daemon refuses to start if tailscaled is absent or stopped,
+or if this node has no tailnet address. The refusal is a typed error, translated like
+the others. The daemon never falls back to another interface.
+
+The server certificate names the tailnet addresses and the node's MagicDNS name, the
+`DNSName` of the status without its trailing dot. It is issued under the same
+authority as the local route and reissued when those names change, so both routes
+present one certificate.
+
+The connection, on the tailnet route, in order:
+
+- **Peer identity.** Before reading anything, the daemon asks tailscaled, through
+  `whois`, which node and user own the peer address. A peer that tailscaled does not
+  know is closed at once, pairing included. An error from `whois`, or no answer within
+  three seconds, also refuses the connection.
+- **Certificate.** The rest is the protocol of the local route: pairing, the command
+  and events channels, the roles, revocation and the pre-authentication slots are the
+  same code. A client certificate is verified against the authority as before.
+- **Node pinning.** A device paired through this route keeps the stable ID of the
+  node it paired from and the login of that node's user. On this route, a connection
+  presenting a valid certificate from another node of the tailnet is refused, so a
+  certificate copied to another machine does not work there. The local route does not
+  pin (see below). `device list` shows the route, the node and the login of each
+  device.
+
+What each check establishes:
+
+- Tailscale establishes that the peer is a node of this tailnet, and tailscaled
+  attributes an address to a node and a user. The daemon trusts that answer and does
+  not read the tailnet's access rules.
+- The certificate establishes that the device holds a key that the daemon's authority
+  signed for an approved device.
+- Together, a connection comes from the node the device paired from, and the device
+  holds its certificate. Neither check is enough alone.
+
+A device paired outside the tailnet, through the local route, has no node. The
+tailnet route refuses it, because accepting it would let its certificate work from
+any node of the tailnet. Such a device keeps working on the local route, and an
+operator who wants it on the tailnet pairs it again through the tailnet route.
+
+Node pinning applies to the tailnet route only. The local route does not ask
+tailscaled and does not compare nodes: a device that paired over the tailnet is
+admitted there on its certificate alone. The `route ssh` path reaches the device
+through the local loopback, so it depends on this and keeps working for such a
+device. An operator who needs the node guarantee for every connection must not
+place `deviceListen` on an address that the network can reach. Keep it on the
+loopback, or leave the tailnet route as the only one that serves the device.
+
+The identity is also checked while a connection stays open. Every 30 seconds, the
+daemon asks tailscaled again who owns the peer address. The connection closes when
+that `whois` fails, times out, or answers with a node other than the one the device
+paired from. A connection whose node leaves the tailnet therefore closes within that
+interval. Revoking or expiring the device closes the connection too, as on the local
+route.
+
+State written before the node field existed loads unchanged. Such a device has no
+node, so it is refused on the tailnet route until it is paired again there.
+
+## Audit
+
+Every command a device sends on its command channel leaves one audit entry, on the
+local route and on the tailnet route alike. The entry is written to the daemon log, at
+Info level, as a `device command` line with these keys: `device` (the device ID), `name`
+(the name given at pairing, empty when there is none), `role`, `route` (`local` or
+`tailnet`), `verb` and `subverb`, `outcome`, and `duration`.
+
+A line that is not a valid request, because it is not JSON or its `argv` is empty, leaves
+an entry too, with the verb `unknown` and the outcome `error`. Its content is never logged.
+
+The `role` is one of `owner`, `operator`, `approver` or `observer`. The value `none` is the
+role of a principal that holds no role at all. A device never has it: a device with no
+grant is an `observer`, so no device entry carries `none`. It is there only so that the
+field is never empty.
+
+The outcome is one of:
+
+- `accepted`: the command ran.
+- `refused_role`: the device's role does not run the command. A device with no grant is an
+  `observer`; grant it a role with `role grant`.
+- `refused_human`: the command is an answer that only the owner may give, such as an
+  approval about the devices or the roles. An `operator` is refused here, and the entry
+  carries the role `operator`.
+- `error`: the command ran or was looked up and failed, including an unknown verb, a line
+  that is not a valid request, and a command the device cut off by hanging up.
+
+When the device hangs up while its command runs, the command's context is cancelled. A
+command that stops because of it returns an error, so its outcome is `error`. A command that
+finishes anyway keeps the outcome its result gives. If a command panics, the daemon stops
+and writes no entry for it: the audit does not recover panics, by design.
+
+The verb is the name the command registry resolved, never the text the device typed. A
+verb the registry does not know is recorded as `unknown`, so a mistyped secret in the verb
+position does not reach the log either.
+
+**Never logged:** the arguments of a command, their values, and any secret. `env set`
+records the verb `env` and the subverb `set`, nothing after them. A secret written
+through a device appears in no audit entry, no span and no counter. The tests hold this
+against the log, the span and the counts.
+
+When an OpenTelemetry exporter is configured (see [Turn telemetry](env.md#turn-telemetry-opentelemetry)
+in the environment reference), each device command is also one span, named
+`herrscher.device.command`, of kind server, with the same fields under stable attribute
+names:
+
+- `herrscher.device.id`, `herrscher.device.name`, `herrscher.device.role`,
+  `herrscher.device.route`;
+- `herrscher.command.verb`, `herrscher.command.subverb`, `herrscher.command.outcome`.
+
+The span starts when the daemon begins the command and ends once the command has run, so its
+duration is the duration of the command. Only an `error` outcome marks the span as failed: a
+refusal is the access working, not a fault. The export only queues the span, so the command
+never waits for the collector. A daemon without an endpoint opens no connection and exports
+nothing; its log line is written either way.
+
+Counts are kept per outcome and per role in the in-process counter `device_commands`, which
+the health snapshot shows (see [Health](observability.md#health-one-command-away)). It is not
+an OpenTelemetry metric: the dependency set has no metrics SDK, and a second exporter for one
+counter would split the export path in two. Its labels are the outcome and the role, never the
+device, so its size depends on the number of roles and outcomes, not on the number of devices.
+For a count per device, count the spans by `herrscher.device.id`.
+
+Two choices sit outside the device audit:
+
+- **Local socket commands are not audited.** The `local` principal (the operator at the
+  shell) and the `session:` principals (sessions calling herrscher from their own socket)
+  do not produce `device command` entries or spans. The case the audit answers is which
+  device ran what; the operator and the sessions run many commands each turn, and a
+  session's turns already reach the collector through turn telemetry.
+- **Lifecycle events keep their existing log lines.** Pairing accepted or refused,
+  renewal, revocation and a refused connection are already logged with a stable reason.
+  They are not turned into spans or counts. A renewal, for instance, logs the device and
+  its new expiry, and nothing more.
+
+To turn the export on, follow [Turn telemetry](env.md#turn-telemetry-opentelemetry): the
+device spans use the same endpoint, protocol and `OTEL_*` variables as turn spans, and the
+`telemetry` key of `config.json` turns both off.

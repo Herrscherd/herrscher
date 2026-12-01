@@ -103,7 +103,7 @@ type SkillNative interface {
 ```
 
 The **claude** backend returns `true` (the `claude` CLI reads `.claude/skills` and
-`~/.claude/skills` on its own), so `newSkillEngine` returns a **nil** engine and the hub
+`~/.claude/skills` on its own), so `skillSession.resolve` returns a **nil** engine and the hub
 injects nothing, so no double loading.
 
 Backends that do not implement the capability, such as codex, cursor and antigravity, get the host-side
@@ -143,13 +143,15 @@ In `~/.config/herrscher/config.json`, all optional:
 
 A missing `skills` object, or a missing `enabled`, means the feature is **on**.
 
+`skills.roots` is read once, when the session first builds its skill engine, so a change to it takes effect after the session restarts. `skills.enabled` and a broken `contextDelta` value are read on every input turn.
+
 The budget is not in this file. It is set per agent, in the agent's home (see
 [Budgets](#budgets)), so two agents on the same daemon can carry different budgets.
 
 ## Budgets
 
 The budget of an agent lives in its home directory, in a file named `skills-budget`, read
-when the bridge starts for that agent, the same way the `account` file is read:
+on every input turn, so an edit applies from the next turn on without restarting the session:
 
 ```json
 {
@@ -164,16 +166,19 @@ when the bridge starts for that agent, the same way the `account` file is read:
   in full, exactly as before budgets existed.
 - A zero field leaves that block unbounded.
 - A file that cannot be read, has an unknown field, trailing data, a negative cap or a wrong
-  type is **refused**: the bridge does not start, and the error names the agent and the file
-  to fix. A broken budget is never silently ignored.
+  type is **refused**: the turn gets a localized reply that names the agent and the file to
+  fix, and the session keeps running. The next turn reads the file again. A broken budget is
+  never silently ignored.
 
 Both caps are estimated with the same four-bytes-per-token estimate the context window
 uses (`contextwindow.EstimateTokens`). They are estimates, not vendor counts.
 
 **The floor.** The menu always costs at least its header and its notice, even when no skill
-is listed. A `menuTokens` below that floor cannot be honored, so the bridge refuses to start
-with a localized error that gives the floor. The floor is checked in both languages, so the
-answer does not depend on the language of a session.
+is listed. A `menuTokens` below that floor cannot be honored, so the turn is refused with a
+localized reply that gives the floor. The floor is the one of the skill engine the session
+already built, and it is checked in both languages, so the answer does not depend on the
+language of a session. Because the budget is read on every turn, a value edited below the
+floor refuses the next turn only, and raising it again lets the following turn through.
 
 **The menu.** When the full menu is over `menuTokens`, the engine chooses which skills to
 list, and no skill is dropped without a notice:

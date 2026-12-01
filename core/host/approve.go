@@ -39,6 +39,7 @@ type approvalVerdict struct {
 	decision approval.Decision
 	reason   string
 	scope    approvalScope
+	closed   string
 }
 
 type approvalScope uint8
@@ -139,16 +140,16 @@ func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, sessi
 		return risk.Decision()
 	}
 	if t.judge == nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", displayedRequestParams(req))
 		return fallback
 	}
 	risk, err := t.judge(ctx, req)
 	if errors.Is(err, errNoRiskModel) {
-		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.smart_no_model", displayedRequestParams(req))
 		return fallback
 	}
 	if err != nil {
-		params := requestParams(req)
+		params := displayedRequestParams(req)
 		params["Detail"] = err.Error()
 		warnTo(t.messages, t.warn, t.lang(), "approval.smart_rate_failed", params)
 		return fallback
@@ -203,6 +204,7 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 		return approval.Deny, refusal
 	}
 	defer release()
+	publishAnswer := answerPublisher(sessions, session, pending.id)
 
 	octx, cancel := context.WithTimeout(ctx, wait)
 	askApprovalOn(octx, sessions, session, pending.id, req, pending.deadline)
@@ -213,15 +215,18 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 		verdict, refused = buffered, ""
 	}
 	if refused != "" {
+		publishAnswer(verdict.closed)
 		return approval.Deny, refused
 	}
 	if verdict.decision != approval.Allow {
+		publishAnswer(approval.Deny.String())
 		reason := verdict.reason
 		if reason == "" {
 			reason = approvals.text("approval.denied", requestParams(req))
 		}
 		return approval.Deny, reason
 	}
+	publishAnswer(approval.Allow.String())
 	approvals.remember(sessions, pending, verdict.scope)
 	return approval.Allow, ""
 }
@@ -233,9 +238,9 @@ func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApprov
 	case <-time.After(wait):
 		params := requestParams(pending.req)
 		params["Wait"] = humanWait(wait)
-		return approvalVerdict{}, t.text("approval.timeout", params)
+		return approvalVerdict{closed: approvalExpired}, t.text("approval.timeout", params)
 	case <-ctx.Done():
-		return approvalVerdict{}, t.text("approval.ended", requestParams(pending.req))
+		return approvalVerdict{closed: approvalEnded}, t.text("approval.ended", requestParams(pending.req))
 	}
 }
 
@@ -343,7 +348,7 @@ func (t *approvalTable) remember(sessions *sessionTable, pending *pendingApprova
 			driver.remember(pending.req)
 			return
 		}
-		params := requestParams(pending.req)
+		params := displayedRequestParams(pending.req)
 		params["Session"] = pending.session
 		warnTo(t.messages, t.warn, t.lang(), "approval.session_not_running", params)
 	case scopeAlways:
@@ -353,18 +358,26 @@ func (t *approvalTable) remember(sessions *sessionTable, pending *pendingApprova
 }
 
 func (t *approvalTable) addRule(req approval.Request) {
+	if hidesSubject(req) {
+		warnTo(t.messages, t.warn, t.lang(), "approval.secret_not_ruled", displayedRequestParams(req))
+		return
+	}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)
 	if !ok {
-		warnTo(t.messages, t.warn, t.lang(), "approval.no_exact_subject", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.no_exact_subject", displayedRequestParams(req))
 		return
 	}
 	if t.rules == nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.no_rule_store", requestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), "approval.no_rule_store", displayedRequestParams(req))
 		return
 	}
 	if err := t.rules.AddApprovalRule(rule.String()); err != nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{"Request": describeRequest(req), "Rule": rule.String(), "Detail": err.Error()})
+		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err.Error()})
 	}
+}
+
+func hidesSubject(req approval.Request) bool {
+	return req.Subject != "" && displayedSubject(req) != req.Subject
 }
 
 func (s *sessionTable) verdict(session string, req approval.Request) (approval.Risk, bool) {
@@ -404,7 +417,7 @@ func pendingApprovals(approvals *approvalTable) []PendingApproval {
 			ID:      pending.id,
 			Session: pending.session,
 			Tool:    pending.req.Tool,
-			Subject: clip(pending.req.Subject),
+			Subject: clip(displayedSubject(pending.req)),
 			Age:     time.Since(pending.asked).Truncate(time.Second),
 		})
 	}
@@ -473,14 +486,26 @@ func newApprovalID() string {
 }
 
 func describeRequest(req approval.Request) string {
-	if req.Subject == "" {
-		return req.Tool
+	return describeSubject(req.Tool, req.Subject)
+}
+
+func displayedRequest(req approval.Request) string {
+	return describeSubject(req.Tool, displayedSubject(req))
+}
+
+func describeSubject(tool, subject string) string {
+	if subject == "" {
+		return tool
 	}
-	return req.Tool + "(" + clip(req.Subject) + ")"
+	return tool + "(" + clip(subject) + ")"
 }
 
 func requestParams(req approval.Request) map[string]any {
-	return map[string]any{"Request": describeRequest(req)}
+	return map[string]any{requestParam: describeRequest(req)}
+}
+
+func displayedRequestParams(req approval.Request) map[string]any {
+	return map[string]any{requestParam: displayedRequest(req)}
 }
 
 func clip(text string) string {
@@ -496,13 +521,16 @@ func approvalChoices(approvalID string, req approval.Request) []contracts.Choice
 	scopes := approvalScopes()
 	choices := make([]contracts.Choice, 0, len(scopes))
 	for _, scope := range scopes {
+		if scope == scopeAlways && hidesSubject(req) {
+			continue
+		}
 		choices = append(choices, contracts.Choice{Label: scopeLabel(scope, req), Value: approvalPickPrefix + approvalID + ":" + scope.String()})
 	}
 	return choices
 }
 
 func scopeLabel(scope approvalScope, req approval.Request) string {
-	if scope != scopeAlways {
+	if scope != scopeAlways || hidesSubject(req) {
 		return scope.String()
 	}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)

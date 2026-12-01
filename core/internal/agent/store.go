@@ -158,6 +158,39 @@ func readAccount(home string) string {
 	return strings.TrimSpace(string(buf))
 }
 
+func readRTK(home string) bool {
+	buf, err := os.ReadFile(filepath.Join(home, rtkFile))
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(string(buf)), "on")
+}
+
+func readContextDeltaValue(home string) string {
+	buf, err := os.ReadFile(filepath.Join(home, ContextDeltaFile))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(buf))
+}
+
+func parseContextDelta(value string) ContextDelta {
+	switch strings.ToLower(value) {
+	case "on", "1", "true", "yes":
+		return ContextDeltaOn
+	case "off", "0", "false", "no":
+		return ContextDeltaOff
+	case "":
+		return ContextDeltaInherit
+	}
+	return ContextDeltaUnknown
+}
+
+func readAgent(name, home string) Agent {
+	value := readContextDeltaValue(home)
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value}
+}
+
 func readHost(home string) string {
 	buf, err := os.ReadFile(filepath.Join(home, hostFile))
 	if err != nil {
@@ -290,7 +323,7 @@ func (s *Store) Get(name string) (Agent, bool) {
 	if err != nil || !info.IsDir() {
 		return Agent{}, false
 	}
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home)}, true
+	return readAgent(name, home), true
 }
 
 // List returns every agent home under the store root, sorted by name. A missing
@@ -303,7 +336,7 @@ func (s *Store) List() ([]Agent, error) {
 	var out []Agent
 	for _, name := range names {
 		home := filepath.Join(s.root, name)
-		out = append(out, Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home)})
+		out = append(out, readAgent(name, home))
 	}
 	return out, nil
 }

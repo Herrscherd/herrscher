@@ -1,14 +1,13 @@
 package bridge
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func TestNewSkillEngineConfigStates(t *testing.T) {
+func TestSkillSessionConfigStates(t *testing.T) {
 	cases := []struct {
 		name    string
 		config  string
@@ -24,18 +23,17 @@ func TestNewSkillEngineConfigStates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			t.Setenv("HERRSCHER_STATE_DIR", dir)
-			t.Setenv("HOME", t.TempDir())
 			if tc.write {
 				if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(tc.config), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
-			got, err := newSkillEngine(nil, skills.Budget{}, newBridgeMessages())
-			if skillsFailure(err) != nil {
-				t.Fatalf("newSkillEngine: %v", err)
+			got, err := newSkillSession(nil, t.TempDir(), nil).resolve()
+			if err != nil && !errors.Is(err, errSkillsOff) {
+				t.Fatal(err)
 			}
 			if (got == nil) != tc.wantNil {
-				t.Fatalf("newSkillEngine nil=%v, want nil=%v", got == nil, tc.wantNil)
+				t.Fatalf("skill engine nil=%v, want nil=%v", got == nil, tc.wantNil)
 			}
 		})
 	}

@@ -15,6 +15,11 @@
     "other": "nobody answered within {{.Wait}}"
   },
   {
+    "id": "skills.config_context_delta",
+    "description": "The skills of this turn are off because config.json contextDelta.enabled is not true or false, Name gives the key and Value the JSON text received",
+    "other": "herrscher: skills are off, config.json: {{.Name}} takes true or false, not {{.Value}}"
+  },
+  {
     "id": "skills.menu.more",
     "description": "Notice in the skill menu when a token budget hid skills, Count carries how many were hidden, Dirs the directories that hold every skill",
     "one": "Skill hidden from this list: {{.Count}}. Each skill is a folder with a SKILL.md file, and the hidden one sits in these directories: {{.Dirs}}.",

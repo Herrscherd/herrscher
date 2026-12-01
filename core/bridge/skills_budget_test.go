@@ -113,42 +113,21 @@ func TestAgentSkillBudgetMalformedIsALocalizedError(t *testing.T) {
 	if _, ok := errors.AsType[*agent.SkillsBudgetError](err); !ok {
 		t.Fatalf("the error must be the typed skills budget error, got %T", err)
 	}
-	english := LocalizeSkillBudgetError(err, i18n.English).Error()
+	english := skillBudgetText(err, newBridgeMessages(), i18n.English)
 	if !strings.Contains(english, "The skills budget of agent alpha cannot be read") {
 		t.Fatalf("english error must name the agent, got %q", english)
 	}
-	french := LocalizeSkillBudgetError(err, i18n.French).Error()
+	french := skillBudgetText(err, newBridgeMessages(), i18n.French)
 	if !strings.Contains(french, "Le budget des compétences de l'agent alpha est illisible") {
 		t.Fatalf("french error must name the agent, got %q", french)
 	}
 }
 
-func TestSkillMenuBelowItsFloorIsRefusedAtLoad(t *testing.T) {
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
-	workspace := t.TempDir()
-	writeBridgeSkill(t, workspace)
-
-	_, err := newSkillEngineIn(plainBackend{}, workspace, skills.Budget{Menu: 1}, newBridgeMessages())
-	if err == nil {
-		t.Fatal("a menu budget below its fixed cost must be refused, not overflowed")
-	}
-	english := LocalizeSkillBudgetError(err, i18n.English).Error()
-	if !strings.Contains(english, "is below the") || !strings.Contains(english, "menuTokens") {
-		t.Fatalf("english refusal must say the budget is too small, got %q", english)
-	}
-	french := LocalizeSkillBudgetError(err, i18n.French).Error()
-	if !strings.Contains(french, "est inférieur aux") {
-		t.Fatalf("french refusal must say the budget is too small, got %q", french)
-	}
-}
-
 func TestSkillMenuAboveItsFloorIsAccepted(t *testing.T) {
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
+	isolateBridgeConfig(t, `{}`)
 	workspace := t.TempDir()
-	writeBridgeSkill(t, workspace)
-	eng, err := newSkillEngineIn(plainBackend{}, workspace, skills.Budget{Menu: 100_000}, newBridgeMessages())
+	writeBridgeSkill(t, workspace, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	eng, err := newSkillSession(plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: 100_000})).resolve()
 	if err != nil || eng == nil {
 		t.Fatalf("a menu budget above its floor must build the engine, got %v, %v", eng, err)
 	}

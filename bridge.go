@@ -57,16 +57,17 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		}
 	}
 
+	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
+	if err != nil {
+		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+	}
+
 	host.CaptureGatewayCreds()
 	host.CaptureAnnounceKey()
 
 	log := host.Logger(*verbose).With("component", "bridge", "session", *session)
 
 	resolver, err := newResolver(messages, hostMessages, log)
-	if err != nil {
-		return err
-	}
-	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
 		return err
 	}
@@ -92,10 +93,10 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	if orch != nil {
 		defer closeLogged(log, "orchestrator", orch)
 	}
-	rosterRoot := rosterRootOf(*agentsRoot)
-	budget, err := bridge.AgentSkillBudget(rosterRoot, *agent)
+	rosterRoot := agentsRootOrDefault(*agentsRoot)
+	contextDelta, err := host.AgentContextDelta(hostMessages, rosterRoot, *agent, os.Getenv(host.EnvContextDelta))
 	if err != nil {
-		return bridge.LocalizeSkillBudgetError(err, clitext.ClientLanguage())
+		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	opts := bridge.Options{
 		Channel:          *channel,
@@ -103,12 +104,13 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		Roster:           host.NewRoster(rosterRoot),
 		Capabilities:     os.Getenv(host.EnvCapabilities),
 		SelfToolsBytes:   selfToolsBytes(),
+		ContextDelta:     contextDelta,
 		LaunchProject:    *project,
 		ProjectPinned:    *projectPinned,
 		MemoryAgent:      *agent,
 		OutboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
 		ApprovalWait:     host.BridgeApprovalWait(),
-		SkillsBudget:     budget,
+		SkillsBudget:     bridge.AgentBudgetReader(rosterRoot, *agent),
 	}
 	if mem != nil {
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}
@@ -116,9 +118,9 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	return runBridgeWithOutbox(ctx, newBackend, orch, opts, *statePath)
 }
 
-func rosterRootOf(flagValue string) string {
-	if flagValue != "" {
-		return flagValue
+func agentsRootOrDefault(root string) string {
+	if root != "" {
+		return root
 	}
 	return host.DefaultAgentsRoot()
 }

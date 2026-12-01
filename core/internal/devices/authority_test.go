@@ -1,6 +1,7 @@
 package devices_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -21,7 +22,7 @@ func TestTheAuthorityIsKeptAcrossLoadsAndItsSecretsStayPrivate(t *testing.T) {
 	if err := os.Chmod(stateDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	first, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false)
+	first, _, err := loadListener(stateDir, epochInstant(), rand.Reader, false, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestTheAuthorityIsKeptAcrossLoadsAndItsSecretsStayPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := loadAuthority(stateDir, epochInstant().Add(time.Hour), rand.Reader, true)
+	second, _, err := loadListener(stateDir, epochInstant().Add(time.Hour), rand.Reader, true, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestAnAuthorityKeyNeverFollowsASymlinkPlantedAtAGuessableName(t *testing.T)
 
 func TestTheServerCertificateIsSignedByTheAuthority(t *testing.T) {
 	stateDir := t.TempDir()
-	authority, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false)
+	_, server, err := loadListener(stateDir, epochInstant(), rand.Reader, false, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,8 +140,7 @@ func TestTheServerCertificateIsSignedByTheAuthority(t *testing.T) {
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
-	server := authority.ServerCertificate().Leaf
-	if _, err := server.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: epochInstant(), DNSName: "localhost", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
+	if _, err := server.Leaf.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: epochInstant(), DNSName: "localhost", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
 		t.Fatalf("the server certificate does not chain to the authority: %v", err)
 	}
 }
@@ -214,18 +214,31 @@ func TestVerifyClientRefusesACertificateFromAnotherAuthority(t *testing.T) {
 	}
 }
 
-func TestVerifyClientRefusesAnExpiredCertificate(t *testing.T) {
+func TestVerifyClientNamesAnExpiredCertificateOfThisAuthority(t *testing.T) {
 	authority := newAuthority(t, epochInstant())
 	csr, _ := requestFor(t, elliptic.P256())
 	cert, err := authority.SignClient(csr, mustDeviceID(t), epochInstant(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := authority.VerifyClient(cert, cert.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrUntrustedCertificate) {
-		t.Fatalf("expired certificate = %v, want ErrUntrustedCertificate", err)
+	if _, err := authority.VerifyClient(cert, cert.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrCertificateExpired) {
+		t.Fatalf("expired certificate = %v, want ErrCertificateExpired", err)
 	}
 	if _, err := authority.VerifyClient(nil, epochInstant()); !errors.Is(err, devices.ErrUntrustedCertificate) {
 		t.Fatalf("nil certificate = %v, want ErrUntrustedCertificate", err)
+	}
+}
+
+func TestVerifyClientRefusesAnExpiredCertificateOfAnotherAuthority(t *testing.T) {
+	mine := newAuthority(t, epochInstant())
+	other := newAuthority(t, epochInstant())
+	csr, _ := requestFor(t, elliptic.P256())
+	foreign, err := other.SignClient(csr, mustDeviceID(t), epochInstant(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mine.VerifyClient(foreign, foreign.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("expired foreign certificate = %v, want ErrUntrustedCertificate", err)
 	}
 }
 
@@ -306,9 +319,12 @@ func TestAnAbsentAuthorityIsNotRebuiltOnceDevicesArePaired(t *testing.T) {
 }
 
 func TestTheServerCertificateDeclaresItsCAStatusExplicitly(t *testing.T) {
-	authority := newAuthority(t, epochInstant())
-	server := authority.ServerCertificate().Leaf
-	if !server.BasicConstraintsValid || server.IsCA {
+	stateDir := t.TempDir()
+	_, server, err := loadListener(stateDir, epochInstant(), rand.Reader, false, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !server.Leaf.BasicConstraintsValid || server.Leaf.IsCA {
 		t.Fatal("the server certificate must state explicitly that it is not a CA")
 	}
 }
@@ -316,10 +332,10 @@ func TestTheServerCertificateDeclaresItsCAStatusExplicitly(t *testing.T) {
 func TestAServerCertificateNotSignedByTheCurrentAuthorityIsReissued(t *testing.T) {
 	first := t.TempDir()
 	second := t.TempDir()
-	if _, err := loadAuthority(first, epochInstant(), rand.Reader, false); err != nil {
+	if _, _, err := loadListener(first, epochInstant(), rand.Reader, false, "127.0.0.1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadAuthority(second, epochInstant(), rand.Reader, false); err != nil {
+	if _, _, err := loadListener(second, epochInstant(), rand.Reader, false, "127.0.0.1"); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"server-cert.pem", "server-key.pem"} {
@@ -331,7 +347,7 @@ func TestAServerCertificateNotSignedByTheCurrentAuthorityIsReissued(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	authority, err := loadAuthority(second, epochInstant(), rand.Reader, false)
+	_, server, err := loadListener(second, epochInstant(), rand.Reader, false, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +362,7 @@ func TestAServerCertificateNotSignedByTheCurrentAuthorityIsReissued(t *testing.T
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
-	if _, err := authority.ServerCertificate().Leaf.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: epochInstant(), DNSName: "localhost", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
+	if _, err := server.Leaf.Verify(x509.VerifyOptions{Roots: roots, CurrentTime: epochInstant(), DNSName: "localhost", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}); err != nil {
 		t.Fatalf("a server certificate from another authority was kept: %v", err)
 	}
 }
@@ -380,5 +396,39 @@ func TestTwoGatesInOneProcessSerialiseThroughTheLockFile(t *testing.T) {
 		if _, err := authority.VerifyClient(cert, epochInstant()); err != nil {
 			t.Fatalf("gate %d created a different authority: %v", idx, err)
 		}
+	}
+}
+
+func TestTheServerCertificateIsReissuedUnderTheSameAuthorityWhenTheHostChanges(t *testing.T) {
+	stateDir := t.TempDir()
+	authority, first, err := loadListener(stateDir, epochInstant(), rand.Reader, false, "127.0.0.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Leaf.VerifyHostname("127.0.0.2") != nil {
+		t.Fatal("the server certificate must name the configured host")
+	}
+	moved, second, err := loadListener(stateDir, epochInstant(), rand.Reader, true, "192.0.2.10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Leaf.VerifyHostname("192.0.2.10") != nil {
+		t.Fatal("the reissued server certificate must name the new host")
+	}
+	if second.Leaf.SerialNumber.Cmp(first.Leaf.SerialNumber) == 0 {
+		t.Fatal("a server certificate that does not name the new host was kept")
+	}
+	if !bytes.Equal(authority.AuthorityCertificate().Raw, moved.AuthorityCertificate().Raw) {
+		t.Fatal("reissuing the server certificate must keep the authority, so the pin still holds")
+	}
+}
+
+func TestVerifyClientRefusesTheServerCertificateOfItsOwnAuthority(t *testing.T) {
+	authority, server, err := loadListener(t.TempDir(), epochInstant(), rand.Reader, false, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.VerifyClient(server.Leaf, epochInstant()); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("the server certificate presented as a client = %v, want ErrUntrustedCertificate", err)
 	}
 }

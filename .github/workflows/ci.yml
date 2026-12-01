@@ -31,6 +31,7 @@ jobs:
           cache: true
       - name: Build every release archive from a throwaway tag
         run: |
+          git tag --points-at HEAD | xargs -r git tag -d
           git tag v0.0.0-dryrun
           scripts/release.sh v0.0.0-dryrun "$RUNNER_TEMP/dist"
           cd "$RUNNER_TEMP/dist"
@@ -100,6 +101,10 @@ jobs:
         run: go test -v -count=1 -run '^TestSwapBinaryWhileEveryGenerationStillRunsOnWindows$' ./manage/
       - name: Bridge cancellation kills the process tree and releases the worktree (taskkill)
         run: go test -v -count=1 -run '^TestConfiguredBridgeCancellationTerminatesDescendantHoldingWorktree$' ./core/internal/supervisor/
+      - name: Proxy route refuses every channel on Windows
+        run: go test -v -count=1 -run '^TestProxyRefusesEveryChannelOnWindows$' ./core/host/
+      - name: Agent home refuses in-root junction parents (Windows reparse points)
+        run: go test -v -count=1 -run '^TestMaterializeRefuses' ./core/internal/agent/
   js-wasm-lock:
     runs-on: ubuntu-latest
     steps:

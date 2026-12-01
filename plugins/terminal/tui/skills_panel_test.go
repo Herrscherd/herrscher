@@ -80,7 +80,10 @@ func TestSkillPanelSeesTheRootsTheMenuScans(t *testing.T) {
 	cwd := t.TempDir()
 	writeSkill(t, filepath.Join(cwd, ".claude", "skills", "proj"), "proj")
 
-	roots := skillPanelRoots(cwd)
+	roots, err := skillPanelRoots(cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := skills.Roots(cwd, []string{extraRoot})
 	if !slices.Equal(roots, want) {
 		t.Fatalf("the panel must scan exactly the menu's roots:\npanel %v\nmenu  %v", roots, want)

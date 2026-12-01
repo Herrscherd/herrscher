@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -60,7 +61,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	reg := cli.NewRegistry(sessions.cliMessages)
+	reg := newRegistry(sessions.cliMessages)
 	if err := addVerbs(reg, hdl.Commands()...); err != nil {
 		return nil, hostDeps{}, err
 	}
@@ -95,7 +96,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState); err != nil {
+	if err := addAccessAndDriveCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), partDir); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
@@ -116,6 +117,19 @@ func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts
 		}
 	}
 	return addVerbs(reg, extra...)
+}
+
+func newRegistry(messages *clitext.Messages) *cli.Registry {
+	reg := cli.NewRegistry(messages)
+	reg.MarkSecret([]string{nsEnv, "set"}, paramValue)
+	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
+	reg.MarkSecret([]string{nsAgent, verbCreate}, "mcp")
+	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
+	reg.MarkCommand([]string{nsAgent, verbCreate}, paramCommand)
+	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)
+	reg.MarkCommand([]string{nsSession, "switch"}, paramCommand)
+	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
+	return reg
 }
 
 func addVerbs(reg *cli.Registry, cmds ...contracts.Cmd) error {

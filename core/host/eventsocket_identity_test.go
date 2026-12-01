@@ -93,7 +93,7 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 		T: eventwire.EventReply, Done: true, Coordination: &want,
 	})
 
-	go es.serve(sub, es.journal.current())
+	go es.serve(sub, es.journal.current(), func() {})
 	logCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
 	line, err := bufio.NewReader(client).ReadBytes('\n')
 	if err != nil {
@@ -123,7 +123,7 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 		es.Publish("lead", contracts.Event{T: eventwire.EventChunk, Text: strconv.Itoa(idx)})
 	}
 	es.Publish("lead", contracts.Event{T: eventwire.EventReply, Done: true, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}})
-	go es.serve(sub, es.journal.current())
+	go es.serve(sub, es.journal.current(), func() {})
 	reader := bufio.NewReader(client)
 	logCleanup(client.SetReadDeadline(time.Now().Add(5 * time.Second)))
 	for idx := -1; idx < subscriberBuffer; idx++ {

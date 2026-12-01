@@ -73,7 +73,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"delegate.empty_slash_role":              {"Agent"},
 		"delegate.no_agent_name":                 {},
 		"coordination.route_malformed":           {},
-		"delegate.no_vendor":                     {"Agent", "Role"},
+		"delegate.no_vendor":                     {"Agent", "Role", "Model"},
 		"delegate.model_mismatch":                {"Agent", "Role", "Requested", "Mapped"},
 		"delegate.role_conflict":                 {"Agent", "Role", "Slash"},
 		"delegate.model_without_role":            {"Agent", "Model"},

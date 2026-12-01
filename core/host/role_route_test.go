@@ -296,6 +296,31 @@ func TestFanOutAsRoleRefusesABrokenAgentWithItsOwnPrefix(t *testing.T) {
 	}
 }
 
+func TestDelegateWithoutABackendNamesTheAgentRoleAndModel(t *testing.T) {
+	cr := &roleCreator{}
+	var seeded []string
+	lead := state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead"}
+	c := newRoleCoordinator(cr,
+		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		lead, &seeded)
+
+	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter/research", Task: "lis a",
+	})
+	if err == nil {
+		t.Fatal("a delegation to a role without any backend must be refused")
+	}
+	if len(cr.specs) != 0 || len(seeded) != 0 {
+		t.Fatalf("refused delegation must create nothing: specs %d seeded %v", len(cr.specs), seeded)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.HasPrefix(got, "delegate: ") || !strings.Contains(got, "as scripter/research (model gpt-mini)") {
+		t.Fatalf("English refusal must name the agent, role and model: %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gpt-mini)") {
+		t.Fatalf("French refusal must name the agent, role and model: %q", got)
+	}
+}
+
 func TestDelegateAndFanOutRefuseAnEmptyAgentNameBeforeCreatingAnything(t *testing.T) {
 	for _, toAgent := range []string{"/", "/research"} {
 		cr := &roleCreator{}
@@ -659,8 +684,8 @@ func TestDriverRefusesAMalformedRouteTrailerVisibly(t *testing.T) {
 }
 
 func statusTextContains(events []contracts.Event, fragment string) bool {
-	for _, ev := range events {
-		if strings.Contains(ev.Text, fragment) {
+	for i := range events {
+		if strings.Contains(events[i].Text, fragment) {
 			return true
 		}
 	}
@@ -668,8 +693,8 @@ func statusTextContains(events []contracts.Event, fragment string) bool {
 }
 
 func statusTextIs(events []contracts.Event, text string) bool {
-	for _, ev := range events {
-		if ev.Text == text {
+	for i := range events {
+		if events[i].Text == text {
 			return true
 		}
 	}

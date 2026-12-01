@@ -261,23 +261,23 @@ func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, na
 	return worker, nil
 }
 
-func (c *coordinator) resolveRole(op string, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
+func (c *coordinator) resolveRole(operation string, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
 	if target.WorkerModelsErr != nil {
-		return spawnPlan{}, wrapHost(c.messages, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, op, nil)
+		return spawnPlan{}, wrapHost(c.messages, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, operation, nil)
 	}
 	model, ok := target.WorkerModels[role]
 	if !ok {
-		return spawnPlan{}, wrapHost(c.messages, &unknownWorkerRoleError{Agent: name, Role: role}, op, nil)
+		return spawnPlan{}, wrapHost(c.messages, &unknownWorkerRoleError{Agent: name, Role: role}, operation, nil)
 	}
 	if requestedModel != "" && requestedModel != model {
-		return spawnPlan{}, wrapHost(c.messages, &roleModelMismatchError{Agent: name, Role: role, Requested: requestedModel, Mapped: model}, op, nil)
+		return spawnPlan{}, wrapHost(c.messages, &roleModelMismatchError{Agent: name, Role: role, Requested: requestedModel, Mapped: model}, operation, nil)
 	}
 	vendor := target.Backend
 	if vendor == "" {
 		vendor = from.Vendor
 	}
 	if vendor == "" {
-		return spawnPlan{}, wrapHost(c.messages, &noVendorRoleError{Agent: name, Role: role}, op, nil)
+		return spawnPlan{}, wrapHost(c.messages, &noVendorRoleError{Agent: name, Role: role, Model: model}, operation, nil)
 	}
 	return spawnPlan{parent: from.Name, vendor: vendor, model: model}, nil
 }

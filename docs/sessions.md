@@ -123,6 +123,8 @@ model without a role is refused too, because a model is only ever the one mapped
 role. The trailer never sets the role field nor the model, so these two refusals
 concern only callers of the coordinator. An empty role after the slash (`⟢ delegate:
 scripter/`) is refused both in the trailer and for callers, before anything is created.
+A request with no agent before the slash (`⟢ delegate: /research`, `⟢ fanout: /research`)
+is refused the same way, before anything is created.
 
 The role follows the agent after a slash because `delegate` and `fanout` name the
 agent they start. `route` names no agent, so its role sits in the keyword, as in

@@ -282,14 +282,15 @@ func (e *noAgentNameError) render(messages *hostMessages, lang i18n.Language) st
 type noVendorRoleError struct {
 	Agent string
 	Role  string
+	Model string
 }
 
 func (e *noVendorRoleError) Error() string {
-	return fmt.Sprintf("no backend resolves for agent %q, so the model of role %q cannot be checked", e.Agent, e.Role)
+	return fmt.Sprintf("as %s/%s (model %s): no backend resolves, so the model cannot be checked", e.Agent, e.Role, e.Model)
 }
 
 func (e *noVendorRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.no_vendor", map[string]any{agentParam: e.Agent, roleParam: e.Role})
+	return messages.text(lang, "delegate.no_vendor", map[string]any{agentParam: e.Agent, roleParam: e.Role, modelParam: e.Model})
 }
 
 type roleModelMismatchError struct {

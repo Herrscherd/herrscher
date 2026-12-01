@@ -236,8 +236,8 @@
   },
   {
     "id": "delegate.no_vendor",
-    "description": "A delegation to a worker role has no backend or lead vendor to check the role's model against, Agent is the agent, Role the role",
-    "other": "no backend resolves for agent {{.Agent}}, so the model of role {{.Role}} cannot be checked"
+    "description": "A delegation to a worker role has no backend or lead vendor to check the role's model against, Agent is the agent, Role the role, Model the role's model",
+    "other": "as {{.Agent}}/{{.Role}} (model {{.Model}}): no backend resolves, so the model cannot be checked"
   },
   {
     "id": "worker_models.unreadable_permission",

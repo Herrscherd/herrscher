@@ -412,10 +412,10 @@ configured it. Without that listener, no device can reach the daemon.
   request, so the menu shows the other choices only. `approve allow --always` still answers
   it, once, with that warning.
   A tool command (`Bash`, a hook, or the command of `session shell`), the `cmd` of
-  `agent create`, `session create` and `session switch`, and the `subject` of `approve
-  ask` are shown with their secret forms masked, on the stream, in `approve list`, to the
-  risk judge and in the daemon's log. The rest of the command stays readable, byte for
-  byte, so the operator can still judge it.
+  `agent create`, `session create` and `session switch`, and the `subject` of
+  `approve ask` are shown with their secret forms masked, on the stream, in
+  `approve list`, to the risk judge and in the daemon's log. The rest of the command stays
+  readable, byte for byte, so the operator can still judge it.
   The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
   are these, and only these:
   - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or `--db-pass
@@ -472,17 +472,22 @@ configured it. Without that listener, no device can reach the daemon.
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
     header, and an `X-Api-Key: X` header, quoted or not;
-  - a header whose name holds a secret word by the option rule, given to a header option:
-    `-H`, `-H` at the end of a group of short flags as `-sH`, `-H` attached to the header
-    as `-HX-Auth-Token:X`, `--header X` or `--header=X`. Unquoted, as `-H X-Auth-Token:X`,
-    `-H X-Auth-Token: X` or `--header=Cookie:session=X`, the next word after the `:` is
-    masked. Quoted, as `-H 'Cookie: session=a; theme=b'`, the whole value is masked, spaces
-    and `;` included, so it shows `-H 'Cookie: …'`. A value that starts with a scheme word,
-    `Bearer`, `Basic`, `token` or `Digest`, keeps that word and masks the rest, so
-    `-H "Authorization: Digest a=1, b=2"` shows `-H "Authorization: Digest …"`. A header
-    with an empty value stays as it is. Outside a header option, `name:value` is not read
-    as a header, so `scp key:path/file .`, `docker run auth:latest` and ``echo 'token:refresh'`
-    stay visible;
+  - on a line that names `curl` or `wget`, a header whose name holds a secret word by the
+    option rule, given to a header option: `-H`, `-H` at the end of a group of short flags
+    as `-sH`, `-H` attached to the header as `-HX-Auth-Token:X`, `--header X` or
+    `--header=X`. The name may hold `-`, `_` and `.`, so `X_Auth_Token` and `X.Api.Key`
+    count. The shell word after the option is read with its quotes taken out, so a value
+    quoted whole, as `-H 'Cookie: session=a; theme=b'`, glued after a quoted name, as
+    `-H "X-Auth-Token: "abc`, or in a `$'…'` string is masked up to the end of that word,
+    and a quote still open there is closed: they show `-H 'Cookie: …'`,
+    `-H "X-Auth-Token: "…` and `-H $'X-Auth-Token: …'`. Unquoted and spaced, as
+    `-H X-Auth-Token: X`, the next word is the value and is masked. A value that starts
+    with a scheme word, `Bearer`, `Basic`, `token` or `Digest`, keeps that word and masks
+    the rest, so `-H "Authorization: Digest a=1, b=2"` shows
+    `-H "Authorization: Digest …"`. A header with an empty value, or with a scheme word
+    alone, stays as it is. Outside a header option, `name:value` is not read as a header, so
+    `scp key:path/file .`, `docker run auth:latest`, `echo 'token:refresh'` and
+    `grep -H 'token: x' f` stay visible;
   - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
     or attached as `-pX`, when the command names one. The command word must stand at the
     start of the line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by
@@ -498,6 +503,9 @@ configured it. Without that listener, no device can reach the daemon.
     `curl -u user`, stays visible. It applies only on a line that names `curl`, anywhere in
     the line, so `echo curl -u a:b` shows `echo curl -u a:…`. A quote is closed after the
     `…` only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`;
+  - the value of `curl -b`, as `--cookie` is masked: spaced as `-b 'session=X'`, attached as
+    `-bsession=X` or at the end of a group of short flags as `-sb X`, on a line that names
+    `curl`. The whole value is masked, a cookie file name included;
   - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
     and a password is reduced as a clone URL is, and one that does not parse is shown as
     `…`, so a password that holds `%`, `#` or a bad port does not leak. A quoted string that

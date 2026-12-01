@@ -47,10 +47,10 @@ var (
 	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)['"]?\s+(` + unsignedValue + `)`)
 	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)(` + assignedValue + `)`)
 	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[A-Za-z]*[uU]['"]?\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
-	mysqlCommand        = regexp.MustCompile(`(^|[\s'"(;&|/])mysql(?:dump|admin)?(?:\s|$)`)
-	curlCommand         = regexp.MustCompile(`(^|[\s'"(;&|/])curl(?:\s|$)`)
-	headerCommand       = regexp.MustCompile(`(^|[\s'"(;&|/])(?:curl|wget)(?:\s|$)`)
-	sshpassCommand      = regexp.MustCompile(`(^|[\s'"(;&|/])sshpass(?:\s|$)`)
+	mysqlCommand        = commandWord(`mysql(?:dump|admin)?`)
+	curlCommand         = commandWord(`curl`)
+	headerCommand       = commandWord(`curl|wget`)
+	sshpassCommand      = commandWord(`sshpass`)
 	headerWord          = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `()(` + assignedValue + `)`)
 	spacedHeader        = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `([A-Za-z][A-Za-z0-9_.-]*):(?:[ \t]*` + schemeWord + `[ \t]+|[ \t]+)(` + assignedValue + `)`)
 	secretHeaderStart   = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_.-]*):[ \t]*(?:` + schemeWord + `[ \t]+)?`)
@@ -304,14 +304,23 @@ func attachedValue(groups []string) bool {
 	return rest != "" && !unicode.IsSpace(rune(rest[0]))
 }
 
+var publicNames = []string{"cookie-jar", "idempotency-key"}
+
+func commandWord(names string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)(^|[\s'"(;&|/\\])(?:` + names + `)(?:\.exe)?['"]?(?:\s|$)`)
+}
+
 func namedSecret(groups []string) bool {
 	return namesSecret(groups[nameGroup])
 }
 
 func namesSecret(name string) bool {
 	segments := strings.FieldsFunc(strings.ToLower(name), isNameSeparator)
-	if strings.HasSuffix(strings.Join(segments, "-"), "cookie-jar") {
-		return false
+	joined := strings.Join(segments, "-")
+	for _, publicName := range publicNames {
+		if strings.HasSuffix(joined, publicName) {
+			return false
+		}
 	}
 	for _, segment := range segments {
 		if isSecretSegment(segment) {
@@ -344,73 +353,6 @@ func isSecretSegment(segment string) bool {
 
 func isNameSeparator(char rune) bool {
 	return char == '-' || char == '_' || char == '.'
-}
-
-func hideHeaderValue(word string) (string, bool) {
-	unquoted, offsets := unquoteWord(word)
-	start := secretHeaderStart.FindStringSubmatch(unquoted)
-	if len(start) == 0 || !namesSecret(start[1]) || !hasHeaderValue(unquoted[len(start[0]):]) {
-		return word, false
-	}
-	kept := word[:offsets[len(start[0])]]
-	return kept + RedactedValue + quoteLeftOpen(kept), true
-}
-
-func hasHeaderValue(rest string) bool {
-	return rest != "" && !bareScheme.MatchString(rest)
-}
-
-func unquoteWord(word string) (string, []int) {
-	var unquoted strings.Builder
-	var offsets []int
-	open := byte(0)
-	for index := 0; index < len(word); index++ {
-		char := word[index]
-		switch {
-		case open == 0 && char == '$' && index+1 < len(word) && word[index+1] == '\'':
-			continue
-		case char == '\\' && open != '\'' && index+1 < len(word):
-			offsets = append(offsets, index)
-			index++
-			unquoted.WriteByte(word[index])
-		case open == 0 && (char == '\'' || char == '"'):
-			open = char
-		case char == open:
-			open = 0
-		default:
-			offsets = append(offsets, index)
-			unquoted.WriteByte(char)
-		}
-	}
-	return unquoted.String(), append(offsets, len(word))
-}
-
-func hidePassword(groups []string) (string, bool) {
-	value := groups[valueGroup]
-	user, _, found := strings.Cut(value, ":")
-	if !found {
-		return value, false
-	}
-	return user + ":" + RedactedValue + quoteLeftOpen(user), true
-}
-
-func quoteLeftOpen(text string) string {
-	open := byte(0)
-	for index := 0; index < len(text); index++ {
-		char := text[index]
-		switch {
-		case char == '\\' && open != '\'':
-			index++
-		case open == 0 && (char == '\'' || char == '"'):
-			open = char
-		case char == open:
-			open = 0
-		}
-	}
-	if open == 0 {
-		return ""
-	}
-	return string(open)
 }
 
 func redactKnownTokens(text string) string {

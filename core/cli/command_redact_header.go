@@ -1,0 +1,70 @@
+package cli
+
+import "strings"
+
+func hideHeaderValue(word string) (string, bool) {
+	unquoted, offsets := unquoteWord(word)
+	start := secretHeaderStart.FindStringSubmatch(unquoted)
+	if len(start) == 0 || !namesSecret(start[1]) || !hasHeaderValue(unquoted[len(start[0]):]) {
+		return word, false
+	}
+	kept := word[:offsets[len(start[0])]]
+	return kept + RedactedValue + quoteLeftOpen(kept), true
+}
+
+func hasHeaderValue(rest string) bool {
+	return rest != "" && !bareScheme.MatchString(rest)
+}
+
+func unquoteWord(word string) (string, []int) {
+	var unquoted strings.Builder
+	var offsets []int
+	open := byte(0)
+	for index := 0; index < len(word); index++ {
+		char := word[index]
+		switch {
+		case open == 0 && char == '$' && index+1 < len(word) && word[index+1] == '\'':
+			continue
+		case char == '\\' && open != '\'' && index+1 < len(word):
+			offsets = append(offsets, index)
+			index++
+			unquoted.WriteByte(word[index])
+		case open == 0 && (char == '\'' || char == '"'):
+			open = char
+		case char == open:
+			open = 0
+		default:
+			offsets = append(offsets, index)
+			unquoted.WriteByte(char)
+		}
+	}
+	return unquoted.String(), append(offsets, len(word))
+}
+
+func hidePassword(groups []string) (string, bool) {
+	value := groups[valueGroup]
+	user, _, found := strings.Cut(value, ":")
+	if !found {
+		return value, false
+	}
+	return user + ":" + RedactedValue + quoteLeftOpen(user), true
+}
+
+func quoteLeftOpen(text string) string {
+	open := byte(0)
+	for index := 0; index < len(text); index++ {
+		char := text[index]
+		switch {
+		case char == '\\' && open != '\'':
+			index++
+		case open == 0 && (char == '\'' || char == '"'):
+			open = char
+		case char == open:
+			open = 0
+		}
+	}
+	if open == 0 {
+		return ""
+	}
+	return string(open)
+}

@@ -432,7 +432,8 @@ configured it. Without that listener, no device can reach the daemon.
     `authoriz` or `authent` counts too, so `--authorization` and `--authentication-token`
     are masked. `--keyboard` and `--passes 3` stay visible. A name that ends in
     `cookie-jar` names a file, so `--cookie-jar jar.txt` stays visible, while `--token-jar`
-    is masked. An option name written alone between quotes, as `"--token" X`,
+    is masked. `Idempotency-Key` is a request identifier, not a secret, so it stays visible
+    too. An option name written alone between quotes, as `"--token" X`,
     `"--token"=X` or a short option such as `"-H"`, `"-b"`, `"-u"` or `"-p"`, is read
     as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
     word, a positional, and stays shown;
@@ -494,8 +495,11 @@ configured it. Without that listener, no device can reach the daemon.
     so `curl a; grep -H 'token: x' f` masks the grep pattern;
   - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
     or attached as `-pX`, when the command names one. The command word must stand at the
-    start of the line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by
-    a space or the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced
+    start of the line, after a space, a quote, `;`, `&`, `|`, `(`, `/` or `\`, and be
+    followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its `-p`.
+    This rule holds for every command named here, `curl` and `wget` included: the name is
+    read in any case, with an optional `.exe` and an optional closing quote, so
+    `curl.exe`, `"curl"`, `\curl` and `CURL` count. In the spaced
     form the value cannot start with `-`, so `mysql -p -h host db` stays visible, while the
     attached form masks any value;
   - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy

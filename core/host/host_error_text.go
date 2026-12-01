@@ -36,7 +36,6 @@ type hostErrorKey struct {
 func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
 		{errConversationAccount, "cli.host.fault.conversation_account"},
-		{errStablePrefixValue, "cli.host.fault.stable_prefix_value"},
 		{errConversationFork, "cli.host.fault.conversation_fork"},
 		{errConversationRestore, "cli.host.fault.conversation_restore"},
 		{errScopeConflict, "cli.host.fault.scope_conflict"},

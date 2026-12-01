@@ -274,15 +274,6 @@ func readRTK(home string) bool {
 	return strings.EqualFold(strings.TrimSpace(string(buf)), "on")
 }
 
-type switchState int
-
-const (
-	switchInherit switchState = iota
-	switchOn
-	switchOff
-	switchUnknown
-)
-
 func readSwitchValue(home, file string) string {
 	buf, err := os.ReadFile(filepath.Join(home, file))
 	if err != nil {
@@ -291,49 +282,24 @@ func readSwitchValue(home, file string) string {
 	return strings.TrimSpace(string(buf))
 }
 
-func parseSwitch(value string) switchState {
-	switch strings.ToLower(value) {
+// ParseSwitch reads a switch value written in a per-agent file or in the environment. It ignores surrounding spaces and case, and returns SwitchUnknown for a value it does not know.
+func ParseSwitch(value string) Switch {
+	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "on", "1", "true", "yes":
-		return switchOn
+		return SwitchOn
 	case "off", "0", "false", "no":
-		return switchOff
+		return SwitchOff
 	case "":
-		return switchInherit
+		return SwitchInherit
 	}
-	return switchUnknown
-}
-
-func parseContextDelta(value string) ContextDelta {
-	switch parseSwitch(value) {
-	case switchOn:
-		return ContextDeltaOn
-	case switchOff:
-		return ContextDeltaOff
-	case switchInherit:
-		return ContextDeltaInherit
-	case switchUnknown:
-	}
-	return ContextDeltaUnknown
-}
-
-func parseStablePrefix(value string) StablePrefix {
-	switch parseSwitch(value) {
-	case switchOn:
-		return StablePrefixOn
-	case switchOff:
-		return StablePrefixOff
-	case switchInherit:
-		return StablePrefixInherit
-	case switchUnknown:
-	}
-	return StablePrefixUnknown
+	return SwitchUnknown
 }
 
 func readAgent(name, home string) Agent {
 	value := readSwitchValue(home, ContextDeltaFile)
 	stable := readSwitchValue(home, StablePrefixFile)
 	workerModels, workerModelsErr := readWorkerModels(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value, StablePrefix: parseStablePrefix(stable), StablePrefixValue: stable}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable}
 }
 
 func readHost(home string) string {

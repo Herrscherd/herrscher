@@ -150,13 +150,13 @@
     "other": "herrscher: {{.Message}}"
   },
   {
-    "id": "cli.config.context_delta_value",
-    "description": "The config.json contextDelta.enabled is not true or false, without the file path (tool output may be repeated by a model), Name gives the key and Value the JSON text received",
+    "id": "cli.config.switch_value",
+    "description": "A config.json switch is not true or false, without the file path (tool output may be repeated by a model), Name gives the key and Value the JSON text received",
     "other": "herrscher: config.json: {{.Name}} takes true or false, not {{.Value}}"
   },
   {
-    "id": "cli.config.context_delta",
-    "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
+    "id": "cli.config.switch",
+    "description": "A config.json switch is not true or false, Name gives the key, Value the JSON text received and Path the file",
     "other": "herrscher: config.json {{.Path}}: {{.Name}} takes true or false, not {{.Value}}"
   },
   {
@@ -2873,6 +2873,21 @@
     "other": "set"
   },
   {
+    "id": "cli.host.agent.show_switch",
+    "description": "Line of agent show, the on or off setting of one switch file, Name gives the file and State its effective value",
+    "other": "{{.Name}}: {{.State}}"
+  },
+  {
+    "id": "cli.host.agent.switch_inherit",
+    "description": "State of a switch line of agent show, the agent has no usable file so the daemon default applies",
+    "other": "inherits the daemon default"
+  },
+  {
+    "id": "cli.host.agent.switch_invalid",
+    "description": "State of a switch line of agent show, the file holds a value that is neither on nor off, Value gives it",
+    "other": "invalid, {{.Value}} is neither on nor off"
+  },
+  {
     "id": "cli.host.agent.bot_not_set",
     "description": "Word of agent show, no bot token is set",
     "other": "not set"
@@ -3451,11 +3466,6 @@
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
     "other": "--what must be code, conversation or both"
-  },
-  {
-    "id": "cli.host.fault.stable_prefix_value",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (stable prefix value)",
-    "other": "stable-prefix file is neither on nor off"
   },
   {
     "id": "cli.host.fault.daemon_required",

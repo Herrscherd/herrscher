@@ -14,21 +14,21 @@ func writeSwitchFileForTest(t *testing.T, home, file, value string) {
 }
 
 func TestParseStablePrefixMapsEachSwitchValue(t *testing.T) {
-	cases := map[string]StablePrefix{
-		"on":    StablePrefixOn,
-		"1":     StablePrefixOn,
-		"true":  StablePrefixOn,
-		"yes":   StablePrefixOn,
-		"off":   StablePrefixOff,
-		"0":     StablePrefixOff,
-		"false": StablePrefixOff,
-		"no":    StablePrefixOff,
-		"":      StablePrefixInherit,
-		"maybe": StablePrefixUnknown,
+	cases := map[string]Switch{
+		"on":    SwitchOn,
+		"1":     SwitchOn,
+		"true":  SwitchOn,
+		"yes":   SwitchOn,
+		"off":   SwitchOff,
+		"0":     SwitchOff,
+		"false": SwitchOff,
+		"no":    SwitchOff,
+		"":      SwitchInherit,
+		"maybe": SwitchUnknown,
 	}
 	for value, want := range cases {
-		if got := parseStablePrefix(value); got != want {
-			t.Fatalf("parseStablePrefix(%q) = %v, want %v", value, got, want)
+		if got := ParseSwitch(value); got != want {
+			t.Fatalf("ParseSwitch(%q) = %v, want %v", value, got, want)
 		}
 	}
 }
@@ -38,17 +38,17 @@ func TestReadAgentReadsTheStablePrefixAndContextDeltaFiles(t *testing.T) {
 	writeSwitchFileForTest(t, home, StablePrefixFile, "on")
 	writeSwitchFileForTest(t, home, ContextDeltaFile, "off")
 	got := readAgent("eve", home)
-	if got.StablePrefix != StablePrefixOn || got.StablePrefixValue != "on" {
+	if got.StablePrefix != SwitchOn || got.StablePrefixValue != "on" {
 		t.Fatalf("StablePrefix = %v (%q), want on from the stable-prefix file", got.StablePrefix, got.StablePrefixValue)
 	}
-	if got.ContextDelta != ContextDeltaOff || got.ContextDeltaValue != "off" {
+	if got.ContextDelta != SwitchOff || got.ContextDeltaValue != "off" {
 		t.Fatalf("ContextDelta = %v (%q), want off from the context-delta file", got.ContextDelta, got.ContextDeltaValue)
 	}
 }
 
 func TestReadAgentWithoutSwitchFilesInheritsBoth(t *testing.T) {
 	got := readAgent("eve", t.TempDir())
-	if got.StablePrefix != StablePrefixInherit || got.ContextDelta != ContextDeltaInherit {
+	if got.StablePrefix != SwitchInherit || got.ContextDelta != SwitchInherit {
 		t.Fatalf("StablePrefix = %v, ContextDelta = %v, want both to inherit", got.StablePrefix, got.ContextDelta)
 	}
 }

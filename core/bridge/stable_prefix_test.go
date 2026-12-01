@@ -86,3 +86,51 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 		})
 	}
 }
+
+func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *testing.T) {
+	roster := stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}}
+	aff := affordances{roster: roster, caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
+	prefixOf := func(a affordances) string {
+		return delegationBlock(a.roster, i18n.English) + blockSeparator + capabilitiesBlock(a.caps) + blockSeparator + identityBlock(a.user) + blockSeparator
+	}
+	backend := &noHistoryBackend{}
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
+	if len(backend.prompts) != 2 {
+		t.Fatalf("backend received %d prompts, want 2", len(backend.prompts))
+	}
+	prefix := prefixOf(aff)
+	for i, memory := range []string{"MEM ONE", "MEM TWO"} {
+		if got := backend.prompts[i].Context; !strings.HasPrefix(got, prefix) || !strings.HasSuffix(got, memory) {
+			t.Fatalf("turn %d context = %q, want the stable prefix %q then %q", i+1, got, prefix, memory)
+		}
+	}
+
+	changed := aff
+	changed.roster = stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}, {Name: "scout", Backend: "claude"}}}
+	runTurnWith(t, backend, changed, "inc-1", "MEM TWO")
+	if got := backend.prompts[2].Context; strings.HasPrefix(got, prefix) {
+		t.Fatalf("turn after a roster change kept the old prefix: %q", got)
+	}
+}
+
+func TestStablePrefixWithContextDeltaResendsOnlyTheChangedMemory(t *testing.T) {
+	backend := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
+	aff := deltaAffordances(newContextLedger(true))
+	aff.stable = true
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
+
+	contexts := backend.contexts()
+	full := composeTurnContext("MEM ONE", nil, aff, i18n.English).String()
+	if contexts[0] != full {
+		t.Fatalf("first turn context = %q, want the stable full context %q", contexts[0], full)
+	}
+	if contexts[1] != "" {
+		t.Fatalf("second turn context = %q, want nothing resent when every block is unchanged", contexts[1])
+	}
+	if contexts[2] != "MEM TWO" {
+		t.Fatalf("third turn context = %q, want the changed memory alone", contexts[2])
+	}
+}

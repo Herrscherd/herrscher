@@ -29,7 +29,7 @@ func agentSwitches(hostMessages *host.Messages, rosterRoot, name string) (bool, 
 	if err != nil {
 		return false, false, err
 	}
-	stablePrefix, err := host.AgentStablePrefix(hostMessages, rosterRoot, name)
+	stablePrefix, err := host.AgentStablePrefix(hostMessages, rosterRoot, name, os.Getenv(host.EnvStablePrefix))
 	return contextDelta, stablePrefix, err
 }
 

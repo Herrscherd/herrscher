@@ -216,28 +216,38 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// ContextDeltaSource names where a context delta switch was read, and is the label the English message shows.
-type ContextDeltaSource string
+// SwitchSource names where a switch value was read, and is the label the English message shows.
+type SwitchSource string
 
-// The places a context delta switch can be read from, in the order the operator meets them.
+// The places a switch can be read from, in the order the operator meets them.
 const (
-	ContextDeltaFromConfig    ContextDeltaSource = "contextDelta.enabled in config.json"
-	ContextDeltaFromEnv       ContextDeltaSource = "HERRSCHER_CONTEXT_DELTA"
-	ContextDeltaFromAgentFile ContextDeltaSource = "the agent's context-delta file"
+	ContextDeltaFromConfig    SwitchSource = "contextDelta.enabled in config.json"
+	ContextDeltaFromEnv       SwitchSource = "HERRSCHER_CONTEXT_DELTA"
+	ContextDeltaFromAgentFile SwitchSource = "the agent's context-delta file"
+	StablePrefixFromConfig    SwitchSource = "stablePrefix.enabled in config.json"
+	StablePrefixFromEnv       SwitchSource = "HERRSCHER_STABLE_PREFIX"
+	StablePrefixFromAgentFile SwitchSource = "the agent's stable-prefix file"
 )
 
-// ContextDeltaValueError reports a context delta switch whose value no source accepts. Source says where it was read and Raw is the value as written, JSON text for config.json.
-type ContextDeltaValueError struct {
-	Source ContextDeltaSource
+// The config keys whose values are switches.
+const (
+	ContextDeltaKey = "contextDelta.enabled"
+	StablePrefixKey = "stablePrefix.enabled"
+)
+
+// SwitchValueError reports a switch whose value no source accepts. Key names the config key, the environment variable or the agent file it was read from, Source says where and Raw is the value as written, JSON text for config.json.
+type SwitchValueError struct {
+	Key    string
+	Source SwitchSource
 	Raw    string
 }
 
-const contextDeltaShownLimit = 64
+const switchShownLimit = 64
 
 // Shown is Raw cut to a short prefix, so an oversized value cannot flood a notice.
-func (e ContextDeltaValueError) Shown() string {
+func (e SwitchValueError) Shown() string {
 	end := 0
-	for count := 0; count < contextDeltaShownLimit && end < len(e.Raw); count++ {
+	for count := 0; count < switchShownLimit && end < len(e.Raw); count++ {
 		_, size := utf8.DecodeRuneInString(e.Raw[end:])
 		end += size
 	}
@@ -249,24 +259,40 @@ func (e ContextDeltaValueError) Shown() string {
 }
 
 // Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
-func (e ContextDeltaValueError) Error() string {
+func (e SwitchValueError) Error() string {
 	return fmt.Sprintf("invalid value %s for %s", e.Shown(), e.Source)
+}
+
+func switchSectionOf(field string) (string, SwitchSource, bool) {
+	switch field {
+	case ContextDeltaKey:
+		return "contextDelta", ContextDeltaFromConfig, true
+	case StablePrefixKey:
+		return "stablePrefix", StablePrefixFromConfig, true
+	}
+	return "", "", false
 }
 
 func unmarshalCause(clean []byte, err error) error {
 	typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err)
-	if !ok || typeErr.Field != "contextDelta.enabled" {
+	if !ok {
 		return err
 	}
-	var probe struct {
-		ContextDelta *struct {
-			Enabled json.RawMessage `json:"enabled"`
-		} `json:"contextDelta"`
-	}
-	if json.Unmarshal(clean, &probe) != nil || probe.ContextDelta == nil {
+	section, source, known := switchSectionOf(typeErr.Field)
+	if !known {
 		return err
 	}
-	return ContextDeltaValueError{Source: ContextDeltaFromConfig, Raw: string(probe.ContextDelta.Enabled)}
+	var top map[string]json.RawMessage
+	if json.Unmarshal(clean, &top) != nil {
+		return err
+	}
+	var body struct {
+		Enabled json.RawMessage `json:"enabled"`
+	}
+	if json.Unmarshal(top[section], &body) != nil || body.Enabled == nil {
+		return err
+	}
+	return SwitchValueError{Key: typeErr.Field, Source: source, Raw: string(body.Enabled)}
 }
 
 func validateLoaded(cfg Config) error {

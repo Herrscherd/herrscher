@@ -25,9 +25,9 @@ func TestDevicePairRefusesToOpenAWindowWhenContextDeltaIsInvalid(t *testing.T) {
 	stateDirWithConfig(t, `{"contextDelta":{"enabled":"maybe"}}`)
 	reg, st := deviceRegistryListening(t, deviceListenConfigured(newHostMessages()))
 	_, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
-	var switchErr config.ContextDeltaValueError
+	var switchErr config.SwitchValueError
 	if !errors.As(err, &switchErr) || switchErr.Raw != `"maybe"` {
-		t.Fatalf("device pair with an invalid contextDelta = %v, want the ContextDeltaValueError for \"maybe\"", err)
+		t.Fatalf("device pair with an invalid contextDelta = %v, want the SwitchValueError for \"maybe\"", err)
 	}
 	if st.DeviceRegistry().Pairing != nil {
 		t.Fatal("a pairing window must not open while config.json cannot be read")

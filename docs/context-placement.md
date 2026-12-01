@@ -43,6 +43,11 @@ prefix of the input then reuses the bytes of the three stable blocks from one tu
 to the next, even when memory has changed. The memory block no longer breaks that
 reuse.
 
+The delegation block lists the live roster on every turn, not a snapshot taken at
+start. The prefix bytes therefore stay identical only while the roster is unchanged:
+adding or removing an agent, or changing its worker roles, changes the first block of
+the prefix, so the next turn sends a new one. Memory changes never do.
+
 The stable prefix is off by default, so the order of the prompt does not change for
 any existing agent until the switch is turned on. Its benefit is measured per backend
 and is not assumed here: no live cache measurement is recorded in this change.
@@ -55,10 +60,17 @@ The first setting that is present wins:
    `yes`, `0`, `false`, `no`). A file that is absent or empty leaves the next setting
    in force. A file holding any other value stops the session from starting, with an
    error that names the file.
-2. `stablePrefix.enabled` in `config.json`, `true` or `false`. Omitted means off.
+2. `HERRSCHER_STABLE_PREFIX`, with the same spellings, read by the daemon. Unset or
+   empty leaves the next setting in force. Another value stops the daemon from
+   starting, with an error that names the variable.
+3. `stablePrefix.enabled` in `config.json`, `true` or `false`. Omitted means off. Any
+   other value stops the daemon from starting, with an error that names the key and
+   the value.
 
-There is no environment variable for the stable prefix. The per-agent file and the
-configuration cover the two scopes that the switches of this kind already use.
+The daemon resolves the global value (the variable, then the configuration) and hands
+it to each bridge as `HERRSCHER_STABLE_PREFIX=1` only when it is on. The bridge does
+not read `config.json` for this switch: the value it gets is the one the daemon
+resolved.
 
 ## Follow-up: double send on the claude backend
 

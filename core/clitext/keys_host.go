@@ -18,6 +18,9 @@ const (
 	HostAgentShowBot            = "cli.host.agent.show_bot"
 	HostAgentBotSet             = "cli.host.agent.bot_set"
 	HostAgentBotNotSet          = "cli.host.agent.bot_not_set"
+	HostAgentShowSwitch         = "cli.host.agent.show_switch"
+	HostAgentSwitchInherit      = "cli.host.agent.switch_inherit"
+	HostAgentSwitchInvalid      = "cli.host.agent.switch_invalid"
 	HostErrUnknownReplyRule     = "cli.host.err.unknown_reply_rule"
 	HostErrBadChannel           = "cli.host.err.bad_channel"
 	HostErrReadVoice            = "cli.host.err.read_voice"
@@ -146,6 +149,9 @@ func hostKeys() map[Key][]string {
 		HostAgentShowBot:            {ParamKind, ParamState},
 		HostAgentBotSet:             nil,
 		HostAgentBotNotSet:          nil,
+		HostAgentShowSwitch:         {ParamName, ParamState},
+		HostAgentSwitchInherit:      nil,
+		HostAgentSwitchInvalid:      {ParamValue},
 		HostErrUnknownReplyRule:     nil,
 		HostErrBadChannel:           {ParamChannel},
 		HostErrReadVoice:            {ParamErr},

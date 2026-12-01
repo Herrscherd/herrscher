@@ -565,9 +565,9 @@
     "other": "path to the 0600 secrets file the service sources"
   },
   {
-    "id": "cli.service.env_file_missing",
-    "description": "Error when service install is given an env file that does not exist",
-    "other": "the env file {{.Path}} cannot be used for the service ({{.Err}}): create it first, or leave --env-file out to install with the default env file"
+    "id": "cli.service.env_file_unusable",
+    "description": "Error when service install is given an env file path it cannot write its template to",
+    "other": "the env file {{.Path}} cannot be used for the service ({{.Err}}): name a file, not a folder, in a folder that can be created"
   },
   {
     "id": "cli.service.flag.cmd",

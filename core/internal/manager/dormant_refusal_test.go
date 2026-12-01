@@ -57,7 +57,7 @@ func TestSessionResumeAndSwitchRefuseADormantSessionInEveryLanguage(t *testing.T
 func TestSessionListShowsADormantSessionAndHowToBindIt(t *testing.T) {
 	for lang, marker := range map[i18n.Language]string{
 		i18n.English: "[dormant: bind it with " + dormantBindCommand + "]",
-		i18n.French:  "[dormante : liez-la avec " + dormantBindCommand + "]",
+		i18n.French:  "[dormante : lie-la avec " + dormantBindCommand + "]",
 	} {
 		h, _, _ := dormantHandler(t, lang)
 		if out, err := cli.Plain(h.sessionListRun(context.Background(), args())); err != nil || !strings.Contains(out, marker) {

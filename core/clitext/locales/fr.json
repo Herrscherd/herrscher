@@ -565,9 +565,9 @@
     "other": "chemin du fichier de secrets 0600 que charge le service"
   },
   {
-    "id": "cli.service.env_file_missing",
-    "description": "Erreur quand service install reçoit un fichier d'environnement qui n'existe pas",
-    "other": "le fichier d'environnement {{.Path}} ne peut pas servir au service ({{.Err}}) : crée-le d'abord, ou retire --env-file pour installer avec le fichier d'environnement par défaut"
+    "id": "cli.service.env_file_unusable",
+    "description": "Erreur quand service install reçoit un chemin de fichier d'environnement où il ne peut pas écrire son modèle",
+    "other": "le fichier d'environnement {{.Path}} ne peut pas servir au service ({{.Err}}) : nomme un fichier, pas un dossier, dans un dossier qui peut être créé"
   },
   {
     "id": "cli.service.flag.cmd",
@@ -1169,12 +1169,12 @@
   {
     "id": "cli.session.list.dormant",
     "description": "Marqueur d'une session dormante dans la liste des sessions, avec la commande qui la lie",
-    "other": "[dormante : liez-la avec herrscher session gateways {{.Name}} <kind>...]"
+    "other": "[dormante : lie-la avec herrscher session gateways {{.Name}} <kind>...]"
   },
   {
     "id": "cli.session.dormant_refused",
     "description": "Refus d'une commande qui lancerait un tour dans une session laissée dormante par la migration d'état",
-    "other": "la session {{.Name}} est dormante : la migration d'état n'a trouvé ici aucune passerelle de canal pour son canal, et elle ne lance aucun tour tant que vous ne la liez pas avec herrscher session gateways {{.Name}} <kind>..."
+    "other": "la session {{.Name}} est dormante : la migration d'état n'a trouvé ici aucune passerelle de canal pour son canal, et elle ne lance aucun tour tant que tu ne la lies pas avec herrscher session gateways {{.Name}} <kind>..."
   },
   {
     "id": "cli.session.list.header",

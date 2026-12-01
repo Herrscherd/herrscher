@@ -4,7 +4,6 @@ import (
 	"errors"
 	"flag"
 	"io"
-	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -27,10 +26,10 @@ func TestFlagGivenTellsAnExplicitFlagFromItsDefault(t *testing.T) {
 	}
 }
 
-func TestInstallServiceRefusesANamedEnvFileThatDoesNotExist(t *testing.T) {
-	cfg := service.Config{GOOS: "plan9", Home: t.TempDir(), EnvFile: filepath.Join(t.TempDir(), "gone.env")}
+func TestInstallServiceRefusesANamedEnvFileThatIsADirectory(t *testing.T) {
+	cfg := service.Config{GOOS: "plan9", Home: t.TempDir(), EnvFile: t.TempDir()}
 	err := installService(t.Context(), clitext.NewMessages(), cfg, true)
-	if !errors.Is(err, service.ErrEnvFileMissing) {
-		t.Fatalf("installService with a missing named env file = %v, want ErrEnvFileMissing", err)
+	if !errors.Is(err, service.ErrEnvFileIsDirectory) {
+		t.Fatalf("installService with a directory as env file = %v, want ErrEnvFileIsDirectory", err)
 	}
 }

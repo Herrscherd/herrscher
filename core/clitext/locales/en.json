@@ -2053,6 +2053,21 @@
     "other": "look for hosts on the local network, the tailnet and in the ssh config, without adding any"
   },
   {
+    "id": "cli.help.param.discover.tailnet_port",
+    "description": "Help of the --tailnet-port param of the command host discover",
+    "other": "port of the tailnet route to probe on the online peers; defaults to deviceTailscale.port of the config"
+  },
+  {
+    "id": "cli.discover.verified",
+    "description": "Reply of host discover, a candidate answers as a herrscher daemon",
+    "other": "herrscher daemon chain, fingerprint to confirm at pairing"
+  },
+  {
+    "id": "cli.discover.tailnet_not_probed",
+    "description": "Reply of host discover, the tailnet peers are not probed",
+    "other": "tailnet peers not verified: set deviceTailscale.port in the config, or pass --tailnet-port"
+  },
+  {
     "id": "cli.discover.intro",
     "description": "Reply of host discover, before the candidates",
     "other": "nothing is written: run one of these commands to register a host"
@@ -3451,6 +3466,11 @@
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
     "other": "--what must be code, conversation or both"
+  },
+  {
+    "id": "cli.host.fault.tailnet_port",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (port tailnet hors plage)",
+    "other": "the tailnet port must be from 1 to 65535"
   },
   {
     "id": "cli.host.fault.daemon_required",

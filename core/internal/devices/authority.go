@@ -350,7 +350,7 @@ func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath 
 	}
 	template := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "herrscher device authority"},
+		Subject:               pkix.Name{CommonName: AuthorityCommonName},
 		NotBefore:             now.Add(-clockSkew),
 		NotAfter:              now.Add(authorityValidity),
 		IsCA:                  true,
@@ -392,7 +392,7 @@ func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, h
 	dnsNames, ips := serverNames(hosts)
 	template := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "herrscher daemon"},
+		Subject:               pkix.Name{CommonName: DaemonCommonName},
 		NotBefore:             now.Add(-clockSkew),
 		NotAfter:              now.Add(serverCertValidity),
 		DNSNames:              dnsNames,

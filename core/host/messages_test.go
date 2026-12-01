@@ -71,6 +71,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"delegate.role":                          {"Name", "Role", "Model", "Detail"},
 		"delegate.unknown_role":                  {"Agent", "Role"},
 		"delegate.no_vendor":                     {"Agent", "Role"},
+		"delegate.model_mismatch":                {"Agent", "Role", "Requested", "Mapped"},
+		"route.no_role_agent":                    {"Role"},
 		"model.unknown":                          {"Model", "Policy"},
 		"worker_models.unreadable_permission":    {"Name"},
 		"worker_models.unreadable_directory":     {"Name"},

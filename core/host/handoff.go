@@ -15,6 +15,7 @@ const (
 	mergeMarker      = "⟢ merge:"
 	fanoutMarker     = "⟢ fanout:"
 	routeMarker      = "⟢ route:"
+	routeRoleMarker  = "⟢ route/"
 	trailerSeparator = trailer.Separator
 )
 
@@ -115,4 +116,18 @@ func parseFanOut(reply string) (string, []string, bool) {
 
 func parseRoute(reply string) (string, bool) {
 	return parseSingleToken(reply, routeMarker)
+}
+
+func parseRouteRole(reply string) (string, string, bool) {
+	body, ok := parseTrailer(reply, routeRoleMarker)
+	if !ok {
+		return "", "", false
+	}
+	role, mission, found := strings.Cut(body, ":")
+	role = strings.TrimSpace(role)
+	mission = strings.TrimSpace(mission)
+	if !found || role == "" || mission == "" {
+		return "", "", false
+	}
+	return role, mission, true
 }

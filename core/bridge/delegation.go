@@ -22,8 +22,11 @@ const delegationIntro = "You can hand a full mission to another agent. It runs a
 	"This requires your session to be an isolated, committed worktree."
 
 const delegationRoleIntro = "Some agents below list worker roles. A role runs its worker on a model set " +
-	"for that role, which may be a smaller and cheaper one: name it after the agent with a slash, " +
-	"as in \"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\". Use only the roles listed for that agent."
+	"for that role, which may be a smaller and cheaper one. Name a role after the agent with a slash: " +
+	"\"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\" for one worker, " +
+	"\"⟢ fanout: <agent>/<role> " + trailer.Separator + " <task> ;; <task>\" for a cohort on that role, " +
+	"and \"⟢ route/<role>: <mission>\" to let the host pick, among the agents declaring that role, the best match. " +
+	"Use only the roles listed for an agent."
 
 type workerRoster interface {
 	AgentsWithWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)

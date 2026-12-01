@@ -27,6 +27,9 @@ func TestSupportedRemoteCategoriesAreMemoryOrchestratorBackend(t *testing.T) {
 	if SupportedRemoteCategory(contracts.CategoryCompactor) {
 		t.Fatal("compactor must not be remote-supported")
 	}
+	if SupportedRemoteCategory(contracts.CategoryConnector) {
+		t.Fatal("connector must not be remote-supported")
+	}
 }
 
 func TestStartRemotePluginHostsSkipsUnsupportedWithWarning(t *testing.T) {

@@ -134,7 +134,9 @@ func TestDelegationBlockAnnouncesRolesWithTheirModels(t *testing.T) {
 	got := delegationBlock(r, i18n.English)
 	for _, want := range []string{
 		"⟢ delegate: <agent>/<role>",
-		"Use only the roles listed for that agent",
+		"⟢ fanout: <agent>/<role>",
+		"⟢ route/<role>: <mission>",
+		"Use only the roles listed for an agent",
 		"  - codex (backend: codex): writes code roles: research=claude-haiku-5-5, summary=gpt-mini\n",
 		"  - scout (backend: claude)\n",
 	} {

@@ -1,7 +1,9 @@
 package host
 
 import (
+	"maps"
 	"path/filepath"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -56,6 +58,20 @@ func (r storeRoster) AgentsWithWorkerRoles(lang i18n.Language) ([]contracts.Agen
 }
 
 func (r storeRoster) Agents() []contracts.AgentInfo {
-	agents, _, _ := r.AgentsWithWorkerRoles(i18n.English)
-	return agents
+	list, err := r.store.List()
+	if err != nil {
+		return nil
+	}
+	out := make([]contracts.AgentInfo, 0, len(list))
+	for i := range list {
+		entry := &list[i]
+		out = append(out, contracts.AgentInfo{Name: entry.Name, Backend: entry.Backend, Tags: entry.Tags})
+		if entry.WorkerModelsErr != nil {
+			continue
+		}
+		for _, role := range slices.Sorted(maps.Keys(entry.WorkerModels)) {
+			out = append(out, contracts.AgentInfo{Name: entry.Name, Backend: entry.Backend, Tags: entry.Tags, Role: role, Model: entry.WorkerModels[role]})
+		}
+	}
+	return out
 }

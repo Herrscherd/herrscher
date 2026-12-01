@@ -96,8 +96,11 @@ not declare, and so is a role whose backend cannot be resolved at all. All these
 refusals happen before any session is created and are reported in the session's
 language.
 
-Routing with `⟢ route:` and `⟢ fanout:` does not carry roles yet; use
-`⟢ delegate:` with the role name.
+Fan-out and routing take roles too. `⟢ fanout:` with `scripter/research` runs each
+of its tasks on the role's model, and `⟢ route/research:` lets the host pick, among
+the agents that declare that role, the best match for the mission; when none does,
+nothing is created. The plain `⟢ route:` ignores roles. The refusals above apply to
+each of these forms, and a worker never falls back to another model.
 
 ## Choosing a session's vendor
 

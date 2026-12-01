@@ -270,6 +270,33 @@ func (e *noVendorRoleError) render(messages *hostMessages, lang i18n.Language) s
 	return messages.text(lang, "delegate.no_vendor", map[string]any{agentParam: e.Agent, roleParam: e.Role})
 }
 
+type roleModelMismatchError struct {
+	Agent     string
+	Role      string
+	Requested string
+	Mapped    string
+}
+
+func (e *roleModelMismatchError) Error() string {
+	return fmt.Sprintf("model %q is not the one mapped to role %q of agent %q, which is %q", e.Requested, e.Role, e.Agent, e.Mapped)
+}
+
+func (e *roleModelMismatchError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.model_mismatch", map[string]any{agentParam: e.Agent, roleParam: e.Role, "Requested": e.Requested, "Mapped": e.Mapped})
+}
+
+type noRoleAgentError struct {
+	Role string
+}
+
+func (e *noRoleAgentError) Error() string {
+	return fmt.Sprintf("no agent declares role %q and matches the task", e.Role)
+}
+
+func (e *noRoleAgentError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "route.no_role_agent", map[string]any{roleParam: e.Role})
+}
+
 type workerModelsError struct {
 	messages *hostMessages
 	Agent    string

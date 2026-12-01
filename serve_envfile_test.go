@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -42,5 +44,21 @@ func TestRunServeTakesTheStateDirOfItsEnvFileForStateAndConfig(t *testing.T) {
 	}
 	if want := filepath.Join(stateDir, "state.json"); servedState != want {
 		t.Fatalf("serve state default = %q, want %q", servedState, want)
+	}
+}
+
+func TestRunServeRefusesAnEnvFileThatIsMissing(t *testing.T) {
+	served := false
+	capture := func(context.Context, host.RuntimeLayout, *clitext.Messages, *host.Messages, []string, config.Config, language.Languages) error {
+		served = true
+		return nil
+	}
+	args := []string{"--env-file", filepath.Join(t.TempDir(), "absent.env")}
+	err := runServe(context.Background(), testRuntime(t), testMessages(), host.NewMessages(), args, capture)
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("serve --env-file on a missing file must fail, got %v", err)
+	}
+	if served {
+		t.Fatal("serve must not start when its env file is missing")
 	}
 }

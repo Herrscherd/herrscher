@@ -141,8 +141,13 @@ writes the new file atomically. Each change is announced on the output of
   channel gateway unconfigured), such a session is kept dormant instead of
   refused: it is written in format 1 with an empty binding, which means served
   by no gateway, never every gateway. The daemon serves it on no gateway, it
-  stays in `session list` and can be closed, and the migration announces it
-  with the same command to bind it.
+  stays in `session list` and can be closed. The migration announces each
+  dormant session with the exact command that binds it, naming every channel
+  gateway this build registers (`herrscher session gateways triage forum chat`,
+  to trim to the gateways that serve its channel), and ends with one line
+  listing every session it kept dormant. A build that registers no channel
+  gateway at all names the command as `herrscher session gateways <name>
+  <kind>...`.
 - **Checkpoint refs.** The checkpoints and the undo point a local session
   filed under its current name (`refs/herrscher/checkpoints/<name>/`,
   `refs/herrscher/undo/<name>`) move under its incarnation, in one git
@@ -434,12 +439,26 @@ start `serve` again.
 session is served on, for example `herrscher session gateways triage forum
 chat`. Kinds may also be given comma separated. Every kind must be a channel
 gateway this build knows, configured or not; `terminal` is refused, and so is a
-terminal-only session, which has no channel to bind. With a daemon running the
-command is forwarded to it like the other session writes, and a running
-session restarts on its new gateways. With no daemon the command takes the
-state lock and writes the state file itself; while another process holds the
-lock and no daemon answers, it is refused. Use it to bind a session the
-migration kept dormant, or to add a gateway the migration could not see.
+terminal-only session, which has no channel to bind. A session that is also
+served on the terminal keeps it: the command replaces only the channel
+gateways. The binding is a set, so naming the kinds it already has, in any
+order, answers that the session is already bound and changes nothing.
+
+With a daemon running the command is forwarded to it like the other session
+writes, and a running session restarts on its new gateways, which interrupts a
+turn in progress; the reply says so. A kind this build registers but the
+running daemon did not build (its settings are missing or wrong) is accepted,
+and the reply warns that the session is not reachable there until that gateway
+builds.
+
+With no daemon the command takes the state lock and writes the state file
+itself. It does not migrate an old state: on a format 0 state it refuses and
+points to `herrscher serve --env-file <file>`, since only `serve`, with the env
+file that holds the gateway settings, binds sessions. While another process
+holds the lock (a daemon starting or migrating, or another `herrscher`
+command) and no daemon answers, it is refused with a message to retry in a
+moment. Use it to bind a session the migration kept dormant, or to add a
+gateway the migration could not see.
 
 ### Rollback
 

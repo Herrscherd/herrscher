@@ -42,13 +42,23 @@ func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID 
 				if handled {
 					return contracts.DataResult(out), err
 				}
-				if path := strings.Join(cmd.Path, " "); daemonOnly()[path] || (!ownsState && stateLockedLocally()[path]) {
-					return contracts.Result{}, errDaemonRequired
+				if err := localRunRefusal(strings.Join(cmd.Path, " "), ownsState); err != nil {
+					return contracts.Result{}, err
 				}
 				return next(ctx, input)
 			}
 		})
 	}
+}
+
+func localRunRefusal(path string, ownsState bool) error {
+	switch {
+	case daemonOnly()[path]:
+		return errDaemonRequired
+	case !ownsState && stateLockedLocally()[path]:
+		return ErrStateLockBusy
+	}
+	return nil
 }
 
 func argvOf(cmd contracts.Cmd, input contracts.Input) []string {

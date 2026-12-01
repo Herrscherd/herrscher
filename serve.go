@@ -226,6 +226,7 @@ type startedGateways struct {
 	foreground contracts.Foreground
 	extra      []contracts.Cmd
 	unbuilt    []string
+	failures   []string
 }
 
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
@@ -236,17 +237,22 @@ func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params) {
 		fmt.Fprintln(os.Stderr, render(messages, lang, key, params))
 	})
+	return startedFrom(messages, hub, lang)
+}
+
+func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Language) (startedGateways, error) {
 	raw, unbuilt := hubGateways(hub)
 	gws, closers, foreground, extra, err := bindGateways(messages, raw, lang)
 	if err != nil {
 		return startedGateways{}, err
 	}
-	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra, unbuilt: unbuilt}, nil
+	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra, unbuilt: unbuilt, failures: hub.Failures()}, nil
 }
 
 func (started startedGateways) hubOptions(opts host.Options) host.Options {
 	opts.ForegroundBound = started.foreground != nil
 	opts.UnbuiltGateways = started.unbuilt
+	opts.GatewayFailures = started.failures
 	opts.GatewayKinds = registeredGatewayKinds()
 	opts.ContributedCommands = started.extra
 	return opts
@@ -333,7 +339,15 @@ func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (conf
 	return cfg, langs, err
 }
 
-func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
+type stateAccess int
+
+const (
+	stateShared stateAccess = iota
+	stateOwned
+	stateOwnedWithoutMigration
+)
+
+func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language, access stateAccess) (*cli.Registry, error) {
 	built, err := buildGateways(ctx, messages, lang)
 	if err != nil {
 		return nil, err
@@ -342,19 +356,20 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	opts := host.Options{
-		Forge:           forgecreds.New(host.DefaultStatePath()),
-		Warnings:        os.Stderr,
-		Runtime:         layout,
-		StatePath:       host.DefaultStatePath(),
-		DefaultCmd:      or(cfg.Cmd, "claude"),
-		Instance:        instance,
-		Owner:           owner,
-		Home:            home,
-		Workspace:       cfg.Workspace,
-		Source:          cfg.Source,
-		OwnsState:       ownsState,
-		GatewayFailures: built.failures,
-		GatewayKinds:    registeredGatewayKinds(),
+		Forge:                  forgecreds.New(host.DefaultStatePath()),
+		Warnings:               os.Stderr,
+		Runtime:                layout,
+		StatePath:              host.DefaultStatePath(),
+		DefaultCmd:             or(cfg.Cmd, "claude"),
+		Instance:               instance,
+		Owner:                  owner,
+		Home:                   home,
+		Workspace:              cfg.Workspace,
+		Source:                 cfg.Source,
+		OwnsState:              access != stateShared,
+		LeavesMigrationToServe: access == stateOwnedWithoutMigration,
+		GatewayFailures:        built.failures,
+		GatewayKinds:           registeredGatewayKinds(),
 	}
 	withCompactionConfig(&opts, cfg)
 	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)
@@ -365,7 +380,7 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return err
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, false)
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, stateShared)
 	if err != nil {
 		return err
 	}
@@ -381,11 +396,12 @@ func runStateLockedVerb(ctx context.Context, layout host.RuntimeLayout, messages
 	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
 		return hostMessages.Localize(messages, langs.Client, lockErr)
 	}
-	ownsState := lockErr == nil
-	if ownsState {
+	access := stateShared
+	if lockErr == nil {
 		defer unlock()
+		access = stateOwnedWithoutMigration
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, ownsState)
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, access)
 	if err != nil {
 		return err
 	}
@@ -432,10 +448,10 @@ func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages 
 		return nil, hostMessages.Localize(messages, lang, lockErr)
 	}
 	if lockErr != nil {
-		return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, false)
+		return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, stateShared)
 	}
 	defer unlock()
-	return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, true)
+	return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, stateOwned)
 }
 
 func createTaskSession(ctx context.Context, name string) []string {
@@ -463,7 +479,7 @@ func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *c
 		unlock()
 		return err
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, true)
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, stateOwned)
 	unlock()
 	if err != nil {
 		return err

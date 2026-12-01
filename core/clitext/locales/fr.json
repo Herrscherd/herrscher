@@ -1304,7 +1304,17 @@
   {
     "id": "cli.session.gateways.set",
     "description": "Réponse quand session gateways lie une session",
-    "other": "session **{{.Name}}** liée aux passerelles {{.Kind}}"
+    "other": "session **{{.Name}}** liée aux passerelles {{.Kind}} ; si le daemon la sert, elle redémarre dessus maintenant, ce qui interrompt un tour en cours"
+  },
+  {
+    "id": "cli.session.gateways.unchanged",
+    "description": "Réponse quand session gateways nomme la liaison que la session a déjà",
+    "other": "la session **{{.Name}}** est déjà liée aux passerelles {{.Kind}} : rien n'a changé"
+  },
+  {
+    "id": "cli.session.gateways.not_running",
+    "description": "Avertissement de session gateways qui nomme une passerelle que le daemon lancé n'a pas construite",
+    "other": "attention : le daemon lancé ne sert pas {{.Kind}}, la session n'y est donc pas joignable tant que cette passerelle ne démarre pas ; vérifie ses réglages et relance herrscher serve"
   },
   {
     "id": "cli.session.gateways.missing",
@@ -2365,7 +2375,7 @@
   {
     "id": "cli.help.cmd.session.gateways",
     "description": "Help of the command session gateways",
-    "other": "choisir les passerelles de salon qui servent une session : herrscher session gateways <nom> <type>... ; une session lancée redémarre sur elles"
+    "other": "choisir les passerelles de salon qui servent une session, en gardant son terminal : herrscher session gateways <nom> <type>... ; une session lancée redémarre sur elles, ce qui interrompt un tour en cours"
   },
   {
     "id": "cli.help.cmd.session.list",
@@ -3466,6 +3476,11 @@
     "id": "cli.host.fault.daemon_required",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (daemon required)",
     "other": "cette commande nécessite le démon herrscher en cours, et aucun ne répond sur le socket de commande"
+  },
+  {
+    "id": "cli.host.fault.state_lock_busy",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (verrou de l'état tenu par un autre processus)",
+    "other": "le verrou de l'état est tenu par un autre processus (un démon qui démarre ou migre, ou une autre commande herrscher) et aucun démon n'a répondu sur le socket de commande : réessaie dans un instant"
   },
   {
     "id": "cli.host.fault.rewind_needs_daemon",
@@ -6469,7 +6484,17 @@
   {
     "id": "cli.migration.session_dormant",
     "description": "Migration : une session dont aucune passerelle de salon construite ne sert le salon est gardée en sommeil",
+    "other": "herrscher : migration : la session {{.Name}} a un salon qu'aucune passerelle de salon construite ici ne sert : elle est gardée, servie par aucune passerelle tant qu'elle n'est pas liée, et reste listable et fermable ; lie-la avec {{.Command}} (garde seulement les passerelles qui servent son salon)"
+  },
+  {
+    "id": "cli.migration.session_dormant_no_channel",
+    "description": "Migration : une session gardée en sommeil sur un build qui n'enregistre aucune passerelle de salon",
     "other": "herrscher : migration : la session {{.Name}} a un salon qu'aucune passerelle de salon construite ici ne sert : elle est gardée, servie par aucune passerelle tant qu'elle n'est pas liée, et reste listable et fermable ; lie-la avec herrscher session gateways {{.Name}} <type>..."
+  },
+  {
+    "id": "cli.migration.dormant_summary",
+    "description": "Migration : la liste des sessions gardées en sommeil, annoncée une fois la migration faite",
+    "other": "herrscher : migration : ces sessions sont gardées en sommeil, servies par aucune passerelle tant que tu ne les lies pas avec la commande donnée plus haut : {{.Name}}"
   },
   {
     "id": "cli.migration.worktree_relocated",
@@ -6492,9 +6517,19 @@
     "other": "l'état {{.Path}} est d'un ancien format : redémarre le daemon pour que ce build le migre (arrête le herrscher serve encore lancé, puis lance herrscher serve), puis relance cette commande"
   },
   {
+    "id": "cli.migration.pending_serve",
+    "description": "Refus de session gateways sans daemon sur un état pas encore migré",
+    "other": "l'état {{.Path}} est d'un ancien format, et cette commande ne le migre pas : lance une fois herrscher serve avec le fichier d'environnement qui porte les réglages des passerelles (par exemple herrscher serve --env-file <fichier d'environnement du service>) pour qu'il migre l'état et lie les sessions, puis relance cette commande"
+  },
+  {
     "id": "cli.migration.gateways_unbuilt",
     "description": "Refus de la migration : une passerelle de salon configurée n'a pas démarré",
     "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et ces passerelles configurées n'ont pas démarré : {{.Kind}} ; la migration lie une telle session à toutes les passerelles de salon configurées, relance donc une fois qu'elles sont joignables, ou corrige leurs réglages, ou retire ces réglages si tu n'utilises plus cette passerelle"
+  },
+  {
+    "id": "cli.migration.gateways_unbuilt_failures",
+    "description": "Refus de la migration : une passerelle de salon configurée n'a pas démarré, avec la raison donnée par chacune",
+    "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et ces passerelles configurées n'ont pas démarré : {{.Kind}} (raison : {{.Failure}}) ; la migration lie une telle session à toutes les passerelles de salon configurées, relance donc une fois qu'elles sont joignables, ou corrige leurs réglages, ou retire ces réglages si tu n'utilises plus cette passerelle"
   },
   {
     "id": "cli.migration.binding_deferred",

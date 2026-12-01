@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -147,6 +148,17 @@ type Session struct {
 // BoundGateways returns the gateway kinds this session is bound to.
 func (s Session) BoundGateways() []string {
 	return append([]string(nil), s.Gateways...)
+}
+
+// SameGateways reports whether two gateway bindings name the same kinds, whatever their order.
+func SameGateways(first, second []string) bool {
+	return slices.Equal(gatewaySet(first), gatewaySet(second))
+}
+
+func gatewaySet(kinds []string) []string {
+	set := slices.Clone(kinds)
+	slices.Sort(set)
+	return slices.Compact(set)
 }
 
 // State is the daemon's persisted configuration. All access is mutex-guarded.

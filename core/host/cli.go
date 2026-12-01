@@ -268,7 +268,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		deps.handler.SetTerminalAdmin(ta)
 	}
 	deps.handler.SetGatewayAdmins(gatewayAdmins(gws))
-	deps.handler.SetGatewayKinds(knownGatewayKinds(options, gws))
+	deps.handler.SetGatewayKinds(options.GatewayKinds)
 	if instanceUnset {
 		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderMigrationText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
 	}
@@ -284,12 +284,14 @@ func migrateOperatorState(ctx context.Context, messages *hostMessages, announcer
 	if !options.OwnsState {
 		return localizeStateFormatError(cliMessages, lang, &statePendingMigrationError{path: options.StatePath})
 	}
+	if options.LeavesMigrationToServe {
+		return localizeStateFormatError(cliMessages, lang, &statePendingServeError{path: options.StatePath})
+	}
 	if checkErr := checkServeSettingsBeforeMigration(ctx, messages, options); checkErr != nil {
 		return localizeServeError(messages, cliMessages, lang, checkErr)
 	}
 	inputs := hubMigrationInputs(ctx, messages, options)
 	inputs.defersBinding = true
-	inputs.gatewayFailures = options.GatewayFailures
 	if migrateErr := migrateHubState(ctx, messages, announcer, hostState, inputs); migrateErr != nil {
 		return localizeServeError(messages, cliMessages, lang, migrateErr)
 	}

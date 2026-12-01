@@ -51,6 +51,52 @@ func TestSessionGatewaysBindsADormantSessionNamedByFlagWithCommaSeparatedKinds(t
 	}
 }
 
+func TestSessionGatewaysKeepsTheTerminalOfABindingThatHadIt(t *testing.T) {
+	h, st := gatewaysHandler(t, state.Session{Name: "triage", ChannelID: "c1", Gateways: []string{"chat", terminalPlace}})
+	if _, err := h.sessionGatewaysRun(context.Background(), gatewaysInput("triage", "forum")); err != nil {
+		t.Fatal(err)
+	}
+	if sess, _ := st.FindSession("triage"); !slices.Equal(sess.Gateways, []string{"forum", terminalPlace}) {
+		t.Fatalf("triage after session gateways forum = %+v, want [forum terminal]: the command replaces the channel gateways only", sess)
+	}
+}
+
+func TestSessionGatewaysAnswersAlreadyBoundForTheSameKindsInAnotherOrder(t *testing.T) {
+	h, st := gatewaysHandler(t, state.Session{Name: "triage", ChannelID: "c1", Gateways: []string{"forum", "chat", terminalPlace}})
+	out, err := cli.Plain(h.sessionGatewaysRun(context.Background(), gatewaysInput("triage", "chat", "forum")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, _ := st.FindSession("triage")
+	if !strings.Contains(out, "already bound") || !slices.Equal(sess.Gateways, []string{"forum", "chat", terminalPlace}) {
+		t.Fatalf("reordered session gateways = %q, triage %+v, want already bound and the binding untouched", out, sess)
+	}
+}
+
+func TestSessionGatewaysWarnsAboutAGatewayTheRunningDaemonDoesNotServe(t *testing.T) {
+	h, st := gatewaysHandler(t, state.Session{Name: "triage", ChannelID: "c1", Gateways: []string{"chat"}})
+	h.SetRunningGateways([]string{"chat", terminalPlace})
+	out, err := cli.Plain(h.sessionGatewaysRun(context.Background(), gatewaysInput("triage", "forum", "chat")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, _ := st.FindSession("triage")
+	if !slices.Equal(sess.Gateways, []string{"forum", "chat"}) || !strings.Contains(out, "does not serve forum,") {
+		t.Fatalf("session gateways naming a stopped forum = %q, triage %+v, want it bound with a warning naming forum only", out, sess)
+	}
+}
+
+func TestSessionGatewaysSaysARunningTurnIsInterrupted(t *testing.T) {
+	h, _ := gatewaysHandler(t, state.Session{Name: "triage", ChannelID: "c1", Gateways: []string{"chat"}})
+	out, err := cli.Plain(h.sessionGatewaysRun(context.Background(), gatewaysInput("triage", "forum")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "interrupting a turn in progress") || strings.Contains(out, "does not serve") {
+		t.Fatalf("session gateways reply = %q, want the restart warning and no gateway warning outside a daemon", out)
+	}
+}
+
 func TestSessionGatewaysRefusesWhatIsNotAChannelBinding(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

@@ -102,6 +102,9 @@ type Options struct {
 	// OwnsState marks an operator registry built under the state lock, standing in for serve: it migrates an outdated state and picks and writes the instance id as serve does.
 	OwnsState bool
 
+	// LeavesMigrationToServe marks a registry that owns the state but refuses an outdated one, so only serve, which loads the gateway settings, migrates it.
+	LeavesMigrationToServe bool
+
 	// Declarative config.json defaults. Owner is the per-daemon instance-id
 	// fallback (env HERRSCHER_OWNER_ID takes precedence, resolved by the caller)
 	// with where it was read.
@@ -132,7 +135,7 @@ type Options struct {
 	// GatewayFailures are the reasons the configured gateways did not build, shown with a refusal they explain.
 	GatewayFailures []string
 
-	// GatewayKinds are the gateway kinds this build knows, built or not; nil falls back to the built and unbuilt ones.
+	// GatewayKinds are the gateway kinds this build registers, built or not: the kinds session gateways accepts.
 	GatewayKinds []string
 
 	// ContributedCommands are the plugin verbs to graft onto the daemon's
@@ -260,6 +263,8 @@ func hubMigrationInputs(ctx context.Context, messages *hostMessages, opts Option
 		ids:             opts.idRequest(),
 		defaultGateways: opts.DefaultGateways,
 		unbuiltGateways: channelKinds(opts.UnbuiltGateways),
+		gatewayFailures: opts.GatewayFailures,
+		rebindKinds:     channelKinds(opts.GatewayKinds),
 		configWorkspace: opts.Workspace,
 		forge:           forgeCredentials(opts.Forge),
 		claim: func(instID string) (func(), error) {
@@ -468,13 +473,6 @@ func firstReader(gws []Deps) contracts.ChannelReader {
 		}
 	}
 	return nil
-}
-
-func knownGatewayKinds(options Options, gws []Deps) []string {
-	if options.GatewayKinds != nil {
-		return options.GatewayKinds
-	}
-	return append(kindsOf(gws), options.UnbuiltGateways...)
 }
 
 func kindsOf(all []Deps) []string {

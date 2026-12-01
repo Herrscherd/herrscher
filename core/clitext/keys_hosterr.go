@@ -11,6 +11,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.risk_unreadable":               nil,
 		"cli.host.fault.what_invalid":                  nil,
 		"cli.host.fault.daemon_required":               nil,
+		"cli.host.fault.state_lock_busy":               nil,
 		"cli.host.fault.rewind_needs_daemon":           nil,
 		"cli.host.fault.fork_needs_daemon":             nil,
 		"cli.host.fault.turn_in_flight":                nil,

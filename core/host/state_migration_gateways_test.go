@@ -83,7 +83,10 @@ func serveMigrationOverGateways(t *testing.T, path string, plugins []contracts.P
 	t.Helper()
 	hub, gws := builtHub(t, plugins...)
 	announcer, out, _ := recordingAnnouncer()
-	options := Options{Runtime: testRuntime(t), StatePath: path, Instance: IDSetting{Value: "inst"}, UnbuiltGateways: hub.PendingKinds()}.withDefaultGateways(gws)
+	options := Options{
+		Runtime: testRuntime(t), StatePath: path, Instance: IDSetting{Value: "inst"},
+		UnbuiltGateways: hub.PendingKinds(), GatewayFailures: hub.Failures(), GatewayKinds: pluginKinds(plugins),
+	}.withDefaultGateways(gws)
 	_, claim, err := loadHubState(t.Context(), newHostMessages(), announcer, options)
 	claim.drop()
 	return out.String(), err
@@ -202,6 +205,56 @@ func TestServeOnATerminalOnlyInstallKeepsALegacyChannelSessionDormant(t *testing
 	}
 }
 
+func TestServeNamesTheCommandThatRebindsEachDormantSession(t *testing.T) {
+	path := writeFormat0State(t, []map[string]any{
+		{"name": "triage", "channelID": "1180000000000000201", "type": "thread", "cmd": "claude"},
+		{"name": "ops", "channelID": "1180000000000000202", "type": "thread", "cmd": "claude"},
+	}, nil)
+	out, err := serveMigrationOverGateways(t, path, []contracts.Plugin{forumPlugin(forumUnconfigured), channelGatewayPlugin(kindTerminal, false)})
+	if err != nil {
+		t.Fatalf("serve with no channel gateway built = %v, want the sessions kept dormant", err)
+	}
+	for _, want := range []string{
+		"bind it with herrscher session gateways triage forum (keep only",
+		"bind it with herrscher session gateways ops forum (keep only",
+		"these sessions are kept dormant, served by no gateway until you bind them with the command named above: triage, ops",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("serve announced:\n%s\nwant %q", out, want)
+		}
+	}
+}
+
+func TestServeRefusalSaysWhyAConfiguredGatewayDidNotBuild(t *testing.T) {
+	path := legacyChannelSessionState(t)
+	_, err := serveMigrationOverGateways(t, path, forumChatTerminal(forumFails))
+	if err == nil || !strings.Contains(err.Error(), "forum: 401 unauthorized") {
+		t.Fatalf("serve with forum down = %v, want the refusal to carry why forum did not build", err)
+	}
+}
+
+func TestADormantSessionCanBeClosed(t *testing.T) {
+	path := legacyChannelSessionState(t)
+	terminalOnly := []contracts.Plugin{channelGatewayPlugin(kindTerminal, false)}
+	if _, err := serveMigrationOverGateways(t, path, terminalOnly); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := promptRegistryOverGateways(t, path, terminalOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, closeErr := reg.Dispatch(t.Context(), []string{"session", "close", "--name", "triage"}); closeErr != nil {
+		t.Fatalf("closing a dormant session = %v, want it closed", closeErr)
+	}
+	store, err := state.ReadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess, open := store.FindSession("triage"); open {
+		t.Fatalf("triage after session close = %+v, want it closed", sess)
+	}
+}
+
 func TestADormantSessionIsBoundLaterWithSessionGateways(t *testing.T) {
 	path := legacyChannelSessionState(t)
 	if _, err := serveMigrationOverGateways(t, path, []contracts.Plugin{channelGatewayPlugin(kindTerminal, false)}); err != nil {
@@ -219,7 +272,7 @@ func TestADormantSessionIsBoundLaterWithSessionGateways(t *testing.T) {
 	}
 }
 
-func TestSessionGatewaysWithoutTheStateLockNeedsTheDaemon(t *testing.T) {
+func TestSessionGatewaysWhileAnotherProcessHoldsTheStateLockSaysToRetry(t *testing.T) {
 	path := writeFormat0State(t, nil, map[string]any{"format": 1, "instanceID": "inst", "sessions": []map[string]any{{"name": "triage", "channelID": "1180000000000000201", "type": "thread", "cmd": "claude", "gateways": []string{"chat"}}}})
 	_, gws := builtHub(t, forumChatTerminal(forumBuilds)...)
 	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), gws, Options{Runtime: testRuntime(t), StatePath: path, Instance: IDSetting{Value: "inst"}, Warnings: &bytes.Buffer{}})
@@ -228,8 +281,8 @@ func TestSessionGatewaysWithoutTheStateLockNeedsTheDaemon(t *testing.T) {
 	}
 	before := readFile(t, path)
 	_, err = reg.Dispatch(t.Context(), []string{"session", "gateways", "triage", "forum"})
-	if !errors.Is(err, errDaemonRequired) {
-		t.Fatalf("session gateways with no daemon and no state lock = %v, want the daemon required", err)
+	if !errors.Is(err, ErrStateLockBusy) {
+		t.Fatalf("session gateways with no daemon and no state lock = %v, want the state lock busy", err)
 	}
 	assertStateUntouched(t, path, before)
 }

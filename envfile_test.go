@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -68,8 +70,41 @@ func TestLoadEnvFileRespectsExistingEnv(t *testing.T) {
 	}
 }
 
-func TestLoadEnvFileMissingIsOK(t *testing.T) {
-	if err := loadEnvFile(testMessages(), filepath.Join(t.TempDir(), "absent.env"), testLang()); err != nil {
-		t.Errorf("missing env file should be a no-op, got %v", err)
+func TestLoadEnvFileRefusesAMissingFile(t *testing.T) {
+	err := loadEnvFile(testMessages(), filepath.Join(t.TempDir(), "absent.env"), testLang())
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a named env file that is missing must fail, got %v", err)
+	}
+}
+
+func TestLoadOptionalEnvFileMissingIsOK(t *testing.T) {
+	if err := loadOptionalEnvFile(testMessages(), filepath.Join(t.TempDir(), "absent.env"), testLang()); err != nil {
+		t.Errorf("the implicit env file may be missing, got %v", err)
+	}
+}
+
+func TestLoadHostEnvRefusesAnExplicitEnvFileThatIsMissing(t *testing.T) {
+	t.Setenv(implicitEnvFileVar, "")
+	t.Setenv(envFileVar, filepath.Join(t.TempDir(), "absent.env"))
+	if err := os.Unsetenv(implicitEnvFileVar); err != nil {
+		t.Fatal(err)
+	}
+	if err := loadHostEnv(testMessages()); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("an explicit HERRSCHER_ENV_FILE that is missing must stop the start, got %v", err)
+	}
+}
+
+func TestLoadHostEnvKeepsTheImplicitEnvFileOptionalInAChildProcess(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv(envFileVar, "")
+	t.Setenv(implicitEnvFileVar, "")
+	if err := loadHostEnv(testMessages()); err != nil {
+		t.Fatalf("a missing implicit ./.env must not stop the start, got %v", err)
+	}
+	if os.Getenv(implicitEnvFileVar) == "" {
+		t.Fatal("the implicit env file must be marked so a child process keeps it optional")
+	}
+	if err := loadHostEnv(testMessages()); err != nil {
+		t.Fatalf("a child process inheriting the implicit ./.env must not fail on it, got %v", err)
 	}
 }

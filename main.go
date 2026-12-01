@@ -111,25 +111,44 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 	return true
 }
 
+const (
+	envFileVar         = "HERRSCHER_ENV_FILE"
+	implicitEnvFileVar = "HERRSCHER_ENV_FILE_IMPLICIT"
+)
+
 func loadHostEnv(messages *clitext.Messages) error {
-	envPath, explicit := os.Getenv("HERRSCHER_ENV_FILE"), true
-	if envPath == "" {
-		envPath, explicit = ".env", false
-	}
+	envPath, explicit := hostEnvFile()
 	if abs, err := filepath.Abs(envPath); err == nil {
 		envPath = abs
 	}
-	if err := os.Setenv("HERRSCHER_ENV_FILE", envPath); err != nil {
+	if err := exportHostEnvFile(envPath, explicit); err != nil {
 		return err
 	}
 	lang := clitext.ClientLanguage()
-	if err := loadEnvFile(messages, envPath, lang); err != nil {
-		if explicit {
-			return err
-		}
+	if explicit {
+		return loadEnvFile(messages, envPath, lang)
+	}
+	if err := loadOptionalEnvFile(messages, envPath, lang); err != nil {
 		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: err.Error()})))
 	}
 	return nil
+}
+
+func hostEnvFile() (string, bool) {
+	if path := os.Getenv(envFileVar); path != "" {
+		return path, os.Getenv(implicitEnvFileVar) == ""
+	}
+	return ".env", false
+}
+
+func exportHostEnvFile(path string, explicit bool) error {
+	if err := os.Setenv(envFileVar, path); err != nil {
+		return err
+	}
+	if explicit {
+		return os.Unsetenv(implicitEnvFileVar)
+	}
+	return os.Setenv(implicitEnvFileVar, "1")
 }
 
 func runWithoutCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) error {

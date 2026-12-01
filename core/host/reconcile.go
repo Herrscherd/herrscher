@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -45,8 +44,8 @@ func (h *hub) reconcile(ctx context.Context) retiredBatch {
 			h.announceClosed(name, renamedTo(name, incarnations[name], persisted))
 			continue
 		}
-		if !slices.Equal(liveGateways[name], stored.BoundGateways()) {
-			batch.retired = append(batch.retired, h.goDeadLocked(name, batch.window)...)
+		if !state.SameGateways(liveGateways[name], stored.BoundGateways()) {
+			batch.retired = append(batch.retired, h.retireLocked(name, batch.window)...)
 		}
 	}
 	for name := range persisted {

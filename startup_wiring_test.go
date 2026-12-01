@@ -18,6 +18,7 @@ const (
 	testRuntimeRootKey   = "HERRSCHER_TEST_RUNTIME_ROOT"
 	serveEnvFileKey      = "HERRSCHER_TEST_SERVE_ENV_FILE"
 	serveInstanceFlagKey = "HERRSCHER_TEST_SERVE_INSTANCE_FLAG"
+	reexecBridge         = "bridge"
 )
 
 func TestMain(m *testing.M) {
@@ -26,6 +27,8 @@ func TestMain(m *testing.M) {
 		os.Exit(runStartupProbe())
 	case "serve":
 		os.Exit(runServeChild())
+	case reexecBridge:
+		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }

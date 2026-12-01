@@ -4,11 +4,13 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -27,10 +29,23 @@ func stateDirHolding(t *testing.T, content string) string {
 	t.Setenv("HERRSCHER_LANG", "en")
 	t.Setenv("HERRSCHER_INSTANCE_ID", "")
 	t.Setenv("HERRSCHER_OWNER_ID", "")
+	blankGatewaySettings(t)
 	if err := os.WriteFile(filepath.Join(dir, "state.json"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return dir
+}
+
+func blankGatewaySettings(t *testing.T) {
+	t.Helper()
+	gateways := contracts.Default.Gateways()
+	for index := range gateways {
+		for _, setting := range gateways[index].Manifest.Config {
+			if setting.Env != "" {
+				t.Setenv(setting.Env, "")
+			}
+		}
+	}
 }
 
 func TestThePromptRegistryMigratesAnOldStateWhenTheStateLockIsFree(t *testing.T) {
@@ -109,8 +124,20 @@ func TestSessionGatewaysRefusesToWriteWhileAnotherProcessHoldsTheStateLock(t *te
 	}
 	defer unlock()
 	before := stateBytes(t, dir)
-	if err := runSession(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), []string{"gateways", "triage", "discord"}); err == nil {
-		t.Fatal("session gateways with the state lock held and no daemon succeeded, want it refused")
+	err = runSession(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), []string{"gateways", "triage", "discord"})
+	if !errors.Is(err, host.ErrStateLockBusy) {
+		t.Fatalf("session gateways with the state lock held and no daemon = %v, want the state lock busy", err)
+	}
+	assertStateBytes(t, dir, before)
+}
+
+func TestSessionGatewaysWithNoDaemonLeavesAnOldStateToServe(t *testing.T) {
+	dir := stateDirHolding(t, legacyTriageState)
+	t.Setenv("HERRSCHER_INSTANCE_ID", "work")
+	before := stateBytes(t, dir)
+	err := runSession(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), []string{"gateways", "triage", "discord"})
+	if err == nil || !strings.Contains(err.Error(), "this command does not migrate it: run herrscher serve once") || !strings.Contains(err.Error(), "herrscher serve --env-file") {
+		t.Fatalf("session gateways with no daemon on a format 0 state = %v, want the refusal sending to serve with its env file", err)
 	}
 	assertStateBytes(t, dir, before)
 }

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,12 +19,17 @@ func loadEnvFile(messages *clitext.Messages, path string, lang i18n.Language) er
 	defer hideGatewayKeys()
 	file, err := os.Open(filepath.Clean(path))
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
 		return renderError(messages, lang, err, clitext.EnvOpenFailed, clitext.Params{clitext.ParamErr: err.Error()})
 	}
 	return errors.Join(scanEnvFile(messages, file, lang), file.Close())
+}
+
+func loadOptionalEnvFile(messages *clitext.Messages, path string, lang i18n.Language) error {
+	if _, err := os.Stat(filepath.Clean(path)); errors.Is(err, fs.ErrNotExist) {
+		hideGatewayKeys()
+		return nil
+	}
+	return loadEnvFile(messages, path, lang)
 }
 
 func scanEnvFile(messages *clitext.Messages, r io.Reader, lang i18n.Language) error {

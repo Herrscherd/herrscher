@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
+
+var plainShellWord = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 type instanceOrigin int
 
@@ -58,6 +61,7 @@ type stateAnnouncer struct {
 	log         *slog.Logger
 	out         io.Writer
 	progress    *migrationProgress
+	rebindKinds []string
 }
 
 func (a stateAnnouncer) announce(key clitext.Key, params clitext.Params) {
@@ -81,6 +85,7 @@ type migrationInputs struct {
 	unbuiltGateways []string
 	defersBinding   bool
 	gatewayFailures []string
+	rebindKinds     []string
 	configWorkspace string
 	forge           contracts.ForgeCredentials
 	claim           func(instID string) (func(), error)
@@ -177,6 +182,7 @@ func migrateClaimed(ctx context.Context, announcer stateAnnouncer, store *state.
 		return pinErr
 	}
 	announcer.progress = &migrationProgress{}
+	announcer.rebindKinds = inputs.rebindKinds
 	if err := carryOutMigration(ctx, worktrees, announcer, store, migration, sessions, plans, rekeys); err != nil {
 		return &stateMigrationInterruptedError{messages: announcer.cliMessages, done: announcer.progress.steps, backup: backup, cause: err}
 	}
@@ -224,8 +230,15 @@ func carryOutMigration(ctx context.Context, worktrees *worktree.Worktreer, annou
 	if err != nil {
 		return err
 	}
+	var dormant []string
 	for _, change := range changes {
 		announceFormatChange(announcer, change)
+		if change.Kind == state.ChangeSessionDormant {
+			dormant = append(dormant, change.Session)
+		}
+	}
+	if len(dormant) > 0 {
+		announcer.announce(clitext.MigrationDormantSummary, clitext.Params{clitext.ParamName: strings.Join(dormant, ", ")})
 	}
 	for _, pointer := range statePointers {
 		announcer.announce(pointer.key, pointer.params)
@@ -238,12 +251,21 @@ func migrationCheckRefusal(cliMessages *clitext.Messages, err error, gatewayFail
 		return bindingDeferredRefusal(cliMessages, deferred.Session, gatewayFailures)
 	}
 	if unbuilt, ok := errors.AsType[*state.GatewaysUnbuiltError](err); ok {
-		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationGatewaysUnbuilt, params: clitext.Params{clitext.ParamName: strconv.Quote(unbuilt.Session), clitext.ParamKind: strings.Join(unbuilt.Gateways, ", ")}}
+		return gatewaysUnbuiltRefusal(cliMessages, unbuilt, gatewayFailures)
 	}
 	if invalid, ok := errors.AsType[*storedInstanceInvalidError](err); ok {
 		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.InstanceStoredInvalid, params: invalid.params(), cause: err}
 	}
 	return err
+}
+
+func gatewaysUnbuiltRefusal(cliMessages *clitext.Messages, unbuilt *state.GatewaysUnbuiltError, gatewayFailures []string) error {
+	params := clitext.Params{clitext.ParamName: strconv.Quote(unbuilt.Session), clitext.ParamKind: strings.Join(unbuilt.Gateways, ", ")}
+	if len(gatewayFailures) == 0 {
+		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationGatewaysUnbuilt, params: params}
+	}
+	params[clitext.ParamFailure] = strings.Join(gatewayFailures, "; ")
+	return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationGatewaysUnbuiltFailed, params: params}
 }
 
 func bindingDeferredRefusal(cliMessages *clitext.Messages, session string, gatewayFailures []string) error {
@@ -264,8 +286,28 @@ func announceFormatChange(announcer stateAnnouncer, change state.FormatChange) {
 	case state.ChangeGatewaysBound:
 		announcer.announce(clitext.MigrationGatewaysBound, clitext.Params{clitext.ParamName: change.Session, clitext.ParamKind: change.Value})
 	case state.ChangeSessionDormant:
-		announcer.announce(clitext.MigrationSessionDormant, clitext.Params{clitext.ParamName: change.Session})
+		announceDormant(announcer, change.Session)
 	}
+}
+
+func announceDormant(announcer stateAnnouncer, session string) {
+	if len(announcer.rebindKinds) == 0 {
+		announcer.announce(clitext.MigrationSessionDormantNoChannel, clitext.Params{clitext.ParamName: session})
+		return
+	}
+	command := append([]string{"herrscher", paramSession, "gateways", session}, announcer.rebindKinds...)
+	announcer.announce(clitext.MigrationSessionDormant, clitext.Params{clitext.ParamName: session, clitext.ParamCommand: commandLine(command)})
+}
+
+func commandLine(argv []string) string {
+	words := make([]string, len(argv))
+	for idx, word := range argv {
+		words[idx] = word
+		if !plainShellWord.MatchString(word) {
+			words[idx] = shellquote.Quote(word)
+		}
+	}
+	return strings.Join(words, " ")
 }
 
 type sessionRelocation struct {
@@ -425,6 +467,9 @@ func stateFormatText(cliMessages *clitext.Messages, lang i18n.Language, err erro
 	if pending, ok := errors.AsType[*statePendingMigrationError](err); ok {
 		return renderMigrationText(cliMessages, lang, clitext.MigrationPending, clitext.Params{clitext.ParamPath: pending.path}), true
 	}
+	if pending, ok := errors.AsType[*statePendingServeError](err); ok {
+		return renderMigrationText(cliMessages, lang, clitext.MigrationPendingServe, clitext.Params{clitext.ParamPath: pending.path}), true
+	}
 	return "", false
 }
 
@@ -442,6 +487,14 @@ type statePendingMigrationError struct {
 
 func (e *statePendingMigrationError) Error() string {
 	return "state " + e.path + " has an old format: run herrscher serve once to migrate it"
+}
+
+type statePendingServeError struct {
+	path string
+}
+
+func (e *statePendingServeError) Error() string {
+	return "state " + e.path + " has an old format: run herrscher serve once with the env file of the gateway settings to migrate it"
 }
 
 type instanceUnsetError struct {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -57,8 +58,11 @@ func TestServeWiresTheGatewaysStillPendingIntoTheMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gws, unbuilt := hubGateways(hub)
-	started := startedGateways{gws: gws, unbuilt: unbuilt}
+	t.Setenv(reexecMarker, reexecBridge)
+	started, err := startedFrom(testMessages(), hub, i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
 	opts := started.hubOptions(host.Options{
 		StatePath:  filepath.Join(dir, "state.json"),
 		Runtime:    testRuntime(t),
@@ -66,11 +70,14 @@ func TestServeWiresTheGatewaysStillPendingIntoTheMigration(t *testing.T) {
 		Warnings:   &strings.Builder{},
 		ConfigPath: filepath.Join(dir, "config.json"),
 	})
+	if !slices.Equal(opts.GatewayKinds, registeredGatewayKinds()) {
+		t.Fatalf("serve wires gateway kinds %v, want every registered kind %v", opts.GatewayKinds, registeredGatewayKinds())
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	err = host.RunHub(ctx, testMessages(), host.NewMessages(), started.gws, nil, opts)
-	if err == nil || !strings.Contains(err.Error(), "these configured gateways did not build: forum") {
-		t.Fatalf("serve with forum still down = %v, want the migration to refuse naming forum", err)
+	if err == nil || !strings.Contains(err.Error(), "these configured gateways did not build: forum") || !strings.Contains(err.Error(), "forum: 401 unauthorized") {
+		t.Fatalf("serve with forum still down = %v, want the migration to refuse naming forum and why it did not build", err)
 	}
 	assertStateBytes(t, dir, before)
 }

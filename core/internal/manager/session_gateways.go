@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func (h *Handler) sessionGatewaysRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -18,7 +19,7 @@ func (h *Handler) sessionGatewaysRun(_ context.Context, input contracts.Input) (
 		}
 		name, operands = operands[0], operands[1:]
 	}
-	kinds, err := h.channelGatewayKinds(operands)
+	channels, err := h.channelGatewayKinds(operands)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -29,28 +30,54 @@ func (h *Handler) sessionGatewaysRun(_ context.Context, input contracts.Input) (
 	if terminalOnlySession(sess.Gateways, sess.ChannelID) {
 		return contracts.Result{}, h.keyed(clitext.SessionGatewaysTerminalOnly, clitext.Params{clitext.ParamName: name})
 	}
-	if err := h.persisted(func() error { return h.st.SetSessionGateways(name, kinds) }); err != nil {
+	binding := keepingTerminal(sess.Gateways, channels)
+	params := clitext.Params{clitext.ParamName: name, clitext.ParamKind: strings.Join(binding, ", ")}
+	if state.SameGateways(sess.Gateways, binding) {
+		return contracts.DataResult(h.warnedNotRunning(h.text(clitext.SessionGatewaysUnchanged, params), channels)), nil
+	}
+	if err := h.persisted(func() error { return h.st.SetSessionGateways(name, binding) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
-	return contracts.DataResult(h.text(clitext.SessionGatewaysSet, clitext.Params{clitext.ParamName: name, clitext.ParamKind: strings.Join(kinds, ", ")})), nil
+	return contracts.DataResult(h.warnedNotRunning(h.text(clitext.SessionGatewaysSet, params), channels)), nil
+}
+
+func keepingTerminal(current, channels []string) []string {
+	if slices.Contains(current, terminalPlace) {
+		return append(slices.Clone(channels), terminalPlace)
+	}
+	return channels
+}
+
+func (h *Handler) warnedNotRunning(reply string, channels []string) string {
+	stopped := h.notRunning(channels)
+	if len(stopped) == 0 {
+		return reply
+	}
+	return reply + "\n" + h.text(clitext.SessionGatewaysNotRunning, clitext.Params{clitext.ParamKind: strings.Join(stopped, ", ")})
+}
+
+func (h *Handler) notRunning(kinds []string) []string {
+	if h.runningGateways == nil {
+		return nil
+	}
+	var stopped []string
+	for _, kind := range kinds {
+		if !h.runningGateways[kind] {
+			stopped = append(stopped, kind)
+		}
+	}
+	return stopped
 }
 
 func (h *Handler) channelGatewayKinds(operands []string) ([]string, error) {
-	var kinds []string
-	for _, operand := range operands {
-		for part := range strings.SplitSeq(operand, ",") {
-			kind := strings.ToLower(strings.TrimSpace(part))
-			if kind == "" || slices.Contains(kinds, kind) {
-				continue
-			}
-			if err := h.checkChannelGatewayKind(kind); err != nil {
-				return nil, err
-			}
-			kinds = append(kinds, kind)
-		}
-	}
+	kinds := ParseGateways(strings.Join(operands, ","), false, nil)
 	if len(kinds) == 0 {
 		return nil, h.keyed(clitext.SessionGatewaysMissing, nil)
+	}
+	for _, kind := range kinds {
+		if err := h.checkChannelGatewayKind(kind); err != nil {
+			return nil, err
+		}
 	}
 	return kinds, nil
 }

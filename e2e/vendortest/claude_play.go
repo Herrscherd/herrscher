@@ -190,8 +190,11 @@ func isHealthProbe(args []string) bool {
 	return slices.Contains(args, "--tools") && slices.Contains(args, "--no-session-persistence")
 }
 
-func (r *replay) oneShot(out io.Writer, args []string) error {
-	prompt := oneShotPrompt(args)
+func (r *replay) oneShot(in io.Reader, out io.Writer, args []string) error {
+	prompt, err := oneShotTurn(in, args)
+	if err != nil {
+		return err
+	}
 	if err := r.record("prompt " + strconv.Quote(prompt)); err != nil {
 		return err
 	}

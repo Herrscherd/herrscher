@@ -73,7 +73,7 @@ func Claude(args []string, streams Streams, files Files) int {
 		return exitOf(streams.Err, err)
 	}
 	if !streamJSON(args) {
-		return exitOf(streams.Err, replay.oneShot(streams.Out, args))
+		return exitOf(streams.Err, replay.oneShot(streams.In, streams.Out, args))
 	}
 	return replay.stream(streams)
 }
@@ -95,6 +95,20 @@ func streamJSON(args []string) bool {
 		}
 	}
 	return false
+}
+
+func oneShotTurn(in io.Reader, args []string) (string, error) {
+	if in == nil {
+		return oneShotPrompt(args), nil
+	}
+	raw, err := io.ReadAll(in)
+	if err != nil {
+		return "", err
+	}
+	if len(raw) == 0 {
+		return oneShotPrompt(args), nil
+	}
+	return string(raw), nil
 }
 
 func oneShotPrompt(args []string) string {

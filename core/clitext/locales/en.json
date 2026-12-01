@@ -1087,6 +1087,11 @@
     "other": "seeded {{.Path}} from .env.example: fill in your secrets"
   },
   {
+    "id": "cli.manage.env_write_failed",
+    "description": "Error: setup could not write the secrets",
+    "other": "write secrets: {{.Err}}"
+  },
+  {
     "id": "cli.manage.route.policy_all",
     "description": "Help line of the all route policy in the wizard",
     "other": "native and gateway models (internal build)"

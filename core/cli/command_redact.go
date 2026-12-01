@@ -131,7 +131,11 @@ func redactCommand(line string, depth int) string {
 	text = afterCommand(line, text, curlCommand, func(tail string) string {
 		tail = replaceValues(tail, curlUserPassword, valueGroup, func(groups []string) (string, bool) {
 			groups[valueGroup] = raw(groups[valueGroup])
-			return hidePassword(groups)
+			shown, hidden := hidePassword(groups)
+			if hidden {
+				shown = redactCommand(shown, depth+1)
+			}
+			return shown, hidden
 		})
 		tail = maskValues(tail, curlCookieSpaced, valueGroup, always)
 		return maskValues(tail, curlCookieAttached, valueGroup, attachedValue)

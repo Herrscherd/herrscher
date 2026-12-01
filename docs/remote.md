@@ -529,7 +529,9 @@ configured it. Without that listener, no device can reach the daemon.
     only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`. A
     value with a `:` inside a substitution before that one, or whose only `:` sits in a
     substitution, such as `curl -u "$(echo user:pw)"`, is masked whole. A value without
-    `:`, such as `curl -u user`, stays visible as a user name, `$(…)` included. It applies
+    `:`, such as `curl -u user`, stays visible as a user name, `$(…)` included. The user
+    part before the `:` is read again for the other forms, so
+    `curl -u "$(mysql -p X -e 1):pw"` shows `curl -u "$(mysql -p … -e 1):…"`. It applies
     after the `curl` word, wherever that word stands in the line, so `echo curl -u a:b`
     shows `echo curl -u a:…`;
   - the value of `curl -b`, as `--cookie` is masked: spaced as `-b 'session=X'`, attached as

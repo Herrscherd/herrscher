@@ -315,6 +315,7 @@ func TestMacPlan(t *testing.T) {
 		"<key>Label</key><string>com.vskstudio.herrscher</string>",
 		"<key>RunAtLoad</key><true/>",
 		fmt.Sprintf("<key>ExitTimeOut</key><integer>%g</integer>", StopTimeout.Seconds()),
+		"<key>ThrottleInterval</key><integer>30</integer>",
 		"<string>/home/me/.local/bin/herrscher</string>",
 		"<string>serve</string>",
 		"<string>--env-file</string>",

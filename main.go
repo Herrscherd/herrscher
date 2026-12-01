@@ -57,15 +57,18 @@ func runWith(layout host.RuntimeLayout) int {
 
 	messages := clitext.NewMessages()
 	hostMessages := host.NewMessages()
-	if refuseBrokenCatalogs(messages, os.Stderr) {
-		return 1
+	if err := messages.Err(); err != nil {
+		return failStartup(hostMessages, err, func() int {
+			errwriter.New(os.Stderr).Println(err)
+			return 1
+		})
 	}
 
 	if err := host.HardenProcess(); err != nil {
 		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ProcessNotHardened, clitext.Params{clitext.ParamErr: err.Error()})))
 	}
 	if err := host.CaptureStartupSecrets(func() error { return loadHostEnv(messages) }, hideGatewayKeys); err != nil {
-		return reportError(messages, err)
+		return failStartup(hostMessages, err, func() int { return reportError(messages, err) })
 	}
 	contracts.Default.PreferBackend(host.PreferredBackend(os.Getenv))
 
@@ -102,53 +105,72 @@ func runWith(layout host.RuntimeLayout) int {
 	return outcomeReporterFor(messages, cmd)(ctx, runCommand(ctx, layout, messages, hostMessages, cmd, args))
 }
 
-func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
-	err := messages.Err()
-	if err == nil {
-		return false
+func failStartup(hostMessages *host.Messages, cause error, report func() int) int {
+	if !approvalHookCall(os.Args[1:]) {
+		return report()
 	}
-	errwriter.New(stderr).Println(err)
-	return true
+	if err := host.RefuseApprovalHookAtStartup(hostMessages, os.Stdout, os.Stderr, cause); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	return hookBlockingExit
 }
 
-const (
-	envFileVar         = "HERRSCHER_ENV_FILE"
-	implicitEnvFileVar = "HERRSCHER_ENV_FILE_IMPLICIT"
-)
+func approvalHookCall(args []string) bool {
+	return len(args) >= 2 && args[0] == "approve" && args[1] == "hook"
+}
+
+const implicitEnvFileVar = "HERRSCHER_ENV_FILE_IMPLICIT"
 
 func loadHostEnv(messages *clitext.Messages) error {
 	envPath, explicit := hostEnvFile()
-	if abs, err := filepath.Abs(envPath); err == nil {
-		envPath = abs
-	}
+	envPath = absolutePath(envPath)
 	if err := exportHostEnvFile(envPath, explicit); err != nil {
 		return err
 	}
 	lang := clitext.ClientLanguage()
-	if explicit {
+	switch {
+	case explicit && !spawnedForSession():
 		return loadEnvFile(messages, envPath, lang)
-	}
-	if err := loadOptionalEnvFile(messages, envPath, lang); err != nil {
-		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: err.Error()})))
+	case explicit:
+		warnEnvContinuing(messages, lang, loadEnvFile(messages, envPath, lang))
+	default:
+		warnEnvContinuing(messages, lang, loadOptionalEnvFile(messages, envPath, lang))
 	}
 	return nil
 }
 
+func warnEnvContinuing(messages *clitext.Messages, lang i18n.Language, err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: err.Error()})))
+	}
+}
+
+func spawnedForSession() bool {
+	return os.Getenv(host.SessionVar) != "" || os.Getenv(host.SessionCommandSocketVar) != ""
+}
+
+func absolutePath(path string) string {
+	if absolute, err := filepath.Abs(path); err == nil {
+		return absolute
+	}
+	return path
+}
+
 func hostEnvFile() (string, bool) {
-	if path := os.Getenv(envFileVar); path != "" {
-		return path, os.Getenv(implicitEnvFileVar) == ""
+	if path := os.Getenv(host.EnvFileVar); path != "" {
+		return path, os.Getenv(implicitEnvFileVar) != path
 	}
 	return ".env", false
 }
 
 func exportHostEnvFile(path string, explicit bool) error {
-	if err := os.Setenv(envFileVar, path); err != nil {
+	if err := os.Setenv(host.EnvFileVar, path); err != nil {
 		return err
 	}
 	if explicit {
 		return os.Unsetenv(implicitEnvFileVar)
 	}
-	return os.Setenv(implicitEnvFileVar, "1")
+	return os.Setenv(implicitEnvFileVar, path)
 }
 
 func runWithoutCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) error {

@@ -49,7 +49,7 @@ type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *cl
 
 func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, serve serveFunc) error {
 	if envFile := scanFlag(args, "env-file", ""); envFile != "" {
-		if err := loadEnvFile(messages, envFile, clitext.ClientLanguage()); err != nil {
+		if err := loadServeEnvFile(messages, absolutePath(envFile)); err != nil {
 			return err
 		}
 	}
@@ -62,6 +62,13 @@ func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 		return err
 	}
 	return serve(ctx, layout, messages, hostMessages, args, cfg, langs)
+}
+
+func loadServeEnvFile(messages *clitext.Messages, path string) error {
+	if err := loadEnvFile(messages, path, clitext.ClientLanguage()); err != nil {
+		return err
+	}
+	return exportHostEnvFile(path, true)
 }
 
 func serveDaemon(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error {

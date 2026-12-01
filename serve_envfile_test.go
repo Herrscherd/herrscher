@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -60,5 +61,40 @@ func TestRunServeRefusesAnEnvFileThatIsMissing(t *testing.T) {
 	}
 	if served {
 		t.Fatal("serve must not start when its env file is missing")
+	}
+}
+
+func TestRunServeExportsTheAbsolutePathOfItsEnvFileAsAnExplicitOne(t *testing.T) {
+	clearPublishedLanguage(t)
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.WriteFile("herrscher.env", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(host.EnvFileVar, "")
+	t.Setenv(implicitEnvFileVar, filepath.Join(dir, "herrscher.env"))
+	capture := func(context.Context, host.RuntimeLayout, *clitext.Messages, *host.Messages, []string, config.Config, language.Languages) error {
+		return nil
+	}
+	if err := runServe(context.Background(), testRuntime(t), testMessages(), host.NewMessages(), []string{"--env-file", "herrscher.env"}, capture); err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.Abs("herrscher.env")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv(host.EnvFileVar); got != want {
+		t.Fatalf("%s = %q, want the absolute %q so env set and children read the file serve loaded", host.EnvFileVar, got, want)
+	}
+	if marker, set := os.LookupEnv(implicitEnvFileVar); set {
+		t.Fatalf("implicit marker = %q, want it cleared: the file serve was given is explicit", marker)
+	}
+}
+
+func TestTheMissingEnvFileErrorNamesTheServiceRepair(t *testing.T) {
+	err := loadEnvFile(testMessages(), filepath.Join(t.TempDir(), "absent.env"), testLang())
+	if err == nil || !strings.Contains(err.Error(), "herrscher service install --env-file") {
+		t.Fatalf("error %v must tell how to point the installed service at the moved file", err)
 	}
 }

@@ -18,6 +18,9 @@ import (
 func loadEnvFile(messages *clitext.Messages, path string, lang i18n.Language) error {
 	defer hideGatewayKeys()
 	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return renderError(messages, lang, err, clitext.EnvFileMissing, clitext.Params{clitext.ParamPath: path})
+	}
 	if err != nil {
 		return renderError(messages, lang, err, clitext.EnvOpenFailed, clitext.Params{clitext.ParamErr: err.Error()})
 	}
@@ -26,7 +29,6 @@ func loadEnvFile(messages *clitext.Messages, path string, lang i18n.Language) er
 
 func loadOptionalEnvFile(messages *clitext.Messages, path string, lang i18n.Language) error {
 	if _, err := os.Stat(filepath.Clean(path)); errors.Is(err, fs.ErrNotExist) {
-		hideGatewayKeys()
 		return nil
 	}
 	return loadEnvFile(messages, path, lang)

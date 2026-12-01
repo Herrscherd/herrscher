@@ -195,6 +195,11 @@
     "other": "ouverture du fichier d'environnement : {{.Err}}"
   },
   {
+    "id": "cli.env.file_missing",
+    "description": "Erreur quand le fichier d'environnement nommé par HERRSCHER_ENV_FILE ou --env-file n'existe pas",
+    "other": "le fichier d'environnement {{.Path}} n'existe pas : s'il a été déplacé, indique son nouvel emplacement au service installé avec `herrscher service install --env-file <nouveau chemin>`, sinon corrige HERRSCHER_ENV_FILE ou --env-file"
+  },
+  {
     "id": "cli.env.set_failed",
     "description": "Erreur quand une variable du fichier d'environnement ne peut pas être définie",
     "other": "définition de {{.Key}} : {{.Err}}"
@@ -558,6 +563,11 @@
     "id": "cli.service.flag.env_file",
     "description": "Description de l'option --env-file de herrscher service",
     "other": "chemin du fichier de secrets 0600 que charge le service"
+  },
+  {
+    "id": "cli.service.env_file_missing",
+    "description": "Erreur quand service install reçoit un fichier d'environnement qui n'existe pas",
+    "other": "le fichier d'environnement {{.Path}} ne peut pas servir au service ({{.Err}}) : crée-le d'abord, ou retire --env-file pour installer avec le fichier d'environnement par défaut"
   },
   {
     "id": "cli.service.flag.cmd",

@@ -17,13 +17,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
 
+// EnvFileVar names the variable that carries the env file the daemon reads, which its children inherit.
+const EnvFileVar = "HERRSCHER_ENV_FILE"
+
 const (
 	nsEnv          = "env"
 	paramReason    = "reason"
 	keyParam       = "Key"
 	reasonParam    = "Reason"
 	requestParam   = "Request"
-	envFileVar     = "HERRSCHER_ENV_FILE"
 	envFileMode    = 0o600
 	hiddenEnvValue = "(set, hidden)"
 	quotedMinimum  = 2
@@ -329,5 +331,5 @@ func editEnv(cliMessages *clitext.Messages, lang languageSource, path, key strin
 }
 
 func daemonEnvFile() string {
-	return strings.TrimSpace(os.Getenv(envFileVar))
+	return strings.TrimSpace(os.Getenv(EnvFileVar))
 }

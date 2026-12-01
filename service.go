@@ -67,6 +67,13 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	switch sub {
 	case cmdInstall:
 		cfg.DefaultCmd = *defaultCmd
+		if flagGiven(flags, "env-file") {
+			named, err := service.NamedEnvFile(messages, cfg, *envFile)
+			if err != nil {
+				return err
+			}
+			cfg.EnvFile = named
+		}
 		return service.Install(ctx, messages, cfg)
 	case "uninstall":
 		if err := service.Uninstall(ctx, messages, cfg); err != nil {
@@ -126,4 +133,12 @@ func runServiceUpdate(ctx context.Context, messages *clitext.Messages, cfg servi
 	v := service.SourceVersion(ctx, *source)
 	fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServiceUpdateRebuilt, clitext.Params{clitext.ParamVersion: v}))
 	return nil
+}
+
+func flagGiven(flags *flag.FlagSet, name string) bool {
+	given := false
+	flags.Visit(func(f *flag.Flag) {
+		given = given || f.Name == name
+	})
+	return given
 }

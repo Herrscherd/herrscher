@@ -222,6 +222,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"hook.no_daemon":                     {"Socket"},
 		"hook.cancelled":                     nil,
 		"hook.daemon_failed":                 nil,
+		"hook.startup_failed":                {"Detail"},
 		"hook.answer_unreadable":             nil,
 		"hook.other_event":                   {"Event", "Expected"},
 		"hook.approval_socket_failed":        nil,

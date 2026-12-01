@@ -871,6 +871,11 @@
     "other": "herrscher : l'approbation a été annulée avant toute réponse, cet appel d'outil est donc refusé"
   },
   {
+    "id": "hook.startup_failed",
+    "description": "Le hook d'approbation refuse un appel d'outil parce que le processus herrscher a échoué avant de pouvoir demander, Detail nomme l'échec",
+    "other": "herrscher : le hook d'approbation n'a pas pu démarrer ({{.Detail}}), cet appel d'outil est donc refusé"
+  },
+  {
     "id": "hook.daemon_failed",
     "description": "Le hook d'approbation refuse un appel d'outil parce que le démon a renvoyé une erreur",
     "other": "herrscher : le démon n'a pas pu répondre, cet appel d'outil est donc refusé"

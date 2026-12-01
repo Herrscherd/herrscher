@@ -602,6 +602,8 @@ func linuxPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
 	}, nil
 }
 
+const macThrottleSeconds = "30"
+
 func macPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
 	plist := filepath.Join(cfg.Home, "Library", "LaunchAgents", macLabel+".plist")
 	logPath := filepath.Join(cfg.Home, ".local", "state", "herrscher", "herrscher.log")
@@ -621,6 +623,7 @@ func macPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
 		"  </dict>\n" +
 		"  <key>RunAtLoad</key><true/>\n" +
 		"  <key>KeepAlive</key><true/>\n" +
+		"  <key>ThrottleInterval</key><integer>" + macThrottleSeconds + "</integer>\n" +
 		"  <key>ExitTimeOut</key><integer>" + stopSeconds() + "</integer>\n" +
 		"  <key>StandardOutPath</key><string>" + xmlEscape(logPath) + "</string>\n" +
 		"  <key>StandardErrorPath</key><string>" + xmlEscape(logPath) + "</string>\n" +
@@ -829,6 +832,21 @@ func renderHelp(translator *clitext.Translator, key string) (string, error) {
 		return "", nil
 	}
 	return translator.Render(clitext.Key(key), nil)
+}
+
+// ErrEnvFileMissing reports an env file named for the service that does not exist, which would stop the service at every start.
+var ErrEnvFileMissing = errors.New("the env file named for the service does not exist")
+
+// NamedEnvFile returns the env file the operator named for the service as an absolute path, refusing one that does not exist.
+func NamedEnvFile(messages *clitext.Messages, cfg Config, path string) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err == nil {
+		_, err = os.Stat(absolute)
+	}
+	if err != nil {
+		return "", messages.Failure(cfg.language(), fmt.Errorf("%w: %w", ErrEnvFileMissing, err), clitext.ServiceEnvFileMissing, clitext.Params{clitext.ParamPath: path, clitext.ParamErr: err.Error()})
+	}
+	return absolute, nil
 }
 
 // Install runs the install plan for the current OS: it writes the unit/launcher

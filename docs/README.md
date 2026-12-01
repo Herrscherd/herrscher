@@ -9,6 +9,7 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Remote sessions](remote.md) | Sessions that run on another machine, the trust model, plugins there. |
 | [Approvals](approvals.md) | Tool calls under policy, who may change approvals, the daemon that knows its callers. |
 | [Observability](observability.md) | Following a session, health, usage, model routing. |
+| [Context placement](context-placement.md) | Where each backend puts the injected context, the stable prefix and its switch. |
 | [Terminal UI](terminal-ui.md) | The window, its keys, the keys not bound yet, and the terminal's own files. |
 | [GitHub connection](github.md) | Connecting the GitHub App, the token sources, status, logout, GitHub Enterprise. |
 | [GitHub gateway study](github-gateway.md) | Feasibility of a GitHub gateway on the gateway port, what blocks it, and the order before building it. |

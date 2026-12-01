@@ -43,6 +43,20 @@ func TestAFreshStateIsWrittenInTheCurrentFormat(t *testing.T) {
 	}
 }
 
+func TestAnEmptyStateFileIsAFreshState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadState(path)
+	if err != nil {
+		t.Fatalf("LoadState of an empty file = %v, want a fresh state", err)
+	}
+	if loaded.Format != CurrentFormat || len(loaded.SnapshotSessions()) != 0 {
+		t.Fatalf("empty file loaded as format %d with %d sessions, want a fresh state", loaded.Format, len(loaded.SnapshotSessions()))
+	}
+}
+
 func mustRead(t *testing.T, path string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(path)

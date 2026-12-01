@@ -268,6 +268,9 @@ func readState(path string) (*State, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
+	if len(buf) == 0 {
+		return fresh, false, nil
+	}
 	if err := fresh.decode(buf); err != nil {
 		return nil, false, err
 	}

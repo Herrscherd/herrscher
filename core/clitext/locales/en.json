@@ -1182,11 +1182,6 @@
     "other": "[dormant: bind it with herrscher session gateways {{.Name}} <kind>...]"
   },
   {
-    "id": "cli.session.dormant_refused",
-    "description": "Refusal of a command that would run a turn in a session left dormant by the state migration",
-    "other": "session {{.Name}} is dormant: the state migration found no channel gateway built here for its channel, and it runs no turn until you bind it with herrscher session gateways {{.Name}} <kind>..."
-  },
-  {
     "id": "cli.session.list.header",
     "description": "Header of the session list",
     "other": "Active sessions:"
@@ -6477,184 +6472,6 @@
     "other": "worktree: --instance {{.Value}} is not a valid instance id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash), and an empty one would build the paths and branches of a daemon without an instance id; the daemon driving this host is older than this herrscher, so upgrade it, then try again"
   },
   {
-    "id": "cli.migration.started",
-    "description": "Notice that a state migration starts",
-    "other": "herrscher: migrating state {{.Path}} from format {{.From}} to format {{.To}}; the old file is kept in {{.File}}"
-  },
-  {
-    "id": "cli.migration.done",
-    "description": "Notice that a state migration finished",
-    "other": "herrscher: state {{.Path}} migrated to format {{.To}}"
-  },
-  {
-    "id": "cli.migration.instance_configured",
-    "description": "Migration: instance id taken from the configuration",
-    "other": "herrscher: migration: instance id {{.Value}} taken from the instance or owner setting (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, \"instance\" or \"owner\" in config.json), written into the state"
-  },
-  {
-    "id": "cli.migration.instance_generated",
-    "description": "Migration: instance id generated for lack of configuration",
-    "other": "herrscher: migration: no instance or owner setting (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, \"instance\" or \"owner\" in config.json), instance id {{.Value}} generated and written into the state"
-  },
-  {
-    "id": "cli.migration.workspace_from_repo",
-    "description": "Migration: the old repo field becomes the workspace",
-    "other": "herrscher: migration: the old repo field {{.Path}} becomes the workspace"
-  },
-  {
-    "id": "cli.migration.repo_dropped",
-    "description": "Migration: the old repo field is dropped since a workspace already applies",
-    "other": "herrscher: migration: the old repo field {{.Path}} is dropped, a workspace already applies"
-  },
-  {
-    "id": "cli.migration.gateways_bound",
-    "description": "Migration: a session gets the gateway binding it was using",
-    "other": "herrscher: migration: session {{.Name}} bound to gateways {{.Kind}}; change with herrscher session gateways {{.Name}} <kind>..."
-  },
-  {
-    "id": "cli.migration.session_dormant",
-    "description": "Migration: a session whose channel no built channel gateway serves is kept dormant",
-    "other": "herrscher: migration: session {{.Name}} has a channel that no channel gateway built here serves: it is kept but does not run (no agent, no scheduled or triggered turn) until it is bound, and can still be listed and closed; bind it with {{.Command}} (keep only the gateways that serve its channel)"
-  },
-  {
-    "id": "cli.migration.session_dormant_no_channel",
-    "description": "Migration: a session kept dormant on a build that registers no channel gateway",
-    "other": "herrscher: migration: session {{.Name}} has a channel that no channel gateway built here serves: it is kept but does not run (no agent, no scheduled or triggered turn) until it is bound, and can still be listed and closed; bind it with herrscher session gateways {{.Name}} <kind>..."
-  },
-  {
-    "id": "cli.migration.dormant_summary",
-    "description": "Migration: the list of the sessions kept dormant, announced once the migration is done",
-    "other": "herrscher: migration: these sessions are kept dormant and do not run until you bind them with the command named above: {{.Name}}"
-  },
-  {
-    "id": "cli.migration.worktree_relocated",
-    "description": "Migration: a session worktree or directory moves",
-    "other": "herrscher: migration: session {{.Name}}, directory {{.From}} moved to {{.To}}"
-  },
-  {
-    "id": "cli.migration.branch_renamed",
-    "description": "Migration: a session branch is renamed",
-    "other": "herrscher: migration: session {{.Name}}, branch {{.From}} renamed {{.To}}"
-  },
-  {
-    "id": "cli.migration.newer_format",
-    "description": "Refusal to start on a state written by a newer build",
-    "other": "state {{.Path}} has format {{.Have}}, this build reads up to format {{.Want}} only: run a herrscher build that reads format {{.Have}}. Going back to an older build is not supported, and putting back a *.bak copy left next to the file would point sessions at folders, branches and checkpoint refs the migration moved (see Rollback in docs/sessions.md)"
-  },
-  {
-    "id": "cli.migration.pending",
-    "description": "Refusal of a command on a state not migrated yet",
-    "other": "state {{.Path}} has an old format: restart the daemon so this build migrates it (stop the herrscher serve still running, then run herrscher serve), then run this command again"
-  },
-  {
-    "id": "cli.migration.pending_serve",
-    "description": "Refusal of session gateways with no daemon on a state not migrated yet",
-    "other": "state {{.Path}} has an old format, and this command does not migrate it: run herrscher serve once with the env file that holds the gateway settings (for example herrscher serve --env-file <service env file>) so it migrates the state and binds the sessions, then run this command again"
-  },
-  {
-    "id": "cli.migration.gateways_unbuilt",
-    "description": "Migration refusal: a configured channel gateway did not build",
-    "other": "session {{.Name}}: it has a channel but no bound gateway, and these configured gateways did not build: {{.Kind}}; the migration binds such a session to every configured channel gateway, so start again once they are reachable, or fix their settings, or remove those settings if you no longer use that gateway"
-  },
-  {
-    "id": "cli.migration.gateways_unbuilt_failures",
-    "description": "Migration refusal: a configured channel gateway did not build, with the reason each one gave",
-    "other": "session {{.Name}}: it has a channel but no bound gateway, and these configured gateways did not build: {{.Kind}} (why: {{.Failure}}); the migration binds such a session to every configured channel gateway, so start again once they are reachable, or fix their settings, or remove those settings if you no longer use that gateway"
-  },
-  {
-    "id": "cli.migration.binding_deferred",
-    "description": "Migration refusal: a session to bind on a command that leaves binding to serve",
-    "other": "session {{.Name}}: it has a channel but no bound gateway, and only herrscher serve binds it, since serve builds the gateways the daemon serves; run herrscher serve once with the env file that holds the gateway settings (for example herrscher serve --env-file <service env file>) to migrate the state, then run this command again"
-  },
-  {
-    "id": "cli.migration.binding_deferred_failures",
-    "description": "Migration refusal: a session to bind on a command that leaves binding to serve, with the gateways that did not build",
-    "other": "session {{.Name}}: it has a channel but no bound gateway, and only herrscher serve binds it, since serve builds the gateways the daemon serves; run herrscher serve once with the env file that holds the gateway settings (for example herrscher serve --env-file <service env file>) to migrate the state, then run this command again. Gateways that did not build in this process: {{.Failure}}"
-  },
-  {
-    "id": "cli.migration.remote_worktree",
-    "description": "Migration notice: a remote session worktree the operator moves by hand",
-    "other": "herrscher: migration: session {{.Name}} lives on host {{.Host}}, which the migration does not reach; the state now points to {{.To}}, and until these commands are run on {{.Host}} the session fails to start there and keeps retrying: mkdir -p {{.Where}} && git -C {{.Repo}} worktree move {{.From}} {{.To}} && git -C {{.Repo}} branch -m {{.Branch}} {{.Target}} (keep the branch name if it carries an open pull request)"
-  },
-  {
-    "id": "cli.migration.remote_scratch",
-    "description": "Migration notice: a remote scratch directory the operator moves by hand",
-    "other": "herrscher: migration: session {{.Name}} lives on host {{.Host}}, which the migration does not reach; the state now points to {{.To}}, and until these commands are run on {{.Host}} the session fails to start there and keeps retrying: mkdir -p {{.Where}} && mv {{.From}} {{.To}}"
-  },
-  {
-    "id": "cli.migration.conversation_reset",
-    "description": "Migration notice: a moved session starts a new conversation",
-    "other": "herrscher: migration: session {{.Name}} now works in {{.Path}}; a backend that files its conversations by folder (Claude Code does) will not find the old one there, so its next turn starts a new conversation"
-  },
-  {
-    "id": "cli.migration.backup_failed",
-    "description": "Migration refusal: the copy of the old state could not be written",
-    "other": "the copy of the old state could not be written next to {{.Path}} ({{.Err}}), so nothing was moved; free some space or fix the rights on its folder, then run herrscher serve again"
-  },
-  {
-    "id": "cli.migration.refused",
-    "description": "State migration refusal, nothing is written",
-    "other": "state migration refused, the state was not rewritten: {{.Err}}"
-  },
-  {
-    "id": "cli.migration.checkpoints_rekeyed",
-    "description": "Migration: the checkpoint refs of a session move to its stable key (Count selects the plural form)",
-    "one": "herrscher: migration: session {{.Name}}, 1 checkpoint ref moved from {{.From}} to {{.To}}",
-    "other": "herrscher: migration: session {{.Name}}, {{.Count}} checkpoint refs moved from {{.From}} to {{.To}}"
-  },
-  {
-    "id": "cli.migration.undo_rekeyed",
-    "description": "Migration: the undo point of a session moves to its stable key",
-    "other": "herrscher: migration: session {{.Name}}, undo point moved from {{.From}} to {{.To}}"
-  },
-  {
-    "id": "cli.migration.rekey_finished",
-    "description": "Migration: refs already at their new name lose their old name, finishing an interrupted migration (Count selects the plural form)",
-    "one": "herrscher: migration: session {{.Name}}, 1 checkpoint ref was already at its new name, its old name is deleted, which finishes an interrupted migration",
-    "other": "herrscher: migration: session {{.Name}}, {{.Count}} checkpoint refs were already at their new name, their old names are deleted, which finishes an interrupted migration"
-  },
-  {
-    "id": "cli.migration.checkpoints_renumbered",
-    "description": "Migration: checkpoint refs filed under the session name again are filed after the last index of its stable key (Count selects the plural form)",
-    "one": "herrscher: migration: session {{.Name}}, 1 checkpoint ref filed from {{.From}} under {{.To}} from index {{.Start}}, after the checkpoints already there, since an older build filed it under the name again",
-    "other": "herrscher: migration: session {{.Name}}, {{.Count}} checkpoint refs filed from {{.From}} under {{.To}} from index {{.Start}}, after the checkpoints already there, since an older build filed them under the name again"
-  },
-  {
-    "id": "cli.migration.undo_replaced",
-    "description": "Migration: the undo point filed under the session name again replaces the one of its stable key",
-    "other": "herrscher: migration: session {{.Name}}, the undo point {{.From}} replaces {{.To}}, as a later rewind would"
-  },
-  {
-    "id": "cli.migration.checkpoint_inspect",
-    "description": "Migration refusal: the checkpoint refs of a session cannot be read",
-    "other": "session {{.Name}}: cannot read the checkpoint refs of {{.Path}}: {{.Err}}; nothing was moved. Make {{.Command}} work: fix the rights on the folder, add it with {{.Trust}} if git calls its owner dubious, or run {{.Recovery}} if its repository moved; then start herrscher serve again"
-  },
-  {
-    "id": "cli.migration.checkpoint_hidden_repository",
-    "description": "Migration refusal: git finds no repository for a session folder although a .git entry sits on its path",
-    "other": "session {{.Name}}: git finds no repository for {{.Path}}, yet {{.Repo}} sits on its path, so the branch and checkpoint refs of the session may live there: {{.Err}}; nothing was moved. If GIT_CEILING_DIRECTORIES stops the search below {{.Repo}}, start herrscher serve once without it (or with GIT_DISCOVERY_ACROSS_FILESYSTEM=1 if a filesystem boundary stops it): the migration then only moves the refs of that repository filed under the session name, those under refs/herrscher/ and its session/ branch, never another branch or a tag. Set the variable back right after that start: while it is lifted, every checkpoint of a session in that repository copies its whole working tree, untracked files included, into {{.Repo}}. If {{.Repo}} is empty or broken, repair or remove it. If {{.Path}} does not belong to that repository, move the folder out of its path. Then start herrscher serve again"
-  },
-  {
-    "id": "cli.migration.checkpoint_move",
-    "description": "Migration refusal: the checkpoint refs of a session cannot be moved",
-    "other": "session {{.Name}}: cannot move the checkpoint refs of {{.Path}}: {{.Err}}; they move in one git transaction, so none moved, and the next start of herrscher serve tries again"
-  },
-  {
-    "id": "cli.migration.shared_worktree",
-    "description": "State migration refusal: two sessions record the same folder",
-    "other": "sessions {{.Name}} and {{.Target}} record the same folder: {{.From}} and {{.Path}}, and one folder cannot move to two places; nothing was moved. Neither session can be closed before the migration, and closing one would remove the folder the other still works in. Keep one: with herrscher stopped, copy {{.File}} aside, delete the entry of the other session from its sessions list, then run herrscher serve again. The folder, its branch and its work stay with the session you keep; the channel of the other one is left as it is"
-  },
-  {
-    "id": "cli.migration.interrupted",
-    "description": "State migration stopped after it changed something",
-    "other": "state migration stopped partway: {{.Err}}. Already done, and kept: {{.Detail}}. The state keeps its old format, with its instance id written in, and the copy of the file taken before any change is {{.File}}. Once the cause is fixed, run herrscher serve again with this build: it finds what already moved at its new place and carries on from there. Do not start an older build on this file, it would run the sessions half moved"
-  },
-  {
-    "id": "cli.migration.nothing_done",
-    "description": "Part of the stopped migration text: nothing was moved yet",
-    "other": "no ref moved, no folder moved, no branch renamed"
-  },
-  {
     "id": "cli.instance.generated",
     "description": "Instance id generated for a fresh state",
     "other": "herrscher: no instance or owner setting (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, \"instance\" or \"owner\" in config.json), instance id {{.Value}} generated and written into the state"
@@ -6668,31 +6485,6 @@
     "id": "cli.instance.unset",
     "description": "Refusal of an operator command on a state that records no instance id while none is configured",
     "other": "state {{.Path}} records no instance id yet, and no instance or owner setting sets one (HERRSCHER_INSTANCE_ID, \"instance\" in config.json, HERRSCHER_OWNER_ID, \"owner\" in config.json); only herrscher serve generates an id (and herrscher \"<task>\" or --print with no daemon running, which hold the state lock and stand in for it), so that a command run first cannot fix an id serve would then refuse. Start herrscher serve once, or set HERRSCHER_INSTANCE_ID, then run this command again"
-  },
-  {
-    "id": "cli.migration.instance_running",
-    "description": "Migration refusal: another daemon on this machine holds the instance id the migration would move the sessions under",
-    "other": "the instance id {{.Value}} is held by another herrscher daemon running on this machine ({{.Err}}), and migrating now would move the sessions of this state among the sessions of that daemon; nothing was moved and no id was written. Give this daemon its own id with HERRSCHER_INSTANCE_ID, or stop the other daemon if it serves this same state, then run herrscher serve again"
-  },
-  {
-    "id": "cli.migration.instance_running_pinned",
-    "description": "State migration refusal on a state that already records its instance id: another daemon on this machine holds that id",
-    "other": "the instance id {{.Value}} is held by another herrscher daemon running on this machine ({{.Err}}), and this state already records that id, so another id would be refused and migrating now would move the sessions of this state among the sessions of that daemon; nothing more was moved. Stop the other daemon, or give it another id, then run herrscher serve again"
-  },
-  {
-    "id": "cli.migration.instance_in_use",
-    "description": "Migration refusal: worktrees or branches of the instance id belong to no session of this state",
-    "other": "the instance id {{.Value}} is already in use in the repository {{.Repo}}: {{.Target}} belong to no session of this state, so another daemon has run with this id there, and moving the sessions of this state under it would mix them with its own; nothing was moved and no id was written. Give this daemon its own id with HERRSCHER_INSTANCE_ID, then run herrscher serve again"
-  },
-  {
-    "id": "cli.migration.instance_in_use_pinned",
-    "description": "State migration refusal on a state that already records its instance id: worktrees or branches of that id belong to no session of this state",
-    "other": "the instance id {{.Value}} is already in use in the repository {{.Repo}}: {{.Target}} belong to no session of this state, so another daemon has run with this id there, and moving the sessions of this state under it would mix them with its own; nothing more was moved. This state already records {{.Value}}, so another id would be refused: remove or rename those worktrees and branches in {{.Repo}}, then run herrscher serve again"
-  },
-  {
-    "id": "cli.migration.backup_missing",
-    "description": "Migration refusal: the copy of the old file the state names is gone",
-    "other": "state {{.Path}} names {{.File}} as its copy of the file from before the migration, but that copy is gone, and the state now holds the instance id the migration wrote, so a new copy would not be the old file; nothing more was moved. Put the copy back at {{.File}} if you still have it; otherwise remove the migration_backup field from {{.Path}} to carry on without a copy of the old file. Then run herrscher serve again"
   },
   {
     "id": "cli.help.cmd.mcp.weight",
@@ -8079,5 +7871,10 @@
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "this node has no address on the tailnet"
+  },
+  {
+    "id": "cli.state.incompatible",
+    "description": "Refusal of a state file this herrscher cannot read",
+    "other": "state {{.Path}} is not in the format this herrscher reads: delete that file, then start herrscher serve again to create a new state"
   }
 ]

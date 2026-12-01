@@ -3,6 +3,7 @@ package clitext
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"sync"
@@ -14,40 +15,55 @@ import (
 )
 
 var (
-	configNoticeMu      sync.Mutex
-	configNoticeWriters = make(map[*os.File]bool)
+	configNoticeMu    sync.Mutex
+	configNoticeFiles = make(map[*os.File]bool)
 )
 
-// ConfigContextDeltaText renders in lang the notice for a config.json contextDelta.enabled that is not true or false, and reports false for any other error.
+// ConfigContextDeltaText renders in lang the operator notice for a config.json contextDelta.enabled that is not true or false, naming the config file, and reports false for any other error.
 func ConfigContextDeltaText(messages *Messages, lang i18n.Language, err error) (string, bool) {
 	switchErr, ok := errors.AsType[config.ContextDeltaValueError](err)
 	if !ok {
 		return "", false
 	}
-	text, textErr := messages.Text(lang, ConfigContextDelta, Params{
-		ParamName:  "contextDelta.enabled",
-		ParamValue: switchErr.Shown(),
-		ParamPath:  config.DefaultPath(),
-	})
-	if textErr != nil {
-		return switchErr.Error(), true
-	}
-	return text, true
+	params := Params{ParamName: contextDeltaName, ParamValue: switchErr.Shown(), ParamPath: config.DefaultPath()}
+	return renderNotice(messages, lang, ConfigContextDelta, params, switchErr), true
 }
 
-// ReportConfigError writes the notice for an invalid contextDelta.enabled to file, once per file, and ignores any other error.
-func ReportConfigError(file *os.File, err error) {
+// ConfigContextDeltaValueText renders in lang the notice for a config.json contextDelta.enabled that is not true or false, without the config file path, so that it can reach tool output an agent may repeat; it reports false for any other error.
+func ConfigContextDeltaValueText(messages *Messages, lang i18n.Language, err error) (string, bool) {
+	switchErr, ok := errors.AsType[config.ContextDeltaValueError](err)
+	if !ok {
+		return "", false
+	}
+	params := Params{ParamName: contextDeltaName, ParamValue: switchErr.Shown()}
+	return renderNotice(messages, lang, ConfigContextDeltaValue, params, switchErr), true
+}
+
+const contextDeltaName = "contextDelta.enabled"
+
+func renderNotice(messages *Messages, lang i18n.Language, key Key, params Params, fallback error) string {
+	text, textErr := messages.Text(lang, key, params)
+	if textErr != nil {
+		return fallback.Error()
+	}
+	return text
+}
+
+// ReportConfigError writes the operator notice for an invalid contextDelta.enabled to writer and ignores any other error. A *os.File receives it once per process; any other writer receives it on every call.
+func ReportConfigError(writer io.Writer, err error) {
 	text, ok := ConfigContextDeltaText(NewMessages(), language.ForClient(""), err)
 	if !ok {
 		return
 	}
 	configNoticeMu.Lock()
 	defer configNoticeMu.Unlock()
-	if configNoticeWriters[file] {
-		return
+	if file, isFile := writer.(*os.File); isFile {
+		if configNoticeFiles[file] {
+			return
+		}
+		configNoticeFiles[file] = true
 	}
-	configNoticeWriters[file] = true
-	if _, writeErr := fmt.Fprintln(file, text); writeErr != nil {
+	if _, writeErr := fmt.Fprintln(writer, text); writeErr != nil {
 		slog.Warn("config notice not written", "err", writeErr)
 	}
 }

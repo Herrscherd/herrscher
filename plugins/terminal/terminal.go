@@ -690,7 +690,7 @@ func bestEffort(_ error) {}
 func (t *Terminal) textResult(res contracts.Result, err error) (string, error) {
 	lang, configErr := clientLanguageChecked()
 	text, renderErr := cli.Render(t.messages, res, err, lang)
-	if notice, ok := clitext.ConfigContextDeltaText(t.messages, lang, configErr); ok {
+	if notice, ok := clitext.ConfigContextDeltaValueText(t.messages, lang, configErr); ok {
 		text = notice + "\n" + text
 	}
 	return text, renderErr
@@ -699,7 +699,7 @@ func (t *Terminal) textResult(res contracts.Result, err error) (string, error) {
 func (t *Terminal) terminalFailure(cause error, key clitext.Key, params clitext.Params) error {
 	lang, configErr := clientLanguageChecked()
 	failure := t.messages.Failure(lang, cause, key, params)
-	notice, ok := clitext.ConfigContextDeltaText(t.messages, lang, configErr)
+	notice, ok := clitext.ConfigContextDeltaValueText(t.messages, lang, configErr)
 	if !ok {
 		return failure
 	}

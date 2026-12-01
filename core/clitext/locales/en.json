@@ -150,6 +150,11 @@
     "other": "herrscher: {{.Message}}"
   },
   {
+    "id": "cli.config.context_delta_value",
+    "description": "The config.json contextDelta.enabled is not true or false, without the file path (tool output may be repeated by a model), Name gives the key and Value the JSON text received",
+    "other": "herrscher: config.json: {{.Name}} takes true or false, not {{.Value}}"
+  },
+  {
     "id": "cli.config.context_delta",
     "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
     "other": "herrscher: config.json {{.Path}}: {{.Name}} takes true or false, not {{.Value}}"

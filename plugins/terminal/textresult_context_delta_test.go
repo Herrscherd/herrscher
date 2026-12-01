@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -41,6 +42,9 @@ func TestTextResultSurfacesAnInvalidContextDelta(t *testing.T) {
 	if !strings.Contains(got, `contextDelta.enabled takes true or false, not "yes"`) || !strings.HasSuffix(got, "\n"+plain) {
 		t.Fatalf("text = %q, want the contextDelta notice above %q", got, plain)
 	}
+	if strings.Contains(got, config.DefaultPath()) {
+		t.Fatalf("text = %q, tool output must not name the config path", got)
+	}
 }
 
 func TestTextResultStaysExactForAValidContextDelta(t *testing.T) {
@@ -70,5 +74,8 @@ func TestTerminalFailureSurfacesAnInvalidContextDelta(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), `contextDelta.enabled takes true or false, not "yes"`) {
 		t.Fatalf("err = %q, want the contextDelta notice", err.Error())
+	}
+	if strings.Contains(err.Error(), config.DefaultPath()) {
+		t.Fatalf("err = %q, tool output must not name the config path", err.Error())
 	}
 }

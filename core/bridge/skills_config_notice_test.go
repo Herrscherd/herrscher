@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 func isolateBridgeConfig(t *testing.T, body string) {
@@ -90,4 +91,45 @@ func replyText(t *testing.T, sink *recordSink) string {
 	}
 	t.Fatalf("events = %+v, want a reply", sink.events)
 	return ""
+}
+
+func TestHubNoticeClearsOnceTheConfigIsFixed(t *testing.T) {
+	isolateBridgeConfig(t, `{"contextDelta": {"enabled": "yes"}}`)
+	state := os.Getenv("HERRSCHER_STATE_DIR")
+	calls := 0
+	engine := func() (*skills.Engine, error) {
+		calls++
+		if calls == 2 {
+			if err := os.WriteFile(filepath.Join(state, "config.json"), []byte(`{"contextDelta": {"enabled": true}}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return newSkillEngine(plainBackend{})
+	}
+	in := make(chan contracts.Event, 2)
+	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+	close(in)
+	sink := &recordSink{}
+	runHubTurnsCtl(context.Background(), in, sink, noticeBackend{}, nil, &turnController{}, affordances{engine: engine}, nil)
+	replies := replyTexts(sink)
+	if len(replies) != 2 {
+		t.Fatalf("replies = %q, want two", replies)
+	}
+	if !strings.HasPrefix(replies[0], errPrefix) || !strings.Contains(replies[0], "contextDelta.enabled") {
+		t.Fatalf("first reply = %q, want the notice while the config is invalid", replies[0])
+	}
+	if strings.Contains(replies[1], errPrefix) {
+		t.Fatalf("second reply = %q, want no notice once the config is fixed", replies[1])
+	}
+}
+
+func replyTexts(sink *recordSink) []string {
+	var texts []string
+	for index := range sink.events {
+		if sink.events[index].T == eventwire.EventReply {
+			texts = append(texts, sink.events[index].Text)
+		}
+	}
+	return texts
 }

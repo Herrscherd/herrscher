@@ -23,6 +23,7 @@ const (
 	FlagNeedsValue              = "cli.flag.needs_value"
 	FirstRunHint                = "cli.first_run.hint"
 	ConfigContextDelta          = "cli.config.context_delta"
+	ConfigContextDeltaValue     = "cli.config.context_delta_value"
 )
 
 func cliKeys() map[Key][]string {
@@ -30,6 +31,7 @@ func cliKeys() map[Key][]string {
 		TaskNeedsText:               {ParamVerb},
 		ErrorLine:                   {ParamMessage},
 		ConfigContextDelta:          {ParamName, ParamValue, ParamPath},
+		ConfigContextDeltaValue:     {ParamName, ParamValue},
 		CommandUnknown:              {ParamName},
 		WhoamiUnknownArgument:       {ParamArg},
 		EnvContinuing:               {ParamErr},

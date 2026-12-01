@@ -1,6 +1,7 @@
 package clitext
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -87,6 +88,25 @@ func TestConfigContextDeltaTextRendersInEachLanguage(t *testing.T) {
 	}
 }
 
+func TestConfigContextDeltaValueTextOmitsTheConfigPath(t *testing.T) {
+	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		text, ok := ConfigContextDeltaValueText(NewMessages(), lang, err)
+		if !ok || !strings.Contains(text, `"yes"`) || !strings.Contains(text, "contextDelta.enabled") {
+			t.Fatalf("%v: text = %q (ok %v), want the key and the value", lang, text, ok)
+		}
+		if strings.Contains(text, config.DefaultPath()) {
+			t.Fatalf("%v: text = %q, must not name the config path", lang, text)
+		}
+	}
+}
+
+func TestConfigContextDeltaValueTextIgnoresOtherErrors(t *testing.T) {
+	if _, ok := ConfigContextDeltaValueText(NewMessages(), i18n.English, errors.New("boom")); ok {
+		t.Fatal("an unrelated error must not render as a contextDelta notice")
+	}
+}
+
 func TestConfigContextDeltaTextIgnoresOtherErrors(t *testing.T) {
 	if _, ok := ConfigContextDeltaText(NewMessages(), i18n.English, errors.New("boom")); ok {
 		t.Fatal("an unrelated error must not render as a contextDelta notice")
@@ -108,6 +128,16 @@ func TestReportConfigErrorWritesOncePerFile(t *testing.T) {
 	}
 	if got := fileText(t, unrelated); got != "" {
 		t.Fatalf("unrelated = %q, want nothing", got)
+	}
+}
+
+func TestReportConfigErrorWritesToEveryNonFileWriter(t *testing.T) {
+	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
+	var buf bytes.Buffer
+	ReportConfigError(&buf, err)
+	ReportConfigError(&buf, err)
+	if got := strings.Count(buf.String(), "\n"); got != 2 {
+		t.Fatalf("buffer = %q, want a line per call", buf.String())
 	}
 }
 

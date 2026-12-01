@@ -40,7 +40,7 @@ type hub struct {
 	st            *state.State
 	sup           *supervisor.Supervisor
 	gws           []Deps
-	operatorPosts *operatorPostLedger
+	connectors    *connectorHost
 	partDir       string
 	reg           *cli.Registry
 	metrics       *metrics.Registry
@@ -217,7 +217,7 @@ func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.
 		return h.reg.Dispatch(ctx, args)
 	}
 
-	if isReadOnlyCommand(args) || isDriveAddCommand(args) {
+	if isReadOnlyCommand(args) || h.connectors.isAdd(args) {
 		return h.reg.Dispatch(ctx, args)
 	}
 
@@ -260,10 +260,6 @@ func (h *hub) isContributedCommand(args []string) bool {
 
 func isSessionSeedCommand(args []string) bool {
 	return len(args) >= 2 && args[0] == nsSession && args[1] == verbSeed
-}
-
-func isDriveAddCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsDrive && args[1] == "add"
 }
 
 func isSessionHandoffCommand(args []string) bool {

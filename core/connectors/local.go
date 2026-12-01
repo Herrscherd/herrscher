@@ -1,9 +1,10 @@
-package drives
+package connectors
 
 import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -11,28 +12,61 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
 	localFileMode  = os.FileMode(0o600)
 	localDirMode   = os.FileMode(0o700)
 	tempNameBytes  = 8
-	tempNamePrefix = ".herrscher-drive-"
+	tempNamePrefix = ".herrscher-"
 	stagingStale   = time.Hour
 )
 
 var (
 	// ErrLocalPathProtected reports a session path under .git or a file herrscher materializes for the agent.
-	ErrLocalPathProtected = errors.New("the path is under .git or a file herrscher writes for the agent, which a drive never reads into or sends")
+	ErrLocalPathProtected = errors.New("the path is under .git or a file herrscher writes for the agent, which a connector never reads into or sends")
 	// ErrLocalShortName reports a session path with a segment shaped like a Windows short name, such as GIT~1, which could name a protected folder.
 	ErrLocalShortName = errors.New("a segment holds ~ and a digit, the shape of a Windows short name, which could name a protected folder")
 	// ErrLocalSymlink reports a session path that goes through a symbolic link.
 	ErrLocalSymlink = errors.New("the path goes through a symbolic link")
 )
 
+// InvalidLocalPathError reports a local file name that could disguise what a
+// question shows, with the reason.
+type InvalidLocalPathError struct {
+	Path   string
+	Reason string
+}
+
+func (e *InvalidLocalPathError) Error() string {
+	return fmt.Sprintf("local path %q refused: %s", e.Path, e.Reason)
+}
+
+func characterFault(raw string) string {
+	switch {
+	case !utf8.ValidString(raw):
+		return "not UTF-8"
+	case strings.ContainsFunc(raw, unicode.IsControl):
+		return "holds a control character"
+	case strings.ContainsFunc(raw, invisible):
+		return "holds an invisible or format character"
+	}
+	return ""
+}
+
+func invisible(char rune) bool {
+	if char == ' ' {
+		return false
+	}
+	return unicode.In(char, unicode.Cf, unicode.Co, unicode.Cs, unicode.Zs, unicode.Zl, unicode.Zp,
+		unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector, unicode.Noncharacter_Code_Point)
+}
+
 func (s Service) checkLocal(caller Caller, raw string) error {
 	if reason := characterFault(raw); reason != "" {
-		return &InvalidPathError{Path: raw, Reason: reason}
+		return &InvalidLocalPathError{Path: raw, Reason: reason}
 	}
 	if caller.isOperator() {
 		if !filepath.IsAbs(raw) {
@@ -125,23 +159,27 @@ func openSource(root *os.Root, name string) (*os.File, int64, error) {
 	return file, info.Size(), nil
 }
 
-func createStaging(root *os.Root, name string) (*os.File, string, error) {
+func (s Service) stagingPrefix() string {
+	return tempNamePrefix + s.catalog.family + "-"
+}
+
+func createStaging(root *os.Root, name, prefix string) (*os.File, string, error) {
 	if dir := filepath.Dir(name); dir != "." {
 		if err := root.MkdirAll(dir, localDirMode); err != nil {
 			return nil, "", err
 		}
 	}
-	sweepStaleStaging(root, filepath.Dir(name))
+	sweepStaleStaging(root, filepath.Dir(name), prefix)
 	suffix := make([]byte, tempNameBytes)
 	if _, err := rand.Read(suffix); err != nil {
 		return nil, "", err
 	}
-	staging := filepath.Join(filepath.Dir(name), tempNamePrefix+hex.EncodeToString(suffix))
+	staging := filepath.Join(filepath.Dir(name), prefix+hex.EncodeToString(suffix))
 	file, err := root.OpenFile(staging, os.O_WRONLY|os.O_CREATE|os.O_EXCL|stagingOpenFlags, localFileMode)
 	return file, staging, err
 }
 
-func sweepStaleStaging(root *os.Root, dir string) {
+func sweepStaleStaging(root *os.Root, dir, prefix string) {
 	folder, err := root.Open(dir)
 	if err != nil {
 		return
@@ -152,7 +190,7 @@ func sweepStaleStaging(root *os.Root, dir string) {
 		return
 	}
 	for _, entry := range entries {
-		if !strings.HasPrefix(entry.Name(), tempNamePrefix) || !entry.Type().IsRegular() {
+		if !strings.HasPrefix(entry.Name(), prefix) || !entry.Type().IsRegular() {
 			continue
 		}
 		info, err := entry.Info()
@@ -164,18 +202,18 @@ func sweepStaleStaging(root *os.Root, dir string) {
 
 func discardStaging(root *os.Root, staging string) {
 	if err := root.Remove(staging); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		slog.Warn("remove drive staging file", "err", err)
+		slog.Warn("remove connector staging file", "err", err)
 	}
 }
 
 func closeRoot(root *os.Root) {
 	if err := root.Close(); err != nil {
-		slog.Warn("close drive local root", "err", err)
+		slog.Warn("close connector local root", "err", err)
 	}
 }
 
 func closeLocal(file *os.File) {
 	if err := file.Close(); err != nil {
-		slog.Warn("close drive local file", "err", err)
+		slog.Warn("close connector local file", "err", err)
 	}
 }

@@ -1,6 +1,6 @@
 //go:build !windows
 
-package drives_test
+package connectors_test
 
 import (
 	"errors"

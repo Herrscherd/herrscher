@@ -191,6 +191,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer CloseKeyProxy(ctx, log, keys)
 	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forgeCredentials(options.Forge))
 	inputs.selfTools = selfTools
+	inputs.connectors = deps.connectors
 	inputs.rtk = measuredRTK
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
@@ -208,9 +209,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	deps.notices.bind(func(session, key string, params map[string]any) {
 		runningHub.announce(session, key, params)
 	})
-	runningHub.operatorPosts = newOperatorPostLedger(partDir)
+	runningHub.connectors = deps.connectors
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	runningHub.operatorPosts.withdrawLeft(withdrawCtx, gws)
+	deps.connectors.withdrawLeft(withdrawCtx, gws)
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds

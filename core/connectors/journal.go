@@ -1,4 +1,4 @@
-package drives
+package connectors
 
 import (
 	"bytes"
@@ -56,12 +56,13 @@ const (
 // within Window: the next one is refused before it runs, so nothing runs
 // unrecorded.
 type OperationCapError struct {
+	Family string
 	Limit  int
 	Window time.Duration
 }
 
 func (e *OperationCapError) Error() string {
-	return fmt.Sprintf("this session ran %d drive operations within %s: wait before the next one", e.Limit, e.Window)
+	return fmt.Sprintf("this session ran %d %s operations within %s: wait before the next one", e.Limit, e.Family, e.Window)
 }
 
 // ErrOperatorJournal reports a prune asked for the operator's files, which are never removed.
@@ -69,34 +70,43 @@ var ErrOperatorJournal = errors.New("the operator's journal is never pruned")
 
 // ErrJournalFull reports a journal past JournalMaxBytes even after the files
 // of the sessions gone from the daemon were pruned: every session operation is
-// refused, since herrscher never deletes a record on its own to make room.
-var ErrJournalFull = errors.New("the drive journal is full: the operator sees what fills it with `herrscher drive usage` and makes room with `herrscher drive prune --session <name>`")
+// refused, since herrscher never deletes a record on its own to make room. It
+// comes inside a [*JournalFullError].
+var ErrJournalFull = errors.New("the journal is full")
+
+// JournalFullError reports the journal of a family past JournalMaxBytes.
+type JournalFullError struct {
+	Family string
+}
+
+func (e *JournalFullError) Error() string {
+	return fmt.Sprintf("the %s journal is full: the operator sees what fills it with `herrscher %s usage` and makes room with `herrscher %s prune --session <name>`", e.Family, e.Family, e.Family)
+}
+
+// Unwrap returns [ErrJournalFull].
+func (e *JournalFullError) Unwrap() error { return ErrJournalFull }
 
 // TreeQuotaError reports a delegation tree whose sessions hold more than
 // TreeQuotaBytes of journal: its sessions are refused, every other tree and
 // the operator keep working.
 type TreeQuotaError struct {
-	Tree  string
-	Bytes int64
+	Family string
+	Tree   string
+	Bytes  int64
 }
 
 func (e *TreeQuotaError) Error() string {
-	return fmt.Sprintf("the sessions under %q hold %d bytes of drive journal, past their %d: the operator sees them with `herrscher drive usage` and makes room with `herrscher drive prune --session <name>`", e.Tree, e.Bytes, TreeQuotaBytes)
+	return fmt.Sprintf("the sessions under %q hold %d bytes of %s journal, past their %d: the operator sees them with `herrscher %s usage` and makes room with `herrscher %s prune --session <name>`", e.Tree, e.Bytes, e.Family, TreeQuotaBytes, e.Family, e.Family)
 }
 
-// Op is what a journal entry records.
+// Op is what a journal entry records: the name of an operation of the
+// connector, or one of the host's own.
 type Op string
 
 const (
-	// OpList is a listing of a folder.
-	OpList Op = "ls"
-	// OpRead is a read of a file.
-	OpRead Op = "read"
-	// OpWrite is a write of a file.
-	OpWrite Op = "write"
 	// OpPrune is the operator removing the journal of sessions.
 	OpPrune Op = "prune"
-	// OpAdd is a session connecting a drive, or asking the operator to.
+	// OpAdd is a session connecting an instance, or asking the operator to.
 	OpAdd Op = "add"
 )
 
@@ -108,52 +118,55 @@ const (
 	OutcomeDone Outcome = "done"
 	// OutcomeRefused is an operation the access of the agent or the operator refused.
 	OutcomeRefused Outcome = "refused"
-	// OutcomeFailed is an operation rclone could not carry out.
+	// OutcomeFailed is an operation the connector could not carry out.
 	OutcomeFailed Outcome = "failed"
-	// OutcomeUnsent is a write that failed before anything reached the remote, such as a missing source.
+	// OutcomeUnsent is a write that failed before anything reached the service, such as a missing source.
 	OutcomeUnsent Outcome = "unsent"
-	// OutcomeRequested is a drive a session asked the operator to connect from a terminal, nothing recorded yet.
+	// OutcomeRequested is an instance a session asked the operator to connect from a terminal, nothing recorded yet.
 	OutcomeRequested Outcome = "requested"
 )
 
 // Entry is one line of the journal. Incarnation is the identity of the
 // session that ran it, which no later session of the same name shares; Session
 // is its name then, kept for display. Suppressed counts the refusals of the
-// same session left out just before it, past RefusalsPerWindow.
+// same session left out just before it, past RefusalsPerWindow. Instance
+// keeps the key drive, which every journal written before the connectors
+// already used.
 type Entry struct {
 	Time        time.Time `json:"time"`
 	Incarnation string    `json:"incarnation,omitempty"`
 	Session     string    `json:"session,omitempty"`
 	Agent       string    `json:"agent,omitempty"`
-	Drive       string    `json:"drive"`
+	Instance    string    `json:"drive"`
 	Path        string    `json:"path,omitempty"`
 	Op          Op        `json:"op"`
 	Bytes       int64     `json:"bytes,omitempty"`
 	Outcome     Outcome   `json:"outcome"`
 	Reason      string    `json:"reason,omitempty"`
 	Suppressed  int       `json:"suppressed,omitempty"`
+	changes     bool
 }
 
 func (e *Entry) carriesNoData() bool {
 	return e.Outcome == OutcomeRefused || e.Outcome == OutcomeUnsent
 }
 
-func (e *Entry) reachedTheRemoteAsWrite() bool {
-	return e.Op == OpWrite && (e.Outcome == OutcomeDone || e.Outcome == OutcomeFailed)
+func (e *Entry) reachedTheServiceAsWrite() bool {
+	return e.changes && (e.Outcome == OutcomeDone || e.Outcome == OutcomeFailed)
 }
 
 // Filter narrows a journal read. An empty field matches every entry.
 // Incarnation reads the files of one session alone; Session matches the name
 // an entry was written under, which several sessions may have held in turn.
 type Filter struct {
-	Drive       string
+	Instance    string
 	Agent       string
 	Session     string
 	Incarnation string
 }
 
 func (f Filter) matches(entry *Entry) bool {
-	return (f.Drive == "" || f.Drive == entry.Drive) &&
+	return (f.Instance == "" || f.Instance == entry.Instance) &&
 		(f.Agent == "" || f.Agent == entry.Agent) &&
 		(f.Session == "" || f.Session == entry.Session) &&
 		(f.Incarnation == "" || f.Incarnation == entry.Incarnation)
@@ -166,15 +179,16 @@ type Log struct {
 }
 
 // Journal is the append only record of what sessions read and wrote on the
-// drives. Each session, and the operator, has files of its own, so one session
-// can only ever rotate its own history away. Every listing, read and write
-// that ran is recorded; writes that reached the remote go to a file of their
-// own, which nothing else fills. Only the entries that carry no data, the
+// instances of one family. Each session, and the operator, has files of its
+// own, so one session can only ever rotate its own history away. Every
+// operation that ran is recorded; writes that reached the service go to a
+// file of their own, which nothing else fills. Only the entries that carry no data, the
 // refusals and the writes that never left the machine, are capped at
 // RefusalsPerWindow per session. Each file keeps JournalGenerations rotated
 // ones beside it.
 type Journal struct {
-	dir string
+	dir    string
+	family string
 }
 
 type sessionRate struct {
@@ -210,7 +224,7 @@ func (j Journal) Reserve(ctx context.Context, incarnation string, now time.Time)
 	}
 	rate := current(rates[incarnation], now)
 	if rate.Operations >= OperationsPerWindow {
-		return &OperationCapError{Limit: OperationsPerWindow, Window: Window}
+		return &OperationCapError{Family: j.family, Limit: OperationsPerWindow, Window: Window}
 	}
 	rate.Operations++
 	rates[incarnation] = rate
@@ -237,7 +251,7 @@ func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
 		}
 	}
 	target := filepath.Join(j.dir, fileKey(entry.Incarnation)+activitySuffix)
-	if entry.reachedTheRemoteAsWrite() {
+	if entry.reachedTheServiceAsWrite() {
 		target = filepath.Join(j.dir, fileKey(entry.Incarnation)+writesSuffix)
 	}
 	line, err := json.Marshal(entry)
@@ -313,7 +327,7 @@ func (j Journal) loadRates() (map[string]sessionRate, error) {
 		return nil, err
 	}
 	if decodeErr := json.Unmarshal(raw, &rates); decodeErr != nil {
-		slog.Warn("drive session rates unreadable, counting again", "err", decodeErr)
+		slog.Warn("connector session rates unreadable, counting again", "family", j.family, "err", decodeErr)
 		return make(map[string]sessionRate), nil
 	}
 	return rates, nil

@@ -128,6 +128,10 @@ type Options struct {
 	// HostCommands are verbs the composition root declares for the daemon itself, decided by roles like the core ones.
 	HostCommands []contracts.Cmd
 
+	// Connectors are the connectors the daemon hosts. Nil hosts every connector
+	// the build registers that passes its declaration check.
+	Connectors []*contracts.Connector
+
 	// ConfigPath is the config.json the daemon was started with, the one `config set` edits. Empty means the default path.
 	ConfigPath string
 }

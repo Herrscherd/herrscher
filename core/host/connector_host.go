@@ -1,0 +1,172 @@
+package host
+
+import (
+	"context"
+	"maps"
+	"path/filepath"
+	"slices"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/health"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+type connectorHost struct {
+	families map[string]*connectorVerbs
+}
+
+func newConnectorHost(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
+	host := &connectorHost{families: make(map[string]*connectorVerbs, len(declared))}
+	for _, connector := range declared {
+		host.families[connector.Family()] = newConnectorVerbs(cliMessages, lang, store, partDir, notices, connector)
+	}
+	return host
+}
+
+func (c *connectorHost) register(reg *cli.Registry) error {
+	if c == nil {
+		return nil
+	}
+	for _, verbs := range c.families {
+		if err := addVerbs(reg, verbs.commands()...); err != nil {
+			return err
+		}
+		for _, command := range verbs.commands() {
+			if verbs.selfTool(command.Path) {
+				reg.MarkTool(command.Path)
+			}
+		}
+	}
+	return nil
+}
+
+func (v *connectorVerbs) selfTool(path []string) bool {
+	if spec, ok := v.operationOf(path); ok {
+		return spec.Effect == contracts.EffectRead
+	}
+	verb, ok := v.hostVerb(path)
+	return ok && (verb == verbList || verb == verbLog)
+}
+
+func (c *connectorHost) of(path []string) (*connectorVerbs, bool) {
+	if c == nil || len(path) == 0 {
+		return nil, false
+	}
+	verbs, ok := c.families[path[0]]
+	if !ok {
+		return nil, false
+	}
+	_, operation := verbs.operationOf(path)
+	_, hosted := verbs.hostVerb(path)
+	return verbs, operation || hosted
+}
+
+func (c *connectorHost) class(path []string) authz.ConnectorClass {
+	verbs, ok := c.of(path)
+	if !ok {
+		return authz.NotConnector
+	}
+	return verbs.class(path)
+}
+
+func (c *connectorHost) subject(path []string, input contracts.Input) (string, bool) {
+	verbs, ok := c.of(path)
+	if !ok {
+		return "", false
+	}
+	return verbs.subject(path, input)
+}
+
+func (c *connectorHost) isAdd(args []string) bool {
+	if len(args) < 2 {
+		return false
+	}
+	verbs, ok := c.of(args[:2])
+	if !ok {
+		return false
+	}
+	verb, hosted := verbs.hostVerb(args[:2])
+	return hosted && verb == verbAdd
+}
+
+func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps) {
+	if c == nil {
+		return
+	}
+	for _, verbs := range c.families {
+		verbs.ledger.withdrawLeft(ctx, gateways)
+	}
+}
+
+func (o Options) hostedConnectors(families []string) []*contracts.Connector {
+	reserved := append(families, clientFamilies()...)
+	if o.Connectors == nil {
+		return Connectors(reserved)
+	}
+	return acceptedConnectors(o.Connectors, reserved)
+}
+
+func clientFamilies() []string {
+	return []string{
+		"account", "agent", "approve", "attach", "bridge", "commands", "condense", "config", "connect", "device", "env",
+		"help", "health", "host", "install", "mcp", "memory", "models", "plugin", "plugin-host", "proxy", "role", "routes",
+		"schedule", "serve", "service", "session", "set", "setup", "skill", "update", "usage", "version", "whoami", "worktree",
+	}
+}
+
+func (c *connectorHost) probes() []health.Probe {
+	if c == nil {
+		return nil
+	}
+	probes := make([]health.Probe, 0, len(c.families))
+	for _, family := range slices.Sorted(maps.Keys(c.families)) {
+		probes = append(probes, connectorProbe(c.families[family].service))
+	}
+	return probes
+}
+
+func connectorProbe(service connectors.Service) health.Probe {
+	name := service.Catalog().Family() + health.ConnectorSuffix
+	return health.Probe{
+		Check: health.Check{Group: health.GroupCore, Name: name, Facts: health.Facts{Connector: &health.Connector{Name: name}}},
+		Run: func(ctx context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
+			connected, err := service.Catalog().Load()
+			if err != nil {
+				detail := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", err.Error())}}
+				return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: detail}, health.Facts{Connector: &health.Connector{Name: name}}
+			}
+			facts := &health.Connector{Name: name, Count: len(connected)}
+			tool, drives, err := service.Tool(ctx)
+			if !drives {
+				return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{Connector: facts}
+			}
+			facts.Command = tool.Command
+			if err != nil || tool.Version == "" {
+				facts.Remedy = tool.Remedy
+				level := contracts.HealthOK
+				if len(connected) > 0 {
+					level = contracts.HealthDegraded
+				}
+				return contracts.ProbeReport{State: level}, health.Facts{Connector: facts}
+			}
+			facts.Version = tool.Version
+			return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{Connector: facts}
+		},
+	}
+}
+
+// TerminalConnectors returns the connectors the operator's terminal reaches:
+// those of the plugins compiled in whose family names no verb of the client.
+func TerminalConnectors() []*contracts.Connector {
+	return Connectors(clientFamilies())
+}
+
+// ConnectorTerminalService is the service of connector on the catalogue
+// beside the state at statePath, as the operator's terminal reaches it.
+func ConnectorTerminalService(statePath string, connector *contracts.Connector) connectors.Service {
+	return connectorService(filepath.Dir(statePath), nil, connector)
+}

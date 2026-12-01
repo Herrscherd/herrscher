@@ -1,0 +1,653 @@
+package connectors
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"slices"
+	"time"
+	"unicode/utf8"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+const (
+	// InlineBytes is the largest stream a call returns as text, when it names no local sink.
+	InlineBytes = 1 << 20
+	reasonRunes = 300
+	gitSegment  = ".git"
+)
+
+var (
+	// ErrNoWorktree reports a session that has no worktree to read from or write to.
+	ErrNoWorktree = errors.New("the session has no worktree to hold the file")
+	// ErrLocalPathOutside reports a session path that leaves its worktree, or an operator path that is not absolute.
+	ErrLocalPathOutside = errors.New("a session names a file inside its worktree, the operator an absolute path")
+	// ErrNoIncarnation reports a session the daemon holds no identity for, which never reaches an instance since its journal could be read by a later session of the same name.
+	ErrNoIncarnation = errors.New("this session has no persisted identity in the daemon's state, so it reaches no connector")
+	// ErrNoDirectory reports a prune of the sessions gone from a service that does not know the daemon's sessions.
+	ErrNoDirectory = errors.New("only the daemon, which knows its sessions, prunes the journal of the sessions gone")
+	// ErrNotRegularFile reports a local source that is not a regular file.
+	ErrNotRegularFile = errors.New("the source is not a regular file")
+	// ErrPathRequired reports an operation that needs a path and got the root of the instance.
+	ErrPathRequired = errors.New("name a path inside the instance")
+	// ErrOperatorOnly reports an admin operation a session asked for: only the operator runs it.
+	ErrOperatorOnly = errors.New("only the operator runs this operation, never a session, not even with the operator's approval")
+	// ErrUndeclaredSecret reports a sign in that returned a secret its kind does not store.
+	ErrUndeclaredSecret = errors.New("the sign in returned a secret its kind does not declare")
+)
+
+// NotTextError reports a stream returned inline that is not UTF-8 text. Sink
+// names the parameter that copies it to a file, empty when the operation has
+// none.
+type NotTextError struct {
+	Sink string
+}
+
+func (e *NotTextError) Error() string {
+	if e.Sink == "" {
+		return "the answer is not UTF-8 text"
+	}
+	return "the file is not UTF-8 text: copy it to a file with --" + e.Sink
+}
+
+// AccessDeniedError reports an agent whose access to an instance does not cover the operation.
+type AccessDeniedError struct {
+	Family   string
+	Instance string
+	Agent    string
+	Need     Access
+	Held     Access
+}
+
+func (e *AccessDeniedError) Error() string {
+	agent := e.Agent
+	if agent == "" {
+		agent = "a session with no agent"
+	}
+	return fmt.Sprintf("%s %q: %s holds %s access and this needs %s. Only the operator grants it, with `herrscher %s grant %s --agent <name> --access %s`.", e.Family, e.Instance, agent, e.Held, e.Need, e.Family, e.Instance, e.Need)
+}
+
+// JournalError reports an operation whose journal entry could not be
+// written. A read withholds what it found, a copy removes what it staged, and
+// a write, which already reached the service, says so.
+type JournalError struct {
+	Changes bool
+	Cause   error
+}
+
+func (e *JournalError) Error() string {
+	if e.Changes {
+		return "the write reached the service, but its journal entry could not be written: " + e.Cause.Error()
+	}
+	return "the journal could not record this operation, so its result is withheld: " + e.Cause.Error()
+}
+
+func (e *JournalError) Unwrap() error { return e.Cause }
+
+// Caller is who runs an operation. A caller with no session is the operator,
+// who holds write access on every instance.
+type Caller struct {
+	Session     string
+	Incarnation string
+	Agent       string
+	Worktree    string
+}
+
+func (c Caller) isOperator() bool { return c.Session == "" }
+
+// Service runs the operations of one connector on its catalogue, checking
+// access and journaling each one.
+type Service struct {
+	catalog   Catalog
+	connector *contracts.Connector
+	protected []string
+	directory Directory
+	usage     *usageCache
+}
+
+// NewService binds a catalogue to the connector whose operations it runs.
+func NewService(catalog Catalog, connector *contracts.Connector) Service {
+	return Service{catalog: catalog, connector: connector, usage: newUsageCache()}
+}
+
+// Protecting is the service with names, first path segments of a worktree,
+// that a session never reads into or sends from. .git, at any depth, always is.
+func (s Service) Protecting(names []string) Service {
+	s.protected = append([]string(nil), names...)
+	return s
+}
+
+// Tracking is the service with the sessions the daemon holds. Only a service
+// that knows them prunes the journal, never their files, and counts the
+// journal of each delegation tree against TreeQuotaBytes.
+func (s Service) Tracking(directory Directory) Service {
+	s.directory = directory
+	return s
+}
+
+// Catalog is the catalogue the service runs on.
+func (s Service) Catalog() Catalog { return s.catalog }
+
+// Connector is the connector whose operations the service runs.
+func (s Service) Connector() *contracts.Connector { return s.connector }
+
+// Visible lists the instances the caller holds at least read access on. The
+// operator sees every instance and every access, a session its own access alone.
+func (s Service) Visible(caller Caller) ([]Listing, error) {
+	all, err := s.catalog.Load()
+	if err != nil {
+		return nil, err
+	}
+	visible := make([]Listing, 0, len(all))
+	for index := range all {
+		instance := &all[index]
+		if caller.isOperator() {
+			visible = append(visible, Listing{Name: instance.Name, Kind: instance.Kind, Folders: instance.Folders, Default: instance.Default, Agents: instance.Agents})
+			continue
+		}
+		if held := instance.AccessOf(caller.Agent); held.Allows(AccessRead) {
+			visible = append(visible, Listing{Name: instance.Name, Kind: instance.Kind, Folders: instance.Folders, Default: held})
+		}
+	}
+	return visible, nil
+}
+
+// Request is one operation as a verb asks for it: the instance, the paths and
+// the values by parameter name, and the local files by the name of the
+// source or sink parameter that names them.
+type Request struct {
+	Operation string
+	Target    string
+	Paths     map[string]string
+	Values    map[string]string
+	Local     map[string]string
+}
+
+// Result is what an operation gave back: its JSON data, the text of a stream
+// returned inline, or the bytes copied to a local sink or sent from a local
+// source. Scopes is set when the host answered the folders of the instance
+// itself.
+type Result struct {
+	Target  contracts.ConnectorName
+	Paths   map[string]contracts.ScopedPath
+	Data    json.RawMessage
+	Text    string
+	Inline  bool
+	Bytes   int64
+	Copied  bool
+	Sent    bool
+	Scopes  bool
+	Journal string
+}
+
+type admission struct {
+	spec     contracts.OperationSpec
+	instance Instance
+	target   contracts.ConnectorName
+	paths    map[string]contracts.ScopedPath
+	shown    string
+	scopes   bool
+}
+
+func (a *admission) sink() (contracts.OperationParam, bool) {
+	index := slices.IndexFunc(a.spec.Params, func(param contracts.OperationParam) bool { return param.Role == contracts.ParamLocalSink })
+	if index < 0 {
+		return contracts.OperationParam{}, false
+	}
+	return a.spec.Params[index], true
+}
+
+func (a *admission) changes() bool { return a.spec.Effect != contracts.EffectRead }
+
+func need(effect contracts.Effect) Access {
+	if effect == contracts.EffectRead {
+		return AccessRead
+	}
+	return AccessWrite
+}
+
+// Admit checks everything that does not need the connector: the operation,
+// the access of the agent, the paths inside the exposed folders, the values a
+// call needs and the local files. A refusal is journaled. It is what a
+// session's call passes before the operator is asked.
+func (s Service) Admit(ctx context.Context, caller Caller, request Request) error {
+	_, err := s.admitJournaled(ctx, caller, request)
+	return err
+}
+
+func (s Service) admitJournaled(ctx context.Context, caller Caller, request Request) (admission, error) {
+	admitted, err := s.admit(caller, request)
+	if errors.Is(err, ErrNoIncarnation) {
+		return admission{}, err
+	}
+	if err != nil {
+		s.record(ctx, caller, Entry{Instance: request.Target, Path: s.firstPath(request), Op: Op(request.Operation), Outcome: OutcomeRefused, Reason: err.Error()})
+		return admission{}, err
+	}
+	return admitted, nil
+}
+
+func (s Service) firstPath(request Request) string {
+	spec, _ := s.connector.Operation(request.Operation)
+	for _, param := range spec.Params {
+		if param.Role == contracts.ParamScopedPath {
+			return request.Paths[param.Name]
+		}
+	}
+	return ""
+}
+
+func (s Service) admit(caller Caller, request Request) (admission, error) {
+	spec, declared := s.connector.Operation(request.Operation)
+	if !declared {
+		return admission{}, contracts.ErrUnknownOperation
+	}
+	instance, err := s.admitCaller(caller, request.Target, spec.Effect)
+	if err != nil {
+		return admission{}, err
+	}
+	target, err := contracts.ParseConnectorName(instance.Name)
+	if err != nil {
+		return admission{}, err
+	}
+	admitted := admission{spec: spec, instance: instance, target: target, paths: make(map[string]contracts.ScopedPath)}
+	if err := s.admitPaths(&admitted, request); err != nil {
+		return admission{}, err
+	}
+	if err := admitValues(spec, request); err != nil {
+		return admission{}, err
+	}
+	return admitted, s.admitLocal(caller, spec, request)
+}
+
+func (s Service) admitCaller(caller Caller, name string, effect contracts.Effect) (Instance, error) {
+	if !caller.isOperator() && caller.Incarnation == "" {
+		return Instance{}, ErrNoIncarnation
+	}
+	if !caller.isOperator() && effect == contracts.EffectAdmin {
+		return Instance{}, ErrOperatorOnly
+	}
+	instance, err := s.catalog.Find(name)
+	if err != nil || caller.isOperator() {
+		return instance, err
+	}
+	if held := instance.AccessOf(caller.Agent); !held.Allows(need(effect)) {
+		return Instance{}, &AccessDeniedError{Family: s.catalog.family, Instance: name, Agent: caller.Agent, Need: need(effect), Held: held}
+	}
+	return instance, nil
+}
+
+func (s Service) admitPaths(admitted *admission, request Request) error {
+	folders, err := admitted.instance.ExposedFolders()
+	if err != nil {
+		return err
+	}
+	atRoot := true
+	for _, param := range admitted.spec.Params {
+		if param.Role != contracts.ParamScopedPath {
+			continue
+		}
+		path, err := contracts.ParseScopedPath(request.Paths[param.Name])
+		if err != nil {
+			return err
+		}
+		if param.Required && path.IsRoot() {
+			return ErrPathRequired
+		}
+		if admitted.shown == "" {
+			admitted.shown = path.String()
+		}
+		atRoot = atRoot && path.IsRoot()
+		admitted.paths[param.Name] = path
+	}
+	if admitted.spec.Effect == contracts.EffectRead && atRoot && len(folders) > 0 {
+		admitted.scopes = true
+		return nil
+	}
+	for _, path := range admitted.paths {
+		if len(folders) > 0 && !slices.ContainsFunc(folders, path.Within) {
+			return ErrOutsideFolders
+		}
+	}
+	return nil
+}
+
+func admitValues(spec contracts.OperationSpec, request Request) error {
+	for _, param := range spec.Params {
+		if param.Role != contracts.ParamValue || !param.Required {
+			continue
+		}
+		if _, given := request.Values[param.Name]; !given {
+			return fmt.Errorf("--%s: %w", param.Name, contracts.ErrMissingParam)
+		}
+	}
+	return nil
+}
+
+func (s Service) admitLocal(caller Caller, spec contracts.OperationSpec, request Request) error {
+	for _, param := range spec.Params {
+		if param.Role != contracts.ParamLocalSource && param.Role != contracts.ParamLocalSink {
+			continue
+		}
+		raw := request.Local[param.Name]
+		if raw == "" {
+			if param.Required {
+				return fmt.Errorf("--%s: %w", param.Name, contracts.ErrMissingParam)
+			}
+			continue
+		}
+		if err := s.checkLocal(caller, raw); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s Service) reserve(ctx context.Context, caller Caller, entry Entry) error {
+	now := time.Now().UTC()
+	err := s.checkRoom(ctx, caller, now)
+	if err == nil {
+		err = s.catalog.Journal().Reserve(ctx, caller.Incarnation, now)
+	}
+	if err != nil {
+		entry.Outcome, entry.Reason = OutcomeRefused, err.Error()
+		s.record(ctx, caller, entry)
+	}
+	return err
+}
+
+// Run runs one operation for caller. A read at the root of an instance that
+// exposes folders answers those folders, without the connector and without a
+// journal entry, since nothing of the service is read. Every other call is
+// journaled before its result is returned.
+func (s Service) Run(ctx context.Context, caller Caller, request Request) (Result, error) {
+	admitted, err := s.admitJournaled(ctx, caller, request)
+	if err != nil {
+		return Result{}, err
+	}
+	result := Result{Target: admitted.target, Paths: admitted.paths}
+	if admitted.scopes {
+		return s.scopesAnswer(admitted, result)
+	}
+	entry := Entry{Instance: admitted.instance.Name, Path: admitted.shown, Op: Op(admitted.spec.Name), changes: admitted.changes()}
+	if err := s.reserve(ctx, caller, entry); err != nil {
+		return Result{}, err
+	}
+	if sink, sinks := admitted.sink(); sinks && request.Local[sink.Name] != "" {
+		return s.runToSink(ctx, caller, admitted, request, result, entry)
+	}
+	result, err = s.runCall(ctx, caller, admitted, request, result)
+	entry.Bytes = result.Bytes
+	if err != nil && admitted.changes() && errors.Is(err, contracts.ErrConnectorUnsent) {
+		entry.Outcome = OutcomeUnsent
+	}
+	if finishErr := s.finish(ctx, caller, entry, err); finishErr != nil {
+		return Result{}, finishErr
+	}
+	return result, nil
+}
+
+func (s Service) scopesAnswer(admitted admission, result Result) (Result, error) {
+	folders, err := admitted.instance.ExposedFolders()
+	if err != nil {
+		return Result{}, err
+	}
+	scopes := make([]contracts.ConnectorScope, 0, len(folders))
+	for _, folder := range folders {
+		scopes = append(scopes, contracts.ConnectorScope{Path: folder.String(), Name: folder.String(), IsDir: true})
+	}
+	raw, err := json.Marshal(scopes)
+	if err != nil {
+		return Result{}, err
+	}
+	result.Data, result.Scopes = raw, true
+	return result, nil
+}
+
+func (s Service) build(ctx context.Context, instance Instance) (*contracts.ConnectorInstance, error) {
+	config, err := instance.config(s.catalog.dir)
+	if err != nil {
+		return nil, err
+	}
+	return s.connector.Build(ctx, config, instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))})
+}
+
+func (s Service) runCall(ctx context.Context, caller Caller, admitted admission, request Request, result Result) (Result, error) {
+	call := contracts.OperationCall{Target: admitted.target, Paths: admitted.paths, Values: declaredValues(admitted.spec, request), MaxBytes: admitted.spec.MaxBytes}
+	if admitted.spec.Stream {
+		call.MaxBytes = min(InlineBytes, admitted.spec.MaxBytes)
+	}
+	opened, err := s.openSources(caller, admitted.spec, request, &call)
+	defer opened.close()
+	if err != nil {
+		return result, &unsentError{cause: err}
+	}
+	result.Bytes, result.Sent = opened.bytes, len(opened.files) > 0
+	instance, err := s.build(ctx, admitted.instance)
+	if err != nil {
+		return result, &unsentError{cause: err}
+	}
+	defer closeInstance(instance)
+	output, err := instance.Run(ctx, admitted.spec.Name, call)
+	if err != nil {
+		result.Bytes = 0
+		return result, err
+	}
+	result.Data = dataOf(output)
+	if output.Stream == nil {
+		return result, nil
+	}
+	return s.inline(output.Stream, admitted, result)
+}
+
+func (s Service) inline(stream io.ReadCloser, admitted admission, result Result) (Result, error) {
+	var content bytes.Buffer
+	read, err := io.Copy(&content, stream)
+	err = errors.Join(err, stream.Close())
+	if err == nil && !utf8.Valid(content.Bytes()) {
+		sink, _ := admitted.sink()
+		err = &NotTextError{Sink: sink.Name}
+	}
+	if err != nil {
+		return result, err
+	}
+	result.Text, result.Inline, result.Bytes = content.String(), true, read
+	return result, nil
+}
+
+func dataOf(output contracts.OperationOutput) json.RawMessage {
+	raw, encoded := output.Data.(json.RawMessage)
+	if !encoded {
+		return nil
+	}
+	return raw
+}
+
+func declaredValues(spec contracts.OperationSpec, request Request) map[string]string {
+	values := make(map[string]string)
+	for _, param := range spec.Params {
+		if value, given := request.Values[param.Name]; given && param.Role == contracts.ParamValue {
+			values[param.Name] = value
+		}
+	}
+	return values
+}
+
+type openedSources struct {
+	roots []*os.Root
+	files []*os.File
+	bytes int64
+}
+
+func (o *openedSources) close() {
+	for _, file := range o.files {
+		closeLocal(file)
+	}
+	for _, root := range o.roots {
+		closeRoot(root)
+	}
+}
+
+func (s Service) openSources(caller Caller, spec contracts.OperationSpec, request Request, call *contracts.OperationCall) (*openedSources, error) {
+	opened := &openedSources{}
+	for _, param := range spec.Params {
+		raw := request.Local[param.Name]
+		if param.Role != contracts.ParamLocalSource || raw == "" {
+			continue
+		}
+		root, name, err := s.localRoot(caller, raw)
+		if err != nil {
+			return opened, err
+		}
+		opened.roots = append(opened.roots, root)
+		file, size, err := openSource(root, name)
+		if err != nil {
+			return opened, err
+		}
+		opened.files = append(opened.files, file)
+		if size > spec.MaxBytes {
+			return opened, contracts.ErrConnectorTooLarge
+		}
+		if call.Sources == nil {
+			call.Sources, call.SourceSizes = make(map[string]io.Reader), make(map[string]int64)
+		}
+		call.Sources[param.Name], call.SourceSizes[param.Name] = io.LimitReader(file, size), size
+		opened.bytes += size
+	}
+	return opened, nil
+}
+
+func (s Service) runToSink(ctx context.Context, caller Caller, admitted admission, request Request, result Result, entry Entry) (Result, error) {
+	sink, _ := admitted.sink()
+	dest := request.Local[sink.Name]
+	root, local, err := s.localRoot(caller, dest)
+	if err != nil {
+		return Result{}, s.finish(ctx, caller, entry, err)
+	}
+	defer closeRoot(root)
+	staging, stagingName, err := createStaging(root, local, s.stagingPrefix())
+	if err != nil {
+		return Result{}, s.finish(ctx, caller, entry, err)
+	}
+	size, err := s.streamInto(ctx, admitted, request, staging)
+	err = errors.Join(err, staging.Close())
+	entry.Bytes = size
+	if finishErr := s.finish(ctx, caller, entry, err); finishErr != nil {
+		discardStaging(root, stagingName)
+		return Result{}, finishErr
+	}
+	if renameErr := root.Rename(stagingName, local); renameErr != nil {
+		discardStaging(root, stagingName)
+		entry.Outcome, entry.Bytes, entry.Reason = OutcomeFailed, 0, "the copy could not take the place of "+dest+": "+renameErr.Error()
+		if appendErr := s.append(ctx, caller, entry); appendErr != nil {
+			slog.Warn("connector journal append failed", "family", s.catalog.family, "instance", entry.Instance, "path", entry.Path, "session", caller.Session, "op", string(entry.Op), "outcome", string(entry.Outcome), "err", appendErr)
+			return Result{}, errors.Join(renameErr, &JournalError{Cause: appendErr})
+		}
+		return Result{}, renameErr
+	}
+	result.Bytes, result.Copied = size, true
+	return result, nil
+}
+
+func (s Service) streamInto(ctx context.Context, admitted admission, request Request, staging io.Writer) (int64, error) {
+	instance, err := s.build(ctx, admitted.instance)
+	if err != nil {
+		return 0, err
+	}
+	defer closeInstance(instance)
+	call := contracts.OperationCall{Target: admitted.target, Paths: admitted.paths, Values: declaredValues(admitted.spec, request), MaxBytes: admitted.spec.MaxBytes}
+	output, err := instance.Run(ctx, admitted.spec.Name, call)
+	if err != nil {
+		return 0, err
+	}
+	if output.Stream == nil {
+		return 0, contracts.ErrUndeclaredStream
+	}
+	copied, err := io.Copy(staging, output.Stream)
+	return copied, errors.Join(err, output.Stream.Close())
+}
+
+func closeInstance(instance *contracts.ConnectorInstance) {
+	if err := instance.Close(); err != nil {
+		slog.Warn("close connector instance", "instance", instance.Name().String(), "err", err)
+	}
+}
+
+type unsentError struct {
+	cause error
+}
+
+func (e *unsentError) Error() string { return e.cause.Error() }
+
+func (e *unsentError) Unwrap() []error { return []error{e.cause, contracts.ErrConnectorUnsent} }
+
+// RecordAdd journals an instance a session connected, or asked the operator
+// to connect, under the session's incarnation. The entry holds the instance
+// and the outcome, never a setting. A failed add carries its error. An entry
+// that cannot be written is returned as a JournalError.
+func (s Service) RecordAdd(ctx context.Context, caller Caller, instance string, outcome Outcome, addErr error) error {
+	if !caller.isOperator() && caller.Incarnation == "" {
+		return ErrNoIncarnation
+	}
+	return s.finish(ctx, caller, Entry{Instance: instance, Op: OpAdd, Outcome: outcome}, addErr)
+}
+
+// Log reads the journal.
+func (s Service) Log(filter Filter, limit int) (Log, error) {
+	return s.catalog.Journal().Read(filter, limit)
+}
+
+func (s Service) finish(ctx context.Context, caller Caller, entry Entry, opErr error) error {
+	if entry.Outcome == "" {
+		entry.Outcome = OutcomeDone
+	}
+	if opErr != nil {
+		if entry.Outcome == OutcomeDone {
+			entry.Outcome = OutcomeFailed
+		}
+		entry.Reason = opErr.Error()
+		entry.Bytes = 0
+	}
+	if err := s.append(ctx, caller, entry); err != nil {
+		slog.Warn("connector journal append failed", "family", s.catalog.family, "instance", entry.Instance, "path", entry.Path, "session", caller.Session, "op", string(entry.Op), "outcome", string(entry.Outcome), "err", err)
+		if opErr != nil {
+			return opErr
+		}
+		return &JournalError{Changes: entry.reachedTheServiceAsWrite(), Cause: err}
+	}
+	return opErr
+}
+
+func (s Service) record(ctx context.Context, caller Caller, entry Entry) {
+	if err := s.append(ctx, caller, entry); err != nil {
+		slog.Warn("connector journal append", "family", s.catalog.family, "instance", entry.Instance, "err", err)
+	}
+}
+
+func (s Service) append(ctx context.Context, caller Caller, entry Entry) error {
+	entry.Time = time.Now().UTC()
+	entry.Session = caller.Session
+	entry.Incarnation = caller.Incarnation
+	entry.Agent = caller.Agent
+	if runes := []rune(entry.Reason); len(runes) > reasonRunes {
+		entry.Reason = string(runes[:reasonRunes])
+	}
+	journal := s.catalog.Journal()
+	written, err := journal.appendSized(context.WithoutCancel(ctx), entry)
+	if err != nil {
+		return err
+	}
+	s.usage.add(fileKey(entry.Incarnation), written)
+	if s.directory != nil {
+		if err := journal.PruneWhenDue(context.WithoutCancel(ctx), entry.Time, s.liveIncarnations()); err != nil {
+			slog.Warn("connector journal prune", "family", s.catalog.family, "err", err)
+		}
+	}
+	return nil
+}

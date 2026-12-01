@@ -37,7 +37,7 @@ var (
 )
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), helpKeys(), hostErrKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), mcpKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), driveKeys(), routeKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), helpKeys(), hostErrKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), mcpKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys())
 }
 
 func loadCatalog() (*i18n.Catalog, error) {
@@ -304,10 +304,7 @@ func renderPluginKey(cat *i18n.Catalog, lang i18n.Language, key Key, params Para
 	if !cat.Has(string(key)) {
 		return "", fmt.Errorf("%q: %w", key, ErrUndeclaredKey)
 	}
-	if len(params) > 0 {
-		return "", fmt.Errorf("%q takes no params, given %v: %w", key, slices.Sorted(maps.Keys(params)), ErrParamsMismatch)
-	}
-	return cat.Message(lang, string(key), nil)
+	return cat.Message(lang, string(key), params)
 }
 
 func checkParams(fields []string, params Params) error {

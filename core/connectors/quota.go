@@ -1,4 +1,4 @@
-package drives
+package connectors
 
 import (
 	"context"
@@ -140,7 +140,7 @@ func (s Service) checkRoom(ctx context.Context, caller Caller, now time.Time) er
 		return err
 	}
 	if usage.Total > JournalMaxBytes {
-		return ErrJournalFull
+		return &JournalFullError{Family: s.catalog.family}
 	}
 	if s.directory == nil {
 		return nil
@@ -155,7 +155,7 @@ func (s Service) checkRoom(ctx context.Context, caller Caller, now time.Time) er
 		tree = caller.Incarnation
 	}
 	if bytes := treeBytes(usage, roots, tree); bytes > TreeQuotaBytes {
-		return &TreeQuotaError{Tree: lineage.treeName(tree), Bytes: bytes}
+		return &TreeQuotaError{Family: s.catalog.family, Tree: lineage.treeName(tree), Bytes: bytes}
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func (s Service) Usage(ctx context.Context) (Report, error) {
 
 // PruneSession removes the journal of the session the daemon holds under
 // name, and records the removal in the operator's journal. The journal of an
-// earlier session of the same name is left to drive prune --gone.
+// earlier session of the same name is left to the prune of the sessions gone.
 func (s Service) PruneSession(ctx context.Context, name string) (Removal, error) {
 	if name == "" {
 		return Removal{}, ErrOperatorJournal
@@ -250,7 +250,7 @@ func (s Service) PruneSession(ctx context.Context, name string) (Removal, error)
 	}
 	held, ok := s.heldNamed(name)
 	if !ok {
-		return Removal{}, &NotHeldError{Name: name}
+		return Removal{}, &NotHeldError{Family: s.catalog.family, Name: name}
 	}
 	removal, err := s.catalog.Journal().RemoveSession(ctx, held.Incarnation)
 	return s.recordPrune(ctx, "session "+name, removal, err)
@@ -258,11 +258,12 @@ func (s Service) PruneSession(ctx context.Context, name string) (Removal, error)
 
 // NotHeldError reports a prune of a session name the daemon does not hold now.
 type NotHeldError struct {
-	Name string
+	Family string
+	Name   string
 }
 
 func (e *NotHeldError) Error() string {
-	return "the daemon holds no session named " + strconv.Quote(e.Name) + " now: `herrscher drive prune --gone` removes the journal of the sessions it no longer holds"
+	return "the daemon holds no session named " + strconv.Quote(e.Name) + " now: `herrscher " + e.Family + " prune --gone` removes the journal of the sessions it no longer holds"
 }
 
 // PruneGone removes the journal of every session the daemon no longer holds, and records the removal.
@@ -280,8 +281,8 @@ func (s Service) recordPrune(ctx context.Context, what string, removal Removal, 
 		return removal, err
 	}
 	reason := "pruned the journal of " + what + ": " + strconv.Itoa(removal.Files) + " files, " + strconv.FormatInt(removal.Bytes, 10) + " bytes"
-	if appendErr := s.append(ctx, Caller{}, Entry{Drive: "*", Path: what, Op: OpPrune, Outcome: OutcomeDone, Bytes: removal.Bytes, Reason: reason}); appendErr != nil {
-		return removal, &JournalError{Op: OpPrune, Cause: appendErr}
+	if appendErr := s.append(ctx, Caller{}, Entry{Instance: "*", Path: what, Op: OpPrune, Outcome: OutcomeDone, Bytes: removal.Bytes, Reason: reason}); appendErr != nil {
+		return removal, &JournalError{Cause: appendErr}
 	}
 	return removal, nil
 }

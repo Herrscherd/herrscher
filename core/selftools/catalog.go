@@ -68,7 +68,9 @@ func ParseExposure(name string) (Exposure, error) {
 	return ExposureCore, fmt.Errorf("%w %q", errUnknownExposure, name)
 }
 
-// CoreVerbs lists the verbs that get a tool of their own under [ExposureCore]: reads a session runs without asking.
+// CoreVerbs lists the verbs that get a tool of their own under [ExposureCore]:
+// reads a session runs without asking. A verb the daemon marks as a tool, such
+// as a read of a connector, gets one too.
 func CoreVerbs() []string {
 	return []string{
 		"whoami",
@@ -88,10 +90,6 @@ func CoreVerbs() []string {
 		"env get",
 		"session issue list",
 		"session issue show",
-		"drive list",
-		"drive ls",
-		"drive read",
-		"drive log",
 	}
 }
 
@@ -106,6 +104,7 @@ type spec struct {
 	Path   []string `json:"path"`
 	Help   string   `json:"help,omitempty"`
 	Params []param  `json:"params,omitempty"`
+	Tool   bool     `json:"tool,omitempty"`
 }
 
 func (declared spec) verb() string {
@@ -187,7 +186,7 @@ func (c *catalog) exposes(declared spec) bool {
 	if c.exposure == ExposureAll {
 		return true
 	}
-	return slices.Contains(CoreVerbs(), declared.verb())
+	return declared.Tool || slices.Contains(CoreVerbs(), declared.verb())
 }
 
 func (c *catalog) call(ctx context.Context, name string, raw json.RawMessage) (string, error) {

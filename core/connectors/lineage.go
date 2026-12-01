@@ -1,4 +1,4 @@
-package drives
+package connectors
 
 import (
 	"context"
@@ -119,7 +119,7 @@ func (j Journal) loadLineage() (map[string]lineageRecord, error) {
 		return nil, err
 	}
 	if decodeErr := json.Unmarshal(raw, &records); decodeErr != nil {
-		slog.Warn("drive lineage unreadable, starting it again", "err", decodeErr)
+		slog.Warn("connector lineage unreadable, starting it again", "family", j.family, "err", decodeErr)
 		return make(map[string]lineageRecord), nil
 	}
 	return records, nil

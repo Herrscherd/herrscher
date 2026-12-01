@@ -221,8 +221,8 @@ func (s Snapshot) facts(check Check, text *renderer) string {
 		return selfToolsFacts(check.Facts.SelfTools, text)
 	case check.Facts.RTK != nil:
 		return rtkFacts(check.Facts.RTK, text)
-	case check.Facts.Drives != nil:
-		return drivesFacts(check.Facts.Drives, text)
+	case check.Facts.Connector != nil:
+		return connectorFacts(check.Facts.Connector, text)
 	case check.Group == GroupCore && check.Name == ServiceProxy:
 		return text.key(clitext.HealthProxyFacts, clitext.Params{
 			clitext.ParamListen: check.Facts.Listen,
@@ -260,11 +260,18 @@ func selfToolsFacts(self *SelfTools, text *renderer) string {
 	})
 }
 
-func drivesFacts(drives *Drives, text *renderer) string {
-	if drives.Rclone == "" {
-		return text.key(clitext.HealthDrivesNoRclone, clitext.Params{clitext.ParamCommand: drives.Command, clitext.ParamCount: drives.Count})
+func connectorFacts(connector *Connector, text *renderer) string {
+	switch {
+	case connector.Version != "":
+		return text.key(clitext.HealthConnectorFacts, clitext.Params{clitext.ParamVersion: connector.Version, clitext.ParamName: connector.Name, clitext.ParamCount: connector.Count})
+	case connector.Command != "":
+		line := text.key(clitext.HealthConnectorNoTool, clitext.Params{clitext.ParamCommand: connector.Command, clitext.ParamName: connector.Name, clitext.ParamCount: connector.Count})
+		if connector.Remedy != "" {
+			line += " " + text.key(clitext.Key(connector.Remedy), nil)
+		}
+		return line
 	}
-	return text.key(clitext.HealthDrivesFacts, clitext.Params{clitext.ParamVersion: drives.Rclone, clitext.ParamCount: drives.Count})
+	return text.key(clitext.HealthConnectorCount, clitext.Params{clitext.ParamName: connector.Name, clitext.ParamCount: connector.Count})
 }
 
 func compactionFacts(facts Facts, text *renderer) string {

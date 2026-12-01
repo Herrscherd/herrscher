@@ -1,6 +1,8 @@
 package host
 
 import (
+	"maps"
+	"slices"
 	"context"
 	"io"
 	"os"
@@ -28,7 +30,8 @@ type hostDeps struct {
 	handler   *manager.Handler
 	seedCoord *coordinatorSlot
 	schedSlot *schedulerSlot
-	notices   *noticeSlot
+	notices    *noticeSlot
+	connectors *connectorHost
 }
 
 type coordinatorSlot struct {
@@ -96,7 +99,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addAccessAndDriveCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer, partDir, options.announced, notices); err != nil {
+	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
+		return nil, hostDeps{}, err
+	}
+	if err := addVerbs(reg, routesVerb(sessions.cliMessages, options.live.Get, options.announced)); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
@@ -105,8 +111,12 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addPluginVerbs(sessions.messages, reg, extra); err != nil {
 		return nil, hostDeps{}, err
 	}
+	connectorHost := newConnectorHost(sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families()))))
+	if err := connectorHost.register(reg); err != nil {
+		return nil, hostDeps{}, err
+	}
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices}, nil
+	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: connectorHost}, nil
 }
 
 func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts.Cmd) error {

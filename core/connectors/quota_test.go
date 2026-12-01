@@ -1,4 +1,4 @@
-package drives
+package connectors
 
 import (
 	"maps"

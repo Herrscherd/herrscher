@@ -123,7 +123,6 @@ func notASessionArgs() map[string]bool {
 		"host set name":         true,
 		"host trust name":       true,
 		"host rm name":          true,
-		"drive add name":        true,
 		"approve allow session": true,
 		"approve rule session":  true,
 		"schedule add name":     true,
@@ -132,8 +131,6 @@ func notASessionArgs() map[string]bool {
 		"schedule run name":     true,
 		"schedule pause name":   true,
 		"schedule resume name":  true,
-		"drive log session":     true,
-		"drive prune session":   true,
 	}
 }
 
@@ -164,24 +161,25 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Principal:   principal,
 		Path:        path,
 		Contributed: h.isContributedCommand(args),
+		Connector:   h.connectors.class(path),
 		Subject:     h.subjectOf(principal, path, input),
 	}
 	if principal.Session != "" {
 		if listsApprovalRules(path, input) {
 			return admission{}, nil
 		}
-		if err := h.guardSessionCall(ctx, principal.Session, strings.Join(path, " "), input, args); err != nil {
+		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
 			return admission{}, err
 		}
 	}
-	subject := callSubject(path, input, args)
+	subject := h.callSubject(path, input, args)
 	shown := h.displaySubject(path, input, subject)
 	allowed, why := authz.Decide(req, role)
 	if allowed {
 		if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
 			return admission{}, err
 		}
-		return h.admitted(principal.Session, path, shown, role, req.Contributed)
+		return h.admitted(principal.Session, path, shown, role, req.Contributed, req.Connector)
 	}
 	if authz.Escalable(req, role) && h.desk != nil {
 		return h.escalate(ctx, principal.Session, path, subject, shown)
@@ -189,7 +187,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	return admission{}, &accessDeniedError{Reason: why}
 }
 
-func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool) (admission, error) {
+func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool, class authz.ConnectorClass) (admission, error) {
 	if session == "" {
 		return admission{}, nil
 	}
@@ -200,7 +198,7 @@ func (h *hub) admitted(session string, path []string, subject string, role authz
 		return admission{}, nil
 	}
 	how := admittedDirect
-	if role == authz.RoleSteward && !authz.AgentRuns(path, contributed) {
+	if role == authz.RoleSteward && !authz.AgentRuns(path, contributed, class) {
 		how = admittedSteward
 	}
 	return admission{session: session, verb: strings.Join(path, " "), subject: subject, how: how}, nil
@@ -233,8 +231,8 @@ func unprintable(char rune) bool {
 	return !strconv.IsPrint(char)
 }
 
-func callSubject(path []string, input contracts.Input, args []string) string {
-	if canonical, ok := canonicalDriveSubject(path, input); ok {
+func (h *hub) callSubject(path []string, input contracts.Input, args []string) string {
+	if canonical, ok := h.connectors.subject(path, input); ok {
 		return canonical
 	}
 	return verbSubject(args)

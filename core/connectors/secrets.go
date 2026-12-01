@@ -1,0 +1,130 @@
+package connectors
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+)
+
+const secretsFile = "secrets.json"
+
+type storedSecrets map[string]json.RawMessage
+
+func (c Catalog) loadSecrets() (storedSecrets, error) {
+	raw, err := os.ReadFile(filepath.Join(c.dir, secretsFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return make(storedSecrets), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	stored := make(storedSecrets)
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		return nil, err
+	}
+	return stored, nil
+}
+
+func (c Catalog) saveSecrets(stored storedSecrets) error {
+	raw, err := json.Marshal(stored)
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(filepath.Join(c.dir, secretsFile), raw, fileMode)
+}
+
+func secretsOf(entry json.RawMessage, sole string) (map[string]string, error) {
+	var alone string
+	if json.Unmarshal(entry, &alone) == nil {
+		return map[string]string{sole: alone}, nil
+	}
+	keyed := make(map[string]string)
+	if err := json.Unmarshal(entry, &keyed); err != nil {
+		return nil, err
+	}
+	return keyed, nil
+}
+
+func encodedSecrets(secrets map[string]string, sole string) (json.RawMessage, error) {
+	if value, alone := secrets[sole]; alone && len(secrets) == 1 && sole != "" {
+		return json.Marshal(value)
+	}
+	return json.Marshal(secrets)
+}
+
+func (c Catalog) storeSecrets(name string, secrets map[string]string, sole string) error {
+	stored, err := c.loadSecrets()
+	if err != nil {
+		return err
+	}
+	entry, err := encodedSecrets(secrets, sole)
+	if err != nil {
+		return err
+	}
+	stored[name] = entry
+	return c.saveSecrets(stored)
+}
+
+func (c Catalog) forgetSecrets(name string) error {
+	stored, err := c.loadSecrets()
+	if err != nil {
+		return err
+	}
+	if _, ok := stored[name]; !ok {
+		return nil
+	}
+	delete(stored, name)
+	return c.saveSecrets(stored)
+}
+
+type instanceSecrets struct {
+	catalog Catalog
+	name    string
+	sole    string
+}
+
+func (s instanceSecrets) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
+	stored, err := s.catalog.loadSecrets()
+	if err != nil {
+		return contracts.ConnectorSecret{}, err
+	}
+	entry, held := stored[s.name]
+	if !held {
+		return contracts.ConnectorSecret{}, contracts.ErrConnectorSecretMissing
+	}
+	secrets, err := secretsOf(entry, s.sole)
+	if err != nil {
+		return contracts.ConnectorSecret{}, err
+	}
+	value, held := secrets[key]
+	if !held || key == "" {
+		return contracts.ConnectorSecret{}, contracts.ErrConnectorSecretMissing
+	}
+	return contracts.NewConnectorSecret(value)
+}
+
+func (s instanceSecrets) Replace(ctx context.Context, key string, secret contracts.ConnectorSecret) error {
+	release, err := s.catalog.hold(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	stored, err := s.catalog.loadSecrets()
+	if err != nil {
+		return err
+	}
+	secrets := make(map[string]string)
+	if entry, held := stored[s.name]; held {
+		if secrets, err = secretsOf(entry, s.sole); err != nil {
+			return err
+		}
+	}
+	secrets[key] = secret.Reveal()
+	return s.catalog.storeSecrets(s.name, secrets, s.sole)
+}

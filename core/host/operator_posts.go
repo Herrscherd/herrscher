@@ -38,8 +38,8 @@ type operatorPostLedger struct {
 	warned sync.Once
 }
 
-func newOperatorPostLedger(partDir string) *operatorPostLedger {
-	return &operatorPostLedger{path: filepath.Join(partDir, drivesDirName, operatorPostsFile)}
+func newOperatorPostLedger(dir string) *operatorPostLedger {
+	return &operatorPostLedger{path: filepath.Join(dir, operatorPostsFile)}
 }
 
 func (l *operatorPostLedger) add(posts []operatorPost) {

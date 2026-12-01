@@ -1,0 +1,642 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	paramConnectorAgent  = "agent"
+	paramConnectorAccess = "access"
+	paramConnectorLimit  = "limit"
+	paramConnectorGone   = "gone"
+	verbList             = "list"
+	verbLog              = "log"
+	verbGrant            = "grant"
+	verbRemove           = "remove"
+	verbAdd              = "add"
+	verbUsage            = "usage"
+	verbPrune            = "prune"
+	connectorLogDefault  = 50
+	connectorLogMaximum  = 1000
+)
+
+var (
+	errConnectorNameMissing    = errors.New("name an instance (see the list verb of its family)")
+	errConnectorPruneTarget    = errors.New("name what to prune: --session <name>, or --gone for every session the daemon no longer holds")
+	errConnectorMixedForms     = errors.New("name the instance and the paths once each, either as words or as flags, and nothing more")
+	errConnectorAgentMissing   = errors.New("name an agent, or * for every agent the instance does not name")
+	errConnectorLocalForbidden = errors.New("only a session or the operator's own terminal reads into or writes from a local file")
+)
+
+// ConnectorDir is the directory that holds the instances of family for the
+// daemon whose state lives at statePath.
+func ConnectorDir(statePath, family string) string {
+	return connectors.DirOf(filepath.Dir(statePath), family)
+}
+
+// Connectors returns the connectors of the plugins compiled in that the host
+// accepts: each passes its declaration check, and its family is a connector
+// word, none of the families in reserved, and none of an earlier connector. A
+// refused connector is logged and left out.
+func Connectors(reserved []string) []*contracts.Connector {
+	plugins := contracts.Default.Connectors()
+	declared := make([]*contracts.Connector, 0, len(plugins))
+	for index := range plugins {
+		if plugins[index].Connector != nil {
+			declared = append(declared, plugins[index].Connector)
+		}
+	}
+	return acceptedConnectors(declared, reserved)
+}
+
+func acceptedConnectors(declared []*contracts.Connector, reserved []string) []*contracts.Connector {
+	accepted := make([]*contracts.Connector, 0, len(declared))
+	families := make([]string, 0, len(declared))
+	for _, connector := range declared {
+		err := connector.Validate()
+		if err == nil {
+			err = contracts.ValidateFamily(connector.Family(), reserved, families)
+		}
+		if err == nil {
+			err = refuseUnhostedSignIn(connector)
+		}
+		if err != nil {
+			slog.Warn("a connector plugin was refused", "family", connector.Family(), "err", err)
+			continue
+		}
+		accepted = append(accepted, connector)
+		families = append(families, connector.Family())
+	}
+	return accepted
+}
+
+var errOAuthUnhosted = errors.New("this herrscher does not run the browser sign in of an oauth kind yet")
+
+func refuseUnhostedSignIn(connector *contracts.Connector) error {
+	for _, kind := range connector.Kinds() {
+		if kind.SignIn == contracts.SignInOAuth {
+			return fmt.Errorf("kind %s: %w", kind.Name, errOAuthUnhosted)
+		}
+	}
+	return nil
+}
+
+func connectorService(partDir string, store *state.State, connector *contracts.Connector) connectors.Service {
+	catalog := connectors.Open(connectors.DirOf(partDir, connector.Family()), connector.Family())
+	service := connectors.NewService(catalog, connector).Protecting(agent.ControlPaths())
+	if store == nil {
+		return service
+	}
+	return service.Tracking(stateDirectory{store: store})
+}
+
+type stateDirectory struct {
+	store *state.State
+}
+
+func (d stateDirectory) Held() []connectors.Held {
+	sessions := d.store.SnapshotSessions()
+	held := make([]connectors.Held, 0, len(sessions))
+	for index := range sessions {
+		if sessions[index].Incarnation == "" {
+			continue
+		}
+		held = append(held, connectors.Held{Name: sessions[index].Name, Incarnation: sessions[index].Incarnation, Parent: sessions[index].Parent})
+	}
+	return held
+}
+
+type connectorVerbs struct {
+	family   string
+	service  connectors.Service
+	store    *state.State
+	messages *clitext.Messages
+	lang     languageSource
+	notices  *noticeSlot
+	signIns  *sync.Mutex
+	ledger   *operatorPostLedger
+}
+
+func newConnectorVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
+	service := connectorService(partDir, store, connector)
+	return &connectorVerbs{
+		family: connector.Family(), service: service, store: store, messages: cliMessages, lang: lang, notices: notices,
+		signIns: &sync.Mutex{}, ledger: newOperatorPostLedger(service.Catalog().Dir()),
+	}
+}
+
+func (v *connectorVerbs) connector() *contracts.Connector { return v.service.Connector() }
+
+func (v *connectorVerbs) commands() []contracts.Cmd {
+	family := v.family
+	commands := []contracts.Cmd{
+		contracts.New(family, verbList).Help(clitext.CmdHelpConnectorList).Reads().Do(v.list),
+		contracts.New(family, verbLog).Help(clitext.CmdHelpConnectorLog).
+			ValueParam(family, clitext.CmdParamConnectorInstance, false).
+			ValueParam(paramConnectorAgent, clitext.CmdParamConnectorAgent, false).
+			ValueParam(paramSession, clitext.CmdParamConnectorSession, false).
+			ValueParam(paramConnectorLimit, clitext.CmdParamConnectorLimit, false).
+			Reads().Do(v.log),
+		contracts.New(family, verbGrant).Help(clitext.CmdHelpConnectorGrant).
+			ValueParam(family, clitext.CmdParamConnectorInstance, false).
+			Param(paramConnectorAgent, clitext.CmdParamConnectorAgent, true).
+			Param(paramConnectorAccess, clitext.CmdParamConnectorAccess, true).
+			Do(v.grant),
+		contracts.New(family, verbRemove).Help(clitext.CmdHelpConnectorRemove).
+			ValueParam(family, clitext.CmdParamConnectorInstance, false).
+			Do(v.remove),
+		v.addCommand(),
+		contracts.New(family, verbUsage).Help(clitext.CmdHelpConnectorUsage).Reads().Do(v.usage),
+		contracts.New(family, verbPrune).Help(clitext.CmdHelpConnectorPrune).
+			ValueParam(paramSession, clitext.CmdParamConnectorPruneSession, false).
+			Param(paramConnectorGone, clitext.CmdParamConnectorPruneGone, false).
+			Do(v.prune),
+	}
+	for _, spec := range v.connector().Operations() {
+		commands = append(commands, v.operationCommand(spec))
+	}
+	return commands
+}
+
+func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contracts.Cmd {
+	builder := contracts.New(v.family, spec.Name).Help(spec.Help)
+	for _, param := range spec.Params {
+		required := param.Required && (param.Role == contracts.ParamValue || param.Role == contracts.ParamLocalSource)
+		builder = builder.ValueParam(param.Name, param.Help, required)
+	}
+	if spec.Effect == contracts.EffectRead {
+		builder = builder.Reads()
+	}
+	return builder.Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		return v.runOperation(ctx, spec, input)
+	})
+}
+
+func (v *connectorVerbs) operationOf(path []string) (contracts.OperationSpec, bool) {
+	if len(path) != 2 || path[0] != v.family {
+		return contracts.OperationSpec{}, false
+	}
+	return v.connector().Operation(path[1])
+}
+
+func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
+	if len(path) != 2 || path[0] != v.family {
+		return "", false
+	}
+	switch path[1] {
+	case verbList, verbLog, verbGrant, verbRemove, verbAdd, verbUsage, verbPrune:
+		return path[1], true
+	}
+	return "", false
+}
+
+func (v *connectorVerbs) class(path []string) authz.ConnectorClass {
+	if spec, ok := v.operationOf(path); ok {
+		switch spec.Effect {
+		case contracts.EffectRead:
+			return authz.ConnectorRead
+		case contracts.EffectWrite:
+			return authz.ConnectorAsk
+		case contracts.EffectAdmin:
+			return authz.ConnectorOperatorOnly
+		}
+	}
+	verb, ok := v.hostVerb(path)
+	if !ok {
+		return authz.NotConnector
+	}
+	switch verb {
+	case verbList, verbLog:
+		return authz.ConnectorRead
+	case verbAdd, verbRemove:
+		return authz.ConnectorAsk
+	}
+	return authz.ConnectorOperatorOnly
+}
+
+func (v *connectorVerbs) request(spec contracts.OperationSpec, input contracts.Input) (connectors.Request, error) {
+	request := connectors.Request{Operation: spec.Name, Paths: make(map[string]string), Values: make(map[string]string), Local: make(map[string]string)}
+	rest := input.Rest
+	for _, param := range spec.Params {
+		if param.Role != contracts.ParamTarget && param.Role != contracts.ParamScopedPath {
+			continue
+		}
+		value, flagged := input.Lookup(param.Name)
+		if !flagged && len(rest) > 0 {
+			value, rest = rest[0], rest[1:]
+		}
+		if param.Role == contracts.ParamTarget {
+			request.Target = strings.TrimSpace(value)
+		} else {
+			request.Paths[param.Name] = value
+		}
+	}
+	if len(rest) > 0 {
+		return connectors.Request{}, errConnectorMixedForms
+	}
+	if request.Target == "" {
+		return connectors.Request{}, errConnectorNameMissing
+	}
+	for _, param := range spec.Params {
+		value, given := input.Lookup(param.Name)
+		switch {
+		case !given:
+		case param.Role == contracts.ParamValue:
+			request.Values[param.Name] = value
+		case param.Role == contracts.ParamLocalSource, param.Role == contracts.ParamLocalSink:
+			request.Local[param.Name] = value
+		}
+	}
+	return request, nil
+}
+
+func (v *connectorVerbs) subjectArgs(spec contracts.OperationSpec, request connectors.Request) map[string]string {
+	args := make(map[string]string)
+	for _, param := range spec.Params {
+		switch param.Role {
+		case contracts.ParamTarget:
+			args[param.Name] = request.Target
+		case contracts.ParamScopedPath:
+			args[param.Name] = request.Paths[param.Name]
+		case contracts.ParamValue:
+			if value, given := request.Values[param.Name]; given {
+				args[param.Name] = value
+			}
+		case contracts.ParamLocalSource, contracts.ParamLocalSink:
+			if value, given := request.Local[param.Name]; given {
+				args[param.Name] = value
+			}
+		}
+	}
+	return args
+}
+
+func (v *connectorVerbs) subject(path []string, input contracts.Input) (string, bool) {
+	if spec, ok := v.operationOf(path); ok {
+		request, err := v.request(spec, input)
+		if err != nil {
+			return "", false
+		}
+		words, err := v.connector().Subject(spec.Name, v.subjectArgs(spec, request))
+		if err != nil {
+			return "", false
+		}
+		return verbSubject(words), true
+	}
+	verb, ok := v.hostVerb(path)
+	if !ok || (verb != verbGrant && verb != verbRemove) {
+		return "", false
+	}
+	instance, err := v.instanceOf(input)
+	if err != nil {
+		return "", false
+	}
+	words := []string{v.family, verb, instance}
+	for _, flag := range []string{paramConnectorAgent, paramConnectorAccess} {
+		if value, given := input.Lookup(flag); given {
+			words = append(words, "--"+flag, value)
+		}
+	}
+	return verbSubject(words), true
+}
+
+func (v *connectorVerbs) instanceOf(input contracts.Input) (string, error) {
+	rest := input.Rest
+	instance, flagged := input.Lookup(v.family)
+	if !flagged && len(rest) > 0 {
+		instance, rest = rest[0], rest[1:]
+	}
+	if len(rest) > 0 {
+		return "", errConnectorMixedForms
+	}
+	instance = strings.TrimSpace(instance)
+	if instance == "" {
+		return "", errConnectorNameMissing
+	}
+	return instance, nil
+}
+
+func (v *connectorVerbs) caller(ctx context.Context) connectors.Caller {
+	return connectorCallerOf(v.store, principalOf(ctx))
+}
+
+func connectorCallerOf(store *state.State, principal authz.Principal) connectors.Caller {
+	if principal.Session == "" {
+		return connectors.Caller{}
+	}
+	caller := connectors.Caller{Session: principal.Session}
+	if store == nil {
+		return caller
+	}
+	if sess, ok := store.FindSession(principal.Session); ok {
+		caller.Agent = sess.Agent
+		caller.Incarnation = sess.Incarnation
+		if sess.Host == "" || sess.Host == state.LocalHost {
+			caller.Worktree = sess.Worktree
+		}
+	}
+	return caller
+}
+
+func (v *connectorVerbs) localCaller(ctx context.Context) (connectors.Caller, error) {
+	principal := principalOf(ctx)
+	if principal.Session == "" && principal.ID != authz.LocalPrincipal {
+		return connectors.Caller{}, errConnectorLocalForbidden
+	}
+	return v.caller(ctx), nil
+}
+
+func (v *connectorVerbs) language(ctx context.Context) i18n.Language {
+	return clitext.CallerLanguage(ctx, v.lang)
+}
+
+func (v *connectorVerbs) text(key clitext.Key, params clitext.Params) string {
+	return replyText(v.messages, v.lang()).Text(key, params)
+}
+
+func (v *connectorVerbs) pluginText(lang i18n.Language) func(key string, params map[string]any) string {
+	translator := replyText(v.messages, lang)
+	return func(key string, params map[string]any) string {
+		return translator.Text(clitext.Key(key), params)
+	}
+}
+
+func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {
+	request, err := v.request(spec, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	caller := v.caller(ctx)
+	if len(request.Local) > 0 {
+		if caller, err = v.localCaller(ctx); err != nil {
+			return contracts.Result{}, err
+		}
+	}
+	result, err := v.service.Run(ctx, caller, request)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return v.render(ctx, spec, request, result, input.JSON)
+}
+
+func firstScopedPath(spec contracts.OperationSpec, result connectors.Result) string {
+	for _, param := range spec.Params {
+		if param.Role == contracts.ParamScopedPath {
+			return result.Paths[param.Name].String()
+		}
+	}
+	return ""
+}
+
+func (v *connectorVerbs) render(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, result connectors.Result, asJSON bool) (contracts.Result, error) {
+	path := firstScopedPath(spec, result)
+	switch {
+	case result.Copied:
+		params := clitext.Params{clitext.ParamBytes: result.Bytes, clitext.ParamInstance: request.Target, clitext.ParamPath: path, clitext.ParamTo: localOf(spec, request, contracts.ParamLocalSink)}
+		return contracts.DataResult(v.text(clitext.HostConnectorCopied, params)), nil
+	case result.Sent:
+		return contracts.DataResult(v.text(clitext.HostConnectorWrote, clitext.Params{clitext.ParamBytes: result.Bytes, clitext.ParamInstance: request.Target, clitext.ParamPath: path})), nil
+	case result.Inline:
+		return contracts.DataResult(result.Text), nil
+	case result.Data != nil && asJSON:
+		return contracts.DataResult(string(result.Data)), nil
+	case result.Data != nil:
+		view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Text: v.pluginText(v.language(ctx))}
+		text, err := v.connector().Text(spec.Name, view)
+		if errors.Is(err, contracts.ErrNoText) {
+			return contracts.DataResult(string(result.Data)), nil
+		}
+		return contracts.DataResult(text), err
+	}
+	return contracts.DataResult(v.text(clitext.HostConnectorDone, clitext.Params{clitext.ParamFamily: v.family, clitext.ParamOperation: spec.Name, clitext.ParamInstance: request.Target})), nil
+}
+
+func localOf(spec contracts.OperationSpec, request connectors.Request, role contracts.ParamRole) string {
+	for _, param := range spec.Params {
+		if param.Role == role {
+			return request.Local[param.Name]
+		}
+	}
+	return ""
+}
+
+func (v *connectorVerbs) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	visible, err := v.service.Visible(v.caller(ctx))
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if input.JSON {
+		return connectorJSON(visible)
+	}
+	if len(visible) == 0 {
+		return contracts.DataResult(v.text(clitext.HostConnectorNone, clitext.Params{clitext.ParamFamily: v.family})), nil
+	}
+	lines := make([]string, 0, len(visible))
+	for _, listed := range visible {
+		lines = append(lines, listingLine(listed))
+	}
+	return contracts.DataResult(strings.Join(lines, "\n")), nil
+}
+
+func listingLine(listed connectors.Listing) string {
+	var access strings.Builder
+	access.WriteString(listed.Default.String())
+	for _, agent := range slices.Sorted(maps.Keys(listed.Agents)) {
+		access.WriteString(", " + agent + ": " + listed.Agents[agent].String())
+	}
+	return fmt.Sprintf("%s  %s  %s  %s", listed.Name, listed.Kind, listed.FolderList(), access.String())
+}
+
+func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	limit := connectorLogDefault
+	if raw := strings.TrimSpace(input.Get(paramConnectorLimit)); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 {
+			return contracts.Result{}, &connectorLimitError{Family: v.family, Limit: raw}
+		}
+		limit = min(parsed, connectorLogMaximum)
+	}
+	filter := connectors.Filter{Instance: firstOf(input.Get(v.family), input.Rest), Agent: strings.TrimSpace(input.Get(paramConnectorAgent))}
+	caller := v.caller(ctx)
+	switch named := strings.TrimSpace(input.Get(paramSession)); {
+	case caller.Session != "" && caller.Incarnation == "":
+		return contracts.Result{}, connectors.ErrNoIncarnation
+	case caller.Session != "":
+		filter.Incarnation = caller.Incarnation
+	case named != "":
+		filter = v.sessionFilter(filter, named)
+	}
+	log, err := v.service.Log(filter, limit)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if input.JSON {
+		return connectorJSON(log)
+	}
+	lines := make([]string, 0, len(log.Entries)+1)
+	for index := range log.Entries {
+		entry := &log.Entries[index]
+		line := journalLine(entry)
+		if entry.Suppressed > 0 {
+			line += "  " + v.text(clitext.HostConnectorLogSuppressed, clitext.Params{clitext.ParamCount: entry.Suppressed})
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		lines = append(lines, v.text(clitext.HostConnectorLogEmpty, clitext.Params{clitext.ParamFamily: v.family}))
+	}
+	if log.Unreadable > 0 {
+		lines = append(lines, v.text(clitext.HostConnectorLogUnreadable, clitext.Params{clitext.ParamCount: log.Unreadable}))
+	}
+	return contracts.DataResult(strings.Join(lines, "\n")), nil
+}
+
+func (v *connectorVerbs) sessionFilter(filter connectors.Filter, name string) connectors.Filter {
+	if v.store != nil {
+		if sess, held := v.store.FindSession(name); held && sess.Incarnation != "" {
+			filter.Incarnation = sess.Incarnation
+			return filter
+		}
+	}
+	filter.Session = name
+	return filter
+}
+
+func journalLine(entry *connectors.Entry) string {
+	who := entry.Session
+	if who == "" {
+		who = "operator"
+	}
+	if entry.Agent != "" {
+		who += " (" + entry.Agent + ")"
+	}
+	line := fmt.Sprintf("%s  %s  %s %s:%s  %s", entry.Time.UTC().Format(time.RFC3339), who, entry.Op, entry.Instance, entry.Path, entry.Outcome)
+	if entry.Bytes > 0 {
+		line += fmt.Sprintf("  %d bytes", entry.Bytes)
+	}
+	if entry.Reason != "" {
+		line += "  " + entry.Reason
+	}
+	return line
+}
+
+func (v *connectorVerbs) grant(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	instance, err := v.instanceOf(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	access, err := connectors.ParseAccess(strings.TrimSpace(input.Get(paramConnectorAccess)))
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	named := strings.TrimSpace(input.Get(paramConnectorAgent))
+	if named == "" {
+		return contracts.Result{}, errConnectorAgentMissing
+	}
+	if err := v.service.Catalog().Update(ctx, instance, func(held *connectors.Instance) error {
+		*held = held.WithAccess(named, access)
+		return nil
+	}); err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(v.text(clitext.HostConnectorGranted, clitext.Params{clitext.ParamInstance: instance, clitext.ParamAgent: named, clitext.ParamAccess: access.String()})), nil
+}
+
+func (v *connectorVerbs) usage(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	report, err := v.service.Usage(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if input.JSON {
+		return connectorJSON(report)
+	}
+	lines := make([]string, 0, len(report.Sessions)+len(report.Trees)+1)
+	for _, session := range report.Sessions {
+		lines = append(lines, fmt.Sprintf("%s  %s  %d", session.Session, session.Tree, session.Bytes))
+	}
+	for _, tree := range slices.Sorted(maps.Keys(report.Trees)) {
+		lines = append(lines, v.text(clitext.HostConnectorUsageTree, clitext.Params{clitext.ParamName: tree, clitext.ParamBytes: report.Trees[tree]}))
+	}
+	lines = append(lines, v.text(clitext.HostConnectorUsageTotal, clitext.Params{clitext.ParamBytes: report.Total, clitext.ParamLimit: connectors.JournalMaxBytes}))
+	return contracts.DataResult(strings.Join(lines, "\n")), nil
+}
+
+func (v *connectorVerbs) prune(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	session := strings.TrimSpace(input.Get(paramSession))
+	var removal connectors.Removal
+	var err error
+	switch {
+	case input.Bool(paramConnectorGone) && session == "":
+		removal, err = v.service.PruneGone(ctx)
+	case session != "" && !input.Bool(paramConnectorGone):
+		removal, err = v.service.PruneSession(ctx, session)
+	default:
+		return contracts.Result{}, errConnectorPruneTarget
+	}
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(v.text(clitext.HostConnectorPruned, clitext.Params{clitext.ParamCount: removal.Files, clitext.ParamBytes: removal.Bytes})), nil
+}
+
+func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	instance, err := v.instanceOf(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if err := v.service.Remove(ctx, instance); err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(v.text(clitext.HostConnectorRemoved, clitext.Params{clitext.ParamInstance: instance})), nil
+}
+
+func (v *connectorVerbs) guard(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
+	if verb, ok := v.hostVerb(path); ok && verb == verbAdd {
+		return v.guardAdd(ctx, session, input, args)
+	}
+	spec, ok := v.operationOf(path)
+	if !ok {
+		return nil
+	}
+	request, err := v.request(spec, input)
+	if err != nil {
+		return err
+	}
+	return v.service.Admit(ctx, connectorCallerOf(v.store, authz.SessionPrincipal(session)), request)
+}
+
+func connectorJSON(value any) (contracts.Result, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(string(raw)), nil
+}
+
+type connectorLimitError struct {
+	Family string
+	Limit  string
+}
+
+func (e *connectorLimitError) Error() string {
+	return fmt.Sprintf("%s log: --limit takes a positive number, not %q", e.Family, e.Limit)
+}

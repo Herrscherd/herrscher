@@ -6487,336 +6487,6 @@
     "other": "dotted key to remove"
   },
   {
-    "id": "cli.help.cmd.drive.list",
-    "description": "Help of the command drive list",
-    "other": "list the connected drives, their folders and the access each agent holds"
-  },
-  {
-    "id": "cli.help.cmd.drive.ls",
-    "description": "Help of the command drive ls",
-    "other": "list one folder of a drive"
-  },
-  {
-    "id": "cli.help.cmd.drive.read",
-    "description": "Help of the command drive read",
-    "other": "read a file of a drive, as text or copied to a file with --to"
-  },
-  {
-    "id": "cli.help.cmd.drive.write",
-    "description": "Help of the command drive write",
-    "other": "write a local file to a drive, each write put to the operator"
-  },
-  {
-    "id": "cli.help.cmd.drive.log",
-    "description": "Help of the command drive log",
-    "other": "show what each session read and wrote on the drives"
-  },
-  {
-    "id": "cli.help.cmd.drive.grant",
-    "description": "Help of the command drive grant",
-    "other": "set the access of an agent on a drive: none, read or write"
-  },
-  {
-    "id": "cli.help.cmd.drive.remove",
-    "description": "Help of the command drive remove",
-    "other": "disconnect a drive and forget its token or key"
-  },
-  {
-    "id": "cli.help.cmd.drive.add",
-    "description": "Help of the command drive add",
-    "other": "ask the operator to connect a drive: a browser sign in for gdrive, dropbox or onedrive, a command to type for s3, r2 or proton; no secret is ever passed"
-  },
-  {
-    "id": "cli.help.param.drive.new",
-    "description": "Help of the parameter name of drive add",
-    "other": "the name of the new drive: 1 to 32 lowercase letters, digits, - or _"
-  },
-  {
-    "id": "cli.help.param.drive.kind",
-    "description": "Help of the parameter kind of drive add",
-    "other": "gdrive, dropbox, onedrive, s3, r2 or proton"
-  },
-  {
-    "id": "cli.help.param.drive.folders",
-    "description": "Help of the parameter folders of drive add",
-    "other": "the folders the agents see, comma separated; the whole drive when absent"
-  },
-  {
-    "id": "cli.help.param.drive.agents",
-    "description": "Help of the parameter agents of drive add",
-    "other": "the access of every agent the drive does not name: none, read or write"
-  },
-  {
-    "id": "cli.help.param.drive.setting",
-    "description": "Help of the non secret settings of drive add",
-    "other": "a setting that is not a secret: the access key id, region, endpoint, provider or account of s3 or r2, the username of proton"
-  },
-  {
-    "id": "cli.help.cmd.drive.usage",
-    "description": "Help of the command drive usage",
-    "other": "the size of the drive journal per session, per delegation tree and in all; operator only"
-  },
-  {
-    "id": "cli.help.cmd.drive.prune",
-    "description": "Help of the command drive prune",
-    "other": "remove the drive journal of one session, or of every session gone; operator only, never the operator's own journal"
-  },
-  {
-    "id": "cli.help.param.drive.prune_session",
-    "description": "Help of the parameter session of drive prune",
-    "other": "the session whose journal is removed"
-  },
-  {
-    "id": "cli.help.param.drive.prune_gone",
-    "description": "Help of the parameter gone of drive prune",
-    "other": "remove the journal of every session the daemon no longer holds"
-  },
-  {
-    "id": "cli.host.drive.usage_tree",
-    "description": "Line of drive usage for one delegation tree",
-    "other": "tree {{.Name}}: {{.Bytes}} bytes"
-  },
-  {
-    "id": "cli.host.drive.usage_total",
-    "description": "Last line of drive usage",
-    "other": "in all: {{.Bytes}} bytes, of the {{.Limit}} past which sessions are refused"
-  },
-  {
-    "id": "cli.host.drive.pruned",
-    "description": "Reply of drive prune",
-    "one": "{{.Count}} journal file removed, {{.Bytes}} bytes; the removal is in your own journal.",
-    "other": "{{.Count}} journal files removed, {{.Bytes}} bytes; the removal is in your own journal."
-  },
-  {
-    "id": "cli.host.fault.drive_prune_target",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "name what to prune: --session <name>, or --gone for every session the daemon no longer holds"
-  },
-  {
-    "id": "cli.help.param.drive.drive",
-    "description": "Help of the parameter drive of the drive verbs",
-    "other": "the drive, as `drive list` names it"
-  },
-  {
-    "id": "cli.help.param.drive.path",
-    "description": "Help of the parameter path of the drive verbs",
-    "other": "a path inside the drive, such as Neublox/notes.md"
-  },
-  {
-    "id": "cli.help.param.drive.to",
-    "description": "Help of the parameter to of drive read",
-    "other": "copy the file there: a path in the session's worktree, or an absolute path for the operator"
-  },
-  {
-    "id": "cli.help.param.drive.from",
-    "description": "Help of the parameter from of drive write",
-    "other": "the file to send: a path in the session's worktree, or an absolute path for the operator"
-  },
-  {
-    "id": "cli.help.param.drive.agent",
-    "description": "Help of the parameter agent of drive grant and drive log",
-    "other": "an agent name, or * for every agent the drive does not name"
-  },
-  {
-    "id": "cli.help.param.drive.access",
-    "description": "Help of the parameter access of drive grant",
-    "other": "none, read or write"
-  },
-  {
-    "id": "cli.help.param.drive.session",
-    "description": "Help of the parameter session of drive log",
-    "other": "only the entries of this session"
-  },
-  {
-    "id": "cli.help.param.drive.limit",
-    "description": "Help of the parameter limit of drive log",
-    "other": "the most entries to show, 50 by default"
-  },
-  {
-    "id": "cli.host.drive.none",
-    "description": "Reply of drive list when no drive is visible",
-    "other": "No drive. The operator connects one with `herrscher drive add <name> --kind <kind>`."
-  },
-  {
-    "id": "cli.host.drive.empty_folder",
-    "description": "Reply of drive ls on an empty folder",
-    "other": "{{.Drive}}:{{.Path}} is empty."
-  },
-  {
-    "id": "cli.host.drive.truncated",
-    "description": "Line under a drive listing cut at its limit",
-    "other": "Only the first {{.Limit}} entries are shown."
-  },
-  {
-    "id": "cli.host.drive.copied",
-    "description": "Reply of drive read --to",
-    "other": "{{.Bytes}} bytes of {{.Drive}}:{{.Path}} copied to {{.To}}."
-  },
-  {
-    "id": "cli.host.drive.wrote",
-    "description": "Reply of drive write",
-    "other": "{{.Bytes}} bytes written to {{.Drive}}:{{.Path}}."
-  },
-  {
-    "id": "cli.host.drive.granted",
-    "description": "Reply of drive grant",
-    "other": "{{.Agent}} now holds {{.Access}} access on {{.Drive}}."
-  },
-  {
-    "id": "cli.host.drive.removed",
-    "description": "Reply of drive remove",
-    "other": "{{.Drive}} is disconnected, and its token or key is gone from herrscher's rclone configuration."
-  },
-  {
-    "id": "cli.host.drive.add_requested",
-    "description": "Reply of drive add for a kind whose secret the operator types",
-    "other": "The operator was asked to connect {{.Drive}} ({{.Kind}}) from a terminal, since it needs a secret no session sees. Nothing is recorded until they do."
-  },
-  {
-    "id": "cli.host.drive.signed_in",
-    "description": "Reply of drive add once the operator signed in",
-    "other": "{{.Drive}} ({{.Kind}}) is connected: the operator signed in. Agents hold {{.Access}} access; only the operator changes it."
-  },
-  {
-    "id": "cli.host.drive.log_empty",
-    "description": "Reply of drive log with no entry",
-    "other": "The drive journal holds no entry."
-  },
-  {
-    "id": "cli.host.drive.log_unreadable",
-    "description": "Line under drive log when journal lines could not be read",
-    "one": "{{.Count}} journal line could not be read and is left out.",
-    "other": "{{.Count}} journal lines could not be read and are left out."
-  },
-  {
-    "id": "cli.host.drive.log_suppressed",
-    "description": "Note on a journal entry after refusals that were left out",
-    "one": "(the {{.Count}} refusal of this session just before was left out)",
-    "other": "(the {{.Count}} refusals of this session just before were left out)"
-  },
-  {
-    "id": "cli.host.fault.drive_mixed_forms",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "name the drive and the path once each, either as words or as --drive and --path, and nothing more"
-  },
-  {
-    "id": "cli.drive.usage",
-    "description": "Usage of herrscher drive add",
-    "other": "usage: herrscher drive add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n  s3: --access-key <id> [--secret-env VAR] [--region R] [--endpoint URL] [--provider P]\n  r2: --account <id> --access-key <id> [--secret-env VAR]\n  proton: --username <address> [--secret-env VAR] [--code-env VAR]\nThe other drive verbs (list, ls, read, write, log, grant, remove) run in the daemon: herrscher drive list."
-  },
-  {
-    "id": "cli.drive.added",
-    "description": "Reply of herrscher drive add",
-    "other": "{{.Drive}} ({{.Kind}}) is connected. Agents hold {{.Access}} access; change it with `herrscher drive grant {{.Drive}} --agent <name> --access read`."
-  },
-  {
-    "id": "cli.drive.secret_prompt",
-    "description": "Prompt for the secret access key, typed without echo",
-    "other": "Secret access key: "
-  },
-  {
-    "id": "cli.drive.secret_missing",
-    "description": "Refusal when no secret is given",
-    "other": "No secret given: set {{.Name}}, or run the command in a terminal to type it."
-  },
-  {
-    "id": "cli.drive.sign_in_starting",
-    "description": "Line before rclone opens the browser sign in",
-    "other": "rclone now signs in to {{.Kind}} in your browser. The token stays in herrscher's own rclone configuration."
-  },
-  {
-    "id": "cli.drive.account_required",
-    "description": "Refusal of an r2 drive without an account id",
-    "other": "An r2 drive needs --account, the Cloudflare account id."
-  },
-  {
-    "id": "cli.drive.access_key_missing",
-    "description": "Refusal of a key drive without an access key id",
-    "other": "An s3 or r2 drive needs --access-key, the access key id."
-  },
-  {
-    "id": "cli.drive.username_missing",
-    "description": "Refusal of a proton drive without a username",
-    "other": "A proton drive needs --username, the address of the Proton account."
-  },
-  {
-    "id": "cli.drive.password_prompt",
-    "description": "Prompt for the Proton password, typed without echo",
-    "other": "Proton password: "
-  },
-  {
-    "id": "cli.drive.code_prompt",
-    "description": "Prompt for the Proton two factor code, typed without echo",
-    "other": "Two factor code (empty when the account has none): "
-  },
-  {
-    "id": "cli.health.facts.drives",
-    "description": "Facts of the drives line of health",
-    "one": "{{.Version}}, drives: {{.Count}}",
-    "other": "{{.Version}}, drives: {{.Count}}"
-  },
-  {
-    "id": "cli.health.facts.drives_no_rclone",
-    "description": "Facts of the drives line of health when rclone does not run",
-    "one": "{{.Command}} does not run, drives: {{.Count}}. Install rclone or set HERRSCHER_RCLONE.",
-    "other": "{{.Command}} does not run, drives: {{.Count}}. Install rclone or set HERRSCHER_RCLONE."
-  },
-  {
-    "id": "cli.host.fault.drive_name_missing",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "name a drive (see `drive list`)"
-  },
-  {
-    "id": "cli.host.fault.drive_agent_missing",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "name an agent, or * for every agent the drive does not name"
-  },
-  {
-    "id": "cli.host.fault.drive_local_forbidden",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "only a session or the operator's own terminal reads into or writes from a local file"
-  },
-  {
-    "id": "cli.host.fault.drive_add_outside",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "drive add from the daemon is how a session asks the operator for a drive; from a terminal, run `herrscher drive add`"
-  },
-  {
-    "id": "cli.host.fault.drive_add_parameter",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "drive add takes a name, --kind, --folders, --agents and, for s3 or r2, --access-key, --region, --endpoint, --provider and --account, or --username for proton; never a secret, which the operator types in a terminal"
-  },
-  {
-    "id": "cli.host.fault.drive_add_kind",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "drive add needs --kind"
-  },
-  {
-    "id": "cli.host.fault.drive_add_value",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "a drive add setting holds a character other than ASCII letters, digits and . _ / : @ + = -"
-  },
-  {
-    "id": "cli.host.fault.drive_add_folder",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "a drive add folder holds a backquote"
-  },
-  {
-    "id": "cli.host.fault.drive_sign_in_busy",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "another drive sign in is waiting for the operator: try again once it ends"
-  },
-  {
-    "id": "cli.host.fault.drive_sign_in_late",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "the operator did not sign in before the deadline, so nothing was connected"
-  },
-  {
-    "id": "cli.host.fault.drive_sign_in_nowhere",
-    "description": "Erreur d'une commande drive rendue à l'opérateur",
-    "other": "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the drive from a terminal with `herrscher drive add`"
-  },
-  {
     "id": "cli.host.config.set",
     "description": "Reply of config set",
     "other": "{{.Key}} set in {{.Path}}. The daemon reads it at its next start: `herrscher service restart`."
@@ -7826,5 +7496,281 @@
     "id": "cli.host.route.authority",
     "description": "Reply of a host command, the authority pin",
     "other": "authority pin: {{.Pin}}"
+  },
+  {
+    "id": "cli.help.cmd.connector.list",
+    "description": "Help of the list verb of a connector family",
+    "other": "list the connected instances, their folders and the access each agent holds"
+  },
+  {
+    "id": "cli.help.cmd.connector.log",
+    "description": "Help of the log verb of a connector family",
+    "other": "show what each session read and wrote on the instances"
+  },
+  {
+    "id": "cli.help.cmd.connector.grant",
+    "description": "Help of the grant verb of a connector family",
+    "other": "set the access of an agent on an instance: none, read or write"
+  },
+  {
+    "id": "cli.help.cmd.connector.remove",
+    "description": "Help of the remove verb of a connector family",
+    "other": "disconnect an instance and forget its token or key"
+  },
+  {
+    "id": "cli.help.cmd.connector.add",
+    "description": "Help of the add verb of a connector family",
+    "other": "ask the operator to connect an instance: a sign in through a link for a kind that has one, a command to type for a kind that needs a secret; no secret is ever passed"
+  },
+  {
+    "id": "cli.help.cmd.connector.usage",
+    "description": "Help of the usage verb of a connector family",
+    "other": "the size of the journal per session, per delegation tree and in all; operator only"
+  },
+  {
+    "id": "cli.help.cmd.connector.prune",
+    "description": "Help of the prune verb of a connector family",
+    "other": "remove the journal of one session, or of every session gone; operator only, never the operator's own journal"
+  },
+  {
+    "id": "cli.help.param.connector.prune_session",
+    "description": "Help of the parameter session of the prune verb",
+    "other": "the session whose journal is removed"
+  },
+  {
+    "id": "cli.help.param.connector.prune_gone",
+    "description": "Help of the parameter gone of the prune verb",
+    "other": "remove the journal of every session the daemon no longer holds"
+  },
+  {
+    "id": "cli.help.param.connector.instance",
+    "description": "Help of the parameter that names an instance",
+    "other": "the instance, as the list verb names it"
+  },
+  {
+    "id": "cli.help.param.connector.agent",
+    "description": "Help of the parameter agent of the grant and log verbs",
+    "other": "an agent name, or * for every agent the instance does not name"
+  },
+  {
+    "id": "cli.help.param.connector.access",
+    "description": "Help of the parameter access of the grant verb",
+    "other": "none, read or write"
+  },
+  {
+    "id": "cli.help.param.connector.session",
+    "description": "Help of the parameter session of the log verb",
+    "other": "only the entries of this session"
+  },
+  {
+    "id": "cli.help.param.connector.limit",
+    "description": "Help of the parameter limit of the log verb",
+    "other": "the most entries to show, 50 by default"
+  },
+  {
+    "id": "cli.help.param.connector.new",
+    "description": "Help of the parameter name of the add verb",
+    "other": "the name of the new instance: 1 to 32 lowercase letters, digits, - or _"
+  },
+  {
+    "id": "cli.help.param.connector.kind",
+    "description": "Help of the parameter kind of the add verb",
+    "other": "the kind of the instance, as the usage of the add verb lists them"
+  },
+  {
+    "id": "cli.help.param.connector.folders",
+    "description": "Help of the parameter folders of the add verb",
+    "other": "the folders the agents see, comma separated; the whole instance when absent"
+  },
+  {
+    "id": "cli.help.param.connector.agents",
+    "description": "Help of the parameter agents of the add verb",
+    "other": "the access of every agent the instance does not name: none, read or write"
+  },
+  {
+    "id": "cli.host.connector.none",
+    "description": "Reply of the list verb when no instance is visible",
+    "other": "No {{.Family}}. The operator connects one with `herrscher {{.Family}} add <name> --kind <kind>`."
+  },
+  {
+    "id": "cli.host.connector.copied",
+    "description": "Reply of an operation that copied a stream to a local file",
+    "other": "{{.Bytes}} bytes of {{.Instance}}:{{.Path}} copied to {{.To}}."
+  },
+  {
+    "id": "cli.host.connector.wrote",
+    "description": "Reply of an operation that sent a local file",
+    "other": "{{.Bytes}} bytes written to {{.Instance}}:{{.Path}}."
+  },
+  {
+    "id": "cli.host.connector.done",
+    "description": "Reply of an operation that returned nothing",
+    "other": "{{.Family}} {{.Operation}} ran on {{.Instance}}."
+  },
+  {
+    "id": "cli.host.connector.granted",
+    "description": "Reply of the grant verb",
+    "other": "{{.Agent}} now holds {{.Access}} access on {{.Instance}}."
+  },
+  {
+    "id": "cli.host.connector.removed",
+    "description": "Reply of the remove verb",
+    "other": "{{.Instance}} is disconnected, and its token or key is gone."
+  },
+  {
+    "id": "cli.host.connector.add_requested",
+    "description": "Reply of the add verb for a kind whose secret the operator types",
+    "other": "The operator was asked to connect {{.Instance}} ({{.Kind}}) from a terminal, since it needs a secret no session sees. Nothing is recorded until they do."
+  },
+  {
+    "id": "cli.host.connector.signed_in",
+    "description": "Reply of the add verb once the operator signed in",
+    "other": "{{.Instance}} ({{.Kind}}) is connected: the operator signed in. Agents hold {{.Access}} access; only the operator changes it."
+  },
+  {
+    "id": "cli.host.connector.log_empty",
+    "description": "Reply of the log verb with no entry",
+    "other": "The {{.Family}} journal holds no entry."
+  },
+  {
+    "id": "cli.host.connector.log_unreadable",
+    "description": "Line under the log verb when journal lines could not be read",
+    "one": "{{.Count}} journal line could not be read and is left out.",
+    "other": "{{.Count}} journal lines could not be read and are left out."
+  },
+  {
+    "id": "cli.host.connector.log_suppressed",
+    "description": "Note on a journal entry after refusals that were left out",
+    "one": "(the {{.Count}} refusal of this session just before was left out)",
+    "other": "(the {{.Count}} refusals of this session just before were left out)"
+  },
+  {
+    "id": "cli.host.connector.usage_tree",
+    "description": "Line of the usage verb for one delegation tree",
+    "other": "tree {{.Name}}: {{.Bytes}} bytes"
+  },
+  {
+    "id": "cli.host.connector.usage_total",
+    "description": "Last line of the usage verb",
+    "other": "in all: {{.Bytes}} bytes, of the {{.Limit}} past which sessions are refused"
+  },
+  {
+    "id": "cli.host.connector.pruned",
+    "description": "Reply of the prune verb",
+    "one": "{{.Count}} journal file removed, {{.Bytes}} bytes; the removal is in your own journal.",
+    "other": "{{.Count}} journal files removed, {{.Bytes}} bytes; the removal is in your own journal."
+  },
+  {
+    "id": "cli.connector.usage",
+    "description": "Usage of herrscher <family> add",
+    "other": "usage: herrscher {{.Family}} add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n{{.Usage}}The other verbs run in the daemon: herrscher {{.Family}} list."
+  },
+  {
+    "id": "cli.connector.added",
+    "description": "Reply of herrscher <family> add",
+    "other": "{{.Instance}} ({{.Kind}}) is connected. Agents hold {{.Access}} access; change it with `herrscher {{.Family}} grant {{.Instance}} --agent <name> --access read`."
+  },
+  {
+    "id": "cli.connector.secret_missing",
+    "description": "Refusal when no secret is given",
+    "other": "No secret given: set {{.Name}}, or run the command in a terminal to type it."
+  },
+  {
+    "id": "cli.connector.setting_missing",
+    "description": "Refusal of an add without a setting its kind requires",
+    "other": "A {{.Kind}} {{.Family}} needs --{{.Name}}."
+  },
+  {
+    "id": "cli.connector.setting_value",
+    "description": "Refusal of a setting that holds a space or a control character",
+    "other": "--{{.Name}} is empty or holds a space or a control character."
+  },
+  {
+    "id": "cli.connector.prompt",
+    "description": "Prompt for a secret typed without echo",
+    "other": "{{.Help}}: "
+  },
+  {
+    "id": "cli.health.facts.connector",
+    "description": "Facts of the line of a connector family in health",
+    "one": "{{.Version}}, {{.Name}}: {{.Count}}",
+    "other": "{{.Version}}, {{.Name}}: {{.Count}}"
+  },
+  {
+    "id": "cli.health.facts.connector_no_tool",
+    "description": "Facts of the line of a connector family in health when its command does not run",
+    "one": "{{.Command}} does not run, {{.Name}}: {{.Count}}.",
+    "other": "{{.Command}} does not run, {{.Name}}: {{.Count}}."
+  },
+  {
+    "id": "cli.health.facts.connector_count",
+    "description": "Facts of the line of a connector family that drives no command",
+    "one": "{{.Name}}: {{.Count}}",
+    "other": "{{.Name}}: {{.Count}}"
+  },
+  {
+    "id": "cli.host.fault.connector_name_missing",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "name an instance (see the list verb of its family)"
+  },
+  {
+    "id": "cli.host.fault.connector_mixed_forms",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "name the instance and the paths once each, either as words or as flags, and nothing more"
+  },
+  {
+    "id": "cli.host.fault.connector_prune_target",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "name what to prune: --session <name>, or --gone for every session the daemon no longer holds"
+  },
+  {
+    "id": "cli.host.fault.connector_agent_missing",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "name an agent, or * for every agent the instance does not name"
+  },
+  {
+    "id": "cli.host.fault.connector_local_forbidden",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "only a session or the operator's own terminal reads into or writes from a local file"
+  },
+  {
+    "id": "cli.host.fault.connector_add_outside",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "add from the daemon is how a session asks the operator for an instance; from a terminal, run `herrscher <family> add`"
+  },
+  {
+    "id": "cli.host.fault.connector_add_parameter",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "add takes a name, --kind, --folders, --agents and the settings of the kinds that are not secret; never a secret, which the operator types in a terminal"
+  },
+  {
+    "id": "cli.host.fault.connector_add_kind",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "add needs --kind"
+  },
+  {
+    "id": "cli.host.fault.connector_add_value",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "an add setting holds a character other than ASCII letters, digits and . _ / : @ + = -"
+  },
+  {
+    "id": "cli.host.fault.connector_add_folder",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "an add folder holds a backquote"
+  },
+  {
+    "id": "cli.host.fault.connector_sign_in_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "another sign in is waiting for the operator: try again once it ends"
+  },
+  {
+    "id": "cli.host.fault.connector_sign_in_late",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the operator did not sign in before the deadline, so nothing was connected"
+  },
+  {
+    "id": "cli.host.fault.connector_sign_in_nowhere",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`"
   }
 ]

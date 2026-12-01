@@ -1,0 +1,117 @@
+package clitext
+
+// Keys of the verbs every connector family gets, of `herrscher <family> add`
+// and of the line of a connector family in health.
+const (
+	CmdHelpConnectorList          = "cli.help.cmd.connector.list"
+	CmdHelpConnectorLog           = "cli.help.cmd.connector.log"
+	CmdHelpConnectorGrant         = "cli.help.cmd.connector.grant"
+	CmdHelpConnectorRemove        = "cli.help.cmd.connector.remove"
+	CmdHelpConnectorAdd           = "cli.help.cmd.connector.add"
+	CmdHelpConnectorUsage         = "cli.help.cmd.connector.usage"
+	CmdHelpConnectorPrune         = "cli.help.cmd.connector.prune"
+	CmdParamConnectorPruneSession = "cli.help.param.connector.prune_session"
+	CmdParamConnectorPruneGone    = "cli.help.param.connector.prune_gone"
+	CmdParamConnectorInstance     = "cli.help.param.connector.instance"
+	CmdParamConnectorAgent        = "cli.help.param.connector.agent"
+	CmdParamConnectorAccess       = "cli.help.param.connector.access"
+	CmdParamConnectorSession      = "cli.help.param.connector.session"
+	CmdParamConnectorLimit        = "cli.help.param.connector.limit"
+	CmdParamConnectorNew          = "cli.help.param.connector.new"
+	CmdParamConnectorKind         = "cli.help.param.connector.kind"
+	CmdParamConnectorFolders      = "cli.help.param.connector.folders"
+	CmdParamConnectorAgents       = "cli.help.param.connector.agents"
+	HostConnectorNone             = "cli.host.connector.none"
+	HostConnectorCopied           = "cli.host.connector.copied"
+	HostConnectorWrote            = "cli.host.connector.wrote"
+	HostConnectorDone             = "cli.host.connector.done"
+	HostConnectorGranted          = "cli.host.connector.granted"
+	HostConnectorRemoved          = "cli.host.connector.removed"
+	HostConnectorAddRequested     = "cli.host.connector.add_requested"
+	HostConnectorSignedIn         = "cli.host.connector.signed_in"
+	HostConnectorLogEmpty         = "cli.host.connector.log_empty"
+	HostConnectorLogUnreadable    = "cli.host.connector.log_unreadable"
+	HostConnectorLogSuppressed    = "cli.host.connector.log_suppressed"
+	HostConnectorUsageTree        = "cli.host.connector.usage_tree"
+	HostConnectorUsageTotal       = "cli.host.connector.usage_total"
+	HostConnectorPruned           = "cli.host.connector.pruned"
+	ConnectorUsage                = "cli.connector.usage"
+	ConnectorAdded                = "cli.connector.added"
+	ConnectorSecretMissing        = "cli.connector.secret_missing"
+	ConnectorSettingMissing       = "cli.connector.setting_missing"
+	ConnectorSettingValue         = "cli.connector.setting_value"
+	ConnectorPrompt               = "cli.connector.prompt"
+	HealthConnectorFacts          = "cli.health.facts.connector"
+	HealthConnectorNoTool         = "cli.health.facts.connector_no_tool"
+	HealthConnectorCount          = "cli.health.facts.connector_count"
+)
+
+const (
+	// ParamInstance is the parameter that carries the name of a connector instance.
+	ParamInstance = "Instance"
+	// ParamFamily is the parameter that carries the family of a connector.
+	ParamFamily = "Family"
+	// ParamOperation is the parameter that carries the name of an operation of a connector.
+	ParamOperation = "Operation"
+	// ParamHelp is the parameter that carries the rendered help of a setting.
+	ParamHelp = "Help"
+)
+
+func connectorKeys() map[Key][]string {
+	return map[Key][]string{
+		CmdHelpConnectorList:                       nil,
+		CmdHelpConnectorLog:                        nil,
+		CmdHelpConnectorGrant:                      nil,
+		CmdHelpConnectorRemove:                     nil,
+		CmdHelpConnectorAdd:                        nil,
+		CmdHelpConnectorUsage:                      nil,
+		CmdHelpConnectorPrune:                      nil,
+		CmdParamConnectorPruneSession:              nil,
+		CmdParamConnectorPruneGone:                 nil,
+		CmdParamConnectorInstance:                  nil,
+		CmdParamConnectorAgent:                     nil,
+		CmdParamConnectorAccess:                    nil,
+		CmdParamConnectorSession:                   nil,
+		CmdParamConnectorLimit:                     nil,
+		CmdParamConnectorNew:                       nil,
+		CmdParamConnectorKind:                      nil,
+		CmdParamConnectorFolders:                   nil,
+		CmdParamConnectorAgents:                    nil,
+		HostConnectorNone:                          {ParamFamily},
+		HostConnectorCopied:                        {ParamBytes, ParamInstance, ParamPath, ParamTo},
+		HostConnectorWrote:                         {ParamBytes, ParamInstance, ParamPath},
+		HostConnectorDone:                          {ParamFamily, ParamOperation, ParamInstance},
+		HostConnectorGranted:                       {ParamInstance, ParamAgent, ParamAccess},
+		HostConnectorRemoved:                       {ParamInstance},
+		HostConnectorAddRequested:                  {ParamInstance, ParamKind},
+		HostConnectorSignedIn:                      {ParamInstance, ParamKind, ParamAccess},
+		HostConnectorLogEmpty:                      {ParamFamily},
+		HostConnectorLogUnreadable:                 {ParamCount},
+		HostConnectorLogSuppressed:                 {ParamCount},
+		HostConnectorUsageTree:                     {ParamName, ParamBytes},
+		HostConnectorUsageTotal:                    {ParamBytes, ParamLimit},
+		HostConnectorPruned:                        {ParamCount, ParamBytes},
+		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
+		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},
+		ConnectorSecretMissing:                     {ParamName},
+		ConnectorSettingMissing:                    {ParamKind, ParamFamily, ParamName},
+		ConnectorSettingValue:                      {ParamName},
+		ConnectorPrompt:                            {ParamHelp},
+		HealthConnectorFacts:                       {ParamVersion, ParamName, ParamCount},
+		HealthConnectorNoTool:                      {ParamCommand, ParamName, ParamCount},
+		HealthConnectorCount:                       {ParamName, ParamCount},
+		"cli.host.fault.connector_name_missing":    nil,
+		"cli.host.fault.connector_mixed_forms":     nil,
+		"cli.host.fault.connector_prune_target":    nil,
+		"cli.host.fault.connector_agent_missing":   nil,
+		"cli.host.fault.connector_local_forbidden": nil,
+		"cli.host.fault.connector_add_outside":     nil,
+		"cli.host.fault.connector_add_parameter":   nil,
+		"cli.host.fault.connector_add_kind":        nil,
+		"cli.host.fault.connector_add_value":       nil,
+		"cli.host.fault.connector_add_folder":      nil,
+		"cli.host.fault.connector_sign_in_busy":    nil,
+		"cli.host.fault.connector_sign_in_late":    nil,
+		"cli.host.fault.connector_sign_in_nowhere": nil,
+	}
+}

@@ -1,7 +1,7 @@
 // Package drives keeps the external drives a herrscher daemon exposes to its
 // agents: their catalogue, the access each agent holds, the rclone remotes
 // behind them and the journal of what each session read and wrote.
-package drives
+package connectors
 
 import "fmt"
 

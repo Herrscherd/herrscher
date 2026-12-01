@@ -93,11 +93,37 @@ type Subject struct {
 	InSubtree bool
 }
 
-// Request is one invocation awaiting a verdict.
+// ConnectorClass is how a verb of a connector family is gated, derived by the
+// caller from what the connector declares: the [Effect] of an operation, or
+// the host's own verbs of the family. Its zero value is a verb no connector
+// owns, gated by the role's lists alone.
+//
+// [Effect]: https://pkg.go.dev/github.com/Herrscherd/herrscher-contracts#Effect
+type ConnectorClass int
+
+const (
+	// NotConnector is a verb no connector owns.
+	NotConnector ConnectorClass = iota
+	// ConnectorRead is a read: every role that reads runs it, a session
+	// within the access its agent holds.
+	ConnectorRead
+	// ConnectorAsk changes the service or the catalogue: only the owner and an
+	// operator run it, and a session's call, a steward's included, is put to
+	// the operator.
+	ConnectorAsk
+	// ConnectorOperatorOnly is the operator's alone: an admin operation, an
+	// access grant, the journal's usage and its prune. It is never put to the
+	// operator on a session's behalf.
+	ConnectorOperatorOnly
+)
+
+// Request is one invocation awaiting a verdict. Connector is the class of a
+// connector verb, the zero value for every other verb.
 type Request struct {
 	Principal   Principal
 	Path        []string
 	Contributed bool
+	Connector   ConnectorClass
 	Subject     Subject
 }
 
@@ -132,7 +158,6 @@ func definitionOf(role Role) (definition, bool) {
 				"approve ask", "approve list",
 				"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
 				"config get", "session issue list", "session issue show",
-				"drive list", "drive ls", "drive read", "drive log",
 			},
 			deny: []string{
 				"approve allow", "approve deny", "approve rule", "approve mode",
@@ -166,19 +191,21 @@ func observerVerbs() []string {
 		"session issue list", "session issue show",
 		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
 		"session pr status", "session pr checks", "session pr comments", "session get-mode",
-		"drive list", "drive ls", "drive read", "drive log",
 	}
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, "approve allow", "approve deny", "drive grant", "drive usage", "drive prune"}
+	return []string{roleFamily, deviceFamily, "approve allow", "approve deny"}
 }
 
 func stewardAsks() []string {
-	return []string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset", "drive add", "drive write", "drive remove"}
+	return []string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset"}
 }
 
-func isNeverForSessions(verb string) bool {
+func isNeverForSessions(verb string, class ConnectorClass) bool {
+	if class == ConnectorOperatorOnly {
+		return true
+	}
 	for _, pattern := range neverForSessions() {
 		if match(pattern, verb) {
 			return true
@@ -198,7 +225,7 @@ func Escalable(req Request, role Role) bool {
 		return false
 	}
 	verb := strings.Join(req.Path, " ")
-	return !permits(role, verb, req.Contributed) && !isNeverForSessions(verb)
+	return !permits(role, verb, req.Contributed, req.Connector) && !isNeverForSessions(verb, req.Connector)
 }
 
 // Decide answers whether the request may run, and why not when it may not.
@@ -209,7 +236,7 @@ func Decide(req Request, role Role) (bool, string) {
 		return true, ""
 	}
 	verb := strings.Join(req.Path, " ")
-	if !permits(role, verb, req.Contributed) {
+	if !permits(role, verb, req.Contributed, req.Connector) {
 		return false, refusal(req, role, verb)
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
@@ -220,10 +247,13 @@ func Decide(req Request, role Role) (bool, string) {
 	return true, ""
 }
 
-func permits(role Role, verb string, contributed bool) bool {
+func permits(role Role, verb string, contributed bool, class ConnectorClass) bool {
 	def, ok := definitionOf(role)
 	if !ok {
 		return false
+	}
+	if class != NotConnector {
+		return connectorPermits(role, class)
 	}
 	for _, p := range def.deny {
 		if match(p, verb) {
@@ -244,6 +274,17 @@ func permits(role Role, verb string, contributed bool) bool {
 	return false
 }
 
+func connectorPermits(role Role, class ConnectorClass) bool {
+	switch role {
+	case RoleOwner, RoleOperator:
+		return true
+	case RoleObserver, RoleApprover, RoleAgent, RoleSteward:
+		return class == ConnectorRead
+	case RoleNone:
+	}
+	return false
+}
+
 func agentHint(verb string) (string, bool) {
 	if verb == sessionCreate {
 		return "To delegate, end your turn with `⟢ delegate: <agent>` and the task: " +
@@ -254,10 +295,10 @@ func agentHint(verb string) (string, bool) {
 
 func refusal(req Request, role Role, verb string) string {
 	if role == RoleAgent || role == RoleSteward {
-		return sessionRefusal(verb)
+		return sessionRefusal(verb, req.Connector)
 	}
 	for _, candidate := range []Role{RoleObserver, RoleApprover, RoleOperator, RoleOwner} {
-		if permits(candidate, verb, req.Contributed) {
+		if permits(candidate, verb, req.Contributed, req.Connector) {
 			return fmt.Sprintf("herrscher: %#q needs the %#q role, and %s has %#q",
 				verb, candidate, req.Principal.ID, role)
 		}
@@ -265,8 +306,8 @@ func refusal(req Request, role Role, verb string) string {
 	return fmt.Sprintf("herrscher: %#q is not something any role may run", verb)
 }
 
-func sessionRefusal(verb string) string {
-	if isNeverForSessions(verb) {
+func sessionRefusal(verb string, class ConnectorClass) string {
+	if isNeverForSessions(verb, class) {
 		return fmt.Sprintf("herrscher: %#q is never run for a session, even with the operator's approval: it grants rights or answers an approval.", verb)
 	}
 	if hint, ok := agentHint(verb); ok {
@@ -385,6 +426,9 @@ func Describe(role Role) string {
 	if def.plugins && !def.allowAll {
 		buf.WriteString(", and the verbs plugins contribute")
 	}
+	if !def.allowAll {
+		buf.WriteString(", and the reads of every connector")
+	}
 	if len(def.deny) > 0 {
 		buf.WriteString("\nnever runs " + strings.Join(def.deny, ", "))
 	}
@@ -398,6 +442,7 @@ func readWords() []string {
 // Writes reports whether a verb changes something, which is what the daemon announces when a session runs it.
 // A verb that declared itself read only is a read. Among the daemon's own verbs, so is what an observer runs and a verb whose
 // last word names a read; a plugin's verb is a read only when it declared it. approve ask and env request say so on their own.
+// A connector verb is declared read only exactly when its class is a read.
 func Writes(path []string, contributed, declaredRead bool) bool {
 	verb := strings.Join(path, " ")
 	if declaredRead || verb == "approve ask" || verb == "env request" || len(path) == 0 {
@@ -410,10 +455,10 @@ func Writes(path []string, contributed, declaredRead bool) bool {
 	if slices.Contains(readWords(), last) {
 		return false
 	}
-	return !permits(RoleObserver, verb, contributed)
+	return !permits(RoleObserver, verb, contributed, NotConnector)
 }
 
 // AgentRuns reports whether a plain session runs the verb without asking, which is what tells a read from a configuration change.
-func AgentRuns(path []string, contributed bool) bool {
-	return permits(RoleAgent, strings.Join(path, " "), contributed)
+func AgentRuns(path []string, contributed bool, class ConnectorClass) bool {
+	return permits(RoleAgent, strings.Join(path, " "), contributed, class)
 }

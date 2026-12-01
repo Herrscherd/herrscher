@@ -92,11 +92,21 @@ func acceptedConnectors(declared []*contracts.Connector, reserved []string) []*c
 
 var errOAuthUnhosted = errors.New("this herrscher does not run the browser sign in of an oauth kind yet")
 
+type unhostedKindError struct {
+	Kind string
+}
+
+func (e *unhostedKindError) Error() string {
+	return "kind " + e.Kind + ": " + errOAuthUnhosted.Error()
+}
+
+func (e *unhostedKindError) Unwrap() error { return errOAuthUnhosted }
+
 func refuseUnhostedSignIn(connector *contracts.Connector) error {
 	kinds := connector.Kinds()
 	for index := range kinds {
 		if kinds[index].SignIn == contracts.SignInOAuth {
-			return fmt.Errorf("kind %s: %w", kinds[index].Name, errOAuthUnhosted)
+			return &unhostedKindError{Kind: kinds[index].Name}
 		}
 	}
 	return nil

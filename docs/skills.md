@@ -168,7 +168,8 @@ on every input turn, so an edit applies from the next turn on without restarting
 - `menuTokens` caps the menu, `expansionTokens` caps the active skill bodies, both in
   estimated tokens.
 - A missing file means **no budget**: the menu lists every skill and every body is injected
-  in full, exactly as before budgets existed.
+  in full, exactly as before budgets existed. A symbolic link whose target is missing is not a
+  missing file: it is refused like any file that cannot be read.
 - A zero field leaves that block unbounded.
 - A file that cannot be read, has an unknown field, trailing data, a negative cap or a wrong
   type is **refused**: the turn gets a localized reply that names the agent and the file to

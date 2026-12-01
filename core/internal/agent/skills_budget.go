@@ -47,8 +47,9 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 	if !validateName(name) {
 		return SkillsBudget{}, &InvalidNameError{Name: name}
 	}
-	data, err := os.ReadFile(filepath.Join(s.root, name, skillsBudgetFile))
-	if errors.Is(err, fs.ErrNotExist) {
+	path := filepath.Join(s.root, name, skillsBudgetFile)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) && entryAbsent(path) {
 		return SkillsBudget{}, nil
 	}
 	if err != nil {
@@ -59,6 +60,11 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 		return SkillsBudget{}, &SkillsBudgetError{Name: name, Err: err}
 	}
 	return budget, nil
+}
+
+func entryAbsent(path string) bool {
+	_, err := os.Lstat(path)
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 func parseSkillsBudget(data []byte) (SkillsBudget, error) {

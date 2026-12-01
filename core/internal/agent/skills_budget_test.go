@@ -2,6 +2,7 @@ package agent
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -79,5 +80,43 @@ func TestSkillsBudgetRejectsInvalidAgentName(t *testing.T) {
 	_, err := NewStore(t.TempDir()).SkillsBudget("../escape")
 	if _, ok := errors.AsType[*InvalidNameError](err); !ok {
 		t.Fatalf("an invalid agent name must be refused before any read, got %v", err)
+	}
+}
+
+func TestSkillsBudgetBrokenSymlinkIsRefusedNotTakenAsAbsent(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "alpha")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "gone", "budget.json"), filepath.Join(dir, skillsBudgetFile)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, err := NewStore(root).SkillsBudget("alpha")
+	broken, ok := errors.AsType[*SkillsBudgetError](err)
+	if !ok {
+		t.Fatalf("a dangling skills-budget link must be a *SkillsBudgetError, got %v", err)
+	}
+	if broken.Name != "alpha" || !errors.Is(broken, fs.ErrNotExist) {
+		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
+	}
+}
+
+func TestSkillsBudgetFollowsAWorkingSymlink(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "shared-budget.json")
+	if err := os.WriteFile(target, []byte(`{"menuTokens": 300}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "alpha")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(dir, skillsBudgetFile)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	got, err := NewStore(root).SkillsBudget("alpha")
+	if err != nil || got != (SkillsBudget{MenuTokens: 300}) {
+		t.Fatalf("a skills-budget link to a valid file must be read, got %+v, %v", got, err)
 	}
 }

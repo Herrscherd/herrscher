@@ -24,7 +24,7 @@ const (
 	lastFreeMark = '\uF8FF'
 	marksInPair  = 2
 
-	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
+	doubleQuoted  = `"(?:(?:\\.|` + substitution + `|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
 	backtick      = "`"
 	curlFlags     = `-[0-9#aBfgGhIijJklLMnNOpqRsSvVZ]*`

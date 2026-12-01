@@ -47,7 +47,14 @@ func hidePassword(groups []string) (string, bool) {
 	if !found {
 		return value, false
 	}
-	return user + ":" + RedactedValue + quoteLeftOpen(user), true
+	return user + ":" + RedactedValue + substitutionLeftOpen(user) + quoteLeftOpen(user), true
+}
+
+func substitutionLeftOpen(text string) string {
+	if !strings.Contains(text, "$(") {
+		return ""
+	}
+	return strings.Repeat(")", max(0, strings.Count(text, "(")-strings.Count(text, ")")))
 }
 
 func quoteLeftOpen(text string) string {

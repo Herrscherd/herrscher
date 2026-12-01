@@ -4043,6 +4043,11 @@
     "other": "session {{.Name}} follows the operator language ({{.Lang}})"
   },
   {
+    "id": "cli.host.fault.unsupported_lang",
+    "description": "Erreur d'une commande hôte, langue non prise en charge",
+    "other": "unsupported language, use en, fr or auto"
+  },
+  {
     "id": "cli.terminal.no_session_control",
     "description": "Error for a terminal command that needs a session control the host did not bind",
     "other": "no session control is bound to this terminal"

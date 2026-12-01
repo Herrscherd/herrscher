@@ -78,6 +78,7 @@ const (
 	HostErrMissingPath          = "cli.host.err.missing_path"
 	HostErrUnsupportedLang      = "cli.host.err.unsupported_lang"
 	HostErrSessionLimit         = "cli.host.err.session_limit"
+	HostFaultUnsupportedLang    = "cli.host.fault.unsupported_lang"
 	HostServiceRestartFailed    = "cli.host.service.restart_failed"
 	HostServiceUpdateFailed     = "cli.host.service.update_failed"
 	HostServiceRebuildFailed    = "cli.host.service.rebuilt_restart_failed"

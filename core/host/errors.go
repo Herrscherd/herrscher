@@ -15,7 +15,7 @@ import (
 )
 
 // ErrStateLockBusy reports a command that writes the state under its lock while another process holds that lock and no daemon answered.
-var ErrStateLockBusy = errors.New("the state lock is held by another process (a daemon starting or migrating, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
+var ErrStateLockBusy = errors.New("the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
 
 var (
 	errRequestNameMissing          = errors.New("name a request (see `approve list`)")

@@ -17,6 +17,8 @@ const (
 	bounds           = 2
 
 	maxQuoteDepth = 3
+	wordEnds      = " \t;&|()"
+	wordQuotes    = "'\"\\$`"
 	maxPasses     = 4
 	maxNesting    = 3
 
@@ -126,7 +128,10 @@ func redactCommand(line string, depth int) string {
 	})
 	text = afterCommand(line, text, passwordCommands, func(tail string) string {
 		tail = maskValues(tail, mysqlSpacedPassword, valueGroup, always)
-		return maskValues(tail, mysqlAttachedPass, valueGroup, attachedValue)
+		tail = replaceValues(tail, mysqlAttachedPass, valueGroup, func(groups []string) (string, bool) {
+			return RedactedValue + afterClosingQuote(groups), attachedValue(groups)
+		})
+		return hideQuotedAttachedPasswords(tail, quoted, marks)
 	})
 	text = afterCommand(line, text, curlCommand, func(tail string) string {
 		tail = replaceValues(tail, curlUserPassword, valueGroup, func(groups []string) (string, bool) {
@@ -330,6 +335,59 @@ func attachedValue(groups []string) bool {
 		return true
 	}
 	return rest != "" && !unicode.IsSpace(rune(rest[0]))
+}
+
+func afterClosingQuote(groups []string) string {
+	opening, value := groups[1], groups[valueGroup]
+	if opening != `'` && opening != `"` || strings.HasPrefix(value, opening) {
+		return ""
+	}
+	closing := strings.IndexByte(value, opening[0])
+	if closing < 0 {
+		return ""
+	}
+	return opening + afterWord(value[closing+1:])
+}
+
+func hideQuotedAttachedPasswords(tail string, quoted []string, marks quoteMarks) string {
+	for index, raw := range quoted {
+		shown, found := quotedAttachedPassword(raw)
+		if !found {
+			continue
+		}
+		token := marks.open + strconv.Itoa(index) + marks.close
+		position := strings.Index(tail, token)
+		if position < 0 || !startsWord(tail[:position]) {
+			continue
+		}
+		tail = tail[:position] + shown + afterWord(tail[position+len(token):])
+	}
+	return tail
+}
+
+func afterWord(rest string) string {
+	end := strings.IndexAny(rest, wordEnds)
+	if end < 0 || strings.ContainsAny(rest[:end], wordQuotes) {
+		return ""
+	}
+	return rest[end:]
+}
+
+func startsWord(before string) bool {
+	return before == "" || strings.ContainsRune(wordEnds, rune(before[len(before)-1]))
+}
+
+func quotedAttachedPassword(raw string) (string, bool) {
+	quote := raw[:1]
+	content, found := strings.CutPrefix(raw[1:], "-p")
+	if quote != `'` && quote != `"` || !found || content == "" {
+		return raw, false
+	}
+	closing := ""
+	if isClosed(content, quote) {
+		closing = quote
+	}
+	return quote + "-p" + RedactedValue + closing, true
 }
 
 func withoutPublicSuffix(segments []string) []string {

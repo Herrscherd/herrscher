@@ -501,7 +501,9 @@ configured it. Without that listener, no device can reach the daemon.
     visible, but every `-H` after the `curl` or `wget` word is read as a header option, so
     `curl a; grep -H 'token: x' f` masks the grep pattern;
   - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
-    or attached as `-pX`, when the command names one. The command word must stand at the
+    or attached as `-pX`, when the command names one. A quoted attached form, such as
+    `mysql "-p$(echo a b)" db` or `mysql "-pSEC"RET db`, shows `mysql "-p…" db`: the whole
+    word is masked and the words after it stay. The command word must stand at the
     start of the line, after a space, a quote, a backtick, `;`, `&`, `|`, `(`, `/` or `\`,
     and be followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its
     `-p`. A backtick also ends a value and counts as a boundary before an option or a

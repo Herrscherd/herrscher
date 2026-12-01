@@ -2,6 +2,8 @@ package cli
 
 import "strings"
 
+const ansiOpen = '$'
+
 func hideHeaderValue(word string) (string, bool) {
 	unquoted, offsets := unquoteWord(word)
 	start := secretHeaderStart.FindStringSubmatch(unquoted)
@@ -93,7 +95,7 @@ func quoteLeftOpen(text string) string {
 		case char == '\\' && open != '\'':
 			index++
 		case open == 0 && char == '$' && index+1 < len(text) && text[index+1] == '\'':
-			open = ansiQuote
+			open = ansiOpen
 			index++
 		case open == 0 && (char == '\'' || char == '"'):
 			open = char
@@ -107,10 +109,8 @@ func quoteLeftOpen(text string) string {
 	return string(closingQuote(open))
 }
 
-const ansiQuote = '$'
-
 func closingQuote(open byte) byte {
-	if open == ansiQuote {
+	if open == ansiOpen {
 		return '\''
 	}
 	return open

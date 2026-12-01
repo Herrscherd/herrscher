@@ -35,7 +35,8 @@ func (h *Handler) agentCreateRun(_ context.Context, input contracts.Input) (cont
 	host, _ := input.Lookup("host")
 	tagsRaw, _ := input.Lookup("tags")
 	tags := strings.Fields(strings.ReplaceAll(tagsRaw, ",", " "))
-	created, err := h.agents.Create(agent.CreateSpec{Name: name, Soul: soul, MCP: mcp, Backend: backend, Cmd: cmd, Host: strings.TrimSpace(host), Tags: tags})
+	deferredTools := input.Bool("deferred_tools")
+	created, err := h.agents.Create(agent.CreateSpec{Name: name, Soul: soul, MCP: mcp, Backend: backend, Cmd: cmd, Host: strings.TrimSpace(host), Tags: tags, DeferredTools: deferredTools})
 	if err != nil {
 		return contracts.Result{}, err
 	}

@@ -92,6 +92,16 @@ func chooseSessionAccount(explicit, agentAccount string) string {
 	return agentAccount
 }
 
+func (h *Handler) agentDeferredTools(agentName string) bool {
+	if agentName == "" {
+		return false
+	}
+	if a, ok := h.agents.Get(agentName); ok {
+		return a.DeferredTools
+	}
+	return false
+}
+
 func (h *Handler) agentAccount(agentName string) string {
 	if agentName == "" {
 		return ""

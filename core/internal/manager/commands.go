@@ -24,6 +24,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("gateways", clitext.CmdParamSessionCreateGateways, false).
 			Param("terminal_only", clitext.CmdParamSessionCreateTerminalOnly, false).
 			Param("shared", clitext.CmdParamSessionCreateShared, false).
+			Param("deferred_tools", clitext.CmdParamSessionCreateDeferredTools, false).
 			Param("agent", clitext.CmdParamSessionCreateAgent, false).
 			Param("account", clitext.CmdParamSessionCreateAccount, false).
 			Param("host", clitext.CmdParamSessionCreateHost, false).
@@ -112,6 +113,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("cmd", clitext.CmdParamAgentCreateCmd, false).
 			Param("host", clitext.CmdParamAgentCreateHost, false).
 			Param("tags", clitext.CmdParamAgentCreateTags, false).
+			Param("deferred_tools", clitext.CmdParamAgentCreateDeferredTools, false).
 			Do(h.agentCreateRun),
 		contracts.New("agent", "list").
 			Help(clitext.CmdHelpAgentList).

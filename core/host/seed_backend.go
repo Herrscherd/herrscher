@@ -18,19 +18,20 @@ import (
 
 // BackendRequest is everything building a backend needs.
 type BackendRequest struct {
-	Vendor       string
-	Cmd          string
-	Kind         string
-	Dir          string
-	Resume       string
-	ModelID      string
-	Account      string
-	AccountRoot  string
-	Keys         *keyproxy.Proxy
-	Models       *ModelDiscovery
-	Session      string
-	SessionToken string
-	SkillRoot    string
+	Vendor        string
+	Cmd           string
+	Kind          string
+	Dir           string
+	Resume        string
+	ModelID       string
+	Account       string
+	AccountRoot   string
+	Keys          *keyproxy.Proxy
+	Models        *ModelDiscovery
+	Session       string
+	SessionToken  string
+	SkillRoot     string
+	DeferredTools bool
 
 	resolver remoteBackendResolver
 }
@@ -92,6 +93,9 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	plugin, err := selectBackend(desired, plugins)
 	if err != nil {
 		return failWith(err)
+	}
+	if deferredErr := checkDeferredTools(messages, plugin, req); deferredErr != nil {
+		return failWith(deferredErr)
 	}
 	cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)
 	if err != nil {
@@ -192,6 +196,9 @@ func applyBackendRequest(settings map[string]string, req BackendRequest, route m
 	setIfPresent(settings, "dir", req.Dir)
 	setIfPresent(settings, "resume", req.Resume)
 	setIfPresent(settings, "skill-root", req.SkillRoot)
+	if req.DeferredTools {
+		settings[settingDeferredTools] = settingEnabled
+	}
 	setIfPresent(settings, "model", route.arg)
 	if env := withSessionIdentity(route.env, req.Session, req.SessionToken); len(env) > 0 {
 		settings["env"] = contracts.EncodeEnvSetting(env)
@@ -224,18 +231,19 @@ func newSeedBackend(ctx context.Context, messages *hostMessages, sess state.Sess
 func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, token string) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
-		Vendor:       sess.Vendor,
-		Cmd:          sess.Cmd,
-		Kind:         sess.Backend,
-		Dir:          dir,
-		SkillRoot:    learnedHomeOf(seedRunDir(sess)),
-		Resume:       sess.ResumeToken,
-		ModelID:      sess.ModelID,
-		Account:      sess.Account,
-		Keys:         keys,
-		Models:       models,
-		Session:      sess.Name,
-		SessionToken: token,
+		Vendor:        sess.Vendor,
+		Cmd:           sess.Cmd,
+		Kind:          sess.Backend,
+		Dir:           dir,
+		SkillRoot:     learnedHomeOf(seedRunDir(sess)),
+		Resume:        sess.ResumeToken,
+		ModelID:       sess.ModelID,
+		Account:       sess.Account,
+		DeferredTools: sess.DeferredTools,
+		Keys:          keys,
+		Models:        models,
+		Session:       sess.Name,
+		SessionToken:  token,
 	})
 }
 

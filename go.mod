@@ -7,9 +7,9 @@ toolchain go1.27.4
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.1.1
-	github.com/Herrscherd/herrscher-claude-backend v0.19.1
+	github.com/Herrscherd/herrscher-claude-backend v0.19.2-0.20261201133412-8bb2458dcc10
 	github.com/Herrscherd/herrscher-codex-backend v0.11.1
-	github.com/Herrscherd/herrscher-contracts v0.52.0
+	github.com/Herrscherd/herrscher-contracts v0.53.1-0.20261201132137-b19b9670efa4
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
 	github.com/Herrscherd/herrscher-discord-gateway v0.34.0
 	github.com/Herrscherd/herrscher-github-forge v0.7.0

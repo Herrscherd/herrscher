@@ -510,6 +510,11 @@
     "other": "build command registry: {{.Detail}}"
   },
   {
+    "id": "deferred_tools.unsupported",
+    "description": "A session asked for deferred tools on a backend whose manifest does not offer them, Vendor names the backend",
+    "other": "the backend {{.Vendor}} offers no deferred tools: drop the setting or pick a backend that offers them"
+  },
+  {
     "id": "serve.config",
     "description": "The configuration cannot be loaded when the host launches, Detail carries the cause",
     "other": "load config: {{.Detail}}"

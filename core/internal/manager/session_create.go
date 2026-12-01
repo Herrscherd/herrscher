@@ -22,6 +22,7 @@ type createRequest struct {
 	notice     *contracts.Notice
 	mode       string
 	shared     bool
+	deferred   bool
 	lang       string
 }
 
@@ -151,6 +152,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		notice:   accountNotice,
 		mode:     mode,
 		shared:   input.Bool("shared"),
+		deferred: input.Bool("deferred_tools") || h.agentDeferredTools(runtime.agent),
 	}, nil
 }
 
@@ -195,6 +197,6 @@ func newSessionRecord(req createRequest, space workspace, project, runDir string
 		Parent: options.parent, Gateways: options.gateways, Extractor: options.extractor, Journal: options.journal,
 		ConsolidateEvery: options.consolidateEvery, CostCap: options.caps.cost, TokenCap: options.caps.tokens,
 		CohortCostCap: options.caps.cohortCost, CohortTokenCap: options.caps.cohortTokens, Host: req.hostName,
-		Account: req.account, Language: req.lang,
+		Account: req.account, Language: req.lang, DeferredTools: req.deferred,
 	}
 }

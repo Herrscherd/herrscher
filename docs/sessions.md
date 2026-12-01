@@ -174,3 +174,20 @@ reply goes to another conversation than the one that sent the turn, its files
 are not sent, and the reply names them in a notice, refused files included. A
 backend without `FileProducer` gets no outbox, and its replies are unchanged.
 
+
+## Deferred tool search
+
+A backend whose manifest declares `DeferredTools` can load its tool definitions on
+demand through a tool search, instead of sending every schema on each turn. The
+switch is off by default, so a session behaves as before unless it asks.
+
+A session turns it on with `session create --deferred_tools`. An agent turns it on for
+all of its sessions with `agent create --deferred_tools`, which writes `<home>/deferred-tools`
+holding `on`. A session created without the flag inherits the agent's setting. The flag can
+only turn the switch on: a session of an agent that has it on keeps it on, and changing that
+means editing the agent home.
+
+A session whose backend does not declare the capability is refused at start, with an error
+that names the backend. It is never run without the switch and reported as if it had it. The
+claude backend turns the switch into `ENABLE_TOOL_SEARCH=auto` in the vendor process
+environment, unless the session's `env` already sets `ENABLE_TOOL_SEARCH`, which then wins.

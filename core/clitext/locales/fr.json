@@ -2728,6 +2728,16 @@
     "other": "hôte par défaut où tournent les sessions de cet agent (voir `host list`)"
   },
   {
+    "id": "cli.help.param.session.create.deferred_tools",
+    "description": "Help of the --deferred_tools param of the command session create",
+    "other": "charge les définitions d'outils à la demande par une recherche d'outils, pour un backend qui l'offre ; le défaut de l'agent s'applique quand ce paramètre est absent"
+  },
+  {
+    "id": "cli.help.param.agent.create.deferred_tools",
+    "description": "Help of the --deferred_tools param of the command agent create",
+    "other": "fait de la recherche d'outils à la demande le défaut des sessions de cet agent"
+  },
+  {
     "id": "cli.help.param.agent.create.tags",
     "description": "Help of the --tags param of the command agent create",
     "other": "jetons de capacité séparés par des espaces ou des virgules (ex. role:reviewer luau)"
@@ -3225,7 +3235,7 @@
   {
     "id": "cli.host.err.config_count",
     "description": "Reply of a host command, err config count",
-    "other": "GIT_CONFIG_COUNT n'est pas un compte utilisable : retirez-le, ou donnez-lui un nombre de 0 à 1000"
+    "other": "GIT_CONFIG_COUNT n'est pas un compte utilisable : retirez-le, ou donnez-lui un nombre de 0 à 1000"
   },
   {
     "id": "cli.host.err.no_host",

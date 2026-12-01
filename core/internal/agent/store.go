@@ -51,15 +51,18 @@ func (s *Store) Root() string { return s.root }
 // optional stdio MCP server command line ("neublox serve --project {{WORKTREE}}")
 // whose first token names the server and is its command.
 type CreateSpec struct {
-	Name    string
-	Soul    string
-	User    string
-	MCP     string
-	Backend string
-	Cmd     string
-	Host    string
-	Tags    []string
+	Name          string
+	Soul          string
+	User          string
+	MCP           string
+	Backend       string
+	Cmd           string
+	Host          string
+	Tags          []string
+	DeferredTools bool
 }
+
+const switchOn = "on"
 
 const defaultSoul = `# Companion
 
@@ -159,11 +162,15 @@ func readAccount(home string) string {
 }
 
 func readRTK(home string) bool {
-	buf, err := os.ReadFile(filepath.Join(home, rtkFile))
+	return readSwitch(home, rtkFile)
+}
+
+func readSwitch(home, name string) bool {
+	buf, err := os.ReadFile(filepath.Join(home, name))
 	if err != nil {
 		return false
 	}
-	return strings.EqualFold(strings.TrimSpace(string(buf)), "on")
+	return strings.EqualFold(strings.TrimSpace(string(buf)), switchOn)
 }
 
 func readContextDeltaValue(home string) string {
@@ -188,7 +195,7 @@ func parseContextDelta(value string) ContextDelta {
 
 func readAgent(name, home string) Agent {
 	value := readContextDeltaValue(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), DeferredTools: readSwitch(home, deferredToolsFile), ContextDelta: parseContextDelta(value), ContextDeltaValue: value}
 }
 
 func readHost(home string) string {
@@ -272,6 +279,9 @@ func seedFiles(spec CreateSpec) ([]seedFile, error) {
 	files = append(files, optionalSeed(cmdFile, spec.Cmd)...)
 	files = append(files, optionalSeed(hostFile, spec.Host)...)
 	files = append(files, optionalSeed(tagsFile, tags)...)
+	if spec.DeferredTools {
+		files = append(files, seedFile{deferredToolsFile, []byte(switchOn)})
+	}
 	return files, nil
 }
 

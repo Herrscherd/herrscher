@@ -2728,6 +2728,16 @@
     "other": "default host this agent's sessions run on (see `host list`)"
   },
   {
+    "id": "cli.help.param.session.create.deferred_tools",
+    "description": "Help of the --deferred_tools param of the command session create",
+    "other": "load tool definitions on demand through a tool search, for a backend that offers it; the agent default applies when this is absent"
+  },
+  {
+    "id": "cli.help.param.agent.create.deferred_tools",
+    "description": "Help of the --deferred_tools param of the command agent create",
+    "other": "make the tool search of tool definitions on demand the default of this agent's sessions"
+  },
+  {
     "id": "cli.help.param.agent.create.tags",
     "description": "Help of the --tags param of the command agent create",
     "other": "space/comma-separated capability tokens (e.g. role:reviewer luau)"

@@ -21,17 +21,18 @@ import (
 )
 
 const (
-	soulFile     = "SOUL.md"
-	userFile     = "USER.md"
-	mcpFile      = "mcp.json"
-	settingsFile = "settings.json"
-	tagsFile     = "TAGS"
-	backendFile  = "backend"
-	cmdFile      = "cmd"
-	hostFile     = "host"
-	modelFile    = "model"
-	accountFile  = "account"
-	rtkFile      = "rtk"
+	soulFile          = "SOUL.md"
+	userFile          = "USER.md"
+	mcpFile           = "mcp.json"
+	settingsFile      = "settings.json"
+	tagsFile          = "TAGS"
+	backendFile       = "backend"
+	cmdFile           = "cmd"
+	hostFile          = "host"
+	modelFile         = "model"
+	accountFile       = "account"
+	rtkFile           = "rtk"
+	deferredToolsFile = "deferred-tools"
 )
 
 // ContextDeltaFile is the file under an agent's home that holds its context delta setting.
@@ -275,6 +276,8 @@ type Agent struct {
 	// Account is the default account profile of this agent's sessions, from <home>/account. Empty = the vendor default.
 	Account string
 	RTK     bool
+	// DeferredTools is the default of this agent's sessions for the tool search that loads tool definitions on demand, from <home>/deferred-tools. False = every schema is sent, as before.
+	DeferredTools bool
 	// Role is the delegation role of the session being provisioned, RoleWorker for a session a lead spawned and empty otherwise. It selects the MCP servers the session keeps, see SelectMCP.
 	Role              string
 	ContextDelta      ContextDelta

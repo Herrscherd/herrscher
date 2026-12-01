@@ -5,6 +5,8 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
@@ -118,8 +120,9 @@ func fetchPluginUpdates(ctx context.Context, messages *clitext.Messages, errOut 
 // InstallCmd builds the host binary from its current plugin composition, then
 // delegates to `herrscherd service install` for the OS-service glue (systemd /
 // launchd / Task Scheduler). The CLI never reimplements that glue; it lives in
-// core/service, exposed by the host. Anything after `--` is forwarded verbatim
-// to the host's service install (e.g. --health-addr, --env-file, --cmd).
+// core/service, exposed by the host. Anything after `--` is forwarded to the
+// host's service install (e.g. --health-addr, --env-file, --cmd), with a relative
+// --env-file made absolute against the operator's directory first.
 func InstallCmd(ctx context.Context, messages *clitext.Messages, args []string) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	return errwriter.Finish(installHost(ctx, messages, out, errOut, args), out, errOut)
@@ -131,7 +134,11 @@ func installHost(ctx context.Context, messages *clitext.Messages, _, errOut *err
 	if err := flags.Parse(args); err != nil {
 		return parseExit(err)
 	}
-	passthrough := flags.Args()
+	passthrough, err := absoluteEnvFileArgs(flags.Args())
+	if err != nil {
+		errOut.Println(err)
+		return 1
+	}
 
 	dir, err := resolveHost(messages, *hostDir)
 	if err != nil {
@@ -150,4 +157,36 @@ func installHost(ctx context.Context, messages *clitext.Messages, _, errOut *err
 	}
 	delegate := append([]string{"service", "install"}, passthrough...)
 	return run(ctx, messages, errOut, dir, abs, delegate...)
+}
+
+const envFileFlag = "env-file"
+
+func absoluteEnvFileArgs(args []string) ([]string, error) {
+	out := slices.Clone(args)
+	for idx := 0; idx < len(out); idx++ {
+		arg := out[idx]
+		if arg == "--" {
+			break
+		}
+		name, value, inline := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+		if !strings.HasPrefix(arg, "-") || name != envFileFlag {
+			continue
+		}
+		prefix := strings.TrimSuffix(arg, value)
+		if !inline {
+			if idx++; idx == len(out) {
+				break
+			}
+			prefix, value = "", out[idx]
+		}
+		if value == "" {
+			continue
+		}
+		absolute, err := filepath.Abs(value)
+		if err != nil {
+			return nil, err
+		}
+		out[idx] = prefix + absolute
+	}
+	return out, nil
 }

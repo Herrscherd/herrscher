@@ -128,7 +128,7 @@ func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token 
 	case r.Secretive(path):
 		return RedactedValue
 	default:
-		return RedactCommand(token)
+		return redactKnownTokens(redactCredentials(token))
 	}
 }
 

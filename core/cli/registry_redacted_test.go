@@ -62,3 +62,22 @@ func TestRedactedLeavesAPositionalTokenOfAnUnmarkedCommandAsItIs(t *testing.T) {
 		t.Fatalf("Redacted = %q, want the token whole", got)
 	}
 }
+
+func TestRedactedMasksAKnownTokenInAPositionalOfAnUnmarkedCommand(t *testing.T) {
+	reg := NewRegistry(nil)
+	input := contracts.Input{Rest: []string{"ghp_abcdefghijklmnopqrstuvwx"}}
+	got := reg.Redacted([]string{"notes", "write"}, input)
+	if !slices.Equal(got, []string{"notes", "write", RedactedValue}) {
+		t.Fatalf("Redacted = %q, want the known token masked", got)
+	}
+}
+
+func TestRedactedLeavesProseAboutAnOptionInAPositionalAsItIs(t *testing.T) {
+	reg := NewRegistry(nil)
+	input := contracts.Input{Rest: []string{"use --token to auth", "the --password flag is documented"}}
+	got := reg.Redacted([]string{"notes", "write"}, input)
+	want := []string{"notes", "write", "use --token to auth", "the --password flag is documented"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Redacted = %q, want the prose whole", got)
+	}
+}

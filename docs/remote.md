@@ -390,7 +390,10 @@ configured it. Without that listener, no device can reach the daemon.
   `value` of `env set` and `config set`, and the `mcp` of `agent create`. On a command
   that declares a clone URL, a positional URL is read as a clone and any other
   positional token is shown as `…`. On a command that declares a secret but no clone
-  URL, every positional token is shown as `…`, URLs included. The `clone` of `session create` is not hidden
+  URL, every positional token is shown as `…`, URLs included. On a command that declares
+  neither, a positional token is one word, not a command line: only the user and password
+  of a URL and a token of a known shape are masked in it, so `use --token to auth` stays
+  as it is. The `clone` of `session create` is not hidden
   whole: the user and password of a URL are removed, and its query and fragment are
   dropped, or replaced by `?…` when there was a query. So `https://u:token@host/r.git?access_token=x`
   is shown as `https://host/r.git?…`, while `git@host:r.git` stays as it is. A URL that
@@ -468,7 +471,8 @@ configured it. Without that listener, no device can reach the daemon.
     up to the end of the value, and a quote opened before the user is closed again, so
     `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as
     `curl -u user`, stays visible. It applies only on a line that names `curl`, anywhere in
-    the line, so `echo curl -u a:b` shows `echo curl -u a:…`;
+    the line, so `echo curl -u a:b` shows `echo curl -u a:…`. A quote is closed after the
+    `…` only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`;
   - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
     and a password is reduced as a clone URL is, and one that does not parse is shown as
     `…`, so a password that holds `%`, `#` or a bad port does not leak. The authority is

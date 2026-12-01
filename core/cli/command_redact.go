@@ -256,15 +256,34 @@ func isNameSeparator(char rune) bool {
 
 func hidePassword(groups []string) (string, bool) {
 	value := groups[valueGroup]
-	quote := ""
-	if strings.HasPrefix(value, "'") || strings.HasPrefix(value, `"`) {
-		quote = value[:1]
-	}
-	user, _, found := strings.Cut(value[len(quote):], ":")
+	user, _, found := strings.Cut(value, ":")
 	if !found {
 		return value, false
 	}
-	return quote + user + ":" + RedactedValue + quote, true
+	return user + ":" + RedactedValue + quoteLeftOpen(user), true
+}
+
+func quoteLeftOpen(text string) string {
+	open := byte(0)
+	for index := 0; index < len(text); index++ {
+		char := text[index]
+		switch {
+		case char == '\\' && open != '\'':
+			index++
+		case open == 0 && (char == '\'' || char == '"'):
+			open = char
+		case char == open:
+			open = 0
+		}
+	}
+	if open == 0 {
+		return ""
+	}
+	return string(open)
+}
+
+func redactKnownTokens(text string) string {
+	return maskValues(text, knownToken, tokenGroup, always)
 }
 
 func redactURLUser(raw string) string {

@@ -57,15 +57,12 @@ func (d *sessionDriver) stamp(event contracts.Event) contracts.Event {
 
 func (d *sessionDriver) eachGateway(visit func(index int, gateway contracts.GatewaySet)) {
 	for index, gateway := range d.gateways {
-		if d.sends.isCut() {
-			return
-		}
 		visit(index, gateway)
 	}
 }
 
 func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway contracts.GatewaySet, event contracts.Event) {
-	if d.sends.isCut() {
+	if !d.sends.passes(gateway, event) {
 		return
 	}
 	if rs, ok := gateway.Gateway.(contracts.RoutedEventSink); ok {

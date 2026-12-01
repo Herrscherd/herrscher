@@ -45,7 +45,7 @@ func (h *hub) reconcile(ctx context.Context) retiredBatch {
 			continue
 		}
 		if !state.SameGateways(liveGateways[name], stored.BoundGateways()) {
-			batch.retired = append(batch.retired, h.retireLocked(name, batch.window)...)
+			batch.retired = append(batch.retired, h.retireReboundLocked(name, stored.BoundGateways(), batch.window)...)
 		}
 	}
 	for name := range persisted {

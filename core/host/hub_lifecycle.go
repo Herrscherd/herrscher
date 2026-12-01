@@ -125,6 +125,16 @@ func (h *hub) retireLocked(name string, window teardownWindow) []retirement {
 	return []retirement{{name: name, live: live, haltOverran: !halted}}
 }
 
+func (h *hub) retireReboundLocked(name string, kept []string, window teardownWindow) []retirement {
+	h.mu.Lock()
+	live, ok := h.live[name]
+	h.mu.Unlock()
+	if ok {
+		live.sends.cutKinds(removedGateways(live.gateways, kept))
+	}
+	return h.retireLocked(name, window)
+}
+
 func (h *hub) forgetGoneRefusalsLocked() {
 	for name, incarnation := range h.refused {
 		if sess, ok := h.st.FindSession(name); !ok || sess.Incarnation != incarnation {
@@ -526,7 +536,6 @@ func (h *hub) dropLocked(name string, only <-chan struct{}) (liveSession, bool) 
 	}
 	h.mu.Unlock()
 	if ok {
-		live.sends.cutOff()
 		live.cancel()
 		live.release()
 	}

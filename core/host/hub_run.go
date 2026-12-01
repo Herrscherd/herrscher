@@ -287,7 +287,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return err
 	}
 	devicesReleased := serveDeviceListeners(ctx, devicesListeners, runningHub)
-	announceStopped := announcer.run(ctx)
+	announceStopped := dnssd.run(ctx)
 	liveStopped := make(chan struct{})
 	go func() {
 		defer close(liveStopped)

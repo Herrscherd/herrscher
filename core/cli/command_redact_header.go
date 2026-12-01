@@ -1,6 +1,9 @@
 package cli
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 func hideHeaderValue(word string) (string, bool) {
 	unquoted, offsets := unquoteWord(word)
@@ -43,11 +46,30 @@ func unquoteWord(word string) (string, []int) {
 
 func hidePassword(groups []string) (string, bool) {
 	value := groups[valueGroup]
-	user, password, found := strings.Cut(value, ":")
-	if !found {
+	colon := colonOutsideSubstitution(value)
+	if colon < 0 {
+		return wholeWhenSubstituted(value)
+	}
+	user, password := value[:colon], value[colon+1:]
+	return user + ":" + RedactedValue + closingParens(password) + quoteLeftOpen(user), true
+}
+
+func wholeWhenSubstituted(value string) (string, bool) {
+	if !strings.Contains(value, ":") {
 		return value, false
 	}
-	return user + ":" + RedactedValue + closingParens(password) + quoteLeftOpen(user), true
+	return RedactedValue, true
+}
+
+func colonOutsideSubstitution(value string) int {
+	spans := substitutionPattern.FindAllStringIndex(value, -1)
+	for index := range len(value) {
+		within := func(span []int) bool { return span[0] <= index && index < span[1] }
+		if value[index] == ':' && !slices.ContainsFunc(spans, within) {
+			return index
+		}
+	}
+	return -1
 }
 
 func closingParens(password string) string {

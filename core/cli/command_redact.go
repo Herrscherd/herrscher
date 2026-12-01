@@ -34,8 +34,8 @@ const (
 	escaped       = `\\.?`
 	bareChar      = `[^\s'"&;|` + backtick + `\\]`
 	bareStart     = `[^\s'"&;|` + backtick + `\\-]`
-	substituted   = `"(?:\\.|[^"\\])*"|'[^']*'|[^()"']`
-	substitution  = `\$\((?:` + substituted + `|\([^()]*\))*\)`
+	substituted   = `\\.|"(?:\\.|[^"\\])*"|'[^']*'|[^()"'\\]`
+	substitution  = `\$\((?:` + substituted + `|\((?:\\.|[^()\\])*\))*\)`
 	piece         = substitution + `|` + doubleQuoted + `|` + singleQuoted + `|` + escaped
 	assignedValue = `(?:` + piece + `|` + bareChar + `)+`
 	spacedValue   = `-?(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`

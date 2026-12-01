@@ -508,7 +508,8 @@ configured it. Without that listener, no device can reach the daemon.
     A value that is a `$(…)` substitution counts as one value, spaces included, so
     `mysql -p $(echo -n X) db` and `-H "X-Api-Key: $(cat key)"` hide the whole
     substitution. One level of parentheses inside is read, as in `$(echo $(cat f) x)`,
-    and a quoted string inside it is skipped whole, so `$(echo "a)" X)` stays one value;
+    and a quoted string or an escaped `\)` inside it is skipped, so `$(echo "a)" X)` and
+    `$(echo \) X)` stay one value;
     deeper nesting shows the words after the first space. Inside a double-quoted string a
     substitution is read as one piece, so `"X-Api-Key: $(echo "a b")"` hides `a b`. An
     unclosed `$(` is read as plain words.
@@ -522,13 +523,14 @@ configured it. Without that listener, no device can reach the daemon.
   - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy
     forms `curl -U user:pass` and `curl --proxy-user user:pass`, spaced, quoted, attached
     as `-uuser:pass`, at the end of a group of short flags as `-sSu user:pass`, or with an
-    equals sign. Only the part after the first `:` is masked,
-    up to the end of the value, and a quote opened before the user is closed again, so
-    `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as
-    `curl -u user`, stays visible as a user name, `$(…)` included. It applies after the
-    `curl` word, wherever that word stands in the line, so `echo curl -u a:b` shows
-    `echo curl -u a:…`. A quote is closed after the
-    `…` only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`;
+    equals sign. Only the part after the first `:` outside a `$(…)` substitution is
+    masked, up to the end of the value, and a quote opened before the user is closed again,
+    so `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A quote is closed after the `…`
+    only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`. A
+    value whose only `:` sits in a substitution, such as `curl -u "$(echo user:pw)"`, is
+    masked whole. A value without `:`, such as `curl -u user`, stays visible as a user
+    name, `$(…)` included. It applies after the `curl` word, wherever that word stands in
+    the line, so `echo curl -u a:b` shows `echo curl -u a:…`;
   - the value of `curl -b`, as `--cookie` is masked: spaced as `-b 'session=X'`, attached as
     `-bsession=X` or at the end of a group of short flags as `-sb X`, on a line that names
     `curl`. The whole value is masked, a cookie file name included;

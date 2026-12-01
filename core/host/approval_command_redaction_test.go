@@ -84,3 +84,14 @@ func TestVerbCommandSecretIsMaskedButReadable(t *testing.T) {
 		t.Fatal("a verb whose command displays masked must not be ruled always")
 	}
 }
+
+func TestSessionShellCommandSecretIsMaskedButReadable(t *testing.T) {
+	h := redactionHub(t)
+	got := shownFor(t, h, "session", "shell", "--name", "s1", "--cmd", bearerCommand)
+	if strings.Contains(got, "hunter2") {
+		t.Fatalf("the displayed subject carries the value: %q", got)
+	}
+	if !strings.Contains(got, "Bearer …") {
+		t.Fatalf("the displayed subject = %q, want the header name kept", got)
+	}
+}

@@ -414,40 +414,43 @@ configured it. Without that listener, no device can reach the daemon.
   rest of the command stays readable, byte for byte, so the operator can still judge it.
   The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
   are these, and only these:
-  - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or
-    `--db-pass 'X'`: its value becomes `…` and its name stays. The name is split on `-` and
-    `_` (case ignored), and a segment counts as a secret word in these ways. The long words
-    `token`, `secret`, `password`, `passwd`, `apikey` and `credential` count when the segment
-    ends with them, so `--githubtoken` and `--sessiontoken` are masked. All but `token` also
-    count in the plural, so `--secrets` and `--credentials` are masked. `token` has no plural
-    on purpose: `--max-tokens 5` stays visible, because the token count of a model CLI is not
-    a secret. The short words `pass`, `key` and `auth` count only when the segment is the
-    whole word, so `--pass`, `--ssh-key` and `--auth-token` are masked, but `--author` is not.
-    A segment that starts with `authoriz` or `authent` counts too, so `--authorization` and
-    `--authentication-token` are masked. `--keyboard` and `--passes 3` stay visible;
-  - an environment assignment `NAME=VALUE` whose name holds a secret word by that same
-    rule, as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay
-    visible. A query string parameter such as `?token=X` or `&token=X`, and the value of an
-    option that sets a variable, as `--env=GITHUB_TOKEN=X`, are read the same way;
+  - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or `--db-pass
+    'X'`: its value becomes `…` and its name stays. The name is split on `-` and `_` (case
+    ignored), and a segment counts as a secret word in these ways. The long words `token`,
+    `secret`, `password`, `passwd`, `apikey` and `credential` count when the segment ends
+    with them, so `--githubtoken` and `--sessiontoken` are masked. All but `token` also
+    count in the plural, so `--secrets` and `--credentials` are masked. `token` has no
+    plural on purpose: `--max-tokens 5` stays visible, because the token count of a model
+    CLI is not a secret. The short words `pass`, `key` and `auth` count only when the
+    segment is the whole word, so `--pass`, `--ssh-key` and `--auth-token` are masked, but
+    `--author` is not. A segment that starts with `authoriz` or `authent` counts too, so
+    `--authorization` and `--authentication-token` are masked. `--keyboard` and `--passes 3`
+    stay visible;
+  - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
+    as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay visible.
+    A query string parameter such as `?token=X` or `&token=X`, and the value of an option
+    that sets a variable, as `--env=GITHUB_TOKEN=X`, are read the same way;
   - a value is a run of pieces read left to right: a double-quoted string, where a backslash
     escapes the next character; a single-quoted string; a backslash with the character after
     it; or bare characters that are neither a space nor one of `'"&;|`. The whole run is
-    masked, so `--token "a\"b c"`, `--password=abc"def ghi"` and `TOKEN=abc'def ghi' cmd` each
-    show `…` for every piece. A quote that is never closed runs to the end of the line, and a
-    lone quote at the end of the line closes the script around the value, so
-    `bash -c "tool --token X"` shows `bash -c "tool --token …"`. A
-    backslash-escaped space stays part of the value, so `--token a\ b c` shows `--token … c`;
+    masked, so `--token "a\"b c"`, `--password=abc"def ghi"` and `TOKEN=abc'def ghi' cmd`
+    each show `…` for every piece. A quote that is never closed runs to the end of the line,
+    even when the line ends on a backslash, and a lone quote at the end of the line closes
+    the script around the value, so `bash -c "tool --token X"` shows `bash -c "tool --token
+    …"`. A backslash-escaped space stays part of the value, so `--token a\ b c` shows
+    `--token … c`. A quoted string that is not masked whole is read again as a command of
+    its own, so a secret form nested in quotes, as `tool --msg "hi --token X"` or `bash -c
+    "tool --msg 'x --token X'"`, is masked inside its quotes;
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
-    header, and an `X-Api-Key: X`
-    header, quoted or not;
+    header, and an `X-Api-Key: X` header, quoted or not;
   - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, spaced as `-p X` or attached
     as `-pX`, when the command names one. The command word must stand at the start of the
-    line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by a space or the end of
-    the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced form the value cannot
-    start with `-`, so `mysql -p -h host db` stays visible, while the attached form masks
-    any value;
+    line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by a space or
+    the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced form the
+    value cannot start with `-`, so `mysql -p -h host db` stays visible, while the attached
+    form masks any value;
   - the password of `curl -u user:pass` or `curl --user user:pass`, spaced, quoted, attached
     as `-uuser:pass`, or with an equals sign. Only the part after the first `:` is masked:
     `curl -u user:…`. A value without `:`, such as `curl -u user`, stays visible. It applies
@@ -455,21 +458,22 @@ configured it. Without that listener, no device can reach the daemon.
     `echo curl -u a:…`;
   - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
     and a password is reduced as a clone URL is, and one that does not parse is shown as
-    `…`, so a password that holds `%`, `#` or a bad port does not leak. The authority is read
-    up to the first `/` only, so a URL with an `@` in its query and no `/` before it, as
-    `https://host.example?x=a@b`, is shown as `…` too: masking too much beats a leak;
+    `…`, so a password that holds `%`, `#` or a bad port does not leak. The authority is
+    read up to the first `/` only, so a URL with an `@` in its query and no `/` before it,
+    as `https://host.example?x=a@b`, is shown as `…` too: masking too much beats a leak;
   - a token of a known shape anywhere in the command, even right after a `-`: the prefixes
     `ghp_`, `gho_`, `github_pat_`, `glpat-`, `xoxb-`, `xoxp-`, `sk-` and `AKIA`, followed by
     at least 16 characters of the token.
 
   A path that follows a secret name is masked too, on purpose: `PASSWORD_FILE=/path` and
-  `--key-file path` show `…`, because the name says the value is secret and the heuristic does
-  not tell a file path from a secret.
+  `--key-file path` show `…`, because the name says the value is secret and the heuristic
+  does not tell a file path from a secret.
 
   This is a heuristic of defense in depth, not a guarantee: it masks the forms listed above
   and no other. A secret written another way, such as a bare positional value or a token of
-  another shape, is still shown. A command without a secret is shown exactly as it was typed,
-  so `--keep`, `--author`, `KEYBOARD=fr` and `--passes 3` stay visible.
+  another shape, is still shown. A command without a secret is shown exactly as it was
+  typed, so `--keep`, `--author`, `KEYBOARD=fr` and `--passes 3` stay visible.
+
   A one-shot seed's approvals are published under its own name. The stream keeps its events in memory
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its

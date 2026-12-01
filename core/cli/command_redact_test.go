@@ -77,6 +77,9 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "option inside a double-quoted script keeps its closing quote", line: `bash -c "tool --token X"`, want: `bash -c "tool --token …"`},
 		{name: "env inside a single-quoted script keeps its closing quote", line: "bash -c 'GITHUB_TOKEN=hunter2'", want: "bash -c 'GITHUB_TOKEN=…'"},
 		{name: "url with an at sign only in its query is masked whole on purpose", line: "curl https://host.example?x=a@b", want: "curl …"},
+		{name: "secret option inside a quoted value of a plain option", line: `tool --msg "hi --token hunter2"`, want: `tool --msg "hi --token …"`},
+		{name: "secret option inside nested quotes", line: `bash -c "tool --msg 'x --token hunter2'"`, want: `bash -c "tool --msg 'x --token …'"`},
+		{name: "unclosed double quote ending on a backslash", line: `tool --token "abc\`, want: "tool --token …"},
 		{name: "authorization token header", line: "curl -H 'Authorization: token hunter2' https://x.example", want: "curl -H 'Authorization: token …' https://x.example"},
 	}
 	for _, tt := range tests {

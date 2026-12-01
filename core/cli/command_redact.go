@@ -14,7 +14,7 @@ const (
 	tokenGroup  = 2
 	bounds      = 2
 
-	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.|[^"\\])+\z)`
+	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
 	escaped       = `\\.?`
 	bareChar      = `[^\s'"&;|\\]`
@@ -38,6 +38,7 @@ var (
 	curlCommand         = regexp.MustCompile(`(^|[\s'"(;&|/])curl(?:\s|$)`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
+	quotedString        = regexp.MustCompile(doubleQuoted + `|` + singleQuoted)
 	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
 )
 
@@ -45,7 +46,8 @@ var (
 // of it byte for byte. It is a defense-in-depth heuristic: it masks only the
 // forms it names, so a secret written in another form still shows.
 func RedactCommand(line string) string {
-	text := credentialURL.ReplaceAllStringFunc(line, redactURLUser)
+	text := quotedString.ReplaceAllStringFunc(line, redactQuotedContent)
+	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
 	text = maskValues(text, authorizationHeader, headerGroup, always)
 	text = maskValues(text, apiKeyHeader, headerGroup, always)
 	text = maskValues(text, optionEquals, valueGroup, namedSecret)
@@ -59,6 +61,17 @@ func RedactCommand(line string) string {
 	}
 	text = maskValues(text, envAssignment, valueGroup, namedSecret)
 	return maskValues(text, knownToken, tokenGroup, always)
+}
+
+func redactQuotedContent(quoted string) string {
+	quote := quoted[:1]
+	content := quoted[1:]
+	closing := ""
+	if len(content) > 0 && strings.HasSuffix(content, quote) {
+		closing = quote
+		content = content[:len(content)-1]
+	}
+	return quote + RedactCommand(content) + closing
 }
 
 func always([]string) bool {

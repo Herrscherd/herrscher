@@ -128,6 +128,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkCommand([]string{nsAgent, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, "switch"}, paramCommand)
+	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
 	return reg
 }
 

@@ -83,6 +83,27 @@ func (d Drive) Target(path Path) (string, error) {
 	return d.Name + ":" + path.String(), nil
 }
 
+// ParseFolders reads a comma separated list of folders to expose, each a
+// checked path; empty fields and the root are left out, so an empty list
+// exposes the whole remote.
+func ParseFolders(raw string) ([]string, error) {
+	var folders []string
+	for field := range strings.SplitSeq(raw, ",") {
+		trimmed := strings.TrimSpace(field)
+		if trimmed == "" {
+			continue
+		}
+		folder, err := ParsePath(trimmed)
+		if err != nil {
+			return nil, err
+		}
+		if !folder.IsRoot() {
+			folders = append(folders, folder.String())
+		}
+	}
+	return folders, nil
+}
+
 // FolderList renders the exposed folders for a listing.
 func (l Listing) FolderList() string {
 	if len(l.Folders) == 0 {

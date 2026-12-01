@@ -15,7 +15,7 @@ import (
 func TestSkillActivatedOnOneTurnIsExpandedOnTheNext(t *testing.T) {
 	isolateBridgeConfig(t, `{}`)
 	workspace := t.TempDir()
-	writeBridgeSkill(t, workspace, "demo", "name: demo\ndescription: a demo\n", "DEMO-BODY-MARKER\n")
+	writeDemoSkill(t, workspace, "DEMO-BODY-MARKER\n")
 	backend := &captureBackend{reply: `<use-skill>demo</use-skill>`}
 	in := make(chan contracts.Event, 2)
 	in <- contracts.Event{T: eventwire.EventInput, Text: "first"}

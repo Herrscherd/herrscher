@@ -411,10 +411,11 @@ configured it. Without that listener, no device can reach the daemon.
   match any value in its place. The `always` choice is not offered at all for such a
   request, so the menu shows the other choices only. `approve allow --always` still answers
   it, once, with that warning.
-  A tool command (`Bash`, a hook, or the command of `session shell`) and the `cmd` of
-  `agent create`, `session create` and `session switch` are shown with their secret forms
-  masked, on the stream, in `approve list`, to the risk judge and in the daemon's log. The
-  rest of the command stays readable, byte for byte, so the operator can still judge it.
+  A tool command (`Bash`, a hook, or the command of `session shell`), the `cmd` of
+  `agent create`, `session create` and `session switch`, and the `subject` of
+  `approve ask` are shown with their secret forms masked, on the stream, in
+  `approve list`, to the risk judge and in the daemon's log. The rest of the command stays
+  readable, byte for byte, so the operator can still judge it.
   The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
   are these, and only these:
   - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or `--db-pass
@@ -425,15 +426,26 @@ configured it. Without that listener, no device can reach the daemon.
     `--sessiontoken` are masked. All but `token` also count in the plural, so `--secrets`
     and `--credentials` are masked. `token` has no plural on purpose: `--max-tokens 5` stays
     visible, because the token count of a model CLI is not a secret. The short words `pass`,
-    `key`, `auth` and `bearer` count only when the segment is the whole word, so `--pass`,
-    `--ssh-key`, `--auth-token` and `--oauth2-bearer` are masked, but `--author` is not. A
-    segment that starts with `authoriz` or `authent` counts too, so `--authorization` and
-    `--authentication-token` are masked. `--keyboard` and `--passes 3` stay visible. An
-    option name written alone between quotes, as `"--token" X` or `"--token"=X`, is read
+    `key`, `auth`, `bearer` and `cookie` count only when the segment is the whole word, so
+    `--pass`, `--ssh-key`, `--auth-token`, `--oauth2-bearer` and `--session-cookie` are
+    masked, but `--author` and `--load-cookies` are not. A segment that starts with
+    `authoriz` or `authent` counts too, so `--authorization` and `--authentication-token`
+    are masked. `--keyboard` and `--passes 3` stay visible. A name that ends in
+    `cookie-jar` names a file and `Idempotency-Key` a request identifier, so these two
+    segments are not read: `--cookie-jar jar.txt` and `Idempotency-Key: X` stay visible,
+    while `--token-jar` and `--password-cookie-jar X` are masked. An option
+    name written alone between quotes, as `"--token" X`,
+    `"--token"=X` or a short option such as `"-H"`, `"-b"`, `"-u"` or `"-p"`, is read
     as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
-    word, a positional, and stays shown;
+    word, a positional, and stays shown. An empty quoted value, as `--token "" X`, stays
+    shown too;
   - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
     as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay visible.
+    A quoted name, as in `env "GITHUB_TOKEN"=X` or `export 'GITHUB_TOKEN'=X`, is read the same way.
+    A name with empty quotes after it or an escaped `=`, as in `env GITHUB_TOKEN""=X` or
+    `env GITHUB_TOKEN\=X`, is not read as an assignment and stays visible.
+    The password variables `MYSQL_PWD` and `SSHPASS` are masked by their exact name, while
+    `PWD=/srv/app` stays visible.
     A query string parameter such as `?token=X` or `&token=X`, and the value of an option
     that sets a variable, as `--env=GITHUB_TOKEN=X`, are read the same way;
   - a value is a run of pieces read left to right: a double-quoted string, where a backslash
@@ -468,22 +480,74 @@ configured it. Without that listener, no device can reach the daemon.
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
-    header, and an `X-Api-Key: X` header, quoted or not;
-  - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, spaced as `-p X` or attached
-    as `-pX`, when the command names one. The command word must stand at the start of the
-    line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by a space or
-    the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced form the
-    value cannot start with `-`, so `mysql -p -h host db` stays visible, while the attached
-    form masks any value;
+    header, and an `X-Api-Key: X` header, quoted or not. An escaped character such as `\"`
+    belongs to the value, so `X-Api-Key:a\" x` shows `X-Api-Key:… x`;
+  - on a line that names `curl` or `wget`, a header whose name holds a secret word by the
+    option rule, given to a header option: `-H`, `-H` at the end of a group of short flags
+    as `-sH`, `-H` attached to the header as `-HX-Auth-Token:X`, `--header X`,
+    `--header=X` or `--proxy-header X`. A group of short flags counts only when its other
+    letters are flags of curl that take no value, so `-HUser-Agent:X` is a header, not
+    `-u`. The name may hold `-`, `_` and `.`, so `X_Auth_Token` and `X.Api.Key`
+    count. The shell word after the option is read with its quotes taken out, so a value
+    quoted whole, as `-H 'Cookie: session=a; theme=b'`, glued after a quoted name, as
+    `-H "X-Auth-Token: "abc`, or in a `$'…'` string, where `\'` is an escaped quote, is
+    masked up to the end of that word,
+    and a quote still open there is closed: they show `-H 'Cookie: …'`,
+    `-H "X-Auth-Token: "…` and `-H $'X-Auth-Token: …'`. Unquoted and spaced, as
+    `-H X-Auth-Token: X`, the next word is the value and is masked. A value that starts
+    with a scheme word, `Bearer`, `Basic`, `token` or `Digest`, keeps that word and masks
+    the rest, so `-H "Authorization: Digest a=1, b=2"` shows
+    `-H "Authorization: Digest …"`. A header with an empty value, or with a scheme word
+    alone, stays as it is. Outside a header option, `name:value` is not read as a header, so
+    `scp key:path/file .`, `docker run auth:latest` and `echo 'token:refresh'` stay
+    visible. A line that names neither `curl` nor `wget` keeps `grep -H 'token: x' f`
+    visible, but every `-H` after the `curl` or `wget` word is read as a header option, so
+    `curl a; grep -H 'token: x' f` masks the grep pattern;
+  - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
+    or attached as `-pX`, when the command names one. A quoted attached form, such as
+    `mysql "-p$(echo a b)" db` or `mysql "-pSEC"RET db`, shows `mysql "-p…" db`: the whole
+    word is masked and the words after it stay. One or more empty `""` or `''` at the start
+    of a word, as in `mysql ""-pX db` or `mysql ''""-pX db`, are read as nothing, and so are
+    empty quotes inside a header value, as in `Authorization: Bearer ""X`. Elsewhere in a
+    word they stay as written. The command word must stand at the
+    start of the line, after a space, a quote, a backtick, `;`, `&`, `|`, `(`, `/` or `\`,
+    and be followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its
+    `-p`. A backtick also ends a value and counts as a boundary before an option or a
+    variable, so a command substitution in backticks is read like one in `$(…)`.
+    A value that is or holds a `$(…)` substitution counts as one value, spaces included, so
+    `mysql -p $(echo -n X) db` and `-H "X-Api-Key: $(cat key)"` hide the whole
+    substitution. One level of parentheses inside is read, as in `$(echo $(cat f) x)`,
+    and a quoted string or an escaped character inside it is skipped, so `$(echo "a)" X)`,
+    `$(echo \) X)` and `$(echo \"X\")` stay one value;
+    deeper nesting shows the words after the first space. Inside a double-quoted string a
+    substitution is read as one piece, so `"X-Api-Key: $(echo "a b")"` hides `a b`. An
+    unclosed `$(` is read as plain words.
+    This rule holds for every command named here, `curl` and `wget` included: the name is
+    read in any case, with an optional `.exe` and an optional closing quote, so
+    `curl.exe`, `"curl"`, `\curl` and `CURL` count. Only the options after the command
+    word are read, so `docker run -p 3306:3306 mysql` and `ssh -p 22 db; mysql -p X db`
+    keep the first `-p`. In the spaced
+    form the value cannot start with `-`, so `mysql -p -h host db` stays visible, while the
+    attached form masks any value;
   - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy
     forms `curl -U user:pass` and `curl --proxy-user user:pass`, spaced, quoted, attached
     as `-uuser:pass`, at the end of a group of short flags as `-sSu user:pass`, or with an
-    equals sign. Only the part after the first `:` is masked,
-    up to the end of the value, and a quote opened before the user is closed again, so
-    `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as
-    `curl -u user`, stays visible. It applies only on a line that names `curl`, anywhere in
-    the line, so `echo curl -u a:b` shows `echo curl -u a:…`. A quote is closed after the
-    `…` only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`;
+    equals sign. Only the part after the first `:` outside a `$(…)` substitution is
+    masked, up to the end of the value, and a quote opened before the user is closed again,
+    so `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A quote is closed after the `…`
+    only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`, and
+    a `$'…'` string counts its `\'` as escaped, so `curl -u $'a\':b' x` shows
+    `curl -u $'a\':…' x`. A
+    value with a `:` inside a substitution before that one, or whose only `:` sits in a
+    substitution, such as `curl -u "$(echo user:pw)"`, is masked whole. A value without
+    `:`, such as `curl -u user`, stays visible as a user name, `$(…)` included. The user
+    part before the `:` is read again for the other forms, so
+    `curl -u "$(mysql -p X -e 1):pw"` shows `curl -u "$(mysql -p … -e 1):…"`. It applies
+    after the `curl` word, wherever that word stands in the line, so `echo curl -u a:b`
+    shows `echo curl -u a:…`;
+  - the value of `curl -b`, as `--cookie` is masked: spaced as `-b 'session=X'`, attached as
+    `-bsession=X` or at the end of a group of short flags as `-sb X`, on a line that names
+    `curl`. The whole value is masked, a cookie file name included;
   - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
     and a password is reduced as a clone URL is, and one that does not parse is shown as
     `…`, so a password that holds `%`, `#` or a bad port does not leak. A quoted string that

@@ -36,7 +36,7 @@ func TestTurnContextJoinsTheBlocksInTheirOrder(t *testing.T) {
 
 func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 	root := t.TempDir()
-	writeBridgeSkill(t, root, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	writeDemoSkill(t, root, "DEMO BODY\n")
 	eng := skills.NewEngine([]string{filepath.Join(root, ".claude", "skills")})
 	aff := affordances{
 		roster:        stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}},
@@ -45,7 +45,7 @@ func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 		skillMessages: newBridgeMessages(),
 	}
 	got := composeTurnContext("MEM", eng, aff, "", i18n.English).String()
-	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)), delegationBlock(aff.roster), capabilitiesBlock(aff.caps), identityBlock(aff.user)}, blockSeparator)
+	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)), delegationBlock(aff.roster, i18n.English), capabilitiesBlock(aff.caps), identityBlock(aff.user)}, blockSeparator)
 	if eng.Menu("", newSkillNotices(i18n.English, aff.skillMessages)) == "" || got != want {
 		t.Fatalf("turn context:\n got %q\nwant %q", got, want)
 	}

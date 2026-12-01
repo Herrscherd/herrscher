@@ -126,7 +126,7 @@ func TestAgentSkillBudgetMalformedIsALocalizedError(t *testing.T) {
 func TestSkillMenuAboveItsFloorIsAccepted(t *testing.T) {
 	isolateBridgeConfig(t, `{}`)
 	workspace := t.TempDir()
-	writeBridgeSkill(t, workspace, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	writeDemoSkill(t, workspace, "DEMO BODY\n")
 	eng, err := newSkillSession(plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: 100_000})).resolve()
 	if err != nil || eng == nil {
 		t.Fatalf("a menu budget above its floor must build the engine, got %v, %v", eng, err)

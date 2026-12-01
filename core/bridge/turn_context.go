@@ -26,7 +26,7 @@ func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances, mess
 	return turnContext{blocks: []injectedBlock{
 		{part: contracts.ContextMemory, text: memCtx},
 		{part: contracts.ContextSkills, text: skillsBlock(eng, message, lang, aff.skillMessages)},
-		{part: contracts.ContextDelegation, text: delegationBlock(aff.roster)},
+		{part: contracts.ContextDelegation, text: delegationBlock(aff.roster, lang)},
 		{part: contracts.ContextCapabilities, text: capabilitiesBlock(aff.caps)},
 		{part: contracts.ContextIdentity, text: identityBlock(aff.user)},
 	}, selfToolsBytes: aff.selfTools}

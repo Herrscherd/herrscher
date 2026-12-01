@@ -35,9 +35,9 @@ func menuFloorFor(eng *skills.Engine, messages *bridgeMessages) int {
 
 func refusedReplies(events []contracts.Event) []string {
 	var texts []string
-	for _, event := range events {
-		if event.Outcome == contracts.TurnFailed {
-			texts = append(texts, event.Text)
+	for i := range events {
+		if events[i].Outcome == contracts.TurnFailed {
+			texts = append(texts, events[i].Text)
 		}
 	}
 	return texts
@@ -55,7 +55,7 @@ func TestMenuFloorIsCheckedAgainstTheBudgetOfEveryTurn(t *testing.T) {
 		t.Run(tc.language, func(t *testing.T) {
 			isolateBridgeConfig(t, fmt.Sprintf(`{"language":%q}`, tc.language))
 			workspace := t.TempDir()
-			writeBridgeSkill(t, workspace, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+			writeDemoSkill(t, workspace, "DEMO BODY\n")
 			floor := menuFloorFor(skills.NewEngine(skills.Roots(workspace, nil)), newBridgeMessages())
 			session := newSkillSession(plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: floor}, skills.Budget{Menu: 1}))
 

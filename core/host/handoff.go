@@ -3,6 +3,8 @@ package host
 import (
 	"strconv"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/internal/trailer"
 )
 
 const (
@@ -13,7 +15,7 @@ const (
 	mergeMarker      = "⟢ merge:"
 	fanoutMarker     = "⟢ fanout:"
 	routeMarker      = "⟢ route:"
-	trailerSeparator = "\u2014"
+	trailerSeparator = trailer.Separator
 )
 
 func parseTrailer(reply, marker string) (string, bool) {

@@ -44,13 +44,13 @@ func (b *captureBackend) Respond(_ context.Context, p contracts.Prompt, _ func(c
 }
 func (b *captureBackend) Close() error { return nil }
 
-func writeBridgeSkill(t *testing.T, workspace, name, front, body string) {
+func writeDemoSkill(t *testing.T, workspace, body string) {
 	t.Helper()
-	dir := filepath.Join(workspace, ".claude", "skills", name)
+	dir := filepath.Join(workspace, ".claude", "skills", "demo")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\n"+front+"---\n"+body), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: demo\ndescription: a demo\n---\n"+body), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -77,7 +77,7 @@ func TestSkillSessionNilForNativeBackend(t *testing.T) {
 
 func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 	root := t.TempDir()
-	writeBridgeSkill(t, root, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	writeDemoSkill(t, root, "DEMO BODY\n")
 	eng := skills.NewEngine([]string{filepath.Join(root, ".claude", "skills")})
 
 	resp := &captureBackend{reply: "ok <use-skill>demo</use-skill>"}

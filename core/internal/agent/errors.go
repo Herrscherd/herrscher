@@ -14,6 +14,10 @@ var (
 	ErrMissingMCPCommand = errors.New("missing command for MCP server")
 	// ErrUnsupportedMCPTransport is returned when an mcp.json entry names a transport the agent cannot use.
 	ErrUnsupportedMCPTransport = errors.New("unsupported MCP transport")
+	// ErrWorkerModelsIsDirectory is returned when worker-models is a directory rather than a file.
+	ErrWorkerModelsIsDirectory = errors.New("worker-models is a directory")
+	// ErrWorkerModelsDanglingLink is returned when worker-models is a symbolic link whose target does not exist.
+	ErrWorkerModelsDanglingLink = errors.New("worker-models is a dangling symbolic link")
 )
 
 // ExistsError reports an attempt to create an agent whose name is already taken.

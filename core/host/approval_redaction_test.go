@@ -42,6 +42,7 @@ func redactionHub(t *testing.T) *hub {
 		optionalNoopCommand([]string{"agent", "create"}, "name", "mcp", "cmd"),
 		optionalNoopCommand([]string{nsSession, "create"}, "name", "clone", "cmd"),
 		optionalNoopCommand([]string{nsSession, "shell"}, "name", "cmd"),
+		optionalNoopCommand([]string{nsApprove, "ask"}, "session", "tool", "subject"),
 	} {
 		if err := reg.Add(cmd); err != nil {
 			t.Fatal(err)

@@ -220,6 +220,35 @@ backend if the agent has none. It does not inherit the lead's command.
 
 Details: [Worker roles on a small model](sessions.md#worker-roles-on-a-small-model).
 
+### 5. A token budget for the skills
+
+The skills menu and the bodies of the active skills can be capped, per agent.
+
+**Switch and default.** Off. Write `<home>/skills-budget` in the agent's home,
+a JSON object with `menuTokens` and `expansionTokens`:
+
+```json
+{
+  "menuTokens": 600,
+  "expansionTokens": 4000
+}
+```
+
+The file is read on every turn, so an edit applies from the next turn. No file
+means no budget, and so does an agent without a directory.
+
+**Cost and risk.**
+
+- A menu that does not fit the cap lists fewer skills, and the notice names the
+  directories that hold the others. An active skill always stays listed.
+- A body that does not fit is cut, with a line that gives the path to read it in full.
+- A `menuTokens` below the menu's fixed cost is refused for the turn, and so is
+  a broken file or a broken agent directory. The reply names the agent, never the path.
+
+Details: [Budgets](skills.md#budgets).
+
+The memory recall budget is not part of this reduction.
+
 ### Other switches that touch the context
 
 These existed before this work. They are listed here because they change the
@@ -255,7 +284,7 @@ promise any behaviour. Each one will update this guide when it merges.
 
 - Tool output tokens per turn and per tool: herrscher#362.
 - A stable prefix for the context: herrscher#361.
-- A token budget for the skills menu and expansions, and for memory recall: herrscher#335.
+- A token budget for memory recall: herrscher#335. The skills budget is a reduction above.
 
 ## Epic end criteria
 

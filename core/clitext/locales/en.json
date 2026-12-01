@@ -3418,6 +3418,31 @@
     "other": "no LLM backend is configured"
   },
   {
+    "id": "cli.host.fault.announce_disabled",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce disabled)",
+    "other": "the local network announcement is switched off by deviceAnnounce"
+  },
+  {
+    "id": "cli.host.fault.announce_no_direct",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no direct)",
+    "other": "no direct device listener runs to announce"
+  },
+  {
+    "id": "cli.host.fault.announce_no_address",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no address)",
+    "other": "no address of the direct device listener can be announced"
+  },
+  {
+    "id": "cli.host.fault.announce_start",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce start)",
+    "other": "the local network announcement could not start"
+  },
+  {
+    "id": "cli.host.fault.announce_stopped",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
+    "other": "the daemon is stopping and announces nothing more"
+  },
+  {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
     "other": "the model did not answer low, medium or high"

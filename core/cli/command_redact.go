@@ -26,6 +26,8 @@ const (
 
 	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
+	commandStart  = `(?i)(^|[\s'"(;&|/\\])(?:`
+	commandEnd    = `)(?:\.exe)?['"]?(?:\s|$)`
 	ansiQuoted    = `\$'(?:\\.|[^'\\])*(?:'|\\?\z)`
 	escaped       = `\\.?`
 	bareChar      = `[^\s'"&;|\\]`
@@ -47,10 +49,10 @@ var (
 	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)['"]?\s+(` + unsignedValue + `)`)
 	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)(` + assignedValue + `)`)
 	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[A-Za-z]*[uU]['"]?\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
-	mysqlCommand        = commandWord(`mysql(?:dump|admin)?`)
-	curlCommand         = commandWord(`curl`)
-	headerCommand       = commandWord(`curl|wget`)
-	sshpassCommand      = commandWord(`sshpass`)
+	mysqlCommand        = regexp.MustCompile(commandStart + `mysql(?:dump|admin)?` + commandEnd)
+	curlCommand         = regexp.MustCompile(commandStart + `curl` + commandEnd)
+	headerCommand       = regexp.MustCompile(commandStart + `curl|wget` + commandEnd)
+	sshpassCommand      = regexp.MustCompile(commandStart + `sshpass` + commandEnd)
 	headerWord          = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `()(` + assignedValue + `)`)
 	spacedHeader        = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `([A-Za-z][A-Za-z0-9_.-]*):(?:[ \t]*` + schemeWord + `[ \t]+|[ \t]+)(` + assignedValue + `)`)
 	secretHeaderStart   = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_.-]*):[ \t]*(?:` + schemeWord + `[ \t]+)?`)
@@ -304,10 +306,8 @@ func attachedValue(groups []string) bool {
 	return rest != "" && !unicode.IsSpace(rune(rest[0]))
 }
 
-var publicNames = []string{"cookie-jar", "idempotency-key"}
-
-func commandWord(names string) *regexp.Regexp {
-	return regexp.MustCompile(`(?i)(^|[\s'"(;&|/\\])(?:` + names + `)(?:\.exe)?['"]?(?:\s|$)`)
+func namesPublicValue(joined string) bool {
+	return strings.HasSuffix(joined, "cookie-jar") || strings.HasSuffix(joined, "idempotency-key")
 }
 
 func namedSecret(groups []string) bool {
@@ -316,11 +316,8 @@ func namedSecret(groups []string) bool {
 
 func namesSecret(name string) bool {
 	segments := strings.FieldsFunc(strings.ToLower(name), isNameSeparator)
-	joined := strings.Join(segments, "-")
-	for _, publicName := range publicNames {
-		if strings.HasSuffix(joined, publicName) {
-			return false
-		}
+	if namesPublicValue(strings.Join(segments, "-")) {
+		return false
 	}
 	for _, segment := range segments {
 		if isSecretSegment(segment) {

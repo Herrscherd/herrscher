@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
@@ -105,14 +106,53 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 	}
 }
 
-func TestTheAlwaysChoiceOfASecretRequestNamesNoRule(t *testing.T) {
-	req := envSecretRequest(t)
-	if got, want := scopeLabel(scopeAlways, req), scopeAlways.String(); got != want {
-		t.Fatalf("always label %q, want %q", got, want)
+func TestTheAlwaysChoiceIsNotOfferedForAHiddenSubject(t *testing.T) {
+	values := choiceValues(approvalChoices("p1", envSecretRequest(t)))
+	if slices.Contains(values, approvalPickPrefix+"p1:"+scopeAlways.String()) {
+		t.Fatalf("choices %q offer allow-always for a masked subject", values)
 	}
-	for _, choice := range approvalChoices("p1", req) {
+	for _, want := range []approvalScope{scopeOnce, scopeSession, scopeDeny} {
+		if !slices.Contains(values, approvalPickPrefix+"p1:"+want.String()) {
+			t.Fatalf("choices %q lack %q", values, want.String())
+		}
+	}
+	for _, choice := range approvalChoices("p1", envSecretRequest(t)) {
 		if strings.Contains(choice.Label, "hunter2") {
 			t.Fatalf("choice label %q carries the secret", choice.Label)
 		}
 	}
+}
+
+func TestTheAlwaysChoiceIsOfferedForAPlainSubject(t *testing.T) {
+	req := approval.Request{Tool: "Bash", Subject: "go test ./..."}
+	values := choiceValues(approvalChoices("p1", req))
+	if !slices.Contains(values, approvalPickPrefix+"p1:"+scopeAlways.String()) {
+		t.Fatalf("choices %q do not offer allow-always for a plain subject", values)
+	}
+}
+
+func TestAlwaysOnAMaskedCommandAllowsOnceAndWarns(t *testing.T) {
+	var warn bytes.Buffer
+	rules := &recordingRules{}
+	approvals := newApprovalTable(&warn).withRules(rules)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	req := approval.Request{Tool: "Bash", Subject: "curl -H 'Authorization: Bearer hunter2' https://x.example"}
+	approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: req}, scopeAlways)
+	if len(rules.rules) != 0 {
+		t.Fatalf("rules written %q, want none", rules.rules)
+	}
+	if strings.Contains(warn.String(), "hunter2") {
+		t.Fatalf("warning %q carries the secret", warn.String())
+	}
+	if warn.Len() == 0 {
+		t.Fatal("the always answer on a masked command was taken without a warning")
+	}
+}
+
+func choiceValues(choices []contracts.Choice) []string {
+	values := make([]string, 0, len(choices))
+	for _, choice := range choices {
+		values = append(values, choice.Value)
+	}
+	return values
 }

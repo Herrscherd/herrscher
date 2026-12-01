@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,6 +34,7 @@ type Registry struct {
 	messages    *clitext.Messages
 	secrets     map[string]map[string]bool
 	credentials map[string]map[string]bool
+	commands    map[string]map[string]bool
 }
 
 // RedactedValue stands in for a value that a rendering must not show.
@@ -40,33 +42,34 @@ const RedactedValue = "…"
 
 // MarkSecret declares the params of the command at path whose values a rendering must never show.
 func (r *Registry) MarkSecret(path []string, names ...string) {
-	if r.secrets == nil {
-		r.secrets = make(map[string]map[string]bool)
-	}
-	marked := r.secrets[key(path)]
-	if marked == nil {
-		marked = make(map[string]bool)
-		r.secrets[key(path)] = marked
-	}
-	for _, name := range names {
-		marked[name] = true
-	}
+	r.secrets = markParams(r.secrets, path, names)
 }
 
 // MarkCredentialURL declares the params of the command at path whose URL values a rendering shows without their
 // user and password, the rest of the URL staying as it is.
 func (r *Registry) MarkCredentialURL(path []string, names ...string) {
-	if r.credentials == nil {
-		r.credentials = make(map[string]map[string]bool)
+	r.credentials = markParams(r.credentials, path, names)
+}
+
+// MarkCommand declares the params of the command at path whose value is a command line: a rendering shows it with its
+// secret forms masked, as RedactCommand masks them.
+func (r *Registry) MarkCommand(path []string, names ...string) {
+	r.commands = markParams(r.commands, path, names)
+}
+
+func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
+	if table == nil {
+		table = make(map[string]map[string]bool)
 	}
-	marked := r.credentials[key(path)]
+	marked := table[key(path)]
 	if marked == nil {
 		marked = make(map[string]bool)
-		r.credentials[key(path)] = marked
+		table[key(path)] = marked
 	}
 	for _, name := range names {
 		marked[name] = true
 	}
+	return table
 }
 
 // Secretive reports whether the command at path declares a secret or a URL param whose credentials are hidden.
@@ -78,8 +81,19 @@ func (r *Registry) Secretive(path []string) bool {
 // wherever the value was written: as a named flag in either form, or as a positional token. A URL param declared with
 // MarkCredentialURL keeps its URL but loses the user and password in it.
 func (r *Registry) Redacted(path []string, input contracts.Input) []string {
+	return r.argv(path, input, true)
+}
+
+// Masks reports whether Redacted shows the command at path differently from its plain argv, that is whether a value
+// of it is hidden at all.
+func (r *Registry) Masks(path []string, input contracts.Input) bool {
+	return !slices.Equal(r.argv(path, input, false), r.argv(path, input, true))
+}
+
+func (r *Registry) argv(path []string, input contracts.Input, redact bool) []string {
 	marked := r.secrets[key(path)]
 	credentials := r.credentials[key(path)]
+	commands := r.commands[key(path)]
 	tokens := append([]string{}, path...)
 	names := make([]string, 0, len(input.Args))
 	for name := range input.Args {
@@ -89,27 +103,32 @@ func (r *Registry) Redacted(path []string, input contracts.Input) []string {
 	for _, name := range names {
 		value := input.Args[name]
 		switch {
+		case !redact:
 		case marked[name]:
 			value = RedactedValue
 		case credentials[name]:
 			value = redactCredentials(value)
+		case commands[name]:
+			value = RedactCommand(value)
 		}
 		tokens = append(tokens, "--"+name, value)
 	}
 	for _, token := range input.Rest {
-		tokens = append(tokens, r.redactPositional(path, len(credentials) > 0, token))
+		tokens = append(tokens, r.redactPositional(path, len(credentials) > 0, token, redact))
 	}
 	return tokens
 }
 
-func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token string) string {
+func (r *Registry) redactPositional(path []string, hasCredentialURL bool, token string, redact bool) string {
 	switch {
+	case !redact:
+		return token
 	case hasCredentialURL && isURL(token):
 		return redactCredentials(token)
 	case r.Secretive(path):
 		return RedactedValue
 	default:
-		return redactCredentials(token)
+		return redactKnownTokens(redactCredentials(token))
 	}
 }
 

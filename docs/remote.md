@@ -476,8 +476,10 @@ configured it. Without that listener, no device can reach the daemon.
     header, and an `X-Api-Key: X` header, quoted or not;
   - on a line that names `curl` or `wget`, a header whose name holds a secret word by the
     option rule, given to a header option: `-H`, `-H` at the end of a group of short flags
-    as `-sH`, `-H` attached to the header as `-HX-Auth-Token:X`, `--header X` or
-    `--header=X`. The name may hold `-`, `_` and `.`, so `X_Auth_Token` and `X.Api.Key`
+    as `-sH`, `-H` attached to the header as `-HX-Auth-Token:X`, `--header X`,
+    `--header=X` or `--proxy-header X`. A group of short flags counts only when its other
+    letters are flags of curl that take no value, so `-HUser-Agent:X` is a header, not
+    `-u`. The name may hold `-`, `_` and `.`, so `X_Auth_Token` and `X.Api.Key`
     count. The shell word after the option is read with its quotes taken out, so a value
     quoted whole, as `-H 'Cookie: session=a; theme=b'`, glued after a quoted name, as
     `-H "X-Auth-Token: "abc`, or in a `$'…'` string, where `\'` is an escaped quote, is
@@ -491,15 +493,17 @@ configured it. Without that listener, no device can reach the daemon.
     alone, stays as it is. Outside a header option, `name:value` is not read as a header, so
     `scp key:path/file .`, `docker run auth:latest` and `echo 'token:refresh'` stay
     visible. A line that names neither `curl` nor `wget` keeps `grep -H 'token: x' f`
-    visible, but on a line that names one of them every `-H` is read as a header option,
-    so `curl a; grep -H 'token: x' f` masks the grep pattern;
+    visible, but every `-H` after the `curl` or `wget` word is read as a header option, so
+    `curl a; grep -H 'token: x' f` masks the grep pattern;
   - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
     or attached as `-pX`, when the command names one. The command word must stand at the
     start of the line, after a space, a quote, `;`, `&`, `|`, `(`, `/` or `\`, and be
     followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its `-p`.
     This rule holds for every command named here, `curl` and `wget` included: the name is
     read in any case, with an optional `.exe` and an optional closing quote, so
-    `curl.exe`, `"curl"`, `\curl` and `CURL` count. In the spaced
+    `curl.exe`, `"curl"`, `\curl` and `CURL` count. Only the options after the command
+    word are read, so `docker run -p 3306:3306 mysql` and `ssh -p 22 db; mysql -p X db`
+    keep the first `-p`. In the spaced
     form the value cannot start with `-`, so `mysql -p -h host db` stays visible, while the
     attached form masks any value;
   - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy
@@ -508,8 +512,8 @@ configured it. Without that listener, no device can reach the daemon.
     equals sign. Only the part after the first `:` is masked,
     up to the end of the value, and a quote opened before the user is closed again, so
     `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as
-    `curl -u user`, stays visible. It applies only on a line that names `curl`, anywhere in
-    the line, so `echo curl -u a:b` shows `echo curl -u a:…`. A quote is closed after the
+    `curl -u user`, stays visible. It applies after the `curl` word, wherever that word
+    stands in the line, so `echo curl -u a:b` shows `echo curl -u a:…`. A quote is closed after the
     `…` only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`;
   - the value of `curl -b`, as `--cookie` is masked: spaced as `-b 'session=X'`, attached as
     `-bsession=X` or at the end of a group of short flags as `-sb X`, on a line that names

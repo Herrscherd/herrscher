@@ -26,6 +26,7 @@ const (
 
 	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
+	curlFlags     = `-[0-9#BfgGIijJklLMnNOpqRsSvVZ]*`
 	commandStart  = `(?i)(^|[\s'"(;&|/\\])(?:`
 	commandEnd    = `)(?:\.exe)?['"]?(?:\s|$)`
 	ansiQuoted    = `\$'(?:\\.|[^'\\])*(?:'|\\?\z)`
@@ -37,7 +38,7 @@ const (
 	spacedValue   = `-?(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
 	unsignedValue = `(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
 	delimiter     = `(^|[\s'"(;&|?=])`
-	headerOption  = `(?:-[A-Za-z]*H['"]?[ \t]*|--header['"]?(?:[ \t]+|=))`
+	headerOption  = `(?:` + curlFlags + `H['"]?[ \t]*|--(?:proxy-)?header['"]?(?:[ \t]+|=))`
 	schemeWord    = `(?i:bearer|basic|token|digest)`
 )
 
@@ -48,17 +49,16 @@ var (
 	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|])(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?\s+(` + spacedValue + `)`)
 	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)['"]?\s+(` + unsignedValue + `)`)
 	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)(` + assignedValue + `)`)
-	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[A-Za-z]*[uU]['"]?\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
-	mysqlCommand        = regexp.MustCompile(commandStart + `mysql(?:dump|admin)?` + commandEnd)
+	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:` + curlFlags + `[uU]['"]?\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
+	passwordCommands    = regexp.MustCompile(commandStart + `mysql(?:dump|admin)?|sshpass` + commandEnd)
 	curlCommand         = regexp.MustCompile(commandStart + `curl` + commandEnd)
 	headerCommand       = regexp.MustCompile(commandStart + `curl|wget` + commandEnd)
-	sshpassCommand      = regexp.MustCompile(commandStart + `sshpass` + commandEnd)
 	headerWord          = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `()(` + assignedValue + `)`)
 	spacedHeader        = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `([A-Za-z][A-Za-z0-9_.-]*):(?:[ \t]*` + schemeWord + `[ \t]+|[ \t]+)(` + assignedValue + `)`)
 	secretHeaderStart   = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_.-]*):[ \t]*(?:` + schemeWord + `[ \t]+)?`)
 	bareScheme          = regexp.MustCompile(`^` + schemeWord + `$`)
-	curlCookieSpaced    = regexp.MustCompile(`(^|[\s'"(;&|])(-[A-Za-z]*b)['"]?[ \t]+(` + unsignedValue + `)`)
-	curlCookieAttached  = regexp.MustCompile(`(^|[\s'"(;&|])(-[A-Za-z]*b)(` + assignedValue + `)`)
+	curlCookieSpaced    = regexp.MustCompile(`(^|[\s'"(;&|])(` + curlFlags + `b)['"]?[ \t]+(` + unsignedValue + `)`)
+	curlCookieAttached  = regexp.MustCompile(`(^|[\s'"(;&|])(` + curlFlags + `b)(` + assignedValue + `)`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	urlScheme           = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://`)
@@ -117,29 +117,45 @@ func redactCommand(line string, depth int) string {
 	text = maskValues(text, apiKeyHeader, headerGroup, always)
 	text = maskNamedValues(text, optionEquals, 0)
 	text = maskValues(text, optionSpaced, valueGroup, namedSecret)
-	if mysqlCommand.MatchString(line) || sshpassCommand.MatchString(line) {
-		text = maskValues(text, mysqlSpacedPassword, valueGroup, always)
-		text = maskValues(text, mysqlAttachedPass, valueGroup, attachedValue)
-	}
-	if curlCommand.MatchString(line) {
-		text = replaceValues(text, curlUserPassword, valueGroup, func(groups []string) (string, bool) {
-			groups[valueGroup] = restoreQuoted(groups[valueGroup], quoted, marks, func(raw string) string { return raw })
+	raw := func(value string) string { return restoreQuoted(value, quoted, marks, keepRaw) }
+	text = afterCommand(line, text, passwordCommands, func(tail string) string {
+		tail = maskValues(tail, mysqlSpacedPassword, valueGroup, always)
+		return maskValues(tail, mysqlAttachedPass, valueGroup, attachedValue)
+	})
+	text = afterCommand(line, text, curlCommand, func(tail string) string {
+		tail = replaceValues(tail, curlUserPassword, valueGroup, func(groups []string) (string, bool) {
+			groups[valueGroup] = raw(groups[valueGroup])
 			return hidePassword(groups)
 		})
-		text = maskValues(text, curlCookieSpaced, valueGroup, always)
-		text = maskValues(text, curlCookieAttached, valueGroup, attachedValue)
-	}
-	if headerCommand.MatchString(line) {
-		text = maskValues(text, spacedHeader, valueGroup, namedSecret)
-		text = replaceValues(text, headerWord, valueGroup, func(groups []string) (string, bool) {
-			return hideHeaderValue(restoreQuoted(groups[valueGroup], quoted, marks, func(raw string) string { return raw }))
+		tail = maskValues(tail, curlCookieSpaced, valueGroup, always)
+		return maskValues(tail, curlCookieAttached, valueGroup, attachedValue)
+	})
+	text = afterCommand(line, text, headerCommand, func(tail string) string {
+		tail = maskValues(tail, spacedHeader, valueGroup, namedSecret)
+		return replaceValues(tail, headerWord, valueGroup, func(groups []string) (string, bool) {
+			return hideHeaderValue(raw(groups[valueGroup]))
 		})
-	}
+	})
 	text = maskNamedValues(text, envAssignment, 0)
 	text = redactKnownTokens(text)
 	return restoreQuoted(text, quoted, marks, func(raw string) string {
 		return redactQuoted(raw, depth)
 	})
+}
+
+func afterCommand(line, text string, command *regexp.Regexp, mask func(string) string) string {
+	if !command.MatchString(line) {
+		return text
+	}
+	start := 0
+	if found := command.FindStringIndex(text); found != nil {
+		start = found[0]
+	}
+	return text[:start] + mask(text[start:])
+}
+
+func keepRaw(raw string) string {
+	return raw
 }
 
 func hideQuoted(line string, marks quoteMarks) (string, []string) {

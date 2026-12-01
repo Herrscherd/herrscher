@@ -2903,6 +2903,16 @@
     "other": "invalid, {{.Value}} is neither on nor off"
   },
   {
+    "id": "cli.host.agent.switch_on",
+    "description": "State of a switch line of agent show, the file holds on, which turns the switch on",
+    "other": "on"
+  },
+  {
+    "id": "cli.host.agent.switch_off",
+    "description": "State of a switch line of agent show, the file holds off, which turns the switch off",
+    "other": "off"
+  },
+  {
     "id": "cli.host.agent.bot_not_set",
     "description": "Word of agent show, no bot token is set",
     "other": "not set"

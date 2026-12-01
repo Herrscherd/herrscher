@@ -305,7 +305,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"condense.marker":                    {"Path"},
 		"condense.skipped":                   {"Limit"},
 		"discover.tailnet_port":              {"Value"},
-		"serve.config_context_delta":         {"Name", "Path", "Value"},
 		"selftools.drive_sign_in":            {"Drive", "Kind", "Link"},
 		"selftools.drive_sign_in_link_stays": {"Drive"},
 		"selftools.drive_add_requested":      {"Drive", "Kind", "Command"},

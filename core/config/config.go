@@ -438,6 +438,12 @@ func Template(cmd, healthAddr string) string {
   // home, then HERRSCHER_CONTEXT_DELTA, then this key.
   // "contextDelta": { "enabled": true },
 
+  // Stable prefix, off by default: the delegation, capabilities and identity blocks
+  // come first in the prompt and the memory block last, so a backend that caches a
+  // prefix of its input reuses those bytes. Precedence: <home>/stable-prefix in an
+  // agent's home, then HERRSCHER_STABLE_PREFIX, then this key.
+  // "stablePrefix": { "enabled": true },
+
   // Default session home (category or forum). Uncomment and fill to pin it:
   // "home": { "id": "123456789012345678", "type": "category" },
 

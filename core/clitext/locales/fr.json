@@ -2903,6 +2903,16 @@
     "other": "invalide, {{.Value}} n'est ni on ni off"
   },
   {
+    "id": "cli.host.agent.switch_on",
+    "description": "État d'une ligne de bascule de agent show, le fichier contient on, la bascule est active",
+    "other": "activé"
+  },
+  {
+    "id": "cli.host.agent.switch_off",
+    "description": "État d'une ligne de bascule de agent show, le fichier contient off, la bascule est inactive",
+    "other": "désactivé"
+  },
+  {
     "id": "cli.host.agent.bot_not_set",
     "description": "Mot de agent show, aucun jeton de bot défini",
     "other": "non défini"

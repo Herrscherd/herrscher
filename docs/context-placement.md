@@ -72,6 +72,10 @@ it to each bridge as `HERRSCHER_STABLE_PREFIX=1` only when it is on. The bridge 
 not read `config.json` for this switch: the value it gets is the one the daemon
 resolved.
 
+An unparsable `config.json` stops a bridge session from starting, switches included, as it
+does on master. This switch does not change that: the bridge reads the configuration
+before it reads the switches. A separate change will fix it.
+
 ## Follow-up: double send on the claude backend
 
 The claude backend's `runCmd` (`claude-backend` `backend.go:118-123`) carries the

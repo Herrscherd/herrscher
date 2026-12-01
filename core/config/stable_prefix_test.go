@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -37,5 +38,14 @@ func TestStablePrefixIsOffWhenNotConfiguredOn(t *testing.T) {
 func TestStablePrefixIsOnOnlyWhenEnabledIsTrue(t *testing.T) {
 	if !loadStablePrefixConfig(t, `{"stablePrefix":{"enabled":true}}`).StablePrefixEnabled() {
 		t.Fatal("StablePrefixEnabled() = false for enabled true, want on")
+	}
+}
+
+func TestTemplateSamplesTheStablePrefixKeyAfterContextDelta(t *testing.T) {
+	sample := Template("", "")
+	delta := strings.Index(sample, `// "contextDelta"`)
+	stable := strings.Index(sample, `// "stablePrefix"`)
+	if delta < 0 || stable < delta {
+		t.Fatalf("sample config lacks the stablePrefix block after contextDelta (delta %d, stable %d)", delta, stable)
 	}
 }

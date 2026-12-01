@@ -34,7 +34,7 @@ func stablePrefixFor(t *testing.T, root, name, rawEnv string) bool {
 	return on
 }
 
-func TestAgentStablePrefixOffWithAnUnreadableConfigStartsTheSession(t *testing.T) {
+func TestAgentStablePrefixOffIgnoresAnUnreadableConfig(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	state := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", state)

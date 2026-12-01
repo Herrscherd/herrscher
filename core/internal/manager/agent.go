@@ -161,9 +161,9 @@ func (h *Handler) switchLine(file string, value agent.Switch, raw string) string
 	state := h.text(clitext.HostAgentSwitchInherit, nil)
 	switch value {
 	case agent.SwitchOn:
-		state = "on"
+		state = h.text(clitext.HostAgentSwitchOn, nil)
 	case agent.SwitchOff:
-		state = "off"
+		state = h.text(clitext.HostAgentSwitchOff, nil)
 	case agent.SwitchUnknown:
 		state = h.text(clitext.HostAgentSwitchInvalid, clitext.Params{clitext.ParamValue: raw})
 	case agent.SwitchInherit:

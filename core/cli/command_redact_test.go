@@ -13,6 +13,11 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		want string
 	}{
 		{name: "option with a separate value", line: "tool --api-key hunter2", want: "tool --api-key …"},
+		{name: "credential url nested in a query", line: "curl https://h/cb?next=https://u:hunter2@h/x", want: "curl https://h/cb?next=https://h/x"},
+		{name: "quoted credential url nested in a query", line: `curl "https://h/cb?next=https://u:hunter2@h/x"`, want: `curl "https://h/cb?next=https://h/x"`},
+		{name: "credential url after another query parameter", line: "curl https://h/a?x=1&b=https://u:hunter2@h", want: "curl https://h/a?x=1&b=https://h"},
+		{name: "credential url glued after another url", line: "tool x://a;https://u:hunter2@h/r", want: "tool x://a;https://h/r"},
+		{name: "credential url glued after a clone url", line: "git clone ssh://h/r;https://u:hunter2@h/r", want: "git clone ssh://h/r;https://h/r"},
 		{name: "option with an inline value", line: "tool --api-key=hunter2", want: "tool --api-key=…"},
 		{name: "option with a quoted value holding spaces", line: "tool --token 'a b c'", want: "tool --token …"},
 		{name: "option with a double quoted value", line: `tool --secret "a b"`, want: "tool --secret …"},
@@ -179,7 +184,7 @@ func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
 	line := `curl -d "` + strings.Repeat(`{\"k\":\"v\"}, `, 1000) + `" https://x.example`
 	start := time.Now()
 	if got := RedactCommand(line); got != line {
-		t.Fatalf("an escaped JSON body without secret changed: %q", got[:80])
+		t.Fatalf("an escaped JSON body without secret changed: %q", got)
 	}
 	if elapsed := time.Since(start); elapsed > time.Second {
 		t.Fatalf("RedactCommand took %v on %d bytes", elapsed, len(line))

@@ -483,7 +483,10 @@ configured it. Without that listener, no device can reach the daemon.
     starts with such a URL is read as one URL, spaces included, so `"https://u:pa ss@h/r"`
     shows `"…"`. The authority is
     read up to the first `/` only, so a URL with an `@` in its query and no `/` before it,
-    as `https://host.example?x=a@b`, is shown as `…` too: masking too much beats a leak;
+    as `https://host.example?x=a@b`, is shown as `…` too: masking too much beats a leak. Each
+    `scheme://` inside a word starts a URL of its own, so a URL with credentials nested in
+    the query of another, as `https://h/cb?next=https://u:p@h/x`, shows
+    `https://h/cb?next=https://h/x`;
   - a token of a known shape anywhere in the command, even right after a `-`: the prefixes
     `ghp_`, `gho_`, `github_pat_`, `glpat-`, `xoxb-`, `xoxp-`, `sk-` and `AKIA`, followed by
     at least 16 characters of the token.

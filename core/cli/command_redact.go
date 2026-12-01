@@ -45,6 +45,7 @@ var (
 	curlCommand         = regexp.MustCompile(`(^|[\s'"(;&|/])curl(?:\s|$)`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
+	urlScheme           = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://`)
 	quotedString        = regexp.MustCompile(doubleQuoted + `|` + singleQuoted)
 	quotedURL           = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://[^/]*@`)
 	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*')$`)
@@ -332,6 +333,23 @@ func redactKnownTokens(text string) string {
 }
 
 func redactURLUser(raw string) string {
+	starts := urlScheme.FindAllStringIndex(raw, -1)
+	if len(starts) == 0 {
+		return raw
+	}
+	var out strings.Builder
+	out.WriteString(raw[:starts[0][0]])
+	for index, start := range starts {
+		end := len(raw)
+		if index+1 < len(starts) {
+			end = starts[index+1][0]
+		}
+		out.WriteString(redactOneURLUser(raw[start[0]:end]))
+	}
+	return out.String()
+}
+
+func redactOneURLUser(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err == nil && parsed.User != nil {
 		return redactCredentials(raw)

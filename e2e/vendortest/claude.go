@@ -97,11 +97,11 @@ func streamJSON(args []string) bool {
 	return false
 }
 
-func oneShotTurn(in io.Reader, args []string) (string, error) {
-	if in == nil {
+func oneShotTurn(stdin io.Reader, args []string) (string, error) {
+	if stdin == nil {
 		return oneShotPrompt(args), nil
 	}
-	raw, err := io.ReadAll(in)
+	raw, err := io.ReadAll(stdin)
 	if err != nil {
 		return "", err
 	}

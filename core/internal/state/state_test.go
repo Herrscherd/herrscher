@@ -10,48 +10,6 @@ import (
 	"time"
 )
 
-func TestLoadStateBackfillsSessionID(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "state.json")
-	legacy := `{"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`
-	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	st, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, ok := st.FindSession("alpha")
-	if !ok {
-		t.Fatal("session alpha missing after load")
-	}
-	if s.ID == "" {
-		t.Fatalf("legacy session should get a generated ID")
-	}
-}
-
-func TestLoadStateLeavesAnOldFormatFileAsItWas(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state.json")
-	legacy := []byte(`{"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`)
-	if err := os.WriteFile(path, legacy, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sess, _ := loaded.FindSession("alpha"); sess.Incarnation == "" {
-		t.Fatal("session alpha has no incarnation in memory")
-	}
-	onDisk, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(onDisk, legacy) {
-		t.Fatalf("loading a format 0 file rewrote it:\n%s", onDisk)
-	}
-}
-
 func TestReadStateBackfillsInMemoryAndLeavesTheFileUntouched(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	legacy := []byte(`{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`)
@@ -80,8 +38,8 @@ func TestReadStateBackfillsInMemoryAndLeavesTheFileUntouched(t *testing.T) {
 
 func TestLoadStateBackfillsAndPersistsSessionIncarnation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	legacy := `{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`
-	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+	saved := `{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`
+	if err := os.WriteFile(path, []byte(saved), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,7 +52,7 @@ func TestLoadStateBackfillsAndPersistsSessionIncarnation(t *testing.T) {
 		t.Fatal("session alpha missing after first load")
 	}
 	if firstSession.Incarnation == "" {
-		t.Fatal("legacy session should get a non-empty incarnation")
+		t.Fatal("saved session should get a non-empty incarnation")
 	}
 	persistedBytes, err := os.ReadFile(path)
 	if err != nil {

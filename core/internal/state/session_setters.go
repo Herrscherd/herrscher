@@ -5,9 +5,6 @@ import (
 	"fmt"
 )
 
-// ErrSessionDormant reports a session left dormant by the state migration: it runs no turn until session gateways binds it.
-var ErrSessionDormant = errors.New("the session is dormant")
-
 // ErrPullRequestRecorded reports a session that already holds a pull request.
 var ErrPullRequestRecorded = errors.New("session already has a pull request")
 
@@ -307,19 +304,4 @@ func (s *State) ReleasePullRequest(name string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.openingPR, name)
-}
-
-// SetSessionGateways replaces the gateway binding of the named session and persists it.
-func (s *State) SetSessionGateways(name string, gateways []string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for idx := range s.Sessions {
-		if s.Sessions[idx].Name != name {
-			continue
-		}
-		s.Sessions[idx].Gateways = append([]string(nil), gateways...)
-		s.Sessions[idx].Dormant = s.Sessions[idx].Dormant && len(gateways) == 0
-		return s.saveLocked()
-	}
-	return fmt.Errorf("%w: %q", errNoSession, name)
 }

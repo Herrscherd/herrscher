@@ -47,7 +47,7 @@ func TestApprovalWaitDefaultsAndParses(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(path, []byte(`{"sessions":[],"approvalTimeout":"90s"}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"format":1,"sessions":[],"approvalTimeout":"90s"}`), 0o644); err != nil {
 		t.Fatalf("write state: %v", err)
 	}
 	st, err := LoadState(path)

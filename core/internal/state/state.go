@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sync"
 	"time"
 
@@ -105,8 +104,6 @@ type Session struct {
 
 	Gateways []string `json:"gateways,omitempty"`
 
-	Dormant bool `json:"dormant,omitempty"`
-
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`
@@ -152,35 +149,18 @@ func (s Session) BoundGateways() []string {
 	return append([]string(nil), s.Gateways...)
 }
 
-// SameGateways reports whether two gateway bindings name the same kinds, whatever their order.
-func SameGateways(first, second []string) bool {
-	return slices.Equal(gatewaySet(first), gatewaySet(second))
-}
-
-func gatewaySet(kinds []string) []string {
-	set := slices.Clone(kinds)
-	slices.Sort(set)
-	return slices.Compact(set)
-}
-
 // State is the daemon's persisted configuration. All access is mutex-guarded.
 type State struct {
 	mu           sync.Mutex                                             `json:"-"`
 	path         string                                                 `json:"-"`
 	write        func(name string, data []byte, perm os.FileMode) error `json:"-"`
 	openingPR    map[string]bool                                        `json:"-"`
-	legacy       legacyFields                                           `json:"-"`
-	original     []byte                                                 `json:"-"`
-	backupPath   string                                                 `json:"-"`
 	Format       int                                                    `json:"format"`
 	hostSlots    map[string]int                                         `json:"-"`
 	Home         HomeRef                                                `json:"home"`
 	Workspace    string                                                 `json:"workspace,omitempty"`
 	Source       string                                                 `json:"source,omitempty"`
 	OperatorLang string                                                 `json:"operator_lang,omitempty"`
-	// MigrationBackup names the copy a format migration took of the file before any change, kept until that migration
-	// finishes.
-	MigrationBackup string `json:"migration_backup,omitempty"`
 	// Approvals is the daemon-wide rule set, stored rendered ("ask Bash(git
 	// push*)") rather than structured: it is what the operator typed, it reads
 	// back out of the file, and parsing is already the check that runs before a
@@ -256,7 +236,7 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 	}
 }
 
-// LoadState reads state from path; a missing file yields an empty state. A file of an older format is never written back here: only its migration rewrites it.
+// LoadState reads state from path; a missing file yields an empty state, and a file of another format is refused.
 // A current file whose sessions lacked an incarnation is saved with the ones it is given, so only the owner of the
 // state, under its lock, loads it this way; a client reads it with [ReadState].
 func LoadState(path string) (*State, error) {
@@ -264,7 +244,7 @@ func LoadState(path string) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	if backfilled && fresh.Format >= CurrentFormat {
+	if backfilled {
 		if err := fresh.saveLocked(); err != nil {
 			return nil, fmt.Errorf("persist session incarnation backfill: %w", err)
 		}
@@ -290,21 +270,6 @@ func readState(path string) (*State, bool, error) {
 	}
 	if err := fresh.decode(buf); err != nil {
 		return nil, false, err
-	}
-	if fresh.Format < CurrentFormat {
-		fresh.original = buf
-	}
-	seen := make(map[string]bool)
-	for idx := range fresh.Sessions {
-		if fresh.Sessions[idx].ID != "" {
-			seen[fresh.Sessions[idx].ID] = true
-		}
-	}
-	for idx := range fresh.Sessions {
-		if fresh.Sessions[idx].ID == "" {
-			fresh.Sessions[idx].ID = newSessionID(fresh.Sessions[idx].Name, seen)
-			seen[fresh.Sessions[idx].ID] = true
-		}
 	}
 	backfilled := fresh.ensureSessionIncarnationsLocked()
 	return fresh, backfilled, nil
@@ -549,8 +514,8 @@ func (s *State) AdoptInstanceID(instanceID string) {
 	s.InstanceID = instanceID
 }
 
-// SetInstanceID records the per-daemon instance id and persists, in the format the state was read with. The id is meant
-// to be frozen after first resolution; callers enforce that invariant.
+// SetInstanceID records the per-daemon instance id and persists it. The id is meant to be frozen after first resolution;
+// callers enforce that invariant.
 func (s *State) SetInstanceID(instanceID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

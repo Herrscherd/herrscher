@@ -155,7 +155,7 @@ func definitionOf(role Role) (definition, bool) {
 
 func observerVerbs() []string {
 	return []string{
-		"commands", "whoami",
+		"commands", "whoami", "routes",
 		"session list", "session info", "session log", "session history", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",

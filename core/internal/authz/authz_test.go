@@ -18,6 +18,13 @@ func TestOwnerRunsEverythingIncludingRole(t *testing.T) {
 	}
 }
 
+func TestEveryPairedObserverReadsTheServedRoutes(t *testing.T) {
+	p := Principal{ID: "device:1"}
+	if ok, why := Decide(req(p, "routes"), RoleObserver); !ok {
+		t.Fatalf("observer must run routes: %s", why)
+	}
+}
+
 func TestOperatorRunsEverythingButRole(t *testing.T) {
 	p := Principal{ID: "chat:1"}
 	if ok, _ := Decide(req(p, "approve", "rule"), RoleOperator); !ok {

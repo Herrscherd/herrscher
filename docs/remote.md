@@ -431,9 +431,10 @@ configured it. Without that listener, no device can reach the daemon.
     masked, but `--author` and `--load-cookies` are not. A segment that starts with
     `authoriz` or `authent` counts too, so `--authorization` and `--authentication-token`
     are masked. `--keyboard` and `--passes 3` stay visible. A name that ends in
-    `cookie-jar` names a file, so `--cookie-jar jar.txt` stays visible, while `--token-jar`
-    is masked. `Idempotency-Key` is a request identifier, not a secret, so it stays visible
-    too. An option name written alone between quotes, as `"--token" X`,
+    `cookie-jar` names a file and `Idempotency-Key` a request identifier, so these two
+    segments are not read: `--cookie-jar jar.txt` and `Idempotency-Key: X` stay visible,
+    while `--token-jar` and `--password-cookie-jar X` are masked. An option
+    name written alone between quotes, as `"--token" X`,
     `"--token"=X` or a short option such as `"-H"`, `"-b"`, `"-u"` or `"-p"`, is read
     as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
     word, a positional, and stays shown;

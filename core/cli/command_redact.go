@@ -10,11 +10,11 @@ import (
 )
 
 const (
-	headerGroup = 2
-	nameGroup   = 2
-	valueGroup  = 3
-	tokenGroup  = 2
-	bounds      = 2
+	headerValueGroup = 2
+	nameGroup        = 2
+	valueGroup       = 3
+	tokenGroup       = 2
+	bounds           = 2
 
 	maxQuoteDepth = 3
 	maxPasses     = 4
@@ -26,7 +26,7 @@ const (
 
 	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
-	curlFlags     = `-[0-9#BfgGIijJklLMnNOpqRsSvVZ]*`
+	curlFlags     = `-[0-9#aBfgGhIijJklLMnNOpqRsSvVZ]*`
 	commandStart  = `(?i)(^|[\s'"(;&|/\\])(?:`
 	commandEnd    = `)(?:\.exe)?['"]?(?:\s|$)`
 	ansiQuoted    = `\$'(?:\\.|[^'\\])*(?:'|\\?\z)`
@@ -113,11 +113,11 @@ func redactCommand(line string, depth int) string {
 	}
 	text, quoted := hideQuoted(line, marks)
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
-	text = maskValues(text, authorizationHeader, headerGroup, always)
-	text = maskValues(text, apiKeyHeader, headerGroup, always)
+	text = maskValues(text, authorizationHeader, headerValueGroup, always)
+	text = maskValues(text, apiKeyHeader, headerValueGroup, always)
 	text = maskNamedValues(text, optionEquals, 0)
 	text = maskValues(text, optionSpaced, valueGroup, namedSecret)
-	raw := func(value string) string { return restoreQuoted(value, quoted, marks, keepRaw) }
+	raw := func(value string) string { return restoreQuoted(value, quoted, marks, unchangedQuote) }
 	text = afterCommand(line, text, passwordCommands, func(tail string) string {
 		tail = maskValues(tail, mysqlSpacedPassword, valueGroup, always)
 		return maskValues(tail, mysqlAttachedPass, valueGroup, attachedValue)
@@ -154,7 +154,7 @@ func afterCommand(line, text string, command *regexp.Regexp, mask func(string) s
 	return text[:start] + mask(text[start:])
 }
 
-func keepRaw(raw string) string {
+func unchangedQuote(raw string) string {
 	return raw
 }
 
@@ -322,8 +322,12 @@ func attachedValue(groups []string) bool {
 	return rest != "" && !unicode.IsSpace(rune(rest[0]))
 }
 
-func namesPublicValue(joined string) bool {
-	return strings.HasSuffix(joined, "cookie-jar") || strings.HasSuffix(joined, "idempotency-key")
+func withoutPublicSuffix(segments []string) []string {
+	joined := strings.Join(segments, "-")
+	if strings.HasSuffix(joined, "cookie-jar") || strings.HasSuffix(joined, "idempotency-key") {
+		return segments[:len(segments)-2]
+	}
+	return segments
 }
 
 func namedSecret(groups []string) bool {
@@ -332,10 +336,7 @@ func namedSecret(groups []string) bool {
 
 func namesSecret(name string) bool {
 	segments := strings.FieldsFunc(strings.ToLower(name), isNameSeparator)
-	if namesPublicValue(strings.Join(segments, "-")) {
-		return false
-	}
-	for _, segment := range segments {
+	for _, segment := range withoutPublicSuffix(segments) {
 		if isSecretSegment(segment) {
 			return true
 		}

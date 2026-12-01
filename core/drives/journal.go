@@ -96,6 +96,8 @@ const (
 	OpWrite Op = "write"
 	// OpPrune is the operator removing the journal of sessions.
 	OpPrune Op = "prune"
+	// OpAdd is a session connecting a drive, or asking the operator to.
+	OpAdd Op = "add"
 )
 
 // Outcome is how a journaled operation ended.
@@ -110,6 +112,8 @@ const (
 	OutcomeFailed Outcome = "failed"
 	// OutcomeUnsent is a write that failed before anything reached the remote, such as a missing source.
 	OutcomeUnsent Outcome = "unsent"
+	// OutcomeRequested is a drive a session asked the operator to connect from a terminal, nothing recorded yet.
+	OutcomeRequested Outcome = "requested"
 )
 
 // Entry is one line of the journal. Incarnation is the identity of the

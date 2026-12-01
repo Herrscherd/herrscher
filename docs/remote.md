@@ -121,6 +121,19 @@ herrscher host set build1 --allow-all-projects
   ten minutes, and then fails it. Waiting sessions for a host are admitted in the
   order they arrived. A session never moves to another host on its own: placing
   it elsewhere is always the operator's choice.
+- When a new session is refused for a full or unreachable host, the refusal lists
+  up to three other hosts that could take it now, each with the command that
+  starts the session there: `session create --name <name> --host <host>`, with
+  `--project` when the session names one. Hosts with no cap come first, then the
+  ones with most free places, then by name. This machine is listed too, since it
+  takes sessions without a cap. A host is listed only when it is provisioned, its
+  key has not changed, it takes the session's project, its herrscher build matches
+  this daemon's, and it has a free place by this daemon's own count. The list
+  contacts no host, so it does not guarantee that a host answers now, nor that the
+  project is checked out on it or on this machine. Nothing
+  moves on its own: the session starts somewhere else only when the operator runs
+  one of those commands. A resumed archived session is never offered another host,
+  because it can only run on the host it was created on.
 - The cap counts live sessions and the creates in progress on the host, under one
   lock. Two creates started at the same moment cannot both take the last slot.
   Resuming an archived session takes a place on its host the same way: under

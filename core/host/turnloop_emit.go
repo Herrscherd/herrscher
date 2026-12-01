@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -80,6 +81,69 @@ func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway co
 		d.renderers[key] = renderer
 	}
 	renderer.handle(ctx, event)
+}
+
+type operatorPost struct {
+	poster contracts.OperatorPoster
+	conv   contracts.Conversation
+	id     contracts.MessageID
+}
+
+func (d *sessionDriver) postsForOperator() bool {
+	return slices.ContainsFunc(d.gateways, func(gateway contracts.GatewaySet) bool {
+		_, private := contracts.OperatorPosterOf(gateway.Gateway)
+		return gateway.Gateway != nil && private
+	})
+}
+
+func (d *sessionDriver) postForOperator(ctx context.Context, text string) []operatorPost {
+	var posts []operatorPost
+	for _, gateway := range d.gateways {
+		if gateway.Gateway == nil {
+			continue
+		}
+		poster, private := contracts.OperatorPosterOf(gateway.Gateway)
+		if !private {
+			continue
+		}
+		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+		posted, err := poster.PostForOperator(ctx, conv, text)
+		if posted != "" {
+			posts = append(posts, operatorPost{poster: poster, conv: conv, id: posted})
+		}
+		if err != nil {
+			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", conv.Gateway, "err", err)
+		}
+	}
+	return posts
+}
+
+func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) []operatorPost {
+	var withdrawn []operatorPost
+	for _, post := range posts {
+		err := post.poster.WithdrawForOperator(ctx, post.conv, post.id)
+		if err != nil {
+			err = post.poster.WithdrawForOperator(ctx, post.conv, post.id)
+		}
+		if err != nil {
+			d.noticeLog.Warn("operator post not withdrawn", keySession, d.name, "gateway", post.conv.Gateway, "err", err)
+			continue
+		}
+		withdrawn = append(withdrawn, post)
+	}
+	return withdrawn
+}
+
+func (d *sessionDriver) postToGateways(ctx context.Context, text string) {
+	for _, gateway := range d.gateways {
+		if gateway.Gateway == nil {
+			continue
+		}
+		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+		if _, err := gateway.Gateway.Post(ctx, conv, text); err != nil {
+			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
+		}
+	}
 }
 
 func outsideBoundGateways(origin contracts.Conversation, gws []contracts.GatewaySet) bool {

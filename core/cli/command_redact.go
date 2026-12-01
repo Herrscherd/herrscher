@@ -50,19 +50,17 @@ var (
 	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*')$`)
 	secretOptionStart   = regexp.MustCompile(`^\s*(--[A-Za-z0-9][A-Za-z0-9_.-]*)=`)
 	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
-	defaultMarkPattern  = regexp.MustCompile("\uE000\\d+\uE001")
 )
 
 type quoteMarks struct {
-	open    string
-	close   string
-	pattern *regexp.Regexp
+	open  string
+	close string
 }
 
 func marksFor(line string) (quoteMarks, bool) {
 	open, closing := string(firstMark), string(firstMark+1)
 	if !strings.ContainsAny(line, open+closing) {
-		return quoteMarks{open: open, close: closing, pattern: defaultMarkPattern}, true
+		return quoteMarks{open: open, close: closing}, true
 	}
 	var free []rune
 	for mark := firstMark + marksInPair; mark <= lastFreeMark && len(free) < marksInPair; mark++ {
@@ -73,9 +71,7 @@ func marksFor(line string) (quoteMarks, bool) {
 	if len(free) < marksInPair {
 		return quoteMarks{}, false
 	}
-	open, closing = string(free[0]), string(free[1])
-	pattern := regexp.MustCompile(regexp.QuoteMeta(open) + `\d+` + regexp.QuoteMeta(closing))
-	return quoteMarks{open: open, close: closing, pattern: pattern}, true
+	return quoteMarks{open: string(free[0]), close: string(free[1])}, true
 }
 
 // RedactCommand masks the secret values of a command line and leaves the rest
@@ -107,7 +103,7 @@ func redactCommand(line string, depth int) string {
 		})
 	}
 	text = maskValues(text, envAssignment, valueGroup, namedSecret)
-	text = maskValues(text, knownToken, tokenGroup, always)
+	text = redactKnownTokens(text)
 	return restoreQuoted(text, quoted, marks, func(raw string) string {
 		return redactQuoted(raw, depth)
 	})
@@ -129,13 +125,24 @@ func restoreQuoted(text string, quoted []string, marks quoteMarks, shown func(st
 	if len(quoted) == 0 {
 		return text
 	}
-	return marks.pattern.ReplaceAllStringFunc(text, func(mark string) string {
-		index, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(mark, marks.open), marks.close))
-		if err != nil || index >= len(quoted) {
-			return RedactedValue
+	var out strings.Builder
+	rest := text
+	for {
+		before, after, found := strings.Cut(rest, marks.open)
+		out.WriteString(before)
+		if !found {
+			return out.String()
 		}
-		return shown(quoted[index])
-	})
+		digits, tail, closed := strings.Cut(after, marks.close)
+		index, err := strconv.Atoi(digits)
+		if !closed || err != nil || index < 0 || index >= len(quoted) {
+			out.WriteString(RedactedValue)
+			rest = after
+			continue
+		}
+		out.WriteString(shown(quoted[index]))
+		rest = tail
+	}
 }
 
 func redactQuoted(quoted string, depth int) string {
@@ -158,18 +165,46 @@ func redactQuoted(quoted string, depth int) string {
 		}
 		return quote + redactCommand(content, depth+1) + closing
 	}
-	unescaped := unescapeDoubleQuoted(content)
-	if quotedURL.MatchString(unescaped) {
-		return quote + escapeDoubleQuoted(redactURLUser(unescaped)) + closing
-	}
-	if assigned, found := secretOptionPrefix(unescaped); found {
-		return quote + escapeDoubleQuoted(assigned) + RedactedValue + closing
-	}
-	redacted := redactCommand(unescaped, depth+1)
+	unescaped, offsets := unescapeDoubleQuoted(content)
+	redacted := redactUnescaped(unescaped, depth)
 	if redacted == unescaped {
 		return quoted
 	}
-	return quote + escapeDoubleQuoted(redacted) + closing
+	return quote + keepEscaping(content, offsets, unescaped, redacted) + closing
+}
+
+func redactUnescaped(unescaped string, depth int) string {
+	if quotedURL.MatchString(unescaped) {
+		return redactURLUser(unescaped)
+	}
+	if assigned, found := secretOptionPrefix(unescaped); found {
+		return assigned + RedactedValue
+	}
+	return redactCommand(unescaped, depth+1)
+}
+
+func keepEscaping(raw string, offsets []int, unescaped, redacted string) string {
+	prefix := commonPrefixLength(unescaped, redacted)
+	suffix := commonSuffixLength(unescaped[prefix:], redacted[prefix:])
+	start := offsets[prefix]
+	end := offsets[len(unescaped)-suffix]
+	return raw[:start] + escapeDoubleQuoted(redacted[prefix:len(redacted)-suffix]) + raw[end:]
+}
+
+func commonPrefixLength(left, right string) int {
+	length := 0
+	for length < len(left) && length < len(right) && left[length] == right[length] {
+		length++
+	}
+	return length
+}
+
+func commonSuffixLength(left, right string) int {
+	length := 0
+	for length < len(left) && length < len(right) && left[len(left)-1-length] == right[len(right)-1-length] {
+		length++
+	}
+	return length
 }
 
 func secretOptionPrefix(content string) (string, bool) {
@@ -192,15 +227,18 @@ func isClosed(content, quote string) bool {
 	return backslashes%2 == 0
 }
 
-func unescapeDoubleQuoted(content string) string {
+func unescapeDoubleQuoted(content string) (string, []int) {
 	var out strings.Builder
+	offsets := make([]int, 0, len(content)+1)
 	for index := 0; index < len(content); index++ {
+		offsets = append(offsets, index)
 		if content[index] == '\\' && index+1 < len(content) && (content[index+1] == '"' || content[index+1] == '\\') {
 			index++
 		}
 		out.WriteByte(content[index])
 	}
-	return out.String()
+	offsets = append(offsets, len(content))
+	return out.String(), offsets
 }
 
 func escapeDoubleQuoted(text string) string {

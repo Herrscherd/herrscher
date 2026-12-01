@@ -447,7 +447,9 @@ configured it. Without that listener, no device can reach the daemon.
     its closing quote is kept, so `tool --msg "hi --token X"` shows `tool --msg "hi --token
     …"` and `bash -c "tool --token X"` shows `bash -c "tool --token …"`. Inside double
     quotes, `\"` and `\\` are read as a quote and a backslash, so `echo "tool --token \"a
-    b\" c"` masks the whole `a b`, and the shown string keeps its escaping. Quotes are read
+    b\" c"` masks the whole `a b`, and the shown string keeps its escaping byte for byte
+    around the masked part. When one double-quoted string holds two masked values, the
+    text between them is shown with `\\` read as one backslash. Quotes are read
     three levels deep; a fourth level of nested quotes is shown as `…` whole, secret or not,
     so a deeply nested secret does not leak. A quoted string that starts with a secret
     option and `=` is one shell word, so everything after its `=` is masked, spaces

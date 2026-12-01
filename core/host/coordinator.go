@@ -241,8 +241,12 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	if !clean {
 		return "", wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: req.FromSession}, "report.refused", nil)
 	}
-	if _, ok := findByName(sessions, from.Parent); !ok {
+	parent, ok := findByName(sessions, from.Parent)
+	if !ok {
 		return "", wrapHost(c.messages, &NotFoundError{Kind: "parent", Name: from.Parent}, "report.wrap", nil)
+	}
+	if err := refuseDormant(parent); err != nil {
+		return "", wrapHost(c.messages, err, "report.wrap", nil)
 	}
 
 	c.mu.Lock()

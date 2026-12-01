@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 var (
@@ -207,6 +208,10 @@ func localize(messages *clitext.Messages, lang i18n.Language, english string, ke
 
 func (h *Handler) keyed(key clitext.Key, params clitext.Params, causes ...error) error {
 	return localize(h.messages, h.currentLanguage(), string(key), key, params, causes...)
+}
+
+func (h *Handler) dormantRefusal(name string) error {
+	return h.keyed(clitext.SessionDormantRefused, clitext.Params{clitext.ParamName: name}, state.ErrSessionDormant)
 }
 
 func (h *Handler) localized(sentinel error, key clitext.Key) error {

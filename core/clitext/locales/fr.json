@@ -1167,6 +1167,16 @@
     "other": "Aucune session active."
   },
   {
+    "id": "cli.session.list.dormant",
+    "description": "Marqueur d'une session dormante dans la liste des sessions, avec la commande qui la lie",
+    "other": "[dormante : liez-la avec herrscher session gateways {{.Name}} <kind>...]"
+  },
+  {
+    "id": "cli.session.dormant_refused",
+    "description": "Refus d'une commande qui lancerait un tour dans une session laissée dormante par la migration d'état",
+    "other": "la session {{.Name}} est dormante : la migration d'état n'a trouvé ici aucune passerelle de canal pour son canal, et elle ne lance aucun tour tant que vous ne la liez pas avec herrscher session gateways {{.Name}} <kind>..."
+  },
+  {
     "id": "cli.session.list.header",
     "description": "En-tête de la liste des sessions",
     "other": "Sessions actives :"

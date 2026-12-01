@@ -5,6 +5,9 @@ import (
 	"fmt"
 )
 
+// ErrSessionDormant reports a session left dormant by the state migration: it runs no turn until session gateways binds it.
+var ErrSessionDormant = errors.New("the session is dormant")
+
 // ErrPullRequestRecorded reports a session that already holds a pull request.
 var ErrPullRequestRecorded = errors.New("session already has a pull request")
 

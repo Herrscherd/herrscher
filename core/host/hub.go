@@ -416,6 +416,9 @@ func (h *hub) Resume(name string) error {
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
 	}
+	if err := refuseDormant(sess); err != nil {
+		return err
+	}
 	waiting, stopWaiting := h.untilStopped()
 	defer stopWaiting()
 	place, err := h.resumeSlot(waiting, sess)

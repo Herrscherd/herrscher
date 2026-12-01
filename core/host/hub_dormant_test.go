@@ -46,8 +46,8 @@ func TestADormantSessionStaysDownUntilSessionGatewaysBindsIt(t *testing.T) {
 	if _, listed := st.FindSession("triage"); !listed {
 		t.Fatal("the dormant session must stay listed")
 	}
-	if err := h.Resume("triage"); err != nil {
-		t.Fatal(err)
+	if err := h.Resume("triage"); !errors.Is(err, state.ErrSessionDormant) {
+		t.Fatalf("resuming a dormant session returned %v, want the dormant refusal", err)
 	}
 	if h.isLive("triage") || len(bridged) != 0 {
 		t.Fatalf("resumed dormant session live=%t bridged=%v, want it still down", h.isLive("triage"), bridged)

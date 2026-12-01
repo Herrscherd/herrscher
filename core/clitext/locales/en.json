@@ -1167,6 +1167,16 @@
     "other": "No active sessions."
   },
   {
+    "id": "cli.session.list.dormant",
+    "description": "Marker of a dormant session in the session list, with the command that binds it",
+    "other": "[dormant: bind it with herrscher session gateways {{.Name}} <kind>...]"
+  },
+  {
+    "id": "cli.session.dormant_refused",
+    "description": "Refusal of a command that would run a turn in a session left dormant by the state migration",
+    "other": "session {{.Name}} is dormant: the state migration found no channel gateway built here for its channel, and it runs no turn until you bind it with herrscher session gateways {{.Name}} <kind>..."
+  },
+  {
     "id": "cli.session.list.header",
     "description": "Header of the session list",
     "other": "Active sessions:"

@@ -7,6 +7,8 @@ const (
 	SessionListEmpty              = "cli.session.list.empty"
 	SessionListHeader             = "cli.session.list.header"
 	SessionListPullRequest        = "cli.session.list.pull_request"
+	SessionListDormant            = "cli.session.list.dormant"
+	SessionDormantRefused         = "cli.session.dormant_refused"
 	SessionWhoEmpty               = "cli.session.who.empty"
 	SessionWhoHeader              = "cli.session.who.header"
 	SessionLogEmpty               = "cli.session.log.empty"
@@ -89,6 +91,8 @@ func sessionKeys() map[Key][]string {
 		SessionListEmpty:              nil,
 		SessionListHeader:             nil,
 		SessionListPullRequest:        {ParamNumber, ParamState},
+		SessionListDormant:            {ParamName},
+		SessionDormantRefused:         {ParamName},
 		SessionWhoEmpty:               nil,
 		SessionWhoHeader:              {ParamName},
 		SessionLogEmpty:               nil,

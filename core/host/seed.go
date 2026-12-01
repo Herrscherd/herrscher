@@ -105,6 +105,9 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, st *state.State, name, tas
 	if sess.Archived {
 		return "", errSeedArchivedSession
 	}
+	if err := refuseDormant(sess); err != nil {
+		return "", err
+	}
 	if err := requireApprovalDesk(runtime); err != nil {
 		return "", err
 	}

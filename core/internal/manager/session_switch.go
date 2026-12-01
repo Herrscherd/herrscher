@@ -26,6 +26,9 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
+	if prior.Dormant {
+		return contracts.Result{}, h.dormantRefusal(name)
+	}
 	modelID := prior.ModelID
 	if v, supplied := input.Lookup("model"); supplied {
 		modelID = v

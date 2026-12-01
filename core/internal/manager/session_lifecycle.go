@@ -186,6 +186,9 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
+	if sess.Dormant {
+		return contracts.Result{}, h.dormantRefusal(name)
+	}
 	place, readyErr := h.resumeSlot(ctx, sess)
 	if readyErr != nil {
 		return contracts.Result{}, readyErr

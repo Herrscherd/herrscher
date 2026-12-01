@@ -150,6 +150,9 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	if what != whatCode && what != whatConversation && what != whatBoth {
 		return "", errWhatInvalid
 	}
+	if what != whatCode && sess.Dormant {
+		return "", refuseDormant(sess)
+	}
 	release, ok := sessions.claimIdle(sess.Name)
 	if !ok {
 		return "", busyRewindError(messages, sess.Name)

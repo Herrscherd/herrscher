@@ -127,9 +127,6 @@ type Options struct {
 	// platform kinds), so the manager package never names a gateway itself.
 	DefaultGateways []string
 
-	// GatewayKinds are the gateway kinds this build registers, built or not: the kinds session gateways accepts.
-	GatewayKinds []string
-
 	// ContributedCommands are the plugin verbs to graft onto the daemon's
 	// registry, already namespaced by CollectCommands. The caller collects them
 	// because only the composition root still holds the unwrapped gateways; by

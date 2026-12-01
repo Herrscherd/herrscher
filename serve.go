@@ -256,7 +256,6 @@ func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Lan
 
 func (started startedGateways) hubOptions(opts host.Options) host.Options {
 	opts.ForegroundBound = started.foreground != nil
-	opts.GatewayKinds = registeredGatewayKinds()
 	opts.ContributedCommands = started.extra
 	return opts
 }
@@ -351,18 +350,17 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	opts := host.Options{
-		Forge:        forgecreds.New(host.DefaultStatePath()),
-		Warnings:     os.Stderr,
-		Runtime:      layout,
-		StatePath:    host.DefaultStatePath(),
-		DefaultCmd:   or(cfg.Cmd, "claude"),
-		Instance:     instance,
-		Owner:        owner,
-		Home:         home,
-		Workspace:    cfg.Workspace,
-		Source:       cfg.Source,
-		OwnsState:    ownsState,
-		GatewayKinds: registeredGatewayKinds(),
+		Forge:      forgecreds.New(host.DefaultStatePath()),
+		Warnings:   os.Stderr,
+		Runtime:    layout,
+		StatePath:  host.DefaultStatePath(),
+		DefaultCmd: or(cfg.Cmd, "claude"),
+		Instance:   instance,
+		Owner:      owner,
+		Home:       home,
+		Workspace:  cfg.Workspace,
+		Source:     cfg.Source,
+		OwnsState:  ownsState,
 	}
 	withCompactionConfig(&opts, cfg)
 	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)
@@ -561,15 +559,6 @@ func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 		return builtGateways{}, renderError(messages, lang, errNoGateway, clitext.ServeNoGateway, nil)
 	}
 	return builtGateways{sets: sets}, nil
-}
-
-func registeredGatewayKinds() []string {
-	plugins := contracts.Default.Gateways()
-	kinds := make([]string, 0, len(plugins))
-	for idx := range plugins {
-		kinds = append(kinds, plugins[idx].Manifest.Kind)
-	}
-	return kinds
 }
 
 func envInstanceSetting() host.IDSetting {

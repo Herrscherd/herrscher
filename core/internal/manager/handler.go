@@ -34,8 +34,6 @@ type Handler struct {
 	messages        *clitext.Messages
 	defaultCmd      string
 	defaultGateways []string
-	gatewayKinds    []string
-	runningGateways map[string]bool
 	partDir         string
 	resolveVendor   func(vendor, modelID, cmd string) (string, error)
 	coord           coordinationReader
@@ -368,17 +366,6 @@ func (h *Handler) SetTerminalAdmin(td channelAdmin) { h.td = td }
 // that gateway is not running.
 func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
 	h.gatewayAdmins = admins
-}
-
-// SetGatewayKinds wires the gateway kinds this build knows, the ones session gateways accepts.
-func (h *Handler) SetGatewayKinds(kinds []string) { h.gatewayKinds = append([]string(nil), kinds...) }
-
-// SetRunningGateways wires the gateway kinds the running daemon built, so session gateways warns about a kind it does not serve.
-func (h *Handler) SetRunningGateways(kinds []string) {
-	h.runningGateways = make(map[string]bool, len(kinds))
-	for _, kind := range kinds {
-		h.runningGateways[kind] = true
-	}
 }
 
 // SetBotTokens wires the source that tells whether an agent has its own bot

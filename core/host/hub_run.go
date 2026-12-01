@@ -240,7 +240,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta))
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
-	wireGatewayHandler(deps.handler, gws, options.GatewayKinds, true)
+	wireGatewayHandler(deps.handler, gws)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
 	if fallback := accountFallbackFor(cfg, options.usage, gws); fallback != nil {

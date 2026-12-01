@@ -266,7 +266,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if err != nil {
 		return nil, err
 	}
-	wireGatewayHandler(deps.handler, gws, options.GatewayKinds, false)
+	wireGatewayHandler(deps.handler, gws)
 	if instanceUnset {
 		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
 	}

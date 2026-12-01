@@ -79,7 +79,6 @@ func sessionArgs() map[string]string {
 		"session close":         paramName,
 		"session archive":       paramName,
 		"session rename":        paramName,
-		"session gateways":      paramName,
 		"session resume":        paramName,
 		"session switch":        paramName,
 		"session handoff":       paramName,

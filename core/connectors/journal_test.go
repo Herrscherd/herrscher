@@ -9,69 +9,16 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
-func TestAKeyDriveNeverEntersTheRcloneConfigAndReachesRcloneByItsEnvironment(t *testing.T) {
-	catalog := Open(filepath.Join(t.TempDir(), "drives"))
-	drive := Drive{Name: "my-r2", Kind: KindR2}
-	remote := KeyRemote{Kind: KindR2, AccessKeyID: "AKID", Secret: "s3cr/t+key=", Endpoint: R2Endpoint("acct")}
-	if err := catalog.AddKeyDrive(t.Context(), drive, remote); err != nil {
-		t.Fatalf("AddKeyDrive: %v", err)
-	}
-	if _, err := os.Stat(catalog.RcloneConfig()); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("the rclone configuration was written: %v", err)
-	}
-	stored, err := catalog.Find("my-r2")
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(filepath.Join(catalog.Dir(), catalogFile))
-	if err != nil || strings.Contains(string(raw), "s3cr/t") {
-		t.Fatalf("drives.json holds the secret or is unreadable: %v", err)
-	}
-	info, err := os.Stat(filepath.Join(catalog.Dir(), secretsFile))
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("secrets file mode = %v, %v, want 0600", info, err)
-	}
-	env, err := catalog.Environment(stored)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"RCLONE_CONFIG_MY-R2_TYPE=s3", "RCLONE_CONFIG_MY-R2_PROVIDER=Cloudflare", "RCLONE_CONFIG_MY-R2_ENDPOINT=https://acct.r2.cloudflarestorage.com", "RCLONE_CONFIG_MY-R2_ACCESS_KEY_ID=AKID", "RCLONE_CONFIG_MY-R2_SECRET_ACCESS_KEY=s3cr/t+key="} {
-		if !slices.Contains(env, want) {
-			t.Errorf("environment %v lacks %q", env, want)
-		}
-	}
-	if againErr := catalog.AddKeyDrive(t.Context(), drive, remote); !errors.Is(againErr, ErrDriveExists) {
-		t.Fatalf("a second drive of the same name: err = %v, want ErrDriveExists", againErr)
-	}
-	if removeErr := catalog.Remove(t.Context(), "my-r2"); removeErr != nil {
-		t.Fatal(removeErr)
-	}
-	secrets, err := catalog.loadSecrets()
-	if err != nil || len(secrets) != 0 {
-		t.Fatalf("secrets after remove = %v, %v, want none", secrets, err)
-	}
-}
-
-func TestAKeyDriveRefusesAValueRcloneWouldMisread(t *testing.T) {
-	catalog := Open(filepath.Join(t.TempDir(), "drives"))
-	for _, secret := range []string{"", "has space", "x\ny", "x\x00y"} {
-		err := catalog.AddKeyDrive(t.Context(), Drive{Name: "s3", Kind: KindS3}, KeyRemote{Kind: KindS3, AccessKeyID: "AKID", Secret: secret})
-		if _, bad := errors.AsType[*BadSettingError](err); !bad {
-			t.Errorf("secret %q: err = %v, want a BadSettingError", secret, err)
-		}
-	}
-	if err := catalog.AddKeyDrive(t.Context(), Drive{Name: "g", Kind: KindGoogleDrive}, KeyRemote{Kind: KindGoogleDrive}); !errors.Is(err, ErrNotKeyKind) {
-		t.Fatalf("an OAuth kind: err = %v, want ErrNotKeyKind", err)
-	}
-}
-
 func TestTheJournalKeepsItsGenerationsAndReadsAcrossThem(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	padding := strings.Repeat("x", journalRotateBytes/2)
 	for index := range 5 {
-		entry := Entry{Time: time.Now(), Drive: "gdrive", Op: OpRead, Outcome: OutcomeDone, Reason: padding}
+		entry := Entry{Time: time.Now(), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Reason: padding}
 		if index == 4 {
 			entry.Agent = "a2"
 		}
@@ -97,8 +44,8 @@ func TestTheJournalKeepsItsGenerationsAndReadsAcrossThem(t *testing.T) {
 }
 
 func TestTheJournalCountsTheLinesItCannotRead(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
-	if err := journal.Append(t.Context(), Entry{Time: time.Now(), Drive: "gdrive", Op: OpRead, Outcome: OutcomeDone}); err != nil {
+	journal := Open(t.TempDir(), testFamily).Journal()
+	if err := journal.Append(t.Context(), Entry{Time: time.Now(), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone}); err != nil {
 		t.Fatal(err)
 	}
 	file, err := os.OpenFile(journal.operatorPath(), os.O_APPEND|os.O_WRONLY, 0o600)
@@ -118,18 +65,18 @@ func TestTheJournalCountsTheLinesItCannotRead(t *testing.T) {
 }
 
 func TestASessionKeptRefusedCannotFlushTheJournal(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	start := time.Now()
 	for index := range RefusalsPerWindow + 15 {
-		entry := Entry{Time: start.Add(time.Duration(index) * time.Millisecond), Session: "noisy", Incarnation: "noisy", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}
+		entry := Entry{Time: start.Add(time.Duration(index) * time.Millisecond), Session: "noisy", Incarnation: "noisy", Instance: "gdrive", Op: opWrite, Outcome: OutcomeRefused}
 		if err := journal.Append(t.Context(), entry); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := journal.Append(t.Context(), Entry{Time: start, Session: "quiet", Incarnation: "quiet", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}); err != nil {
+	if err := journal.Append(t.Context(), Entry{Time: start, Session: "quiet", Incarnation: "quiet", Instance: "gdrive", Op: opWrite, Outcome: OutcomeRefused}); err != nil {
 		t.Fatal(err)
 	}
-	if err := journal.Append(t.Context(), Entry{Time: start.Add(Window + time.Second), Session: "noisy", Incarnation: "noisy", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeRefused}); err != nil {
+	if err := journal.Append(t.Context(), Entry{Time: start.Add(Window + time.Second), Session: "noisy", Incarnation: "noisy", Instance: "gdrive", Op: opWrite, Outcome: OutcomeRefused}); err != nil {
 		t.Fatal(err)
 	}
 	noisy, err := journal.Read(Filter{Session: "noisy", Incarnation: "noisy"}, 0)
@@ -146,14 +93,14 @@ func TestASessionKeptRefusedCannotFlushTheJournal(t *testing.T) {
 }
 
 func TestNoListingOrReadPushesAWriteOutOfTheJournal(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	start := time.Now()
-	if err := journal.Append(t.Context(), Entry{Time: start, Session: "s1", Incarnation: "s1", Drive: "gdrive", Path: "Neublox/report.md", Op: OpWrite, Outcome: OutcomeDone}); err != nil {
+	if err := journal.Append(t.Context(), Entry{Time: start, Session: "s1", Incarnation: "s1", Instance: "gdrive", Path: "Neublox/report.md", Op: opWrite, Outcome: OutcomeDone}); err != nil {
 		t.Fatal(err)
 	}
 	padding := strings.Repeat("x", journalRotateBytes/2)
 	for index := range 2 * (JournalGenerations + 2) {
-		entry := Entry{Time: start.Add(time.Duration(index+1) * time.Second), Drive: "gdrive", Op: OpRead, Outcome: OutcomeDone, Reason: padding}
+		entry := Entry{Time: start.Add(time.Duration(index+1) * time.Second), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Reason: padding}
 		if err := journal.Append(t.Context(), entry); err != nil {
 			t.Fatal(err)
 		}
@@ -162,19 +109,19 @@ func TestNoListingOrReadPushesAWriteOutOfTheJournal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first := log.Entries[0]; first.Op != OpWrite || first.Path != "Neublox/report.md" {
+	if first := log.Entries[0]; first.Op != opWrite || first.Path != "Neublox/report.md" {
 		t.Fatalf("the oldest entry is %+v, want the write that every read rotated past", first)
 	}
 }
 
 func TestEveryListingAndReadIsRecordedWhileOnlyEmptyEntriesAreCapped(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	start := time.Now()
 	for index := range RefusalsPerWindow + 10 {
 		at := start.Add(time.Duration(index) * time.Millisecond)
 		for _, entry := range []Entry{
-			{Time: at, Session: "s1", Incarnation: "s1", Drive: "gdrive", Path: "p" + strconv.Itoa(index), Op: OpRead, Outcome: OutcomeDone},
-			{Time: at, Session: "s1", Incarnation: "s1", Drive: "gdrive", Op: OpWrite, Outcome: OutcomeUnsent},
+			{Time: at, Session: "s1", Incarnation: "s1", Instance: "gdrive", Path: "p" + strconv.Itoa(index), Op: opRead, Outcome: OutcomeDone},
+			{Time: at, Session: "s1", Incarnation: "s1", Instance: "gdrive", Op: opWrite, Outcome: OutcomeUnsent},
 		} {
 			if err := journal.Append(t.Context(), entry); err != nil {
 				t.Fatal(err)
@@ -204,14 +151,14 @@ func TestEveryListingAndReadIsRecordedWhileOnlyEmptyEntriesAreCapped(t *testing.
 }
 
 func TestASessionOnlyEverRotatesItsOwnHistory(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	start := time.Now()
-	if err := journal.Append(t.Context(), Entry{Time: start, Session: "quiet", Incarnation: "quiet", Drive: "gdrive", Path: "kept.md", Op: OpRead, Outcome: OutcomeDone}); err != nil {
+	if err := journal.Append(t.Context(), Entry{Time: start, Session: "quiet", Incarnation: "quiet", Instance: "gdrive", Path: "kept.md", Op: opRead, Outcome: OutcomeDone}); err != nil {
 		t.Fatal(err)
 	}
 	padding := strings.Repeat("x", journalRotateBytes/2)
 	for index := range 2 * (JournalGenerations + 2) {
-		if err := journal.Append(t.Context(), Entry{Time: start.Add(time.Duration(index+1) * time.Second), Session: "noisy", Incarnation: "noisy", Drive: "gdrive", Op: OpRead, Outcome: OutcomeDone, Reason: padding}); err != nil {
+		if err := journal.Append(t.Context(), Entry{Time: start.Add(time.Duration(index+1) * time.Second), Session: "noisy", Incarnation: "noisy", Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Reason: padding}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -222,7 +169,7 @@ func TestASessionOnlyEverRotatesItsOwnHistory(t *testing.T) {
 }
 
 func TestASessionPastItsOperationCapIsRefusedBeforeRunning(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	now := time.Now()
 	for range OperationsPerWindow {
 		if err := journal.Reserve(t.Context(), "s1", now); err != nil {
@@ -244,7 +191,7 @@ func TestASessionPastItsOperationCapIsRefusedBeforeRunning(t *testing.T) {
 }
 
 func TestTheSessionRatesForgetAnEndedWindow(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	start := time.Now()
 	if err := journal.Reserve(t.Context(), "gone", start); err != nil {
 		t.Fatal(err)
@@ -262,7 +209,7 @@ func TestTheSessionRatesForgetAnEndedWindow(t *testing.T) {
 }
 
 func TestALimitedReadStopsBeforeTheOlderFiles(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +218,7 @@ func TestALimitedReadStopsBeforeTheOlderFiles(t *testing.T) {
 	}
 	start := time.Now()
 	for index := range 3 {
-		if err := journal.Append(t.Context(), Entry{Time: start.Add(time.Duration(index) * time.Second), Drive: "gdrive", Path: strconv.Itoa(index), Op: OpRead, Outcome: OutcomeDone}); err != nil {
+		if err := journal.Append(t.Context(), Entry{Time: start.Add(time.Duration(index) * time.Second), Instance: "gdrive", Path: strconv.Itoa(index), Op: opRead, Outcome: OutcomeDone}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -281,53 +228,7 @@ func TestALimitedReadStopsBeforeTheOlderFiles(t *testing.T) {
 	}
 }
 
-func TestARemovalNeverLeavesADriveWithoutItsSecret(t *testing.T) {
-	catalog := Open(filepath.Join(t.TempDir(), "drives"))
-	remote := KeyRemote{Kind: KindS3, AccessKeyID: "AKID", Secret: "secret"}
-	if err := catalog.AddKeyDrive(t.Context(), Drive{Name: "s3", Kind: KindS3}, remote); err != nil {
-		t.Fatal(err)
-	}
-	secrets := filepath.Join(catalog.Dir(), secretsFile)
-	if err := os.Remove(secrets); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(secrets, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := catalog.Remove(t.Context(), "s3"); err == nil {
-		t.Fatal("the removal reported no failure to forget the secret")
-	}
-	if _, err := catalog.Find("s3"); err == nil {
-		t.Fatal("the drive outlived a removal whose secret could not be forgotten")
-	}
-	if err := catalog.AddKeyDrive(t.Context(), Drive{Name: "b", Kind: KindS3}, remote); err == nil {
-		t.Fatal("a drive was added although its secret could not be written")
-	}
-	if all, err := catalog.Load(); err != nil || len(all) != 0 {
-		t.Fatalf("drives = %+v, %v, want none: a drive without its secret was recorded", all, err)
-	}
-}
 
-func TestAnOrphanSecretIsReplacedByTheNextAdd(t *testing.T) {
-	catalog := Open(filepath.Join(t.TempDir(), "drives"))
-	if err := catalog.Ensure(); err != nil {
-		t.Fatal(err)
-	}
-	if err := catalog.saveSecrets(map[string]string{"s3": "stale"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := catalog.AddKeyDrive(t.Context(), Drive{Name: "s3", Kind: KindS3}, KeyRemote{Kind: KindS3, AccessKeyID: "AKID", Secret: "fresh"}); err != nil {
-		t.Fatal(err)
-	}
-	drive, err := catalog.Find("s3")
-	if err != nil {
-		t.Fatal(err)
-	}
-	env, err := catalog.Environment(drive)
-	if err != nil || !slices.Contains(env, "RCLONE_CONFIG_S3_SECRET_ACCESS_KEY=fresh") {
-		t.Fatalf("environment = %v, %v, want the fresh secret", env, err)
-	}
-}
 
 func (j Journal) operatorPath() string {
 	return filepath.Join(j.dir, operatorFile+activitySuffix)
@@ -347,7 +248,7 @@ func touchJournal(t *testing.T, journal Journal, name string, at time.Time) {
 }
 
 func TestPruningRemovesOnlyASessionGoneAndIdleAsAWhole(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +279,7 @@ func TestPruningRemovesOnlyASessionGoneAndIdleAsAWhole(t *testing.T) {
 }
 
 func TestAClockJumpNeverRemovesTheFilesOfALiveSession(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -393,13 +294,13 @@ func TestAClockJumpNeverRemovesTheFilesOfALiveSession(t *testing.T) {
 }
 
 func TestAReadFillsItsLimitFromEveryFile(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	now := time.Now()
 	sessions := 70
 	for index := range sessions {
 		session := "s" + strconv.Itoa(index)
 		at := now.Add(time.Duration(index-sessions) * time.Minute)
-		if err := journal.Append(t.Context(), Entry{Time: at, Session: session, Incarnation: session, Drive: "gdrive", Path: session, Op: OpRead, Outcome: OutcomeDone}); err != nil {
+		if err := journal.Append(t.Context(), Entry{Time: at, Session: session, Incarnation: session, Instance: "gdrive", Path: session, Op: opRead, Outcome: OutcomeDone}); err != nil {
 			t.Fatal(err)
 		}
 		touchJournal(t, journal, fileKey(session)+activitySuffix, at)
@@ -408,14 +309,14 @@ func TestAReadFillsItsLimitFromEveryFile(t *testing.T) {
 	if err != nil || len(all.Entries) != sessions {
 		t.Fatalf("Read = %d entries, %v, want %d", len(all.Entries), err, sessions)
 	}
-	last, err := journal.Read(Filter{Drive: "gdrive"}, 3)
+	last, err := journal.Read(Filter{Instance: "gdrive"}, 3)
 	if err != nil || len(last.Entries) != 3 || last.Entries[2].Path != "s69" || last.Entries[0].Path != "s67" {
 		t.Fatalf("Read limit 3 = %+v, %v, want s67 to s69", last.Entries, err)
 	}
 }
 
 func TestRotatedGenerationsWithoutACurrentFileAreRead(t *testing.T) {
-	journal := Open(t.TempDir()).Journal()
+	journal := Open(t.TempDir(), testFamily).Journal()
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -430,5 +331,147 @@ func TestRotatedGenerationsWithoutACurrentFileAreRead(t *testing.T) {
 		if err != nil || len(log.Entries) != 2 {
 			t.Fatalf("Read %+v = %+v, %v, want both rotated entries", filter, log.Entries, err)
 		}
+	}
+}
+
+func keyedInstance(name string) Instance {
+	return Instance{Name: name, Kind: connectorstest.KindKeyed, Settings: map[string]string{"region": "eu"}}
+}
+
+func secretOf(t *testing.T, value string) map[string]contracts.ConnectorSecret {
+	t.Helper()
+	secret, err := contracts.NewConnectorSecret(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]contracts.ConnectorSecret{"secret": secret}
+}
+
+func TestAKeySecretStaysOutOfTheCatalogueAndReachesThePluginAlone(t *testing.T) {
+	fake, service := fakeService(t)
+	fake.Put(t, "r2", "a.md", "x")
+	if err := service.Add(t.Context(), keyedInstance("r2"), secretOf(t, "s3cr/t+key=")); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	raw, err := os.ReadFile(service.Catalog().file())
+	if err != nil || strings.Contains(string(raw), "s3cr/t") || !strings.Contains(string(raw), `"region": "eu"`) {
+		t.Fatalf("drives.json = %s, %v, want the settings and never the secret", raw, err)
+	}
+	info, err := os.Stat(filepath.Join(service.Catalog().Dir(), secretsFile))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("secrets file mode = %v, %v, want 0600", info, err)
+	}
+	if _, err := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); err != nil {
+		t.Fatalf("ls: %v", err)
+	}
+	if lent := fake.Lent(); !slices.Equal(lent, []string{"s3cr/t+key="}) {
+		t.Fatalf("the plugin was lent %q, want the secret once", lent)
+	}
+	if err := service.Add(t.Context(), keyedInstance("r2"), secretOf(t, "other")); err == nil {
+		t.Fatal("a second instance of the same name was added")
+	}
+	if err := service.Remove(t.Context(), "r2"); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := service.Catalog().loadSecrets()
+	if err != nil || len(stored) != 0 {
+		t.Fatalf("secrets after remove = %v, %v, want none", stored, err)
+	}
+}
+
+func TestTheFilesOfTheDrivesBeforeTheConnectorsStillLoad(t *testing.T) {
+	fake, service := fakeService(t)
+	fake.Put(t, "r2", "a.md", "x")
+	dir := service.Catalog().Dir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	catalogue := `{
+  "version": 1,
+  "drives": [
+    {"name": "box", "kind": "linked", "folders": ["Neublox"], "default": "read", "agents": {"karamon": "write"}},
+    {"name": "r2", "kind": "keyed", "default": "none", "settings": {"type": "s3", "provider": "Cloudflare"}}
+  ]
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "drives.json"), []byte(catalogue), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, secretsFile), []byte(`{"r2":"legacy-secret"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	all, err := service.Catalog().Load()
+	if err != nil || len(all) != 2 || all[0].AccessOf("karamon") != AccessWrite || all[1].Settings["provider"] != "Cloudflare" {
+		t.Fatalf("Load = %+v, %v, want both drives as written", all, err)
+	}
+	if _, err := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); err != nil {
+		t.Fatalf("ls: %v", err)
+	}
+	if lent := fake.Lent(); !slices.Equal(lent, []string{"legacy-secret"}) {
+		t.Fatalf("the plugin was lent %q, want the secret of the earlier file", lent)
+	}
+	if err := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "fresh")); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, secretsFile))
+	if err != nil || string(raw) != `{"r2":"legacy-secret","s3":"fresh"}` {
+		t.Fatalf("secrets.json = %s, %v, want each secret alone as before", raw, err)
+	}
+}
+
+func TestARemovalNeverLeavesAnInstanceWithoutItsSecret(t *testing.T) {
+	_, service := fakeService(t)
+	if err := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "secret")); err != nil {
+		t.Fatal(err)
+	}
+	secrets := filepath.Join(service.Catalog().Dir(), secretsFile)
+	if err := os.Remove(secrets); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(secrets, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Remove(t.Context(), "s3"); err == nil {
+		t.Fatal("the removal reported no failure to forget the secret")
+	}
+	if _, err := service.Catalog().Find("s3"); err == nil {
+		t.Fatal("the instance outlived a removal whose secret could not be forgotten")
+	}
+	if err := service.Add(t.Context(), keyedInstance("b"), secretOf(t, "secret")); err == nil {
+		t.Fatal("an instance was added although its secret could not be written")
+	}
+	if all, err := service.Catalog().Load(); err != nil || len(all) != 0 {
+		t.Fatalf("instances = %+v, %v, want none: an instance without its secret was recorded", all, err)
+	}
+}
+
+func TestAnOrphanSecretIsReplacedByTheNextAdd(t *testing.T) {
+	fake, service := fakeService(t)
+	fake.Put(t, "s3", "a.md", "x")
+	if err := service.Catalog().Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Catalog().storeSecrets("s3", map[string]string{"secret": "stale"}, "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "fresh")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "s3"}); err != nil {
+		t.Fatalf("ls: %v", err)
+	}
+	if lent := fake.Lent(); !slices.Equal(lent, []string{"fresh"}) {
+		t.Fatalf("the plugin was lent %q, want the fresh secret", lent)
+	}
+}
+
+func TestAnAddKeepsOnlyTheSecretsItsKindStores(t *testing.T) {
+	_, service := fakeService(t)
+	err := service.Add(t.Context(), Instance{Name: "pd", Kind: connectorstest.KindTyped}, secretOf(t, "password"))
+	if !errors.Is(err, ErrUndeclaredSecret) {
+		t.Fatalf("Add with a sign in only secret = %v, want ErrUndeclaredSecret", err)
+	}
+	if _, err := os.Stat(filepath.Join(service.Catalog().Dir(), secretsFile)); err == nil {
+		t.Fatal("a secret the kind never stores was written")
 	}
 }

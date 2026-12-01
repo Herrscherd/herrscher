@@ -434,6 +434,9 @@ func (s Service) runCall(ctx context.Context, caller Caller, admitted admission,
 		return result, &unsentError{cause: err}
 	}
 	defer closeInstance(instance)
+	if err := context.Cause(ctx); err != nil {
+		return result, &unsentError{cause: err}
+	}
 	output, err := instance.Run(ctx, admitted.spec.Name, call)
 	if err != nil {
 		result.Bytes = 0

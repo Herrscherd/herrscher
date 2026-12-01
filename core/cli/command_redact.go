@@ -49,8 +49,8 @@ const (
 
 var (
 	substitutionPattern = regexp.MustCompile(substitution)
-	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)((?:` + substitution + `|\\.|[^\s'"\\])+)`)
-	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)((?:` + substitution + `|\\.|[^\s'"\\])+)`)
+	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)((?:` + substitution + `|""|''|\\.|[^\s'"\\])+)`)
+	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)((?:` + substitution + `|""|''|\\.|[^\s'"\\])+)`)
 	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?=(` + assignedValue + `)`)
 	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?\s+(` + spacedValue + `)`)
 	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `/])(-p)['"]?\s+(` + unsignedValue + `)`)
@@ -175,14 +175,25 @@ func unchangedQuote(raw string) string {
 
 func hideQuoted(line string, marks quoteMarks) (string, []string) {
 	var quoted []string
-	text := quotedString.ReplaceAllStringFunc(line, func(raw string) string {
-		if strings.HasPrefix(raw, `\`) || quotedOptionName.MatchString(raw) {
-			return raw
+	var text strings.Builder
+	last := 0
+	for _, span := range quotedString.FindAllStringIndex(line, -1) {
+		raw := line[span[0]:span[1]]
+		text.WriteString(line[last:span[0]])
+		last = span[1]
+		if keepsQuoted(raw, line[:span[0]]) {
+			text.WriteString(raw)
+			continue
 		}
 		quoted = append(quoted, raw)
-		return marks.open + strconv.Itoa(len(quoted)-1) + marks.close
-	})
-	return text, quoted
+		text.WriteString(marks.open + strconv.Itoa(len(quoted)-1) + marks.close)
+	}
+	text.WriteString(line[last:])
+	return text.String(), quoted
+}
+
+func keepsQuoted(raw, before string) bool {
+	return strings.HasPrefix(raw, `\`) || quotedOptionName.MatchString(raw) || isEmptyQuote(raw) && startsWord(before)
 }
 
 func restoreQuoted(text string, quoted []string, marks quoteMarks, shown func(string) string) string {

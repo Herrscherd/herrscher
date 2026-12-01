@@ -252,8 +252,7 @@ promise any behaviour. Each one will update this guide when it merges.
 - One-shot claude turns: herrscher-claude-backend#45 is merged and released as
   v0.20.0. With v0.19.1, which herrscher pins on master, every one-shot claude turn
   goes out twice, as the last argument and on stdin. v0.20.0 sends it once, on
-  stdin. The bump PR,
-  [#367](https://github.com/Herrscherd/herrscher/pull/367), will update this
+  stdin. The bump PR, herrscher#367, will update this
   paragraph when it merges.
 
 ## Epic end criteria

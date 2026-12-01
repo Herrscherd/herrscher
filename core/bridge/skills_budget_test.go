@@ -187,15 +187,7 @@ func TestUnreadableSkillsBudgetReplyNeverNamesTheAgentsRoot(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(root, "alpha", "skills-budget"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			_, err := AgentSkillBudget(root, "alpha")
-			if err == nil {
-				t.Fatal("a skills-budget that cannot be read must be refused")
-			}
-			sink := &recordSink{}
-			if err := refuseSkillBudget(sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, affordances{skillErr: err, skillMessages: newBridgeMessages()}, tc.lang); err != nil {
-				t.Fatalf("refuseSkillBudget: %v", err)
-			}
-			reply := replyText(t, sink)
+			reply := refusedBudgetReply(t, root, tc.lang)
 			if !strings.Contains(reply, tc.want) {
 				t.Fatalf("reply = %q, want %q", reply, tc.want)
 			}
@@ -204,4 +196,17 @@ func TestUnreadableSkillsBudgetReplyNeverNamesTheAgentsRoot(t *testing.T) {
 			}
 		})
 	}
+}
+
+func refusedBudgetReply(t *testing.T, root string, lang i18n.Language) string {
+	t.Helper()
+	_, budgetErr := AgentSkillBudget(root, "alpha")
+	if budgetErr == nil {
+		t.Fatal("a skills-budget that cannot be read must be refused")
+	}
+	sink := &recordSink{}
+	if err := refuseSkillBudget(sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, affordances{skillErr: budgetErr, skillMessages: newBridgeMessages()}, lang); err != nil {
+		t.Fatalf("refuseSkillBudget: %v", err)
+	}
+	return replyText(t, sink)
 }

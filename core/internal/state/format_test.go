@@ -31,7 +31,7 @@ func TestAFreshStateIsWrittenInTheCurrentFormat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := fresh.SetInstanceID("alice"); err != nil {
+	if err = fresh.SetInstanceID("alice"); err != nil {
 		t.Fatal(err)
 	}
 	reloaded, err := LoadState(path)

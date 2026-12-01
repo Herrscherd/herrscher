@@ -1,15 +1,20 @@
-// Package drives keeps the external drives a herrscher daemon exposes to its
-// agents: their catalogue, the access each agent holds, the rclone remotes
-// behind them and the journal of what each session read and wrote.
+// Package connectors is the host of the connector plugins: the catalogue of
+// the instances a daemon exposes to its agents, the access each agent holds on
+// each, the secrets their sign in yielded, the local files a call reads or
+// writes, and the journal of what each session read and wrote, with its
+// quotas. It knows no connector: every family, kind and operation comes from
+// the declarations of a [contracts.Connector].
+//
+// [contracts.Connector]: https://pkg.go.dev/github.com/Herrscherd/herrscher-contracts#Connector
 package connectors
 
 import "fmt"
 
-// Access is what an agent may do on a drive.
+// Access is what an agent may do on an instance.
 type Access int
 
 const (
-	// AccessNone hides the drive from the agent.
+	// AccessNone hides the instance from the agent.
 	AccessNone Access = iota
 	// AccessRead lets the agent list and read inside the exposed folders.
 	AccessRead
@@ -29,7 +34,7 @@ type UnknownAccessError struct {
 }
 
 func (e *UnknownAccessError) Error() string {
-	return fmt.Sprintf("drive access %q is none of none, read and write", e.Value)
+	return fmt.Sprintf("access %q is none of none, read and write", e.Value)
 }
 
 // ParseAccess reads an access level as an operator writes it.

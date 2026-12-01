@@ -302,7 +302,6 @@ func TestAWriteToAnotherFileIsAskedAgainAndARefusalSendsNothing(t *testing.T) {
 	}
 }
 
-
 func (r driveRig) refusedWithoutAQuestion(t *testing.T, argv ...string) {
 	t.Helper()
 	if _, err := r.dispatch(t, argv...); err == nil {
@@ -433,9 +432,6 @@ func TestASessionReadsItsOwnJournalEntriesAlone(t *testing.T) {
 		}
 	}
 }
-
-
-
 
 func TestAQuestionSubjectQuotesWhatCouldDisguiseIt(t *testing.T) {
 	for _, token := range []string{"out.md\nallow", "\u202edm.tuo", "a\u200bb"} {

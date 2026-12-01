@@ -56,11 +56,11 @@ func TestAReaderReadsInsideTheFoldersAndTheReadIsJournaled(t *testing.T) {
 	r.fake.Put(t, "gdrive", "Neublox/notes.md", "hello")
 	r.fake.Put(t, "gdrive", "Private/diary.md", "secret")
 
-	content, err := r.service.readText(t.Context(), r.agent, "gdrive", "Neublox/notes.md")
+	content, err := r.service.readText(t.Context(), r.agent, "Neublox/notes.md")
 	if err != nil || content != "hello" {
 		t.Fatalf("Read = %q, %v, want hello", content, err)
 	}
-	if _, err := r.service.readText(t.Context(), r.agent, "gdrive", "Private/diary.md"); !errors.Is(err, ErrOutsideFolders) {
+	if _, err := r.service.readText(t.Context(), r.agent, "Private/diary.md"); !errors.Is(err, ErrOutsideFolders) {
 		t.Fatalf("a path outside the folders: err = %v, want ErrOutsideFolders", err)
 	}
 	entries := r.journal(t)
@@ -79,7 +79,7 @@ func TestAnAgentWithoutAccessIsRefusedAndTheRefusalJournaled(t *testing.T) {
 	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked})
 	r.fake.Put(t, "gdrive", "a.md", "x")
 
-	_, err := r.service.readText(t.Context(), r.agent, "gdrive", "a.md")
+	_, err := r.service.readText(t.Context(), r.agent, "a.md")
 	if denied, ok := errors.AsType[*AccessDeniedError](err); !ok || denied.Held != AccessNone || denied.Need != AccessRead {
 		t.Fatalf("err = %v, want an AccessDeniedError for read", err)
 	}
@@ -98,7 +98,7 @@ func TestAWriterSendsAFileOfItsWorktree(t *testing.T) {
 	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Folders: []string{"Neublox"}, Default: AccessWrite})
 	r.worktreeFile(t, "out.md", "report")
 
-	size, err := r.service.write(t.Context(), r.agent, "gdrive", "Neublox/report.md", "out.md")
+	size, err := r.service.write(t.Context(), r.agent, "Neublox/report.md", "out.md")
 	if err != nil || size != 6 {
 		t.Fatalf("Write = %d, %v", size, err)
 	}
@@ -121,12 +121,12 @@ func TestALocalPathNeverLeavesTheWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, source := range []string{"../secret", filepath.Join(outside, "secret"), "escape/secret", "link"} {
-		if _, err := r.service.write(t.Context(), r.agent, "gdrive", "stolen", source); err == nil {
+		if _, err := r.service.write(t.Context(), r.agent, "stolen", source); err == nil {
 			t.Errorf("Write from %q succeeded, want a refusal", source)
 		}
 	}
 	for _, dest := range []string{"../copy", "escape/copy"} {
-		if _, err := r.service.readTo(t.Context(), r.agent, "gdrive", "a.md", dest); err == nil {
+		if _, err := r.service.readTo(t.Context(), r.agent, "a.md", dest); err == nil {
 			t.Errorf("ReadTo %q succeeded, want a refusal", dest)
 		}
 	}
@@ -146,12 +146,12 @@ func TestAReadNeverLandsInTheFilesThatSteerTheAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dest := range []string{".claude/settings.local.json", ".git", ".git/config", "sub/.git/config", ".mcp.json", "AGENTS.md", ".Claude/x", "settings/settings.local.json"} {
-		if _, err := r.service.readTo(t.Context(), r.agent, "gdrive", "hook.json", dest); err == nil {
+		if _, err := r.service.readTo(t.Context(), r.agent, "hook.json", dest); err == nil {
 			t.Errorf("ReadTo %q succeeded, want a refusal", dest)
 		}
 	}
 	for _, source := range []string{".claude/settings.local.json", ".git/config"} {
-		if _, err := r.service.write(t.Context(), r.agent, "gdrive", "leak", source); !errors.Is(err, ErrLocalPathProtected) {
+		if _, err := r.service.write(t.Context(), r.agent, "leak", source); !errors.Is(err, ErrLocalPathProtected) {
 			t.Errorf("Write from %q: err = %v, want ErrLocalPathProtected", source, err)
 		}
 	}
@@ -172,11 +172,11 @@ func TestAFifoNeverBlocksTheDaemon(t *testing.T) {
 	}
 	done := make(chan error, 2)
 	go func() {
-		_, err := r.service.write(t.Context(), r.agent, "gdrive", "a.md", "pipe")
+		_, err := r.service.write(t.Context(), r.agent, "a.md", "pipe")
 		done <- err
 	}()
 	go func() {
-		_, err := r.service.readTo(t.Context(), r.agent, "gdrive", "a.md", "pipe")
+		_, err := r.service.readTo(t.Context(), r.agent, "a.md", "pipe")
 		done <- err
 	}()
 	for range 2 {
@@ -205,10 +205,10 @@ func TestACopyIsPrivateAndLeavesNoStagingFile(t *testing.T) {
 	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: AccessRead})
 	r.fake.Put(t, "gdrive", "img.png", "\x89PNG\xff\xfe")
 
-	if _, err := r.service.readText(t.Context(), r.agent, "gdrive", "img.png"); !isNotText(err) {
+	if _, err := r.service.readText(t.Context(), r.agent, "img.png"); !isNotText(err) {
 		t.Fatalf("inline read of binary: err = %v, want ErrNotText", err)
 	}
-	size, err := r.service.readTo(t.Context(), r.agent, "gdrive", "img.png", "assets/img.png")
+	size, err := r.service.readTo(t.Context(), r.agent, "img.png", "assets/img.png")
 	if err != nil || size != 6 {
 		t.Fatalf("ReadTo = %d, %v", size, err)
 	}
@@ -232,10 +232,10 @@ func TestAReadOfAFolderIsRefused(t *testing.T) {
 	r.fake.Put(t, "gdrive", "Neublox/a.md", "a")
 	r.fake.Put(t, "gdrive", "Neublox/b.md", "b")
 
-	if _, err := r.service.readText(t.Context(), r.agent, "gdrive", "Neublox"); !errors.Is(err, connectorstest.ErrFolder) {
+	if _, err := r.service.readText(t.Context(), r.agent, "Neublox"); !errors.Is(err, connectorstest.ErrFolder) {
 		t.Fatalf("inline read of a folder: err = %v, want connectorstest.ErrFolder", err)
 	}
-	if _, err := r.service.readTo(t.Context(), r.agent, "gdrive", "Neublox", "all.md"); !errors.Is(err, connectorstest.ErrFolder) {
+	if _, err := r.service.readTo(t.Context(), r.agent, "Neublox", "all.md"); !errors.Is(err, connectorstest.ErrFolder) {
 		t.Fatalf("copy of a folder: err = %v, want connectorstest.ErrFolder", err)
 	}
 	if _, err := os.Stat(filepath.Join(r.agent.Worktree, "all.md")); err == nil {
@@ -243,15 +243,11 @@ func TestAReadOfAFolderIsRefused(t *testing.T) {
 	}
 }
 
-
-
-
-
 func TestAReadPastTheInlineLimitIsRefused(t *testing.T) {
 	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: AccessRead})
 	r.fake.Put(t, "gdrive", "big.txt", strings.Repeat("a", InlineBytes+1))
 
-	_, err := r.service.readText(t.Context(), r.agent, "gdrive", "big.txt")
+	_, err := r.service.readText(t.Context(), r.agent, "big.txt")
 	if !errors.Is(err, contracts.ErrConnectorTooLarge) {
 		t.Fatalf("err = %v, want ErrConnectorTooLarge", err)
 	}
@@ -277,14 +273,14 @@ func TestALocalValueThatWouldMisleadTheQuestionIsRefused(t *testing.T) {
 	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: AccessWrite})
 	r.fake.Put(t, "gdrive", "a.md", "x")
 	for _, local := range []string{"out.md\nallow", "\u202edm.tuo", "out\u200b.md", "GIT~1/config", "CLAUDE~1/settings.local.json"} {
-		if _, err := r.service.write(t.Context(), r.agent, "gdrive", "a.md", local); err == nil {
+		if _, err := r.service.write(t.Context(), r.agent, "a.md", local); err == nil {
 			t.Errorf("Write from %q succeeded, want a refusal", local)
 		}
-		if _, err := r.service.readTo(t.Context(), r.agent, "gdrive", "a.md", local); err == nil {
+		if _, err := r.service.readTo(t.Context(), r.agent, "a.md", local); err == nil {
 			t.Errorf("ReadTo %q succeeded, want a refusal", local)
 		}
 	}
-	if _, err := r.service.readTo(t.Context(), Caller{}, "gdrive", "a.md", t.TempDir()+"/x\ny"); err == nil {
+	if _, err := r.service.readTo(t.Context(), Caller{}, "a.md", t.TempDir()+"/x\ny"); err == nil {
 		t.Fatal("the operator's copy to a path holding a line break succeeded")
 	}
 }
@@ -300,7 +296,7 @@ func TestACopySweepsTheStagingFilesADeadDaemonLeft(t *testing.T) {
 	if err := os.Chtimes(stale, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.service.readTo(t.Context(), r.agent, "gdrive", "a.md", "out/a.md"); err != nil {
+	if _, err := r.service.readTo(t.Context(), r.agent, "a.md", "out/a.md"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(stale); err == nil {
@@ -310,8 +306,6 @@ func TestACopySweepsTheStagingFilesADeadDaemonLeft(t *testing.T) {
 		t.Fatalf("a staging file of a running copy was swept: %v", err)
 	}
 }
-
-
 
 func isNotText(err error) bool {
 	_, notText := errors.AsType[*NotTextError](err)

@@ -7772,5 +7772,10 @@
     "id": "cli.host.fault.connector_sign_in_nowhere",
     "description": "Error of a connector verb shown to the operator",
     "other": "aucune passerelle de la session ne sait poster un message qu'aucune session ne lit, le lien de connexion n'a donc nulle part où aller sans risque : branche l'instance depuis un terminal avec `herrscher <famille> add`"
+  },
+  {
+    "id": "cli.host.fault.connector_oauth_unhosted",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "ce herrscher ne mène pas encore la connexion par navigateur d'un type oauth"
   }
 ]

@@ -60,8 +60,9 @@ type addSetting struct {
 
 func (v *connectorVerbs) settingKeys() []string {
 	var keys []string
-	for _, kind := range v.connector().Kinds() {
-		for _, setting := range kind.Settings {
+	kinds := v.connector().Kinds()
+	for index := range kinds {
+		for _, setting := range kinds[index].Settings {
 			if !setting.Secret && !slices.Contains(keys, setting.Key) {
 				keys = append(keys, setting.Key)
 			}
@@ -71,8 +72,9 @@ func (v *connectorVerbs) settingKeys() []string {
 }
 
 func (v *connectorVerbs) settingHelp(key string) string {
-	for _, kind := range v.connector().Kinds() {
-		for _, setting := range kind.Settings {
+	kinds := v.connector().Kinds()
+	for index := range kinds {
+		for _, setting := range kinds[index].Settings {
 			if setting.Key == key {
 				return setting.Help
 			}
@@ -354,8 +356,8 @@ func (e *unknownKindError) Error() string {
 func kindNames(connector *contracts.Connector) []string {
 	kinds := connector.Kinds()
 	names := make([]string, 0, len(kinds))
-	for _, kind := range kinds {
-		names = append(names, kind.Name)
+	for index := range kinds {
+		names = append(names, kinds[index].Name)
 	}
 	return names
 }

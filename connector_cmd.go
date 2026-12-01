@@ -109,7 +109,9 @@ func absoluteOf(path string) string {
 func connectorUsage(messages *clitext.Messages, lang i18n.Language, connector *contracts.Connector) error {
 	var kinds []string
 	var lines strings.Builder
-	for _, kind := range connector.Kinds() {
+	declared := connector.Kinds()
+	for index := range declared {
+		kind := &declared[index]
 		kinds = append(kinds, kind.Name)
 		if len(kind.Settings) == 0 {
 			continue
@@ -133,9 +135,12 @@ func connectorUsage(messages *clitext.Messages, lang i18n.Language, connector *c
 
 func settingKeys(connector *contracts.Connector) []contracts.ConnectorSetting {
 	var settings []contracts.ConnectorSetting
-	for _, kind := range connector.Kinds() {
-		for _, setting := range kind.Settings {
-			if !slices.ContainsFunc(settings, func(known contracts.ConnectorSetting) bool { return known.Key == setting.Key && known.Secret == setting.Secret }) {
+	kinds := connector.Kinds()
+	for index := range kinds {
+		for _, setting := range kinds[index].Settings {
+			if !slices.ContainsFunc(settings, func(known contracts.ConnectorSetting) bool {
+				return known.Key == setting.Key && known.Secret == setting.Secret
+			}) {
 				settings = append(settings, setting)
 			}
 		}
@@ -182,7 +187,10 @@ func parseConnectorAdd(messages *clitext.Messages, lang i18n.Language, connector
 	if request.folders, err = connectors.ParseFolders(*folders); err != nil {
 		return connectorAdd{}, err
 	}
-	return request, request.takeSettings(messages, lang, connector.Family(), values)
+	if err := request.takeSettings(messages, lang, connector.Family(), values); err != nil {
+		return connectorAdd{}, err
+	}
+	return request, nil
 }
 
 func (r *connectorAdd) takeSettings(messages *clitext.Messages, lang i18n.Language, family string, values map[string]*string) error {

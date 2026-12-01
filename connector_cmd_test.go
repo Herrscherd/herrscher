@@ -27,11 +27,11 @@ func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
 		t.Fatalf("sign ins = %+v, want one terminal sign in with the password, the code and the username", runs)
 	}
 	dir := host.ConnectorDir(host.DefaultStatePath(), "drive")
-	instance, err := connectors.Open(dir, "drive").Find("pd")
-	if err != nil || instance.Kind != connectorstest.KindTyped || instance.Settings["username"] != "alice" {
-		t.Fatalf("Find(pd) = %+v, %v, want the typed instance with its username", instance, err)
+	instance, findErr := connectors.Open(dir, "drive").Find("pd")
+	if findErr != nil || instance.Kind != connectorstest.KindTyped || instance.Settings["username"] != "alice" {
+		t.Fatalf("Find(pd) = %+v, %v, want the typed instance with its username", instance, findErr)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "secrets.json")); err == nil {
+	if _, statErr := os.Stat(filepath.Join(dir, "secrets.json")); statErr == nil {
 		t.Fatal("a sign in only secret was stored")
 	}
 	catalogue, err := os.ReadFile(filepath.Join(dir, "drives.json"))

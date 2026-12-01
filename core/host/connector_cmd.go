@@ -37,6 +37,7 @@ const (
 	verbPrune            = "prune"
 	connectorLogDefault  = 50
 	connectorLogMaximum  = 1000
+	familyVerbWords      = 2
 )
 
 var (
@@ -92,9 +93,10 @@ func acceptedConnectors(declared []*contracts.Connector, reserved []string) []*c
 var errOAuthUnhosted = errors.New("this herrscher does not run the browser sign in of an oauth kind yet")
 
 func refuseUnhostedSignIn(connector *contracts.Connector) error {
-	for _, kind := range connector.Kinds() {
-		if kind.SignIn == contracts.SignInOAuth {
-			return fmt.Errorf("kind %s: %w", kind.Name, errOAuthUnhosted)
+	kinds := connector.Kinds()
+	for index := range kinds {
+		if kinds[index].SignIn == contracts.SignInOAuth {
+			return fmt.Errorf("kind %s: %w", kinds[index].Name, errOAuthUnhosted)
 		}
 	}
 	return nil
@@ -192,14 +194,14 @@ func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contract
 }
 
 func (v *connectorVerbs) operationOf(path []string) (contracts.OperationSpec, bool) {
-	if len(path) != 2 || path[0] != v.family {
+	if len(path) != familyVerbWords || path[0] != v.family {
 		return contracts.OperationSpec{}, false
 	}
 	return v.connector().Operation(path[1])
 }
 
 func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
-	if len(path) != 2 || path[0] != v.family {
+	if len(path) != familyVerbWords || path[0] != v.family {
 		return "", false
 	}
 	switch path[1] {

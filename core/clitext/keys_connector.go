@@ -113,5 +113,6 @@ func connectorKeys() map[Key][]string {
 		"cli.host.fault.connector_sign_in_busy":    nil,
 		"cli.host.fault.connector_sign_in_late":    nil,
 		"cli.host.fault.connector_sign_in_nowhere": nil,
+		"cli.host.fault.connector_oauth_unhosted":  nil,
 	}
 }

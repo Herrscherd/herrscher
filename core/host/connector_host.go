@@ -82,14 +82,15 @@ func (c *connectorHost) subject(path []string, input contracts.Input) (string, b
 }
 
 func (c *connectorHost) isAdd(args []string) bool {
-	if len(args) < 2 {
+	if len(args) < familyVerbWords {
 		return false
 	}
-	verbs, ok := c.of(args[:2])
+	path := args[:familyVerbWords]
+	verbs, ok := c.of(path)
 	if !ok {
 		return false
 	}
-	verb, hosted := verbs.hostVerb(args[:2])
+	verb, hosted := verbs.hostVerb(path)
 	return hosted && verb == verbAdd
 }
 
@@ -103,7 +104,7 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps) {
 }
 
 func (o Options) hostedConnectors(families []string) []*contracts.Connector {
-	reserved := append(families, clientFamilies()...)
+	reserved := slices.Concat(families, clientFamilies())
 	if o.Connectors == nil {
 		return Connectors(reserved)
 	}
@@ -112,9 +113,9 @@ func (o Options) hostedConnectors(families []string) []*contracts.Connector {
 
 func clientFamilies() []string {
 	return []string{
-		"account", "agent", "approve", "attach", "bridge", "commands", "condense", "config", "connect", "device", "env",
-		"help", "health", "host", "install", "mcp", "memory", "models", "plugin", "plugin-host", "proxy", "role", "routes",
-		"schedule", "serve", "service", "session", "set", "setup", "skill", "update", "usage", "version", "whoami", "worktree",
+		"account", "agent", "attach", "bridge", "commands", "condense", "config", "connect", "device", "env",
+		"help", "health", "host", "install", "mcp", "memory", "models", "plugin", "plugin-host", "proxy", "routes",
+		"schedule", "serve", "service", "setup", "skill", "update", "usage", "version", "whoami", "worktree",
 	}
 }
 

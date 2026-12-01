@@ -139,9 +139,9 @@ type entry struct {
 	IsDir bool   `json:"IsDir"`
 }
 
-func (f *Fake) list(_ context.Context, in *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) list(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
 	f.record("ls", call)
-	found, err := os.ReadDir(in.file(call))
+	found, err := os.ReadDir(drive.file(call))
 	if errors.Is(err, fs.ErrNotExist) {
 		return contracts.OperationOutput{}, contracts.ErrConnectorNotFound
 	}
@@ -175,12 +175,12 @@ func listText(view contracts.TextView) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-func (f *Fake) read(ctx context.Context, in *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) read(ctx context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
 	f.record("read", call)
 	if err := f.waitHold(ctx); err != nil {
 		return contracts.OperationOutput{}, err
 	}
-	info, err := os.Stat(in.file(call))
+	info, err := os.Stat(drive.file(call))
 	if errors.Is(err, fs.ErrNotExist) {
 		return contracts.OperationOutput{}, contracts.ErrConnectorNotFound
 	}
@@ -190,11 +190,11 @@ func (f *Fake) read(ctx context.Context, in *instance, call contracts.OperationC
 	if info.IsDir() {
 		return contracts.OperationOutput{}, ErrFolder
 	}
-	file, err := os.Open(in.file(call))
+	file, err := os.Open(drive.file(call))
 	return contracts.OperationOutput{Stream: file}, err
 }
 
-func (f *Fake) write(_ context.Context, in *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) write(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
 	f.record("write", call)
 	f.mu.Lock()
 	unsent := f.unsent
@@ -207,15 +207,15 @@ func (f *Fake) write(_ context.Context, in *instance, call contracts.OperationCa
 	if err != nil {
 		return contracts.OperationOutput{}, err
 	}
-	if err := os.MkdirAll(filepath.Dir(in.file(call)), dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(drive.file(call)), dirMode); err != nil {
 		return contracts.OperationOutput{}, err
 	}
-	return contracts.OperationOutput{}, os.WriteFile(in.file(call), content, fileMode)
+	return contracts.OperationOutput{}, os.WriteFile(drive.file(call), content, fileMode)
 }
 
-func (f *Fake) purge(_ context.Context, in *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) purge(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
 	f.record("purge", call)
-	return contracts.OperationOutput{}, os.RemoveAll(in.file(call))
+	return contracts.OperationOutput{}, os.RemoveAll(drive.file(call))
 }
 
 func (f *Fake) signIn(ctx context.Context, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {
@@ -294,7 +294,7 @@ func (f *Fake) waitHold(ctx context.Context) error {
 // Hold makes every read and every sign in wait until Release, or until its
 // context ends, so a test sees what happens meanwhile. Held receives once
 // each time one starts waiting.
-func (f *Fake) Hold() (held <-chan struct{}, release func()) {
+func (f *Fake) Hold() (<-chan struct{}, func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.hold, f.held = make(chan struct{}), make(chan struct{}, 1)

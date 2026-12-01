@@ -228,8 +228,6 @@ func TestALimitedReadStopsBeforeTheOlderFiles(t *testing.T) {
 	}
 }
 
-
-
 func (j Journal) operatorPath() string {
 	return filepath.Join(j.dir, operatorFile+activitySuffix)
 }
@@ -361,17 +359,17 @@ func TestAKeySecretStaysOutOfTheCatalogueAndReachesThePluginAlone(t *testing.T) 
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("secrets file mode = %v, %v, want 0600", info, err)
 	}
-	if _, err := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); err != nil {
-		t.Fatalf("ls: %v", err)
+	if _, runErr := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); runErr != nil {
+		t.Fatalf("ls: %v", runErr)
 	}
 	if lent := fake.Lent(); !slices.Equal(lent, []string{"s3cr/t+key="}) {
 		t.Fatalf("the plugin was lent %q, want the secret once", lent)
 	}
-	if err := service.Add(t.Context(), keyedInstance("r2"), secretOf(t, "other")); err == nil {
+	if addErr := service.Add(t.Context(), keyedInstance("r2"), secretOf(t, "other")); addErr == nil {
 		t.Fatal("a second instance of the same name was added")
 	}
-	if err := service.Remove(t.Context(), "r2"); err != nil {
-		t.Fatal(err)
+	if removeErr := service.Remove(t.Context(), "r2"); removeErr != nil {
+		t.Fatal(removeErr)
 	}
 	stored, err := service.Catalog().loadSecrets()
 	if err != nil || len(stored) != 0 {
@@ -404,14 +402,14 @@ func TestTheFilesOfTheDrivesBeforeTheConnectorsStillLoad(t *testing.T) {
 	if err != nil || len(all) != 2 || all[0].AccessOf("karamon") != AccessWrite || all[1].Settings["provider"] != "Cloudflare" {
 		t.Fatalf("Load = %+v, %v, want both drives as written", all, err)
 	}
-	if _, err := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); err != nil {
-		t.Fatalf("ls: %v", err)
+	if _, runErr := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); runErr != nil {
+		t.Fatalf("ls: %v", runErr)
 	}
 	if lent := fake.Lent(); !slices.Equal(lent, []string{"legacy-secret"}) {
 		t.Fatalf("the plugin was lent %q, want the secret of the earlier file", lent)
 	}
-	if err := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "fresh")); err != nil {
-		t.Fatal(err)
+	if addErr := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "fresh")); addErr != nil {
+		t.Fatal(addErr)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, secretsFile))
 	if err != nil || string(raw) != `{"r2":"legacy-secret","s3":"fresh"}` {

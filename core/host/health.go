@@ -119,7 +119,6 @@ func selfToolsProbes(inputs healthInputs) []health.Probe {
 	}}
 }
 
-
 func daemonProbe(daemon health.Daemon) health.Probe {
 	return health.Probe{
 		Check: health.Check{Group: health.GroupCore, Name: health.ServiceDaemon, Facts: health.Facts{Socket: daemon.Socket}},

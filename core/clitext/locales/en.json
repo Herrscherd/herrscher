@@ -7772,5 +7772,10 @@
     "id": "cli.host.fault.connector_sign_in_nowhere",
     "description": "Error of a connector verb shown to the operator",
     "other": "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`"
+  },
+  {
+    "id": "cli.host.fault.connector_oauth_unhosted",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "this herrscher does not run the browser sign in of an oauth kind yet"
   }
 ]

@@ -288,23 +288,9 @@ func (s Service) admitPaths(admitted *admission, request Request) error {
 	if err != nil {
 		return err
 	}
-	atRoot := true
-	for _, param := range admitted.spec.Params {
-		if param.Role != contracts.ParamScopedPath {
-			continue
-		}
-		path, err := contracts.ParseScopedPath(request.Paths[param.Name])
-		if err != nil {
-			return err
-		}
-		if param.Required && path.IsRoot() {
-			return ErrPathRequired
-		}
-		if admitted.shown == "" {
-			admitted.shown = path.String()
-		}
-		atRoot = atRoot && path.IsRoot()
-		admitted.paths[param.Name] = path
+	atRoot, err := admitted.parsePaths(request)
+	if err != nil {
+		return err
 	}
 	if admitted.spec.Effect == contracts.EffectRead && atRoot && len(folders) > 0 {
 		admitted.scopes = true
@@ -316,6 +302,28 @@ func (s Service) admitPaths(admitted *admission, request Request) error {
 		}
 	}
 	return nil
+}
+
+func (a *admission) parsePaths(request Request) (bool, error) {
+	atRoot := true
+	for _, param := range a.spec.Params {
+		if param.Role != contracts.ParamScopedPath {
+			continue
+		}
+		path, err := contracts.ParseScopedPath(request.Paths[param.Name])
+		if err != nil {
+			return false, err
+		}
+		if param.Required && path.IsRoot() {
+			return false, ErrPathRequired
+		}
+		if a.shown == "" {
+			a.shown = path.String()
+		}
+		atRoot = atRoot && path.IsRoot()
+		a.paths[param.Name] = path
+	}
+	return atRoot, nil
 }
 
 func admitValues(spec contracts.OperationSpec, request Request) error {
@@ -376,8 +384,8 @@ func (s Service) Run(ctx context.Context, caller Caller, request Request) (Resul
 		return s.scopesAnswer(admitted, result)
 	}
 	entry := Entry{Instance: admitted.instance.Name, Path: admitted.shown, Op: Op(admitted.spec.Name), changes: admitted.changes()}
-	if err := s.reserve(ctx, caller, entry); err != nil {
-		return Result{}, err
+	if reserveErr := s.reserve(ctx, caller, entry); reserveErr != nil {
+		return Result{}, reserveErr
 	}
 	if sink, sinks := admitted.sink(); sinks && request.Local[sink.Name] != "" {
 		return s.runToSink(ctx, caller, admitted, request, result, entry)
@@ -434,8 +442,8 @@ func (s Service) runCall(ctx context.Context, caller Caller, admitted admission,
 		return result, &unsentError{cause: err}
 	}
 	defer closeInstance(instance)
-	if err := context.Cause(ctx); err != nil {
-		return result, &unsentError{cause: err}
+	if cancelled := context.Cause(ctx); cancelled != nil {
+		return result, &unsentError{cause: cancelled}
 	}
 	output, err := instance.Run(ctx, admitted.spec.Name, call)
 	if err != nil {

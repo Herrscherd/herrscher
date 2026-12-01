@@ -1,12 +1,12 @@
 package host
 
 import (
-	"maps"
-	"slices"
 	"context"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -24,12 +24,12 @@ import (
 )
 
 type hostDeps struct {
-	wt        *worktree.Worktreer
-	agents    *agent.Store
-	voices    *agent.Directory
-	handler   *manager.Handler
-	seedCoord *coordinatorSlot
-	schedSlot *schedulerSlot
+	wt         *worktree.Worktreer
+	agents     *agent.Store
+	voices     *agent.Directory
+	handler    *manager.Handler
+	seedCoord  *coordinatorSlot
+	schedSlot  *schedulerSlot
 	notices    *noticeSlot
 	connectors *connectorHost
 }
@@ -99,24 +99,18 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addAccessCommands(reg, sessions.cliMessages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
-		return nil, hostDeps{}, err
-	}
-	if err := addVerbs(reg, routesVerb(sessions.cliMessages, options.live.Get, options.announced)); err != nil {
+	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addPluginVerbs(sessions.messages, reg, extra); err != nil {
-		return nil, hostDeps{}, err
-	}
-	connectorHost := newConnectorHost(sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families()))))
-	if err := connectorHost.register(reg); err != nil {
-		return nil, hostDeps{}, err
+	hosted, hostErr := addPluginAndConnectorVerbs(sessions, reg, extra, options, hostState, partDir, notices)
+	if hostErr != nil {
+		return nil, hostDeps{}, hostErr
 	}
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: connectorHost}, nil
+	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted}, nil
 }
 
 func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts.Cmd) error {
@@ -295,4 +289,22 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	}
 	reviews := sessions.reviewLoopFor()
 	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, reviews)
+}
+
+func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, options Options, hostState *state.State, listening func() (bool, error)) error {
+	if err := addAccessCommands(reg, cliMessages, options.live.Get, hostState, time.Now, listening, options.announcer); err != nil {
+		return err
+	}
+	return addVerbs(reg, routesVerb(cliMessages, options.live.Get, options.announced))
+}
+
+func addPluginAndConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra []contracts.Cmd, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
+	if err := addPluginVerbs(sessions.messages, reg, extra); err != nil {
+		return nil, err
+	}
+	hosted := newConnectorHost(sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families()))))
+	if err := hosted.register(reg); err != nil {
+		return nil, err
+	}
+	return hosted, nil
 }

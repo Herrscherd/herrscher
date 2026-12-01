@@ -171,11 +171,6 @@ func TestTheSignInLinkReachesTheGatewaysAndNeverTheAgent(t *testing.T) {
 	}
 }
 
-
-
-
-
-
 func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	rig := newDriveAddRig(t)
 	follower, daemonSide := net.Pipe()
@@ -231,10 +226,6 @@ func followedLines(t *testing.T, received <-chan string) []string {
 		}
 	}
 }
-
-
-
-
 
 func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	rig := newDriveAddRig(t)
@@ -305,7 +296,6 @@ func TestALinkWithdrawnOnTheRetryNeedsNoNotice(t *testing.T) {
 		t.Fatalf("a link withdrawn on the retry was reported as staying: %q", plain)
 	}
 }
-
 
 func TestAStartWithdrawsTheLinksAStoppedDaemonLeft(t *testing.T) {
 	partDir := t.TempDir()
@@ -419,7 +409,7 @@ func TestASignInNeverOverwritesAnInstanceKeptWhileItWaited(t *testing.T) {
 
 	release()
 	call := <-done
-	if _, taken := errors.AsType[*connectors.ExistsError](call.err); !taken {
+	if call.err == nil || !strings.Contains(call.err.Error(), "own files already hold") {
 		t.Fatalf("the sign in = %q, %v, want it refused on the name taken meanwhile", call.out, call.err)
 	}
 	if raw, err := os.ReadFile(kept); err != nil || string(raw) != "theirs" {
@@ -574,7 +564,7 @@ func TestAHostileAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
 		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "keyed", "--region", hostile)
 		rig.refusedWithoutAQuestion(t, "drive", "add", "pd", "--kind", "typed", "--username", hostile)
 	}
-	for _, hostile := range []string{"x`; touch PWNED; #", "x\ny", "x\ty", "x‮y", "x​y", "a/../b"} {
+	for _, hostile := range []string{"x`; touch PWNED; #", "x\ny", "x\ty", "x\u202ey", "x\u200by", "a/../b"} {
 		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "keyed", "--folders", "bucket/"+hostile)
 	}
 	for _, notice := range rig.events.all() {

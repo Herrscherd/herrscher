@@ -19,27 +19,25 @@ var (
 	configNoticeFiles = make(map[*os.File]bool)
 )
 
-// ConfigContextDeltaText renders in lang the operator notice for a config.json contextDelta.enabled that is not true or false, naming the config file, and reports false for any other error.
-func ConfigContextDeltaText(messages *Messages, lang i18n.Language, err error) (string, bool) {
-	switchErr, ok := errors.AsType[config.ContextDeltaValueError](err)
+// ConfigSwitchText renders in lang the operator notice for a config.json switch that is not true or false, naming the key, the value and the config file; it reports false for any other error.
+func ConfigSwitchText(messages *Messages, lang i18n.Language, err error) (string, bool) {
+	switchErr, ok := errors.AsType[config.SwitchValueError](err)
 	if !ok {
 		return "", false
 	}
-	params := Params{ParamName: contextDeltaName, ParamValue: switchErr.Shown(), ParamPath: config.DefaultPath()}
-	return renderNotice(messages, lang, ConfigContextDelta, params, switchErr), true
+	params := Params{ParamName: switchErr.Key, ParamValue: switchErr.Shown(), ParamPath: config.DefaultPath()}
+	return renderNotice(messages, lang, ConfigSwitch, params, switchErr), true
 }
 
-// ConfigContextDeltaValueText renders in lang the notice for a config.json contextDelta.enabled that is not true or false, without the config file path, so that it can reach tool output an agent may repeat; it reports false for any other error.
-func ConfigContextDeltaValueText(messages *Messages, lang i18n.Language, err error) (string, bool) {
-	switchErr, ok := errors.AsType[config.ContextDeltaValueError](err)
+// ConfigSwitchValueText renders in lang the notice for a config.json switch that is not true or false, without the config file path, so that it can reach tool output an agent may repeat; it reports false for any other error.
+func ConfigSwitchValueText(messages *Messages, lang i18n.Language, err error) (string, bool) {
+	switchErr, ok := errors.AsType[config.SwitchValueError](err)
 	if !ok {
 		return "", false
 	}
-	params := Params{ParamName: contextDeltaName, ParamValue: switchErr.Shown()}
-	return renderNotice(messages, lang, ConfigContextDeltaValue, params, switchErr), true
+	params := Params{ParamName: switchErr.Key, ParamValue: switchErr.Shown()}
+	return renderNotice(messages, lang, ConfigSwitchValue, params, switchErr), true
 }
-
-const contextDeltaName = "contextDelta.enabled"
 
 func renderNotice(messages *Messages, lang i18n.Language, key Key, params Params, fallback error) string {
 	text, textErr := messages.Text(lang, key, params)
@@ -49,12 +47,12 @@ func renderNotice(messages *Messages, lang i18n.Language, key Key, params Params
 	return text
 }
 
-// ReportConfigError writes the operator notice for an invalid contextDelta.enabled to writer and ignores any other error. A *os.File receives it once per process; any other writer receives it on every call. A nil writer is ignored.
+// ReportConfigError writes the operator notice for an invalid config.json switch to writer and ignores any other error. A *os.File receives it once per process; any other writer receives it on every call. A nil writer is ignored.
 func ReportConfigError(writer io.Writer, err error) {
 	if writer == nil {
 		return
 	}
-	text, ok := ConfigContextDeltaText(NewMessages(), language.ForClient(""), err)
+	text, ok := ConfigSwitchText(NewMessages(), language.ForClient(""), err)
 	if !ok {
 		return
 	}

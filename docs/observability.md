@@ -619,8 +619,10 @@ The switch is off by default. The first setting that is present wins:
 3. `contextDelta.enabled` in `config.json`, `true` or `false`. Omitted means off. Any other
    value stops the daemon from starting, with an error that names the key and the value.
 
-The key is written in the sample `config.json` that `herrscher config` prints, beside
-`contextLimits`, so an operator finds it where the other settings are.
+The keys are written in the sample `config.json` that `herrscher config` prints, next to
+`contextLimits`, so an operator finds them where the other settings are. An unparsable
+`config.json` stops a bridge session from starting, switches included, as it does on
+master. The switch does not change that.
 
 ### Before you turn it on
 

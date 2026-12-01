@@ -77,6 +77,8 @@ type Config struct {
 	IssueTriggers map[string]IssueTriggerConfig `json:"issueTriggers,omitempty"`
 
 	ContextDelta *ContextDeltaConfig `json:"contextDelta,omitempty"`
+
+	StablePrefix *StablePrefixConfig `json:"stablePrefix,omitempty"`
 }
 
 // ContextDeltaConfig configures the context delta: a block is sent only when it changed since the previous turn of a session that keeps its history. A nil Enabled means off.
@@ -87,6 +89,16 @@ type ContextDeltaConfig struct {
 // ContextDeltaEnabled reports whether the configuration turns the context delta on.
 func (c Config) ContextDeltaEnabled() bool {
 	return c.ContextDelta != nil && c.ContextDelta.Enabled != nil && *c.ContextDelta.Enabled
+}
+
+// StablePrefixConfig configures the stable prefix: the blocks that do not change from one turn to the next (delegation, capabilities, identity) are injected before the blocks that do (skills, memory). A nil Enabled means off.
+type StablePrefixConfig struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// StablePrefixEnabled reports whether the configuration turns the stable prefix on.
+func (c Config) StablePrefixEnabled() bool {
+	return c.StablePrefix != nil && c.StablePrefix.Enabled != nil && *c.StablePrefix.Enabled
 }
 
 // SelfToolsConfig configures the herrscher MCP server a session gets. A nil Enabled means on; Expose is core or all.
@@ -204,28 +216,38 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// ContextDeltaSource names where a context delta switch was read, and is the label the English message shows.
-type ContextDeltaSource string
+// SwitchSource names where a switch value was read, and is the label the English message shows.
+type SwitchSource string
 
-// The places a context delta switch can be read from, in the order the operator meets them.
+// The places a switch can be read from, in the order the operator meets them.
 const (
-	ContextDeltaFromConfig    ContextDeltaSource = "contextDelta.enabled in config.json"
-	ContextDeltaFromEnv       ContextDeltaSource = "HERRSCHER_CONTEXT_DELTA"
-	ContextDeltaFromAgentFile ContextDeltaSource = "the agent's context-delta file"
+	ContextDeltaFromConfig    SwitchSource = "contextDelta.enabled in config.json"
+	ContextDeltaFromEnv       SwitchSource = "HERRSCHER_CONTEXT_DELTA"
+	ContextDeltaFromAgentFile SwitchSource = "the agent's context-delta file"
+	StablePrefixFromConfig    SwitchSource = "stablePrefix.enabled in config.json"
+	StablePrefixFromEnv       SwitchSource = "HERRSCHER_STABLE_PREFIX"
+	StablePrefixFromAgentFile SwitchSource = "the agent's stable-prefix file"
 )
 
-// ContextDeltaValueError reports a context delta switch whose value no source accepts. Source says where it was read and Raw is the value as written, JSON text for config.json.
-type ContextDeltaValueError struct {
-	Source ContextDeltaSource
+// The config keys whose values are switches.
+const (
+	ContextDeltaKey = "contextDelta.enabled"
+	StablePrefixKey = "stablePrefix.enabled"
+)
+
+// SwitchValueError reports a switch whose value no source accepts. Key names the config key, the environment variable or the agent file it was read from, Source says where and Raw is the value as written, JSON text for config.json.
+type SwitchValueError struct {
+	Key    string
+	Source SwitchSource
 	Raw    string
 }
 
-const contextDeltaShownLimit = 64
+const switchShownLimit = 64
 
 // Shown is Raw cut to a short prefix, so an oversized value cannot flood a notice.
-func (e ContextDeltaValueError) Shown() string {
+func (e SwitchValueError) Shown() string {
 	end := 0
-	for count := 0; count < contextDeltaShownLimit && end < len(e.Raw); count++ {
+	for count := 0; count < switchShownLimit && end < len(e.Raw); count++ {
 		_, size := utf8.DecodeRuneInString(e.Raw[end:])
 		end += size
 	}
@@ -237,24 +259,40 @@ func (e ContextDeltaValueError) Shown() string {
 }
 
 // Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
-func (e ContextDeltaValueError) Error() string {
+func (e SwitchValueError) Error() string {
 	return fmt.Sprintf("invalid value %s for %s", e.Shown(), e.Source)
+}
+
+func switchSectionOf(field string) (string, SwitchSource, bool) {
+	switch field {
+	case ContextDeltaKey:
+		return "contextDelta", ContextDeltaFromConfig, true
+	case StablePrefixKey:
+		return "stablePrefix", StablePrefixFromConfig, true
+	}
+	return "", "", false
 }
 
 func unmarshalCause(clean []byte, err error) error {
 	typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err)
-	if !ok || typeErr.Field != "contextDelta.enabled" {
+	if !ok {
 		return err
 	}
-	var probe struct {
-		ContextDelta *struct {
-			Enabled json.RawMessage `json:"enabled"`
-		} `json:"contextDelta"`
-	}
-	if json.Unmarshal(clean, &probe) != nil || probe.ContextDelta == nil {
+	section, source, known := switchSectionOf(typeErr.Field)
+	if !known {
 		return err
 	}
-	return ContextDeltaValueError{Source: ContextDeltaFromConfig, Raw: string(probe.ContextDelta.Enabled)}
+	var top map[string]json.RawMessage
+	if json.Unmarshal(clean, &top) != nil {
+		return err
+	}
+	var body struct {
+		Enabled json.RawMessage `json:"enabled"`
+	}
+	if json.Unmarshal(top[section], &body) != nil || body.Enabled == nil {
+		return err
+	}
+	return SwitchValueError{Key: typeErr.Field, Source: source, Raw: string(body.Enabled)}
 }
 
 func validateLoaded(cfg Config) error {
@@ -399,6 +437,12 @@ func Template(cmd, healthAddr string) string {
   // input tokens in the session. Precedence: <home>/context-delta in an agent's
   // home, then HERRSCHER_CONTEXT_DELTA, then this key.
   // "contextDelta": { "enabled": true },
+
+  // Stable prefix, off by default: the delegation, capabilities and identity blocks
+  // come first in the prompt and the memory block last, so a backend that caches a
+  // prefix of its input reuses those bytes. Precedence: <home>/stable-prefix in an
+  // agent's home, then HERRSCHER_STABLE_PREFIX, then this key.
+  // "stablePrefix": { "enabled": true },
 
   // Default session home (category or forum). Uncomment and fill to pin it:
   // "home": { "id": "123456789012345678", "type": "category" },

@@ -119,7 +119,7 @@ its full size.
 "contextDelta": { "enabled": true }
 ```
 
-There is no setting for one session. The bridge reads the agent's file when its
+The agent's file applies to every session of that agent. The bridge reads it when a
 session starts, so restart a session to apply a change.
 
 **Cost and risk.**
@@ -220,6 +220,47 @@ backend if the agent has none. It does not inherit the lead's command.
 
 Details: [Worker roles on a small model](sessions.md#worker-roles-on-a-small-model).
 
+### 5. A stable prefix for the cache
+
+The bridge puts the blocks that rarely change first: delegation, capabilities and
+identity, then skills and memory. A backend that caches a prefix of its input then
+reuses those bytes from one turn to the next, even when memory has changed. The order
+is described in [Context placement](context-placement.md#the-stable-prefix).
+
+**Switch and default.** Off. Three settings, the first one present wins:
+
+1. `<home>/stable-prefix` in the agent home, holding `on` or `off`, with the same
+   spellings as `context-delta`. An absent or empty file leaves the next setting in
+   force. Any other value stops that session from starting.
+2. `HERRSCHER_STABLE_PREFIX` in the daemon's environment, with the same spellings.
+   Unset or empty leaves the next setting in force. Any other value stops the daemon
+   from starting.
+3. `stablePrefix.enabled` in `~/.config/herrscher/config.json`:
+
+```jsonc
+"stablePrefix": { "enabled": true }
+```
+
+A `config.json` that cannot be parsed stops a bridge session from starting, switches
+included, as it does on master. The switch does not change that: the bridge reads the
+configuration before it reads the switches.
+
+`herrscher agent show <name>` prints the value of the `context-delta` and
+`stable-prefix` files, each as `on`, `off` or `inherit`, or as `invalid`, with the
+value received, for a file that stops the session. It shows which setting a session
+will use.
+
+**Cost and risk.**
+
+- The delegation block lists the live roster on every turn. Adding or removing an
+  agent, or changing its worker roles, changes the first block of the prefix, so the
+  next turn sends it again. Memory changes never do.
+- The benefit depends on the backend and is not measured here: no live cache
+  measurement is recorded yet.
+- It works with the resend switch above. With both on, the prefix keeps the stable
+  blocks in place and the resend leaves out a block that has not changed, so only
+  the changed memory is sent again.
+
 ### Other switches that touch the context
 
 These existed before this work. They are listed here because they change the
@@ -254,7 +295,15 @@ This section names them so the next reader knows where to look. It does not
 promise any behaviour. Each one will update this guide when it merges.
 
 - Tool output tokens per turn and per tool: herrscher#362.
-- A stable prefix for the context: herrscher#361.
+- The stable prefix and the context delta, herrscher#361. The prefix puts the stable
+  blocks first, and the delta resends only a block that changed. Both are off by
+  default. Their switches are the agent files `stable-prefix` and `context-delta`, the
+  environment variables `HERRSCHER_STABLE_PREFIX` and `HERRSCHER_CONTEXT_DELTA`, and
+  `config.json` (`stablePrefix.enabled` and `contextDelta.enabled`).
+  `herrscher agent show` prints each agent file's value as `on`, `off` or `inherit`, or as
+  `invalid`, with the value received, for a file that stops the session.
+  See items 1 and 5 under [Reductions](#reductions) and
+  [Context placement](context-placement.md#the-stable-prefix).
 - A token budget for the skills menu and expansions, and for memory recall: herrscher#335.
 
 ## Epic end criteria

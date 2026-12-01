@@ -132,6 +132,12 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"daemon.instance_locked":            {"Path"},
 		"daemon.attachments":                {"Detail"},
 		"hosts.clone":                       {"Detail", "Host", "Project"},
+		"hosts.alternatives":                {"Detail", "Offers"},
+		"hosts.alternatives_none":           {"Detail"},
+		"hosts.offer_command":               {"Session", "Host"},
+		"hosts.offer_command_project":       {"Session", "Host", "Project"},
+		"hosts.offer_free":                  {"Command", "Count"},
+		"hosts.offer_unlimited":             {"Command"},
 		"lock.dir":                          {"Detail"},
 		"lock.state":                        {"Detail"},
 		"memory.wrap":                       {"Detail"},
@@ -298,6 +304,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"condense.failed":                   {"Detail"},
 		"condense.marker":                   {"Path"},
 		"condense.skipped":                  {"Limit"},
+		"discover.tailnet_port":             {"Value"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

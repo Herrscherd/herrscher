@@ -32,6 +32,10 @@ func (f *projectGate) Ready(context.Context, string) (*state.HostSlot, error) {
 	return nil, errReadyCalled
 }
 
+func (f *projectGate) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
+	return f.Ready(ctx, name)
+}
+
 func TestCreateRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {

@@ -585,13 +585,18 @@
     "other": "key proxy: {{.Detail}}"
   },
   {
-    "id": "serve.config_context_delta",
+    "id": "serve.config_switch",
     "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
     "other": "load config {{.Path}}: {{.Name}} takes true or false, not {{.Value}}"
   },
   {
     "id": "serve.context_delta",
     "description": "The context delta setting in the environment is neither on nor off, Name gives the variable and Value the value received",
+    "other": "{{.Name}} takes on or off, not \"{{.Value}}\""
+  },
+  {
+    "id": "serve.stable_prefix",
+    "description": "The stable prefix setting in the environment is neither on nor off, Name gives the variable and Value the value received",
     "other": "{{.Name}} takes on or off, not \"{{.Value}}\""
   },
   {
@@ -618,6 +623,11 @@
     "id": "session.context_delta_file",
     "description": "The agent's context-delta file is neither on nor off, Name gives the agent and Path the file; the session does not start",
     "other": "agent {{.Name}}: the context-delta file {{.Path}} takes on or off, the session does not start"
+  },
+  {
+    "id": "session.stable_prefix_file",
+    "description": "The agent's stable-prefix file is neither on nor off, Name gives the agent and Path the file; the session does not start",
+    "other": "agent {{.Name}}: the stable-prefix file {{.Path}} takes on or off, the session does not start"
   },
   {
     "id": "session.since",

@@ -58,6 +58,11 @@ type Options struct {
 	// turn, for a session whose backend keeps its history across turns. False sends
 	// every block on every turn.
 	ContextDelta bool
+	// StablePrefix injects the blocks that do not change between turns (delegation,
+	// capabilities, identity) before the ones that do (skills, memory), so the
+	// vendor's prompt cache reuses the stable part. False keeps the historical order,
+	// memory first.
+	StablePrefix bool
 	// Scope decides which memory project a session's conversation is actually
 	// about, on its first prompt. It is injected because the answer lives in the
 	// vault and the bridge package holds no memory of its own, which is also

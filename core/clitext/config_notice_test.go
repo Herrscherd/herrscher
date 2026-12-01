@@ -69,8 +69,8 @@ func TestClientLanguageStaysQuietForAValidContextDelta(t *testing.T) {
 	}
 }
 
-func TestConfigContextDeltaTextRendersInEachLanguage(t *testing.T) {
-	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
+func TestConfigSwitchTextRendersInEachLanguage(t *testing.T) {
+	err := config.SwitchValueError{Key: config.ContextDeltaKey, Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
 	cases := map[string]struct {
 		lang i18n.Language
 		want string
@@ -80,7 +80,7 @@ func TestConfigContextDeltaTextRendersInEachLanguage(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			text, ok := ConfigContextDeltaText(NewMessages(), tc.lang, err)
+			text, ok := ConfigSwitchText(NewMessages(), tc.lang, err)
 			if !ok || !strings.Contains(text, tc.want) {
 				t.Fatalf("text = %q (ok %v), want it to contain %q", text, ok, tc.want)
 			}
@@ -88,10 +88,10 @@ func TestConfigContextDeltaTextRendersInEachLanguage(t *testing.T) {
 	}
 }
 
-func TestConfigContextDeltaValueTextOmitsTheConfigPath(t *testing.T) {
-	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
+func TestConfigSwitchValueTextOmitsTheConfigPath(t *testing.T) {
+	err := config.SwitchValueError{Key: config.ContextDeltaKey, Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text, ok := ConfigContextDeltaValueText(NewMessages(), lang, err)
+		text, ok := ConfigSwitchValueText(NewMessages(), lang, err)
 		if !ok || !strings.Contains(text, `"yes"`) || !strings.Contains(text, "contextDelta.enabled") {
 			t.Fatalf("%v: text = %q (ok %v), want the key and the value", lang, text, ok)
 		}
@@ -101,20 +101,20 @@ func TestConfigContextDeltaValueTextOmitsTheConfigPath(t *testing.T) {
 	}
 }
 
-func TestConfigContextDeltaValueTextIgnoresOtherErrors(t *testing.T) {
-	if _, ok := ConfigContextDeltaValueText(NewMessages(), i18n.English, errors.New("boom")); ok {
+func TestConfigSwitchValueTextIgnoresOtherErrors(t *testing.T) {
+	if _, ok := ConfigSwitchValueText(NewMessages(), i18n.English, errors.New("boom")); ok {
 		t.Fatal("an unrelated error must not render as a contextDelta notice")
 	}
 }
 
-func TestConfigContextDeltaTextIgnoresOtherErrors(t *testing.T) {
-	if _, ok := ConfigContextDeltaText(NewMessages(), i18n.English, errors.New("boom")); ok {
+func TestConfigSwitchTextIgnoresOtherErrors(t *testing.T) {
+	if _, ok := ConfigSwitchText(NewMessages(), i18n.English, errors.New("boom")); ok {
 		t.Fatal("an unrelated error must not render as a contextDelta notice")
 	}
 }
 
 func TestReportConfigErrorWritesOncePerFile(t *testing.T) {
-	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
+	err := config.SwitchValueError{Key: config.ContextDeltaKey, Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
 	first, second, unrelated := createNoticeFile(t), createNoticeFile(t), createNoticeFile(t)
 	ReportConfigError(first, err)
 	ReportConfigError(first, err)
@@ -132,7 +132,7 @@ func TestReportConfigErrorWritesOncePerFile(t *testing.T) {
 }
 
 func TestReportConfigErrorWritesToEveryNonFileWriter(t *testing.T) {
-	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
+	err := config.SwitchValueError{Key: config.ContextDeltaKey, Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
 	var buf bytes.Buffer
 	ReportConfigError(&buf, err)
 	ReportConfigError(&buf, err)
@@ -165,6 +165,6 @@ func fileText(t *testing.T, file *os.File) string {
 }
 
 func TestReportConfigErrorIgnoresANilWriter(_ *testing.T) {
-	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
+	err := config.SwitchValueError{Key: config.ContextDeltaKey, Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
 	ReportConfigError(nil, err)
 }

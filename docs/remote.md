@@ -507,7 +507,8 @@ configured it. Without that listener, no device can reach the daemon.
     variable, so a command substitution in backticks is read like one in `$(…)`.
     A value that is a `$(…)` substitution counts as one value, spaces included, so
     `mysql -p $(echo -n X) db` and `-H "X-Api-Key: $(cat key)"` hide the whole
-    substitution. One level of parentheses inside is read, as in `$(echo $(cat f) x)`;
+    substitution. One level of parentheses inside is read, as in `$(echo $(cat f) x)`,
+    and a quoted string inside it is skipped whole, so `$(echo "a)" X)` stays one value;
     deeper nesting shows the words after the first space. Inside a double-quoted string a
     substitution is read as one piece, so `"X-Api-Key: $(echo "a b")"` hides `a b`. An
     unclosed `$(` is read as plain words.

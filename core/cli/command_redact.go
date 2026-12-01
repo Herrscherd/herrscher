@@ -34,7 +34,8 @@ const (
 	escaped       = `\\.?`
 	bareChar      = `[^\s'"&;|` + backtick + `\\]`
 	bareStart     = `[^\s'"&;|` + backtick + `\\-]`
-	substitution  = `\$\((?:[^()]|\([^()]*\))*\)`
+	substituted   = `"(?:\\.|[^"\\])*"|'[^']*'|[^()"']`
+	substitution  = `\$\((?:` + substituted + `|\([^()]*\))*\)`
 	piece         = substitution + `|` + doubleQuoted + `|` + singleQuoted + `|` + escaped
 	assignedValue = `(?:` + piece + `|` + bareChar + `)+`
 	spacedValue   = `-?(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
@@ -45,6 +46,7 @@ const (
 )
 
 var (
+	substitutionPattern = regexp.MustCompile(substitution)
 	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)(` + substitution + `|[^\s'"]+)`)
 	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)(` + substitution + `|[^\s'"]+)`)
 	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?=(` + assignedValue + `)`)

@@ -43,18 +43,18 @@ func unquoteWord(word string) (string, []int) {
 
 func hidePassword(groups []string) (string, bool) {
 	value := groups[valueGroup]
-	user, _, found := strings.Cut(value, ":")
+	user, password, found := strings.Cut(value, ":")
 	if !found {
 		return value, false
 	}
-	return user + ":" + RedactedValue + substitutionLeftOpen(user) + quoteLeftOpen(user), true
+	return user + ":" + RedactedValue + closingParens(password) + quoteLeftOpen(user), true
 }
 
-func substitutionLeftOpen(text string) string {
-	if !strings.Contains(text, "$(") {
-		return ""
-	}
-	return strings.Repeat(")", max(0, strings.Count(text, "(")-strings.Count(text, ")")))
+func closingParens(password string) string {
+	outside := substitutionPattern.ReplaceAllString(password, "")
+	trailing := strings.Count(outside[len(strings.TrimRight(outside, `)"'`)):], ")")
+	unopened := strings.Count(outside, ")") - strings.Count(outside, "(")
+	return strings.Repeat(")", max(0, min(trailing, unopened)))
 }
 
 func quoteLeftOpen(text string) string {

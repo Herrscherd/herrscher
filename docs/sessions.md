@@ -100,7 +100,7 @@ Routing with `⟢ route:` and `⟢ fanout:` does not carry roles yet; use
 `⟢ delegate:` with the role name.
 
 The other ways to cut what a session sends to the model are in
-[Context tokens](context.md#4-small-models-for-worker-roles).
+[Context tokens](context.md#reductions).
 
 ## Choosing a session's vendor
 

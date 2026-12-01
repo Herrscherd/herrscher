@@ -43,6 +43,7 @@ a cache row, and the free room. The
 
 - Host parts (memory, skills and the host blocks) show a `~` before the number.
   That number is an estimate of about four bytes per token. It is not a vendor count.
+  A host part with no tokens shows a bare `0`, without the `~`.
 - The total comes from the backend's count of input tokens. The backend does not
   split it by part.
 - `n/a` means nothing has been measured yet, for example before the first turn.
@@ -116,9 +117,10 @@ session starts, so restart a session to apply a change.
 **Cost and risk.**
 
 - It takes effect only once the backend has reported input tokens in the session.
-  Codex and Cursor report none today, so they get the full context every turn.
+  A backend that reports none gets the full context every turn.
 - The full context is sent again after a session change, a resume token change,
-  a failed turn, a compaction or prune herrscher signalled, a slash command, or
+  a backend notice, a failed turn, a compaction or prune herrscher signalled, a
+  slash command, or
   an input that falls below three quarters of the previous one.
 - A vendor compaction that herrscher does not see can remove a block from the
   prompt for one turn. A subagent's usage can cause one extra resend, or hide a
@@ -135,8 +137,8 @@ once, keeps its full output on disk, and returns the output that
 the output. The commands covered are `rg`, `grep`, `find`, `git status`,
 `git log` and `git diff`. The other commands run as written.
 
-**Switch and default.** Off. Write `on` into `<home>/rtk` in the agent's home.
-Any other content, or no file, keeps it off. There is no daemon variable, no
+**Switch and default.** Off. Write `on` into `<home>/rtk` in the agent's home. Case does not matter, and
+surrounding spaces are ignored. Any other content, or no file, keeps it off. There is no daemon variable, no
 config key and no per-session setting. The approval hook is written when a
 session is provisioned, so set the file before the session starts.
 
@@ -205,7 +207,7 @@ backend if the agent has none. It does not inherit the lead's command.
 - A model of another vendor than the backend is refused before any session is created.
 - A role that is not declared is refused the same way.
 - A malformed line is refused with the agent's name and the line number.
-  Delegation to that role stops until the line is fixed.
+  Delegation to any role of that agent is refused until the line is fixed.
 - The `⟢ route:` and `⟢ fanout:` trailers do not carry roles yet.
 
 Details: [Worker roles on a small model](sessions.md#worker-roles-on-a-small-model).
@@ -219,8 +221,10 @@ same blocks.
   It is read on every turn. See [Skills](skills.md#config).
 - `HERRSCHER_SELF_TOOLS` set to `off` stops declaring the `herrscher` MCP server
   in session worktrees, which removes the self tools block. See [Environment variables](env.md).
-- `HERRSCHER_CONTEXT_LIMIT` and `contextLimits` change the window size used in
-  `/context` percentages. They do not change what is sent.
+- `HERRSCHER_CONTEXT_LIMIT` and `contextLimits` set the window size. It drives
+  the percentages of `/context` and the threshold at which herrscher compacts,
+  so a compaction changes what later turns send. See
+  [Usage](observability.md#usage-from-the-ledger) for the compaction view.
 
 ## Measured and not shipped
 
@@ -244,9 +248,9 @@ This section names them so the next reader knows where to look. It does not
 promise any behaviour. Each one will update this guide when it merges.
 
 - Tool output tokens per turn and per tool: herrscher#362.
-- A stable prefix for the context, off by default: herrscher#361.
+- A stable prefix for the context: herrscher#361.
 - A token budget for the skills menu and expansions, and for memory recall: herrscher#335.
-- A one-shot claude turn whose content is sent once, on stdin: herrscher-claude-backend#45.
+- One-shot claude turns: herrscher-claude-backend#45.
 
 ## Epic end criteria
 

@@ -133,7 +133,8 @@ herrscher host set build1 --allow-all-projects
   takes sessions without a cap. A host is listed only when it is provisioned, its
   key has not changed, it takes the session's project, its herrscher build matches
   this daemon's, and it has a free place by this daemon's own count. The list
-  contacts no host, so it does not guarantee that a host answers now. Nothing
+  contacts no host, so it does not guarantee that a host answers now, nor that the
+  project is checked out on it or on this machine. Nothing
   moves on its own: the session starts somewhere else only when the operator runs
   one of those commands. A resumed archived session is never offered another host,
   because it can only run on the host it was created on.

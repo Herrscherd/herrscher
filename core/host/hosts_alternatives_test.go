@@ -16,13 +16,18 @@ import (
 
 func placerWithHosts(t *testing.T, hosts ...state.Host) (hostPlacer, *state.State) {
 	t.Helper()
+	return placerAtVersion(t, "", hosts...)
+}
+
+func placerAtVersion(t *testing.T, version string, hosts ...state.Host) (hostPlacer, *state.State) {
+	t.Helper()
 	st := state.NewState(t.TempDir() + "/s.json")
 	for i := range hosts {
 		if err := st.AddHost(hosts[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
-	p := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t), "inst", nil, func() string { return "" })
+	p := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t), "inst", nil, func() string { return version })
 	return p, st
 }
 
@@ -31,13 +36,14 @@ func provisioned(name string) state.Host {
 }
 
 func offeredNames(err error) []string {
-	var alternatives *hostAlternativesError
+	var alternatives *AlternativesError
 	if !errors.As(err, &alternatives) {
 		return nil
 	}
-	names := make([]string, 0, len(alternatives.offers))
-	for _, offer := range alternatives.offers {
-		names = append(names, offer.name)
+	offers := alternatives.Offers()
+	names := make([]string, 0, len(offers))
+	for _, offer := range offers {
+		names = append(names, offer.Name)
 	}
 	return names
 }
@@ -139,32 +145,32 @@ func TestOffersAreOrderedAndCappedAtThree(t *testing.T) {
 	if err := st.AddSession(state.Session{Name: "busy", Host: "origin"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := offeredNames(refusedFor(t, p, "origin")), []string{"local", "nocap", "big"}; !slices.Equal(got, want) {
+	if got, want := offeredNames(refusedFor(t, p)), []string{"local", "nocap", "big"}; !slices.Equal(got, want) {
 		t.Fatalf("offers = %v, want %v: unlimited first then by name, the cap of 3 applied", got, want)
 	}
 }
 
 func TestOfferOrderPutsUnlimitedFirstThenMostFreeThenName(t *testing.T) {
-	offers := []hostOffer{
-		{name: "alpha", free: 2},
-		{name: "zeta", free: 4},
-		{name: "nocap", unlimited: true},
-		{name: "beta", free: 4},
-		{name: "local", unlimited: true},
+	offers := []PlacementOffer{
+		{Name: "alpha", Free: 2},
+		{Name: "zeta", Free: 4},
+		{Name: "nocap", Unlimited: true},
+		{Name: "beta", Free: 4},
+		{Name: "local", Unlimited: true},
 	}
 	slices.SortStableFunc(offers, compareOffers)
 	got := make([]string, 0, len(offers))
 	for _, offer := range offers {
-		got = append(got, offer.name)
+		got = append(got, offer.Name)
 	}
 	if want := []string{"local", "nocap", "beta", "zeta", "alpha"}; !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
 }
 
-func refusedFor(t *testing.T, p hostPlacer, name string) error {
+func refusedFor(t *testing.T, p hostPlacer) error {
 	t.Helper()
-	_, err := p.ReadyForSession(t.Context(), name, "demo", "")
+	_, err := p.ReadyForSession(t.Context(), "origin", "demo", "")
 	if err == nil {
 		t.Fatal("expected a refusal")
 	}
@@ -178,7 +184,7 @@ func TestOfferRefusalKeepsErrorsIs(t *testing.T) {
 	if err := st.AddSession(state.Session{Name: "busy", Host: "origin"}); err != nil {
 		t.Fatal(err)
 	}
-	err := refusedFor(t, p, "origin")
+	err := refusedFor(t, p)
 	if !errors.Is(err, errHostFull) {
 		t.Fatalf("the proposal must not hide errHostFull, got %v", err)
 	}
@@ -190,7 +196,7 @@ func TestNoOfferWhenTheRefusalIsNotARoomRefusal(t *testing.T) {
 	if err == nil {
 		t.Fatal("an unknown host must refuse")
 	}
-	var alternatives *hostAlternativesError
+	var alternatives *AlternativesError
 	if errors.As(err, &alternatives) {
 		t.Fatalf("an unknown host is not a room refusal and must carry no offers: %v", err)
 	}
@@ -208,7 +214,7 @@ func TestCancelledContextDoesNotOffer(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
 	defer cancel()
 	_, err := p.ReadyForSession(ctx, "origin", "demo", "")
-	var alternatives *hostAlternativesError
+	var alternatives *AlternativesError
 	if errors.As(err, &alternatives) {
 		t.Fatalf("a cancelled wait is not a host refusal and must not offer hosts: %v", err)
 	}
@@ -224,18 +230,18 @@ func TestOffersBuildWithoutContactingAnyHost(t *testing.T) {
 	if err := st.AddSession(state.Session{Name: "busy", Host: "origin"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := offeredNames(refusedFor(t, p, "origin")), []string{"local", "spare"}; !slices.Equal(got, want) {
+	if got, want := offeredNames(refusedFor(t, p)), []string{"local", "spare"}; !slices.Equal(got, want) {
 		t.Fatalf("offers = %v, want %v with no ssh available", got, want)
 	}
 }
 
 func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
-	err := &hostAlternativesError{
+	err := &AlternativesError{
 		messages: newHostMessages(),
 		cause:    withDetail(errHostFull, `host "full" holds its 1 sessions`),
 		session:  "demo",
 		project:  "app",
-		offers:   []hostOffer{{name: "local", unlimited: true}, {name: "spare", free: 2}},
+		offers:   []PlacementOffer{{Name: "local", Unlimited: true}, {Name: "spare", Free: 2}},
 	}
 	english := err.Error()
 	if !strings.Contains(english, "session create --name demo --host spare --project app` (2 free places)") {
@@ -251,11 +257,76 @@ func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
 }
 
 func TestEmptyOffersSaySo(t *testing.T) {
-	err := &hostAlternativesError{messages: newHostMessages(), cause: errHostFull}
+	err := &AlternativesError{messages: newHostMessages(), cause: errHostFull}
 	if !strings.Contains(err.Error(), "No other host is offered") {
 		t.Fatalf("no offer must say so, got %q", err.Error())
 	}
 	if !errors.Is(err, errHostFull) {
 		t.Fatal("the empty proposal must keep the cause")
+	}
+}
+
+func TestOffersAreTypedDataForGateways(t *testing.T) {
+	origin := provisioned("origin")
+	origin.MaxSessions = 1
+	capped := provisioned("capped")
+	capped.MaxSessions = 3
+	capped.Projects = []string{"app"}
+	p, st := placerWithHosts(t, origin, capped)
+	if err := st.AddSession(state.Session{Name: "busy", Host: "origin"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "other", Host: "capped"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := p.ReadyForSession(t.Context(), "origin", "demo", "app")
+	var alternatives *AlternativesError
+	if !errors.As(err, &alternatives) {
+		t.Fatalf("a refusal for room must carry its offers, got %v", err)
+	}
+	if alternatives.Session() != "demo" || alternatives.Project() != "app" {
+		t.Fatalf("session and project = %q, %q, want demo, app", alternatives.Session(), alternatives.Project())
+	}
+	want := []PlacementOffer{{Name: state.LocalHost, Unlimited: true}, {Name: "capped", Free: 2}}
+	if got := alternatives.Offers(); !slices.Equal(got, want) {
+		t.Fatalf("offers = %+v, want %+v", got, want)
+	}
+	alternatives.Offers()[0].Name = "changed"
+	if alternatives.Offers()[0].Name != state.LocalHost {
+		t.Fatal("Offers must return a copy the caller cannot use to change the error")
+	}
+}
+
+func TestOffersKeepOnlyHostsOfTheSameBuild(t *testing.T) {
+	origin := provisioned("origin")
+	origin.MaxSessions = 1
+	origin.Version = "v1"
+	same := provisioned("same")
+	same.Version = "v1"
+	older := provisioned("older")
+	older.Version = "v0"
+	unknown := provisioned("unknown")
+	p, st := placerAtVersion(t, "v1", origin, same, older, unknown)
+	if err := st.AddSession(state.Session{Name: "busy", Host: "origin"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := offeredNames(refusedFor(t, p)), []string{"local", "same"}; !slices.Equal(got, want) {
+		t.Fatalf("offers = %v, want %v: another build or an unknown build is never offered", got, want)
+	}
+}
+
+func TestRefusalWithNoOfferSaysSoThroughTheRealPath(t *testing.T) {
+	origin := provisioned("origin")
+	origin.MaxSessions = 1
+	p, st := placerWithHosts(t, origin, provisioned("spare"))
+	if err := st.AddSession(state.Session{Name: "busy", Host: "origin"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := p.ReadyForSession(t.Context(), "origin", "demo", "bad\x1bname")
+	if names := offeredNames(err); len(names) != 0 {
+		t.Fatalf("a project name that cannot be shown safely must offer nothing, got %v", names)
+	}
+	if !errors.Is(err, errHostFull) || !strings.Contains(err.Error(), "No other host is offered") {
+		t.Fatalf("the refusal must keep its cause and say no host is offered, got %v", err)
 	}
 }

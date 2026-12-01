@@ -169,3 +169,18 @@ func (m *mergedListener) Close() error {
 func (m *mergedListener) Addr() net.Addr {
 	return m.listeners[0].Addr()
 }
+
+func (m *mergedListener) addresses() []string {
+	out := make([]string, 0, len(m.listeners))
+	for _, listener := range m.listeners {
+		out = append(out, listener.Addr().String())
+	}
+	return out
+}
+
+func boundAddresses(listener net.Listener) []string {
+	if merged, ok := listener.(*mergedListener); ok {
+		return merged.addresses()
+	}
+	return []string{listener.Addr().String()}
+}

@@ -78,6 +78,7 @@ type Options struct {
 	Warnings        io.Writer
 	DefaultLanguage i18n.Language
 	live            *operatorLanguage
+	announced       servedRoutes
 	health          *healthSource
 	usage           *usageSource
 	Models          *ModelDiscovery

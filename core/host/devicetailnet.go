@@ -169,3 +169,29 @@ func (m *mergedListener) Close() error {
 func (m *mergedListener) Addr() net.Addr {
 	return m.listeners[0].Addr()
 }
+
+func (m *mergedListener) addresses() []string {
+	out := make([]string, 0, len(m.listeners))
+	for _, listener := range m.listeners {
+		out = append(out, listener.Addr().String())
+	}
+	return out
+}
+
+func boundAddresses(listener net.Listener) []string {
+	if merged, ok := listener.(*mergedListener); ok {
+		return merged.addresses()
+	}
+	return []string{announcedAddress(listener.Addr().String())}
+}
+
+func announcedAddress(bound string) string {
+	host, port, err := net.SplitHostPort(bound)
+	if err != nil {
+		return bound
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+		return net.JoinHostPort("", port)
+	}
+	return bound
+}

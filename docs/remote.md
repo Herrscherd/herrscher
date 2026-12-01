@@ -288,8 +288,9 @@ The sources:
   when its buffer is full, so a burst of more than 256 answers that the reader
   has not taken yet is lost without a message. The browse keeps at most 256
   announced daemons: each further one is dropped and counted, and the output
-  says how many were ignored. No daemon announces itself yet (see below), so
-  this browse finds nothing on a network where no other herrscher publishes.
+  says how many were ignored. A daemon announces itself only while a pairing
+  window is open (see below), so this browse finds nothing on a network where no
+  daemon has one open.
 - **Tailnet (`tailnet`):** the online peers that tailscaled reports on its local
   socket, read up to 4 MiB. This source exists on Linux only: the socket path it
   reads is the Linux one, and on macOS and Windows the source is not added at
@@ -341,15 +342,48 @@ the operator still has to choose: `NAME` for a daemon found on the local network
 are plain upper-case words on purpose: a shell reads `<name>` as a redirection
 when the line is pasted. Nothing is written until the command runs.
 
-### Announcement of a daemon: not published yet
+### Announcement of a daemon
 
-Nothing announces a daemon today. The DNS-SD browse above is in place, but no
-daemon publishes the service it looks for, and `device pair` does not publish
-anything either. The announcement, its records and its ten-minute window are
-therefore not part of this release. They come back with the wiring to
-`device pair` tracked in #319, behind a config flag that is off by default.
-Until then, a machine on the local network is found only through the ssh
-configuration, the tailnet or an address the operator adds by hand.
+A daemon with a direct listener (`deviceListen`) announces itself on the local
+network, as the DNS-SD service `_herrscher._tcp`, only while a pairing window is
+open. The window opens when `device pair` prints a code. It closes when the code
+expires, when the device has taken its certificate or the operator denies the
+request, and when the daemon stops. The daemon checks the window every second, so
+the announcement ends at most a second after the window does.
+
+The announcement carries only this:
+
+- the instance `herrscher-<fingerprint>`, where the fingerprint is the first sixteen
+  hexadecimal digits of the SHA-256 of the authority's public key, the start of the
+  pin that a device stores;
+- the port of the direct listener;
+- the same fingerprint as its only TXT field, `fp=`;
+- the address of the listener, or, when the listener is bound to every address, the
+  addresses of the machine's interfaces except the loopback, link-local and tailnet
+  addresses (`100.64.0.0/10` and `fd7a:115c:a1e0::/48`, which the tailnet route
+  announces on its own).
+
+Its host name is derived from the fingerprint, so the machine's own name is not
+sent. It carries no user name, session name, version or path. A browse on the local
+network reads the announcement as a candidate, as the `lan` source above does.
+
+The addresses of container bridges and the IPv6 unique local addresses are not
+filtered out: a listener bound to every address announces them too. Bind the listener
+to one address to choose the only address announced.
+
+The announcement is on by default, but it is sent only while a window is open. To
+keep it off even during a window, set `deviceAnnounce` to `false` in `config.json`.
+The key is absent by default, which keeps the announcement on during windows.
+
+A daemon that restarts inside a window that is still open announces again, because
+the window is stored with the pairing state.
+
+`device pair` says what happened to the announcement. It says that the announcement
+is on, that `deviceAnnounce` is off, or that no direct listener runs, in which case
+nothing is announced. If the multicast socket cannot start, because no interface
+is usable or port 5353 is taken, pairing still works, `device pair` says that the
+announcement did not start, and the daemon logs the cause. The daemon does not try
+again within that window, and it does not repair the failure without a message.
 
 ### What discovery never does
 
@@ -762,8 +796,9 @@ configured it. Without that listener, no device can reach the daemon.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The per-device telemetry, the route and DNS-SD announcements and the
-  frontend are later pieces of #319.
+- **Not yet.** The per-device telemetry and the frontend are later pieces of #319.
+  The route choice itself is left to the client, see
+  [Route announcements](#route-announcements).
 
 ### Renewing a certificate
 
@@ -999,6 +1034,36 @@ route.
 
 State written before the node field existed loads unchanged. Such a device has no
 node, so it is refused on the tailnet route until it is paired again there.
+
+## Route announcements
+
+The daemon says which routes it serves, so that a client can pick one that works. The
+`routes` verb lists them, and the `issued` reply of a pairing carries the same list.
+
+- `direct`: the local listener (`deviceListen`), with the `host:port` it is bound to. A listener
+  bound to every address (`:7443`, `0.0.0.0:7443`, `[::]:7443`) is announced as `:7443`: the
+  client keeps the host it reached the daemon by and takes the port.
+- `tailscale`: the tailnet route, with one `host:port` per tailnet address it is bound to.
+- `ssh`: `herrscher proxy` over ssh. It has no address, since the client knows its own ssh
+  target. It is announced on Unix only.
+
+Each route carries a `preference`, a hint only: direct first, then tailscale, then ssh.
+A route is listed only once its listener has started. A listener that fails to start
+stops the daemon, as before, so a route that never started is never announced.
+
+`authority` is the SHA-256 of the device authority's key, the value a device pins. It
+appears when a TLS route is served, so a client checks the same authority whichever
+route it takes.
+
+Nothing else leaves the daemon through this verb or this reply: no user name, session
+name, version, path or secret. The routes reply has only the fields above. An old
+client ignores the `routes` field of the `issued` reply.
+
+The `routes` verb is read-only. Every paired device may run it, with the observer
+role, on every route, the ssh one included.
+
+The addresses are those the listeners were bound to at startup. A tailnet address that
+changes afterwards is not followed: restart the daemon to bind the new one.
 
 ## Audit
 

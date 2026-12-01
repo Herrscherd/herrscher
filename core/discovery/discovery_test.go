@@ -103,7 +103,7 @@ func TestRouteNamesAreTheOperatorWords(t *testing.T) {
 }
 
 func TestDefaultSourcesAddTheTailnetOnlyOnLinux(t *testing.T) {
-	names := sourceNames(DefaultSources("/nonexistent/config"))
+	names := sourceNames(DefaultSources("/nonexistent/config", 0))
 	want := []string{"dns-sd", "ssh-config"}
 	if runtime.GOOS == "linux" {
 		want = []string{"dns-sd", "tailscale", "ssh-config"}
@@ -114,7 +114,7 @@ func TestDefaultSourcesAddTheTailnetOnlyOnLinux(t *testing.T) {
 }
 
 func TestDefaultSourcesOmitTheSSHConfigWithoutAPath(t *testing.T) {
-	for _, name := range sourceNames(DefaultSources("")) {
+	for _, name := range sourceNames(DefaultSources("", 0)) {
 		if name == "ssh-config" {
 			t.Fatal("the ssh configuration source was added for an empty path")
 		}

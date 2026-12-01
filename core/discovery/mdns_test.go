@@ -135,3 +135,13 @@ func TestTheBrowseWindowIsEmptyWhenTheDeadlineHasPassed(t *testing.T) {
 		t.Fatalf("window %v after the deadline, want none", window)
 	}
 }
+
+func entryFromZone(zone *mdns.MDNSService) *mdns.ServiceEntry {
+	return &mdns.ServiceEntry{
+		Name:       zone.Instance + "." + ServiceType + ".local.",
+		Host:       zone.HostName,
+		AddrV4:     zone.IPs[0].To4(),
+		Port:       zone.Port,
+		InfoFields: zone.TXT,
+	}
+}

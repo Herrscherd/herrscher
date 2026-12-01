@@ -128,6 +128,9 @@ agent they start. `route` names no agent, so its role sits in the keyword, as in
 still takes no role, so a trailer written before roles existed keeps its exact
 meaning.
 
+The other ways to cut what a session sends to the model are in
+[Context tokens](context.md#reductions).
+
 ## Choosing a session's vendor
 
 Without `--model`, a session's vendor is the first of these that is set:

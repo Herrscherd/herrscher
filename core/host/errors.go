@@ -297,6 +297,33 @@ func (e *noRoleAgentError) render(messages *hostMessages, lang i18n.Language) st
 	return messages.text(lang, "route.no_role_agent", map[string]any{roleParam: e.Role})
 }
 
+type roleConflictError struct {
+	Agent string
+	Role  string
+	Slash string
+}
+
+func (e *roleConflictError) Error() string {
+	return fmt.Sprintf("agent %q is named with role %q and with role %q, name only one role", e.Agent, e.Slash, e.Role)
+}
+
+func (e *roleConflictError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.role_conflict", map[string]any{agentParam: e.Agent, roleParam: e.Role, "Slash": e.Slash})
+}
+
+type modelWithoutRoleError struct {
+	Agent string
+	Model string
+}
+
+func (e *modelWithoutRoleError) Error() string {
+	return fmt.Sprintf("model %q needs a worker role of agent %q, name one as %s/<role>", e.Model, e.Agent, e.Agent)
+}
+
+func (e *modelWithoutRoleError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.model_without_role", map[string]any{agentParam: e.Agent, modelParam: e.Model})
+}
+
 type workerModelsError struct {
 	messages *hostMessages
 	Agent    string

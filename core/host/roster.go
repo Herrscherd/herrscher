@@ -27,34 +27,24 @@ func NewRoster(root string) contracts.RosterProvider {
 	return storeRoster{store: agent.NewStore(root), messages: newHostMessages()}
 }
 
-func (r storeRoster) AgentsWithWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
+func (r storeRoster) UnreadableWorkerRoles(lang i18n.Language) map[string]string {
 	list, err := r.store.List()
 	if err != nil {
-		return nil, nil, nil
+		return nil
 	}
-	out := make([]contracts.AgentInfo, 0, len(list))
-	var roles map[string]map[string]string
 	var unreadable map[string]string
 	for i := range list {
 		entry := &list[i]
-		out = append(out, contracts.AgentInfo{Name: entry.Name, Backend: entry.Backend, Tags: entry.Tags})
-		if entry.WorkerModelsErr != nil {
-			if unreadable == nil {
-				unreadable = make(map[string]string)
-			}
-			cause := &workerModelsError{messages: r.messages, Agent: entry.Name, Cause: entry.WorkerModelsErr}
-			unreadable[entry.Name] = cause.render(r.messages, lang)
+		if entry.WorkerModelsErr == nil {
 			continue
 		}
-		if len(entry.WorkerModels) == 0 {
-			continue
+		if unreadable == nil {
+			unreadable = make(map[string]string)
 		}
-		if roles == nil {
-			roles = make(map[string]map[string]string)
-		}
-		roles[entry.Name] = entry.WorkerModels
+		cause := &workerModelsError{messages: r.messages, Agent: entry.Name, Cause: entry.WorkerModelsErr}
+		unreadable[entry.Name] = cause.render(r.messages, lang)
 	}
-	return out, roles, unreadable
+	return unreadable
 }
 
 func (r storeRoster) Agents() []contracts.AgentInfo {

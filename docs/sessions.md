@@ -102,6 +102,25 @@ the agents that declare that role, the best match for the mission; when none doe
 nothing is created. The plain `⟢ route:` ignores roles. The refusals above apply to
 each of these forms, and a worker never falls back to another model.
 
+A role route looks first at the agents whose `worker-models` file is readable and
+declares the role, and picks the best match among them. An agent with a broken file
+is only considered when no readable declarer matches the mission, and then its
+refusal names the cause. A healthy agent is therefore never refused because another
+agent with the same tags is broken.
+
+The role can be named in one place only. `⟢ delegate: scripter/research` with the
+role field set to `audit` is refused, and so is the same pair in a fan-out, while a
+role named twice with the same value is accepted. A delegation request that carries
+a model without a role is refused too, because a model is only ever the one mapped to
+a role; the trailer form never sets a model, so this only concerns callers of the
+coordinator.
+
+The role follows the agent after a slash because `delegate` and `fanout` name the
+agent they start. `route` names no agent, so its role sits in the keyword, as in
+`route/research`. A role route is a separate marker from the plain `route:`, which
+still takes no role, so a trailer written before roles existed keeps its exact
+meaning.
+
 ## Choosing a session's vendor
 
 Without `--model`, a session's vendor is the first of these that is set:

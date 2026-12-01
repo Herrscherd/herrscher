@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/trailer"
 )
 
 type roleCreator struct {
@@ -295,13 +296,134 @@ func TestSplitAgentRoleTakesTheRoleFromTheSlashOrTheField(t *testing.T) {
 		{"scripter/research", "", "scripter", "research"},
 		{"scripter", "", "scripter", ""},
 		{"scripter", "audit", "scripter", "audit"},
-		{"scripter/research", "audit", "scripter", "audit"},
+		{"scripter/research", "research", "scripter", "research"},
 	}
 	for _, tc := range cases {
-		name, role := splitAgentRole(tc.toAgent, tc.role)
-		if name != tc.name || role != tc.wantRole {
-			t.Fatalf("splitAgentRole(%q, %q) = %q, %q; want %q, %q", tc.toAgent, tc.role, name, role, tc.name, tc.wantRole)
+		name, role, err := splitAgentRole(tc.toAgent, tc.role)
+		if err != nil || name != tc.name || role != tc.wantRole {
+			t.Fatalf("splitAgentRole(%q, %q) = %q, %q, %v; want %q, %q, nil", tc.toAgent, tc.role, name, role, err, tc.name, tc.wantRole)
 		}
+	}
+}
+
+func TestSplitAgentRoleRefusesARoleNamedTwiceWithDifferentValues(t *testing.T) {
+	_, _, err := splitAgentRole("scripter/research", "audit")
+	if err == nil {
+		t.Fatal("a slash role and a role field that differ must be refused, not resolved silently")
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "research") || !strings.Contains(got, "audit") {
+		t.Fatalf("English error does not name both roles: %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "research") || !strings.Contains(got, "audit") {
+		t.Fatalf("French error does not name both roles: %q", got)
+	}
+}
+
+func TestDelegateRefusesARoleNamedTwiceBeforeCreatingAnything(t *testing.T) {
+	cr := &roleCreator{}
+	var seeded []string
+	c := newRoleCoordinator(cr,
+		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini", "audit": "gpt-big"}},
+		leadForRoles(), &seeded)
+
+	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter/research", Role: "audit", Task: "lis a",
+	})
+	if err == nil {
+		t.Fatal("a delegation naming two roles must be refused")
+	}
+	if len(cr.specs) != 0 || len(seeded) != 0 {
+		t.Fatalf("refused delegation must create nothing: specs %d seeded %v", len(cr.specs), seeded)
+	}
+}
+
+func TestDelegateRefusesAModelWithoutARoleBeforeCreatingAnything(t *testing.T) {
+	cr := &roleCreator{}
+	var seeded []string
+	c := newRoleCoordinator(cr,
+		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		leadForRoles(), &seeded)
+
+	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter", Model: "gpt-mini", Task: "lis a",
+	})
+	if err == nil {
+		t.Fatal("a model without a worker role must be refused")
+	}
+	if len(cr.specs) != 0 || len(seeded) != 0 {
+		t.Fatalf("refused delegation must create nothing: specs %d seeded %v", len(cr.specs), seeded)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "\"gpt-mini\" needs a worker role") || !strings.Contains(got, "scripter/<role>") {
+		t.Fatalf("English error = %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "gpt-mini demande un rôle de worker") || !strings.Contains(got, "scripter/<rôle>") {
+		t.Fatalf("French error = %q", got)
+	}
+}
+
+func TestRouteAsRolePrefersAReadableDeclarerOverATiedBrokenAgent(t *testing.T) {
+	cr := &roleCreator{}
+	var seeded []string
+	roster := []agent.Agent{
+		{Name: "alpha", Backend: "codex", Tags: []string{"research"}, WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Line: 1, Reason: agent.WorkerModelsInvalidRole}},
+		{Name: "beta", Backend: "codex", Tags: []string{"research"}, WorkerModels: map[string]string{"research": "gpt-mini"}},
+	}
+	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
+
+	chosen, session, err := c.Route(context.Background(), contracts.RouteRequest{
+		FromSession: "lead", Role: "research", Task: "research",
+	})
+	if err != nil {
+		t.Fatalf("a healthy declarer matching the task must win over a tied broken agent: %v", err)
+	}
+	if chosen != "beta" || session == "" {
+		t.Fatalf("route as role chose %q (session %q), want beta", chosen, session)
+	}
+	if cr.model[0] != "gpt-mini" {
+		t.Fatalf("routed worker model = %q, want gpt-mini", cr.model[0])
+	}
+}
+
+func TestRouteAsRoleStillRefusesWithTheCauseWhenOnlyABrokenAgentMatches(t *testing.T) {
+	cr := &roleCreator{}
+	var seeded []string
+	roster := []agent.Agent{
+		{Name: "alpha", Backend: "codex", Tags: []string{"research"}, WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Line: 1, Reason: agent.WorkerModelsInvalidRole}},
+		{Name: "beta", Backend: "codex", Tags: []string{"report"}, WorkerModels: map[string]string{"research": "gpt-mini"}},
+	}
+	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
+
+	_, _, err := c.Route(context.Background(), contracts.RouteRequest{
+		FromSession: "lead", Role: "research", Task: "research",
+	})
+	if err == nil {
+		t.Fatal("a route whose only match has unreadable worker-models must be refused")
+	}
+	if len(cr.specs) != 0 || len(seeded) != 0 {
+		t.Fatalf("refused route must create nothing: specs %d seeded %v", len(cr.specs), seeded)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent alpha, line 1") {
+		t.Fatalf("English error does not carry the cause: %q", got)
+	}
+}
+
+func TestRosterReportsTheCauseOfUnreadableWorkerRoles(t *testing.T) {
+	root := t.TempDir()
+	store := agent.NewStore(root)
+	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed broken: %v", err)
+	}
+	if err = os.Mkdir(filepath.Join(broken.Home, "worker-models"), 0o755); err != nil {
+		t.Fatalf("make unreadable worker-models: %v", err)
+	}
+	if _, err = store.Create(agent.CreateSpec{Name: "scripter", Backend: "codex"}); err != nil {
+		t.Fatalf("seed scripter: %v", err)
+	}
+
+	causes := unreadableCauses(t, root, i18n.English)
+	if len(causes) != 1 || !strings.Contains(causes["broken"], "worker-models of agent broken") {
+		t.Fatalf("unreadable causes = %v, want exactly the broken agent", causes)
 	}
 }
 
@@ -369,7 +491,7 @@ func TestDriverKeepsThePlainRouteTrailerWithoutRole(t *testing.T) {
 func TestDriverSplitsTheRoleOfADelegation(t *testing.T) {
 	rc := &recordingCoord{}
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
-	d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/research — lis le dépôt")
+	d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/research "+trailer.Separator+" lis le dépôt")
 	if len(rc.delegates) != 1 {
 		t.Fatalf("Delegate calls = %d, want 1", len(rc.delegates))
 	}
@@ -381,7 +503,7 @@ func TestDriverSplitsTheRoleOfADelegation(t *testing.T) {
 func TestDriverSplitsTheRoleOfAFanOut(t *testing.T) {
 	rc := &recordingCoord{}
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
-	d.maybeCoordinate(context.Background(), "je lance.\n⟢ fanout: scripter/research — a ;; b")
+	d.maybeCoordinate(context.Background(), "je lance.\n⟢ fanout: scripter/research "+trailer.Separator+" a ;; b")
 	if len(rc.fanouts) != 1 {
 		t.Fatalf("FanOut calls = %d, want 1", len(rc.fanouts))
 	}

@@ -29,17 +29,18 @@ const delegationRoleIntro = "Some agents below list worker roles. A role runs it
 	"Use only the roles listed for an agent."
 
 type workerRoster interface {
-	AgentsWithWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
+	UnreadableWorkerRoles(lang i18n.Language) map[string]string
 }
 
 func delegationBlock(roster contracts.RosterProvider, lang i18n.Language) string {
 	if roster == nil {
 		return ""
 	}
-	agents, roles, unreadable := rosterAgents(roster, lang)
+	agents, roles := groupRoster(roster.Agents())
 	if len(agents) == 0 {
 		return ""
 	}
+	unreadable := unreadableWorkerRoles(roster, lang)
 	var out strings.Builder
 	out.WriteString("<delegation>\n")
 	out.WriteString(delegationIntro)
@@ -72,11 +73,27 @@ func hasWorkerRoles(roles map[string]map[string]string) bool {
 	return false
 }
 
-func rosterAgents(roster contracts.RosterProvider, lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
-	if workers, ok := roster.(workerRoster); ok {
-		return workers.AgentsWithWorkerRoles(lang)
+func groupRoster(rows []contracts.AgentInfo) ([]contracts.AgentInfo, map[string]map[string]string) {
+	var agents []contracts.AgentInfo
+	roles := make(map[string]map[string]string)
+	for _, row := range rows {
+		if row.Role == "" {
+			agents = append(agents, row)
+			continue
+		}
+		if roles[row.Name] == nil {
+			roles[row.Name] = make(map[string]string)
+		}
+		roles[row.Name][row.Role] = row.Model
 	}
-	return roster.Agents(), nil, nil
+	return agents, roles
+}
+
+func unreadableWorkerRoles(roster contracts.RosterProvider, lang i18n.Language) map[string]string {
+	if workers, ok := roster.(workerRoster); ok {
+		return workers.UnreadableWorkerRoles(lang)
+	}
+	return nil
 }
 
 func delegationLine(agent contracts.AgentInfo, roles map[string]string) string {

@@ -205,7 +205,13 @@ func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest)
 }
 
 func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateRequest) (string, error) {
-	name, role := splitAgentRole(req.ToAgent, req.Role)
+	name, role, err := splitAgentRole(req.ToAgent, req.Role)
+	if err != nil {
+		return "", wrapHost(c.messages, err, "delegate.wrap", nil)
+	}
+	if role == "" && req.Model != "" {
+		return "", wrapHost(c.messages, &modelWithoutRoleError{Agent: name, Model: req.Model}, "delegate.wrap", nil)
+	}
 	target, ok := c.agents.Get(name)
 	if !ok {
 		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: name}, "delegate.wrap", nil)
@@ -227,12 +233,16 @@ func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateReques
 	return c.spawn(ctx, from, name, req.Task, plan)
 }
 
-func splitAgentRole(toAgent, role string) (string, string) {
+func splitAgentRole(toAgent, role string) (string, string, error) {
 	name, slashRole, _ := strings.Cut(toAgent, "/")
-	if role == "" {
-		role = slashRole
+	switch {
+	case slashRole == "" || slashRole == role:
+		return name, role, nil
+	case role == "":
+		return name, slashRole, nil
+	default:
+		return "", "", &roleConflictError{Agent: name, Role: role, Slash: slashRole}
 	}
-	return name, role
 }
 
 func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent) (string, error) {
@@ -386,7 +396,10 @@ func (c *coordinator) Seal(_ context.Context, req contracts.SealRequest) (string
 }
 
 func (c *coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) ([]string, error) {
-	name, role := splitAgentRole(req.ToAgent, req.Role)
+	name, role, err := splitAgentRole(req.ToAgent, req.Role)
+	if err != nil {
+		return nil, wrapHost(c.messages, err, "fanout.wrap", nil)
+	}
 	target, ok := c.agents.Get(name)
 	if !ok {
 		return nil, wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: name}, "fanout.wrap", nil)
@@ -453,18 +466,23 @@ func (c *coordinator) Route(ctx context.Context, req contracts.RouteRequest) (st
 }
 
 func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roster []agent.Agent, req contracts.RouteRequest) (string, string, error) {
-	candidates := make([]agent.Agent, 0, len(roster))
+	var readable, broken []agent.Agent
 	for idx := range roster {
 		candidate := roster[idx]
-		if _, declared := candidate.WorkerModels[req.Role]; declared || candidate.WorkerModelsErr != nil {
-			candidates = append(candidates, candidate)
+		if candidate.WorkerModelsErr != nil {
+			broken = append(broken, candidate)
+		} else if _, declared := candidate.WorkerModels[req.Role]; declared {
+			readable = append(readable, candidate)
 		}
 	}
-	chosen, ok := pickAgent(candidates, req.Task)
+	chosen, ok := pickAgent(readable, req.Task)
+	if !ok {
+		chosen, ok = pickAgent(broken, req.Task)
+	}
 	if !ok {
 		return "", "", wrapHost(c.messages, &noRoleAgentError{Role: req.Role}, "route.wrap", nil)
 	}
-	target, _ := findAgent(candidates, chosen)
+	target, _ := findAgent(roster, chosen)
 	plan, err := c.resolveRole(from, chosen, req.Role, "", target)
 	if err != nil {
 		return "", "", err

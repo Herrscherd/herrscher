@@ -1166,6 +1166,16 @@
     "other": "le modèle {{.Requested}} n'est pas celui mappé au rôle {{.Role}} de l'agent {{.Agent}}, qui est {{.Mapped}}"
   },
   {
+    "id": "delegate.role_conflict",
+    "description": "Une délégation nomme un rôle de worker à la fois après l'agent avec un slash et dans le champ du rôle, et les deux diffèrent, Agent est l'agent, Role le rôle du champ, Slash le rôle après le slash",
+    "other": "l'agent {{.Agent}} est nommé avec le rôle {{.Slash}} et avec le rôle {{.Role}} : n'en nommez qu'un seul"
+  },
+  {
+    "id": "delegate.model_without_role",
+    "description": "Une délégation nomme un modèle sans aucun rôle de worker, Agent est l'agent, Model le modèle demandé",
+    "other": "le modèle {{.Model}} demande un rôle de worker de l'agent {{.Agent}} : nommez-en un sous la forme {{.Agent}}/<rôle>"
+  },
+  {
     "id": "route.no_role_agent",
     "description": "Un routage vers un rôle de worker ne trouve aucun agent qui déclare ce rôle et corresponde à la tâche, Role est le rôle",
     "other": "aucun agent ne déclare le rôle {{.Role}} et ne correspond à la tâche"

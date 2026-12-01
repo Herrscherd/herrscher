@@ -1166,6 +1166,16 @@
     "other": "model {{.Requested}} is not the one mapped to role {{.Role}} of agent {{.Agent}}, which is {{.Mapped}}"
   },
   {
+    "id": "delegate.role_conflict",
+    "description": "A delegation names a worker role both after the agent with a slash and in the role field, and the two differ, Agent is the agent, Role the role in the field, Slash the role after the slash",
+    "other": "agent {{.Agent}} is named with role {{.Slash}} and with role {{.Role}}: name only one role"
+  },
+  {
+    "id": "delegate.model_without_role",
+    "description": "A delegation names a model without any worker role, Agent is the agent, Model the model asked",
+    "other": "model {{.Model}} needs a worker role of agent {{.Agent}}: name one as {{.Agent}}/<role>"
+  },
+  {
     "id": "route.no_role_agent",
     "description": "A routing to a worker role finds no agent declaring that role and matching the task, Role is the role",
     "other": "no agent declares role {{.Role}} and matches the task"

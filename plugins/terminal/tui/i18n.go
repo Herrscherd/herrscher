@@ -173,8 +173,8 @@ func localizedReason(trans translator, err error) string {
 	if keyed, ok := errors.AsType[keyedError](err); ok {
 		return trans.t(keyed.key, keyed.params)
 	}
-	if switchErr, ok := errors.AsType[config.ContextDeltaValueError](err); ok {
-		return contextDeltaReason(trans, switchErr.Source, switchErr.Shown())
+	if switchErr, ok := errors.AsType[config.SwitchValueError](err); ok {
+		return switchReason(trans, switchErr)
 	}
 	message := err.Error()
 	var detailed reasonError
@@ -189,16 +189,16 @@ func localizedReason(trans translator, err error) string {
 	return message
 }
 
-func contextDeltaReason(trans translator, source config.ContextDeltaSource, raw string) string {
-	switch source {
-	case config.ContextDeltaFromEnv:
-		return trans.t("tui.reason.context_delta_env", map[string]any{tplArgValue: raw})
-	case config.ContextDeltaFromAgentFile:
-		return trans.t("tui.reason.context_delta_agent", map[string]any{tplArgValue: raw})
-	case config.ContextDeltaFromConfig:
-		return trans.t("tui.reason.context_delta_config", map[string]any{tplArgValue: raw})
+func switchReason(trans translator, switchErr config.SwitchValueError) string {
+	switch switchErr.Source {
+	case config.ContextDeltaFromEnv, config.StablePrefixFromEnv:
+		return trans.t("tui.reason.switch_env", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
+	case config.ContextDeltaFromAgentFile, config.StablePrefixFromAgentFile:
+		return trans.t("tui.reason.switch_agent", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
+	case config.ContextDeltaFromConfig, config.StablePrefixFromConfig:
+		return trans.t("tui.reason.switch_config", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
 	}
-	return trans.t("tui.reason.context_delta_config", map[string]any{tplArgValue: raw})
+	return trans.t("tui.reason.switch_config", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
 }
 
 // Language sets the language the TUI renders its texts in. The zero value

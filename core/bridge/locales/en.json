@@ -20,8 +20,8 @@
     "other": "worker roles of {{.Name}} are unavailable, so a delegation to them is refused: {{.Detail}}"
   },
   {
-    "id": "skills.config_context_delta",
-    "description": "The skills of this turn are off because config.json contextDelta.enabled is not true or false, Name gives the key and Value the JSON text received",
+    "id": "skills.config_switch",
+    "description": "The skills of this turn are off because config.json switch is not true or false, Name gives the key and Value the JSON text received",
     "other": "herrscher: skills are off, config.json: {{.Name}} takes true or false, not {{.Value}}"
   }
 ]

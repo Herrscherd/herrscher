@@ -288,8 +288,9 @@ The sources:
   when its buffer is full, so a burst of more than 256 answers that the reader
   has not taken yet is lost without a message. The browse keeps at most 256
   announced daemons: each further one is dropped and counted, and the output
-  says how many were ignored. No daemon announces itself yet (see below), so
-  this browse finds nothing on a network where no other herrscher publishes.
+  says how many were ignored. A daemon announces itself only while a pairing
+  window is open (see below), so this browse finds nothing on a network where no
+  daemon has one open.
 - **Tailnet (`tailnet`):** the online peers that tailscaled reports on its local
   socket, read up to 4 MiB. This source exists on Linux only: the socket path it
   reads is the Linux one, and on macOS and Windows the source is not added at
@@ -341,15 +342,48 @@ the operator still has to choose: `NAME` for a daemon found on the local network
 are plain upper-case words on purpose: a shell reads `<name>` as a redirection
 when the line is pasted. Nothing is written until the command runs.
 
-### Announcement of a daemon: not published yet
+### Announcement of a daemon
 
-Nothing announces a daemon today. The DNS-SD browse above is in place, but no
-daemon publishes the service it looks for, and `device pair` does not publish
-anything either. The announcement, its records and its ten-minute window are
-therefore not part of this release. They come back with the wiring to
-`device pair` tracked in #319, behind a config flag that is off by default.
-Until then, a machine on the local network is found only through the ssh
-configuration, the tailnet or an address the operator adds by hand.
+A daemon with a direct listener (`deviceListen`) announces itself on the local
+network, as the DNS-SD service `_herrscher._tcp`, only while a pairing window is
+open. The window opens when `device pair` prints a code. It closes when the code
+expires, when the device has taken its certificate or the operator denies the
+request, and when the daemon stops. The daemon checks the window every second, so
+the announcement ends at most a second after the window does.
+
+The announcement carries only this:
+
+- the instance `herrscher-<fingerprint>`, where the fingerprint is the first sixteen
+  hexadecimal digits of the SHA-256 of the authority's public key, the start of the
+  pin that a device stores;
+- the port of the direct listener;
+- the same fingerprint as its only TXT field, `fp=`;
+- the address of the listener, or, when the listener is bound to every address, the
+  addresses of the machine's interfaces except the loopback, link-local and tailnet
+  addresses (`100.64.0.0/10` and `fd7a:115c:a1e0::/48`, which the tailnet route
+  announces on its own).
+
+Its host name is derived from the fingerprint, so the machine's own name is not
+sent. It carries no user name, session name, version or path. A browse on the local
+network reads the announcement as a candidate, as the `lan` source above does.
+
+The addresses of container bridges and the IPv6 unique local addresses are not
+filtered out: a listener bound to every address announces them too. Bind the listener
+to one address to choose the only address announced.
+
+The announcement is on by default, but it is sent only while a window is open. To
+keep it off even during a window, set `deviceAnnounce` to `false` in `config.json`.
+The key is absent by default, which keeps the announcement on during windows.
+
+A daemon that restarts inside a window that is still open announces again, because
+the window is stored with the pairing state.
+
+`device pair` says what happened to the announcement. It says that the announcement
+is on, that `deviceAnnounce` is off, or that no direct listener runs, in which case
+nothing is announced. If the multicast socket cannot start, because no interface
+is usable or port 5353 is taken, pairing still works, `device pair` says that the
+announcement did not start, and the daemon logs the cause. The daemon does not try
+again within that window, and it does not repair the failure without a message.
 
 ### What discovery never does
 
@@ -411,10 +445,11 @@ configured it. Without that listener, no device can reach the daemon.
   match any value in its place. The `always` choice is not offered at all for such a
   request, so the menu shows the other choices only. `approve allow --always` still answers
   it, once, with that warning.
-  A tool command (`Bash`, a hook, or the command of `session shell`) and the `cmd` of
-  `agent create`, `session create` and `session switch` are shown with their secret forms
-  masked, on the stream, in `approve list`, to the risk judge and in the daemon's log. The
-  rest of the command stays readable, byte for byte, so the operator can still judge it.
+  A tool command (`Bash`, a hook, or the command of `session shell`), the `cmd` of
+  `agent create`, `session create` and `session switch`, and the `subject` of
+  `approve ask` are shown with their secret forms masked, on the stream, in
+  `approve list`, to the risk judge and in the daemon's log. The rest of the command stays
+  readable, byte for byte, so the operator can still judge it.
   The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
   are these, and only these:
   - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or `--db-pass
@@ -425,15 +460,26 @@ configured it. Without that listener, no device can reach the daemon.
     `--sessiontoken` are masked. All but `token` also count in the plural, so `--secrets`
     and `--credentials` are masked. `token` has no plural on purpose: `--max-tokens 5` stays
     visible, because the token count of a model CLI is not a secret. The short words `pass`,
-    `key`, `auth` and `bearer` count only when the segment is the whole word, so `--pass`,
-    `--ssh-key`, `--auth-token` and `--oauth2-bearer` are masked, but `--author` is not. A
-    segment that starts with `authoriz` or `authent` counts too, so `--authorization` and
-    `--authentication-token` are masked. `--keyboard` and `--passes 3` stay visible. An
-    option name written alone between quotes, as `"--token" X` or `"--token"=X`, is read
+    `key`, `auth`, `bearer` and `cookie` count only when the segment is the whole word, so
+    `--pass`, `--ssh-key`, `--auth-token`, `--oauth2-bearer` and `--session-cookie` are
+    masked, but `--author` and `--load-cookies` are not. A segment that starts with
+    `authoriz` or `authent` counts too, so `--authorization` and `--authentication-token`
+    are masked. `--keyboard` and `--passes 3` stay visible. A name that ends in
+    `cookie-jar` names a file and `Idempotency-Key` a request identifier, so these two
+    segments are not read: `--cookie-jar jar.txt` and `Idempotency-Key: X` stay visible,
+    while `--token-jar` and `--password-cookie-jar X` are masked. An option
+    name written alone between quotes, as `"--token" X`,
+    `"--token"=X` or a short option such as `"-H"`, `"-b"`, `"-u"` or `"-p"`, is read
     as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
-    word, a positional, and stays shown;
+    word, a positional, and stays shown. An empty quoted value, as `--token "" X`, stays
+    shown too;
   - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
     as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay visible.
+    A quoted name, as in `env "GITHUB_TOKEN"=X` or `export 'GITHUB_TOKEN'=X`, is read the same way.
+    A name with empty quotes after it or an escaped `=`, as in `env GITHUB_TOKEN""=X` or
+    `env GITHUB_TOKEN\=X`, is not read as an assignment and stays visible.
+    The password variables `MYSQL_PWD` and `SSHPASS` are masked by their exact name, while
+    `PWD=/srv/app` stays visible.
     A query string parameter such as `?token=X` or `&token=X`, and the value of an option
     that sets a variable, as `--env=GITHUB_TOKEN=X`, are read the same way;
   - a value is a run of pieces read left to right: a double-quoted string, where a backslash
@@ -468,22 +514,74 @@ configured it. Without that listener, no device can reach the daemon.
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
-    header, and an `X-Api-Key: X` header, quoted or not;
-  - the `-p X` option of `mysql`, `mysqldump` and `mysqladmin`, spaced as `-p X` or attached
-    as `-pX`, when the command names one. The command word must stand at the start of the
-    line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by a space or
-    the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced form the
-    value cannot start with `-`, so `mysql -p -h host db` stays visible, while the attached
-    form masks any value;
+    header, and an `X-Api-Key: X` header, quoted or not. An escaped character such as `\"`
+    belongs to the value, so `X-Api-Key:a\" x` shows `X-Api-Key:… x`;
+  - on a line that names `curl` or `wget`, a header whose name holds a secret word by the
+    option rule, given to a header option: `-H`, `-H` at the end of a group of short flags
+    as `-sH`, `-H` attached to the header as `-HX-Auth-Token:X`, `--header X`,
+    `--header=X` or `--proxy-header X`. A group of short flags counts only when its other
+    letters are flags of curl that take no value, so `-HUser-Agent:X` is a header, not
+    `-u`. The name may hold `-`, `_` and `.`, so `X_Auth_Token` and `X.Api.Key`
+    count. The shell word after the option is read with its quotes taken out, so a value
+    quoted whole, as `-H 'Cookie: session=a; theme=b'`, glued after a quoted name, as
+    `-H "X-Auth-Token: "abc`, or in a `$'…'` string, where `\'` is an escaped quote, is
+    masked up to the end of that word,
+    and a quote still open there is closed: they show `-H 'Cookie: …'`,
+    `-H "X-Auth-Token: "…` and `-H $'X-Auth-Token: …'`. Unquoted and spaced, as
+    `-H X-Auth-Token: X`, the next word is the value and is masked. A value that starts
+    with a scheme word, `Bearer`, `Basic`, `token` or `Digest`, keeps that word and masks
+    the rest, so `-H "Authorization: Digest a=1, b=2"` shows
+    `-H "Authorization: Digest …"`. A header with an empty value, or with a scheme word
+    alone, stays as it is. Outside a header option, `name:value` is not read as a header, so
+    `scp key:path/file .`, `docker run auth:latest` and `echo 'token:refresh'` stay
+    visible. A line that names neither `curl` nor `wget` keeps `grep -H 'token: x' f`
+    visible, but every `-H` after the `curl` or `wget` word is read as a header option, so
+    `curl a; grep -H 'token: x' f` masks the grep pattern;
+  - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
+    or attached as `-pX`, when the command names one. A quoted attached form, such as
+    `mysql "-p$(echo a b)" db` or `mysql "-pSEC"RET db`, shows `mysql "-p…" db`: the whole
+    word is masked and the words after it stay. One or more empty `""` or `''` at the start
+    of a word, as in `mysql ""-pX db` or `mysql ''""-pX db`, are read as nothing, and so are
+    empty quotes inside a header value, as in `Authorization: Bearer ""X`. Elsewhere in a
+    word they stay as written. The command word must stand at the
+    start of the line, after a space, a quote, a backtick, `;`, `&`, `|`, `(`, `/` or `\`,
+    and be followed by a space or the end of the line, so `cp -p a mysql-backup` keeps its
+    `-p`. A backtick also ends a value and counts as a boundary before an option or a
+    variable, so a command substitution in backticks is read like one in `$(…)`.
+    A value that is or holds a `$(…)` substitution counts as one value, spaces included, so
+    `mysql -p $(echo -n X) db` and `-H "X-Api-Key: $(cat key)"` hide the whole
+    substitution. One level of parentheses inside is read, as in `$(echo $(cat f) x)`,
+    and a quoted string or an escaped character inside it is skipped, so `$(echo "a)" X)`,
+    `$(echo \) X)` and `$(echo \"X\")` stay one value;
+    deeper nesting shows the words after the first space. Inside a double-quoted string a
+    substitution is read as one piece, so `"X-Api-Key: $(echo "a b")"` hides `a b`. An
+    unclosed `$(` is read as plain words.
+    This rule holds for every command named here, `curl` and `wget` included: the name is
+    read in any case, with an optional `.exe` and an optional closing quote, so
+    `curl.exe`, `"curl"`, `\curl` and `CURL` count. Only the options after the command
+    word are read, so `docker run -p 3306:3306 mysql` and `ssh -p 22 db; mysql -p X db`
+    keep the first `-p`. In the spaced
+    form the value cannot start with `-`, so `mysql -p -h host db` stays visible, while the
+    attached form masks any value;
   - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy
     forms `curl -U user:pass` and `curl --proxy-user user:pass`, spaced, quoted, attached
     as `-uuser:pass`, at the end of a group of short flags as `-sSu user:pass`, or with an
-    equals sign. Only the part after the first `:` is masked,
-    up to the end of the value, and a quote opened before the user is closed again, so
-    `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as
-    `curl -u user`, stays visible. It applies only on a line that names `curl`, anywhere in
-    the line, so `echo curl -u a:b` shows `echo curl -u a:…`. A quote is closed after the
-    `…` only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`;
+    equals sign. Only the part after the first `:` outside a `$(…)` substitution is
+    masked, up to the end of the value, and a quote opened before the user is closed again,
+    so `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A quote is closed after the `…`
+    only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`, and
+    a `$'…'` string counts its `\'` as escaped, so `curl -u $'a\':b' x` shows
+    `curl -u $'a\':…' x`. A
+    value with a `:` inside a substitution before that one, or whose only `:` sits in a
+    substitution, such as `curl -u "$(echo user:pw)"`, is masked whole. A value without
+    `:`, such as `curl -u user`, stays visible as a user name, `$(…)` included. The user
+    part before the `:` is read again for the other forms, so
+    `curl -u "$(mysql -p X -e 1):pw"` shows `curl -u "$(mysql -p … -e 1):…"`. It applies
+    after the `curl` word, wherever that word stands in the line, so `echo curl -u a:b`
+    shows `echo curl -u a:…`;
+  - the value of `curl -b`, as `--cookie` is masked: spaced as `-b 'session=X'`, attached as
+    `-bsession=X` or at the end of a group of short flags as `-sb X`, on a line that names
+    `curl`. The whole value is masked, a cookie file name included;
   - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
     and a password is reduced as a clone URL is, and one that does not parse is shown as
     `…`, so a password that holds `%`, `#` or a bad port does not leak. A quoted string that
@@ -698,8 +796,9 @@ configured it. Without that listener, no device can reach the daemon.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The per-device telemetry, the route and DNS-SD announcements and the
-  frontend are later pieces of #319.
+- **Not yet.** The per-device telemetry and the frontend are later pieces of #319.
+  The route choice itself is left to the client, see
+  [Route announcements](#route-announcements).
 
 ### Renewing a certificate
 
@@ -935,6 +1034,36 @@ route.
 
 State written before the node field existed loads unchanged. Such a device has no
 node, so it is refused on the tailnet route until it is paired again there.
+
+## Route announcements
+
+The daemon says which routes it serves, so that a client can pick one that works. The
+`routes` verb lists them, and the `issued` reply of a pairing carries the same list.
+
+- `direct`: the local listener (`deviceListen`), with the `host:port` it is bound to. A listener
+  bound to every address (`:7443`, `0.0.0.0:7443`, `[::]:7443`) is announced as `:7443`: the
+  client keeps the host it reached the daemon by and takes the port.
+- `tailscale`: the tailnet route, with one `host:port` per tailnet address it is bound to.
+- `ssh`: `herrscher proxy` over ssh. It has no address, since the client knows its own ssh
+  target. It is announced on Unix only.
+
+Each route carries a `preference`, a hint only: direct first, then tailscale, then ssh.
+A route is listed only once its listener has started. A listener that fails to start
+stops the daemon, as before, so a route that never started is never announced.
+
+`authority` is the SHA-256 of the device authority's key, the value a device pins. It
+appears when a TLS route is served, so a client checks the same authority whichever
+route it takes.
+
+Nothing else leaves the daemon through this verb or this reply: no user name, session
+name, version, path or secret. The routes reply has only the fields above. An old
+client ignores the `routes` field of the `issued` reply.
+
+The `routes` verb is read-only. Every paired device may run it, with the observer
+role, on every route, the ssh one included.
+
+The addresses are those the listeners were bound to at startup. A tailnet address that
+changes afterwards is not followed: restart the daemon to bind the new one.
 
 ## Audit
 

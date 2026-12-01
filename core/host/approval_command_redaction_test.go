@@ -95,3 +95,14 @@ func TestSessionShellCommandSecretIsMaskedButReadable(t *testing.T) {
 		t.Fatalf("the displayed subject = %q, want the header name kept", got)
 	}
 }
+
+func TestApproveAskSubjectSecretIsMaskedButReadable(t *testing.T) {
+	h := redactionHub(t)
+	got := shownFor(t, h, "approve", "ask", "--session", "s1", "--tool", "Bash", "--subject", bearerCommand)
+	if strings.Contains(got, "hunter2") {
+		t.Fatalf("approve ask subject leaked the secret: %q", got)
+	}
+	if !strings.Contains(got, "Bearer …") {
+		t.Fatalf("approve ask subject = %q, want the command kept readable", got)
+	}
+}

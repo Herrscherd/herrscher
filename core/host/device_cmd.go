@@ -68,17 +68,18 @@ type deviceVerbs struct {
 	gate        *devices.AuthorityGate
 	clock       func() time.Time
 	listening   func() (bool, error)
+	announce    pairingAnnouncer
 }
 
-func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error)) error {
+func addAccessCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer) error {
 	if err := addRoleCommands(reg, cliMessages, lang, store); err != nil {
 		return err
 	}
-	return addDeviceCommands(reg, cliMessages, lang, store, clock, listening)
+	return addDeviceCommands(reg, cliMessages, lang, store, clock, listening, announce)
 }
 
-func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error)) error {
-	verbs := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening}
+func addDeviceCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer) error {
+	verbs := deviceVerbs{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening, announce: announce}
 	return addVerbs(
 		reg,
 		devicePairVerb(verbs),
@@ -131,10 +132,25 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 		clitext.ParamRole:        role,
 		clitext.ParamFingerprint: pin.String(),
 	})
-	if !listening {
+	switch {
+	case !listening:
 		out += "\n" + text.Text(clitext.HostDeviceNoListener, nil)
+	case v.announce != nil:
+		out += "\n" + v.announcement(text, now)
 	}
 	return out, nil
+}
+
+func (v deviceVerbs) announcement(text *clitext.Translator, now time.Time) string {
+	switch err := v.announce.Reconcile(now); {
+	case err == nil:
+		return text.Text(clitext.HostDeviceAnnounced, nil)
+	case errors.Is(err, errAnnounceDisabled):
+		return text.Text(clitext.HostDeviceAnnounceOff, nil)
+	case errors.Is(err, errAnnounceNoDirect):
+		return text.Text(clitext.HostDeviceAnnounceNoDirect, nil)
+	}
+	return text.Text(clitext.HostDeviceAnnounceFailed, nil)
 }
 
 func deviceApproveVerb(verbs deviceVerbs) contracts.Cmd {

@@ -128,6 +128,7 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "user substitution holding the real password", line: `curl -u $(echo p:hunter2):x https://h`, want: `curl -u … https://h`},
 		{name: "quoted user substitution holding the real password", line: `curl -u "$(echo p:hunter2)":x https://h`, want: `curl -u … https://h`},
 		{name: "user substitution with text holding a colon", line: `curl -u $(echo a:hunter2)c:d https://h`, want: `curl -u … https://h`},
+		{name: "user and password each substituted", line: `curl -u "$(echo user):$(echo pw)" x`, want: `curl -u "$(echo user):…" x`},
 		{name: "user password from a substitution", line: `curl -u user:$(cat pass) https://x`, want: `curl -u user:… https://x`},
 		{name: "quoted password option glued to its value", line: `mysql "-p"hunter2 db`, want: `mysql "-p…`},
 		{name: "jar of another secret", line: "mytool --token-jar abc", want: "mytool --token-jar …"},

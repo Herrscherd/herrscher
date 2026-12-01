@@ -1,9 +1,6 @@
 package cli
 
-import (
-	"slices"
-	"strings"
-)
+import "strings"
 
 func hideHeaderValue(word string) (string, bool) {
 	unquoted, offsets := unquoteWord(word)
@@ -48,13 +45,13 @@ func hidePassword(groups []string) (string, bool) {
 	value := groups[valueGroup]
 	colon := colonOutsideSubstitution(value)
 	if colon < 0 || strings.Contains(value[:colon], ":") {
-		return wholeWhenSubstituted(value)
+		return maskWholeWhenColon(value)
 	}
 	user, password := value[:colon], value[colon+1:]
 	return user + ":" + RedactedValue + closingParens(password) + quoteLeftOpen(user), true
 }
 
-func wholeWhenSubstituted(value string) (string, bool) {
+func maskWholeWhenColon(value string) (string, bool) {
 	if !strings.Contains(value, ":") {
 		return value, false
 	}
@@ -62,21 +59,30 @@ func wholeWhenSubstituted(value string) (string, bool) {
 }
 
 func colonOutsideSubstitution(value string) int {
-	spans := substitutionPattern.FindAllStringIndex(value, -1)
-	for index := range len(value) {
-		within := func(span []int) bool { return span[0] <= index && index < span[1] }
-		if value[index] == ':' && !slices.ContainsFunc(spans, within) {
-			return index
+	start := 0
+	for _, span := range substitutionPattern.FindAllStringIndex(value, -1) {
+		if colon := strings.IndexByte(value[start:span[0]], ':'); colon >= 0 {
+			return start + colon
 		}
+		start = span[1]
+	}
+	if colon := strings.IndexByte(value[start:], ':'); colon >= 0 {
+		return start + colon
 	}
 	return -1
 }
 
 func closingParens(password string) string {
 	outside := substitutionPattern.ReplaceAllString(password, "")
-	trailing := strings.Count(outside[len(strings.TrimRight(outside, `)"'`)):], ")")
-	unopened := strings.Count(outside, ")") - strings.Count(outside, "(")
-	return strings.Repeat(")", max(0, min(trailing, unopened)))
+	return strings.Repeat(")", max(0, min(trailingParens(outside), unopenedParens(outside))))
+}
+
+func trailingParens(text string) int {
+	return strings.Count(text[len(strings.TrimRight(text, `)"'`)):], ")")
+}
+
+func unopenedParens(text string) int {
+	return strings.Count(text, ")") - strings.Count(text, "(")
 }
 
 func quoteLeftOpen(text string) string {

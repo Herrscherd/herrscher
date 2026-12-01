@@ -65,11 +65,11 @@ func TestSkillRootsOrder(t *testing.T) {
 	}
 }
 
-func TestNewSkillEngineNilForNativeBackend(t *testing.T) {
-	if eng, err := newSkillEngine(nativeBackend{}); eng != nil || !errors.Is(err, errSkillsOff) {
+func TestSkillSessionNilForNativeBackend(t *testing.T) {
+	if eng, err := newSkillSession(nativeBackend{}, t.TempDir()).resolve(); eng != nil || !errors.Is(err, errSkillsOff) {
 		t.Fatalf("native backend must get no engine, err = %v", err)
 	}
-	if eng, err := newSkillEngine(plainBackend{}); eng == nil || err != nil {
+	if eng, err := newSkillSession(plainBackend{}, t.TempDir()).resolve(); eng == nil || err != nil {
 		t.Fatalf("non-native backend must get an engine")
 	}
 }

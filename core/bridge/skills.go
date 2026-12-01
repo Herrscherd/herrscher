@@ -24,18 +24,6 @@ func skillRoots(cwd string, extra []string) []string {
 
 var errSkillsOff = errors.New("skills are off")
 
-func newSkillEngine(backend contracts.Backend) (*skills.Engine, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		cwd = "."
-	}
-	return newSkillEngineIn(backend, cwd)
-}
-
-func newSkillEngineIn(backend contracts.Backend, cwd string) (*skills.Engine, error) {
-	return newSkillSession(backend, cwd).resolve()
-}
-
 type skillSession struct {
 	backend contracts.Backend
 	dir     string

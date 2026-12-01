@@ -24,9 +24,9 @@ func isolateBridgeConfig(t *testing.T, body string) {
 	}
 }
 
-func TestNewSkillEngineSurfacesAnInvalidContextDelta(t *testing.T) {
+func TestSkillSessionSurfacesAnInvalidContextDelta(t *testing.T) {
 	isolateBridgeConfig(t, `{"contextDelta": {"enabled": "yes"}}`)
-	eng, err := newSkillEngine(plainBackend{})
+	eng, err := newSkillSession(plainBackend{}, t.TempDir()).resolve()
 	if eng != nil {
 		t.Fatal("an invalid contextDelta must still disable the skills")
 	}
@@ -35,9 +35,9 @@ func TestNewSkillEngineSurfacesAnInvalidContextDelta(t *testing.T) {
 	}
 }
 
-func TestNewSkillEngineReportsNothingForAValidContextDelta(t *testing.T) {
+func TestSkillSessionReportsNothingForAValidContextDelta(t *testing.T) {
 	isolateBridgeConfig(t, `{"contextDelta": {"enabled": true}}`)
-	eng, err := newSkillEngine(plainBackend{})
+	eng, err := newSkillSession(plainBackend{}, t.TempDir()).resolve()
 	if err != nil || eng == nil {
 		t.Fatalf("engine nil=%v, err = %v, want an engine and no error", eng == nil, err)
 	}
@@ -45,7 +45,7 @@ func TestNewSkillEngineReportsNothingForAValidContextDelta(t *testing.T) {
 
 func TestSkillConfigNoticeNeverNamesTheConfigPath(t *testing.T) {
 	isolateBridgeConfig(t, `{"contextDelta": {"enabled": "yes"}}`)
-	_, skillErr := newSkillEngine(plainBackend{})
+	_, skillErr := newSkillSession(plainBackend{}, t.TempDir()).resolve()
 	sink := &recordSink{}
 	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{skillErr: skillErr}, nil, i18n.English); err != nil {
 		t.Fatalf("runOneTurn: %v", err)

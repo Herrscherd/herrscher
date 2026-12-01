@@ -158,6 +158,32 @@ func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
 	return true
 }
 
+func (t *sessionTable) reachesOperator(session string) bool {
+	driver := t.lookup(session)
+	return driver != nil && driver.postsForOperator()
+}
+
+func (t *sessionTable) postToOperator(ctx context.Context, session, text string, ledger *operatorPostLedger) (func(context.Context) bool, bool) {
+	driver := t.lookup(session)
+	if driver == nil {
+		return func(context.Context) bool { return true }, false
+	}
+	posts := driver.postForOperator(ctx, text)
+	ledger.add(posts)
+	withdraw := func(withdrawCtx context.Context) bool {
+		withdrawn := driver.withdrawForOperator(withdrawCtx, posts)
+		ledger.forget(withdrawn)
+		return len(withdrawn) == len(posts)
+	}
+	return withdraw, len(posts) > 0
+}
+
+func (t *sessionTable) tellGateways(ctx context.Context, session, text string) {
+	if driver := t.lookup(session); driver != nil {
+		driver.postToGateways(ctx, text)
+	}
+}
+
 func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) bool {
 	driver := t.lookup(session)
 	if driver == nil {

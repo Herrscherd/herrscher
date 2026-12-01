@@ -24,7 +24,8 @@ The bridge composes `Prompt.Context` for each turn from named blocks:
 | self tools | The `herrscher` MCP server declaration | Its size in bytes, from `HERRSCHER_SELF_TOOLS_BYTES` |
 
 The context goes after the conversation history, in front of the current user
-message, in every backend. No backend places it before the history. The
+message, in each backend that reads it: claude, codex, cursor, grok and
+antigravity. pixellab reads none of it. No backend places it before the history. The
 [placement table](observability.md#where-each-backend-places-the-context) lists
 each backend.
 
@@ -241,14 +242,16 @@ closing comments conclude that a switch which sets `auto` would change nothing.
 
 ## In progress
 
-These open items belong to [#209](https://github.com/Herrscherd/herrscher/issues/209).
+These items belong to [#209](https://github.com/Herrscherd/herrscher/issues/209).
 This section names them so the next reader knows where to look. It does not
 promise any behaviour. Each one will update this guide when it merges.
 
 - Tool output tokens per turn and per tool: herrscher#362.
 - A stable prefix for the context: herrscher#361.
 - A token budget for the skills menu and expansions, and for memory recall: herrscher#335.
-- One-shot claude turns: herrscher-claude-backend#45.
+- One-shot claude turns: herrscher-claude-backend#45 is merged and released as
+  v0.20.0. herrscher still pins v0.19.1 in its `go.mod`, and no open herrscher
+  PR bumps that pin yet.
 
 ## Epic end criteria
 

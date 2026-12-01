@@ -31,6 +31,7 @@ jobs:
           cache: true
       - name: Build every release archive from a throwaway tag
         run: |
+          git tag --points-at HEAD | xargs -r git tag -d
           git tag v0.0.0-dryrun
           scripts/release.sh v0.0.0-dryrun "$RUNNER_TEMP/dist"
           cd "$RUNNER_TEMP/dist"

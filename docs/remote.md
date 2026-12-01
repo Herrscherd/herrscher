@@ -411,10 +411,11 @@ configured it. Without that listener, no device can reach the daemon.
   match any value in its place. The `always` choice is not offered at all for such a
   request, so the menu shows the other choices only. `approve allow --always` still answers
   it, once, with that warning.
-  A tool command (`Bash`, a hook, or the command of `session shell`) and the `cmd` of
-  `agent create`, `session create` and `session switch`, and the `subject` of `approve ask`,
-  are shown with their secret forms masked, on the stream, in `approve list`, to the risk judge and in the daemon's log. The
-  rest of the command stays readable, byte for byte, so the operator can still judge it.
+  A tool command (`Bash`, a hook, or the command of `session shell`), the `cmd` of
+  `agent create`, `session create` and `session switch`, and the `subject` of `approve
+  ask` are shown with their secret forms masked, on the stream, in `approve list`, to the
+  risk judge and in the daemon's log. The rest of the command stays readable, byte for
+  byte, so the operator can still judge it.
   The chat gateways still get the raw subject, clipped at 200 characters. The masked forms
   are these, and only these:
   - an option whose name holds a secret word, as `--api-key X`, `--api-key=X` or `--db-pass
@@ -425,10 +426,12 @@ configured it. Without that listener, no device can reach the daemon.
     `--sessiontoken` are masked. All but `token` also count in the plural, so `--secrets`
     and `--credentials` are masked. `token` has no plural on purpose: `--max-tokens 5` stays
     visible, because the token count of a model CLI is not a secret. The short words `pass`,
-    `key`, `auth` and `bearer` count only when the segment is the whole word, so `--pass`,
-    `--ssh-key`, `--auth-token` and `--oauth2-bearer` are masked, but `--author` is not. A
-    segment that starts with `authoriz` or `authent` counts too, so `--authorization` and
-    `--authentication-token` are masked. `--keyboard` and `--passes 3` stay visible. An
+    `key`, `auth`, `bearer` and `cookie` count only when the segment is the whole word, so
+    `--pass`, `--ssh-key`, `--auth-token`, `--oauth2-bearer` and `--session-cookie` are
+    masked, but `--author` and `--load-cookies` are not. A segment that starts with
+    `authoriz` or `authent` counts too, so `--authorization` and `--authentication-token`
+    are masked. `--keyboard` and `--passes 3` stay visible. A name whose last segment is
+    `jar` names a file, so `--cookie-jar jar.txt` stays visible. An
     option name written alone between quotes, as `"--token" X` or `"--token"=X`, is read
     as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
     word, a positional, and stays shown;
@@ -469,21 +472,23 @@ configured it. Without that listener, no device can reach the daemon.
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
     header, and an `X-Api-Key: X` header, quoted or not;
-  - a header whose name holds a secret word by the option rule, as `X-Auth-Token: X`,
-    `X-Auth-Token:X` or `Cookie: session=X`, so `cookie` and `cookies` count as short
-    secret words too, and `--session-cookie X` is masked. A header value that starts with
-    a scheme word, `Bearer`, `Basic`, `token` or `Digest`, keeps that word and masks the
-    rest, so `"Authorization: Digest a=1, b=2"` shows `"Authorization: Digest …"`. A
-    quoted string that starts with such a header masks its whole value, spaces and `;`
-    included, so `'Cookie: session=a; theme=b'` shows `'Cookie: …'`. A header with an
-    empty value stays as it is. A value that starts with `/`, as in `host:/path`, is not
-    read as a header;
-  - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X` or attached
-    as `-pX`, when the command names one. The command word must stand at the start of the
-    line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by a space or
-    the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced form the
-    value cannot start with `-`, so `mysql -p -h host db` stays visible, while the attached
-    form masks any value;
+  - a header whose name holds a secret word by the option rule, given to a header option:
+    `-H`, `-H` at the end of a group of short flags as `-sH`, `-H` attached to the header
+    as `-HX-Auth-Token:X`, `--header X` or `--header=X`. Unquoted, as `-H X-Auth-Token:X`,
+    `-H X-Auth-Token: X` or `--header=Cookie:session=X`, the next word after the `:` is
+    masked. Quoted, as `-H 'Cookie: session=a; theme=b'`, the whole value is masked, spaces
+    and `;` included, so it shows `-H 'Cookie: …'`. A value that starts with a scheme word,
+    `Bearer`, `Basic`, `token` or `Digest`, keeps that word and masks the rest, so
+    `-H "Authorization: Digest a=1, b=2"` shows `-H "Authorization: Digest …"`. A header
+    with an empty value stays as it is. Outside a header option, `name:value` is not read
+    as a header, so `scp key:path/file .`, `docker run auth:latest` and ``echo 'token:refresh'`
+    stay visible;
+  - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
+    or attached as `-pX`, when the command names one. The command word must stand at the
+    start of the line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by
+    a space or the end of the line, so `cp -p a mysql-backup` keeps its `-p`. In the spaced
+    form the value cannot start with `-`, so `mysql -p -h host db` stays visible, while the
+    attached form masks any value;
   - the password of `curl -u user:pass` or `curl --user user:pass`, and of the proxy
     forms `curl -U user:pass` and `curl --proxy-user user:pass`, spaced, quoted, attached
     as `-uuser:pass`, at the end of a group of short flags as `-sSu user:pass`, or with an

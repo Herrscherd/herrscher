@@ -1,9 +1,8 @@
 package supervisor
 
 import (
-	"bytes"
+	"bufio"
 	"context"
-	"io"
 	"strings"
 	"testing"
 
@@ -89,18 +88,16 @@ func TestRemoteBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 	s := remoteSupervisor(t)
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1"})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cmd.Stdin == nil {
 		t.Fatal("no stdin: the remote bridge would start without its credentials")
 	}
-	var buf bytes.Buffer
-	if _, err := io.Copy(&buf, cmd.Stdin); err != nil {
-		t.Fatal(err)
-	}
-	block := buf.String()
+	block := readEnvBlock(t, bufio.NewReader(cmd.Stdin))
 	if strings.Contains(block, gatewayTokenVar) || strings.Contains(block, secretToken) {
 		t.Fatalf("stdin block carries the gateway credential to the far side: %q", block)
 	}

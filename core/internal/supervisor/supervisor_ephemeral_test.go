@@ -16,6 +16,7 @@ const (
 	gatewayTokenSecret = "gw-token-secret-7f3a"
 	announceSecret     = "announce-secret-9c21"
 	sessionTokenSecret = "session-token-secret-3d80"
+	futureSecret       = "future-secret-5b1e"
 )
 
 func ephemeralSession(name string) state.Session {
@@ -33,7 +34,9 @@ func daemonCredentialSupervisor(t *testing.T) *Supervisor {
 		control.GatewayAuthVar + "=" + gatewayTokenSecret,
 		control.AnnounceKeyVar + "=" + announceSecret,
 		"HERRSCHER_CAPABILITIES=sessions",
+		"HERRSCHER_FUTURE_SECRET=" + futureSecret,
 	})
+	s.SetRemoteBridgeEnv([]string{"HERRSCHER_CAPABILITIES"})
 	s.SetSessionToken(func(string) string { return sessionTokenSecret })
 	return s
 }
@@ -41,7 +44,7 @@ func daemonCredentialSupervisor(t *testing.T) *Supervisor {
 func TestRemoteEnvironmentCarriesNoDaemonCredential(t *testing.T) {
 	s := daemonCredentialSupervisor(t)
 	block := s.remoteEnvBlock(ephemeralSession("s1"), remoteDirForTest)
-	for _, secret := range []string{gatewayTokenSecret, announceSecret, sessionTokenSecret, control.GatewayURLVar, control.AnnounceKeyVar, control.ApprovalKeyVar} {
+	for _, secret := range []string{gatewayTokenSecret, announceSecret, sessionTokenSecret, futureSecret, control.GatewayURLVar, control.AnnounceKeyVar, control.ApprovalKeyVar} {
 		if strings.Contains(block, secret) {
 			t.Fatalf("remote environment carries %q: %s", secret, block)
 		}

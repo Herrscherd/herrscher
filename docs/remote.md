@@ -211,24 +211,35 @@ Un runner distant est lancé pour une session, sans rien du démon, et il est d�
   réutilisé entre deux sessions, et rien n'est créé sur l'hôte avant ce lancement.
   Une limite demeure : la connexion ssh multiplexée reste ouverte 60 secondes après
   la dernière session (`ControlPersist=60`), sans runner ni socket.
-- **Aucune clé du démon n'arrive sur l'hôte.** L'environnement envoyé à la
-  bridge exclut le jeton de passerelle (`NEUBLOX_GATEWAY_TOKEN`), l'URL de la
-  passerelle (`NEUBLOX_GATEWAY_URL`) et la clé d'annonce (`HERRSCHER_ANNOUNCE_KEY`),
-  reconnus par `control.IsDaemonOnlyVar`. Le jeton de session reste ici. Aucun argument
+- **Aucune clé du démon n'arrive sur l'hôte.** L'environnement envoyé à la bridge est
+  une liste d'autorisation, pas une liste d'exclusion : seules `HERRSCHER_CAPABILITIES`,
+  `HERRSCHER_SELF_TOOLS_BYTES`, `HERRSCHER_SELF_TOOLS_EXPOSE` et `HERRSCHER_CONTEXT_DELTA`
+  passent (`remoteBridgeEnvNames`, `core/host/remote_env.go`). Toute autre clé est
+  retirée, y compris une clé ajoutée plus tard : le jeton de passerelle, l'URL de la
+  passerelle, la clé d'annonce et le jeton de session n'y arrivent jamais. Aucun argument
   de ligne de commande n'en porte. ssh tourne avec `ForwardAgent=no` et
   `ForwardX11=no`, donc l'agent ssh de l'opérateur ne suit pas la session.
   Vérifié par `TestRemoteEnvironmentCarriesNoDaemonCredential`,
   `TestRemoteCommandLineCarriesNoDaemonCredential`,
   `TestRemoteSSHNeverForwardsAgentOrX11` et `TestSSHNeverForwardsTheAgentOrX11`.
-- **Détruit à la fin.** Quand le run s'arrête (fin de la session, archivage,
-  suppression, arrêt du démon ou coupure de ssh), la bridge distante reçoit SIGKILL
-  si le démon meurt (`tieRemoteToDaemon`, Linux seulement). Quand le démon est vivant,
-  il supprime les sockets forwardées sur l'hôte, y compris lorsque le lancement échoue
-  ou qu'on l'arrête (`TestRemoteRunClearsItsSocketsWhenItEnds`,
-  `TestRemoteRunClearsItsSocketsWhenItFails`,
-  `TestStoppingARemoteRunStillClearsItsSockets`). `TestRemoteRunDiesWithTheDaemon`
-  couvre la fin avec le démon, et `TestE2EEphemeralRunnerLeavesNoSocketBehind`
-  (tag `e2e`, job `e2e-ssh`) vérifie la suppression sur un vrai sshd.
+- **Détruit à la fin.** La bridge distante ne survit pas à son ssh. Son stdin reste
+  ouvert pendant tout le run, et le superviseur ne le ferme qu'à la fin du run. Quand
+  le ssh local meurt (SIGKILL, coupure, mort du démon), stdin atteint la fin de fichier
+  côté distant : la bridge annule son contexte, ferme le hub et tue son backend. Ce
+  chemin marche sur toutes les plateformes. Vérifié par
+  `TestRemoteBridgeEndsWithItsStdinAndItsChildren` (unitaire) et
+  `TestE2EStoppingTheLocalSSHEndsTheRemoteBridge` (e2e, sur un vrai sshd).
+  Sous Linux, le démon arme en plus `Pdeathsig` sur le client ssh (`tieRemoteToDaemon`,
+  `TestRemoteSSHClientArmsPdeathsig`). `Pdeathsig` suit le thread qui a lancé le
+  processus, et le dépôt n'appelle pas `runtime.LockOSThread` : la fin par stdin ne
+  dépend pas de ce détail, c'est pourquoi elle fait foi.
+  Quand le démon est vivant, il supprime aussi les sockets forwardées sur l'hôte après
+  chaque run, y compris lorsque le lancement échoue ou qu'on l'arrête
+  (`TestRemoteRunClearsItsSocketsWhenItEnds`, `TestRemoteRunClearsItsSocketsWhenItFails`,
+  `TestStoppingARemoteRunStillClearsItsSockets`). `TestE2EEphemeralRunnerLeavesNoSocketBehind`
+  (tag `e2e`, job `e2e-ssh`) passe par ce nettoyage réel : une socket orpheline au
+  chemin d'une session est retirée, et la socket d'une autre session sur le même hôte
+  reste en place.
   Le worktree de la session reste sur disque tant que la session est archivée :
   il n'est pas supprimé, et c'est voulu.
 
@@ -238,10 +249,19 @@ Limites honnêtes :
   tout ce que la bridge voit, et ce modèle ne le protège pas.
 - ControlMaster mutualise la connexion ssh entre les sessions d'un même hôte. Ce
   sont les processus et les sockets qui sont séparés, pas le transport.
-- Hors Linux, le SIGKILL au décès du démon n'existe pas. Si le démon meurt, la
-  bridge distante peut survivre avec ses sockets. Au lancement suivant de la même
-  session, le démon les retire et avertit `remote socket left by an earlier run was
-  removed` : il ne répare pas en silence.
+- Hors Linux, rien n'arme `Pdeathsig`. Si le démon meurt, le client ssh peut lui
+  survivre avec son stdin ouvert, et la bridge distante continue jusqu'à la coupure de
+  ce ssh. Au lancement suivant de la même session, le démon retire les sockets restées
+  et avertit `remote socket left by an earlier run was removed` : il ne répare pas
+  en silence.
+- Sous OpenSSH, sshd peut retirer lui-même une socket forwardée quand le client se
+  ferme. Le test e2e de nettoyage vérifie donc l'état final (plus de socket orpheline,
+  socket voisine intacte), sans prouver à lui seul que c'est le démon qui l'a retirée.
+- La goroutine qui lit le stdin de la bridge reste bloquée sur la lecture si la bridge
+  rend la main avant la fin du stdin. Elle disparaît avec le processus.
+- Le backend ne reçoit la fin que par son contexte et par la fermeture du hub. Un
+  processus qui se détache du groupe (double fork, `setsid`) n'est pas garanti d'être
+  tué.
 - Le nettoyage distant a un délai de 15 secondes. Si l'hôte ne répond pas, le
   démon avertit `remote cleanup could not reach the host` et laisse la socket à
   l'étape suivante.

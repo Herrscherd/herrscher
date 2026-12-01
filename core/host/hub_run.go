@@ -173,6 +173,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv)
 	measured := selfTools()
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta))
+	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
 	if ta := terminalAdmin(gws); ta != nil {

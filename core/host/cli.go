@@ -251,6 +251,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, messages.sshVersion)
 	sup.SetStatePath(options.StatePath)
 	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
+	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = nonTerminalKinds(gws)
 	}

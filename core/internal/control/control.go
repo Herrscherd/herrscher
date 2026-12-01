@@ -83,8 +83,3 @@ const (
 	GatewayAuthVar = "NEUBLOX_GATEWAY_TOKEN"
 	AnnounceKeyVar = "HERRSCHER_ANNOUNCE_KEY"
 )
-
-// IsDaemonOnlyVar reports whether name carries a daemon credential that a remote host must not receive.
-func IsDaemonOnlyVar(name string) bool {
-	return name == GatewayURLVar || name == GatewayAuthVar || name == AnnounceKeyVar
-}

@@ -539,45 +539,28 @@ func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
 	layout := testRuntime(t)
 
 	const instID = "e2eend"
-	remote := control.RemoteCommandSocketPath(remoteSocketDir(ctx, t, layout, target), instID, "e2e-session")
-	removeRemoteSocketOnExit(t, target, remote)
 	bare := runner.SSH{Target: target}
-	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: layout.Socket("herrscher-e2e-end.sock")}}}
+	dir := remoteSocketDir(ctx, t, layout, target)
+	orphan := control.RemoteCommandSocketPath(dir, instID, e2eSessionName)
+	other := control.RemoteCommandSocketPath(dir, instID, "e2e-other")
+	work := remoteScratchDir(ctx, t, target)
+	bin := work + "/herrscher"
+	marker := work + "/run-ended"
+	installRemoteScript(ctx, t, bare, bin, orphanBridgeScript(marker))
+	if _, err := capture(ctx, bare, "sh", "-c", `: > "$1"`, "sh", other); err != nil {
+		t.Fatalf("plant the other session's socket: %v", err)
+	}
+	removeRemoteFileOnExit(t, target, other)
+	removeRemoteFileOnExit(t, target, orphan)
 
-	runCtx, stopRun := context.WithCancel(ctx)
-	defer stopRun()
-	launched := run.Command(runCtx, "", "sh", "-c", "sleep 300")
-	if err := launched.Start(); err != nil {
-		t.Fatalf("start: %v", err)
+	sup := e2eSupervisor(ctx, layout, instID, target, bin)
+	sup.Start(e2eSession(work, "true"))
+	t.Cleanup(func() { logCleanup(sup.Stop(e2eSessionName)) })
+	awaitRemote(t, "the run to end", func() bool { return remotePathPresent(ctx, t, bare, marker) })
+	awaitRemote(t, "the supervisor's post-run cleanup to remove the orphan socket", func() bool {
+		return !remotePathPresent(ctx, t, bare, orphan)
+	})
+	if !remotePathPresent(ctx, t, bare, other) {
+		t.Fatal("the post-run cleanup removed another session's socket on the same host")
 	}
-	waitForRemoteSocket(ctx, t, bare, remote)
-	stopRun()
-	if err := launched.Wait(); err != nil && runCtx.Err() == nil {
-		t.Fatalf("the run ended on its own: %v", err)
-	}
-	if prep := run.ClearForwards(ctx); prep != nil {
-		if out, err := prep.Output(); err != nil {
-			t.Fatalf("clear: %v: %s", err, out)
-		}
-	}
-	left, err := capture(ctx, bare, "sh", "-c", `if [ -e "$1" ]; then echo present; else echo absent; fi`, "sh", remote)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.TrimSpace(left) != "absent" {
-		t.Fatalf("the forwarded socket outlived the run: %s", left)
-	}
-}
-
-func waitForRemoteSocket(ctx context.Context, t *testing.T, run runner.SSH, path string) {
-	t.Helper()
-	deadline := time.Now().Add(forwardConfirmTimeout)
-	for time.Now().Before(deadline) {
-		out, err := capture(ctx, run, "sh", "-c", `if [ -S "$1" ]; then echo yes; fi`, "sh", path)
-		if err == nil && strings.TrimSpace(out) == "yes" {
-			return
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	t.Fatalf("the forwarded socket %s never appeared on the far side", path)
 }

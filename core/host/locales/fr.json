@@ -225,6 +225,11 @@
     "other": "{{.Agent}}/ ne désigne aucun rôle après le slash : nommez le rôle, ou retirez le slash"
   },
   {
+    "id": "delegate.no_agent_name",
+    "description": "Une délégation ou une diffusion ne nomme aucun agent avant le slash, donc aucun agent à lancer",
+    "other": "aucun agent n'est nommé avant le slash : nommez l'agent, puis son rôle après le slash"
+  },
+  {
     "id": "coordination.route_malformed",
     "description": "Un marqueur de route par rôle est mal formé : il faut un rôle et une mission, et rien n'est routé",
     "other": "routage refusé : le marqueur doit nommer un rôle et une mission, écrit route/<rôle> : <mission>"

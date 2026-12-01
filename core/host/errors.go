@@ -269,6 +269,16 @@ func (e *emptySlashRoleError) render(messages *hostMessages, lang i18n.Language)
 	return messages.text(lang, "delegate.empty_slash_role", map[string]any{agentParam: e.Agent})
 }
 
+type noAgentNameError struct{}
+
+func (e *noAgentNameError) Error() string {
+	return "no agent is named before the slash: name the agent, then its role after the slash"
+}
+
+func (e *noAgentNameError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.no_agent_name", nil)
+}
+
 type noVendorRoleError struct {
 	Agent string
 	Role  string

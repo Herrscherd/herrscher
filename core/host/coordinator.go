@@ -236,6 +236,8 @@ func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateReques
 func splitAgentRole(toAgent, role string) (string, string, error) {
 	name, slashRole, hasSlash := strings.Cut(toAgent, "/")
 	switch {
+	case name == "":
+		return "", "", &noAgentNameError{}
 	case hasSlash && slashRole == "":
 		return "", "", &emptySlashRoleError{Agent: name}
 	case slashRole == "" || slashRole == role:
@@ -248,7 +250,7 @@ func splitAgentRole(toAgent, role string) (string, string, error) {
 }
 
 func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent) (string, error) {
-	plan, err := c.resolveRole(from, name, role, model, target)
+	plan, err := c.resolveRole("delegate.wrap", from, name, role, model, target)
 	if err != nil {
 		return "", err
 	}
@@ -259,23 +261,23 @@ func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, na
 	return worker, nil
 }
 
-func (c *coordinator) resolveRole(from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
+func (c *coordinator) resolveRole(op string, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
 	if target.WorkerModelsErr != nil {
-		return spawnPlan{}, wrapHost(c.messages, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, "delegate.wrap", nil)
+		return spawnPlan{}, wrapHost(c.messages, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, op, nil)
 	}
 	model, ok := target.WorkerModels[role]
 	if !ok {
-		return spawnPlan{}, wrapHost(c.messages, &unknownWorkerRoleError{Agent: name, Role: role}, "delegate.wrap", nil)
+		return spawnPlan{}, wrapHost(c.messages, &unknownWorkerRoleError{Agent: name, Role: role}, op, nil)
 	}
 	if requestedModel != "" && requestedModel != model {
-		return spawnPlan{}, wrapHost(c.messages, &roleModelMismatchError{Agent: name, Role: role, Requested: requestedModel, Mapped: model}, "delegate.wrap", nil)
+		return spawnPlan{}, wrapHost(c.messages, &roleModelMismatchError{Agent: name, Role: role, Requested: requestedModel, Mapped: model}, op, nil)
 	}
 	vendor := target.Backend
 	if vendor == "" {
 		vendor = from.Vendor
 	}
 	if vendor == "" {
-		return spawnPlan{}, wrapHost(c.messages, &noVendorRoleError{Agent: name, Role: role}, "delegate.role", map[string]any{nameParam: name, roleParam: role, modelParam: model})
+		return spawnPlan{}, wrapHost(c.messages, &noVendorRoleError{Agent: name, Role: role}, op, nil)
 	}
 	return spawnPlan{parent: from.Name, vendor: vendor, model: model}, nil
 }
@@ -416,7 +418,7 @@ func (c *coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) (
 	}
 	plan := spawnPlan{parent: req.FromSession}
 	if role != "" {
-		resolved, err := c.resolveRole(lead, name, role, "", target)
+		resolved, err := c.resolveRole("fanout.wrap", lead, name, role, "", target)
 		if err != nil {
 			return nil, err
 		}
@@ -485,7 +487,7 @@ func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roste
 		return "", "", wrapHost(c.messages, &noRoleAgentError{Role: req.Role}, "route.wrap", nil)
 	}
 	target, _ := findAgent(roster, chosen)
-	plan, err := c.resolveRole(from, chosen, req.Role, "", target)
+	plan, err := c.resolveRole("route.wrap", from, chosen, req.Role, "", target)
 	if err != nil {
 		return "", "", err
 	}

@@ -264,6 +264,71 @@ func TestRouteAsRoleRefusesAMatchingAgentWhoseWorkerModelsCannotBeRead(t *testin
 	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent broken, line 3: this role is already set above") {
 		t.Fatalf("English error does not carry the cause: %q", got)
 	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.HasPrefix(got, "route: ") {
+		t.Fatalf("English route refusal must be prefixed by route: %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.HasPrefix(got, "routage : ") {
+		t.Fatalf("French route refusal must be prefixed by routage : %q", got)
+	}
+}
+
+func TestFanOutAsRoleRefusesABrokenAgentWithItsOwnPrefix(t *testing.T) {
+	cr := &roleCreator{}
+	var seeded []string
+	c := newRoleCoordinator(cr,
+		agent.Agent{Name: "scripter", Backend: "codex", WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Line: 3, Reason: agent.WorkerModelsDuplicateRole}},
+		leadForRoles(), &seeded)
+
+	_, err := c.FanOut(context.Background(), contracts.FanOutRequest{
+		FromSession: "lead", ToAgent: "scripter/research", Tasks: []string{"lis a"},
+	})
+	if err == nil {
+		t.Fatal("a fanout to an agent with malformed worker-models must be refused")
+	}
+	if len(cr.specs) != 0 || len(seeded) != 0 {
+		t.Fatalf("refused fanout must create nothing: specs %d seeded %v", len(cr.specs), seeded)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.HasPrefix(got, "fanout: ") || !strings.Contains(got, "worker-models of agent scripter, line 3") {
+		t.Fatalf("English fanout refusal must be prefixed by fanout: and carry the cause: %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.HasPrefix(got, "diffusion : ") {
+		t.Fatalf("French fanout refusal must be prefixed by diffusion : %q", got)
+	}
+}
+
+func TestDelegateAndFanOutRefuseAnEmptyAgentNameBeforeCreatingAnything(t *testing.T) {
+	for _, toAgent := range []string{"/", "/research"} {
+		cr := &roleCreator{}
+		var seeded []string
+		c := newRoleCoordinator(cr,
+			agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
+			leadForRoles(), &seeded)
+
+		_, delegateErr := c.Delegate(context.Background(), contracts.DelegateRequest{
+			FromSession: "lead", ToAgent: toAgent, Task: "lis a",
+		})
+		if delegateErr == nil {
+			t.Fatalf("%q: a delegation without an agent name must be refused", toAgent)
+		}
+		_, fanOutErr := c.FanOut(context.Background(), contracts.FanOutRequest{
+			FromSession: "lead", ToAgent: toAgent, Tasks: []string{"lis a"},
+		})
+		if fanOutErr == nil {
+			t.Fatalf("%q: a fanout without an agent name must be refused", toAgent)
+		}
+		if len(cr.specs) != 0 || len(seeded) != 0 {
+			t.Fatalf("%q: refused requests must create nothing: specs %d seeded %v", toAgent, len(cr.specs), seeded)
+		}
+		if got := errorTextIn(newHostMessages(), i18n.English, delegateErr); !strings.Contains(got, "no agent is named before the slash") {
+			t.Fatalf("%q: English error does not explain the missing agent: %q", toAgent, got)
+		}
+		if got := errorTextIn(newHostMessages(), i18n.French, delegateErr); !strings.Contains(got, "aucun agent n'est nommé avant le slash") {
+			t.Fatalf("%q: French error does not explain the missing agent: %q", toAgent, got)
+		}
+		if got := errorTextIn(newHostMessages(), i18n.English, fanOutErr); strings.Contains(got, `"/"`) || strings.Contains(got, `agent ""`) {
+			t.Fatalf("%q: fanout error shows an empty agent name: %q", toAgent, got)
+		}
+	}
 }
 
 func TestParseRouteRoleReadsTheRoleAndTheMission(t *testing.T) {
@@ -557,8 +622,10 @@ func TestDriverRefusesAnEmptySlashRoleBeforeCreatingAnything(t *testing.T) {
 		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
 		leadForRoles(), &seeded)
 	var shown []contracts.Event
-	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: c,
-		emitTap: func(ev contracts.Event) { shown = append(shown, ev) }}
+	d := &sessionDriver{
+		messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: c,
+		emitTap: func(ev contracts.Event) { shown = append(shown, ev) },
+	}
 
 	ev := d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/ "+trailer.Separator+" lis le dépôt")
 	if ev == nil || ev.Kind != "delegate_failed" || !strings.Contains(ev.Summary, "no role follows it") {
@@ -577,8 +644,10 @@ func TestDriverRefusesAMalformedRouteTrailerVisibly(t *testing.T) {
 	for _, reply := range []string{"⟢ route/: m", "⟢ route/research", "⟢ route/research:"} {
 		rc := &recordingCoord{}
 		var shown []contracts.Event
-		d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc,
-			emitTap: func(ev contracts.Event) { shown = append(shown, ev) }}
+		d := &sessionDriver{
+			messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc,
+			emitTap: func(ev contracts.Event) { shown = append(shown, ev) },
+		}
 		d.maybeCoordinate(context.Background(), "voici.\n"+reply)
 		if len(rc.routes) != 0 {
 			t.Fatalf("%q: Route calls = %d, want 0", reply, len(rc.routes))

@@ -217,7 +217,7 @@ backend if the agent has none. It does not inherit the lead's command.
 - A malformed line is refused with the agent's name and the line number.
   Delegation to any role of that agent is refused until the line is fixed.
 - `⟢ fanout: <agent>/<role>` runs each of its tasks on the role's model, and the
-  same refusals apply to each task before any session is created.
+  same refusals apply to the whole request, before the first session is created.
 - `⟢ route/<role>:` picks, among the agents that declare the role with a readable
   `worker-models` file, the best match for the mission. When none matches, nothing
   is created. The plain `⟢ route:` ignores roles and is unchanged.

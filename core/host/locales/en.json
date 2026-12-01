@@ -225,6 +225,11 @@
     "other": "{{.Agent}}/ names no role after the slash: name the role, or remove the slash"
   },
   {
+    "id": "delegate.no_agent_name",
+    "description": "A delegation or a fan-out names no agent before the slash, so it has no agent to start",
+    "other": "no agent is named before the slash: name the agent, then its role after the slash"
+  },
+  {
     "id": "coordination.route_malformed",
     "description": "A route trailer with a role marker is malformed: it needs a role and a mission, and nothing is routed",
     "other": "route refused: the trailer needs a role and a mission, written route/<role>: <mission>"

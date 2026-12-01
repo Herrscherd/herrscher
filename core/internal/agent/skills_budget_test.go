@@ -120,3 +120,18 @@ func TestSkillsBudgetFollowsAWorkingSymlink(t *testing.T) {
 		t.Fatalf("a skills-budget link to a valid file must be read, got %+v, %v", got, err)
 	}
 }
+
+func TestSkillsBudgetDanglingAgentHomeIsRefusedNotTakenAsAbsent(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Symlink(filepath.Join(root, "gone"), filepath.Join(root, "alpha")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, err := NewStore(root).SkillsBudget("alpha")
+	broken, ok := errors.AsType[*SkillsBudgetError](err)
+	if !ok {
+		t.Fatalf("a dangling agent home must be a *SkillsBudgetError, got %v", err)
+	}
+	if broken.Name != "alpha" || !errors.Is(broken, fs.ErrNotExist) {
+		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
+	}
+}

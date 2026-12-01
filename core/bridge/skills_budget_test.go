@@ -240,3 +240,29 @@ func TestDanglingSkillsBudgetLinkIsRefusedWithoutThePath(t *testing.T) {
 		})
 	}
 }
+
+func TestDanglingAgentHomeIsRefusedWithoutThePath(t *testing.T) {
+	cases := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{"en", i18n.English, "The skills budget of agent alpha cannot be read ("},
+		{"fr", i18n.French, "Le budget des compétences de l'agent alpha est illisible ("},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.Symlink(filepath.Join(root, "gone"), filepath.Join(root, "alpha")); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			reply := refusedBudgetReply(t, root, tc.lang)
+			if !strings.Contains(reply, tc.want) {
+				t.Fatalf("reply = %q, want %q", reply, tc.want)
+			}
+			if strings.Contains(reply, root) {
+				t.Fatalf("reply = %q, must not name the agents root to the channel", reply)
+			}
+		})
+	}
+}

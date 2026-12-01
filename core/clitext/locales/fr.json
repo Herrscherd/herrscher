@@ -7528,6 +7528,26 @@
     "other": "en attente d'approbation : {{.Name}} comme `{{.Role}}`. Vérifiez que l'appareil affiche l'empreinte {{.Fingerprint}}, puis approuvez avec `device approve <code> --fingerprint {{.Fingerprint}}`. Rien n'est encore signé."
   },
   {
+    "id": "cli.host.device.announced",
+    "description": "Reply of a device command: the daemon announces itself on the local network while the window is open",
+    "other": "annonce sur le réseau local active tant que ce code est valable : seule la présence et l'empreinte du démon sont annoncées"
+  },
+  {
+    "id": "cli.host.device.announce_off",
+    "description": "Reply of a device command: the local network announcement is switched off by deviceAnnounce",
+    "other": "pas d'annonce sur le réseau local : `deviceAnnounce` dans config.json est à false"
+  },
+  {
+    "id": "cli.host.device.announce_no_direct",
+    "description": "Reply of a device command: no direct listener, so nothing is announced",
+    "other": "pas d'annonce sur le réseau local : seule une écoute directe (`deviceListen`) peut être annoncée, et elle n'est pas démarrée"
+  },
+  {
+    "id": "cli.host.device.announce_failed",
+    "description": "Reply of a device command: the local network announcement could not start",
+    "other": "l'annonce sur le réseau local n'a pas pu démarrer (voir le journal du démon) : l'appairage reste possible par l'adresse de l'écoute directe"
+  },
+  {
     "id": "cli.host.device.no_listener",
     "description": "Reply of a device command: no device listener is configured",
     "other": "aucune écoute des appareils n'est configurée : l'appareil ne pourra joindre ce démon qu'après que `deviceListen` dans config.json aura nommé un hôte et un port"

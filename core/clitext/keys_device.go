@@ -56,6 +56,10 @@ const (
 	HostDevicePreview                = "cli.host.device.preview"
 	HostDeviceFirstGrant             = "cli.host.device.first_grant"
 	HostDeviceNoListener             = "cli.host.device.no_listener"
+	HostDeviceAnnounced              = "cli.host.device.announced"
+	HostDeviceAnnounceOff            = "cli.host.device.announce_off"
+	HostDeviceAnnounceNoDirect       = "cli.host.device.announce_no_direct"
+	HostDeviceAnnounceFailed         = "cli.host.device.announce_failed"
 	HostDeviceUnnamed                = "cli.host.device.unnamed"
 	DeviceFaultRandom                = "cli.host.fault.device_random_source"
 	DeviceFaultSigning               = "cli.host.fault.device_signing"
@@ -129,6 +133,10 @@ func deviceKeys() map[Key][]string {
 		HostDeviceUnnamed:                nil,
 		HostDeviceFirstGrant:             nil,
 		HostDeviceNoListener:             nil,
+		HostDeviceAnnounced:              nil,
+		HostDeviceAnnounceOff:            nil,
+		HostDeviceAnnounceNoDirect:       nil,
+		HostDeviceAnnounceFailed:         nil,
 		DeviceFaultRandom:                nil,
 		DeviceFaultSigning:               nil,
 		DeviceFaultFingerprint:           nil,

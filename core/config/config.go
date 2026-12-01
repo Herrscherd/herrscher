@@ -45,6 +45,7 @@ type Config struct {
 	HealthAddr      string          `json:"healthAddr"`
 	DeviceListen    string          `json:"deviceListen"`
 	DeviceTailscale DeviceTailscale `json:"deviceTailscale"`
+	DeviceAnnounce  *bool           `json:"deviceAnnounce,omitempty"`
 	StatusChannel   string          `json:"statusChannel"`
 	Instance        string          `json:"instance"`
 	Owner           string          `json:"owner"`

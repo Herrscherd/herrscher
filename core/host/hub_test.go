@@ -24,6 +24,14 @@ import (
 
 func hubWith(t *testing.T, path []string, got *contracts.Input) *hub {
 	t.Helper()
+	return hubRunning(t, path, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+		*got = in
+		return contracts.DataResult("ok"), nil
+	})
+}
+
+func hubRunning(t *testing.T, path []string, run func(context.Context, contracts.Input) (contracts.Result, error)) *hub {
+	t.Helper()
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -31,11 +39,7 @@ func hubWith(t *testing.T, path []string, got *contracts.Input) *hub {
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	r := cli.NewRegistry(clitext.NewMessages())
-	cmd := contracts.New(path...).Param("name", "", true).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			*got = in
-			return contracts.DataResult("ok"), nil
-		})
+	cmd := contracts.New(path...).Param("name", "", true).Do(run)
 	if err := r.Add(cmd); err != nil {
 		t.Fatal(err)
 	}

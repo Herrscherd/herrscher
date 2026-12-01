@@ -25,6 +25,8 @@ const (
 	pathParam   = "Path"
 	graceParam  = "Grace"
 	roleParam   = "Role"
+	agentParam  = "Agent"
+	lineParam   = "Line"
 	ruleParam   = "Rule"
 	countParam  = "Count"
 	sourceParam = "Source"

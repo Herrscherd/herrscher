@@ -41,10 +41,11 @@ type deviceHello struct {
 }
 
 type deviceReply struct {
-	Status      string `json:"status,omitempty"`
-	Reason      string `json:"reason,omitempty"`
-	Certificate []byte `json:"certificate,omitempty"`
-	Authority   []byte `json:"authority,omitempty"`
+	Status      string        `json:"status,omitempty"`
+	Reason      string        `json:"reason,omitempty"`
+	Certificate []byte        `json:"certificate,omitempty"`
+	Authority   []byte        `json:"authority,omitempty"`
+	Routes      []servedRoute `json:"routes,omitempty"`
 }
 
 type reasonRule struct {

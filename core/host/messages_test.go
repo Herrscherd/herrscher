@@ -62,16 +62,29 @@ func TestEnglishCatalogDescriptionsAreEnglish(t *testing.T) {
 
 func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 	declared := map[string][]string{
-		"coordination.fanout_partial":  {"Detail", "Launched"},
-		"coordination.route_refused":   {"Detail"},
-		"coordination.seal_refused":    {"Detail"},
-		"coordination.merge_refused":   {"Detail"},
-		"coordination.handoff_refused": {"Detail"},
-		"compaction.no_effect":         {"Percent"},
-		"coordination.routed":          {"Agent", "Session"},
-		"coordination.sealed":          {"Node"},
-		"coordination.merged":          {"Lead"},
-		"coordination.launched":        {"Count", "Workers"},
+		"coordination.fanout_partial":            {"Detail", "Launched"},
+		"coordination.route_refused":             {"Detail"},
+		"coordination.seal_refused":              {"Detail"},
+		"coordination.merge_refused":             {"Detail"},
+		"coordination.handoff_refused":           {"Detail"},
+		"compaction.no_effect":                   {"Percent"},
+		"delegate.role":                          {"Name", "Role", "Model", "Detail"},
+		"delegate.unknown_role":                  {"Agent", "Role"},
+		"delegate.no_vendor":                     {"Agent", "Role"},
+		"model.unknown":                          {"Model", "Policy"},
+		"worker_models.unreadable_permission":    {"Name"},
+		"worker_models.unreadable_directory":     {"Name"},
+		"worker_models.unreadable_other":         {"Name"},
+		"worker_models.unreadable_dangling_link": {"Name"},
+		"worker_models.missing_separator":        {"Name", "Line"},
+		"worker_models.invalid_role":             {"Name", "Line"},
+		"worker_models.invalid_model":            {"Name", "Line"},
+		"worker_models.duplicate_role":           {"Name", "Line"},
+		"model.backend_mismatch":                 {"Model", "Owner", "Requested"},
+		"coordination.routed":                    {"Agent", "Session"},
+		"coordination.sealed":                    {"Node"},
+		"coordination.merged":                    {"Lead"},
+		"coordination.launched":                  {"Count", "Workers"},
 
 		"outbound.refused":   {"Names"},
 		"outbound.unsent":    {"Names"},
@@ -296,6 +309,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"condense.failed":                   {"Detail"},
 		"condense.marker":                   {"Path"},
 		"condense.skipped":                  {"Limit"},
+		"discover.tailnet_port":             {"Value"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

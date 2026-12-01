@@ -101,7 +101,7 @@ func (d *sessionDriver) routeTask(ctx context.Context, task string) {
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.route_refused", map[string]any{detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()})})
 		return
 	}
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.routed", map[string]any{"Agent": toAgent, "Session": session})})
+	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.routed", map[string]any{agentParam: toAgent, "Session": session})})
 }
 
 func (d *sessionDriver) sealCohort(ctx context.Context, node int) {

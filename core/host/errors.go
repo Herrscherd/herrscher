@@ -3,12 +3,14 @@ package host
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -155,6 +157,10 @@ func (e *unknownModelError) Error() string {
 	return fmt.Sprintf("unknown model %q (not offered under route policy %q)", e.Model, e.Policy)
 }
 
+func (e *unknownModelError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "model.unknown", map[string]any{modelParam: e.Model, "Policy": e.Policy})
+}
+
 type noTurnInFlightError struct {
 	Session string
 }
@@ -245,6 +251,85 @@ type modelBackendMismatchError struct {
 
 func (e *modelBackendMismatchError) Error() string {
 	return fmt.Sprintf("model %q belongs to backend %q, but backend %q was requested; pick a model offered by %q or switch the vendor", e.Model, e.Owner, e.Requested, e.Requested)
+}
+
+func (e *modelBackendMismatchError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "model.backend_mismatch", map[string]any{modelParam: e.Model, "Owner": e.Owner, "Requested": e.Requested})
+}
+
+type unknownWorkerRoleError struct {
+	Agent string
+	Role  string
+}
+
+func (e *unknownWorkerRoleError) Error() string {
+	return fmt.Sprintf("role %q is not configured for agent %q", e.Role, e.Agent)
+}
+
+func (e *unknownWorkerRoleError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.unknown_role", map[string]any{agentParam: e.Agent, roleParam: e.Role})
+}
+
+type noVendorRoleError struct {
+	Agent string
+	Role  string
+}
+
+func (e *noVendorRoleError) Error() string {
+	return fmt.Sprintf("no backend resolves for agent %q, so the model of role %q cannot be checked", e.Agent, e.Role)
+}
+
+func (e *noVendorRoleError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.no_vendor", map[string]any{agentParam: e.Agent, roleParam: e.Role})
+}
+
+type workerModelsError struct {
+	messages *hostMessages
+	Agent    string
+	Cause    error
+}
+
+func (e *workerModelsError) Error() string {
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *workerModelsError) render(messages *hostMessages, lang i18n.Language) string {
+	var refused *agent.WorkerModelsError
+	if errors.As(e.Cause, &refused) {
+		if refused.Err != nil {
+			return messages.text(lang, unreadableKey(refused.Err), map[string]any{nameParam: e.Agent})
+		}
+		if key, known := workerModelKey(refused.Reason); known {
+			return messages.text(lang, key, map[string]any{nameParam: e.Agent, lineParam: refused.Line})
+		}
+	}
+	return messages.text(lang, "worker_models.unreadable_other", map[string]any{nameParam: e.Agent})
+}
+
+func unreadableKey(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		return "worker_models.unreadable_permission"
+	case errors.Is(err, agent.ErrWorkerModelsIsDirectory):
+		return "worker_models.unreadable_directory"
+	case errors.Is(err, agent.ErrWorkerModelsDanglingLink):
+		return "worker_models.unreadable_dangling_link"
+	}
+	return "worker_models.unreadable_other"
+}
+
+func workerModelKey(reason agent.WorkerModelsReason) (string, bool) {
+	switch reason {
+	case agent.WorkerModelsMissingSeparator:
+		return "worker_models.missing_separator", true
+	case agent.WorkerModelsInvalidRole:
+		return "worker_models.invalid_role", true
+	case agent.WorkerModelsInvalidModel:
+		return "worker_models.invalid_model", true
+	case agent.WorkerModelsDuplicateRole:
+		return "worker_models.duplicate_role", true
+	}
+	return "", false
 }
 
 type noRoleError struct {

@@ -250,8 +250,8 @@ promise any behaviour. Each one will update this guide when it merges.
 - A stable prefix for the context: herrscher#361.
 - A token budget for the skills menu and expansions, and for memory recall: herrscher#335.
 - One-shot claude turns: herrscher-claude-backend#45 is merged and released as
-  v0.20.0. herrscher still pins v0.19.1 in its `go.mod`, and no open herrscher
-  PR bumps that pin yet.
+  v0.20.0. herrscher pins v0.19.1 on master, so herrscher does not send the turn
+  once yet. The bump PR will update this paragraph when it merges.
 
 ## Epic end criteria
 

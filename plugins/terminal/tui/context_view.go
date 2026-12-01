@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
@@ -194,7 +195,7 @@ func (m *model) contextToolOutputLine(limit, width int) string {
 	return m.contextRow(name, bar, estimatedTokens(tokens), m.toolOutputNote(outputs), width)
 }
 
-func (m *model) toolOutputNote(outputs []timeline.ToolOutput) string {
+func (m *model) toolOutputNote(outputs []contextwindow.ToolOutput) string {
 	parts := make([]string, 0, len(outputs))
 	unmeasured := 0
 	for index := range outputs {

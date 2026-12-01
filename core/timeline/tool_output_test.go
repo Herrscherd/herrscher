@@ -5,6 +5,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -55,7 +56,7 @@ func TestOutputsByToolSumsEachToolInTheOrderItRan(t *testing.T) {
 		{Tool: "read"},
 	}
 	got := OutputsByTool(calls)
-	want := []ToolOutput{{Tool: "bash", Calls: 2, Tokens: 12}, {Tool: "read", Calls: 1, Tokens: 2, Unmeasured: 1}}
+	want := []contextwindow.ToolOutput{{Tool: "bash", Calls: 2, Tokens: 12}, {Tool: "read", Calls: 1, Tokens: 2, Unmeasured: 1}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("outputs = %+v, want %+v", got, want)
 	}
@@ -63,7 +64,7 @@ func TestOutputsByToolSumsEachToolInTheOrderItRan(t *testing.T) {
 
 func TestOutputsByToolCountsUnmeasuredCallsOnTheirTool(t *testing.T) {
 	got := OutputsByTool([]Call{{Tool: "bash"}, {Tool: "read"}, {Tool: "bash"}})
-	want := []ToolOutput{{Tool: "bash", Unmeasured: 2}, {Tool: "read", Unmeasured: 1}}
+	want := []contextwindow.ToolOutput{{Tool: "bash", Unmeasured: 2}, {Tool: "read", Unmeasured: 1}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("outputs = %+v, want %+v", got, want)
 	}
@@ -71,7 +72,7 @@ func TestOutputsByToolCountsUnmeasuredCallsOnTheirTool(t *testing.T) {
 
 func TestOutputsByToolKeepsAMeasuredEmptyResult(t *testing.T) {
 	got := OutputsByTool([]Call{{Tool: "bash", OutputMeasured: true}})
-	want := ToolOutput{Tool: "bash", Calls: 1}
+	want := contextwindow.ToolOutput{Tool: "bash", Calls: 1}
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("outputs = %+v, want one measured call at zero tokens %+v", got, want)
 	}

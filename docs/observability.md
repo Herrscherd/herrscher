@@ -317,9 +317,13 @@ ledger with the cost of that turn. The average is that total over the turns of t
 that carry a measurement. It comes from the same ledger records as the cost of the row, and
 a name reused after a delete adds the measured turns of both sessions, as it adds the cost.
 
+A turn with no ledger record, such as one with no usage, is not counted. A record written
+before this version carries no measurement and is left out: a session whose turns all
+predate it reads `n/a`.
+
 The tool output figure is an estimate too, marked `~`. A backend that fills the size of a
-tool result on its finished call gives the host the bytes of that result, text blocks
-only, and the host estimates them at about four bytes per token, as it does the injected
+tool result on its finished call gives the host the bytes of that result, the text blocks
+only summed with no separator between them, and the host estimates them at about four bytes per token, as it does the injected
 blocks. A result that is measured and empty counts as measured at zero tokens, so it adds
 a call and no tokens. A call whose size the backend did not give is not measured: it is
 counted apart as unmeasured on its tool and adds no tokens. The sizes of one turn are
@@ -335,9 +339,6 @@ in `--json`, each entry is `{"tool", "calls", "unmeasured", "tokens"}`, and the 
 complete: it gives every tool of the period, the text view shows the first eight and a
 line for the ones it leaves out. A turn whose calls are all unmeasured is not counted in
 the turns of `outputs`, and a session whose turns carry no size reads `n/a`.
-A turn with no ledger record, such as one with no usage, is not counted. A record written
-before this version carries no measurement and is left out: a session whose turns all
-predate it reads `n/a`.
 
 `--range` takes `24h`, `7d`, `30d` or `90d`, and `--account` and `--vendor` narrow the
 figures to one account or one vendor, with the same rule as for turns: a compaction is

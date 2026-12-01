@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+
+	"github.com/Herrscherd/herrscher/core/contextwindow"
 )
 
 // TurnSize is an estimated size summed over the turns of a session that carry it: how many
@@ -114,7 +116,7 @@ func sortedSessionRows(rows map[string]SessionRow) []SessionRow {
 	return out
 }
 
-func outputSize(outputs []ToolOutput) (int64, int) {
+func outputSize(outputs []contextwindow.ToolOutput) (int64, int) {
 	var tokens int64
 	var measured int
 	for _, output := range outputs {

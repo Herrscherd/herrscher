@@ -43,17 +43,9 @@ func (c Call) Finished() bool {
 	return c.EndedAt != nil
 }
 
-// ToolOutput is the estimated output of one tool over a turn: how many of its calls reported a size, how many did not, and the estimated tokens of those that did.
-type ToolOutput struct {
-	Tool       string `json:"tool"`
-	Calls      int    `json:"calls"`
-	Unmeasured int    `json:"unmeasured,omitempty"`
-	Tokens     int    `json:"tokens"`
-}
-
 // OutputsByTool sums the estimated output tokens of the calls that reported a size, one entry per tool, in the order the tools first ran. A call that reported no size counts as unmeasured on its tool, and a call that reported an empty result counts as measured at zero tokens.
-func OutputsByTool(calls []Call) []ToolOutput {
-	var outputs []ToolOutput
+func OutputsByTool(calls []Call) []contextwindow.ToolOutput {
+	var outputs []contextwindow.ToolOutput
 	slot := make(map[string]int)
 	for index := range calls {
 		call := &calls[index]
@@ -61,7 +53,7 @@ func OutputsByTool(calls []Call) []ToolOutput {
 		if !seen {
 			position = len(outputs)
 			slot[call.Tool] = position
-			outputs = append(outputs, ToolOutput{Tool: call.Tool})
+			outputs = append(outputs, contextwindow.ToolOutput{Tool: call.Tool})
 		}
 		if !call.OutputMeasured {
 			outputs[position].Unmeasured++

@@ -206,7 +206,7 @@ func (h *hub) admitted(session string, path []string, subject string, role authz
 }
 
 func (h *hub) displaySubject(path []string, input contracts.Input, subject string) string {
-	if h.reg == nil || !h.reg.Secretive(path) {
+	if h.reg == nil || (!h.reg.Secretive(path) && !h.reg.Masks(path, input)) {
 		return subject
 	}
 	return verbSubject(h.reg.Redacted(path, input))

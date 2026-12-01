@@ -125,6 +125,10 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
 	reg.MarkSecret([]string{nsAgent, verbCreate}, "mcp")
 	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
+	reg.MarkCommand([]string{nsAgent, verbCreate}, paramCommand)
+	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)
+	reg.MarkCommand([]string{nsSession, "switch"}, paramCommand)
+	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
 	return reg
 }
 

@@ -327,6 +327,22 @@ func TestOneShotFallsBackToArgvWhenStdinIsEmpty(t *testing.T) {
 	}
 }
 
+func TestOneShotTurnIsEmptyWhenStdinIsEmptyOutsideTheProbe(t *testing.T) {
+	files := scriptFiles(t, "text Voici\n")
+	args := []string{"-p", "say ping please"}
+	r, err := openReplay(files, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if callErr := r.oneShot(strings.NewReader(""), &out, args); callErr != nil {
+		t.Fatal(callErr)
+	}
+	if got := recordedPrompt(t, files); got != "" {
+		t.Fatalf("fake read prompt %q from a bare -p with empty stdin, want an empty turn: a backend that sends only argv must fail", got)
+	}
+}
+
 func recordedPrompt(tb testing.TB, files Files) string {
 	tb.Helper()
 	log, err := os.ReadFile(files.Log)

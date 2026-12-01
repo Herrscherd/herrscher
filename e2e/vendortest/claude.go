@@ -98,15 +98,12 @@ func streamJSON(args []string) bool {
 }
 
 func oneShotTurn(stdin io.Reader, args []string) (string, error) {
-	if stdin == nil {
+	if stdin == nil || isHealthProbe(args) {
 		return oneShotPrompt(args), nil
 	}
 	raw, err := io.ReadAll(stdin)
 	if err != nil {
 		return "", err
-	}
-	if len(raw) == 0 {
-		return oneShotPrompt(args), nil
 	}
 	return string(raw), nil
 }

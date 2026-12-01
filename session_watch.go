@@ -21,6 +21,7 @@ import (
 
 const (
 	watchVerb      = "watch"
+	gatewaysVerb   = "gateways"
 	argSince       = "--since"
 	watchMoneyDigs = 4
 )

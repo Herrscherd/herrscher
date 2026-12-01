@@ -1302,6 +1302,31 @@
     "other": "session **{{.Name}}** porte déjà ce nom"
   },
   {
+    "id": "cli.session.gateways.set",
+    "description": "Réponse quand session gateways lie une session",
+    "other": "session **{{.Name}}** liée aux passerelles {{.Kind}}"
+  },
+  {
+    "id": "cli.session.gateways.missing",
+    "description": "Refus de session gateways sans type de passerelle",
+    "other": "nomme au moins un type de passerelle : herrscher session gateways <nom> <type>..."
+  },
+  {
+    "id": "cli.session.gateways.unknown",
+    "description": "Refus de session gateways qui nomme un type de passerelle que ce build ne connaît pas",
+    "other": "type de passerelle inconnu {{.Kind}} ; les passerelles de salon que ce build connaît : {{.Want}}"
+  },
+  {
+    "id": "cli.session.gateways.terminal",
+    "description": "Refus de session gateways qui nomme le terminal",
+    "other": "{{.Kind}} n'est pas une passerelle de salon : session gateways ne peut pas y lier une session"
+  },
+  {
+    "id": "cli.session.gateways.terminal_only",
+    "description": "Refus de session gateways sur une session du terminal seul",
+    "other": "la session **{{.Name}}** vit dans le terminal seul : elle n'a pas de salon à lier à une passerelle"
+  },
+  {
     "id": "cli.session.channel.left_open",
     "description": "Note après la fermeture ou l'archivage d'une session dont le salon n'a pas pu être archivé",
     "other": "⚠️ le salon est resté ouvert : {{.Err}}"
@@ -2338,6 +2363,11 @@
     "other": "renommer une session : la ligne, sa transcription et son journal suivent, le pont redémarre sous le nouveau nom"
   },
   {
+    "id": "cli.help.cmd.session.gateways",
+    "description": "Help of the command session gateways",
+    "other": "choisir les passerelles de salon qui servent une session : herrscher session gateways <nom> <type>... ; une session lancée redémarre sur elles"
+  },
+  {
     "id": "cli.help.cmd.session.list",
     "description": "Help of the command session list",
     "other": "lister les sessions actives"
@@ -2596,6 +2626,11 @@
     "id": "cli.help.param.session.rename.to",
     "description": "Help of the --to param of the command session rename",
     "other": "nom de la nouvelle session (converti en identifiant)"
+  },
+  {
+    "id": "cli.help.param.session.gateways.name",
+    "description": "Help of the --name param of the command session gateways",
+    "other": "session à lier (ou le premier opérande)"
   },
   {
     "id": "cli.help.param.session.who.name",
@@ -6429,7 +6464,12 @@
   {
     "id": "cli.migration.gateways_bound",
     "description": "Migration : une session reçoit la liaison de passerelle qu'elle utilisait",
-    "other": "herrscher : migration : session {{.Name}} liée aux passerelles {{.Kind}}"
+    "other": "herrscher : migration : session {{.Name}} liée aux passerelles {{.Kind}} ; change-les avec herrscher session gateways {{.Name}} <type>..."
+  },
+  {
+    "id": "cli.migration.session_dormant",
+    "description": "Migration : une session dont aucune passerelle de salon construite ne sert le salon est gardée en sommeil",
+    "other": "herrscher : migration : la session {{.Name}} a un salon qu'aucune passerelle de salon construite ici ne sert : elle est gardée, servie par aucune passerelle tant qu'elle n'est pas liée, et reste listable et fermable ; lie-la avec herrscher session gateways {{.Name}} <type>..."
   },
   {
     "id": "cli.migration.worktree_relocated",
@@ -6452,14 +6492,19 @@
     "other": "l'état {{.Path}} est d'un ancien format : redémarre le daemon pour que ce build le migre (arrête le herrscher serve encore lancé, puis lance herrscher serve), puis relance cette commande"
   },
   {
-    "id": "cli.migration.no_gateway",
-    "description": "Refus de la migration : aucune passerelle de salon à lier",
-    "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et aucune passerelle de salon n'est construite ; lance herrscher serve avec la passerelle de ce salon configurée, la migration la liera"
-  },
-  {
     "id": "cli.migration.gateways_unbuilt",
     "description": "Refus de la migration : une passerelle de salon configurée n'a pas démarré",
-    "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et ces passerelles configurées n'ont pas démarré : {{.Kind}} ; la migration lie une telle session à toutes les passerelles de salon configurées, relance donc une fois qu'elles sont joignables"
+    "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et ces passerelles configurées n'ont pas démarré : {{.Kind}} ; la migration lie une telle session à toutes les passerelles de salon configurées, relance donc une fois qu'elles sont joignables, ou corrige leurs réglages, ou retire ces réglages si tu n'utilises plus cette passerelle"
+  },
+  {
+    "id": "cli.migration.binding_deferred",
+    "description": "Refus de la migration : une session à lier sur une commande qui laisse la liaison à serve",
+    "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et seul herrscher serve la lie, car serve construit les passerelles que le daemon sert ; lance une fois herrscher serve avec le fichier d'environnement qui contient les réglages des passerelles, celui du service (herrscher serve --env-file <fichier d'environnement du service>), pour migrer l'état, puis relance cette commande"
+  },
+  {
+    "id": "cli.migration.binding_deferred_failures",
+    "description": "Refus de la migration : une session à lier sur une commande qui laisse la liaison à serve, avec les passerelles qui n'ont pas démarré",
+    "other": "session {{.Name}} : elle a un salon mais aucune passerelle liée, et seul herrscher serve la lie, car serve construit les passerelles que le daemon sert ; lance une fois herrscher serve avec le fichier d'environnement qui contient les réglages des passerelles, celui du service (herrscher serve --env-file <fichier d'environnement du service>), pour migrer l'état, puis relance cette commande. Passerelles qui n'ont pas démarré dans ce processus : {{.Failure}}"
   },
   {
     "id": "cli.migration.remote_worktree",

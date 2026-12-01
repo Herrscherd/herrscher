@@ -273,6 +273,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		deps.handler.SetTerminalAdmin(ta)
 	}
 	deps.handler.SetGatewayAdmins(gatewayAdmins(gws))
+	deps.handler.SetGatewayKinds(knownGatewayKinds(options, gws))
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
 	if fallback := accountFallbackFor(cfg, options.usage, gws); fallback != nil {

@@ -13,7 +13,9 @@ const (
 	MigrationBranchRenamed         = "cli.migration.branch_renamed"
 	MigrationNewerFormat           = "cli.migration.newer_format"
 	MigrationPending               = "cli.migration.pending"
-	MigrationNoGateway             = "cli.migration.no_gateway"
+	MigrationSessionDormant        = "cli.migration.session_dormant"
+	MigrationBindingDeferred       = "cli.migration.binding_deferred"
+	MigrationBindingDeferredFailed = "cli.migration.binding_deferred_failures"
 	MigrationGatewaysUnbuilt       = "cli.migration.gateways_unbuilt"
 	MigrationRemoteWorktree        = "cli.migration.remote_worktree"
 	MigrationRemoteScratch         = "cli.migration.remote_scratch"
@@ -54,7 +56,9 @@ func migrationKeys() map[Key][]string {
 		MigrationBranchRenamed:         {ParamName, ParamFrom, ParamTo},
 		MigrationNewerFormat:           {ParamPath, ParamHave, ParamWant},
 		MigrationPending:               {ParamPath},
-		MigrationNoGateway:             {ParamName},
+		MigrationSessionDormant:        {ParamName},
+		MigrationBindingDeferred:       {ParamName},
+		MigrationBindingDeferredFailed: {ParamName, ParamFailure},
 		MigrationGatewaysUnbuilt:       {ParamName, ParamKind},
 		MigrationRemoteWorktree:        {ParamName, ParamHost, ParamRepo, ParamFrom, ParamTo, ParamWhere, ParamBranch, ParamTarget},
 		MigrationRemoteScratch:         {ParamName, ParamHost, ParamFrom, ParamTo, ParamWhere},

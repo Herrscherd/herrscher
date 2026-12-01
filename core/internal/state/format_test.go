@@ -257,14 +257,41 @@ func TestLoadStateRefusesANewerFormat(t *testing.T) {
 	}
 }
 
-func TestMigrateFormatRefusesAChannelSessionWithNoGatewayToBind(t *testing.T) {
+func TestMigrateFormatKeepsAChannelSessionNoChannelGatewayServesDormant(t *testing.T) {
+	path, _ := copyFixture(t, "format0-unbound")
+	changes, err := loadPinned(t, path, "alice").MigrateFormat(FormatMigration{InstanceID: "alice"})
+	if err != nil {
+		t.Fatalf("MigrateFormat with no channel gateway = %v, want the session kept dormant", err)
+	}
+	want := []FormatChange{{Kind: ChangeSessionDormant, Session: "triage"}}
+	if !slices.Equal(changes, want) {
+		t.Fatalf("changes = %+v, want %+v", changes, want)
+	}
+	reloaded, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, ok := reloaded.FindSession("triage")
+	if !ok || len(sess.Gateways) != 0 || reloaded.Outdated() {
+		t.Fatalf("triage after the migration = %+v (outdated %v), want it kept in format %d with no gateway", sess, reloaded.Outdated(), CurrentFormat)
+	}
+}
+
+func TestMigrateFormatThatDefersBindingRefusesAChannelSessionToBind(t *testing.T) {
 	path, original := copyFixture(t, "format0-unbound")
-	_, err := loadPinned(t, path, "alice").MigrateFormat(FormatMigration{InstanceID: "alice"})
-	if unbound, ok := errors.AsType[*NoGatewayToBindError](err); !ok || unbound.Session != "triage" {
-		t.Fatalf("MigrateFormat = %v, want a NoGatewayToBindError naming triage", err)
+	_, err := loadPinned(t, path, "alice").MigrateFormat(FormatMigration{InstanceID: "alice", DefaultGateways: []string{"chat"}, DefersBinding: true})
+	if deferred, ok := errors.AsType[*BindingDeferredError](err); !ok || deferred.Session != "triage" {
+		t.Fatalf("MigrateFormat = %v, want a BindingDeferredError naming triage", err)
 	}
 	if got := mustRead(t, path); !bytes.Equal(got, original) {
 		t.Fatalf("a refused migration rewrote the file:\n%s", got)
+	}
+}
+
+func TestMigrateFormatThatDefersBindingMigratesAStateWithNothingToBind(t *testing.T) {
+	path, _ := copyFixture(t, "format0-repo")
+	if _, err := loadPinned(t, path, "alice").MigrateFormat(FormatMigration{InstanceID: "alice", DefersBinding: true}); err != nil {
+		t.Fatalf("MigrateFormat deferring binding with nothing to bind = %v, want it carried out", err)
 	}
 }
 

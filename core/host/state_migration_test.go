@@ -138,12 +138,6 @@ func assertRefusedUntouched(t *testing.T, path string, err error, want string) {
 	}
 }
 
-func TestMigrationRefusesAChannelSessionWhenNoChannelGatewayIsBuilt(t *testing.T) {
-	path := writeFormat0State(t, []map[string]any{{"name": "triage", "channelID": "c1", "type": "thread", "cmd": "claude"}}, map[string]any{"instanceID": "alice"})
-	err := migrateHubState(t.Context(), newHostMessages(), discardAnnouncer(), loadForMigration(t, path), migrationInputs{})
-	assertRefusedUntouched(t, path, err, "triage")
-}
-
 func TestMigrationPointsARemoteSessionAtItsNewPlaceAndSaysWhatToRunThere(t *testing.T) {
 	path := writeFormat0State(t, []map[string]any{{"name": "far", "channelID": "c1", "type": "channel", "cmd": "claude", "host": "build1", "worktree": "/srv/work/app/.herrscher-sessions/far", "dir": "/srv/work/app/.herrscher-sessions/far", "gateways": []string{"chat"}}}, nil)
 	announcer, out, _ := recordingAnnouncer()

@@ -33,6 +33,9 @@ func runSession(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	if len(args) > 0 && args[0] == watchVerb {
 		return runSessionWatch(ctx, layout, messages, hostMessages, args[1:])
 	}
+	if len(args) > 0 && args[0] == gatewaysVerb {
+		return runStateLockedVerb(ctx, layout, messages, hostMessages, verbSession, args)
+	}
 	return runRegistryVerb(ctx, layout, messages, hostMessages, verbSession, args)
 }
 

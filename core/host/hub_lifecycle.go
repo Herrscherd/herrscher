@@ -20,6 +20,7 @@ type liveSession struct {
 	done        <-chan struct{}
 	released    <-chan struct{}
 	release     func()
+	gateways    []string
 }
 
 var errHubClosed = errors.New("the daemon is shutting down and starts no session")
@@ -315,7 +316,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		releaseCommandSockets(acc, commands, cancel, acceptor.stopped)
 	})
 	h.mu.Lock()
-	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets}
+	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets, gateways: sess.BoundGateways()}
 	h.mu.Unlock()
 	return nil
 }

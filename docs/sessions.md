@@ -127,9 +127,22 @@ writes the new file atomically. Each change is announced on the output of
   `~/.claude/projects/<encoded folder>/`) does not find the old one from the new
   folder, refuses the token, and starts afresh, as it does for any resume token
   it refuses (see above). The old conversation file stays where it was.
-- **Gateway binding.** A session with a channel and no gateway binding is bound
-  to the channel gateways this daemon builds (every built gateway but the
-  terminal), which is the binding it was already using implicitly.
+- **Gateway binding.** Only `serve` binds sessions. A session with a channel
+  and no gateway binding is bound to the channel gateways this daemon builds
+  (every built gateway but the terminal), which is the binding it was already
+  using implicitly. The binding is the one this `serve` can build: a gateway
+  whose settings this process does not see (its token is not in the env file
+  `serve` loads) is unconfigured, so it is not waited for and the session is
+  bound without it. Each bound session is announced with the gateways it got
+  and the command that changes them, `herrscher session gateways <name>
+  <kind>...` (see
+  [Changing a session's gateways](#changing-a-sessions-gateways)).
+  When no channel gateway is built at all (a terminal-only install, or every
+  channel gateway unconfigured), such a session is kept dormant instead of
+  refused: it is written in format 1 with an empty binding, which means served
+  by no gateway, never every gateway. The daemon serves it on no gateway, it
+  stays in `session list` and can be closed, and the migration announces it
+  with the same command to bind it.
 - **Checkpoint refs.** The checkpoints and the undo point a local session
   filed under its current name (`refs/herrscher/checkpoints/<name>/`,
   `refs/herrscher/undo/<name>`) move under its incarnation, in one git
@@ -265,15 +278,23 @@ It refuses, writes nothing, and says what to do instead of guessing, when:
 - a session, or the folder of its worktree, is named like the instance id: the
   instance layout would nest every other session inside it (set
   `HERRSCHER_INSTANCE_ID` to another id);
-- a session has a channel and no binding, and this `serve` builds no channel
-  gateway to bind it to;
+- a session has a channel and no binding, and the migration runs from
+  `herrscher "<task>"` (the window or `--print`) rather than `serve`. That
+  command loads no `--env-file`, so it may not see the settings of every
+  gateway the daemon serves, and binding the session to what it can build
+  would leave the others out. The refusal says to run `herrscher serve` once
+  with the env file that holds the gateway settings (for example `herrscher
+  serve --env-file <service env file>`), and lists the gateways that did not
+  build in this process with their reasons. A state with no session to bind is
+  migrated by `herrscher "<task>"` as before;
 - a session has a channel and no binding, and a configured channel gateway did
-  not build (for `serve`, still down once its startup retries are over; for
-  `herrscher "<task>"`, any gateway that failed to build). The migration binds
-  such a session to every configured channel gateway, so binding it while one
-  is down would leave that gateway out for good: start again once it is
-  reachable. A gateway nobody configured is not waited for, and a state with no
-  session to bind is migrated whatever gateway is down;
+  not build in `serve`, still down once its startup retries are over. The
+  migration binds such a session to every configured channel gateway, so
+  binding it while one is down would leave that gateway out: start again once
+  it is reachable, or fix its settings (a revoked token, a rejected setting),
+  or remove those settings if you no longer use that gateway. A gateway nobody
+  configured is not waited for, and a state with no session to bind is
+  migrated whatever gateway is down;
 - git cannot read the checkpoint refs of a session's folder for another reason
   than the folder being in no repository: a worktree whose repository moved, a
   folder git calls of dubious ownership, a folder it may not read. The refusal
@@ -359,43 +380,46 @@ every command, with the file and both formats named. Commands run outside the
 daemon refuse a format 0 file and ask to restart the daemon, since only the
 daemon has the gateways and the lock the migration needs. `herrscher "<task>"`
 with no daemon running (both the window and `--print`) takes the state lock
-itself, so it migrates the file first, as `serve` would. It checks the settings
-`serve` checks before touching the state first (the config file, the context
-delta, the compaction stages, the key sources, the issue triggers, the tailnet
-address), so a setting `serve` would refuse leaves the old file untouched. When this path writes
-an id, it guards it against a running daemon of that id. A migration takes the
-instance lock and so needs the runtime directory. A fresh state takes the
-instance lock when the runtime directory is usable. Two failures are tolerated:
-a runtime directory of this account that is open to its group or others, or
-missing and impossible to create, and a lock file that cannot be opened for lack
-of permission or because the file system is read only (a 0500 directory, a
-read-only mount). In those cases it checks the command and event sockets of that
-id instead: a socket that is absent or refuses the connection means no daemon,
-and the id is written; a socket that answers refuses, and so does a socket that
-cannot be checked (a 0000 socket, too many open files, a dial that times out).
-That refusal names the runtime directory problem and says to pick another id
-with `HERRSCHER_INSTANCE_ID`. Every other failure refuses without checking the
-sockets and writes nothing: a runtime directory that is a symbolic link, belongs
-to another account or is not a directory (with the text that names it and says
-how to fix it), and a lock file that is a symbolic link, belongs to another
-account, or fails for any other reason. A lock held by another daemon always
-refuses, also when the runtime directory is open to its group or others and the
-lock file already there is held. With an id already stored it writes nothing,
-takes no instance lock, and runs even when the runtime directory cannot be used.
-No command, and no load of the file, ever writes a format 0 file back: only the
-migration does, so a command run while `serve` migrates cannot overwrite what
-the migration wrote. A client that only reads the file (`health`, `usage`, the
-proxy paths, an operator verb that only reads) never writes it either, not even
-to give a session the incarnation it lacks. That backfill is saved by whatever
-writes the state under its lock: `serve`, a prompt run while no daemon holds the
-state lock, and an operator verb that writes, which saves it along with its own
+itself, so it migrates the file first, except a file holding a session that
+needs a gateway binding: only `serve` binds, so that file is refused before
+anything is written and left to `serve` (see above). Before touching the state
+it runs every check `serve` runs before the state: the scheduler clock and
+tick, the runtime directory, the issue webhook settings, the config file, the
+context delta, the compaction stages, the key sources, the issue triggers and
+the tailnet address. A setting `serve` would refuse leaves the old file
+untouched. When this path writes an id, it guards it against a running daemon
+of that id. A migration takes the instance lock and so needs the runtime
+directory. A fresh state takes the instance lock when the runtime directory is
+usable. Two failures are tolerated: a runtime directory of this account that is
+open to its group or others, or missing and impossible to create, and a lock
+file that cannot be opened for lack of permission or because the file system is
+read only (a 0500 directory, a read-only mount). In those cases it checks the
+command and event sockets of that id instead: a socket that is absent or
+refuses the connection means no daemon, and the id is written; a socket that
+answers refuses, and so does a socket that cannot be checked (a 0000 socket,
+too many open files, a dial that times out). That refusal names the runtime
+directory problem and says to pick another id with `HERRSCHER_INSTANCE_ID`.
+Every other failure refuses without checking the sockets and writes nothing: a
+runtime directory that is a symbolic link, belongs to another account or is not
+a directory (with the text that names it and says how to fix it), and a lock
+file that is a symbolic link, belongs to another account, or fails for any
+other reason. A lock held by another daemon always refuses, also when the
+runtime directory is open to its group or others and the lock file already
+there is held. With an id already stored it writes nothing, takes no instance
+lock, and runs even when the runtime directory cannot be used. No command, and
+no load of the file, ever writes a format 0 file back: only the migration does,
+so a command run while `serve` migrates cannot overwrite what the migration
+wrote. A client that only reads the file (`health`, `usage`, the proxy paths,
+an operator verb that only reads) never writes it either, not even to give a
+session the incarnation it lacks. That backfill is saved by whatever writes the
+state under its lock: `serve`, a prompt run while no daemon holds the state
+lock, and an operator verb that writes, which saves it along with its own
 change. Such a client also finds the stored instance id in a state directory it
-cannot write to.
-That is also what an upgrade with the old daemon still running looks like: the
-new client finds no daemon on the socket of the new instance id, falls back to
-running the command itself, and meets the old file. `herrscher serve` cannot
-start while the old daemon holds the lock, so stop the old daemon first, then
-run `herrscher serve`.
+cannot write to. That is also what an upgrade with the old daemon still running
+looks like: the new client finds no daemon on the socket of the new instance
+id, falls back to running the command itself, and meets the old file.
+`herrscher serve` cannot start while the old daemon holds the lock, so stop the
+old daemon first, then run `herrscher serve`.
 
 Closing a session whose folder is also the recorded folder of another session
 of the same host is refused, forced or not, since removing it would delete the
@@ -403,6 +427,19 @@ folder the other one works in. The refusal names both sessions, the folder
 each one records, and the state file: with herrscher stopped, copy the file
 aside, delete the entry of the session that should not keep the folder, and
 start `serve` again.
+
+### Changing a session's gateways
+
+`herrscher session gateways <name> <kind>...` replaces the channel gateways a
+session is served on, for example `herrscher session gateways triage forum
+chat`. Kinds may also be given comma separated. Every kind must be a channel
+gateway this build knows, configured or not; `terminal` is refused, and so is a
+terminal-only session, which has no channel to bind. With a daemon running the
+command is forwarded to it like the other session writes, and a running
+session restarts on its new gateways. With no daemon the command takes the
+state lock and writes the state file itself; while another process holds the
+lock and no daemon answers, it is refused. Use it to bind a session the
+migration kept dormant, or to add a gateway the migration could not see.
 
 ### Rollback
 

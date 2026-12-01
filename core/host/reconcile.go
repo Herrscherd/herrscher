@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -26,9 +27,11 @@ func (h *hub) reconcile(ctx context.Context) retiredBatch {
 	h.mu.Lock()
 	liveNames := make([]string, 0, len(h.live))
 	incarnations := make(map[string]string, len(h.live))
+	liveGateways := make(map[string][]string, len(h.live))
 	for liveName, live := range h.live {
 		liveNames = append(liveNames, liveName)
 		incarnations[liveName] = live.incarnation
+		liveGateways[liveName] = live.gateways
 	}
 	h.mu.Unlock()
 	h.lifecycle.Lock()
@@ -36,10 +39,14 @@ func (h *hub) reconcile(ctx context.Context) retiredBatch {
 	batch := h.newBatch()
 	h.forgetGoneRefusalsLocked()
 	for _, name := range liveNames {
-		s, ok := persisted[name]
-		if !ok || s.Archived {
+		stored, ok := persisted[name]
+		if !ok || stored.Archived {
 			batch.retired = append(batch.retired, h.goDeadLocked(name, batch.window)...)
 			h.announceClosed(name, renamedTo(name, incarnations[name], persisted))
+			continue
+		}
+		if !slices.Equal(liveGateways[name], stored.BoundGateways()) {
+			batch.retired = append(batch.retired, h.goDeadLocked(name, batch.window)...)
 		}
 	}
 	for name := range persisted {

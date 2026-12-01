@@ -34,6 +34,7 @@ type Handler struct {
 	messages        *clitext.Messages
 	defaultCmd      string
 	defaultGateways []string
+	gatewayKinds    []string
 	partDir         string
 	resolveVendor   func(vendor, modelID, cmd string) (string, error)
 	coord           coordinationReader
@@ -367,6 +368,9 @@ func (h *Handler) SetTerminalAdmin(td channelAdmin) { h.td = td }
 func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
 	h.gatewayAdmins = admins
 }
+
+// SetGatewayKinds wires the gateway kinds this build knows, the ones session gateways accepts.
+func (h *Handler) SetGatewayKinds(kinds []string) { h.gatewayKinds = append([]string(nil), kinds...) }
 
 // SetBotTokens wires the source that tells whether an agent has its own bot
 // token on a gateway. Without it no agent is reported as having one.

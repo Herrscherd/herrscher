@@ -79,6 +79,8 @@ type migrationInputs struct {
 	ids             idRequest
 	defaultGateways []string
 	unbuiltGateways []string
+	defersBinding   bool
+	gatewayFailures []string
 	configWorkspace string
 	forge           contracts.ForgeCredentials
 	claim           func(instID string) (func(), error)
@@ -108,7 +110,7 @@ func migrateHubStateClaimed(ctx context.Context, messages *hostMessages, announc
 	}
 	instID, origin, err := chooseInstanceID(messages, store, inputs.ids)
 	if err != nil {
-		return instanceClaim{}, migrationCheckRefusal(announcer.cliMessages, err)
+		return instanceClaim{}, migrationCheckRefusal(announcer.cliMessages, err, nil)
 	}
 	claim, err := claimMigrationInstance(announcer.cliMessages, inputs.claim, instID)
 	if err != nil {
@@ -143,9 +145,9 @@ func claimMigrationInstance(cliMessages *clitext.Messages, claim func(string) (f
 }
 
 func migrateClaimed(ctx context.Context, announcer stateAnnouncer, store *state.State, inputs migrationInputs, instID string, origin instanceOrigin) error {
-	migration := state.FormatMigration{InstanceID: instID, DefaultGateways: inputs.defaultGateways, UnbuiltGateways: inputs.unbuiltGateways, ConfigWorkspace: inputs.configWorkspace}
+	migration := state.FormatMigration{InstanceID: instID, DefaultGateways: inputs.defaultGateways, UnbuiltGateways: inputs.unbuiltGateways, DefersBinding: inputs.defersBinding, ConfigWorkspace: inputs.configWorkspace}
 	if checkErr := store.CheckMigration(migration); checkErr != nil {
-		return migrationCheckRefusal(announcer.cliMessages, checkErr)
+		return migrationCheckRefusal(announcer.cliMessages, checkErr, inputs.gatewayFailures)
 	}
 	worktrees := worktree.NewWorktreer(announcer.cliMessages, instID)
 	sessions := store.SnapshotSessions()
@@ -231,17 +233,26 @@ func carryOutMigration(ctx context.Context, worktrees *worktree.Worktreer, annou
 	return nil
 }
 
-func migrationCheckRefusal(cliMessages *clitext.Messages, err error) error {
+func migrationCheckRefusal(cliMessages *clitext.Messages, err error, gatewayFailures []string) error {
+	if deferred, ok := errors.AsType[*state.BindingDeferredError](err); ok {
+		return bindingDeferredRefusal(cliMessages, deferred.Session, gatewayFailures)
+	}
 	if unbuilt, ok := errors.AsType[*state.GatewaysUnbuiltError](err); ok {
 		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationGatewaysUnbuilt, params: clitext.Params{clitext.ParamName: strconv.Quote(unbuilt.Session), clitext.ParamKind: strings.Join(unbuilt.Gateways, ", ")}}
-	}
-	if unbound, ok := errors.AsType[*state.NoGatewayToBindError](err); ok {
-		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationNoGateway, params: clitext.Params{clitext.ParamName: strconv.Quote(unbound.Session)}}
 	}
 	if invalid, ok := errors.AsType[*storedInstanceInvalidError](err); ok {
 		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.InstanceStoredInvalid, params: invalid.params(), cause: err}
 	}
 	return err
+}
+
+func bindingDeferredRefusal(cliMessages *clitext.Messages, session string, gatewayFailures []string) error {
+	params := clitext.Params{clitext.ParamName: strconv.Quote(session)}
+	if len(gatewayFailures) == 0 {
+		return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationBindingDeferred, params: params}
+	}
+	params[clitext.ParamFailure] = strings.Join(gatewayFailures, "; ")
+	return &stateMigrationRefusedError{messages: cliMessages, key: clitext.MigrationBindingDeferredFailed, params: params}
 }
 
 func announceFormatChange(announcer stateAnnouncer, change state.FormatChange) {
@@ -252,6 +263,8 @@ func announceFormatChange(announcer stateAnnouncer, change state.FormatChange) {
 		announcer.announce(clitext.MigrationRepoDropped, clitext.Params{clitext.ParamPath: change.Value})
 	case state.ChangeGatewaysBound:
 		announcer.announce(clitext.MigrationGatewaysBound, clitext.Params{clitext.ParamName: change.Session, clitext.ParamKind: change.Value})
+	case state.ChangeSessionDormant:
+		announcer.announce(clitext.MigrationSessionDormant, clitext.Params{clitext.ParamName: change.Session})
 	}
 }
 

@@ -127,39 +127,34 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	gws, closers, foreground, extra := started.gws, started.closers, started.foreground, started.extra
-
 	credentials := forgecreds.New(*parsed.state)
-	opts := host.Options{
-		Forge:               credentials,
-		Warnings:            os.Stderr,
-		StatePath:           *parsed.state,
-		Runtime:             layout,
-		Language:            langs.Operator,
-		DefaultLanguage:     langs.Default,
-		Models:              models,
-		DefaultCmd:          *parsed.cmd,
-		HealthAddr:          *parsed.healthAddr,
-		StatusChannel:       *parsed.statusChannel,
-		Instance:            instance,
-		InstanceFlag:        open == nil,
-		Owner:               owner,
-		Home:                home,
-		Workspace:           cfg.Workspace,
-		Source:              cfg.Source,
-		RemoteCategories:    remoteCategories(),
-		ForegroundBound:     foreground != nil,
-		UnbuiltGateways:     started.unbuilt,
-		ContributedCommands: extra,
-		HostCommands:        hostVerbs(),
-		ConfigPath:          *parsed.config,
-	}
+	opts := started.hubOptions(host.Options{
+		Forge:            credentials,
+		Warnings:         os.Stderr,
+		StatePath:        *parsed.state,
+		Runtime:          layout,
+		Language:         langs.Operator,
+		DefaultLanguage:  langs.Default,
+		Models:           models,
+		DefaultCmd:       *parsed.cmd,
+		HealthAddr:       *parsed.healthAddr,
+		StatusChannel:    *parsed.statusChannel,
+		Instance:         instance,
+		InstanceFlag:     open == nil,
+		Owner:            owner,
+		Home:             home,
+		Workspace:        cfg.Workspace,
+		Source:           cfg.Source,
+		RemoteCategories: remoteCategories(),
+		HostCommands:     hostVerbs(),
+		ConfigPath:       *parsed.config,
+	})
 
 	withCompactionConfig(&opts, cfg)
 
-	openOnForeground(open, foreground)
+	openOnForeground(open, started.foreground)
 	models.StartBackground(ctx, contracts.Default.Backends())
-	return runHubForeground(ctx, messages, hostMessages, *parsed.state, gws, closers, foreground, opts)
+	return runHubForeground(ctx, messages, hostMessages, *parsed.state, started.gws, started.closers, started.foreground, opts)
 }
 
 func openOnForeground(open *openWindow, foreground contracts.Foreground) {
@@ -249,6 +244,14 @@ func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra, unbuilt: unbuilt}, nil
 }
 
+func (started startedGateways) hubOptions(opts host.Options) host.Options {
+	opts.ForegroundBound = started.foreground != nil
+	opts.UnbuiltGateways = started.unbuilt
+	opts.GatewayKinds = registeredGatewayKinds()
+	opts.ContributedCommands = started.extra
+	return opts
+}
+
 func hubGateways(hub *host.GatewayHub) ([]host.Deps, []string) {
 	var sets []host.Deps
 	for _, kind := range hub.Kinds() {
@@ -331,7 +334,7 @@ func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (conf
 }
 
 func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
-	gws, unbuilt, err := buildGateways(ctx, messages, lang)
+	built, err := buildGateways(ctx, messages, lang)
 	if err != nil {
 		return nil, err
 	}
@@ -350,11 +353,11 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		Workspace:       cfg.Workspace,
 		Source:          cfg.Source,
 		OwnsState:       ownsState,
-		UnbuiltGateways: unbuilt,
-		ConfigPath:      config.DefaultPath(),
+		GatewayFailures: built.failures,
+		GatewayKinds:    registeredGatewayKinds(),
 	}
 	withCompactionConfig(&opts, cfg)
-	return host.NewRegistry(ctx, messages, hostMessages, gws, opts)
+	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)
 }
 
 func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
@@ -366,8 +369,32 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return err
 	}
-	res, dispatchErr := reg.Dispatch(ctx, append([]string{verb}, args...))
-	out, err := cli.Render(messages, res, dispatchErr, langs.Client)
+	return dispatchAndPrint(ctx, messages, reg, append([]string{verb}, args...), langs.Client)
+}
+
+func runStateLockedVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
+	cfg, langs, err := loadOperator(messages, hostMessages)
+	if err != nil {
+		return err
+	}
+	unlock, lockErr := host.LockState(hostMessages, host.DefaultStatePath())
+	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
+		return hostMessages.Localize(messages, langs.Client, lockErr)
+	}
+	ownsState := lockErr == nil
+	if ownsState {
+		defer unlock()
+	}
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, ownsState)
+	if err != nil {
+		return err
+	}
+	return dispatchAndPrint(ctx, messages, reg, append([]string{verb}, args...), langs.Client)
+}
+
+func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
+	res, dispatchErr := reg.Dispatch(ctx, argv)
+	out, err := cli.Render(messages, res, dispatchErr, lang)
 	if err != nil {
 		return err
 	}
@@ -510,16 +537,30 @@ func configuredInstanceID() string {
 	return instance
 }
 
-func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) ([]host.Deps, []string, error) {
+type builtGateways struct {
+	sets     []host.Deps
+	failures []string
+}
+
+func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (builtGateways, error) {
 	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
-		return nil, nil, err
+		return builtGateways{}, err
 	}
-	sets, unbuilt := hubGateways(hub)
+	sets, _ := hubGateways(hub)
 	if len(sets) == 0 {
-		return nil, nil, renderError(messages, lang, errNoGateway, clitext.ServeNoGateway, nil)
+		return builtGateways{}, renderError(messages, lang, errNoGateway, clitext.ServeNoGateway, nil)
 	}
-	return sets, unbuilt, nil
+	return builtGateways{sets: sets, failures: append(hub.Failures(), hub.Unconfigured()...)}, nil
+}
+
+func registeredGatewayKinds() []string {
+	plugins := contracts.Default.Gateways()
+	kinds := make([]string, 0, len(plugins))
+	for idx := range plugins {
+		kinds = append(kinds, plugins[idx].Manifest.Kind)
+	}
+	return kinds
 }
 
 func envInstanceSetting() host.IDSetting {

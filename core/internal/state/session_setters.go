@@ -305,3 +305,17 @@ func (s *State) ReleasePullRequest(name string) {
 	defer s.mu.Unlock()
 	delete(s.openingPR, name)
 }
+
+// SetSessionGateways replaces the gateway binding of the named session and persists it.
+func (s *State) SetSessionGateways(name string, gateways []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Name != name {
+			continue
+		}
+		s.Sessions[idx].Gateways = append([]string(nil), gateways...)
+		return s.saveLocked()
+	}
+	return fmt.Errorf("%w: %q", errNoSession, name)
+}

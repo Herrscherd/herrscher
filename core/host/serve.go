@@ -129,6 +129,12 @@ type Options struct {
 	// session to the gateways at hand refuses while one is missing.
 	UnbuiltGateways []string
 
+	// GatewayFailures are the reasons the configured gateways did not build, shown with a refusal they explain.
+	GatewayFailures []string
+
+	// GatewayKinds are the gateway kinds this build knows, built or not; nil falls back to the built and unbuilt ones.
+	GatewayKinds []string
+
 	// ContributedCommands are the plugin verbs to graft onto the daemon's
 	// registry, already namespaced by CollectCommands. The caller collects them
 	// because only the composition root still holds the unwrapped gateways; by
@@ -464,6 +470,13 @@ func firstReader(gws []Deps) contracts.ChannelReader {
 	return nil
 }
 
+func knownGatewayKinds(options Options, gws []Deps) []string {
+	if options.GatewayKinds != nil {
+		return options.GatewayKinds
+	}
+	return append(kindsOf(gws), options.UnbuiltGateways...)
+}
+
 func kindsOf(all []Deps) []string {
 	out := make([]string, 0, len(all))
 	for _, dep := range all {
@@ -475,16 +488,7 @@ func kindsOf(all []Deps) []string {
 }
 
 func nonTerminalKinds(all []Deps) []string {
-	var out []string
-	for _, dep := range all {
-		if dep.Gateway == nil {
-			continue
-		}
-		if dep.Gateway.Manifest().Kind != kindTerminal {
-			out = append(out, dep.Gateway.Manifest().Kind)
-		}
-	}
-	return out
+	return channelKinds(kindsOf(all))
 }
 
 func channelKinds(kinds []string) []string {

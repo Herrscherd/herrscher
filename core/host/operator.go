@@ -16,6 +16,10 @@ func daemonOnly() map[string]bool {
 	return map[string]bool{"approve ask": true, nsMCP + " " + verbWeight: true}
 }
 
+func stateLockedLocally() map[string]bool {
+	return map[string]bool{nsSession + " gateways": true}
+}
+
 func daemonOwned() [][]string {
 	return [][]string{{nsSession}, {"host"}, {nsApprove}, {"role"}, {nsMCP}}
 }
@@ -26,7 +30,7 @@ func forwarderFor(messages *hostMessages, layout RuntimeLayout) seedCommandForwa
 	}
 }
 
-func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder) {
+func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder, ownsState bool) {
 	for _, prefix := range daemonOwned() {
 		reg.Intercept(prefix, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
 			if len(cmd.Path) > 1 && forwardedLocally()[cmd.Path[1]] {
@@ -38,7 +42,7 @@ func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID 
 				if handled {
 					return contracts.DataResult(out), err
 				}
-				if path := strings.Join(cmd.Path, " "); daemonOnly()[path] {
+				if path := strings.Join(cmd.Path, " "); daemonOnly()[path] || (!ownsState && stateLockedLocally()[path]) {
 					return contracts.Result{}, errDaemonRequired
 				}
 				return next(ctx, input)

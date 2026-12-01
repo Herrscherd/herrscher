@@ -1302,6 +1302,31 @@
     "other": "session **{{.Name}}** already has this name"
   },
   {
+    "id": "cli.session.gateways.set",
+    "description": "Reply when session gateways binds a session",
+    "other": "session **{{.Name}}** bound to gateways {{.Kind}}"
+  },
+  {
+    "id": "cli.session.gateways.missing",
+    "description": "Refusal of session gateways with no gateway kind",
+    "other": "name at least one gateway kind: herrscher session gateways <name> <kind>..."
+  },
+  {
+    "id": "cli.session.gateways.unknown",
+    "description": "Refusal of session gateways naming a gateway kind this build does not know",
+    "other": "unknown gateway kind {{.Kind}}; the channel gateways this build knows: {{.Want}}"
+  },
+  {
+    "id": "cli.session.gateways.terminal",
+    "description": "Refusal of session gateways naming the terminal",
+    "other": "{{.Kind}} is not a channel gateway: a session cannot be bound to it with session gateways"
+  },
+  {
+    "id": "cli.session.gateways.terminal_only",
+    "description": "Refusal of session gateways on a terminal-only session",
+    "other": "session **{{.Name}}** lives in the terminal only: it has no channel to bind to a gateway"
+  },
+  {
     "id": "cli.session.channel.left_open",
     "description": "Note after a session close or archive when its channel could not be archived",
     "other": "⚠️ the channel stayed open: {{.Err}}"
@@ -2338,6 +2363,11 @@
     "other": "rename a session: the row, its transcript and its journal follow, the bridge restarts under the new name"
   },
   {
+    "id": "cli.help.cmd.session.gateways",
+    "description": "Help of the command session gateways",
+    "other": "set the channel gateways a session is served on: herrscher session gateways <name> <kind>...; a running session restarts on them"
+  },
+  {
     "id": "cli.help.cmd.session.list",
     "description": "Help of the command session list",
     "other": "list active sessions"
@@ -2596,6 +2626,11 @@
     "id": "cli.help.param.session.rename.to",
     "description": "Help of the --to param of the command session rename",
     "other": "new session name (slugified)"
+  },
+  {
+    "id": "cli.help.param.session.gateways.name",
+    "description": "Help of the --name param of the command session gateways",
+    "other": "session to bind (or the first operand)"
   },
   {
     "id": "cli.help.param.session.who.name",
@@ -6429,7 +6464,12 @@
   {
     "id": "cli.migration.gateways_bound",
     "description": "Migration: a session gets the gateway binding it was using",
-    "other": "herrscher: migration: session {{.Name}} bound to gateways {{.Kind}}"
+    "other": "herrscher: migration: session {{.Name}} bound to gateways {{.Kind}}; change with herrscher session gateways {{.Name}} <kind>..."
+  },
+  {
+    "id": "cli.migration.session_dormant",
+    "description": "Migration: a session whose channel no built channel gateway serves is kept dormant",
+    "other": "herrscher: migration: session {{.Name}} has a channel that no channel gateway built here serves: it is kept, served by no gateway until it is bound, and can still be listed and closed; bind it with herrscher session gateways {{.Name}} <kind>..."
   },
   {
     "id": "cli.migration.worktree_relocated",
@@ -6452,14 +6492,19 @@
     "other": "state {{.Path}} has an old format: restart the daemon so this build migrates it (stop the herrscher serve still running, then run herrscher serve), then run this command again"
   },
   {
-    "id": "cli.migration.no_gateway",
-    "description": "Migration refusal: no channel gateway to bind",
-    "other": "session {{.Name}}: it has a channel but no bound gateway, and no channel gateway is built; run herrscher serve with the gateway of that channel configured, the migration will bind it"
-  },
-  {
     "id": "cli.migration.gateways_unbuilt",
     "description": "Migration refusal: a configured channel gateway did not build",
-    "other": "session {{.Name}}: it has a channel but no bound gateway, and these configured gateways did not build: {{.Kind}}; the migration binds such a session to every configured channel gateway, so start again once they are reachable"
+    "other": "session {{.Name}}: it has a channel but no bound gateway, and these configured gateways did not build: {{.Kind}}; the migration binds such a session to every configured channel gateway, so start again once they are reachable, or fix their settings, or remove those settings if you no longer use that gateway"
+  },
+  {
+    "id": "cli.migration.binding_deferred",
+    "description": "Migration refusal: a session to bind on a command that leaves binding to serve",
+    "other": "session {{.Name}}: it has a channel but no bound gateway, and only herrscher serve binds it, since serve builds the gateways the daemon serves; run herrscher serve once with the env file that holds the gateway settings (for example herrscher serve --env-file <service env file>) to migrate the state, then run this command again"
+  },
+  {
+    "id": "cli.migration.binding_deferred_failures",
+    "description": "Migration refusal: a session to bind on a command that leaves binding to serve, with the gateways that did not build",
+    "other": "session {{.Name}}: it has a channel but no bound gateway, and only herrscher serve binds it, since serve builds the gateways the daemon serves; run herrscher serve once with the env file that holds the gateway settings (for example herrscher serve --env-file <service env file>) to migrate the state, then run this command again. Gateways that did not build in this process: {{.Failure}}"
   },
   {
     "id": "cli.migration.remote_worktree",

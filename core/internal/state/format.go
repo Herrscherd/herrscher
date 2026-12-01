@@ -12,13 +12,14 @@ import (
 // CurrentFormat is the version of the state file this build writes.
 const CurrentFormat = 1
 
-// NoGatewayToBindError reports a session with a channel and no gateway binding while no gateway is offered to bind it to.
-type NoGatewayToBindError struct {
+// BindingDeferredError reports a session with a channel and no gateway binding met by a migration that leaves binding
+// to serve, the one command that builds the gateways the daemon serves.
+type BindingDeferredError struct {
 	Session string
 }
 
-func (e *NoGatewayToBindError) Error() string {
-	return fmt.Sprintf("session %q carries a channel but no gateway binding, and no gateway is built to bind it to", e.Session)
+func (e *BindingDeferredError) Error() string {
+	return fmt.Sprintf("session %q carries a channel but no gateway binding, and only serve binds it", e.Session)
 }
 
 // GatewaysUnbuiltError reports a session with a channel and no gateway binding while configured channel gateways
@@ -53,6 +54,8 @@ const (
 	ChangeRepoDropped FormatChangeKind = "repo_dropped"
 	// ChangeGatewaysBound reports a session given the gateway binding it was implicitly using.
 	ChangeGatewaysBound FormatChangeKind = "gateways_bound"
+	// ChangeSessionDormant reports a session with a channel no built channel gateway serves, kept with an empty binding.
+	ChangeSessionDormant FormatChangeKind = "session_dormant"
 )
 
 // FormatChange is one change a format migration made, as announced to the operator.
@@ -73,6 +76,7 @@ type FormatMigration struct {
 	InstanceID      string
 	DefaultGateways []string
 	UnbuiltGateways []string
+	DefersBinding   bool
 	ConfigWorkspace string
 	Relocated       map[string]Relocation
 }
@@ -185,11 +189,11 @@ func (s *State) checkMigrationLocked(migration FormatMigration) error {
 		if !needsGatewayBinding(s.Sessions[idx]) {
 			continue
 		}
+		if migration.DefersBinding {
+			return &BindingDeferredError{Session: s.Sessions[idx].Name}
+		}
 		if len(migration.UnbuiltGateways) > 0 {
 			return &GatewaysUnbuiltError{Session: s.Sessions[idx].Name, Gateways: slices.Clone(migration.UnbuiltGateways)}
-		}
-		if len(migration.DefaultGateways) == 0 {
-			return &NoGatewayToBindError{Session: s.Sessions[idx].Name}
 		}
 	}
 	return nil
@@ -293,12 +297,20 @@ func (s *State) migrateSessionsLocked(migration FormatMigration) []FormatChange 
 	for idx := range s.Sessions {
 		sess := &s.Sessions[idx]
 		if needsGatewayBinding(*sess) {
-			sess.Gateways = slices.Clone(migration.DefaultGateways)
-			changes = append(changes, FormatChange{Kind: ChangeGatewaysBound, Session: sess.Name, Value: strings.Join(sess.Gateways, ", ")})
+			changes = append(changes, bindLegacySession(sess, migration.DefaultGateways))
 		}
 		if moved, ok := migration.Relocated[sess.Name]; ok {
 			sess.Worktree, sess.Dir = moved.Worktree, moved.Dir
 		}
 	}
 	return changes
+}
+
+func bindLegacySession(sess *Session, channelGateways []string) FormatChange {
+	if len(channelGateways) == 0 {
+		sess.Gateways = nil
+		return FormatChange{Kind: ChangeSessionDormant, Session: sess.Name}
+	}
+	sess.Gateways = slices.Clone(channelGateways)
+	return FormatChange{Kind: ChangeGatewaysBound, Session: sess.Name, Value: strings.Join(sess.Gateways, ", ")}
 }

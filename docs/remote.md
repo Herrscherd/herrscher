@@ -440,6 +440,8 @@ configured it. Without that listener, no device can reach the daemon.
     word, a positional, and stays shown;
   - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
     as `GITHUB_TOKEN=X` or `MYAPPSECRET=X`. `KEYBOARD=fr` and `MYAPP_TOKENS=3` stay visible.
+    The password variables `MYSQL_PWD` and `SSHPASS` are masked by their exact name, while
+    `PWD=/srv/app` stays visible.
     A query string parameter such as `?token=X` or `&token=X`, and the value of an option
     that sets a variable, as `--env=GITHUB_TOKEN=X`, are read the same way;
   - a value is a run of pieces read left to right: a double-quoted string, where a backslash

@@ -336,6 +336,9 @@ func namedSecret(groups []string) bool {
 
 func namesSecret(name string) bool {
 	segments := strings.FieldsFunc(strings.ToLower(name), isNameSeparator)
+	if joined := strings.Join(segments, "-"); joined == "mysql-pwd" || joined == "sshpass" {
+		return true
+	}
 	for _, segment := range withoutPublicSuffix(segments) {
 		if isSecretSegment(segment) {
 			return true

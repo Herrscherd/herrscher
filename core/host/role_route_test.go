@@ -319,6 +319,41 @@ func TestSplitAgentRoleRefusesARoleNamedTwiceWithDifferentValues(t *testing.T) {
 	}
 }
 
+func TestSplitAgentRoleRefusesAnEmptyRoleAfterTheSlash(t *testing.T) {
+	for _, role := range []string{"", "research"} {
+		if _, _, err := splitAgentRole("scripter/", role); err == nil {
+			t.Fatalf("splitAgentRole(%q, %q) must refuse the empty role after the slash", "scripter/", role)
+		}
+	}
+}
+
+func TestDelegateAndFanOutRefuseAnEmptyRoleAfterTheSlashBeforeCreatingAnything(t *testing.T) {
+	cr := &roleCreator{}
+	var seeded []string
+	c := newRoleCoordinator(cr,
+		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		leadForRoles(), &seeded)
+
+	_, delegateErr := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter/", Task: "lis a",
+	})
+	if delegateErr == nil {
+		t.Fatal("a delegation to an empty role must be refused")
+	}
+	_, fanOutErr := c.FanOut(context.Background(), contracts.FanOutRequest{
+		FromSession: "lead", ToAgent: "scripter/", Tasks: []string{"lis a"},
+	})
+	if fanOutErr == nil {
+		t.Fatal("a fanout to an empty role must be refused")
+	}
+	if len(cr.specs) != 0 || len(seeded) != 0 {
+		t.Fatalf("refused requests must create nothing: specs %d seeded %v", len(cr.specs), seeded)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.English, delegateErr); !strings.Contains(got, `role "" is not configured`) {
+		t.Fatalf("English error does not name the empty role: %q", got)
+	}
+}
+
 func TestDelegateRefusesARoleNamedTwiceBeforeCreatingAnything(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string

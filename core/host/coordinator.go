@@ -234,8 +234,10 @@ func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateReques
 }
 
 func splitAgentRole(toAgent, role string) (string, string, error) {
-	name, slashRole, _ := strings.Cut(toAgent, "/")
+	name, slashRole, hasSlash := strings.Cut(toAgent, "/")
 	switch {
+	case hasSlash && slashRole == "":
+		return "", "", &unknownWorkerRoleError{Agent: name, Role: slashRole}
 	case slashRole == "" || slashRole == role:
 		return name, role, nil
 	case role == "":

@@ -178,6 +178,8 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "empty quotes inside a word stay", line: `echo a""""b`, want: `echo a""""b`},
 		{name: "double quoted assignment name", line: `env "GITHUB_TOKEN"=SEK tool`, want: `env "GITHUB_TOKEN"=… tool`},
 		{name: "single quoted assignment name", line: `export 'GITHUB_TOKEN'=SEK`, want: `export 'GITHUB_TOKEN'=…`},
+		{name: "quoted assignment name with a quoted value", line: `env "GITHUB_TOKEN"="a b" tool`, want: `env "GITHUB_TOKEN"=… tool`},
+		{name: "quoted assignment name in a nested script", line: `sh -c "sh -c \"env \\\"GITHUB_TOKEN\\\"=SEK\""`, want: `sh -c "sh -c \"env \\\"GITHUB_TOKEN\\\"=…\""`},
 		{name: "quoted public assignment name stays", line: `echo "PATH"=/bin`, want: `echo "PATH"=/bin`},
 		{name: "quoted secret word without assignment stays", line: `echo "TOKEN" SEK`, want: `echo "TOKEN" SEK`},
 		{name: "user password from a substitution", line: `curl -u user:$(cat pass) https://x`, want: `curl -u user:… https://x`},

@@ -145,6 +145,8 @@ A missing `skills` object, or a missing `enabled`, means the feature is **on**.
 
 `skills.roots` is read once, when the session first builds its skill engine, so a change to it takes effect after the session restarts. `skills.enabled` and a broken `contextDelta` value are read on every input turn.
 
+The menu and the expansions are part of each turn's context. Their size and the switches that reduce them are in [Context tokens](context.md#what-goes-into-a-turn).
+
 ## Related
 
 - Backend (Claude): the backend that opts out via `SkillNative`.

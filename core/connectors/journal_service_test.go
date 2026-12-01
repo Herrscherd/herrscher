@@ -1,5 +1,3 @@
-//go:build !windows
-
 package connectors
 
 import (
@@ -77,7 +75,7 @@ func TestAnOperationWhoseEntryCannotBeWrittenWithholdsItsResult(t *testing.T) {
 	if _, unjournaled := errors.AsType[*JournalError](err); !unjournaled || content != "" {
 		t.Fatalf("Read = %q, %v, want nothing and a JournalError", content, err)
 	}
-	if _, copyErr := service.readTo(t.Context(), caller, "secret.md", "copy.md"); copyErr == nil {
+	if copied, copyErr := service.readTo(t.Context(), caller, "secret.md", "copy.md"); copyErr == nil || copied != 0 {
 		t.Fatal("a copy whose entry could not be written succeeded")
 	}
 	entries, err := os.ReadDir(caller.Worktree)
@@ -117,8 +115,8 @@ func TestADoneWriteGoesToTheWritesFileUncapped(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range RefusalsPerWindow + 5 {
-		if _, err := service.write(t.Context(), caller, "a.md", "out.md"); err != nil {
-			t.Fatal(err)
+		if sent, err := service.write(t.Context(), caller, "a.md", "out.md"); err != nil || sent != 1 {
+			t.Fatalf("write = %d, %v, want the one byte of the source", sent, err)
 		}
 	}
 	if got := fake.Get(t, "gdrive", "a.md"); got != "x" {

@@ -430,9 +430,10 @@ configured it. Without that listener, no device can reach the daemon.
     `--pass`, `--ssh-key`, `--auth-token`, `--oauth2-bearer` and `--session-cookie` are
     masked, but `--author` and `--load-cookies` are not. A segment that starts with
     `authoriz` or `authent` counts too, so `--authorization` and `--authentication-token`
-    are masked. `--keyboard` and `--passes 3` stay visible. A name whose last segment is
-    `jar` names a file, so `--cookie-jar jar.txt` stays visible. An
-    option name written alone between quotes, as `"--token" X` or `"--token"=X`, is read
+    are masked. `--keyboard` and `--passes 3` stay visible. A name that ends in
+    `cookie-jar` names a file, so `--cookie-jar jar.txt` stays visible, while `--token-jar`
+    is masked. An option name written alone between quotes, as `"--token" X`,
+    `"--token"=X` or a short option such as `"-H"`, `"-b"`, `"-u"` or `"-p"`, is read
     as the option it names. An empty value, as `--token= X`, is empty: `X` is the next
     word, a positional, and stays shown;
   - an environment assignment `NAME=VALUE` whose name holds a secret word by that same rule,
@@ -478,7 +479,8 @@ configured it. Without that listener, no device can reach the daemon.
     `--header=X`. The name may hold `-`, `_` and `.`, so `X_Auth_Token` and `X.Api.Key`
     count. The shell word after the option is read with its quotes taken out, so a value
     quoted whole, as `-H 'Cookie: session=a; theme=b'`, glued after a quoted name, as
-    `-H "X-Auth-Token: "abc`, or in a `$'…'` string is masked up to the end of that word,
+    `-H "X-Auth-Token: "abc`, or in a `$'…'` string, where `\'` is an escaped quote, is
+    masked up to the end of that word,
     and a quote still open there is closed: they show `-H 'Cookie: …'`,
     `-H "X-Auth-Token: "…` and `-H $'X-Auth-Token: …'`. Unquoted and spaced, as
     `-H X-Auth-Token: X`, the next word is the value and is masked. A value that starts
@@ -486,8 +488,10 @@ configured it. Without that listener, no device can reach the daemon.
     the rest, so `-H "Authorization: Digest a=1, b=2"` shows
     `-H "Authorization: Digest …"`. A header with an empty value, or with a scheme word
     alone, stays as it is. Outside a header option, `name:value` is not read as a header, so
-    `scp key:path/file .`, `docker run auth:latest`, `echo 'token:refresh'` and
-    `grep -H 'token: x' f` stay visible;
+    `scp key:path/file .`, `docker run auth:latest` and `echo 'token:refresh'` stay
+    visible. A line that names neither `curl` nor `wget` keeps `grep -H 'token: x' f`
+    visible, but on a line that names one of them every `-H` is read as a header option,
+    so `curl a; grep -H 'token: x' f` masks the grep pattern;
   - the `-p X` option of `mysql`, `mysqldump`, `mysqladmin` and `sshpass`, spaced as `-p X`
     or attached as `-pX`, when the command names one. The command word must stand at the
     start of the line, after a space, a quote, `;`, `&`, `|`, `(` or `/`, and be followed by

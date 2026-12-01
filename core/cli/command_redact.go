@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -25,6 +26,7 @@ const (
 
 	doubleQuoted  = `"(?:(?:\\.|[^"\\])*"|(?:\\.?|[^"\\])+\z)`
 	singleQuoted  = `'(?:[^']*'|[^']+\z)`
+	ansiQuoted    = `\$'(?:\\.|[^'\\])*(?:'|\\?\z)`
 	escaped       = `\\.?`
 	bareChar      = `[^\s'"&;|\\]`
 	bareStart     = `[^\s'"&;|\\-]`
@@ -33,7 +35,7 @@ const (
 	spacedValue   = `-?(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
 	unsignedValue = `(?:` + piece + `|` + bareStart + `)(?:` + piece + `|` + bareChar + `)*`
 	delimiter     = `(^|[\s'"(;&|?=])`
-	headerOption  = `(?:-[A-Za-z]*H[ \t]*|--header(?:[ \t]+|=))`
+	headerOption  = `(?:-[A-Za-z]*H['"]?[ \t]*|--header['"]?(?:[ \t]+|=))`
 	schemeWord    = `(?i:bearer|basic|token|digest)`
 )
 
@@ -42,9 +44,9 @@ var (
 	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)([^\s'"]+)`)
 	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?=(` + assignedValue + `)`)
 	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|])(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?\s+(` + spacedValue + `)`)
-	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)\s+(` + unsignedValue + `)`)
+	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)['"]?\s+(` + unsignedValue + `)`)
 	mysqlAttachedPass   = regexp.MustCompile(`(^|[\s'"(;&|/])(-p)(` + assignedValue + `)`)
-	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[A-Za-z]*[uU]\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
+	curlUserPassword    = regexp.MustCompile(`(^|[\s'"(;&|])((?:-[A-Za-z]*[uU]['"]?\s*|--(?:proxy-)?user(?:\s+|=)))(` + assignedValue + `)`)
 	mysqlCommand        = regexp.MustCompile(`(^|[\s'"(;&|/])mysql(?:dump|admin)?(?:\s|$)`)
 	curlCommand         = regexp.MustCompile(`(^|[\s'"(;&|/])curl(?:\s|$)`)
 	headerCommand       = regexp.MustCompile(`(^|[\s'"(;&|/])(?:curl|wget)(?:\s|$)`)
@@ -53,14 +55,14 @@ var (
 	spacedHeader        = regexp.MustCompile(`(^|[\s'"(;&|])` + headerOption + `([A-Za-z][A-Za-z0-9_.-]*):(?:[ \t]*` + schemeWord + `[ \t]+|[ \t]+)(` + assignedValue + `)`)
 	secretHeaderStart   = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_.-]*):[ \t]*(?:` + schemeWord + `[ \t]+)?`)
 	bareScheme          = regexp.MustCompile(`^` + schemeWord + `$`)
-	curlCookieSpaced    = regexp.MustCompile(`(^|[\s'"(;&|])(-[A-Za-z]*b)[ \t]+(` + unsignedValue + `)`)
+	curlCookieSpaced    = regexp.MustCompile(`(^|[\s'"(;&|])(-[A-Za-z]*b)['"]?[ \t]+(` + unsignedValue + `)`)
 	curlCookieAttached  = regexp.MustCompile(`(^|[\s'"(;&|])(-[A-Za-z]*b)(` + assignedValue + `)`)
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	urlScheme           = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://`)
-	quotedString        = regexp.MustCompile(doubleQuoted + `|` + singleQuoted)
+	quotedString        = regexp.MustCompile(doubleQuoted + `|` + ansiQuoted + `|` + singleQuoted)
 	quotedURL           = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://[^/]*@`)
-	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*')$`)
+	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*'|"-[A-Za-z]+"|'-[A-Za-z]+')$`)
 	secretOptionStart   = regexp.MustCompile(`^\s*(--[A-Za-z0-9][A-Za-z0-9_.-]*)=`)
 	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
 )
@@ -115,7 +117,7 @@ func redactCommand(line string, depth int) string {
 	text = maskValues(text, optionSpaced, valueGroup, namedSecret)
 	if mysqlCommand.MatchString(line) || sshpassCommand.MatchString(line) {
 		text = maskValues(text, mysqlSpacedPassword, valueGroup, always)
-		text = maskValues(text, mysqlAttachedPass, valueGroup, always)
+		text = maskValues(text, mysqlAttachedPass, valueGroup, attachedValue)
 	}
 	if curlCommand.MatchString(line) {
 		text = replaceValues(text, curlUserPassword, valueGroup, func(groups []string) (string, bool) {
@@ -123,7 +125,7 @@ func redactCommand(line string, depth int) string {
 			return hidePassword(groups)
 		})
 		text = maskValues(text, curlCookieSpaced, valueGroup, always)
-		text = maskValues(text, curlCookieAttached, valueGroup, always)
+		text = maskValues(text, curlCookieAttached, valueGroup, attachedValue)
 	}
 	if headerCommand.MatchString(line) {
 		text = maskValues(text, spacedHeader, valueGroup, namedSecret)
@@ -175,6 +177,9 @@ func restoreQuoted(text string, quoted []string, marks quoteMarks, shown func(st
 }
 
 func redactQuoted(quoted string, depth int) string {
+	if ansi, found := strings.CutPrefix(quoted, "$"); found {
+		return "$" + redactQuoted(ansi, depth)
+	}
 	quote := quoted[:1]
 	content := quoted[1:]
 	closing := ""
@@ -290,13 +295,22 @@ func always([]string) bool {
 	return true
 }
 
+func attachedValue(groups []string) bool {
+	opening := groups[1]
+	rest, closes := strings.CutPrefix(groups[valueGroup], opening)
+	if opening == "" || !strings.ContainsAny(opening, `'"`) || !closes {
+		return true
+	}
+	return rest != "" && !unicode.IsSpace(rune(rest[0]))
+}
+
 func namedSecret(groups []string) bool {
 	return namesSecret(groups[nameGroup])
 }
 
 func namesSecret(name string) bool {
 	segments := strings.FieldsFunc(strings.ToLower(name), isNameSeparator)
-	if len(segments) > 0 && segments[len(segments)-1] == "jar" {
+	if strings.HasSuffix(strings.Join(segments, "-"), "cookie-jar") {
 		return false
 	}
 	for _, segment := range segments {
@@ -354,14 +368,15 @@ func unquoteWord(word string) (string, []int) {
 		char := word[index]
 		switch {
 		case open == 0 && char == '$' && index+1 < len(word) && word[index+1] == '\'':
-		case open == 0 && (char == '\'' || char == '"'):
-			open = char
-		case char == open:
-			open = 0
+			continue
 		case char == '\\' && open != '\'' && index+1 < len(word):
 			offsets = append(offsets, index)
 			index++
 			unquoted.WriteByte(word[index])
+		case open == 0 && (char == '\'' || char == '"'):
+			open = char
+		case char == open:
+			open = 0
 		default:
 			offsets = append(offsets, index)
 			unquoted.WriteByte(char)

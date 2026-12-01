@@ -169,8 +169,10 @@ on every input turn, so an edit applies from the next turn on without restarting
   estimated tokens.
 - A missing file means **no budget**: the menu lists every skill and every body is injected
   in full, exactly as before budgets existed. A symbolic link whose target is missing is not a
-  missing file: it is refused like any file that cannot be read. The same holds for the agent's
-  home itself: when it is a symbolic link to a missing target, the file is not absent, it is refused.
+  missing file: it is refused like any file that cannot be read.
+- The agent's directory, `<agents>/<name>`, is read first. A directory that does not exist at all
+  means **no budget**, as for a missing file. A directory that is a symbolic link to a missing
+  target is refused: the reply names the agent's directory, and the file is never read.
 - A zero field leaves that block unbounded.
 - A file that cannot be read, has an unknown field, trailing data, a negative cap or a wrong
   type is **refused**: the turn gets a localized reply that names the agent and the file to
@@ -225,6 +227,7 @@ the cap; the bodies are inside it.
 
 The cut is a fallback, not a filter: the engine never removes a skill from the active set
 because of the budget, and the full text is always reachable by reading the file.
+The menu and the expansions are part of each turn's context. The switch that turns them off, and the other switches that touch the context, are in [Context tokens](context.md#other-switches-that-touch-the-context).
 
 ## Related
 

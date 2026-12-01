@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"slices"
 	"sync"
 	"time"
 
@@ -43,6 +44,9 @@ type deviceListener struct {
 	budget      *refillBudget
 	renewals    *renewalLimiter
 	tailnet     *tailnetRoute
+	route       routeKind
+	bound       []string
+	served      servedRoutes
 }
 
 type deviceServer struct {
@@ -179,7 +183,13 @@ func listenLocal(ctx context.Context, messages *hostMessages, server deviceServe
 }
 
 func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *deviceListener {
+	route := routeDirect
+	if tailnet != nil {
+		route = routeTailscale
+	}
 	return &deviceListener{
+		route:       route,
+		bound:       boundAddresses(listener),
 		listener:    tls.NewListener(listener, deviceTLSConfig(s.authority, s.certificate)),
 		authority:   s.authority,
 		store:       s.store,
@@ -392,8 +402,16 @@ func (d *deviceListener) pair(ctx context.Context, conn net.Conn, hello deviceHe
 	case err != nil:
 		d.refusePairing(conn, err)
 	default:
-		writeDeviceReply(conn, deviceReply{Status: deviceStatusIssued, Certificate: certificate, Authority: d.authority.AuthorityCertificate().Raw})
+		writeDeviceReply(conn, deviceReply{Status: deviceStatusIssued, Certificate: certificate, Authority: d.authority.AuthorityCertificate().Raw, Routes: d.served.Routes})
 	}
+}
+
+func (d *deviceListener) servedRoute() servedRoute {
+	return newServedRoute(d.route, slices.Clone(d.bound))
+}
+
+func (d *deviceListener) announce(routes servedRoutes) {
+	d.served = routes
 }
 
 func (d *deviceListener) refusePairing(conn net.Conn, cause error) {

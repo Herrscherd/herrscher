@@ -152,6 +152,8 @@ silent failure.
 
 ## Condensed tool output, through rtk
 
+The switch, its default and its risks, next to the other reductions, are in [Context tokens](context.md#2-condense-bash-output-with-rtk).
+
 Long Bash output fills an agent's context fast. herrscher can condense the Bash output
 of an agent with [rtk](https://github.com/rtk-ai/rtk) before the model reads it. The
 behaviour below was checked with rtk 1.0.1.
@@ -434,6 +436,8 @@ CLI, which only that backend's gate prevents.
 
 ## MCP tool weight, per agent
 
+The schema weight of each server in the context, with the reductions for it, is in [Context tokens](context.md#mcp-schema-weight).
+
 `herrscher mcp weight --agent <name>` reads the agent's `mcp.json` and reports, for each
 MCP server, the size of its tool definitions: the number of tools, the size in bytes of
 their raw JSON as the server sent it, and an estimated token count. These numbers are the
@@ -596,6 +600,8 @@ listed, and adding one to `.golangci.yml` does not require changing the table.
 | `core/internal/rtk/rtk.go`, `core/internal/rtk/condense.go`, `core/internal/rtk/rules.go` | gosec G204, G304 | `rtk.go` runs the rtk binary that `exec.LookPath` finds, with the fixed `pipe -f <filter>` arguments and no shell, and reads the Claude settings and the version output. `condense.go` runs the argv of the agent's command, after its allowlist check, with no shell, and reads the complete output that it has just written. `rules.go` reads the Claude settings files at the paths `SettingsPaths` gives: the operator's `~/.claude/settings.json` and the session project's `.claude/` files. |
 
 ## Context resend on change
+
+The switch, its default and its risks, next to the other reductions, are in [Context tokens](context.md#1-resend-a-block-only-when-it-changed).
 
 Each turn, the bridge prepends a context block to the user message: memory recall,
 skills, delegation, capabilities, identity and self tools. A backend that keeps its own

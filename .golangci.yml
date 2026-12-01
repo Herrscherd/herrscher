@@ -211,6 +211,9 @@ linters:
       - path: ^core/host/devicepair_tls\.go$
         linters: [gosec]
         text: "^G402:"
+      - path: ^core/discovery/tailnet_probe_tls\.go$
+        linters: [gosec]
+        text: "^G402:"
       - path: ^(host_verbs|core/host/selftools)\.go$
         linters: [gosec]
         text: "^G204:"

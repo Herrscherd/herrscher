@@ -2053,6 +2053,21 @@
     "other": "look for hosts on the local network, the tailnet and in the ssh config, without adding any"
   },
   {
+    "id": "cli.help.param.discover.tailnet_port",
+    "description": "Help of the --tailnet-port param of the command host discover",
+    "other": "port of the tailnet route to probe on the online peers; defaults to deviceTailscale.port of the config"
+  },
+  {
+    "id": "cli.discover.verified",
+    "description": "Reply of host discover, a candidate answers as a herrscher daemon",
+    "other": "herrscher daemon chain, fingerprint to confirm at pairing"
+  },
+  {
+    "id": "cli.discover.tailnet_not_probed",
+    "description": "Reply of host discover, the tailnet peers are not probed",
+    "other": "tailnet peers not verified: set deviceTailscale.port in the config, or pass --tailnet-port"
+  },
+  {
     "id": "cli.discover.intro",
     "description": "Reply of host discover, before the candidates",
     "other": "nothing is written: run one of these commands to register a host"
@@ -3418,6 +3433,31 @@
     "other": "no LLM backend is configured"
   },
   {
+    "id": "cli.host.fault.announce_disabled",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce disabled)",
+    "other": "the local network announcement is switched off by deviceAnnounce"
+  },
+  {
+    "id": "cli.host.fault.announce_no_direct",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no direct)",
+    "other": "no direct device listener runs to announce"
+  },
+  {
+    "id": "cli.host.fault.announce_no_address",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no address)",
+    "other": "no address of the direct device listener can be announced"
+  },
+  {
+    "id": "cli.host.fault.announce_start",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce start)",
+    "other": "the local network announcement could not start"
+  },
+  {
+    "id": "cli.host.fault.announce_stopped",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
+    "other": "the daemon is stopping and announces nothing more"
+  },
+  {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
     "other": "the model did not answer low, medium or high"
@@ -3426,6 +3466,11 @@
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
     "other": "--what must be code, conversation or both"
+  },
+  {
+    "id": "cli.host.fault.tailnet_port",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (port tailnet hors plage)",
+    "other": "the tailnet port must be from 1 to 65535"
   },
   {
     "id": "cli.host.fault.daemon_required",
@@ -6477,6 +6522,36 @@
     "other": "disconnect a drive and forget its token or key"
   },
   {
+    "id": "cli.help.cmd.drive.add",
+    "description": "Help of the command drive add",
+    "other": "ask the operator to connect a drive: a browser sign in for gdrive, dropbox or onedrive, a command to type for s3, r2 or proton; no secret is ever passed"
+  },
+  {
+    "id": "cli.help.param.drive.new",
+    "description": "Help of the parameter name of drive add",
+    "other": "the name of the new drive: 1 to 32 lowercase letters, digits, - or _"
+  },
+  {
+    "id": "cli.help.param.drive.kind",
+    "description": "Help of the parameter kind of drive add",
+    "other": "gdrive, dropbox, onedrive, s3, r2 or proton"
+  },
+  {
+    "id": "cli.help.param.drive.folders",
+    "description": "Help of the parameter folders of drive add",
+    "other": "the folders the agents see, comma separated; the whole drive when absent"
+  },
+  {
+    "id": "cli.help.param.drive.agents",
+    "description": "Help of the parameter agents of drive add",
+    "other": "the access of every agent the drive does not name: none, read or write"
+  },
+  {
+    "id": "cli.help.param.drive.setting",
+    "description": "Help of the non secret settings of drive add",
+    "other": "a setting that is not a secret: the access key id, region, endpoint, provider or account of s3 or r2, the username of proton"
+  },
+  {
     "id": "cli.help.cmd.drive.usage",
     "description": "Help of the command drive usage",
     "other": "the size of the drive journal per session, per delegation tree and in all; operator only"
@@ -6593,6 +6668,16 @@
     "other": "{{.Drive}} is disconnected, and its token or key is gone from herrscher's rclone configuration."
   },
   {
+    "id": "cli.host.drive.add_requested",
+    "description": "Reply of drive add for a kind whose secret the operator types",
+    "other": "The operator was asked to connect {{.Drive}} ({{.Kind}}) from a terminal, since it needs a secret no session sees. Nothing is recorded until they do."
+  },
+  {
+    "id": "cli.host.drive.signed_in",
+    "description": "Reply of drive add once the operator signed in",
+    "other": "{{.Drive}} ({{.Kind}}) is connected: the operator signed in. Agents hold {{.Access}} access; only the operator changes it."
+  },
+  {
     "id": "cli.host.drive.log_empty",
     "description": "Reply of drive log with no entry",
     "other": "The drive journal holds no entry."
@@ -6617,7 +6702,7 @@
   {
     "id": "cli.drive.usage",
     "description": "Usage of herrscher drive add",
-    "other": "usage: herrscher drive add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n  s3: --access-key <id> [--secret-env VAR] [--region R] [--endpoint URL] [--provider P]\n  r2: --account <id> --access-key <id> [--secret-env VAR]\nThe other drive verbs (list, ls, read, write, log, grant, remove) run in the daemon: herrscher drive list."
+    "other": "usage: herrscher drive add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n  s3: --access-key <id> [--secret-env VAR] [--region R] [--endpoint URL] [--provider P]\n  r2: --account <id> --access-key <id> [--secret-env VAR]\n  proton: --username <address> [--secret-env VAR] [--code-env VAR]\nThe other drive verbs (list, ls, read, write, log, grant, remove) run in the daemon: herrscher drive list."
   },
   {
     "id": "cli.drive.added",
@@ -6632,7 +6717,7 @@
   {
     "id": "cli.drive.secret_missing",
     "description": "Refusal when no secret is given",
-    "other": "No secret access key: set {{.Name}}, or run the command in a terminal to type it."
+    "other": "No secret given: set {{.Name}}, or run the command in a terminal to type it."
   },
   {
     "id": "cli.drive.sign_in_starting",
@@ -6648,6 +6733,21 @@
     "id": "cli.drive.access_key_missing",
     "description": "Refusal of a key drive without an access key id",
     "other": "An s3 or r2 drive needs --access-key, the access key id."
+  },
+  {
+    "id": "cli.drive.username_missing",
+    "description": "Refusal of a proton drive without a username",
+    "other": "A proton drive needs --username, the address of the Proton account."
+  },
+  {
+    "id": "cli.drive.password_prompt",
+    "description": "Prompt for the Proton password, typed without echo",
+    "other": "Proton password: "
+  },
+  {
+    "id": "cli.drive.code_prompt",
+    "description": "Prompt for the Proton two factor code, typed without echo",
+    "other": "Two factor code (empty when the account has none): "
   },
   {
     "id": "cli.health.facts.drives",
@@ -6675,6 +6775,46 @@
     "id": "cli.host.fault.drive_local_forbidden",
     "description": "Erreur d'une commande drive rendue à l'opérateur",
     "other": "only a session or the operator's own terminal reads into or writes from a local file"
+  },
+  {
+    "id": "cli.host.fault.drive_add_outside",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "drive add from the daemon is how a session asks the operator for a drive; from a terminal, run `herrscher drive add`"
+  },
+  {
+    "id": "cli.host.fault.drive_add_parameter",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "drive add takes a name, --kind, --folders, --agents and, for s3 or r2, --access-key, --region, --endpoint, --provider and --account, or --username for proton; never a secret, which the operator types in a terminal"
+  },
+  {
+    "id": "cli.host.fault.drive_add_kind",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "drive add needs --kind"
+  },
+  {
+    "id": "cli.host.fault.drive_add_value",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "a drive add setting holds a character other than ASCII letters, digits and . _ / : @ + = -"
+  },
+  {
+    "id": "cli.host.fault.drive_add_folder",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "a drive add folder holds a backquote"
+  },
+  {
+    "id": "cli.host.fault.drive_sign_in_busy",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "another drive sign in is waiting for the operator: try again once it ends"
+  },
+  {
+    "id": "cli.host.fault.drive_sign_in_late",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "the operator did not sign in before the deadline, so nothing was connected"
+  },
+  {
+    "id": "cli.host.fault.drive_sign_in_nowhere",
+    "description": "Erreur d'une commande drive rendue à l'opérateur",
+    "other": "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the drive from a terminal with `herrscher drive add`"
   },
   {
     "id": "cli.host.config.set",
@@ -7533,6 +7673,26 @@
     "other": "this is the first role: from now on every gateway account without one is `observer`, and so is the account that approved this device if it holds no role. Name the others with `role grant` before they find out."
   },
   {
+    "id": "cli.host.device.announced",
+    "description": "Reply of a device command: the daemon announces itself on the local network while the window is open",
+    "other": "announced on the local network while this code is valid: only the daemon's presence and fingerprint are announced"
+  },
+  {
+    "id": "cli.host.device.announce_off",
+    "description": "Reply of a device command: the local network announcement is switched off by deviceAnnounce",
+    "other": "not announced on the local network: `deviceAnnounce` in config.json is false"
+  },
+  {
+    "id": "cli.host.device.announce_no_direct",
+    "description": "Reply of a device command: no direct listener, so nothing is announced",
+    "other": "not announced on the local network: only a direct listener (`deviceListen`) can be announced, and none is started"
+  },
+  {
+    "id": "cli.host.device.announce_failed",
+    "description": "Reply of a device command: the local network announcement could not start",
+    "other": "the local network announcement could not start (see the daemon journal): pairing still works by the address of the direct listener"
+  },
+  {
     "id": "cli.host.device.no_listener",
     "description": "Reply of a device command: no device listener is configured",
     "other": "no device listener is configured: the device cannot reach this daemon until `deviceListen` in config.json names a host and a port"
@@ -7641,5 +7801,30 @@
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "this node has no address on the tailnet"
+  },
+  {
+    "id": "cli.help.cmd.routes",
+    "description": "Help of the command routes",
+    "other": "list the routes the daemon serves to devices, and the authority pin of its TLS routes"
+  },
+  {
+    "id": "cli.host.route.none",
+    "description": "Reply of a host command, no route served",
+    "other": "no route is served"
+  },
+  {
+    "id": "cli.host.route.row",
+    "description": "Reply of a host command, one served route",
+    "other": "{{.Preference}}  {{.Kind}}  {{.Target}}"
+  },
+  {
+    "id": "cli.host.route.proxy",
+    "description": "Reply of a host command, the target of the ssh route",
+    "other": "herrscher proxy over ssh"
+  },
+  {
+    "id": "cli.host.route.authority",
+    "description": "Reply of a host command, the authority pin",
+    "other": "authority pin: {{.Pin}}"
   }
 ]

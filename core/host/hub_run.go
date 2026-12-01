@@ -121,6 +121,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return err
 	}
 	defer closeDeviceListeners(devicesListeners)
+	options.announced = announceDeviceRoutes(devicesListeners)
+	announcer := newAnnouncer(store, cfg, devicesListeners, startMulticastAnnouncement)
+	options.announcer = announcer
 	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, cfg)
 	if err != nil {
 		return err
@@ -205,6 +208,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	deps.notices.bind(func(session, key string, params map[string]any) {
 		runningHub.announce(session, key, params)
 	})
+	runningHub.operatorPosts = newOperatorPostLedger(partDir)
+	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
+	runningHub.operatorPosts.withdrawLeft(withdrawCtx, gws)
+	cancelWithdraw()
+	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime
@@ -222,6 +230,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return err
 	}
 	devicesReleased := serveDeviceListeners(ctx, devicesListeners, runningHub)
+	announceStopped := announcer.run(ctx)
 	liveStopped := make(chan struct{})
 	go func() {
 		defer close(liveStopped)
@@ -255,6 +264,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	<-prWatchStopped
 	<-resumesStopped
+	<-announceStopped
 	return errors.Join(stopErr, webhookFailure(ctx))
 }
 

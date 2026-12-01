@@ -9,6 +9,8 @@ const (
 	DiscoverUnverified         = "cli.discover.unverified"
 	DiscoverFingerprint        = "cli.discover.fingerprint"
 	DiscoverFingerprintUnknown = "cli.discover.fingerprint_unknown"
+	DiscoverVerified           = "cli.discover.verified"
+	DiscoverTailnetNotProbed   = "cli.discover.tailnet_not_probed"
 	DiscoverSourceUnavailable  = "cli.discover.source_unavailable"
 	DiscoverAddUnsafe          = "cli.discover.add_unsafe"
 	DiscoverDropped            = "cli.discover.dropped"
@@ -37,6 +39,8 @@ func discoverKeys() map[Key][]string {
 		DiscoverUnverified:         nil,
 		DiscoverFingerprint:        {ParamFingerprint},
 		DiscoverFingerprintUnknown: nil,
+		DiscoverVerified:           nil,
+		DiscoverTailnetNotProbed:   nil,
 		DiscoverSourceUnavailable:  {ParamSource, ParamReason},
 		DiscoverAddUnsafe:          nil,
 		DiscoverDropped:            {ParamCount},

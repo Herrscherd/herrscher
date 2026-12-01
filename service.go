@@ -67,14 +67,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	switch sub {
 	case cmdInstall:
 		cfg.DefaultCmd = *defaultCmd
-		if flagGiven(flags, "env-file") {
-			named, err := service.NamedEnvFile(messages, cfg, *envFile)
-			if err != nil {
-				return err
-			}
-			cfg.EnvFile = named
-		}
-		return service.Install(ctx, messages, cfg)
+		return installService(ctx, messages, cfg, flagGiven(flags, "env-file"))
 	case "uninstall":
 		if err := service.Uninstall(ctx, messages, cfg); err != nil {
 			return err
@@ -86,6 +79,17 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	default:
 		return unknownSubcommand(messages, lang, sub)
 	}
+}
+
+func installService(ctx context.Context, messages *clitext.Messages, cfg service.Config, envFileNamed bool) error {
+	if envFileNamed {
+		named, err := service.NamedEnvFile(messages, cfg, cfg.EnvFile)
+		if err != nil {
+			return err
+		}
+		cfg.EnvFile = named
+	}
+	return service.Install(ctx, messages, cfg)
 }
 
 func serviceUsageError(messages *clitext.Messages, lang i18n.Language) error {

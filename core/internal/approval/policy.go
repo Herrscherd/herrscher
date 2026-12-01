@@ -147,6 +147,7 @@ func ParsePolicy(text string) (Policy, []error) {
 type Request struct {
 	Tool    string
 	Subject string
+	Shown   string
 }
 
 // Mode is a session's own stance, folded in after the rules have spoken.

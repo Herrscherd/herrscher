@@ -4,6 +4,7 @@ package clitext
 const (
 	ParamCode        = "Code"
 	ParamFingerprint = "Fingerprint"
+	ParamNode        = "Node"
 )
 
 // Keys of the replies and help texts of the device commands.
@@ -14,10 +15,17 @@ const (
 	HostDeviceRevoked                = "cli.host.device.revoked"
 	HostDeviceNone                   = "cli.host.device.none"
 	HostDeviceRow                    = "cli.host.device.row"
+	HostDeviceRouteLocal             = "cli.host.device.route_local"
+	HostDeviceRouteTailnet           = "cli.host.device.route_tailnet"
 	HostDevicePending                = "cli.host.device.pending"
 	HostDeviceStatusActive           = "cli.host.device.status_active"
 	HostDeviceStatusExpired          = "cli.host.device.status_expired"
 	HostDeviceStatusRevoked          = "cli.host.device.status_revoked"
+	HostDeviceCertValid              = "cli.host.device.cert_valid"
+	HostDeviceCertDue                = "cli.host.device.cert_due"
+	HostDeviceCertExpired            = "cli.host.device.cert_expired"
+	HostDeviceLifetime               = "cli.host.device.lifetime"
+	HostDeviceLifetimeNearing        = "cli.host.device.lifetime_nearing"
 	HostDeviceIDMissing              = "cli.host.fault.device_id_missing"
 	HostDeviceCodeMissing            = "cli.host.fault.device_code_missing"
 	DeviceFaultMalformedID           = "cli.host.fault.device_malformed_id"
@@ -67,6 +75,8 @@ const (
 	DeviceFaultAuthorityMissing      = "cli.host.fault.device_authority_missing"
 	DeviceFaultRequestTooLarge       = "cli.host.fault.device_request_too_large"
 	DeviceFaultName                  = "cli.host.fault.device_name"
+	DeviceFaultTailscaleUnavailable  = "cli.host.fault.device_tailscale_unavailable"
+	DeviceFaultTailnetAddress        = "cli.host.fault.device_tailnet_address"
 )
 
 func deviceKeys() map[Key][]string {
@@ -77,10 +87,17 @@ func deviceKeys() map[Key][]string {
 		HostDeviceRevoked:                {ParamID},
 		HostDeviceNone:                   nil,
 		HostDeviceRow:                    {ParamID, ParamName, ParamRole, ParamStatus, ParamWhen},
+		HostDeviceRouteLocal:             nil,
+		HostDeviceRouteTailnet:           {ParamNode, ParamLogin},
 		HostDevicePending:                {ParamName, ParamRole, ParamFingerprint},
 		HostDeviceStatusActive:           nil,
 		HostDeviceStatusExpired:          nil,
 		HostDeviceStatusRevoked:          nil,
+		HostDeviceCertValid:              {ParamWhen},
+		HostDeviceCertDue:                {ParamWhen},
+		HostDeviceCertExpired:            {ParamWhen},
+		HostDeviceLifetime:               {ParamWhen},
+		HostDeviceLifetimeNearing:        {ParamWhen},
 		HostDeviceIDMissing:              nil,
 		HostDeviceCodeMissing:            nil,
 		DeviceFaultMalformedID:           nil,
@@ -130,5 +147,7 @@ func deviceKeys() map[Key][]string {
 		DeviceFaultAuthorityMissing:      nil,
 		DeviceFaultRequestTooLarge:       nil,
 		DeviceFaultName:                  nil,
+		DeviceFaultTailscaleUnavailable:  nil,
+		DeviceFaultTailnetAddress:        nil,
 	}
 }

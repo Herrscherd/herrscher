@@ -18,5 +18,10 @@
     "id": "delegation.roles_unreadable",
     "description": "The worker-models file of an agent cannot be read, so its worker roles are not offered, Name is the agent, Detail the cause",
     "other": "worker roles of {{.Name}} are unavailable, so a delegation to them is refused: {{.Detail}}"
+  },
+  {
+    "id": "skills.config_context_delta",
+    "description": "The skills of this turn are off because config.json contextDelta.enabled is not true or false, Name gives the key and Value the JSON text received",
+    "other": "herrscher: skills are off, config.json: {{.Name}} takes true or false, not {{.Value}}"
   }
 ]

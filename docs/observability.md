@@ -150,6 +150,112 @@ daemon cannot be reached. An unreachable daemon is reported on stderr with the
 socket it was looked for, so a stopped daemon reads as a finding rather than a
 silent failure.
 
+## Condensed tool output, through rtk
+
+Long Bash output fills an agent's context fast. herrscher can condense the Bash output
+of an agent with [rtk](https://github.com/rtk-ai/rtk) before the model reads it. The
+behaviour below was checked with rtk 1.0.1.
+
+herrscher never gives rtk the command. rtk never runs the agent's command, so it cannot
+add flags to it. herrscher runs the command itself, keeps every byte of its output, and
+gives rtk only that output, on standard input, through `rtk pipe -f <filter>`.
+
+### Switch
+
+The switch is off by default and is set per agent: writing `on` into the agent's `rtk`
+file in its home directory turns it on. Any other content, or no file, keeps it off.
+Sessions started without an agent stay off and never rewrite a command.
+
+### What is condensed
+
+When the switch is on, the approval hook rewrites an allowed Bash command to
+`herrscher condense --filter <filter> -- <argv>` only if all of these hold. Otherwise the
+command is allowed as written, and the approval decision is the same either way:
+
+- the command is one simple command with no shell syntax: none of `; & | ` $ < > ( ) ' " \ * ? [ ] { } ~ #`, and no newline or carriage return;
+- its program and subcommand have a filter in the table below, and no argument is a refused flag;
+- no `ask` or `deny` rule of the Claude settings matches the command (see below);
+- the command is not already run by one of the user's own Claude hooks (a `PreToolUse` hook whose command contains `rtk hook` or `rtk-rewrite`);
+- rtk is on the PATH when the hook runs.
+
+| Program and subcommand | rtk filter | Refused flags, also as `flag=value` |
+|---|---|---|
+| `rg` | `rg` | `--pre`, `--pre-glob`, `--hostname-bin` |
+| `grep` | `grep` | none |
+| `find` | `find` | `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf`, `-fls` |
+| `git status` | `git-status` | `-c`, `-C`, `-P`, `--paginate`, `--output`, `--ext-diff`, `--textconv`, `--exec-path`, `--show-signature` |
+| `git log` | `git-log` | the same list as `git status` |
+| `git diff` | `git-diff` | the same list as `git status` |
+
+The refused flags were checked against the `--help` of the installed tools. Each one
+either runs a program (`--pre`, `--hostname-bin`, `-exec`, `-ok`, `-c`, `--paginate`,
+`--exec-path`, `--ext-diff`, `--textconv`, `--show-signature` through gpg), writes a file (`-fprint*`, `-fls`,
+`--output`, `-delete`), or changes what git runs (`-C`, `-P`). The command with a refused
+flag runs as written.
+
+Not condensed, so they run as written: `ls`, `cat`, `head`, `tail`, `wc`, `tree`, `gh`,
+`git show`, `git branch`, `curl`, `wget`, package managers, and any command that writes.
+rtk 1.0.1 would rewrite `cat`, `head` and `tail` to `rtk read`, which herrscher does not
+use, and no filter was measured for the others in this version. This list is a follow-up,
+not a claim that these commands are unsafe.
+
+### Claude rules
+
+The `ask` and `deny` rules of `permissions` in `~/.claude/settings.json` (the operator's
+file) and in the session project's `.claude/settings.json` and `.claude/settings.local.json`
+are read before any rewrite. If one of them has a `Bash(...)` rule that matches the original
+command, the command is not rewritten: it runs as written and Claude Code applies its own
+rules, as it would without herrscher. A settings file that exists but cannot be read or
+parsed also blocks the rewrite. Rules are read from the original command, before any
+rewrite.
+
+### What the agent sees
+
+`herrscher condense` runs the command once, with standard output and standard error going
+to the same file. It then prints the output that `rtk pipe -f <filter>` gives back, or the
+raw output when rtk fails, and ends with a marker that names the complete output:
+
+```
+[full output: <state dir>/condensed/<session>/out-<random>.raw]
+```
+
+The command's exit code is the exit code of `herrscher condense`.
+
+- The complete output is a file of raw bytes, kept under the daemon's state directory
+  in `condensed/<session>/`. The directory is `0700` and the files are `0600`. A wider
+  directory is narrowed to `0700`, and a symlink or a file in its place is refused, with
+  nothing written to its target. The state directory is `HERRSCHER_STATE_DIR` when it is
+  set, and otherwise `~/.config/herrscher`.
+- The directory keeps the 50 most recent outputs of a session. An older one is removed
+  when a newer one is written. The whole directory is removed when the session is removed.
+- rtk runs under a 2-second timeout with its output capped at 1 MiB. On Unix its process
+  group is killed when the timeout expires. On Windows rtk's processes are put in a job
+  object right after start; a process rtk creates before that assignment is outside the
+  job. rtk pipe does not fork, so that window is theoretical. The job is terminated when
+  the timeout expires and again when the call returns. A process started by rtk before the
+  job assignment may survive on Windows. On a timeout, a failure, or an overflow, the raw
+  output is shown instead.
+- rtk is given the complete output only up to 8 MiB (`MaxCondensedInput`). An output
+  above that is printed as written, followed by a line stating the limit, and rtk does not
+  run on it. The marker still names the complete output.
+- The agent's command itself has no timeout: it runs until it exits, as it would without
+  herrscher.
+- The file holds the command's output only. The exit code is returned to the agent, not
+  written into the file.
+- A command that cannot start returns exit code 127, and the error is printed to standard error.
+
+### Health
+
+`herrscher health` shows a line for rtk with the state: the version when rtk is on the
+PATH, a note when your own Claude hook already runs rtk, or a note when rtk is not on the
+PATH, in which case agent Bash output is not condensed. The line reads only the operator's
+settings file (`~/.claude/settings.json`), because a health check has no session and so no
+project. The approval hook also reads the session's project settings, so a project hook can
+affect a rewrite but not the health line.
+
+Agent Bash output reaches the model unchanged when the switch is off, when rtk is absent,
+or when the command is not condensed.
+
 ## Usage, from the ledger
 
 `herrscher usage` asks the running daemon for the figures it recorded in the usage
@@ -410,16 +516,230 @@ What is not measured:
 `--deep` runs the commands declared in the agent's `mcp.json` on this machine, with
 the permissions of the operator. Run it only on agents whose `mcp.json` you trust.
 
+### Role profiles
+
+An agent home may hold a `mcp-profiles.json` that maps a role to the names of the MCP
+servers a session of that role keeps:
+
+```json
+{"worker": ["filesystem", "github"]}
+```
+
+The file is optional and off by default. Without it, for a session whose role has no
+entry, and for a session with no role, every server of `mcp.json` is kept, as before.
+The role of a session is the delegation role the coordinator gives it: a session spawned
+by a lead is a `worker`, and a top-level session has no role. `worker` is the only role
+the provisioning assigns, so it is the only key the file accepts. Any other key (`lead`,
+`Worker`, `workers`, a typo) is refused, and so is a `null` entry: the error names the
+key and the accepted roles, and it applies to every session of the agent. A lead keeps
+every server, because a lead is only recognised once its workers report, after its
+session is provisioned.
+
+When a session is provisioned with a role that has an entry, its `.mcp.json` and its
+`.codex/config.toml` both keep only those servers, and the servers left out are written
+to neither file. Each kept server keeps every field it declares in `mcp.json`, `env` and
+`headers` included. The other top-level keys of `mcp.json` are kept with their values, but
+the file is rewritten: its keys come out sorted, it is reindented with two spaces, and it
+is written without HTML escaping. Both files are written with mode `0600`, since they can
+carry `env` values, even when a file of that name already existed with a wider mode. Only
+the kept servers are validated, so a dropped server never blocks the session. Each file the
+provisioning writes is refused when it is a symbolic link, and so is any directory on its
+path that is one: `.mcp.json`, `.codex/config.toml`, `.claude/settings.json`,
+`.claude/settings.local.json`, `.claude/CLAUDE.md`, `.claude/USER.md`, `AGENTS.md` and the
+grok approval hook `.grok/hooks/herrscher-approve.json`. The session is not provisioned,
+and nothing is written through the link, so neither its target nor its mode changes. The
+writes go through an `os.Root` on the worktree or on the agent's home, so a path that
+resolves outside it is refused even when a component is replaced by a link after the
+check. A link inside the home is followed by `os.Root`, so the component walk refuses it before
+the write. The walk refuses any component that `Lstat` reports as a symbolic link or as irregular.
+On Windows, the irregular case covers every reparse point, not only junctions: `Lstat` reports a
+junction as irregular on Go 1.27 (`GODEBUG=winsymlink=0` reports it as a symbolic link instead),
+and so does a cloud on-demand file or an app execution alias. This broad refusal is intended, and
+it applies to reads as well as to writes, so such a file is refused with the same
+`SymlinkedFileError` rather than read or replaced. On Windows, `os.Root` follows a junction that
+stays inside the root and refuses one that leaves it, so the walk is what keeps an in-home
+junction out. A link created after the walk, inside the home, is followed by `os.Root` as well,
+and the write lands inside the home. The Windows junction test
+(`TestMaterializeRefusesInRootJunctionParents`) runs in the `windows-lock` CI job, where `cmd`
+creates the junction. The daemon logs one line, `mcp profile applied`, with the
+session, the role, the kept servers and the dropped ones, and the session's banner names
+the same servers.
+
+An entry that names a server `mcp.json` does not declare is an error, and the session is
+not provisioned: the message names the agent, the role and the server, in the operator's
+language, and nothing is written, not even the git excludes. A malformed
+`mcp-profiles.json` is an error too, for every session of the agent. So is an entry that
+names a server by an empty name, written as `null`, `""` or blanks: the message names the
+agent and the role, and nothing is written.
+
+`herrscher mcp weight --agent <name> --role <role>` measures the servers a session of that
+role keeps, with the same flags otherwise. A role that is not assignable is refused. The
+text report ends with the kept and the dropped servers of the role, or with the note that
+no profile matches the role and every server is loaded. `--json` reports only the kept
+servers, and has no note. `--deep` launches only the kept servers. When `mcp.json` does
+not exist, the report is the same as without a role: an empty list.
+
 ### Lint exclusions
 
-The MCP weight code adds three path exclusions to `.golangci.yml`, and each one stays for
-the reason in this table. No other exclusion in the file is described here.
+The file `.golangci.yml` holds the path exclusions. The table below gives the reason for the
+exclusions that cover the `mcpweight`, `rtk` and `clitext` packages only; the other exclusions are not
+listed, and adding one to `.golangci.yml` does not require changing the table.
 
 | Path | Linter | Reason |
 |---|---|---|
 | `core/internal/mcpweight/rpc.go` | gosec G204 | `start` runs the server command that the agent's `mcp.json` declares, with its arguments after `{{WORKTREE}}` substitution. No shell is involved, and the operator trusts that file, as `--deep` says. |
 | `core/internal/mcpweight/config.go` | gosec G304 | `ReadServers` reads the `mcp.json` at the path the agent home defines. |
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |
+| `core/clitext/config_notice.go` | gochecknoglobals | `configNoticeMu` and `configNoticeFiles` record which files already received the notice for an invalid `contextDelta.enabled`. `ClientLanguage` runs dozens of times in one CLI process, and only process-wide state lets those calls print the notice once per stream. Nothing else reads the record. |
+| `core/internal/rtk/rtk.go`, `core/internal/rtk/condense.go`, `core/internal/rtk/rules.go` | gosec G204, G304 | `rtk.go` runs the rtk binary that `exec.LookPath` finds, with the fixed `pipe -f <filter>` arguments and no shell, and reads the Claude settings and the version output. `condense.go` runs the argv of the agent's command, after its allowlist check, with no shell, and reads the complete output that it has just written. `rules.go` reads the Claude settings files at the paths `SettingsPaths` gives: the operator's `~/.claude/settings.json` and the session project's `.claude/` files. |
+
+## Context resend on change
+
+Each turn, the bridge prepends a context block to the user message: memory recall,
+skills, delegation, capabilities, identity and self tools. A backend that keeps its own
+history still has a block sent on an earlier turn in front of the model. With the switch
+on, a block whose content has not changed since it was last sent in the same session is
+left out of the next prompt.
+
+The switch is off by default. The first setting that is present wins:
+
+1. `<home>/context-delta` in the agent home, holding `on` or `off` (or `1`, `true`, `yes`,
+   `0`, `false`, `no`). A file that is absent or empty leaves the next setting in force. A
+   file holding any other value stops the session from starting, with an error that names
+   the file.
+2. `HERRSCHER_CONTEXT_DELTA`, with the same spellings. Unset or empty leaves the next
+   setting in force. Another value stops the daemon from starting, with an error that names
+   the variable.
+3. `contextDelta.enabled` in `config.json`, `true` or `false`. Omitted means off. Any other
+   value stops the daemon from starting, with an error that names the key and the value.
+
+The key is written in the sample `config.json` that `herrscher config` prints, beside
+`contextLimits`, so an operator finds it where the other settings are.
+
+### Before you turn it on
+
+The limit below was accepted in review 4 of #328. Read it before turning the switch on:
+
+- A compaction the bridge itself signals (`compactwire.EventRequest`) always forces a full
+  resend on the next turn: the route through `turnRouter.route` ends in `ledger.reset`.
+- Only a vendor compaction the stream does not signal is exposed. The turn during which the
+  vendor compacts sends only the changed blocks, and the fall is seen on the next usage
+  report. A block the vendor dropped can be missing from that one prompt.
+- A subagent's usage can cause one extra full resend, or hide a real fall until the next
+  reset. See [Subagent usage](#subagent-usage). The fix is the parent-only filter, which
+  waits for the contracts lot of #209.
+
+### Delta effective only with usage reports
+
+The delta applies to a session only once its backend has reported input tokens during that
+session: a `usage` event with `InTokens` above zero. Until that first report, and for every
+backend that never reports input usage, each turn sends the full context. A backend that
+never reports usage therefore never gets a delta, whatever the switch says.
+
+| Backend | Keeps its own history | Delta effective |
+|---|---|---|
+| claude | yes | only with usage reports |
+| codex (v0.11.1) | yes | no, it reports no input usage today: every turn is full |
+| cursor (v0.9.1) | yes | no, it reports no input usage today: every turn is full |
+
+A bridge process serves one session on one backend, so there is no backend switch inside
+a process to reset for: the ledger is per bridge process and starts empty with it.
+
+### Where each backend places the context
+
+`contracts.Prompt.Context` is prepended to the current user message in every backend, so
+it sits after the history, never before it. No backend places it before the history, so
+nothing is moved into `CLAUDE.md` or `AGENTS.md`: the earlier turns stay byte-identical,
+and only the current message grows.
+
+| Backend | Where the context lands | Keeps its own history | Source |
+|---|---|---|---|
+| claude | `withContext` in the stream path, fenced as `<memory data-only="true">` | yes, resumable session | `claude-backend` `stream.go` (`withContext`, `turnContent`), `stream_responder.go` (`ResumeToken`) |
+| codex | `withContext` before the turn content | yes | `codex-backend` `prompt.go`, `stream.go` (`ResumeToken`) |
+| cursor | `withContext` in the stream and one-shot paths | yes | `cursor-backend` `stream.go`, `backend.go`, `ResumeToken` |
+| grok | `withContext` in `runTurn` | yes | `grok-backend` `prompt.go`, `backend.go` (`ResumeToken`) |
+| antigravity | `withContext` in the turn | yes | `antigravity-backend` `backend.go` (`ResumeToken`) |
+| pixellab | does not read `Prompt.Context` | n/a | `pixellab-backend` |
+
+Sources are the module versions pinned in `go.mod` at the time of writing.
+
+### What counts as history kept
+
+A backend keeps history for this feature when it implements `contracts.ResumeAware`. That
+signal is a proxy: the bridge cannot see the vendor's history, only the token. The ledger
+does not check the token before it reads the backend as keeping history: a turn that
+leaves the token empty resets the ledger, so the next turn sends the full context. The
+explicit capability flag (`KeepsHistory`) comes from the contracts lot of #209.
+
+### Digests and reset triggers
+
+The ledger keeps one sha256 digest per block, per session. Once the input has been reported,
+a block is sent only when its digest differs from the one sent last. The full context goes
+out again when one of these happens first:
+
+- the session incarnation changed (`Event.SessionIncarnation`);
+- the vendor resume token changed, or was lost after the turn;
+- the backend announced a resume notice, or reset its attempt during the turn;
+- the turn failed;
+- a compaction or a history prune ran (`compactwire.EventRequest`, `historywire.EventPrune`);
+- the turn is a slash command (`/...`, after leading spaces): the backend sends a slash
+  turn's text without the context, so the model holds nothing new from it;
+- the input size reported by a `usage` event fell below three quarters of the one before
+  it, which is what a compaction looks like from the stream.
+
+Nothing else resets the ledger. The size of the input alone never forces a full resend: as
+the input grows toward the vendor's compaction point, the bridge keeps sending only the
+blocks that changed.
+
+A turn without a session incarnation, and every one-shot path, always sends everything.
+A reset that lands while a turn is in flight is not committed, so a stale digest is never
+stored. The ledger is guarded by a mutex, since a backend may call its event handler from
+another goroutine than the one that runs the turn.
+
+### The three quarters rule
+
+A compaction shows in the stream only as a fall in the reported input. The rule compares
+each `usage` input with the one before it, and resets the ledger when the new input is below
+three quarters of the old one. The threshold is three quarters because a compaction from
+40 000 to 21 000 tokens is a ratio of 0.525: a rule at one half would miss it. A small
+wobble is ignored: 60 000 then 55 000 is a ratio of 0.92 and resends nothing. The rule is a
+heuristic that sees a compaction only after the turn in which it happened.
+
+### Vendor compaction: what is covered and what is not
+
+The claude backend (v0.19.1) does not relay the `compact_boundary` system message to the
+bridge: its parser keeps only the `init` and `api_retry` subtypes. So a compaction the
+vendor runs on its own is seen only through the `usage` events, by the rule above. The turn
+during which the vendor compacts sends only the changed blocks, and the full context goes
+out on the turn after the fall is seen. A block the vendor dropped can therefore be missing
+from the prompt for that one turn, and the model may answer without it. This is the reason
+the switch stays off by default. A contracts event for vendor compaction and the explicit
+omitted flag belong to the contracts lot of #209; when they land, they become extra
+triggers, not replacements.
+
+### Subagent usage
+
+A subagent's `usage` event is read as the session's own. The contract carries no parent
+marker on `usage`, and the claude backend (v0.19.1) does not decode one, so the bridge
+cannot tell the two apart. Whether a subagent's usage reaches the bridge depends on the
+claude stream, and that has not been verified. When it does, two effects follow:
+
+- a smaller subagent input can trip the three quarters rule, which costs one extra full
+  resend;
+- a subagent input close to the parent's can hide a real fall. When the last value seen is
+  the subagent's, a parent compaction that leaves the input above three quarters of that
+  value goes unnoticed, and the full resend waits for another reset.
+
+The second effect is a missed resend, not only an extra one. The fix belongs to the
+contracts lot of #209: a parent marker on `usage`, decoded by claude-backend, then a
+parent-only filter in the bridge after the bump.
+
+### `/context`
+
+An omitted block is still in the model's window, so `/context` reports its full estimated
+size, not 0: the sizes add up to what the vendor's gauge counts. The bridge does not tell
+the operator per turn that a block was left out; that needs the explicit omitted flag of
+the contracts lot.
 
 ## Also
 

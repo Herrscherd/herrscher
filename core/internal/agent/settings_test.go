@@ -40,7 +40,7 @@ func TestInjectApprovalHook(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildSettings: %v", err)
 	}
-	out, err := injectApprovalHook(base, "/far/bin/herrscher")
+	out, err := injectApprovalHook(base, "/far/bin/herrscher", false)
 	if err != nil {
 		t.Fatalf("injectApprovalHook: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestInjectApprovalHook(t *testing.T) {
 
 func TestInjectApprovalHookKeepsHooksAlreadyThere(t *testing.T) {
 	base := []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"mine"}]}]}}`)
-	out, err := injectApprovalHook(base, "/bin/h")
+	out, err := injectApprovalHook(base, "/bin/h", false)
 	if err != nil {
 		t.Fatalf("injectApprovalHook: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestInjectApprovalHookKeepsHooksAlreadyThere(t *testing.T) {
 }
 
 func TestInjectApprovalHookRefusesBrokenSettings(t *testing.T) {
-	if _, err := injectApprovalHook([]byte("{not json"), "/bin/h"); err == nil {
+	if _, err := injectApprovalHook([]byte("{not json"), "/bin/h", false); err == nil {
 		t.Fatal("settings we cannot parse must be an error, not a silently rewritten file")
 	}
 }
@@ -85,12 +85,12 @@ func TestInjectApprovalHookRefusesHooksOfTheWrongType(t *testing.T) {
 		`{"hooks":{"PreToolUse":{"matcher":"*"}}}`,
 		`{"hooks":{"PreToolUse":"mine"}}`,
 	} {
-		if _, err := injectApprovalHook([]byte(in), "/bin/h"); err == nil {
+		if _, err := injectApprovalHook([]byte(in), "/bin/h", false); err == nil {
 			t.Fatalf("injectApprovalHook(%s) rewrote settings it did not understand", in)
 		}
 	}
 	for _, in := range []string{`{"hooks":null}`, `{"hooks":{"PreToolUse":null}}`} {
-		out, err := injectApprovalHook([]byte(in), "/bin/h")
+		out, err := injectApprovalHook([]byte(in), "/bin/h", false)
 		if err != nil {
 			t.Fatalf("injectApprovalHook(%s): %v", in, err)
 		}
@@ -106,7 +106,7 @@ func TestInjectApprovalHookRefusesHooksOfTheWrongType(t *testing.T) {
 
 func TestInjectApprovalHookTreatsNullSettingsAsEmpty(t *testing.T) {
 	for _, in := range []string{"null", " null\n", "{}"} {
-		out, err := injectApprovalHook([]byte(in), "/bin/h")
+		out, err := injectApprovalHook([]byte(in), "/bin/h", false)
 		if err != nil {
 			t.Fatalf("injectApprovalHook(%q): %v", in, err)
 		}
@@ -125,7 +125,7 @@ func TestInjectApprovalHookQuotesTheBinaryPath(t *testing.T) {
 		"/opt/my tools/herrscher": `'/opt/my tools/herrscher' approve hook`,
 		"/opt/it's/herrscher":     `'/opt/it'\''s/herrscher' approve hook`,
 	} {
-		out, err := injectApprovalHook([]byte("{}"), bin)
+		out, err := injectApprovalHook([]byte("{}"), bin, false)
 		if err != nil {
 			t.Fatalf("injectApprovalHook(%q): %v", bin, err)
 		}
@@ -248,7 +248,7 @@ func TestMaterializeHookNoBinIsNoOp(t *testing.T) {
 	}
 }
 
-func TestMaterializeHookTwiceLeavesOneHook(t *testing.T) {
+func TestMaterializeHookAfterMovingHerrscherReplacesTheOldHook(t *testing.T) {
 	dir := t.TempDir()
 	if err := MaterializeHook(t.Context(), dir, "/old/herrscher"); err != nil {
 		t.Fatalf("first MaterializeHook: %v", err)
@@ -261,16 +261,16 @@ func TestMaterializeHookTwiceLeavesOneHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n := strings.Count(string(buf), "approve hook"); n != 1 {
-		t.Fatalf("%d hooks, want 1: %s", n, buf)
+		t.Fatalf("%d hooks, want only the current one: %s", n, buf)
 	}
-	if strings.Contains(string(buf), "/old/herrscher") {
-		t.Fatalf("stale binary path kept: %s", buf)
+	if strings.Contains(string(buf), "/old/herrscher") || !strings.Contains(string(buf), "/new/herrscher") {
+		t.Fatalf("the old hook survived the move, or the current one is missing: %s", buf)
 	}
 }
 
 func TestInjectApprovalHookKeepsForeignPreToolUseHooks(t *testing.T) {
 	prior := []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"/usr/bin/lint"}]}]}}`)
-	out, err := injectApprovalHook(prior, "/bin/herrscher")
+	out, err := injectApprovalHook(prior, "/bin/herrscher", false)
 	if err != nil {
 		t.Fatalf("injectApprovalHook: %v", err)
 	}
@@ -323,6 +323,30 @@ func TestMaterializeWritesTheGrokHookFailingClosedWithTheClaudeCommand(t *testin
 	}
 }
 
+func TestMaterializeWritesTheRTKFlagInTheGrokHookOnlyWhenTheSwitchIsOn(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		rtk     bool
+		command string
+	}{
+		{name: "switch on", rtk: true, command: "'/far/bin/herrscher' approve hook --rtk"},
+		{name: "switch off", rtk: false, command: "'/far/bin/herrscher' approve hook"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			writeHomeFiles(t, home)
+			dst := t.TempDir()
+			agent := Agent{Name: "a", Home: home, RTK: tc.rtk}
+			if err := agent.MaterializeIntoAs(dst, "/far/worktree", "/far/bin/herrscher"); err != nil {
+				t.Fatalf("MaterializeIntoAs: %v", err)
+			}
+			if command, _ := grokHookCommand(t, dst); command != tc.command {
+				t.Fatalf("grok command = %q, want %q", command, tc.command)
+			}
+		})
+	}
+}
+
 func TestMaterializeHookAlsoWritesTheGrokHook(t *testing.T) {
 	dir := t.TempDir()
 	if err := MaterializeHook(t.Context(), dir, "/usr/local/bin/herrscher"); err != nil {
@@ -342,5 +366,22 @@ func TestMaterializeWithoutBinaryWritesNoGrokHook(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dst, ".grok")); !os.IsNotExist(err) {
 		t.Fatalf("a bypass session got a .grok directory, err = %v", err)
+	}
+}
+
+func TestInjectApprovalHookKeepsTheNeighbourInASharedGroup(t *testing.T) {
+	prior := []byte(`{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"/opt/guard/check.sh"},{"type":"command","command":"/old/herrscher approve hook"}]}]}}`)
+	out, err := injectApprovalHook(prior, "/bin/herrscher", false)
+	if err != nil {
+		t.Fatalf("injectApprovalHook: %v", err)
+	}
+	if !strings.Contains(string(out), "/opt/guard/check.sh") {
+		t.Fatalf("the neighbour in the shared group was dropped:\n%s", out)
+	}
+	if strings.Contains(string(out), "/old/herrscher") {
+		t.Fatalf("the old herrscher hook survived:\n%s", out)
+	}
+	if strings.Count(string(out), "approve hook") != 1 || !strings.Contains(string(out), "'/bin/herrscher' approve hook") {
+		t.Fatalf("want exactly the current hook:\n%s", out)
 	}
 }

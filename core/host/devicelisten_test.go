@@ -45,6 +45,37 @@ func newDeviceRig(t *testing.T, clock func() time.Time) deviceRig {
 
 func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire time.Duration) deviceRig {
 	t.Helper()
+	fixture := newDeviceFixtureAt(t, clock)
+	ctx, cancel := context.WithCancel(t.Context())
+	listener, err := openDeviceListener(ctx, newHostMessages(), address, fixture.st, clock)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	listener.wireTimeout = wire
+	released := serveDevices(ctx, listener, fixture.hub)
+	t.Cleanup(func() {
+		cancel()
+		<-released
+	})
+	return fixture.rig(listener.listener.Addr().String(), listener)
+}
+
+type deviceFixture struct {
+	t       *testing.T
+	st      *state.State
+	reg     *cli.Registry
+	hub     *hub
+	envFile string
+}
+
+func newDeviceFixture(t *testing.T) deviceFixture {
+	t.Helper()
+	return newDeviceFixtureAt(t, time.Now)
+}
+
+func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
+	t.Helper()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +86,7 @@ func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire t
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	lang := fixedLanguage(i18n.English)
-	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, time.Now, listeningDevices); err != nil {
+	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, clock, listeningDevices); err != nil {
 		t.Fatal(err)
 	}
 	if err = addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
@@ -66,22 +97,14 @@ func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire t
 	}
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
-	ctx, cancel := context.WithCancel(t.Context())
-	listener, err := openDeviceListener(ctx, newHostMessages(), address, st, clock)
-	if err != nil {
-		cancel()
-		t.Fatal(err)
-	}
-	listener.wireTimeout = wire
-	released := serveDevices(ctx, listener, h)
-	t.Cleanup(func() {
-		cancel()
-		<-released
-	})
-	return deviceRig{t: t, st: st, reg: reg, hub: h, addr: listener.listener.Addr().String(), envFile: envFile, listener: listener}
+	return deviceFixture{t: t, st: st, reg: reg, hub: h, envFile: envFile}
 }
 
-func listeningDevices() bool { return true }
+func (f deviceFixture) rig(addr string, listener *deviceListener) deviceRig {
+	return deviceRig{t: f.t, st: f.st, reg: f.reg, hub: f.hub, addr: addr, envFile: f.envFile, listener: listener}
+}
+
+func listeningDevices() (bool, error) { return true, nil }
 
 type pairOutcome struct {
 	creds DeviceCredentials
@@ -178,11 +201,21 @@ func deviceCommand(t *testing.T, creds DeviceCredentials, addr string, argv ...s
 		t.Fatalf("DialDevice: %v", err)
 	}
 	defer closeRead(conn)
+	return writeCommand(t, conn, argv...)
+}
+
+func writeCommand(t *testing.T, conn net.Conn, argv ...string) cmdResponse {
+	t.Helper()
 	payload, err := json.Marshal(cmdRequest{Argv: argv})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = conn.Write(append(payload, '\n')); err != nil {
+	return writeRawCommand(t, conn, payload)
+}
+
+func writeRawCommand(t *testing.T, conn net.Conn, payload []byte) cmdResponse {
+	t.Helper()
+	if _, err := conn.Write(append(payload, '\n')); err != nil {
 		t.Fatal(err)
 	}
 	line, err := bufio.NewReader(conn).ReadBytes('\n')

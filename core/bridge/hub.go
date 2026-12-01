@@ -32,6 +32,7 @@ const (
 	backendKindReset    = "reset"
 	backendKindUsage    = "usage"
 	backendKindResult   = "result"
+	backendKindNotice   = contracts.BackendKindNotice
 )
 
 type turnController struct {
@@ -146,13 +147,12 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 		return fmt.Errorf("working directory: %w", err)
 	}
 	ProjectLearnedSkills(ctx, orch, cwd)
-	eng := newSkillEngine(backend)
 	var pin *scopePin
 	if opts.Scope != nil && !opts.ProjectPinned {
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
 	}
-	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl, eng,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals}, pin)
+	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
+		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: newSkillSession(backend, cwd)}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -174,6 +174,16 @@ type affordances struct {
 	user      identity.Identity
 	outbox    outboundSettings
 	approvals *approvalChannel
+	ledger    *contextLedger
+	skillSess *skillSession
+	skillErr  error
+}
+
+func (a affordances) skillState() (*skills.Engine, error) {
+	if a.skillSess == nil {
+		return nil, errSkillsOff
+	}
+	return a.skillSess.resolve()
 }
 
 type scopePin struct {
@@ -204,12 +214,12 @@ func (p *scopePin) settle(ctx context.Context, prompt string) string {
 }
 
 func runHubTurns(ctx context.Context, in <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend) {
-	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, nil, affordances{}, nil)
+	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, affordances{}, nil)
 }
 
-func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin) {
+func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, ctrl *turnController, aff affordances, pin *scopePin) {
 	var lang i18n.Language
-	router := turnRouter{sink: sink, backend: backend, orch: orch, ctrl: ctrl, eng: eng, aff: aff, pin: pin}
+	router := turnRouter{sink: sink, backend: backend, orch: orch, ctrl: ctrl, aff: aff, pin: pin}
 	for {
 		select {
 		case <-ctx.Done():
@@ -312,6 +322,17 @@ func turnOutcome(ctrl *turnController, failure error) contracts.TurnOutcome {
 	return ""
 }
 
+func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skills.Engine, out string) string {
+	if eng != nil {
+		reportSkillUse(ctx, orch, eng.Detect(out))
+		out = eng.Strip(out)
+	}
+	if tr, ok := orch.(contracts.TurnReactor); ok {
+		out = tr.React(ctx, out)
+	}
+	return out
+}
+
 func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin, lang i18n.Language) error {
 	turnCtx, endTurn := ctrl.begin(ctx)
 	defer endTurn()
@@ -327,7 +348,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	turn := beginTurnOutbox(backend, aff.outbox)
 	defer turn.discard()
-	injected := composeTurnContext(memCtx, eng, aff, lang)
+	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), event.Text, composeTurnContext(memCtx, eng, aff, lang))
 	prompt := contracts.Prompt{Content: event.Text, Context: injected.String(), Author: event.Who, Attachments: event.Attachments, Language: lang, Outbox: turn.dir}
 	var usage turnUsage
 	var streamed []string
@@ -341,9 +362,21 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 			streamed = append(streamed, event.Detail)
 		case backendKindReset:
 			streamed = nil
+			aff.ledger.reset()
+		case backendKindNotice:
+			aff.ledger.reset()
+		case backendKindUsage:
+			if event.InTokens > 0 {
+				aff.ledger.observeInput(inputSize(event))
+			}
 		}
 	}
 	out, err := backend.Respond(turnCtx, prompt, onEvent)
+	if err != nil {
+		aff.ledger.reset()
+	} else {
+		aff.ledger.commit(plan, resumeToken(backend))
+	}
 	var failure error
 	if err != nil {
 		out = settleFailedReply(ctrl, out, err)
@@ -352,14 +385,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 		}
 	}
 	turn.emitFiles(ctx, sink)
-	out = strings.TrimSpace(out)
-	if eng != nil {
-		reportSkillUse(ctx, orch, eng.Detect(out))
-		out = eng.Strip(out)
-	}
-	if tr, ok := orch.(contracts.TurnReactor); ok {
-		out = tr.React(ctx, out)
-	}
+	out = withSkillNotice(finishTurnReply(ctx, orch, eng, strings.TrimSpace(out)), aff.skillErr, lang)
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizes(), Resume: resumeToken(backend), Project: settledProject})
 	if orch != nil {
 		if err := orch.Observe(ctx, prompt, out); err != nil {
@@ -380,6 +406,10 @@ func (s turnEventSink) Emit(event contracts.Event) {
 	event.TurnID = s.identity.TurnID
 	event.Agent = s.identity.Agent
 	s.EventSink.Emit(event)
+}
+
+func inputSize(event contracts.BackendEvent) int {
+	return event.InTokens + event.CacheRead + event.CacheCreate
 }
 
 func resumeToken(backend contracts.Backend) string {
@@ -472,7 +502,7 @@ func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, to
 		}
 	case backendKindReset:
 		sink.Emit(contracts.Event{T: eventwire.EventReset})
-	case contracts.BackendKindNotice:
+	case backendKindNotice:
 		if event.Notice != nil {
 			sink.Emit(contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(event.Notice.Code), 10)})
 		}

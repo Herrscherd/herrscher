@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
-	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 var (
@@ -55,6 +54,10 @@ type Options struct {
 	Capabilities string
 	// SelfToolsBytes is the size of the herrscher MCP server's declarations the vendor sends with each turn, reported in the context sizes.
 	SelfToolsBytes int
+	// ContextDelta sends each host block only when it changed since the previous
+	// turn, for a session whose backend keeps its history across turns. False sends
+	// every block on every turn.
+	ContextDelta bool
 	// Scope decides which memory project a session's conversation is actually
 	// about, on its first prompt. It is injected because the answer lives in the
 	// vault and the bridge package holds no memory of its own, which is also
@@ -110,6 +113,7 @@ func RunUntilClosedIn(ctx context.Context, dir string, newBackend BackendFactory
 	defer closeAndWarn(resp)
 
 	var lang i18n.Language
+	aff := affordances{skillSess: newSkillSession(resp, dir)}
 	for {
 		select {
 		case event, open := <-input:
@@ -120,7 +124,7 @@ func RunUntilClosedIn(ctx context.Context, dir string, newBackend BackendFactory
 				lang = languageOf(event.Value)
 				continue
 			}
-			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, eng: newSkillEngineIn(resp, dir)}
+			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, aff: aff}
 			if turnErr := router.route(ctx, event, lang); turnErr != nil {
 				return turnErr
 			}
@@ -135,7 +139,6 @@ type turnRouter struct {
 	backend contracts.Backend
 	orch    contracts.Orchestrator
 	ctrl    *turnController
-	eng     *skills.Engine
 	aff     affordances
 	pin     *scopePin
 }
@@ -144,12 +147,17 @@ func (r turnRouter) route(ctx context.Context, event contracts.Event, lang i18n.
 	switch event.T {
 	case compactwire.EventRequest:
 		runCompact(ctx, r.sink, r.backend, r.ctrl, r.aff.approvals, lang, event)
+		r.aff.ledger.reset()
 	case historywire.EventRead:
 		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, event)
 	case historywire.EventPrune:
 		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, event)
+		r.aff.ledger.reset()
 	case eventwire.EventInput:
-		return runOneTurn(ctx, r.sink, r.backend, r.orch, event, r.ctrl, r.eng, r.aff, r.pin, lang)
+		eng, skillErr := r.aff.skillState()
+		aff := r.aff
+		aff.skillErr = skillErr
+		return runOneTurn(ctx, r.sink, r.backend, r.orch, event, r.ctrl, eng, aff, r.pin, lang)
 	}
 	return nil
 }

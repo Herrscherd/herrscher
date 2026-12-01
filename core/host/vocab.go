@@ -1,11 +1,15 @@
 package host
 
+import "github.com/Herrscherd/herrscher/core/internal/agent"
+
 const (
 	paramName       = "name"
 	paramLang       = "lang"
 	paramSession    = "session"
 	paramAgent      = "agent"
 	nsSession       = "session"
+	nsAgent         = "agent"
+	verbCreate      = "create"
 	nsApprove       = "approve"
 	verbAllow       = "allow"
 	verbDeny        = "deny"
@@ -21,7 +25,7 @@ const (
 	kindTerminal    = "terminal"
 	roleSession     = "session"
 	roleLead        = "lead"
-	roleWorker      = "worker"
+	roleWorker      = agent.RoleWorker
 	keySession      = "session"
 	keySchedule     = "schedule"
 	keyStatus       = "status"

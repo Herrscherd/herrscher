@@ -9,11 +9,13 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -80,6 +82,11 @@ func hostErrorKeys() []hostErrorKey {
 		{errSeedArchivedSession, "cli.host.fault.seed_archived_session"},
 		{errNoBackendPlugin, "cli.host.fault.no_backend_plugin"},
 		{errHostNoneRegistered, "cli.host.fault.host_none_registered"},
+		{errDriveNameMissing, "cli.host.fault.drive_name_missing"},
+		{errDriveMixedForms, "cli.host.fault.drive_mixed_forms"},
+		{errDrivePruneTarget, "cli.host.fault.drive_prune_target"},
+		{errDriveAgentMissing, "cli.host.fault.drive_agent_missing"},
+		{errDriveLocalForbidden, "cli.host.fault.drive_local_forbidden"},
 		{errGatewayOnlyNoModel, "cli.host.fault.gateway_only_no_model"},
 		{errFanoutNoTasks, "cli.host.fault.fanout_no_tasks"},
 		{errRouteEmptyTask, "cli.host.fault.route_empty_task"},
@@ -166,6 +173,10 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	text := errorTextIn(messages, resolved, err)
 	isLocal := isLocalized(err)
 	translated := false
+	if phrase, original, ok := symlinkPhrase(cliMessages, resolved, err); ok {
+		text = strings.Replace(text, original, phrase, 1)
+		translated = true
+	}
 	for _, table := range [...][]hostErrorKey{hostErrorKeys(), deviceErrorKeys()} {
 		for _, known := range table {
 			if !errors.Is(err, known.sentinel) {
@@ -183,6 +194,18 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 		return err
 	}
 	return localizedHostError{text: text, cause: err}
+}
+
+func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+	linkErr, found := errors.AsType[*agent.SymlinkedFileError](err)
+	if !found {
+		return "", "", false
+	}
+	phrase, textErr := cliMessages.Text(lang, clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: linkErr.Path})
+	if textErr != nil {
+		return "", "", false
+	}
+	return phrase, linkErr.Error(), true
 }
 
 func localizeCommandErrors(messages *hostMessages, cliMessages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
@@ -233,5 +256,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrCertificateExpired, clitext.DeviceFaultCertificateExpired},
 		{devices.ErrCertificateMismatch, clitext.DeviceFaultCertificateMismatch},
 		{devices.ErrUntrustedCertificate, clitext.DeviceFaultUntrusted},
+		{tailscale.ErrUnavailable, clitext.DeviceFaultTailscaleUnavailable},
+		{tailscale.ErrNoAddress, clitext.DeviceFaultTailnetAddress},
 	}
 }

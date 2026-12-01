@@ -103,7 +103,7 @@ type SkillNative interface {
 ```
 
 The **claude** backend returns `true` (the `claude` CLI reads `.claude/skills` and
-`~/.claude/skills` on its own), so `newSkillEngine` returns a **nil** engine and the hub
+`~/.claude/skills` on its own), so `skillSession.resolve` returns a **nil** engine and the hub
 injects nothing, so no double loading.
 
 Backends that do not implement the capability, such as codex, cursor and antigravity, get the host-side
@@ -142,6 +142,8 @@ In `~/.config/herrscher/config.json`, all optional:
 ```
 
 A missing `skills` object, or a missing `enabled`, means the feature is **on**.
+
+`skills.roots` is read once, when the session first builds its skill engine, so a change to it takes effect after the session restarts. `skills.enabled` and a broken `contextDelta` value are read on every input turn.
 
 ## Related
 

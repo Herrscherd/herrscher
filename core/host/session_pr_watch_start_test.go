@@ -24,13 +24,11 @@ func TestWatchThatCannotStartRefusesTheSessionWithoutAGroup(t *testing.T) {
 
 	w.scan(ctx)
 
-	waitForPRWatch(t, "beta to be refused", func() bool {
-		_, ok := betaRefusal(w)
-		return ok
+	waitForPRWatch(t, "beta to be refused and no longer followed", func() bool {
+		_, refused := betaRefusal(w)
+		_, followed := followOf(w, "beta")
+		return refused && !followed
 	})
-	if _, ok := followOf(w, "beta"); ok {
-		t.Fatal("a session whose watch cannot start is still followed")
-	}
 	if groups := groupCount(w); groups != 0 {
 		t.Fatalf("groups = %d, want 0 when the watch cannot start", groups)
 	}

@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -40,15 +41,16 @@ type HomeRef struct {
 type Config struct {
 	Language string `json:"language,omitempty"`
 	// Daemon knobs (precedence: explicit flag > env > this > built-in default).
-	Cmd           string         `json:"cmd"`
-	HealthAddr    string         `json:"healthAddr"`
-	DeviceListen  string         `json:"deviceListen"`
-	StatusChannel string         `json:"statusChannel"`
-	Instance      string         `json:"instance"`
-	Owner         string         `json:"owner"`
-	CompactAt     *int           `json:"compactAt,omitempty"`
-	CompactStack  []string       `json:"compactStack,omitempty"`
-	ContextLimits map[string]int `json:"contextLimits,omitempty"`
+	Cmd             string          `json:"cmd"`
+	HealthAddr      string          `json:"healthAddr"`
+	DeviceListen    string          `json:"deviceListen"`
+	DeviceTailscale DeviceTailscale `json:"deviceTailscale"`
+	StatusChannel   string          `json:"statusChannel"`
+	Instance        string          `json:"instance"`
+	Owner           string          `json:"owner"`
+	CompactAt       *int            `json:"compactAt,omitempty"`
+	CompactStack    []string        `json:"compactStack,omitempty"`
+	ContextLimits   map[string]int  `json:"contextLimits,omitempty"`
 	// Stale threshold for `session clean`: sessions inactive longer than this
 	// many days are reported as stale. 0 disables stale detection. Unset (zero)
 	// means the built-in default (14) is applied by the caller.
@@ -72,6 +74,18 @@ type Config struct {
 	SelfTools *SelfToolsConfig `json:"selfTools,omitempty"`
 
 	IssueTriggers map[string]IssueTriggerConfig `json:"issueTriggers,omitempty"`
+
+	ContextDelta *ContextDeltaConfig `json:"contextDelta,omitempty"`
+}
+
+// ContextDeltaConfig configures the context delta: a block is sent only when it changed since the previous turn of a session that keeps its history. A nil Enabled means off.
+type ContextDeltaConfig struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// ContextDeltaEnabled reports whether the configuration turns the context delta on.
+func (c Config) ContextDeltaEnabled() bool {
+	return c.ContextDelta != nil && c.ContextDelta.Enabled != nil && *c.ContextDelta.Enabled
 }
 
 // SelfToolsConfig configures the herrscher MCP server a session gets. A nil Enabled means on; Expose is core or all.
@@ -179,13 +193,67 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return cfg, fmt.Errorf("read %s: %w", path, err)
 	}
-	if err := json.Unmarshal(stripComments(buf), &cfg); err != nil {
-		return cfg, fmt.Errorf("parse %s: %w", path, err)
+	clean := stripComments(buf)
+	if err := json.Unmarshal(clean, &cfg); err != nil {
+		return cfg, fmt.Errorf("parse %s: %w", path, unmarshalCause(clean, err))
 	}
 	if err := validateLoaded(cfg); err != nil {
 		return cfg, fmt.Errorf("parse %s: %w", path, err)
 	}
 	return cfg, nil
+}
+
+// ContextDeltaSource names where a context delta switch was read, and is the label the English message shows.
+type ContextDeltaSource string
+
+// The places a context delta switch can be read from, in the order the operator meets them.
+const (
+	ContextDeltaFromConfig    ContextDeltaSource = "contextDelta.enabled in config.json"
+	ContextDeltaFromEnv       ContextDeltaSource = "HERRSCHER_CONTEXT_DELTA"
+	ContextDeltaFromAgentFile ContextDeltaSource = "the agent's context-delta file"
+)
+
+// ContextDeltaValueError reports a context delta switch whose value no source accepts. Source says where it was read and Raw is the value as written, JSON text for config.json.
+type ContextDeltaValueError struct {
+	Source ContextDeltaSource
+	Raw    string
+}
+
+const contextDeltaShownLimit = 64
+
+// Shown is Raw cut to a short prefix, so an oversized value cannot flood a notice.
+func (e ContextDeltaValueError) Shown() string {
+	end := 0
+	for count := 0; count < contextDeltaShownLimit && end < len(e.Raw); count++ {
+		_, size := utf8.DecodeRuneInString(e.Raw[end:])
+		end += size
+	}
+	shown := strings.ToValidUTF8(e.Raw[:end], "�")
+	if end < len(e.Raw) {
+		return shown + "…"
+	}
+	return shown
+}
+
+// Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
+func (e ContextDeltaValueError) Error() string {
+	return fmt.Sprintf("invalid value %s for %s", e.Shown(), e.Source)
+}
+
+func unmarshalCause(clean []byte, err error) error {
+	typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err)
+	if !ok || typeErr.Field != "contextDelta.enabled" {
+		return err
+	}
+	var probe struct {
+		ContextDelta *struct {
+			Enabled json.RawMessage `json:"enabled"`
+		} `json:"contextDelta"`
+	}
+	if json.Unmarshal(clean, &probe) != nil || probe.ContextDelta == nil {
+		return err
+	}
+	return ContextDeltaValueError{Source: ContextDeltaFromConfig, Raw: string(probe.ContextDelta.Enabled)}
 }
 
 func validateLoaded(cfg Config) error {
@@ -205,6 +273,9 @@ func validateLoaded(cfg Config) error {
 	}
 	if err := ValidateDeviceListen(cfg.DeviceListen); err != nil {
 		return fmt.Errorf("deviceListen: %w", err)
+	}
+	if err := cfg.DeviceTailscale.Validate(); err != nil {
+		return fmt.Errorf("deviceTailscale: %w", err)
 	}
 	if err := validateOutboundFileMaxMB(cfg.OutboundFileMaxMB); err != nil {
 		return fmt.Errorf("outboundFileMaxMB: %w", err)
@@ -298,6 +369,10 @@ func Template(cmd, healthAddr string) string {
   // Address where paired devices reach the daemon over mTLS, host:port; "" disables it.
   "deviceListen": "",
 
+  // Tailscale route of the device listener: the daemon listens on the tailnet addresses of this node at this port,
+  // and a device paired through it may then only connect from the tailnet node it paired from. 0 disables it.
+  "deviceTailscale": {"port": 0},
+
   // Self-updating status embed channel id; "" disables it.
   "statusChannel": "",
 
@@ -317,6 +392,12 @@ func Template(cmd, healthAddr string) string {
   // the TUI gauge. HERRSCHER_CONTEXT_LIMIT overrides every entry. Omit to use the
   // built-in sizes.
   // "contextLimits": { "codex": 400000 },
+
+  // Context delta, off by default: a backend that keeps its history then gets only
+  // the context blocks that changed since the previous turn, once it has reported
+  // input tokens in the session. Precedence: <home>/context-delta in an agent's
+  // home, then HERRSCHER_CONTEXT_DELTA, then this key.
+  // "contextDelta": { "enabled": true },
 
   // Default session home (category or forum). Uncomment and fill to pin it:
   // "home": { "id": "123456789012345678", "type": "category" },

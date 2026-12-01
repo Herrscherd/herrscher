@@ -11,7 +11,11 @@ import (
 //go:embed locales/en.json locales/fr.json
 var bridgeLocales embed.FS
 
-const detailParam = "Detail"
+const (
+	detailParam = "Detail"
+	nameParam   = "Name"
+	valueParam  = "Value"
+)
 
 type bridgeMessages struct {
 	catalog func() (*i18n.Catalog, error)

@@ -202,6 +202,9 @@ linters:
       - path: ^core/internal/agent/(agent|store|selftools)\.go$
         linters: [gosec]
         text: "^G(304|204|703):"
+      - path: ^core/internal/rtk/(rtk|condense|rules)\.go$
+        linters: [gosec]
+        text: "^G(304|204):"
       - path: ^core/config/document\.go$
         linters: [gosec]
         text: "^G703:"
@@ -227,6 +230,9 @@ linters:
         linters: [revive]
         text: "deep-exit"
       - path: ^core/forgecreds/gh\.go$
+        linters: [gosec]
+        text: "^G204:"
+      - path: ^core/drives/rclone\.go$
         linters: [gosec]
         text: "^G204:"
       - path: ^core/host/session_shell\.go$
@@ -288,6 +294,9 @@ linters:
       - path: ^manage/version.go$
         linters: [nilerr]
         text: "returns nil"
+      - path: ^core/clitext/config_notice\.go$
+        linters: [gochecknoglobals]
+        text: "^configNotice"
       - path: ^core/bridge/log.go$
         linters: [gochecknoglobals]
         text: "^logger is a global"

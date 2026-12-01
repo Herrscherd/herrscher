@@ -5,6 +5,7 @@ package host
 import (
 	"context"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,8 +16,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -49,6 +50,11 @@ func (l *eventLog) all() []string {
 
 func newEscalationRig(t *testing.T) escalationRig {
 	t.Helper()
+	return newEscalationRigOn(t, nil)
+}
+
+func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) escalationRig {
+	t.Helper()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
@@ -62,15 +68,21 @@ func newEscalationRig(t *testing.T) escalationRig {
 	if err := os.WriteFile(envFile, []byte("# kept\nHERRSCHER_BACKEND=claude\nGATEWAY_BOT_TOKEN=s3cret\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	reg := cli.NewRegistry(clitext.NewMessages())
+	reg := newRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	if publish != nil {
+		sessionTab.register("s1", newApprovalStreamDriver(publish))
+	}
 	if approveErr := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab); approveErr != nil {
 		t.Fatalf("addApproveCommands: %v", approveErr)
 	}
 	if err := addVerbs(reg, contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("sent"), nil
 	})); err != nil {
+		t.Fatal(err)
+	}
+	if err := addVerbs(reg, configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock())...); err != nil {
 		t.Fatal(err)
 	}
 	notices := &noticeSlot{}
@@ -295,5 +307,33 @@ func TestASessionNeverUnsetsASecret(t *testing.T) {
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
 		t.Fatalf("pending = %+v, want the refusal before any question", pending)
+	}
+}
+
+func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
+	es := newEventSocket()
+	defer es.closeAll()
+	server, client := net.Pipe()
+	defer closeRead(client)
+	es.add(server)
+
+	rig := newEscalationRigOn(t, es.Publish)
+	done := rig.dispatchAsync(t, []string{"config", "set", "--key", "mail.password", "--value", "hunter2"})
+	pending := onlyPending(t, rig.approvals)
+
+	opened := readStreamedEvents(t, client, 2)
+	for _, event := range opened {
+		if strings.Contains(event.Text, "hunter2") {
+			t.Fatalf("the event stream carries the secret: %+v", event)
+		}
+	}
+	if opened[1].T != eventwire.EventApprovalSubject || opened[1].Text != "Herrscher(config set --key mail.password --value …)" {
+		t.Fatalf("subject event = %+v, want the displayed subject of %s", opened[1], pending.ID)
+	}
+	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {
+		t.Fatal("the question vanished before the operator answered")
+	}
+	if err := <-done; err == nil {
+		t.Fatal("a refused verb must come back as an error")
 	}
 }

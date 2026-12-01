@@ -585,14 +585,34 @@
     "other": "proxy de clés : {{.Detail}}"
   },
   {
+    "id": "serve.config_context_delta",
+    "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
+    "other": "chargement de la configuration {{.Path}} : {{.Name}} accepte true ou false, pas {{.Value}}"
+  },
+  {
+    "id": "serve.context_delta",
+    "description": "The context delta setting in the environment is neither on nor off, Name gives the variable and Value the value received",
+    "other": "{{.Name}} accepte on ou off, pas \"{{.Value}}\""
+  },
+  {
     "id": "serve.device_listen",
     "description": "L'écoute réseau des appareils ne démarre pas, Detail donne la cause",
     "other": "écoute des appareils impossible : {{.Detail}}"
   },
   {
+    "id": "serve.device_tailscale",
+    "description": "The tailnet route of the device listener does not start, Detail carries the cause",
+    "other": "écoute des appareils sur le tailnet impossible : {{.Detail}}"
+  },
+  {
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "résolution de la boîte de sortie des tours impossible : {{.Detail}}"
+  },
+  {
+    "id": "session.context_delta_file",
+    "description": "The agent's context-delta file is neither on nor off, Name gives the agent and Path the file; the session does not start",
+    "other": "agent {{.Name}} : le fichier context-delta {{.Path}} accepte on ou off, la session ne démarre pas"
   },
   {
     "id": "session.since",
@@ -956,6 +976,11 @@
     "other": "approbations : {{.Request}} a été autorisé une fois : la règle « {{.Rule}} » n'a pas été enregistrée : {{.Detail}}"
   },
   {
+    "id": "approval.secret_not_ruled",
+    "description": "Une demande autorisée toujours dont le sujet porte un secret ne peut pas devenir une règle, car une règle correspondrait à n'importe quelle valeur : la demande est autorisée une fois et aucune règle n'est écrite, Request nomme l'outil et son sujet, le secret masqué",
+    "other": "approbations : {{.Request}} a été autorisé une fois : son sujet est affiché masqué, donc aucune règle n'est écrite, car une règle ne doit ni garder la partie cachée ni accepter n'importe quelle valeur à sa place"
+  },
+  {
     "id": "approval.smart_no_model",
     "description": "Le mode smart n'a pas de modèle pour évaluer une demande d'outil, elle est donc décidée comme en mode demande, Request nomme l'outil et son sujet",
     "other": "approbations : le mode smart n'a pas de modèle pour évaluer {{.Request}}, il est donc décidé comme en mode demande"
@@ -1094,6 +1119,31 @@
     "id": "selftools.failed_direct",
     "description": "Notice: a verb a session ran within its own rights failed",
     "other": "herrscher : la session a lancé {{.Subject}}, et l'appel a échoué : {{.Detail}}"
+  },
+  {
+    "id": "condense.usage",
+    "description": "Le verbe condense a été appelé sans ses séparateurs --filter et --, ou sans commande après eux",
+    "other": "herrscher condense : usage : condense --filter <filtre> -- <commande> [arguments]"
+  },
+  {
+    "id": "condense.no_session",
+    "description": "Le verbe condense refuse de tourner quand son processus ne porte pas d'identité de session, Variable nomme la variable d'environnement absente",
+    "other": "herrscher condense : {{.Variable}} absent de l'environnement, la commande n'est donc pas lancée"
+  },
+  {
+    "id": "condense.failed",
+    "description": "Le verbe condense n'a pas pu lancer la commande ni garder sa sortie complète, Detail donne la cause",
+    "other": "herrscher condense : {{.Detail}}"
+  },
+  {
+    "id": "condense.marker",
+    "description": "La ligne qui termine la sortie condensée, nommant le fichier qui garde la sortie complète, Path est ce fichier",
+    "other": "[sortie complète : {{.Path}}]"
+  },
+  {
+    "id": "condense.skipped",
+    "description": "La ligne affichée après une sortie plus grande que la taille donnée à rtk, affichée telle quelle, Limit est cette taille en octets",
+    "other": "[sortie de plus de {{.Limit}} octets, non condensée]"
   },
   {
     "id": "serve.issue_trigger",

@@ -214,18 +214,31 @@ func TestVerifyClientRefusesACertificateFromAnotherAuthority(t *testing.T) {
 	}
 }
 
-func TestVerifyClientRefusesAnExpiredCertificate(t *testing.T) {
+func TestVerifyClientNamesAnExpiredCertificateOfThisAuthority(t *testing.T) {
 	authority := newAuthority(t, epochInstant())
 	csr, _ := requestFor(t, elliptic.P256())
 	cert, err := authority.SignClient(csr, mustDeviceID(t), epochInstant(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := authority.VerifyClient(cert, cert.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrUntrustedCertificate) {
-		t.Fatalf("expired certificate = %v, want ErrUntrustedCertificate", err)
+	if _, err := authority.VerifyClient(cert, cert.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrCertificateExpired) {
+		t.Fatalf("expired certificate = %v, want ErrCertificateExpired", err)
 	}
 	if _, err := authority.VerifyClient(nil, epochInstant()); !errors.Is(err, devices.ErrUntrustedCertificate) {
 		t.Fatalf("nil certificate = %v, want ErrUntrustedCertificate", err)
+	}
+}
+
+func TestVerifyClientRefusesAnExpiredCertificateOfAnotherAuthority(t *testing.T) {
+	mine := newAuthority(t, epochInstant())
+	other := newAuthority(t, epochInstant())
+	csr, _ := requestFor(t, elliptic.P256())
+	foreign, err := other.SignClient(csr, mustDeviceID(t), epochInstant(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mine.VerifyClient(foreign, foreign.NotAfter.Add(time.Hour)); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("expired foreign certificate = %v, want ErrUntrustedCertificate", err)
 	}
 }
 
@@ -407,5 +420,15 @@ func TestTheServerCertificateIsReissuedUnderTheSameAuthorityWhenTheHostChanges(t
 	}
 	if !bytes.Equal(authority.AuthorityCertificate().Raw, moved.AuthorityCertificate().Raw) {
 		t.Fatal("reissuing the server certificate must keep the authority, so the pin still holds")
+	}
+}
+
+func TestVerifyClientRefusesTheServerCertificateOfItsOwnAuthority(t *testing.T) {
+	authority, server, err := loadListener(t.TempDir(), epochInstant(), rand.Reader, false, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.VerifyClient(server.Leaf, epochInstant()); !errors.Is(err, devices.ErrUntrustedCertificate) {
+		t.Fatalf("the server certificate presented as a client = %v, want ErrUntrustedCertificate", err)
 	}
 }

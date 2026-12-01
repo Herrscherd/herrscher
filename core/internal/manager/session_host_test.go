@@ -29,6 +29,10 @@ func (f *fakeHosts) Ready(_ context.Context, name string) (*state.HostSlot, erro
 	return nil, f.notReady
 }
 
+func (f *fakeHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
+	return f.Ready(ctx, name)
+}
+
 func (f *fakeHosts) check(name string) error {
 	if name != f.name {
 		return errors.New("unknown host " + name)

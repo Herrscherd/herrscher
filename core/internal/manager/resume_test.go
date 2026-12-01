@@ -55,6 +55,10 @@ func (f *slotHosts) Ready(_ context.Context, name string) (*state.HostSlot, erro
 	return f.st.ReserveHostSlot(name, f.limit)
 }
 
+func (f *slotHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
+	return f.Ready(ctx, name)
+}
+
 func TestResumeOfAnArchivedSessionTakesAPlaceOnItsHost(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
 	if err := st.AddSession(state.Session{Name: "live", Host: "build1"}); err != nil {

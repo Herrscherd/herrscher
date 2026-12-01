@@ -33,7 +33,8 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if projectErr := h.checkHostProject(req.hostName, input); projectErr != nil {
 		return contracts.Result{}, projectErr
 	}
-	placeSlot, readyErr := h.checkHostReady(ctx, req.hostName)
+	project, _ := input.Lookup("project")
+	placeSlot, readyErr := h.checkHostReadyForSession(ctx, req.hostName, req.name, project)
 	if readyErr != nil {
 		return contracts.Result{}, readyErr
 	}

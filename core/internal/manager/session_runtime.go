@@ -122,3 +122,10 @@ func (h *Handler) checkHostReady(ctx context.Context, hostName string) (*state.H
 	}
 	return h.hs.Ready(ctx, hostName)
 }
+
+func (h *Handler) checkHostReadyForSession(ctx context.Context, hostName, session, project string) (*state.HostSlot, error) {
+	if hostName == "" || h.hs == nil {
+		return state.NoHostSlot(), nil
+	}
+	return h.hs.ReadyForSession(ctx, hostName, session, project)
+}

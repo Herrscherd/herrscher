@@ -38,6 +38,10 @@ func (f *resumeHosts) Ready(context.Context, string) (*state.HostSlot, error) {
 	return nil, errResumeReady
 }
 
+func (f *resumeHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
+	return f.Ready(ctx, name)
+}
+
 type stallHosts struct {
 	manager.Hosts
 }
@@ -51,6 +55,10 @@ func (stallHosts) Ready(ctx context.Context, _ string) (*state.HostSlot, error) 
 	case <-time.After(2 * time.Second):
 		return nil, errResumeWaitedOut
 	}
+}
+
+func (s stallHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
+	return s.Ready(ctx, name)
 }
 
 func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {

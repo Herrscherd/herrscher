@@ -5,6 +5,9 @@ const (
 	CmdHelpAgentCreate                    = "cli.help.cmd.agent.create"
 	CmdHelpAgentList                      = "cli.help.cmd.agent.list"
 	CmdHelpAgentSetSoul                   = "cli.help.cmd.agent.set_soul"
+	CmdHelpAgentSetDeferredTools          = "cli.help.cmd.agent.set_deferred_tools"
+	CmdParamAgentSetDeferredToolsName     = "cli.help.param.agent.set_deferred_tools.name"
+	CmdParamAgentSetDeferredToolsEnabled  = "cli.help.param.agent.set_deferred_tools.enabled"
 	CmdHelpAgentSetReply                  = "cli.help.cmd.agent.set_reply"
 	CmdHelpAgentShow                      = "cli.help.cmd.agent.show"
 	CmdHelpApproveAllow                   = "cli.help.cmd.approve.allow"
@@ -257,6 +260,9 @@ func helpKeys() map[Key][]string {
 		CmdHelpAgentCreate:                    nil,
 		CmdHelpAgentList:                      nil,
 		CmdHelpAgentSetSoul:                   nil,
+		CmdHelpAgentSetDeferredTools:          nil,
+		CmdParamAgentSetDeferredToolsName:     nil,
+		CmdParamAgentSetDeferredToolsEnabled:  nil,
 		CmdHelpAgentSetReply:                  nil,
 		CmdHelpAgentShow:                      nil,
 		CmdHelpApproveAllow:                   nil,

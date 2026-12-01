@@ -7651,5 +7651,55 @@
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "ce nœud n'a pas d'adresse sur le tailnet"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_deferred_tools",
+    "description": "Added with the deferred tool search switch",
+    "other": "activer ou couper la recherche d'outils différée d'un agent (valable pour les nouvelles sessions)"
+  },
+  {
+    "id": "cli.help.param.agent.set_deferred_tools.name",
+    "description": "Added with the deferred tool search switch",
+    "other": "nom de l'agent"
+  },
+  {
+    "id": "cli.help.param.agent.set_deferred_tools.enabled",
+    "description": "Added with the deferred tool search switch",
+    "other": "true pour l’activer, false pour le couper"
+  },
+  {
+    "id": "cli.host.agent.show_deferred_tools",
+    "description": "Added with the deferred tool search switch",
+    "other": "outils différés : {{.State}}"
+  },
+  {
+    "id": "cli.host.agent.deferred_tools_set",
+    "description": "Added with the deferred tool search switch",
+    "other": "outils différés de {{.Name}} : {{.State}} (valable pour les nouvelles sessions)."
+  },
+  {
+    "id": "cli.host.agent.deferred_on",
+    "description": "Added with the deferred tool search switch",
+    "other": "activés"
+  },
+  {
+    "id": "cli.host.agent.deferred_off",
+    "description": "Added with the deferred tool search switch",
+    "other": "désactivés"
+  },
+  {
+    "id": "cli.health.facts.deferred_tools_on",
+    "description": "Added with the deferred tool search switch",
+    "other": "outils différés"
+  },
+  {
+    "id": "cli.health.facts.deferred_tools_off",
+    "description": "Added with the deferred tool search switch",
+    "other": "pas d'outils différés"
+  },
+  {
+    "id": "cli.host.fault.deferred_tools_unsupported",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (deferred tools unsupported)",
+    "other": "le backend ne propose pas d'outils différés"
   }
 ]

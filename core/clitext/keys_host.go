@@ -18,6 +18,10 @@ const (
 	HostAgentShowBot            = "cli.host.agent.show_bot"
 	HostAgentBotSet             = "cli.host.agent.bot_set"
 	HostAgentBotNotSet          = "cli.host.agent.bot_not_set"
+	HostAgentShowDeferredTools  = "cli.host.agent.show_deferred_tools"
+	HostAgentDeferredToolsSet   = "cli.host.agent.deferred_tools_set"
+	HostAgentDeferredOn         = "cli.host.agent.deferred_on"
+	HostAgentDeferredOff        = "cli.host.agent.deferred_off"
 	HostErrUnknownReplyRule     = "cli.host.err.unknown_reply_rule"
 	HostErrBadChannel           = "cli.host.err.bad_channel"
 	HostErrReadVoice            = "cli.host.err.read_voice"
@@ -146,6 +150,10 @@ func hostKeys() map[Key][]string {
 		HostAgentShowBot:            {ParamKind, ParamState},
 		HostAgentBotSet:             nil,
 		HostAgentBotNotSet:          nil,
+		HostAgentShowDeferredTools:  {ParamState},
+		HostAgentDeferredToolsSet:   {ParamName, ParamState},
+		HostAgentDeferredOn:         nil,
+		HostAgentDeferredOff:        nil,
 		HostErrUnknownReplyRule:     nil,
 		HostErrBadChannel:           {ParamChannel},
 		HostErrReadVoice:            {ParamErr},

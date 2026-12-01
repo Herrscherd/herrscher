@@ -94,7 +94,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	if err != nil {
 		return failWith(err)
 	}
-	if deferredErr := checkDeferredTools(messages, plugin, req); deferredErr != nil {
+	if deferredErr := checkDeferredTools(plugin, req); deferredErr != nil {
 		return failWith(deferredErr)
 	}
 	cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)

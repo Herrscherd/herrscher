@@ -47,6 +47,11 @@ type wireCheck struct {
 	SelfTools  *wireSelfTools        `json:"self_tools,omitempty"`
 	RTK        *wireRTK              `json:"rtk,omitempty"`
 	Drives     *wireDrives           `json:"drives,omitempty"`
+	Backend    *wireBackend          `json:"backend,omitempty"`
+}
+
+type wireBackend struct {
+	DeferredTools bool `json:"deferred_tools,omitempty"`
 }
 
 type wireRTK struct {
@@ -156,6 +161,9 @@ func encodeCheck(check Check) (wireCheck, error) {
 	if self := check.Facts.SelfTools; self != nil {
 		wire.SelfTools = &wireSelfTools{Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
 	}
+	if backend := check.Facts.Backend; backend != nil {
+		wire.Backend = &wireBackend{DeferredTools: backend.DeferredTools}
+	}
 	if drives := check.Facts.Drives; drives != nil {
 		wire.Drives = &wireDrives{Rclone: drives.Rclone, Command: drives.Command, Count: drives.Count}
 	}
@@ -226,6 +234,9 @@ func decodeCheck(wire wireCheck) (Check, error) {
 	}
 	if drives := wire.Drives; drives != nil {
 		check.Facts.Drives = &Drives{Rclone: drives.Rclone, Command: drives.Command, Count: drives.Count}
+	}
+	if backend := wire.Backend; backend != nil {
+		check.Facts.Backend = &Backend{DeferredTools: backend.DeferredTools}
 	}
 	if pool := wire.Pool; pool != nil {
 		check.Facts.Pool = &Pool{Keys: pool.Keys, Usable: pool.Usable, LastStatus: pool.LastStatus, CoolingFor: time.Duration(pool.CoolingFor)}

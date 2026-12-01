@@ -53,6 +53,12 @@ type Facts struct {
 	SelfTools           *SelfTools
 	RTK                 *RTK
 	Drives              *Drives
+	Backend             *Backend
+}
+
+// Backend is what a backend plugin declares about itself: whether it offers deferred tool search, so a session can ask for it.
+type Backend struct {
+	DeferredTools bool
 }
 
 // RTK is the state of the rtk CLI: whether it is on the PATH, its version, and whether the operator's own Claude settings (~/.claude/settings.json) already run it through a hook.

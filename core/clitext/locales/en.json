@@ -7651,5 +7651,55 @@
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "this node has no address on the tailnet"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_deferred_tools",
+    "description": "Added with the deferred tool search switch",
+    "other": "turn an agent's deferred tool search on or off (applies to new sessions)"
+  },
+  {
+    "id": "cli.help.param.agent.set_deferred_tools.name",
+    "description": "Added with the deferred tool search switch",
+    "other": "name of the agent"
+  },
+  {
+    "id": "cli.help.param.agent.set_deferred_tools.enabled",
+    "description": "Added with the deferred tool search switch",
+    "other": "true to turn it on, false to turn it off"
+  },
+  {
+    "id": "cli.host.agent.show_deferred_tools",
+    "description": "Added with the deferred tool search switch",
+    "other": "deferred tools: {{.State}}"
+  },
+  {
+    "id": "cli.host.agent.deferred_tools_set",
+    "description": "Added with the deferred tool search switch",
+    "other": "deferred tools of {{.Name}}: {{.State}} (applies to new sessions)."
+  },
+  {
+    "id": "cli.host.agent.deferred_on",
+    "description": "Added with the deferred tool search switch",
+    "other": "on"
+  },
+  {
+    "id": "cli.host.agent.deferred_off",
+    "description": "Added with the deferred tool search switch",
+    "other": "off"
+  },
+  {
+    "id": "cli.health.facts.deferred_tools_on",
+    "description": "Added with the deferred tool search switch",
+    "other": "deferred tools"
+  },
+  {
+    "id": "cli.health.facts.deferred_tools_off",
+    "description": "Added with the deferred tool search switch",
+    "other": "no deferred tools"
+  },
+  {
+    "id": "cli.host.fault.deferred_tools_unsupported",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (deferred tools unsupported)",
+    "other": "backend offers no deferred tools"
   }
 ]

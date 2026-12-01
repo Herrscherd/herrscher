@@ -216,13 +216,17 @@ A backend whose manifest declares `DeferredTools` can load its tool definitions 
 demand through a tool search, instead of sending every schema on each turn. The
 switch is off by default, so a session behaves as before unless it asks.
 
-A session turns it on with `session create --deferred_tools`. An agent turns it on for
-all of its sessions with `agent create --deferred_tools`, which writes `<home>/deferred-tools`
-holding `on`. A session created without the flag inherits the agent's setting. The flag can
-only turn the switch on: a session of an agent that has it on keeps it on, and changing that
-means editing the agent home.
+A session takes the switch with `session create --deferred_tools=true|false`. Left out, it
+inherits the agent's setting. `--deferred_tools=true` turns it on for a session of an agent
+that has it off, or for a session without an agent. `--deferred_tools=false` turns it off for
+a session of an agent that has it on. Any other value is refused.
 
-A session whose backend does not declare the capability is refused at start, with an error
-that names the backend. It is never run without the switch and reported as if it had it. The
+An agent holds the default for its sessions. `agent create --deferred_tools` writes
+`<home>/deferred-tools` holding `on`, and `agent set-deferred-tools <name> true|false` turns it
+on or off afterwards; the change applies to the sessions created after it. `agent show` and
+`health` report the switch.
+
+A session whose backend does not declare the capability is refused at start, with the error
+"backend offers no deferred tools". It is never run without the switch and reported as if it had it. The
 claude backend turns the switch into `ENABLE_TOOL_SEARCH=auto` in the vendor process
 environment, unless the session's `env` already sets `ENABLE_TOOL_SEARCH`, which then wins.

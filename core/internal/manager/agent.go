@@ -135,7 +135,8 @@ func (h *Handler) agentShowJSON(view agentView) (contracts.Result, error) {
 		Reply    string          `json:"reply"`
 		Channels []string        `json:"channels"`
 		Tokens   map[string]bool `json:"tokens"`
-	}{view.agent.Name, tags, view.agent.Backend, view.soul, view.reply.String(), channelRefs, view.tokens})
+		Deferred bool            `json:"deferred_tools"`
+	}{view.agent.Name, tags, view.agent.Backend, view.soul, view.reply.String(), channelRefs, view.tokens, view.agent.DeferredTools})
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -147,6 +148,7 @@ func (h *Handler) agentShowText(view agentView) string {
 	fmt.Fprintf(&out, "%s (%#q)\n", view.agent.Name, view.agent.Home)
 	out.WriteString(h.text(clitext.HostAgentShowReply, clitext.Params{clitext.ParamRule: view.reply.String()}) + "\n")
 	out.WriteString(h.channelsLine(view.channels) + "\n")
+	out.WriteString(h.text(clitext.HostAgentShowDeferredTools, clitext.Params{clitext.ParamState: h.deferredToolsState(view.agent.DeferredTools)}) + "\n")
 	for _, kind := range sortedKinds(view.tokens) {
 		out.WriteString(h.tokenLine(kind, view.tokens[kind]) + "\n")
 	}
@@ -241,6 +243,29 @@ func (h *Handler) parseChannels(texts []string) ([]agent.Channel, error) {
 		channels = append(channels, channel)
 	}
 	return channels, nil
+}
+
+func (h *Handler) agentSetDeferredToolsRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	name, ok := input.Lookup(nameParam)
+	if !ok {
+		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+	}
+	enabled, err := parseDeferredSwitch("enabled", input.Get("enabled"))
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	agentName := slugify(name)
+	if err := h.agents.SetDeferredTools(agentName, enabled); err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(h.text(clitext.HostAgentDeferredToolsSet, clitext.Params{clitext.ParamName: agentName, clitext.ParamState: h.deferredToolsState(enabled)})), nil
+}
+
+func (h *Handler) deferredToolsState(enabled bool) string {
+	if enabled {
+		return h.text(clitext.HostAgentDeferredOn, nil)
+	}
+	return h.text(clitext.HostAgentDeferredOff, nil)
 }
 
 func (h *Handler) agentSetSoulRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

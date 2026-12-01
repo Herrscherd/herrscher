@@ -44,6 +44,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errWhatInvalid, "cli.host.fault.what_invalid"},
 		{errRewindNeedsDaemon, "cli.host.fault.rewind_needs_daemon"},
 		{errForkNeedsDaemon, "cli.host.fault.fork_needs_daemon"},
+		{ErrDeferredToolsUnsupported, "cli.host.fault.deferred_tools_unsupported"},
 		{errTurnInFlight, "cli.host.fault.turn_in_flight"},
 		{errCheckpointNumber, "cli.host.fault.checkpoint_number"},
 		{errNotCheckpointable, "cli.host.fault.not_checkpointable"},

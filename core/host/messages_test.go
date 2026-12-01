@@ -175,7 +175,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.scheduler_clock":             {"Detail"},
 		"serve.scheduler_tick":              {"Detail"},
 		"serve.config":                      {"Detail"},
-		"deferred_tools.unsupported":        {"Vendor"},
 		"serve.config_context_delta":        {"Name", "Path", "Value"},
 		"serve.context_delta":               {"Name", "Value"},
 		"serve.key_proxy":                   {"Detail"},

@@ -138,6 +138,10 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	}
 	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != ""
 	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
+	deferred, err := h.sessionDeferredTools(input, runtime.agent)
+	if err != nil {
+		return createRequest{}, err
+	}
 	return createRequest{
 		lang:     lang,
 		name:     name,
@@ -152,7 +156,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		notice:   accountNotice,
 		mode:     mode,
 		shared:   input.Bool("shared"),
-		deferred: input.Bool("deferred_tools") || h.agentDeferredTools(runtime.agent),
+		deferred: deferred,
 	}, nil
 }
 

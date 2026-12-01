@@ -51,6 +51,8 @@ const (
 	HealthRTKFacts            = "cli.health.facts.rtk"
 	HealthRTKUserHook         = "cli.health.facts.rtk_user_hook"
 	HealthRTKAbsent           = "cli.health.facts.rtk_absent"
+	HealthDeferredToolsOn     = "cli.health.facts.deferred_tools_on"
+	HealthDeferredToolsOff    = "cli.health.facts.deferred_tools_off"
 )
 
 func healthKeys() map[Key][]string {
@@ -104,5 +106,7 @@ func healthKeys() map[Key][]string {
 		HealthRTKFacts:            {ParamVersion},
 		HealthRTKUserHook:         {ParamVersion},
 		HealthRTKAbsent:           nil,
+		HealthDeferredToolsOn:     nil,
+		HealthDeferredToolsOff:    nil,
 	}
 }

@@ -262,6 +262,7 @@ func profileEnvReport(err error) contracts.ProbeReport {
 }
 
 func backendProbe(plugin contracts.Plugin, check health.Check, env map[string]string) health.Probe {
+	check.Facts = health.Facts{Backend: &health.Backend{DeferredTools: plugin.Manifest.Capabilities.DeferredTools}}
 	return health.Probe{Check: check, Run: backendRun(plugin, check.Account, env)}
 }
 

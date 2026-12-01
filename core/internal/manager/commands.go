@@ -132,6 +132,11 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("name", clitext.CmdParamAgentSetReplyName, false).
 			Param("rule", clitext.CmdParamAgentSetReplyRule, false).
 			Do(h.agentSetReplyRun),
+		contracts.New("agent", "set-deferred-tools").
+			Help(clitext.CmdHelpAgentSetDeferredTools).
+			Param("name", clitext.CmdParamAgentSetDeferredToolsName, true).
+			Param("enabled", clitext.CmdParamAgentSetDeferredToolsEnabled, true).
+			Do(h.agentSetDeferredToolsRun),
 		contracts.New("set", "home").
 			Help(clitext.CmdHelpSetHome).
 			Param("channel", clitext.CmdParamSetHomeChannel, true).

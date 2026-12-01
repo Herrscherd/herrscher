@@ -18,6 +18,7 @@ type agentStore interface {
 	SetSoul(name, soul string) error
 	Reply(name string) (contracts.ReplyRule, error)
 	SetReply(name string, rule contracts.ReplyRule) error
+	SetDeferredTools(name string, enabled bool) error
 	Channels(name string) ([]agent.Channel, error)
 	SetReplyWithChannels(name string, rule contracts.ReplyRule, channels []agent.Channel) error
 }

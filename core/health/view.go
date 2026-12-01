@@ -223,6 +223,8 @@ func (s Snapshot) facts(check Check, text *renderer) string {
 		return rtkFacts(check.Facts.RTK, text)
 	case check.Facts.Drives != nil:
 		return drivesFacts(check.Facts.Drives, text)
+	case check.Facts.Backend != nil:
+		return backendFacts(check.Facts.Backend, text)
 	case check.Group == GroupCore && check.Name == ServiceProxy:
 		return text.key(clitext.HealthProxyFacts, clitext.Params{
 			clitext.ParamListen: check.Facts.Listen,
@@ -453,4 +455,11 @@ func homeRelative(path string) string {
 		return homeMark + string(filepath.Separator) + rest
 	}
 	return path
+}
+
+func backendFacts(backend *Backend, text *renderer) string {
+	if backend.DeferredTools {
+		return text.key(clitext.HealthDeferredToolsOn, nil)
+	}
+	return text.key(clitext.HealthDeferredToolsOff, nil)
 }

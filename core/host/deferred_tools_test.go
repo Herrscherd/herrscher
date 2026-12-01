@@ -2,7 +2,6 @@ package host
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -13,23 +12,20 @@ func deferringPlugin(kind string, offers bool) contracts.Plugin {
 }
 
 func TestCheckDeferredToolsRefusesABackendThatOffersNone(t *testing.T) {
-	err := checkDeferredTools(newHostMessages(), deferringPlugin("codex", false), BackendRequest{DeferredTools: true})
+	err := checkDeferredTools(deferringPlugin("codex", false), BackendRequest{DeferredTools: true})
 	if !errors.Is(err, ErrDeferredToolsUnsupported) {
 		t.Fatalf("err = %v, want ErrDeferredToolsUnsupported", err)
-	}
-	if got := err.Error(); !strings.Contains(got, "codex") {
-		t.Fatalf("refusal %q does not name the backend", got)
 	}
 }
 
 func TestCheckDeferredToolsAllowsABackendThatOffersThem(t *testing.T) {
-	if err := checkDeferredTools(newHostMessages(), deferringPlugin("claude", true), BackendRequest{DeferredTools: true}); err != nil {
+	if err := checkDeferredTools(deferringPlugin("claude", true), BackendRequest{DeferredTools: true}); err != nil {
 		t.Fatalf("err = %v, want nil for an offering backend", err)
 	}
 }
 
 func TestCheckDeferredToolsIsSilentWhenNotAsked(t *testing.T) {
-	if err := checkDeferredTools(newHostMessages(), deferringPlugin("codex", false), BackendRequest{}); err != nil {
+	if err := checkDeferredTools(deferringPlugin("codex", false), BackendRequest{}); err != nil {
 		t.Fatalf("err = %v, want nil when the switch is off", err)
 	}
 }

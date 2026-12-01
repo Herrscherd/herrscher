@@ -13,6 +13,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.daemon_required":               nil,
 		"cli.host.fault.rewind_needs_daemon":           nil,
 		"cli.host.fault.fork_needs_daemon":             nil,
+		"cli.host.fault.deferred_tools_unsupported":    nil,
 		"cli.host.fault.turn_in_flight":                nil,
 		"cli.host.fault.checkpoint_number":             nil,
 		"cli.host.fault.not_checkpointable":            nil,

@@ -432,6 +432,25 @@ func (s *Store) SetUser(name, text string) error {
 	return os.WriteFile(filepath.Join(home, userFile), []byte(text), fileMode)
 }
 
+// SetDeferredTools turns the deferred tool search of an existing agent on or off.
+func (s *Store) SetDeferredTools(name string, enabled bool) error {
+	if !validateName(name) {
+		return &InvalidNameError{Name: name}
+	}
+	home := filepath.Join(s.root, name)
+	if info, err := os.Stat(home); err != nil || !info.IsDir() {
+		return &NotFoundError{Name: name}
+	}
+	path := filepath.Join(home, deferredToolsFile)
+	if !enabled {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return os.WriteFile(path, []byte(switchOn), fileMode)
+}
+
 // Get returns the agent named name, or false if no such home directory exists.
 func (s *Store) Get(name string) (Agent, bool) {
 	if !validateName(name) {

@@ -575,11 +575,6 @@
     "other": "construction du registre des commandes impossible : {{.Detail}}"
   },
   {
-    "id": "deferred_tools.unsupported",
-    "description": "A session asked for deferred tools on a backend whose manifest does not offer them, Vendor names the backend",
-    "other": "le backend {{.Vendor}} n'offre pas les outils différés : retirez le réglage ou choisissez un backend qui les offre"
-  },
-  {
     "id": "serve.config",
     "description": "The configuration cannot be loaded when the host launches, Detail carries the cause",
     "other": "chargement de la configuration impossible : {{.Detail}}"

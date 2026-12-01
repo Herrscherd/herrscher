@@ -102,6 +102,24 @@ func (h *Handler) agentDeferredTools(agentName string) bool {
 	return false
 }
 
+func parseDeferredSwitch(field, raw string) (bool, error) {
+	switch raw {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	}
+	return false, &InvalidValueError{Field: field, Value: raw, Hint: "use true or false"}
+}
+
+func (h *Handler) sessionDeferredTools(input contracts.Input, agentName string) (bool, error) {
+	raw, supplied := input.Lookup("deferred_tools")
+	if !supplied {
+		return h.agentDeferredTools(agentName), nil
+	}
+	return parseDeferredSwitch("deferred_tools", raw)
+}
+
 func (h *Handler) agentAccount(agentName string) string {
 	if agentName == "" {
 		return ""

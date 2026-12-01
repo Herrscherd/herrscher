@@ -7736,5 +7736,30 @@
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "this node has no address on the tailnet"
+  },
+  {
+    "id": "cli.help.cmd.routes",
+    "description": "Help of the command routes",
+    "other": "list the routes the daemon serves to devices, and the authority pin of its TLS routes"
+  },
+  {
+    "id": "cli.host.route.none",
+    "description": "Reply of a host command, no route served",
+    "other": "no route is served"
+  },
+  {
+    "id": "cli.host.route.row",
+    "description": "Reply of a host command, one served route",
+    "other": "{{.Preference}}  {{.Kind}}  {{.Target}}"
+  },
+  {
+    "id": "cli.host.route.proxy",
+    "description": "Reply of a host command, the target of the ssh route",
+    "other": "herrscher proxy over ssh"
+  },
+  {
+    "id": "cli.host.route.authority",
+    "description": "Reply of a host command, the authority pin",
+    "other": "authority pin: {{.Pin}}"
   }
 ]

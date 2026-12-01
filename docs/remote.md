@@ -762,8 +762,9 @@ configured it. Without that listener, no device can reach the daemon.
   with the window's name, role and whether a request had redeemed it, an approval
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
-- **Not yet.** The per-device telemetry, the route and DNS-SD announcements and the
-  frontend are later pieces of #319.
+- **Not yet.** The per-device telemetry, the DNS-SD announcement and the frontend are
+  later pieces of #319. The route choice itself is left to the client, see
+  [Route announcements](#route-announcements).
 
 ### Renewing a certificate
 
@@ -999,6 +1000,36 @@ route.
 
 State written before the node field existed loads unchanged. Such a device has no
 node, so it is refused on the tailnet route until it is paired again there.
+
+## Route announcements
+
+The daemon says which routes it serves, so that a client can pick one that works. The
+`routes` verb lists them, and the `issued` reply of a pairing carries the same list.
+
+- `direct`: the local listener (`deviceListen`), with the `host:port` it is bound to. A listener
+  bound to every address (`:7443`, `0.0.0.0:7443`, `[::]:7443`) is announced as `:7443`: the
+  client keeps the host it reached the daemon by and takes the port.
+- `tailscale`: the tailnet route, with one `host:port` per tailnet address it is bound to.
+- `ssh`: `herrscher proxy` over ssh. It has no address, since the client knows its own ssh
+  target. It is announced on Unix only.
+
+Each route carries a `preference`, a hint only: direct first, then tailscale, then ssh.
+A route is listed only once its listener has started. A listener that fails to start
+stops the daemon, as before, so a route that never started is never announced.
+
+`authority` is the SHA-256 of the device authority's key, the value a device pins. It
+appears when a TLS route is served, so a client checks the same authority whichever
+route it takes.
+
+Nothing else leaves the daemon through this verb or this reply: no user name, session
+name, version, path or secret. The routes reply has only the fields above. An old
+client ignores the `routes` field of the `issued` reply.
+
+The `routes` verb is read-only. Every paired device may run it, with the observer
+role, on every route, the ssh one included.
+
+The addresses are those the listeners were bound to at startup. A tailnet address that
+changes afterwards is not followed: restart the daemon to bind the new one.
 
 ## Audit
 

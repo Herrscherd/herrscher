@@ -121,6 +121,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return err
 	}
 	defer closeDeviceListeners(devicesListeners)
+	options.announced = announceDeviceRoutes(devicesListeners)
 	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, cfg)
 	if err != nil {
 		return err

@@ -220,6 +220,16 @@
     "other": "le rôle {{.Role}} n'est pas configuré pour l'agent {{.Agent}}"
   },
   {
+    "id": "delegate.empty_slash_role",
+    "description": "Une délégation nomme un agent avec un slash mais aucun rôle après lui, Agent est l'agent",
+    "other": "{{.Agent}}/ ne désigne aucun rôle après le slash : nommez le rôle, ou retirez le slash"
+  },
+  {
+    "id": "coordination.route_malformed",
+    "description": "Un marqueur de route par rôle est mal formé : il faut un rôle et une mission, et rien n'est routé",
+    "other": "routage refusé : le marqueur doit nommer un rôle et une mission, écrit route/<rôle> : <mission>"
+  },
+  {
     "id": "delegate.no_vendor",
     "description": "Une délégation vers un rôle de worker n'a ni backend ni fournisseur du lead pour vérifier le modèle du rôle, Agent est l'agent, Role le rôle",
     "other": "aucun backend ne se résout pour l'agent {{.Agent}}, le modèle du rôle {{.Role}} ne peut donc pas être vérifié"

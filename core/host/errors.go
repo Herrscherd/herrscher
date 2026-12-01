@@ -257,6 +257,18 @@ func (e *unknownWorkerRoleError) render(messages *hostMessages, lang i18n.Langua
 	return messages.text(lang, "delegate.unknown_role", map[string]any{agentParam: e.Agent, roleParam: e.Role})
 }
 
+type emptySlashRoleError struct {
+	Agent string
+}
+
+func (e *emptySlashRoleError) Error() string {
+	return fmt.Sprintf("agent %q is named with a slash but no role follows it: name the role after the slash, or remove the slash", e.Agent)
+}
+
+func (e *emptySlashRoleError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.empty_slash_role", map[string]any{agentParam: e.Agent})
+}
+
 type noVendorRoleError struct {
 	Agent string
 	Role  string

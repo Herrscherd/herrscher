@@ -70,6 +70,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"compaction.no_effect":                   {"Percent"},
 		"delegate.role":                          {"Name", "Role", "Model", "Detail"},
 		"delegate.unknown_role":                  {"Agent", "Role"},
+		"delegate.empty_slash_role":              {"Agent"},
+		"coordination.route_malformed":           {},
 		"delegate.no_vendor":                     {"Agent", "Role"},
 		"delegate.model_mismatch":                {"Agent", "Role", "Requested", "Mapped"},
 		"delegate.role_conflict":                 {"Agent", "Role", "Slash"},

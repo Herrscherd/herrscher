@@ -220,6 +220,16 @@
     "other": "role {{.Role}} is not configured for agent {{.Agent}}"
   },
   {
+    "id": "delegate.empty_slash_role",
+    "description": "A delegation names an agent with a slash but no role after it, Agent is the agent",
+    "other": "{{.Agent}}/ names no role after the slash: name the role, or remove the slash"
+  },
+  {
+    "id": "coordination.route_malformed",
+    "description": "A route trailer with a role marker is malformed: it needs a role and a mission, and nothing is routed",
+    "other": "route refused: the trailer needs a role and a mission, written route/<role>: <mission>"
+  },
+  {
     "id": "delegate.no_vendor",
     "description": "A delegation to a worker role has no backend or lead vendor to check the role's model against, Agent is the agent, Role the role",
     "other": "no backend resolves for agent {{.Agent}}, so the model of role {{.Role}} cannot be checked"

@@ -237,7 +237,7 @@ func splitAgentRole(toAgent, role string) (string, string, error) {
 	name, slashRole, hasSlash := strings.Cut(toAgent, "/")
 	switch {
 	case hasSlash && slashRole == "":
-		return "", "", &unknownWorkerRoleError{Agent: name, Role: slashRole}
+		return "", "", &emptySlashRoleError{Agent: name}
 	case slashRole == "" || slashRole == role:
 		return name, role, nil
 	case role == "":

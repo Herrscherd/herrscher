@@ -115,12 +115,14 @@ method of the host roster instead of through `AgentInfo`. When the agents root c
 be listed at all, no agent is offered for that block and the daemon logs a warning
 in the journal.
 
-The role can be named in one place only. `⟢ delegate: scripter/research` with the
-role field set to `audit` is refused, and so is the same pair in a fan-out, while a
-role named twice with the same value is accepted. A delegation request that carries
-a model without a role is refused too, because a model is only ever the one mapped to
-a role; the trailer form never sets a model, so this only concerns callers of the
-coordinator.
+The role can be named in one place only. A caller of the coordinator that sets the
+role field on a request whose agent already names a role after a slash
+(`scripter/research` with the role field set to `audit`) is refused, in a delegation
+and in a fan-out, while the same value twice is accepted. A request that carries a
+model without a role is refused too, because a model is only ever the one mapped to a
+role. The trailer never sets the role field nor the model, so these two refusals
+concern only callers of the coordinator. An empty role after the slash (`⟢ delegate:
+scripter/`) is refused both in the trailer and for callers, before anything is created.
 
 The role follows the agent after a slash because `delegate` and `fanout` name the
 agent they start. `route` names no agent, so its role sits in the keyword, as in

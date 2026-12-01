@@ -349,8 +349,11 @@ func TestDelegateAndFanOutRefuseAnEmptyRoleAfterTheSlashBeforeCreatingAnything(t
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused requests must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, delegateErr); !strings.Contains(got, `role "" is not configured`) {
-		t.Fatalf("English error does not name the empty role: %q", got)
+	if got := errorTextIn(newHostMessages(), i18n.English, delegateErr); !strings.Contains(got, "no role follows it") {
+		t.Fatalf("English error does not explain the empty slash role: %q", got)
+	}
+	if got := errorTextIn(newHostMessages(), i18n.French, delegateErr); !strings.Contains(got, "ne désigne aucun rôle après le slash") {
+		t.Fatalf("French error does not explain the empty slash role: %q", got)
 	}
 }
 
@@ -523,26 +526,83 @@ func TestDriverKeepsThePlainRouteTrailerWithoutRole(t *testing.T) {
 	}
 }
 
-func TestDriverSplitsTheRoleOfADelegation(t *testing.T) {
+func TestDriverPassesTheAgentAndItsRoleRawToTheCoordinator(t *testing.T) {
 	rc := &recordingCoord{}
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
 	d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/research "+trailer.Separator+" lis le dépôt")
 	if len(rc.delegates) != 1 {
 		t.Fatalf("Delegate calls = %d, want 1", len(rc.delegates))
 	}
-	if got := rc.delegates[0]; got.ToAgent != "scripter" || got.Role != "research" || got.Task != "lis le dépôt" {
-		t.Fatalf("Delegate req = %+v, want agent scripter, role research", got)
+	if got := rc.delegates[0]; got.ToAgent != "scripter/research" || got.Role != "" || got.Task != "lis le dépôt" {
+		t.Fatalf("Delegate req = %+v, want the raw agent/role and no role field", got)
 	}
 }
 
-func TestDriverSplitsTheRoleOfAFanOut(t *testing.T) {
+func TestDriverPassesTheRoleOfAFanOutRawToTheCoordinator(t *testing.T) {
 	rc := &recordingCoord{}
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc}
 	d.maybeCoordinate(context.Background(), "je lance.\n⟢ fanout: scripter/research "+trailer.Separator+" a ;; b")
 	if len(rc.fanouts) != 1 {
 		t.Fatalf("FanOut calls = %d, want 1", len(rc.fanouts))
 	}
-	if got := rc.fanouts[0]; got.ToAgent != "scripter" || got.Role != "research" || len(got.Tasks) != 2 {
-		t.Fatalf("FanOut req = %+v, want agent scripter, role research, two tasks", got)
+	if got := rc.fanouts[0]; got.ToAgent != "scripter/research" || got.Role != "" || len(got.Tasks) != 2 {
+		t.Fatalf("FanOut req = %+v, want the raw agent/role, no role field, two tasks", got)
 	}
+}
+
+func TestDriverRefusesAnEmptySlashRoleBeforeCreatingAnything(t *testing.T) {
+	cr := &roleCreator{}
+	var seeded []string
+	c := newRoleCoordinator(cr,
+		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		leadForRoles(), &seeded)
+	var shown []contracts.Event
+	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: c,
+		emitTap: func(ev contracts.Event) { shown = append(shown, ev) }}
+
+	ev := d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/ "+trailer.Separator+" lis le dépôt")
+	if ev == nil || ev.Kind != "delegate_failed" || !strings.Contains(ev.Summary, "no role follows it") {
+		t.Fatalf("delegate to scripter/ = %+v, want a delegate_failed event that names the empty slash", ev)
+	}
+	d.maybeCoordinate(context.Background(), "je lance.\n⟢ fanout: scripter/ "+trailer.Separator+" a ;; b")
+	if len(cr.specs) != 0 || len(seeded) != 0 {
+		t.Fatalf("refused trailers must create nothing: specs %d seeded %v", len(cr.specs), seeded)
+	}
+	if !statusTextContains(shown, "no role follows it") {
+		t.Fatalf("the refused fanout does not show the empty slash in any status event: %+v", shown)
+	}
+}
+
+func TestDriverRefusesAMalformedRouteTrailerVisibly(t *testing.T) {
+	for _, reply := range []string{"⟢ route/: m", "⟢ route/research", "⟢ route/research:"} {
+		rc := &recordingCoord{}
+		var shown []contracts.Event
+		d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "lead", coordinator: rc,
+			emitTap: func(ev contracts.Event) { shown = append(shown, ev) }}
+		d.maybeCoordinate(context.Background(), "voici.\n"+reply)
+		if len(rc.routes) != 0 {
+			t.Fatalf("%q: Route calls = %d, want 0", reply, len(rc.routes))
+		}
+		if !statusTextIs(shown, d.hostText("coordination.route_malformed", nil)) {
+			t.Fatalf("%q: no visible route_malformed status in %+v", reply, shown)
+		}
+	}
+}
+
+func statusTextContains(events []contracts.Event, fragment string) bool {
+	for _, ev := range events {
+		if strings.Contains(ev.Text, fragment) {
+			return true
+		}
+	}
+	return false
+}
+
+func statusTextIs(events []contracts.Event, text string) bool {
+	for _, ev := range events {
+		if ev.Text == text {
+			return true
+		}
+	}
+	return false
 }

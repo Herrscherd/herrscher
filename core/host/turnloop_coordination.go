@@ -31,6 +31,10 @@ func (d *sessionDriver) maybeCoordinate(ctx context.Context, reply string) *cont
 		d.routeTask(ctx, role, mission)
 		return nil
 	}
+	if _, ok := parseTrailer(reply, routeRoleMarker); ok {
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.route_malformed", nil)})
+		return nil
+	}
 	if n, ok := parseSeal(reply); ok {
 		d.sealCohort(ctx, n)
 		return nil
@@ -64,9 +68,8 @@ func (d *sessionDriver) reportDone(ctx context.Context, summary string) *contrac
 }
 
 func (d *sessionDriver) delegateTask(ctx context.Context, toAgent, task string) *contracts.CoordinationEvent {
-	name, role := agentAndRole(toAgent)
 	target, err := d.coordinator.Delegate(ctx, contracts.DelegateRequest{
-		FromSession: d.name, ToAgent: name, Role: role, Task: task,
+		FromSession: d.name, ToAgent: toAgent, Task: task,
 	})
 	if err != nil {
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.delegate_refused", nil)})
@@ -82,9 +85,8 @@ func (d *sessionDriver) delegateTask(ctx context.Context, toAgent, task string) 
 }
 
 func (d *sessionDriver) launchCohort(ctx context.Context, toAgent string, tasks []string) {
-	name, role := agentAndRole(toAgent)
 	spawned, err := d.coordinator.FanOut(ctx, contracts.FanOutRequest{
-		FromSession: d.name, ToAgent: name, Role: role, Tasks: tasks,
+		FromSession: d.name, ToAgent: toAgent, Tasks: tasks,
 	})
 	if err != nil {
 		d.fanOut(ctx, contracts.Event{
@@ -97,11 +99,6 @@ func (d *sessionDriver) launchCohort(ctx context.Context, toAgent string, tasks 
 		T:    eventwire.EventStatus,
 		Text: d.hostText("coordination.launched", map[string]any{"Count": len(spawned), "Workers": strings.Join(spawned, ", ")}),
 	})
-}
-
-func agentAndRole(toAgent string) (string, string) {
-	name, role, _ := strings.Cut(toAgent, "/")
-	return name, role
 }
 
 func (d *sessionDriver) routeTask(ctx context.Context, role, task string) {

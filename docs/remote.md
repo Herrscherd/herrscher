@@ -477,7 +477,8 @@ configured it. Without that listener, no device can reach the daemon.
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
-    header, and an `X-Api-Key: X` header, quoted or not;
+    header, and an `X-Api-Key: X` header, quoted or not. An escaped character such as `\"`
+    belongs to the value, so `X-Api-Key:a\" x` shows `X-Api-Key:… x`;
   - on a line that names `curl` or `wget`, a header whose name holds a secret word by the
     option rule, given to a header option: `-H`, `-H` at the end of a group of short flags
     as `-sH`, `-H` attached to the header as `-HX-Auth-Token:X`, `--header X`,
@@ -526,7 +527,9 @@ configured it. Without that listener, no device can reach the daemon.
     equals sign. Only the part after the first `:` outside a `$(…)` substitution is
     masked, up to the end of the value, and a quote opened before the user is closed again,
     so `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A quote is closed after the `…`
-    only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`. A
+    only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`, and
+    a `$'…'` string counts its `\'` as escaped, so `curl -u $'a\':b' x` shows
+    `curl -u $'a\':…' x`. A
     value with a `:` inside a substitution before that one, or whose only `:` sits in a
     substitution, such as `curl -u "$(echo user:pw)"`, is masked whole. A value without
     `:`, such as `curl -u user`, stays visible as a user name, `$(…)` included. The user

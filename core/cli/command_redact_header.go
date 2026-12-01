@@ -92,14 +92,26 @@ func quoteLeftOpen(text string) string {
 		switch {
 		case char == '\\' && open != '\'':
 			index++
+		case open == 0 && char == '$' && index+1 < len(text) && text[index+1] == '\'':
+			open = ansiQuote
+			index++
 		case open == 0 && (char == '\'' || char == '"'):
 			open = char
-		case char == open:
+		case char == closingQuote(open):
 			open = 0
 		}
 	}
 	if open == 0 {
 		return ""
 	}
-	return string(open)
+	return string(closingQuote(open))
+}
+
+const ansiQuote = '$'
+
+func closingQuote(open byte) byte {
+	if open == ansiQuote {
+		return '\''
+	}
+	return open
 }

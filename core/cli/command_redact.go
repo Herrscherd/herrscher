@@ -47,8 +47,8 @@ const (
 
 var (
 	substitutionPattern = regexp.MustCompile(substitution)
-	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)((?:` + substitution + `|[^\s'"])+)`)
-	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)((?:` + substitution + `|[^\s'"])+)`)
+	authorizationHeader = regexp.MustCompile(`(?i)(authorization:\s*(?:bearer|basic|token)\s+)((?:` + substitution + `|\\.|[^\s'"\\])+)`)
+	apiKeyHeader        = regexp.MustCompile(`(?i)(x-api-key:\s*)((?:` + substitution + `|\\.|[^\s'"\\])+)`)
 	optionEquals        = regexp.MustCompile(delimiter + `(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?=(` + assignedValue + `)`)
 	optionSpaced        = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])(--[A-Za-z0-9][A-Za-z0-9_.-]*)['"]?\s+(` + spacedValue + `)`)
 	mysqlSpacedPassword = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `/])(-p)['"]?\s+(` + unsignedValue + `)`)

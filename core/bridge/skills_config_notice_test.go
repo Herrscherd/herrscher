@@ -30,7 +30,7 @@ func TestSkillSessionSurfacesAnInvalidContextDelta(t *testing.T) {
 	if eng != nil {
 		t.Fatal("an invalid contextDelta must still disable the skills")
 	}
-	if _, ok := errors.AsType[config.ContextDeltaValueError](err); !ok {
+	if _, ok := errors.AsType[config.SwitchValueError](err); !ok {
 		t.Fatalf("err = %v, want the contextDelta error", err)
 	}
 }
@@ -92,7 +92,7 @@ func TestAnUnreadableConfigIsAnnouncedInTheReplyWithoutItsPath(t *testing.T) {
 
 func TestTurnReplyCarriesTheSkillConfigNotice(t *testing.T) {
 	sink := &recordSink{}
-	aff := affordances{skillErr: config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}}
+	aff := affordances{skillErr: config.SwitchValueError{Key: config.ContextDeltaKey, Source: config.ContextDeltaFromConfig, Raw: `"yes"`}}
 	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("runOneTurn: %v", err)
 	}

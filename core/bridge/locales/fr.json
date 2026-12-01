@@ -20,8 +20,8 @@
     "other": "les rôles de worker de {{.Name}} sont indisponibles, une délégation vers eux est refusée : {{.Detail}}"
   },
   {
-    "id": "skills.config_context_delta",
-    "description": "Les compétences de ce tour sont désactivées parce que config.json contextDelta.enabled n'est ni true ni false, Name donne la clé et Value le texte JSON reçu",
+    "id": "skills.config_switch",
+    "description": "Les compétences de ce tour sont désactivées parce que config.json switch n'est ni true ni false, Name donne la clé et Value le texte JSON reçu",
     "other": "herrscher : compétences désactivées, config.json : {{.Name}} accepte true ou false, pas {{.Value}}"
   },
   {

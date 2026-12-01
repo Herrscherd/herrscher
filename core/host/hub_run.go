@@ -124,7 +124,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	options.announced = announceDeviceRoutes(devicesListeners)
 	announcer := newAnnouncer(store, cfg, devicesListeners, startMulticastAnnouncement)
 	options.announcer = announcer
-	contextDelta, err := contextDeltaSetting(messages, envx.Getenv, cfg)
+	contextDelta, stablePrefix, err := daemonSwitches(messages, envx.Getenv, cfg)
 	if err != nil {
 		return err
 	}
@@ -172,7 +172,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	specs := renderedSpecs(reg, options.Language, log)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv)
 	measured := selfTools()
-	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta))
+	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
 	if ta := terminalAdmin(gws); ta != nil {

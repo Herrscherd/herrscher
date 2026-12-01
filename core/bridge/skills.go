@@ -125,7 +125,7 @@ func (s *skillSession) resolve() (*skills.Engine, error) {
 	}
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
-		if _, invalid := errors.AsType[config.ContextDeltaValueError](err); invalid {
+		if _, invalid := errors.AsType[config.SwitchValueError](err); invalid {
 			s.warned = ""
 			return nil, err
 		}
@@ -184,12 +184,12 @@ func skillConfigNotice(err error, lang i18n.Language) (string, bool) {
 	if _, ok := errors.AsType[*skillConfigUnreadableError](err); ok {
 		return newBridgeMessages().render(lang, "skills.config_unreadable", nil), true
 	}
-	switchErr, ok := errors.AsType[config.ContextDeltaValueError](err)
+	switchErr, ok := errors.AsType[config.SwitchValueError](err)
 	if !ok {
 		return "", false
 	}
-	return newBridgeMessages().render(lang, "skills.config_context_delta", map[string]any{
-		nameParam:  "contextDelta.enabled",
+	return newBridgeMessages().render(lang, "skills.config_switch", map[string]any{
+		nameParam:  switchErr.Key,
 		valueParam: switchErr.Shown(),
 	}), true
 }

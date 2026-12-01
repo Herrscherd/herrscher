@@ -42,7 +42,7 @@ func (m *model) loadContextLimits(path string, env func(string) string) {
 }
 
 func limitsFlash(trans translator, err error) string {
-	if _, ok := errors.AsType[config.ContextDeltaValueError](err); ok {
+	if _, ok := errors.AsType[config.SwitchValueError](err); ok {
 		return localizedReason(trans, err)
 	}
 	return trans.t("tui.status.limits_ignored", map[string]any{tplArgReason: localizedReason(trans, err)})

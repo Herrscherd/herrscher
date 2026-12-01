@@ -19,7 +19,7 @@ func skillPanelRoots(cwd string) ([]string, error) {
 
 func (m *model) openSkills() {
 	roots, err := skillPanelRoots(m.sessionDir(m.active))
-	if _, invalid := errors.AsType[config.ContextDeltaValueError](err); invalid {
+	if _, invalid := errors.AsType[config.SwitchValueError](err); invalid {
 		m.flash = localizedReason(m.tr, err)
 	}
 	rows := skills.Discover(roots)

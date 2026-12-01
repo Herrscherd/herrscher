@@ -201,9 +201,14 @@ func loadConfigAndListen(ctx context.Context, messages *hostMessages, store *sta
 	return cfg, listeners, err
 }
 
-func deviceListenConfigured() bool {
-	cfg, err := config.Load(config.DefaultPath())
-	return err == nil && (cfg.DeviceListen != "" || cfg.DeviceTailscale.Port != 0)
+func deviceListenConfigured(messages *hostMessages) func() (bool, error) {
+	return func() (bool, error) {
+		cfg, err := loadHubConfig(messages, "")
+		if err != nil {
+			return false, err
+		}
+		return cfg.DeviceListen != "" || cfg.DeviceTailscale.Port != 0, nil
+	}
 }
 
 func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {

@@ -13,5 +13,10 @@
     "id": "approval.no_answer",
     "description": "Un appel d'outil est refusé parce que l'opérateur n'a pas répondu pendant l'attente du hook, Wait porte la durée",
     "other": "personne n'a répondu dans {{.Wait}}"
+  },
+  {
+    "id": "skills.config_context_delta",
+    "description": "Les compétences de ce tour sont désactivées parce que config.json contextDelta.enabled n'est ni true ni false, Name donne la clé et Value le texte JSON reçu",
+    "other": "herrscher : compétences désactivées, config.json : {{.Name}} accepte true ou false, pas {{.Value}}"
   }
 ]

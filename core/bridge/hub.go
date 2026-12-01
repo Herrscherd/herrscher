@@ -147,13 +147,12 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 		return fmt.Errorf("working directory: %w", err)
 	}
 	ProjectLearnedSkills(ctx, orch, cwd)
-	eng := newSkillEngine(backend)
 	var pin *scopePin
 	if opts.Scope != nil && !opts.ProjectPinned {
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
 	}
-	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl, eng,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta)}, pin)
+	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
+		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: newSkillSession(backend, cwd)}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -176,6 +175,15 @@ type affordances struct {
 	outbox    outboundSettings
 	approvals *approvalChannel
 	ledger    *contextLedger
+	skillSess *skillSession
+	skillErr  error
+}
+
+func (a affordances) skillState() (*skills.Engine, error) {
+	if a.skillSess == nil {
+		return nil, errSkillsOff
+	}
+	return a.skillSess.resolve()
 }
 
 type scopePin struct {
@@ -206,12 +214,12 @@ func (p *scopePin) settle(ctx context.Context, prompt string) string {
 }
 
 func runHubTurns(ctx context.Context, in <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend) {
-	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, nil, affordances{}, nil)
+	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, affordances{}, nil)
 }
 
-func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin) {
+func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, ctrl *turnController, aff affordances, pin *scopePin) {
 	var lang i18n.Language
-	router := turnRouter{sink: sink, backend: backend, orch: orch, ctrl: ctrl, eng: eng, aff: aff, pin: pin}
+	router := turnRouter{sink: sink, backend: backend, orch: orch, ctrl: ctrl, aff: aff, pin: pin}
 	for {
 		select {
 		case <-ctx.Done():
@@ -377,7 +385,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 		}
 	}
 	turn.emitFiles(ctx, sink)
-	out = finishTurnReply(ctx, orch, eng, strings.TrimSpace(out))
+	out = withSkillNotice(finishTurnReply(ctx, orch, eng, strings.TrimSpace(out)), aff.skillErr, lang)
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizes(), Resume: resumeToken(backend), Project: settledProject})
 	if orch != nil {
 		if err := orch.Observe(ctx, prompt, out); err != nil {

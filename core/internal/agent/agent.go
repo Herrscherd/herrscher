@@ -21,19 +21,21 @@ import (
 )
 
 const (
-	soulFile         = "SOUL.md"
-	userFile         = "USER.md"
-	mcpFile          = "mcp.json"
-	settingsFile     = "settings.json"
-	tagsFile         = "TAGS"
-	backendFile      = "backend"
-	cmdFile          = "cmd"
-	hostFile         = "host"
-	modelFile        = "model"
-	accountFile      = "account"
-	rtkFile          = "rtk"
-	contextDeltaFile = "context-delta"
+	soulFile     = "SOUL.md"
+	userFile     = "USER.md"
+	mcpFile      = "mcp.json"
+	settingsFile = "settings.json"
+	tagsFile     = "TAGS"
+	backendFile  = "backend"
+	cmdFile      = "cmd"
+	hostFile     = "host"
+	modelFile    = "model"
+	accountFile  = "account"
+	rtkFile      = "rtk"
 )
+
+// ContextDeltaFile is the file under an agent's home that holds its context delta setting.
+const ContextDeltaFile = "context-delta"
 
 const worktreeToken = "{{WORKTREE}}"
 

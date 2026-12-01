@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -218,9 +219,25 @@ type ContextDeltaValueError struct {
 	Raw    string
 }
 
+const contextDeltaShownLimit = 64
+
+// Shown is Raw cut to a short prefix, so an oversized value cannot flood a notice.
+func (e ContextDeltaValueError) Shown() string {
+	end := 0
+	for count := 0; count < contextDeltaShownLimit && end < len(e.Raw); count++ {
+		_, size := utf8.DecodeRuneInString(e.Raw[end:])
+		end += size
+	}
+	shown := strings.ToValidUTF8(e.Raw[:end], "�")
+	if end < len(e.Raw) {
+		return shown + "…"
+	}
+	return shown
+}
+
 // Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
 func (e ContextDeltaValueError) Error() string {
-	return fmt.Sprintf("invalid value %s for %s", e.Raw, e.Source)
+	return fmt.Sprintf("invalid value %s for %s", e.Shown(), e.Source)
 }
 
 func unmarshalCause(clean []byte, err error) error {

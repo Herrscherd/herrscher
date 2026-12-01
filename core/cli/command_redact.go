@@ -67,7 +67,7 @@ func redactQuotedContent(quoted string) string {
 	quote := quoted[:1]
 	content := quoted[1:]
 	closing := ""
-	if len(content) > 0 && strings.HasSuffix(content, quote) {
+	if content != "" && strings.HasSuffix(content, quote) {
 		closing = quote
 		content = content[:len(content)-1]
 	}

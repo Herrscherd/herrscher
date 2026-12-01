@@ -213,6 +213,13 @@ backend if the agent has none. It does not inherit the lead's command.
 
 Details: [Worker roles on a small model](sessions.md#worker-roles-on-a-small-model).
 
+### 5. One-shot claude turns go out once
+
+herrscher pins herrscher-claude-backend v0.20.0. A one-shot claude turn is sent
+once, on standard input, and no longer also as the last argument. A command that
+reads only its arguments gets an empty turn, with no error. The command setting is
+described in [Environment](env.md).
+
 ### Other switches that touch the context
 
 These existed before this work. They are listed here because they change the
@@ -249,11 +256,6 @@ promise any behaviour. Each one will update this guide when it merges.
 - Tool output tokens per turn and per tool: herrscher#362.
 - A stable prefix for the context: herrscher#361.
 - A token budget for the skills menu and expansions, and for memory recall: herrscher#335.
-- One-shot claude turns: herrscher-claude-backend#45 is merged and released as
-  v0.20.0. With v0.19.1, which herrscher pins on master, every one-shot claude turn
-  goes out twice, as the last argument and on stdin. v0.20.0 sends it once, on
-  stdin. The bump PR, herrscher#367, will update this
-  paragraph when it merges.
 
 ## Epic end criteria
 

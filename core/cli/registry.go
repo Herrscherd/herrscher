@@ -42,49 +42,34 @@ const RedactedValue = "…"
 
 // MarkSecret declares the params of the command at path whose values a rendering must never show.
 func (r *Registry) MarkSecret(path []string, names ...string) {
-	if r.secrets == nil {
-		r.secrets = make(map[string]map[string]bool)
-	}
-	marked := r.secrets[key(path)]
-	if marked == nil {
-		marked = make(map[string]bool)
-		r.secrets[key(path)] = marked
-	}
-	for _, name := range names {
-		marked[name] = true
-	}
+	r.secrets = markParams(r.secrets, path, names)
 }
 
 // MarkCredentialURL declares the params of the command at path whose URL values a rendering shows without their
 // user and password, the rest of the URL staying as it is.
 func (r *Registry) MarkCredentialURL(path []string, names ...string) {
-	if r.credentials == nil {
-		r.credentials = make(map[string]map[string]bool)
-	}
-	marked := r.credentials[key(path)]
-	if marked == nil {
-		marked = make(map[string]bool)
-		r.credentials[key(path)] = marked
-	}
-	for _, name := range names {
-		marked[name] = true
-	}
+	r.credentials = markParams(r.credentials, path, names)
 }
 
 // MarkCommand declares the params of the command at path whose value is a command line: a rendering shows it with its
 // secret forms masked, as RedactCommand masks them.
 func (r *Registry) MarkCommand(path []string, names ...string) {
-	if r.commands == nil {
-		r.commands = make(map[string]map[string]bool)
+	r.commands = markParams(r.commands, path, names)
+}
+
+func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
+	if table == nil {
+		table = make(map[string]map[string]bool)
 	}
-	marked := r.commands[key(path)]
+	marked := table[key(path)]
 	if marked == nil {
 		marked = make(map[string]bool)
-		r.commands[key(path)] = marked
+		table[key(path)] = marked
 	}
 	for _, name := range names {
 		marked[name] = true
 	}
+	return table
 }
 
 // Secretive reports whether the command at path declares a secret or a URL param whose credentials are hidden.

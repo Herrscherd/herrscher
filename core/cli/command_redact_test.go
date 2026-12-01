@@ -55,6 +55,7 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "curl user and password", line: "curl -u user:pass https://x.example", want: "curl -u user:… https://x.example"},
 		{name: "curl user option with an equals", line: "curl --user=user:pass https://x.example", want: "curl --user=user:… https://x.example"},
 		{name: "curl quoted user and password", line: "curl -u 'user:pass' https://x.example", want: "curl -u 'user:…' https://x.example"},
+		{name: "curl user and password split by quotes", line: `curl -u 'user:pa'"ss" https://x.example`, want: "curl -u 'user:…' https://x.example"},
 		{name: "mysql attached password", line: "mysql -phunter2 db", want: "mysql -p… db"},
 		{name: "mysqldump attached password", line: "mysqldump -phunter2 db", want: "mysqldump -p… db"},
 		{name: "mysql attached password by path", line: "/usr/bin/mysql -phunter2 db", want: "/usr/bin/mysql -p… db"},

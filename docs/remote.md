@@ -455,10 +455,11 @@ configured it. Without that listener, no device can reach the daemon.
     value cannot start with `-`, so `mysql -p -h host db` stays visible, while the attached
     form masks any value;
   - the password of `curl -u user:pass` or `curl --user user:pass`, spaced, quoted, attached
-    as `-uuser:pass`, or with an equals sign. Only the part after the first `:` is masked:
-    `curl -u user:…`. A value without `:`, such as `curl -u user`, stays visible. It applies
-    only on a line that names `curl`, anywhere in the line, so `echo curl -u a:b` shows
-    `echo curl -u a:…`;
+    as `-uuser:pass`, or with an equals sign. Only the part after the first `:` is masked,
+    up to the end of the value, and a quote opened before the user is closed again, so
+    `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A value without `:`, such as
+    `curl -u user`, stays visible. It applies only on a line that names `curl`, anywhere in
+    the line, so `echo curl -u a:b` shows `echo curl -u a:…`;
   - a URL whose authority, the part before the first `/`, holds an `@`: a URL with a user
     and a password is reduced as a clone URL is, and one that does not parse is shown as
     `…`, so a password that holds `%`, `#` or a bad port does not leak. The authority is
@@ -474,7 +475,10 @@ configured it. Without that listener, no device can reach the daemon.
 
   This is a heuristic of defense in depth, not a guarantee: it masks the forms listed above
   and no other. A secret written another way, such as a bare positional value or a token of
-  another shape, is still shown. A command without a secret, and with at most three levels
+  another shape, is still shown. A word cut by quotes or backslashes is not joined back
+  before it is read, so `--to"ken" X`, `TO"KEN"=X` or a known token split by quotes stays
+  visible: such a split is a deliberate disguise, not a secret typed by mistake, and it is
+  out of reach of this heuristic. A command without a secret, and with at most three levels
   of nested quotes, is shown exactly as it was typed, so `--keep`, `--author`,
   `KEYBOARD=fr` and `--passes 3` stay visible.
 

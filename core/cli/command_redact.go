@@ -213,17 +213,11 @@ func hidePassword(groups []string) (string, bool) {
 	if strings.HasPrefix(value, "'") || strings.HasPrefix(value, `"`) {
 		quote = value[:1]
 	}
-	body := value[len(quote):]
-	closing := ""
-	if quote != "" && strings.HasSuffix(body, quote) {
-		closing = quote
-		body = body[:len(body)-1]
-	}
-	user, _, found := strings.Cut(body, ":")
+	user, _, found := strings.Cut(value[len(quote):], ":")
 	if !found {
 		return value, false
 	}
-	return quote + user + ":" + RedactedValue + closing, true
+	return quote + user + ":" + RedactedValue + quote, true
 }
 
 func redactURLUser(raw string) string {

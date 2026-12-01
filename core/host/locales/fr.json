@@ -550,6 +550,11 @@
     "other": "agent {{.Name}} : le fichier context-delta {{.Path}} accepte on ou off, la session ne démarre pas"
   },
   {
+    "id": "session.stable_prefix_file",
+    "description": "The agent's stable-prefix file is neither on nor off, Name gives the agent and Path the file; the session does not start",
+    "other": "agent {{.Name}} : le fichier stable-prefix {{.Path}} accepte on ou off, la session ne démarre pas"
+  },
+  {
     "id": "session.since",
     "description": "An invalid event sequence number given to session events --since, Raw gives the value received and Detail carries the cause",
     "other": "depuis \"{{.Raw}}\" : {{.Detail}}"

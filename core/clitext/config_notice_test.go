@@ -163,3 +163,8 @@ func fileText(t *testing.T, file *os.File) string {
 	}
 	return string(out)
 }
+
+func TestReportConfigErrorIgnoresANilWriter(_ *testing.T) {
+	err := config.ContextDeltaValueError{Source: config.ContextDeltaFromConfig, Raw: `"yes"`}
+	ReportConfigError(nil, err)
+}

@@ -152,7 +152,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
 	}
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), engine: func() (*skills.Engine, error) { return newSkillEngine(backend) }}, pin)
+		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: newSkillSession(backend, cwd)}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -167,8 +167,6 @@ func reportControlScan(err error) error {
 	return fmt.Errorf("hub control socket: %w", err)
 }
 
-type skillEngineFunc func() (*skills.Engine, error)
-
 type affordances struct {
 	roster    contracts.RosterProvider
 	caps      string
@@ -177,15 +175,15 @@ type affordances struct {
 	outbox    outboundSettings
 	approvals *approvalChannel
 	ledger    *contextLedger
-	engine    skillEngineFunc
+	skillSess *skillSession
 	skillErr  error
 }
 
 func (a affordances) skillState() (*skills.Engine, error) {
-	if a.engine == nil {
+	if a.skillSess == nil {
 		return nil, errSkillsOff
 	}
-	return a.engine()
+	return a.skillSess.resolve()
 }
 
 type scopePin struct {

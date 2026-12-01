@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
-	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 var (
@@ -114,6 +113,7 @@ func RunUntilClosedIn(ctx context.Context, dir string, newBackend BackendFactory
 	defer closeAndWarn(resp)
 
 	var lang i18n.Language
+	aff := affordances{skillSess: newSkillSession(resp, dir)}
 	for {
 		select {
 		case event, open := <-input:
@@ -124,7 +124,7 @@ func RunUntilClosedIn(ctx context.Context, dir string, newBackend BackendFactory
 				lang = languageOf(event.Value)
 				continue
 			}
-			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, aff: affordances{engine: func() (*skills.Engine, error) { return newSkillEngineIn(resp, dir) }}}
+			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, aff: aff}
 			if turnErr := router.route(ctx, event, lang); turnErr != nil {
 				return turnErr
 			}

@@ -51,6 +51,9 @@ func renderNotice(messages *Messages, lang i18n.Language, key Key, params Params
 
 // ReportConfigError writes the operator notice for an invalid contextDelta.enabled to writer and ignores any other error. A *os.File receives it once per process; any other writer receives it on every call.
 func ReportConfigError(writer io.Writer, err error) {
+	if writer == nil {
+		return
+	}
 	text, ok := ConfigContextDeltaText(NewMessages(), language.ForClient(""), err)
 	if !ok {
 		return

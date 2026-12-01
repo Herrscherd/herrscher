@@ -33,17 +33,33 @@ func newSkillEngine(backend contracts.Backend) (*skills.Engine, error) {
 }
 
 func newSkillEngineIn(backend contracts.Backend, cwd string) (*skills.Engine, error) {
-	if n, ok := skillNativeOf(backend); ok && n.NativeSkills() {
+	return newSkillSession(backend, cwd).resolve()
+}
+
+type skillSession struct {
+	backend contracts.Backend
+	dir     string
+	engine  *skills.Engine
+	warned  string
+}
+
+func newSkillSession(backend contracts.Backend, dir string) *skillSession {
+	return &skillSession{backend: backend, dir: dir}
+}
+
+func (s *skillSession) resolve() (*skills.Engine, error) {
+	if n, ok := skillNativeOf(s.backend); ok && n.NativeSkills() {
 		return nil, errSkillsOff
 	}
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
 		if _, invalid := errors.AsType[config.ContextDeltaValueError](err); invalid {
+			s.warned = ""
 			return nil, err
 		}
-		logger.Warn("config unreadable; skills disabled", "err", err)
-		return nil, errSkillsOff
+		return nil, s.unreadable(err)
 	}
+	s.warned = ""
 	var extra []string
 	if cfg.Skills != nil {
 		if cfg.Skills.Enabled != nil && !*cfg.Skills.Enabled {
@@ -51,7 +67,18 @@ func newSkillEngineIn(backend contracts.Backend, cwd string) (*skills.Engine, er
 		}
 		extra = cfg.Skills.Roots
 	}
-	return skills.NewEngine(skillRoots(cwd, extra)), nil
+	if s.engine == nil {
+		s.engine = skills.NewEngine(skillRoots(s.dir, extra))
+	}
+	return s.engine, nil
+}
+
+func (s *skillSession) unreadable(err error) error {
+	if msg := err.Error(); msg != s.warned {
+		s.warned = msg
+		logger.Warn("config unreadable; skills disabled", "err", err)
+	}
+	return errSkillsOff
 }
 
 func skillConfigNotice(err error, lang i18n.Language) (string, bool) {

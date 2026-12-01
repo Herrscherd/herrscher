@@ -146,7 +146,7 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	if err != nil {
 		return "", err
 	}
-	what, err := rewindWhat(sess, input)
+	what, err := rewindWhat(input)
 	if err != nil {
 		return "", err
 	}
@@ -179,7 +179,7 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	return replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang)).Text(clitext.HostCheckpointRewound, params), nil
 }
 
-func rewindWhat(sess state.Session, input contracts.Input) (string, error) {
+func rewindWhat(input contracts.Input) (string, error) {
 	what := input.Get(paramWhat)
 	if what != whatCode && what != whatConversation && what != whatBoth {
 		return "", errWhatInvalid

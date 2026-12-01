@@ -59,11 +59,16 @@ func (s SSH) Describe() string { return s.Target }
 
 func (s SSH) options() []string {
 	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
+	opts = append(opts, noAgentOrX11()...)
 	opts = append(opts, s.hostKeyPolicy()...)
 	return append(opts, s.multiplex()...)
 }
 
 const batchModeOption = "BatchMode=yes"
+
+func noAgentOrX11() []string {
+	return []string{"-o", "ForwardAgent=no", "-o", "ForwardX11=no"}
+}
 
 func (s SSH) hostKeyPolicy() []string {
 	policy := s.Version.knownHostsCommandOff()
@@ -105,17 +110,17 @@ func (s SSH) command(ctx context.Context, name string, args ...string) *exec.Cmd
 	return cmd
 }
 
-// PrepareForwards returns the command that clears the far end of every forward,
-// or nil when there is nothing to forward. A socket left behind by a crash
-// blocks the bind on any sshd without StreamLocalBindUnlink, and removing it
-// ourselves means depending on no configuration over there. It deliberately
+// ClearForwards returns the command that removes the far end of every forward
+// and names the ones that were still there, or nil when there is nothing to
+// forward. It runs before a launch, to clear a socket left by a crash, and
+// after a run, to clear the ones the run's ssh could not remove itself. It
 // carries no forward of its own: it would fail on the socket it exists to
 // remove.
-func (s SSH) PrepareForwards(ctx context.Context) *exec.Cmd {
+func (s SSH) ClearForwards(ctx context.Context) *exec.Cmd {
 	if len(s.Forwards) == 0 {
 		return nil
 	}
-	argv := []string{"rm", "-f"}
+	argv := []string{"sh", "-c", clearSocketsScript, "sh"}
 	for _, f := range s.Forwards {
 		argv = append(argv, f.Remote)
 	}
@@ -123,10 +128,13 @@ func (s SSH) PrepareForwards(ctx context.Context) *exec.Cmd {
 	return s.command(ctx, "ssh", append(bare.options(), "--", bare.Target, script("", argv))...)
 }
 
+const clearSocketsScript = `for f; do if [ -e "$f" ]; then printf '%s\n' "$f"; fi; rm -f "$f"; done`
+
 // Copy puts a local file at dst on the target, over the same multiplexed
 // connection the commands use.
 func (s SSH) Copy(ctx context.Context, src, dst string) *exec.Cmd {
-	args := append([]string{"-o", batchModeOption}, s.hostKeyPolicy()...)
+	args := append([]string{"-o", batchModeOption}, noAgentOrX11()...)
+	args = append(args, s.hostKeyPolicy()...)
 	args = append(args, s.multiplex()...)
 	return s.command(ctx, "scp", append(args, "--", src, s.Target+":"+dst)...)
 }

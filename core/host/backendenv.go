@@ -5,14 +5,16 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/control"
 )
 
 // The pair the app hands the daemon, from the Neublox account token. These are
 // PRODUCT credentials on a SHARED paid account. They must never reach a
 // vendor CLI child, whose agent has a shell and is prompt-injectable.
 const (
-	EnvGatewayURL   = "NEUBLOX_GATEWAY_URL"
-	EnvGatewayToken = "NEUBLOX_GATEWAY_TOKEN"
+	EnvGatewayURL   = control.GatewayURLVar
+	EnvGatewayToken = control.GatewayAuthVar
 )
 
 var capturedGateway struct {

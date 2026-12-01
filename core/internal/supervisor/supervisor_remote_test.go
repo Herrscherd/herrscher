@@ -101,8 +101,8 @@ func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 		t.Fatal(err)
 	}
 	block := buf.String()
-	if !strings.Contains(block, gatewayTokenVar+"="+secretToken+"\n") {
-		t.Fatalf("stdin block misses the token: %q", block)
+	if strings.Contains(block, gatewayTokenVar) || strings.Contains(block, secretToken) {
+		t.Fatalf("stdin block carries the gateway credential to the far side: %q", block)
 	}
 	if !strings.HasSuffix(block, "\n\n") {
 		t.Fatalf("the block is not terminated by a blank line: %q", block)

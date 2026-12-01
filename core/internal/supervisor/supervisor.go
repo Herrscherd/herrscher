@@ -25,6 +25,8 @@ var (
 	errHostNotProvisioned = errors.New("not provisioned")
 )
 
+const remoteCleanupTimeout = 15 * time.Second
+
 // ErrStillStopping means a bridge loop has not returned within the grace the caller allowed:
 // a start was refused and no new bridge launched, a stop was reported unfinished while the
 // loop keeps stopping in the background, or a drain at shutdown ran out while a loop was still alive.
@@ -318,6 +320,31 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 	if err := cmd.Run(); err != nil {
 		slog.Warn("supervised command exited with error", "err", err)
 	}
+	if sess.Host != "" {
+		s.cleanupRemote(ctx, sess)
+	}
+}
+
+func (s *Supervisor) cleanupRemote(ctx context.Context, sess state.Session) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), remoteCleanupTimeout)
+	defer cancel()
+	wipe, err := s.prepareRemote(ctx, sess)
+	if err != nil {
+		s.log.Warn("remote cleanup could not reach the host", "session", sess.Name, "host", sess.Host, "err", err)
+		return
+	}
+	if removed := s.clearRemote(sess, wipe); len(removed) > 0 {
+		s.log.Warn("remote socket outlived its run and was removed", "session", sess.Name, "host", sess.Host, "sockets", removed)
+	}
+}
+
+func (s *Supervisor) clearRemote(sess state.Session, wipe *exec.Cmd) []string {
+	out, err := wipe.Output()
+	if err != nil {
+		s.log.Warn("remote socket clearing failed", "session", sess.Name, "host", sess.Host, "err", err)
+		return nil
+	}
+	return strings.Fields(string(out))
 }
 
 func (s *Supervisor) runRemotePrepare(ctx context.Context, sess state.Session) bool {
@@ -327,8 +354,8 @@ func (s *Supervisor) runRemotePrepare(ctx context.Context, sess state.Session) b
 		<-ctx.Done()
 		return false
 	}
-	if err := prep.Run(); err != nil {
-		slog.Warn("remote prepare failed", "err", err)
+	if removed := s.clearRemote(sess, prep); len(removed) > 0 {
+		s.log.Warn("remote socket left by an earlier run was removed", "session", sess.Name, "host", sess.Host, "sockets", removed)
 	}
 	return true
 }
@@ -395,6 +422,7 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	}
 	cmd := transport.Command(ctx, workDir, append([]string{placement.Bin}, args...)...)
 	cmd.Stdin = strings.NewReader(s.remoteEnvBlock(sess, dir))
+	tieRemoteToDaemon(cmd)
 	return cmd, nil
 }
 
@@ -422,13 +450,13 @@ func (s *Supervisor) prepareRemote(ctx context.Context, sess state.Session) (*ex
 		return nil, err
 	}
 	transport.Forwards = s.forwardsFor(sess, dir)
-	return transport.PrepareForwards(ctx), nil
+	return transport.ClearForwards(ctx), nil
 }
 
 func (s *Supervisor) remoteEnvBlock(sess state.Session, remoteDir string) string {
 	env := make(map[string]string)
 	for _, kv := range s.bridgeEnv {
-		if k, v, ok := strings.Cut(kv, "="); ok && k != "" {
+		if k, v, ok := strings.Cut(kv, "="); ok && k != "" && !control.IsDaemonOnlyVar(k) {
 			env[k] = v
 		}
 	}

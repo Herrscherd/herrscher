@@ -201,6 +201,58 @@ No token reaches a bridge on a remote machine: `remoteEnvBlock` does not carry
 `HERRSCHER_SESSION_TOKEN`, so the bridge's local hook has no credential to present.
 Its approvals go through the asker that the turn attaches (`core/bridge/approval.go`).
 
+### Ephemeral runner
+
+Un runner distant est lancé pour une session, sans rien du démon, et il est détruit
+à la fin. Trois promesses le décrivent.
+
+- **Lancé pour une session.** Chaque lancement crée son propre processus ssh et ses
+  propres sockets, nommés d'après la session. Un runner n'est jamais partagé ni
+  réutilisé entre deux sessions, et rien n'est créé sur l'hôte avant ce lancement.
+  Une limite demeure : la connexion ssh multiplexée reste ouverte 60 secondes après
+  la dernière session (`ControlPersist=60`), sans runner ni socket.
+- **Aucune clé du démon n'arrive sur l'hôte.** L'environnement envoyé à la
+  bridge exclut le jeton de passerelle (`NEUBLOX_GATEWAY_TOKEN`), l'URL de la
+  passerelle (`NEUBLOX_GATEWAY_URL`) et la clé d'annonce (`HERRSCHER_ANNOUNCE_KEY`),
+  reconnus par `control.IsDaemonOnlyVar`. Le jeton de session reste ici. Aucun argument
+  de ligne de commande n'en porte. ssh tourne avec `ForwardAgent=no` et
+  `ForwardX11=no`, donc l'agent ssh de l'opérateur ne suit pas la session.
+  Vérifié par `TestRemoteEnvironmentCarriesNoDaemonCredential`,
+  `TestRemoteCommandLineCarriesNoDaemonCredential`,
+  `TestRemoteSSHNeverForwardsAgentOrX11` et `TestSSHNeverForwardsTheAgentOrX11`.
+- **Détruit à la fin.** Quand le run s'arrête (fin de la session, archivage,
+  suppression, arrêt du démon ou coupure de ssh), la bridge distante reçoit SIGKILL
+  si le démon meurt (`tieRemoteToDaemon`, Linux seulement). Quand le démon est vivant,
+  il supprime les sockets forwardées sur l'hôte, y compris lorsque le lancement échoue
+  ou qu'on l'arrête (`TestRemoteRunClearsItsSocketsWhenItEnds`,
+  `TestRemoteRunClearsItsSocketsWhenItFails`,
+  `TestStoppingARemoteRunStillClearsItsSockets`). `TestRemoteRunDiesWithTheDaemon`
+  couvre la fin avec le démon, et `TestE2EEphemeralRunnerLeavesNoSocketBehind`
+  (tag `e2e`, job `e2e-ssh`) vérifie la suppression sur un vrai sshd.
+  Le worktree de la session reste sur disque tant que la session est archivée :
+  il n'est pas supprimé, et c'est voulu.
+
+Limites honnêtes :
+
+- L'utilisateur qui fait tourner herrscher sur l'hôte est de confiance. Il peut lire
+  tout ce que la bridge voit, et ce modèle ne le protège pas.
+- ControlMaster mutualise la connexion ssh entre les sessions d'un même hôte. Ce
+  sont les processus et les sockets qui sont séparés, pas le transport.
+- Hors Linux, le SIGKILL au décès du démon n'existe pas. Si le démon meurt, la
+  bridge distante peut survivre avec ses sockets. Au lancement suivant de la même
+  session, le démon les retire et avertit `remote socket left by an earlier run was
+  removed` : il ne répare pas en silence.
+- Le nettoyage distant a un délai de 15 secondes. Si l'hôte ne répond pas, le
+  démon avertit `remote cleanup could not reach the host` et laisse la socket à
+  l'étape suivante.
+- La socket de commande forwardée agit au nom du principal de la session. `authz.Decide`
+  (`core/internal/authz/authz.go`) la limite à elle-même et à son sous-arbre délégué.
+  Les verbes qui touchent au lecteur (`drive`), à l'environnement (`env set/unset`, les
+  clés secrètes refusées) et au budget (plafonné par le parent) sont gardés par
+  `guardSessionCall` (`core/host/session_guards.go`). Un redémarrage du démon par une
+  session est limité à une fois par fenêtre. Une session sur l'hôte peut donc agir sur
+  sa propre session et sur celles qu'elle a déléguées, et rien d'autre.
+
 ## Route ssh
 
 `herrscher proxy <command|events>` relays one local socket of the daemon over its

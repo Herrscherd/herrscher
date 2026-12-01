@@ -318,7 +318,7 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
-	if prep := run.PrepareForwards(ctx); prep != nil {
+	if prep := run.ClearForwards(ctx); prep != nil {
 		logCleanup(prep.Run())
 	}
 	remoteState, err := capture(ctx, runnerForTest(t, layout, provisioned), "mktemp", "-d")
@@ -364,7 +364,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 		remote := control.RemoteCommandSocketPath(dir, "", name)
 		removeRemoteSocketOnExit(t, target, remote)
 		run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
-		if prep := run.PrepareForwards(ctx); prep != nil {
+		if prep := run.ClearForwards(ctx); prep != nil {
 			logCleanup(prep.Run())
 		}
 		holdForward(ctx, t, run, remote)
@@ -403,7 +403,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	remote := runtimedir.Name(remoteSocketDir(ctx, t, layout, target), "herrscher-command")
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
-	if prep := run.PrepareForwards(ctx); prep != nil {
+	if prep := run.ClearForwards(ctx); prep != nil {
 		logCleanup(prep.Run())
 	}
 	holdForward(ctx, t, run, remote)
@@ -530,4 +530,54 @@ func removeRemoteSocketOnExit(t *testing.T, target, path string) {
 		_, err := capture(context.Background(), runner.SSH{Target: target}, remoteSocketRemovalArgv(path)...)
 		logCleanup(err)
 	})
+}
+
+func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
+	target := e2eTarget(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	layout := testRuntime(t)
+
+	const instID = "e2eend"
+	remote := control.RemoteCommandSocketPath(remoteSocketDir(ctx, t, layout, target), instID, "e2e-session")
+	removeRemoteSocketOnExit(t, target, remote)
+	bare := runner.SSH{Target: target}
+	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: layout.Socket("herrscher-e2e-end.sock")}}}
+
+	runCtx, stopRun := context.WithCancel(ctx)
+	defer stopRun()
+	launched := run.Command(runCtx, "", "sh", "-c", "sleep 300")
+	if err := launched.Start(); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	waitForRemoteSocket(ctx, t, bare, remote)
+	stopRun()
+	if err := launched.Wait(); err != nil && runCtx.Err() == nil {
+		t.Fatalf("the run ended on its own: %v", err)
+	}
+	if prep := run.ClearForwards(ctx); prep != nil {
+		if out, err := prep.Output(); err != nil {
+			t.Fatalf("clear: %v: %s", err, out)
+		}
+	}
+	left, err := capture(ctx, bare, "sh", "-c", `if [ -e "$1" ]; then echo present; else echo absent; fi`, "sh", remote)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(left) != "absent" {
+		t.Fatalf("the forwarded socket outlived the run: %s", left)
+	}
+}
+
+func waitForRemoteSocket(ctx context.Context, t *testing.T, run runner.SSH, path string) {
+	t.Helper()
+	deadline := time.Now().Add(forwardConfirmTimeout)
+	for time.Now().Before(deadline) {
+		out, err := capture(ctx, run, "sh", "-c", `if [ -S "$1" ]; then echo yes; fi`, "sh", path)
+		if err == nil && strings.TrimSpace(out) == "yes" {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatalf("the forwarded socket %s never appeared on the far side", path)
 }

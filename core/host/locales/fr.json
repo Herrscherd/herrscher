@@ -600,6 +600,11 @@
     "other": "écoute des appareils impossible : {{.Detail}}"
   },
   {
+    "id": "discover.tailnet_port",
+    "description": "Erreur de la commande host discover, le port tailnet n'est pas de 1 à 65535, Value porte le texte donné",
+    "other": "--tailnet-port prend un port de 1 à 65535, pas {{.Value}}"
+  },
+  {
     "id": "serve.device_tailscale",
     "description": "The tailnet route of the device listener does not start, Detail carries the cause",
     "other": "écoute des appareils sur le tailnet impossible : {{.Detail}}"

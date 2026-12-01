@@ -299,6 +299,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"condense.failed":                    {"Detail"},
 		"condense.marker":                    {"Path"},
 		"condense.skipped":                   {"Limit"},
+		"discover.tailnet_port":              {"Value"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

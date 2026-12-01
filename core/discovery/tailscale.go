@@ -28,12 +28,14 @@ var ErrTailscaleTooLarge = tailscale.ErrTooLarge
 // Linux one: DefaultSources adds this source on Linux only, since the other
 // systems keep their socket elsewhere and are not read yet.
 type Tailscale struct {
-	Socket string
+	Socket    string
+	ProbePort int
 }
 
-// NewTailscale returns the source that reads the default Linux socket of tailscaled.
-func NewTailscale() Tailscale {
-	return Tailscale{Socket: tailscaleSocketPath}
+// NewTailscale returns the source that reads the default Linux socket of tailscaled, and that probes the peers on
+// probePort when it is not zero.
+func NewTailscale(probePort int) Tailscale {
+	return Tailscale{Socket: tailscaleSocketPath, ProbePort: probePort}
 }
 
 // Name returns the label of the tailnet source.
@@ -42,7 +44,9 @@ func (Tailscale) Name() string {
 }
 
 // Find returns one candidate per online peer of the tailnet. Peers are proposed
-// as reachable machines, not as verified herrscher daemons.
+// as reachable machines; when ProbePort is set, a peer that presents the
+// certificate chain of a herrscher daemon on that port is marked verified, and
+// the others stay unverified without failing the source.
 func (source Tailscale) Find(ctx context.Context) ([]Candidate, error) {
 	ctx, cancel := context.WithTimeout(ctx, SourceDeadline)
 	defer cancel()
@@ -54,7 +58,14 @@ func (source Tailscale) Find(ctx context.Context) ([]Candidate, error) {
 	if body == nil {
 		return nil, nil
 	}
-	return candidatesFromTailscaleStatus(body)
+	found, err := candidatesFromTailscaleStatus(body)
+	if err != nil {
+		return nil, err
+	}
+	if source.ProbePort > 0 {
+		verifyTailnetPeers(ctx, found, source.ProbePort)
+	}
+	return found, nil
 }
 
 func (source Tailscale) status(ctx context.Context) ([]byte, error) {

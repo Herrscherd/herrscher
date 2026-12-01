@@ -600,6 +600,11 @@
     "other": "device listener: {{.Detail}}"
   },
   {
+    "id": "discover.tailnet_port",
+    "description": "Error of the command host discover, the tailnet port is not from 1 to 65535, Value carries the text given",
+    "other": "--tailnet-port takes a port from 1 to 65535, not {{.Value}}"
+  },
+  {
     "id": "serve.device_tailscale",
     "description": "The tailnet route of the device listener does not start, Detail carries the cause",
     "other": "tailnet device listener: {{.Detail}}"

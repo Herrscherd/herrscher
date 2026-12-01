@@ -316,8 +316,9 @@ comes, whichever is first. A Ctrl-C does not interrupt a browse that is already
 running: the multicast library stops only on its own timer, so the command
 returns at most two seconds after the interrupt.
 
-Every candidate is unverified, including a daemon that announces itself. Names
-and addresses that come from the network are cleaned before they are shown:
+A candidate is unverified unless the tailnet probe below recognised its chain. A daemon that
+announces itself on the local network is unverified too. Names and addresses that come from the
+network are cleaned before they are shown:
 control characters, the C1 range, format characters (zero-width marks, the soft
 hyphen, bidirectional controls, the byte order mark) and line or paragraph
 separators are removed, so a machine cannot write to the terminal of the
@@ -341,6 +342,30 @@ the operator still has to choose: `NAME` for a daemon found on the local network
 `USER` when no ssh alias exists, and `PATH_TO_WORKSPACE` for the workspace. They
 are plain upper-case words on purpose: a shell reads `<name>` as a redirection
 when the line is pasted. Nothing is written until the command runs.
+
+### Tailnet probe
+
+`herrscher host discover --tailnet-port N` (N from 1 to 65535) probes each online
+tailnet peer on port N. When the flag is absent, the `deviceTailscale.port` key of
+`config.json` is used instead, and when that is zero too, no peer is dialed and
+the output says that the tailnet was not probed. The probe opens a TLS connection,
+reads the certificate chain, and closes the connection without sending anything
+after the handshake. A peer whose chain has the shape a herrscher daemon serves, its
+server certificate signed by the authority that follows it, is marked as a herrscher daemon chain
+(`daemon_chain: true` in `--json`), with the fingerprint of that authority: the same fingerprint as
+the announcement and the pin a device stores. Any other peer stays unverified and is still listed. A
+silent peer, a refused connection or a foreign certificate is not an error. At
+most 8 peers are probed at once, and each for at most one second. The probe runs
+where the tailnet source runs, on Linux.
+
+The mark means only that the chain has the shape a herrscher daemon serves. There is no trust anchor
+behind it: any machine can generate an authority with the same names and present it, and it is then
+marked with the fingerprint of its own authority. The fingerprint is a hint to compare,
+never a proof: it is confirmed at pairing, and nothing is pinned or added by the discovery.
+
+Without the flag, the discovery reads `config.json` to find the port. A `config.json` that cannot be
+parsed fails the command with the error of the configuration, instead of probing nothing in silence.
+Passing `--tailnet-port` skips the configuration.
 
 ### Announcement of a daemon
 

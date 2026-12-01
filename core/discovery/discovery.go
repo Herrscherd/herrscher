@@ -100,6 +100,7 @@ type Candidate struct {
 	Address     string      `json:"address"`
 	Route       Route       `json:"route"`
 	Fingerprint Fingerprint `json:"fingerprint"`
+	DaemonChain bool        `json:"daemon_chain"`
 	SSHTarget   string      `json:"ssh_target,omitempty"`
 }
 

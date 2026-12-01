@@ -24,7 +24,7 @@ func TestTheDiscoveryProposesAnAddCommandForEachCandidate(t *testing.T) {
 		{Name: "build1", Address: "build1", Route: discovery.RouteSSH, SSHTarget: "build1"},
 		{Name: "herrscher-0123456789abcdef", Address: "192.0.2.10", Route: discovery.RouteLAN, Fingerprint: mustParseFingerprint(t)},
 	}}
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report)
+	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
 
 	for _, want := range []string{
 		"nothing is written",
@@ -41,7 +41,7 @@ func TestTheDiscoveryProposesAnAddCommandForEachCandidate(t *testing.T) {
 
 func TestAnEmptyDiscoveryReportsNothingFoundAndUnavailableSources(t *testing.T) {
 	report := discovery.Report{Unavailable: []discovery.Unavailable{{Source: "dns-sd", Reason: discovery.ReasonDeadline}}}
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.French), report)
+	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.French), report, true)
 	for _, want := range []string{"aucun hôte trouvé", "source dns-sd indisponible (pas de réponse avant le délai)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("reply lacks %q:\n%s", want, text)
@@ -89,7 +89,7 @@ func TestAHostileSSHAliasNeverPutsAControlOnTheTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := discovery.Discover(context.Background(), []discovery.Source{discovery.SSHConfig{Path: path}})
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report)
+	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
 	if strings.ContainsAny(text, "\x1b\x07") {
 		t.Fatalf("a control reached the terminal:\n%q", text)
 	}
@@ -113,7 +113,7 @@ func TestTheHostTokenAcceptsPlainNamesAndWholeIPv6Literals(t *testing.T) {
 
 func TestTheDiscoveryReportsTheCandidatesDroppedBeyondTheLimit(t *testing.T) {
 	report := discovery.Report{Dropped: 44}
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report)
+	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
 	if !strings.Contains(text, "44 more candidate(s) ignored") {
 		t.Fatalf("the dropped count is not reported:\n%s", text)
 	}
@@ -125,7 +125,7 @@ func TestAnUnavailableSourceSaysWhy(t *testing.T) {
 		{Source: "tailscale", Reason: discovery.ReasonRefused},
 		{Source: "dns-sd", Reason: discovery.ReasonDeadline},
 	}}
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report)
+	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
 	for _, want := range []string{
 		"source ssh-config unavailable (not a regular file)",
 		"source tailscale unavailable (connection refused, the daemon may have stopped)",

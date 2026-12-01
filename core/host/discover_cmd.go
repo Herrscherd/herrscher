@@ -3,10 +3,12 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -22,21 +24,54 @@ const (
 	hostTokenSymbols = ".-_@:"
 )
 
-func hostDiscoverVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+const (
+	paramTailnetPort  = "tailnet-port"
+	maxTailnetPort    = 65535
+	discoverPortFault = "discover.tailnet_port"
+)
+
+var errTailnetPort = errors.New("the tailnet port must be from 1 to 65535")
+
+func hostDiscoverVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
 	return contracts.New("host", "discover").Reads().
 		Help(clitext.CmdHelpHostDiscover).
+		ValueParam(paramTailnetPort, clitext.CmdParamDiscoverTailnetPort, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(discoverHosts(ctx, cliMessages, lang, in.JSON))
+			port, err := tailnetProbePort(messages, in)
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			return cli.Data(discoverHosts(ctx, cliMessages, lang, port, in.JSON))
 		})
 }
 
-func discoverHosts(ctx context.Context, cliMessages *clitext.Messages, lang languageSource, asJSON bool) (string, error) {
-	report := discovery.Discover(ctx, discovery.DefaultSources(sshConfigPath()))
+func tailnetProbePort(messages *hostMessages, in contracts.Input) (int, error) {
+	raw, given := in.Lookup(paramTailnetPort)
+	if !given {
+		return configuredTailnetPort(messages)
+	}
+	port, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || port < 1 || port > maxTailnetPort {
+		return 0, wrapHost(messages, errTailnetPort, discoverPortFault, map[string]any{valueParam: raw})
+	}
+	return port, nil
+}
+
+func configuredTailnetPort(messages *hostMessages) (int, error) {
+	cfg, err := loadHubConfig(messages, "")
+	if err != nil {
+		return 0, err
+	}
+	return cfg.DeviceTailscale.Port, nil
+}
+
+func discoverHosts(ctx context.Context, cliMessages *clitext.Messages, lang languageSource, tailnetPort int, asJSON bool) (string, error) {
+	report := discovery.Discover(ctx, discovery.DefaultSources(sshConfigPath(), tailnetPort))
 	if asJSON {
 		body, err := json.Marshal(report)
 		return string(body), err
 	}
-	return formatDiscovery(replyText(cliMessages, lang()), report), nil
+	return formatDiscovery(replyText(cliMessages, lang()), report, tailnetPort > 0), nil
 }
 
 func sshConfigPath() string {
@@ -47,7 +82,7 @@ func sshConfigPath() string {
 	return filepath.Join(home, ".ssh", "config")
 }
 
-func formatDiscovery(translator *clitext.Translator, report discovery.Report) string {
+func formatDiscovery(translator *clitext.Translator, report discovery.Report, tailnetProbed bool) string {
 	var body strings.Builder
 	if len(report.Candidates) == 0 {
 		body.WriteString(translator.Text(clitext.DiscoverNone, nil))
@@ -59,10 +94,13 @@ func formatDiscovery(translator *clitext.Translator, report discovery.Report) st
 			clitext.ParamName:        candidate.Name,
 			clitext.ParamAddress:     candidate.Address,
 			clitext.ParamRoute:       candidate.Route.String(),
-			clitext.ParamTrust:       translator.Text(clitext.DiscoverUnverified, nil),
+			clitext.ParamTrust:       trustText(translator, candidate),
 			clitext.ParamFingerprint: fingerprintText(translator, candidate.Fingerprint),
 		}))
 		fmt.Fprintf(&body, "\n  %s", addHint(translator, candidate))
+	}
+	if !tailnetProbed && discovery.TailnetSupported() {
+		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverTailnetNotProbed, nil))
 	}
 	for _, source := range report.Unavailable {
 		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverSourceUnavailable, clitext.Params{
@@ -74,6 +112,13 @@ func formatDiscovery(translator *clitext.Translator, report discovery.Report) st
 		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverDropped, clitext.Params{clitext.ParamCount: report.Dropped}))
 	}
 	return body.String()
+}
+
+func trustText(translator *clitext.Translator, candidate discovery.Candidate) string {
+	if candidate.Verified {
+		return translator.Text(clitext.DiscoverVerified, nil)
+	}
+	return translator.Text(clitext.DiscoverUnverified, nil)
 }
 
 func reasonKey(reason discovery.Reason) clitext.Key {

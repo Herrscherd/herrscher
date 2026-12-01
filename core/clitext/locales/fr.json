@@ -2053,6 +2053,21 @@
     "other": "chercher des hôtes sur le réseau local, le tailnet et dans la configuration ssh, sans en ajouter"
   },
   {
+    "id": "cli.help.param.discover.tailnet_port",
+    "description": "Aide du paramètre --tailnet-port de la commande host discover",
+    "other": "port de la route tailnet à sonder sur les pairs en ligne ; par défaut deviceTailscale.port de la configuration"
+  },
+  {
+    "id": "cli.discover.verified",
+    "description": "Réponse de host discover, un candidat répond comme un démon herrscher",
+    "other": "herrscher vérifié"
+  },
+  {
+    "id": "cli.discover.tailnet_not_probed",
+    "description": "Réponse de host discover, les pairs du tailnet ne sont pas sondés",
+    "other": "pairs du tailnet non vérifiés : réglez deviceTailscale.port dans la configuration, ou passez --tailnet-port"
+  },
+  {
     "id": "cli.discover.intro",
     "description": "Reply of host discover, before the candidates",
     "other": "rien n'est écrit : lancez l'une de ces commandes pour enregistrer un hôte"
@@ -3451,6 +3466,11 @@
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
     "other": "--what doit valoir code, conversation ou both"
+  },
+  {
+    "id": "cli.host.fault.tailnet_port",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (port tailnet hors plage)",
+    "other": "le port tailnet doit être de 1 à 65535"
   },
   {
     "id": "cli.host.fault.daemon_required",

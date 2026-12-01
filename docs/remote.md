@@ -316,7 +316,7 @@ comes, whichever is first. A Ctrl-C does not interrupt a browse that is already
 running: the multicast library stops only on its own timer, so the command
 returns at most two seconds after the interrupt.
 
-Every candidate is unverified, including a daemon that announces itself. Names
+A candidate is unverified unless the tailnet probe below confirmed it. A daemon that announces itself on the local network is unverified too. Names
 and addresses that come from the network are cleaned before they are shown:
 control characters, the C1 range, format characters (zero-width marks, the soft
 hyphen, bidirectional controls, the byte order mark) and line or paragraph
@@ -341,6 +341,21 @@ the operator still has to choose: `NAME` for a daemon found on the local network
 `USER` when no ssh alias exists, and `PATH_TO_WORKSPACE` for the workspace. They
 are plain upper-case words on purpose: a shell reads `<name>` as a redirection
 when the line is pasted. Nothing is written until the command runs.
+
+### Tailnet probe
+
+`herrscher host discover --tailnet-port N` (N from 1 to 65535) probes each online
+tailnet peer on port N. When the flag is absent, the `deviceTailscale.port` key of
+`config.json` is used instead, and when that is zero too, no peer is dialed and
+the output says that the tailnet was not probed. The probe opens a TLS connection,
+reads the certificate chain, and closes the connection without sending anything
+after the handshake. A peer whose chain is the one a herrscher daemon serves, its
+server certificate signed by the daemon's authority, is shown as verified, with
+the fingerprint of that authority: the same fingerprint as the announcement and
+the pin a device stores. Any other peer stays unverified and is still listed. A
+silent peer, a refused connection or a foreign certificate is not an error. At
+most 8 peers are probed at once, and each for at most one second. The probe runs
+where the tailnet source runs, on Linux.
 
 ### Announcement of a daemon
 

@@ -191,11 +191,11 @@ func isHealthProbe(args []string) bool {
 }
 
 func (r *replay) oneShot(stdin io.Reader, out io.Writer, args []string) error {
-	prompt, err := oneShotTurn(stdin, args)
-	if err != nil {
-		return err
+	prompt, readErr := oneShotTurn(stdin, args)
+	if readErr != nil {
+		return readErr
 	}
-	if err = r.record("prompt " + strconv.Quote(prompt)); err != nil {
+	if err := r.record("prompt " + strconv.Quote(prompt)); err != nil {
 		return err
 	}
 	if isHealthProbe(args) {

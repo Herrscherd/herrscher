@@ -30,7 +30,7 @@ func deviceRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	return deviceRegistryListening(t, listeningDevices)
 }
 
-func deviceRegistryListening(t *testing.T, listening func() bool) (*cli.Registry, *state.State) {
+func deviceRegistryListening(t *testing.T, listening func() (bool, error)) (*cli.Registry, *state.State) {
 	t.Helper()
 	st, err := state.LoadState(t.TempDir() + "/state.json")
 	if err != nil {
@@ -44,7 +44,7 @@ func deviceRegistryListening(t *testing.T, listening func() bool) (*cli.Registry
 }
 
 func TestDevicePairWarnsWhenNoDeviceListenerIsConfigured(t *testing.T) {
-	reg, _ := deviceRegistryListening(t, func() bool { return false })
+	reg, _ := deviceRegistryListening(t, func() (bool, error) { return false, nil })
 	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
 	if err != nil {
 		t.Fatalf("device pair: %v", err)
@@ -58,7 +58,7 @@ func TestDevicePairWarnsWhenNoDeviceListenerIsConfigured(t *testing.T) {
 }
 
 func TestDevicePairDoesNotWarnWhenADeviceListenerIsConfigured(t *testing.T) {
-	reg, _ := deviceRegistryListening(t, func() bool { return true })
+	reg, _ := deviceRegistryListening(t, func() (bool, error) { return true, nil })
 	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
 	if err != nil {
 		t.Fatalf("device pair: %v", err)

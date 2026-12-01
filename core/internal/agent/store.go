@@ -167,7 +167,7 @@ func readRTK(home string) bool {
 }
 
 func readContextDeltaValue(home string) string {
-	buf, err := os.ReadFile(filepath.Join(home, contextDeltaFile))
+	buf, err := os.ReadFile(filepath.Join(home, ContextDeltaFile))
 	if err != nil {
 		return ""
 	}

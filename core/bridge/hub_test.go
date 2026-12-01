@@ -187,7 +187,7 @@ func TestInbound_InterruptCancelsTurn(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, nil, affordances{}, nil)
+		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{}, nil)
 		close(done)
 	}()
 
@@ -227,7 +227,7 @@ func TestInterruptKeepsPartialOutput(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, nil, affordances{}, nil)
+		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{}, nil)
 		close(done)
 	}()
 

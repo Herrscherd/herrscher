@@ -192,9 +192,14 @@ func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *devi
 	}
 }
 
-func deviceListenConfigured() bool {
-	cfg, err := config.Load(config.DefaultPath())
-	return err == nil && (cfg.DeviceListen != "" || cfg.DeviceTailscale.Port != 0)
+func deviceListenConfigured(messages *hostMessages) func() (bool, error) {
+	return func() (bool, error) {
+		cfg, err := loadHubConfig(messages, "")
+		if err != nil {
+			return false, err
+		}
+		return cfg.DeviceListen != "" || cfg.DeviceTailscale.Port != 0, nil
+	}
 }
 
 type deviceRoutes struct {

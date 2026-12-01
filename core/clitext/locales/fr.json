@@ -150,6 +150,16 @@
     "other": "herrscher : {{.Message}}"
   },
   {
+    "id": "cli.config.context_delta_value",
+    "description": "Le contextDelta.enabled de config.json n'est ni true ni false, sans le chemin du fichier (la sortie d'outil peut être reprise par un modèle), Name donne la clé et Value le texte JSON reçu",
+    "other": "herrscher : config.json : {{.Name}} accepte true ou false, pas {{.Value}}"
+  },
+  {
+    "id": "cli.config.context_delta",
+    "description": "Le contextDelta.enabled de config.json n'est ni true ni false, Name donne la clé, Value le texte JSON reçu et Path le fichier",
+    "other": "herrscher : config.json {{.Path}} : {{.Name}} accepte true ou false, pas {{.Value}}"
+  },
+  {
     "id": "cli.command.unknown",
     "description": "Erreur pour une commande qu'aucun verbe ne prend en charge",
     "other": "commande inconnue {{.Name}}"

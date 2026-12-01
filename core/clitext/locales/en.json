@@ -3428,6 +3428,11 @@
     "other": "--what must be code, conversation or both"
   },
   {
+    "id": "cli.host.fault.stable_prefix_value",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (stable prefix value)",
+    "other": "stable-prefix file is neither on nor off"
+  },
+  {
     "id": "cli.host.fault.daemon_required",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (daemon required)",
     "other": "this command needs the running herrscher daemon, and none answered on the command socket"

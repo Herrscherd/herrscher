@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -318,6 +319,121 @@ func TestListReadsTags(t *testing.T) {
 	}
 }
 
+func TestGetReadsWorkerModels(t *testing.T) {
+	root := t.TempDir()
+	s := NewStore(root)
+	if _, err := s.Create(CreateSpec{Name: "lead", Soul: "x"}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	content := "research = claude-haiku-5-5\n\nsummary=gpt-mini\n"
+	if err := os.WriteFile(filepath.Join(root, "lead", "worker-models"), []byte(content), 0o644); err != nil {
+		t.Fatalf("write worker-models: %v", err)
+	}
+	a, ok := s.Get("lead")
+	if !ok {
+		t.Fatal("Get lead = !ok")
+	}
+	if a.WorkerModelsErr != nil {
+		t.Fatalf("WorkerModelsErr = %v, want none", a.WorkerModelsErr)
+	}
+	want := map[string]string{"research": "claude-haiku-5-5", "summary": "gpt-mini"}
+	if len(a.WorkerModels) != len(want) {
+		t.Fatalf("WorkerModels = %v, want %v", a.WorkerModels, want)
+	}
+	for role, model := range want {
+		if a.WorkerModels[role] != model {
+			t.Fatalf("WorkerModels[%q] = %q, want %q", role, a.WorkerModels[role], model)
+		}
+	}
+}
+
+func TestWorkerModelsRefusesEachMalformedLineWithItsLine(t *testing.T) {
+	cases := []struct {
+		name   string
+		body   string
+		line   int
+		reason WorkerModelsReason
+	}{
+		{name: "no equal sign", body: "research claude\n", line: 1, reason: WorkerModelsMissingSeparator},
+		{name: "empty role", body: "ok=gpt-mini\n=gpt-mini\n", line: 2, reason: WorkerModelsInvalidRole},
+		{name: "role with uppercase", body: "Prune=gpt-mini\n", line: 1, reason: WorkerModelsInvalidRole},
+		{name: "role with underscore", body: "bad_underscore=gpt-mini\n", line: 1, reason: WorkerModelsInvalidRole},
+		{name: "role starting with a digit", body: "\n2fast=gpt-mini\n", line: 2, reason: WorkerModelsInvalidRole},
+		{name: "empty model", body: "research=\n", line: 1, reason: WorkerModelsInvalidModel},
+		{name: "model with an equal sign", body: "research=a=b\n", line: 1, reason: WorkerModelsInvalidModel},
+		{name: "model with a space", body: "research=gpt mini\n", line: 1, reason: WorkerModelsInvalidModel},
+		{name: "duplicate role", body: "research=gpt-mini\nsummary=gpt-mini\nresearch=claude-haiku-5-5\n", line: 3, reason: WorkerModelsDuplicateRole},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assertRefusesWorkerModels(t, tc.body, tc.line, tc.reason)
+		})
+	}
+}
+
+func assertRefusesWorkerModels(t *testing.T, body string, line int, reason WorkerModelsReason) {
+	t.Helper()
+	root := t.TempDir()
+	s := NewStore(root)
+	if _, err := s.Create(CreateSpec{Name: "lead", Soul: "x"}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "lead", "worker-models"), []byte(body), 0o644); err != nil {
+		t.Fatalf("write worker-models: %v", err)
+	}
+	a, ok := s.Get("lead")
+	if !ok {
+		t.Fatal("Get lead = !ok")
+	}
+	var refused *WorkerModelsError
+	if !errors.As(a.WorkerModelsErr, &refused) {
+		t.Fatalf("WorkerModelsErr = %v, want a WorkerModelsError", a.WorkerModelsErr)
+	}
+	if refused.Line != line || refused.Reason != reason {
+		t.Fatalf("refused line %d reason %q, want line %d reason %q", refused.Line, refused.Reason, line, reason)
+	}
+	if a.WorkerModels != nil {
+		t.Fatalf("WorkerModels = %v, want none when the file is refused", a.WorkerModels)
+	}
+}
+
+func TestWorkerModelsAbsentYieldsNoRoles(t *testing.T) {
+	root := t.TempDir()
+	s := NewStore(root)
+	if _, err := s.Create(CreateSpec{Name: "bare", Soul: "x"}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	list, err := s.List()
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(list) != 1 || len(list[0].WorkerModels) != 0 || list[0].WorkerModelsErr != nil {
+		t.Fatalf("absent worker-models = %v / %v, want no roles and no error", list[0].WorkerModels, list[0].WorkerModelsErr)
+	}
+}
+
+func TestWorkerModelsUnreadableFileIsKeptOnTheAgent(t *testing.T) {
+	root := t.TempDir()
+	s := NewStore(root)
+	if _, err := s.Create(CreateSpec{Name: "lead", Soul: "x"}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "lead", "worker-models"), 0o755); err != nil {
+		t.Fatalf("mkdir worker-models: %v", err)
+	}
+	a, ok := s.Get("lead")
+	if !ok {
+		t.Fatal("Get lead = !ok")
+	}
+	var unreadable *WorkerModelsError
+	if !errors.As(a.WorkerModelsErr, &unreadable) || unreadable.Err == nil || unreadable.Line != 0 {
+		t.Fatalf("WorkerModelsErr = %v, want an unreadable WorkerModelsError", a.WorkerModelsErr)
+	}
+	if a.WorkerModels != nil {
+		t.Fatalf("WorkerModels = %v, want none when the file cannot be read", a.WorkerModels)
+	}
+}
+
 func TestListReadsModelAndAccount(t *testing.T) {
 	root := t.TempDir()
 	s := NewStore(root)
@@ -365,5 +481,44 @@ func TestUserBudgetFromEnv(t *testing.T) {
 				t.Fatalf("got (%d,%v) want (%d,%v)", got, ok, c.want, c.ok)
 			}
 		})
+	}
+}
+
+func TestWorkerModelsDirectoryIsRefusedWithTheDirectorySentinel(t *testing.T) {
+	store := NewStore(t.TempDir())
+	created, err := store.Create(CreateSpec{Name: "scripter", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	if err = os.Mkdir(filepath.Join(created.Home, workerModelsFile), 0o755); err != nil {
+		t.Fatalf("make worker-models directory: %v", err)
+	}
+	got, ok := store.Get("scripter")
+	if !ok || got.WorkerModelsErr == nil {
+		t.Fatal("a worker-models directory must be refused")
+	}
+	if !errors.Is(got.WorkerModelsErr, ErrWorkerModelsIsDirectory) {
+		t.Fatalf("refusal = %v, want the directory sentinel", got.WorkerModelsErr)
+	}
+}
+
+func TestWorkerModelsDanglingSymlinkIsRefusedWithTheDanglingLinkSentinel(t *testing.T) {
+	store := NewStore(t.TempDir())
+	created, err := store.Create(CreateSpec{Name: "scripter", Backend: "codex"})
+	if err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+	if err = os.Symlink(filepath.Join(t.TempDir(), "absent"), filepath.Join(created.Home, workerModelsFile)); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symbolic link creation is not permitted in this Windows session: %v", err)
+		}
+		t.Fatalf("make dangling worker-models link: %v", err)
+	}
+	got, ok := store.Get("scripter")
+	if !ok || got.WorkerModelsErr == nil {
+		t.Fatal("a dangling worker-models link must be refused, not read as no roles")
+	}
+	if !errors.Is(got.WorkerModelsErr, ErrWorkerModelsDanglingLink) {
+		t.Fatalf("refusal = %v, want the dangling link sentinel", got.WorkerModelsErr)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -21,11 +22,11 @@ type turnContext struct {
 	selfToolsBytes int
 }
 
-func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances) turnContext {
+func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances, lang i18n.Language) turnContext {
 	memoryBlock := injectedBlock{part: contracts.ContextMemory, text: memCtx}
 	skillBlock := injectedBlock{part: contracts.ContextSkills, text: skillsBlock(eng)}
 	stable := []injectedBlock{
-		{part: contracts.ContextDelegation, text: delegationBlock(aff.roster)},
+		{part: contracts.ContextDelegation, text: delegationBlock(aff.roster, lang)},
 		{part: contracts.ContextCapabilities, text: capabilitiesBlock(aff.caps)},
 		{part: contracts.ContextIdentity, text: identityBlock(aff.user)},
 	}

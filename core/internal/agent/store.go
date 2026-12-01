@@ -2,12 +2,15 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -142,6 +145,111 @@ func readModel(home string) string {
 	return strings.TrimSpace(string(buf))
 }
 
+// WorkerModelsReason names why a worker-models line is refused.
+type WorkerModelsReason string
+
+// The reasons a worker-models line can be refused.
+const (
+	WorkerModelsMissingSeparator WorkerModelsReason = "missing-separator"
+	WorkerModelsInvalidRole      WorkerModelsReason = "invalid-role"
+	WorkerModelsInvalidModel     WorkerModelsReason = "invalid-model"
+	WorkerModelsDuplicateRole    WorkerModelsReason = "duplicate-role"
+)
+
+// WorkerModelsError reports a worker-models file that cannot be used. A malformed
+// line names its Line and Reason; a file that cannot be read carries its Err.
+type WorkerModelsError struct {
+	Path   string
+	Line   int
+	Reason WorkerModelsReason
+	Err    error
+}
+
+func (e *WorkerModelsError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("worker-models %s: %v", e.Path, e.Err)
+	}
+	return fmt.Sprintf("worker-models %s line %d: %s", e.Path, e.Line, e.Reason)
+}
+
+func (e *WorkerModelsError) Unwrap() error {
+	return e.Err
+}
+
+func readWorkerModels(home string) (map[string]string, error) {
+	path := filepath.Join(home, workerModelsFile)
+	buf, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return absentWorkerModels(path)
+	}
+	if err != nil {
+		return nil, &WorkerModelsError{Path: path, Err: unreadableWorkerModels(path, err)}
+	}
+	return parseWorkerModels(path, string(buf))
+}
+
+func absentWorkerModels(path string) (map[string]string, error) {
+	if info, statErr := os.Lstat(path); statErr == nil && info.Mode()&fs.ModeSymlink != 0 {
+		return nil, &WorkerModelsError{Path: path, Err: ErrWorkerModelsDanglingLink}
+	}
+	return make(map[string]string), nil
+}
+
+func unreadableWorkerModels(path string, readErr error) error {
+	info, statErr := os.Stat(path)
+	if statErr == nil && info.IsDir() {
+		return fmt.Errorf("%w: %w", ErrWorkerModelsIsDirectory, readErr)
+	}
+	return readErr
+}
+
+func parseWorkerModels(path, content string) (map[string]string, error) {
+	var models map[string]string
+	for index, raw := range strings.Split(content, "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
+		}
+		refuse := func(reason WorkerModelsReason) error {
+			return &WorkerModelsError{Path: path, Line: index + 1, Reason: reason}
+		}
+		role, model, found := strings.Cut(line, "=")
+		if !found {
+			return nil, refuse(WorkerModelsMissingSeparator)
+		}
+		role, model = strings.TrimSpace(role), strings.TrimSpace(model)
+		if !validRoleName(role) {
+			return nil, refuse(WorkerModelsInvalidRole)
+		}
+		if !validModelName(model) {
+			return nil, refuse(WorkerModelsInvalidModel)
+		}
+		if _, duplicate := models[role]; duplicate {
+			return nil, refuse(WorkerModelsDuplicateRole)
+		}
+		if models == nil {
+			models = make(map[string]string)
+		}
+		models[role] = model
+	}
+	return models, nil
+}
+
+func validModelName(model string) bool {
+	return model != "" && !strings.Contains(model, "=") && !strings.ContainsFunc(model, unicode.IsSpace)
+}
+
+func validRoleName(role string) bool {
+	for position, char := range role {
+		letter := char >= 'a' && char <= 'z'
+		digitOrDash := position > 0 && (char >= '0' && char <= '9' || char == '-')
+		if !letter && !digitOrDash {
+			return false
+		}
+	}
+	return role != ""
+}
+
 func readCmd(home string) string {
 	buf, err := os.ReadFile(filepath.Join(home, cmdFile))
 	if err != nil {
@@ -224,7 +332,8 @@ func parseStablePrefix(value string) StablePrefix {
 func readAgent(name, home string) Agent {
 	value := readSwitchValue(home, ContextDeltaFile)
 	stable := readSwitchValue(home, StablePrefixFile)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value, StablePrefix: parseStablePrefix(stable), StablePrefixValue: stable}
+	workerModels, workerModelsErr := readWorkerModels(home)
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: parseContextDelta(value), ContextDeltaValue: value, StablePrefix: parseStablePrefix(stable), StablePrefixValue: stable}
 }
 
 func readHost(home string) string {

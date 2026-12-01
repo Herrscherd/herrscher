@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/identity"
 )
 
@@ -19,7 +20,7 @@ func blockPartsOf(turn turnContext) []contracts.ContextPart {
 
 func TestStablePrefixOffKeepsMemoryBeforeTheStableBlocks(t *testing.T) {
 	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
-	got := blockPartsOf(composeTurnContext("MEM", nil, aff))
+	got := blockPartsOf(composeTurnContext("MEM", nil, aff, i18n.English))
 	want := []contracts.ContextPart{contracts.ContextMemory, contracts.ContextSkills, contracts.ContextDelegation, contracts.ContextCapabilities, contracts.ContextIdentity}
 	if !slices.Equal(got, want) {
 		t.Fatalf("block order = %v, want %v", got, want)
@@ -28,7 +29,7 @@ func TestStablePrefixOffKeepsMemoryBeforeTheStableBlocks(t *testing.T) {
 
 func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
 	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
-	turn := composeTurnContext("MEM", nil, aff)
+	turn := composeTurnContext("MEM", nil, aff, i18n.English)
 	got := blockPartsOf(turn)
 	want := []contracts.ContextPart{contracts.ContextDelegation, contracts.ContextCapabilities, contracts.ContextIdentity, contracts.ContextSkills, contracts.ContextMemory}
 	if !slices.Equal(got, want) {
@@ -42,8 +43,8 @@ func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
 
 func TestStablePrefixKeepsTheBytesBeforeMemoryIdenticalAcrossMemoryChanges(t *testing.T) {
 	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
-	first := composeTurnContext("MEM ONE", nil, aff).String()
-	second := composeTurnContext("MEM TWO", nil, aff).String()
+	first := composeTurnContext("MEM ONE", nil, aff, i18n.English).String()
+	second := composeTurnContext("MEM TWO", nil, aff, i18n.English).String()
 	prefix := capabilitiesBlock(aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator
 	if !strings.HasPrefix(first, prefix) || !strings.HasPrefix(second, prefix) {
 		t.Fatalf("contexts %q and %q must both start with the stable prefix %q", first, second, prefix)

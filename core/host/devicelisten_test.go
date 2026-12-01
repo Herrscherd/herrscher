@@ -86,7 +86,7 @@ func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	lang := fixedLanguage(i18n.English)
-	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, clock, listeningDevices); err != nil {
+	if err = addAccessCommands(reg, clitext.NewMessages(), lang, st, clock, listeningDevices, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = addScheduleCommands(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {

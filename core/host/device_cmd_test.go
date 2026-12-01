@@ -37,7 +37,7 @@ func deviceRegistryListening(t *testing.T, listening func() (bool, error)) (*cli
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now, listening); err != nil {
+	if err := addDeviceCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now, listening, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st

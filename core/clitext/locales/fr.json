@@ -3418,6 +3418,31 @@
     "other": "aucun backend LLM n'est configuré"
   },
   {
+    "id": "cli.host.fault.announce_disabled",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce disabled)",
+    "other": "l'annonce sur le réseau local est coupée par deviceAnnounce"
+  },
+  {
+    "id": "cli.host.fault.announce_no_direct",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no direct)",
+    "other": "aucune écoute directe des appareils ne tourne, rien à annoncer"
+  },
+  {
+    "id": "cli.host.fault.announce_no_address",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no address)",
+    "other": "aucune adresse de l'écoute directe des appareils ne peut être annoncée"
+  },
+  {
+    "id": "cli.host.fault.announce_start",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce start)",
+    "other": "l'annonce sur le réseau local n'a pas pu démarrer"
+  },
+  {
+    "id": "cli.host.fault.announce_stopped",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
+    "other": "le daemon s'arrête et n'annonce plus rien"
+  },
+  {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
     "other": "le modèle n'a pas répondu low, medium ni high"
@@ -7526,6 +7551,26 @@
     "id": "cli.host.device.preview",
     "description": "Reply or error of a device command: preview",
     "other": "en attente d'approbation : {{.Name}} comme `{{.Role}}`. Vérifiez que l'appareil affiche l'empreinte {{.Fingerprint}}, puis approuvez avec `device approve <code> --fingerprint {{.Fingerprint}}`. Rien n'est encore signé."
+  },
+  {
+    "id": "cli.host.device.announced",
+    "description": "Reply of a device command: the daemon announces itself on the local network while the window is open",
+    "other": "annonce sur le réseau local active tant que ce code est valable : seule la présence et l'empreinte du démon sont annoncées"
+  },
+  {
+    "id": "cli.host.device.announce_off",
+    "description": "Reply of a device command: the local network announcement is switched off by deviceAnnounce",
+    "other": "pas d'annonce sur le réseau local : `deviceAnnounce` dans config.json est à false"
+  },
+  {
+    "id": "cli.host.device.announce_no_direct",
+    "description": "Reply of a device command: no direct listener, so nothing is announced",
+    "other": "pas d'annonce sur le réseau local : seule une écoute directe (`deviceListen`) peut être annoncée, et elle n'est pas démarrée"
+  },
+  {
+    "id": "cli.host.device.announce_failed",
+    "description": "Reply of a device command: the local network announcement could not start",
+    "other": "l'annonce sur le réseau local n'a pas pu démarrer (voir le journal du démon) : l'appairage reste possible par l'adresse de l'écoute directe"
   },
   {
     "id": "cli.host.device.no_listener",

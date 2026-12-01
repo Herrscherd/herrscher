@@ -3418,6 +3418,31 @@
     "other": "no LLM backend is configured"
   },
   {
+    "id": "cli.host.fault.announce_disabled",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce disabled)",
+    "other": "the local network announcement is switched off by deviceAnnounce"
+  },
+  {
+    "id": "cli.host.fault.announce_no_direct",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no direct)",
+    "other": "no direct device listener runs to announce"
+  },
+  {
+    "id": "cli.host.fault.announce_no_address",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no address)",
+    "other": "no address of the direct device listener can be announced"
+  },
+  {
+    "id": "cli.host.fault.announce_start",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce start)",
+    "other": "the local network announcement could not start"
+  },
+  {
+    "id": "cli.host.fault.announce_stopped",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
+    "other": "the daemon is stopping and announces nothing more"
+  },
+  {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
     "other": "the model did not answer low, medium or high"
@@ -7531,6 +7556,26 @@
     "id": "cli.host.device.first_grant",
     "description": "Reply or error of a device command: first grant",
     "other": "this is the first role: from now on every gateway account without one is `observer`, and so is the account that approved this device if it holds no role. Name the others with `role grant` before they find out."
+  },
+  {
+    "id": "cli.host.device.announced",
+    "description": "Reply of a device command: the daemon announces itself on the local network while the window is open",
+    "other": "announced on the local network while this code is valid: only the daemon's presence and fingerprint are announced"
+  },
+  {
+    "id": "cli.host.device.announce_off",
+    "description": "Reply of a device command: the local network announcement is switched off by deviceAnnounce",
+    "other": "not announced on the local network: `deviceAnnounce` in config.json is false"
+  },
+  {
+    "id": "cli.host.device.announce_no_direct",
+    "description": "Reply of a device command: no direct listener, so nothing is announced",
+    "other": "not announced on the local network: only a direct listener (`deviceListen`) can be announced, and none is started"
+  },
+  {
+    "id": "cli.host.device.announce_failed",
+    "description": "Reply of a device command: the local network announcement could not start",
+    "other": "the local network announcement could not start (see the daemon journal): pairing still works by the address of the direct listener"
   },
   {
     "id": "cli.host.device.no_listener",

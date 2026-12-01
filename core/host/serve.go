@@ -79,6 +79,7 @@ type Options struct {
 	DefaultLanguage i18n.Language
 	live            *operatorLanguage
 	announced       servedRoutes
+	announcer       pairingAnnouncer
 	health          *healthSource
 	usage           *usageSource
 	Models          *ModelDiscovery

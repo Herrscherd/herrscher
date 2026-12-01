@@ -508,8 +508,8 @@ configured it. Without that listener, no device can reach the daemon.
     A value that is or holds a `$(…)` substitution counts as one value, spaces included, so
     `mysql -p $(echo -n X) db` and `-H "X-Api-Key: $(cat key)"` hide the whole
     substitution. One level of parentheses inside is read, as in `$(echo $(cat f) x)`,
-    and a quoted string or an escaped `\)` inside it is skipped, so `$(echo "a)" X)` and
-    `$(echo \) X)` stay one value;
+    and a quoted string or an escaped character inside it is skipped, so `$(echo "a)" X)`,
+    `$(echo \) X)` and `$(echo \"X\")` stay one value;
     deeper nesting shows the words after the first space. Inside a double-quoted string a
     substitution is read as one piece, so `"X-Api-Key: $(echo "a b")"` hides `a b`. An
     unclosed `$(` is read as plain words.

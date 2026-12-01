@@ -66,7 +66,7 @@ var (
 	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	urlScheme           = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://`)
-	quotedString        = regexp.MustCompile(doubleQuoted + `|` + ansiQuoted + `|` + singleQuoted)
+	quotedString        = regexp.MustCompile(`\\[\s\S]|` + doubleQuoted + `|` + ansiQuoted + `|` + singleQuoted)
 	quotedURL           = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://[^/]*@`)
 	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*'|"-[A-Za-z]+"|'-[A-Za-z]+')$`)
 	secretOptionStart   = regexp.MustCompile(`^\s*(--[A-Za-z0-9][A-Za-z0-9_.-]*)=`)
@@ -171,7 +171,7 @@ func unchangedQuote(raw string) string {
 func hideQuoted(line string, marks quoteMarks) (string, []string) {
 	var quoted []string
 	text := quotedString.ReplaceAllStringFunc(line, func(raw string) string {
-		if quotedOptionName.MatchString(raw) {
+		if strings.HasPrefix(raw, `\`) || quotedOptionName.MatchString(raw) {
 			return raw
 		}
 		quoted = append(quoted, raw)

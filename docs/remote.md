@@ -527,10 +527,11 @@ configured it. Without that listener, no device can reach the daemon.
     masked, up to the end of the value, and a quote opened before the user is closed again,
     so `curl -u 'user:pa'"ss"` shows `curl -u 'user:…'`. A quote is closed after the `…`
     only when it is still open at the `:`, so `curl -u "a"b:c` shows `curl -u "a"b:…`. A
-    value whose only `:` sits in a substitution, such as `curl -u "$(echo user:pw)"`, is
-    masked whole. A value without `:`, such as `curl -u user`, stays visible as a user
-    name, `$(…)` included. It applies after the `curl` word, wherever that word stands in
-    the line, so `echo curl -u a:b` shows `echo curl -u a:…`;
+    value with a `:` inside a substitution before that one, or whose only `:` sits in a
+    substitution, such as `curl -u "$(echo user:pw)"`, is masked whole. A value without
+    `:`, such as `curl -u user`, stays visible as a user name, `$(…)` included. It applies
+    after the `curl` word, wherever that word stands in the line, so `echo curl -u a:b`
+    shows `echo curl -u a:…`;
   - the value of `curl -b`, as `--cookie` is masked: spaced as `-b 'session=X'`, attached as
     `-bsession=X` or at the end of a group of short flags as `-sb X`, on a line that names
     `curl`. The whole value is masked, a cookie file name included;

@@ -47,7 +47,7 @@ func unquoteWord(word string) (string, []int) {
 func hidePassword(groups []string) (string, bool) {
 	value := groups[valueGroup]
 	colon := colonOutsideSubstitution(value)
-	if colon < 0 {
+	if colon < 0 || strings.Contains(value[:colon], ":") {
 		return wholeWhenSubstituted(value)
 	}
 	user, password := value[:colon], value[colon+1:]

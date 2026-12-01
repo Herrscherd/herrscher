@@ -94,8 +94,8 @@ type driveVerbs struct {
 	signIns  *sync.Mutex
 }
 
-func addAccessAndDriveCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), partDir string, announced servedRoutes, notices *noticeSlot) error {
-	if err := addAccessCommands(reg, cliMessages, lang, store, clock, listening); err != nil {
+func addAccessAndDriveCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer, partDir string, announced servedRoutes, notices *noticeSlot) error {
+	if err := addAccessCommands(reg, cliMessages, lang, store, clock, listening, announce); err != nil {
 		return err
 	}
 	if err := addVerbs(reg, routesVerb(cliMessages, lang, announced)); err != nil {

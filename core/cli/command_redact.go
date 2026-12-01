@@ -65,12 +65,13 @@ var (
 	bareScheme          = regexp.MustCompile(`^` + schemeWord + `$`)
 	curlCookieSpaced    = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])(` + curlFlags + `b)['"]?[ \t]+(` + unsignedValue + `)`)
 	curlCookieAttached  = regexp.MustCompile(`(^|[\s'"(;&|` + backtick + `])(` + curlFlags + `b)(` + assignedValue + `)`)
-	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)=(` + assignedValue + `)`)
+	envAssignment       = regexp.MustCompile(delimiter + `([A-Za-z_][A-Za-z0-9_]*)['"]?=(` + assignedValue + `)`)
 	credentialURL       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s'"]+`)
 	urlScheme           = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://`)
 	quotedString        = regexp.MustCompile(`\\[\s\S]|` + doubleQuoted + `|` + ansiQuoted + `|` + singleQuoted)
 	quotedURL           = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://[^/]*@`)
 	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*'|"-[A-Za-z]+"|'-[A-Za-z]+')$`)
+	quotedVariableName  = regexp.MustCompile(`^(?:"[A-Za-z_][A-Za-z0-9_]*"|'[A-Za-z_][A-Za-z0-9_]*')$`)
 	secretOptionStart   = regexp.MustCompile(`^\s*(--[A-Za-z0-9][A-Za-z0-9_.-]*)=`)
 	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
 )
@@ -181,7 +182,7 @@ func hideQuoted(line string, marks quoteMarks) (string, []string) {
 		raw := line[span[0]:span[1]]
 		text.WriteString(line[last:span[0]])
 		last = span[1]
-		if keepsQuoted(raw, line[:span[0]]) {
+		if keepsQuoted(raw, line[:span[0]], line[span[1]:]) {
 			text.WriteString(raw)
 			continue
 		}
@@ -192,8 +193,9 @@ func hideQuoted(line string, marks quoteMarks) (string, []string) {
 	return text.String(), quoted
 }
 
-func keepsQuoted(raw, before string) bool {
-	return strings.HasPrefix(raw, `\`) || quotedOptionName.MatchString(raw) || isEmptyQuote(raw) && startsWord(before)
+func keepsQuoted(raw, before, after string) bool {
+	return strings.HasPrefix(raw, `\`) || quotedOptionName.MatchString(raw) || isEmptyQuote(raw) && startsWord(before) ||
+		quotedVariableName.MatchString(raw) && strings.HasPrefix(after, "=")
 }
 
 func restoreQuoted(text string, quoted []string, marks quoteMarks, shown func(string) string) string {

@@ -68,6 +68,7 @@ func operatorInstanceID(messages *hostMessages, announcer stateAnnouncer, hostSt
 		return "", &instanceUnsetError{path: hostState.Path()}
 	case instanceConfigured:
 		hostState.AdoptInstanceID(instID)
+	case instanceStored:
 	}
 	return instID, nil
 }

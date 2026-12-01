@@ -120,8 +120,14 @@ func (s *State) Outdated() bool {
 	return s.Format < CurrentFormat
 }
 
+const terminalGateway = "terminal"
+
 func needsGatewayBinding(sess Session) bool {
 	return len(sess.Gateways) == 0 && sess.ChannelID != ""
+}
+
+func terminalChannel(sess Session) bool {
+	return strings.HasPrefix(sess.ChannelID, terminalGateway+"/")
 }
 
 // CheckMigration refuses a migration the state cannot carry out with what it is given, before anything is touched.
@@ -186,7 +192,7 @@ func (s *State) checkMigrationLocked(migration FormatMigration) error {
 		return errNoInstanceID
 	}
 	for idx := range s.Sessions {
-		if !needsGatewayBinding(s.Sessions[idx]) {
+		if !needsGatewayBinding(s.Sessions[idx]) || terminalChannel(s.Sessions[idx]) {
 			continue
 		}
 		if migration.DefersBinding {
@@ -307,6 +313,9 @@ func (s *State) migrateSessionsLocked(migration FormatMigration) []FormatChange 
 }
 
 func bindLegacySession(sess *Session, channelGateways []string) FormatChange {
+	if terminalChannel(*sess) {
+		channelGateways = []string{terminalGateway}
+	}
 	if len(channelGateways) == 0 {
 		sess.Gateways = nil
 		sess.Dormant = true

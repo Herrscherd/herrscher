@@ -704,8 +704,13 @@
   },
   {
     "id": "tui.compaction.compaction_timeout",
-    "description": "The bridge did not answer a history read or prune within its timeout",
+    "description": "The compaction did not finish within its timeout",
     "other": "the compaction did not finish in time"
+  },
+  {
+    "id": "tui.compaction.turn_queue_full",
+    "description": "The turn queue reached its ceiling while a compaction waited for the bridge",
+    "other": "the turn queue filled up before the bridge answered the compaction"
   },
   {
     "id": "tui.compaction.history_too_large",

@@ -425,6 +425,8 @@ func compactNoteKey(class string) (clitext.Key, bool) {
 		return clitext.HealthNoteHistoryTime, true
 	case "compaction.compaction_timeout":
 		return clitext.HealthNoteCompactTime, true
+	case "compaction.turn_queue_full":
+		return clitext.HealthNoteCompactFull, true
 	case "compaction.history_too_large":
 		return clitext.HealthNoteHistoryBig, true
 	case "compaction.too_many_edits":

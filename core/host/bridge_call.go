@@ -10,6 +10,7 @@ import (
 type bridgeCall struct {
 	request   contracts.Event
 	replies   <-chan contracts.Event
+	full      <-chan struct{}
 	timeout   time.Duration
 	cause     error
 	ended     func(context.Context) error
@@ -31,16 +32,17 @@ func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall)
 	case d.toBridge <- call.request:
 	case <-d.hangup:
 		return errBridgeGone
+	case <-call.full:
+		return d.overflowed(call)
 	case <-ctx.Done():
 		return call.ended(ctx)
 	}
 	for {
 		select {
 		case <-ctx.Done():
-			if call.interrupt {
-				d.Interrupt()
-			}
-			return call.ended(ctx)
+			return d.abandoned(call, ctx)
+		case <-call.full:
+			return d.overflowed(call)
 		case <-d.hangup:
 			return errBridgeGone
 		case frame, ok := <-call.replies:
@@ -52,4 +54,18 @@ func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall)
 			}
 		}
 	}
+}
+
+func (d *sessionDriver) abandoned(call bridgeCall, ctx context.Context) error {
+	if call.interrupt {
+		d.Interrupt()
+	}
+	return call.ended(ctx)
+}
+
+func (d *sessionDriver) overflowed(call bridgeCall) error {
+	if call.interrupt {
+		d.Interrupt()
+	}
+	return errTurnQueueFull
 }

@@ -196,16 +196,18 @@ func compactionCallEnded(ctx context.Context) error {
 }
 
 func (d *sessionDriver) compactThroughBridge(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	frame, err := compactwire.Request(req)
+	callID := d.nextCallID()
+	frame, err := compactwire.Request(callID, req)
 	if err != nil {
 		return contracts.CompactResult{}, err
 	}
-	waiter := d.replies.openCompaction()
-	defer d.replies.closeCompaction()
+	waiter := d.replies.open(callID)
+	defer d.replies.forget(callID)
 	var result contracts.CompactResult
 	err = d.exchangeWithBridge(ctx, bridgeCall{
 		request:   frame,
 		replies:   waiter.in,
+		full:      waiter.full,
 		timeout:   d.compactionWait,
 		cause:     errCompactionTimeout,
 		ended:     compactionCallEnded,

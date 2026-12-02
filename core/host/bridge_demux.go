@@ -14,18 +14,21 @@ import (
 type replyWaiter struct {
 	in   chan contracts.Event
 	gone chan struct{}
+	full chan struct{}
 }
 
 func newReplyWaiter() replyWaiter {
-	return replyWaiter{in: make(chan contracts.Event), gone: make(chan struct{})}
+	return replyWaiter{
+		in:   make(chan contracts.Event),
+		gone: make(chan struct{}),
+		full: make(chan struct{}),
+	}
 }
 
 type replyRouter struct {
-	mu         sync.Mutex
-	calls      map[string]replyWaiter
-	compaction replyWaiter
-	compacting bool
-	wake       chan struct{}
+	mu    sync.Mutex
+	calls map[string]replyWaiter
+	wake  chan struct{}
 }
 
 func (r *replyRouter) announce() {
@@ -58,37 +61,24 @@ func (r *replyRouter) forget(call string) {
 	close(waiter.gone)
 }
 
-func (r *replyRouter) openCompaction() replyWaiter {
+func (r *replyRouter) overflow() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.compaction = newReplyWaiter()
-	r.compacting = true
-	r.announce()
-	return r.compaction
-}
-
-func (r *replyRouter) closeCompaction() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if !r.compacting {
-		return
+	for call, waiter := range r.calls {
+		close(waiter.full)
+		delete(r.calls, call)
 	}
-	r.compacting = false
-	close(r.compaction.gone)
 }
 
 func (r *replyRouter) awaiting() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.compacting || len(r.calls) > 0
+	return len(r.calls) > 0
 }
 
 func (r *replyRouter) lookup(frame contracts.Event) (replyWaiter, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if isCompactionFrame(frame.T) {
-		return r.compaction, r.compacting
-	}
 	waiter, ok := r.calls[frame.Who]
 	return waiter, ok
 }
@@ -139,6 +129,9 @@ func (d *sessionDriver) demux(ctx context.Context) {
 	}
 	var queued []contracts.Event
 	for from != nil || len(queued) > 0 {
+		if len(queued) >= turnFrameHardLimit {
+			d.replies.overflow()
+		}
 		out, next := d.outbound(queued)
 		in := d.bridgeSource(from, queued)
 		select {

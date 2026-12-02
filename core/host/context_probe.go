@@ -15,13 +15,14 @@ const defaultProbeWait = 3 * time.Second
 var errContextBusy = errors.New("the session is busy: its context was not read in time")
 
 func (d *sessionDriver) sizeContext(ctx context.Context) ([]contracts.InjectedPart, error) {
-	request := probewire.Probe(d.nextHistoryCall())
+	request := probewire.Probe(d.nextCallID())
 	waiter := d.replies.open(request.Who)
 	defer d.replies.forget(request.Who)
 	var sizes []contracts.InjectedPart
 	err := d.exchangeWithBridge(ctx, bridgeCall{
 		request: request,
 		replies: waiter.in,
+		full:    waiter.full,
 		timeout: d.probeWait,
 		cause:   errContextBusy,
 		ended:   probeEnded,

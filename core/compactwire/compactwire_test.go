@@ -18,7 +18,7 @@ func TestRequestRoundTrip(t *testing.T) {
 		TokenLimit:    200_000,
 		Instruction:   "garde les décisions",
 	}
-	frame, err := Request(want)
+	frame, err := Request("1", want)
 	if err != nil {
 		t.Fatalf("Request: %v", err)
 	}
@@ -33,7 +33,7 @@ func TestRequestRoundTrip(t *testing.T) {
 }
 
 func TestRequestRejectsUnknownTrigger(t *testing.T) {
-	if _, err := Request(contracts.CompactRequest{}); !errors.Is(err, contracts.ErrUnknownCompactTrigger) {
+	if _, err := Request("1", contracts.CompactRequest{}); !errors.Is(err, contracts.ErrUnknownCompactTrigger) {
 		t.Fatalf("Request with zero trigger: %v, want ErrUnknownCompactTrigger", err)
 	}
 }

@@ -66,6 +66,7 @@ var (
 	errNilCompactor       = errors.New("its Compactor factory returned no stage")
 	errNoCompactorPlugin  = errors.New("no compactor plugin is registered under this name")
 	errCompactQueueFull   = errors.New("the turn queue is full, the compaction was not queued")
+	errTurnQueueFull      = errors.New("the turn queue filled up before the bridge answered")
 )
 
 type compactorSettingsError struct {

@@ -192,12 +192,13 @@ func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 		defer close(compacted)
 		_, _ = d.compactThroughBridge(t.Context(), contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
 	}()
+	var request contracts.Event
 	select {
-	case <-toBridge:
+	case request = <-toBridge:
 	case <-time.After(2 * time.Second):
 		t.Fatal("the compaction request never reached the bridge")
 	}
-	fromBridge <- contracts.Event{T: compactwire.EventResult, Text: "ok", Done: true}
+	fromBridge <- compactwire.Answer(request, contracts.Event{T: compactwire.EventResult, Text: "ok", Done: true})
 	select {
 	case <-compacted:
 	case <-time.After(2 * time.Second):

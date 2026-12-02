@@ -16,6 +16,7 @@ const (
 	CompactReasonNoHistoryPort      = "no_history_port"
 	CompactReasonHistoryTimeout     = "history_timeout"
 	CompactReasonCompactionTimeout  = "compaction_timeout"
+	CompactReasonTurnQueueFull      = "turn_queue_full"
 	CompactReasonHistoryTooLarge    = "history_too_large"
 	CompactReasonTooManyEdits       = "too_many_edits"
 	CompactReasonUnknown            = "unknown"

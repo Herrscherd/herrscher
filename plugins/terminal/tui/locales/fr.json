@@ -704,8 +704,13 @@
   },
   {
     "id": "tui.compaction.compaction_timeout",
-    "description": "Le bridge n'a pas répondu à temps à une lecture ou un élagage de l'historique",
+    "description": "La compaction n'a pas abouti dans le délai imparti",
     "other": "la compaction n'a pas abouti à temps"
+  },
+  {
+    "id": "tui.compaction.turn_queue_full",
+    "description": "La file du tour a atteint son plafond pendant qu'une compaction attendait le bridge",
+    "other": "la file du tour s'est remplie avant la réponse du bridge à la compaction"
   },
   {
     "id": "tui.compaction.history_too_large",

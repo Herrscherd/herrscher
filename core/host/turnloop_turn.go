@@ -15,8 +15,7 @@ import (
 )
 
 func (d *sessionDriver) pump(ctx context.Context) {
-	if err := d.startDemux(ctx); err != nil {
-		slog.Error("the bridge reader cannot start", "err", err)
+	if !d.startReader(ctx) {
 		return
 	}
 	for {
@@ -26,33 +25,48 @@ func (d *sessionDriver) pump(ctx context.Context) {
 		case relay := <-d.relays:
 			d.relayEvent(ctx, relay)
 		case item := <-d.queue:
-			if !d.enterTurn(ctx) {
+			if !d.handleQueued(ctx, item) {
 				return
 			}
-			if item.ev.T == eventwire.EventCompactNow {
-				d.runCompactNow(ctx, d.takeCompactInstruction())
-				d.releaseTurn()
-				continue
-			}
-			if d.abandonedByInterrupt(item) {
-				d.fanOut(ctx, contracts.Event{T: eventwire.EventAbandoned, Who: item.ev.Who, Text: item.ev.Text})
-				d.releaseTurn()
-				continue
-			}
-			event, guard, ok := d.prepareTurn(ctx, item)
-			if !ok {
-				d.releaseTurn()
-				continue
-			}
-			d.turnReading = 0
-			d.calls = timeline.Recorder{}
-			d.runTurn(ctx, event, guard)
-			d.activeTurnID = ""
-			d.pickTurnID = ""
-			d.maybeAutoCompact(ctx)
-			d.releaseTurn()
 		}
 	}
+}
+
+func (d *sessionDriver) startReader(ctx context.Context) bool {
+	if err := d.startDemux(ctx); err != nil {
+		slog.Error("the bridge reader cannot start", "err", err)
+		return false
+	}
+	return true
+}
+
+func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
+	if !d.enterTurn(ctx) {
+		return false
+	}
+	if item.ev.T == eventwire.EventCompactNow {
+		d.runCompactNow(ctx, d.takeCompactInstruction())
+		d.releaseTurn()
+		return true
+	}
+	if d.abandonedByInterrupt(item) {
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventAbandoned, Who: item.ev.Who, Text: item.ev.Text})
+		d.releaseTurn()
+		return true
+	}
+	event, guard, ok := d.prepareTurn(ctx, item)
+	if !ok {
+		d.releaseTurn()
+		return true
+	}
+	d.turnReading = 0
+	d.calls = timeline.Recorder{}
+	d.runTurn(ctx, event, guard)
+	d.activeTurnID = ""
+	d.pickTurnID = ""
+	d.maybeAutoCompact(ctx)
+	d.releaseTurn()
+	return true
 }
 
 func (d *sessionDriver) abandonedByInterrupt(item queued) bool {

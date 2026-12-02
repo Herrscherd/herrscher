@@ -59,6 +59,7 @@ func TestEventValuesAreFrozen(t *testing.T) {
 		{"CompactReasonNoHistoryPort", CompactReasonNoHistoryPort, "no_history_port"},
 		{"CompactReasonHistoryTimeout", CompactReasonHistoryTimeout, "history_timeout"},
 		{"CompactReasonCompactionTimeout", CompactReasonCompactionTimeout, "compaction_timeout"},
+		{"CompactReasonTurnQueueFull", CompactReasonTurnQueueFull, "turn_queue_full"},
 		{"CompactReasonHistoryTooLarge", CompactReasonHistoryTooLarge, "history_too_large"},
 		{"CompactReasonTooManyEdits", CompactReasonTooManyEdits, "too_many_edits"},
 		{"CompactReasonUnknown", CompactReasonUnknown, "unknown"},

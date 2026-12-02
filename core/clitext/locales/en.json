@@ -3578,6 +3578,16 @@
     "other": "the compaction did not finish in time"
   },
   {
+    "id": "cli.host.fault.turn_queue_full",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full)",
+    "other": "the turn queue filled up before the bridge answered"
+  },
+  {
+    "id": "cli.host.fault.demux_stopped",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (demux stopped)",
+    "other": "the bridge reader of this session has stopped"
+  },
+  {
     "id": "cli.host.fault.context_busy",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (context busy)",
     "other": "the session is busy: its context was not read in time"
@@ -4854,6 +4864,11 @@
     "id": "cli.health.facts.compact_note.compaction_timeout",
     "description": "Health: the cause of a failed compaction note, in words",
     "other": "the compaction did not finish in time"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full",
+    "description": "Health: the cause of a failed compaction note, in words",
+    "other": "the turn queue filled up during the compaction"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",

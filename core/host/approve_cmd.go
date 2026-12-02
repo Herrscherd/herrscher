@@ -227,17 +227,7 @@ func listSessionRules(cliMessages *clitext.Messages, lang i18n.Language, store *
 	if err != nil {
 		return "", err
 	}
-	if asJSON {
-		if rules == nil {
-			rules = []string{}
-		}
-		encoded, marshalErr := json.Marshal(rules)
-		return string(encoded), marshalErr
-	}
-	if len(rules) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil
-	}
-	return "- " + strings.Join(rules, "\n- "), nil
+	return renderRules(cliMessages, lang, rules, asJSON)
 }
 
 func rulesOfSession(store *state.State, session string) ([]string, error) {
@@ -264,13 +254,16 @@ func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store
 }
 
 func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, asJSON bool) (string, error) {
-	rules := st.ApprovalRules()
+	return renderRules(cliMessages, lang, st.ApprovalRules(), asJSON)
+}
+
+func renderRules(cliMessages *clitext.Messages, lang i18n.Language, rules []string, asJSON bool) (string, error) {
 	if asJSON {
 		if rules == nil {
 			rules = []string{}
 		}
-		b, err := json.Marshal(rules)
-		return string(b), err
+		encoded, err := json.Marshal(rules)
+		return string(encoded), err
 	}
 	if len(rules) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil

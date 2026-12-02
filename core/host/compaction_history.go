@@ -59,37 +59,18 @@ func (d *sessionDriver) nextHistoryCall() string {
 }
 
 func (d *sessionDriver) historyThroughBridge(ctx context.Context, request contracts.Event, accept func(contracts.Event) (bool, error)) error {
-	return d.exchangeWithBridge(ctx, request, func(frame contracts.Event) (bool, error) {
-		return d.historyAnswer(request, frame, accept)
+	d.ensureDemux(ctx)
+	return d.exchangeWithBridge(ctx, bridgeCall{
+		request:   request,
+		replies:   d.inbox,
+		timeout:   historyCallTimeout,
+		cause:     errHistoryTimeout,
+		ended:     historyCallEnded,
+		interrupt: true,
+		answer: func(frame contracts.Event) (bool, error) {
+			return d.historyAnswer(request, frame, accept)
+		},
 	})
-}
-
-func (d *sessionDriver) exchangeWithBridge(ctx context.Context, request contracts.Event, answer func(contracts.Event) (bool, error)) error {
-	ctx, cancel := context.WithTimeoutCause(ctx, historyCallTimeout, errHistoryTimeout)
-	defer cancel()
-	select {
-	case d.toBridge <- request:
-	case <-d.hangup:
-		return errBridgeGone
-	case <-ctx.Done():
-		return historyCallEnded(ctx)
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			d.Interrupt()
-			return historyCallEnded(ctx)
-		case <-d.hangup:
-			return errBridgeGone
-		case frame, ok := <-d.from:
-			if !ok {
-				return errBridgeGone
-			}
-			if done, err := answer(frame); err != nil || done {
-				return err
-			}
-		}
-	}
 }
 
 func historyCallEnded(ctx context.Context) error {

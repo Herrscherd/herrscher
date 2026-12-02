@@ -169,6 +169,7 @@ func (d *sessionDriver) settleTurn() {
 }
 
 func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
+	d.ensureDemux(ctx)
 	d.metrics.TurnStarted()
 	turnStart := time.Now()
 	live := 0
@@ -182,7 +183,7 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 		case <-d.hangup:
 			d.metrics.TurnAbandoned()
 			return false
-		case event, ok := <-d.from:
+		case event, ok := <-d.inbox:
 			if !ok {
 				d.metrics.TurnAbandoned()
 				return false

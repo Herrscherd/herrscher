@@ -15,31 +15,26 @@ const defaultProbeWait = 3 * time.Second
 var errContextBusy = errors.New("the session is busy: its context was not read in time")
 
 func (d *sessionDriver) sizeContext(ctx context.Context) ([]contracts.InjectedPart, error) {
+	d.ensureDemux(ctx)
 	request := probewire.Probe(d.nextHistoryCall())
-	ctx, cancel := context.WithTimeoutCause(ctx, d.probeWait, errContextBusy)
-	defer cancel()
-	select {
-	case d.toBridge <- request:
-	case <-d.hangup:
-		return nil, errBridgeGone
-	case <-ctx.Done():
-		return nil, probeEnded(ctx)
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return nil, probeEnded(ctx)
-		case <-d.hangup:
-			return nil, errBridgeGone
-		case frame, ok := <-d.from:
-			if !ok {
-				return nil, errBridgeGone
+	replies := d.probes.open(request.Who)
+	defer d.probes.forget(request.Who)
+	var sizes []contracts.InjectedPart
+	err := d.exchangeWithBridge(ctx, bridgeCall{
+		request: request,
+		replies: replies,
+		timeout: d.probeWait,
+		cause:   errContextBusy,
+		ended:   probeEnded,
+		answer: func(frame contracts.Event) (bool, error) {
+			if frame.T != probewire.EventSizes {
+				return false, nil
 			}
-			if frame.T == probewire.EventSizes && frame.Who == request.Who {
-				return frame.Injected, nil
-			}
-		}
-	}
+			sizes = frame.Injected
+			return true, nil
+		},
+	})
+	return sizes, err
 }
 
 func probeEnded(ctx context.Context) error {

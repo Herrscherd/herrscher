@@ -1081,7 +1081,9 @@ func requireCoordinatorStatus(t *testing.T, coord contracts.Coordinator, lang i1
 		d.operator = fixedLanguageSource(lang)
 
 		from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "fait.\n" + trailer}
-		if ok := d.awaitTurn(context.Background(), tokenGuard{}); !ok {
+		turnCtx, cancelTurn := context.WithCancel(context.Background())
+		defer cancelTurn()
+		if ok := d.awaitTurn(turnCtx, tokenGuard{}); !ok {
 			t.Fatal("awaitTurn should complete on reply{done}")
 		}
 

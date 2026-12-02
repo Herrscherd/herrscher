@@ -11,6 +11,7 @@ import (
 )
 
 func (d *sessionDriver) runCompaction(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run compactionPass) (contracts.CompactResult, error) {
+	d.ensureDemux(ctx)
 	d.compacting.Store(true)
 	defer d.compacting.Store(false)
 	notes := make(stageNotes)
@@ -204,7 +205,7 @@ func (d *sessionDriver) compactThroughBridge(ctx context.Context, req contracts.
 			return contracts.CompactResult{}, ctx.Err()
 		case <-d.hangup:
 			return contracts.CompactResult{}, errBridgeGone
-		case frame, ok := <-d.from:
+		case frame, ok := <-d.inbox:
 			if !ok {
 				return contracts.CompactResult{}, errBridgeGone
 			}

@@ -131,8 +131,9 @@ The `e2e` build also reads two variables that the production binary ignores:
   gets an empty prompt and fails the scenarios that grep it. Two one-shot calls are answered
   without consuming a turn and without spawning anything, and are recognised by their argv:
   `auth status`, which herrscher-claude-backend v0.21.0 sends as `claude auth status` to
-  check the login (extra flags after `auth status` are accepted), and the deep health probe, recognised by `--tools` and
-  `--no-session-persistence`. Any other one-shot call is a turn, even with empty stdin.
+  check the login (extra flags after `auth status` are accepted), and the deep health
+  probe, recognised by `--tools` and `--no-session-persistence`. Any other one-shot call
+  is a turn, even with empty stdin.
   The one-shot mode is reached with `herrscher session create --backend oneshot` or
   `herrscher bridge --backend oneshot`, not with `CLAUDE_KIND`, which the stream backend
   of a session overrides. Every start and every prompt is appended to `$VENDORTEST_LOG`.

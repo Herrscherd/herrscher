@@ -149,38 +149,55 @@ func otherNames(declaration ast.Node) map[string]bool {
 func recordOtherNames(names map[string]bool, node ast.Node) {
 	switch typed := node.(type) {
 	case *ast.Field:
-		if !isLoggerPointer(typed.Type) {
-			for _, name := range typed.Names {
-				names[name.Name] = true
-			}
-		}
+		recordFieldOthers(names, typed)
 	case *ast.ValueSpec:
-		if isLoggerPointer(typed.Type) {
-			return
-		}
-		for index, name := range typed.Names {
-			if !(index < len(typed.Values) && isLoggerValue(typed.Values[index])) {
-				names[name.Name] = true
-			}
-		}
+		recordValueSpecOthers(names, typed)
 	case *ast.AssignStmt:
-		if typed.Tok != token.DEFINE {
-			return
-		}
-		for index, target := range typed.Lhs {
-			ident, ok := target.(*ast.Ident)
-			if ok && !(index < len(typed.Rhs) && isLoggerValue(typed.Rhs[index])) {
-				names[ident.Name] = true
-			}
-		}
+		recordAssignedOthers(names, typed)
 	case *ast.RangeStmt:
-		if typed.Tok != token.DEFINE {
-			return
+		recordRangeOthers(names, typed)
+	}
+}
+
+func recordFieldOthers(names map[string]bool, field *ast.Field) {
+	if isLoggerPointer(field.Type) {
+		return
+	}
+	for _, name := range field.Names {
+		names[name.Name] = true
+	}
+}
+
+func recordValueSpecOthers(names map[string]bool, spec *ast.ValueSpec) {
+	if isLoggerPointer(spec.Type) {
+		return
+	}
+	for index, name := range spec.Names {
+		if !isLoggerValueAt(spec.Values, index) {
+			names[name.Name] = true
 		}
-		for _, target := range []ast.Expr{typed.Key, typed.Value} {
-			if ident, ok := target.(*ast.Ident); ok {
-				names[ident.Name] = true
-			}
+	}
+}
+
+func recordAssignedOthers(names map[string]bool, assignment *ast.AssignStmt) {
+	if assignment.Tok != token.DEFINE {
+		return
+	}
+	for index, target := range assignment.Lhs {
+		ident, ok := target.(*ast.Ident)
+		if ok && !isLoggerValueAt(assignment.Rhs, index) {
+			names[ident.Name] = true
+		}
+	}
+}
+
+func recordRangeOthers(names map[string]bool, initial *ast.RangeStmt) {
+	if initial.Tok != token.DEFINE {
+		return
+	}
+	for _, target := range []ast.Expr{initial.Key, initial.Value} {
+		if ident, ok := target.(*ast.Ident); ok {
+			names[ident.Name] = true
 		}
 	}
 }

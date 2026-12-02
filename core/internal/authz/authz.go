@@ -123,7 +123,7 @@ func definitionOf(role Role) (definition, bool) {
 			allow: []string{
 				"commands", "whoami",
 				"session send", "session seed", "session handoff",
-				"session list", "session info", "session log", "session history", "session watch", "session who", "session scrollback", "session checkpoints",
+				"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 				"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
 				"session issue open", "session issue comment",
 				"agent list", "agent show",
@@ -156,7 +156,7 @@ func definitionOf(role Role) (definition, bool) {
 func observerVerbs() []string {
 	return []string{
 		"commands", "whoami", "routes",
-		"session list", "session info", "session log", "session history", "session watch", "session who", "session scrollback", "session checkpoints",
+		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",
 		"approve list",

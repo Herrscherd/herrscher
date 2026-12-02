@@ -115,6 +115,24 @@ func TestASessionReachesTheSessionsItDelegated(t *testing.T) {
 	}
 }
 
+func TestASessionReadsTheContextOfItsSubtreeOnly(t *testing.T) {
+	st := authzState(t, []state.Session{
+		{Name: "lead"},
+		{Name: "worker", Parent: "lead"},
+		{Name: "stranger"},
+	}, nil)
+	h := authzHub(t, st, []string{"session", "context"})
+	ctx := withSessionPrincipal(context.Background(), "lead")
+	for _, target := range []string{"lead", "worker"} {
+		if _, err := h.authorize(ctx, []string{"session", "context", "--name", target}); err != nil {
+			t.Fatalf("lead was refused the context of its subtree at %q: %v", target, err)
+		}
+	}
+	if _, err := h.authorize(ctx, []string{"session", "context", "--name", "stranger"}); err == nil {
+		t.Fatal("lead must not read the context of a session it did not delegate")
+	}
+}
+
 func TestASubtreeWalkTerminatesOnACycle(t *testing.T) {
 	st := authzState(t, []state.Session{
 		{Name: "a", Parent: "b"},

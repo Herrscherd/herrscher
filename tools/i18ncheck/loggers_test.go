@@ -163,6 +163,10 @@ func TestOutputAndPanicAreSinks(t *testing.T) {
 			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(failure string, ok bool) {\n\tfailure, stopped := \"The run was stopped\", ok\n\t_ = stopped\n\tpanic(failure)\n}\n",
 			want:   []string{"The run failed", "The run was stopped"},
 		},
+		"top-level := from a call reassigns the parameter and keeps the package constant": {
+			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc fetch() (string, error) {\n\treturn read()\n}\n\nfunc mutant(failure string) {\n\tfailure, err := fetch()\n\t_ = err\n\tpanic(failure)\n}\n",
+			want:   []string{"The run failed"},
+		},
 		"top-level := of a named result accumulates with its assignments, without the package constant": {
 			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(ok bool) (failure string) {\n\tfailure = \"The run was cancelled\"\n\tfailure, stopped := \"The run was stopped\", ok\n\t_ = stopped\n\tpanic(failure)\n}\n",
 			want:   []string{"The run was cancelled", "The run was stopped"},

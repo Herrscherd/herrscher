@@ -597,12 +597,14 @@ function (`lg := newLogger()`), and a logger built as a literal
 The builtin `panic` is a sink too, on all its arguments: its message is written
 to stderr when the program crashes. `panic("...")`, `panic(fmt.Sprintf(...))` and
 `panic(err)` with `err := errors.New("...")` in the same scope or an enclosing one
-are reported. A parameter has no value of its own: a sink that prints it uses the
-value of a package constant or variable of the same name, when that one is
-declared with a value, and reports nothing otherwise. A parameter assigned with `=`
-reports its assigned values together with that constant or variable. A local
-declared with `:=` hides the package value of the same name: it reports only its
-own values.
+are reported. A parameter and the receiver have no value of their own: a sink that
+prints one uses the value of a package constant or variable of the same name, when
+that one is declared with a value, and reports nothing otherwise. A parameter
+assigned with `=` reports its assigned values together with that constant or
+variable. A named result starts from its zero value, which is not a text to report:
+it has no package fallback, so a sink that prints it reports only the values
+assigned to it, and nothing when none is assigned. A local declared with `:=` hides
+the package value of the same name: it reports only its own values.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

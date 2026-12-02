@@ -131,9 +131,9 @@ a daemon that does not measure them, leaves the last figures in place. The other
 parts read `n/a` until a backend reports them. Opening `/context` asks the host
 for the sizes of the blocks the next turn would send, so the host parts show
 their estimate before the first turn too. The host answers with the sizes of the
-last turn it sent, a session restored from a seed included; before any turn, it composes the blocks without the memory,
-which is not read until a turn needs it, so `memory` reads `0` until the first
-turn. Those figures are an approximation: the last turn's, measured before the
+last turn it sent, a session restored from a seed included; before any turn,
+it composes the blocks without the memory, which is not read until a turn needs
+it, so `memory` reads `0` until the first turn. Those figures are an approximation: the last turn's, measured before the
 context delta, with the skills as they were loaded then. Nothing is sent to the
 backend and nothing is kept. Opening `/context` asks the host only while no turn
 has sized the parts, and `k` asks again. If the session is busy, the host gives

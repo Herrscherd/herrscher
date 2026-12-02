@@ -67,8 +67,8 @@ a cache row, and the free room. The
   three seconds (`cli.host.fault.context_busy`) and keeps its figures, without
   interrupting its turn.
 - The probe never calls `Context`, `ContextFor` or `memoryContext`: those flush
-  the results queued for the next turn. It only reads the sizes the host kept from
-  the last turn it sent, so a probe leaves the session as it was. A session
+  the results queued for the next turn. It only reads the sizes the host kept
+  from the last turn it sent, so a probe leaves the session as it was. A session
   restored from a seed records its turns the same way.
 - The cache row shows the share of the last prompt read from the prompt cache.
 

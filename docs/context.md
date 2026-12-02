@@ -537,3 +537,11 @@ is wrapped with `fmt.Errorf("%w: %w", errParamsMismatch, detail)`, so
 `errors.As` recovers the names and the sentinel is still matched with
 `errors.Is`. A key whose translation fails with no cause falls back to
 `msgErrSystem`, so the failure text is never empty.
+
+Known limit: `tools/i18ncheck` does not follow return values. A sentence typed
+in plain text that a function returns, and that is displayed later by its
+caller, is not reported. The `core/host` helpers that held such sentences
+(`orAbsent`, `yesNo` and the empty `whoami` report) now read the catalogue
+through `clitext` keys (`cli.host.value.*`, `cli.whoami.empty`,
+`cli.whoami.set_hint`), in English and French. A new sentence of that kind
+passes the checker unnoticed, and it must be reviewed by hand.

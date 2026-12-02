@@ -30,10 +30,12 @@ func WhoamiOut(ctx context.Context, messages *clitext.Messages, lang i18n.Langua
 	return whoamiReport(messages, lang, who), nil
 }
 
+const whoamiSetCommand = `git config --global user.name "Your Name" && git config --global user.email you@example.com`
+
 func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.Identity) string {
 	if who.Empty() {
-		return "git has nothing to say about you here.\n" +
-			"Set it with: git config --global user.name \"Your Name\" && git config --global user.email you@example.com"
+		return textOrError(messages.Text(lang, clitext.WhoamiEmpty, nil)) + "\n" +
+			textOrError(messages.Text(lang, clitext.WhoamiSetHint, clitext.Params{clitext.ParamCommand: whoamiSetCommand}))
 	}
 	rows := []struct{ label, value, key string }{
 		{paramName, who.Name, "user.name"},

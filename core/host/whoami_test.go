@@ -65,3 +65,16 @@ func TestWhoamiReportAlignsAnAccentedName(t *testing.T) {
 func whoamiEnglish(who identity.Identity) string {
 	return whoamiReport(clitext.NewMessages(), i18n.English, who)
 }
+
+func TestWhoamiEmptyReportIsTranslated(t *testing.T) {
+	t.Parallel()
+	messages := clitext.NewMessages()
+	english := whoamiReport(messages, i18n.English, identity.Identity{})
+	if want := "git has nothing to say about you here.\nSet it with: " + whoamiSetCommand; english != want {
+		t.Fatalf("english report = %q, want %q", english, want)
+	}
+	french := whoamiReport(messages, i18n.French, identity.Identity{})
+	if want := "git n'a rien à dire sur vous ici.\nDéfinissez-le avec : " + whoamiSetCommand; french != want {
+		t.Fatalf("french report = %q, want %q", french, want)
+	}
+}

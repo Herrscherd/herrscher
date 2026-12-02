@@ -1,6 +1,5 @@
 package clitext
 
-// Message keys of the rows that host listings, approvals, reports and whoami print.
 const (
 	HostApproveRow      = "cli.host.approve.row"
 	HostListRow         = "cli.host.list.row"
@@ -10,9 +9,13 @@ const (
 	HostReportGit       = "cli.host.report.git"
 	WhoamiRow           = "cli.whoami.row"
 	WhoamiUnset         = "cli.whoami.unset"
+	WhoamiEmpty         = "cli.whoami.empty"
+	WhoamiSetHint       = "cli.whoami.set_hint"
+	HostAbsent          = "cli.host.value.absent"
+	HostYes             = "cli.host.value.yes"
+	HostNo              = "cli.host.value.no"
 )
 
-// Parameter names of the rows that host listings, approvals, reports and whoami print.
 const (
 	ParamSession   = "Session"
 	ParamTool      = "Tool"
@@ -34,5 +37,10 @@ func hostRowKeys() map[Key][]string {
 		HostReportGit:       {ParamValue},
 		WhoamiRow:           {ParamKey, ParamNote},
 		WhoamiUnset:         nil,
+		WhoamiEmpty:         nil,
+		WhoamiSetHint:       {ParamCommand},
+		HostAbsent:          nil,
+		HostYes:             nil,
+		HostNo:              nil,
 	}
 }

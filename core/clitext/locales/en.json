@@ -7423,6 +7423,31 @@
     "other": ", unset"
   },
   {
+    "id": "cli.host.value.absent",
+    "description": "Value shown for a host field that is not set: cli.host.value.absent",
+    "other": "absent"
+  },
+  {
+    "id": "cli.host.value.yes",
+    "description": "Word shown for a host check that passed: cli.host.value.yes",
+    "other": "yes"
+  },
+  {
+    "id": "cli.host.value.no",
+    "description": "Word shown for a host check that failed: cli.host.value.no",
+    "other": "no"
+  },
+  {
+    "id": "cli.whoami.empty",
+    "description": "First line of whoami when git knows no identity here: cli.whoami.empty",
+    "other": "git has nothing to say about you here."
+  },
+  {
+    "id": "cli.whoami.set_hint",
+    "description": "Second line of whoami when git knows no identity here, with the command to set one: cli.whoami.set_hint",
+    "other": "Set it with: {{.Command}}"
+  },
+  {
     "id": "cli.help.param.host.add.allow_all_projects",
     "description": "Message of host key pinning, project allow list or host load: cli.help.param.host.add.allow_all_projects",
     "other": "allow every project on the host, required unless --allow-project is given"

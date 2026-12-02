@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/identity"
 )
 
@@ -17,7 +19,7 @@ import (
 // one command an operator runs when they suspect a wrong identity works whether
 // or not a daemon is up. Reading git needs no daemon; requiring one would put
 // the diagnostic behind the thing it is used to diagnose.
-func WhoamiOut(ctx context.Context, asJSON bool) (string, error) {
+func WhoamiOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {
 	cwd, cwdErr := os.Getwd()
 	logCleanup(cwdErr)
 	who := identity.FromDir(ctx, cwd)
@@ -25,10 +27,10 @@ func WhoamiOut(ctx context.Context, asJSON bool) (string, error) {
 		b, err := json.Marshal(who)
 		return string(b), err
 	}
-	return whoamiReport(who), nil
+	return whoamiReport(messages, lang, who), nil
 }
 
-func whoamiReport(who identity.Identity) string {
+func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.Identity) string {
 	if who.Empty() {
 		return "git has nothing to say about you here.\n" +
 			"Set it with: git config --global user.name \"Your Name\" && git config --global user.email you@example.com"
@@ -49,9 +51,10 @@ func whoamiReport(who identity.Identity) string {
 	for _, row := range rows {
 		value, note := row.value, ""
 		if value == "" {
-			value, note = unset, ", unset"
+			value, note = unset, textOrError(messages.Text(lang, clitext.WhoamiUnset, nil))
 		}
-		fmt.Fprintf(&builder, "%-7s %-*s (git config %s%s)\n", row.label, width, value, row.key, note)
+		detail := textOrError(messages.Text(lang, clitext.WhoamiRow, clitext.Params{clitext.ParamKey: row.key, clitext.ParamNote: note}))
+		fmt.Fprintf(&builder, "%-7s %-*s %s\n", row.label, width, value, detail)
 	}
 	return strings.TrimRight(builder.String(), "\n")
 }

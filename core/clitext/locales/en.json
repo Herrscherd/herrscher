@@ -7383,6 +7383,46 @@
     "other": "{{.Host}} has no project list, so every project is allowed: run host set {{.Host}} --allow-all-projects to say so, or --allow-project to restrict it"
   },
   {
+    "id": "cli.host.approve.row",
+    "description": "Row of the pending approvals listing: cli.host.approve.row",
+    "other": "- {{.ID}}  {{.Session}}  {{.Tool}}({{.Subject}})  waiting {{.Age}}"
+  },
+  {
+    "id": "cli.host.list.row",
+    "description": "Row of the host listing: cli.host.list.row",
+    "other": "- {{.Name}}: {{.SSH}}, workspace {{.Workspace}}, herrscher {{.Version}} ({{.GOOS}}/{{.GOARCH}})"
+  },
+  {
+    "id": "cli.host.report.ssh",
+    "description": "Line of the host check report: cli.host.report.ssh",
+    "other": "- ssh: {{.Value}}"
+  },
+  {
+    "id": "cli.host.report.herrscher",
+    "description": "Line of the host check report: cli.host.report.herrscher",
+    "other": "- herrscher: {{.Value}}"
+  },
+  {
+    "id": "cli.host.report.workspace",
+    "description": "Line of the host check report: cli.host.report.workspace",
+    "other": "- workspace: {{.Value}}"
+  },
+  {
+    "id": "cli.host.report.git",
+    "description": "Line of the host check report: cli.host.report.git",
+    "other": "- git: {{.Value}}"
+  },
+  {
+    "id": "cli.whoami.row",
+    "description": "Row of the whoami report, naming the git key it reads: cli.whoami.row",
+    "other": "(git config {{.Key}}{{.Note}})"
+  },
+  {
+    "id": "cli.whoami.unset",
+    "description": "Note of a whoami row whose git key is unset: cli.whoami.unset",
+    "other": ", unset"
+  },
+  {
     "id": "cli.help.param.host.add.allow_all_projects",
     "description": "Message of host key pinning, project allow list or host load: cli.help.param.host.add.allow_all_projects",
     "other": "allow every project on the host, required unless --allow-project is given"

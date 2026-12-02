@@ -5,11 +5,13 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/identity"
 )
 
 func TestWhoamiReportNamesEveryKeyAndItsSource(t *testing.T) {
-	got := whoamiReport(identity.Identity{Name: "Jane Doe", Email: "jane@example.com", GitHub: "janedoe"})
+	got := whoamiEnglish(identity.Identity{Name: "Jane Doe", Email: "jane@example.com", GitHub: "janedoe"})
 	for _, want := range []string{
 		"name    Jane Doe         (git config user.name)",
 		"email   jane@example.com (git config user.email)",
@@ -22,7 +24,7 @@ func TestWhoamiReportNamesEveryKeyAndItsSource(t *testing.T) {
 }
 
 func TestWhoamiReportShowsAnUnsetKey(t *testing.T) {
-	got := whoamiReport(identity.Identity{Name: "Jane Doe"})
+	got := whoamiEnglish(identity.Identity{Name: "Jane Doe"})
 	if !strings.Contains(got, "(git config github.user, unset)") {
 		t.Fatalf("whoamiReport does not mark github unset:\n%s", got)
 	}
@@ -32,7 +34,7 @@ func TestWhoamiReportShowsAnUnsetKey(t *testing.T) {
 }
 
 func TestWhoamiReportOnSilence(t *testing.T) {
-	got := whoamiReport(identity.Identity{})
+	got := whoamiEnglish(identity.Identity{})
 	if !strings.Contains(got, "git has nothing to say about you here") {
 		t.Fatalf("whoamiReport does not name the silence:\n%s", got)
 	}
@@ -42,7 +44,7 @@ func TestWhoamiReportOnSilence(t *testing.T) {
 }
 
 func TestWhoamiReportAlignsAnAccentedName(t *testing.T) {
-	got := whoamiReport(identity.Identity{Name: "Léo Sauvage", Email: "leo@example.com", GitHub: "leo"})
+	got := whoamiEnglish(identity.Identity{Name: "Léo Sauvage", Email: "leo@example.com", GitHub: "leo"})
 	var col int
 	for i, line := range strings.Split(got, "\n") {
 		at := strings.Index(line, "(git config ")
@@ -58,4 +60,8 @@ func TestWhoamiReportAlignsAnAccentedName(t *testing.T) {
 			t.Fatalf("annotation starts at rune %d on line %d, %d on the first:\n%s", at, i, col, got)
 		}
 	}
+}
+
+func whoamiEnglish(who identity.Identity) string {
+	return whoamiReport(clitext.NewMessages(), i18n.English, who)
 }

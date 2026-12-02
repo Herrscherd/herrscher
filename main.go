@@ -315,7 +315,7 @@ func runWhoami(ctx context.Context, messages *clitext.Messages, args []string) e
 		}
 		asJSON = true
 	}
-	out, err := host.WhoamiOut(ctx, asJSON)
+	out, err := host.WhoamiOut(ctx, messages, clitext.ClientLanguage(), asJSON)
 	if err != nil {
 		return err
 	}

@@ -87,9 +87,8 @@ The daemon decides each call under the role of the session, as it decides the
   only lists the rules of the session that asks, or of the session it names
   (the operator, naming none, lists the global rules). A plugin's verb is
   announced unless the plugin declared it read only: its name alone proves
-  nothing. So do
-  `approve ask`, which the approval hook calls at each tool call, and
-  `env request`, which is its own notice.
+  nothing. So do `approve ask`, which the approval hook calls at each tool
+  call, and `env request`, which is its own notice.
 
 ### Guards that hold even after an approval
 

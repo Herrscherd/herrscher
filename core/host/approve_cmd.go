@@ -180,7 +180,7 @@ func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *
 				return contracts.Result{}, errApproveRuleUsesRules
 			}
 			if scope != "" {
-				return cli.Data(sessionApprovalRule(cliMessages, lang(), store, scope, input))
+				return cli.Data(sessionApprovalRule(cliMessages, lang(), store, scope, removal, raw))
 			}
 			if removal != "" {
 				return cli.Data(removeApprovalRule(cliMessages, lang(), store, removal))
@@ -189,14 +189,13 @@ func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *
 		})
 }
 
-func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session string, input contracts.Input) (string, error) {
+func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session, removal, raw string) (string, error) {
 	if _, err := rulesOfSession(store, session); err != nil {
 		return "", err
 	}
-	if rm := strings.TrimSpace(input.Get("rm")); rm != "" {
-		return removeSessionApprovalRule(cliMessages, lang, store, session, rm)
+	if removal != "" {
+		return removeSessionApprovalRule(cliMessages, lang, store, session, removal)
 	}
-	raw := firstOf(input.Get("rule"), input.Rest)
 	parsed, err := approval.ParseRule(raw)
 	if err != nil {
 		return "", err

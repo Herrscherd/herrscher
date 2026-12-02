@@ -144,13 +144,13 @@ func TestMemoryContextAddsNoNoticeWhenTheRecallFits(t *testing.T) {
 func TestMemoryContextNoticeStaysWithinTheCap(t *testing.T) {
 	digest := strings.Repeat("remembered fact ", 300)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		for _, cap := range []int{100, memoryNoticeFloor()} {
-			got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", cap, lang)
-			if tokens := contextwindow.EstimateTokens(got); tokens > cap {
-				t.Fatalf("language %v: the cut recall with its notice takes %d tokens, cap is %d", lang, tokens, cap)
+		for _, limit := range []int{100, memoryNoticeFloor()} {
+			got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", limit, lang)
+			if tokens := contextwindow.EstimateTokens(got); tokens > limit {
+				t.Fatalf("language %v: the cut recall with its notice takes %d tokens, cap is %d", lang, tokens, limit)
 			}
-			if !strings.Contains(got, strconv.Itoa(cap)) {
-				t.Fatalf("language %v: the cut recall must end with its notice naming the cap %d, got %q", lang, cap, got)
+			if !strings.Contains(got, strconv.Itoa(limit)) {
+				t.Fatalf("language %v: the cut recall must end with its notice naming the cap %d, got %q", lang, limit, got)
 			}
 		}
 	}

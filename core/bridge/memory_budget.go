@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -32,8 +31,10 @@ func AgentMemoryBudget(agentsRoot, name string) (int, error) {
 	if err != nil {
 		return 0, asBudgetReadError(agent.BudgetMemory, err)
 	}
-	if stored.RecallTokens > 0 && stored.RecallTokens < memoryNoticeFloor() {
-		return 0, &memoryBudgetFloorError{Agent: name, Cap: stored.RecallTokens, Minimum: memoryNoticeFloor()}
+	if stored.RecallTokens > 0 {
+		if floor := memoryNoticeFloor(); stored.RecallTokens < floor {
+			return 0, &memoryBudgetFloorError{Agent: name, Cap: stored.RecallTokens, Minimum: floor}
+		}
 	}
 	return stored.RecallTokens, nil
 }
@@ -48,13 +49,13 @@ func (e *memoryBudgetFloorError) Error() string {
 	return fmt.Sprintf("memory-budget of agent %s caps recall at %d tokens, under the %d tokens of its cut notice", e.Agent, e.Cap, e.Minimum)
 }
 
-var memoryNoticeFloor = sync.OnceValue(func() int {
+func memoryNoticeFloor() int {
 	for tokens := 1; ; tokens++ {
 		if longestMemoryNotice(tokens) <= tokens {
 			return tokens
 		}
 	}
-})
+}
 
 func longestMemoryNotice(tokens int) int {
 	messages := newBridgeMessages()
@@ -83,7 +84,7 @@ func budgetRefusal(skillErr, memoryErr error) error {
 
 func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) string {
 	if floor, ok := errors.AsType[*memoryBudgetFloorError](err); ok {
-		return messages.render(lang, "memory.budget.floor", map[string]any{"Agent": floor.Agent, "Cap": floor.Cap, "Minimum": floor.Minimum})
+		return messages.render(lang, "memory.budget.floor", map[string]any{agentParam: floor.Agent, "Cap": floor.Cap, "Minimum": floor.Minimum})
 	}
 	if read, ok := errors.AsType[*budgetReadError](err); ok {
 		return messages.render(lang, read.key(), map[string]any{detailParam: budgetCause(read.err)})
@@ -96,7 +97,7 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 	if broken.Directory {
 		key = "memory.budget.directory"
 	}
-	return messages.render(lang, key, map[string]any{"Agent": broken.Name, detailParam: budgetCause(broken.Err)})
+	return messages.render(lang, key, map[string]any{agentParam: broken.Name, detailParam: budgetCause(broken.Err)})
 }
 
 func memoryContext(ctx context.Context, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) string {

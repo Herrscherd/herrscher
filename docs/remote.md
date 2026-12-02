@@ -568,8 +568,8 @@ again within that window, and it does not repair the failure without a message.
   to be paired or added, and its key checked, before a session runs there.
 - It never adds a host, and it never writes the ssh configuration or the tailnet.
 - It never reads the content of a session, a token or a secret from a peer.
-- It never checks a host key. The key is checked when the host is added, and pinned from then on:
-  see [Pinning the host key](#pinning-the-host-key).
+- Discovery never checks a host key. `host add` checks it and pins it when given `--host-key`, see
+  [Pinning the host key](#pinning-the-host-key).
 - The fingerprint shown with a candidate (`fp`, when a daemon announces one) is
   informative. Nothing compares it with the key the machine presents, so a
   matching or a different fingerprint changes nothing for the operator.
@@ -774,10 +774,9 @@ Not covered. These are the limits of this model:
   with the device's identifier and role, and a revocation with the identifier and
   role. A log line never carries the pairing code or a key.
 - **Not yet.** The frontend of #319 (the pairing screen, the device key in the system keychain,
-  the pin of the daemon's authority) is not in this daemon. The route choice itself is left to
+  the device's storage of the daemon's authority pin) is not in this daemon. The Go client checks
+  that pin when it pairs, see `PairDevice`. The route choice itself is left to
   the client, see [Route announcements](#route-announcements).
-
-### Who sees an approval
 
 - **Who sees an approval.** The event socket trusts the uid of the daemon, as the
   command socket does: any process of that user, an agent included, reads the
@@ -984,8 +983,6 @@ Not covered. These are the limits of this model:
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its
   outcome, so it is not shown as still waiting.
-### Shell administration from an agent
-
 - **Shell administration from an agent.** A Bash command that may administer
   herrscher's devices or roles, or that may run code it builds at run time,
   needs a person's decision. This is a heuristic defence in depth, not a security

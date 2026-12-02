@@ -21,6 +21,7 @@ type binder struct {
 	scopes  map[ast.Node]*scope
 	current *scope
 	outer   []*scope
+	bodies  map[*ast.BlockStmt]bool
 }
 
 func newScope(parent *scope) *scope {
@@ -28,7 +29,7 @@ func newScope(parent *scope) *scope {
 }
 
 func bindDeclaration(declaration ast.Node) map[ast.Node]*scope {
-	state := &binder{scopes: make(map[ast.Node]*scope), current: newScope(nil)}
+	state := &binder{scopes: make(map[ast.Node]*scope), current: newScope(nil), bodies: make(map[*ast.BlockStmt]bool)}
 	ast.Inspect(declaration, state.visit)
 	return state.scopes
 }
@@ -53,14 +54,20 @@ func (state *binder) enter(node ast.Node) {
 		state.declareFields(typed.Recv, (*scope).declareParameter)
 		state.declareFields(typed.Type.Params, (*scope).declareParameter)
 		state.declareFields(typed.Type.Results, (*scope).declareResult)
+		state.bodies[typed.Body] = true
 	case *ast.FuncLit:
 		state.open()
 		state.declareFields(typed.Type.Params, (*scope).declareParameter)
 		state.declareFields(typed.Type.Results, (*scope).declareResult)
+		state.bodies[typed.Body] = true
 	case *ast.RangeStmt:
 		state.open()
 		state.declareRange(typed)
-	case *ast.BlockStmt, *ast.CaseClause, *ast.CommClause, *ast.IfStmt, *ast.ForStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt:
+	case *ast.BlockStmt:
+		if !state.bodies[typed] {
+			state.open()
+		}
+	case *ast.CaseClause, *ast.CommClause, *ast.IfStmt, *ast.ForStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt:
 		state.open()
 	case *ast.AssignStmt:
 		state.declareAssignment(typed)

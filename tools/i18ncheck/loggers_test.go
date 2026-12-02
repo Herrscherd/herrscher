@@ -159,6 +159,18 @@ func TestOutputAndPanicAreSinks(t *testing.T) {
 			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(ok bool) (failure string) {\n\tif ok {\n\t\tfailure = \"The run was cancelled\"\n\t}\n\tpanic(failure)\n}\n",
 			want:   []string{"The run was cancelled"},
 		},
+		"top-level := of a parameter assigns it and keeps the package constant": {
+			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(failure string, ok bool) {\n\tfailure, stopped := \"The run was stopped\", ok\n\t_ = stopped\n\tpanic(failure)\n}\n",
+			want:   []string{"The run failed", "The run was stopped"},
+		},
+		"top-level := of a named result accumulates with its assignments, without the package constant": {
+			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(ok bool) (failure string) {\n\tfailure = \"The run was cancelled\"\n\tfailure, stopped := \"The run was stopped\", ok\n\t_ = stopped\n\tpanic(failure)\n}\n",
+			want:   []string{"The run was cancelled", "The run was stopped"},
+		},
+		":= in a nested if hides the parameter and the package constant": {
+			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(failure string, ok bool) {\n\tif ok {\n\t\tfailure, stopped := \"The run was stopped\", ok\n\t\t_ = stopped\n\t\tpanic(failure)\n\t}\n}\n",
+			want:   []string{"The run was stopped"},
+		},
 		"local declared with := hides the package constant of the same name": {
 			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(ok bool) {\n\tfailure := \"The run was cancelled\"\n\tif ok {\n\t\tfailure = \"The run was stopped\"\n\t}\n\tpanic(failure)\n}\n",
 			want:   []string{"The run was cancelled", "The run was stopped"},

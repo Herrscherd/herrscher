@@ -568,21 +568,117 @@ again within that window, and it does not repair the failure without a message.
   to be paired or added, and its key checked, before a session runs there.
 - It never adds a host, and it never writes the ssh configuration or the tailnet.
 - It never reads the content of a session, a token or a secret from a peer.
-- It never checks a host key. Every ssh command the daemon runs for a host uses
-  `BatchMode=yes` (`core/internal/runner/runner.go`), so ssh refuses an unknown
-  host key instead of asking the operator, and nothing is accepted on first use.
-  The host key must therefore already be in `known_hosts` before the command that
-  uses the host. Pinning a key in the host record is not wired yet.
+- It never checks a host key. The key is checked when the host is added, and pinned from then on:
+  see [Pinning the host key](#pinning-the-host-key).
 - The fingerprint shown with a candidate (`fp`, when a daemon announces one) is
   informative. Nothing compares it with the key the machine presents, so a
   matching or a different fingerprint changes nothing for the operator.
 
-## Trust model of devices
+## Trust model of devices and routes
 
-A device is a client that drives the daemon from another machine. The pairing,
-the registry and the authority are in place, and the network listener described
-in [Network listener](#network-listener) serves a device once the operator has
-configured it. Without that listener, no device can reach the daemon.
+A device is a client that drives the daemon from another machine. This section gives the model in one
+place: what each route authenticates, what it grants, and what it never grants. The details live in the
+sections linked from each route. A guarantee that no test checks is marked as such.
+
+The daemon serves three routes. The device roles apply to the two network routes only: the ssh route
+reaches the daemon's own socket, which is always `owner`.
+
+### Route ssh
+
+| Item | Detail |
+|---|---|
+| Authenticates | The ssh login of the host user, whose key ssh checks |
+| Grants | The `local` principal, always `owner` (`errLocalPrincipalRole`) |
+| Never grants | Any port on either machine. Device roles are not consulted |
+
+### Network listener
+
+| Item | Detail |
+|---|---|
+| Authenticates | A client certificate signed by the daemon's authority for a paired device |
+| Grants | `device:<id>` with its role, decided by `authz.Decide` |
+| Never grants | Any command before a certificate, pairing aside |
+
+Tests: `TestAnUnpairedConnectionCanOnlyPair`, `TestAListenerRefusesToStartWithoutAValidAuthority`,
+`TestTLS12IsRefused`, `TestAnUnspecifiedListenAddressIsRefused`.
+
+### Tailscale route
+
+| Item | Detail |
+|---|---|
+| Authenticates | The client certificate, and the peer's node and login as tailscaled reports them |
+| Grants | The same roles, only from the node the device paired from |
+| Never grants | A connection from another node, even with a valid certificate |
+
+The node is checked when the device pairs and again every 30 seconds, and a device paired outside the
+tailnet is refused on this route. The listen addresses come from tailscaled, so the daemon never binds
+`0.0.0.0`; no test checks that directly.
+
+Tests: `TestAConnectionFromAnotherNodeIsRefusedWithAValidCertificate`,
+`TestAnOpenTailnetConnectionIsClosedWhenItsNodeLeavesTheTailnet`,
+`TestTheDaemonRefusesToStartWithoutATailnetAddress`.
+
+Without a listener (`deviceListen` or `deviceTailscale`), no device can reach the daemon.
+
+### Threats covered and not covered
+
+Covered, with the test that checks each one:
+
+- **An unpaired caller runs nothing.** A connection without a client certificate can only pair, and
+  any other first line is refused (`TestAnUnpairedConnectionCanOnlyPair`).
+- **A guessed or replayed pairing code.** The code has ten characters and lasts ten minutes, a
+  window closes at its fifth wrong attempt, and a collected code cannot be used twice
+  (`TestAWrongPairingCodeIsRefusedAndCounted`, `TestAPairingCodeIsRefusedOnceItsWindowHasExpired`,
+  `TestACollectedCodeCannotBeReplayed`, `TestFiveWrongFingerprintsCloseTheWindow`).
+- **A man in the middle at pairing.** The device accepts only a daemon whose authority matches the
+  fingerprint the operator typed (`TestPairingRefusesADaemonWhoseAuthorityIsNotPinned`).
+- **A stolen certificate.** It stops working when the device is revoked or idle for thirty days
+  (`TestARevokedDeviceCannotConnectAgain`), it cannot be renewed past one year from the pairing
+  (`TestPastTheLifetimeLimitTheCertificateIsRefusedAsExpired`), and on the tailnet route it works
+  from the paired node only (`TestAConnectionFromAnotherNodeIsRefusedWithAValidCertificate`).
+- **A revoked device loses its open connections.** Its connections are closed within a second, on both
+  channels (`TestARevokedDeviceIsCutWhileItsCommandConnectionIsOpen`,
+  `TestARevokedDeviceIsCutOffWhileItsEventsAreOpen`).
+- **A device writes or reads back a managed secret.** An observer cannot write a secret or read it back,
+  and an owner device never gets a secret value in an answer
+  (`TestAnObserverCannotWriteASecretNorReadItBack`, `TestAnOwnerDeviceWritesASecretButGetsItHidden`,
+  `TestNoVerbAnOwnerDeviceRunsReturnsASecretValue`).
+- **A device command that leaves no trace.** Each one is audited with its device, role, route, verb
+  and outcome, and a secret it carries reaches no log line, span or count
+  (`TestAnAcceptedDeviceCommandIsAuditedWithItsDeviceRoleRouteAndVerb`,
+  `TestASecretPassedToEnvSetNeverReachesTheLogTheSpanOrTheCounts`).
+- **A machine found by discovery is trusted.** Discovery only proposes an `add` command for each
+  candidate (`TestTheDiscoveryProposesAnAddCommandForEachCandidate`).
+- **A changed ssh host key.** The host is blocked and nothing repairs the pin on its own
+  (`TestE2EChangedHostKeyBlocksThePinnedHost`,
+  `TestPlacerRefusesAChangedHostKeyBeforeAnyConnection`).
+
+Not covered. These are the limits of this model:
+
+- **A process of the daemon's own user.** It can read the sockets, the authority's key file and
+  `HERRSCHER_ANNOUNCE_KEY`, and it can read the pairing code in `/proc/<pid>/cmdline` while `device
+  pair` runs. The user account is the boundary, and approval needs more than the code for that
+  reason. The ssh route trusts the host user the same way.
+- **Flooding before authentication.** At most sixteen unauthenticated connections are held at once,
+  and a connection that waits for approval holds its slot for thirty seconds. The cap is tested
+  (`TestTheListenerRefusesAConnectionBeyondThePreAuthCap`), but an attacker can still keep the
+  listener busy with those connections. This denial of service is not prevented.
+- **Secrets that a session prints.** A secret written to a transcript, a log, a memory or a schedule
+  is shown to every device that can watch sessions. The write-only rule covers only the values
+  herrscher manages itself (see the paragraph on secrets in [Network listener](#network-listener)).
+- **Verbs outside the secret tests.** The verbs of the env, device, role and schedule families are
+  tested against a managed secret. The other verbs are not, so no promise covers them.
+- **The device's own key.** The protocol sends only a certificate request, and the key stays in the
+  client that made it (`PairDevice` and `RenewDevice` in `core/host/devicepair.go`). Where the
+  client keeps it, such as the system keychain, is not implemented here and is not covered by any
+  test.
+- **Node pinning on the local route.** The local route does not ask tailscaled. A device that paired
+  over the tailnet is admitted on its certificate alone when a connection reaches `deviceListen`
+  from the network, so keep that listener on the loopback address if the node guarantee matters.
+- **Shell administration from an agent.** The rules below are a heuristic against an agent that
+  administers the daemon by accident or through a decoded command. They are not a security boundary.
+
+### Principal, roles, pairing and certificates
 
 - **Principal and roles.** A device is the principal `device:<id>`. It is minted
   only from a client certificate that the daemon's own authority verified, and a
@@ -590,6 +686,99 @@ configured it. Without that listener, no device can reach the daemon.
   `session:` are. A device holds a role through `role grant`, like any principal.
   `approver` runs what `observer` runs, plus `approve allow` and `approve deny`.
   A device with no assignment is an `observer`, even in an empty table.
+- **No role table.** While nothing holds a role, the device verbs and the role
+  verbs are refused to every principal except the local operator, with a message
+  that points to `role grant` from the local shell. A gateway account keeps the
+  verbs it always had, except that it cannot leave a standing answer or answer a
+  request about devices or roles (see below).
+- **Who runs what.** `device pair`, `device list`, `device deny` and `device
+  revoke` run for `owner`, `operator` and `local`. `device approve` runs for
+  `owner` and `local` only. An `operator` may open a window with
+  `device pair --role owner`, but only an owner can sign, so an operator opens a
+  window that an owner must validate. `observer`, `approver` and a session never
+  run any device verb.
+- **Answers to approvals.** `approve allow --always` and `approve allow --session`
+  leave a standing answer, so they need `owner` or `operator` (or `local`). A
+  request whose command runs `herrscher device` or `herrscher role` is answered by
+  `owner` or `local` only, so an `approver` or an `operator` cannot grant itself
+  an owner role through an agent's shell.
+- **Pairing.** `device pair` opens one window at a time and prints a code of ten
+  characters from an alphabet without the ambiguous symbols, drawn from the
+  operating system's random source. The code is valid for ten minutes and is
+  usable once. A window closes at its fifth wrong attempt, whether that attempt
+  is a wrong pairing code or a wrong fingerprint. The daemon keeps only a salted
+  SHA-256 digest of the code and compares digests in constant time. Redeeming the
+  code records the device's certificate request as pending and signs nothing. A
+  request is refused above 4 KiB. The code is passed on the command line, so a
+  process of the same user can read it in `/proc/<pid>/cmdline` while the command
+  runs. That is why approval needs more than the code. When `deviceListen` is empty,
+  `device pair` still opens the window, since an ssh route may need it, but it prints
+  a warning: no device reaches the daemon until the listener is configured.
+- **Daemon fingerprint.** `device pair` also prints the daemon's fingerprint: the
+  SHA-256 of the public key of the device authority, in 64 hexadecimal digits in
+  groups of four. The operator types it on the device with the code, and the device
+  accepts only a daemon whose authority carries it. The authority is the pinned part
+  rather than the server certificate, because the server certificate is reissued when
+  the listening address changes and each year, while the authority keeps its key for
+  five years and signs every device certificate. A pin written down once therefore
+  holds through those reissues.
+- **Approval.** `device approve <code>` only shows the pending request: its name,
+  its role and the short fingerprint of the device's key. Nothing is signed.
+  `device approve <code> --fingerprint <fingerprint>` signs, and only when the
+  fingerprint the operator copies from the device's own display matches the key
+  the device sent. The fingerprint carries 80 bits, as sixteen symbols of the
+  pairing alphabet. Case and separators are ignored, and the comparison is in
+  constant time. A wrong fingerprint signs nothing and counts as one wrong attempt.
+  The role given to `device pair --role` is applied at approval, in the same save
+  as the device record, so a device is never registered without its role. If the
+  save fails, the daemon's memory goes back to what was saved. `device deny <code>`
+  closes the window without granting anything.
+- **Authority.** The authority is an ECDSA P-256 key, created by `device pair`
+  before its window opens, so the fingerprint that command prints is the one the
+  device pins. Nothing is signed at that point. P-256 rather
+  than Ed25519 because the Secure Enclave and the platform keystores of phones
+  sign with P-256 keys, and the Go TLS stack accepts P-256 for client
+  certificates. Its files live in a `devices` subdirectory of the state directory,
+  created with mode 0700 (POSIX modes; on Windows the ACL inherited from the
+  parent directory applies, and herrscher sets no ACL of its own). Creating the
+  authority takes an exclusive lock file, `devices/authority.lock`, so a one-off
+  command run while the daemon is up cannot write a key and a certificate that do
+  not match. The state directory's own mode is left as it is. Each key file has
+  mode 0600 and is written through a fresh exclusive temporary file, then renamed,
+  and the directory is synced. A temporary file left by an interrupted write is
+  removed under the lock at the next load. The key is written before the
+  certificate. A partial pair is rebuilt when no device has been enrolled under
+  it. Once devices are paired, a partial or absent authority is refused with a
+  message and nothing is rebuilt, since replacing it would unpair the devices
+  already signed. The server certificate signed by the authority is not a CA. A
+  device pins the authority at pairing, so a server certificate reissued under the
+  same authority needs no new pin.
+- **Keys are not exposed by the commands, and that is all.** No command prints a
+  key, and no log line carries one. This holds against the commands, not against
+  a process of the same user: such a process can read the authority's key file,
+  just as it can read `HERRSCHER_ANNOUNCE_KEY`. The user account is the boundary.
+- **Certificates.** A client certificate is valid for thirty days and states that
+  it is not a CA. The device renews it itself in the last third of that validity,
+  as described in [Renewing a certificate](#renewing-a-certificate). The approval
+  signs it and keeps it in the pairing window until the device collects it over the
+  listener, then the window closes and the copy is gone. A window that expires
+  before collection drops the certificate with it.
+- **Expiry, revocation and retention.** A device that has not connected for thirty
+  days is expired, and so is a device an operator revokes. Either refuses the
+  certificate at every connection. `device revoke` keeps the device's role in the
+  table, which does nothing while the device stays revoked. A device is removed
+  from the registry, with its role, once it has been revoked for more than thirty
+  days, or once it has been inactive for more than sixty days.
+- **Journal.** The daemon logs an opened window with its name and role, a denial
+  with the window's name, role and whether a request had redeemed it, an approval
+  with the device's identifier and role, and a revocation with the identifier and
+  role. A log line never carries the pairing code or a key.
+- **Not yet.** The frontend of #319 (the pairing screen, the device key in the system keychain,
+  the pin of the daemon's authority) is not in this daemon. The route choice itself is left to
+  the client, see [Route announcements](#route-announcements).
+
+### Who sees an approval
+
 - **Who sees an approval.** The event socket trusts the uid of the daemon, as the
   command socket does: any process of that user, an agent included, reads the
   whole stream, the approvals and the text of every session. A device sees the
@@ -686,8 +875,8 @@ configured it. Without that listener, no device can reach the daemon.
     masked, nothing leaks;
   - the value of an option with `=` or of an assignment that is not a secret is read again
     for a secret option or assignment nested in it, so `tool --args=--token=X` shows
-    `tool --args=--token=…` and `FOO=GITHUB_TOKEN=X cmd` shows `FOO=GITHUB_TOKEN=… cmd`. Values are read three levels
-    deep, so a secret behind a fourth `name=` stays visible;
+    `tool --args=--token=…` and `FOO=GITHUB_TOKEN=X cmd` shows `FOO=GITHUB_TOKEN=… cmd`. Values are read
+    three levels deep, so a secret behind a fourth `name=` stays visible;
   - a value that starts with one `-` is masked, as `--token -abc`; a value that starts with
     `--` is read as the next option, so `--token --keep` keeps `--keep`;
   - an `Authorization: Bearer X`, `Authorization: Basic X` or `Authorization: token X`
@@ -795,77 +984,8 @@ configured it. Without that listener, no device can reach the daemon.
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its
   outcome, so it is not shown as still waiting.
-- **No role table.** While nothing holds a role, the device verbs and the role
-  verbs are refused to every principal except the local operator, with a message
-  that points to `role grant` from the local shell. A gateway account keeps the
-  verbs it always had, except that it cannot leave a standing answer or answer a
-  request about devices or roles (see below).
-- **Who runs what.** `device pair`, `device list`, `device deny` and `device
-  revoke` run for `owner`, `operator` and `local`. `device approve` runs for
-  `owner` and `local` only. An `operator` may open a window with
-  `device pair --role owner`, but only an owner can sign, so an operator opens a
-  window that an owner must validate. `observer`, `approver` and a session never
-  run any device verb.
-- **Answers to approvals.** `approve allow --always` and `approve allow --session`
-  leave a standing answer, so they need `owner` or `operator` (or `local`). A
-  request whose command runs `herrscher device` or `herrscher role` is answered by
-  `owner` or `local` only, so an `approver` or an `operator` cannot grant itself
-  an owner role through an agent's shell.
-- **Pairing.** `device pair` opens one window at a time and prints a code of ten
-  characters from an alphabet without the ambiguous symbols, drawn from the
-  operating system's random source. The code is valid for ten minutes and is
-  usable once. A window closes at its fifth wrong attempt, whether that attempt
-  is a wrong pairing code or a wrong fingerprint. The daemon keeps only a salted
-  SHA-256 digest of the code and compares digests in constant time. Redeeming the
-  code records the device's certificate request as pending and signs nothing. A
-  request is refused above 4 KiB. The code is passed on the command line, so a
-  process of the same user can read it in `/proc/<pid>/cmdline` while the command
-  runs. That is why approval needs more than the code. When `deviceListen` is empty,
-  `device pair` still opens the window, since an ssh route may need it, but it prints
-  a warning: no device reaches the daemon until the listener is configured.
-- **Daemon fingerprint.** `device pair` also prints the daemon's fingerprint: the
-  SHA-256 of the public key of the device authority, in 64 hexadecimal digits in
-  groups of four. The operator types it on the device with the code, and the device
-  accepts only a daemon whose authority carries it. The authority is the pinned part
-  rather than the server certificate, because the server certificate is reissued when
-  the listening address changes and each year, while the authority keeps its key for
-  five years and signs every device certificate. A pin written down once therefore
-  holds through those reissues.
-- **Approval.** `device approve <code>` only shows the pending request: its name,
-  its role and the short fingerprint of the device's key. Nothing is signed.
-  `device approve <code> --fingerprint <fingerprint>` signs, and only when the
-  fingerprint the operator copies from the device's own display matches the key
-  the device sent. The fingerprint carries 80 bits, as sixteen symbols of the
-  pairing alphabet. Case and separators are ignored, and the comparison is in
-  constant time. A wrong fingerprint signs nothing and counts as one wrong attempt.
-  The role given to `device pair --role` is applied at approval, in the same save
-  as the device record, so a device is never registered without its role. If the
-  save fails, the daemon's memory goes back to what was saved. `device deny <code>`
-  closes the window without granting anything.
-- **Authority.** The authority is an ECDSA P-256 key, created by `device pair`
-  before its window opens, so the fingerprint that command prints is the one the
-  device pins. Nothing is signed at that point. P-256 rather
-  than Ed25519 because the Secure Enclave and the platform keystores of phones
-  sign with P-256 keys, and the Go TLS stack accepts P-256 for client
-  certificates. Its files live in a `devices` subdirectory of the state directory,
-  created with mode 0700 (POSIX modes; on Windows the ACL inherited from the
-  parent directory applies, and herrscher sets no ACL of its own). Creating the
-  authority takes an exclusive lock file, `devices/authority.lock`, so a one-off
-  command run while the daemon is up cannot write a key and a certificate that do
-  not match. The state directory's own mode is left as it is. Each key file has
-  mode 0600 and is written through a fresh exclusive temporary file, then renamed,
-  and the directory is synced. A temporary file left by an interrupted write is
-  removed under the lock at the next load. The key is written before the
-  certificate. A partial pair is rebuilt when no device has been enrolled under
-  it. Once devices are paired, a partial or absent authority is refused with a
-  message and nothing is rebuilt, since replacing it would unpair the devices
-  already signed. The server certificate signed by the authority is not a CA. A
-  device pins the authority at pairing, so a server certificate reissued under the
-  same authority needs no new pin.
-- **Keys are not exposed by the commands, and that is all.** No command prints a
-  key, and no log line carries one. This holds against the commands, not against
-  a process of the same user: such a process can read the authority's key file,
-  just as it can read `HERRSCHER_ANNOUNCE_KEY`. The user account is the boundary.
+### Shell administration from an agent
+
 - **Shell administration from an agent.** A Bash command that may administer
   herrscher's devices or roles, or that may run code it builds at run time,
   needs a person's decision. This is a heuristic defence in depth, not a security
@@ -957,26 +1077,6 @@ configured it. Without that listener, no device can reach the daemon.
   The list is a heuristic for defence in depth, not a security boundary: it catches
   only the spellings it names, and a process of the same user can always do what
   the daemon can.
-- **Certificates.** A client certificate is valid for thirty days and states that
-  it is not a CA. The device renews it itself in the last third of that validity,
-  as described in [Renewing a certificate](#renewing-a-certificate). The approval
-  signs it and keeps it in the pairing window until the device collects it over the
-  listener, then the window closes and the copy is gone. A window that expires
-  before collection drops the certificate with it.
-- **Expiry, revocation and retention.** A device that has not connected for thirty
-  days is expired, and so is a device an operator revokes. Either refuses the
-  certificate at every connection. `device revoke` keeps the device's role in the
-  table, which does nothing while the device stays revoked. A device is removed
-  from the registry, with its role, once it has been revoked for more than thirty
-  days, or once it has been inactive for more than sixty days.
-- **Journal.** The daemon logs an opened window with its name and role, a denial
-  with the window's name, role and whether a request had redeemed it, an approval
-  with the device's identifier and role, and a revocation with the identifier and
-  role. A log line never carries the pairing code or a key.
-- **Not yet.** The per-device telemetry and the frontend are later pieces of #319.
-  The route choice itself is left to the client, see
-  [Route announcements](#route-announcements).
-
 ### Renewing a certificate
 
 A device renews its own client certificate, without an operator, over a connection

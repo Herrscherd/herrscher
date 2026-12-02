@@ -113,7 +113,8 @@ and a line for each part that fills it (system prompt, host blocks, tools and
 MCP servers, memory, skills, files read, conversation), the share of the last
 prompt read from the prompt cache, and what is free. The total comes from the
 backend, which reports one count of input tokens per turn, not a breakdown. The
-parts the host writes itself are sized by the host at the end of each turn:
+parts the host writes itself are sized by the host at the end of each turn and
+when `/context` opens:
 `memory` (the recall block), `skills` (the menu and the loaded skills) and
 `host` (the delegation, capabilities and identity blocks, and any block a newer
 host adds). Their figures start with `~`: they are estimates at about four bytes
@@ -127,10 +128,20 @@ A mixed turn adds how many of its calls were not measured. A tool with no
 measured call reads `n/a`, and the row reads `n/a` until a call of the turn is
 measured. A reply that carries no sizes, such as a posted notice or a reply from
 a daemon that does not measure them, leaves the last figures in place. The other
-parts read `n/a` until a backend reports them, and so does every host part
-before the first measured turn. Without any count yet, the total reads `n/a`
-too, and no percentage is invented. Below 80 columns the bars go and the overlay
-becomes a plain list. `esc` or `z` closes it, `k` re-reads the figures.
+parts read `n/a` until a backend reports them. Opening `/context` asks the host
+for the sizes of the blocks the next turn would send, so the host parts show
+their estimate before the first turn too. The host answers with the sizes of the
+last turn it sent, a session restored from a seed included; before any turn, it
+composes the blocks without the memory, which is not read until a turn needs it,
+so `memory` reads `0` until the first turn. Those figures are an approximation:
+the last turn's, measured before the context delta, with the skills as they were
+loaded then. Nothing is sent to the backend and nothing is kept. Opening
+`/context` asks the host only while no turn has sized the parts, and `k` asks
+again. If the session is busy, the host gives up after about three seconds and
+the overlay keeps its figures, without interrupting the turn. Without any count
+yet, the total reads `n/a` too, and no percentage is invented. Below 80 columns
+the bars go and the overlay becomes a plain list. `esc` or `z` closes it, and
+`k` asks the host for the figures again.
 
 `/compact`, or `c` inside `/context`, asks the session to compact its conversation
 through the host (`herrscher session compact --name <name> [--instruction <text>]`).

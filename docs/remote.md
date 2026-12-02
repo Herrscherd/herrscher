@@ -82,6 +82,10 @@ launch of a remote session digests the binary again and refuses to start when it
 differs from the record, in addition to the version check at session create.
 `host check` reports a binary that changed or has no recorded digest.
 
+The bridge echoes the call id of each compaction frame. A remote binary older
+than the daemon does not, so its compactions wait out their 10-minute deadline
+instead of completing; see the call id paragraph in `docs/context.md`.
+
 Admission and launch treat the failures differently. An ssh that cannot reach the
 host is transient: under `--when-full wait` the session keeps waiting for it. A
 binary that is missing, a digest tool that fails, a digest that cannot be read

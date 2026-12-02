@@ -2083,6 +2083,11 @@
     "other": "compacter maintenant le contexte d'une session, via sa pile de compaction, en file après le tour en cours"
   },
   {
+    "id": "cli.help.cmd.session.context",
+    "description": "Aide de la commande session context",
+    "other": "afficher les blocs que la prochaine réponse enverrait, mesurés en jetons, sans lancer de tour"
+  },
+  {
     "id": "cli.help.cmd.session.set_compact",
     "description": "Help of the command session set-compact",
     "other": "régler le seuil de compaction automatique d'une session, en pourcentage de sa fenêtre de contexte : 0 le désactive, vide revient au défaut de la configuration"
@@ -2180,6 +2185,11 @@
   {
     "id": "cli.help.param.session.compact.name",
     "description": "Help of the --name param of the command session compact",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.help.param.session.context.name",
+    "description": "Aide du paramètre --name de la commande session context",
     "other": "nom de la session"
   },
   {
@@ -3748,6 +3758,31 @@
     "other": "le pont n'a pas répondu à temps à un appel sur l'historique"
   },
   {
+    "id": "cli.host.fault.compaction_timeout",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (compaction timeout)",
+    "other": "la compaction n'a pas abouti à temps"
+  },
+  {
+    "id": "cli.host.fault.turn_queue_full",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full)",
+    "other": "la file du tour s'est remplie avant la réponse du bridge"
+  },
+  {
+    "id": "cli.host.fault.turn_queue_full_after_send",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full, requête déjà envoyée)",
+    "other": "la file du tour s'est remplie après que la requête a été remise au bridge, qui a pu l'appliquer"
+  },
+  {
+    "id": "cli.host.fault.demux_stopped",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (demux stopped)",
+    "other": "le lecteur du pont de cette session s'est arrêté"
+  },
+  {
+    "id": "cli.host.fault.context_busy",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (context busy)",
+    "other": "la session est occupée : son contexte n'a pas pu être lu à temps"
+  },
+  {
     "id": "cli.host.fault.too_many_edits",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (too many edits)",
     "other": "la compaction voudrait modifier trop d'appels d'outils à la fois et n'en modifie aucun"
@@ -5019,6 +5054,26 @@
     "id": "cli.health.facts.compact_note.history_timeout",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "le relais n'a pas répondu à temps à un appel sur l'historique"
+  },
+  {
+    "id": "cli.health.facts.compact_note.compaction_timeout",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "la compaction n'a pas abouti à temps"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "la file du tour s'est remplie pendant la compaction"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full_after_send",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "la file du tour s'est remplie après que la compaction a été remise au bridge, qui a pu s'appliquer"
+  },
+  {
+    "id": "cli.health.facts.compact_note.demux_stopped",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "le lecteur du pont de cette session s'est arrêté"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",

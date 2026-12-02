@@ -30,6 +30,47 @@ type compactFixture struct {
 	mu       sync.Mutex
 	emitted  []contracts.Event
 	seen     chan struct{}
+	callID   string
+}
+
+func (f *compactFixture) relayRequests(ctx context.Context, raw <-chan contracts.Event) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case event := <-raw:
+			if event.T == compactwire.EventRequest {
+				f.mu.Lock()
+				f.callID = event.Who
+				f.mu.Unlock()
+			}
+			select {
+			case f.toBridge <- event:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}
+}
+
+func (f *compactFixture) relayAnswers(ctx context.Context, bridge chan<- contracts.Event) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case event := <-f.from:
+			if isCompactionFrame(event.T) {
+				f.mu.Lock()
+				event.Who = f.callID
+				f.mu.Unlock()
+			}
+			select {
+			case bridge <- event:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}
 }
 
 func (f *compactFixture) tap(event contracts.Event) {
@@ -63,13 +104,17 @@ func newConfiguredCompactFixture(t *testing.T, vendor string, policy compactionP
 	t.Helper()
 	t.Setenv(contextwindow.EnvVar(), "")
 	f := &compactFixture{toBridge: make(chan contracts.Event, 16), from: make(chan contracts.Event, 16), seen: make(chan struct{}, 64)}
-	f.driver = newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, f.toBridge, f.from, io.Discard)
+	raw := make(chan contracts.Event, 16)
+	bridgeIn := make(chan contracts.Event, 16)
+	f.driver = newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, raw, bridgeIn, io.Discard)
 	f.driver.terms = func() modelTerms { return modelTerms{vendor: vendor} }
 	f.driver.compaction = policy
 	f.driver.emitTap = f.tap
 	configure(f.driver)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
+	go f.relayRequests(ctx, raw)
+	go f.relayAnswers(ctx, bridgeIn)
 	go f.driver.run(ctx)
 	return f
 }

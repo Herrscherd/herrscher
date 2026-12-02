@@ -49,6 +49,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		sessionWatchVerb(sessions.messages, store, sessions.journal),
 		sessionInterruptVerb(cliMessages, lang, sessions),
 		sessionCompactVerb(cliMessages, lang, store, sessions),
+		sessionContextVerb(store, sessions),
 		sessionSetCompactVerb(sessions.messages, store),
 		sessionSetAccountVerb(sessions.messages, cliMessages, lang, store),
 		sessionLangVerb(cliMessages, store, lang),
@@ -146,7 +147,7 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 		Attachments:  atts,
 		Conversation: contracts.Conversation{Gateway: input.Get("origin")},
 	}) {
-		return &NotFoundError{Kind: "live session", Name: input.Get(paramName)}
+		return &NotFoundError{Kind: liveSessionKind, Name: input.Get(paramName)}
 	}
 	return nil
 }
@@ -231,11 +232,11 @@ func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, stor
 func compactSession(_ context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
 	name := input.Get(paramName)
 	if _, ok := store.FindSession(name); !ok {
-		return "", &NotFoundError{Kind: "session", Name: name}
+		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
 	driver := sessions.lookup(name)
 	if driver == nil {
-		return "", &NotFoundError{Kind: "live session", Name: name}
+		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
 	if !driver.compactSupported() {
 		return "", unsupportedCompaction(name, driver.modelNow().vendor)
@@ -248,6 +249,30 @@ func compactSession(_ context.Context, cliMessages *clitext.Messages, lang i18n.
 		return mergedCompactNotice(cliMessages, lang, name, input.Get("instruction")), nil
 	}
 	return "", nil
+}
+
+func sessionContextVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
+	return contracts.New(nsSession, "context").
+		Help(clitext.CmdHelpSessionContext).
+		Param(paramName, clitext.CmdParamSessionContextName, true).
+		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(sizeSessionContext(ctx, store, sessions, in.Get(paramName)))
+		})
+}
+
+func sizeSessionContext(ctx context.Context, store *state.State, sessions *sessionTable, name string) (string, error) {
+	if _, ok := store.FindSession(name); !ok {
+		return "", &NotFoundError{Kind: kindSession, Name: name}
+	}
+	driver := sessions.lookup(name)
+	if driver == nil {
+		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
+	}
+	sizes, err := driver.sizeContext(ctx)
+	if err != nil {
+		return "", err
+	}
+	return encodeContextSizes(sizes)
 }
 
 func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name, instruction string) string {
@@ -270,7 +295,7 @@ func sessionSetCompactVerb(messages *hostMessages, store *state.State) contracts
 				return contracts.Result{}, err
 			}
 			if !ok {
-				return contracts.Result{}, &NotFoundError{Kind: "session", Name: name}
+				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 			}
 			return contracts.Result{}, nil
 		})

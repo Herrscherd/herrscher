@@ -45,7 +45,7 @@ func (m *model) runLocalSlash(text string, args []string) (tea.Cmd, bool) {
 	case sessionVerb:
 		return m.sessionSlash(args)
 	case "context":
-		m.openContext()
+		return m.openContext(), true
 	case "health":
 		return m.openHealth(), true
 	case "compact":

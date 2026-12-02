@@ -50,13 +50,71 @@ a cache row, and the free room. The
 [terminal UI](terminal-ui.md#context-and-what-fills-it) describes the rows.
 
 - Host parts (memory, skills and the host blocks) show a `~` before the number.
-  That number is an estimate of about four bytes per token. It is not a vendor count.
-  A host part with no tokens shows a bare `0`, without the `~`.
+  That number is an estimate of about four bytes per token. It is not a vendor
+  count. A host part with no tokens shows a bare `0`, without the `~`.
 - The total comes from the backend's count of input tokens. The backend does not
   split it by part.
-- `tool output` is the estimated tokens the tools of the last turn returned, with
-  each tool's name. A mixed turn adds how many of its calls were not measured.
-- `n/a` means nothing has been measured yet, for example before the first turn.
+- `tool output` is the estimated tokens the tools of the last turn returned,
+  with each tool's name. A mixed turn adds how many of its calls were not
+  measured.
+- `n/a` means nothing has been measured yet. Before the first turn, the parts
+  the host writes itself (identity, capabilities, delegation, skills menu) show
+  their estimate, composed from the blocks the next turn would send. The memory
+  is not read until a turn needs it, so it reads `0` until the first turn. The
+  parts the vendor writes, and tool output before any call, stay `n/a`.
+- The figures `/context` shows for the host parts are an approximation: the
+  sizes of the last turn the host sent, measured before the context delta, with
+  the skills as they were loaded then. A busy session gives up the probe after
+  about three seconds (`cli.host.fault.context_busy`) and keeps its figures,
+  without interrupting its turn.
+- The probe never calls `Context`, `ContextFor` or `memoryContext`: those flush
+  the results queued for the next turn. It only reads the sizes the host kept
+  from the last turn it sent, so a probe leaves the session as it was. A session
+  restored from a seed records its turns the same way.
+- The frames a turn has not yet read wait in a queue of 256. While the queue is
+  full, the host stops reading the bridge until the turn takes a frame, so the
+  bridge is held back: a probe whose answer cannot be read in time gives up as
+  busy, like any busy session. One exception: while a probe, a history call or a
+  compaction waits for its answer, the host keeps reading the bridge past 256,
+  so that answer arrives. The frames beyond 256 stay in order, and the bound
+  applies again as soon as no call waits. That exception has a hard ceiling of
+  4096 queued frames. At the ceiling, a call ends at once, without waiting for
+  its deadline, and the answer that comes later is dropped. Three cases:
+  - A ceiling declared before the bridge takes the request refuses the call: it
+    fails with "the turn queue filled up before the bridge answered". Nothing is
+    sent, so the bridge never runs it, and no interrupt is sent. When the
+    ceiling is already declared, the host checks it before anything is sent, and
+    it refuses first even if the bridge is ready.
+  - A ceiling declared after the request was handed to the bridge fails the call
+    with "the turn queue filled up after the request was handed to the bridge,
+    which may have applied it". The bridge may still apply it (a compaction or a
+    prune), so the outcome is unknown: a compaction sends an interrupt, and the
+    host cannot tell whether the bridge applied the request.
+  - A probe only reads the context, so when it reaches the ceiling it fails with
+    the first message even if its request was already handed over: nothing it
+    does can change the session.
+  One window remains. If the ceiling is declared at the very instant the bridge
+  becomes ready to take the request, both are ready together and the host picks
+  one of the two outcomes at random: a real tie, not a fixed rule.
+  In every case the host applies the bound again, the turn reads its frames in
+  order, and no frame is lost. A compaction that ends this way is reported as
+  failed, and the turn goes on as after any other compaction failure.
+- A compaction that gets no answer within 10 minutes stops waiting. The host
+  returns a deadline error, the compaction is reported as failed with the
+  message "the compaction did not finish in time" (in the `en` and `fr`
+  catalogs), and the turn goes on as it does after any other compaction failure.
+- Each call to the bridge (a probe, a history call or a compaction) is matched
+  to its answers by the call id that the bridge echoes back. An answer whose
+  call has already ended, such as a compaction that hit its deadline, is
+  dropped, so a later call never takes it. The compaction frames carry that id,
+  so the bridge must echo it: a bridge built before this change does not, and
+  each compaction on it waits the full 10 minutes. Host and bridge must come
+  from the same build.
+- A session starts one bridge reader, on the context of its driver. A start
+  after that reader has stopped is refused and logged, and the turn loop stops
+  with it: the session does not read the bridge again. A call made after the
+  reader has stopped fails at once with "the bridge reader of this session has
+  stopped", not with a turn queue message.
 - The cache row shows the share of the last prompt read from the prompt cache.
 
 After a turn, `herrscher session history --json` gives each turn's sizes under
@@ -398,8 +456,8 @@ closing comments conclude that a switch which sets `auto` would change nothing.
 
 From [#209](https://github.com/Herrscherd/herrscher/issues/209):
 
-- `/context` shows no `n/a` for the parts the host writes itself. Today they show
-  a number after the first turn, and `n/a` remains before it.
+- `/context` shows no `n/a` for the parts the host writes itself, before the
+  first turn too.
 - A before and after table on a fixed task set: input tokens per turn, cache
   rate, cost per task, and the same success rate. Recorded below, for one run.
 - Each reduction can be turned off, and none hides an error.

@@ -703,6 +703,26 @@
     "other": "le relais n'a pas répondu à temps à un appel sur l'historique"
   },
   {
+    "id": "tui.compaction.compaction_timeout",
+    "description": "La compaction n'a pas abouti dans le délai imparti",
+    "other": "la compaction n'a pas abouti à temps"
+  },
+  {
+    "id": "tui.compaction.turn_queue_full",
+    "description": "La file du tour a atteint son plafond pendant qu'une compaction attendait le bridge",
+    "other": "la file du tour s'est remplie avant la réponse du bridge à la compaction"
+  },
+  {
+    "id": "tui.compaction.demux_stopped",
+    "description": "Le lecteur du pont s'est arrêté avant l'envoi d'une compaction",
+    "other": "le lecteur du pont de cette session s'est arrêté"
+  },
+  {
+    "id": "tui.compaction.turn_queue_full_after_send",
+    "description": "La file du tour a atteint son plafond après la remise d'une compaction au bridge",
+    "other": "la file du tour s'est remplie après l'envoi de la compaction au bridge, qui a pu l'appliquer"
+  },
+  {
     "id": "tui.compaction.history_too_large",
     "description": "L'historique de la session est trop volumineux pour que le bridge l'envoie",
     "other": "l'historique de la session est trop volumineux pour être modifié"

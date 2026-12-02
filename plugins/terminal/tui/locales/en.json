@@ -703,6 +703,26 @@
     "other": "the bridge did not answer a history call in time"
   },
   {
+    "id": "tui.compaction.compaction_timeout",
+    "description": "The compaction did not finish within its timeout",
+    "other": "the compaction did not finish in time"
+  },
+  {
+    "id": "tui.compaction.turn_queue_full",
+    "description": "The turn queue reached its ceiling while a compaction waited for the bridge",
+    "other": "the turn queue filled up before the bridge answered the compaction"
+  },
+  {
+    "id": "tui.compaction.demux_stopped",
+    "description": "The bridge reader stopped before a compaction could be sent",
+    "other": "the bridge reader of this session has stopped"
+  },
+  {
+    "id": "tui.compaction.turn_queue_full_after_send",
+    "description": "The turn queue reached its ceiling after a compaction request was handed to the bridge",
+    "other": "the turn queue filled up after the compaction request was handed to the bridge, which may have applied it"
+  },
+  {
     "id": "tui.compaction.history_too_large",
     "description": "The history of the session is too large for the bridge to send",
     "other": "the history of the session is too large to be edited"

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
 var (
@@ -121,7 +122,7 @@ func RunUntilClosedIn(ctx context.Context, dir string, budget BudgetReader, reca
 
 	var lang i18n.Language
 	skill := newSkillSession(resp, dir, budget)
-	aff := affordances{skillSess: skill, skillMessages: skill.messages, memoryBudget: recall}
+	aff := affordances{skillSess: skill, skillMessages: skill.messages, memoryBudget: recall, lastTurn: &turnSizes{}}
 	for {
 		select {
 		case event, open := <-input:
@@ -158,6 +159,8 @@ func (r turnRouter) route(ctx context.Context, event contracts.Event, lang i18n.
 		r.aff.ledger.reset()
 	case historywire.EventRead:
 		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, event)
+	case probewire.EventProbe:
+		runContextProbe(r.sink, r.aff, lang, event)
 	case historywire.EventPrune:
 		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, event)
 		r.aff.ledger.reset()

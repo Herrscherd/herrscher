@@ -19,7 +19,7 @@ type bridgeHistory struct {
 
 func (h bridgeHistory) ReadHistory(ctx context.Context) (contracts.History, error) {
 	var collector historywire.Collector
-	err := h.driver.historyThroughBridge(ctx, historywire.Read(h.driver.nextHistoryCall()), func(frame contracts.Event) (bool, error) {
+	err := h.driver.historyThroughBridge(ctx, historywire.Read(h.driver.nextCallID()), func(frame contracts.Event) (bool, error) {
 		if frame.T != historywire.EventHistory {
 			return false, nil
 		}
@@ -35,7 +35,7 @@ func (h bridgeHistory) PruneHistory(ctx context.Context, edits []contracts.Histo
 	if err := contracts.ValidateHistoryEdits(edits); err != nil {
 		return contracts.PruneOutcome{}, err
 	}
-	request, err := historywire.Prune(h.driver.nextHistoryCall(), edits)
+	request, err := historywire.Prune(h.driver.nextCallID(), edits)
 	if errors.Is(err, historywire.ErrTooManyEdits) {
 		return contracts.PruneOutcome{}, errTooManyEdits
 	}
@@ -54,36 +54,26 @@ func (h bridgeHistory) PruneHistory(ctx context.Context, edits []contracts.Histo
 	return outcome, err
 }
 
-func (d *sessionDriver) nextHistoryCall() string {
+func (d *sessionDriver) nextCallID() string {
 	return strconv.FormatUint(d.historyCalls.Add(1), 36)
 }
 
 func (d *sessionDriver) historyThroughBridge(ctx context.Context, request contracts.Event, accept func(contracts.Event) (bool, error)) error {
-	ctx, cancel := context.WithTimeoutCause(ctx, historyCallTimeout, errHistoryTimeout)
-	defer cancel()
-	select {
-	case d.toBridge <- request:
-	case <-d.hangup:
-		return errBridgeGone
-	case <-ctx.Done():
-		return historyCallEnded(ctx)
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			d.Interrupt()
-			return historyCallEnded(ctx)
-		case <-d.hangup:
-			return errBridgeGone
-		case frame, ok := <-d.from:
-			if !ok {
-				return errBridgeGone
-			}
-			if done, err := d.historyAnswer(request, frame, accept); err != nil || done {
-				return err
-			}
-		}
-	}
+	waiter := d.replies.open(request.Who)
+	defer d.replies.forget(request.Who)
+	return d.exchangeWithBridge(ctx, bridgeCall{
+		request:   request,
+		replies:   waiter.in,
+		full:      waiter.full,
+		timeout:   historyCallTimeout,
+		cause:     errHistoryTimeout,
+		ended:     historyCallEnded,
+		interrupt: true,
+		overflow:  errTurnQueueFullAfterSend,
+		answer: func(frame contracts.Event) (bool, error) {
+			return d.historyAnswer(request, frame, accept)
+		},
+	})
 }
 
 func historyCallEnded(ctx context.Context) error {

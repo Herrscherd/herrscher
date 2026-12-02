@@ -103,6 +103,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectorSignInLate, "cli.host.fault.connector_sign_in_late"},
 		{errConnectorSignInNowhere, "cli.host.fault.connector_sign_in_nowhere"},
 		{errOAuthUnhosted, "cli.host.fault.connector_oauth_unhosted"},
+		{errConnectorAddSetting, "cli.host.fault.connector_add_setting"},
 		{errGatewayOnlyNoModel, "cli.host.fault.gateway_only_no_model"},
 		{errFanoutNoTasks, "cli.host.fault.fanout_no_tasks"},
 		{errRouteEmptyTask, "cli.host.fault.route_empty_task"},

@@ -12,14 +12,13 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
 
 const (
-	operatorPostsFile     = "operator-posts.json"
 	operatorPostsFileMode = 0o600
 	operatorPostsDirMode  = 0o700
-	operatorPostsCorrupt  = ".corrupt"
 )
 
 type operatorPostRecord struct {
@@ -39,7 +38,7 @@ type operatorPostLedger struct {
 }
 
 func newOperatorPostLedger(dir string) *operatorPostLedger {
-	return &operatorPostLedger{path: filepath.Join(dir, operatorPostsFile)}
+	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile)}
 }
 
 func (l *operatorPostLedger) add(posts []operatorPost) {
@@ -99,7 +98,7 @@ func (l *operatorPostLedger) load() ([]operatorPostRecord, error) {
 }
 
 func (l *operatorPostLedger) setAside(parseErr error) error {
-	aside := l.path + operatorPostsCorrupt
+	aside := l.path + connectors.CorruptSuffix
 	if err := os.Rename(l.path, aside); err != nil {
 		return errors.Join(parseErr, err)
 	}

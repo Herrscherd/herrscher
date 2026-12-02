@@ -330,8 +330,6 @@ func addPluginAndConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra
 		return nil, err
 	}
 	hosted := newConnectorHost(sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families()))))
-	if err := hosted.register(reg); err != nil {
-		return nil, err
-	}
+	hosted.register(reg)
 	return hosted, nil
 }

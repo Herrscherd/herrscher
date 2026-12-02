@@ -80,6 +80,9 @@ func acceptedConnectors(declared []*contracts.Connector, reserved []string) []*c
 		if err == nil {
 			err = refuseUnhostedSignIn(connector)
 		}
+		if err == nil {
+			err = connectors.CheckFamilyFiles(connector.Family())
+		}
 		if err != nil {
 			slog.Warn("a connector plugin was refused", "family", connector.Family(), "err", err)
 			continue

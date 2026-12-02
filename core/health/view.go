@@ -250,14 +250,18 @@ func rtkFacts(state *RTK, text *renderer) string {
 }
 
 func selfToolsFacts(self *SelfTools, text *renderer) string {
-	if !self.Enabled {
-		return text.key(clitext.HealthSelfToolsOff, nil)
+	line := text.key(clitext.HealthSelfToolsOff, nil)
+	if self.Enabled {
+		line = text.key(clitext.HealthSelfToolsFacts, clitext.Params{
+			clitext.ParamMode:  self.Exposure,
+			clitext.ParamCount: self.Tools,
+			clitext.ParamSize:  self.SchemaBytes,
+		})
 	}
-	return text.key(clitext.HealthSelfToolsFacts, clitext.Params{
-		clitext.ParamMode:  self.Exposure,
-		clitext.ParamCount: self.Tools,
-		clitext.ParamSize:  self.SchemaBytes,
-	})
+	if self.PluginWrites == "" {
+		return line
+	}
+	return line + text.key(clitext.HealthSelfToolsPluginWrites, clitext.Params{clitext.ParamMode: self.PluginWrites})
 }
 
 func connectorFacts(connector *Connector, text *renderer) string {

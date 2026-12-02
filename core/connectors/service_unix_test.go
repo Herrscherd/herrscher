@@ -311,3 +311,43 @@ func isNotText(err error) bool {
 	_, notText := errors.AsType[*NotTextError](err)
 	return notText
 }
+
+func TestAReadWithoutAPathRunsOnAnInstanceWithFolders(t *testing.T) {
+	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Folders: []string{"Neublox"}, Default: AccessRead})
+	r.fake.Put(t, "gdrive", "Neublox/a.md", "x")
+	result, err := r.service.Run(t.Context(), r.agent, Request{Operation: "count", Target: "gdrive"})
+	if err != nil || result.Scopes || string(result.Data) != "1" {
+		t.Fatalf("count = %+v, %v, want the plugin's answer and never the folders", result, err)
+	}
+	if ran := r.fake.Ran(); len(ran) != 1 || ran[0] != "count" {
+		t.Fatalf("the plugin ran %q, want count", ran)
+	}
+}
+
+func TestEveryPathOfACallIsJournaled(t *testing.T) {
+	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: AccessWrite})
+	r.fake.Put(t, "gdrive", "a.md", "x")
+	request := Request{Operation: "move", Target: "gdrive", Paths: map[string]string{"path": "a.md", "dest": "Archive/a.md"}}
+	if _, err := r.service.Run(t.Context(), r.agent, request); err != nil {
+		t.Fatal(err)
+	}
+	refused := Request{Operation: "move", Target: "gdrive", Paths: map[string]string{"path": "b.md", "dest": "../out"}}
+	if _, err := r.service.Run(t.Context(), r.agent, refused); err == nil {
+		t.Fatal("a move out of the instance ran")
+	}
+	entries := r.journal(t)
+	if len(entries) != 2 || entries[0].Path != "a.md Archive/a.md" || entries[1].Path != "b.md ../out" || entries[1].Outcome != OutcomeRefused {
+		t.Fatalf("journal = %+v, want both paths of the move and of the refusal", entries)
+	}
+}
+
+func TestAFamilyNamedLikeAHostFileIsRefused(t *testing.T) {
+	for _, family := range []string{"secret", "operator-post"} {
+		if err := CheckFamilyFiles(family); !errors.Is(err, ErrFamilyFile) {
+			t.Errorf("family %q: CheckFamilyFiles = %v, want ErrFamilyFile", family, err)
+		}
+	}
+	if err := CheckFamilyFiles("drive"); err != nil {
+		t.Fatalf("family drive: CheckFamilyFiles = %v", err)
+	}
+}

@@ -3,6 +3,7 @@ package health_test
 import (
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -40,9 +41,18 @@ func TestConnectorFactsShowTheVersionAndTheCount(t *testing.T) {
 	}
 }
 
-func TestConnectorFactsNameTheCommandThatDidNotRun(t *testing.T) {
-	out := tableOf(t, connectorSnapshot(health.Connector{Name: "drives", Command: "rclone", Count: 0}))
-	if !strings.Contains(out, "rclone does not run, drives: 0") {
-		t.Fatalf("table:\n%s\nwant the command that did not run", out)
+func remedyCatalog(text string) fstest.MapFS {
+	entry := `[{"id": "fake.remedy", "description": "Remedy", "other": "` + text + `"}]`
+	return fstest.MapFS{"en.json": {Data: []byte(entry)}, "fr.json": {Data: []byte(entry)}}
+}
+
+func TestConnectorFactsNameTheCommandThatDidNotRunAndThePluginsRemedy(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryConnector}, Catalog: remedyCatalog("Install the fake tool.")})
+	out := tableOf(t, connectorSnapshot(health.Connector{Name: "drives", Command: "rclone", Remedy: "fake.remedy", Count: 0}))
+	if !strings.Contains(out, "rclone does not run, drives: 0. Install the fake tool.") {
+		t.Fatalf("table:\n%s\nwant the command that did not run and the remedy of the plugin", out)
 	}
 }

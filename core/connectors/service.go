@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -227,20 +228,21 @@ func (s Service) admitJournaled(ctx context.Context, caller Caller, request Requ
 		return admission{}, err
 	}
 	if err != nil {
-		s.record(ctx, caller, Entry{Instance: request.Target, Path: s.firstPath(request), Op: Op(request.Operation), Outcome: OutcomeRefused, Reason: err.Error()})
+		s.record(ctx, caller, Entry{Instance: request.Target, Path: s.requestPaths(request), Op: Op(request.Operation), Outcome: OutcomeRefused, Reason: err.Error()})
 		return admission{}, err
 	}
 	return admitted, nil
 }
 
-func (s Service) firstPath(request Request) string {
+func (s Service) requestPaths(request Request) string {
 	spec, _ := s.connector.Operation(request.Operation)
+	var paths []string
 	for _, param := range spec.Params {
 		if param.Role == contracts.ParamScopedPath {
-			return request.Paths[param.Name]
+			paths = append(paths, request.Paths[param.Name])
 		}
 	}
-	return ""
+	return strings.Join(paths, " ")
 }
 
 func (s Service) admit(caller Caller, request Request) (admission, error) {
@@ -292,7 +294,7 @@ func (s Service) admitPaths(admitted *admission, request Request) error {
 	if err != nil {
 		return err
 	}
-	if admitted.spec.Effect == contracts.EffectRead && atRoot && len(folders) > 0 {
+	if admitted.spec.Effect == contracts.EffectRead && len(admitted.paths) > 0 && atRoot && len(folders) > 0 {
 		admitted.scopes = true
 		return nil
 	}
@@ -306,6 +308,7 @@ func (s Service) admitPaths(admitted *admission, request Request) error {
 
 func (a *admission) parsePaths(request Request) (bool, error) {
 	atRoot := true
+	var shown []string
 	for _, param := range a.spec.Params {
 		if param.Role != contracts.ParamScopedPath {
 			continue
@@ -317,12 +320,11 @@ func (a *admission) parsePaths(request Request) (bool, error) {
 		if param.Required && path.IsRoot() {
 			return false, ErrPathRequired
 		}
-		if a.shown == "" {
-			a.shown = path.String()
-		}
+		shown = append(shown, path.String())
 		atRoot = atRoot && path.IsRoot()
 		a.paths[param.Name] = path
 	}
+	a.shown = strings.Join(shown, " ")
 	return atRoot, nil
 }
 

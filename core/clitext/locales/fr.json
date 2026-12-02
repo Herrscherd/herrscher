@@ -7913,5 +7913,15 @@
     "id": "cli.host.fault.connector_oauth_unhosted",
     "description": "Error of a connector verb shown to the operator",
     "other": "ce herrscher ne mène pas encore la connexion par navigateur d'un type oauth"
+  },
+  {
+    "id": "cli.host.fault.connector_add_setting",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "add demande chaque réglage qui n'est pas un secret et que son type exige"
+  },
+  {
+    "id": "cli.health.facts.self_tools_plugin_writes",
+    "description": "End of the self tools line of health: how a session's agent treats the verbs plugins contribute that write",
+    "other": " ; écritures des plugins : {{.Mode}}"
   }
 ]

@@ -2,9 +2,11 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -27,22 +29,48 @@ func newConnectorHost(cliMessages *clitext.Messages, lang languageSource, store 
 	return host
 }
 
-func (c *connectorHost) register(reg *cli.Registry) error {
+func (c *connectorHost) register(reg *cli.Registry) {
 	if c == nil {
-		return nil
+		return
 	}
-	for _, verbs := range c.families {
-		if err := addVerbs(reg, verbs.commands()...); err != nil {
-			return err
+	for _, family := range slices.Sorted(maps.Keys(c.families)) {
+		verbs := c.families[family]
+		commands := verbs.commands()
+		if err := freeVerbs(reg, commands); err != nil {
+			slog.Warn("a connector plugin was refused", "family", family, "err", err)
+			delete(c.families, family)
+			continue
 		}
-		for _, command := range verbs.commands() {
+		if err := addVerbs(reg, commands...); err != nil {
+			slog.Warn("a connector plugin was refused", "family", family, "err", err)
+			delete(c.families, family)
+			continue
+		}
+		for _, command := range commands {
 			if verbs.selfTool(command.Path) {
 				reg.MarkTool(command.Path)
 			}
 		}
 	}
+}
+
+func freeVerbs(reg *cli.Registry, commands []contracts.Cmd) error {
+	seen := make(map[string]bool, len(commands))
+	for _, command := range commands {
+		verb := strings.Join(command.Path, " ")
+		if path, _, taken := reg.Resolve(command.Path); seen[verb] || (taken && slices.Equal(path, command.Path)) {
+			return &verbTakenError{Verb: verb}
+		}
+		seen[verb] = true
+	}
 	return nil
 }
+
+type verbTakenError struct {
+	Verb string
+}
+
+func (e *verbTakenError) Error() string { return "the verb " + e.Verb + " is declared twice" }
 
 func (v *connectorVerbs) selfTool(path []string) bool {
 	if spec, ok := v.operationOf(path); ok {

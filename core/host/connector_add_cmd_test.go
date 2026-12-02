@@ -573,3 +573,28 @@ func TestAHostileAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
 		}
 	}
 }
+
+func TestALinkHandedAfterTheSignInEndedIsNeverPosted(t *testing.T) {
+	rig := newDriveAddRig(t)
+	rig.signInThroughTheOperator(t)
+	runs := rig.fake.SignIns()
+	if len(runs) != 1 {
+		t.Fatalf("sign ins = %d, want one", len(runs))
+	}
+	runs[0].Link(connectorstest.Link+"late", connectorstest.Note)
+	private, withdrawn := rig.gateway.operatorPosts()
+	if len(private) != 1 || len(withdrawn) != 1 {
+		t.Fatalf("operator posts = %q, withdrawn %v, want the late link never posted", private, withdrawn)
+	}
+	if records, err := newOperatorPostLedger(rig.catalog.Dir()).load(); err != nil || len(records) != 0 {
+		t.Fatalf("ledger = %+v, %v, want nothing left behind", records, err)
+	}
+}
+
+func TestASessionsAddNeedsTheSettingsItsKindRequires(t *testing.T) {
+	rig := newDriveAddRig(t)
+	rig.refusedWithoutAQuestion(t, "drive", "add", "pd", "--kind", "typed")
+	if notices := rig.events.all(); len(notices) != 0 {
+		t.Fatalf("an add missing a required setting was announced: %q", notices)
+	}
+}

@@ -79,6 +79,27 @@ type Config struct {
 	ContextDelta *ContextDeltaConfig `json:"contextDelta,omitempty"`
 
 	StablePrefix *StablePrefixConfig `json:"stablePrefix,omitempty"`
+
+	Approvals *ApprovalsConfig `json:"approvals,omitempty"`
+}
+
+// PluginWritesKey is the config key of how a session's agent role treats the
+// verbs plugins contribute that are not declared read only.
+const PluginWritesKey = "approvals.pluginWrites"
+
+// ApprovalsConfig configures the approvals of the daemon. PluginWrites is
+// allow, ask, or empty for the default.
+type ApprovalsConfig struct {
+	PluginWrites string `json:"pluginWrites,omitempty"`
+}
+
+// PluginWrites is the treatment of the plugin writes the configuration asks
+// for, empty when it says none.
+func (c Config) PluginWrites() string {
+	if c.Approvals == nil {
+		return ""
+	}
+	return c.Approvals.PluginWrites
 }
 
 // ContextDeltaConfig configures the context delta: a block is sent only when it changed since the previous turn of a session that keeps its history. A nil Enabled means off.

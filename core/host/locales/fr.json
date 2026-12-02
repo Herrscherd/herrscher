@@ -1315,5 +1315,10 @@
     "description": "Une proposition d'hôte avec un nombre limité de places libres : Command est la commande à lancer, Count les places libres",
     "one": "{{.Command}} (une place libre)",
     "other": "{{.Command}} ({{.Count}} places libres)"
+  },
+  {
+    "id": "warn.plugin_writes_unknown",
+    "description": "Warning: the treatment of the plugin writes names no known value",
+    "other": "herrscher : {{.Value}} n'est ni allow ni ask pour HERRSCHER_PLUGIN_WRITES ou approvals.pluginWrites, donc les verbes d'écriture des plugins sont posés à l'opérateur."
   }
 ]

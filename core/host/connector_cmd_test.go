@@ -68,9 +68,7 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 	}
 	notices := &noticeSlot{}
 	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
-	if err := hosted.register(reg); err != nil {
-		t.Fatal(err)
-	}
+	hosted.register(reg)
 	journal := newEventJournal()
 	if err := addVerbs(reg, sessionWatchVerb(newHostMessages(), st, journal)); err != nil {
 		t.Fatal(err)

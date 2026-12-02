@@ -1315,5 +1315,10 @@
     "description": "One host offer with a limited number of free places: Command is the command to run, Count the free places",
     "one": "{{.Command}} (one free place)",
     "other": "{{.Command}} ({{.Count}} free places)"
+  },
+  {
+    "id": "warn.plugin_writes_unknown",
+    "description": "Warning: the treatment of the plugin writes names no known value",
+    "other": "herrscher: {{.Value}} is none of allow and ask for HERRSCHER_PLUGIN_WRITES or approvals.pluginWrites, so the verbs plugins contribute that write are put to the operator."
   }
 ]

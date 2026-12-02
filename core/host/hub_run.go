@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
@@ -115,6 +116,7 @@ type hubSettings struct {
 	compaction   compactionPolicy
 	issueTargets []issuetrigger.Target
 	routes       deviceRoutes
+	pluginWrites pluginWritesSetting
 }
 
 func serveSettingsBeforeState(ctx context.Context, messages *hostMessages, options Options, tailnet tailscale.Client) (issuewebhook.Config, hubSettings, error) {
@@ -134,7 +136,10 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 	if err != nil {
 		return hubSettings{}, err
 	}
-	settings := hubSettings{cfg: cfg}
+	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
+	if settings.pluginWrites.unknown != "" {
+		warnLive(messages, options.Warnings, options.languageSource(), "warn.plugin_writes_unknown", map[string]any{valueParam: settings.pluginWrites.unknown})
+	}
 	if settings.contextDelta, settings.stablePrefix, err = daemonSwitches(messages, envx.Getenv, cfg); err != nil {
 		return hubSettings{}, err
 	}
@@ -238,7 +243,13 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	specs := renderedSpecs(reg, options.Language, log)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv)
 	measured := selfTools()
-	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, deps.connectors, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
+	verbClass := func(path []string) authz.ConnectorClass {
+		if class := deps.connectors.class(path); class != authz.NotConnector {
+			return class
+		}
+		return contributedWriteClass(settings.pluginWrites.policy, len(path) > 0 && kinds[path[0]], reg.ReadOnly(path))
+	}
+	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbClass, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
@@ -274,6 +285,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		runningHub.announce(session, key, params)
 	})
 	runningHub.connectors = deps.connectors
+	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, gws)
 	cancelWithdraw()

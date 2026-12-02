@@ -7,12 +7,43 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
 
 const secretsFile = "secrets.json"
+
+// OperatorPostsFile is the ledger of the posts a sign in made for the
+// operator alone, kept beside the catalogue of each family.
+const OperatorPostsFile = "operator-posts.json"
+
+// CorruptSuffix ends the name a host file of the directory is set aside under
+// when it cannot be read.
+const CorruptSuffix = ".corrupt"
+
+// ErrFamilyFile reports a family whose catalogue or lock would take the name
+// of a file the host keeps beside them, such as the family secret, whose
+// catalogue secrets.json would be the secret store.
+var ErrFamilyFile = errors.New("the family names its catalogue like a file the host keeps beside it")
+
+func hostFiles() []string {
+	return []string{secretsFile, journalDir, OperatorPostsFile, OperatorPostsFile + CorruptSuffix}
+}
+
+// CheckFamilyFiles refuses a family whose catalogue or lock file would take
+// the name of a file the host keeps in the directory of the family, with
+// ErrFamilyFile.
+func CheckFamilyFiles(family string) error {
+	catalog := Open("", family)
+	for _, own := range []string{filepath.Base(catalog.file()), family + catalogLockSuffix} {
+		if slices.Contains(hostFiles(), own) {
+			return ErrFamilyFile
+		}
+	}
+	return nil
+}
 
 type storedSecrets map[string]json.RawMessage
 

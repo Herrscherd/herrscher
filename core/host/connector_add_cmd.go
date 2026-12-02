@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -159,7 +160,7 @@ func (v *connectorVerbs) parseAddInput(input contracts.Input) (addRequest, error
 	if request.settings, err = v.addSettings(input); err != nil {
 		return addRequest{}, err
 	}
-	return request, nil
+	return request, request.requireSettings()
 }
 
 func (v *connectorVerbs) addSettings(input contracts.Input) ([]addSetting, error) {
@@ -175,6 +176,31 @@ func (v *connectorVerbs) addSettings(input contracts.Input) ([]addSetting, error
 		settings = append(settings, addSetting{key: key, value: value})
 	}
 	return settings, nil
+}
+
+var errConnectorAddSetting = errors.New("add needs every setting that is not a secret and that its kind requires")
+
+type missingSettingError struct {
+	Kind    string
+	Setting string
+}
+
+func (e *missingSettingError) Error() string {
+	return "kind " + e.Kind + " needs --" + e.Setting
+}
+
+func (e *missingSettingError) Unwrap() error { return errConnectorAddSetting }
+
+func (r addRequest) requireSettings() error {
+	for _, setting := range r.kind.Settings {
+		if setting.Secret || !setting.Required {
+			continue
+		}
+		if !slices.ContainsFunc(r.settings, func(given addSetting) bool { return given.key == setting.Key }) {
+			return &missingSettingError{Kind: r.kind.Name, Setting: setting.Key}
+		}
+	}
+	return nil
 }
 
 func plainSettingValue(value string) bool {
@@ -298,17 +324,16 @@ func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance
 	defer abort(nil)
 	links := &operatorLinks{}
 	defer func() {
+		links.close()
 		if !links.withdraw(ctx) {
 			v.notices.tellOperator(context.WithoutCancel(ctx), session, noticeConnectorLinkStays, map[string]any{noticeParamFamily: v.family, noticeParamInstance: instance.Name})
 		}
 	}()
 	onLink := func(link, note string) {
 		params := map[string]any{noticeParamFamily: v.family, noticeParamInstance: instance.Name, noticeParamKind: instance.Kind, noticeParamLink: link, noticeParamNote: note}
-		withdraw, posted := v.notices.postToOperator(signInCtx, session, noticeConnectorSignIn, params, v.ledger)
-		links.keep(withdraw)
-		if !posted {
-			abort(errConnectorSignInNowhere)
-		}
+		links.post(func() (func(context.Context) bool, bool) {
+			return v.notices.postToOperator(signInCtx, session, noticeConnectorSignIn, params, v.ledger)
+		}, func() { abort(errConnectorSignInNowhere) })
 	}
 	run := contracts.SignInRun{Link: onLink, Text: v.pluginText(v.notices.languageOf(session))}
 	secrets, err := v.service.SignIn(signInCtx, instance, run)
@@ -320,13 +345,28 @@ func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance
 
 type operatorLinks struct {
 	mu        sync.Mutex
+	closed    bool
 	withdraws []func(context.Context) bool
 }
 
-func (l *operatorLinks) keep(withdraw func(context.Context) bool) {
+func (l *operatorLinks) post(send func() (func(context.Context) bool, bool), refused func()) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.closed {
+		slog.Warn("a sign in handed a link after it ended, which was not posted")
+		return
+	}
+	withdraw, posted := send()
 	l.withdraws = append(l.withdraws, withdraw)
+	if !posted {
+		refused()
+	}
+}
+
+func (l *operatorLinks) close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.closed = true
 }
 
 func (l *operatorLinks) withdraw(ctx context.Context) bool {

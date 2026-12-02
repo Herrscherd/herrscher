@@ -112,6 +112,26 @@ Flags come after the id or before it: `approve allow --session <id>` works too.
 With no rule configured nothing is ever asked, which is exactly how herrscher
 behaved before this existed.
 
+## The verbs plugins contribute
+
+A gateway plugin can contribute verbs of its own, such as `discord channel
+post`. One it declared read only always runs for a session at once. One it did
+not declare read only follows `approvals.pluginWrites` in `config.json`, or
+`HERRSCHER_PLUGIN_WRITES`, which wins over it:
+
+- `allow`, the default, runs it for a session without asking, as herrscher
+  always did;
+- `ask` puts it to you like any other write a session may not run alone, of a
+  steward too, with the same four answers, so `allow --always` writes the rule
+  for that exact call and a rule written by hand, such as
+  `allow Herrscher(discord channel post *)`, lets a family through.
+
+Any other value is read as `ask`, the safe side, and the daemon says so once
+in its log. `config set approvals.pluginWrites ask` writes it; it takes effect
+at the next start of the daemon, and `herrscher health` shows the value in use
+at the end of its `self-tools` line. A connector's verbs never follow it: they
+follow the effect the connector declares, below.
+
 A write to a connected drive is asked with the same four answers, one file at a
 time, whatever the mode of the session: see [Drives](drives.md#each-write-is-asked).
 The same holds for the write operation of every [connector](plugins.md#connectors):

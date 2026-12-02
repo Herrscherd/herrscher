@@ -82,6 +82,13 @@ func (f *Fake) Connector() *contracts.Connector {
 			Params: []contracts.OperationParam{target, path(true), {Name: "from", Help: "fake.param.from", Role: contracts.ParamLocalSource, Required: true}},
 		}, f.write),
 		contracts.NewOperation(contracts.OperationSpec{
+			Name: "move", Help: "fake.op.move", Effect: contracts.EffectWrite,
+			Params: []contracts.OperationParam{target, path(true), {Name: "dest", Help: "fake.param.dest", Role: contracts.ParamScopedPath, Required: true}},
+		}, f.move),
+		contracts.NewOperation(contracts.OperationSpec{
+			Name: "count", Help: "fake.op.count", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target},
+		}, f.count),
+		contracts.NewOperation(contracts.OperationSpec{
 			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
 	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool})
@@ -211,6 +218,24 @@ func (f *Fake) write(_ context.Context, drive *instance, call contracts.Operatio
 		return contracts.OperationOutput{}, err
 	}
 	return contracts.OperationOutput{}, os.WriteFile(drive.file(call), content, fileMode)
+}
+
+func (f *Fake) move(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+	f.record("move", call)
+	dest := filepath.Join(drive.dir, filepath.FromSlash(call.Path("dest").String()))
+	if err := os.MkdirAll(filepath.Dir(dest), dirMode); err != nil {
+		return contracts.OperationOutput{}, err
+	}
+	return contracts.OperationOutput{}, os.Rename(drive.file(call), dest)
+}
+
+func (f *Fake) count(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+	f.record("count", call)
+	found, err := os.ReadDir(drive.dir)
+	if err != nil {
+		return contracts.OperationOutput{}, err
+	}
+	return contracts.OperationOutput{Data: len(found)}, nil
 }
 
 func (f *Fake) purge(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {

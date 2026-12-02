@@ -79,12 +79,22 @@ everything else, the same way for every connector, with no change to the core:
 | each parameter's role | the instance and the access the agent holds on it, none, read or write, granted by you alone; paths checked inside the folders the instance exposes before any question; local files opened in the session's worktree only, never through a link, a FIFO, `.git` or a file that steers the agent; the canonical subject of the question |
 | nothing more | the [journal](drives.md#the-journal) of every call, under the session's incarnation, written before the result is returned, within the quota of the session's delegation tree |
 
-The plugin never sees a verb, a session, an access, a question, the journal
-nor a local path: it gets a checked call and returns JSON data or a stream.
-Its files, such as a vendor configuration, live in the directory herrscher
-keeps for the family, `<family>s/` beside `state.json`, which its kinds and
-its hooks receive. A connector whose family is a verb of herrscher, or of an
-earlier connector, is refused at startup and logged.
+herrscher never hands the plugin a verb, a session, an access, a question nor
+a local path of a session: each call reaches it checked, and it returns JSON
+data or a stream. Its own files, such as a vendor configuration, live in the
+directory herrscher keeps for the family, `<family>s/` beside `state.json`,
+which its kinds and its hooks receive. That directory also holds the family's
+catalogue, its secrets, its journal and its ledger: a connector is compiled
+into herrscher and runs with your rights, so it is trusted by construction,
+like every plugin, and nothing but its own code keeps it to its own files.
+
+A connector is refused at startup, logged and left out, while the daemon
+starts without it, when its declaration fails its check (an operation named
+like a verb herrscher gives every family, such as `list` or `grant`, or a
+setting keyed like a flag of `add`, such as `kind` or `folders`, included),
+when its family is a verb of herrscher or of an earlier connector, or when
+its catalogue would take the name of a file herrscher keeps in that
+directory, as the families `secret` and `operator-post` would.
 
 Writing one takes a declaration and one function per operation:
 

@@ -72,6 +72,14 @@ The daemon decides each call under the role of the session, as it decides the
   never one that binds the whole daemon.
   The session's approval mode does not change this: even a `bypass` session
   asks.
+- **A plugin's own verbs follow `approvals.pluginWrites`.** A verb a gateway
+  plugin contributes (`discord channel post`, ...) that it did not declare
+  read only runs at once under `allow`, the default, and is asked like any
+  other write under `ask`, of a steward too, so `allow --always` and a rule
+  such as `allow Herrscher(discord channel post *)` let it through. A verb
+  the plugin declared read only always runs at once. See
+  [Approvals](approvals.md#the-verbs-plugins-contribute). A connector's verbs
+  follow their declared effect instead, below.
 - **Some verbs are never run for a session.** `role *`, `approve allow`,
   `approve deny` and `drive grant` are refused outright, even with the operator's approval: a
   session does not grant itself rights and does not answer its own questions.

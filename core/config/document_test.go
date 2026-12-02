@@ -14,7 +14,7 @@ func TestADocumentEditIsReadBackByLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range map[string]string{"compactAt": "70", "telemetry.enabled": "false", "cmd": "claude --verbose"} {
+	for key, value := range map[string]string{"compactAt": "70", "telemetry.enabled": "false", "cmd": "claude --verbose", PluginWritesKey: "ask"} {
 		if setErr := doc.Set(key, value); setErr != nil {
 			t.Fatalf("Set(%s): %v", key, setErr)
 		}
@@ -26,8 +26,11 @@ func TestADocumentEditIsReadBackByLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.CompactAt == nil || *cfg.CompactAt != 70 || !cfg.TelemetryOff() || cfg.Cmd != "claude --verbose" {
-		t.Fatalf("Load = %+v, want the three edits", cfg)
+	if cfg.CompactAt == nil || *cfg.CompactAt != 70 || !cfg.TelemetryOff() || cfg.Cmd != "claude --verbose" || cfg.PluginWrites() != "ask" {
+		t.Fatalf("Load = %+v, want the four edits", cfg)
+	}
+	if got, getErr := doc.Get(PluginWritesKey); getErr != nil || !strings.Contains(got, "ask") {
+		t.Fatalf("Get(%s) = %q, %v, want ask", PluginWritesKey, got, getErr)
 	}
 
 	reread, err := ReadDocument(path)

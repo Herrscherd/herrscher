@@ -120,6 +120,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		MemoryAgent:      *agent,
 		OutboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
 		ApprovalWait:     host.BridgeApprovalWait(),
+		SkillsBudget:     bridge.AgentBudgetReader(rosterRoot, *agent),
 	}
 	if mem != nil {
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}

@@ -15,13 +15,13 @@ import (
 func TestSkillActivatedOnOneTurnIsExpandedOnTheNext(t *testing.T) {
 	isolateBridgeConfig(t, `{}`)
 	workspace := t.TempDir()
-	writeBridgeSkill(t, workspace, "demo", "name: demo\ndescription: a demo\n", "DEMO-BODY-MARKER\n")
+	writeDemoSkill(t, workspace, "DEMO-BODY-MARKER\n")
 	backend := &captureBackend{reply: `<use-skill>demo</use-skill>`}
 	in := make(chan contracts.Event, 2)
 	in <- contracts.Event{T: eventwire.EventInput, Text: "first"}
 	in <- contracts.Event{T: eventwire.EventInput, Text: "second"}
 	close(in)
-	runHubTurnsCtl(context.Background(), in, &recordSink{}, backend, nil, &turnController{}, affordances{skillSess: newSkillSession(backend, workspace)}, nil)
+	runHubTurnsCtl(context.Background(), in, &recordSink{}, backend, nil, &turnController{}, sessionAffordances(newSkillSession(backend, workspace, nil)), nil)
 	if len(backend.contexts) != 2 {
 		t.Fatalf("turns = %d, want two", len(backend.contexts))
 	}
@@ -44,7 +44,7 @@ func TestSkillSessionWarnsOnceWhileTheConfigStaysUnreadable(t *testing.T) {
 	isolateBridgeConfig(t, `{not json`)
 	path := filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "config.json")
 	buf := captureLog(t)
-	session := newSkillSession(plainBackend{}, t.TempDir())
+	session := newSkillSession(plainBackend{}, t.TempDir(), nil)
 	for range 3 {
 		requireSkillsOff(t, session)
 	}
@@ -70,7 +70,7 @@ func TestSkillSessionWarnsForEachDistinctUnreadableConfig(t *testing.T) {
 	isolateBridgeConfig(t, `{not json`)
 	path := filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "config.json")
 	buf := captureLog(t)
-	session := newSkillSession(plainBackend{}, t.TempDir())
+	session := newSkillSession(plainBackend{}, t.TempDir(), nil)
 	requireSkillsOff(t, session)
 	if err := os.WriteFile(path, []byte(`{"skills": `), 0o600); err != nil {
 		t.Fatal(err)

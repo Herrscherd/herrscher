@@ -304,7 +304,7 @@ func runOneShotBridge(ctx context.Context, cancel context.CancelFunc, sess state
 	}
 	dir := seedRunDir(sess)
 	bridge.ProjectLearnedSkills(ctx, orch, dir)
-	err := bridge.RunUntilClosedIn(ctx, dir, func(string) (contracts.Backend, error) {
+	err := bridge.RunUntilClosedIn(ctx, dir, bridge.AgentBudgetReader(DefaultAgentsRoot(), sess.Agent), func(string) (contracts.Backend, error) {
 		return runtime.backendFactory()(ctx, sess)
 	}, orch, sess.ChannelID, toBridge, fromBridge)
 	bridgeErr <- err

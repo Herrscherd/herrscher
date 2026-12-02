@@ -2,37 +2,121 @@ package bridge
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
+	"fmt"
+	"io/fs"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func skillRoots(cwd string, extra []string) []string {
-	roots := []string{
-		filepath.Join(cwd, ".claude", "skills"),
-		learnedRoot(cwd),
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		roots = append(roots, filepath.Join(home, ".claude", "skills"))
-	}
-	return append(roots, extra...)
+type skillMenuFloorError struct {
+	menu  int
+	floor int
 }
 
-var errSkillsOff = errors.New("skills are off")
+func (e *skillMenuFloorError) Error() string {
+	return fmt.Sprintf("skills menu budget of %d tokens is below the %d the menu needs", e.menu, e.floor)
+}
+
+var errSkillsOff = errors.New("skills are off for this backend or configuration")
+
+// BudgetReader returns the skills budget of a session. The bridge calls it on every turn, so an edit to the budget applies from the next turn on.
+type BudgetReader func() (skills.Budget, error)
+
+// AgentBudgetReader reads the skills budget stored for the named agent on every call.
+func AgentBudgetReader(agentsRoot, name string) BudgetReader {
+	return func() (skills.Budget, error) {
+		return AgentSkillBudget(agentsRoot, name)
+	}
+}
+
+// AgentSkillBudget returns the skills budget stored for the named agent, or the unbounded zero budget when no agent is named.
+func AgentSkillBudget(agentsRoot, name string) (skills.Budget, error) {
+	if name == "" {
+		return skills.Budget{}, nil
+	}
+	stored, err := agent.NewStore(agentsRoot).SkillsBudget(name)
+	if err != nil {
+		return skills.Budget{}, err
+	}
+	return skills.Budget{Menu: stored.MenuTokens, Expansions: stored.ExpansionTokens}, nil
+}
+
+func skillBudgetText(err error, messages *bridgeMessages, lang i18n.Language) string {
+	if broken, ok := errors.AsType[*agent.SkillsBudgetError](err); ok {
+		key := "skills.budget.malformed"
+		if broken.Directory {
+			key = "skills.budget.directory"
+		}
+		return messages.render(lang, key, map[string]any{"Agent": broken.Name, detailParam: budgetCause(broken.Err)})
+	}
+	if floor, ok := errors.AsType[*skillMenuFloorError](err); ok {
+		return messages.render(lang, "skills.budget.floor", map[string]any{"Menu": floor.menu, "Floor": floor.floor})
+	}
+	return err.Error()
+}
+
+func budgetCause(err error) string {
+	if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
+		return pathErr.Err.Error()
+	}
+	return err.Error()
+}
+
+func isSkillBudgetRefusal(err error) bool {
+	if _, ok := errors.AsType[*agent.SkillsBudgetError](err); ok {
+		return true
+	}
+	_, ok := errors.AsType[*skillMenuFloorError](err)
+	return ok
+}
+
+func checkMenuFloor(eng *skills.Engine, budget skills.Budget, messages *bridgeMessages) error {
+	if budget.Menu <= 0 {
+		return nil
+	}
+	floor := max(
+		eng.MenuFloor(newSkillNotices(i18n.English, messages)),
+		eng.MenuFloor(newSkillNotices(i18n.French, messages)),
+	)
+	if budget.Menu < floor {
+		return &skillMenuFloorError{menu: budget.Menu, floor: floor}
+	}
+	return nil
+}
+
+type skillNotices struct {
+	lang     i18n.Language
+	messages *bridgeMessages
+}
+
+func newSkillNotices(lang i18n.Language, messages *bridgeMessages) skillNotices {
+	return skillNotices{lang: lang, messages: messages}
+}
+
+func (n skillNotices) MenuMore(hidden int, dirs []string) string {
+	return n.messages.render(n.lang, "skills.menu.more", map[string]any{"Count": hidden, "Dirs": strings.Join(dirs, ", ")})
+}
+
+func (n skillNotices) ExpansionCut(name, path string) string {
+	return n.messages.render(n.lang, "skills.expansion.cut", map[string]any{"Name": name, "Path": path})
+}
 
 type skillSession struct {
-	backend contracts.Backend
-	dir     string
-	engine  *skills.Engine
-	warned  string
+	backend  contracts.Backend
+	dir      string
+	budget   BudgetReader
+	messages *bridgeMessages
+	engine   *skills.Engine
+	warned   string
 }
 
-func newSkillSession(backend contracts.Backend, dir string) *skillSession {
-	return &skillSession{backend: backend, dir: dir}
+func newSkillSession(backend contracts.Backend, dir string, budget BudgetReader) *skillSession {
+	return &skillSession{backend: backend, dir: dir, budget: budget, messages: newBridgeMessages()}
 }
 
 func (s *skillSession) resolve() (*skills.Engine, error) {
@@ -55,10 +139,25 @@ func (s *skillSession) resolve() (*skills.Engine, error) {
 		}
 		extra = cfg.Skills.Roots
 	}
+	budget, err := s.currentBudget()
+	if err != nil {
+		return nil, err
+	}
 	if s.engine == nil {
-		s.engine = skills.NewEngine(skillRoots(s.dir, extra))
+		s.engine = skills.NewEngine(skills.Roots(s.dir, extra))
+	}
+	s.engine.SetBudget(budget)
+	if err := checkMenuFloor(s.engine, budget, s.messages); err != nil {
+		return nil, err
 	}
 	return s.engine, nil
+}
+
+func (s *skillSession) currentBudget() (skills.Budget, error) {
+	if s.budget == nil {
+		return skills.Budget{}, nil
+	}
+	return s.budget()
 }
 
 func (s *skillSession) unreadable(err error) error {
@@ -66,10 +165,25 @@ func (s *skillSession) unreadable(err error) error {
 		s.warned = msg
 		logger.Warn("config unreadable; skills disabled", "err", err)
 	}
-	return errSkillsOff
+	return &skillConfigUnreadableError{err: err}
+}
+
+type skillConfigUnreadableError struct {
+	err error
+}
+
+func (e *skillConfigUnreadableError) Error() string {
+	return "config unreadable, skills disabled: " + e.err.Error()
+}
+
+func (e *skillConfigUnreadableError) Unwrap() []error {
+	return []error{errSkillsOff, e.err}
 }
 
 func skillConfigNotice(err error, lang i18n.Language) (string, bool) {
+	if _, ok := errors.AsType[*skillConfigUnreadableError](err); ok {
+		return newBridgeMessages().render(lang, "skills.config_unreadable", nil), true
+	}
 	switchErr, ok := errors.AsType[config.SwitchValueError](err)
 	if !ok {
 		return "", false

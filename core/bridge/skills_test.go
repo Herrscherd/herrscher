@@ -44,19 +44,25 @@ func (b *captureBackend) Respond(_ context.Context, p contracts.Prompt, _ func(c
 }
 func (b *captureBackend) Close() error { return nil }
 
-func writeBridgeSkill(t *testing.T, workspace, name, front, body string) {
+func writeDemoSkill(t *testing.T, workspace, body string) {
 	t.Helper()
-	dir := filepath.Join(workspace, ".claude", "skills", name)
+	writeTestSkill(t, filepath.Join(workspace, ".claude", "skills"), "demo", "a demo", body)
+}
+
+func writeTestSkill(t *testing.T, root, name, description, body string) {
+	t.Helper()
+	dir := filepath.Join(root, name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\n"+front+"---\n"+body), 0o644); err != nil {
+	content := "---\nname: " + name + "\ndescription: " + description + "\n---\n" + body
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestSkillRootsOrder(t *testing.T) {
-	roots := skillRoots("/work/repo", []string{"/opt/x"})
+	roots := skills.Roots("/work/repo", []string{"/opt/x"})
 	if roots[0] != filepath.Join(string(filepath.Separator), "work", "repo", ".claude", "skills") {
 		t.Fatalf("workspace root must come first, got %v", roots)
 	}
@@ -66,17 +72,18 @@ func TestSkillRootsOrder(t *testing.T) {
 }
 
 func TestSkillSessionNilForNativeBackend(t *testing.T) {
-	if eng, err := newSkillSession(nativeBackend{}, t.TempDir()).resolve(); eng != nil || !errors.Is(err, errSkillsOff) {
+	isolateBridgeConfig(t, `{}`)
+	if eng, err := newSkillSession(nativeBackend{}, t.TempDir(), nil).resolve(); eng != nil || !errors.Is(err, errSkillsOff) {
 		t.Fatalf("native backend must get no engine, err = %v", err)
 	}
-	if eng, err := newSkillSession(plainBackend{}, t.TempDir()).resolve(); eng == nil || err != nil {
+	if eng, err := newSkillSession(plainBackend{}, t.TempDir(), nil).resolve(); eng == nil || err != nil {
 		t.Fatalf("non-native backend must get an engine")
 	}
 }
 
 func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 	root := t.TempDir()
-	writeBridgeSkill(t, root, "demo", "name: demo\ndescription: a demo\n", "DEMO BODY\n")
+	writeDemoSkill(t, root, "DEMO BODY\n")
 	eng := skills.NewEngine([]string{filepath.Join(root, ".claude", "skills")})
 
 	resp := &captureBackend{reply: "ok <use-skill>demo</use-skill>"}

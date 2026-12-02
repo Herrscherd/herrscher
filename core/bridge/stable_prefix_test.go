@@ -20,7 +20,7 @@ func blockPartsOf(turn turnContext) []contracts.ContextPart {
 
 func TestStablePrefixOffKeepsMemoryBeforeTheStableBlocks(t *testing.T) {
 	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
-	got := blockPartsOf(composeTurnContext("MEM", nil, aff, i18n.English))
+	got := blockPartsOf(composeTurnContext("MEM", nil, aff, "", i18n.English))
 	want := []contracts.ContextPart{contracts.ContextMemory, contracts.ContextSkills, contracts.ContextDelegation, contracts.ContextCapabilities, contracts.ContextIdentity}
 	if !slices.Equal(got, want) {
 		t.Fatalf("block order = %v, want %v", got, want)
@@ -29,7 +29,7 @@ func TestStablePrefixOffKeepsMemoryBeforeTheStableBlocks(t *testing.T) {
 
 func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
 	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
-	turn := composeTurnContext("MEM", nil, aff, i18n.English)
+	turn := composeTurnContext("MEM", nil, aff, "", i18n.English)
 	got := blockPartsOf(turn)
 	want := []contracts.ContextPart{contracts.ContextDelegation, contracts.ContextCapabilities, contracts.ContextIdentity, contracts.ContextSkills, contracts.ContextMemory}
 	if !slices.Equal(got, want) {
@@ -43,8 +43,8 @@ func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
 
 func TestStablePrefixKeepsTheBytesBeforeMemoryIdenticalAcrossMemoryChanges(t *testing.T) {
 	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
-	first := composeTurnContext("MEM ONE", nil, aff, i18n.English).String()
-	second := composeTurnContext("MEM TWO", nil, aff, i18n.English).String()
+	first := composeTurnContext("MEM ONE", nil, aff, "", i18n.English).String()
+	second := composeTurnContext("MEM TWO", nil, aff, "", i18n.English).String()
 	prefix := capabilitiesBlock(aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator
 	if !strings.HasPrefix(first, prefix) || !strings.HasPrefix(second, prefix) {
 		t.Fatalf("contexts %q and %q must both start with the stable prefix %q", first, second, prefix)
@@ -123,7 +123,7 @@ func TestStablePrefixWithContextDeltaResendsOnlyTheChangedMemory(t *testing.T) {
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
 
 	contexts := backend.contexts()
-	full := composeTurnContext("MEM ONE", nil, aff, i18n.English).String()
+	full := composeTurnContext("MEM ONE", nil, aff, "", i18n.English).String()
 	if contexts[0] != full {
 		t.Fatalf("first turn context = %q, want the stable full context %q", contexts[0], full)
 	}

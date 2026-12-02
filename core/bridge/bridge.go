@@ -83,6 +83,7 @@ type Options struct {
 	OutboxRoot       string
 	OutboundMaxBytes int64
 	ApprovalWait     time.Duration
+	SkillsBudget     BudgetReader
 }
 
 // Run is the bridge entry point: a pure backend runner. It requires a hub socket
@@ -106,11 +107,11 @@ func RunUntilClosed(ctx context.Context, newBackend BackendFactory, orch contrac
 	if err != nil {
 		cwd = "."
 	}
-	return RunUntilClosedIn(ctx, cwd, newBackend, orch, channel, input, out)
+	return RunUntilClosedIn(ctx, cwd, nil, newBackend, orch, channel, input, out)
 }
 
 // RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory.
-func RunUntilClosedIn(ctx context.Context, dir string, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+func RunUntilClosedIn(ctx context.Context, dir string, budget BudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	resp, err := newBackend(channel)
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)
@@ -118,7 +119,8 @@ func RunUntilClosedIn(ctx context.Context, dir string, newBackend BackendFactory
 	defer closeAndWarn(resp)
 
 	var lang i18n.Language
-	aff := affordances{skillSess: newSkillSession(resp, dir)}
+	skill := newSkillSession(resp, dir, budget)
+	aff := affordances{skillSess: skill, skillMessages: skill.messages}
 	for {
 		select {
 		case event, open := <-input:

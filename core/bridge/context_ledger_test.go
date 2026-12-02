@@ -86,7 +86,7 @@ func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
 	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
 
 	contexts := backend.contexts()
-	full := composeTurnContext("MEM ONE", nil, deltaAffordances(nil), i18n.English).String()
+	full := composeTurnContext("MEM ONE", nil, deltaAffordances(nil), "", i18n.English).String()
 	if contexts[0] != full {
 		t.Fatalf("first turn context = %q, want the full context %q", contexts[0], full)
 	}
@@ -102,7 +102,7 @@ func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
 }
 
 func TestContextDeltaSizesAnOmittedBlockAtItsFullSize(t *testing.T) {
-	turn := composeTurnContext("MEM", nil, affordances{caps: "  session: list"}, i18n.English)
+	turn := composeTurnContext("MEM", nil, affordances{caps: "  session: list"}, "", i18n.English)
 	turn.blocks[1].omitted = true
 	turn.blocks[3].omitted = true
 	sizes := turn.sizes()
@@ -363,7 +363,7 @@ func TestContextLedgerIsSafeAcrossGoroutines(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 200 {
-				turn := composeTurnContext("MEM", nil, affordances{}, i18n.English)
+				turn := composeTurnContext("MEM", nil, affordances{}, "", i18n.English)
 				_, plan := ledger.plan("inc-1", true, "vendor", "hello", turn)
 				ledger.observeInput(1000)
 				ledger.commit(plan, "vendor")
@@ -371,7 +371,7 @@ func TestContextLedgerIsSafeAcrossGoroutines(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	injected, _ := ledger.plan("inc-1", true, "vendor", "hello", composeTurnContext("MEM", nil, affordances{}, i18n.English))
+	injected, _ := ledger.plan("inc-1", true, "vendor", "hello", composeTurnContext("MEM", nil, affordances{}, "", i18n.English))
 	if got := injected.String(); got != "" {
 		t.Fatalf("context after concurrent turns = %q, want the unchanged memory omitted for the session", got)
 	}

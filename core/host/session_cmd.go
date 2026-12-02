@@ -147,7 +147,7 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 		Attachments:  atts,
 		Conversation: contracts.Conversation{Gateway: input.Get("origin")},
 	}) {
-		return &NotFoundError{Kind: "live session", Name: input.Get(paramName)}
+		return &NotFoundError{Kind: liveSessionKind, Name: input.Get(paramName)}
 	}
 	return nil
 }
@@ -232,11 +232,11 @@ func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, stor
 func compactSession(_ context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
 	name := input.Get(paramName)
 	if _, ok := store.FindSession(name); !ok {
-		return "", &NotFoundError{Kind: "session", Name: name}
+		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
 	driver := sessions.lookup(name)
 	if driver == nil {
-		return "", &NotFoundError{Kind: "live session", Name: name}
+		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
 	if !driver.compactSupported() {
 		return "", unsupportedCompaction(name, driver.modelNow().vendor)
@@ -262,11 +262,11 @@ func sessionContextVerb(store *state.State, sessions *sessionTable) contracts.Cm
 
 func sizeSessionContext(ctx context.Context, store *state.State, sessions *sessionTable, name string) (string, error) {
 	if _, ok := store.FindSession(name); !ok {
-		return "", &NotFoundError{Kind: "session", Name: name}
+		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
 	driver := sessions.lookup(name)
 	if driver == nil {
-		return "", &NotFoundError{Kind: "live session", Name: name}
+		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
 	sizes, err := driver.sizeContext(ctx)
 	if err != nil {
@@ -295,7 +295,7 @@ func sessionSetCompactVerb(messages *hostMessages, store *state.State) contracts
 				return contracts.Result{}, err
 			}
 			if !ok {
-				return contracts.Result{}, &NotFoundError{Kind: "session", Name: name}
+				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 			}
 			return contracts.Result{}, nil
 		})

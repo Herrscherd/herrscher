@@ -33,7 +33,7 @@ func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (c
 	if err := h.sup.StopWithin(name, supervisorGrace); err != nil {
 		return contracts.Result{}, err
 	}
-	repo := repoFor(repoRoot, sess.Project)
+	repo := RepoFor(repoRoot, sess.Project)
 	if err := h.removeWorkspace(ctx, wtRoot, repo, sess, input.Bool("force")); err != nil {
 		h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
 		return contracts.Result{}, err

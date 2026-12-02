@@ -43,7 +43,7 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 	if err != nil {
 		return placement{}, err
 	}
-	repo := repoFor(wtRoot, project)
+	repo := RepoFor(wtRoot, project)
 	if h.hs != nil {
 		if projectErr := h.hs.EnsureProject(ctx, req.hostName, project, repo); projectErr != nil {
 			return placement{}, projectErr

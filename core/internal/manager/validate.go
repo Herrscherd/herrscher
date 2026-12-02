@@ -28,11 +28,8 @@ func slugify(name string) string {
 
 var projectRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 
+// RepoFor returns the repository directory of project under workspace, or workspace itself when either is empty.
 func RepoFor(workspace, project string) string {
-	return repoFor(workspace, project)
-}
-
-func repoFor(workspace, project string) string {
 	if workspace == "" || project == "" {
 		return workspace
 	}

@@ -1338,6 +1338,66 @@
     "other": "✅ budget mis à jour pour {{.Count}} sessions"
   },
   {
+    "id": "cli.session.move.done",
+    "description": "Réponse d'une session move réussie",
+    "other": "session {{.Name}} déplacée sur {{.Host}}"
+  },
+  {
+    "id": "cli.session.move.no_resume",
+    "description": "Réponse d'une session move dont le backend ne reprend pas sa conversation",
+    "other": "session {{.Name}} déplacée sur {{.Host}} sans reprise : la conversation ne suit pas"
+  },
+  {
+    "id": "cli.session.move.origin_left",
+    "description": "Note ajoutée à la réponse quand l'ancien worktree n'a pas pu être retiré après le déplacement",
+    "other": "l'ancien worktree de {{.Name}} reste sur son hôte d'origine : {{.Err}}"
+  },
+  {
+    "id": "cli.help.cmd.session.move",
+    "description": "Aide de la commande session move",
+    "other": "déplacer une session entre deux tours vers un autre hôte"
+  },
+  {
+    "id": "cli.help.param.session.move.name",
+    "description": "Aide du paramètre --name de session move",
+    "other": "nom de la session à déplacer"
+  },
+  {
+    "id": "cli.help.param.session.move.host",
+    "description": "Aide du paramètre --host de session move",
+    "other": "hôte de destination (local pour cette machine)"
+  },
+  {
+    "id": "cli.host.fault.move_no_name",
+    "description": "Erreur de session move sans --name",
+    "other": "nommer la session à déplacer avec --name"
+  },
+  {
+    "id": "cli.host.fault.move_no_host",
+    "description": "Erreur de session move sans --host",
+    "other": "nommer l'hôte de destination avec --host"
+  },
+  {
+    "id": "cli.host.fault.move_same_host",
+    "description": "Erreur de session move vers l'hôte où la session tourne déjà",
+    "other": "la session tourne déjà sur cet hôte : nommer un autre hôte pour la déplacer"
+  },
+  {
+    "id": "cli.host.fault.move_busy",
+    "description": "Erreur de session move pendant un tour ou avec des messages en attente",
+    "other": "la session est en plein tour ou a des messages en attente : la déplacer entre deux tours"
+  },
+  {
+    "id": "cli.host.fault.move_transport_unwired",
+    "description": "Erreur de session move entre deux machines, transport distant pas encore branché",
+    "other": "déplacer une session entre deux machines demande le transport distant, pas encore branché"
+  },
+  {
+    "id": "cli.host.fault.move_failed",
+    "description": "Erreur de session move qui a échoué avant la bascule",
+    "other": "le déplacement a échoué, la session reste sur son hôte d'origine"
+  },
+  {
     "id": "cli.session.switch.no_resume",
     "description": "Confirmation de session switch quand la session repart à neuf sur la nouvelle cible, suivie de la note sur les approbations",
     "other": "session {{.Name}} re-ciblée sur {{.Vendor}} (sans reprise){{.Note}}"

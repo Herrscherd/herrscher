@@ -49,7 +49,7 @@ func runSSHStandIn() int {
 	if err != nil {
 		return 5
 	}
-	if err := RunProxy(context.Background(), layout, "", "", channel, os.Stdin, os.Stdout); err != nil {
+	if err := RunProxy(context.Background(), layout, "", proxyTestInstance, channel, os.Stdin, os.Stdout); err != nil {
 		_, writeErr := os.Stderr.WriteString(err.Error() + "\n")
 		logCleanup(writeErr)
 		return 1
@@ -77,7 +77,7 @@ func installSSHStandIn(t *testing.T, layout runtimedir.Layout, bin string) {
 func TestDialProxyCarriesACommandOverSSH(t *testing.T) {
 	layout := testRuntime(t)
 	installSSHStandIn(t, layout, proxyTestBin)
-	serveProxyDaemon(t, CommandSocketPathIn(layout, ""), func(conn net.Conn) {
+	serveProxyDaemon(t, CommandSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
 		line, err := bufio.NewReader(conn).ReadBytes('\n')
 		if err != nil {
 			return
@@ -112,7 +112,7 @@ func TestDialProxyCarriesACommandOverSSH(t *testing.T) {
 func TestDialProxyStreamsEventsAndCloseIsCleanWhenTheDaemonEnds(t *testing.T) {
 	layout := testRuntime(t)
 	installSSHStandIn(t, layout, proxyTestBin)
-	serveProxyDaemon(t, EventsSocketPathIn(layout, ""), func(conn net.Conn) {
+	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
 		reader := bufio.NewReader(conn)
 		if _, err := reader.ReadBytes('\n'); err != nil {
 			return
@@ -147,7 +147,7 @@ func TestDialProxyCloseKillsAChannelTheDaemonKeepsOpen(t *testing.T) {
 	layout := testRuntime(t)
 	installSSHStandIn(t, layout, proxyTestBin)
 	release := make(chan struct{})
-	serveProxyDaemon(t, EventsSocketPathIn(layout, ""), func(conn net.Conn) {
+	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
 		_, writeErr := io.WriteString(conn, `{"session":"a","seq":7}`+"\n")
 		logCleanup(writeErr)
 		<-release

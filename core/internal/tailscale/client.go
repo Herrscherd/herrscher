@@ -12,12 +12,14 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // The constants name the local API of tailscaled on Linux and bound the size of its answers.
 const (
 	DefaultSocket = "/var/run/tailscale/tailscaled.sock"
 	StatusPath    = "/localapi/v0/status"
+	SelfQuery     = "peers=false"
 	whoisPath     = "/localapi/v0/whois"
 	apiOrigin     = "http://local-tailscaled.sock"
 	MaxBody       = 4 << 20
@@ -28,9 +30,20 @@ var (
 	ErrStatus      = errors.New("tailscale refused its request")
 	ErrTooLarge    = errors.New("tailscale answer is too large to read")
 	ErrUnavailable = errors.New("tailscaled does not answer on its socket")
+	ErrTimeout     = errors.New("tailscaled did not answer in time")
 	ErrNoAddress   = errors.New("this node has no address on the tailnet")
 	ErrUnknownPeer = errors.New("tailscale does not know the peer")
 )
+
+// TimeoutError is a read of tailscaled cut by a deadline of After; it matches ErrTimeout through Err.
+type TimeoutError struct {
+	After time.Duration
+	Err   error
+}
+
+func (e *TimeoutError) Error() string { return e.Err.Error() }
+
+func (e *TimeoutError) Unwrap() error { return e.Err }
 
 // Client talks to the local API of tailscaled over its unix socket.
 type Client struct {
@@ -95,13 +108,24 @@ func (c Client) Get(ctx context.Context, path string) ([]byte, int, error) {
 	return body, response.StatusCode, nil
 }
 
-// Status reads the local node of tailscaled. A daemon that is absent or stopped is ErrUnavailable.
-func (c Client) Status(ctx context.Context) (Status, error) {
-	body, _, err := c.Get(ctx, StatusPath)
-	if err != nil {
-		if errors.Is(err, ErrStatus) || errors.Is(err, ErrTooLarge) {
-			return Status{}, err
-		}
+// Self reads the local node of tailscaled alone, without asking for its peers. A daemon that is absent or stopped
+// is ErrUnavailable, one that does not answer before the deadline of ctx is ErrTimeout, and a cancelled ctx stays context.Canceled.
+func (c Client) Self(ctx context.Context) (Node, error) {
+	status, err := c.readStatus(ctx, StatusPath+"?"+SelfQuery)
+	return status.Self, err
+}
+
+func (c Client) readStatus(ctx context.Context, path string) (Status, error) {
+	body, _, err := c.Get(ctx, path)
+	switch {
+	case err == nil:
+	case errors.Is(err, ErrStatus), errors.Is(err, ErrTooLarge):
+		return Status{}, err
+	case errors.Is(err, context.Canceled):
+		return Status{}, err
+	case errors.Is(err, context.DeadlineExceeded):
+		return Status{}, fmt.Errorf("%w: %w", ErrTimeout, err)
+	default:
 		return Status{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	var status Status

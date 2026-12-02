@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -29,14 +30,14 @@ func TestProxyReportsASocketItCannotOpenWithItsCause(t *testing.T) {
 		t.Skip("root opens every socket, so no permission can refuse this dial")
 	}
 	layout := testRuntime(t)
-	path := CommandSocketPathIn(layout, "")
+	path := CommandSocketPathIn(layout, proxyTestInstance)
 	serveProxyDaemon(t, path, func(net.Conn) {})
 	if err := os.Chmod(path, 0); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
-	err := RunProxy(ctx, layout, "", "", ProxyCommand, strings.NewReader(""), io.Discard)
+	err := RunProxy(ctx, layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(""), io.Discard)
 	if !errors.Is(err, errProxyDialFailed) {
 		t.Fatalf("RunProxy error = %v, want errProxyDialFailed", err)
 	}
@@ -45,5 +46,25 @@ func TestProxyReportsASocketItCannotOpenWithItsCause(t *testing.T) {
 	}
 	if errors.Is(err, errProxyDaemonAbsent) {
 		t.Fatal("a socket this user may not open must not read as a daemon that is not running")
+	}
+}
+
+func TestProxyWithoutAnInstanceIDReportsNoDaemonWithoutDialingTheNamelessSocket(t *testing.T) {
+	layout := testRuntime(t)
+	dialed := make(chan struct{}, 1)
+	serveProxyDaemon(t, layout.Socket("herrscher-command-"), func(net.Conn) { dialed <- struct{}{} })
+	serveProxyDaemon(t, layout.Socket("herrscher-events-"), func(net.Conn) { dialed <- struct{}{} })
+	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
+	defer cancel()
+	for _, channel := range []ProxyChannel{ProxyCommand, ProxyEvents} {
+		err := RunProxy(ctx, layout, filepath.Join(t.TempDir(), "absent.json"), "", channel, strings.NewReader(""), io.Discard)
+		if !errors.Is(err, errProxyDaemonAbsent) {
+			t.Fatalf("%s: RunProxy without an id = %v, want errProxyDaemonAbsent", channel, err)
+		}
+	}
+	select {
+	case <-dialed:
+		t.Fatal("a proxy without an instance id dialed the socket of an empty id")
+	default:
 	}
 }

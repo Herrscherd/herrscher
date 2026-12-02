@@ -12,11 +12,11 @@ A GitHub gateway is feasible on the current port for output, but it cannot be
 enabled yet. Two prerequisites block it, both host behaviour that the port
 does not control:
 
-1. **Automatic attachment (blocking).** A session with no stored gateway list
-   and a channel (a legacy session) is bound to every non-terminal gateway
-   registered on the host. A registered GitHub gateway would therefore receive
-   the final reply of each legacy session, and publish it without condition.
-   The GitHub kind must be excluded from this automatic binding before any
+1. **Automatic attachment (blocking).** A session created without a named
+   gateway takes the host's default list, which holds every non-terminal
+   gateway registered on the host. A registered GitHub gateway would therefore
+   receive the final reply of each such session, and publish it without
+   condition. The GitHub kind must be excluded from this default before any
    GitHub gateway is registered.
 2. **Channel resolution (blocking).** The host passes the session's channel to
    every gateway. A GitHub conversation id has to be the issue, not the session
@@ -34,20 +34,22 @@ issue for a write gateway once the two blocking prerequisites are settled.
 
 The mechanism, as read in the host code:
 
-- `effectiveKinds` (`core/host/serve.go`, lines 449 to 457) chooses the gateway
-  kinds for a session. A session with a stored gateway list uses that list.
-- A session without a list but with a channel is legacy: `IsLegacy`
-  (`core/internal/state/state.go`, lines 151 to 153) is true when the session
-  has no gateway list and a non-empty channel id.
-- For a legacy session, `nonTerminalKinds` (`serve.go`, lines 469 to 479)
-  returns every registered gateway whose kind is not the terminal kind.
-- `gatewayRenderer.handle` (`core/host/renderer.go`, lines 24 to 31) posts each
-  final `EventReply` to every gateway of the session, with `Post`, in chunks.
-  Nothing asks for an opt-in.
+- A new session takes its gateway list from `ParseGateways`
+  (`core/internal/manager/gateways.go`). When the request names no gateway, the
+  list is the `DefaultGateways` of the host, which `nonTerminalKinds`
+  (`core/host/serve.go`) derives from every built gateway except the terminal
+  one. The list is stored in the session as `state.Session.Gateways`.
+- A session reaches only the gateways whose kind is in its stored list:
+  `boundGateways` (`core/host/serve.go`) filters the built gateways by
+  `Session.BoundGateways()` when the session starts. A session with an empty
+  stored list reaches no gateway.
+- `gatewayRenderer.handle` (`core/host/renderer.go`) posts each final
+  `EventReply` to every gateway the session is bound to, with `Post`, in chunks
+  of `gatewayMaxLen`. Nothing asks for an opt-in.
 
-So an explicit configuration does not protect a GitHub gateway: a legacy
-session reaches it anyway. Explicit binding is only a second layer, and it is
-not in place yet.
+So a GitHub gateway receives every reply of a session that is bound to it, and
+it becomes bound through the default list as soon as it is built. Excluding it
+from that default is the first protection to add.
 
 ## Mapping onto the port
 
@@ -74,13 +76,12 @@ prerequisite 2).
 - **Replies.** Every final reply goes through `Post` (see the mechanism above).
   `Gateway.React` is never called by the host: the only `React` the host
   calls is `contracts.TurnReactor`, which strips memory markers from a reply
-  (`core/bridge/hub.go`, line 361). So the free-form emoji risk is theoretical
-  today.
+  (`core/bridge/hub.go`). So the free-form emoji risk is theoretical today.
 - **Approvals.** `core/host/turnloop_approval.go` first tries
-  `contracts.MenuRouter.RouteMenu` on the reader (line 58). Only when that
-  fails, or when the reader is not a router, does it fall back to
+  `contracts.MenuRouter.RouteMenu` on the reader. Only when that fails, or when
+  the reader is not a router, does it fall back to
   `contracts.Degrade(gateway).Menu`. The approval announcements (deadline,
-  risk, subject, lines 82 to 89) go only to the gateway when it implements
+  risk, subject) go only to the gateway when it implements
   `RoutedEventSink` or `EventSink`, never through `Menu`.
 - **Chunks.** `renderer.go` splits the reply with `chunk`. The split counts
   runes, cuts at the last newline in the second half of the window, and
@@ -91,7 +92,7 @@ prerequisite 2).
 
 - **Automatic attachment.** See the mechanism above. Blocking prerequisite 1.
 - **Channel.** The host gives every gateway the session channel, and
-  `renderChannel` (`core/host/turnloop_emit.go`, lines 104 to 109) returns it
+  `renderChannel` (`core/host/turnloop_emit.go`) returns it
   before the gateway default channel. Blocking prerequisite 2.
 - **Reaction set.** `React` takes `emoji string`. The port does not say which
   values a gateway accepts. The GitHub adapter must refuse unknown values with
@@ -129,10 +130,11 @@ prerequisite 2).
 
 ## Proposed order before a write gateway
 
-1. Exclude the GitHub kind from the automatic binding of legacy sessions
-   (`nonTerminalKinds`), so that no session reaches it without an explicit,
-   per-repository configuration. This is a prerequisite: explicit configuration
-   alone is not enough while legacy binding exists.
+1. Exclude the GitHub kind from the default gateway list (`nonTerminalKinds`),
+   so that no session reaches it without an explicit, per-repository
+   configuration stored in its gateway list. This is a prerequisite: explicit
+   configuration alone is not enough while the default list includes every
+   built gateway.
 2. Resolve the channel per gateway in the host, so that a GitHub conversation
    receives the issue number, not the session channel.
 3. Output reaches GitHub only through an explicit host verb, decided by the

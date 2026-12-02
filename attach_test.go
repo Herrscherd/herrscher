@@ -319,7 +319,7 @@ func TestAttachedLaunchPlacesTheSessionInTheRepositoryOfTheServedState(t *testin
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	statePath := tempStatePath(t)
-	if err := os.WriteFile(statePath, []byte(`{"workspace":`+strconv.Quote(workspace)+`}`), 0o600); err != nil {
+	if err := os.WriteFile(statePath, []byte(`{"format":1,"workspace":`+strconv.Quote(workspace)+`}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("STATE_DIR", t.TempDir())

@@ -62,7 +62,7 @@ func (m *menuRecorder) Menu(_ context.Context, _ contracts.Conversation, _ contr
 func newApprovalRegistry(t *testing.T, approvalTab *approvalTable, menus *menuRecorder) *cli.Registry {
 	t.Helper()
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(statePath, []byte(`{"sessions":[],"approvalTimeout":"3s"}`), 0o644); err != nil {
+	if err := os.WriteFile(statePath, []byte(`{"format":1,"sessions":[],"approvalTimeout":"3s"}`), 0o644); err != nil {
 		t.Fatalf("write state: %v", err)
 	}
 	st, err := state.LoadState(statePath)

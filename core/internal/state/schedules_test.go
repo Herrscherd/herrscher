@@ -82,7 +82,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 
 func TestAStateFileWithoutSchedulesLoadsNone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(path, []byte(`{"home":{},"sessions":[]}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"format":1,"home":{},"sessions":[]}`), 0o600); err != nil {
 		t.Fatalf("seed state.json: %v", err)
 	}
 	s, err := LoadState(path)

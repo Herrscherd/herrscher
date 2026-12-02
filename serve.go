@@ -90,36 +90,30 @@ func homeRef(cfg config.Config) *host.HomeRef {
 }
 
 func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, open *openWindow, cfg config.Config, langs language.Languages) error {
-	translator := messages.For(langs.Operator)
-	platform := platformtext.For(langs.Operator)
-	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
-	flags.String("config", config.DefaultPath(), translator.Text(clitext.ServeFlagConfig, nil))
-
-	statePath := flags.String("state", host.DefaultStatePath(), translator.Text(clitext.ServeFlagState, nil))
-	defaultCmd := flags.String("cmd", or(cfg.Cmd, "claude"), translator.Text(clitext.ServeFlagCmd, nil))
-	healthAddr := flags.String("health-addr", cfg.HealthAddr, translator.Text(clitext.ServeFlagHealthAddr, nil))
-	statusChannel := flags.String("status-channel", cfg.StatusChannel, translator.Text(clitext.ServeFlagStatusChannel, nil))
-	instanceID := flags.String("instance", or(envx.Get("INSTANCE_ID"), cfg.Instance), platform.Text(platformtext.ServeFlagInstance))
-	envFile := flags.String("env-file", "", platform.Text(platformtext.ServeFlagEnvFile))
-	if err := errors.Join(translator.Err(), platform.Err()); err != nil {
+	usage, err := serveFlagUsageIn(messages, langs.Operator)
+	if err != nil {
 		return err
 	}
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	parsed := defineServeFlags(flags, cfg, usage)
+	if parseErr := flags.Parse(args); parseErr != nil {
+		if errors.Is(parseErr, flag.ErrHelp) {
 			return nil
 		}
-		return err
+		return parseErr
 	}
-	if *envFile != "" {
-		if loadErr := loadEnvFile(messages, *envFile, langs.Operator); loadErr != nil {
+	if *parsed.envFile != "" {
+		if loadErr := loadEnvFile(messages, *parsed.envFile, langs.Operator); loadErr != nil {
 			return loadErr
 		}
 	}
-	models := host.ModelDiscoveryFor(hostMessages, *statePath)
-	owner := or(envx.Get("OWNER_ID"), cfg.Owner)
+	models := host.ModelDiscoveryFor(hostMessages, *parsed.state)
+	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
+	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *statePath, *instanceID, open)
+	attach := daemonAttach{runner: newAttachRunner(messages, hostMessages, slog.Default()), interactive: term.IsTerminal(int(os.Stdout.Fd()))}
+	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *parsed.state, instance.Value, open, attach)
 	if attached || err != nil {
 		return err
 	}
@@ -129,40 +123,38 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		return skillsErr
 	}
 
-	gws, closers, foreground, extra, err := startGateways(ctx, messages, langs.Operator)
+	started, err := startGateways(ctx, messages, langs.Operator)
 	if err != nil {
 		return err
 	}
-
-	credentials := forgecreds.New(*statePath)
-	opts := host.Options{
-		Forge:               credentials,
-		Warnings:            os.Stderr,
-		StatePath:           *statePath,
-		Runtime:             layout,
-		Language:            langs.Operator,
-		DefaultLanguage:     langs.Default,
-		Models:              models,
-		DefaultCmd:          *defaultCmd,
-		HealthAddr:          *healthAddr,
-		StatusChannel:       *statusChannel,
-		InstanceID:          *instanceID,
-		Owner:               owner,
-		Home:                home,
-		Workspace:           cfg.Workspace,
-		Source:              cfg.Source,
-		RemoteCategories:    remoteCategories(),
-		ForegroundBound:     foreground != nil,
-		ContributedCommands: extra,
-		HostCommands:        hostVerbs(),
-		ConfigPath:          scanFlag(args, "config", config.DefaultPath()),
-	}
+	credentials := forgecreds.New(*parsed.state)
+	opts := started.hubOptions(host.Options{
+		Forge:            credentials,
+		Warnings:         os.Stderr,
+		StatePath:        *parsed.state,
+		Runtime:          layout,
+		Language:         langs.Operator,
+		DefaultLanguage:  langs.Default,
+		Models:           models,
+		DefaultCmd:       *parsed.cmd,
+		HealthAddr:       *parsed.healthAddr,
+		StatusChannel:    *parsed.statusChannel,
+		Instance:         instance,
+		InstanceFlag:     open == nil,
+		Owner:            owner,
+		Home:             home,
+		Workspace:        cfg.Workspace,
+		Source:           cfg.Source,
+		RemoteCategories: remoteCategories(),
+		HostCommands:     hostVerbs(),
+		ConfigPath:       *parsed.config,
+	})
 
 	withCompactionConfig(&opts, cfg)
 
-	openOnForeground(open, foreground)
+	openOnForeground(open, started.foreground)
 	models.StartBackground(ctx, contracts.Default.Backends())
-	return runHubForeground(ctx, messages, hostMessages, *statePath, gws, closers, foreground, opts)
+	return runHubForeground(ctx, messages, hostMessages, *parsed.state, started.gws, started.closers, started.foreground, opts)
 }
 
 func openOnForeground(open *openWindow, foreground contracts.Foreground) {
@@ -174,17 +166,26 @@ func openOnForeground(open *openWindow, foreground contracts.Foreground) {
 	}
 }
 
-func lockOrAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath, instanceID string, open *openWindow) (func(), bool, error) {
+type daemonAttach struct {
+	runner      attachRunner
+	interactive bool
+}
+
+func lockOrAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath, instanceID string, open *openWindow, attach daemonAttach) (func(), bool, error) {
 	unlock, err := host.LockState(hostMessages, statePath)
 	if err == nil {
 		return unlock, false, nil
 	}
-	if term.IsTerminal(int(os.Stdout.Fd())) {
+	if attach.interactive && host.IsStateLockHeld(err) {
 		var opts []tui.Option
 		if open != nil {
 			opts = append(opts, tui.OpenOn(open.session, open.text))
 		}
-		aerr := newAttachRunner(messages, hostMessages, slog.Default()).runAttached(ctx, layout, host.ServedInstanceID(statePath, instanceID), statePath, opts...)
+		served, stateErr := host.ServedInstanceID(statePath, instanceID)
+		if stateErr != nil {
+			return nil, false, hostMessages.Localize(messages, lang, stateErr)
+		}
+		aerr := attach.runner.runAttached(ctx, layout, served, statePath, opts...)
 		if aerr == nil {
 			return nil, true, nil
 		}
@@ -223,21 +224,47 @@ func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Ke
 	}
 }
 
-func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) ([]host.Deps, []contracts.Gateway, contracts.Foreground, []contracts.Cmd, error) {
+type startedGateways struct {
+	gws        []host.Deps
+	closers    []contracts.Gateway
+	foreground contracts.Foreground
+	extra      []contracts.Cmd
+}
+
+func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
 	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return startedGateways{}, err
 	}
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params) {
 		fmt.Fprintln(os.Stderr, render(messages, lang, key, params))
 	})
-	var raw []host.Deps
+	return startedFrom(messages, hub, lang)
+}
+
+func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Language) (startedGateways, error) {
+	raw := hubGateways(hub)
+	gws, closers, foreground, extra, err := bindGateways(messages, raw, lang)
+	if err != nil {
+		return startedGateways{}, err
+	}
+	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra}, nil
+}
+
+func (started startedGateways) hubOptions(opts host.Options) host.Options {
+	opts.ForegroundBound = started.foreground != nil
+	opts.ContributedCommands = started.extra
+	return opts
+}
+
+func hubGateways(hub *host.GatewayHub) []host.Deps {
+	var sets []host.Deps
 	for _, kind := range hub.Kinds() {
 		if set, ok := hub.Get(kind); ok {
-			raw = append(raw, set)
+			sets = append(sets, set)
 		}
 	}
-	return bindGateways(messages, raw, lang)
+	return sets
 }
 
 func runHubForeground(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, statePath string, gws []host.Deps, closers []contracts.Gateway, foreground contracts.Foreground, opts host.Options) error {
@@ -311,24 +338,29 @@ func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (conf
 	return cfg, langs, err
 }
 
-func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
-	gws, err := buildGateways(ctx, messages, lang)
+func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
+	built, err := buildGateways(ctx, messages, lang)
 	if err != nil {
 		return nil, err
 	}
 	home := homeRef(cfg)
-	return host.NewRegistry(ctx, messages, hostMessages, gws, host.Options{
+	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
+	owner := ownerIDSetting(cfg)
+	opts := host.Options{
 		Forge:      forgecreds.New(host.DefaultStatePath()),
 		Warnings:   os.Stderr,
 		Runtime:    layout,
 		StatePath:  host.DefaultStatePath(),
 		DefaultCmd: or(cfg.Cmd, "claude"),
-		InstanceID: or(envx.Get("INSTANCE_ID"), cfg.Instance),
-		Owner:      or(envx.Get("OWNER_ID"), cfg.Owner),
+		Instance:   instance,
+		Owner:      owner,
 		Home:       home,
 		Workspace:  cfg.Workspace,
 		Source:     cfg.Source,
-	})
+		OwnsState:  ownsState,
+	}
+	withCompactionConfig(&opts, cfg)
+	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)
 }
 
 func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
@@ -336,12 +368,16 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return err
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client)
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, false)
 	if err != nil {
 		return err
 	}
-	res, dispatchErr := reg.Dispatch(ctx, append([]string{verb}, args...))
-	out, err := cli.Render(messages, res, dispatchErr, langs.Client)
+	return dispatchAndPrint(ctx, messages, reg, append([]string{verb}, args...), langs.Client)
+}
+
+func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
+	res, dispatchErr := reg.Dispatch(ctx, argv)
+	out, err := cli.Render(messages, res, dispatchErr, lang)
 	if err != nil {
 		return err
 	}
@@ -364,13 +400,25 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		if err != nil {
 			return err
 		}
-		reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client)
+		reg, err := newPromptRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client)
 		if err != nil {
 			return err
 		}
 		return runPromptWith(ctx, messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
 	}
 	return runPromptWindow(ctx, layout, messages, hostMessages, name, task.Text)
+}
+
+func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
+	unlock, lockErr := host.LockState(hostMessages, host.DefaultStatePath())
+	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
+		return nil, hostMessages.Localize(messages, lang, lockErr)
+	}
+	if lockErr != nil {
+		return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, false)
+	}
+	defer unlock()
+	return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, true)
 }
 
 func createTaskSession(ctx context.Context, name string) []string {
@@ -382,20 +430,27 @@ func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *c
 	lang := clitext.ClientLanguage()
 	statePath := host.DefaultStatePath()
 	unlock, lerr := host.LockState(hostMessages, statePath)
+	if lerr != nil && !host.IsStateLockHeld(lerr) {
+		return hostMessages.Localize(messages, lang, lerr)
+	}
 	if lerr != nil {
-		instance := host.ServedInstanceID(statePath, "")
+		instance, stateErr := host.ServedInstanceID(statePath, "")
+		if stateErr != nil {
+			return hostMessages.Localize(messages, lang, stateErr)
+		}
 		if _, err := host.DaemonDispatch(ctx, hostMessages, layout, instance, createTaskSession(ctx, name)); err != nil {
-			return err
+			return hostMessages.Localize(messages, lang, err)
 		}
 		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeSessionStarted, clitext.Params{clitext.ParamName: name}))
 		return newAttachRunner(messages, hostMessages, slog.Default()).runAttached(ctx, layout, instance, statePath, tui.OpenOn(name, text))
 	}
-	unlock()
 	cfg, langs, err := loadOperator(messages, hostMessages)
 	if err != nil {
+		unlock()
 		return err
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client)
+	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, true)
+	unlock()
 	if err != nil {
 		return err
 	}
@@ -470,40 +525,129 @@ func configuredInstanceID() string {
 	return instance
 }
 
-func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) ([]host.Deps, error) {
+type builtGateways struct {
+	sets []host.Deps
+}
+
+func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (builtGateways, error) {
 	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
-		return nil, err
+		return builtGateways{}, err
 	}
-	var sets []host.Deps
-	for _, kind := range hub.Kinds() {
-		if set, ok := hub.Get(kind); ok {
-			sets = append(sets, set)
-		}
-	}
+	sets := hubGateways(hub)
 	if len(sets) == 0 {
-		return nil, renderError(messages, lang, errNoGateway, clitext.ServeNoGateway, nil)
+		return builtGateways{}, renderError(messages, lang, errNoGateway, clitext.ServeNoGateway, nil)
 	}
-	return sets, nil
+	return builtGateways{sets: sets}, nil
+}
+
+func envInstanceSetting() host.IDSetting {
+	return host.IDSetting{Value: envx.Get("INSTANCE_ID"), From: host.IDFromEnv}
+}
+
+func configInstanceSetting(cfg config.Config) host.IDSetting {
+	return host.IDSetting{Value: cfg.Instance, From: host.IDFromConfig}
+}
+
+func ownerIDSetting(cfg config.Config) host.IDSetting {
+	return host.FirstIDSetting(host.IDSetting{Value: envx.Get("OWNER_ID"), From: host.IDFromEnv}, host.IDSetting{Value: cfg.Owner, From: host.IDFromConfig})
 }
 
 func stateFlagPath(args []string) string {
 	return scanFlag(args, "state", host.DefaultStatePath())
 }
 
+type serveFlagUsage struct {
+	config, state, cmd, healthAddr, statusChannel, instance, envFile string
+}
+
+func serveFlagUsageIn(messages *clitext.Messages, lang i18n.Language) (serveFlagUsage, error) {
+	translator := messages.For(lang)
+	platform := platformtext.For(lang)
+	usage := serveFlagUsage{
+		config:        translator.Text(clitext.ServeFlagConfig, nil),
+		state:         translator.Text(clitext.ServeFlagState, nil),
+		cmd:           translator.Text(clitext.ServeFlagCmd, nil),
+		healthAddr:    translator.Text(clitext.ServeFlagHealthAddr, nil),
+		statusChannel: translator.Text(clitext.ServeFlagStatusChannel, nil),
+		instance:      platform.Text(platformtext.ServeFlagInstance),
+		envFile:       platform.Text(platformtext.ServeFlagEnvFile),
+	}
+	return usage, errors.Join(translator.Err(), platform.Err())
+}
+
+type serveFlagValues struct {
+	config, state, cmd, healthAddr, statusChannel, instance, envFile *string
+}
+
+func defineServeFlags(flags *flag.FlagSet, cfg config.Config, usage serveFlagUsage) serveFlagValues {
+	return serveFlagValues{
+		envFile:       flags.String("env-file", "", usage.envFile),
+		config:        flags.String("config", config.DefaultPath(), usage.config),
+		state:         flags.String("state", host.DefaultStatePath(), usage.state),
+		cmd:           flags.String("cmd", or(cfg.Cmd, "claude"), usage.cmd),
+		healthAddr:    flags.String("health-addr", cfg.HealthAddr, usage.healthAddr),
+		statusChannel: flags.String("status-channel", cfg.StatusChannel, usage.statusChannel),
+		instance:      flags.String("instance", "", usage.instance),
+	}
+}
+
+func serveFlagSet() *flag.FlagSet {
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	defineServeFlags(flags, config.Config{}, serveFlagUsage{})
+	return flags
+}
+
 func scanFlag(args []string, name, def string) string {
-	for idx, arg := range args {
-		for _, prefix := range []string{"--" + name, "-" + name} {
-			if arg == prefix {
-				if idx+1 < len(args) {
-					return args[idx+1]
-				}
-				return def
+	return scanFlagIn(serveFlagSet(), args, name, def)
+}
+
+func scanFlagIn(flags *flag.FlagSet, args []string, name, def string) string {
+	found := def
+	for idx := 0; idx < len(args); idx++ {
+		parsed, ok := splitFlagArg(args[idx])
+		if !ok {
+			break
+		}
+		if !parsed.inline && isBoolFlag(flags, parsed.name) {
+			parsed.value = "true"
+		} else if !parsed.inline {
+			if idx+1 >= len(args) {
+				break
 			}
-			if v, ok := strings.CutPrefix(arg, prefix+"="); ok {
-				return v
-			}
+			idx++
+			parsed.value = args[idx]
+		}
+		if parsed.name == name {
+			found = parsed.value
 		}
 	}
-	return def
+	return found
+}
+
+func isBoolFlag(flags *flag.FlagSet, name string) bool {
+	defined := flags.Lookup(name)
+	if defined == nil {
+		return false
+	}
+	boolean, ok := defined.Value.(interface{ IsBoolFlag() bool })
+	return ok && boolean.IsBoolFlag()
+}
+
+type flagArg struct {
+	name   string
+	value  string
+	inline bool
+}
+
+func splitFlagArg(arg string) (flagArg, bool) {
+	if arg == "--" || len(arg) < 2 || arg[0] != '-' {
+		return flagArg{}, false
+	}
+	trimmed := strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")
+	if trimmed == "" || trimmed[0] == '-' || trimmed[0] == '=' {
+		return flagArg{}, false
+	}
+	name, value, inline := strings.Cut(trimmed, "=")
+	return flagArg{name: name, value: value, inline: inline}, true
 }

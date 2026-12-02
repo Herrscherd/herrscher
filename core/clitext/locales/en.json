@@ -3343,6 +3343,16 @@
     "other": "worktree: {{.Err}}"
   },
   {
+    "id": "cli.host.err.workspace_taken",
+    "description": "Reply of a host command, err workspace taken by another session",
+    "other": "session {{.Name}} cannot be created: {{.Path}} is still the folder of session {{.Owner}}, which kept it when it was renamed; pick another name, or close {{.Owner}} first"
+  },
+  {
+    "id": "cli.host.err.workspace_shared",
+    "description": "Reply of a host command, err the folder of the session to close is also the folder of another session",
+    "other": "cannot close session {{.Name}}: sessions {{.Name}} and {{.Owner}} record the same folder: {{.Path}} and {{.From}}, and removing it would delete the folder {{.Owner}} works in; nothing was stopped or removed. Keep the folder with one of them: with herrscher stopped, copy {{.File}} aside, delete the entry of the other session from its sessions list, then start herrscher serve again"
+  },
+  {
     "id": "cli.help.param.mcp.weight.role",
     "description": "Help text of the mcp weight --role flag",
     "other": "Role whose MCP profile to measure"
@@ -3501,6 +3511,11 @@
     "id": "cli.host.fault.daemon_required",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (daemon required)",
     "other": "this command needs the running herrscher daemon, and none answered on the command socket"
+  },
+  {
+    "id": "cli.host.fault.state_lock_busy",
+    "description": "Error of a host command rendered to the operator (state lock held by another process)",
+    "other": "the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment"
   },
   {
     "id": "cli.host.fault.rewind_needs_daemon",
@@ -3783,6 +3798,11 @@
     "other": "the daemon does not answer on its events socket"
   },
   {
+    "id": "cli.host.fault.daemon_instance_unrecorded",
+    "description": "The daemon holds the state but has recorded no instance id yet, so its sockets cannot be named",
+    "other": "the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting, try again in a moment"
+  },
+  {
     "id": "cli.host.fault.shell_refused",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (shell refused)",
     "other": "command refused"
@@ -3871,6 +3891,16 @@
     "id": "cli.worktree.scratch_remove_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_remove_refused)",
     "other": "refusing a scratch directory: to remove session {{.Name}} under root {{.Root}}"
+  },
+  {
+    "id": "cli.worktree.outside_root",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.outside_root)",
+    "other": "refusing to remove {{.Path}}: it is not under {{.Root}}, nothing was removed; it may hold work, so move or delete it yourself, then close the session with force:true"
+  },
+  {
+    "id": "cli.worktree.outside_root_gone",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.outside_root_gone)",
+    "other": "refusing to remove {{.Path}}: it is not under {{.Root}} and no longer exists, nothing was removed; close the session with force:true to drop it"
   },
   {
     "id": "cli.worktree.scratch_create",
@@ -3985,7 +4015,7 @@
   {
     "id": "cli.service.env.owner_id",
     "description": "Help of the owner id setting",
-    "other": "owner id (per-daemon instance-id fallback)"
+    "other": "owner id, also the fallback the instance id comes from; the instance id is fixed at the first start of the service, so fill this in before that start or set HERRSCHER_INSTANCE_ID, since filling it in afterwards makes the service refuse to start"
   },
   {
     "id": "cli.setting.terminal_learn",
@@ -4195,6 +4225,16 @@
     "id": "cli.health.daemon_down",
     "description": "Error when no daemon answers health, Socket is its socket path",
     "other": "no herrscher daemon listens on {{.Socket}}, start it with `herrscher serve`"
+  },
+  {
+    "id": "cli.health.daemon_unnamed",
+    "description": "Error when no daemon answers and the state records no instance id, so no socket can be named",
+    "other": "this state records no instance id yet: no herrscher daemon has served it, or one is still starting. Start it with `herrscher serve`, or try again in a moment"
+  },
+  {
+    "id": "cli.health.state_unreadable",
+    "description": "Error when no daemon answers and the state file cannot be read, so no instance id and no socket can be named",
+    "other": "cannot read the state {{.Path}} ({{.Detail}}), so the instance and its socket stay unknown. Fix the file or its permissions, then try again"
   },
   {
     "id": "cli.health.unknown_service",
@@ -6332,6 +6372,26 @@
     "other": "other"
   },
   {
+    "id": "cli.worktree.instance_invalid",
+    "description": "Refusal of the worktree verb: the instance id the driving daemon passed is empty or invalid",
+    "other": "worktree: --instance {{.Value}} is not a valid instance id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash), and an empty one would build the paths and branches of a daemon without an instance id; the daemon driving this host is older than this herrscher, so upgrade it, then try again"
+  },
+  {
+    "id": "cli.instance.generated",
+    "description": "Instance id generated for a fresh state",
+    "other": "herrscher: no instance or owner setting (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, \"instance\" or \"owner\" in config.json), instance id {{.Value}} generated and written into the state"
+  },
+  {
+    "id": "cli.instance.stored_invalid",
+    "description": "Refusal to start on a state whose instance id is malformed",
+    "other": "state {{.Path}} records the instance id {{.Value}}, which is not a valid id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash), so worktree paths and branch names built from it could leave their folders; put back the id this daemon ran with (the folder under .herrscher-sessions/ that holds its worktrees names it), then run herrscher again"
+  },
+  {
+    "id": "cli.instance.unset",
+    "description": "Refusal of an operator command on a state that records no instance id while none is configured",
+    "other": "state {{.Path}} records no instance id yet, and no instance or owner setting sets one (HERRSCHER_INSTANCE_ID, \"instance\" in config.json, HERRSCHER_OWNER_ID, \"owner\" in config.json); only herrscher serve generates an id (and herrscher \"<task>\" or --print with no daemon running, which hold the state lock and stand in for it), so that a command run first cannot fix an id serve would then refuse. Start herrscher serve once, or set HERRSCHER_INSTANCE_ID, then run this command again"
+  },
+  {
     "id": "cli.help.cmd.mcp.weight",
     "description": "Help of the command mcp weight",
     "other": "estimate the token cost of the tool definitions of each MCP server of an agent"
@@ -7823,9 +7883,19 @@
     "other": "tailscaled does not answer on its socket: start Tailscale on this machine"
   },
   {
+    "id": "cli.host.fault.device_tailscale_timeout",
+    "description": "Error of a device command: the tailscaled daemon did not answer before the startup deadline",
+    "other": "tailscaled did not answer within {{.Duration}}: check `tailscale status`, restart tailscaled, or remove deviceTailscale from config.json"
+  },
+  {
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "this node has no address on the tailnet"
+  },
+  {
+    "id": "cli.state.incompatible",
+    "description": "Refusal of a state file this herrscher cannot read",
+    "other": "state {{.Path}} is not in the format this herrscher reads: delete that file, then start herrscher serve again to create a new state"
   },
   {
     "id": "cli.help.cmd.routes",

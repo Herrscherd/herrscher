@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
 const (
@@ -75,10 +77,6 @@ const hookWaitSeconds = 900
 // the hook itself, and what the vendor does when the hook is gone is run the
 // tool call.
 const HookWait = hookWaitSeconds * time.Second
-
-func shellSingleQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
-}
 
 func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte, error) {
 	var doc map[string]any
@@ -224,7 +222,7 @@ func grokHook(herrscherBin string, rtk bool) ([]byte, error) {
 }
 
 func approvalHandler(herrscherBin string, rtk bool) map[string]any {
-	command := shellSingleQuote(herrscherBin) + approveHookVerb
+	command := shellquote.Quote(herrscherBin) + approveHookVerb
 	if rtk {
 		command += rtkHookFlag
 	}

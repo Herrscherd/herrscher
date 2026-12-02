@@ -42,7 +42,7 @@ func TestPullRequestEnumsAreStoredAsText(t *testing.T) {
 
 func TestSessionWithoutPullRequestEnumsReadsUnknown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
 
 	s, err := LoadState(path)
 	must(t, err)
@@ -62,7 +62,7 @@ func TestUnrecognisedEnumTextReadsUnknownAndWarns(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":42,"pullRequestState":"reopened","pullRequestMerge":"sideways","pullRequestChecks":"maybe","pullRequestUrl":"u"}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":42,"pullRequestState":"reopened","pullRequestMerge":"sideways","pullRequestChecks":"maybe","pullRequestUrl":"u"}]}`), 0o600))
 
 	s, err := LoadState(path)
 	must(t, err)
@@ -85,7 +85,7 @@ func TestUnrecognisedEnumTextReadsUnknownAndWarns(t *testing.T) {
 
 func TestSessionWrittenByMasterWithIntegersLoads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":7,"pullRequestState":2,"pullRequestMerge":1,"pullRequestChecks":3,"pullRequestUrl":"u"}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":7,"pullRequestState":2,"pullRequestMerge":1,"pullRequestChecks":3,"pullRequestUrl":"u"}]}`), 0o600))
 
 	s, err := LoadState(path)
 	must(t, err)
@@ -108,7 +108,7 @@ func TestOutOfRangeIntegersReadUnknownAndWarn(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":7,"pullRequestState":9,"pullRequestMerge":42,"pullRequestChecks":-1}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":7,"pullRequestState":9,"pullRequestMerge":42,"pullRequestChecks":-1}]}`), 0o600))
 
 	s, err := LoadState(path)
 	must(t, err)

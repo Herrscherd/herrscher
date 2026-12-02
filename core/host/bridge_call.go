@@ -36,7 +36,7 @@ func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall)
 	for {
 		select {
 		case <-ctx.Done():
-			return d.abandoned(call, ctx)
+			return d.abandoned(ctx, call)
 		case <-call.full:
 			return d.overflowed(call)
 		case <-d.hangup:
@@ -52,7 +52,7 @@ func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall)
 	}
 }
 
-func (d *sessionDriver) abandoned(call bridgeCall, ctx context.Context) error {
+func (d *sessionDriver) abandoned(ctx context.Context, call bridgeCall) error {
 	if call.interrupt {
 		d.Interrupt()
 	}

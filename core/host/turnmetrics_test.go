@@ -16,7 +16,7 @@ func TestTurnMetricsCountStartCompleteAbandon(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t, d, t.Context())
+	mustStartDemux(t.Context(), t, d)
 	m := metrics.NewRegistry()
 	d.metrics = m
 

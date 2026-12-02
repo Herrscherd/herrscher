@@ -16,7 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/historywire"
 )
 
-func mustStartDemux(t *testing.T, d *sessionDriver, ctx context.Context) {
+func mustStartDemux(ctx context.Context, t *testing.T, d *sessionDriver) {
 	t.Helper()
 	if err := d.startDemux(ctx); err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestTurnFrameSurvivesTheEndOfAProbeContext(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t, d, t.Context())
+	mustStartDemux(t.Context(), t, d)
 
 	probeCtx, cancelProbe := context.WithCancel(context.Background())
 	probed := make(chan error, 1)
@@ -68,7 +68,7 @@ func TestHistoryCallKeepsTurnFramesForTheTurnReader(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t, d, t.Context())
+	mustStartDemux(t.Context(), t, d)
 
 	historyCtx, cancelHistory := context.WithCancel(context.Background())
 	defer cancelHistory()
@@ -99,7 +99,7 @@ func TestDemuxStartsOnlyOnceForTheSession(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 64)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	for range 5 {
-		mustStartDemux(t, d, context.Background())
+		mustStartDemux(context.Background(), t, d)
 	}
 
 	const frames = 20
@@ -122,7 +122,7 @@ func TestDemuxBacklogIsBoundedUntilTheTurnReadsIt(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 8)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t, d, t.Context())
+	mustStartDemux(t.Context(), t, d)
 
 	const total = turnFrameQueueLimit + 100
 	var sent atomic.Int64
@@ -166,7 +166,7 @@ func TestDemuxRefusesARestartOnceItsContextEnded(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	first, cancelFirst := context.WithCancel(context.Background())
-	mustStartDemux(t, d, first)
+	mustStartDemux(first, t, d)
 	cancelFirst()
 	awaitDemuxStopped(t, d)
 
@@ -179,7 +179,7 @@ func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 1024)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t, d, t.Context())
+	mustStartDemux(t.Context(), t, d)
 
 	const backlog = turnFrameQueueLimit + 1
 	for i := range backlog {
@@ -190,7 +190,9 @@ func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 	compacted := make(chan struct{})
 	go func() {
 		defer close(compacted)
-		_, _ = d.compactThroughBridge(t.Context(), contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
+		if _, err := d.compactThroughBridge(t.Context(), contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {}); err != nil {
+			t.Errorf("compaction error = %v, want its result", err)
+		}
 	}()
 	var request contracts.Event
 	select {
@@ -221,7 +223,7 @@ func TestHistoryReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 1024)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t, d, t.Context())
+	mustStartDemux(t.Context(), t, d)
 
 	const backlog = turnFrameQueueLimit + 1
 	for i := range backlog {

@@ -133,12 +133,12 @@ func (d *sessionDriver) demux(ctx context.Context) {
 			d.replies.overflow()
 		}
 		out, next := d.outbound(queued)
-		in := d.bridgeSource(from, queued)
+		incoming := d.bridgeSource(from, queued)
 		select {
 		case <-ctx.Done():
 			return
 		case <-d.replies.wake:
-		case event, ok := <-in:
+		case event, ok := <-incoming:
 			if !ok {
 				from = nil
 				continue

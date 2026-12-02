@@ -24,7 +24,7 @@ func abandonDriver(h *hub, toBridge, from chan contracts.Event) *sessionDriver {
 
 func startTurn(t *testing.T, d *sessionDriver) (contracts.Event, tokenGuard) {
 	t.Helper()
-	mustStartDemux(t, d, t.Context())
+	mustStartDemux(t.Context(), t, d)
 	event, guard, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "question"}})
 	if !ok {
 		t.Fatal("prepareTurn refused the turn")

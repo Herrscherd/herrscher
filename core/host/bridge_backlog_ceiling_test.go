@@ -20,14 +20,17 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	demuxCtx, stopDemux := context.WithCancel(context.Background())
 	defer stopDemux()
-	mustStartDemux(t, d, demuxCtx)
+	mustStartDemux(demuxCtx, t, d)
 
 	compactCtx, cancelCompact := context.WithCancel(context.Background())
 	defer cancelCompact()
 	compacted := make(chan struct{})
 	go func() {
 		defer close(compacted)
-		_, _ = d.compactThroughBridge(compactCtx, contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
+		_, err := d.compactThroughBridge(compactCtx, contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
+		if !errors.Is(err, errTurnQueueFull) {
+			t.Errorf("compaction error = %v, want errTurnQueueFull", err)
+		}
 	}()
 	select {
 	case <-toBridge:
@@ -70,7 +73,7 @@ func TestCompactionWithoutAnswerReturnsItsDeadline(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t, d, t.Context())
+	mustStartDemux(t.Context(), t, d)
 	d.compactionWait = 50 * time.Millisecond
 
 	done := make(chan error, 1)

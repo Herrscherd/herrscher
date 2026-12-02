@@ -33,6 +33,7 @@ func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *
 		approveAllowVerb(cliMessages, lang, approvals),
 		approveDenyVerb(cliMessages, lang, approvals),
 		approveRuleVerb(cliMessages, lang, hostState),
+		approveRulesVerb(cliMessages, lang, hostState),
 		approveAskVerb(desk),
 		approveModeVerb(cliMessages, hostState, lang),
 		sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions),
@@ -141,6 +142,22 @@ func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approva
 		})
 }
 
+func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+	return contracts.New(nsApprove, "rules").
+		Help(clitext.CmdHelpApproveRules).
+		ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			session := firstOf(input.Get(paramSession), input.Rest)
+			if session == "" {
+				session = principalOf(ctx).Session
+			}
+			if session == "" {
+				return cli.Data(listApprovalRules(cliMessages, lang(), store, input.JSON))
+			}
+			return cli.Data(listSessionRules(cliMessages, lang(), store, session, input.JSON))
+		})
+}
+
 func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsApprove, "rule").
 		Help(clitext.CmdHelpApproveRule).
@@ -157,31 +174,26 @@ func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *
 					return contracts.Result{}, &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", scope, caller)}
 				}
 			}
+			removal, raw := ruleArgs(input)
+			if noRuleNamed(removal, raw) {
+				return contracts.Result{}, errApproveRuleUsesRules
+			}
 			if scope != "" {
-				return cli.Data(sessionApprovalRule(cliMessages, lang(), store, scope, input))
+				return cli.Data(sessionApprovalRule(cliMessages, lang(), store, scope, removal, raw))
 			}
-			if rm := strings.TrimSpace(input.Get("rm")); rm != "" {
-				return cli.Data(removeApprovalRule(cliMessages, lang(), store, rm))
-			}
-			raw := firstOf(input.Get("rule"), input.Rest)
-			if raw == "" {
-				return cli.Data(listApprovalRules(cliMessages, lang(), store, input.JSON))
+			if removal != "" {
+				return cli.Data(removeApprovalRule(cliMessages, lang(), store, removal))
 			}
 			return cli.Data(addApprovalRule(cliMessages, lang(), store, raw))
 		})
 }
 
-func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session string, input contracts.Input) (string, error) {
-	rules, found := store.SessionApprovalRules(session)
-	if !found {
-		return "", &NotFoundError{Kind: kindSession, Name: session}
+func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session, removal, raw string) (string, error) {
+	if _, err := rulesOfSession(store, session); err != nil {
+		return "", err
 	}
-	if rm := strings.TrimSpace(input.Get("rm")); rm != "" {
-		return removeSessionApprovalRule(cliMessages, lang, store, session, rm)
-	}
-	raw := firstOf(input.Get("rule"), input.Rest)
-	if raw == "" {
-		return listSessionApprovalRules(cliMessages, lang, rules, input.JSON)
+	if removal != "" {
+		return removeSessionApprovalRule(cliMessages, lang, store, session, removal)
 	}
 	parsed, err := approval.ParseRule(raw)
 	if err != nil {
@@ -208,18 +220,20 @@ func removeSessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language
 	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
-func listSessionApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, rules []string, asJSON bool) (string, error) {
-	if asJSON {
-		if rules == nil {
-			rules = []string{}
-		}
-		encoded, err := json.Marshal(rules)
-		return string(encoded), err
+func listSessionRules(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session string, asJSON bool) (string, error) {
+	rules, err := rulesOfSession(store, session)
+	if err != nil {
+		return "", err
 	}
-	if len(rules) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil
+	return renderRules(cliMessages, lang, rules, asJSON)
+}
+
+func rulesOfSession(store *state.State, session string) ([]string, error) {
+	rules, found := store.SessionApprovalRules(session)
+	if !found {
+		return nil, &NotFoundError{Kind: kindSession, Name: session}
 	}
-	return "- " + strings.Join(rules, "\n- "), nil
+	return rules, nil
 }
 
 func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, raw string) (string, error) {
@@ -238,13 +252,16 @@ func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store
 }
 
 func listApprovalRules(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, asJSON bool) (string, error) {
-	rules := st.ApprovalRules()
+	return renderRules(cliMessages, lang, st.ApprovalRules(), asJSON)
+}
+
+func renderRules(cliMessages *clitext.Messages, lang i18n.Language, rules []string, asJSON bool) (string, error) {
 	if asJSON {
 		if rules == nil {
 			rules = []string{}
 		}
-		b, err := json.Marshal(rules)
-		return string(b), err
+		encoded, err := json.Marshal(rules)
+		return string(encoded), err
 	}
 	if len(rules) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil

@@ -285,15 +285,21 @@ func TestASessionListsItsOwnRulesWithoutAQuestionOrANotice(t *testing.T) {
 	if _, err := rig.store.AddSessionApprovalRule("s2", "allow Bash(*)"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := rig.dispatch(t, "approve", "rule")
+	out, err := rig.dispatch(t, "approve", "rules")
 	if err != nil {
-		t.Fatalf("approve rule: %v", err)
+		t.Fatalf("approve rules: %v", err)
 	}
 	if !strings.Contains(out, "Read(*)") || strings.Contains(out, "Bash(*)") {
 		t.Fatalf("listing = %q, want s1's rule and nothing of s2", out)
 	}
-	if _, err := rig.dispatch(t, "approve", "rule", "--session", "s2"); err == nil {
+	if _, err := rig.dispatch(t, "approve", "rules", "--session", "s2"); err == nil {
 		t.Fatal("s1 listed the rules of s2, outside its subtree")
+	}
+	if _, err := rig.dispatch(t, "approve", "rules", "s2"); err == nil {
+		t.Fatal("s1 listed the rules of s2 named as an argument, outside its subtree")
+	}
+	if _, err := rig.dispatch(t, "approve", "rule"); err == nil || !strings.Contains(err.Error(), "approve rules") {
+		t.Fatalf("bare approve rule = %v, want a refusal naming approve rules before any question", err)
 	}
 	if pending, notices := pendingApprovals(rig.approvals), rig.events.all(); len(pending) != 0 || len(notices) != 0 {
 		t.Fatalf("pending = %+v, notices = %q, want a silent read", pending, notices)

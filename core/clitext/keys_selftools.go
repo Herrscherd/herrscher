@@ -60,6 +60,7 @@ const (
 	CmdParamEnvReason           = "cli.help.param.env.reason"
 	HostEnvRequested            = "cli.host.env.requested"
 	CmdParamApproveRuleSession  = "cli.help.param.approve.rule.session"
+	CmdParamApproveRulesSession = "cli.help.param.approve.rules.session"
 	HostApproveRuleSessionAdded = "cli.host.approve.rule_session_added"
 )
 
@@ -126,6 +127,7 @@ func selfToolsKeys() map[Key][]string {
 		CmdParamEnvReason:           nil,
 		HostEnvRequested:            {ParamKey},
 		CmdParamApproveRuleSession:  nil,
+		CmdParamApproveRulesSession: nil,
 		HostApproveRuleSessionAdded: {ParamRule, ParamName},
 	}
 }

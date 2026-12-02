@@ -107,6 +107,7 @@ func sessionArgs() map[string]string {
 		"session issue comment": paramName,
 		"approve ask":           paramSession,
 		"approve mode":          paramSession,
+		"approve rules":         paramSession,
 		"schedule add":          paramSession,
 	}
 }
@@ -158,6 +159,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	if !ok {
 		return admission{}, nil
 	}
+	if namesNoRule(path, input) {
+		return admission{}, errApproveRuleUsesRules
+	}
 	req := authz.Request{
 		Principal:   principal,
 		Path:        path,
@@ -166,9 +170,6 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Subject:     h.subjectOf(principal, path, input),
 	}
 	if principal.Session != "" {
-		if listsApprovalRules(path, input) {
-			return admission{}, nil
-		}
 		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
 			return admission{}, err
 		}
@@ -224,8 +225,19 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 	return admission{session: session, verb: strings.Join(path, " "), subject: shown, how: admittedAsked}, nil
 }
 
-func listsApprovalRules(path []string, input contracts.Input) bool {
-	return strings.Join(path, " ") == "approve rule" && input.Get("rule") == "" && input.Get("rm") == "" && len(input.Rest) == 0
+func namesNoRule(path []string, input contracts.Input) bool {
+	if strings.Join(path, " ") != "approve rule" {
+		return false
+	}
+	return noRuleNamed(ruleArgs(input))
+}
+
+func noRuleNamed(removal, raw string) bool {
+	return removal == "" && raw == ""
+}
+
+func ruleArgs(input contracts.Input) (string, string) {
+	return strings.TrimSpace(input.Get("rm")), firstOf(input.Get("rule"), input.Rest)
 }
 
 func unprintable(char rune) bool {

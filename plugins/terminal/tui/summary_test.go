@@ -70,7 +70,7 @@ func TestPanelShowsCronAndPolicyFromTheHost(t *testing.T) {
 	f, m := boardModel(t)
 	f.replies = map[string]string{
 		"schedule list": "nightly\tterm\tdaily\tlive\tlast never\tnext " + next + "\nweekly\tterm\tweekly\tpaused\tlast never\tnext -\n",
-		"approve rule":  "- allow Bash(git status)\n- deny Bash(rm*)\n- ask Bash(git push*)",
+		"approve rules": "- allow Bash(git status)\n- deny Bash(rm*)\n- ask Bash(git push*)",
 	}
 	openBoardAndSettle(m)
 	view := m.View()

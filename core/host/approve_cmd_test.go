@@ -39,7 +39,7 @@ func TestApproveRuleAddsListsRemoves(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"approve", "rule", "ask Bash(git push*)"}); err != nil {
 		t.Fatalf("add: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{"approve", "rule"}))
+	out, err := cli.Plain(reg.Dispatch(ctx, []string{"approve", "rules"}))
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestApproveRuleAddsListsRemoves(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"approve", "rule", "--rm", "ask Bash(git push*)"}); err != nil {
 		t.Fatalf("rm: %v", err)
 	}
-	out, dispatchErr := cli.Plain(reg.Dispatch(ctx, []string{"approve", "rule"}))
+	out, dispatchErr := cli.Plain(reg.Dispatch(ctx, []string{"approve", "rules"}))
 	logCleanup(dispatchErr)
 	if strings.Contains(out, "git push") {
 		t.Fatalf("list %q must no longer show the rule", out)
@@ -65,6 +65,45 @@ func TestApproveRuleRefusesNonsense(t *testing.T) {
 	}
 	if len(st.ApprovalRules()) != 0 {
 		t.Fatal("a refused rule must not have been stored")
+	}
+}
+
+func TestApproveRuleWithoutArgumentIsRefused(t *testing.T) {
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	reg, _ := approveReg(t, approvalTab, sessionTab)
+	_, err := reg.Dispatch(context.Background(), []string{"approve", "rule"})
+	if err == nil {
+		t.Fatal("approve rule with no rule must be refused: the listing is approve rules")
+	}
+	if !strings.Contains(err.Error(), "approve rules") {
+		t.Fatalf("err = %v, want it to name approve rules", err)
+	}
+}
+
+func TestApproveRulesListsOneSession(t *testing.T) {
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	reg, st := approveReg(t, approvalTab, sessionTab)
+	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1"}); err != nil {
+		t.Fatalf("AddSession: %v", err)
+	}
+	if _, err := st.AddSessionApprovalRule("s1", "allow Read(*)"); err != nil {
+		t.Fatalf("AddSessionApprovalRule: %v", err)
+	}
+	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "rules", "--session", "s1"}))
+	if err != nil {
+		t.Fatalf("approve rules --session s1: %v", err)
+	}
+	if !strings.Contains(out, "allow Read(*)") {
+		t.Fatalf("out = %q, want the rule of s1", out)
+	}
+	positional, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "rules", "s1"}))
+	if err != nil || positional != out {
+		t.Fatalf("approve rules s1 = %q, %v, want the same listing as --session s1", positional, err)
+	}
+	if _, err := reg.Dispatch(context.Background(), []string{"approve", "rules", "--session", "ghost"}); err == nil {
+		t.Fatal("an unknown session must be reported, not listed as empty")
 	}
 }
 
@@ -93,7 +132,7 @@ func TestApproveEmptyJSONIsAnEmptyList(t *testing.T) {
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
-	for _, argv := range [][]string{{"approve", "rule", "--json"}, {"approve", "list", "--json"}} {
+	for _, argv := range [][]string{{"approve", "rules", "--json"}, {"approve", "list", "--json"}} {
 		out, err := cli.Plain(reg.Dispatch(context.Background(), argv))
 		if err != nil {
 			t.Fatalf("%v: %v", argv, err)

@@ -76,7 +76,7 @@ func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := authzHub(t, st, []string{"approve", "rule"}, []string{"role", "grant"})
-	for _, argv := range [][]string{{"approve", "rule"}, {"role", "grant"}} {
+	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"role", "grant"}} {
 		if _, err := h.authorize(withLocalPrincipal(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
 		}

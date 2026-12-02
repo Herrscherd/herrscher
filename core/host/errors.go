@@ -20,6 +20,7 @@ var ErrStateLockBusy = errors.New("the state lock is held by another process (a 
 var (
 	errRequestNameMissing          = errors.New("name a request (see `approve list`)")
 	errApproveModeUsage            = errors.New("usage: approve mode <session> <ask|bypass|strict|smart>")
+	errApproveRuleUsesRules        = errors.New("approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
 	errMemoryLocateUnsupported     = errors.New("memory backend does not support locate")
 	errMemoryForgetUnsupported     = errors.New("memory backend does not support forget")
 	errCommandSocketEmpty          = errors.New("command socket: empty response")

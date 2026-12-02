@@ -2450,7 +2450,12 @@
   {
     "id": "cli.help.cmd.approve.rule",
     "description": "Help of the command approve rule",
-    "other": "ajouter une règle, en retirer une avec --rm, ou les lister sans argument ; jamais de règle Bash large (Bash(*), Bash(herrscher*), un shell ou un interpréteur) : elle donne les droits de l'opérateur à chaque session"
+    "other": "ajouter une règle ou en retirer une avec --rm ; les lister avec `approve rules` ; jamais de règle Bash large (Bash(*), Bash(herrscher*), un shell ou un interpréteur) : elle donne les droits de l'opérateur à chaque session"
+  },
+  {
+    "id": "cli.help.cmd.approve.rules",
+    "description": "Help of the command approve rules",
+    "other": "lister les règles : celles de la session sans argument, celles de la session nommée avec --session, les globales pour l'opérateur"
   },
   {
     "id": "cli.help.cmd.approve.ask",
@@ -3786,6 +3791,11 @@
     "id": "cli.host.fault.approve_mode_usage",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage)",
     "other": "usage : approve mode <session> <ask|bypass|strict|smart>"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_uses_rules",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve rule sans règle à écrire ni à retirer)",
+    "other": "approve rule écrit ou retire une règle : en nommer une, ou lister les règles avec `approve rules`"
   },
   {
     "id": "cli.host.fault.seed_without_approval_desk",
@@ -7061,6 +7071,11 @@
     "id": "cli.help.param.approve.rule.session",
     "description": "Help of the parameter session of approve rule",
     "other": "lier la règle à cette seule session ; une session qui demande une règle en obtient toujours une à elle"
+  },
+  {
+    "id": "cli.help.param.approve.rules.session",
+    "description": "Help of the parameter session of approve rules",
+    "other": "lister les règles de cette session ; une session ne peut nommer qu'elle-même ou une session qu'elle a déléguée"
   },
   {
     "id": "cli.host.approve.rule_session_added",

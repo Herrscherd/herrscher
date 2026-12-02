@@ -301,7 +301,8 @@ means no budget, and so does an agent without a directory.
 - A menu that does not fit the cap lists fewer skills, and the notice names the
   directories that hold the others. An active skill always stays listed.
 - A body that does not fit is cut at a whole line, with a line that gives the path to read
-  it in full. When its first line does not fit, only that line that gives the path remains.
+  it in full. When its first line does not fit, only the line that gives the path remains,
+  after the opening tag and a blank line.
 - With a menu budget, the menu depends on the message, so the skills block can change
   every turn. With the stable prefix on, the skills block sits after the stable blocks, so the
   prefix holds. By default it comes before them.

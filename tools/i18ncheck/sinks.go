@@ -56,24 +56,36 @@ func packageSentinels(parsed []*ast.File) map[*ast.CallExpr]bool {
 	sentinels := make(map[*ast.CallExpr]bool)
 	for _, file := range parsed {
 		for _, declaration := range file.Decls {
-			general, ok := declaration.(*ast.GenDecl)
-			if !ok || general.Tok != token.VAR {
-				continue
-			}
-			for _, spec := range general.Specs {
-				value, isValue := spec.(*ast.ValueSpec)
-				if !isValue {
-					continue
-				}
-				for _, expr := range value.Values {
-					if call, isCall := expr.(*ast.CallExpr); isCall {
-						sentinels[call] = true
-					}
-				}
-			}
+			recordVarSentinels(sentinels, declaration)
 		}
 	}
 	return sentinels
+}
+
+func recordVarSentinels(sentinels map[*ast.CallExpr]bool, declaration ast.Decl) {
+	general, ok := declaration.(*ast.GenDecl)
+	if !ok || general.Tok != token.VAR {
+		return
+	}
+	for _, spec := range general.Specs {
+		recordSpecSentinels(sentinels, spec)
+	}
+}
+
+func recordSpecSentinels(sentinels map[*ast.CallExpr]bool, spec ast.Spec) {
+	value, isValue := spec.(*ast.ValueSpec)
+	if !isValue {
+		return
+	}
+	for _, expr := range value.Values {
+		recordCallSentinel(sentinels, expr)
+	}
+}
+
+func recordCallSentinel(sentinels map[*ast.CallExpr]bool, expr ast.Expr) {
+	if call, isCall := expr.(*ast.CallExpr); isCall {
+		sentinels[call] = true
+	}
 }
 
 func localValues(declaration ast.Decl) map[string][]ast.Expr {

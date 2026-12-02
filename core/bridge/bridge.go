@@ -122,7 +122,7 @@ func RunUntilClosedIn(ctx context.Context, dir string, budget BudgetReader, reca
 
 	var lang i18n.Language
 	skill := newSkillSession(resp, dir, budget)
-	aff := affordances{skillSess: skill, skillMessages: skill.messages, memoryBudget: recall}
+	aff := affordances{skillSess: skill, skillMessages: skill.messages, memoryBudget: recall, lastTurn: &turnSizes{}}
 	for {
 		select {
 		case event, open := <-input:

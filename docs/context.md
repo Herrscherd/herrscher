@@ -330,13 +330,14 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
 **What it does.**
 
 - An orchestrator that implements the optional contracts interface `MessageContext`
-  recalls the memory of the message being answered, within the cap.
+  is asked, when a cap is set, on each turn, for the memory that bears on the message
+  being answered, within the cap: the host calls `ContextFor` with the message and the cap.
+  The orchestrator bundled with herrscher (v0.7.0) implements it.
+- The block that `ContextFor` returns passes byte for byte when it fits the cap. The host
+  still checks its size, so a block over the cap is cut as described below.
 - An orchestrator that does not implement it keeps its fixed digest, and the host
   cuts that digest to the cap at a line boundary. A line is never cut in the middle:
   when the first line does not fit, nothing of the digest is kept, and the block is the notice alone.
-- No orchestrator bundled with herrscher implements `MessageContext` yet. With the
-  switch on, the bundled orchestrator's digest is cut to the cap and nothing is recalled
-  for the message.
 - A recall cut to the cap ends with a notice that says so, written in the agent's
   language, so the model knows the memory is partial. The notice counts in the cap,
   unless the cap is smaller than the notice itself, or when no whole line of the recall

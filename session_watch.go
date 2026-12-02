@@ -291,8 +291,8 @@ func (p *watchView) settleCalls(event *host.DaemonEvent) error {
 }
 
 func (p *watchView) printCalls(calls []timeline.Call) error {
-	for _, call := range calls {
-		key, params := clitext.ToolCallLine(p.lang, call)
+	for index := range calls {
+		key, params := clitext.ToolCallLine(p.lang, calls[index])
 		if err := p.line(key, params); err != nil {
 			return err
 		}

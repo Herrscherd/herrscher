@@ -4514,8 +4514,8 @@
   },
   {
     "id": "cli.spend.injected.estimate",
-    "description": "Usage report note: the injected tokens per turn are estimated at about four bytes per token, not counted by the vendor",
-    "other": "per-turn injection is an estimate at about four bytes per token, not a vendor count"
+    "description": "Usage report note: the sizes per turn (injected, tool output) are estimated at about four bytes per token, not counted by the vendor",
+    "other": "per-turn sizes are estimates at about four bytes per token, not vendor counts"
   },
   {
     "id": "cli.spend.not_sized",
@@ -7891,6 +7891,47 @@
     "id": "cli.host.fault.device_tailnet_address",
     "description": "Error of a device command: the node has no address on the tailnet",
     "other": "this node has no address on the tailnet"
+  },
+  {
+    "id": "cli.spend.col.tool_output",
+    "description": "Usage report column header: the tool output tokens per turn of a session, estimated",
+    "other": "TOOL OUTPUT PER TURN"
+  },
+  {
+    "id": "cli.spend.col.tool",
+    "description": "Usage report column header of the per-tool table: the tool's name",
+    "other": "TOOL"
+  },
+  {
+    "id": "cli.spend.col.calls",
+    "description": "Usage report column header of the per-tool table: how many calls of the tool reported a size",
+    "other": "CALLS"
+  },
+  {
+    "id": "cli.spend.col.tool_size",
+    "description": "Usage report column header of the per-tool table: the estimated tokens the tool returned",
+    "other": "TOKENS"
+  },
+  {
+    "id": "cli.spend.tool_output.estimate",
+    "description": "One row: the estimated tokens a tool returned, marked as an estimate by the leading tilde",
+    "other": "~{{.Tokens}}"
+  },
+  {
+    "id": "cli.spend.tool_output.title",
+    "description": "Usage report title of the per-tool table: the tokens the tools returned, estimated",
+    "other": "Tool output by tool"
+  },
+  {
+    "id": "cli.spend.more_tools",
+    "description": "Usage report: how many tools the per-tool table leaves out, Count gives their number",
+    "one": "and {{.Count}} more tool",
+    "other": "and {{.Count}} more tools"
+  },
+  {
+    "id": "cli.spend.tool_output.calls_unmeasured",
+    "description": "Usage report, per-tool table: the calls of a tool that reported a size, then how many of its calls did not report one",
+    "other": "{{.Calls}} (not measured: {{.Unmeasured}})"
   },
   {
     "id": "cli.state.incompatible",

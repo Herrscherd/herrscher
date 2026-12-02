@@ -176,8 +176,8 @@ func (h *Handler) renderHistory(turns []historyTurn, lang i18n.Language) string 
 		if turn.Interrupted {
 			out.WriteString(clitext.RenderNotice(lang, contracts.Notice{Code: contracts.CodeTurnInterrupted}) + "\n")
 		}
-		for _, call := range turn.Tools {
-			key, params := clitext.ToolCallLine(lang, call)
+		for index := range turn.Tools {
+			key, params := clitext.ToolCallLine(lang, turn.Tools[index])
 			out.WriteString(h.textIn(lang, key, params) + "\n")
 		}
 		if turn.DurMs != 0 || turn.TokensOut != 0 || turn.Cost != 0 {

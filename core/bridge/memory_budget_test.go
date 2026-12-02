@@ -112,6 +112,23 @@ func TestMemoryContextNoticesACutRecallInEachLanguage(t *testing.T) {
 	}
 }
 
+func TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage(t *testing.T) {
+	digest := strings.Repeat("remembered fact\n", 40)
+	cases := []struct {
+		lang  i18n.Language
+		route string
+	}{
+		{lang: i18n.English, route: "herrscher memory search --text <query>"},
+		{lang: i18n.French, route: "herrscher memory search --text <requête>"},
+	}
+	for _, tc := range cases {
+		got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 60, tc.lang)
+		if !strings.Contains(got, tc.route) {
+			t.Fatalf("%s cut notice must name the route %q, got %q", tc.lang, tc.route, got)
+		}
+	}
+}
+
 func TestMemoryContextAddsNoNoticeWhenTheRecallFits(t *testing.T) {
 	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: "short digest"}, "deploy", 60, i18n.English)
 	if got != "short digest" {

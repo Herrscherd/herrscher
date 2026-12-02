@@ -599,7 +599,10 @@ to stderr when the program crashes. `panic("...")`, `panic(fmt.Sprintf(...))` an
 `panic(err)` with `err := errors.New("...")` in the same scope or an enclosing one
 are reported. A parameter has no value of its own: a sink that prints it uses the
 value of a package constant or variable of the same name, when that one is
-declared with a value, and reports nothing otherwise.
+declared with a value, and reports nothing otherwise. A parameter assigned with `=`
+reports its assigned values together with that constant or variable. A local
+declared with `:=` hides the package value of the same name: it reports only its
+own values.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

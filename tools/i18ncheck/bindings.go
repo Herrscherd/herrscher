@@ -6,9 +6,10 @@ import (
 )
 
 type binding struct {
-	values   []ast.Expr
-	logger   bool
-	declared bool
+	values    []ast.Expr
+	logger    bool
+	declared  bool
+	parameter bool
 }
 
 type scope struct {
@@ -153,6 +154,7 @@ func (current *scope) declareParameter(name string, logger bool) {
 		found.declared = true
 		found.logger = logger
 	}
+	found.parameter = true
 }
 
 func (current *scope) assign(name string, value ast.Expr) {
@@ -194,7 +196,7 @@ func (walker *sinkWalker) localValues(name string) ([]ast.Expr, bool) {
 	if found == nil || len(found.values) == 0 {
 		return nil, false
 	}
-	if found.declared {
+	if found.declared && !found.parameter {
 		return found.values, true
 	}
 	return walker.withPackageValue(name, found.values), true

@@ -147,6 +147,14 @@ func TestOutputAndPanicAreSinks(t *testing.T) {
 			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(ok bool) {\n\tif !ok {\n\t\tfailure = \"The run was cancelled\"\n\t}\n\tpanic(failure)\n}\n",
 			want:   []string{"The run failed", "The run was cancelled"},
 		},
+		"parameter assigned in an if keeps the package constant of the same name": {
+			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(failure string, ok bool) {\n\tif ok {\n\t\tfailure = \"The run was cancelled\"\n\t}\n\tpanic(failure)\n}\n",
+			want:   []string{"The run failed", "The run was cancelled"},
+		},
+		"local declared with := hides the package constant of the same name": {
+			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(ok bool) {\n\tfailure := \"The run was cancelled\"\n\tif ok {\n\t\tfailure = \"The run was stopped\"\n\t}\n\tpanic(failure)\n}\n",
+			want:   []string{"The run was cancelled", "The run was stopped"},
+		},
 		"a use before a local of the same name in its block does not see the package logger": {
 			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tlogger.Output(2, \"The run failed\")\n\tlogger := report{}\n\t_ = logger\n}\n",
 			want:   nil,

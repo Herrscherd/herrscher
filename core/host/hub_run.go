@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -137,7 +138,7 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 	}
 	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
 	if settings.pluginWrites.unknown != "" {
-		warnLive(messages, options.Warnings, options.languageSource(), "warn.plugin_writes_unknown", map[string]any{nameParam: settings.pluginWrites.from, valueParam: settings.pluginWrites.unknown})
+		warnLive(messages, options.Warnings, options.languageSource(), "warn.plugin_writes_unknown", map[string]any{nameParam: settings.pluginWrites.from, valueParam: strconv.Quote(settings.pluginWrites.unknown)})
 	}
 	if settings.contextDelta, settings.stablePrefix, err = daemonSwitches(messages, envx.Getenv, cfg); err != nil {
 		return hubSettings{}, err

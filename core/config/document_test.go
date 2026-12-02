@@ -177,3 +177,29 @@ func TestConfigSetRefusesAPluginWritesTypoThatLoadStillReads(t *testing.T) {
 		t.Fatalf("Load of alow = %+v, %v, want it loaded for the daemon to read as ask", cfg, err)
 	}
 }
+
+func TestAPluginWritesTypoInTheFileBlocksOnlyAnEditOfThatKey(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"approvals": {"pluginWrites": "alow"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	edit := func(key, value string) error {
+		doc, err := ReadDocument(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if setErr := doc.Set(key, value); setErr != nil {
+			t.Fatal(setErr)
+		}
+		_, err = doc.Write(path)
+		return err
+	}
+	if err := edit("compactAt", "70"); err != nil {
+		t.Fatalf("set compactAt beside a plugin writes typo = %v, want it written", err)
+	}
+	for key, value := range map[string]string{PluginWritesKey: "a low", "approvals": `{"pluginWrites": "a low"}`} {
+		if err := edit(key, value); !errors.Is(err, ErrPluginWrites) || !strings.Contains(err.Error(), `"a low"`) {
+			t.Fatalf("set %s to %s = %v, want ErrPluginWrites naming the quoted value", key, value, err)
+		}
+	}
+}

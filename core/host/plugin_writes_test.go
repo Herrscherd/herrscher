@@ -107,8 +107,8 @@ func TestTheDaemonReadsAPluginWritesTypoAsAskAndWarnsOnce(t *testing.T) {
 		{"config ask", "", "ask", pluginWritesAsk, ""},
 		{"env wins over config", "allow", "ask", pluginWritesAllow, ""},
 		{"env letter case", " ASK ", "", pluginWritesAsk, ""},
-		{"config typo", "", "alow", pluginWritesAsk, config.PluginWritesKey + " is alow"},
-		{"env typo", "maybe", "allow", pluginWritesAsk, EnvPluginWrites + " is maybe"},
+		{"config typo", "", "alow", pluginWritesAsk, config.PluginWritesKey + ` is "alow"`},
+		{"env typo", "maybe", "allow", pluginWritesAsk, EnvPluginWrites + ` is "maybe"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -47,7 +47,7 @@ func TestTheSelfToolsLineNamesAPluginWritesTypoAndTheAskInForce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out := tableOf(t, decoded); !strings.Contains(out, "plugin writes: ask, because alow in approvals.pluginWrites is none of allow and ask") {
+	if out := tableOf(t, decoded); !strings.Contains(out, `plugin writes: ask, because "alow" in approvals.pluginWrites is none of allow and ask`) {
 		t.Fatalf("table:\n%s\nwant the typo, its key and the ask in force", out)
 	}
 	if out := tableOf(t, selfToolsSnapshot(health.SelfTools{PluginWrites: "allow"})); !strings.Contains(out, "plugin writes: allow") || strings.Contains(out, "none of") {

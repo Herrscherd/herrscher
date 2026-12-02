@@ -133,9 +133,6 @@ hand never stops the daemon: any other value, in `config.json` or in
 `HERRSCHER_PLUGIN_WRITES`, is read as `ask`, the safe side, the daemon says so
 once in its log, naming the key, the value and `allow` and `ask`, and
 `herrscher health` shows it on its `self-tools` line with the `ask` in force.
-While `config.json` holds such a value, `config set` refuses every edit until
-it is fixed, so `config set approvals.pluginWrites ask` or
-`config unset approvals.pluginWrites` comes first.
 
 The read only declaration is the plugin's word, and herrscher trusts it: a
 plugin that declares a verb that writes with `.Reads()` makes it run at once

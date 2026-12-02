@@ -217,14 +217,14 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 		t.Fatalf("refused role must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
 	}
 	english := errorTextIn(newHostMessages(), i18n.English, err)
-	if !strings.Contains(english, `no backend resolves for agent "scripter", so the model of role "research" cannot be checked`) {
-		t.Fatalf("English error does not name the agent and role without a backend: %q", english)
+	if !strings.Contains(english, "as scripter/research (model gpt-mini): no backend resolves, so the model cannot be checked") {
+		t.Fatalf("English error does not name the agent, role and model without a backend: %q", english)
 	}
 	if strings.Contains(english, "unknown model") {
 		t.Fatalf("English error blames the model although the vendor is what is missing: %q", english)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "aucun backend ne se résout pour l'agent scripter, le modèle du rôle research ne peut donc pas être vérifié") {
-		t.Fatalf("French error does not name the agent and role without a backend: %q", got)
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gpt-mini) : aucun backend ne se résout, le modèle ne peut donc pas être vérifié") {
+		t.Fatalf("French error does not name the agent, role and model without a backend: %q", got)
 	}
 }
 

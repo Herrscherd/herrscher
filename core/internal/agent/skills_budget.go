@@ -55,9 +55,8 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 	if absent, err := budgetDirectoryAbsent(home); absent || err != nil {
 		return SkillsBudget{}, budgetDirectoryError(name, err)
 	}
-	path := filepath.Join(home, skillsBudgetFile)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) && fileAbsent(path) {
+	data, err := readBudgetFile(home, skillsBudgetFile)
+	if errors.Is(err, fs.ErrNotExist) && fileAbsent(filepath.Join(home, skillsBudgetFile)) {
 		return SkillsBudget{}, nil
 	}
 	if err != nil {
@@ -68,6 +67,10 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 		return SkillsBudget{}, &SkillsBudgetError{Name: name, Err: err}
 	}
 	return budget, nil
+}
+
+func readBudgetFile(home, name string) ([]byte, error) {
+	return os.ReadFile(filepath.Clean(filepath.Join(home, name)))
 }
 
 func fileAbsent(path string) bool {

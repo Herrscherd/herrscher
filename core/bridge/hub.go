@@ -345,6 +345,10 @@ func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skil
 }
 
 func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin, lang i18n.Language) error {
+	recallTokens, recallErr := aff.recallBudget()
+	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
+		return refuseBudget(sink, event, refusal, aff, lang)
+	}
 	turnCtx, endTurn := ctrl.begin(ctx)
 	defer endTurn()
 	turnCtx = aff.approvals.attach(turnCtx, lang)
@@ -353,10 +357,6 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	sink = turnEventSink{EventSink: sink, identity: event}
 	settledProject := pin.settle(turnCtx, event.Text)
-	recallTokens, recallErr := aff.recallBudget()
-	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
-		return refuseBudget(sink, event, refusal, aff, lang)
-	}
 	memCtx := memoryContext(turnCtx, orch, event.Text, recallTokens, lang)
 	turn := beginTurnOutbox(backend, aff.outbox)
 	defer turn.discard()

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 )
 
@@ -46,9 +45,8 @@ func (s *Store) MemoryBudget(name string) (MemoryBudget, error) {
 	if absent, err := budgetDirectoryAbsent(home); absent || err != nil {
 		return MemoryBudget{}, memoryDirectoryError(name, err)
 	}
-	path := filepath.Join(home, memoryBudgetFile)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) && fileAbsent(path) {
+	data, err := readBudgetFile(home, memoryBudgetFile)
+	if errors.Is(err, fs.ErrNotExist) && fileAbsent(filepath.Join(home, memoryBudgetFile)) {
 		return MemoryBudget{}, nil
 	}
 	if err != nil {

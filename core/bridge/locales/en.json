@@ -47,7 +47,7 @@
   },
   {
     "id": "skills.budget.directory",
-    "description": "Error when the directory of an agent is a symbolic link to a missing target, Agent is the agent and Detail the cause",
+    "description": "Error when the directory of an agent cannot be read: a symbolic link to a missing target, an unreadable directory or a permission error on it, Agent is the agent and Detail the cause",
     "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove the link that points to it."
   },
   {
@@ -62,7 +62,7 @@
   },
   {
     "id": "memory.budget.directory",
-    "description": "Error when the directory of an agent is a symbolic link to a missing target, Agent is the agent and Detail the cause",
+    "description": "Error when the directory of an agent cannot be read: a symbolic link to a missing target, an unreadable directory or a permission error on it, Agent is the agent and Detail the cause",
     "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove the link that points to it."
   },
   {

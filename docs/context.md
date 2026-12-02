@@ -376,13 +376,6 @@ measurement as the reason: herrscher#363, herrscher-contracts#79 and
 herrscher-claude-backend#43. Herrscher does not set `ENABLE_TOOL_SEARCH`. The
 closing comments conclude that a switch which sets `auto` would change nothing.
 
-## In progress
-
-These items belong to [#209](https://github.com/Herrscherd/herrscher/issues/209).
-This section names them so the next reader knows where to look. It does not
-promise any behaviour. Each one will update this guide when it merges.
-
-
 ## Epic end criteria
 
 From [#209](https://github.com/Herrscherd/herrscher/issues/209):

@@ -47,7 +47,7 @@
   },
   {
     "id": "skills.budget.directory",
-    "description": "Erreur quand le répertoire d'un agent est un lien symbolique vers une cible absente, Agent est l'agent et Detail la cause",
+    "description": "Erreur quand le répertoire d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
     "other": "Le répertoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime le lien qui le désigne."
   },
   {
@@ -62,7 +62,7 @@
   },
   {
     "id": "memory.budget.directory",
-    "description": "Erreur quand le répertoire d'un agent est un lien symbolique vers une cible absente, Agent est l'agent et Detail la cause",
+    "description": "Erreur quand le répertoire d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
     "other": "Le répertoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime le lien qui le désigne."
   },
   {

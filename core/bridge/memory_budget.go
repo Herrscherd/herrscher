@@ -63,12 +63,12 @@ func memoryContext(ctx context.Context, orch contracts.Orchestrator, message str
 	if orch == nil {
 		return ""
 	}
-	if recallTokens <= 0 {
-		return orch.Context(ctx)
+	if targeted, ok := orch.(contracts.MessageContext); ok && recallTokens > 0 {
+		return capRecall(targeted.ContextFor(ctx, message, recallTokens), recallTokens, lang)
 	}
 	recall := orch.Context(ctx)
-	if targeted, ok := orch.(contracts.MessageContext); ok {
-		recall = targeted.ContextFor(ctx, message, recallTokens)
+	if recallTokens <= 0 {
+		return recall
 	}
 	return capRecall(recall, recallTokens, lang)
 }

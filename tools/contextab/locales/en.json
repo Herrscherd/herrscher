@@ -204,5 +204,10 @@
     "description": "Message of the context A/B tool: error.turn_timeout",
     "one": "the turn of {{.Session}} did not finish in time: {{.Count}} turn recorded",
     "other": "the turn of {{.Session}} did not finish in time: {{.Count}} turns recorded"
+  },
+  {
+    "id": "contextab.error.interrupted",
+    "description": "Message of the context A/B tool: error.interrupted",
+    "other": "the campaign was interrupted before it finished"
   }
 ]

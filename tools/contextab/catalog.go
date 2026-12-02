@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -17,7 +19,10 @@ type msgKey string
 
 type params map[string]any
 
-var errUndeclaredKey = errors.New("contextab: message key not declared")
+var (
+	errUndeclaredKey  = errors.New("contextab: message key not declared")
+	errParamsMismatch = errors.New("contextab: message params do not match the key")
+)
 
 type catalogue struct {
 	cat *i18n.Catalog
@@ -43,7 +48,23 @@ func (c catalogue) text(lang i18n.Language, key msgKey, args params) (string, er
 	if !c.cat.Has(string(key)) {
 		return "", fmt.Errorf("%q: %w", key, errUndeclaredKey)
 	}
+	fields := paramsOf(key)
+	if !namesExactly(fields, args) {
+		return "", fmt.Errorf("%q takes %v, given %v: %w", key, fields, slices.Sorted(maps.Keys(args)), errParamsMismatch)
+	}
 	return c.cat.Message(lang, string(key), args)
+}
+
+func namesExactly(fields []string, args params) bool {
+	if len(fields) != len(args) {
+		return false
+	}
+	for name := range args {
+		if !slices.Contains(fields, name) {
+			return false
+		}
+	}
+	return true
 }
 
 type translator struct {

@@ -71,7 +71,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	if err != nil {
 		return fail(stderr, msgs, lang, err, exitFail)
 	}
-	if _, err := io.WriteString(stdout, renderTable(rep, msgs.For(lang))); err != nil {
+	table, err := renderTable(rep, msgs.For(lang))
+	if err != nil {
+		return fail(stderr, msgs, lang, messageError{key: msgErrReport, cause: err}, exitFail)
+	}
+	if _, err := io.WriteString(stdout, table); err != nil {
 		return fail(stderr, msgs, lang, messageError{key: msgErrReport, cause: err}, exitFail)
 	}
 	if opts.jsonOut != "" {

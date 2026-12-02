@@ -85,7 +85,7 @@ func summarize(results []taskResult) []modeSummary {
 	return out
 }
 
-func renderTable(rep report, tran *translator) string {
+func renderTable(rep report, tran *translator) (string, error) {
 	var builder strings.Builder
 	header := func(keys ...msgKey) {
 		cells := make([]string, 0, len(keys))
@@ -108,7 +108,7 @@ func renderTable(rep report, tran *translator) string {
 		fmt.Fprintf(&builder, "| %s | %s | %s | %s | %.4f | %s |\n",
 			row.Mode, row.Task, yesNo(tran, row.Success), row.Session, row.CostUSD, mismatchCell(tran, row.Mismatches))
 	}
-	return builder.String()
+	return builder.String(), tran.Err()
 }
 
 func yesNo(tran *translator, value bool) string {

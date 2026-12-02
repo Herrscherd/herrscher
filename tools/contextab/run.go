@@ -137,14 +137,17 @@ func (c campaign) runTask(ctx context.Context, variant mode, spec task, agent st
 	}, nil
 }
 
-func (c campaign) waitForTurns(ctx context.Context, session string, want int) error {
-	ctx, cancel := context.WithTimeout(ctx, c.turnWait)
+func (c campaign) waitForTurns(parent context.Context, session string, want int) error {
+	ctx, cancel := context.WithTimeout(parent, c.turnWait)
 	defer cancel()
 	ticker := time.NewTicker(c.poll)
 	defer ticker.Stop()
 	for {
 		turns, err := c.history(ctx, session)
 		if err != nil {
+			if parent.Err() != nil {
+				return messageError{key: msgErrInterrupted}
+			}
 			return err
 		}
 		if len(turns) >= want && turns[want-1].Cost > 0 {
@@ -152,6 +155,9 @@ func (c campaign) waitForTurns(ctx context.Context, session string, want int) er
 		}
 		select {
 		case <-ctx.Done():
+			if parent.Err() != nil {
+				return messageError{key: msgErrInterrupted}
+			}
 			return messageError{key: msgErrTurnTimeout, params: params{paramSession: session, paramCount: len(turns)}}
 		case <-ticker.C:
 		}

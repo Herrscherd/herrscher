@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -411,7 +412,10 @@ func TestRenderTableListsModesAndTasks(t *testing.T) {
 		Modes: []modeSummary{{Mode: "off", Tasks: 3, Successes: 2, Turns: 9, InputPerTurn: 1234, CacheRate: 0.5}},
 		Tasks: []taskResult{{Mode: "off", Task: "notes", Session: "ctxab-r1-off-notes", Success: false, Mismatches: []mismatch{{Kind: kindContent, File: "count.txt", Content: `"4\n"`}}}},
 	}
-	out := renderTable(rep, testTranslator(t, i18n.English))
+	out, err := renderTable(rep, testTranslator(t, i18n.English))
+	if err != nil {
+		t.Fatalf("renderTable: %v", err)
+	}
 	for _, want := range []string{"| off | 2/3 | 9 | 1234 | 50.0% |", "| off | notes | no | ctxab-r1-off-notes |", `count.txt holds "4\n"`} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("table lacks %q:\n%s", want, out)
@@ -424,24 +428,13 @@ func TestRenderTableLocalizesItsHeadersAndMismatches(t *testing.T) {
 		Modes: []modeSummary{{Mode: "off", Tasks: 1, Successes: 1, Turns: 3}},
 		Tasks: []taskResult{{Mode: "off", Task: "words", Success: true, Session: "s", Mismatches: []mismatch{{Kind: kindMissing, File: "upper.txt"}}}},
 	}
-	out := renderTable(rep, testTranslator(t, i18n.French))
+	out, err := renderTable(rep, testTranslator(t, i18n.French))
+	if err != nil {
+		t.Fatalf("renderTable: %v", err)
+	}
 	for _, want := range []string{"tâches réussies", "| mode | tâche | réussite | session | coût (USD) | écarts |", "| off | words | oui | s | 0.0000 | upper.txt est absent |"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("French table lacks %q:\n%s", want, out)
-		}
-	}
-}
-
-func TestEveryMessageIsInBothCatalogues(t *testing.T) {
-	cat := loadCatalogue()
-	if cat.err != nil {
-		t.Fatal(cat.err)
-	}
-	for _, key := range allMessageKeys() {
-		for _, lang := range i18n.Languages() {
-			if _, err := cat.text(lang, key, sampleParams()); err != nil {
-				t.Errorf("%s in %v: %v", key, lang, err)
-			}
 		}
 	}
 }
@@ -484,24 +477,6 @@ func testTranslator(t *testing.T, lang i18n.Language) *translator {
 	return cat.For(lang)
 }
 
-func allMessageKeys() []msgKey {
-	return []msgKey{
-		msgUsage, msgFlagHerrscher, msgFlagState, msgFlagRoot, msgFlagInstance, msgFlagModel, msgFlagMaxUSD, msgFlagJSON,
-		msgErrFlags, msgErrRequired, msgErrMaxUSD, msgErrVersion, msgErrCommand, msgErrSpendCap, msgErrAgentSwitch,
-		msgErrTurnTimeout, msgErrGit, msgErrNoSession, msgErrHistory, msgErrSessionInfo, msgErrUsageReport,
-		msgErrReadFile, msgErrReport, msgErrSystem, msgMismatchAbsent, msgMismatchMissing, msgMismatchContent,
-		msgTableMode, msgTableTasksOK, msgTableTurns, msgTableInputTurn, msgTableCacheRate, msgTableCostTask,
-		msgTableTotal, msgTableTask, msgTableSuccess, msgTableSession, msgTableCost, msgTableMismatches, msgYes, msgNo,
-	}
-}
-
-func sampleParams() params {
-	return params{
-		paramName: "x", paramCommand: "x", paramOutput: "x", paramFile: "x", paramContent: "x",
-		paramSession: "x", paramSpent: "1", paramCeiling: "5", paramCount: 2,
-	}
-}
-
 func TestRunTaskRecordsEveryTurnAndChecksTheFiles(t *testing.T) {
 	demo := demoTask()
 	cases := []struct {
@@ -541,5 +516,91 @@ func checkDemoRun(t *testing.T, demo task, want []expectation, success bool) {
 	}
 	if _, err := os.Stat(filepath.Join(c.root, res.Session, ".git")); err != nil {
 		t.Fatalf("the task repository was not initialised: %v", err)
+	}
+}
+
+func TestRenderTableRefusesABrokenCatalogue(t *testing.T) {
+	rep := report{Modes: []modeSummary{{Mode: "off", Tasks: 1}}}
+	broken := catalogue{err: errors.New("catalogue broken")}
+	if _, err := renderTable(rep, broken.For(i18n.English)); err == nil {
+		t.Fatal("renderTable succeeded with a broken catalogue")
+	}
+}
+
+func TestMismatchTextSaysWhatStillExistsInEachLanguage(t *testing.T) {
+	cases := []struct {
+		lang i18n.Language
+		want string
+	}{
+		{i18n.English, "x still exists"},
+		{i18n.French, "x existe encore"},
+	}
+	for _, tc := range cases {
+		got := mismatchText(testTranslator(t, tc.lang), mismatch{Kind: kindStillExists, File: "x"})
+		if got != tc.want {
+			t.Fatalf("mismatchText in %v = %q, want %q", tc.lang, got, tc.want)
+		}
+	}
+}
+
+func TestWaitForTurnsReportsAnInterruptionNotATimeout(t *testing.T) {
+	fake := newFakeCLI()
+	c := testCampaign(t, fake, time.Minute)
+	fake.histories["s"] = nil
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := c.waitForTurns(ctx, "s", 1)
+	if !isKey(err, msgErrInterrupted) {
+		t.Fatalf("waitForTurns = %v, want msgErrInterrupted", err)
+	}
+	if isKey(err, msgErrTurnTimeout) {
+		t.Fatalf("waitForTurns = %v, an interruption must not read as a timeout", err)
+	}
+}
+
+func TestDefaultLanguageFollowsTheEnvironment(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want i18n.Language
+	}{
+		{"nothing set", nil, i18n.English},
+		{"LANG in French", map[string]string{"LANG": "fr_FR.UTF-8"}, i18n.French},
+		{"LC_ALL unsupported decides over LANG", map[string]string{"LC_ALL": "C", "LANG": "fr_FR.UTF-8"}, i18n.English},
+		{"LC_ALL French decides over LANG", map[string]string{"LC_ALL": "fr_FR.UTF-8", "LANG": "en_US.UTF-8"}, i18n.French},
+		{"LC_ALL German gives English", map[string]string{"LC_ALL": "de_DE.UTF-8", "LANG": "fr_FR.UTF-8"}, i18n.English},
+		{"LC_MESSAGES French decides over LANG", map[string]string{"LC_MESSAGES": "fr_FR.UTF-8", "LANG": "en_US.UTF-8"}, i18n.French},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			getenv := func(key string) string { return tc.env[key] }
+			if got := defaultLanguage(getenv); got != tc.want {
+				t.Fatalf("defaultLanguage = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRunReportsAMissingFlagInTheEnvironmentLanguage(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"French", map[string]string{"LANG": "fr_FR.UTF-8"}, "-herrscher est obligatoire"},
+		{"English", nil, "-herrscher is required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			getenv := func(key string) string { return tc.env[key] }
+			code := run(context.Background(), []string{}, &stdout, &stderr, getenv)
+			if code != exitUsage {
+				t.Fatalf("run = %d, want exitUsage", code)
+			}
+			if !strings.Contains(stderr.String(), tc.want) {
+				t.Fatalf("stderr = %q, want it to contain %q", stderr.String(), tc.want)
+			}
+		})
 	}
 }

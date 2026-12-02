@@ -204,5 +204,10 @@
     "description": "Message of the context A/B tool: error.turn_timeout",
     "one": "le tour de {{.Session}} n'a pas fini à temps : {{.Count}} tour enregistré",
     "other": "le tour de {{.Session}} n'a pas fini à temps : {{.Count}} tours enregistrés"
+  },
+  {
+    "id": "contextab.error.interrupted",
+    "description": "Message of the context A/B tool: error.interrupted",
+    "other": "la campagne a été interrompue avant la fin"
   }
 ]

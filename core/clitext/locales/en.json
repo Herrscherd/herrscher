@@ -3794,7 +3794,7 @@
   },
   {
     "id": "cli.host.fault.approve_rule_uses_rules",
-    "description": "Error of a host command returned to the operator (approve rule with no rule to write or remove)",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve rule sans règle à écrire ni à retirer)",
     "other": "approve rule writes or removes a rule: name one, or list the rules with `approve rules`"
   },
   {

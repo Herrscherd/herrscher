@@ -85,8 +85,8 @@ The daemon decides each call under the role of the session, as it decides the
   `observer` runs, a verb whose last word names a read (`list`, `show`, `get`,
   `get-mode`, `status`, `checks`, `comments`, ...), and `approve rules`, which
   only lists the rules of the session that asks, or of the session it names.
-  A plugin's verb is announced
-  unless the plugin declared it read only: its name alone proves nothing. So do
+  A plugin's verb is announced unless the plugin declared it read only: its
+  name alone proves nothing. So do
   `approve ask`, which the approval hook calls at each tool call, and
   `env request`, which is its own notice.
 

@@ -434,6 +434,16 @@ func TestApproveRulesIsARead(t *testing.T) {
 	if Writes([]string{"approve", "rules"}, false, false) {
 		t.Fatal("approve rules changes nothing: it is a read")
 	}
+	outside := req(session, "approve", "rules")
+	outside.Subject = Subject{Session: "other", InSubtree: false}
+	if ok, _ := Decide(outside, RoleAgent); ok {
+		t.Fatal("a session read the rules of a session outside its subtree")
+	}
+	inside := req(session, "approve", "rules")
+	inside.Subject = Subject{Session: "revue", InSubtree: true}
+	if ok, why := Decide(inside, RoleAgent); !ok {
+		t.Fatalf("a session could not read its own rules: %s", why)
+	}
 }
 
 func TestApproverAnswersApprovalsAndReadsTheRest(t *testing.T) {

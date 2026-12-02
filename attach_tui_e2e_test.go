@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -117,6 +118,7 @@ func (setup tuiSetup) serve(t *testing.T) (tuiDaemon, func()) {
 	daemon := exec.CommandContext(context.Background(), filepath.Join(setup.binDir, "herrscher"), "serve")
 	daemon.Dir = setup.repo
 	daemon.Env = env
+	daemon.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	var stderr bytes.Buffer
 	daemon.Stderr = &stderr
 	if err := daemon.Start(); err != nil {
@@ -126,7 +128,10 @@ func (setup tuiSetup) serve(t *testing.T) (tuiDaemon, func()) {
 	go func() { stopped <- daemon.Wait() }()
 	var once sync.Once
 	stop := func() {
-		once.Do(func() { stopDaemon(t, daemon, stopped, &stderr) })
+		once.Do(func() {
+			stopDaemon(t, daemon, stopped, &stderr)
+			killDaemonGroup(t, daemon)
+		})
 	}
 	t.Cleanup(stop)
 	waitTUIDaemon(t, layout, tuiInstance)
@@ -177,6 +182,13 @@ func waitTUIDaemon(t *testing.T, layout host.RuntimeLayout, instance string) {
 			t.Fatalf("no daemon answered on %s within %s: %v", socket, tuiDaemonWait, err)
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func killDaemonGroup(t *testing.T, daemon *exec.Cmd) {
+	t.Helper()
+	if err := syscall.Kill(-daemon.Process.Pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+		t.Errorf("kill the daemon's processes: %v", err)
 	}
 }
 

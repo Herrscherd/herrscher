@@ -113,7 +113,7 @@ func (d *Document) Set(key, value string) error {
 		return err
 	}
 	parent[segments[len(segments)-1]] = parseValue(value)
-	d.edited = append(d.edited, key)
+	d.edited = append(d.edited, strings.Join(segments, keySeparator))
 	return nil
 }
 

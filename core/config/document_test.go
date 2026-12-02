@@ -197,7 +197,7 @@ func TestAPluginWritesTypoInTheFileBlocksOnlyAnEditOfThatKey(t *testing.T) {
 	if err := edit("compactAt", "70"); err != nil {
 		t.Fatalf("set compactAt beside a plugin writes typo = %v, want it written", err)
 	}
-	for key, value := range map[string]string{PluginWritesKey: "a low", "approvals": `{"pluginWrites": "a low"}`} {
+	for key, value := range map[string]string{PluginWritesKey: "a low", " " + PluginWritesKey + " ": "a low", "approvals": `{"pluginWrites": "a low"}`} {
 		if err := edit(key, value); !errors.Is(err, ErrPluginWrites) || !strings.Contains(err.Error(), `"a low"`) {
 			t.Fatalf("set %s to %s = %v, want ErrPluginWrites naming the quoted value", key, value, err)
 		}

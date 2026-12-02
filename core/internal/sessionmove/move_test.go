@@ -5,100 +5,167 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/conversation"
 )
 
 var (
 	errCaptureFailed  = errors.New("capture failed")
-	errRestoreFailed  = errors.New("restore failed")
+	errReceiveFailed  = errors.New("receive failed")
+	errApplyFailed    = errors.New("apply failed")
 	errDepositFailed  = errors.New("deposit failed")
 	errCommitFailed   = errors.New("commit failed")
 	errRetireFailed   = errors.New("retire failed")
+	errCleanupFailed  = errors.New("cleanup failed")
 	errTranscriptRead = errors.New("transcript unreadable")
+	errPrepareFailed  = errors.New("prepare failed")
 )
 
-type fakeSide struct {
-	calls       *[]string
-	name        string
-	bundle      []byte
-	manifest    Manifest
-	captureErr  error
-	restoreErr  error
-	transcript  []byte
-	readErr     error
-	depositErr  error
-	retireErr   error
-	restored    []byte
-	deposited   []byte
-	wantedToken string
+type callLog struct {
+	mu    sync.Mutex
+	calls []string
 }
 
-func (f *fakeSide) log(call string) { *f.calls = append(*f.calls, f.name+"."+call) }
+func (c *callLog) add(call string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.calls = append(c.calls, call)
+}
 
-func (f *fakeSide) Capture(_ context.Context, out io.Writer) (Manifest, error) {
-	f.log("capture")
+func (c *callLog) snapshot() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.calls)
+}
+
+type fakeOrigin struct {
+	log           *callLog
+	bundle        []byte
+	manifest      Manifest
+	captureErr    error
+	cutAfterHalf  bool
+	transcript    []byte
+	transcriptErr error
+	retireErr     error
+	token         string
+}
+
+func (f *fakeOrigin) Capture(_ context.Context, out io.Writer) (Manifest, error) {
+	f.log.add("origin.capture")
+	if f.cutAfterHalf {
+		_, _ = out.Write(f.bundle[:len(f.bundle)/2])
+	}
 	if f.captureErr != nil {
 		return Manifest{}, f.captureErr
 	}
-	_, _ = out.Write(f.bundle)
+	if _, err := out.Write(f.bundle); err != nil {
+		return Manifest{}, err
+	}
 	return f.manifest, nil
 }
 
-func (f *fakeSide) Restore(_ context.Context, in io.Reader, want Manifest) error {
-	f.log("restore")
+func (f *fakeOrigin) Transcript(_ context.Context, token string) (io.ReadCloser, error) {
+	f.log.add("origin.transcript")
+	f.token = token
+	if f.transcriptErr != nil {
+		return nil, f.transcriptErr
+	}
+	return io.NopCloser(bytes.NewReader(f.transcript)), nil
+}
+
+func (f *fakeOrigin) Retire(_ context.Context) error {
+	f.log.add("origin.retire")
+	return f.retireErr
+}
+
+type fakeTarget struct {
+	log        *callLog
+	want       Manifest
+	prepareErr error
+	receiveErr error
+	applyErr   error
+	depositErr error
+	discardErr error
+	retireErr  error
+	received   []byte
+	deposited  []byte
+	token      string
+}
+
+func (f *fakeTarget) Prepare(_ context.Context) error {
+	f.log.add("destination.prepare")
+	return f.prepareErr
+}
+
+func (f *fakeTarget) Receive(_ context.Context, in io.Reader) (string, error) {
+	f.log.add("destination.receive")
+	if f.receiveErr != nil {
+		return "", f.receiveErr
+	}
 	got, err := io.ReadAll(in)
 	if err != nil {
-		return err
+		return "", err
 	}
-	f.restored = got
-	if f.restoreErr != nil {
-		return f.restoreErr
+	f.received = got
+	return sha256Hex(got), nil
+}
+
+func (f *fakeTarget) Apply(_ context.Context, want Manifest) error {
+	f.log.add("destination.apply")
+	if f.applyErr != nil {
+		return f.applyErr
 	}
-	if want != f.manifest {
+	if want != f.want {
 		return ErrHeadMismatch
 	}
 	return nil
 }
 
-func (f *fakeSide) Transcript(_ context.Context, token string) ([]byte, error) {
-	f.log("transcript")
-	if f.readErr != nil {
-		return nil, f.readErr
-	}
-	f.wantedToken = token
-	return f.transcript, nil
-}
-
-func (f *fakeSide) Deposit(_ context.Context, token string, transcript []byte) error {
-	f.log("deposit")
+func (f *fakeTarget) Deposit(_ context.Context, token string, in io.Reader) error {
+	f.log.add("destination.deposit")
 	if f.depositErr != nil {
 		return f.depositErr
 	}
-	f.wantedToken = token
-	f.deposited = transcript
+	got, err := io.ReadAll(in)
+	if err != nil {
+		return err
+	}
+	f.token, f.deposited = token, got
 	return nil
 }
 
-func (f *fakeSide) Retire(_ context.Context) error {
-	f.log("retire")
+func (f *fakeTarget) Discard(_ context.Context) error {
+	f.log.add("destination.discard")
+	return f.discardErr
+}
+
+func (f *fakeTarget) Retire(_ context.Context) error {
+	f.log.add("destination.retire")
 	return f.retireErr
 }
 
 type movePair struct {
-	origin, destination *fakeSide
-	calls               *[]string
-	committed           int
-	commitErr           error
+	log         *callLog
+	origin      *fakeOrigin
+	destination *fakeTarget
+	committed   int
+	commitErr   error
 }
 
 func newPair() *movePair {
-	calls := &[]string{}
-	manifest := Manifest{Head: "h", Snapshot: "s", Index: "i", Digest: "d"}
+	log := &callLog{}
+	bundle := []byte("bundle-bytes")
+	manifest := Manifest{Head: "h", Snapshot: "s", Index: "i", Digest: sha256Hex(bundle)}
 	return &movePair{
-		calls:       calls,
-		origin:      &fakeSide{calls: calls, name: "origin", bundle: []byte("bundle-bytes"), manifest: manifest, transcript: []byte("conversation")},
-		destination: &fakeSide{calls: calls, name: "destination", manifest: manifest},
+		log:         log,
+		origin:      &fakeOrigin{log: log, bundle: bundle, manifest: manifest, transcript: []byte("conversation")},
+		destination: &fakeTarget{log: log, want: manifest},
 	}
 }
 
@@ -110,10 +177,24 @@ func (p *movePair) plan(resume bool) Plan {
 		Resume:      resume,
 		Commit: func(context.Context) error {
 			p.committed++
-			*p.calls = append(*p.calls, "commit")
+			p.log.add("commit")
 			return p.commitErr
 		},
 	}
+}
+
+func (p *movePair) calls() []string {
+	return withoutCall(p.log.snapshot(), "origin.capture")
+}
+
+func withoutCall(calls []string, drop string) []string {
+	kept := make([]string, 0, len(calls))
+	for _, call := range calls {
+		if call != drop {
+			kept = append(kept, call)
+		}
+	}
+	return kept
 }
 
 func TestRunMovesTheWorkAndRetiresTheOriginLast(t *testing.T) {
@@ -122,15 +203,15 @@ func TestRunMovesTheWorkAndRetiresTheOriginLast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	want := []string{"origin.transcript", "origin.capture", "destination.restore", "destination.deposit", "commit", "origin.retire"}
-	if !slices.Equal(*p.calls, want) {
-		t.Fatalf("call order = %v, want %v", *p.calls, want)
+	want := []string{"origin.transcript", "destination.prepare", "destination.receive", "destination.apply", "destination.deposit", "commit", "origin.retire"}
+	if got := p.calls(); !slices.Equal(got, want) {
+		t.Fatalf("call order = %v, want %v", got, want)
 	}
-	if !bytes.Equal(p.destination.restored, []byte("bundle-bytes")) {
-		t.Fatalf("destination restored %q", p.destination.restored)
+	if !bytes.Equal(p.destination.received, []byte("bundle-bytes")) {
+		t.Fatalf("destination received %q", p.destination.received)
 	}
-	if !bytes.Equal(p.destination.deposited, []byte("conversation")) || p.destination.wantedToken != "tok" {
-		t.Fatalf("transcript not deposited under the token: %q for %q", p.destination.deposited, p.destination.wantedToken)
+	if !bytes.Equal(p.destination.deposited, []byte("conversation")) || p.destination.token != "tok" {
+		t.Fatalf("transcript not deposited under the token: %q for %q", p.destination.deposited, p.destination.token)
 	}
 	if !out.Resumed || out.OriginLeft != nil {
 		t.Fatalf("outcome = %+v, want resumed with the origin retired", out)
@@ -143,7 +224,7 @@ func TestRunWithoutResumeCarriesTheWorkOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	for _, call := range *p.calls {
+	for _, call := range p.calls() {
 		if call == "origin.transcript" || call == "destination.deposit" {
 			t.Fatalf("a backend without transcript must not touch one, saw %s", call)
 		}
@@ -156,47 +237,129 @@ func TestRunWithoutResumeCarriesTheWorkOnly(t *testing.T) {
 func TestRunStopsBeforeCommitWhenCaptureFails(t *testing.T) {
 	p := newPair()
 	p.origin.captureErr = errCaptureFailed
-	_, err := Run(context.Background(), p.plan(true))
-	assertStage(t, err, StageCapture, false)
-	assertNoCommitNoRetire(t, p)
+	err := runFailing(t, p, true, StageCapture, false)
 	if !errors.Is(err, errCaptureFailed) {
 		t.Fatalf("the cause must be kept, got %v", err)
 	}
+	assertNoSwitchNoRetire(t, p)
+}
+
+func TestRunRemovesThePartialCopyWhenTheBundleIsCutInTheMiddle(t *testing.T) {
+	p := newPair()
+	p.origin.cutAfterHalf = true
+	p.origin.captureErr = errCaptureFailed
+	err := runFailing(t, p, true, StageCapture, false)
+	if !errors.Is(err, errCaptureFailed) {
+		t.Fatalf("the cut must be reported with its cause, got %v", err)
+	}
+	assertNoSwitchNoRetire(t, p)
+	assertDestinationEmptied(t, p)
 }
 
 func TestRunFailsOnTranscriptBeforeAnythingMoves(t *testing.T) {
 	p := newPair()
-	p.origin.readErr = errTranscriptRead
-	_, err := Run(context.Background(), p.plan(true))
-	assertStage(t, err, StageTranscript, false)
-	if len(*p.calls) != 1 {
-		t.Fatalf("nothing after the transcript read may run, calls = %v", *p.calls)
+	p.origin.transcriptErr = errTranscriptRead
+	err := runFailing(t, p, true, StageTranscript, false)
+	if !errors.Is(err, errTranscriptRead) {
+		t.Fatalf("the cause must be kept, got %v", err)
+	}
+	if got := p.calls(); !slices.Equal(got, []string{"origin.transcript"}) {
+		t.Fatalf("nothing after the transcript read may run, calls = %v", got)
 	}
 }
 
-func TestRunLeavesTheSessionOnTheOriginWhenRestoreFails(t *testing.T) {
+func TestRunStopsWhenThePreparedWorktreeCannotBeMade(t *testing.T) {
 	p := newPair()
-	p.destination.restoreErr = errRestoreFailed
-	_, err := Run(context.Background(), p.plan(true))
-	assertStage(t, err, StageRestore, true)
-	assertNoCommitNoRetire(t, p)
+	p.destination.prepareErr = errPrepareFailed
+	err := runFailing(t, p, true, StagePrepare, false)
+	if !errors.Is(err, errPrepareFailed) {
+		t.Fatalf("the cause must be kept, got %v", err)
+	}
+	assertNoSwitchNoRetire(t, p)
+}
+
+func TestRunLeavesTheSessionOnTheOriginWhenReceiveFails(t *testing.T) {
+	p := newPair()
+	p.destination.receiveErr = errReceiveFailed
+	err := runFailing(t, p, true, StageReceive, false)
+	if !errors.Is(err, errReceiveFailed) {
+		t.Fatalf("the cause must be kept, got %v", err)
+	}
+	assertNoSwitchNoRetire(t, p)
+	assertDestinationEmptied(t, p)
+}
+
+func TestRunRefusesABundleWhoseDigestDiffersFromTheOriginsRecord(t *testing.T) {
+	p := newPair()
+	p.origin.manifest.Digest = sha256Hex([]byte("another bundle"))
+	p.destination.want = p.origin.manifest
+	err := runFailing(t, p, true, StageReceive, false)
+	if !errors.Is(err, ErrDigestMismatch) {
+		t.Fatalf("want ErrDigestMismatch, got %v", err)
+	}
+	if slices.Contains(p.calls(), "destination.apply") {
+		t.Fatal("a bundle with a foreign digest was applied")
+	}
+	assertNoSwitchNoRetire(t, p)
+	assertDestinationEmptied(t, p)
+}
+
+func TestRunRefusesAManifestTheDestinationCannotApply(t *testing.T) {
+	p := newPair()
+	p.destination.want.Head = "other"
+	err := runFailing(t, p, true, StageApply, false)
+	if !errors.Is(err, ErrHeadMismatch) {
+		t.Fatalf("want ErrHeadMismatch, got %v", err)
+	}
+	assertNoSwitchNoRetire(t, p)
+	assertDestinationEmptied(t, p)
+}
+
+func TestRunApplyFailureKeepsItsCause(t *testing.T) {
+	p := newPair()
+	p.destination.applyErr = errApplyFailed
+	err := runFailing(t, p, true, StageApply, false)
+	if !errors.Is(err, errApplyFailed) {
+		t.Fatalf("the cause must be kept, got %v", err)
+	}
+	assertNoSwitchNoRetire(t, p)
 }
 
 func TestRunLeavesTheSessionOnTheOriginWhenDepositFails(t *testing.T) {
 	p := newPair()
 	p.destination.depositErr = errDepositFailed
-	_, err := Run(context.Background(), p.plan(true))
-	assertStage(t, err, StageDeposit, true)
-	assertNoCommitNoRetire(t, p)
+	err := runFailing(t, p, true, StageDeposit, false)
+	if !errors.Is(err, errDepositFailed) {
+		t.Fatalf("the cause must be kept, got %v", err)
+	}
+	assertNoSwitchNoRetire(t, p)
+	assertDestinationEmptied(t, p)
 }
 
 func TestRunLeavesTheSessionOnTheOriginWhenCommitFails(t *testing.T) {
 	p := newPair()
 	p.commitErr = errCommitFailed
-	_, err := Run(context.Background(), p.plan(true))
-	assertStage(t, err, StageCommit, true)
-	if slices.Contains(*p.calls, "origin.retire") {
-		t.Fatalf("the origin was retired although the session never switched: %v", *p.calls)
+	err := runFailing(t, p, true, StageCommit, false)
+	if !errors.Is(err, errCommitFailed) {
+		t.Fatalf("the cause must be kept, got %v", err)
+	}
+	if slices.Contains(p.calls(), "origin.retire") {
+		t.Fatalf("the origin was retired although the session never switched: %v", p.calls())
+	}
+	assertDestinationEmptied(t, p)
+}
+
+func TestRunReportsAPartialDestinationWhenCleanupFails(t *testing.T) {
+	p := newPair()
+	p.destination.receiveErr = errReceiveFailed
+	p.destination.discardErr = errCleanupFailed
+	err := runFailing(t, p, true, StageReceive, true)
+	if !errors.Is(err, errReceiveFailed) || !errors.Is(err, errCleanupFailed) {
+		t.Fatalf("both the cause and the cleanup failure must be reachable, got %v", err)
+	}
+	assertNoSwitchNoRetire(t, p)
+	if !slices.Contains(p.calls(), "destination.retire") {
+		t.Fatal("a failed discard must not stop the retire of the destination")
 	}
 }
 
@@ -210,31 +373,144 @@ func TestRunReportsAnOriginLeftBehindAfterTheSwitch(t *testing.T) {
 	if !errors.Is(out.OriginLeft, errRetireFailed) {
 		t.Fatalf("OriginLeft = %v, want the retire failure", out.OriginLeft)
 	}
+	if p.committed != 1 {
+		t.Fatal("the session must be switched before the origin is retired")
+	}
 }
 
-func TestLocalSideWithoutRemoverRefusesToRetire(t *testing.T) {
-	if err := (LocalSide{Dir: t.TempDir()}).Retire(context.Background()); !errors.Is(err, ErrNoRemover) {
+func TestLocalWorktreeWithoutRemoverRefusesToRetire(t *testing.T) {
+	if err := (LocalWorktree{Dir: t.TempDir()}).Retire(context.Background()); !errors.Is(err, ErrNoRemover) {
 		t.Fatalf("Retire without a remover = %v, want ErrNoRemover", err)
 	}
 }
 
-func assertStage(t *testing.T, err error, stage Stage, partial bool) {
+func TestLocalWorktreeWithoutCreatorRefusesToPrepare(t *testing.T) {
+	if err := (LocalWorktree{Dir: t.TempDir()}).Prepare(context.Background()); !errors.Is(err, ErrNoCreator) {
+		t.Fatalf("Prepare without a creator = %v, want ErrNoCreator", err)
+	}
+}
+
+func TestLocalWorktreeDepositsTheTranscriptUnderTheDestinationPath(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "worktree")
+	destination := LocalWorktree{Dir: dir, Home: home}
+	if err := destination.Deposit(context.Background(), "tok", bytes.NewReader([]byte("conversation"))); err != nil {
+		t.Fatalf("Deposit: %v", err)
+	}
+	got, err := os.ReadFile(conversation.TranscriptPath(home, dir, "tok"))
+	if err != nil {
+		t.Fatalf("transcript not under the destination path: %v", err)
+	}
+	if string(got) != "conversation" {
+		t.Fatalf("transcript = %q", got)
+	}
+}
+
+func TestLocalWorktreeReadsTheTranscriptOfItsOwnPath(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "worktree")
+	target := conversation.TranscriptPath(home, dir, "tok")
+	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("conversation"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := LocalWorktree{Dir: dir, Home: home}.Transcript(context.Background(), "tok")
+	if err != nil {
+		t.Fatalf("Transcript: %v", err)
+	}
+	defer func() { _ = reader.Close() }()
+	got, _ := io.ReadAll(reader)
+	if string(got) != "conversation" {
+		t.Fatalf("transcript = %q", got)
+	}
+}
+
+func TestRunMovesARealWorktreeBetweenTwoLocalDirectories(t *testing.T) {
+	src := fixtureRepo(t)
+	home := t.TempDir()
+	dstParent := t.TempDir()
+	dst := filepath.Join(dstParent, "destination")
+	before := state(t, src)
+	transcriptPath := conversation.TranscriptPath(home, src, "tok")
+	if err := os.MkdirAll(filepath.Dir(transcriptPath), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(transcriptPath, []byte("conversation"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	origin := LocalWorktree{Dir: src, Home: home, Remove: func(_ context.Context, dir string) error { return os.RemoveAll(dir) }}
+	destination := LocalWorktree{
+		Dir:    dst,
+		Home:   home,
+		Create: func(context.Context) error { return initEmptyRepo(dst) },
+		Remove: func(_ context.Context, dir string) error { return os.RemoveAll(dir) },
+	}
+	out, err := Run(context.Background(), Plan{
+		Origin:      origin,
+		Destination: destination,
+		Token:       "tok",
+		Resume:      true,
+		Commit:      func(context.Context) error { return nil },
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !out.Resumed || out.OriginLeft != nil {
+		t.Fatalf("outcome = %+v", out)
+	}
+	if got := state(t, dst); got != before {
+		t.Fatalf("moved worktree differs:\nwant:\n%s\ngot:\n%s", before, got)
+	}
+	if _, err := os.Stat(src); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("origin not retired: %v", err)
+	}
+	if got, err := os.ReadFile(conversation.TranscriptPath(home, dst, "tok")); err != nil || string(got) != "conversation" {
+		t.Fatalf("transcript under the destination path = %q, %v", got, err)
+	}
+}
+
+func initEmptyRepo(dir string) error {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	cmd := exec.Command("git", "init", "-q", "-b", "work", dir)
+	return cmd.Run()
+}
+
+func runFailing(t *testing.T, p *movePair, resume bool, stage Stage, partial bool) error {
 	t.Helper()
+	out, err := Run(context.Background(), p.plan(resume))
+	if err == nil {
+		t.Fatalf("Run succeeded with outcome %+v, want a failure at %s", out, stage)
+	}
 	var stageErr *StageError
 	if !errors.As(err, &stageErr) {
 		t.Fatalf("err = %v, want a *StageError", err)
 	}
-	if stageErr.Stage != stage || stageErr.Partial != partial {
-		t.Fatalf("stage = %s partial = %v, want %s partial = %v", stageErr.Stage, stageErr.Partial, stage, partial)
+	if stageErr.Stage != stage || stageErr.Partial() != partial {
+		t.Fatalf("stage = %s partial = %v, want %s partial = %v", stageErr.Stage, stageErr.Partial(), stage, partial)
 	}
+	return err
 }
 
-func assertNoCommitNoRetire(t *testing.T, p *movePair) {
+func assertNoSwitchNoRetire(t *testing.T, p *movePair) {
 	t.Helper()
 	if p.committed != 0 {
 		t.Fatal("the daemon switched to the destination although the move failed")
 	}
-	if slices.Contains(*p.calls, "origin.retire") {
-		t.Fatalf("the origin was retired although the move failed: %v", *p.calls)
+	if slices.Contains(p.log.snapshot(), "origin.retire") {
+		t.Fatalf("the origin was retired although the move failed: %v", p.log.snapshot())
+	}
+}
+
+func assertDestinationEmptied(t *testing.T, p *movePair) {
+	t.Helper()
+	calls := p.log.snapshot()
+	discard := slices.Index(calls, "destination.discard")
+	retire := slices.Index(calls, "destination.retire")
+	if discard < 0 || retire < 0 || discard > retire {
+		t.Fatalf("the partial destination was not emptied in order: %v", calls)
 	}
 }

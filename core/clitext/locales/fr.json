@@ -1388,9 +1388,34 @@
     "other": "la session est en plein tour ou a des messages en attente : la déplacer entre deux tours"
   },
   {
-    "id": "cli.host.fault.move_transport_unwired",
-    "description": "Erreur de session move entre deux machines, transport distant pas encore branché",
-    "other": "déplacer une session entre deux machines demande le transport distant, pas encore branché"
+    "id": "cli.host.fault.move_scratch",
+    "description": "Erreur de session move d'une session scratch, qui n'a pas de worktree",
+    "other": "une session scratch n'a pas de worktree à déplacer"
+  },
+  {
+    "id": "cli.host.fault.move_run_dir",
+    "description": "Erreur de session move d'une session qui tourne dans un sous-dossier de son worktree",
+    "other": "la session tourne dans un sous-dossier de son worktree : cette disposition ne peut pas encore être déplacée"
+  },
+  {
+    "id": "cli.host.fault.move_not_git",
+    "description": "Erreur de session move dont le projet de destination n'est pas un dépôt git",
+    "other": "le projet de destination n'est pas un dépôt git : rien où porter la session"
+  },
+  {
+    "id": "cli.host.fault.move_destination_dir",
+    "description": "Erreur de session move dont la destination a créé son worktree à un autre chemin",
+    "other": "la destination a créé le worktree à un autre chemin que celui attendu par le déplacement"
+  },
+  {
+    "id": "cli.host.fault.move_foreign_path",
+    "description": "Erreur de l'étape distante de session move reçue avec un worktree que cette instance n'a pas enregistré",
+    "other": "le déplacement ne peut agir que sur un worktree de session enregistré par cette instance sous son dépôt"
+  },
+  {
+    "id": "cli.host.fault.move_manifest",
+    "description": "Erreur de l'étape distante de session move reçue avec un manifeste qui n'est pas du JSON valide",
+    "other": "le manifeste du déplacement n'est pas du JSON valide"
   },
   {
     "id": "cli.host.fault.move_failed",

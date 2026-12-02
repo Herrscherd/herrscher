@@ -1388,9 +1388,34 @@
     "other": "the session is in a turn or has messages waiting: move it between two turns"
   },
   {
-    "id": "cli.host.fault.move_transport_unwired",
-    "description": "Error of session move across machines, remote transport not wired yet",
-    "other": "moving a session between machines needs the remote transport, which is not wired yet"
+    "id": "cli.host.fault.move_scratch",
+    "description": "Error of session move of a scratch session, which has no worktree",
+    "other": "a scratch session has no worktree to move"
+  },
+  {
+    "id": "cli.host.fault.move_run_dir",
+    "description": "Error of session move of a session running in a subdirectory of its worktree",
+    "other": "the session runs in a subdirectory of its worktree: that layout cannot move yet"
+  },
+  {
+    "id": "cli.host.fault.move_not_git",
+    "description": "Error of session move whose destination project is not a git repository",
+    "other": "the destination project is not a git repository: nothing to carry the session into"
+  },
+  {
+    "id": "cli.host.fault.move_destination_dir",
+    "description": "Error of session move whose destination created its worktree at another path",
+    "other": "the destination created a worktree at another path than the one the move expects"
+  },
+  {
+    "id": "cli.host.fault.move_foreign_path",
+    "description": "Error of the remote move step given a worktree this instance did not record",
+    "other": "the move may only act on a session worktree this instance recorded under its repository"
+  },
+  {
+    "id": "cli.host.fault.move_manifest",
+    "description": "Error of the remote move step given a manifest that is not valid JSON",
+    "other": "the move manifest is not valid JSON"
   },
   {
     "id": "cli.host.fault.move_failed",

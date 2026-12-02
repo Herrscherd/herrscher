@@ -106,6 +106,25 @@ func capture(t *testing.T, dir string) (Manifest, []byte) {
 	return m, buf.Bytes()
 }
 
+func receiveAndApply(t *testing.T, dst string, bundle []byte, m Manifest) error {
+	t.Helper()
+	digest, err := Receive(context.Background(), dst, bytes.NewReader(bundle))
+	if err != nil {
+		return err
+	}
+	if digest != m.Digest {
+		return ErrDigestMismatch
+	}
+	return Apply(context.Background(), dst, m)
+}
+
+func isolateTempDir(t *testing.T) string {
+	t.Helper()
+	scratch := t.TempDir()
+	t.Setenv("TMPDIR", scratch)
+	return scratch
+}
+
 func TestRoundTripRestoresTheWorkIdentically(t *testing.T) {
 	src := fixtureRepo(t)
 	before := state(t, src)
@@ -114,8 +133,8 @@ func TestRoundTripRestoresTheWorkIdentically(t *testing.T) {
 		t.Fatalf("capture changed the source worktree:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 	dst := emptyTarget(t)
-	if err := Restore(context.Background(), dst, bytes.NewReader(bundle), m); err != nil {
-		t.Fatalf("Restore: %v", err)
+	if err := receiveAndApply(t, dst, bundle, m); err != nil {
+		t.Fatalf("receive and apply: %v", err)
 	}
 	if got, want := state(t, dst), before; got != want {
 		t.Fatalf("restored state differs:\nwant:\n%s\ngot:\n%s", want, got)
@@ -139,33 +158,55 @@ func TestCaptureLeavesNoSnapshotRef(t *testing.T) {
 	}
 }
 
-func TestRestoreRefusesTamperedBundle(t *testing.T) {
+func TestCaptureAndReceiveLeaveNoScratchBehind(t *testing.T) {
 	src := fixtureRepo(t)
-	m, bundle := capture(t, src)
-	bundle[len(bundle)/2] ^= 0xff
 	dst := emptyTarget(t)
-	before := state(t, dst)
-	err := Restore(context.Background(), dst, bytes.NewReader(bundle), m)
-	if !errors.Is(err, ErrDigestMismatch) {
-		t.Fatalf("want ErrDigestMismatch, got %v", err)
+	scratch := isolateTempDir(t)
+	_, bundle := capture(t, src)
+	if entries, _ := os.ReadDir(scratch); len(entries) != 0 {
+		t.Fatalf("capture left %d scratch entries", len(entries))
 	}
-	if after := state(t, dst); after != before {
-		t.Fatal("refused restore still changed the target")
+	if _, err := Receive(context.Background(), dst, bytes.NewReader(bundle)); err != nil {
+		t.Fatalf("Receive: %v", err)
+	}
+	if entries, _ := os.ReadDir(scratch); len(entries) != 0 {
+		t.Fatalf("receive left %d scratch entries", len(entries))
 	}
 }
 
-func TestRestoreRefusesBundleWithDigestMatchingButNotBundle(t *testing.T) {
+func TestReceiveDigestIsTheDigestOfTheBytesRead(t *testing.T) {
 	src := fixtureRepo(t)
-	m, _ := capture(t, src)
-	junk := []byte("not a bundle")
-	m.Digest = sha256Hex(junk)
-	err := Restore(context.Background(), emptyTarget(t), bytes.NewReader(junk), m)
+	m, bundle := capture(t, src)
+	digest, err := Receive(context.Background(), emptyTarget(t), bytes.NewReader(bundle))
+	if err != nil {
+		t.Fatalf("Receive: %v", err)
+	}
+	if digest != m.Digest || digest != sha256Hex(bundle) {
+		t.Fatalf("digest = %s, want %s", digest, m.Digest)
+	}
+}
+
+func TestReceiveRefusesTamperedBundle(t *testing.T) {
+	src := fixtureRepo(t)
+	m, bundle := capture(t, src)
+	bundle[len(bundle)/2] ^= 0xff
+	digest, err := Receive(context.Background(), emptyTarget(t), bytes.NewReader(bundle))
+	if err == nil && digest == m.Digest {
+		t.Fatal("a tampered bundle was received under the digest recorded at capture")
+	}
+	if err != nil && !errors.Is(err, ErrBundleInvalid) {
+		t.Fatalf("want ErrBundleInvalid or another digest, got %v", err)
+	}
+}
+
+func TestReceiveRefusesBundleThatIsNotOne(t *testing.T) {
+	_, err := Receive(context.Background(), emptyTarget(t), bytes.NewReader([]byte("not a bundle")))
 	if !errors.Is(err, ErrBundleInvalid) {
 		t.Fatalf("want ErrBundleInvalid, got %v", err)
 	}
 }
 
-func TestRestoreRefusesBundleMissingItsPrerequisites(t *testing.T) {
+func TestReceiveRefusesBundleMissingItsPrerequisites(t *testing.T) {
 	src := fixtureRepo(t)
 	m, _ := capture(t, src)
 	git(t, src, "update-ref", snapshotRefPrefix+m.Snapshot, m.Snapshot)
@@ -175,20 +216,55 @@ func TestRestoreRefusesBundleMissingItsPrerequisites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("craft incomplete bundle: %v", err)
 	}
-	m.Digest = sha256Hex(bundle)
-	err = Restore(context.Background(), emptyTarget(t), bytes.NewReader(bundle), m)
+	_, err = Receive(context.Background(), emptyTarget(t), bytes.NewReader(bundle))
 	if !errors.Is(err, ErrBundleInvalid) {
 		t.Fatalf("want ErrBundleInvalid, got %v", err)
 	}
 }
 
-func TestRestoreRefusesManifestOfAnotherHead(t *testing.T) {
+func TestApplyRefusesManifestOfAnotherHead(t *testing.T) {
 	src := fixtureRepo(t)
 	m, bundle := capture(t, src)
+	dst := emptyTarget(t)
+	if _, err := Receive(context.Background(), dst, bytes.NewReader(bundle)); err != nil {
+		t.Fatalf("Receive: %v", err)
+	}
 	m.Head = git(t, src, "rev-parse", "HEAD~1")
-	err := Restore(context.Background(), emptyTarget(t), bytes.NewReader(bundle), m)
-	if !errors.Is(err, ErrHeadMismatch) {
+	if err := Apply(context.Background(), dst, m); !errors.Is(err, ErrHeadMismatch) {
 		t.Fatalf("want ErrHeadMismatch, got %v", err)
+	}
+}
+
+func TestApplyRefusesWhenNothingWasReceived(t *testing.T) {
+	src := fixtureRepo(t)
+	m, _ := capture(t, src)
+	if err := Apply(context.Background(), emptyTarget(t), m); !errors.Is(err, ErrHeadMismatch) {
+		t.Fatalf("want ErrHeadMismatch, got %v", err)
+	}
+}
+
+func TestDiscardRemovesStagedRefsWithoutTouchingTheWorktree(t *testing.T) {
+	src := fixtureRepo(t)
+	_, bundle := capture(t, src)
+	dst := emptyTarget(t)
+	before := state(t, dst)
+	if _, err := Receive(context.Background(), dst, bytes.NewReader(bundle)); err != nil {
+		t.Fatalf("Receive: %v", err)
+	}
+	if refs := git(t, dst, "for-each-ref", incomingRefPrefix); refs == "" {
+		t.Fatal("receive staged no ref")
+	}
+	if err := Discard(context.Background(), dst); err != nil {
+		t.Fatalf("Discard: %v", err)
+	}
+	if after := state(t, dst); after != before {
+		t.Fatalf("discard changed the target:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
+func TestDiscardIsSafeWhenNothingWasStaged(t *testing.T) {
+	if err := Discard(context.Background(), emptyTarget(t)); err != nil {
+		t.Fatalf("Discard on a clean target: %v", err)
 	}
 }
 

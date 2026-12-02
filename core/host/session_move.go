@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -21,17 +23,20 @@ const (
 )
 
 var (
-	errMoveNoName           = errors.New("name the session to move with --name")
-	errMoveNoHost           = errors.New("name the host to move the session to with --host")
-	errMoveSameHost         = errors.New("the session already runs on that host: name another host to move it")
-	errMoveBusy             = errors.New("the session is in a turn or has messages waiting: move it between two turns")
-	errMoveTransportUnwired = errors.New("moving a session between machines needs the remote transport, which is not wired yet")
-	errMoveFailed           = errors.New("the session move stopped and the session stays on its origin host")
+	errMoveNoName         = errors.New("name the session to move with --name")
+	errMoveNoHost         = errors.New("name the host to move the session to with --host")
+	errMoveSameHost       = errors.New("the session already runs on that host: name another host to move it")
+	errMoveBusy           = errors.New("the session is in a turn or has messages waiting: move it between two turns")
+	errMoveFailed         = errors.New("the session move stopped and the session stays on its origin host")
+	errMoveScratch        = errors.New("a scratch session has no worktree to move")
+	errMoveRunDir         = errors.New("the session runs in a subdirectory of its worktree: that layout cannot move yet")
+	errMoveNotGit         = errors.New("the destination project is not a git repository: nothing to carry the session into")
+	errMoveDestinationDir = errors.New("the destination created a worktree at another path than the one the move expects")
 )
 
 type moveTarget struct {
-	origin      sessionmove.Side
-	destination sessionmove.Side
+	origin      sessionmove.Origin
+	destination sessionmove.Target
 	worktree    string
 }
 
@@ -57,8 +62,8 @@ func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *s
 			return placer.admit(ctx, host)
 		},
 		claim: sessions.claimIdle,
-		sides: func(context.Context, state.Session, string) (moveTarget, error) {
-			return moveTarget{}, errMoveTransportUnwired
+		sides: func(_ context.Context, sess state.Session, destination string) (moveTarget, error) {
+			return placer.moveTargetFor(sess, destination)
 		},
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
@@ -153,16 +158,136 @@ func (d moveDeps) commit(sess state.Session, destination, worktree string, resum
 	}
 }
 
+type moveStoppedError struct {
+	stage *sessionmove.StageError
+}
+
+func (e *moveStoppedError) Error() string {
+	text := fmt.Sprintf("%s: %s: %v", errMoveFailed, e.stage.Stage, e.stage.Err)
+	if e.stage.Partial() {
+		text += fmt.Sprintf(" (the destination may hold a partial copy: remove it by hand, cleanup: %v)", e.stage.Cleanup)
+	}
+	return text
+}
+
+func (e *moveStoppedError) Unwrap() []error {
+	return []error{errMoveFailed, e.stage}
+}
+
 func moveFailure(err error) error {
 	var stage *sessionmove.StageError
 	if !errors.As(err, &stage) {
 		return err
 	}
-	detail := fmt.Sprintf("%s: %v", stage.Stage, stage.Err)
-	if stage.Partial {
-		detail += " (the destination may hold a partial copy: remove it by hand)"
+	return &moveStoppedError{stage: stage}
+}
+
+func (p hostPlacer) moveTargetFor(sess state.Session, destination string) (moveTarget, error) {
+	if sess.Worktree == "" {
+		return moveTarget{}, errMoveScratch
 	}
-	return withDetail(errMoveFailed, detail)
+	if sess.Dir != "" && sess.Dir != sess.Worktree {
+		return moveTarget{}, errMoveRunDir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return moveTarget{}, err
+	}
+	origin, err := p.moveEndAt(sess.Host, sess.Project, sess.Name, sess.Worktree, home, false)
+	if err != nil {
+		return moveTarget{}, err
+	}
+	destinationDir, err := p.sessionDirOn(destination, sess.Project, sess.Name)
+	if err != nil {
+		return moveTarget{}, err
+	}
+	target, err := p.moveEndAt(destination, sess.Project, sess.Name, destinationDir, home, true)
+	if err != nil {
+		return moveTarget{}, err
+	}
+	return moveTarget{origin: origin, destination: target, worktree: destinationDir}, nil
+}
+
+type moveEnd interface {
+	sessionmove.Origin
+	sessionmove.Target
+}
+
+func (p hostPlacer) moveEndAt(hostName, project, name, dir, home string, create bool) (moveEnd, error) {
+	if hostName == "" {
+		return p.localMoveEnd(project, name, dir, home, create), nil
+	}
+	host, remote, err := p.resolve(hostName)
+	if err != nil {
+		return nil, err
+	}
+	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host)
+	if err != nil {
+		return nil, err
+	}
+	repo := manager.RepoFor(host.Workspace, project)
+	end := sessionmove.RemoteWorktree{
+		Run:      transport,
+		Bin:      host.Bin,
+		Repo:     repo,
+		Instance: p.local.InstanceID(),
+		Dir:      dir,
+		Remove: func(ctx context.Context) error {
+			return remote.RemoveAt(ctx, repo, dir, true)
+		},
+	}
+	if create {
+		end.Create = func(ctx context.Context) error {
+			return createAt(ctx, dir, func(ctx context.Context) (string, error) {
+				return remote.Create(ctx, repo, name, "")
+			})
+		}
+	}
+	return end, nil
+}
+
+func (p hostPlacer) localMoveEnd(project, name, dir, home string, create bool) sessionmove.LocalWorktree {
+	repo := manager.RepoFor(p.st.WorkspaceRoot(), project)
+	end := sessionmove.LocalWorktree{
+		Dir:  dir,
+		Home: home,
+		Remove: func(ctx context.Context, path string) error {
+			return p.local.RemoveAt(ctx, repo, path, true)
+		},
+	}
+	if create {
+		end.Create = func(ctx context.Context) error {
+			return createAt(ctx, dir, func(ctx context.Context) (string, error) {
+				return p.local.Create(ctx, repo, name, "")
+			})
+		}
+	}
+	return end
+}
+
+func (p hostPlacer) sessionDirOn(hostName, project, name string) (string, error) {
+	if hostName == "" {
+		return p.local.Path(manager.RepoFor(p.st.WorkspaceRoot(), project), name), nil
+	}
+	host, remote, err := p.resolve(hostName)
+	if err != nil {
+		return "", err
+	}
+	return remote.Path(manager.RepoFor(host.Workspace, project), name), nil
+}
+
+func createAt(ctx context.Context, want string, create func(context.Context) (string, error)) error {
+	path, err := create(ctx)
+	if err != nil {
+		return err
+	}
+	if path == "" {
+		return errMoveNotGit
+	}
+	if path != want {
+		return withDetail(errMoveDestinationDir, fmt.Sprintf("%s, expected %s", path, want))
+	}
+	return nil
 }
 
 func (d moveDeps) reply(name, destination string, outcome sessionmove.Outcome, sess state.Session) string {

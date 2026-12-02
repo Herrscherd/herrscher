@@ -32,6 +32,9 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if err != nil {
 		return err
 	}
+	if flags.sub == worktreeSubMove {
+		return runWorktreeMove(ctx, cliMessages, flags)
+	}
 	if flags.sub != "materialize" && (flags.repo == "" || flags.name == "") {
 		return &worktreeFlagsError{Sub: flags.sub}
 	}
@@ -46,6 +49,7 @@ const (
 	worktreeSubCreate      = "create"
 	worktreeSubPreExisting = "pre-existing"
 	worktreeSubRemove      = "remove"
+	worktreeSubMove        = "move"
 )
 
 func namespacedWorktreeSub(sub string) bool {
@@ -60,6 +64,9 @@ type worktreeFlags struct {
 	base         string
 	force        bool
 	worktreePath string
+	op           string
+	token        string
+	manifest     string
 }
 
 func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
@@ -69,7 +76,10 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 	instance := flags.String("instance", "", "daemon instance id (namespaces the layout)")
 	base := flags.String("base", "", "ref the new branch starts at (create only)")
 	force := flags.Bool("force", false, "remove even with local changes (remove only)")
-	worktreePath := flags.String("worktree", "", "worktree to extract into (materialize only)")
+	worktreePath := flags.String("worktree", "", "worktree to extract into (materialize only), or the session worktree to move")
+	op := flags.String("op", "", "session move step (move only)")
+	token := flags.String("token", "", "conversation token of the session (move only)")
+	manifest := flags.String("manifest", "", "captured manifest as JSON (move apply only)")
 	if err := flags.Parse(rest); err != nil {
 		return worktreeFlags{}, err
 	}
@@ -81,6 +91,9 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 		base:         *base,
 		force:        *force,
 		worktreePath: *worktreePath,
+		op:           *op,
+		token:        *token,
+		manifest:     *manifest,
 	}, nil
 }
 

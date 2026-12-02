@@ -153,7 +153,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	}
 	skill := newSkillSession(backend, cwd, opts.SkillsBudget)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, skillMessages: skill.messages, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
+		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, skillMessages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -179,8 +179,16 @@ type affordances struct {
 	skillSess     *skillSession
 	skillMessages *bridgeMessages
 	skillErr      error
+	memoryBudget  MemoryBudgetReader
 	stable        bool
 	lastTurn      *turnSizes
+}
+
+func (a affordances) recallBudget() (int, error) {
+	if a.memoryBudget == nil {
+		return 0, nil
+	}
+	return a.memoryBudget()
 }
 
 func (a affordances) skillState() (*skills.Engine, error) {
@@ -338,8 +346,9 @@ func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skil
 }
 
 func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin, lang i18n.Language) error {
-	if isSkillBudgetRefusal(aff.skillErr) {
-		return refuseSkillBudget(sink, event, aff, lang)
+	recallTokens, recallErr := aff.recallBudget()
+	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
+		return refuseBudget(sink, event, refusal, aff, lang)
 	}
 	turnCtx, endTurn := ctrl.begin(ctx)
 	defer endTurn()
@@ -349,7 +358,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	sink = turnEventSink{EventSink: sink, identity: event}
 	settledProject := pin.settle(turnCtx, event.Text)
-	memCtx := memoryContext(turnCtx, orch)
+	memCtx := memoryContext(turnCtx, orch, event.Text, recallTokens, lang)
 	turn := beginTurnOutbox(backend, aff.outbox)
 	defer turn.discard()
 	composed := composeTurnContext(memCtx, eng, aff, event.Text, lang)
@@ -397,13 +406,6 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	return failure
 }
 
-func memoryContext(ctx context.Context, orch contracts.Orchestrator) string {
-	if orch == nil {
-		return ""
-	}
-	return orch.Context(ctx)
-}
-
 func observeTurn(ctx context.Context, orch contracts.Orchestrator, prompt *contracts.Prompt, reply string) {
 	if orch == nil {
 		return
@@ -413,9 +415,9 @@ func observeTurn(ctx context.Context, orch contracts.Orchestrator, prompt *contr
 	}
 }
 
-func refuseSkillBudget(sink contracts.EventSink, event contracts.Event, aff affordances, lang i18n.Language) error {
-	logger.Warn("turn refused: the skills budget cannot be used", "err", aff.skillErr)
-	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{T: eventwire.EventReply, Text: skillBudgetText(aff.skillErr, aff.skillMessages, lang), Done: true, Outcome: contracts.TurnFailed})
+func refuseBudget(sink contracts.EventSink, event contracts.Event, refusal error, aff affordances, lang i18n.Language) error {
+	logger.Warn("turn refused: a budget cannot be used", "err", refusal)
+	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{T: eventwire.EventReply, Text: budgetRefusalText(refusal, aff.skillMessages, lang), Done: true, Outcome: contracts.TurnFailed})
 	return nil
 }
 

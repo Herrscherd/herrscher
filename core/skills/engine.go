@@ -171,7 +171,7 @@ func (e *Engine) Expansions(notes Notices) string {
 			buf.WriteString(expansionBlock(skill, body, ""))
 			continue
 		}
-		kept := fitTokens(body, e.budget.Expansions-used)
+		kept := contextwindow.CutTokens(body, e.budget.Expansions-used)
 		used += contextwindow.EstimateTokens(kept)
 		buf.WriteString(expansionBlock(skill, kept, notes.ExpansionCut(name, skill.bodyPath)))
 	}

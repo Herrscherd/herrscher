@@ -112,7 +112,7 @@ func TestAgentSkillBudgetMalformedIsALocalizedError(t *testing.T) {
 	if err == nil {
 		t.Fatal("a skills-budget file with an unknown field must be refused, not ignored")
 	}
-	if _, ok := errors.AsType[*agent.SkillsBudgetError](err); !ok {
+	if _, ok := errors.AsType[*agent.BudgetError](err); !ok {
 		t.Fatalf("the error must be the typed skills budget error, got %T", err)
 	}
 	english := skillBudgetText(err, newBridgeMessages(), i18n.English)
@@ -205,8 +205,8 @@ func refusedBudgetReply(t *testing.T, root string, lang i18n.Language) string {
 		t.Fatal("a skills-budget that cannot be read must be refused")
 	}
 	sink := &recordSink{}
-	if err := refuseSkillBudget(sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, affordances{skillErr: budgetErr, skillMessages: newBridgeMessages()}, lang); err != nil {
-		t.Fatalf("refuseSkillBudget: %v", err)
+	if err := refuseBudget(sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, budgetErr, affordances{skillMessages: newBridgeMessages()}, lang); err != nil {
+		t.Fatalf("refuseBudget: %v", err)
 	}
 	return replyText(t, sink)
 }
@@ -247,8 +247,8 @@ func TestDanglingAgentHomeIsRefusedWithoutThePath(t *testing.T) {
 		lang i18n.Language
 		want string
 	}{
-		{"en", i18n.English, "The directory of agent alpha cannot be read ("},
-		{"fr", i18n.French, "Le répertoire de l'agent alpha est illisible ("},
+		{"en", i18n.English, "The skills budget directory of agent alpha cannot be read ("},
+		{"fr", i18n.French, "Le répertoire du budget des compétences de l'agent alpha est illisible ("},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -287,8 +287,8 @@ func TestDanglingAgentsRootIsRefusedWithoutThePath(t *testing.T) {
 		lang i18n.Language
 		want string
 	}{
-		{"en", i18n.English, "The directory of agent alpha cannot be read ("},
-		{"fr", i18n.French, "Le répertoire de l'agent alpha est illisible ("},
+		{"en", i18n.English, "The skills budget directory of agent alpha cannot be read ("},
+		{"fr", i18n.French, "Le répertoire du budget des compétences de l'agent alpha est illisible ("},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -225,11 +225,12 @@ name order.
 **The expansions.** The active bodies share one cap, taken in discovery order: the roots in
 the order of the table above, and the skills of each root in name order. A body that fits is
 injected whole. A body that does not fit is cut at the last whole line that fits the
-remaining budget (mid-line only when one line alone is longer than that), and a localized
-line follows it naming the skill and the absolute path of its `SKILL.md`, which the model can
-`Read` in full. A skill that comes after the budget is spent is still listed, with an empty
-body and the same line, so nothing is silently hidden. The tags and these notices are outside
-the cap; the bodies are inside it.
+remaining budget, and a localized line follows it naming the skill and the absolute path of
+its `SKILL.md`, which the model can `Read` in full. When even the first line does not fit,
+the body is empty: the localized line follows the opening tag after a blank line. A skill
+that comes after the budget is spent is still listed, with an empty body and the same line,
+so nothing is silently hidden. The tags and these notices are outside the cap; the bodies
+are inside it.
 
 The cut is a fallback, not a filter: the engine never removes a skill from the active set
 because of the budget, and the full text is always reachable by reading the file.

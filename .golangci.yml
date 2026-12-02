@@ -199,9 +199,12 @@ linters:
       - path: ^core/internal/manager/session\.go$
         linters: [misspell]
         text: "marrage"
-      - path: ^core/internal/agent/(agent|store|selftools|skills_budget)\.go$
+      - path: ^core/internal/agent/(agent|store|selftools)\.go$
         linters: [gosec]
         text: "^G(304|204|703):"
+      - path: ^core/internal/agent/budget\.go$
+        linters: [gosec]
+        text: "^G703:"
       - path: ^core/internal/rtk/(rtk|condense|rules)\.go$
         linters: [gosec]
         text: "^G(304|204):"

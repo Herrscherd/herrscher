@@ -27,12 +27,15 @@ func (o memBudgetDigestOrch) Close() error                      { return nil }
 
 type memBudgetRecallOrch struct {
 	memBudgetDigestOrch
+
 	recall     string
+	asked      bool
 	gotMessage string
 	gotCap     int
 }
 
 func (o *memBudgetRecallOrch) ContextFor(_ context.Context, message string, maxTokens int) string {
+	o.asked = true
 	o.gotMessage = message
 	o.gotCap = maxTokens
 	return o.recall
@@ -54,6 +57,19 @@ func TestMemoryContextAsksForTheRecallOfTheMessageUnderTheCap(t *testing.T) {
 	}
 	if got != "recall for the deploy" {
 		t.Fatalf("memory context = %q, want the recall of the message", got)
+	}
+}
+
+func TestMemoryContextNeverAsksForARecallWithoutAPositiveCap(t *testing.T) {
+	for _, budget := range []int{0, -1} {
+		orch := &memBudgetRecallOrch{recall: "recall", memBudgetDigestOrch: memBudgetDigestOrch{digest: "digest"}}
+		got := memoryContext(context.Background(), orch, "deploy", budget, i18n.English)
+		if orch.asked {
+			t.Fatalf("ContextFor must not be called with cap %d, got cap %d", budget, orch.gotCap)
+		}
+		if got != "digest" {
+			t.Fatalf("with cap %d the digest must be kept, got %q", budget, got)
+		}
 	}
 }
 

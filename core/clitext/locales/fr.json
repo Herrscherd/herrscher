@@ -1418,6 +1418,11 @@
     "other": "le manifeste du déplacement n'est pas du JSON valide"
   },
   {
+    "id": "cli.host.fault.move_handoff_refused",
+    "description": "Erreur de session move dont la destination a refusé la passation de la conversation",
+    "other": "la destination n'a pas repris la passation de la conversation, la session reste sur son hôte d'origine"
+  },
+  {
     "id": "cli.host.fault.move_failed",
     "description": "Erreur de session move qui a échoué avant la bascule",
     "other": "le déplacement a échoué, la session reste sur son hôte d'origine"

@@ -171,6 +171,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errMoveForeignPath, clitext.HostFaultMoveForeignPath},
 		{errMoveManifest, clitext.HostFaultMoveManifest},
 		{errMoveFailed, clitext.HostFaultMoveFailed},
+		{errMoveHandoffRefused, clitext.HostFaultMoveHandoffRefused},
 		{errProjectMissing, clitext.HostFaultProjectMissing},
 		{errMaxSessionsInvalid, clitext.HostFaultMaxInvalid},
 		{errHostUnreachable, clitext.HostFaultUnreachable},

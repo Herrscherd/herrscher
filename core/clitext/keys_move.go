@@ -18,6 +18,7 @@ const (
 	HostFaultMoveForeignPath    = "cli.host.fault.move_foreign_path"
 	HostFaultMoveManifest       = "cli.host.fault.move_manifest"
 	HostFaultMoveFailed         = "cli.host.fault.move_failed"
+	HostFaultMoveHandoffRefused = "cli.host.fault.move_handoff_refused"
 )
 
 func moveKeys() map[Key][]string {
@@ -39,5 +40,6 @@ func moveKeys() map[Key][]string {
 		HostFaultMoveForeignPath:    nil,
 		HostFaultMoveManifest:       nil,
 		HostFaultMoveFailed:         nil,
+		HostFaultMoveHandoffRefused: nil,
 	}
 }

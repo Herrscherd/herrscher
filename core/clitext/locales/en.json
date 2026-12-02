@@ -1375,7 +1375,7 @@
   {
     "id": "cli.host.fault.move_no_host",
     "description": "Error of session move without --host",
-    "other": "name the destination host with --host"
+    "other": "name the host to move the session to with --host"
   },
   {
     "id": "cli.host.fault.move_same_host",
@@ -1418,9 +1418,14 @@
     "other": "the move manifest is not valid JSON"
   },
   {
+    "id": "cli.host.fault.move_handoff_refused",
+    "description": "Error of session move whose destination did not take the conversation handoff",
+    "other": "the destination did not take the conversation handoff"
+  },
+  {
     "id": "cli.host.fault.move_failed",
     "description": "Error of session move that failed before the switch",
-    "other": "the move failed and the session stays on its origin host"
+    "other": "the session move stopped and the session stays on its origin host"
   },
   {
     "id": "cli.session.switch.no_resume",

@@ -339,7 +339,42 @@ func TestOneShotTurnIsEmptyWhenStdinIsEmptyOutsideTheProbe(t *testing.T) {
 		t.Fatal(callErr)
 	}
 	if got := recordedPrompt(t, files); got != "" {
-		t.Fatalf("fake read prompt %q from a bare -p with empty stdin, want an empty turn: a backend that sends only argv must fail", got)
+		t.Fatalf("fake read prompt %q from a bare -p with empty stdin, want the empty stdin as the prompt", got)
+	}
+	turns, readErr := os.ReadFile(files.Turns)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if got := string(turns); got != "1" {
+		t.Fatalf("turn count %q after a one-shot call with empty stdin, want 1: only the auth status probe is answered without a turn", got)
+	}
+}
+
+func TestAuthStatusProbeConsumesNoTurn(t *testing.T) {
+	files := scriptFiles(t, "text A\n---\ntext B\n")
+	probe := []string{"auth", "status"}
+	probeReplay, err := openReplay(files, probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if callErr := probeReplay.oneShot(strings.NewReader(""), io.Discard, probe); callErr != nil {
+		t.Fatal(callErr)
+	}
+	turnArgs := []string{"-p"}
+	turnReplay, err := openReplay(files, turnArgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if callErr := turnReplay.oneShot(strings.NewReader("first"), &out, turnArgs); callErr != nil {
+		t.Fatal(callErr)
+	}
+	var reply event
+	if decodeErr := json.Unmarshal(out.Bytes(), &reply); decodeErr != nil {
+		t.Fatal(decodeErr)
+	}
+	if reply.Result != "A" {
+		t.Fatalf("got reply %q after an auth status probe, want the first turn of the script", reply.Result)
 	}
 }
 

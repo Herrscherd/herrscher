@@ -94,6 +94,7 @@ func sessionArgs() map[string]string {
 		"session rewind":        paramName,
 		"session undo":          paramName,
 		"session fork":          paramName,
+		"session move":          paramName,
 		"session pr open":       paramName,
 		"session end":           paramName,
 		"session pr status":     paramName,

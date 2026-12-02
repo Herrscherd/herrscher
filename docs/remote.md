@@ -151,6 +151,68 @@ each session start on it prints a warning until it is pinned. `host check` shows
 the fingerprint to confirm, and `host trust <name> --host-key SHA256:...` pins it.
 `host provision <name>` records the binary digest.
 
+### Moving a session
+
+`herrscher session move --name <session> --host <host>` moves a session to another host. Name `local`
+as the host to bring it back to this machine
+(`TestE2EMovingASessionToTheHostAndBackKeepsItsWork`). Nothing moves a session on its own: the
+operator asks for it, and it runs only between two turns. A turn in progress, or messages still queued
+for the session, refuses the move before anything is touched.
+
+What travels:
+
+- the unpublished work of the worktree: local commits, tracked changes, and untracked files that are
+  not ignored. It is captured into a `git bundle` that streams over the ssh link, with no temporary
+  file left on either side;
+- the Claude conversation transcript, placed under the destination worktree where `--resume` looks
+  for it. The daemon reads it whole, up to 256 MiB, before anything else, so a transcript that cannot
+  be read or arrives cut stops the move at its first step
+  (`TestRunStopsWhenTheTranscriptStreamFailsBeforeAnythingMoves`). The daemon holds it in memory
+  for the move, so each move in flight costs up to 256 MiB.
+
+What stays in the daemon that owns the session: approvals waiting for a decision, bound gateways,
+approval rules, and budgets. They belong to the daemon state, not to the host, so they do not move and
+a pending approval is still answered by the same daemon. Ignored files do not travel.
+
+Guarantees:
+
+- The destination reports the digest of the bytes it read, and it must match the digest the origin
+  recorded before anything is applied (`TestRunRefusesABundleWhoseDigestDiffersFromTheOriginsRecord`).
+- The order is fixed: the work is applied, the transcript is placed, the daemon points the session at
+  the destination and restarts it there, and only then is the origin removed
+  (`TestRunMovesTheWorkAndRetiresTheOriginLast`).
+- A failure at any step before the switch leaves the session on its origin, untouched and usable, and
+  empties the destination (`TestMoveFailureLeavesTheSessionOnItsOrigin`, and over ssh
+  `TestE2EAnInterruptedMoveLeavesTheSessionOnItsOrigin`). The error names the step and its cause.
+- If the destination cannot be emptied, the error says it may hold a partial copy, and the operator
+  removes it by hand.
+- If the session runs on the destination but the origin cannot be removed, the move still succeeds and
+  the reply says the origin copy is left to remove.
+- The destination receives the bundle into a temporary directory of the system (`os.MkdirTemp`,
+  honouring `TMPDIR`), created with mode 0700. The bundle is checked with `git bundle` and fetched
+  from, then the directory is removed before the step returns, so no bundle is left on either side.
+- If the daemon cannot switch the session back to the origin after the destination failed to restart
+  it, the destination is kept and nothing is removed on either side. The session stays registered on the
+  destination, the origin is intact, and the error says so: the operator repairs the entry by hand
+  (`TestMoveRevertFailureKeepsTheDestinationAndSaysSo`).
+
+Limits:
+
+- A backend without a transcript the move can carry restarts without a resume token. The daemon hands
+  the recorded turns of the session over as a seed, so the work goes on in substance but not as the
+  same backend conversation (`TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination`).
+  If the destination does not take the seed, the move is refused and the session stays on its origin
+  (`TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin`).
+- A bundle larger than 1 GiB is refused while it is received, and the move stops before the switch.
+- The conversation token must be a single file name. A token with a separator or `..` is refused
+  before any path is built (`TestTokenMustBeASingleFileName`).
+- Only worktrees under `.herrscher-sessions/<instance>` of the project can move. Scratch sessions,
+  sessions that run in a subdirectory of their worktree, and worktrees of the older layout are refused.
+- The destination goes through the same checks as a new placement: the host is provisioned, its host
+  key is unchanged, the project is allowed there, and a slot is free. The moving session counts once.
+- The end-to-end tests need `HERRSCHER_E2E_SSH`. They run in the `e2e-ssh` CI job against another
+  account, and refuse to run against the account that runs them.
+
 ## Trust model of remote sessions
 
 A session on a remote backend is a runner over there, and the daemon keeps every

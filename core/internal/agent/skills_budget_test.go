@@ -81,9 +81,9 @@ func TestSkillsBudgetRefusesBrokenFiles(t *testing.T) {
 			root := t.TempDir()
 			writeSkillsBudget(t, root, "alpha", content)
 			_, err := NewStore(root).SkillsBudget("alpha")
-			var broken *SkillsBudgetError
+			var broken *BudgetError
 			if !errors.As(err, &broken) {
-				t.Fatalf("%s must be a *SkillsBudgetError, got %v", label, err)
+				t.Fatalf("%s must be a *BudgetError, got %v", label, err)
 			}
 			if broken.Name != "alpha" {
 				t.Fatalf("the error must name the agent, got %q", broken.Name)
@@ -109,9 +109,9 @@ func TestSkillsBudgetBrokenSymlinkIsRefusedNotTakenAsAbsent(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	_, err := NewStore(root).SkillsBudget("alpha")
-	broken, ok := errors.AsType[*SkillsBudgetError](err)
+	broken, ok := errors.AsType[*BudgetError](err)
 	if !ok {
-		t.Fatalf("a dangling skills-budget link must be a *SkillsBudgetError, got %v", err)
+		t.Fatalf("a dangling skills-budget link must be a *BudgetError, got %v", err)
 	}
 	if broken.Name != "alpha" || !errors.Is(broken, fs.ErrNotExist) {
 		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
@@ -143,11 +143,11 @@ func TestSkillsBudgetDanglingAgentHomeIsRefusedNotTakenAsAbsent(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	_, err := NewStore(root).SkillsBudget("alpha")
-	broken, ok := errors.AsType[*SkillsBudgetError](err)
+	broken, ok := errors.AsType[*BudgetError](err)
 	if !ok {
-		t.Fatalf("a dangling agent home must be a *SkillsBudgetError, got %v", err)
+		t.Fatalf("a dangling agent home must be a *BudgetError, got %v", err)
 	}
-	if broken.Name != "alpha" || !broken.Directory || !errors.Is(broken, fs.ErrNotExist) {
+	if broken.Name != "alpha" || !broken.Directory || broken.Kind != BudgetSkills || !errors.Is(broken, fs.ErrNotExist) {
 		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
 	}
 }
@@ -159,11 +159,11 @@ func TestSkillsBudgetDanglingAgentsRootIsRefusedNotTakenAsAbsent(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	_, err := NewStore(root).SkillsBudget("alpha")
-	broken, ok := errors.AsType[*SkillsBudgetError](err)
+	broken, ok := errors.AsType[*BudgetError](err)
 	if !ok {
-		t.Fatalf("a dangling agents root must be a *SkillsBudgetError, got %v", err)
+		t.Fatalf("a dangling agents root must be a *BudgetError, got %v", err)
 	}
-	if broken.Name != "alpha" || !broken.Directory || !errors.Is(broken, fs.ErrNotExist) {
+	if broken.Name != "alpha" || !broken.Directory || broken.Kind != BudgetSkills || !errors.Is(broken, fs.ErrNotExist) {
 		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
 	}
 }

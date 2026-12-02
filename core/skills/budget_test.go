@@ -170,18 +170,18 @@ func TestExpansionsOverBudgetCutsAndNamesEveryCutSkill(t *testing.T) {
 	}
 }
 
-func TestFitTokensCutsAtLineAndRuneBoundaries(t *testing.T) {
-	if got := fitTokens("first line\nsecond line", 0); got != "" {
+func TestFitTokensKeepsOnlyWholeLines(t *testing.T) {
+	if got := contextwindow.CutTokens("first line\nsecond line", 0); got != "" {
 		t.Fatalf("no tokens left must keep nothing, got %q", got)
 	}
-	if got := fitTokens("short", 10); got != "short" {
+	if got := contextwindow.CutTokens("short", 10); got != "short" {
 		t.Fatalf("a body within the budget is kept whole, got %q", got)
 	}
-	if got := fitTokens("first line\nsecond line that runs on", 4); got != "first line" {
+	if got := contextwindow.CutTokens("first line\nsecond line that runs on", 4); got != "first line" {
 		t.Fatalf("a cut must land on the last whole line, got %q", got)
 	}
-	if got := fitTokens("aéé", 1); got != "aé" {
-		t.Fatalf("a cut must not split a rune, got %q", got)
+	if got := contextwindow.CutTokens("aéé", 1); got != "" {
+		t.Fatalf("a first line that does not fit must not be cut mid-line, got %q", got)
 	}
 }
 

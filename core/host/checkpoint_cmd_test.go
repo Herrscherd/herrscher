@@ -245,7 +245,10 @@ func writeTranscript(t *testing.T, home, dir, token string, uuids ...string) {
 	for _, id := range uuids {
 		fmt.Fprintf(&b, `{"uuid":%q,"sessionId":%q,"type":"user"}`+"\n", id, token)
 	}
-	path := conversation.TranscriptPath(home, dir, token)
+	path, err := conversation.TranscriptPath(home, dir, token)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -278,14 +281,18 @@ func TestRewindConversationResumesAtTheCheckpointPosition(t *testing.T) {
 		t.Fatalf("rewind must restart alpha on a forked conversation, restarts = %+v", restarter.restarts)
 	}
 	forked := restarter.restarts[0].token
-	raw, err := os.ReadFile(conversation.TranscriptPath(home, repo, forked))
+	forkedPath, err := conversation.TranscriptPath(home, repo, forked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(forkedPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if lines := strings.Count(string(raw), "\n"); lines != 2 || !strings.Contains(string(raw), `"sessionId":"`+forked+`"`) {
 		t.Fatalf("forked transcript must stop at u2 under its new id, got %d lines: %s", lines, raw)
 	}
-	original, err := os.ReadFile(conversation.TranscriptPath(home, repo, "tok-1"))
+	original, err := os.ReadFile(mustTranscript(t, home, repo, "tok-1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +324,7 @@ func TestForkCarriesTheConversationToTheCheckpoint(t *testing.T) {
 	if len(host.restarts) != 1 || host.restarts[0].name != "alpha-fork" {
 		t.Fatalf("the fork must resume its own conversation, restarts = %+v", host.restarts)
 	}
-	raw, err := os.ReadFile(conversation.TranscriptPath(home, fork.Worktree, host.restarts[0].token))
+	raw, err := os.ReadFile(mustTranscript(t, home, fork.Worktree, host.restarts[0].token))
 	if err != nil {
 		t.Fatalf("the fork transcript must live in the fork's own project directory: %v", err)
 	}
@@ -352,4 +359,13 @@ func TestFormatCheckpointsFollowsTheLanguage(t *testing.T) {
 	if got := formatCheckpoints(clitext.NewMessages(), i18n.English, nil); got != "no checkpoints" {
 		t.Fatalf("formatCheckpoints(clitext.NewMessages(), en, none) = %q", got)
 	}
+}
+
+func mustTranscript(t *testing.T, home, dir, token string) string {
+	t.Helper()
+	path, err := conversation.TranscriptPath(home, dir, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
 }

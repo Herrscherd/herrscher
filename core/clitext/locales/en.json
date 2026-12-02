@@ -1338,6 +1338,186 @@
     "other": "✅ budget updated for {{.Count}} sessions"
   },
   {
+    "id": "cli.session.move.done",
+    "description": "Reply of a successful session move",
+    "other": "session {{.Name}} moved to {{.Host}}"
+  },
+  {
+    "id": "cli.session.move.no_resume",
+    "description": "Reply of a session move whose backend does not resume its conversation",
+    "other": "session {{.Name}} moved to {{.Host}} without resume: the conversation does not follow"
+  },
+  {
+    "id": "cli.session.move.origin_left",
+    "description": "Note added to the reply when the old worktree could not be removed after the move",
+    "other": "the old worktree of {{.Name}} stays on its origin host: {{.Err}}"
+  },
+  {
+    "id": "cli.help.cmd.session.move",
+    "description": "Help of the command session move",
+    "other": "move a session between two turns to another host"
+  },
+  {
+    "id": "cli.help.param.session.move.name",
+    "description": "Help of the --name parameter of session move",
+    "other": "name of the session to move"
+  },
+  {
+    "id": "cli.help.param.session.move.host",
+    "description": "Help of the --host parameter of session move",
+    "other": "destination host (local for this machine)"
+  },
+  {
+    "id": "cli.host.fault.move_no_name",
+    "description": "Error of session move without --name",
+    "other": "name the session to move with --name"
+  },
+  {
+    "id": "cli.host.fault.move_no_host",
+    "description": "Error of session move without --host",
+    "other": "name the host to move the session to with --host"
+  },
+  {
+    "id": "cli.host.fault.move_same_host",
+    "description": "Error of session move to the host the session already runs on",
+    "other": "the session already runs on that host: name another host to move it"
+  },
+  {
+    "id": "cli.host.fault.move_busy",
+    "description": "Error of session move during a turn or with messages waiting",
+    "other": "the session is in a turn or has messages waiting: move it between two turns"
+  },
+  {
+    "id": "cli.host.fault.move_scratch",
+    "description": "Error of session move of a scratch session, which has no worktree",
+    "other": "a scratch session has no worktree to move"
+  },
+  {
+    "id": "cli.host.fault.move_run_dir",
+    "description": "Error of session move of a session running in a subdirectory of its worktree",
+    "other": "the session runs in a subdirectory of its worktree: that layout cannot move yet"
+  },
+  {
+    "id": "cli.host.fault.move_not_git",
+    "description": "Error of session move whose destination project is not a git repository",
+    "other": "the destination project is not a git repository: nothing to carry the session into"
+  },
+  {
+    "id": "cli.host.fault.move_destination_dir",
+    "description": "Error of session move whose destination created its worktree at another path, with that path and the expected one",
+    "other": "the destination created the worktree at {{.Path}} instead of {{.Want}}, where the move expects it"
+  },
+  {
+    "id": "cli.host.fault.move_foreign_path",
+    "description": "Error of the remote move step given a worktree this instance did not record",
+    "other": "the move may only act on a session worktree this instance recorded under its repository"
+  },
+  {
+    "id": "cli.host.fault.move_manifest",
+    "description": "Error of the remote move step given a manifest that is not valid JSON",
+    "other": "the move manifest is not valid JSON"
+  },
+  {
+    "id": "cli.host.fault.move_handoff_refused",
+    "description": "Error of session move whose destination did not take the conversation handoff",
+    "other": "the destination did not take the conversation handoff"
+  },
+  {
+    "id": "cli.host.fault.move_failed",
+    "description": "Error of session move that failed before the switch",
+    "other": "the session move stopped and the session stays on its origin host"
+  },
+  {
+    "id": "cli.host.fault.move_stopped",
+    "description": "Error of session move that stopped at one of its steps, with the step and its cause",
+    "other": "the session move stopped at {{.Stage}} and the session stays on its origin host: {{.Err}}"
+  },
+  {
+    "id": "cli.host.fault.move_partial",
+    "description": "Note added to a stopped session move when the destination may hold a partial copy",
+    "other": "(the destination may hold a partial copy: remove it by hand, cleanup: {{.Err}})"
+  },
+  {
+    "id": "cli.host.fault.move_state_at_destination",
+    "description": "Error of session move whose origin could not be restored in the daemon state",
+    "other": "the session stays registered on the destination and its origin is intact, but the daemon could not record the return to the origin: repair the session entry by hand ({{.Err}})"
+  },
+  {
+    "id": "cli.host.fault.move_stage_transcript",
+    "description": "Name of the transcript step of a session move",
+    "other": "transcript"
+  },
+  {
+    "id": "cli.host.fault.move_stage_prepare",
+    "description": "Name of the prepare step of a session move",
+    "other": "prepare"
+  },
+  {
+    "id": "cli.host.fault.move_stage_capture",
+    "description": "Name of the capture step of a session move",
+    "other": "capture"
+  },
+  {
+    "id": "cli.host.fault.move_stage_receive",
+    "description": "Name of the receive step of a session move",
+    "other": "receive"
+  },
+  {
+    "id": "cli.host.fault.move_stage_apply",
+    "description": "Name of the apply step of a session move",
+    "other": "apply"
+  },
+  {
+    "id": "cli.host.fault.move_stage_deposit",
+    "description": "Name of the deposit step of a session move",
+    "other": "deposit"
+  },
+  {
+    "id": "cli.host.fault.move_stage_commit",
+    "description": "Name of the commit step of a session move",
+    "other": "commit"
+  },
+  {
+    "id": "cli.host.fault.move_not_worktree",
+    "description": "Error of session move whose source directory is not a git worktree with a commit",
+    "other": "the directory is not a git worktree with a commit"
+  },
+  {
+    "id": "cli.host.fault.move_digest_mismatch",
+    "description": "Error of session move whose bundle differs from the digest recorded at capture",
+    "other": "the bundle digest differs from the one recorded at capture"
+  },
+  {
+    "id": "cli.host.fault.move_bundle_invalid",
+    "description": "Error of session move whose bundle does not verify",
+    "other": "the bundle does not verify"
+  },
+  {
+    "id": "cli.host.fault.move_head_mismatch",
+    "description": "Error of session move whose bundle does not hold the commits recorded",
+    "other": "the bundle does not hold the commits the move recorded"
+  },
+  {
+    "id": "cli.host.fault.move_bundle_too_large",
+    "description": "Error of session move whose bundle is larger than the limit",
+    "other": "the bundle is larger than a session move accepts"
+  },
+  {
+    "id": "cli.host.fault.move_transcript_unreadable",
+    "description": "Error of session move whose origin cannot read the conversation transcript of the session",
+    "other": "the conversation transcript of the session cannot be read on its origin"
+  },
+  {
+    "id": "cli.host.fault.move_transcript_too_large",
+    "description": "Error of session move whose conversation transcript exceeds the limit",
+    "other": "the conversation transcript of the session is larger than a session move carries"
+  },
+  {
+    "id": "cli.host.fault.conversation_token",
+    "description": "Error when a conversation token is not a single file name",
+    "other": "conversation token must be a single file name"
+  },
+  {
     "id": "cli.session.switch.no_resume",
     "description": "Confirmation of session switch when the session starts fresh on the new target, with the approvals note appended",
     "other": "session {{.Name}} re-targeted to {{.Vendor}} (no resume){{.Note}}"

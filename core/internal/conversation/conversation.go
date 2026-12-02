@@ -43,6 +43,8 @@ var (
 	ErrUnsupported = errors.New("conversation restore is not supported by this backend")
 	// ErrMessageNotFound is returned when a transcript has no message with the asked id.
 	ErrMessageNotFound = errors.New("message is not in the transcript")
+	// ErrInvalidToken is returned for a conversation token that is not a single file name.
+	ErrInvalidToken = errors.New("conversation token must be a single file name")
 )
 
 type record struct {
@@ -54,6 +56,9 @@ type record struct {
 func Position(home, dir, token string) (string, error) {
 	if token == "" {
 		return Start, nil
+	}
+	if err := checkToken(token); err != nil {
+		return "", err
 	}
 	lines, err := readLines(home, dir, token)
 	if err != nil {
@@ -80,6 +85,12 @@ func Fork(home, srcDir, token, position, dstDir, newToken string) (string, error
 	if position == Start {
 		return "", nil
 	}
+	if err := checkToken(token); err != nil {
+		return "", err
+	}
+	if err := checkToken(newToken); err != nil {
+		return "", err
+	}
 	lines, err := readLines(home, srcDir, token)
 	if err != nil {
 		return "", err
@@ -97,7 +108,10 @@ func Fork(home, srcDir, token, position, dstDir, newToken string) (string, error
 		out.Write(rewritten)
 		out.WriteByte('\n')
 	}
-	target := TranscriptPath(home, dstDir, newToken)
+	target, err := TranscriptPath(home, dstDir, newToken)
+	if err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(filepath.Dir(target), dirMode); err != nil {
 		return "", err
 	}
@@ -119,9 +133,21 @@ func NewToken() (string, error) {
 }
 
 // TranscriptPath returns where Claude keeps the transcript of token for the
-// working directory dir, under home.
-func TranscriptPath(home, dir, token string) string {
-	return filepath.Join(projectsDir(home), transcriptName(dir, token))
+// working directory dir, under home. It returns [ErrInvalidToken] when token
+// is not a single file name, so no token can name a file outside the projects
+// directory.
+func TranscriptPath(home, dir, token string) (string, error) {
+	if err := checkToken(token); err != nil {
+		return "", err
+	}
+	return filepath.Join(projectsDir(home), transcriptName(dir, token)), nil
+}
+
+func checkToken(token string) error {
+	if token == "" || token == "." || token == ".." || strings.ContainsAny(token, "/\\\x00") {
+		return fmt.Errorf("%w: %q", ErrInvalidToken, token)
+	}
+	return nil
 }
 
 func projectsDir(home string) string {
@@ -144,7 +170,7 @@ func encodeDir(dir string) string {
 func readLines(home, dir, token string) ([][]byte, error) {
 	raw, err := readTranscript(home, transcriptName(dir, token))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("%w: no transcript at %s", ErrUnsupported, TranscriptPath(home, dir, token))
+		return nil, fmt.Errorf("%w: no transcript for %s", ErrUnsupported, token)
 	}
 	if err != nil {
 		return nil, err

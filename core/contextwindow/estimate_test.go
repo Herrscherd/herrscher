@@ -38,3 +38,26 @@ func TestBytesForTokensNonPositiveIsZero(t *testing.T) {
 		}
 	}
 }
+
+func TestCutTokensEndsAtALineBreakOrKeepsNothing(t *testing.T) {
+	tests := []struct {
+		name   string
+		text   string
+		tokens int
+		want   string
+	}{
+		{name: "no tokens", text: "line\nnext", tokens: 0, want: ""},
+		{name: "fits whole", text: "short", tokens: 10, want: "short"},
+		{name: "line break inside the cap", text: "abc\ndefghij", tokens: 1, want: "abc"},
+		{name: "line break exactly at the cap", text: "line\nnext", tokens: 1, want: "line"},
+		{name: "first line too long", text: "abcdefgh\nij", tokens: 1, want: ""},
+		{name: "single long line", text: "aéé", tokens: 1, want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := CutTokens(tt.text, tt.tokens); got != tt.want {
+				t.Fatalf("CutTokens(%q, %d) = %q, want %q", tt.text, tt.tokens, got, tt.want)
+			}
+		})
+	}
+}

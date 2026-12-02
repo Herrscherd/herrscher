@@ -98,6 +98,10 @@ func (state *binder) declareRange(loop *ast.RangeStmt) {
 }
 
 func (state *binder) declareAssignment(assign *ast.AssignStmt) {
+	if assign.Tok != token.DEFINE && assign.Tok != token.ASSIGN {
+		return
+	}
+	defines := assign.Tok == token.DEFINE
 	paired := len(assign.Lhs) == len(assign.Rhs)
 	for index, target := range assign.Lhs {
 		ident, ok := target.(*ast.Ident)
@@ -108,9 +112,9 @@ func (state *binder) declareAssignment(assign *ast.AssignStmt) {
 		if paired {
 			value = assign.Rhs[index]
 		}
-		if assign.Tok == token.DEFINE {
+		if defines {
 			state.current.declare(ident.Name, value, isLoggerValueAt(assign.Rhs, index))
-		} else if assign.Tok == token.ASSIGN {
+		} else {
 			state.current.assign(ident.Name, value)
 		}
 	}
@@ -190,5 +194,16 @@ func (walker *sinkWalker) localValues(name string) ([]ast.Expr, bool) {
 	if found == nil || len(found.values) == 0 {
 		return nil, false
 	}
-	return found.values, true
+	if found.declared {
+		return found.values, true
+	}
+	return walker.withPackageValue(name, found.values), true
+}
+
+func (walker *sinkWalker) withPackageValue(name string, values []ast.Expr) []ast.Expr {
+	constant, bound := walker.constants[name]
+	if !bound || constant == nil {
+		return values
+	}
+	return append([]ast.Expr{constant}, values...)
 }

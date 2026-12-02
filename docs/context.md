@@ -577,15 +577,16 @@ those kinds, or a direct `log.Default().Output(...)` or `log.New(...).Output(...
 The names are followed by the scope that declares them: a block, a case or
 communication clause, a `for`, `if` or `switch` statement, a function, or a
 function literal. A name declared in a scope as any other value hides a logger
-of the same name in that scope and in the scopes it encloses, from the statement
-that declares it on: a use before that statement still sees the logger. A
+of the same name in that scope and in the scopes it encloses, everywhere in that
+scope: a use placed before the declaration does not see the logger either. A
 parameter hides it the same way. A declaration with `:=`, `var` or a parameter
 fixes the kind of the name; `=` declares nothing, so a logger reassigned with `=`
 stays a logger, and a `range` loop with `=` declares nothing either. A value
 assigned with `=` to a name that no enclosing scope declares is seen from the
-whole top-level declaration, wherever the assignment is made, so a package
-variable set inside an `if` or a closure reaches a `panic` later in the same
-declaration. `redact.Output(...)` and a method `Output(string)` on a user type are
+whole top-level declaration, wherever the assignment is made and wherever the sink
+is, so a package variable set inside an `if` or a closure is reported by a `panic`
+of that declaration. A package variable keeps its initial value: a sink reports
+that value together with every value assigned to it. `redact.Output(...)` and a method `Output(string)` on a user type are
 not sinks.
 
 Not followed as loggers: a struct field declared as `*log.Logger`, a logger

@@ -573,3 +573,15 @@ func TestServeRefusesATokenThatEscapesTheTranscriptsOnBothSides(t *testing.T) {
 		t.Fatalf("deposit with an escaping token err = %v, want ErrInvalidToken", err)
 	}
 }
+
+func TestLocalWorktreeReportsAMissingTranscriptWithoutItsPath(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "worktree")
+	_, err := LocalWorktree{Dir: dir, Home: home}.Transcript(context.Background(), "tok")
+	if !errors.Is(err, ErrTranscriptUnreadable) || !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("err = %v, want ErrTranscriptUnreadable keeping fs.ErrNotExist", err)
+	}
+	if err.Error() != ErrTranscriptUnreadable.Error() {
+		t.Fatalf("err text = %q, it must not carry the local path", err.Error())
+	}
+}

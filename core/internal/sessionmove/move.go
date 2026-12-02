@@ -227,9 +227,22 @@ func (l LocalWorktree) Transcript(_ context.Context, token string) (io.ReadClose
 	}
 	file, err := openConfined(path, os.O_RDONLY, 0)
 	if err != nil {
-		return nil, err
+		return nil, &TranscriptError{Cause: err}
 	}
 	return file, nil
+}
+
+// TranscriptError reports a transcript the origin cannot open; its text names no path, its cause keeps the reason.
+type TranscriptError struct {
+	Cause error
+}
+
+func (e *TranscriptError) Error() string {
+	return ErrTranscriptUnreadable.Error()
+}
+
+func (e *TranscriptError) Unwrap() []error {
+	return []error{ErrTranscriptUnreadable, e.Cause}
 }
 
 // Prepare creates the worktree of the destination with the creator the local worktree was given.

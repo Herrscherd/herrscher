@@ -40,6 +40,8 @@ var (
 	ErrHeadMismatch = errors.New("the bundle does not hold the commits the move recorded")
 	// ErrBundleTooLarge reports a bundle longer than the limit a move accepts.
 	ErrBundleTooLarge = errors.New("the bundle is larger than a session move accepts")
+	// ErrTranscriptUnreadable reports a conversation transcript the origin cannot open.
+	ErrTranscriptUnreadable = errors.New("the conversation transcript of the session cannot be read on its origin")
 )
 
 // Manifest is what capture records beside the bundle and what restore checks the bundle against. Snapshot holds

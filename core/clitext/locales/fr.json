@@ -1404,8 +1404,8 @@
   },
   {
     "id": "cli.host.fault.move_destination_dir",
-    "description": "Erreur de session move dont la destination a créé son worktree à un autre chemin",
-    "other": "la destination a créé le worktree à un autre chemin que celui attendu par le déplacement"
+    "description": "Erreur de session move dont la destination a créé son worktree à un autre chemin, avec ce chemin et celui attendu",
+    "other": "la destination a créé le worktree à {{.Path}} au lieu de {{.Want}}, où le déplacement l'attend"
   },
   {
     "id": "cli.host.fault.move_foreign_path",
@@ -1501,6 +1501,11 @@
     "id": "cli.host.fault.move_bundle_too_large",
     "description": "Erreur de session move dont le bundle dépasse la limite",
     "other": "le bundle est plus grand que ce qu'un déplacement de session accepte"
+  },
+  {
+    "id": "cli.host.fault.move_transcript_unreadable",
+    "description": "Erreur de session move dont l'origine ne peut pas lire la transcription de la conversation de la session",
+    "other": "la transcription de la conversation de la session est illisible sur son hôte d'origine"
   },
   {
     "id": "cli.host.fault.conversation_token",

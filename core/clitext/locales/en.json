@@ -1404,8 +1404,8 @@
   },
   {
     "id": "cli.host.fault.move_destination_dir",
-    "description": "Error of session move whose destination created its worktree at another path",
-    "other": "the destination created a worktree at another path than the one the move expects"
+    "description": "Error of session move whose destination created its worktree at another path, with that path and the expected one",
+    "other": "the destination created the worktree at {{.Path}} instead of {{.Want}}, where the move expects it"
   },
   {
     "id": "cli.host.fault.move_foreign_path",
@@ -1501,6 +1501,11 @@
     "id": "cli.host.fault.move_bundle_too_large",
     "description": "Error of session move whose bundle is larger than the limit",
     "other": "the bundle is larger than a session move accepts"
+  },
+  {
+    "id": "cli.host.fault.move_transcript_unreadable",
+    "description": "Error of session move whose origin cannot read the conversation transcript of the session",
+    "other": "the conversation transcript of the session cannot be read on its origin"
   },
   {
     "id": "cli.host.fault.conversation_token",

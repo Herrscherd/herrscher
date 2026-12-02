@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -32,7 +31,6 @@ var (
 	errMoveScratch        = errors.New("a scratch session has no worktree to move")
 	errMoveRunDir         = errors.New("the session runs in a subdirectory of its worktree: that layout cannot move yet")
 	errMoveNotGit         = errors.New("the destination project is not a git repository: nothing to carry the session into")
-	errMoveDestinationDir = errors.New("the destination created a worktree at another path than the one the move expects")
 	errMoveHandoffRefused = errors.New("the destination did not take the conversation handoff")
 )
 
@@ -219,6 +217,22 @@ func (e *moveStateError) Unwrap() []error {
 	return []error{sessionmove.ErrStateAtDestination, e.cause}
 }
 
+type moveDestinationDirError struct {
+	path string
+	want string
+}
+
+func (e *moveDestinationDirError) Error() string {
+	return e.render(clitext.NewMessages(), i18n.English)
+}
+
+func (e *moveDestinationDirError) render(cliMessages *clitext.Messages, lang i18n.Language) string {
+	return moveText(cliMessages, lang, clitext.HostFaultMoveDestinationDir, clitext.Params{
+		clitext.ParamPath: e.path,
+		clitext.ParamWant: e.want,
+	})
+}
+
 type moveStoppedError struct {
 	stage *sessionmove.StageError
 }
@@ -287,6 +301,9 @@ func localizedMoveError(messages *hostMessages, cliMessages *clitext.Messages, l
 	}
 	if stateErr, found := errors.AsType[*moveStateError](err); found {
 		return stateErr.render(cliMessages, lang, localize), true
+	}
+	if dirErr, found := errors.AsType[*moveDestinationDirError](err); found {
+		return dirErr.render(cliMessages, lang), true
 	}
 	return "", false
 }
@@ -406,7 +423,7 @@ func createAt(ctx context.Context, want string, create func(context.Context) (st
 		return errMoveNotGit
 	}
 	if path != want {
-		return withDetail(errMoveDestinationDir, fmt.Sprintf("%s, expected %s", path, want))
+		return &moveDestinationDirError{path: path, want: want}
 	}
 	return nil
 }

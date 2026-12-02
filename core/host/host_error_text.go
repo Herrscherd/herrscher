@@ -56,6 +56,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errCompactUnsupported, "cli.host.fault.compact_unsupported"},
 		{errBridgeGone, "cli.host.fault.bridge_gone"},
 		{errHistoryTimeout, "cli.host.fault.history_timeout"},
+		{errContextBusy, "cli.host.fault.context_busy"},
 		{errTooManyEdits, "cli.host.fault.too_many_edits"},
 		{errTailnetPort, "cli.host.fault.tailnet_port"},
 		{errHealthNotReady, "cli.host.fault.health_not_ready"},

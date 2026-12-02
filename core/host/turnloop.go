@@ -91,6 +91,7 @@ type sessionDriver struct {
 
 	hangup         chan struct{}
 	enqueueTimeout time.Duration
+	probeWait      time.Duration
 
 	attachHosts map[string]bool
 
@@ -160,6 +161,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 		persists:    newPersistWrites(),
 
 		enqueueTimeout: defaultEnqueueTimeout,
+		probeWait:      defaultProbeWait,
 
 		attachHosts: attachmentHosts(gws),
 	}

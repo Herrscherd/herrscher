@@ -3573,6 +3573,11 @@
     "other": "the bridge did not answer a history call in time"
   },
   {
+    "id": "cli.host.fault.context_busy",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (context busy)",
+    "other": "the session is busy: its context was not read in time"
+  },
+  {
     "id": "cli.host.fault.too_many_edits",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (too many edits)",
     "other": "the compaction would edit too many tool calls at once"

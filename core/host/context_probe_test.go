@@ -79,6 +79,27 @@ func TestContextProbeEndsWhenTheBridgeHangsUp(t *testing.T) {
 	}
 }
 
+func TestContextProbeGivesUpAsBusyWithoutInterruptingTheTurn(t *testing.T) {
+	toBridge := make(chan contracts.Event, 4)
+	from := make(chan contracts.Event, 4)
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
+	d.probeWait = 20 * time.Millisecond
+	done := make(chan probeResult, 1)
+	go func() {
+		sizes, err := d.sizeContext(context.Background())
+		done <- probeResult{sizes, err}
+	}()
+	awaitProbeRequest(t, toBridge)
+	if result := awaitProbeResult(t, done); !errors.Is(result.err, errContextBusy) {
+		t.Fatalf("probe error = %v, want errContextBusy", result.err)
+	}
+	select {
+	case sent := <-toBridge:
+		t.Fatalf("a busy probe sent %+v to the bridge, want nothing: an interrupt would stop the turn", sent)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
 func TestEncodeContextSizesIsTheJSONOfTheParts(t *testing.T) {
 	parts := []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: 1200}}
 	raw, err := encodeContextSizes(parts)

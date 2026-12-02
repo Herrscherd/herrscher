@@ -703,6 +703,11 @@
     "other": "le relais n'a pas répondu à temps à un appel sur l'historique"
   },
   {
+    "id": "tui.compaction.compaction_timeout",
+    "description": "Le bridge n'a pas répondu à temps à une lecture ou un élagage de l'historique",
+    "other": "la compaction n'a pas abouti à temps"
+  },
+  {
     "id": "tui.compaction.history_too_large",
     "description": "L'historique de la session est trop volumineux pour que le bridge l'envoie",
     "other": "l'historique de la session est trop volumineux pour être modifié"

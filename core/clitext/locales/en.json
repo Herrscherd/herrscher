@@ -3573,6 +3573,11 @@
     "other": "the bridge did not answer a history call in time"
   },
   {
+    "id": "cli.host.fault.compaction_timeout",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (compaction timeout)",
+    "other": "the compaction did not finish in time"
+  },
+  {
     "id": "cli.host.fault.context_busy",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (context busy)",
     "other": "the session is busy: its context was not read in time"
@@ -4844,6 +4849,11 @@
     "id": "cli.health.facts.compact_note.history_timeout",
     "description": "Health: the cause of a failed compaction note, in words",
     "other": "the bridge did not answer a history call in time"
+  },
+  {
+    "id": "cli.health.facts.compact_note.compaction_timeout",
+    "description": "Health: the cause of a failed compaction note, in words",
+    "other": "the compaction did not finish in time"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",

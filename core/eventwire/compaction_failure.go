@@ -15,6 +15,7 @@ const (
 	CompactReasonNoCompactorPlugin  = "no_compactor_plugin"
 	CompactReasonNoHistoryPort      = "no_history_port"
 	CompactReasonHistoryTimeout     = "history_timeout"
+	CompactReasonCompactionTimeout  = "compaction_timeout"
 	CompactReasonHistoryTooLarge    = "history_too_large"
 	CompactReasonTooManyEdits       = "too_many_edits"
 	CompactReasonUnknown            = "unknown"

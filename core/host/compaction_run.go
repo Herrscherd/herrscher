@@ -3,12 +3,15 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
+
+const compactionCallTimeout = 10 * time.Minute
 
 func (d *sessionDriver) runCompaction(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run compactionPass) (contracts.CompactResult, error) {
 	d.compacting.Store(true)
@@ -185,6 +188,13 @@ func (d *sessionDriver) decodeCompactResult(frame contracts.Event) (contracts.Co
 	return res, err
 }
 
+func compactionCallEnded(ctx context.Context) error {
+	if errors.Is(context.Cause(ctx), errCompactionTimeout) {
+		return fmt.Errorf("%w: %w", errCompactionTimeout, ctx.Err())
+	}
+	return ctx.Err()
+}
+
 func (d *sessionDriver) compactThroughBridge(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
 	frame, err := compactwire.Request(req)
 	if err != nil {
@@ -196,7 +206,9 @@ func (d *sessionDriver) compactThroughBridge(ctx context.Context, req contracts.
 	err = d.exchangeWithBridge(ctx, bridgeCall{
 		request:   frame,
 		replies:   waiter.in,
-		ended:     contextEnded,
+		timeout:   d.compactionWait,
+		cause:     errCompactionTimeout,
+		ended:     compactionCallEnded,
 		interrupt: true,
 		answer: func(reply contracts.Event) (bool, error) {
 			switch reply.T {

@@ -3573,6 +3573,11 @@
     "other": "le pont n'a pas répondu à temps à un appel sur l'historique"
   },
   {
+    "id": "cli.host.fault.compaction_timeout",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (compaction timeout)",
+    "other": "la compaction n'a pas abouti à temps"
+  },
+  {
     "id": "cli.host.fault.context_busy",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (context busy)",
     "other": "la session est occupée : son contexte n'a pas pu être lu à temps"
@@ -4844,6 +4849,11 @@
     "id": "cli.health.facts.compact_note.history_timeout",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "le relais n'a pas répondu à temps à un appel sur l'historique"
+  },
+  {
+    "id": "cli.health.facts.compact_note.compaction_timeout",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "la compaction n'a pas abouti à temps"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",

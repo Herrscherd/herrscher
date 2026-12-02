@@ -107,6 +107,8 @@ func isCompactionFrame(eventType string) bool {
 
 const turnFrameQueueLimit = 256
 
+const turnFrameHardLimit = 4096
+
 var errDemuxStopped = errors.New("the bridge reader of this session has stopped")
 
 func (d *sessionDriver) startDemux(ctx context.Context) error {
@@ -137,16 +139,8 @@ func (d *sessionDriver) demux(ctx context.Context) {
 	}
 	var queued []contracts.Event
 	for from != nil || len(queued) > 0 {
-		var out chan<- contracts.Event
-		var next contracts.Event
-		if len(queued) > 0 {
-			out = d.inbox
-			next = queued[0]
-		}
-		in := from
-		if d.backlogFull(queued) {
-			in = nil
-		}
+		out, next := d.outbound(queued)
+		in := d.bridgeSource(from, queued)
 		select {
 		case <-ctx.Done():
 			return
@@ -168,7 +162,24 @@ func (d *sessionDriver) demux(ctx context.Context) {
 	close(d.inbox)
 }
 
+func (d *sessionDriver) outbound(queued []contracts.Event) (chan<- contracts.Event, contracts.Event) {
+	if len(queued) == 0 {
+		return nil, contracts.Event{}
+	}
+	return d.inbox, queued[0]
+}
+
+func (d *sessionDriver) bridgeSource(from <-chan contracts.Event, queued []contracts.Event) <-chan contracts.Event {
+	if d.backlogFull(queued) {
+		return nil
+	}
+	return from
+}
+
 func (d *sessionDriver) backlogFull(queued []contracts.Event) bool {
+	if len(queued) >= turnFrameHardLimit {
+		return true
+	}
 	return len(queued) >= turnFrameQueueLimit && !d.replies.awaiting()
 }
 

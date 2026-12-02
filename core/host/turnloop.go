@@ -96,6 +96,7 @@ type sessionDriver struct {
 	hangup         chan struct{}
 	enqueueTimeout time.Duration
 	probeWait      time.Duration
+	compactionWait time.Duration
 
 	attachHosts map[string]bool
 
@@ -168,6 +169,7 @@ func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, nam
 
 		enqueueTimeout: defaultEnqueueTimeout,
 		probeWait:      defaultProbeWait,
+		compactionWait: compactionCallTimeout,
 
 		attachHosts: attachmentHosts(gws),
 	}

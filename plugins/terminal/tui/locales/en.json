@@ -703,6 +703,11 @@
     "other": "the bridge did not answer a history call in time"
   },
   {
+    "id": "tui.compaction.compaction_timeout",
+    "description": "The bridge did not answer a history read or prune within its timeout",
+    "other": "the compaction did not finish in time"
+  },
+  {
     "id": "tui.compaction.history_too_large",
     "description": "The history of the session is too large for the bridge to send",
     "other": "the history of the session is too large to be edited"

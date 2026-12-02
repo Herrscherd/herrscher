@@ -471,7 +471,7 @@ func isFprintFunction(selector *ast.SelectorExpr) bool {
 }
 
 func isLoggerMethod(method string) bool {
-	return slices.Contains([]string{"Print", "Printf", "Println", "Fatal", "Fatalf", "Fatalln", "Panic", "Panicf", "Panicln"}, method)
+	return slices.Contains([]string{"Print", "Printf", "Println", "Fatal", "Fatalf", "Fatalln", "Panic", "Panicf", "Panicln", "Output"}, method)
 }
 
 func isWriterMethod(method string) bool {
@@ -519,7 +519,7 @@ func (walker *sinkWalker) shownArguments(call *ast.CallExpr) []ast.Expr {
 }
 
 func builtinPrintArguments(name string, args []ast.Expr) []ast.Expr {
-	if name == "print" || name == "println" {
+	if name == "print" || name == "println" || name == "panic" {
 		return args
 	}
 	return nil
@@ -561,7 +561,7 @@ func shownByPackage(function string, args []ast.Expr) ([]ast.Expr, bool) {
 		return args, true
 	case "fmt.Fprint", "fmt.Fprintln", "fmt.Fprintf":
 		return afterWriter(args), true
-	case "io.WriteString":
+	case "io.WriteString", "log.Output":
 		return argumentAt(args, 1), true
 	}
 	return nil, false
@@ -616,7 +616,10 @@ func (walker *sinkWalker) proseFindings(expr ast.Expr, kind shape) []finding {
 
 func (walker *sinkWalker) callValueFindings(call *ast.CallExpr) ([]finding, bool) {
 	if isErrorConstructor(call) {
-		return nil, true
+		if len(call.Args) == 0 {
+			return nil, true
+		}
+		return walker.proseFindings(call.Args[0], shapeOther), true
 	}
 	name, ok := walker.builderStringOf(call)
 	if !ok {

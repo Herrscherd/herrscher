@@ -511,8 +511,9 @@ Every writer is a display sink: `fmt.Fprint`, `fmt.Fprintln`, `fmt.Fprintf`,
 `io.WriteString` and the `Write`, `WriteString`, `WriteByte` and `WriteRune`
 methods are checked, whatever the writer is (a standard stream, a buffer or a
 parameter of type `io.Writer`). The builtins `print` and `println` check all
-their arguments, and `fmt.Printf`, `log.Printf` and `fmt.Fprintf` check every
-argument after the format, not only the format. A sentence written to any of
+their arguments, as does the builtin `panic`. `fmt.Printf` and `log.Printf`
+check every argument, the format included, and `fmt.Fprintf` checks every
+argument after its writer, the format included. A sentence written to any of
 them must come from the catalog or from a reason that admits it.
 
 A new sentence in an exempted file is still reported unless it has the shape
@@ -567,9 +568,10 @@ local whose `String()` reaches a sink). It does not follow:
 
 A literal is reported once, even when it reaches several sinks, so
 `fmt.Println(fmt.Errorf("The run failed: %w", err))` gives one finding. The
-`log` package functions `Print*`, `Fatal*` and `Panic*` are sinks. So are the
-methods with those names on any receiver, such as a `*log.Logger` held in a
-variable of any name.
+`log` package functions `Print*`, `Fatal*`, `Panic*` and `Output` are sinks. So
+are the methods with those names on any receiver, such as a `*log.Logger` held
+in a variable of any name. The builtin `panic` is a sink too: its message is
+written to stderr when the program crashes.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

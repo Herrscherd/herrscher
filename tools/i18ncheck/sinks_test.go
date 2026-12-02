@@ -422,6 +422,40 @@ func TestStandardStreamAndLogPrintsAreSinks(t *testing.T) {
 	}
 }
 
+func TestErrorfShownByPrintlnIsReportedInItsDirectory(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "plugins/terminal/tui", "image_fetch.go", "package tui\n\nfunc mutant(x string, err error) {\n\tfmt.Println(fmt.Errorf(\"fetch %s: %w\", x, err))\n}\n")
+	if got := textsOf(found["plugins/terminal/tui"]); !slices.Equal(got, []string{"fetch %s: %w"}) {
+		t.Fatalf("an Errorf shown by Println was not reported once: got %q", got)
+	}
+}
+
+func TestOutputAndPanicAreSinks(t *testing.T) {
+	t.Parallel()
+	for name, mutant := range map[string]struct {
+		source string
+		want   string
+	}{
+		"log.Output": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Output(2, \"The run failed\")\n}\n",
+			want:   "The run failed",
+		},
+		"Logger.Output": {
+			source: "package manage\n\nfunc mutant(logger *log.Logger) {\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   "The run failed",
+		},
+		"panic": {
+			source: "package manage\n\nfunc mutant() {\n\tpanic(\"The run failed\")\n}\n",
+			want:   "The run failed",
+		},
+	} {
+		found := collectMutant(t, "manage", "mutant.go", mutant.source)
+		if got := textsOf(found["manage"]); !slices.Equal(got, []string{mutant.want}) {
+			t.Errorf("%s: got %q, want %q", name, got, mutant.want)
+		}
+	}
+}
+
 func TestBuilderStringReachingDisplayIsReported(t *testing.T) {
 	t.Parallel()
 	shown := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant() {\n\tvar text strings.Builder\n\ttext.WriteString(\"The run failed\")\n\tos.Stderr.WriteString(text.String())\n}\n")
@@ -491,7 +525,7 @@ func TestStatusFieldsAreFrozen(t *testing.T) {
 	}
 }
 
-func TestLocalLiteralReachesItsSinks(t *testing.T) {
+func TestLocalLiteralReachingTwoSinksIsReportedOnce(t *testing.T) {
 	t.Parallel()
 	found := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant(m *model) error {\n\tmsg := \"The upload was refused\"\n\tm.flash = msg\n\treturn errors.New(msg)\n}\n")
 	want := []string{"The upload was refused"}

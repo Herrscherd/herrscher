@@ -154,3 +154,26 @@ func TestWriteReplacesTheFilePrivatelyPastAStrayStagingName(t *testing.T) {
 		t.Fatalf("Load = %+v, %v; want the edit", cfg, err)
 	}
 }
+
+func TestAPluginWritesValueTheDaemonDoesNotKnowIsRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	doc, err := ReadDocument(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.Set(PluginWritesKey, "alow"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := doc.Write(path); !errors.Is(err, ErrPluginWrites) {
+		t.Fatalf("Write with alow = %v, want ErrPluginWrites", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the refused value was written: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(`{"approvals": {"pluginWrites": "alow"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); !errors.Is(err, ErrPluginWrites) {
+		t.Fatalf("Load of alow = %v, want ErrPluginWrites", err)
+	}
+}

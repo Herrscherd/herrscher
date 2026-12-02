@@ -93,6 +93,20 @@ type ApprovalsConfig struct {
 	PluginWrites string `json:"pluginWrites,omitempty"`
 }
 
+// ErrPluginWrites reports a treatment of the plugin writes that is none of
+// allow and ask.
+var ErrPluginWrites = errors.New("the plugin writes are allow or ask")
+
+// ValidatePluginWrites accepts allow, ask, letter case and surrounding spaces
+// aside, and the empty value, which means the default.
+func ValidatePluginWrites(value string) error {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "allow", "ask":
+		return nil
+	}
+	return ErrPluginWrites
+}
+
 // PluginWrites is the treatment of the plugin writes the configuration asks
 // for, empty when it says none.
 func (c Config) PluginWrites() string {
@@ -342,6 +356,9 @@ func validateLoaded(cfg Config) error {
 	}
 	if err := validateIssueTriggers(cfg.IssueTriggers); err != nil {
 		return fmt.Errorf("issueTriggers: %w", err)
+	}
+	if err := ValidatePluginWrites(cfg.PluginWrites()); err != nil {
+		return fmt.Errorf("%s: %w", PluginWritesKey, err)
 	}
 	return nil
 }

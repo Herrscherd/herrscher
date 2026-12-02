@@ -252,7 +252,7 @@ func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, ss
 	sup.SetStatePath(statePath)
 	sup.SetLogger(base)
 	sup.SetMetrics(host.Metrics())
-	sup.SetAgentsRoot(filepath.Join(partDir, "agents"))
+	sup.SetAgentsRoot(filepath.Join(partDir, agentsDirName))
 	return sup
 }
 

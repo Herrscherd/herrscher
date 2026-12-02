@@ -129,7 +129,9 @@ const (
 // Entry is one line of the journal. Incarnation is the identity of the
 // session that ran it, which no later session of the same name shares; Session
 // is its name then, kept for display. Suppressed counts the refusals of the
-// same session left out just before it, past RefusalsPerWindow. Instance
+// same session left out just before it, past RefusalsPerWindow. Path is the
+// first path of the call; Paths holds every path of a call that names more
+// than one, each whole, so a path holding a space stays one path. Instance
 // keeps the key drive, which every journal written before the connectors
 // already used.
 type Entry struct {
@@ -139,6 +141,7 @@ type Entry struct {
 	Agent       string    `json:"agent,omitempty"`
 	Instance    string    `json:"drive"`
 	Path        string    `json:"path,omitempty"`
+	Paths       []string  `json:"paths,omitempty"`
 	Op          Op        `json:"op"`
 	Bytes       int64     `json:"bytes,omitempty"`
 	Outcome     Outcome   `json:"outcome"`

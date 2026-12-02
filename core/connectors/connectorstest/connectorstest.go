@@ -57,6 +57,22 @@ type Fake struct {
 	held   chan struct{}
 	unsent bool
 	broken bool
+	limit  int
+}
+
+// Listed is the meta of a listing: whether entries were left out.
+type Listed struct {
+	Truncated bool `json:"truncated"`
+}
+
+// Truncated is the line the text of a listing ends with when entries were left out.
+const Truncated = "(more entries were left out)"
+
+// CapListings makes every listing keep its first limit entries and say it left the others out.
+func (f *Fake) CapListings(limit int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.limit = limit
 }
 
 // New installs a fake connector of family whose instances live in a temporary directory.
@@ -163,7 +179,14 @@ func (f *Fake) list(_ context.Context, drive *instance, call contracts.Operation
 		}
 		entries = append(entries, entry{Path: item.Name(), Name: item.Name(), Size: info.Size(), IsDir: item.IsDir()})
 	}
-	return contracts.OperationOutput{Data: entries}, nil
+	f.mu.Lock()
+	limit := f.limit
+	f.mu.Unlock()
+	listed := Listed{Truncated: limit > 0 && len(entries) > limit}
+	if listed.Truncated {
+		entries = entries[:limit]
+	}
+	return contracts.OperationOutput{Data: entries, Meta: listed}, nil
 }
 
 func listText(view contracts.TextView) (string, error) {
@@ -171,13 +194,22 @@ func listText(view contracts.TextView) (string, error) {
 	if err := json.Unmarshal(view.Data, &entries); err != nil {
 		return "", err
 	}
-	lines := make([]string, 0, len(entries))
-	for _, listed := range entries {
-		if listed.IsDir {
-			lines = append(lines, listed.Name+"/")
+	var listed Listed
+	if len(view.Meta) > 0 {
+		if err := json.Unmarshal(view.Meta, &listed); err != nil {
+			return "", err
+		}
+	}
+	lines := make([]string, 0, len(entries)+1)
+	for _, item := range entries {
+		if item.IsDir {
+			lines = append(lines, item.Name+"/")
 			continue
 		}
-		lines = append(lines, listed.Name)
+		lines = append(lines, item.Name)
+	}
+	if listed.Truncated {
+		lines = append(lines, Truncated)
 	}
 	return strings.Join(lines, "\n"), nil
 }

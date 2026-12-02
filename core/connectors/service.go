@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"os"
 	"slices"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -178,6 +177,7 @@ type Result struct {
 	Target  contracts.ConnectorName
 	Paths   map[string]contracts.ScopedPath
 	Data    json.RawMessage
+	Meta    json.RawMessage
 	Text    string
 	Inline  bool
 	Bytes   int64
@@ -192,7 +192,7 @@ type admission struct {
 	instance Instance
 	target   contracts.ConnectorName
 	paths    map[string]contracts.ScopedPath
-	shown    string
+	shown    []string
 	scopes   bool
 }
 
@@ -228,13 +228,13 @@ func (s Service) admitJournaled(ctx context.Context, caller Caller, request Requ
 		return admission{}, err
 	}
 	if err != nil {
-		s.record(ctx, caller, Entry{Instance: request.Target, Path: s.requestPaths(request), Op: Op(request.Operation), Outcome: OutcomeRefused, Reason: err.Error()})
+		s.record(ctx, caller, withPaths(Entry{Instance: request.Target, Op: Op(request.Operation), Outcome: OutcomeRefused, Reason: err.Error()}, s.requestPaths(request)))
 		return admission{}, err
 	}
 	return admitted, nil
 }
 
-func (s Service) requestPaths(request Request) string {
+func (s Service) requestPaths(request Request) []string {
 	spec, _ := s.connector.Operation(request.Operation)
 	var paths []string
 	for _, param := range spec.Params {
@@ -242,7 +242,17 @@ func (s Service) requestPaths(request Request) string {
 			paths = append(paths, request.Paths[param.Name])
 		}
 	}
-	return strings.Join(paths, " ")
+	return paths
+}
+
+func withPaths(entry Entry, paths []string) Entry {
+	if len(paths) > 0 {
+		entry.Path = paths[0]
+	}
+	if len(paths) > 1 {
+		entry.Paths = paths
+	}
+	return entry
 }
 
 func (s Service) admit(caller Caller, request Request) (admission, error) {
@@ -324,7 +334,7 @@ func (a *admission) parsePaths(request Request) (bool, error) {
 		atRoot = atRoot && path.IsRoot()
 		a.paths[param.Name] = path
 	}
-	a.shown = strings.Join(shown, " ")
+	a.shown = shown
 	return atRoot, nil
 }
 
@@ -385,7 +395,7 @@ func (s Service) Run(ctx context.Context, caller Caller, request Request) (Resul
 	if admitted.scopes {
 		return s.scopesAnswer(admitted, result)
 	}
-	entry := Entry{Instance: admitted.instance.Name, Path: admitted.shown, Op: Op(admitted.spec.Name), changes: admitted.changes()}
+	entry := withPaths(Entry{Instance: admitted.instance.Name, Op: Op(admitted.spec.Name), changes: admitted.changes()}, admitted.shown)
 	if reserveErr := s.reserve(ctx, caller, entry); reserveErr != nil {
 		return Result{}, reserveErr
 	}
@@ -452,7 +462,7 @@ func (s Service) runCall(ctx context.Context, caller Caller, admitted admission,
 		result.Bytes = 0
 		return result, err
 	}
-	result.Data = dataOf(output)
+	result.Data, result.Meta = encoded(output.Data), encoded(output.Meta)
 	if output.Stream == nil {
 		return result, nil
 	}
@@ -474,9 +484,9 @@ func (s Service) inline(stream io.ReadCloser, admitted admission, result Result)
 	return result, nil
 }
 
-func dataOf(output contracts.OperationOutput) json.RawMessage {
-	raw, encoded := output.Data.(json.RawMessage)
-	if !encoded {
+func encoded(value any) json.RawMessage {
+	raw, isRaw := value.(json.RawMessage)
+	if !isRaw {
 		return nil
 	}
 	return raw

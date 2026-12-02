@@ -51,7 +51,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	upCfg, cfgErr := service.DefaultConfig(sessions.cliMessages)
 	logCleanup(cfgErr)
 	updater := serviceUpdater{cfg: upCfg, st: hostState, messages: sessions.cliMessages, lang: options.languageSource()}
-	agents := agent.NewStore(filepath.Join(partDir, "agents"))
+	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer()
 	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
 		agents.SetUserBudget(n)

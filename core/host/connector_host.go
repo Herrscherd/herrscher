@@ -134,9 +134,9 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps) {
 func (o Options) hostedConnectors(families []string) []*contracts.Connector {
 	reserved := slices.Concat(families, clientFamilies())
 	if o.Connectors == nil {
-		return Connectors(reserved)
+		return Connectors(o.StatePath, reserved)
 	}
-	return acceptedConnectors(o.Connectors, reserved)
+	return acceptedConnectors(o.Connectors, o.StatePath, reserved)
 }
 
 func clientFamilies() []string {
@@ -191,7 +191,7 @@ func connectorProbe(service connectors.Service) health.Probe {
 // TerminalConnectors returns the connectors the operator's terminal reaches:
 // those of the plugins compiled in whose family names no verb of the client.
 func TerminalConnectors() []*contracts.Connector {
-	return Connectors(clientFamilies())
+	return Connectors(DefaultStatePath(), clientFamilies())
 }
 
 // ConnectorTerminalService is the service of connector on the catalogue

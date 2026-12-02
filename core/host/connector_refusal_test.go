@@ -34,19 +34,22 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 	shadowing := renamed(t, "box", func(spec *contracts.OperationSpec) { spec.Name = "grant" })
 	secretStore := connectorstest.New(t, "secret").Connector()
 	ledger := connectorstest.New(t, "operator-post").Connector()
+	transcripts := connectorstest.New(t, "transcript").Connector()
+	agents := connectorstest.New(t, "agent").Connector()
+	participants := connectorstest.New(t, "participant").Connector()
 	good := connectorstest.New(t, "drive").Connector()
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(dir + "/state.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "claude", Connectors: []*contracts.Connector{shadowing, secretStore, ledger, good}}
+	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "claude", Connectors: []*contracts.Connector{shadowing, secretStore, ledger, transcripts, agents, participants, good}}
 	reg, deps, err := buildRegistry(ctx, Deps{}, options, st, sup, "", nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatalf("buildRegistry = %v, want the daemon to start without the refused connectors", err)
 	}
 	families := reg.Families()
-	for _, refused := range []string{"box", "secret", "operator-post"} {
+	for _, refused := range []string{"box", "secret", "operator-post", "transcript", "participant"} {
 		if families[refused] {
 			t.Errorf("family %q was registered, want it refused", refused)
 		}

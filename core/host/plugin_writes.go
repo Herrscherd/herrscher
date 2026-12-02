@@ -50,16 +50,19 @@ func resolvePluginWrites(getenv func(string) string, configured config.Config) p
 	return pluginWritesSetting{policy: pluginWritesAsk, unknown: raw}
 }
 
-func (h *hub) contributedClass(path []string, contributed bool) authz.ConnectorClass {
-	if class := h.connectors.class(path); class != authz.NotConnector {
-		return class
+func verbClasses(connectors *connectorHost, policy pluginWrites, contributed func(family string) bool, readOnly func(path []string) bool) func(path []string) authz.ConnectorClass {
+	return func(path []string) authz.ConnectorClass {
+		if class := connectors.class(path); class != authz.NotConnector {
+			return class
+		}
+		if policy == pluginWritesAsk && len(path) > 0 && contributed(path[0]) && !readOnly(path) {
+			return authz.ConnectorAsk
+		}
+		return authz.NotConnector
 	}
-	return contributedWriteClass(h.pluginWrites, contributed, h.reg != nil && h.reg.ReadOnly(path))
 }
 
-func contributedWriteClass(policy pluginWrites, contributed, declaredRead bool) authz.ConnectorClass {
-	if contributed && !declaredRead && policy == pluginWritesAsk {
-		return authz.ConnectorAsk
-	}
-	return authz.NotConnector
+func (h *hub) verbClass(path []string) authz.ConnectorClass {
+	readOnly := func(path []string) bool { return h.reg != nil && h.reg.ReadOnly(path) }
+	return verbClasses(h.connectors, h.pluginWrites, func(family string) bool { return h.contributedKinds[family] }, readOnly)(path)
 }

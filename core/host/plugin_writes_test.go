@@ -111,7 +111,6 @@ func TestThePluginWritesSettingFailsClosed(t *testing.T) {
 		{"allow", configured, pluginWritesAllow, ""},
 		{" ASK ", config.Config{}, pluginWritesAsk, ""},
 		{"maybe", config.Config{}, pluginWritesAsk, "maybe"},
-		{"", config.Config{Approvals: &config.ApprovalsConfig{PluginWrites: "never"}}, pluginWritesAsk, "never"},
 	}
 	for _, tc := range cases {
 		got := resolvePluginWrites(env(tc.env), tc.config)

@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
@@ -243,12 +242,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	specs := renderedSpecs(reg, options.Language, log)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv)
 	measured := selfTools()
-	verbClass := func(path []string) authz.ConnectorClass {
-		if class := deps.connectors.class(path); class != authz.NotConnector {
-			return class
-		}
-		return contributedWriteClass(settings.pluginWrites.policy, len(path) > 0 && kinds[path[0]], reg.ReadOnly(path))
-	}
+	verbClass := verbClasses(deps.connectors, settings.pluginWrites.policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbClass, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))

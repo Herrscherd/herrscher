@@ -90,3 +90,20 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		}
 	}
 }
+
+func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
+	specs := []cli.Spec{
+		{Path: []string{"chat", "channel", "read"}},
+		{Path: []string{"chat", "channel", "post"}},
+	}
+	contributed := func(family string) bool { return family == "chat" }
+	readOnly := func(path []string) bool { return strings.Join(path, " ") == "chat channel read" }
+	asked := CapabilityEnvPair(specs, contributed, verbClasses(nil, pluginWritesAsk, contributed, readOnly))
+	if !strings.Contains(asked, "channel read") || strings.Contains(asked, "post") {
+		t.Fatalf("under ask the block = %q, want the read promised and the post left out", asked)
+	}
+	allowed := CapabilityEnvPair(specs, contributed, verbClasses(nil, pluginWritesAllow, contributed, readOnly))
+	if !strings.Contains(allowed, "channel post") {
+		t.Fatalf("under allow the block = %q, want the post promised", allowed)
+	}
+}

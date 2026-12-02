@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -327,7 +328,7 @@ func TestAReadWithoutAPathRunsOnAnInstanceWithFolders(t *testing.T) {
 func TestEveryPathOfACallIsJournaled(t *testing.T) {
 	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: AccessWrite})
 	r.fake.Put(t, "gdrive", "a.md", "x")
-	request := Request{Operation: "move", Target: "gdrive", Paths: map[string]string{"path": "a.md", "dest": "Archive/a.md"}}
+	request := Request{Operation: "move", Target: "gdrive", Paths: map[string]string{"path": "a.md", "dest": "Mon Archive/a.md"}}
 	if _, err := r.service.Run(t.Context(), r.agent, request); err != nil {
 		t.Fatal(err)
 	}
@@ -336,8 +337,9 @@ func TestEveryPathOfACallIsJournaled(t *testing.T) {
 		t.Fatal("a move out of the instance ran")
 	}
 	entries := r.journal(t)
-	if len(entries) != 2 || entries[0].Path != "a.md Archive/a.md" || entries[1].Path != "b.md ../out" || entries[1].Outcome != OutcomeRefused {
-		t.Fatalf("journal = %+v, want both paths of the move and of the refusal", entries)
+	if len(entries) != 2 || !slices.Equal(entries[0].Paths, []string{"a.md", "Mon Archive/a.md"}) || entries[0].Path != "a.md" ||
+		!slices.Equal(entries[1].Paths, []string{"b.md", "../out"}) || entries[1].Outcome != OutcomeRefused {
+		t.Fatalf("journal = %+v, want every path of the move and of the refusal, each whole", entries)
 	}
 }
 

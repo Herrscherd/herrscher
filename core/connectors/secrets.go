@@ -32,6 +32,21 @@ func hostFiles() []string {
 	return []string{secretsFile, journalDir, OperatorPostsFile, OperatorPostsFile + CorruptSuffix}
 }
 
+// ErrFamilyDir reports a family whose directory beside the daemon's state
+// would take the name of a file or a directory the host already keeps there,
+// such as the family transcript, whose directory would be transcripts.
+var ErrFamilyDir = errors.New("the family names its directory like one the host keeps beside its state")
+
+// CheckFamilyDir refuses a family whose directory, under partDir, would be one
+// of neighbours, the files and directories the host keeps beside its state,
+// with ErrFamilyDir.
+func CheckFamilyDir(partDir, family string, neighbours []string) error {
+	if slices.Contains(neighbours, DirOf(partDir, family)) {
+		return ErrFamilyDir
+	}
+	return nil
+}
+
 // CheckFamilyFiles refuses a family whose catalogue or lock file would take
 // the name of a file the host keeps in the directory of the family, with
 // ErrFamilyFile.

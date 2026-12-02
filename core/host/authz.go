@@ -161,7 +161,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Principal:   principal,
 		Path:        path,
 		Contributed: h.isContributedCommand(args),
-		Connector:   h.contributedClass(path, h.isContributedCommand(args)),
+		Connector:   h.verbClass(path),
 		Subject:     h.subjectOf(principal, path, input),
 	}
 	if principal.Session != "" {

@@ -614,3 +614,31 @@ func TestTheConnectorCheckDegradesOnlyWhenAnInstanceNeedsItsCommand(t *testing.T
 		t.Fatalf("an instance and its command: %+v, %+v, want ok with the version", report, facts.Connector)
 	}
 }
+
+func TestAListingCutShortSaysSoAndItsJSONStaysTheEntries(t *testing.T) {
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
+	for _, name := range []string{"a.md", "b.md", "c.md", "d.md"} {
+		rig.fake.Put(t, "gdrive", name, "x")
+	}
+	whole, err := rig.dispatch(t, "drive", "ls", "gdrive")
+	if err != nil || strings.Contains(whole, connectorstest.Truncated) {
+		t.Fatalf("a whole listing = %q, %v, want no notice", whole, err)
+	}
+	rig.fake.CapListings(3)
+	cut, err := rig.dispatch(t, "drive", "ls", "gdrive")
+	if err != nil || !strings.HasSuffix(cut, "c.md\n"+connectorstest.Truncated) || strings.Contains(cut, "d.md") {
+		t.Fatalf("a listing cut short = %q, %v, want three entries and the notice", cut, err)
+	}
+	raw, err := rig.dispatch(t, "drive", "ls", "gdrive", "--json")
+	if err != nil || strings.Contains(raw, "truncated") || !strings.HasPrefix(raw, "[") {
+		t.Fatalf("drive ls --json = %q, %v, want the entries alone", raw, err)
+	}
+}
+
+func TestTheLogShowsEveryPathOfACallWhole(t *testing.T) {
+	entry := connectors.Entry{Time: time.Now(), Instance: "gdrive", Path: "a.md", Paths: []string{"a.md", "Mon Archive/a.md"}, Op: "move", Outcome: connectors.OutcomeDone}
+	line := journalLine(&entry)
+	if !strings.Contains(line, `move gdrive:a.md "Mon Archive/a.md"  done`) {
+		t.Fatalf("log line = %q, want both paths, the one with a space quoted", line)
+	}
+}

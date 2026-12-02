@@ -77,7 +77,9 @@ The daemon decides each call under the role of the session, as it decides the
   read only runs at once under `allow`, the default, and is asked like any
   other write under `ask`, of a steward too, so `allow --always` and a rule
   such as `allow Herrscher(discord channel post *)` let it through. A verb
-  the plugin declared read only always runs at once. See
+  the plugin declared read only always runs at once: herrscher trusts that
+  declaration, as it trusts the compiled-in plugin, so a write a plugin
+  declares read only is never asked. See
   [Approvals](approvals.md#the-verbs-plugins-contribute). A connector's verbs
   follow their declared effect instead, below.
 - **Some verbs are never run for a session.** `role *`, `approve allow`,

@@ -58,7 +58,7 @@ func ConnectorDir(statePath, family string) string {
 // accepts: each passes its declaration check, and its family is a connector
 // word, none of the families in reserved, and none of an earlier connector. A
 // refused connector is logged and left out.
-func Connectors(reserved []string) []*contracts.Connector {
+func Connectors(statePath string, reserved []string) []*contracts.Connector {
 	plugins := contracts.Default.Connectors()
 	declared := make([]*contracts.Connector, 0, len(plugins))
 	for index := range plugins {
@@ -66,10 +66,11 @@ func Connectors(reserved []string) []*contracts.Connector {
 			declared = append(declared, plugins[index].Connector)
 		}
 	}
-	return acceptedConnectors(declared, reserved)
+	return acceptedConnectors(declared, statePath, reserved)
 }
 
-func acceptedConnectors(declared []*contracts.Connector, reserved []string) []*contracts.Connector {
+func acceptedConnectors(declared []*contracts.Connector, statePath string, reserved []string) []*contracts.Connector {
+	neighbours := stateNeighbours(statePath)
 	accepted := make([]*contracts.Connector, 0, len(declared))
 	families := make([]string, 0, len(declared))
 	for _, connector := range declared {
@@ -82,6 +83,9 @@ func acceptedConnectors(declared []*contracts.Connector, reserved []string) []*c
 		}
 		if err == nil {
 			err = connectors.CheckFamilyFiles(connector.Family())
+		}
+		if err == nil {
+			err = connectors.CheckFamilyDir(filepath.Dir(statePath), connector.Family(), neighbours)
 		}
 		if err != nil {
 			slog.Warn("a connector plugin was refused", "family", connector.Family(), "err", err)
@@ -435,7 +439,7 @@ func (v *connectorVerbs) render(ctx context.Context, spec contracts.OperationSpe
 	case result.Data != nil && asJSON:
 		return contracts.DataResult(string(result.Data)), nil
 	case result.Data != nil:
-		view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Text: v.pluginText(v.language(ctx))}
+		view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Meta: result.Meta, Text: v.pluginText(v.language(ctx))}
 		text, err := v.connector().Text(spec.Name, view)
 		if errors.Is(err, contracts.ErrNoText) {
 			return contracts.DataResult(string(result.Data)), nil
@@ -544,7 +548,11 @@ func journalLine(entry *connectors.Entry) string {
 	if entry.Agent != "" {
 		who += " (" + entry.Agent + ")"
 	}
-	line := fmt.Sprintf("%s  %s  %s %s:%s  %s", entry.Time.UTC().Format(time.RFC3339), who, entry.Op, entry.Instance, entry.Path, entry.Outcome)
+	path := entry.Path
+	if len(entry.Paths) > 1 {
+		path = verbSubject(entry.Paths)
+	}
+	line := fmt.Sprintf("%s  %s  %s %s:%s  %s", entry.Time.UTC().Format(time.RFC3339), who, entry.Op, entry.Instance, path, entry.Outcome)
 	if entry.Bytes > 0 {
 		line += fmt.Sprintf("  %d bytes", entry.Bytes)
 	}

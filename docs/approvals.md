@@ -126,8 +126,18 @@ not declare read only follows `approvals.pluginWrites` in `config.json`, or
   for that exact call and a rule written by hand, such as
   `allow Herrscher(discord channel post *)`, lets a family through.
 
-Any other value is read as `ask`, the safe side, and the daemon says so once
-in its log. `config set approvals.pluginWrites ask` writes it; it takes effect
+`config set approvals.pluginWrites` refuses any other value, and a
+`config.json` that holds one stops the daemon from starting, as any value it
+does not read does. Any other value of `HERRSCHER_PLUGIN_WRITES` is read as
+`ask`, the safe side, and the daemon says so once in its log.
+
+The read only declaration is the plugin's word, and herrscher trusts it: a
+plugin that declares a verb that writes with `.Reads()` makes it run at once
+under `ask` too. That trust holds by construction, since every plugin is
+compiled into herrscher and runs with your rights; a plugin you do not trust
+does not belong in the build.
+
+`config set approvals.pluginWrites ask` writes it; it takes effect
 at the next start of the daemon, and `herrscher health` shows the value in use
 at the end of its `self-tools` line. A connector's verbs never follow it: they
 follow the effect the connector declares, below.

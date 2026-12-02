@@ -9,17 +9,18 @@ import (
 
 // Reasons a compaction failed that the host can name without a notice code. They travel in CompactionFailure.Reason.
 const (
-	CompactReasonBridgeGone         = "bridge_gone"
-	CompactReasonNoCompactorFactory = "no_compactor_factory"
-	CompactReasonNilCompactor       = "nil_compactor"
-	CompactReasonNoCompactorPlugin  = "no_compactor_plugin"
-	CompactReasonNoHistoryPort      = "no_history_port"
-	CompactReasonHistoryTimeout     = "history_timeout"
-	CompactReasonCompactionTimeout  = "compaction_timeout"
-	CompactReasonTurnQueueFull      = "turn_queue_full"
-	CompactReasonHistoryTooLarge    = "history_too_large"
-	CompactReasonTooManyEdits       = "too_many_edits"
-	CompactReasonUnknown            = "unknown"
+	CompactReasonBridgeGone             = "bridge_gone"
+	CompactReasonNoCompactorFactory     = "no_compactor_factory"
+	CompactReasonNilCompactor           = "nil_compactor"
+	CompactReasonNoCompactorPlugin      = "no_compactor_plugin"
+	CompactReasonNoHistoryPort          = "no_history_port"
+	CompactReasonHistoryTimeout         = "history_timeout"
+	CompactReasonCompactionTimeout      = "compaction_timeout"
+	CompactReasonTurnQueueFull          = "turn_queue_full"
+	CompactReasonTurnQueueFullAfterSend = "turn_queue_full_after_send"
+	CompactReasonHistoryTooLarge        = "history_too_large"
+	CompactReasonTooManyEdits           = "too_many_edits"
+	CompactReasonUnknown                = "unknown"
 )
 
 // CompactionFailure is the payload of an EventCompactionFailed, carried JSON encoded in Value: the trigger, then either a Notice (its code and arguments, in the form contracts encodes) or a Reason.

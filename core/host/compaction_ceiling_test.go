@@ -36,8 +36,8 @@ func TestCompactionEndsAtTheCeilingWithTheTypedError(t *testing.T) {
 	}
 	select {
 	case err := <-done:
-		if !errors.Is(err, errTurnQueueFull) {
-			t.Fatalf("compaction error = %v, want errTurnQueueFull", err)
+		if !errors.Is(err, errTurnQueueFullAfterSend) {
+			t.Fatalf("compaction error = %v, want errTurnQueueFullAfterSend", err)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("the compaction stayed blocked at the turn queue ceiling until its deadline")

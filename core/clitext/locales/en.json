@@ -3583,6 +3583,11 @@
     "other": "the turn queue filled up before the bridge answered"
   },
   {
+    "id": "cli.host.fault.turn_queue_full_after_send",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full, requête déjà envoyée)",
+    "other": "the turn queue filled up after the bridge received the request, which may have applied it"
+  },
+  {
     "id": "cli.host.fault.demux_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (demux stopped)",
     "other": "the bridge reader of this session has stopped"
@@ -4869,6 +4874,11 @@
     "id": "cli.health.facts.compact_note.turn_queue_full",
     "description": "Health: the cause of a failed compaction note, in words",
     "other": "the turn queue filled up during the compaction"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full_after_send",
+    "description": "Health: the cause of a failed compaction note, in words",
+    "other": "the turn queue filled up after the bridge got the compaction, which may have applied it"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",

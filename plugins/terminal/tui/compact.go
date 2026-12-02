@@ -198,6 +198,8 @@ func compactFailureKey(reason string) string {
 		return "tui.compaction.compaction_timeout"
 	case eventwire.CompactReasonTurnQueueFull:
 		return "tui.compaction.turn_queue_full"
+	case eventwire.CompactReasonTurnQueueFullAfterSend:
+		return "tui.compaction.turn_queue_full_after_send"
 	case eventwire.CompactReasonHistoryTooLarge:
 		return "tui.compaction.history_too_large"
 	case eventwire.CompactReasonTooManyEdits:

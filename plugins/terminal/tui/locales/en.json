@@ -713,6 +713,11 @@
     "other": "the turn queue filled up before the bridge answered the compaction"
   },
   {
+    "id": "tui.compaction.turn_queue_full_after_send",
+    "description": "The turn queue reached its ceiling after a compaction request had reached the bridge",
+    "other": "the turn queue filled up after the bridge got the compaction request, which may have applied it"
+  },
+  {
     "id": "tui.compaction.history_too_large",
     "description": "The history of the session is too large for the bridge to send",
     "other": "the history of the session is too large to be edited"

@@ -713,6 +713,11 @@
     "other": "la file du tour s'est remplie avant la réponse du bridge à la compaction"
   },
   {
+    "id": "tui.compaction.turn_queue_full_after_send",
+    "description": "La file du tour a atteint son plafond après l'arrivée d'une compaction au bridge",
+    "other": "la file du tour s'est remplie après l'envoi de la compaction au bridge, qui a pu l'appliquer"
+  },
+  {
     "id": "tui.compaction.history_too_large",
     "description": "L'historique de la session est trop volumineux pour que le bridge l'envoie",
     "other": "l'historique de la session est trop volumineux pour être modifié"

@@ -3583,6 +3583,11 @@
     "other": "la file du tour s'est remplie avant la réponse du bridge"
   },
   {
+    "id": "cli.host.fault.turn_queue_full_after_send",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full, requête déjà envoyée)",
+    "other": "la file du tour s'est remplie après réception de la requête par le bridge, qui a pu l'appliquer"
+  },
+  {
     "id": "cli.host.fault.demux_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (demux stopped)",
     "other": "le lecteur du pont de cette session s'est arrêté"
@@ -4869,6 +4874,11 @@
     "id": "cli.health.facts.compact_note.turn_queue_full",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "la file du tour s'est remplie pendant la compaction"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full_after_send",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "la file du tour s'est remplie après que le bridge a reçu la compaction, qui a pu s'appliquer"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",

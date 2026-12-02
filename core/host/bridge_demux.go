@@ -26,9 +26,10 @@ func newReplyWaiter() replyWaiter {
 }
 
 type replyRouter struct {
-	mu    sync.Mutex
-	calls map[string]replyWaiter
-	wake  chan struct{}
+	mu      sync.Mutex
+	calls   map[string]replyWaiter
+	wake    chan struct{}
+	ceiling bool
 }
 
 func (r *replyRouter) announce() {
@@ -61,13 +62,23 @@ func (r *replyRouter) forget(call string) {
 	close(waiter.gone)
 }
 
-func (r *replyRouter) overflow() {
+func (r *replyRouter) observe(queued int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.ceiling = queued >= turnFrameHardLimit
+	if !r.ceiling {
+		return
+	}
 	for call, waiter := range r.calls {
 		close(waiter.full)
 		delete(r.calls, call)
 	}
+}
+
+func (r *replyRouter) admit() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.ceiling
 }
 
 func (r *replyRouter) awaiting() bool {
@@ -129,9 +140,7 @@ func (d *sessionDriver) demux(ctx context.Context) {
 	}
 	var queued []contracts.Event
 	for from != nil || len(queued) > 0 {
-		if len(queued) >= turnFrameHardLimit {
-			d.replies.overflow()
-		}
+		d.replies.observe(len(queued))
 		out, next := d.outbound(queued)
 		incoming := d.bridgeSource(from, queued)
 		select {

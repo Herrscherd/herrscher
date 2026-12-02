@@ -28,6 +28,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.history_timeout":               nil,
 		"cli.host.fault.compaction_timeout":            nil,
 		"cli.host.fault.turn_queue_full":               nil,
+		"cli.host.fault.turn_queue_full_after_send":    nil,
 		"cli.host.fault.demux_stopped":                 nil,
 		"cli.host.fault.context_busy":                  nil,
 		"cli.host.fault.too_many_edits":                nil,

@@ -24,12 +24,13 @@ func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall)
 		ctx, cancel = context.WithTimeoutCause(ctx, call.timeout, call.cause)
 		defer cancel()
 	}
+	if !d.replies.admit() {
+		return errTurnQueueFull
+	}
 	select {
 	case d.toBridge <- call.request:
 	case <-d.hangup:
 		return errBridgeGone
-	case <-call.full:
-		return d.overflowed(call)
 	case <-ctx.Done():
 		return call.ended(ctx)
 	}
@@ -38,7 +39,7 @@ func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall)
 		case <-ctx.Done():
 			return d.abandoned(ctx, call)
 		case <-call.full:
-			return d.overflowed(call)
+			return d.overflowedAfterSend(call)
 		case <-d.hangup:
 			return errBridgeGone
 		case frame, ok := <-call.replies:
@@ -59,9 +60,9 @@ func (d *sessionDriver) abandoned(ctx context.Context, call bridgeCall) error {
 	return call.ended(ctx)
 }
 
-func (d *sessionDriver) overflowed(call bridgeCall) error {
+func (d *sessionDriver) overflowedAfterSend(call bridgeCall) error {
 	if call.interrupt {
 		d.Interrupt()
 	}
-	return errTurnQueueFull
+	return errTurnQueueFullAfterSend
 }

@@ -28,8 +28,8 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 	go func() {
 		defer close(compacted)
 		_, err := d.compactThroughBridge(compactCtx, contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
-		if !errors.Is(err, errTurnQueueFull) {
-			t.Errorf("compaction error = %v, want errTurnQueueFull", err)
+		if !errors.Is(err, errTurnQueueFullAfterSend) {
+			t.Errorf("compaction error = %v, want errTurnQueueFullAfterSend", err)
 		}
 	}()
 	select {

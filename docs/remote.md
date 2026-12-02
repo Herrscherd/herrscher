@@ -589,7 +589,12 @@ reaches the daemon's own socket, which is always `owner`.
 |---|---|
 | Authenticates | The ssh login of the host user, whose key ssh checks |
 | Grants | The `local` principal, always `owner` (`errLocalPrincipalRole`) |
-| Never grants | Any port on either machine. Device roles are not consulted |
+| Never grants | A listening port: `herrscher proxy` relays its standard input and output to a socket |
+| Not consulted | The device roles |
+
+Tests: `TestRoleOfLocalIsAlwaysOwner`, `TestGrantRefusesTheStructuralRoleAndTheStructuralPrincipals`,
+`TestProxyCommandCarriesOneRequestAndItsAnswer`, `TestProxyEventsStreamUntilTheDaemonCloses`. No test
+checks that the ssh route opens no port: the proxy has no code that listens.
 
 ### Network listener
 
@@ -625,7 +630,7 @@ Without a listener (`deviceListen` or `deviceTailscale`), no device can reach th
 Covered, with the test that checks each one:
 
 - **An unpaired caller runs nothing.** A connection without a client certificate can only pair, and
-  any other first line is refused (`TestAnUnpairedConnectionCanOnlyPair`).
+  a command sent before a certificate is refused (`TestAnUnpairedConnectionCanOnlyPair`).
 - **A guessed or replayed pairing code.** The code has ten characters and lasts ten minutes, a
   window closes at its fifth wrong attempt, and a collected code cannot be used twice
   (`TestAWrongPairingCodeIsRefusedAndCounted`, `TestAPairingCodeIsRefusedOnceItsWindowHasExpired`,
@@ -778,7 +783,9 @@ Not covered. These are the limits of this model:
   that pin when it pairs, see `PairDevice`. The route choice itself is left to
   the client, see [Route announcements](#route-announcements).
 
-- **Who sees an approval.** The event socket trusts the uid of the daemon, as the
+### Who sees an approval
+
+- The event socket trusts the uid of the daemon, as the
   command socket does: any process of that user, an agent included, reads the
   whole stream, the approvals and the text of every session. A device sees the
   stream only when its role may `session watch`: `observer`, `approver`, `operator`
@@ -983,7 +990,10 @@ Not covered. These are the limits of this model:
   only, up to 512 per session and 1 MiB per session, for 64 sessions at most. A late
   subscriber replays them, and an approval answered meanwhile replays with its
   outcome, so it is not shown as still waiting.
-- **Shell administration from an agent.** A Bash command that may administer
+
+### Shell administration from an agent
+
+- A Bash command that may administer
   herrscher's devices or roles, or that may run code it builds at run time,
   needs a person's decision. This is a heuristic defence in depth, not a security
   boundary: the agent runs under the same user as the daemon, so a process of that

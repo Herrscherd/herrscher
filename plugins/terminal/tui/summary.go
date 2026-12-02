@@ -59,7 +59,7 @@ func (m *model) summaryRefresh() tea.Cmd {
 		return summaryMsg{
 			skills: parseSkillList(dispatchText(backend, "skill", "list")),
 			cron:   parseScheduleList(dispatchText(backend, "schedule", "list")),
-			rules:  parseRuleList(dispatchText(backend, "approve", "rule")),
+			rules:  parseRuleList(dispatchText(backend, "approve", "rules")),
 		}
 	}
 }

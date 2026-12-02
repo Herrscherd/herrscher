@@ -107,6 +107,7 @@ func sessionArgs() map[string]string {
 		"session issue comment": paramName,
 		"approve ask":           paramSession,
 		"approve mode":          paramSession,
+		"approve rules":         paramSession,
 		"schedule add":          paramSession,
 	}
 }
@@ -168,9 +169,6 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Subject:     h.subjectOf(principal, path, input),
 	}
 	if principal.Session != "" {
-		if listsApprovalRules(path, input) {
-			return admission{}, nil
-		}
 		if err := h.guardSessionCall(ctx, principal.Session, strings.Join(path, " "), input, args); err != nil {
 			return admission{}, err
 		}
@@ -224,10 +222,6 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 		return admission{}, err
 	}
 	return admission{session: session, verb: strings.Join(path, " "), subject: shown, how: admittedAsked}, nil
-}
-
-func listsApprovalRules(path []string, input contracts.Input) bool {
-	return strings.Join(path, " ") == "approve rule" && input.Get("rule") == "" && input.Get("rm") == "" && len(input.Rest) == 0
 }
 
 func unprintable(char rune) bool {

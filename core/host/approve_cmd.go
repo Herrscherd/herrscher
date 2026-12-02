@@ -33,6 +33,7 @@ func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *
 		approveAllowVerb(cliMessages, lang, approvals),
 		approveDenyVerb(cliMessages, lang, approvals),
 		approveRuleVerb(cliMessages, lang, hostState),
+		approveRulesVerb(cliMessages, lang, hostState),
 		approveAskVerb(desk),
 		approveModeVerb(cliMessages, hostState, lang),
 		sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions),
@@ -141,6 +142,22 @@ func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approva
 		})
 }
 
+func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+	return contracts.New(nsApprove, "rules").
+		Help(clitext.CmdHelpApproveRules).
+		ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			session := strings.TrimSpace(input.Get(paramSession))
+			if session == "" {
+				session = principalOf(ctx).Session
+			}
+			if session == "" {
+				return cli.Data(listApprovalRules(cliMessages, lang(), store, input.JSON))
+			}
+			return cli.Data(listSessionRules(cliMessages, lang(), store, session, input.JSON))
+		})
+}
+
 func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsApprove, "rule").
 		Help(clitext.CmdHelpApproveRule).
@@ -157,32 +174,29 @@ func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *
 					return contracts.Result{}, &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", scope, caller)}
 				}
 			}
+			rm := strings.TrimSpace(input.Get("rm"))
+			raw := firstOf(input.Get("rule"), input.Rest)
+			if rm == "" && raw == "" {
+				return contracts.Result{}, errApproveRuleUsesRules
+			}
 			if scope != "" {
 				return cli.Data(sessionApprovalRule(cliMessages, lang(), store, scope, input))
 			}
-			if rm := strings.TrimSpace(input.Get("rm")); rm != "" {
+			if rm != "" {
 				return cli.Data(removeApprovalRule(cliMessages, lang(), store, rm))
-			}
-			raw := firstOf(input.Get("rule"), input.Rest)
-			if raw == "" {
-				return cli.Data(listApprovalRules(cliMessages, lang(), store, input.JSON))
 			}
 			return cli.Data(addApprovalRule(cliMessages, lang(), store, raw))
 		})
 }
 
 func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session string, input contracts.Input) (string, error) {
-	rules, found := store.SessionApprovalRules(session)
-	if !found {
+	if _, found := store.SessionApprovalRules(session); !found {
 		return "", &NotFoundError{Kind: kindSession, Name: session}
 	}
 	if rm := strings.TrimSpace(input.Get("rm")); rm != "" {
 		return removeSessionApprovalRule(cliMessages, lang, store, session, rm)
 	}
 	raw := firstOf(input.Get("rule"), input.Rest)
-	if raw == "" {
-		return listSessionApprovalRules(cliMessages, lang, rules, input.JSON)
-	}
 	parsed, err := approval.ParseRule(raw)
 	if err != nil {
 		return "", err
@@ -220,6 +234,14 @@ func listSessionApprovalRules(cliMessages *clitext.Messages, lang i18n.Language,
 		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil
 	}
 	return "- " + strings.Join(rules, "\n- "), nil
+}
+
+func listSessionRules(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session string, asJSON bool) (string, error) {
+	rules, found := store.SessionApprovalRules(session)
+	if !found {
+		return "", &NotFoundError{Kind: kindSession, Name: session}
+	}
+	return listSessionApprovalRules(cliMessages, lang, rules, asJSON)
 }
 
 func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, raw string) (string, error) {

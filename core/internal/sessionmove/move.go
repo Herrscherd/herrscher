@@ -1,6 +1,7 @@
 package sessionmove
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -110,7 +111,8 @@ type Outcome struct {
 	OriginLeft error
 }
 
-// Run moves the session of plan. The transcript is opened first, then the work is streamed from the origin into the
+// Run moves the session of plan. The transcript is read whole first and its stream closed, so a transcript that
+// fails to arrive stops the move before anything else. The work is then streamed from the origin into the
 // destination, whose digest must match the one the origin computed. The destination applies the work, receives the
 // transcript and only then does Commit switch the session. The origin is retired last, after the switch. A failure
 // before Commit leaves the session on the origin, untouched, and empties the destination. A Commit error wrapping
@@ -119,12 +121,27 @@ func Run(ctx context.Context, plan Plan) (Outcome, error) {
 	if !plan.Resume {
 		return execute(ctx, plan, nil)
 	}
-	transcript, err := plan.Origin.Transcript(ctx, plan.Token)
+	transcript, err := readTranscript(ctx, plan.Origin, plan.Token)
 	if err != nil {
 		return Outcome{}, &StageError{Stage: StageTranscript, Err: err}
 	}
-	outcome, runErr := execute(ctx, plan, transcript)
-	return outcome, errors.Join(runErr, transcript.Close())
+	return execute(ctx, plan, bytes.NewReader(transcript))
+}
+
+func readTranscript(ctx context.Context, origin Origin, token string) ([]byte, error) {
+	stream, err := origin.Transcript(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	content, readErr := io.ReadAll(io.LimitReader(stream, maxTranscriptBytes+1))
+	closeErr := stream.Close()
+	if len(content) > maxTranscriptBytes {
+		return nil, ErrTranscriptTooLarge
+	}
+	if err := errors.Join(readErr, closeErr); err != nil {
+		return nil, err
+	}
+	return content, nil
 }
 
 func execute(ctx context.Context, plan Plan, transcript io.Reader) (Outcome, error) {

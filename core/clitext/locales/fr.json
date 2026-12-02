@@ -1508,6 +1508,11 @@
     "other": "la transcription de la conversation de la session est illisible sur son hôte d'origine"
   },
   {
+    "id": "cli.host.fault.move_transcript_too_large",
+    "description": "Erreur de session move dont la transcription de la conversation dépasse la limite",
+    "other": "la transcription de la conversation de la session est plus grande que ce qu'un déplacement de session transporte"
+  },
+  {
     "id": "cli.host.fault.conversation_token",
     "description": "Erreur quand un jeton de conversation n'est pas un nom de fichier unique",
     "other": "le jeton de conversation doit être un nom de fichier unique"

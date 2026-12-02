@@ -17,16 +17,17 @@ import (
 )
 
 const (
-	snapshotRefPrefix = "refs/herrscher/move/"
-	incomingRefPrefix = "refs/herrscher/incoming/"
-	snapshotMessage   = "herrscher session move snapshot"
-	indexMessage      = "herrscher session move index"
-	identityName      = "herrscher"
-	identityMail      = "herrscher@localhost"
-	bundleFileName    = "move.bundle"
-	refHeadsPrefix    = "refs/heads/"
-	maxBundleBytes    = 1 << 30
-	bundleFileMode    = 0o600
+	snapshotRefPrefix  = "refs/herrscher/move/"
+	incomingRefPrefix  = "refs/herrscher/incoming/"
+	snapshotMessage    = "herrscher session move snapshot"
+	indexMessage       = "herrscher session move index"
+	identityName       = "herrscher"
+	identityMail       = "herrscher@localhost"
+	bundleFileName     = "move.bundle"
+	refHeadsPrefix     = "refs/heads/"
+	maxBundleBytes     = 1 << 30
+	maxTranscriptBytes = 256 << 20
+	bundleFileMode     = 0o600
 )
 
 var (
@@ -42,6 +43,8 @@ var (
 	ErrBundleTooLarge = errors.New("the bundle is larger than a session move accepts")
 	// ErrTranscriptUnreadable reports a conversation transcript the origin cannot open.
 	ErrTranscriptUnreadable = errors.New("the conversation transcript of the session cannot be read on its origin")
+	// ErrTranscriptTooLarge reports a conversation transcript longer than the limit a move carries.
+	ErrTranscriptTooLarge = errors.New("the conversation transcript of the session is larger than a session move carries")
 )
 
 // Manifest is what capture records beside the bundle and what restore checks the bundle against. Snapshot holds

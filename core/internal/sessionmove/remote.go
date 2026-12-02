@@ -163,10 +163,27 @@ func (r RemoteWorktree) runCmd(cmd *exec.Cmd, operation Op) error {
 }
 
 func remoteError(operation Op, stderr *bytes.Buffer, err error) error {
+	if fault := faultIn(stderr.String()); fault != nil {
+		return &remoteFaultError{op: operation, fault: fault, err: err}
+	}
 	if msg := strings.TrimSpace(stderr.String()); msg != "" {
 		return fmt.Errorf("remote %s: %s: %w", operation, msg, err)
 	}
 	return fmt.Errorf("remote %s: %w", operation, err)
+}
+
+type remoteFaultError struct {
+	op    Op
+	fault error
+	err   error
+}
+
+func (e *remoteFaultError) Error() string {
+	return e.fault.Error()
+}
+
+func (e *remoteFaultError) Unwrap() []error {
+	return []error{e.fault, e.err}
 }
 
 func lastLine(text string) string {

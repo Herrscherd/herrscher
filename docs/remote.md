@@ -165,7 +165,9 @@ What travels:
   not ignored. It is captured into a `git bundle` that streams over the ssh link, with no temporary
   file left on either side;
 - the Claude conversation transcript, placed under the destination worktree where `--resume` looks
-  for it.
+  for it. The daemon reads it whole, up to 256 MiB, before anything else, so a transcript that cannot
+  be read or arrives cut stops the move at its first step
+  (`TestRunStopsWhenTheTranscriptStreamFailsBeforeAnythingMoves`).
 
 What stays in the daemon that owns the session: approvals waiting for a decision, bound gateways,
 approval rules, and budgets. They belong to the daemon state, not to the host, so they do not move and

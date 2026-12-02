@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
+
+	"github.com/Herrscherd/herrscher/core/internal/conversation"
 )
 
 // Request is one step asked of the worktree at Dir on this machine. Home is where the backend keeps its
@@ -22,6 +25,11 @@ type Request struct {
 // writes the bundle to stdout and the manifest to stderr, receive reads the bundle from stdin and writes the digest
 // as JSON to stdout, transcript and deposit move the transcript through stdout and stdin.
 func Serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.Writer) error {
+	err := serve(ctx, req, stdin, stdout, stderr)
+	return errors.Join(err, reportFault(stderr, err))
+}
+
+func serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.Writer) error {
 	local := LocalWorktree{Dir: req.Dir, Home: req.Home}
 	switch req.Op {
 	case OpCapture:
@@ -62,4 +70,52 @@ func writeJSON(dst io.Writer, v any) error {
 	}
 	_, err = dst.Write(append(encoded, '\n'))
 	return err
+}
+
+const faultPrefix = "herrscher-move-fault: "
+
+type knownFault struct {
+	code string
+	err  error
+}
+
+func knownFaults() []knownFault {
+	return []knownFault{
+		{code: "not-worktree", err: ErrNotWorktree},
+		{code: "digest-mismatch", err: ErrDigestMismatch},
+		{code: "bundle-invalid", err: ErrBundleInvalid},
+		{code: "head-mismatch", err: ErrHeadMismatch},
+		{code: "bundle-too-large", err: ErrBundleTooLarge},
+		{code: "transcript-unreadable", err: ErrTranscriptUnreadable},
+		{code: "transcript-too-large", err: ErrTranscriptTooLarge},
+		{code: "invalid-token", err: conversation.ErrInvalidToken},
+	}
+}
+
+func reportFault(stderr io.Writer, err error) error {
+	if err == nil {
+		return nil
+	}
+	for _, fault := range knownFaults() {
+		if errors.Is(err, fault.err) {
+			_, writeErr := io.WriteString(stderr, faultPrefix+fault.code+"\n")
+			return writeErr
+		}
+	}
+	return nil
+}
+
+func faultIn(stderr string) error {
+	for line := range strings.Lines(stderr) {
+		code, found := strings.CutPrefix(strings.TrimSpace(line), faultPrefix)
+		if !found {
+			continue
+		}
+		for _, fault := range knownFaults() {
+			if fault.code == code {
+				return fault.err
+			}
+		}
+	}
+	return nil
 }

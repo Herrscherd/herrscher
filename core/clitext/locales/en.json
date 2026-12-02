@@ -1508,6 +1508,11 @@
     "other": "the conversation transcript of the session cannot be read on its origin"
   },
   {
+    "id": "cli.host.fault.move_transcript_too_large",
+    "description": "Error of session move whose conversation transcript exceeds the limit",
+    "other": "the conversation transcript of the session is larger than a session move carries"
+  },
+  {
     "id": "cli.host.fault.conversation_token",
     "description": "Error when a conversation token is not a single file name",
     "other": "conversation token must be a single file name"

@@ -53,6 +53,7 @@ type fakeOrigin struct {
 	cutAfterHalf  bool
 	transcript    []byte
 	transcriptErr error
+	closeErr      error
 	retireErr     error
 	token         string
 }
@@ -79,7 +80,17 @@ func (f *fakeOrigin) Transcript(_ context.Context, token string) (io.ReadCloser,
 	if f.transcriptErr != nil {
 		return nil, f.transcriptErr
 	}
-	return io.NopCloser(bytes.NewReader(f.transcript)), nil
+	return failingCloser{Reader: bytes.NewReader(f.transcript), err: f.closeErr}, nil
+}
+
+type failingCloser struct {
+	io.Reader
+
+	err error
+}
+
+func (f failingCloser) Close() error {
+	return f.err
 }
 
 func (f *fakeOrigin) Retire(_ context.Context) error {
@@ -268,6 +279,26 @@ func TestRunFailsOnTranscriptBeforeAnythingMoves(t *testing.T) {
 	}
 	if got := p.calls(); !slices.Equal(got, []string{"origin.transcript"}) {
 		t.Fatalf("nothing after the transcript read may run, calls = %v", got)
+	}
+}
+
+func TestRunStopsWhenTheTranscriptStreamFailsBeforeAnythingMoves(t *testing.T) {
+	p := newPair()
+	p.origin.transcript = nil
+	p.origin.closeErr = errTranscriptRead
+	err := runFailing(t, p, StageTranscript, false)
+	if !errors.Is(err, errTranscriptRead) {
+		t.Fatalf("the cause must be kept, got %v", err)
+	}
+	if got := p.calls(); !slices.Equal(got, []string{"origin.transcript"}) {
+		t.Fatalf("nothing after the transcript read may run, calls = %v", got)
+	}
+}
+
+func TestReadTranscriptRefusesATranscriptOverTheLimit(t *testing.T) {
+	origin := &fakeOrigin{log: &callLog{}, transcript: make([]byte, maxTranscriptBytes+1)}
+	if _, err := readTranscript(context.Background(), origin, "tok"); !errors.Is(err, ErrTranscriptTooLarge) {
+		t.Fatalf("err = %v, want ErrTranscriptTooLarge", err)
 	}
 }
 

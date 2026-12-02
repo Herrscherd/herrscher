@@ -179,3 +179,30 @@ func TestRemoteRunsItsCreateAndRemoveFunctions(t *testing.T) {
 		t.Fatalf("Retire = %v, removed = %v", err, removed)
 	}
 }
+
+func TestServeNamesAMissingTranscriptOnItsStderr(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	req := Request{Op: OpTranscript, Dir: filepath.Join(t.TempDir(), "worktree"), Home: t.TempDir(), Token: "tok"}
+	err := Serve(context.Background(), req, strings.NewReader(""), &stdout, &stderr)
+	if !errors.Is(err, ErrTranscriptUnreadable) {
+		t.Fatalf("Serve = %v, want ErrTranscriptUnreadable", err)
+	}
+	if fault := faultIn(stderr.String()); !errors.Is(fault, ErrTranscriptUnreadable) {
+		t.Fatalf("stderr = %q, want the transcript fault line", stderr.String())
+	}
+}
+
+func TestRemoteTranscriptCarriesTheFaultTheRemoteSideNamed(t *testing.T) {
+	bin, _ := fakeHerrscher(t, "echo 'herrscher-move-fault: transcript-unreadable' >&2\necho 'herrscher: anything' >&2\nexit 1")
+	reader, err := localRemote(bin).Transcript(context.Background(), "tok")
+	if err != nil {
+		t.Fatalf("Transcript: %v", err)
+	}
+	if _, readErr := io.ReadAll(reader); readErr != nil {
+		t.Fatalf("read the transcript: %v", readErr)
+	}
+	closeErr := reader.Close()
+	if !errors.Is(closeErr, ErrTranscriptUnreadable) || closeErr.Error() != ErrTranscriptUnreadable.Error() {
+		t.Fatalf("Close = %v, want exactly ErrTranscriptUnreadable", closeErr)
+	}
+}

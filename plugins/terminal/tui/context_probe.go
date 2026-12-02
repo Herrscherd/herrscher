@@ -16,9 +16,9 @@ type contextProbeMsg struct {
 	err     error
 }
 
-func (m *model) probeContextCmd() tea.Cmd {
+func (m *model) probeContextCmd(force bool) tea.Cmd {
 	target := m.tabs[m.active]
-	if target == nil || target.busy || target.injectedKnown {
+	if target == nil || target.busy || (target.injectedKnown && !force) {
 		return nil
 	}
 	name := m.sessionName(target.channel)
@@ -36,7 +36,7 @@ func (m *model) probeContextCmd() tea.Cmd {
 
 func (m *model) handleContextProbe(msg contextProbeMsg) {
 	target := m.tabs[msg.channel]
-	if target == nil || target.injectedKnown || msg.err != nil {
+	if target == nil || msg.err != nil {
 		return
 	}
 	var sizes []contracts.InjectedPart

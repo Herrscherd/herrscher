@@ -88,3 +88,24 @@ func TestMeasuredTabIsNotProbed(t *testing.T) {
 		t.Fatalf("a tab with a measured turn must not be probed, dispatched %v", backend.dispatched)
 	}
 }
+
+func TestKAsksTheHostAgainWhileTheSizesAreKnown(t *testing.T) {
+	backend := &fakeBackend{replies: map[string]string{"session context --name api": probeSizesJSON}}
+	m := probeModel(t, backend)
+	m.Update(runCmd(m.runSlash("/context")))
+	m.Update(runCmd(m.handleContextKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})))
+	if len(backend.dispatched) != 2 {
+		t.Fatalf("k dispatched %d probes, want a second one even though the sizes are known", len(backend.dispatched))
+	}
+}
+
+func TestReopeningContextAfterAnAnswerDoesNotAskAgain(t *testing.T) {
+	backend := &fakeBackend{replies: map[string]string{"session context --name api": probeSizesJSON}}
+	m := probeModel(t, backend)
+	m.Update(runCmd(m.runSlash("/context")))
+	m.closeContext()
+	m.Update(runCmd(m.runSlash("/context")))
+	if len(backend.dispatched) != 1 {
+		t.Fatalf("reopening /context dispatched %d probes, want 1: the sizes are known", len(backend.dispatched))
+	}
+}

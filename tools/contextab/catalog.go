@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 
@@ -50,9 +51,20 @@ func (c catalogue) text(lang i18n.Language, key msgKey, args params) (string, er
 	}
 	fields := paramsOf(key)
 	if !namesExactly(fields, args) {
-		return "", fmt.Errorf("%q: %w", key, errParamsMismatch)
+		detail := paramsDetail{key: key, declared: fields, given: slices.Sorted(maps.Keys(args))}
+		return "", fmt.Errorf("%w: %w", errParamsMismatch, detail)
 	}
 	return c.cat.Message(lang, string(key), args)
+}
+
+type paramsDetail struct {
+	key      msgKey
+	declared []string
+	given    []string
+}
+
+func (detail paramsDetail) Error() string {
+	return fmt.Sprintf("%q takes %v, given %v", detail.key, detail.declared, detail.given)
 }
 
 func namesExactly(fields []string, args params) bool {
@@ -122,6 +134,9 @@ func failureText(msgs catalogue, lang i18n.Language, err error) string {
 	}
 	if err != nil {
 		parts = append(parts, translator.Text(msgErrSystem, nil), err.Error())
+	}
+	if len(parts) == 0 {
+		parts = append(parts, translator.Text(msgErrSystem, nil))
 	}
 	if translator.Err() != nil {
 		return string(msgErrSystem)

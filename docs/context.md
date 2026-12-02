@@ -77,7 +77,13 @@ a cache row, and the free room. The
   busy, like any busy session. One exception: while a probe, a history call or a
   compaction waits for its answer, the host keeps reading the bridge past 256,
   so that answer arrives. The frames beyond 256 stay in order, and the bound
-  applies again as soon as no call waits.
+  applies again as soon as no call waits. That exception has a hard ceiling of
+  4096 queued frames: at 4096 the host stops reading the bridge even while a
+  call waits, so an unanswered call cannot grow the queue without limit.
+- A compaction that gets no answer within 10 minutes stops waiting. The host
+  returns a deadline error, the compaction is reported as failed with the
+  message "the compaction did not finish in time" (in the `en` and `fr`
+  catalogs), and the turn goes on as it does after any other compaction failure.
 - A session starts one bridge reader, on the context of its driver. A start
   after that reader has stopped is refused and logged, and the turn loop stops
   with it: the session does not read the bridge again.

@@ -247,6 +247,9 @@ linters:
       - path: ^core/service/service\.go$
         linters: [gosec]
         text: "^G703:"
+      - path: ^core/internal/sessionmove/sessionmove\.go$
+        linters: [gosec]
+        text: "^G204:"
       - path: ^core/envx/hide\.go$
         linters: [gochecknoglobals]
         text: "^hidden is a global variable"

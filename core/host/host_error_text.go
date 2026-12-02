@@ -10,9 +10,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -160,6 +162,25 @@ func hostErrorKeys() []hostErrorKey {
 		{errHostFull, clitext.HostFaultHostFull},
 		{errHostWaitLimit, clitext.HostFaultWaitLimit},
 		{errProjectNotAllowed, clitext.HostFaultProjectDenied},
+		{errMoveNoName, clitext.HostFaultMoveNoName},
+		{errMoveNoHost, clitext.HostFaultMoveNoHost},
+		{errMoveSameHost, clitext.HostFaultMoveSameHost},
+		{errMoveBusy, clitext.HostFaultMoveBusy},
+		{errMoveScratch, clitext.HostFaultMoveScratch},
+		{errMoveRunDir, clitext.HostFaultMoveRunDir},
+		{errMoveNotGit, clitext.HostFaultMoveNotGit},
+		{errMoveForeignPath, clitext.HostFaultMoveForeignPath},
+		{errMoveManifest, clitext.HostFaultMoveManifest},
+		{errMoveFailed, clitext.HostFaultMoveFailed},
+		{errMoveHandoffRefused, clitext.HostFaultMoveHandoffRefused},
+		{sessionmove.ErrNotWorktree, clitext.HostFaultMoveNotWorktree},
+		{sessionmove.ErrDigestMismatch, clitext.HostFaultMoveDigestMismatch},
+		{sessionmove.ErrBundleInvalid, clitext.HostFaultMoveBundleInvalid},
+		{sessionmove.ErrHeadMismatch, clitext.HostFaultMoveHeadMismatch},
+		{sessionmove.ErrBundleTooLarge, clitext.HostFaultMoveBundleTooLarge},
+		{sessionmove.ErrTranscriptUnreadable, clitext.HostFaultMoveTranscriptUnreadable},
+		{sessionmove.ErrTranscriptTooLarge, clitext.HostFaultMoveTranscriptTooLarge},
+		{conversation.ErrInvalidToken, clitext.HostFaultConversationIDRefused},
 		{errProjectMissing, clitext.HostFaultProjectMissing},
 		{errMaxSessionsInvalid, clitext.HostFaultMaxInvalid},
 		{errHostUnreachable, clitext.HostFaultUnreachable},
@@ -188,6 +209,9 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	resolved := i18n.Resolve(lang)
 	if stateText, ok := stateFormatText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: stateText, cause: err}
+	}
+	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
+		return localizedHostError{text: moveText, cause: err}
 	}
 	return localizeResolvedHostError(messages, cliMessages, resolved, err)
 }

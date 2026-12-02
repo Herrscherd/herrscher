@@ -1,0 +1,452 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"io"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+var errMoveFakeRestore = errors.New("the supervisor could not start the session")
+
+type moveLog struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (l *moveLog) add(call string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.calls = append(l.calls, call)
+}
+
+func (l *moveLog) snapshot() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.calls)
+}
+
+type fakeOrigin struct {
+	log *moveLog
+}
+
+func (o *fakeOrigin) Capture(_ context.Context, out io.Writer) (sessionmove.Manifest, error) {
+	o.log.add("origin.capture")
+	if _, err := out.Write([]byte("bundle")); err != nil {
+		return sessionmove.Manifest{}, err
+	}
+	return sessionmove.Manifest{Digest: "d"}, nil
+}
+
+func (o *fakeOrigin) Transcript(context.Context, string) (io.ReadCloser, error) {
+	o.log.add("origin.transcript")
+	return io.NopCloser(strings.NewReader("conversation")), nil
+}
+
+func (o *fakeOrigin) Retire(context.Context) error {
+	o.log.add("origin.retire")
+	return nil
+}
+
+type fakeTarget struct {
+	log        *moveLog
+	digest     string
+	receiveErr error
+	applyErr   error
+}
+
+func (t *fakeTarget) Prepare(context.Context) error {
+	t.log.add("target.prepare")
+	return nil
+}
+
+func (t *fakeTarget) Receive(_ context.Context, in io.Reader) (string, error) {
+	t.log.add("target.receive")
+	if _, err := io.Copy(io.Discard, in); err != nil {
+		return "", err
+	}
+	if t.receiveErr != nil {
+		return "", t.receiveErr
+	}
+	return t.digest, nil
+}
+
+func (t *fakeTarget) Apply(context.Context, sessionmove.Manifest) error {
+	t.log.add("target.apply")
+	return t.applyErr
+}
+
+func (t *fakeTarget) Deposit(_ context.Context, _ string, in io.Reader) error {
+	t.log.add("target.deposit")
+	if _, err := io.Copy(io.Discard, in); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (t *fakeTarget) Discard(context.Context) error {
+	t.log.add("target.discard")
+	return nil
+}
+
+func (t *fakeTarget) Retire(context.Context) error {
+	t.log.add("target.retire")
+	return nil
+}
+
+type moveFixture struct {
+	deps    moveDeps
+	st      *state.State
+	log     *moveLog
+	target  *fakeTarget
+	restart []string
+}
+
+func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *moveFixture {
+	t.Helper()
+	st := state.NewState(t.TempDir() + "/s.json")
+	for i := range hosts {
+		if err := st.AddHost(hosts[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.AddSession(sess); err != nil {
+		t.Fatal(err)
+	}
+	f := &moveFixture{st: st, log: &moveLog{}}
+	f.target = &fakeTarget{log: f.log, digest: "d"}
+	f.deps = newMoveDeps(clitext.NewMessages(), testLanguage(), st, moveServices{
+		reserve: func(context.Context, string) (*state.HostSlot, error) {
+			return state.NoHostSlot(), nil
+		},
+		claim: func(string) (func(), bool) { return func() {}, true },
+		sides: func(context.Context, state.Session, string) (moveTarget, error) {
+			return moveTarget{
+				origin:      &fakeOrigin{log: f.log},
+				destination: f.target,
+				worktree:    "/srv/work/moved",
+			}, nil
+		},
+		restart: func(sess state.Session) error {
+			f.restart = append(f.restart, sess.Host)
+			return nil
+		},
+		handoff: func(context.Context, string) bool { return true },
+	})
+	return f
+}
+
+func moveInput(name, host string) contracts.Input {
+	return contracts.Input{Args: map[string]string{paramName: name, paramMoveHost: host}}
+}
+
+func claudeOnBox() state.Session {
+	return state.Session{Name: "alpha", Vendor: contracts.VendorClaude, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
+}
+
+func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	reply, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	if err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	sess, _ := f.st.FindSession("alpha")
+	if sess.Host != "spare" || sess.Worktree != "/srv/work/moved" {
+		t.Fatalf("session = host %q worktree %q, want the destination", sess.Host, sess.Worktree)
+	}
+	if sess.ResumeToken != "tok" {
+		t.Fatalf("resume token = %q, the conversation must follow", sess.ResumeToken)
+	}
+	if !slices.Equal(f.restart, []string{"spare"}) {
+		t.Fatalf("the session must restart on the destination, restarts = %v", f.restart)
+	}
+	if !strings.Contains(reply, "alpha") {
+		t.Fatalf("reply does not name the session: %q", reply)
+	}
+	want := []string{"origin.transcript", "target.prepare", "target.receive", "target.apply", "target.deposit", "origin.retire"}
+	if got := withoutCall(f.log.snapshot(), "origin.capture"); !slices.Equal(got, want) {
+		t.Fatalf("calls = %v, want %v", got, want)
+	}
+}
+
+func TestMoveBackendWithoutTranscriptStartsWithoutResume(t *testing.T) {
+	sess := claudeOnBox()
+	sess.Vendor = "grok"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	moved, _ := f.st.FindSession("alpha")
+	if moved.ResumeToken != "" {
+		t.Fatalf("resume token = %q, a backend without transcript must start without it", moved.ResumeToken)
+	}
+	calls := f.log.snapshot()
+	if slices.Contains(calls, "origin.transcript") || slices.Contains(calls, "target.deposit") {
+		t.Fatalf("no transcript may travel for this backend: %v", calls)
+	}
+}
+
+func TestMoveRefusesTheHostTheSessionAlreadyRunsOn(t *testing.T) {
+	sess := claudeOnBox()
+	sess.Host = "spare"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errMoveSameHost) {
+		t.Fatalf("err = %v, want errMoveSameHost", err)
+	}
+}
+
+func TestMoveToThisMachineFromThisMachineIsTheSameHost(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox())
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", state.LocalHost)); !errors.Is(err, errMoveSameHost) {
+		t.Fatalf("err = %v, want errMoveSameHost", err)
+	}
+}
+
+func TestMoveRefusesDuringATurnAndReservesNothing(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f.deps.claim = func(string) (func(), bool) { return nil, false }
+	reserved := 0
+	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) {
+		reserved++
+		return state.NoHostSlot(), nil
+	}
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errMoveBusy) {
+		t.Fatalf("err = %v, want errMoveBusy", err)
+	}
+	if reserved != 0 {
+		t.Fatalf("a refused move reserved %d place(s)", reserved)
+	}
+	if calls := f.log.snapshot(); len(calls) != 0 || len(f.restart) != 0 {
+		t.Fatalf("a refused move touched the session: calls %v, restarts %v", calls, f.restart)
+	}
+}
+
+func TestMoveRefusesAFullDestination(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) { return nil, errHostFull }
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errHostFull) {
+		t.Fatalf("err = %v, want errHostFull", err)
+	}
+	if sess, _ := f.st.FindSession("alpha"); sess.Host != "" {
+		t.Fatalf("a refused move changed the host to %q", sess.Host)
+	}
+}
+
+func TestMoveRefusesAProjectTheDestinationDoesNotAllow(t *testing.T) {
+	spare := provisioned("spare")
+	spare.Projects = []string{"other"}
+	f := newMoveFixture(t, claudeOnBox(), spare)
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errProjectNotAllowed) {
+		t.Fatalf("err = %v, want errProjectNotAllowed", err)
+	}
+}
+
+func TestMoveToAnUnknownHostIsRefused(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox())
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "nowhere")); err == nil {
+		t.Fatal("a move to an unregistered host must be refused")
+	}
+}
+
+func TestMoveNeedsASessionAndAHost(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	if _, err := f.deps.run(t.Context(), moveInput("", "spare")); !errors.Is(err, errMoveNoName) {
+		t.Fatalf("no name: err = %v, want errMoveNoName", err)
+	}
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "")); !errors.Is(err, errMoveNoHost) {
+		t.Fatalf("no host: err = %v, want errMoveNoHost", err)
+	}
+}
+
+func TestMoveRefusesAScratchSessionBeforeTouchingAnyHost(t *testing.T) {
+	scratch := state.Session{Name: "alpha", Vendor: contracts.VendorClaude}
+	if _, err := (hostPlacer{}).moveTargetFor(scratch, "spare"); !errors.Is(err, errMoveScratch) {
+		t.Fatalf("err = %v, want errMoveScratch", err)
+	}
+}
+
+func TestMoveRefusesASessionRunningInASubdirectoryOfItsWorktree(t *testing.T) {
+	nested := claudeOnBox()
+	nested.Dir = nested.Worktree + "/sub"
+	if _, err := (hostPlacer{}).moveTargetFor(nested, "spare"); !errors.Is(err, errMoveRunDir) {
+		t.Fatalf("err = %v, want errMoveRunDir", err)
+	}
+}
+
+func TestMoveFailureLeavesTheSessionOnItsOrigin(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f.target.applyErr = sessionmove.ErrHeadMismatch
+	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	if !errors.Is(err, errMoveFailed) || !errors.Is(err, sessionmove.ErrHeadMismatch) || !strings.Contains(err.Error(), "apply") {
+		t.Fatalf("err = %v, want errMoveFailed keeping ErrHeadMismatch and naming the apply stage", err)
+	}
+	sess, _ := f.st.FindSession("alpha")
+	if sess.Host != "" || sess.Worktree != "/wt/origin" {
+		t.Fatalf("a failed move moved the session to %q at %q", sess.Host, sess.Worktree)
+	}
+	calls := f.log.snapshot()
+	if slices.Contains(calls, "origin.retire") {
+		t.Fatal("the origin was retired although the move failed")
+	}
+	if !slices.Contains(calls, "target.discard") || !slices.Contains(calls, "target.retire") {
+		t.Fatalf("the destination was not emptied after the failure: %v", calls)
+	}
+}
+
+func TestMoveRefusesABundleWhoseDigestDiffersFromTheOrigin(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f.target.digest = "tampered"
+	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	if !errors.Is(err, sessionmove.ErrDigestMismatch) {
+		t.Fatalf("err = %v, want ErrDigestMismatch", err)
+	}
+	if sess, _ := f.st.FindSession("alpha"); sess.Host != "" {
+		t.Fatalf("a bundle with a foreign digest moved the session to %q", sess.Host)
+	}
+}
+
+func TestMoveRestartFailureRevertsToTheOrigin(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	var restarts []string
+	f.deps.restart = func(sess state.Session) error {
+		restarts = append(restarts, sess.Host)
+		if sess.Host == "spare" {
+			return errMoveFakeRestore
+		}
+		return nil
+	}
+	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	if !errors.Is(err, errMoveFailed) || !strings.Contains(err.Error(), errMoveFakeRestore.Error()) {
+		t.Fatalf("err = %v, want errMoveFailed carrying the restart failure", err)
+	}
+	if sess, _ := f.st.FindSession("alpha"); sess.Host != "" || sess.Worktree != "/wt/origin" || sess.ResumeToken != "tok" {
+		t.Fatalf("the session was not reverted to its origin: %+v", sess)
+	}
+	if !slices.Equal(restarts, []string{"spare", ""}) {
+		t.Fatalf("restarts = %v, want the destination then the origin", restarts)
+	}
+}
+
+func withoutCall(calls []string, drop string) []string {
+	kept := make([]string, 0, len(calls))
+	for _, call := range calls {
+		if call != drop {
+			kept = append(kept, call)
+		}
+	}
+	return kept
+}
+
+func TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination(t *testing.T) {
+	sess := claudeOnBox()
+	sess.Vendor = "grok"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	var seeded []string
+	f.deps.handoff = func(_ context.Context, name string) bool {
+		seeded = append(seeded, name)
+		return true
+	}
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	if !slices.Equal(seeded, []string{"alpha"}) {
+		t.Fatalf("handoff = %v, want one delivery for alpha", seeded)
+	}
+	if !slices.Equal(f.restart, []string{"spare"}) {
+		t.Fatalf("restarts = %v, the session must restart on the destination before the handoff", f.restart)
+	}
+}
+
+func TestMoveResumedSessionSendsNoHandoff(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f.deps.handoff = func(context.Context, string) bool {
+		t.Fatal("a session that resumes its conversation must not receive a handoff")
+		return false
+	}
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+}
+
+func TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin(t *testing.T) {
+	sess := claudeOnBox()
+	sess.Vendor = "grok"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	f.deps.handoff = func(context.Context, string) bool { return false }
+	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	if !errors.Is(err, errMoveFailed) || !errors.Is(err, errMoveHandoffRefused) {
+		t.Fatalf("err = %v, want errMoveFailed wrapping errMoveHandoffRefused", err)
+	}
+	kept, _ := f.st.FindSession("alpha")
+	if kept.Host != "" || kept.Worktree != "/wt/origin" {
+		t.Fatalf("session = host %q worktree %q, it must stay on its origin", kept.Host, kept.Worktree)
+	}
+	calls := f.log.snapshot()
+	if !slices.Contains(calls, "target.discard") || slices.Contains(calls, "origin.retire") {
+		t.Fatalf("calls = %v, the destination must be emptied and the origin kept", calls)
+	}
+}
+
+func TestMoveBackToThisMachineByItsLocalName(t *testing.T) {
+	sess := claudeOnBox()
+	sess.Host = "spare"
+	sess.Worktree = "/srv/work/moved"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	f.deps.sides = func(_ context.Context, _ state.Session, destination string) (moveTarget, error) {
+		if destination != "" {
+			t.Fatalf("destination = %q, the local name must reach the local side as an empty host", destination)
+		}
+		return moveTarget{origin: &fakeOrigin{log: f.log}, destination: f.target, worktree: "/wt/origin"}, nil
+	}
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", state.LocalHost)); err != nil {
+		t.Fatalf("move back: %v", err)
+	}
+	back, _ := f.st.FindSession("alpha")
+	if back.Host != "" || back.Worktree != "/wt/origin" {
+		t.Fatalf("session = host %q worktree %q, want this machine", back.Host, back.Worktree)
+	}
+}
+
+func TestMoveRevertFailureKeepsTheDestinationAndSaysSo(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	writes := 0
+	f.deps.setMoved = func(name, host, worktree, token string) error {
+		writes++
+		if writes == 2 {
+			return errMoveFakeRestore
+		}
+		return f.st.SetMovedSession(name, host, worktree, token)
+	}
+	f.deps.restart = func(sess state.Session) error {
+		if sess.Host == "spare" {
+			return errMoveFakeRestore
+		}
+		return nil
+	}
+	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	if !errors.Is(err, errMoveFailed) || !errors.Is(err, sessionmove.ErrStateAtDestination) || !errors.Is(err, errMoveFakeRestore) {
+		t.Fatalf("err = %v, want errMoveFailed wrapping ErrStateAtDestination and the cause", err)
+	}
+	var typed *moveStateError
+	if !errors.As(err, &typed) {
+		t.Fatalf("err = %v, want the typed moveStateError", err)
+	}
+	if kept, _ := f.st.FindSession("alpha"); kept.Host != "spare" {
+		t.Fatalf("the state must keep naming the destination, host = %q", kept.Host)
+	}
+	calls := f.log.snapshot()
+	if slices.Contains(calls, "target.discard") || slices.Contains(calls, "target.retire") {
+		t.Fatalf("the destination holds the session and must not be emptied: %v", calls)
+	}
+	if slices.Contains(calls, "origin.retire") {
+		t.Fatalf("the origin must not be retired when the state did not switch back: %v", calls)
+	}
+}

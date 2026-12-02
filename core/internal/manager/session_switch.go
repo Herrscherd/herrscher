@@ -80,8 +80,23 @@ func (h *Handler) switchReply(ctx context.Context, name, vendor, handoff, switch
 const seedRetryDelay = 150 * time.Millisecond
 
 func (h *Handler) injectSeed(ctx context.Context, name, task string) bool {
+	return deliverSeed(ctx, h.seed, name, task)
+}
+
+// DeliverHandoff sends the earlier turns recorded in transcript to the live session name through seed, so a
+// backend that keeps no transcript of its own carries the conversation on. It reports true when there is nothing
+// to send.
+func DeliverHandoff(ctx context.Context, seed func(name, task string) bool, transcript, name string) bool {
+	text := buildHandoffSeed(state.ReadTranscript(transcript, sessionLogTranscriptCap), "full")
+	if text == "" {
+		return true
+	}
+	return deliverSeed(ctx, seed, name, text)
+}
+
+func deliverSeed(ctx context.Context, seed func(name, task string) bool, name, task string) bool {
 	for range 20 {
-		if h.seed(name, task) {
+		if seed(name, task) {
 			return true
 		}
 		select {

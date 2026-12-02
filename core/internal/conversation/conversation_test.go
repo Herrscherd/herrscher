@@ -10,7 +10,7 @@ import (
 
 func writeLines(t *testing.T, home, dir, token string, lines ...string) {
 	t.Helper()
-	path := TranscriptPath(home, dir, token)
+	path := transcriptOf(t, home, dir, token)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -51,14 +51,14 @@ func TestForkCopiesTheTranscriptUpToThePositionUnderANewID(t *testing.T) {
 	if err != nil || token != "new" {
 		t.Fatalf("Fork = %q, %v", token, err)
 	}
-	raw, err := os.ReadFile(TranscriptPath(home, "/dst", "new"))
+	raw, err := os.ReadFile(transcriptOf(t, home, "/dst", "new"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(raw), `"uuid":"c"`) || !strings.Contains(string(raw), `"sessionId":"new"`) {
 		t.Fatalf("forked transcript wrong: %s", raw)
 	}
-	original, err := os.ReadFile(TranscriptPath(home, "/src", "old"))
+	original, err := os.ReadFile(transcriptOf(t, home, "/src", "old"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,5 +85,36 @@ func TestNewTokenIsAUUIDAndUnique(t *testing.T) {
 	}
 	if len(first) != 36 || first == second || first[14] != '4' {
 		t.Fatalf("tokens = %q, %q", first, second)
+	}
+}
+
+func transcriptOf(t *testing.T, home, dir, token string) string {
+	t.Helper()
+	path, err := TranscriptPath(home, dir, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestTokenMustBeASingleFileName(t *testing.T) {
+	for _, token := range []string{"", ".", "..", "../../../../../../.config/evil", "a/b", `a\b`, "a\x00b"} {
+		if _, err := TranscriptPath("/home/u", "/wt/x", token); !errors.Is(err, ErrInvalidToken) {
+			t.Fatalf("TranscriptPath(%q) err = %v, want ErrInvalidToken", token, err)
+		}
+		if _, err := Position("/home/u", "/wt/x", token); token != "" && !errors.Is(err, ErrInvalidToken) {
+			t.Fatalf("Position(%q) err = %v, want ErrInvalidToken", token, err)
+		}
+	}
+}
+
+func TestForkRefusesATokenThatEscapesTheProjectsDirectory(t *testing.T) {
+	home := t.TempDir()
+	writeLines(t, home, "/src", "old", `{"uuid":"a","sessionId":"old"}`)
+	if _, err := Fork(home, "/src", "../../../../evil", "a", "/dst", "new"); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("Fork with an escaping source token err = %v, want ErrInvalidToken", err)
+	}
+	if _, err := Fork(home, "/src", "old", "a", "/dst", "../../evil"); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("Fork with an escaping new token err = %v, want ErrInvalidToken", err)
 	}
 }

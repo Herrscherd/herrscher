@@ -159,7 +159,7 @@ func (r turnRouter) route(ctx context.Context, event contracts.Event, lang i18n.
 	case historywire.EventRead:
 		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, event)
 	case probewire.EventProbe:
-		runContextProbe(ctx, r.sink, r.orch, r.aff, lang, event)
+		runContextProbe(r.sink, r.aff, event)
 	case historywire.EventPrune:
 		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, event)
 		r.aff.ledger.reset()

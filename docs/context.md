@@ -568,10 +568,18 @@ local whose `String()` reaches a sink). It does not follow:
 
 A literal is reported once, even when it reaches several sinks, so
 `fmt.Println(fmt.Errorf("The run failed: %w", err))` gives one finding. The
-`log` package functions `Print*`, `Fatal*`, `Panic*` and `Output` are sinks. So
-are the methods with those names on any receiver, such as a `*log.Logger` held
-in a variable of any name. The builtin `panic` is a sink too: its message is
-written to stderr when the program crashes.
+`log` package functions `Print*`, `Fatal*`, `Panic*` and `Output` are sinks. The
+methods `Print*`, `Fatal*` and `Panic*` are sinks on any receiver. The method
+`Output` is a sink only on a receiver the checker can see is a `*log.Logger`: a
+parameter or a variable declared as `*log.Logger`, a variable assigned from
+`log.New(...)` or `log.Default()`, a package-level variable of those kinds, or a
+direct `log.Default().Output(...)`. A struct field declared as `*log.Logger`, or
+a logger reached through another value (`s.logger.Output(...)`), is not seen.
+`redact.Output(...)` and a method
+`Output(string)` on a user type are not sinks. The builtin `panic` is a sink
+too, on all its arguments: its message is written to stderr when the program
+crashes. `panic(err)` is reported only when `err` is a local `errors.New` or a
+literal, not when it is a parameter.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

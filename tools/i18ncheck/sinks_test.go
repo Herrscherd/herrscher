@@ -434,25 +434,53 @@ func TestOutputAndPanicAreSinks(t *testing.T) {
 	t.Parallel()
 	for name, mutant := range map[string]struct {
 		source string
-		want   string
+		want   []string
 	}{
 		"log.Output": {
 			source: "package manage\n\nfunc mutant() {\n\tlog.Output(2, \"The run failed\")\n}\n",
-			want:   "The run failed",
+			want:   []string{"The run failed"},
 		},
-		"Logger.Output": {
+		"Logger.Output parameter": {
 			source: "package manage\n\nfunc mutant(logger *log.Logger) {\n\tlogger.Output(2, \"The run failed\")\n}\n",
-			want:   "The run failed",
+			want:   []string{"The run failed"},
 		},
-		"panic": {
+		"Logger.Output from log.New": {
+			source: "package manage\n\nfunc mutant() {\n\tlogger := log.New(os.Stderr, \"\", 0)\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"Logger.Output from log.Default": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Default().Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"Logger.Output package variable": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"panic literal": {
 			source: "package manage\n\nfunc mutant() {\n\tpanic(\"The run failed\")\n}\n",
-			want:   "The run failed",
+			want:   []string{"The run failed"},
+		},
+		"panic of a formatted message": {
+			source: "package manage\n\nfunc mutant(x string) {\n\tpanic(fmt.Sprintf(\"The run failed: %s\", x))\n}\n",
+			want:   []string{"The run failed: %s"},
+		},
+		"panic of an error parameter": {
+			source: "package manage\n\nfunc mutant(err error) {\n\tpanic(err)\n}\n",
+			want:   nil,
 		},
 	} {
 		found := collectMutant(t, "manage", "mutant.go", mutant.source)
-		if got := textsOf(found["manage"]); !slices.Equal(got, []string{mutant.want}) {
+		if got := textsOf(found["manage"]); !slices.Equal(got, mutant.want) {
 			t.Errorf("%s: got %q, want %q", name, got, mutant.want)
 		}
+	}
+}
+
+func TestOutputOfANonLoggerIsNotASink(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "manage", "mutant.go", "package manage\n\ntype report struct{}\n\nfunc (report) Output(text string) {}\n\ntype journal struct{}\n\nfunc (journal) Output(level int, text string) {}\n\nfunc mutant(r report, j journal) {\n\tr.Output(\"The export is ready\")\n\tj.Output(2, \"The export is ready\")\n\tredact.Output(2, \"The run failed\")\n}\n")
+	if got := textsOf(found["manage"]); len(got) != 0 {
+		t.Fatalf("an Output that is not a logger's was reported: got %q", got)
 	}
 }
 

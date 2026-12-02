@@ -3,6 +3,7 @@ package main
 import (
 	"go/ast"
 	"go/token"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,6 +35,7 @@ type sinkWalker struct {
 	sentinels     map[string]*ast.CallExpr
 	builders      map[string]bool
 	builderWrites map[string][]ast.Expr
+	loggers       map[string]bool
 	found         []finding
 }
 
@@ -47,15 +49,83 @@ func findPackageSinks(files *token.FileSet, parsed []*ast.File) []finding {
 		elided:     make(map[*ast.CompositeLit]ast.Expr),
 		sentinels:  packageSentinels(parsed),
 	}
+	packageLoggers := packageLoggerNames(parsed)
 	for _, file := range parsed {
 		for _, declaration := range file.Decls {
 			walker.locals = localValues(declaration)
 			walker.builders = stringBuilderNames(declaration)
+			walker.loggers = loggerNames(declaration)
+			maps.Copy(walker.loggers, packageLoggers)
 			walker.recordBuilderWrites(declaration)
 			ast.Inspect(declaration, walker.visit)
 		}
 	}
 	return uniqueFindings(walker.found)
+}
+
+func packageLoggerNames(parsed []*ast.File) map[string]bool {
+	loggers := make(map[string]bool)
+	for _, file := range parsed {
+		for _, declaration := range file.Decls {
+			if general, ok := declaration.(*ast.GenDecl); ok && general.Tok == token.VAR {
+				maps.Copy(loggers, loggerNames(general))
+			}
+		}
+	}
+	return loggers
+}
+
+func loggerNames(declaration ast.Node) map[string]bool {
+	loggers := make(map[string]bool)
+	ast.Inspect(declaration, func(current ast.Node) bool {
+		recordLoggerNames(loggers, current)
+		return true
+	})
+	return loggers
+}
+
+func recordLoggerNames(loggers map[string]bool, node ast.Node) {
+	switch typed := node.(type) {
+	case *ast.Field:
+		if isLoggerPointer(typed.Type) {
+			for _, name := range typed.Names {
+				loggers[name.Name] = true
+			}
+		}
+	case *ast.ValueSpec:
+		for index, name := range typed.Names {
+			if isLoggerPointer(typed.Type) || (index < len(typed.Values) && isLoggerValue(typed.Values[index])) {
+				loggers[name.Name] = true
+			}
+		}
+	case *ast.AssignStmt:
+		for index, target := range typed.Lhs {
+			ident, ok := target.(*ast.Ident)
+			if ok && index < len(typed.Rhs) && isLoggerValue(typed.Rhs[index]) {
+				loggers[ident.Name] = true
+			}
+		}
+	}
+}
+
+func isLoggerPointer(expr ast.Expr) bool {
+	star, ok := expr.(*ast.StarExpr)
+	return ok && isQualified(star.X, logPackage, "Logger")
+}
+
+func isLoggerValue(expr ast.Expr) bool {
+	call, ok := expr.(*ast.CallExpr)
+	return ok && (isQualified(call.Fun, logPackage, "New") || isQualified(call.Fun, logPackage, "Default"))
+}
+
+func (walker *sinkWalker) isLoggerReceiver(expr ast.Expr) bool {
+	switch typed := expr.(type) {
+	case *ast.Ident:
+		return walker.loggers[typed.Name]
+	case *ast.CallExpr:
+		return isLoggerValue(typed)
+	}
+	return false
 }
 
 func uniqueFindings(found []finding) []finding {
@@ -471,7 +541,7 @@ func isFprintFunction(selector *ast.SelectorExpr) bool {
 }
 
 func isLoggerMethod(method string) bool {
-	return slices.Contains([]string{"Print", "Printf", "Println", "Fatal", "Fatalf", "Fatalln", "Panic", "Panicf", "Panicln", "Output"}, method)
+	return slices.Contains([]string{"Print", "Printf", "Println", "Fatal", "Fatalf", "Fatalln", "Panic", "Panicf", "Panicln"}, method)
 }
 
 func isWriterMethod(method string) bool {
@@ -513,7 +583,7 @@ func (walker *sinkWalker) shownArguments(call *ast.CallExpr) []ast.Expr {
 	case *ast.Ident:
 		return builtinPrintArguments(typed.Name, call.Args)
 	case *ast.SelectorExpr:
-		return selectorArguments(typed, call.Args)
+		return walker.selectorArguments(typed, call.Args)
 	}
 	return nil
 }
@@ -525,7 +595,7 @@ func builtinPrintArguments(name string, args []ast.Expr) []ast.Expr {
 	return nil
 }
 
-func selectorArguments(selector *ast.SelectorExpr, args []ast.Expr) []ast.Expr {
+func (walker *sinkWalker) selectorArguments(selector *ast.SelectorExpr, args []ast.Expr) []ast.Expr {
 	if qualifier, isIdent := selector.X.(*ast.Ident); isIdent {
 		if shown, known := shownByPackage(qualifier.Name+"."+selector.Sel.Name, args); known {
 			return shown
@@ -540,6 +610,9 @@ func selectorArguments(selector *ast.SelectorExpr, args []ast.Expr) []ast.Expr {
 	}
 	if isMenuMethod(method) {
 		return argumentAt(args, menuPromptIndex)
+	}
+	if method == "Output" && walker.isLoggerReceiver(selector.X) {
+		return argumentAt(args, 1)
 	}
 	if isLoggerMethod(method) {
 		return args

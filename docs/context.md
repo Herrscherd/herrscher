@@ -407,7 +407,7 @@ Limits of the run:
 - The campaign does not remove what it creates: the agents `ctxab<run>off` and
   `ctxab<run>on`, their sessions `ctxab-<run>-<mode>-<task>`, and the repositories under
   the root directory stay in the daemon state. Remove them by hand.
-- The tool's messages are in English. A developer runs it, and its table is pasted into this page.
+- The tool's messages follow the language of the environment: `LC_ALL`, then `LC_MESSAGES`, then `LANG`, in English or French, and English when none of them names one of the two. The table in this page is the English rendering. The prompts sent to the model stay in English: they are part of the measured task.
 
 Earlier runs: `20261202125223` and `20261202125504` are not in the table. Both scored
 0 of 3 tasks, because the tool had bugs (a wrong session directory, and a last turn read

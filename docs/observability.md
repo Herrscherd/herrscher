@@ -612,10 +612,10 @@ not exist, the report is the same as without a role: an empty list.
 
 ### Lint exclusions
 
-The file `.golangci.yml` holds the path exclusions. The table below gives the reason for the
-gosec exclusions of the files that run a command or read a file by path, and for a few other rules
-listed with them. The other exclusions are justified in the pull request that adds them and are not
-listed here. Adding an exclusion for a file that runs a command needs a row in this table.
+The file `.golangci.yml` holds the path exclusions. The table below is not the complete list of them:
+it gives the reasons, which are written here, for the gosec exclusions of the files that run a command
+or read a file by path, and for a few other rules listed with them. Some exclusions in `.golangci.yml`
+have no row in this table.
 
 | Path | Linter | Reason |
 |---|---|---|

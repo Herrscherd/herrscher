@@ -1903,6 +1903,11 @@
     "other": "compacter maintenant le contexte d'une session, via sa pile de compaction, en file après le tour en cours"
   },
   {
+    "id": "cli.help.cmd.session.context",
+    "description": "Aide de la commande session context",
+    "other": "afficher les blocs que la prochaine réponse enverrait, mesurés en jetons, sans lancer de tour"
+  },
+  {
     "id": "cli.help.cmd.session.set_compact",
     "description": "Help of the command session set-compact",
     "other": "régler le seuil de compaction automatique d'une session, en pourcentage de sa fenêtre de contexte : 0 le désactive, vide revient au défaut de la configuration"
@@ -2000,6 +2005,11 @@
   {
     "id": "cli.help.param.session.compact.name",
     "description": "Help of the --name param of the command session compact",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.help.param.session.context.name",
+    "description": "Aide du paramètre --name de la commande session context",
     "other": "nom de la session"
   },
   {

@@ -47,6 +47,7 @@ const (
 	CmdHelpSessionCheckpoints             = "cli.help.cmd.session.checkpoints"
 	CmdHelpSessionClose                   = "cli.help.cmd.session.close"
 	CmdHelpSessionCompact                 = "cli.help.cmd.session.compact"
+	CmdHelpSessionContext                 = "cli.help.cmd.session.context"
 	CmdHelpSessionCreate                  = "cli.help.cmd.session.create"
 	CmdHelpSessionFork                    = "cli.help.cmd.session.fork"
 	CmdHelpSessionGetMode                 = "cli.help.cmd.session.get_mode"
@@ -151,6 +152,7 @@ const (
 	CmdParamSessionCloseName              = "cli.help.param.session.close.name"
 	CmdParamSessionCompactInstruction     = "cli.help.param.session.compact.instruction"
 	CmdParamSessionCompactName            = "cli.help.param.session.compact.name"
+	CmdParamSessionContextName            = "cli.help.param.session.context.name"
 	CmdParamSessionCompactOrigin          = "cli.help.param.session.compact.origin"
 	CmdParamSessionCreateAccount          = "cli.help.param.session.create.account"
 	CmdParamSessionCreateAgent            = "cli.help.param.session.create.agent"
@@ -298,6 +300,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionCheckpoints:             nil,
 		CmdHelpSessionClose:                   nil,
 		CmdHelpSessionCompact:                 nil,
+		CmdHelpSessionContext:                 nil,
 		CmdHelpSessionCreate:                  nil,
 		CmdHelpSessionFork:                    nil,
 		CmdHelpSessionGetMode:                 nil,
@@ -402,6 +405,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionCloseName:              nil,
 		CmdParamSessionCompactInstruction:     nil,
 		CmdParamSessionCompactName:            nil,
+		CmdParamSessionContextName:            nil,
 		CmdParamSessionCompactOrigin:          nil,
 		CmdParamSessionCreateAccount:          nil,
 		CmdParamSessionCreateAgent:            nil,

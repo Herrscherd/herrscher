@@ -113,7 +113,8 @@ and a line for each part that fills it (system prompt, host blocks, tools and
 MCP servers, memory, skills, files read, conversation), the share of the last
 prompt read from the prompt cache, and what is free. The total comes from the
 backend, which reports one count of input tokens per turn, not a breakdown. The
-parts the host writes itself are sized by the host at the end of each turn:
+parts the host writes itself are sized by the host at the end of each turn and
+when `/context` opens:
 `memory` (the recall block), `skills` (the menu and the loaded skills) and
 `host` (the delegation, capabilities and identity blocks, and any block a newer
 host adds). Their figures start with `~`: they are estimates at about four bytes
@@ -127,9 +128,11 @@ A mixed turn adds how many of its calls were not measured. A tool with no
 measured call reads `n/a`, and the row reads `n/a` until a call of the turn is
 measured. A reply that carries no sizes, such as a posted notice or a reply from
 a daemon that does not measure them, leaves the last figures in place. The other
-parts read `n/a` until a backend reports them, and so does every host part
-before the first measured turn. Without any count yet, the total reads `n/a`
-too, and no percentage is invented. Below 80 columns the bars go and the overlay
+parts read `n/a` until a backend reports them. Opening `/context` asks the host
+for the sizes of the blocks the next turn would send, so the host parts show
+their estimate before the first turn too, with nothing sent to the backend and
+nothing kept. Without any count yet, the total reads `n/a` too, and no percentage
+is invented. Below 80 columns the bars go and the overlay
 becomes a plain list. `esc` or `z` closes it, `k` re-reads the figures.
 
 `/compact`, or `c` inside `/context`, asks the session to compact its conversation

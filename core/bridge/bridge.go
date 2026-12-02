@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
 var (
@@ -157,6 +158,8 @@ func (r turnRouter) route(ctx context.Context, event contracts.Event, lang i18n.
 		r.aff.ledger.reset()
 	case historywire.EventRead:
 		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, event)
+	case probewire.EventProbe:
+		runContextProbe(ctx, r.sink, r.orch, r.aff, lang, event)
 	case historywire.EventPrune:
 		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, event)
 		r.aff.ledger.reset()

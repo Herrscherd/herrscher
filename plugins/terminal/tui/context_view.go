@@ -73,9 +73,10 @@ func contextCategories() []contextCategory {
 
 const unavailable = "n/a"
 
-func (m *model) openContext() {
+func (m *model) openContext() tea.Cmd {
 	m.ctxOpen = true
 	m.relayout()
+	return m.probeContextCmd()
 }
 
 func (m *model) closeContext() {

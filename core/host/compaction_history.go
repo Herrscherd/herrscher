@@ -59,6 +59,12 @@ func (d *sessionDriver) nextHistoryCall() string {
 }
 
 func (d *sessionDriver) historyThroughBridge(ctx context.Context, request contracts.Event, accept func(contracts.Event) (bool, error)) error {
+	return d.exchangeWithBridge(ctx, request, func(frame contracts.Event) (bool, error) {
+		return d.historyAnswer(request, frame, accept)
+	})
+}
+
+func (d *sessionDriver) exchangeWithBridge(ctx context.Context, request contracts.Event, answer func(contracts.Event) (bool, error)) error {
 	ctx, cancel := context.WithTimeoutCause(ctx, historyCallTimeout, errHistoryTimeout)
 	defer cancel()
 	select {
@@ -79,7 +85,7 @@ func (d *sessionDriver) historyThroughBridge(ctx context.Context, request contra
 			if !ok {
 				return errBridgeGone
 			}
-			if done, err := d.historyAnswer(request, frame, accept); err != nil || done {
+			if done, err := answer(frame); err != nil || done {
 				return err
 			}
 		}

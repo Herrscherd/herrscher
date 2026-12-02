@@ -56,7 +56,10 @@ a cache row, and the free room. The
   split it by part.
 - `tool output` is the estimated tokens the tools of the last turn returned, with
   each tool's name. A mixed turn adds how many of its calls were not measured.
-- `n/a` means nothing has been measured yet, for example before the first turn.
+- `n/a` means nothing has been measured yet. Before the first turn, the parts the
+  host writes itself (identity, capabilities, delegation, skills menu, memory)
+  show their estimate, measured on the blocks the next turn would send. The
+  parts the vendor writes, and tool output before any call, stay `n/a`.
 - The cache row shows the share of the last prompt read from the prompt cache.
 
 After a turn, `herrscher session history --json` gives each turn's sizes under
@@ -352,8 +355,8 @@ promise any behaviour. Each one will update this guide when it merges.
 
 From [#209](https://github.com/Herrscherd/herrscher/issues/209):
 
-- `/context` shows no `n/a` for the parts the host writes itself. Today they show
-  a number after the first turn, and `n/a` remains before it.
+- `/context` shows no `n/a` for the parts the host writes itself, before the first
+  turn too.
 - A before and after table on a fixed task set: input tokens per turn, cache
   rate, cost per task, and the same success rate. No such table is recorded yet.
   The table will be recorded in issue #209 once it is run.

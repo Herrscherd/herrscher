@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
+	"github.com/Herrscherd/herrscher/core/probewire"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -200,7 +201,7 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 }
 
 func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, event contracts.Event, live int) int {
-	if historywire.IsFrame(event.T) {
+	if historywire.IsFrame(event.T) || probewire.IsFrame(event.T) {
 		return live
 	}
 	if event.T == eventwire.EventBackendNotice {

@@ -49,6 +49,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		sessionWatchVerb(sessions.messages, store, sessions.journal),
 		sessionInterruptVerb(cliMessages, lang, sessions),
 		sessionCompactVerb(cliMessages, lang, store, sessions),
+		sessionContextVerb(store, sessions),
 		sessionSetCompactVerb(sessions.messages, store),
 		sessionSetAccountVerb(sessions.messages, cliMessages, lang, store),
 		sessionLangVerb(cliMessages, store, lang),
@@ -248,6 +249,30 @@ func compactSession(_ context.Context, cliMessages *clitext.Messages, lang i18n.
 		return mergedCompactNotice(cliMessages, lang, name, input.Get("instruction")), nil
 	}
 	return "", nil
+}
+
+func sessionContextVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
+	return contracts.New(nsSession, "context").
+		Help(clitext.CmdHelpSessionContext).
+		Param(paramName, clitext.CmdParamSessionContextName, true).
+		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(sizeSessionContext(ctx, store, sessions, in.Get(paramName)))
+		})
+}
+
+func sizeSessionContext(ctx context.Context, store *state.State, sessions *sessionTable, name string) (string, error) {
+	if _, ok := store.FindSession(name); !ok {
+		return "", &NotFoundError{Kind: "session", Name: name}
+	}
+	driver := sessions.lookup(name)
+	if driver == nil {
+		return "", &NotFoundError{Kind: "live session", Name: name}
+	}
+	sizes, err := driver.sizeContext(ctx)
+	if err != nil {
+		return "", err
+	}
+	return encodeContextSizes(sizes)
 }
 
 func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name, instruction string) string {

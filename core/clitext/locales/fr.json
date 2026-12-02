@@ -7393,6 +7393,11 @@
     "other": "- {{.Name}}: {{.SSH}}, espace de travail {{.Workspace}}, herrscher {{.Version}} ({{.GOOS}}/{{.GOARCH}})"
   },
   {
+    "id": "cli.host.list.local",
+    "description": "First row of the host listing, naming this machine: cli.host.list.local",
+    "other": "- local (cette machine)"
+  },
+  {
     "id": "cli.host.report.ssh",
     "description": "Line of the host check report: cli.host.report.ssh",
     "other": "- ssh: {{.Value}}"

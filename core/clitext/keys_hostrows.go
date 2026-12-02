@@ -4,6 +4,7 @@ package clitext
 const (
 	HostApproveRow      = "cli.host.approve.row"
 	HostListRow         = "cli.host.list.row"
+	HostLocalRow        = "cli.host.list.local"
 	HostReportSSH       = "cli.host.report.ssh"
 	HostReportHerrscher = "cli.host.report.herrscher"
 	HostReportWorkspace = "cli.host.report.workspace"
@@ -33,6 +34,7 @@ func hostRowKeys() map[Key][]string {
 	return map[Key][]string{
 		HostApproveRow:      {ParamID, ParamSession, ParamTool, ParamSubject, ParamAge},
 		HostListRow:         {ParamName, ParamSSH, ParamWorkspace, ParamVersion, ParamGOOS, ParamGOARCH},
+		HostLocalRow:        nil,
 		HostReportSSH:       {ParamValue},
 		HostReportHerrscher: {ParamValue},
 		HostReportWorkspace: {ParamValue},

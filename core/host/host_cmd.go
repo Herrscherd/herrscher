@@ -146,7 +146,7 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 		return string(body), err
 	}
 	var body strings.Builder
-	_, _ = body.WriteString("- local (this machine)\n")
+	fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostLocalRow, nil)))
 	for idx := range hosts {
 		host := &hosts[idx]
 		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostListRow, clitext.Params{clitext.ParamName: host.Name, clitext.ParamSSH: host.SSH, clitext.ParamWorkspace: host.Workspace, clitext.ParamVersion: orAbsent(cliMessages, lang, host.Version), clitext.ParamGOOS: host.GOOS, clitext.ParamGOARCH: host.GOARCH})))

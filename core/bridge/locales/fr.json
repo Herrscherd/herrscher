@@ -64,5 +64,10 @@
     "id": "memory.budget.directory",
     "description": "Erreur quand le répertoire d'un agent est un lien symbolique vers une cible absente, Agent est l'agent et Detail la cause",
     "other": "Le répertoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime le lien qui le désigne."
+  },
+  {
+    "id": "memory.recall.cut",
+    "description": "Avis ajouté au bloc de mémoire quand le budget de mémoire coupe le rappel, Tokens est le plafond de l'agent",
+    "other": "Le rappel de mémoire est coupé à {{.Tokens}} jetons par le budget de mémoire, la suite n'est donc pas montrée au modèle."
   }
 ]

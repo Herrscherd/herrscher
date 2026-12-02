@@ -59,15 +59,28 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 	return messages.render(lang, key, map[string]any{"Agent": broken.Name, detailParam: budgetCause(broken.Err)})
 }
 
-func memoryContext(ctx context.Context, orch contracts.Orchestrator, message string, recallTokens int) string {
+func memoryContext(ctx context.Context, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) string {
 	if orch == nil {
 		return ""
 	}
 	if recallTokens <= 0 {
 		return orch.Context(ctx)
 	}
+	recall := orch.Context(ctx)
 	if targeted, ok := orch.(contracts.MessageContext); ok {
-		return contextwindow.CutTokens(targeted.ContextFor(ctx, message, recallTokens), recallTokens)
+		recall = targeted.ContextFor(ctx, message, recallTokens)
 	}
-	return contextwindow.CutTokens(orch.Context(ctx), recallTokens)
+	return capRecall(recall, recallTokens, lang)
+}
+
+func capRecall(recall string, recallTokens int, lang i18n.Language) string {
+	if contextwindow.EstimateTokens(recall) <= recallTokens {
+		return recall
+	}
+	notice := newBridgeMessages().render(lang, "memory.recall.cut", map[string]any{"Tokens": recallTokens})
+	kept := contextwindow.CutTokens(recall, recallTokens-contextwindow.EstimateTokens(blockSeparator+notice))
+	if kept == "" {
+		return notice
+	}
+	return kept + blockSeparator + notice
 }

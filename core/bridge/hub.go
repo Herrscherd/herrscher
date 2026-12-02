@@ -357,7 +357,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
 		return refuseBudget(sink, event, refusal, aff, lang)
 	}
-	memCtx := memoryContext(turnCtx, orch, event.Text, recallTokens)
+	memCtx := memoryContext(turnCtx, orch, event.Text, recallTokens, lang)
 	turn := beginTurnOutbox(backend, aff.outbox)
 	defer turn.discard()
 	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), event.Text, composeTurnContext(memCtx, eng, aff, event.Text, lang))

@@ -328,12 +328,15 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
 - No orchestrator bundled with herrscher implements `MessageContext` yet. With the
   switch on, the bundled orchestrator's digest is cut to the cap and nothing is recalled
   for the message.
+- A recall cut to the cap ends with a notice that says so, written in the agent's
+  language, so the model knows the memory is partial. The notice counts in the cap.
+  A recall that fits gets no notice.
 - The memory block that `/context` and `herrscher usage` report is the block after the cap.
 
 **Cost and risk.**
 
-- A cut digest loses its end without a notice, so the model does not learn that
-  memory was cut. Keep the cap above the size of the digest you need.
+- A cap below the size of the notice leaves only the notice in the block. Keep the cap
+  above the size of the digest you need.
 - With the stable prefix on, the memory block sits last, after the stable blocks, so
   the prefix holds. Without it, the memory block comes first, as it does by default.
 - A targeted recall changes the memory block on every turn, so it is sent again on each turn.

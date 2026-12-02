@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -39,7 +40,7 @@ func (o *memBudgetRecallOrch) ContextFor(_ context.Context, message string, maxT
 
 func TestMemoryContextKeepsTheDigestWhenTheBudgetIsOff(t *testing.T) {
 	digest := strings.Repeat("remembered fact\n", 40)
-	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 0)
+	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 0, i18n.English)
 	if got != digest {
 		t.Fatalf("a zero memory budget must keep the whole digest, got %d bytes", len(got))
 	}
@@ -47,7 +48,7 @@ func TestMemoryContextKeepsTheDigestWhenTheBudgetIsOff(t *testing.T) {
 
 func TestMemoryContextAsksForTheRecallOfTheMessageUnderTheCap(t *testing.T) {
 	orch := &memBudgetRecallOrch{recall: "recall for the deploy", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
-	got := memoryContext(context.Background(), orch, "deploy the api", 300)
+	got := memoryContext(context.Background(), orch, "deploy the api", 300, i18n.English)
 	if orch.gotMessage != "deploy the api" || orch.gotCap != 300 {
 		t.Fatalf("ContextFor received message %q and cap %d", orch.gotMessage, orch.gotCap)
 	}
@@ -57,26 +58,64 @@ func TestMemoryContextAsksForTheRecallOfTheMessageUnderTheCap(t *testing.T) {
 }
 
 func TestMemoryContextCapsAnOverlongRecallOfTheMessage(t *testing.T) {
-	orch := &memBudgetRecallOrch{recall: "first line\nsecond line that runs well past the cap", memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
-	got := memoryContext(context.Background(), orch, "deploy", 4)
-	if got != "first line" {
-		t.Fatalf("a recall over the cap must be cut at a line, got %q", got)
+	orch := &memBudgetRecallOrch{recall: "first line\n" + strings.Repeat("second line ", 40), memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
+	got := memoryContext(context.Background(), orch, "deploy", 60, i18n.English)
+	if !strings.HasPrefix(got, "first line\n") {
+		t.Fatalf("a recall over the cap must keep its first line, got %q", got)
+	}
+	if contextwindow.EstimateTokens(got) > 60 {
+		t.Fatalf("the capped recall takes %d tokens, cap is 60", contextwindow.EstimateTokens(got))
 	}
 }
 
 func TestMemoryContextCutsTheDigestWhenTheOrchestratorHasNoMessageRecall(t *testing.T) {
-	digest := "first line\nsecond line that runs well past the cap"
-	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 4)
-	if got != "first line" {
-		t.Fatalf("a digest over the cap must be cut at a line, got %q", got)
+	digest := "first line\n" + strings.Repeat("second line ", 40)
+	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 60, i18n.English)
+	if !strings.HasPrefix(got, "first line\n") || strings.Contains(got, "second line second line second line second line second line second line second line") {
+		t.Fatalf("a digest over the cap must be cut, got %q", got)
 	}
-	if contextwindow.EstimateTokens(got) > 4 {
-		t.Fatalf("the cut digest takes %d tokens, cap is 4", contextwindow.EstimateTokens(got))
+	if contextwindow.EstimateTokens(got) > 60 {
+		t.Fatalf("the cut digest takes %d tokens, cap is 60", contextwindow.EstimateTokens(got))
+	}
+}
+
+func TestMemoryContextNoticesACutRecallInEachLanguage(t *testing.T) {
+	digest := strings.Repeat("remembered fact\n", 40)
+	cases := []struct {
+		lang i18n.Language
+		want string
+	}{
+		{lang: i18n.English, want: "is cut to 60 tokens by the memory budget"},
+		{lang: i18n.French, want: "est coupé à 60 jetons par le budget de mémoire"},
+	}
+	for _, tc := range cases {
+		got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 60, tc.lang)
+		if !strings.Contains(got, tc.want) {
+			t.Fatalf("%s cut recall must carry the notice %q, got %q", tc.lang, tc.want, got)
+		}
+	}
+}
+
+func TestMemoryContextAddsNoNoticeWhenTheRecallFits(t *testing.T) {
+	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: "short digest"}, "deploy", 60, i18n.English)
+	if got != "short digest" {
+		t.Fatalf("a digest that fits must pass untouched, got %q", got)
+	}
+}
+
+func TestMemoryContextNoticeStaysWithinTheCap(t *testing.T) {
+	digest := strings.Repeat("remembered fact ", 300)
+	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 100, i18n.English)
+	if contextwindow.EstimateTokens(got) > 100 {
+		t.Fatalf("the cut recall with its notice takes %d tokens, cap is 100", contextwindow.EstimateTokens(got))
+	}
+	if !strings.Contains(got, "is cut to 100 tokens") {
+		t.Fatalf("the cut recall must end with its notice, got %q", got)
 	}
 }
 
 func TestMemoryContextIsEmptyWithoutOrchestrator(t *testing.T) {
-	if got := memoryContext(context.Background(), nil, "deploy", 100); got != "" {
+	if got := memoryContext(context.Background(), nil, "deploy", 100, i18n.English); got != "" {
 		t.Fatalf("no orchestrator must give no memory, got %q", got)
 	}
 }
@@ -135,4 +174,66 @@ func TestAgentMemoryBudgetIsOffWithoutAnAgent(t *testing.T) {
 	if err != nil || got != 0 {
 		t.Fatalf("no agent must mean no budget, got %d, %v", got, err)
 	}
+}
+
+type memRecordBackend struct {
+	calls    int
+	contexts []string
+}
+
+func (b *memRecordBackend) Respond(_ context.Context, prompt contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+	b.calls++
+	b.contexts = append(b.contexts, prompt.Context)
+	return "ok", nil
+}
+
+func (b *memRecordBackend) Close() error { return nil }
+
+func TestRunOneTurnRefusesAMalformedMemoryBudgetBeforeTheBackend(t *testing.T) {
+	backend := &memRecordBackend{}
+	sink := &recordSink{}
+	broken := &agent.MemoryBudgetError{Name: "alpha", Err: errors.New("bad")}
+	aff := affordances{skillMessages: newBridgeMessages(), memoryBudget: func() (int, error) { return 0, broken }}
+	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
+	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
+		t.Fatalf("a refused turn must not fail the hub, got %v", err)
+	}
+	if backend.calls != 0 {
+		t.Fatalf("a refused turn must not reach the backend, got %d calls", backend.calls)
+	}
+	reply, ok := lastReply(sink)
+	if !ok {
+		t.Fatalf("the refusal must be replied to the operator, got events %+v", sink.events)
+	}
+	if !strings.Contains(reply.Text, "The memory budget of agent alpha cannot be read") {
+		t.Fatalf("refusal = %q", reply.Text)
+	}
+	if reply.Outcome != contracts.TurnFailed || !reply.Done {
+		t.Fatalf("the refusal must end the turn as failed, got outcome %q done %v", reply.Outcome, reply.Done)
+	}
+}
+
+func TestRunOneTurnSendsTheNoticeOfACutRecall(t *testing.T) {
+	backend := &memRecordBackend{}
+	aff := affordances{ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 60, nil }}
+	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
+	recall := strings.Repeat("remembered fact ", 100)
+	if err := runOneTurn(context.Background(), &recordSink{}, backend, stubMemory{recall: recall}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
+		t.Fatalf("turn failed: %v", err)
+	}
+	if backend.calls != 1 {
+		t.Fatalf("the turn must reach the backend once, got %d calls", backend.calls)
+	}
+	if !strings.Contains(backend.contexts[0], "is cut to 60 tokens by the memory budget") {
+		t.Fatalf("the prompt must carry the notice of the cut recall, got %q", backend.contexts[0])
+	}
+}
+
+func lastReply(sink *recordSink) (contracts.Event, bool) {
+	for i := len(sink.events) - 1; i >= 0; i-- {
+		if sink.events[i].T == eventwire.EventReply {
+			return sink.events[i], true
+		}
+	}
+	return contracts.Event{}, false
 }

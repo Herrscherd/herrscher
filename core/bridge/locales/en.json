@@ -64,5 +64,10 @@
     "id": "memory.budget.directory",
     "description": "Error when the directory of an agent is a symbolic link to a missing target, Agent is the agent and Detail the cause",
     "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove the link that points to it."
+  },
+  {
+    "id": "memory.recall.cut",
+    "description": "Notice appended to the memory block when the memory budget cuts the recall, Tokens is the cap of the agent",
+    "other": "The memory recall is cut to {{.Tokens}} tokens by the memory budget, so the rest is not shown to the model."
   }
 ]

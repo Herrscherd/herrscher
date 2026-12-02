@@ -18,6 +18,8 @@ const (
 	WorktreeScratchNoRoot            = "cli.worktree.scratch_no_root"
 	WorktreeScratchBadName           = "cli.worktree.scratch_bad_name"
 	WorktreeScratchRemoveRefused     = "cli.worktree.scratch_remove_refused"
+	WorktreeOutsideRoot              = "cli.worktree.outside_root"
+	WorktreeOutsideRootGone          = "cli.worktree.outside_root_gone"
 	WorktreeScratchCreate            = "cli.worktree.scratch_create"
 	WorktreeScratchRemove            = "cli.worktree.scratch_remove"
 	WorktreeFlagBase                 = "cli.worktree.flag_base"
@@ -40,6 +42,8 @@ const (
 	WorktreeListFailed               = "cli.worktree.list_failed"
 	WorktreeResolveTarget            = "cli.worktree.resolve_target"
 	WorktreeResolveRegistered        = "cli.worktree.resolve_registered"
+
+	WorktreeInstanceInvalid = "cli.worktree.instance_invalid"
 )
 
 func worktreeKeys() map[Key][]string {
@@ -51,6 +55,8 @@ func worktreeKeys() map[Key][]string {
 		WorktreeScratchNoRoot:            {ParamName},
 		WorktreeScratchBadName:           {ParamName},
 		WorktreeScratchRemoveRefused:     {ParamName, ParamRoot},
+		WorktreeOutsideRoot:              {ParamPath, ParamRoot},
+		WorktreeOutsideRootGone:          {ParamPath, ParamRoot},
 		WorktreeScratchCreate:            {ParamPath, ParamErr},
 		WorktreeScratchRemove:            {ParamPath, ParamErr},
 		WorktreeFlagBase:                 {ParamRef},
@@ -73,5 +79,7 @@ func worktreeKeys() map[Key][]string {
 		WorktreeListFailed:               {ParamOutput, ParamErr},
 		WorktreeResolveTarget:            {ParamPath, ParamErr},
 		WorktreeResolveRegistered:        {ParamErr},
+
+		WorktreeInstanceInvalid: {ParamValue},
 	}
 }

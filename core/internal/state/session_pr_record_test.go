@@ -11,7 +11,7 @@ import (
 
 func TestLegacyPullRequestNumberLoadsWithoutAState(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
 
 	s, err := LoadState(path)
 	must(t, err)

@@ -1,0 +1,115 @@
+package host
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
+
+type readOnlyStateFile struct {
+	path    string
+	content []byte
+	mtime   time.Time
+}
+
+func writeStateMissingAnIncarnation(t *testing.T) readOnlyStateFile {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state.json")
+	content := []byte(`{"format":1,"instanceID":"inst","operator_lang":"fr","workspace":"` + dir + `","sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude","gateways":["chat"]}]}`)
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mtime := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(path, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	return readOnlyStateFile{path: path, content: content, mtime: mtime}
+}
+
+func (f readOnlyStateFile) requireUntouched(t *testing.T) {
+	t.Helper()
+	info, err := os.Stat(f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(after, f.content) || !info.ModTime().Equal(f.mtime) {
+		t.Fatalf("a read-only client rewrote the state (mtime %v, was %v):\n%s", info.ModTime(), f.mtime, after)
+	}
+}
+
+func readLaunchProject(t *testing.T, path string) {
+	t.Helper()
+	LaunchProject(t.Context(), path, t.TempDir())
+}
+
+func readStoredOperatorLanguage(t *testing.T, path string) {
+	t.Helper()
+	if lang, err := StoredOperatorLanguage(path); err != nil || lang != "fr" {
+		t.Fatalf("StoredOperatorLanguage = %q, %v, want fr", lang, err)
+	}
+}
+
+func readServedInstance(t *testing.T, path string) {
+	t.Helper()
+	if got, err := ServedInstanceID(path, ""); err != nil || got != "inst" {
+		t.Fatalf("ServedInstanceID = %q, %v, want inst", got, err)
+	}
+}
+
+func readStoredInstance(t *testing.T, path string) {
+	t.Helper()
+	if got, err := StoredInstanceID(path); err != nil || got != "inst" {
+		t.Fatalf("StoredInstanceID = %q, %v, want inst", got, err)
+	}
+}
+
+func readPersistedSessions(t *testing.T, path string) {
+	t.Helper()
+	t.Setenv("HERRSCHER_STATE_DIR", filepath.Dir(path))
+	sessions, err := persistedSessions(newHostMessages())
+	if err != nil || len(sessions) != 1 || sessions[0].Incarnation == "" {
+		t.Fatalf("persistedSessions = %+v, %v, want alpha with an incarnation backfilled in memory", sessions, err)
+	}
+}
+
+func runOperatorReadVerb(t *testing.T, path string) {
+	t.Helper()
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reg.Dispatch(t.Context(), []string{"session", "list"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReadOnlyClientsLeaveAStateWithAMissingIncarnationUntouched(t *testing.T) {
+	readers := []struct {
+		name string
+		read func(t *testing.T, path string)
+	}{
+		{"launch project", readLaunchProject},
+		{"stored operator language", readStoredOperatorLanguage},
+		{"served instance", readServedInstance},
+		{"stored instance", readStoredInstance},
+		{"persisted sessions", readPersistedSessions},
+		{"operator read verb", runOperatorReadVerb},
+	}
+	for _, reader := range readers {
+		t.Run(reader.name, func(t *testing.T) {
+			file := writeStateMissingAnIncarnation(t)
+			reader.read(t, file.path)
+			file.requireUntouched(t)
+		})
+	}
+}

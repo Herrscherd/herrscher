@@ -14,7 +14,7 @@ import (
 
 func TestProxyReturnsWhenTheDaemonClosesWhileStdinBlocks(t *testing.T) {
 	layout := testRuntime(t)
-	serveProxyDaemon(t, EventsSocketPathIn(layout, ""), func(conn net.Conn) {
+	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
 		_, writeErr := io.WriteString(conn, `{"session":"a","seq":1}`+"\n")
 		logCleanup(writeErr)
 	})
@@ -23,7 +23,7 @@ func TestProxyReturnsWhenTheDaemonClosesWhileStdinBlocks(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, layout, "", "", ProxyEvents, stdin, io.Discard)
+		done <- RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
 	}()
 	select {
 	case err := <-done:

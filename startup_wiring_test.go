@@ -13,9 +13,12 @@ import (
 )
 
 const (
-	reexecMarker       = "HERRSCHER_TEST_REEXEC"
-	reexecAnnounceKey  = "0123456789abcdef0123456789abcdef"
-	testRuntimeRootKey = "HERRSCHER_TEST_RUNTIME_ROOT"
+	reexecMarker         = "HERRSCHER_TEST_REEXEC"
+	reexecAnnounceKey    = "0123456789abcdef0123456789abcdef"
+	testRuntimeRootKey   = "HERRSCHER_TEST_RUNTIME_ROOT"
+	serveEnvFileKey      = "HERRSCHER_TEST_SERVE_ENV_FILE"
+	serveInstanceFlagKey = "HERRSCHER_TEST_SERVE_INSTANCE_FLAG"
+	reexecBridge         = "bridge"
 )
 
 func TestMain(m *testing.M) {
@@ -24,6 +27,8 @@ func TestMain(m *testing.M) {
 		os.Exit(runStartupProbe())
 	case "serve":
 		os.Exit(runServeChild())
+	case reexecBridge:
+		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }
@@ -34,7 +39,10 @@ func runServeChild() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	os.Args = []string{"herrscher", "serve", "--env-file", os.Getenv("HERRSCHER_ENV_FILE")}
+	os.Args = []string{"herrscher", "serve", "--env-file", os.Getenv(serveEnvFileKey)}
+	if flagged := os.Getenv(serveInstanceFlagKey); flagged != "" {
+		os.Args = append(os.Args, "-instance", flagged)
+	}
 	return runWith(layout)
 }
 

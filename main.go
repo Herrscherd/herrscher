@@ -232,7 +232,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 		return exitStatusError{code: code}
 	}
 	if derr != nil {
-		return derr
+		return hostMessages.Localize(messages, lang, derr)
 	}
 	if out == "" {
 		return nil

@@ -53,7 +53,10 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return renderError(messages, lang, errWatchBadSince, clitext.SessionWatchBadSince, clitext.Params{clitext.ParamArg: strconv.Quote(opts.since)})
 	}
-	instance := host.ServedInstanceID(host.DefaultStatePath(), "")
+	instance, err := host.ServedInstanceID(host.DefaultStatePath(), "")
+	if err != nil {
+		return hostMessages.Localize(messages, lang, err)
+	}
 	subscribe := func(ctx context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error) {
 		return host.SubscribeSessionEvents(ctx, hostMessages, layout, instance, cursor)
 	}

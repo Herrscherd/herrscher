@@ -199,3 +199,20 @@ func TerminalConnectors() []*contracts.Connector {
 func ConnectorTerminalService(statePath string, connector *contracts.Connector) connectors.Service {
 	return connectorService(filepath.Dir(statePath), nil, connector)
 }
+
+func (c *connectorHost) notASessionArg(path []string, param string) bool {
+	verbs, ok := c.of(path)
+	if !ok {
+		return false
+	}
+	verb, hosted := verbs.hostVerb(path)
+	switch {
+	case !hosted:
+		return false
+	case verb == verbAdd:
+		return param == paramName
+	case verb == verbLog, verb == verbPrune:
+		return param == paramSession
+	}
+	return false
+}

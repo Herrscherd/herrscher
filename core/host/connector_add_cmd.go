@@ -284,7 +284,7 @@ func (v *connectorVerbs) addPlain(ctx context.Context, caller connectors.Caller,
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
 		return contracts.Result{}, journalErr
 	}
-	return contracts.DataResult(v.text(clitext.HostConnectorSignedIn, clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String()})), nil
+	return contracts.DataResult(v.text(ctx, clitext.HostConnectorSignedIn, clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String()})), nil
 }
 
 func (v *connectorVerbs) askOperatorToAdd(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
@@ -295,7 +295,7 @@ func (v *connectorVerbs) askOperatorToAdd(ctx context.Context, caller connectors
 	if err := v.service.RecordAdd(ctx, caller, request.name.String(), connectors.OutcomeRequested, nil); err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.DataResult(v.text(clitext.HostConnectorAddRequested, clitext.Params{clitext.ParamInstance: request.name.String(), clitext.ParamKind: request.kind.Name})), nil
+	return contracts.DataResult(v.text(ctx, clitext.HostConnectorAddRequested, clitext.Params{clitext.ParamInstance: request.name.String(), clitext.ParamKind: request.kind.Name})), nil
 }
 
 func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
@@ -314,7 +314,7 @@ func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, r
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
 		return contracts.Result{}, journalErr
 	}
-	return contracts.DataResult(v.text(clitext.HostConnectorSignedIn, clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String()})), nil
+	return contracts.DataResult(v.text(ctx, clitext.HostConnectorSignedIn, clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String()})), nil
 }
 
 func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) (map[string]contracts.ConnectorSecret, error) {

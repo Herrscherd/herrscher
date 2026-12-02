@@ -536,8 +536,8 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 		if call.err != nil {
 			t.Fatalf("%v: %v", tc.argv, call.err)
 		}
-		if !strings.Contains(call.out, "operator") {
-			t.Fatalf("%v: result = %q, want the agent told the operator was asked", tc.argv, call.out)
+		if !strings.Contains(call.out, tc.argv[2]+" ("+tc.argv[4]+")") {
+			t.Fatalf("%v: result = %q, want the agent told which instance the operator was asked for", tc.argv, call.out)
 		}
 		if !strings.Contains(strings.Join(rig.events.all(), "\n"), "```\n"+tc.command+"\n```") {
 			t.Fatalf("%v: notices = %q, want the command %s", tc.argv, rig.events.all(), tc.command)

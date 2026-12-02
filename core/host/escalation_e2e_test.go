@@ -295,6 +295,9 @@ func TestASessionListsItsOwnRulesWithoutAQuestionOrANotice(t *testing.T) {
 	if _, err := rig.dispatch(t, "approve", "rules", "--session", "s2"); err == nil {
 		t.Fatal("s1 listed the rules of s2, outside its subtree")
 	}
+	if _, err := rig.dispatch(t, "approve", "rule"); err == nil || !strings.Contains(err.Error(), "approve rules") {
+		t.Fatalf("bare approve rule = %v, want a refusal naming approve rules before any question", err)
+	}
 	if pending, notices := pendingApprovals(rig.approvals), rig.events.all(); len(pending) != 0 || len(notices) != 0 {
 		t.Fatalf("pending = %+v, notices = %q, want a silent read", pending, notices)
 	}

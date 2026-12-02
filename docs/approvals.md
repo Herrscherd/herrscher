@@ -125,7 +125,9 @@ when the variable is set, and the operator's socket otherwise
 (`core/host/cmdsocket_remote.go`). With the variable set, they reach the session's
 own socket, where the agent role refuses `approve allow` and `approve deny` and
 puts `approve rule` and `approve mode` to the operator as a question
-([Self tools](self-tools.md#what-it-may-change)). Without it, they reach the
+([Self tools](self-tools.md#what-it-may-change)). An `approve rule` that names
+no rule writes nothing and is refused before any question: the rules are listed
+with `approve rules`. Without it, they reach the
 operator's socket, where they run as `owner`. The `role` verbs follow the same
 path. The operator's socket asks for no second proof: a process running under the
 daemon's user account is the operator, as far as the daemon can tell.

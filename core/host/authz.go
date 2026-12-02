@@ -162,6 +162,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	if !ok {
 		return admission{}, nil
 	}
+	if namesNoRule(path, input) {
+		return admission{}, errApproveRuleUsesRules
+	}
 	req := authz.Request{
 		Principal:   principal,
 		Path:        path,
@@ -222,6 +225,10 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 		return admission{}, err
 	}
 	return admission{session: session, verb: strings.Join(path, " "), subject: shown, how: admittedAsked}, nil
+}
+
+func namesNoRule(path []string, input contracts.Input) bool {
+	return strings.Join(path, " ") == "approve rule" && strings.TrimSpace(input.Get("rm")) == "" && firstOf(input.Get("rule"), input.Rest) == ""
 }
 
 func unprintable(char rune) bool {

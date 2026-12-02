@@ -441,11 +441,9 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   and the notice would not hold for it. The end-to-end test is
   `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (`core/host/memory_route_test.go`).
   `--text` and `--key` are the parameters the verbs declare, not positional arguments.
-- Under Windows, `locate --json` does not yet return a valid URL: the obsidian module builds
-  `file://C:%5C…` (`locate.go:48` in `herrscher-obsidian-memory` v0.6.0), which `url.Parse`
-  refuses, so the `File` field cannot be read back as a path there. The fix belongs to that
-  module, upstream, and is not made in this PR. The end-to-end route test skips under
-  Windows with `t.Skip`, and says so, rather than passing without checking.
+- `locate --json` returns a valid `file://` URL on Windows too, since `herrscher-obsidian-memory`
+  v0.7.0 (the dependency is pinned to it). The route test therefore runs on every platform,
+  with no skip.
 
 **Cost and risk.**
 
@@ -486,7 +484,7 @@ repository and fails when the behaviour it names is removed.
 | 4. Small models for worker roles | `<home>/worker-models` | off: no file, no role | not an output reduction; a malformed line refuses delegation to the agent's roles and names the line | `TestWorkerModelsAbsentYieldsNoRoles`, `TestWorkerModelsRefusesEachMalformedLineWithItsLine` |
 | 5. A stable prefix for the cache | `<home>/stable-prefix`, `HERRSCHER_STABLE_PREFIX`, `stablePrefix.enabled` | off | not applicable: it reorders blocks and drops none | `TestStablePrefixIsOffWhenNotConfiguredOn` (config), `TestStablePrefixIsOffWithoutFileVariableOrKey` (host: no file, no variable, no key), `TestReadAgentWithoutSwitchFilesInheritsBoth` |
 | 6. A token budget for the skills | `<home>/skills-budget` | off: no file, no budget | a cut body names its file to read in full; a cut menu names the directories that hold the other skills | `TestSkillsBudgetAbsentFileMeansOff`, `TestSkillExpansionCutIsLocalized`, `TestSkillMenuNoticeIsLocalized` (`core/bridge/skills_budget_test.go`) |
-| 7. A token budget for the memory recall | `<home>/memory-budget` | off: no file, no budget | the cut notice names `herrscher memory search --text <query>` (up to 10 hits, each a key, kind and title, no body), then `herrscher memory locate --key <key> --json`, whose `File` holds the body | `TestMemoryBudgetAbsentFileMeansOff`, `TestMemoryContextCapsAnOverlongRecallOfTheMessage` (the cut), `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage` (the text, en and fr), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end, skipped under Windows), `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused` and `TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock` (the floor), `TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog` (the floor is computed) |
+| 7. A token budget for the memory recall | `<home>/memory-budget` | off: no file, no budget | the cut notice names `herrscher memory search --text <query>` (up to 10 hits, each a key, kind and title, no body), then `herrscher memory locate --key <key> --json`, whose `File` holds the body | `TestMemoryBudgetAbsentFileMeansOff`, `TestMemoryContextCapsAnOverlongRecallOfTheMessage` (the cut), `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage` (the text, en and fr), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end), `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused` and `TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock` (the floor), `TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog` (the floor is computed) |
 
 Gaps found and fixed:
 
@@ -498,7 +496,7 @@ Gaps found and fixed:
   `herrscher memory search --text <query>` then `herrscher memory locate --key <key> --json`,
   in English and French. Tests: `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage`
   (the text), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end,
-  resolved through `buildFirstMemory`; skipped under Windows).
+  resolved through `buildFirstMemory`).
 - A cap smaller than the cut notice gave a block larger than the cap, and the notice
   announced a cap the block did not keep. Such a cap is now refused at read time, with the
   floor of 76 tokens computed from the catalog. Tests: `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused`,

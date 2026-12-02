@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -16,9 +15,6 @@ import (
 )
 
 func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("herrscher-obsidian-memory locate.go:48 builds a file://C:%5C… URL that url.Parse refuses under Windows; the fix belongs to that module, so this route is not checked here")
-	}
 	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
 	ctx := context.Background()
 	mem, err := buildFirstMemory(ctx, NewMessages().owner)

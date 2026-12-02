@@ -570,15 +570,18 @@ A literal is reported once, even when it reaches several sinks, so
 `fmt.Println(fmt.Errorf("The run failed: %w", err))` gives one finding. The
 `log` package functions `Print*`, `Fatal*`, `Panic*` and `Output` are sinks. The
 methods `Print*`, `Fatal*` and `Panic*` are sinks on any receiver. The method
-`Output` is a sink only on a receiver the checker can see is a `*log.Logger`: a
-parameter or a variable declared as `*log.Logger`, a variable assigned from
-`log.New(...)` or `log.Default()`, a package-level variable of those kinds, or a
-direct `log.Default().Output(...)` or `log.New(...).Output(...)`. The names are
-followed by scope within one top-level declaration: a name declared in that
-declaration as any other value hides a package-level logger of the same name,
-and a name declared both as a logger and as another value in the same declaration
-is not seen. `redact.Output(...)` and a method `Output(string)` on a user type
-are not sinks.
+`Output` is a sink only on a receiver the checker can see is a logger: a
+parameter or a variable declared as `*log.Logger` or as `log.Logger`, a variable
+assigned from `log.New(...)` or `log.Default()`, a package-level variable of
+those kinds, or a direct `log.Default().Output(...)` or `log.New(...).Output(...)`.
+The names are followed by the scope that declares them: a block, a case or
+communication clause, a `for`, `if` or `switch` statement, a function, or a
+function literal. A name declared in a scope as any other value hides a logger
+of the same name in that scope and in the scopes it encloses, and a parameter
+hides it the same way. A declaration with `:=`, `var` or a parameter fixes the
+kind of the name; `=` declares nothing, so a logger reassigned with `=` stays a
+logger, and a `range` loop with `=` declares nothing either. `redact.Output(...)`
+and a method `Output(string)` on a user type are not sinks.
 
 Not followed as loggers: a struct field declared as `*log.Logger`, a logger
 reached through another value (`s.logger.Output(...)`), a logger returned by a
@@ -587,8 +590,9 @@ function (`lg := newLogger()`), and a logger built as a literal
 
 The builtin `panic` is a sink too, on all its arguments: its message is written
 to stderr when the program crashes. `panic("...")`, `panic(fmt.Sprintf(...))` and
-`panic(err)` with `err := errors.New("...")` in the same function are reported.
-A message held in a parameter is not followed.
+`panic(err)` with `err := errors.New("...")` in the same scope or an enclosing one
+are reported. A message held in a parameter is not followed: the parameter has no
+value, so a sink that prints it reports nothing.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

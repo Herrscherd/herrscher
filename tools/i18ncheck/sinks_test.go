@@ -476,6 +476,46 @@ func TestOutputAndPanicAreSinks(t *testing.T) {
 			source: "package manage\n\nfunc mutant() {\n\tlog.New(os.Stderr, \"\", 0).Output(2, \"The run failed\")\n}\n",
 			want:   []string{"The run failed"},
 		},
+		"Logger.Output declared as a pointer in a function": {
+			source: "package manage\n\nfunc mutant() {\n\tvar logger *log.Logger\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"Logger.Output declared as a value": {
+			source: "package manage\n\nfunc mutant() {\n\tvar logger log.Logger\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"Logger.Output parameter of value type": {
+			source: "package manage\n\nfunc mutant(logger log.Logger) {\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"logger réaffecté par = reste rapporté": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tlogger = nil\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"logger réaffecté par range = reste rapporté": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant(items []string) {\n\tfor logger = range items {\n\t\tlogger.Output(2, \"The run failed\")\n\t}\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"parameter of a closure does not mask the logger of its block": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tshow := func(logger report) {\n\t\t_ = logger\n\t}\n\tshow(report{})\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"parameter masking a package logger": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant(logger report) {\n\tlogger.Output(2, \"The export is ready\")\n}\n",
+			want:   nil,
+		},
+		"range variable masking a package logger": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant(items []report) {\n\tfor logger := range items {\n\t\tlogger.Output(2, \"The export is ready\")\n\t}\n}\n",
+			want:   nil,
+		},
+		"message of a closure reaching an enclosing local": {
+			source: "package manage\n\nfunc mutant() {\n\tmessage := \"The run failed\"\n\tfunc() {\n\t\tpanic(message)\n\t}()\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"parameter of a sibling closure is not the errors.New of another": {
+			source: "package manage\n\nfunc mutant() {\n\tg := func() {\n\t\terr := errors.New(\"The run failed\")\n\t\t_ = err\n\t}\n\th := func(err error) {\n\t\tpanic(err)\n\t}\n\t_, _ = g, h\n}\n",
+			want:   []string{"The run failed"},
+		},
 	} {
 		found := collectMutant(t, "manage", "mutant.go", mutant.source)
 		if got := textsOf(found["manage"]); !slices.Equal(got, mutant.want) {

@@ -190,8 +190,8 @@ func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *
 }
 
 func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session string, input contracts.Input) (string, error) {
-	if _, found := store.SessionApprovalRules(session); !found {
-		return "", &NotFoundError{Kind: kindSession, Name: session}
+	if _, err := rulesOfSession(store, session); err != nil {
+		return "", err
 	}
 	if rm := strings.TrimSpace(input.Get("rm")); rm != "" {
 		return removeSessionApprovalRule(cliMessages, lang, store, session, rm)
@@ -237,11 +237,19 @@ func listSessionApprovalRules(cliMessages *clitext.Messages, lang i18n.Language,
 }
 
 func listSessionRules(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session string, asJSON bool) (string, error) {
-	rules, found := store.SessionApprovalRules(session)
-	if !found {
-		return "", &NotFoundError{Kind: kindSession, Name: session}
+	rules, err := rulesOfSession(store, session)
+	if err != nil {
+		return "", err
 	}
 	return listSessionApprovalRules(cliMessages, lang, rules, asJSON)
+}
+
+func rulesOfSession(store *state.State, session string) ([]string, error) {
+	rules, found := store.SessionApprovalRules(session)
+	if !found {
+		return nil, &NotFoundError{Kind: kindSession, Name: session}
+	}
+	return rules, nil
 }
 
 func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, raw string) (string, error) {

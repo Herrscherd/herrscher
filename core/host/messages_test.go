@@ -237,7 +237,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"warn.session_usage":                     {"Detail", "Name"},
 		"warn.session_compaction_notice":         {"Detail", "Name"},
 		"warn.role_undefined":                    {"Name", "Role"},
-		"warn.plugin_writes_unknown":             {"Value"},
+		"warn.plugin_writes_unknown":             {"Name", "Value"},
 		"warn.ssh_multiplexing_disabled":         {"Detail", "Name"},
 		"warn.health_server":                     {"Detail"},
 		"warn.approvals_unreadable":              {"Detail", "Path"},

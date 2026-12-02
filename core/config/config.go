@@ -95,16 +95,18 @@ type ApprovalsConfig struct {
 
 // ErrPluginWrites reports a treatment of the plugin writes that is none of
 // allow and ask.
-var ErrPluginWrites = errors.New("the plugin writes are allow or ask")
+var ErrPluginWrites = errors.New("the accepted values are allow and ask")
 
 // ValidatePluginWrites accepts allow, ask, letter case and surrounding spaces
-// aside, and the empty value, which means the default.
+// aside, and the empty value, which means the default. Load does not call it:
+// the daemon reads any other value as ask and warns, so only config set refuses
+// it.
 func ValidatePluginWrites(value string) error {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "", "allow", "ask":
 		return nil
 	}
-	return ErrPluginWrites
+	return fmt.Errorf("%s %q: %w", PluginWritesKey, value, ErrPluginWrites)
 }
 
 // PluginWrites is the treatment of the plugin writes the configuration asks
@@ -356,9 +358,6 @@ func validateLoaded(cfg Config) error {
 	}
 	if err := validateIssueTriggers(cfg.IssueTriggers); err != nil {
 		return fmt.Errorf("issueTriggers: %w", err)
-	}
-	if err := ValidatePluginWrites(cfg.PluginWrites()); err != nil {
-		return fmt.Errorf("%s: %w", PluginWritesKey, err)
 	}
 	return nil
 }

@@ -3,6 +3,7 @@ package health
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -258,10 +259,13 @@ func selfToolsFacts(self *SelfTools, text *renderer) string {
 			clitext.ParamSize:  self.SchemaBytes,
 		})
 	}
-	if self.PluginWrites == "" {
-		return line
+	switch {
+	case self.PluginWritesUnknown != "":
+		return line + text.key(clitext.HealthSelfToolsPluginWritesUnknown, clitext.Params{clitext.ParamMode: self.PluginWrites, clitext.ParamValue: strconv.Quote(self.PluginWritesUnknown), clitext.ParamName: self.PluginWritesFrom})
+	case self.PluginWrites != "":
+		return line + text.key(clitext.HealthSelfToolsPluginWrites, clitext.Params{clitext.ParamMode: self.PluginWrites})
 	}
-	return line + text.key(clitext.HealthSelfToolsPluginWrites, clitext.Params{clitext.ParamMode: self.PluginWrites})
+	return line
 }
 
 func connectorFacts(connector *Connector, text *renderer) string {

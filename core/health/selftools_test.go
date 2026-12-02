@@ -37,3 +37,20 @@ func TestSelfToolsFactsSurviveTheWireAndShowTheirWeight(t *testing.T) {
 		t.Fatalf("table:\n%s\nwant the off state said", out)
 	}
 }
+
+func TestTheSelfToolsLineNamesAPluginWritesTypoAndTheAskInForce(t *testing.T) {
+	raw, err := health.Encode(selfToolsSnapshot(health.SelfTools{PluginWrites: "ask", PluginWritesUnknown: "alow", PluginWritesFrom: "approvals.pluginWrites"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := health.Decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := tableOf(t, decoded); !strings.Contains(out, `plugin writes: ask, because "alow" in approvals.pluginWrites is none of allow and ask`) {
+		t.Fatalf("table:\n%s\nwant the typo, its key and the ask in force", out)
+	}
+	if out := tableOf(t, selfToolsSnapshot(health.SelfTools{PluginWrites: "allow"})); !strings.Contains(out, "plugin writes: allow") || strings.Contains(out, "none of") {
+		t.Fatalf("table:\n%s\nwant a valid setting shown plainly", out)
+	}
+}

@@ -113,7 +113,7 @@ func (d *Document) Set(key, value string) error {
 		return err
 	}
 	parent[segments[len(segments)-1]] = parseValue(value)
-	d.edited = append(d.edited, key)
+	d.edited = append(d.edited, strings.Join(segments, keySeparator))
 	return nil
 }
 
@@ -165,7 +165,7 @@ func parseValue(value string) any {
 	return value
 }
 
-// Validate refuses a document the daemon would refuse to start with, read the way Load reads it, and a key set since it was read that the daemon does not read under that exact spelling.
+// Validate refuses a document the daemon would refuse to start with, read the way Load reads it, a plugin writes value set since it was read that is none of allow and ask, which the daemon would read as ask, and a key set since it was read that the daemon does not read under that exact spelling.
 func (d *Document) Validate() error {
 	raw, err := json.Marshal(d.root)
 	if err != nil {
@@ -178,12 +178,27 @@ func (d *Document) Validate() error {
 	if err := validateLoaded(cfg); err != nil {
 		return err
 	}
+	if d.editsPluginWrites() {
+		if err := ValidatePluginWrites(cfg.PluginWrites()); err != nil {
+			return err
+		}
+	}
 	for _, key := range d.edited {
 		if err := d.checkKnown(key); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (d *Document) editsPluginWrites() bool {
+	parent, _, _ := strings.Cut(PluginWritesKey, ".")
+	for _, key := range d.edited {
+		if strings.EqualFold(key, parent) || strings.EqualFold(key, PluginWritesKey) {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *Document) checkKnown(key string) error {

@@ -57,9 +57,15 @@ a cache row, and the free room. The
 - `tool output` is the estimated tokens the tools of the last turn returned, with
   each tool's name. A mixed turn adds how many of its calls were not measured.
 - `n/a` means nothing has been measured yet. Before the first turn, the parts the
-  host writes itself (identity, capabilities, delegation, skills menu, memory)
-  show their estimate, measured on the blocks the next turn would send. The
-  parts the vendor writes, and tool output before any call, stay `n/a`.
+  host writes itself (identity, capabilities, delegation, skills menu) show their
+  estimate, composed from the blocks the next turn would send. The memory is not
+  read until a turn needs it, so it reads `0` until the first turn. The parts the
+  vendor writes, and tool output before any call, stay `n/a`.
+- The figures `/context` shows for the host parts are an approximation: the sizes
+  of the last turn the host sent, measured before the context delta, with the
+  skills as they were loaded then. A busy session gives up the probe after about
+  three seconds (`cli.host.fault.context_busy`) and keeps its figures, without
+  interrupting its turn.
 - The cache row shows the share of the last prompt read from the prompt cache.
 
 After a turn, `herrscher session history --json` gives each turn's sizes under

@@ -57,6 +57,11 @@ func (t turnRecord) input() int64 {
 	return t.TokensIn + t.CacheRead + t.CacheCreate
 }
 
+type sessionInfo struct {
+	Name string `json:"Name"`
+	Dir  string `json:"Dir"`
+}
+
 type usageReport struct {
 	Spend struct {
 		SessionRows []struct {
@@ -72,6 +77,19 @@ func parseHistory(raw []byte) ([]turnRecord, error) {
 		return nil, fmt.Errorf("session history: %w", err)
 	}
 	return turns, nil
+}
+
+func parseSessionInfo(raw []byte, name string) (sessionInfo, error) {
+	var sessions []sessionInfo
+	if err := json.Unmarshal(raw, &sessions); err != nil {
+		return sessionInfo{}, fmt.Errorf("session info: %w", err)
+	}
+	for _, candidate := range sessions {
+		if candidate.Name == name {
+			return candidate, nil
+		}
+	}
+	return sessionInfo{}, fmt.Errorf("session info: %w: %q", ErrNoSession, name)
 }
 
 func parseUsageCosts(raw []byte) (map[string]float64, error) {
@@ -91,3 +109,6 @@ var ErrTurnTimeout = errors.New("turn did not finish in time")
 
 // ErrSpendCap reports a campaign whose spend passed the ceiling set with -max-usd.
 var ErrSpendCap = errors.New("spend ceiling reached")
+
+// ErrNoSession reports a session that herrscher does not list in its session info.
+var ErrNoSession = errors.New("no such session")

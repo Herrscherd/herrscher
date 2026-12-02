@@ -33,7 +33,7 @@ func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 	case hasArgs(args, "session", "send"):
 		name := flagValue(args, "--name")
 		if f.onSend != nil {
-			dir := filepath.Join(f.root, name)
+			dir := f.dirOf(name)
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				return nil, err
 			}
@@ -43,6 +43,12 @@ func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 		}
 		f.histories[name] = append(f.histories[name], turnRecord{TokensIn: 10, CacheRead: 5, CacheCreate: 1, Cost: 0.01})
 		return nil, nil
+	case hasArgs(args, "session", "info"):
+		var infos []sessionInfo
+		for name := range f.histories {
+			infos = append(infos, sessionInfo{Name: name, Dir: f.dirOf(name)})
+		}
+		return json.Marshal(infos)
 	case hasArgs(args, "session", "history"):
 		return json.Marshal(f.histories[flagValue(args, "--name")])
 	case hasArgs(args, "usage"):
@@ -59,6 +65,10 @@ func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 		return []byte("herrscher-test\n"), nil
 	}
 	return nil, errors.New("unexpected call: " + strings.Join(args, " "))
+}
+
+func (f *fakeCLI) dirOf(name string) string {
+	return filepath.Join(f.root, name, ".herrscher-sessions", "fake", name)
 }
 
 func hasArgs(args []string, prefix ...string) bool {

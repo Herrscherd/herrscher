@@ -408,8 +408,17 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   language, so the model knows the memory is partial. The notice counts in the cap,
   unless the cap is smaller than the notice itself, or when no whole line of the recall
   fits beside it. Then the block is the notice alone, or, for a framed recall, the opening
-  tag, the notice and the closing tag, which can then be longer than the cap.
+  tag, the notice and the closing tag, which can then be longer than the cap. That cannot
+  happen for a cap at or above the floor below, since the notice alone then fits.
   A recall that fits gets no notice, and passes byte for byte.
+- A cap that is not zero and is below the floor is refused for the turn, and the refusal
+  names the agent, the `memory-budget` file and the floor. The floor is the smallest cap
+  that the cut notice fits in, in every catalog language: the largest token count of the
+  notice rendered at that cap, over `i18n.Languages()`, computed from the catalog and not
+  a constant. It is 76 today, set by the French notice. The check runs in `core/bridge`
+  (`AgentMemoryBudget`), not in `core/internal/agent`, because the notice text lives in the
+  bridge catalog and `core/internal/agent` cannot import `core/bridge`. The refusal goes
+  through the catalog keys `memory.budget.floor` (en and fr).
 - A recall framed by the orchestrator, whose first line is the opening tag and whose last
   line is the matching closing tag, such as `<memory>` and `</memory>`, keeps both tags.
   The notice goes inside the frame, just before the closing tag. A digest that only ends
@@ -423,8 +432,9 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   that loses them, and the model has to ask `<recall>` again.
 - The memory block that `/context` and `herrscher usage` report is the block after the cap.
 - The notice names a two-step route to the rest of the memory. First
-  `herrscher memory search --text <query>` returns up to 10 keys, one per line, with
-  no body (`--limit` raises the count). Then `herrscher memory locate --key <key> --json`
+  `herrscher memory search --text <query>` prints up to 10 hits by default, one per line,
+  as the key, the kind (`genre`) and the title, tab-separated, with no body (`--limit`
+  raises the count). Then `herrscher memory locate --key <key> --json`
   returns a `File` URL, and the file it names holds the node's body. The route works
   with the default memory, the Obsidian vault, which implements the optional `Locator`
   capability (`herrscher-obsidian-memory` v0.6.0, `locate.go`) and is the only memory
@@ -432,12 +442,17 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   and the notice would not hold for it. The end-to-end test is
   `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (`core/host/memory_route_test.go`).
   `--text` and `--key` are the parameters the verbs declare, not positional arguments.
+- Under Windows, `locate --json` does not yet return a valid URL: the obsidian module builds
+  `file://C:%5C…` (`locate.go:48` in `herrscher-obsidian-memory` v0.6.0), which `url.Parse`
+  refuses, so the `File` field cannot be read back as a path there. The fix belongs to that
+  module, upstream, and is not made in this PR. The end-to-end route test skips under
+  Windows with `t.Skip`, and says so, rather than passing without checking.
 
 **Cost and risk.**
 
-- The notice is about 70 tokens in English, so a cap below that leaves only the notice
-  in the block, and the cap check in the tests uses 120 for that reason. Keep the cap
-  above the size of the notice and of the digest you need.
+- The cut notice is 68 tokens in English and 76 in French, so the floor is 76. A cap below
+  the floor is refused, as described above. Keep the cap above the size of the notice and of
+  the digest you need: the tests use 120, which leaves room for a recall beside the notice.
 - With the stable prefix on, the memory block sits last, after the stable blocks, so
   the prefix holds. Without it, the memory block comes first, as it does by default.
 - A targeted recall changes the memory block on every turn, so it is sent again on each turn.
@@ -472,7 +487,7 @@ repository and fails when the behaviour it names is removed.
 | 4. Small models for worker roles | `<home>/worker-models` | off: no file, no role | not an output reduction; a malformed line refuses delegation to the agent's roles and names the line | `TestWorkerModelsAbsentYieldsNoRoles`, `TestWorkerModelsRefusesEachMalformedLineWithItsLine` |
 | 5. A stable prefix for the cache | `<home>/stable-prefix`, `HERRSCHER_STABLE_PREFIX`, `stablePrefix.enabled` | off | not applicable: it reorders blocks and drops none | `TestStablePrefixIsOffWhenNotConfiguredOn` (config), `TestStablePrefixIsOffWithoutFileVariableOrKey` (host: no file, no variable, no key), `TestReadAgentWithoutSwitchFilesInheritsBoth` |
 | 6. A token budget for the skills | `<home>/skills-budget` | off: no file, no budget | a cut body names its file to read in full; a cut menu names the directories that hold the other skills | `TestSkillsBudgetAbsentFileMeansOff`, `TestSkillExpansionCutIsLocalized`, `TestSkillMenuNoticeIsLocalized` (`core/bridge/skills_budget_test.go`) |
-| 7. A token budget for the memory recall | `<home>/memory-budget` | off: no file, no budget | the cut notice names `herrscher memory search --text <query>` (up to 10 keys, no body), then `herrscher memory locate --key <key> --json`, whose `File` holds the body | `TestMemoryBudgetAbsentFileMeansOff`, `TestMemoryContextCapsAnOverlongRecallOfTheMessage` (the cut), `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage` (the text, en and fr), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end) |
+| 7. A token budget for the memory recall | `<home>/memory-budget` | off: no file, no budget | the cut notice names `herrscher memory search --text <query>` (up to 10 hits, each a key, kind and title, no body), then `herrscher memory locate --key <key> --json`, whose `File` holds the body | `TestMemoryBudgetAbsentFileMeansOff`, `TestMemoryContextCapsAnOverlongRecallOfTheMessage` (the cut), `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage` (the text, en and fr), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end, skipped under Windows), `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused` and `TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock` (the floor), `TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog` (the floor is computed) |
 
 Gaps found and fixed:
 
@@ -483,7 +498,13 @@ Gaps found and fixed:
 - The memory cut notice named no route to the rest. It now names the two-step route
   `herrscher memory search --text <query>` then `herrscher memory locate --key <key> --json`,
   in English and French. Tests: `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage`
-  (the text), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end).
+  (the text), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end,
+  resolved through `buildFirstMemory`; skipped under Windows).
+- A cap smaller than the cut notice gave a block larger than the cap, and the notice
+  announced a cap the block did not keep. Such a cap is now refused at read time, with the
+  floor of 76 tokens computed from the catalog. Tests: `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused`,
+  `TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock`, `TestMemoryContextNoticeStaysWithinTheCap`
+  (en and fr, at 100 and at the floor).
 - The default-off claim of the stable prefix and context delta rested on the config
   test alone. Host tests now cover the absent file, the empty variable and the absent
   key together. Tests: `TestStablePrefixIsOffWithoutFileVariableOrKey`,

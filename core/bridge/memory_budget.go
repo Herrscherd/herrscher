@@ -3,7 +3,9 @@ package bridge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -30,11 +32,43 @@ func AgentMemoryBudget(agentsRoot, name string) (int, error) {
 	if err != nil {
 		return 0, asBudgetReadError(agent.BudgetMemory, err)
 	}
+	if stored.RecallTokens > 0 && stored.RecallTokens < memoryNoticeFloor() {
+		return 0, &memoryBudgetFloorError{Agent: name, Cap: stored.RecallTokens, Minimum: memoryNoticeFloor()}
+	}
 	return stored.RecallTokens, nil
 }
 
+type memoryBudgetFloorError struct {
+	Agent   string
+	Cap     int
+	Minimum int
+}
+
+func (e *memoryBudgetFloorError) Error() string {
+	return fmt.Sprintf("memory-budget of agent %s caps recall at %d tokens, under the %d tokens of its cut notice", e.Agent, e.Cap, e.Minimum)
+}
+
+var memoryNoticeFloor = sync.OnceValue(func() int {
+	for tokens := 1; ; tokens++ {
+		if longestMemoryNotice(tokens) <= tokens {
+			return tokens
+		}
+	}
+})
+
+func longestMemoryNotice(tokens int) int {
+	messages := newBridgeMessages()
+	longest := 0
+	for _, lang := range i18n.Languages() {
+		notice := messages.render(lang, "memory.recall.cut", map[string]any{"Tokens": tokens})
+		longest = max(longest, contextwindow.EstimateTokens(notice))
+	}
+	return longest
+}
+
 func isMemoryBudgetRefusal(err error) bool {
-	return isBudgetError(err, agent.BudgetMemory) || isBudgetReadError(err, agent.BudgetMemory)
+	_, isFloor := errors.AsType[*memoryBudgetFloorError](err)
+	return isFloor || isBudgetError(err, agent.BudgetMemory) || isBudgetReadError(err, agent.BudgetMemory)
 }
 
 func budgetRefusal(skillErr, memoryErr error) error {
@@ -48,6 +82,9 @@ func budgetRefusal(skillErr, memoryErr error) error {
 }
 
 func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) string {
+	if floor, ok := errors.AsType[*memoryBudgetFloorError](err); ok {
+		return messages.render(lang, "memory.budget.floor", map[string]any{"Agent": floor.Agent, "Cap": floor.Cap, "Minimum": floor.Minimum})
+	}
 	if read, ok := errors.AsType[*budgetReadError](err); ok {
 		return messages.render(lang, read.key(), map[string]any{detailParam: budgetCause(read.err)})
 	}

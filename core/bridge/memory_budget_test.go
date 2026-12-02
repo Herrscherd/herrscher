@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -140,12 +143,80 @@ func TestMemoryContextAddsNoNoticeWhenTheRecallFits(t *testing.T) {
 
 func TestMemoryContextNoticeStaysWithinTheCap(t *testing.T) {
 	digest := strings.Repeat("remembered fact ", 300)
-	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 100, i18n.English)
-	if contextwindow.EstimateTokens(got) > 100 {
-		t.Fatalf("the cut recall with its notice takes %d tokens, cap is 100", contextwindow.EstimateTokens(got))
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		for _, cap := range []int{100, memoryNoticeFloor()} {
+			got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", cap, lang)
+			if tokens := contextwindow.EstimateTokens(got); tokens > cap {
+				t.Fatalf("language %v: the cut recall with its notice takes %d tokens, cap is %d", lang, tokens, cap)
+			}
+			if !strings.Contains(got, strconv.Itoa(cap)) {
+				t.Fatalf("language %v: the cut recall must end with its notice naming the cap %d, got %q", lang, cap, got)
+			}
+		}
 	}
-	if !strings.Contains(got, "is cut to 100 tokens") {
-		t.Fatalf("the cut recall must end with its notice, got %q", got)
+}
+
+func TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog(t *testing.T) {
+	floor := memoryNoticeFloor()
+	if longest := longestMemoryNotice(floor); longest > floor {
+		t.Fatalf("the floor %d is under the %d tokens of the longest notice", floor, longest)
+	}
+	if longest := longestMemoryNotice(floor - 1); longest <= floor-1 {
+		t.Fatalf("the floor %d is not the smallest cap the notice fits in", floor)
+	}
+	for _, lang := range i18n.Languages() {
+		if tokens := contextwindow.EstimateTokens(newBridgeMessages().render(lang, "memory.recall.cut", map[string]any{"Tokens": floor})); tokens > floor {
+			t.Fatalf("language %v: the notice takes %d tokens at the floor %d", lang, tokens, floor)
+		}
+	}
+}
+
+func writeAgentMemoryBudget(t *testing.T, agentsRoot, name, content string) {
+	t.Helper()
+	dir := filepath.Join(agentsRoot, name)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "memory-budget"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused(t *testing.T) {
+	agentsRoot := t.TempDir()
+	below := memoryNoticeFloor() - 1
+	writeAgentMemoryBudget(t, agentsRoot, "ada", `{"recallTokens": `+strconv.Itoa(below)+`}`)
+	got, err := AgentMemoryBudget(agentsRoot, "ada")
+	if err == nil {
+		t.Fatalf("a cap of %d must be refused, got %d", below, got)
+	}
+	if budgetRefusal(nil, err) == nil {
+		t.Fatalf("a cap under the notice must refuse the turn, got %v", err)
+	}
+	for lang, want := range map[i18n.Language]string{
+		i18n.English: "raise recalltokens in its memory-budget file to at least " + strconv.Itoa(memoryNoticeFloor()),
+		i18n.French:  "augmente recalltokens dans son fichier memory-budget à au moins " + strconv.Itoa(memoryNoticeFloor()),
+	} {
+		if text := budgetRefusalText(err, newBridgeMessages(), lang); !strings.Contains(strings.ToLower(text), want) {
+			t.Fatalf("language %v: the refusal must name the file and the minimum, want %q in %q", lang, want, text)
+		}
+	}
+}
+
+func TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock(t *testing.T) {
+	agentsRoot := t.TempDir()
+	floor := memoryNoticeFloor()
+	writeAgentMemoryBudget(t, agentsRoot, "ada", `{"recallTokens": `+strconv.Itoa(floor)+`}`)
+	got, err := AgentMemoryBudget(agentsRoot, "ada")
+	if err != nil || got != floor {
+		t.Fatalf("a cap at the floor must be accepted, got %d, %v", got, err)
+	}
+	digest := strings.Repeat("remembered fact ", 300)
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		block := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", got, lang)
+		if tokens := contextwindow.EstimateTokens(block); tokens > floor {
+			t.Fatalf("language %v: the block takes %d tokens at the floor %d", lang, tokens, floor)
+		}
 	}
 }
 

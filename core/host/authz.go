@@ -75,6 +75,7 @@ func sessionArgs() map[string]string {
 		"session who":           paramName,
 		"session log":           paramName,
 		"session history":       paramName,
+		"session context":       paramName,
 		"session watch":         paramName,
 		"session close":         paramName,
 		"session archive":       paramName,

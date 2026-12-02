@@ -253,12 +253,70 @@ func TestModelContextAdmitsOnlyPlainText(t *testing.T) {
 	if !modelContext.known() {
 		t.Fatal("the model context reason is not a known reason")
 	}
-	if !modelContext.admits(shapeOther) {
-		t.Fatal("the model context reason refuses plain text")
+	if !modelContext.admits(shapeModel) {
+		t.Fatal("the model context reason refuses the text built for the model")
 	}
-	for _, kind := range []shape{shapeSentinel, shapeError, shapeStatus} {
+	for _, kind := range []shape{shapeOther, shapeSentinel, shapeError, shapeStatus} {
 		if modelContext.admits(kind) {
 			t.Fatalf("the model context reason admits shape %d", kind)
+		}
+	}
+}
+
+func TestModelContextIsBoundToItsBuilder(t *testing.T) {
+	t.Parallel()
+	built := collectMutant(t, "core/internal/manager", "handoff.go", "package manager\n\nfunc build() string {\n\tvar text strings.Builder\n\ttext.WriteString(\"[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\\n\")\n\tfmt.Fprintf(&text, \"(%d earlier turns elided)\\n\", 3)\n\treturn text.String()\n}\n")
+	if got := textsOf(built["core/internal/manager"]); len(got) != 0 {
+		t.Fatalf("the context built for the model in its builder was reported: %q", got)
+	}
+	shown := collectMutant(t, "core/internal/manager", "handoff.go", "package manager\n\nfunc show() {\n\tfmt.Fprintf(os.Stderr, \"(%d earlier turns elided)\\n\", 3)\n}\n")
+	if got := textsOf(shown["core/internal/manager"]); !slices.Equal(got, []string{"(%d earlier turns elided)\n"}) {
+		t.Fatalf("the same text printed to a display stream was exempt: got %q", got)
+	}
+}
+
+func TestWriteMethodsBuiltinsAndArgumentsAreSinks(t *testing.T) {
+	t.Parallel()
+	for name, mutant := range map[string]struct {
+		source string
+		want   string
+	}{
+		"WriteString on os.Stderr": {
+			source: "package manage\n\nfunc mutant() {\n\tos.Stderr.WriteString(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"WriteString on a buffered writer": {
+			source: "package manage\n\nfunc mutant(w *bufio.Writer) {\n\tw.WriteString(\"The run failed\")\n}\n",
+			want:   "The run failed",
+		},
+		"WriteByte": {
+			source: "package manage\n\nfunc mutant(w *bufio.Writer) {\n\tw.WriteByte(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"WriteRune": {
+			source: "package manage\n\nfunc mutant(w *bufio.Writer) {\n\tw.WriteRune(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"print": {
+			source: "package manage\n\nfunc mutant() {\n\tprint(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"println": {
+			source: "package manage\n\nfunc mutant() {\n\tprintln(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"Printf literal after the format": {
+			source: "package manage\n\nfunc mutant() {\n\tfmt.Printf(\"%s\\n\", \"The dataset was not loaded\")\n}\n",
+			want:   "The dataset was not loaded",
+		},
+		"Fprintf literal after the format": {
+			source: "package manage\n\nfunc mutant(stderr io.Writer) {\n\tfmt.Fprintf(stderr, \"%s\\n\", \"The dataset was not loaded\")\n}\n",
+			want:   "The dataset was not loaded",
+		},
+	} {
+		found := collectMutant(t, "manage", "mutant.go", mutant.source)
+		if got := textsOf(found["manage"]); !slices.Contains(got, mutant.want) {
+			t.Errorf("%s: %q not found in %q", name, mutant.want, got)
 		}
 	}
 }

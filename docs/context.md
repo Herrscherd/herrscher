@@ -501,16 +501,19 @@ and an exact text, and it binds to the shape of the code that writes the text:
   not a sentence. The field names are a closed list (`statusFields` in
   `sinks.go`, frozen by a test), so `rep.bannerstatus = ...` is reported. The
   same word written to a stream is reported too.
-- `modelContext`: a `fmt.Fprintf` call in `core/internal/manager/handoff.go`
-  that builds the context a model reads, not a text a person sees. It admits
-  only a plain text shape, so a sentence of the same file in any other shape is
-  still reported.
+- `modelContext`: a text that `core/internal/manager/handoff.go` builds in a
+  `strings.Builder` local declared with `var text strings.Builder`, by
+  `text.WriteString` or `fmt.Fprintf(&text, ...)`. That builder is the only
+  place that produces the shape this reason admits, so the same text written to
+  `os.Stderr` or to any other writer is still reported.
 
 Every writer is a display sink: `fmt.Fprint`, `fmt.Fprintln`, `fmt.Fprintf`,
-`io.WriteString` and any `Write` method are checked, whatever the writer is
-(a standard stream, a buffer or a parameter of type `io.Writer`). A sentence
-written to any of them must come from the catalog or from a reason that admits
-it.
+`io.WriteString` and the `Write`, `WriteString`, `WriteByte` and `WriteRune`
+methods are checked, whatever the writer is (a standard stream, a buffer or a
+parameter of type `io.Writer`). The builtins `print` and `println` check all
+their arguments, and `fmt.Printf`, `log.Printf` and `fmt.Fprintf` check every
+argument after the format, not only the format. A sentence written to any of
+them must come from the catalog or from a reason that admits it.
 
 A new sentence in an exempted file is still reported unless it has the shape
 its reason admits. The lists are frozen by tests in `sinks_test.go`, so adding
@@ -531,17 +534,30 @@ not classify, so an untranslated system error is always introduced by a
 translated prefix. `membench` replaces such an error with the generic key alone
 and does not print its raw cause.
 
-A parameter mismatch is a typed error. `paramsDetail` (in both `catalog.go`
+A parameter mismatch is a typed error. `paramsError` (in both `catalog.go`
 files) carries the key, the declared parameter names and the given ones, and it
 is wrapped with `fmt.Errorf("%w: %w", errParamsMismatch, detail)`, so
 `errors.As` recovers the names and the sentinel is still matched with
 `errors.Is`. A key whose translation fails with no cause falls back to
 `msgErrSystem`, so the failure text is never empty.
 
-Known limit: `tools/i18ncheck` does not follow return values. A sentence typed
-in plain text that a function returns, and that is displayed later by its
-caller, is not reported. The `core/host` helpers that held such sentences
-(`orAbsent`, `yesNo` and the empty `whoami` report) now read the catalogue
-through `clitext` keys (`cli.host.value.*`, `cli.whoami.empty`,
-`cli.whoami.set_hint`), in English and French. A new sentence of that kind
-passes the checker unnoticed, and it must be reviewed by hand.
+Known limits: `tools/i18ncheck` reads each file as written. It does not know
+types, and it does not follow calls between functions. It does not report:
+
+- a sentence returned by a function and displayed by its caller, such as a
+  helper `show(w io.Writer, msg string)` called with a literal that it writes.
+  The `core/host` helpers that held such sentences (`orAbsent`, `yesNo` and the
+  empty `whoami` report) now read the catalogue through `clitext` keys
+  (`cli.host.value.*`, `cli.whoami.empty`, `cli.whoami.set_hint`), in English
+  and French. A new sentence of that kind passes the checker unnoticed, and it
+  must be reviewed by hand;
+- a function value that displays text when it is called, such as
+  `write := fmt.Fprintln` followed by `write(stderr, "...")`, or a method value
+  such as `emit := stderr.Write`;
+- the `.Error()` of a sentinel passed to a display call, such as
+  `fmt.Println(sentinel.Error())`. A sentinel named directly as an argument is
+  reported (see `printedSentinel`).
+
+`WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
+passed to them in compiling code. They are checked like the other write methods
+so that the list of sinks stays complete.

@@ -30,6 +30,7 @@ type sinkWalker struct {
 	exempt     map[ast.Node]bool
 	elided     map[*ast.CompositeLit]ast.Expr
 	sentinels  map[string]*ast.CallExpr
+	builders   map[string]bool
 	found      []finding
 }
 
@@ -46,6 +47,7 @@ func findPackageSinks(files *token.FileSet, parsed []*ast.File) []finding {
 	for _, file := range parsed {
 		for _, declaration := range file.Decls {
 			walker.locals = localValues(declaration)
+			walker.builders = stringBuilderNames(declaration)
 			ast.Inspect(declaration, walker.visit)
 		}
 	}
@@ -362,7 +364,51 @@ func (walker *sinkWalker) callKind(call *ast.CallExpr) shape {
 	if isErrorConstructor(call) {
 		return shapeError
 	}
+	if walker.buildsModelText(call) {
+		return shapeModel
+	}
 	return shapeOther
+}
+
+func stringBuilderNames(declaration ast.Decl) map[string]bool {
+	builders := make(map[string]bool)
+	ast.Inspect(declaration, func(node ast.Node) bool {
+		if spec, ok := node.(*ast.ValueSpec); ok && isQualified(spec.Type, "strings", "Builder") {
+			for _, name := range spec.Names {
+				builders[name.Name] = true
+			}
+		}
+		return true
+	})
+	return builders
+}
+
+func (walker *sinkWalker) buildsModelText(call *ast.CallExpr) bool {
+	selector, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	if isWriterMethod(selector.Sel.Name) {
+		return walker.isModelBuilder(selector.X)
+	}
+	return isFprintFunction(selector) && len(call.Args) > 0 && walker.isModelBuilder(call.Args[0])
+}
+
+func (walker *sinkWalker) isModelBuilder(expr ast.Expr) bool {
+	if address, ok := expr.(*ast.UnaryExpr); ok && address.Op == token.AND {
+		expr = address.X
+	}
+	ident, ok := expr.(*ast.Ident)
+	return ok && walker.builders[ident.Name]
+}
+
+func isFprintFunction(selector *ast.SelectorExpr) bool {
+	qualifier, ok := selector.X.(*ast.Ident)
+	return ok && qualifier.Name == "fmt" && strings.HasPrefix(selector.Sel.Name, "Fprint")
+}
+
+func isWriterMethod(method string) bool {
+	return slices.Contains([]string{"Write", "WriteString", "WriteByte", "WriteRune"}, method)
 }
 
 func (walker *sinkWalker) isSentinelCall(call *ast.CallExpr) bool {
@@ -396,26 +442,40 @@ func isFormatFunction(selector *ast.SelectorExpr) bool {
 }
 
 func (walker *sinkWalker) shownArguments(call *ast.CallExpr) []ast.Expr {
-	selector, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return nil
+	switch typed := call.Fun.(type) {
+	case *ast.Ident:
+		return builtinPrintArguments(typed.Name, call.Args)
+	case *ast.SelectorExpr:
+		return selectorArguments(typed, call.Args)
 	}
+	return nil
+}
+
+func builtinPrintArguments(name string, args []ast.Expr) []ast.Expr {
+	if name == "print" || name == "println" {
+		return args
+	}
+	return nil
+}
+
+func selectorArguments(selector *ast.SelectorExpr, args []ast.Expr) []ast.Expr {
 	if qualifier, isIdent := selector.X.(*ast.Ident); isIdent {
-		if shown, known := shownByPackage(qualifier.Name+"."+selector.Sel.Name, call.Args); known {
+		if shown, known := shownByPackage(qualifier.Name+"."+selector.Sel.Name, args); known {
 			return shown
 		}
 	}
-	if selector.Sel.Name == "Write" {
-		return argumentAt(call.Args, 0)
+	method := selector.Sel.Name
+	if isWriterMethod(method) {
+		return argumentAt(args, 0)
 	}
-	if isMenuMethod(selector.Sel.Name) {
-		return argumentAt(call.Args, menuPromptIndex)
+	if isMenuMethod(method) {
+		return argumentAt(args, menuPromptIndex)
 	}
-	index, ok := builderArgument(selector.Sel.Name)
+	index, ok := builderArgument(method)
 	if !ok {
 		return nil
 	}
-	return argumentAt(call.Args, index)
+	return argumentAt(args, index)
 }
 
 func shownByPackage(function string, args []ast.Expr) ([]ast.Expr, bool) {
@@ -427,11 +487,9 @@ func shownByPackage(function string, args []ast.Expr) ([]ast.Expr, bool) {
 	case "fmt.Print", "fmt.Println", "log.Print", "log.Println":
 		return args, true
 	case "fmt.Printf", "log.Printf":
-		return argumentAt(args, 0), true
-	case "fmt.Fprint", "fmt.Fprintln":
+		return args, true
+	case "fmt.Fprint", "fmt.Fprintln", "fmt.Fprintf":
 		return afterWriter(args), true
-	case "fmt.Fprintf":
-		return argumentAt(afterWriter(args), 0), true
 	case "io.WriteString":
 		return argumentAt(args, 1), true
 	}

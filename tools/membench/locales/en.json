@@ -408,6 +408,11 @@
     "other": "membench cannot write the report"
   },
   {
+    "id": "membench.error.usage_ledger",
+    "description": "Message of the memory bench: error.usage_ledger",
+    "other": "membench cannot read the usage ledger"
+  },
+  {
     "id": "membench.error.system",
     "description": "Message of the memory bench: error.system",
     "other": "membench hit an unclassified system error"

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"path/filepath"
 	"time"
 
@@ -43,7 +42,7 @@ func readTally(stateDir string) (tally, error) {
 		total.usd += record.Cost
 	}
 	if err != nil {
-		return total, fmt.Errorf("membench usage: %w", err)
+		return total, messageError{key: msgErrUsageLedger, cause: err}
 	}
 	return total, nil
 }

@@ -408,6 +408,11 @@
     "other": "écriture du rapport de membench impossible"
   },
   {
+    "id": "membench.error.usage_ledger",
+    "description": "Message of the memory bench: error.usage_ledger",
+    "other": "lecture du registre d'usage de membench impossible"
+  },
+  {
     "id": "membench.error.system",
     "description": "Message of the memory bench: error.system",
     "other": "membench a rencontré une erreur système non classée"

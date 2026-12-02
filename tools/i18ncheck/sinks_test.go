@@ -464,15 +464,39 @@ func TestOutputAndPanicAreSinks(t *testing.T) {
 			source: "package manage\n\nfunc mutant(x string) {\n\tpanic(fmt.Sprintf(\"The run failed: %s\", x))\n}\n",
 			want:   []string{"The run failed: %s"},
 		},
-		"panic of an error parameter": {
-			source: "package manage\n\nfunc mutant(err error) {\n\tpanic(err)\n}\n",
-			want:   nil,
+		"panic of a local errors.New": {
+			source: "package manage\n\nfunc mutant() {\n\terr := errors.New(\"The run failed\")\n\tpanic(err)\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"panic of a local literal": {
+			source: "package manage\n\nfunc mutant() {\n\tmessage := \"The run failed\"\n\tpanic(message)\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"Logger.Output from a log.New chain": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.New(os.Stderr, \"\", 0).Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
 		},
 	} {
 		found := collectMutant(t, "manage", "mutant.go", mutant.source)
 		if got := textsOf(found["manage"]); !slices.Equal(got, mutant.want) {
 			t.Errorf("%s: got %q, want %q", name, got, mutant.want)
 		}
+	}
+}
+
+func TestPackageLoggerIsMaskedByALocalOfTheSameName(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "manage", "mutant.go", "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\ntype report struct{}\n\nfunc (report) Output(level int, text string) {}\n\nfunc masked() {\n\tlogger := report{}\n\tlogger.Output(2, \"The export is ready\")\n}\n\nfunc unmasked() {\n\tlogger.Output(2, \"The run failed\")\n}\n")
+	if got := textsOf(found["manage"]); !slices.Equal(got, []string{"The run failed"}) {
+		t.Fatalf("a local value masking the package logger was reported, or the package logger was lost: got %q", got)
+	}
+}
+
+func TestNameDeclaredAsLoggerAndAsValueInOneDeclarationIsNotSeen(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "manage", "mutant.go", "package manage\n\ntype report struct{}\n\nfunc (report) Output(level int, text string) {}\n\nfunc mutant(l *log.Logger) {\n\tif true {\n\t\tvar l report\n\t\tl.Output(2, \"The export is ready\")\n\t}\n}\n")
+	if got := textsOf(found["manage"]); len(got) != 0 {
+		t.Fatalf("a name bound both as a logger and as a value was reported: got %q", got)
 	}
 }
 

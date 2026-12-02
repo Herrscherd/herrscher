@@ -573,13 +573,22 @@ methods `Print*`, `Fatal*` and `Panic*` are sinks on any receiver. The method
 `Output` is a sink only on a receiver the checker can see is a `*log.Logger`: a
 parameter or a variable declared as `*log.Logger`, a variable assigned from
 `log.New(...)` or `log.Default()`, a package-level variable of those kinds, or a
-direct `log.Default().Output(...)`. A struct field declared as `*log.Logger`, or
-a logger reached through another value (`s.logger.Output(...)`), is not seen.
-`redact.Output(...)` and a method
-`Output(string)` on a user type are not sinks. The builtin `panic` is a sink
-too, on all its arguments: its message is written to stderr when the program
-crashes. `panic(err)` is reported only when `err` is a local `errors.New` or a
-literal, not when it is a parameter.
+direct `log.Default().Output(...)` or `log.New(...).Output(...)`. The names are
+followed by scope within one top-level declaration: a name declared in that
+declaration as any other value hides a package-level logger of the same name,
+and a name declared both as a logger and as another value in the same declaration
+is not seen. `redact.Output(...)` and a method `Output(string)` on a user type
+are not sinks.
+
+Not followed as loggers: a struct field declared as `*log.Logger`, a logger
+reached through another value (`s.logger.Output(...)`), a logger returned by a
+function (`lg := newLogger()`), and a logger built as a literal
+(`&log.Logger{}`). A literal passed to any of them is not reported.
+
+The builtin `panic` is a sink too, on all its arguments: its message is written
+to stderr when the program crashes. `panic("...")`, `panic(fmt.Sprintf(...))` and
+`panic(err)` with `err := errors.New("...")` in the same function are reported.
+A message held in a parameter is not followed.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

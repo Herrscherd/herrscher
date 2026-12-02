@@ -54,8 +54,7 @@ func findPackageSinks(files *token.FileSet, parsed []*ast.File) []finding {
 		for _, declaration := range file.Decls {
 			walker.locals = localValues(declaration)
 			walker.builders = stringBuilderNames(declaration)
-			walker.loggers = loggerNames(declaration)
-			maps.Copy(walker.loggers, packageLoggers)
+			walker.loggers = scopedLoggers(declaration, packageLoggers)
 			walker.recordBuilderWrites(declaration)
 			ast.Inspect(declaration, walker.visit)
 		}
@@ -103,6 +102,67 @@ func recordLoggerNames(loggers map[string]bool, node ast.Node) {
 			ident, ok := target.(*ast.Ident)
 			if ok && index < len(typed.Rhs) && isLoggerValue(typed.Rhs[index]) {
 				loggers[ident.Name] = true
+			}
+		}
+	}
+}
+
+func scopedLoggers(declaration ast.Node, packageLoggers map[string]bool) map[string]bool {
+	candidates := loggerNames(declaration)
+	maps.Copy(candidates, packageLoggers)
+	others := otherNames(declaration)
+	loggers := make(map[string]bool, len(candidates))
+	for name := range candidates {
+		if !others[name] {
+			loggers[name] = true
+		}
+	}
+	return loggers
+}
+
+func otherNames(declaration ast.Node) map[string]bool {
+	names := make(map[string]bool)
+	ast.Inspect(declaration, func(current ast.Node) bool {
+		recordOtherNames(names, current)
+		return true
+	})
+	return names
+}
+
+func recordOtherNames(names map[string]bool, node ast.Node) {
+	switch typed := node.(type) {
+	case *ast.Field:
+		if !isLoggerPointer(typed.Type) {
+			for _, name := range typed.Names {
+				names[name.Name] = true
+			}
+		}
+	case *ast.ValueSpec:
+		if isLoggerPointer(typed.Type) {
+			return
+		}
+		for index, name := range typed.Names {
+			if !(index < len(typed.Values) && isLoggerValue(typed.Values[index])) {
+				names[name.Name] = true
+			}
+		}
+	case *ast.AssignStmt:
+		if typed.Tok != token.DEFINE {
+			return
+		}
+		for index, target := range typed.Lhs {
+			ident, ok := target.(*ast.Ident)
+			if ok && !(index < len(typed.Rhs) && isLoggerValue(typed.Rhs[index])) {
+				names[ident.Name] = true
+			}
+		}
+	case *ast.RangeStmt:
+		if typed.Tok != token.DEFINE {
+			return
+		}
+		for _, target := range []ast.Expr{typed.Key, typed.Value} {
+			if ident, ok := target.(*ast.Ident); ok {
+				names[ident.Name] = true
 			}
 		}
 	}

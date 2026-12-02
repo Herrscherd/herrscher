@@ -78,6 +78,6 @@
   {
     "id": "memory.recall.cut",
     "description": "Avis ajouté au bloc de mémoire quand le budget de mémoire coupe le rappel, Tokens est le plafond de l'agent",
-    "other": "Le rappel de mémoire est coupé à {{.Tokens}} jetons par le budget de mémoire, la suite n'est donc pas montrée au modèle. Pour lire la suite, lance `herrscher memory search --text <requête>`."
+    "other": "Le rappel de mémoire est coupé à {{.Tokens}} jetons par le budget de mémoire, la suite n'est donc pas montrée au modèle. Pour lire la suite, lance `herrscher memory search --text <requête>` pour les clés, puis `herrscher memory locate --key <clé> --json` et lis le fichier désigné par son champ File."
   }
 ]

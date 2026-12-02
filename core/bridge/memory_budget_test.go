@@ -75,23 +75,23 @@ func TestMemoryContextNeverAsksForARecallWithoutAPositiveCap(t *testing.T) {
 
 func TestMemoryContextCapsAnOverlongRecallOfTheMessage(t *testing.T) {
 	orch := &memBudgetRecallOrch{recall: "first line\n" + strings.Repeat("second line ", 40), memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
-	got := memoryContext(context.Background(), orch, "deploy", 60, i18n.English)
+	got := memoryContext(context.Background(), orch, "deploy", 120, i18n.English)
 	if !strings.HasPrefix(got, "first line\n") {
 		t.Fatalf("a recall over the cap must keep its first line, got %q", got)
 	}
-	if contextwindow.EstimateTokens(got) > 60 {
-		t.Fatalf("the capped recall takes %d tokens, cap is 60", contextwindow.EstimateTokens(got))
+	if contextwindow.EstimateTokens(got) > 120 {
+		t.Fatalf("the capped recall takes %d tokens, cap is 120", contextwindow.EstimateTokens(got))
 	}
 }
 
 func TestMemoryContextCutsTheDigestWhenTheOrchestratorHasNoMessageRecall(t *testing.T) {
 	digest := "first line\n" + strings.Repeat("second line ", 40)
-	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 60, i18n.English)
+	got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 120, i18n.English)
 	if !strings.HasPrefix(got, "first line\n") || strings.Contains(got, "second line second line second line second line second line second line second line") {
 		t.Fatalf("a digest over the cap must be cut, got %q", got)
 	}
-	if contextwindow.EstimateTokens(got) > 60 {
-		t.Fatalf("the cut digest takes %d tokens, cap is 60", contextwindow.EstimateTokens(got))
+	if contextwindow.EstimateTokens(got) > 120 {
+		t.Fatalf("the cut digest takes %d tokens, cap is 120", contextwindow.EstimateTokens(got))
 	}
 }
 
@@ -119,7 +119,9 @@ func TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage(t *testing.T
 		route string
 	}{
 		{lang: i18n.English, route: "herrscher memory search --text <query>"},
+		{lang: i18n.English, route: "herrscher memory locate --key <key> --json"},
 		{lang: i18n.French, route: "herrscher memory search --text <requête>"},
+		{lang: i18n.French, route: "herrscher memory locate --key <clé> --json"},
 	}
 	for _, tc := range cases {
 		got := memoryContext(context.Background(), memBudgetDigestOrch{digest: digest}, "deploy", 60, tc.lang)
@@ -150,19 +152,19 @@ func TestMemoryContextNoticeStaysWithinTheCap(t *testing.T) {
 func TestMemoryContextKeepsTheClosingTagOfACutFramedRecall(t *testing.T) {
 	framed := "<memory>\n" + strings.Repeat("remembered fact\n", 40) + "</memory>"
 	orch := &memBudgetRecallOrch{recall: framed, memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
-	got := memoryContext(context.Background(), orch, "deploy", 60, i18n.English)
+	got := memoryContext(context.Background(), orch, "deploy", 120, i18n.English)
 	if !strings.HasSuffix(got, "\n</memory>") {
 		t.Fatalf("a cut framed recall must keep its closing tag last, got %q", got)
 	}
-	notice := strings.Index(got, "is cut to 60 tokens")
+	notice := strings.Index(got, "is cut to 120 tokens")
 	if notice < 0 || notice > strings.LastIndex(got, "</memory>") {
 		t.Fatalf("the notice must sit inside the frame, before the closing tag, got %q", got)
 	}
 	if !strings.HasPrefix(got, "<memory>\n") {
 		t.Fatalf("a cut framed recall must keep its opening tag, got %q", got)
 	}
-	if contextwindow.EstimateTokens(got) > 60 {
-		t.Fatalf("the cut framed recall takes %d tokens, cap is 60", contextwindow.EstimateTokens(got))
+	if contextwindow.EstimateTokens(got) > 120 {
+		t.Fatalf("the cut framed recall takes %d tokens, cap is 120", contextwindow.EstimateTokens(got))
 	}
 }
 
@@ -402,7 +404,7 @@ func assertRefusalLeavesThePinOpen(t *testing.T, aff affordances) {
 
 func TestRunOneTurnReportsTheCappedMemorySize(t *testing.T) {
 	sink := &recordSink{}
-	aff := affordances{ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 60, nil }}
+	aff := affordances{ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 120, nil }}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	recall := strings.Repeat("remembered fact ", 100)
 	if err := runOneTurn(context.Background(), sink, &memRecordBackend{}, stubMemory{recall: recall}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
@@ -412,13 +414,13 @@ func TestRunOneTurnReportsTheCappedMemorySize(t *testing.T) {
 	if !ok {
 		t.Fatal("the turn must reply")
 	}
-	want := contextwindow.EstimateTokens(capRecall(recall, 60, i18n.English))
+	want := contextwindow.EstimateTokens(capRecall(recall, 120, i18n.English))
 	for _, part := range reply.Injected {
 		if part.Part != contracts.ContextMemory {
 			continue
 		}
-		if part.Tokens != want || part.Tokens > 60 {
-			t.Fatalf("a cut recall must report its capped size: got %d tokens, want %d (cap 60)", part.Tokens, want)
+		if part.Tokens != want || part.Tokens > 120 {
+			t.Fatalf("a cut recall must report its capped size: got %d tokens, want %d (cap 120)", part.Tokens, want)
 		}
 		return
 	}

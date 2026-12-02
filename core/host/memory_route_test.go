@@ -1,0 +1,62 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	obsidian "github.com/Herrscherd/herrscher-obsidian-memory"
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
+
+func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
+	ctx := context.Background()
+	mem, err := obsidian.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if closeErr := mem.Close(); closeErr != nil {
+			t.Fatal(closeErr)
+		}
+	}()
+	const marker = "cut-body-marker-7431"
+	const key = "decisions/route-proof"
+	if err := mem.Record(ctx, contracts.Node{Key: key, Kind: contracts.KindDecision, Title: "Route proof", Body: "the part cut from the recall says " + marker}); err != nil {
+		t.Fatal(err)
+	}
+
+	found, err := searchMemory(ctx, clitext.NewMessages(), i18n.English, mem, contracts.Input{Args: map[string]string{"text": marker}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotKey, _, _ := strings.Cut(found, "\t")
+	if gotKey != key {
+		t.Fatalf("memory search returned %q, want the key %q", found, key)
+	}
+
+	located, err := locateMemoryNode(ctx, mem, contracts.Input{Args: map[string]string{"key": gotKey}, JSON: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var loc contracts.Location
+	if err := json.Unmarshal([]byte(located), &loc); err != nil {
+		t.Fatalf("memory locate --json = %q: %v", located, err)
+	}
+	path, err := url.Parse(loc.File)
+	if err != nil {
+		t.Fatalf("Location.File %q is not a URL: %v", loc.File, err)
+	}
+	body, err := os.ReadFile(path.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), marker) {
+		t.Fatalf("the file named by memory locate does not hold the cut body:\n%s", body)
+	}
+}

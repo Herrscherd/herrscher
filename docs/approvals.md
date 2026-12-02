@@ -128,10 +128,14 @@ not declare read only follows `approvals.pluginWrites` in `config.json`, or
   for that exact call and a rule written by hand, such as
   `allow Herrscher(discord channel post *)`, lets a family through.
 
-`config set approvals.pluginWrites` refuses any other value, and a
-`config.json` that holds one stops the daemon from starting, as any value it
-does not read does. Any other value of `HERRSCHER_PLUGIN_WRITES` is read as
-`ask`, the safe side, and the daemon says so once in its log.
+`config set approvals.pluginWrites` refuses any other value. A typo written by
+hand never stops the daemon: any other value, in `config.json` or in
+`HERRSCHER_PLUGIN_WRITES`, is read as `ask`, the safe side, the daemon says so
+once in its log, naming the key, the value and `allow` and `ask`, and
+`herrscher health` shows it on its `self-tools` line with the `ask` in force.
+While `config.json` holds such a value, `config set` refuses every edit until
+it is fixed, so `config set approvals.pluginWrites ask` or
+`config unset approvals.pluginWrites` comes first.
 
 The read only declaration is the plugin's word, and herrscher trusts it: a
 plugin that declares a verb that writes with `.Reads()` makes it run at once

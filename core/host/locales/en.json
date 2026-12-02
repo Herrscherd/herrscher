@@ -1319,6 +1319,6 @@
   {
     "id": "warn.plugin_writes_unknown",
     "description": "Warning: the treatment of the plugin writes names no known value",
-    "other": "herrscher: {{.Value}} is none of allow and ask for HERRSCHER_PLUGIN_WRITES or approvals.pluginWrites, so the verbs plugins contribute that write are put to the operator."
+    "other": "herrscher: {{.Name}} is {{.Value}}, none of allow and ask, so it reads as ask and the verbs plugins contribute that write are put to the operator."
   }
 ]

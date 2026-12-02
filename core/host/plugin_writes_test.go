@@ -3,17 +3,24 @@
 package host
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
 type chatVerbs struct {
@@ -90,35 +97,60 @@ func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
 	}
 }
 
-func TestThePluginWritesSettingFailsClosed(t *testing.T) {
-	env := func(value string) func(string) string {
-		return func(name string) string {
-			if name == EnvPluginWrites {
-				return value
-			}
-			return ""
-		}
-	}
-	configured := config.Config{Approvals: &config.ApprovalsConfig{PluginWrites: "ask"}}
+func TestTheDaemonReadsAPluginWritesTypoAsAskAndWarnsOnce(t *testing.T) {
 	cases := []struct {
-		env     string
-		config  config.Config
-		want    pluginWrites
-		unknown string
+		name, env, configured string
+		want                  pluginWrites
+		warning               string
 	}{
-		{"", config.Config{}, pluginWritesAllow, ""},
-		{"", configured, pluginWritesAsk, ""},
-		{"allow", configured, pluginWritesAllow, ""},
-		{" ASK ", config.Config{}, pluginWritesAsk, ""},
-		{"maybe", config.Config{}, pluginWritesAsk, "maybe"},
+		{"nothing set", "", "", pluginWritesAllow, ""},
+		{"config ask", "", "ask", pluginWritesAsk, ""},
+		{"env wins over config", "allow", "ask", pluginWritesAllow, ""},
+		{"env letter case", " ASK ", "", pluginWritesAsk, ""},
+		{"config typo", "", "alow", pluginWritesAsk, config.PluginWritesKey + " is alow"},
+		{"env typo", "maybe", "allow", pluginWritesAsk, EnvPluginWrites + " is maybe"},
 	}
 	for _, tc := range cases {
-		got := resolvePluginWrites(env(tc.env), tc.config)
-		if got.policy != tc.want || got.unknown != tc.unknown {
-			t.Errorf("env %q, config %q: %+v, want %v and unknown %q", tc.env, tc.config.PluginWrites(), got, tc.want, tc.unknown)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(EnvPluginWrites, tc.env)
+			settings, warnings := startSettingsWithPluginWrites(t, tc.configured)
+			if settings.pluginWrites.policy != tc.want {
+				t.Fatalf("policy = %v, want %v", settings.pluginWrites.policy, tc.want)
+			}
+			warned := strings.Count(warnings, "none of allow and ask")
+			if tc.warning == "" && warned != 0 {
+				t.Fatalf("a valid setting warned: %q", warnings)
+			}
+			if tc.warning != "" && (warned != 1 || !strings.Contains(warnings, tc.warning)) {
+				t.Fatalf("warnings = %q, want one naming %q", warnings, tc.warning)
+			}
+		})
 	}
-	if !strings.Contains(newHostMessages().text(i18n.English, "warn.plugin_writes_unknown", map[string]any{valueParam: "maybe"}), "maybe") {
-		t.Fatal("the warning does not name the value it refused")
+}
+
+func startSettingsWithPluginWrites(t *testing.T, configured string) (hubSettings, string) {
+	t.Helper()
+	encoded, err := json.Marshal(map[string]any{"approvals": map[string]string{"pluginWrites": configured}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "config.json")
+	if writeErr := os.WriteFile(path, encoded, 0o600); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	var warnings bytes.Buffer
+	options := Options{ConfigPath: path, Warnings: &warnings, Language: i18n.English}
+	settings, err := hubSettingsBeforeState(t.Context(), newHostMessages(), options, tailscale.Client{})
+	if err != nil {
+		t.Fatalf("start settings with %q in config.json: %v", configured, err)
+	}
+	return settings, warnings.String()
+}
+
+func TestHealthShowsThePluginWritesTypoAndTheAskInForce(t *testing.T) {
+	configured := config.Config{Approvals: &config.ApprovalsConfig{PluginWrites: "alow"}}
+	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), configured, func(string) string { return "" })()
+	if facts.PluginWrites != pluginWritesAskName || facts.PluginWritesUnknown != "alow" || facts.PluginWritesFrom != config.PluginWritesKey {
+		t.Fatalf("self tools facts = %+v, want ask in force for alow in %s", facts, config.PluginWritesKey)
 	}
 }

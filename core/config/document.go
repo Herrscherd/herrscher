@@ -165,7 +165,7 @@ func parseValue(value string) any {
 	return value
 }
 
-// Validate refuses a document the daemon would refuse to start with, read the way Load reads it, and a key set since it was read that the daemon does not read under that exact spelling.
+// Validate refuses a document the daemon would refuse to start with, read the way Load reads it, a plugin writes value that is none of allow and ask, which the daemon would read as ask, and a key set since it was read that the daemon does not read under that exact spelling.
 func (d *Document) Validate() error {
 	raw, err := json.Marshal(d.root)
 	if err != nil {
@@ -176,6 +176,9 @@ func (d *Document) Validate() error {
 		return fmt.Errorf("config: %w", err)
 	}
 	if err := validateLoaded(cfg); err != nil {
+		return err
+	}
+	if err := ValidatePluginWrites(cfg.PluginWrites()); err != nil {
 		return err
 	}
 	for _, key := range d.edited {

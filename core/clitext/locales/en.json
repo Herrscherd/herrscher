@@ -8118,5 +8118,10 @@
     "id": "cli.health.facts.self_tools_plugin_writes",
     "description": "End of the self tools line of health: how a session's agent treats the verbs plugins contribute that write",
     "other": "; plugin writes: {{.Mode}}"
+  },
+  {
+    "id": "cli.health.facts.self_tools_plugin_writes_unknown",
+    "description": "End of the self tools line of health when the plugin writes setting holds a value that is none of allow and ask: the treatment in force, the value and where it was read",
+    "other": "; plugin writes: {{.Mode}}, because {{.Value}} in {{.Name}} is none of allow and ask"
   }
 ]

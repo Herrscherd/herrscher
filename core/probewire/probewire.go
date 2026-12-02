@@ -1,6 +1,7 @@
 // Package probewire is the wire form of a context probe between the host and its
 // bridge: the host asks how large the host blocks of the next turn would be, and
-// the bridge answers from the blocks it would compose, without running a turn.
+// the bridge answers with the sizes of the last turn it sent, or before its first
+// turn with the blocks it would compose, without running a turn.
 package probewire
 
 import contracts "github.com/Herrscherd/herrscher-contracts"

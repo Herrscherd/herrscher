@@ -12,6 +12,8 @@ import (
 const (
 	dynamicFormatText = "format passed as a parameter"
 	dynamicJoinText   = "text joined with a value assigned at run time"
+	fmtPackage        = "fmt"
+	logPackage        = "log"
 	maxPieces         = 64
 )
 
@@ -22,16 +24,17 @@ type piece struct {
 }
 
 type sinkWalker struct {
-	files      *token.FileSet
-	translated map[string]bool
-	constants  map[string]ast.Expr
-	locals     map[string][]ast.Expr
-	resolving  map[string]bool
-	exempt     map[ast.Node]bool
-	elided     map[*ast.CompositeLit]ast.Expr
-	sentinels  map[string]*ast.CallExpr
-	builders   map[string]bool
-	found      []finding
+	files         *token.FileSet
+	translated    map[string]bool
+	constants     map[string]ast.Expr
+	locals        map[string][]ast.Expr
+	resolving     map[string]bool
+	exempt        map[ast.Node]bool
+	elided        map[*ast.CompositeLit]ast.Expr
+	sentinels     map[string]*ast.CallExpr
+	builders      map[string]bool
+	builderWrites map[string][]ast.Expr
+	found         []finding
 }
 
 func findPackageSinks(files *token.FileSet, parsed []*ast.File) []finding {
@@ -48,10 +51,23 @@ func findPackageSinks(files *token.FileSet, parsed []*ast.File) []finding {
 		for _, declaration := range file.Decls {
 			walker.locals = localValues(declaration)
 			walker.builders = stringBuilderNames(declaration)
+			walker.recordBuilderWrites(declaration)
 			ast.Inspect(declaration, walker.visit)
 		}
 	}
-	return walker.found
+	return uniqueFindings(walker.found)
+}
+
+func uniqueFindings(found []finding) []finding {
+	seen := make(map[finding]bool, len(found))
+	var unique []finding
+	for _, item := range found {
+		if !seen[item] {
+			seen[item] = true
+			unique = append(unique, item)
+		}
+	}
+	return unique
 }
 
 func packageSentinels(parsed []*ast.File) map[string]*ast.CallExpr {
@@ -384,27 +400,78 @@ func stringBuilderNames(declaration ast.Decl) map[string]bool {
 }
 
 func (walker *sinkWalker) buildsModelText(call *ast.CallExpr) bool {
-	selector, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	if isWriterMethod(selector.Sel.Name) {
-		return walker.isModelBuilder(selector.X)
-	}
-	return isFprintFunction(selector) && len(call.Args) > 0 && walker.isModelBuilder(call.Args[0])
+	_, ok := walker.builderWriteTarget(call)
+	return ok
 }
 
-func (walker *sinkWalker) isModelBuilder(expr ast.Expr) bool {
+func (walker *sinkWalker) builderWriteTarget(call *ast.CallExpr) (string, bool) {
+	selector, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return "", false
+	}
+	if isWriterMethod(selector.Sel.Name) {
+		return walker.builderNameOf(selector.X)
+	}
+	if isFprintFunction(selector) && len(call.Args) > 0 {
+		return walker.builderNameOf(call.Args[0])
+	}
+	return "", false
+}
+
+func (walker *sinkWalker) builderNameOf(expr ast.Expr) (string, bool) {
 	if address, ok := expr.(*ast.UnaryExpr); ok && address.Op == token.AND {
 		expr = address.X
 	}
 	ident, ok := expr.(*ast.Ident)
-	return ok && walker.builders[ident.Name]
+	if !ok || !walker.builders[ident.Name] {
+		return "", false
+	}
+	return ident.Name, true
+}
+
+func (walker *sinkWalker) recordBuilderWrites(declaration ast.Decl) {
+	walker.builderWrites = make(map[string][]ast.Expr)
+	ast.Inspect(declaration, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return true
+		}
+		if name, ok := walker.builderWriteTarget(call); ok {
+			walker.builderWrites[name] = append(walker.builderWrites[name], walker.shownArguments(call)...)
+		}
+		return true
+	})
+}
+
+func (walker *sinkWalker) builderStringOf(call *ast.CallExpr) (string, bool) {
+	selector, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || selector.Sel.Name != "String" || len(call.Args) != 0 {
+		return "", false
+	}
+	return walker.builderNameOf(selector.X)
+}
+
+func (walker *sinkWalker) writtenFindings(name string) []finding {
+	key := "builder " + name
+	if walker.resolving[key] {
+		return nil
+	}
+	walker.resolving[key] = true
+	defer delete(walker.resolving, key)
+	var found []finding
+	for _, written := range walker.builderWrites[name] {
+		found = append(found, walker.proseFindings(written, shapeOther)...)
+	}
+	return found
 }
 
 func isFprintFunction(selector *ast.SelectorExpr) bool {
 	qualifier, ok := selector.X.(*ast.Ident)
-	return ok && qualifier.Name == "fmt" && strings.HasPrefix(selector.Sel.Name, "Fprint")
+	return ok && qualifier.Name == fmtPackage && strings.HasPrefix(selector.Sel.Name, "Fprint")
+}
+
+func isLoggerMethod(method string) bool {
+	return slices.Contains([]string{"Print", "Printf", "Println", "Fatal", "Fatalf", "Fatalln", "Panic", "Panicf", "Panicln"}, method)
 }
 
 func isWriterMethod(method string) bool {
@@ -422,7 +489,7 @@ func (walker *sinkWalker) isSentinelCall(call *ast.CallExpr) bool {
 
 func isErrorConstructor(call *ast.CallExpr) bool {
 	selector, ok := call.Fun.(*ast.SelectorExpr)
-	return ok && (isQualified(selector, "errors", "New") || isQualified(selector, "fmt", "Errorf"))
+	return ok && (isQualified(selector, "errors", "New") || isQualified(selector, fmtPackage, "Errorf"))
 }
 
 func (walker *sinkWalker) dynamicFormat(call *ast.CallExpr) (finding, bool) {
@@ -438,7 +505,7 @@ func (walker *sinkWalker) dynamicFormat(call *ast.CallExpr) (finding, bool) {
 
 func isFormatFunction(selector *ast.SelectorExpr) bool {
 	qualifier, ok := selector.X.(*ast.Ident)
-	return ok && qualifier.Name == "fmt" && (selector.Sel.Name == "Sprintf" || selector.Sel.Name == "Errorf")
+	return ok && qualifier.Name == fmtPackage && (selector.Sel.Name == "Sprintf" || selector.Sel.Name == "Errorf")
 }
 
 func (walker *sinkWalker) shownArguments(call *ast.CallExpr) []ast.Expr {
@@ -463,6 +530,9 @@ func selectorArguments(selector *ast.SelectorExpr, args []ast.Expr) []ast.Expr {
 		if shown, known := shownByPackage(qualifier.Name+"."+selector.Sel.Name, args); known {
 			return shown
 		}
+		if qualifier.Name == fmtPackage || qualifier.Name == logPackage {
+			return nil
+		}
 	}
 	method := selector.Sel.Name
 	if isWriterMethod(method) {
@@ -470,6 +540,9 @@ func selectorArguments(selector *ast.SelectorExpr, args []ast.Expr) []ast.Expr {
 	}
 	if isMenuMethod(method) {
 		return argumentAt(args, menuPromptIndex)
+	}
+	if isLoggerMethod(method) {
+		return args
 	}
 	index, ok := builderArgument(method)
 	if !ok {
@@ -484,9 +557,7 @@ func shownByPackage(function string, args []ast.Expr) ([]ast.Expr, bool) {
 		return argumentAt(args, 0), true
 	case "contracts.Text":
 		return argumentAt(args, 1), true
-	case "fmt.Print", "fmt.Println", "log.Print", "log.Println":
-		return args, true
-	case "fmt.Printf", "log.Printf":
+	case "fmt.Print", "fmt.Println", "fmt.Printf", "log.Print", "log.Println", "log.Printf", "log.Fatal", "log.Fatalln", "log.Fatalf", "log.Panic", "log.Panicln", "log.Panicf":
 		return args, true
 	case "fmt.Fprint", "fmt.Fprintln", "fmt.Fprintf":
 		return afterWriter(args), true
@@ -532,11 +603,26 @@ func (walker *sinkWalker) proseFindings(expr ast.Expr, kind shape) []finding {
 		return walker.nameProseFindings(typed, kind)
 	case *ast.BinaryExpr:
 		return walker.joinFindings(typed, kind)
+	case *ast.CallExpr:
+		if found, handled := walker.callValueFindings(typed); handled {
+			return found
+		}
 	}
 	if sentence, ok := walker.proseOf(expr, kind); ok {
 		return []finding{sentence}
 	}
 	return nil
+}
+
+func (walker *sinkWalker) callValueFindings(call *ast.CallExpr) ([]finding, bool) {
+	if isErrorConstructor(call) {
+		return nil, true
+	}
+	name, ok := walker.builderStringOf(call)
+	if !ok {
+		return nil, false
+	}
+	return walker.writtenFindings(name), true
 }
 
 func (walker *sinkWalker) joinFindings(sum *ast.BinaryExpr, kind shape) []finding {
@@ -774,7 +860,7 @@ func (walker *sinkWalker) formatText(call *ast.CallExpr) (string, bool) {
 		return "", false
 	}
 	qualifier, ok := selector.X.(*ast.Ident)
-	if !ok || qualifier.Name != "fmt" || !slices.Contains([]string{"Sprintf", "Sprint", "Errorf"}, selector.Sel.Name) {
+	if !ok || qualifier.Name != fmtPackage || !slices.Contains([]string{"Sprintf", "Sprint", "Errorf"}, selector.Sel.Name) {
 		return "", false
 	}
 	return walker.textOf(call.Args[0])

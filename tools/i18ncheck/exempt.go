@@ -73,6 +73,7 @@ type exemption struct {
 
 const (
 	cliDirectory       = "core/cli"
+	managerDirectory   = "core/internal/manager"
 	cliRegistry        = "registry.go"
 	tuiDirectory       = "plugins/terminal/tui"
 	imageDecodeFile    = "image_decode.go"
@@ -85,6 +86,7 @@ const (
 	aliveFile          = "alive_unix.go"
 	reportFile         = "report.go"
 	mainFile           = "main.go"
+	handoffFile        = "handoff.go"
 )
 
 func exemptions() []exemption {
@@ -101,8 +103,8 @@ func exemptions() []exemption {
 		{directory: tuiDirectory, file: imageFetchFile, text: "image url %q %w", why: technicalWrap},
 		{directory: tuiDirectory, file: imageFetchFile, text: "image host %s %w", why: technicalWrap},
 		{directory: tuiDirectory, file: imageFetchFile, text: "fetch %s: %w", why: technicalWrap},
-		{directory: "core/internal/manager", file: "handoff.go", text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
-		{directory: "core/internal/manager", file: "handoff.go", text: "(%d earlier turns elided)\n", why: modelContext},
+		{directory: managerDirectory, file: handoffFile, text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
+		{directory: managerDirectory, file: handoffFile, text: "(%d earlier turns elided)\n", why: modelContext},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message key not declared", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message params do not match the key", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench locales", why: internalSentinel},

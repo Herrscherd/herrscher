@@ -542,21 +542,34 @@ is wrapped with `fmt.Errorf("%w: %w", errParamsMismatch, detail)`, so
 `msgErrSystem`, so the failure text is never empty.
 
 Known limits: `tools/i18ncheck` reads each file as written. It does not know
-types, and it does not follow calls between functions. It does not report:
+types, and it does not follow values. It follows a literal written directly as
+an argument of a sink, and a local variable or a package constant whose value
+is that literal (`msg := "..."` then `fmt.Println(msg)`, or a `strings.Builder`
+local whose `String()` reaches a sink). It does not follow:
 
+- values through a `range` loop, an index, a map lookup, a struct field, a
+  conversion such as `string(msg)`, or a function's return value. A loop such as
+  `for _, msg := range []string{"..."} { fmt.Println(msg) }`, `fmt.Println(names[0])`
+  or `fmt.Println(m["key"])` passes the checker unnoticed, so a sentence that
+  reaches a display through one of these paths must be reviewed by hand;
 - a sentence returned by a function and displayed by its caller, such as a
   helper `show(w io.Writer, msg string)` called with a literal that it writes.
   The `core/host` helpers that held such sentences (`orAbsent`, `yesNo` and the
   empty `whoami` report) now read the catalogue through `clitext` keys
   (`cli.host.value.*`, `cli.whoami.empty`, `cli.whoami.set_hint`), in English
-  and French. A new sentence of that kind passes the checker unnoticed, and it
-  must be reviewed by hand;
+  and French;
 - a function value that displays text when it is called, such as
   `write := fmt.Fprintln` followed by `write(stderr, "...")`, or a method value
   such as `emit := stderr.Write`;
 - the `.Error()` of a sentinel passed to a display call, such as
   `fmt.Println(sentinel.Error())`. A sentinel named directly as an argument is
   reported (see `printedSentinel`).
+
+A literal is reported once, even when it reaches several sinks, so
+`fmt.Println(fmt.Errorf("The run failed: %w", err))` gives one finding. The
+`log` package functions `Print*`, `Fatal*` and `Panic*` are sinks. So are the
+methods with those names on any receiver, such as a `*log.Logger` held in a
+variable of any name.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

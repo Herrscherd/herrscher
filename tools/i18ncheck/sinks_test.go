@@ -374,11 +374,71 @@ func TestStandardStreamAndLogPrintsAreSinks(t *testing.T) {
 			source: "package manage\n\nfunc mutant() {\n\tlog.Printf(\"The upload was refused: %s\", reason)\n}\n",
 			want:   "The upload was refused: %s",
 		},
+		"log.Println": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Println(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"log.Fatal": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Fatal(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"log.Fatalf": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Fatalf(\"The upload was refused: %s\", reason)\n}\n",
+			want:   "The upload was refused: %s",
+		},
+		"log.Fatalln": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Fatalln(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"log.Panic": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Panic(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"log.Panicf": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Panicf(\"The upload was refused: %s\", reason)\n}\n",
+			want:   "The upload was refused: %s",
+		},
+		"log.Panicln": {
+			source: "package manage\n\nfunc mutant() {\n\tlog.Panicln(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"Logger.Println": {
+			source: "package manage\n\nfunc mutant(logger *log.Logger) {\n\tlogger.Println(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
+		"Logger.Fatalf": {
+			source: "package manage\n\nfunc mutant(logger *log.Logger) {\n\tlogger.Fatalf(\"The upload was refused: %s\", reason)\n}\n",
+			want:   "The upload was refused: %s",
+		},
+		"Logger.Panic": {
+			source: "package manage\n\nfunc mutant(logger *log.Logger) {\n\tlogger.Panic(\"The upload was refused\")\n}\n",
+			want:   "The upload was refused",
+		},
 	} {
 		found := collectMutant(t, "manage", "mutant.go", mutant.source)
 		if got := textsOf(found["manage"]); !slices.Contains(got, mutant.want) {
 			t.Errorf("%s: %q not found in %q", name, mutant.want, got)
 		}
+	}
+}
+
+func TestBuilderStringReachingDisplayIsReported(t *testing.T) {
+	t.Parallel()
+	shown := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant() {\n\tvar text strings.Builder\n\ttext.WriteString(\"The run failed\")\n\tos.Stderr.WriteString(text.String())\n}\n")
+	if got := textsOf(shown["manage"]); !slices.Equal(got, []string{"The run failed"}) {
+		t.Fatalf("the text of a builder printed through String() was not reported: got %q", got)
+	}
+	modelText := collectMutant(t, "core/internal/manager", "handoff.go", "package manager\n\nfunc show() {\n\tvar text strings.Builder\n\tfmt.Fprintf(&text, \"(%d earlier turns elided)\\n\", 3)\n\tos.Stderr.WriteString(text.String())\n}\n")
+	if got := textsOf(modelText["core/internal/manager"]); !slices.Equal(got, []string{"(%d earlier turns elided)\n"}) {
+		t.Fatalf("model context printed through String() was exempt: got %q", got)
+	}
+}
+
+func TestErrorfInsidePrintIsReportedOnce(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant(err error) {\n\tfmt.Println(fmt.Errorf(\"The run failed: %w\", err))\n}\n")
+	if got := textsOf(found["manage"]); !slices.Equal(got, []string{"The run failed: %w"}) {
+		t.Fatalf("a literal nested in Println was reported %d times: %q", len(got), got)
 	}
 }
 
@@ -434,7 +494,7 @@ func TestStatusFieldsAreFrozen(t *testing.T) {
 func TestLocalLiteralReachesItsSinks(t *testing.T) {
 	t.Parallel()
 	found := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant(m *model) error {\n\tmsg := \"The upload was refused\"\n\tm.flash = msg\n\treturn errors.New(msg)\n}\n")
-	want := []string{"The upload was refused", "The upload was refused"}
+	want := []string{"The upload was refused"}
 	if got := textsOf(found["manage"]); !slices.Equal(got, want) {
 		t.Fatalf("local literal findings %q, want %q", got, want)
 	}

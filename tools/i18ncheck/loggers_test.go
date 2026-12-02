@@ -151,6 +151,14 @@ func TestOutputAndPanicAreSinks(t *testing.T) {
 			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(failure string, ok bool) {\n\tif ok {\n\t\tfailure = \"The run was cancelled\"\n\t}\n\tpanic(failure)\n}\n",
 			want:   []string{"The run failed", "The run was cancelled"},
 		},
+		"unassigned named result does not take the package constant of the same name": {
+			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant() (failure string) {\n\tpanic(failure)\n}\n",
+			want:   nil,
+		},
+		"named result assigned in an if reports only the assigned text": {
+			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(ok bool) (failure string) {\n\tif ok {\n\t\tfailure = \"The run was cancelled\"\n\t}\n\tpanic(failure)\n}\n",
+			want:   []string{"The run was cancelled"},
+		},
 		"local declared with := hides the package constant of the same name": {
 			source: "package manage\n\nvar failure = \"The run failed\"\n\nfunc mutant(ok bool) {\n\tfailure := \"The run was cancelled\"\n\tif ok {\n\t\tfailure = \"The run was stopped\"\n\t}\n\tpanic(failure)\n}\n",
 			want:   []string{"The run was cancelled", "The run was stopped"},

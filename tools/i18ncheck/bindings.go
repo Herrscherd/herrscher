@@ -50,13 +50,13 @@ func (state *binder) enter(node ast.Node) {
 	switch typed := node.(type) {
 	case *ast.FuncDecl:
 		state.open()
-		state.declareFields(typed.Recv)
-		state.declareFields(typed.Type.Params)
-		state.declareFields(typed.Type.Results)
+		state.declareFields(typed.Recv, (*scope).declareParameter)
+		state.declareFields(typed.Type.Params, (*scope).declareParameter)
+		state.declareFields(typed.Type.Results, (*scope).declareResult)
 	case *ast.FuncLit:
 		state.open()
-		state.declareFields(typed.Type.Params)
-		state.declareFields(typed.Type.Results)
+		state.declareFields(typed.Type.Params, (*scope).declareParameter)
+		state.declareFields(typed.Type.Results, (*scope).declareResult)
 	case *ast.RangeStmt:
 		state.open()
 		state.declareRange(typed)
@@ -73,13 +73,13 @@ func (state *binder) open() {
 	state.current = newScope(state.current)
 }
 
-func (state *binder) declareFields(fields *ast.FieldList) {
+func (state *binder) declareFields(fields *ast.FieldList, declare func(*scope, string, bool)) {
 	if fields == nil {
 		return
 	}
 	for _, field := range fields.List {
 		for _, name := range field.Names {
-			state.current.declareParameter(name.Name, isLoggerTypeExpr(field.Type))
+			declare(state.current, name.Name, isLoggerTypeExpr(field.Type))
 		}
 	}
 }
@@ -145,6 +145,14 @@ func (current *scope) declare(name string, value ast.Expr, logger bool) {
 }
 
 func (current *scope) declareParameter(name string, logger bool) {
+	current.declareNamed(name, logger).parameter = true
+}
+
+func (current *scope) declareResult(name string, logger bool) {
+	current.declareNamed(name, logger)
+}
+
+func (current *scope) declareNamed(name string, logger bool) *binding {
 	found, exists := current.bindings[name]
 	if !exists {
 		found = &binding{}
@@ -154,7 +162,7 @@ func (current *scope) declareParameter(name string, logger bool) {
 		found.declared = true
 		found.logger = logger
 	}
-	found.parameter = true
+	return found
 }
 
 func (current *scope) assign(name string, value ast.Expr) {
@@ -193,11 +201,14 @@ func (current *scope) declaredLogger(name string) (bool, bool) {
 
 func (walker *sinkWalker) localValues(name string) ([]ast.Expr, bool) {
 	found := walker.scope.entry(name)
-	if found == nil || len(found.values) == 0 {
+	if found == nil {
 		return nil, false
 	}
 	if found.declared && !found.parameter {
 		return found.values, true
+	}
+	if len(found.values) == 0 {
+		return nil, false
 	}
 	return walker.withPackageValue(name, found.values), true
 }

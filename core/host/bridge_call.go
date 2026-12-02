@@ -29,6 +29,11 @@ func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall)
 		return err
 	}
 	select {
+	case <-call.full:
+		return errTurnQueueFull
+	default:
+	}
+	select {
 	case d.toBridge <- call.request:
 	case <-call.full:
 		return errTurnQueueFull
@@ -66,6 +71,9 @@ func (d *sessionDriver) abandoned(ctx context.Context, call bridgeCall) error {
 func (d *sessionDriver) overflowedAfterSend(call bridgeCall) error {
 	if call.interrupt {
 		d.Interrupt()
+	}
+	if call.overflow == nil {
+		return errTurnQueueFullAfterSend
 	}
 	return call.overflow
 }

@@ -429,6 +429,8 @@ func compactNoteKey(class string) (clitext.Key, bool) {
 		return clitext.HealthNoteCompactFull, true
 	case "compaction.turn_queue_full_after_send":
 		return clitext.HealthNoteCompactSent, true
+	case "compaction.demux_stopped":
+		return clitext.HealthNoteDemuxStopped, true
 	case "compaction.history_too_large":
 		return clitext.HealthNoteHistoryBig, true
 	case "compaction.too_many_edits":

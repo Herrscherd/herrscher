@@ -4881,6 +4881,11 @@
     "other": "the turn queue filled up after the compaction was handed to the bridge, which may have applied it"
   },
   {
+    "id": "cli.health.facts.compact_note.demux_stopped",
+    "description": "Health: the cause of a failed compaction note, in words",
+    "other": "the bridge reader of this session has stopped"
+  },
+  {
     "id": "cli.health.facts.compact_note.history_too_large",
     "description": "Health: the cause of a failed compaction note, in words",
     "other": "the history of the session is too large to be edited"

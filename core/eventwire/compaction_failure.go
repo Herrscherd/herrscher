@@ -18,6 +18,7 @@ const (
 	CompactReasonCompactionTimeout      = "compaction_timeout"
 	CompactReasonTurnQueueFull          = "turn_queue_full"
 	CompactReasonTurnQueueFullAfterSend = "turn_queue_full_after_send"
+	CompactReasonDemuxStopped           = "demux_stopped"
 	CompactReasonHistoryTooLarge        = "history_too_large"
 	CompactReasonTooManyEdits           = "too_many_edits"
 	CompactReasonUnknown                = "unknown"

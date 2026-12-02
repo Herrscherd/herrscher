@@ -4881,6 +4881,11 @@
     "other": "la file du tour s'est remplie après que la compaction a été remise au bridge, qui a pu s'appliquer"
   },
   {
+    "id": "cli.health.facts.compact_note.demux_stopped",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "le lecteur du pont de cette session s'est arrêté"
+  },
+  {
     "id": "cli.health.facts.compact_note.history_too_large",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "l'historique de la session est trop volumineux pour être modifié"

@@ -80,16 +80,22 @@ a cache row, and the free room. The
   applies again as soon as no call waits. That exception has a hard ceiling of
   4096 queued frames. At the ceiling, a call ends at once, without waiting for
   its deadline, and the answer that comes later is dropped. Three cases:
-  - A call refused at admission, or admitted but still waiting to hand its
-    request to the bridge, fails with "the turn queue filled up before the
-    bridge answered". Its request is never sent, so the bridge never runs it.
-  - A call whose request was already handed to the bridge fails with "the turn
-    queue filled up after the request was handed to the bridge, which may have
-    applied it". The bridge may still apply it (a compaction or a prune), and
-    the host cannot tell, so the outcome is unknown.
+  - A ceiling declared before the bridge takes the request refuses the call: it
+    fails with "the turn queue filled up before the bridge answered". Nothing is
+    sent, so the bridge never runs it, and no interrupt is sent. When the
+    ceiling is already declared, the host checks it before anything is sent, and
+    it refuses first even if the bridge is ready.
+  - A ceiling declared after the request was handed to the bridge fails the call
+    with "the turn queue filled up after the request was handed to the bridge,
+    which may have applied it". The bridge may still apply it (a compaction or a
+    prune), so the outcome is unknown: a compaction sends an interrupt, and the
+    host cannot tell whether the bridge applied the request.
   - A probe only reads the context, so when it reaches the ceiling it fails with
     the first message even if its request was already handed over: nothing it
     does can change the session.
+  One window remains. If the ceiling is declared at the very instant the bridge
+  becomes ready to take the request, both are ready together and the host picks
+  one of the two outcomes at random: a real tie, not a fixed rule.
   In every case the host applies the bound again, the turn reads its frames in
   order, and no frame is lost. A compaction that ends this way is reported as
   failed, and the turn goes on as after any other compaction failure.

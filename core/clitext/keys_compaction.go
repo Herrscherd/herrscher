@@ -35,6 +35,7 @@ const (
 	HealthNoteCompactTime  = "cli.health.facts.compact_note.compaction_timeout"
 	HealthNoteCompactFull  = "cli.health.facts.compact_note.turn_queue_full"
 	HealthNoteCompactSent  = "cli.health.facts.compact_note.turn_queue_full_after_send"
+	HealthNoteDemuxStopped = "cli.health.facts.compact_note.demux_stopped"
 	HealthNoteHistoryBig   = "cli.health.facts.compact_note.history_too_large"
 	HealthNoteTooManyEdits = "cli.health.facts.compact_note.too_many_edits"
 	HealthNoteUnknown      = "cli.health.facts.compact_note.unknown_failure"
@@ -107,6 +108,7 @@ func compactionKeys() map[Key][]string {
 		HealthNoteCompactTime:  nil,
 		HealthNoteCompactFull:  nil,
 		HealthNoteCompactSent:  nil,
+		HealthNoteDemuxStopped: nil,
 		HealthNoteHistoryBig:   nil,
 		HealthNoteTooManyEdits: nil,
 		HealthNoteUnknown:      nil,

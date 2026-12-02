@@ -109,3 +109,18 @@ func TestReopeningContextAfterAnAnswerDoesNotAskAgain(t *testing.T) {
 		t.Fatalf("reopening /context dispatched %d probes, want 1: the sizes are known", len(backend.dispatched))
 	}
 }
+
+func TestProbeAnswerDoesNotReplaceSizesMeasuredByATurn(t *testing.T) {
+	m := probeModel(t, &fakeBackend{})
+	tb := m.tabs["c"]
+	stale := contextProbeMsg{channel: "c", out: probeSizesJSON, epoch: tb.sizesEpoch}
+	tb.measureInjected(contracts.Event{Injected: []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: 9999}}})
+	m.Update(stale)
+	if len(tb.injected) != 1 || tb.injected[0].Tokens != 9999 {
+		t.Fatalf("a probe answer requested before a turn replaced its measured sizes: %+v", tb.injected)
+	}
+	m.Update(contextProbeMsg{channel: "c", out: probeSizesJSON, epoch: tb.sizesEpoch})
+	if len(tb.injected) != 2 || tb.injected[0].Tokens != 1200 {
+		t.Fatalf("a probe answer requested after the last turn must still apply: %+v", tb.injected)
+	}
+}

@@ -22,6 +22,7 @@ func (tb *tab) measureInjected(reply contracts.Event) {
 	if len(reply.Injected) > 0 {
 		tb.injected = reply.Injected
 		tb.injectedKnown = true
+		tb.sizesEpoch++
 	}
 	if reading := (promptReading{fresh: reply.TokensIn, cacheRead: reply.CacheRead, cacheCreate: reply.CacheCreate}); reading.total() > 0 {
 		tb.lastPrompt = reading

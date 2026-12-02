@@ -14,6 +14,7 @@ type contextProbeMsg struct {
 	channel string
 	out     string
 	err     error
+	epoch   uint64
 }
 
 func (m *model) probeContextCmd(force bool) tea.Cmd {
@@ -27,16 +28,17 @@ func (m *model) probeContextCmd(force bool) tea.Cmd {
 	}
 	backend := m.tm
 	channel := target.channel
+	epoch := target.sizesEpoch
 	args := []string{sessionVerb, verbContext, argName, name}
 	return func() tea.Msg {
 		out, err := backend.Dispatch(args)
-		return contextProbeMsg{channel: channel, out: out, err: err}
+		return contextProbeMsg{channel: channel, out: out, err: err, epoch: epoch}
 	}
 }
 
 func (m *model) handleContextProbe(msg contextProbeMsg) {
 	target := m.tabs[msg.channel]
-	if target == nil || msg.err != nil {
+	if target == nil || msg.err != nil || target.sizesEpoch != msg.epoch {
 		return
 	}
 	var sizes []contracts.InjectedPart

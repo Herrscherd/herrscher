@@ -362,9 +362,10 @@ From [#209](https://github.com/Herrscherd/herrscher/issues/209):
 
 Produced by `tools/contextab` (run `20261202130850`). The table comes from one
 run on three fixed tasks, each of three turns, in a throwaway git repository.
-Each task is checked by its expected file contents once the session ends.
-The tokens per turn come from the session history (`herrscher session history --json`),
-not from the usage report: the report gives the cost, from the ledger, and nothing else here.
+Each task is checked by its expected file contents once the session ends. The
+tokens per turn come from the session history (`herrscher session history
+--json`), not from the usage report: the report gives the cost, from the ledger,
+and nothing else here.
 
 | Field | Value |
 |---|---|
@@ -376,8 +377,9 @@ not from the usage report: the report gives the cost, from the ledger, and nothi
 
 Modes: `off` turns off context-delta, stable-prefix and rtk. `on` turns them on
 and adds skills-budget. That is four of the six reductions on this page: 1, 2, 5
-and 6. The MCP profiles (3) and the small worker models (4) are not set in either
-mode, and single-agent tasks do not exercise them, so the table does not measure them.
+and 6. The MCP profiles (3) and the small worker models (4) are not set in
+either mode, and single-agent tasks do not exercise them, so the table does not
+measure them.
 
 | mode | tasks ok | turns | input tokens per turn | cache rate | cost per task (USD) | total (USD) |
 |---|---|---|---|---|---|---|
@@ -389,10 +391,10 @@ success rate. Three tasks and one run do not establish a significant difference,
 and the cost is the ledger's estimate, not the subscription price. The cache
 rate is flat, and the fixed prompt dominates each turn.
 
-The tasks did not use the same tools in the two modes, so part of the drop may come
-from the tool choice and not from the reductions. rtk only condenses Bash output, so
-it acts only on the Bash calls of a task. The counts come from the tool calls in the
-session transcripts:
+The tasks did not use the same tools in the two modes, so part of the drop may
+come from the tool choice and not from the reductions. rtk only condenses Bash
+output, so it acts only on the Bash calls of a task. The counts come from the
+tool calls in the session transcripts:
 
 - notes: off used Write 3 times and Read once; on used Bash 3 times.
 - scores: both modes used Write 2 times, Edit once and Read once.
@@ -402,18 +404,23 @@ Limits of the run:
 
 - The spend ceiling is checked before each turn and after each task. A turn that
   starts below the ceiling can still pass it, by its own cost.
-- A turn that the backend bills at zero never shows a cost. The wait for it ends after
-  ten minutes with an error, and no table is written. The spend so far stays in the ledger.
+- A turn that the backend bills at zero never shows a cost. The wait for it ends
+  after ten minutes with an error, and no table is written. The spend so far
+  stays in the ledger.
 - The campaign does not remove what it creates: the agents `ctxab<run>off` and
-  `ctxab<run>on`, their sessions `ctxab-<run>-<mode>-<task>`, and the repositories under
-  the root directory stay in the daemon state. Remove them by hand.
+  `ctxab<run>on`, their sessions `ctxab-<run>-<mode>-<task>`, and the
+  repositories under the root directory stay in the daemon state. Remove them by
+  hand.
 - The tool's messages follow the language of the environment: the first of
   `LC_ALL`, `LC_MESSAGES` and `LANG` that is set and not empty decides. A value
   that names French gives French and any other value gives English, so
   `LC_ALL=C` gives English even when `LANG` names French, `LC_ALL=""` is
-  skipped, and no variable set gives English. The table in this page is the English rendering. The prompts sent to the model stay in English: they are part of the measured task.
+  skipped, and no variable set gives English. The table in this page is the
+  English rendering. The prompts sent to the model stay in English: they are
+  part of the measured task.
 
-Earlier runs: `20261202125223` and `20261202125504` are not in the table. Both scored
-0 of 3 tasks, because the tool had bugs (a wrong session directory, and a last turn read
-before it was billed), fixed before this run. They cost 0.1137 and 0.1272 USD. With this
-run, the three campaigns spent about 0.37 USD in all, against the same 5 USD ceiling.
+Earlier runs: `20261202125223` and `20261202125504` are not in the table. Both
+scored 0 of 3 tasks, because the tool had bugs (a wrong session directory, and a
+last turn read before it was billed), fixed before this run. They cost 0.1137
+and 0.1272 USD. With this run, the three campaigns spent about 0.37 USD in all,
+against the same 5 USD ceiling.

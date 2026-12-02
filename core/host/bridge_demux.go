@@ -5,73 +5,95 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/compactwire"
+	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
-type probeRouter struct {
-	mu      sync.Mutex
-	waiting map[string]chan contracts.Event
+type replyWaiter struct {
+	in   chan contracts.Event
+	gone chan struct{}
 }
 
-func (p *probeRouter) open(call string) <-chan contracts.Event {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.waiting == nil {
-		p.waiting = make(map[string]chan contracts.Event)
+func newReplyWaiter() replyWaiter {
+	return replyWaiter{in: make(chan contracts.Event), gone: make(chan struct{})}
+}
+
+type replyRouter struct {
+	mu         sync.Mutex
+	calls      map[string]replyWaiter
+	compaction replyWaiter
+	compacting bool
+}
+
+func (r *replyRouter) open(call string) replyWaiter {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.calls == nil {
+		r.calls = make(map[string]replyWaiter)
 	}
-	replies := make(chan contracts.Event, 1)
-	p.waiting[call] = replies
-	return replies
+	waiter := newReplyWaiter()
+	r.calls[call] = waiter
+	return waiter
 }
 
-func (p *probeRouter) forget(call string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	delete(p.waiting, call)
-}
-
-func (p *probeRouter) deliver(frame contracts.Event) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	replies, ok := p.waiting[frame.Who]
+func (r *replyRouter) forget(call string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	waiter, ok := r.calls[call]
 	if !ok {
 		return
 	}
-	select {
-	case replies <- frame:
-	default:
-	}
+	delete(r.calls, call)
+	close(waiter.gone)
 }
 
-type demuxer struct {
-	mu     sync.Mutex
-	done   <-chan struct{}
-	closed bool
+func (r *replyRouter) openCompaction() replyWaiter {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.compaction = newReplyWaiter()
+	r.compacting = true
+	return r.compaction
 }
 
-func (m *demuxer) running() bool {
-	if m.done == nil {
-		return false
-	}
-	select {
-	case <-m.done:
-		return false
-	default:
-		return true
-	}
-}
-
-func (d *sessionDriver) ensureDemux(ctx context.Context) {
-	d.demuxer.mu.Lock()
-	defer d.demuxer.mu.Unlock()
-	if d.demuxer.closed || d.demuxer.running() {
+func (r *replyRouter) closeCompaction() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.compacting {
 		return
 	}
-	d.demuxer.done = ctx.Done()
-	go d.demux(ctx, d.bridgeFrames)
+	r.compacting = false
+	close(r.compaction.gone)
 }
 
-func (d *sessionDriver) demux(ctx context.Context, from <-chan contracts.Event) {
+func (r *replyRouter) lookup(frame contracts.Event) (replyWaiter, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if isCompactionFrame(frame.T) {
+		return r.compaction, r.compacting
+	}
+	waiter, ok := r.calls[frame.Who]
+	return waiter, ok
+}
+
+func isCallReply(eventType string) bool {
+	return probewire.IsFrame(eventType) || historywire.IsFrame(eventType) || isCompactionFrame(eventType)
+}
+
+func isCompactionFrame(eventType string) bool {
+	switch eventType {
+	case compactwire.EventProgress, compactwire.EventResult, compactwire.EventError:
+		return true
+	}
+	return false
+}
+
+func (d *sessionDriver) startDemux(ctx context.Context) {
+	d.demuxOnce.Do(func() { go d.demux(ctx) })
+}
+
+func (d *sessionDriver) demux(ctx context.Context) {
+	from := d.bridgeFrames
 	if from == nil {
 		<-ctx.Done()
 		return
@@ -92,8 +114,10 @@ func (d *sessionDriver) demux(ctx context.Context, from <-chan contracts.Event) 
 				from = nil
 				continue
 			}
-			if probewire.IsFrame(event.T) {
-				d.probes.deliver(event)
+			if isCallReply(event.T) {
+				if !d.routeReply(ctx, event) {
+					return
+				}
 				continue
 			}
 			queued = append(queued, event)
@@ -101,8 +125,20 @@ func (d *sessionDriver) demux(ctx context.Context, from <-chan contracts.Event) 
 			queued = queued[1:]
 		}
 	}
-	d.demuxer.mu.Lock()
-	d.demuxer.closed = true
-	d.demuxer.mu.Unlock()
 	close(d.inbox)
+}
+
+func (d *sessionDriver) routeReply(ctx context.Context, frame contracts.Event) bool {
+	waiter, ok := d.replies.lookup(frame)
+	if !ok {
+		return true
+	}
+	select {
+	case waiter.in <- frame:
+		return true
+	case <-waiter.gone:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }

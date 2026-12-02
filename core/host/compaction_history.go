@@ -59,10 +59,11 @@ func (d *sessionDriver) nextHistoryCall() string {
 }
 
 func (d *sessionDriver) historyThroughBridge(ctx context.Context, request contracts.Event, accept func(contracts.Event) (bool, error)) error {
-	d.ensureDemux(ctx)
+	waiter := d.replies.open(request.Who)
+	defer d.replies.forget(request.Who)
 	return d.exchangeWithBridge(ctx, bridgeCall{
 		request:   request,
-		replies:   d.inbox,
+		replies:   waiter.in,
 		timeout:   historyCallTimeout,
 		cause:     errHistoryTimeout,
 		ended:     historyCallEnded,

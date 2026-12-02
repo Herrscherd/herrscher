@@ -14,6 +14,7 @@ import (
 )
 
 func (d *sessionDriver) pump(ctx context.Context) {
+	d.startDemux(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -169,7 +170,6 @@ func (d *sessionDriver) settleTurn() {
 }
 
 func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
-	d.ensureDemux(ctx)
 	d.metrics.TurnStarted()
 	turnStart := time.Now()
 	live := 0

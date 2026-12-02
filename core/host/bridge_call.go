@@ -17,6 +17,10 @@ type bridgeCall struct {
 	answer    func(contracts.Event) (bool, error)
 }
 
+func contextEnded(ctx context.Context) error {
+	return ctx.Err()
+}
+
 func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall) error {
 	if call.timeout > 0 {
 		var cancel context.CancelFunc

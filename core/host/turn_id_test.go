@@ -37,6 +37,7 @@ func (g *turnIDRoutedGateway) EmitTo(_ contracts.Conversation, e contracts.Event
 func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	var got []state.TranscriptEntry
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d.startDemux(t.Context())
 	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
 	d.activeTurnID = "turn-7"
@@ -120,6 +121,7 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	gateway := &turnIDPlainGateway{}
 	fromBridge := make(chan contracts.Event, 1)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
+	d.startDemux(t.Context())
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
 	d.terms = func() modelTerms { return modelTerms{rates: sonnetRates()} }
 	ctx := context.Background()

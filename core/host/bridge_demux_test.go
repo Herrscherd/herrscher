@@ -16,6 +16,7 @@ func TestTurnFrameDuringAProbeReachesTheTurnReader(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d.startDemux(t.Context())
 	type probed struct {
 		sizes []contracts.InjectedPart
 		err   error

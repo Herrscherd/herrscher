@@ -703,6 +703,7 @@ func (r *recordingCoord) Route(_ context.Context, req contracts.RouteRequest) (s
 func TestDriverInvokesCoordinatorOnHandoffTrailer(t *testing.T) {
 	from := make(chan contracts.Event, 2)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", nil, make(chan contracts.Event, 1), from, io.Discard)
+	d.startDemux(t.Context())
 	rc := &recordingCoord{}
 	d.coordinator = rc
 
@@ -725,6 +726,7 @@ func TestDriverInvokesCoordinatorOnHandoffTrailer(t *testing.T) {
 func TestDriverNoHandoffWithoutTrailer(t *testing.T) {
 	from := make(chan contracts.Event, 1)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", nil, make(chan contracts.Event, 1), from, io.Discard)
+	d.startDemux(t.Context())
 	rc := &recordingCoord{}
 	d.coordinator = rc
 	from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "réponse normale"}
@@ -790,6 +792,7 @@ func (e *erroringCoord) Route(context.Context, contracts.RouteRequest) (string, 
 func TestTerminalReplyCarriesAcceptedDelegationBeforeSeedRelease(t *testing.T) {
 	from := make(chan contracts.Event, 1)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, make(chan contracts.Event, 1), from, io.Discard)
+	d.startDemux(t.Context())
 	d.agent = "orchestrator"
 	d.activeTurnID = "turn-user"
 	d.coordinator = &recordingCoord{}
@@ -905,6 +908,7 @@ func runTerminalReplyCase(t *testing.T, tc terminalReplyCase) {
 	t.Helper()
 	from := make(chan contracts.Event, 1)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), tc.session, nil, make(chan contracts.Event, 1), from, io.Discard)
+	d.startDemux(t.Context())
 	d.coordinator = tc.coordinator
 	capture := &terminalCapture{replyCh: make(chan string, 1)}
 	d.emitTap = capture.observe
@@ -1077,13 +1081,15 @@ func requireCoordinatorStatus(t *testing.T, coord contracts.Coordinator, lang i1
 		from := make(chan contracts.Event, 2)
 		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: rec}}, make(chan contracts.Event, 1), from, io.Discard)
 
+		lifetime, stopLifetime := context.WithCancel(context.Background())
+		defer stopLifetime()
+		d.startDemux(lifetime)
+
 		d.coordinator = coord
 		d.operator = fixedLanguageSource(lang)
 
 		from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "fait.\n" + trailer}
-		turnCtx, cancelTurn := context.WithCancel(context.Background())
-		defer cancelTurn()
-		if ok := d.awaitTurn(turnCtx, tokenGuard{}); !ok {
+		if ok := d.awaitTurn(context.Background(), tokenGuard{}); !ok {
 			t.Fatal("awaitTurn should complete on reply{done}")
 		}
 
@@ -1103,6 +1109,7 @@ func requireCoordinatorStatus(t *testing.T, coord contracts.Coordinator, lang i1
 func TestDriverInvokesCoordinatorOnSealTrailer(t *testing.T) {
 	from := make(chan contracts.Event, 2)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, make(chan contracts.Event, 1), from, io.Discard)
+	d.startDemux(t.Context())
 	rc := &recordingCoord{}
 	d.coordinator = rc
 
@@ -1121,6 +1128,7 @@ func TestDriverInvokesCoordinatorOnSealTrailer(t *testing.T) {
 func TestDriverInvokesCoordinatorOnFanOutTrailer(t *testing.T) {
 	from := make(chan contracts.Event, 2)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, make(chan contracts.Event, 1), from, io.Discard)
+	d.startDemux(t.Context())
 	rc := &recordingCoord{}
 	d.coordinator = rc
 

@@ -84,8 +84,8 @@ type sessionDriver struct {
 	toBridge      chan<- contracts.Event
 	bridgeFrames  <-chan contracts.Event
 	inbox         chan contracts.Event
-	probes        probeRouter
-	demuxer       demuxer
+	replies       replyRouter
+	demuxOnce     sync.Once
 	queue         chan queued
 	renderers     map[string]*gatewayRenderer
 	grantMu       sync.Mutex

@@ -3,8 +3,6 @@ package skills
 import (
 	"cmp"
 	"slices"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 )
@@ -102,22 +100,4 @@ func relevance(words map[string]bool, skill Skill) int {
 		}
 	}
 	return score
-}
-
-func fitTokens(body string, tokens int) string {
-	if tokens <= 0 {
-		return ""
-	}
-	limit := contextwindow.BytesForTokens(tokens)
-	if len(body) <= limit {
-		return body
-	}
-	kept := body[:limit]
-	if line := strings.LastIndexByte(kept, '\n'); line >= 0 {
-		kept = kept[:line]
-	}
-	for kept != "" && !utf8.RuneStart(body[len(kept)]) {
-		kept = kept[:len(kept)-1]
-	}
-	return kept
 }

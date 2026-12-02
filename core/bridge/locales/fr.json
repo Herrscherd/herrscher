@@ -47,12 +47,37 @@
   },
   {
     "id": "skills.budget.directory",
-    "description": "Erreur quand le répertoire d'un agent est un lien symbolique vers une cible absente, Agent est l'agent et Detail la cause",
-    "other": "Le répertoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime le lien qui le désigne."
+    "description": "Erreur quand le répertoire du budget des compétences d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
+    "other": "Le répertoire du budget des compétences de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige le lien qui le désigne ou les permissions du répertoire."
+  },
+  {
+    "id": "skills.budget.unreadable",
+    "description": "Erreur quand le budget des compétences d'un agent ne peut pas être lu pour une raison autre que son fichier ou son répertoire, Detail est la cause",
+    "other": "Le budget des compétences ne peut pas être lu ({{.Detail}}), le tour est donc refusé. Corrige la configuration du budget des compétences de l'agent."
   },
   {
     "id": "skills.budget.floor",
     "description": "Erreur quand menuTokens du budget des compétences est sous le coût fixe du menu, Menu est le budget et Floor le minimum requis",
     "other": "Le budget du menu des compétences ({{.Menu}} jetons) est inférieur aux {{.Floor}} jetons qu'il faut au menu, même sans aucune compétence. Augmente menuTokens dans le fichier skills-budget de l'agent."
+  },
+  {
+    "id": "memory.budget.malformed",
+    "description": "Erreur quand le fichier memory-budget d'un agent ne se lit pas ou ne se parse pas, Agent est l'agent et Detail la cause",
+    "other": "Le budget de mémoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime son fichier memory-budget."
+  },
+  {
+    "id": "memory.budget.directory",
+    "description": "Erreur quand le répertoire du budget de mémoire d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
+    "other": "Le répertoire du budget de mémoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige le lien qui le désigne ou les permissions du répertoire."
+  },
+  {
+    "id": "memory.budget.unreadable",
+    "description": "Erreur quand le budget de mémoire d'un agent ne peut pas être lu pour une raison autre que son fichier ou son répertoire, Detail est la cause",
+    "other": "Le budget de mémoire ne peut pas être lu ({{.Detail}}), le tour est donc refusé. Corrige la configuration du budget de mémoire de l'agent."
+  },
+  {
+    "id": "memory.recall.cut",
+    "description": "Avis ajouté au bloc de mémoire quand le budget de mémoire coupe le rappel, Tokens est le plafond de l'agent",
+    "other": "Le rappel de mémoire est coupé à {{.Tokens}} jetons par le budget de mémoire, la suite n'est donc pas montrée au modèle."
   }
 ]

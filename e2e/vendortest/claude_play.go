@@ -65,11 +65,18 @@ func (r *replay) answer(streams Streams, line []byte) (turnOutcome, error) {
 	if err := r.record("prompt " + strconv.Quote(prompt)); err != nil {
 		return 0, err
 	}
+	if isBlankPrompt(prompt) {
+		return r.play(streams, Turn{}, prompt)
+	}
 	turn, err := r.beginTurn()
 	if err != nil {
 		return 0, err
 	}
 	return r.play(streams, turn, prompt)
+}
+
+func isBlankPrompt(prompt string) bool {
+	return strings.TrimSpace(prompt) == ""
 }
 
 type turnState struct {
@@ -198,7 +205,7 @@ func (r *replay) oneShot(stdin io.Reader, out io.Writer, args []string) error {
 	if err := r.record("prompt " + strconv.Quote(prompt)); err != nil {
 		return err
 	}
-	if isHealthProbe(args) {
+	if isHealthProbe(args) || isBlankPrompt(prompt) {
 		return writeJSON(out, r.result(echoPrefix+lastLine(prompt), prompt, 0))
 	}
 	turn, err := r.beginTurn()

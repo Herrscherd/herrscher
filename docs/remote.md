@@ -1227,9 +1227,9 @@ of the env, device, role and schedule families as an owner device and check that
 value of a known secret appears in no answer.
 
 Nothing filters the content of transcripts and lists. `session log`, `history`,
-`scrollback`, `watch`, `approve list`, `memory search` and `schedule list` print what
-they read. A secret that appeared in a session, a transcript, a memory or a schedule is
-therefore readable by any device with at least the `observer` role. Keeping such a
+`scrollback`, `watch`, `approve list`, `approve rules`, `memory search` and
+`schedule list` print what they read. A secret that appeared in a session, a
+transcript, a memory, an approval rule or a schedule is therefore readable by any device with at least the `observer` role. Keeping such a
 secret out of sessions is the operator's job, and no device guarantee covers it.
 
 The other verbs have not been checked against the rule for managed secrets, so this

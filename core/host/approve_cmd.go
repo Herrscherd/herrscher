@@ -174,16 +174,16 @@ func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *
 					return contracts.Result{}, &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", scope, caller)}
 				}
 			}
-			rm := strings.TrimSpace(input.Get("rm"))
+			removal := strings.TrimSpace(input.Get("rm"))
 			raw := firstOf(input.Get("rule"), input.Rest)
-			if rm == "" && raw == "" {
+			if removal == "" && raw == "" {
 				return contracts.Result{}, errApproveRuleUsesRules
 			}
 			if scope != "" {
 				return cli.Data(sessionApprovalRule(cliMessages, lang(), store, scope, input))
 			}
-			if rm != "" {
-				return cli.Data(removeApprovalRule(cliMessages, lang(), store, rm))
+			if removal != "" {
+				return cli.Data(removeApprovalRule(cliMessages, lang(), store, removal))
 			}
 			return cli.Data(addApprovalRule(cliMessages, lang(), store, raw))
 		})

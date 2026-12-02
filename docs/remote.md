@@ -167,7 +167,8 @@ What travels:
 - the Claude conversation transcript, placed under the destination worktree where `--resume` looks
   for it. The daemon reads it whole, up to 256 MiB, before anything else, so a transcript that cannot
   be read or arrives cut stops the move at its first step
-  (`TestRunStopsWhenTheTranscriptStreamFailsBeforeAnythingMoves`).
+  (`TestRunStopsWhenTheTranscriptStreamFailsBeforeAnythingMoves`). The daemon holds it in memory
+  for the move, so each move in flight costs up to 256 MiB.
 
 What stays in the daemon that owns the session: approvals waiting for a decision, bound gateways,
 approval rules, and budgets. They belong to the daemon state, not to the host, so they do not move and

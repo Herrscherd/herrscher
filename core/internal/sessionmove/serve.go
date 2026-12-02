@@ -24,6 +24,8 @@ type Request struct {
 // Serve runs one step of a remote move on this machine. Its streams are the wire of [RemoteWorktree]: capture
 // writes the bundle to stdout and the manifest to stderr, receive reads the bundle from stdin and writes the digest
 // as JSON to stdout, transcript and deposit move the transcript through stdout and stdin.
+// A step that fails on a known fault also writes a line `herrscher-move-fault: <code>` to stderr, which
+// [RemoteWorktree] reads back as that fault whatever the language of this machine.
 func Serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.Writer) error {
 	err := serve(ctx, req, stdin, stdout, stderr)
 	return errors.Join(err, reportFault(stderr, err))

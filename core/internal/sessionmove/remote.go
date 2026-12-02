@@ -164,7 +164,7 @@ func (r RemoteWorktree) runCmd(cmd *exec.Cmd, operation Op) error {
 
 func remoteError(operation Op, stderr *bytes.Buffer, err error) error {
 	if fault := faultIn(stderr.String()); fault != nil {
-		return &remoteFaultError{op: operation, fault: fault, err: err}
+		return &remoteFaultError{fault: fault, err: err}
 	}
 	if msg := strings.TrimSpace(stderr.String()); msg != "" {
 		return fmt.Errorf("remote %s: %s: %w", operation, msg, err)
@@ -173,7 +173,6 @@ func remoteError(operation Op, stderr *bytes.Buffer, err error) error {
 }
 
 type remoteFaultError struct {
-	op    Op
 	fault error
 	err   error
 }

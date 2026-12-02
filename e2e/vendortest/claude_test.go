@@ -351,8 +351,20 @@ func TestOneShotTurnIsEmptyWhenStdinIsEmptyOutsideTheProbe(t *testing.T) {
 }
 
 func TestAuthStatusProbeConsumesNoTurn(t *testing.T) {
+	probes := map[string][]string{
+		"bare":       {"auth", "status"},
+		"with flags": {"auth", "status", "--json"},
+	}
+	for name, probe := range probes {
+		t.Run(name, func(t *testing.T) {
+			assertProbeConsumesNoTurn(t, probe)
+		})
+	}
+}
+
+func assertProbeConsumesNoTurn(t *testing.T, probe []string) {
+	t.Helper()
 	files := scriptFiles(t, "text A\n---\ntext B\n")
-	probe := []string{"auth", "status"}
 	probeReplay, err := openReplay(files, probe)
 	if err != nil {
 		t.Fatal(err)
@@ -374,7 +386,7 @@ func TestAuthStatusProbeConsumesNoTurn(t *testing.T) {
 		t.Fatal(decodeErr)
 	}
 	if reply.Result != "A" {
-		t.Fatalf("got reply %q after an auth status probe, want the first turn of the script", reply.Result)
+		t.Fatalf("got reply %q after the probe %q, want the first turn of the script", reply.Result, probe)
 	}
 }
 

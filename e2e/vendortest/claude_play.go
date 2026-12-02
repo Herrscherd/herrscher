@@ -191,7 +191,7 @@ func isHealthProbe(args []string) bool {
 }
 
 func isAuthStatusProbe(args []string) bool {
-	return len(args) == 2 && args[0] == "auth" && args[1] == "status"
+	return len(args) >= 2 && args[0] == "auth" && args[1] == "status"
 }
 
 func (r *replay) oneShot(stdin io.Reader, out io.Writer, args []string) error {

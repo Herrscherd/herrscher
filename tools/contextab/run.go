@@ -100,11 +100,7 @@ func (c campaign) runTask(ctx context.Context, variant mode, spec task, agent st
 	if err != nil {
 		return taskResult{}, err
 	}
-	info, err := c.sessionInfo(ctx, session)
-	if err != nil {
-		return taskResult{}, err
-	}
-	mismatches, err := checkExpectations(filepath.Join(c.root, session, info.Dir), spec.want)
+	mismatches, err := checkExpectations(filepath.Join(c.root, session), spec.want)
 	if err != nil {
 		return taskResult{}, err
 	}
@@ -128,7 +124,7 @@ func (c campaign) waitForTurns(ctx context.Context, session string, want int) er
 		if err != nil {
 			return err
 		}
-		if len(turns) >= want {
+		if len(turns) >= want && turns[want-1].Cost > 0 {
 			return nil
 		}
 		select {
@@ -145,14 +141,6 @@ func (c campaign) history(ctx context.Context, session string) ([]turnRecord, er
 		return nil, err
 	}
 	return parseHistory(raw)
-}
-
-func (c campaign) sessionInfo(ctx context.Context, session string) (sessionInfo, error) {
-	raw, err := c.cli.run(ctx, "session", "info")
-	if err != nil {
-		return sessionInfo{}, err
-	}
-	return parseSessionInfo(raw, session)
 }
 
 func (c campaign) costs(ctx context.Context) (map[string]float64, error) {

@@ -16,12 +16,11 @@ type fakeCLI struct {
 	state      string
 	perSession float64
 	histories  map[string][]turnRecord
-	dirs       map[string]string
 	onSend     func(dir, text string) error
 }
 
 func newFakeCLI() *fakeCLI {
-	return &fakeCLI{histories: make(map[string][]turnRecord), dirs: make(map[string]string)}
+	return &fakeCLI{histories: make(map[string][]turnRecord)}
 }
 
 func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
@@ -29,14 +28,12 @@ func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 	case hasArgs(args, "agent", "create"):
 		return nil, os.MkdirAll(filepath.Join(f.state, "agents", flagValue(args, "--name")), 0o700)
 	case hasArgs(args, "session", "create"):
-		name := flagValue(args, "--name")
-		f.dirs[name] = filepath.Join(".herrscher-sessions", name)
-		f.histories[name] = nil
+		f.histories[flagValue(args, "--name")] = nil
 		return nil, nil
 	case hasArgs(args, "session", "send"):
 		name := flagValue(args, "--name")
 		if f.onSend != nil {
-			dir := filepath.Join(f.root, name, f.dirs[name])
+			dir := filepath.Join(f.root, name)
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				return nil, err
 			}
@@ -48,12 +45,6 @@ func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 		return nil, nil
 	case hasArgs(args, "session", "history"):
 		return json.Marshal(f.histories[flagValue(args, "--name")])
-	case hasArgs(args, "session", "info"):
-		var infos []sessionInfo
-		for name, dir := range f.dirs {
-			infos = append(infos, sessionInfo{Name: name, Dir: dir})
-		}
-		return json.Marshal(infos)
 	case hasArgs(args, "usage"):
 		type row struct {
 			Session string  `json:"session"`
@@ -116,10 +107,10 @@ func testCampaign(t *testing.T, fake *fakeCLI, turnWait time.Duration) campaign 
 	}
 }
 
-func TestWaitForTurnsReturnsOnceTheTargetIsReached(t *testing.T) {
+func TestWaitForTurnsReturnsOnceTheTargetIsBilled(t *testing.T) {
 	fake := newFakeCLI()
 	c := testCampaign(t, fake, time.Second)
-	fake.histories["s"] = []turnRecord{{}, {}}
+	fake.histories["s"] = []turnRecord{{Cost: 1}, {Cost: 1}}
 	if err := c.waitForTurns(context.Background(), "s", 2); err != nil {
 		t.Fatalf("waitForTurns = %v, want nil", err)
 	}
@@ -128,10 +119,20 @@ func TestWaitForTurnsReturnsOnceTheTargetIsReached(t *testing.T) {
 func TestWaitForTurnsGivesUpAfterTheTurnWait(t *testing.T) {
 	fake := newFakeCLI()
 	c := testCampaign(t, fake, 20*time.Millisecond)
-	fake.histories["s"] = []turnRecord{{}}
+	fake.histories["s"] = []turnRecord{{Cost: 1}}
 	err := c.waitForTurns(context.Background(), "s", 2)
 	if !errors.Is(err, ErrTurnTimeout) {
 		t.Fatalf("waitForTurns = %v, want ErrTurnTimeout", err)
+	}
+}
+
+func TestWaitForTurnsWaitsForTheBillOfTheLastTurn(t *testing.T) {
+	fake := newFakeCLI()
+	c := testCampaign(t, fake, 20*time.Millisecond)
+	fake.histories["s"] = []turnRecord{{Cost: 1}, {}}
+	err := c.waitForTurns(context.Background(), "s", 2)
+	if !errors.Is(err, ErrTurnTimeout) {
+		t.Fatalf("waitForTurns = %v, want ErrTurnTimeout while the last turn is unbilled", err)
 	}
 }
 

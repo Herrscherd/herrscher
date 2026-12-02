@@ -54,5 +54,15 @@
     "id": "skills.budget.floor",
     "description": "Erreur quand menuTokens du budget des compétences est sous le coût fixe du menu, Menu est le budget et Floor le minimum requis",
     "other": "Le budget du menu des compétences ({{.Menu}} jetons) est inférieur aux {{.Floor}} jetons qu'il faut au menu, même sans aucune compétence. Augmente menuTokens dans le fichier skills-budget de l'agent."
+  },
+  {
+    "id": "memory.budget.malformed",
+    "description": "Erreur quand le fichier memory-budget d'un agent ne se lit pas ou ne se parse pas, Agent est l'agent et Detail la cause",
+    "other": "Le budget de mémoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime son fichier memory-budget."
+  },
+  {
+    "id": "memory.budget.directory",
+    "description": "Erreur quand le répertoire d'un agent est un lien symbolique vers une cible absente, Agent est l'agent et Detail la cause",
+    "other": "Le répertoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige ou supprime le lien qui le désigne."
   }
 ]

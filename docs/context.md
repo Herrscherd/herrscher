@@ -303,8 +303,42 @@ means no budget, and so does an agent without a directory.
 
 Details: [Budgets](skills.md#budgets).
 
-The memory recall budget is not implemented here. It needs a new interface in the
-contracts, `MessageContext`, which does not exist yet.
+### 7. A token budget for the memory recall
+
+The memory block of each turn can be capped, per agent.
+
+**Switch and default.** Off. Write `<home>/memory-budget` in the agent's home,
+a JSON object with `recallTokens`:
+
+```json
+{
+  "recallTokens": 800
+}
+```
+
+The file is read on every turn, so an edit applies from the next turn. No file,
+or a `recallTokens` of zero, means no budget, and so does an agent without a directory.
+
+**What it does.**
+
+- An orchestrator that implements the optional contracts interface `MessageContext`
+  recalls the memory of the message being answered, within the cap.
+- An orchestrator that does not implement it keeps its fixed digest, and the host
+  cuts that digest to the cap at a line boundary.
+- No orchestrator bundled with herrscher implements `MessageContext` yet. With the
+  switch on, the bundled orchestrator's digest is cut to the cap and nothing is recalled
+  for the message.
+- The memory block that `/context` and `herrscher usage` report is the block after the cap.
+
+**Cost and risk.**
+
+- A cut digest loses its end without a notice, so the model does not learn that
+  memory was cut. Keep the cap above the size of the digest you need.
+- With the stable prefix on, the memory block sits last, after the stable blocks, so
+  the prefix holds. Without it, the memory block comes first, as it does by default.
+- A targeted recall changes the memory block on every turn, so it is sent again on each turn.
+- A malformed file, or a broken agent directory, is refused for the turn. The reply names
+  the agent, never the path, as for the skills budget.
 
 ### Other switches that touch the context
 
@@ -339,8 +373,6 @@ These items belong to [#209](https://github.com/Herrscherd/herrscher/issues/209)
 This section names them so the next reader knows where to look. It does not
 promise any behaviour. Each one will update this guide when it merges.
 
-- A token budget for memory recall: herrscher#335 ships the skills budget only. The memory
-  budget needs a new interface in the contracts (`MessageContext`) first.
 
 ## Epic end criteria
 

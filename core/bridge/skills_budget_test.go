@@ -205,8 +205,8 @@ func refusedBudgetReply(t *testing.T, root string, lang i18n.Language) string {
 		t.Fatal("a skills-budget that cannot be read must be refused")
 	}
 	sink := &recordSink{}
-	if err := refuseSkillBudget(sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, affordances{skillErr: budgetErr, skillMessages: newBridgeMessages()}, lang); err != nil {
-		t.Fatalf("refuseSkillBudget: %v", err)
+	if err := refuseBudget(sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, budgetErr, affordances{skillMessages: newBridgeMessages()}, lang); err != nil {
+		t.Fatalf("refuseBudget: %v", err)
 	}
 	return replyText(t, sink)
 }

@@ -27,6 +27,14 @@ func TestSkillsBudgetAbsentAgentDirectoryMeansOff(t *testing.T) {
 	}
 }
 
+func TestSkillsBudgetAbsentAgentsRootMeansOff(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "agents")
+	got, err := NewStore(root).SkillsBudget("alpha")
+	if err != nil || got != (SkillsBudget{}) {
+		t.Fatalf("an absent agents root must have no budget, got %+v, %v", got, err)
+	}
+}
+
 func TestSkillsBudgetAbsentFileMeansOff(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "alpha"), 0o700); err != nil {

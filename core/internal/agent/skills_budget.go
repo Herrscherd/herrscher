@@ -48,18 +48,12 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 	if !validateName(name) {
 		return SkillsBudget{}, &InvalidNameError{Name: name}
 	}
-	if _, err := os.Lstat(s.root); errors.Is(err, fs.ErrNotExist) {
-		return SkillsBudget{}, nil
-	}
-	if _, err := os.Stat(s.root); err != nil {
-		return SkillsBudget{}, &SkillsBudgetError{Name: name, Directory: true, Err: err}
+	if absent, err := budgetDirectoryAbsent(name, s.root); absent || err != nil {
+		return SkillsBudget{}, err
 	}
 	home := filepath.Join(s.root, name)
-	if _, err := os.Lstat(home); errors.Is(err, fs.ErrNotExist) {
-		return SkillsBudget{}, nil
-	}
-	if _, err := os.Stat(home); err != nil {
-		return SkillsBudget{}, &SkillsBudgetError{Name: name, Directory: true, Err: err}
+	if absent, err := budgetDirectoryAbsent(name, home); absent || err != nil {
+		return SkillsBudget{}, err
 	}
 	path := filepath.Join(home, skillsBudgetFile)
 	data, err := os.ReadFile(path)
@@ -79,6 +73,16 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 func fileAbsent(path string) bool {
 	_, err := os.Lstat(path)
 	return errors.Is(err, fs.ErrNotExist)
+}
+
+func budgetDirectoryAbsent(name, dir string) (bool, error) {
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	if _, err := os.Stat(dir); err != nil {
+		return false, &SkillsBudgetError{Name: name, Directory: true, Err: err}
+	}
+	return false, nil
 }
 
 func parseSkillsBudget(data []byte) (SkillsBudget, error) {

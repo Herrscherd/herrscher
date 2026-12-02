@@ -274,6 +274,13 @@ func TestAbsentAgentDirectoryGivesNoBudgetReply(t *testing.T) {
 	}
 }
 
+func TestAbsentAgentsRootGivesNoBudgetReply(t *testing.T) {
+	budget, err := AgentSkillBudget(filepath.Join(t.TempDir(), "agents"), "alpha")
+	if err != nil || budget != (skills.Budget{}) {
+		t.Fatalf("an absent agents root must give no budget, got %+v, %v", budget, err)
+	}
+}
+
 func TestDanglingAgentsRootIsRefusedWithoutThePath(t *testing.T) {
 	cases := []struct {
 		name string

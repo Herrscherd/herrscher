@@ -284,7 +284,8 @@ means no budget, and so does an agent without a directory.
   directories that hold the others. An active skill always stays listed.
 - A body that does not fit is cut, with a line that gives the path to read it in full.
 - With a menu budget, the menu depends on the message, so the skills block can change
-  every turn. It sits after the stable blocks, so the prefix holds.
+  every turn. With the stable prefix on, the skills block sits after the stable blocks, so the
+  prefix holds. By default it comes before them.
 - A `menuTokens` below the menu's fixed cost is refused for the turn, and so is
   a broken file, or a broken agents or agent directory. The reply names the agent, never the path.
 

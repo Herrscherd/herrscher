@@ -172,7 +172,8 @@ on every input turn, so an edit applies from the next turn on without restarting
   missing file: it is refused like any file that cannot be read.
 - The agents directory, `<agents>`, is checked first, with the same rules. A directory that does
   not exist at all means **no budget**. A directory that is a symbolic link to a missing target
-  is refused.
+  is refused. Only `<agents>` itself and each agent directory are checked for dangling links: the
+  directories above `<agents>` belong to the install and are not checked.
 - The agent's directory, `<agents>/<name>`, is read next, with the same rules. A directory that
   does not exist at all means **no budget**, as for a missing file. A directory that is a symbolic
   link to a missing target is refused: the reply names the agent, never its path, and the file is

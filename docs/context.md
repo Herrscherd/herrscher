@@ -405,12 +405,11 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   cuts that digest to the cap at a line boundary. A line is never cut in the middle:
   when the first line does not fit, nothing of the digest is kept, and the block is the notice alone.
 - A recall cut to the cap ends with a notice that says so, written in the agent's
-  language, so the model knows the memory is partial. The notice counts in the cap,
-  unless the cap is smaller than the notice itself, or when no whole line of the recall
-  fits beside it. Then the block is the notice alone, or, for a framed recall, the opening
-  tag, the notice and the closing tag, which can then be longer than the cap. That cannot
-  happen for a cap at or above the floor below, since the notice alone then fits.
-  A recall that fits gets no notice, and passes byte for byte.
+  language, so the model knows the memory is partial. The notice counts in the cap.
+  When no whole line of the recall fits beside it, the block is the notice alone. A framed
+  recall keeps its opening and closing tags around the notice only when they fit within the
+  cap too, and otherwise the block is the notice alone. So the block never exceeds a cap at
+  or above the floor below. A recall that fits gets no notice, and passes byte for byte.
 - A cap that is not zero and is below the floor is refused for the turn, and the refusal
   names the agent, the `memory-budget` file and the floor. The floor is the smallest cap
   that the cut notice fits in, in every catalog language: the largest token count of the

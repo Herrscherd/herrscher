@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -63,18 +64,18 @@ func TestRunOneTurnRefusesAnUnreadableSkillsBudgetBeforeTheBackend(t *testing.T)
 	}
 }
 
-func TestMemoryContextFramedRecallWithNoRoomKeepsFrameAndNotice(t *testing.T) {
+func TestMemoryContextFramedRecallWithNoRoomKeepsOnlyTheNotice(t *testing.T) {
 	framed := "<memory>\n" + strings.Repeat("remembered fact ", 40) + "\n</memory>"
-	orch := &memBudgetRecallOrch{recall: framed, memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
-	got := memoryContext(context.Background(), orch, "deploy", 10, i18n.English)
-	if !strings.HasPrefix(got, "<memory>\nThe memory recall is cut to 10 tokens") {
-		t.Fatalf("a framed recall with no room keeps its opening tag and the notice, got %q", got)
-	}
-	if !strings.HasSuffix(got, "\n</memory>") {
-		t.Fatalf("a framed recall with no room keeps its closing tag, got %q", got)
-	}
-	if strings.Contains(got, "remembered fact") {
-		t.Fatalf("a framed recall with no room must not keep a cut body, got %q", got)
+	floor := memoryNoticeFloor()
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		orch := &memBudgetRecallOrch{recall: framed, memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
+		got := memoryContext(context.Background(), orch, "deploy", floor, lang)
+		if strings.Contains(got, "remembered fact") {
+			t.Fatalf("language %v: a framed recall with no room must keep no cut body, got %q", lang, got)
+		}
+		if tokens := contextwindow.EstimateTokens(got); tokens > floor {
+			t.Fatalf("language %v: the block takes %d tokens, cap is %d: %q", lang, tokens, floor, got)
+		}
 	}
 }
 

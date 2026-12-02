@@ -50,19 +50,25 @@ func (e *memoryBudgetFloorError) Error() string {
 }
 
 func memoryNoticeFloor() int {
+	return noticeFloor(renderMemoryNotice)
+}
+
+func renderMemoryNotice(lang i18n.Language, tokens int) string {
+	return newBridgeMessages().render(lang, "memory.recall.cut", map[string]any{"Tokens": tokens})
+}
+
+func noticeFloor(render func(i18n.Language, int) string) int {
 	for tokens := 1; ; tokens++ {
-		if longestMemoryNotice(tokens) <= tokens {
+		if longestNotice(render, tokens) <= tokens {
 			return tokens
 		}
 	}
 }
 
-func longestMemoryNotice(tokens int) int {
-	messages := newBridgeMessages()
+func longestNotice(render func(i18n.Language, int) string, tokens int) int {
 	longest := 0
 	for _, lang := range i18n.Languages() {
-		notice := messages.render(lang, "memory.recall.cut", map[string]any{"Tokens": tokens})
-		longest = max(longest, contextwindow.EstimateTokens(notice))
+		longest = max(longest, contextwindow.EstimateTokens(render(lang, tokens)))
 	}
 	return longest
 }
@@ -166,8 +172,12 @@ func cutFramedRecall(frame memoryFrame, recallTokens int, notice string) string 
 	tail := blockSeparator + notice + "\n" + frame.closing
 	head := frame.opening + "\n"
 	kept := contextwindow.CutTokens(frame.body, recallTokens-contextwindow.EstimateTokens(head+tail))
-	if kept == "" {
-		return head + notice + "\n" + frame.closing
+	if kept != "" {
+		return head + kept + tail
 	}
-	return head + kept + tail
+	framed := head + notice + "\n" + frame.closing
+	if contextwindow.EstimateTokens(framed) > recallTokens {
+		return notice
+	}
+	return framed
 }

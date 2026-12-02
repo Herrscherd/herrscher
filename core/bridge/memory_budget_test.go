@@ -158,10 +158,10 @@ func TestMemoryContextNoticeStaysWithinTheCap(t *testing.T) {
 
 func TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog(t *testing.T) {
 	floor := memoryNoticeFloor()
-	if longest := longestMemoryNotice(floor); longest > floor {
+	if longest := longestNotice(renderMemoryNotice, floor); longest > floor {
 		t.Fatalf("the floor %d is under the %d tokens of the longest notice", floor, longest)
 	}
-	if longest := longestMemoryNotice(floor - 1); longest <= floor-1 {
+	if longest := longestNotice(renderMemoryNotice, floor-1); longest <= floor-1 {
 		t.Fatalf("the floor %d is not the smallest cap the notice fits in", floor)
 	}
 	for _, lang := range i18n.Languages() {
@@ -179,6 +179,35 @@ func writeAgentMemoryBudget(t *testing.T, agentsRoot, name, content string) {
 	}
 	if err := os.WriteFile(filepath.Join(dir, "memory-budget"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestNoticeFloorMovesWithALongerNoticeInOneLanguage(t *testing.T) {
+	longer := func(lang i18n.Language, tokens int) string {
+		notice := renderMemoryNotice(lang, tokens)
+		if lang == i18n.French {
+			notice += strings.Repeat(" mot de plus", 10)
+		}
+		return notice
+	}
+	base := memoryNoticeFloor()
+	if moved := noticeFloor(longer); moved <= base {
+		t.Fatalf("a longer French notice must raise the floor above %d, got %d", base, moved)
+	}
+}
+
+func TestFramedRecallAtTheNoticeFloorKeepsTheBlockWithinTheCap(t *testing.T) {
+	floor := memoryNoticeFloor()
+	framed := "<memory>\n" + strings.Repeat("remembered fact\n", 40) + "</memory>"
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		orch := &memBudgetRecallOrch{recall: framed, memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
+		got := memoryContext(context.Background(), orch, "deploy", floor, lang)
+		if tokens := contextwindow.EstimateTokens(got); tokens > floor {
+			t.Fatalf("language %v: the framed block takes %d tokens at the floor %d: %q", lang, tokens, floor, got)
+		}
+		if !strings.Contains(got, "is cut to") && !strings.Contains(got, "est coupé") {
+			t.Fatalf("language %v: the cut framed block must keep its notice, got %q", lang, got)
+		}
 	}
 }
 

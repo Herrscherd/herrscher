@@ -217,3 +217,24 @@ func TestFailureTextFallsBackToTheSystemKeyWhenTheCatalogueIsBroken(t *testing.T
 		t.Fatalf("failureText of a raw error = %q, want the generic failure key %q", got, msgErrSystem)
 	}
 }
+
+func TestParamsMismatchKeepsTheKeyAndTheGivenNames(t *testing.T) {
+	t.Parallel()
+	_, err := loadCatalogue().text(i18n.English, msgErrRun, params{"bogus": 1})
+	var detail paramsDetail
+	if !errors.Is(err, errParamsMismatch) || !errors.As(err, &detail) {
+		t.Fatalf("a parameter mismatch lost its sentinel or its detail: %v", err)
+	}
+	if detail.key != msgErrRun || len(detail.given) != 1 || detail.given[0] != "bogus" {
+		t.Fatalf("the detail does not name the key and the given params: %+v", detail)
+	}
+}
+
+func TestFailureTextNamesTheSystemKeyWithoutACause(t *testing.T) {
+	t.Parallel()
+	msgs := loadCatalogue()
+	want := msgs.For(i18n.French).Text(msgErrSystem, nil)
+	if got := failureText(msgs, i18n.French, nil); got != want || got == "" {
+		t.Fatalf("a failure without a cause printed %q, want the system key %q", got, want)
+	}
+}

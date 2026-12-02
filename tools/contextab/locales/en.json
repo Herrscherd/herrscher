@@ -1,0 +1,208 @@
+[
+  {
+    "id": "contextab.usage",
+    "description": "Message of the context A/B tool: usage",
+    "other": "usage: contextab [options] (see docs/context.md)"
+  },
+  {
+    "id": "contextab.flag.herrscher",
+    "description": "Message of the context A/B tool: flag.herrscher",
+    "other": "herrscher binary to measure"
+  },
+  {
+    "id": "contextab.flag.state",
+    "description": "Message of the context A/B tool: flag.state",
+    "other": "state directory of the running daemon"
+  },
+  {
+    "id": "contextab.flag.root",
+    "description": "Message of the context A/B tool: flag.root",
+    "other": "directory the daemon runs in: sessions and repositories are created under it"
+  },
+  {
+    "id": "contextab.flag.instance",
+    "description": "Message of the context A/B tool: flag.instance",
+    "other": "instance id recorded in the state"
+  },
+  {
+    "id": "contextab.flag.model",
+    "description": "Message of the context A/B tool: flag.model",
+    "other": "model of every session"
+  },
+  {
+    "id": "contextab.flag.max_usd",
+    "description": "Message of the context A/B tool: flag.max_usd",
+    "other": "spend ceiling in USD, read from the ledger before each turn and after each task"
+  },
+  {
+    "id": "contextab.flag.json",
+    "description": "Message of the context A/B tool: flag.json",
+    "other": "also write the full report to this file"
+  },
+  {
+    "id": "contextab.error.flags",
+    "description": "Message of the context A/B tool: error.flags",
+    "other": "invalid command line"
+  },
+  {
+    "id": "contextab.error.required",
+    "description": "Message of the context A/B tool: error.required",
+    "other": "-{{.Name}} is required"
+  },
+  {
+    "id": "contextab.error.max_usd",
+    "description": "Message of the context A/B tool: error.max_usd",
+    "other": "-max-usd must be positive"
+  },
+  {
+    "id": "contextab.error.version",
+    "description": "Message of the context A/B tool: error.version",
+    "other": "cannot read the version of {{.Name}}"
+  },
+  {
+    "id": "contextab.error.command",
+    "description": "Message of the context A/B tool: error.command",
+    "other": "herrscher call failed: {{.Command}}"
+  },
+  {
+    "id": "contextab.error.spend_cap",
+    "description": "Message of the context A/B tool: error.spend_cap",
+    "other": "spend ceiling reached: {{.Spent}} USD spent, ceiling {{.Ceiling}} USD"
+  },
+  {
+    "id": "contextab.error.agent_switch",
+    "description": "Message of the context A/B tool: error.agent_switch",
+    "other": "cannot write the agent switch {{.File}}"
+  },
+  {
+    "id": "contextab.error.git",
+    "description": "Message of the context A/B tool: error.git",
+    "other": "git {{.Command}} failed: {{.Output}}"
+  },
+  {
+    "id": "contextab.error.no_session",
+    "description": "Message of the context A/B tool: error.no_session",
+    "other": "no session named {{.Name}} in session info"
+  },
+  {
+    "id": "contextab.error.history",
+    "description": "Message of the context A/B tool: error.history",
+    "other": "cannot read the session history"
+  },
+  {
+    "id": "contextab.error.session_info",
+    "description": "Message of the context A/B tool: error.session_info",
+    "other": "cannot read session info"
+  },
+  {
+    "id": "contextab.error.usage_report",
+    "description": "Message of the context A/B tool: error.usage_report",
+    "other": "cannot read the usage report"
+  },
+  {
+    "id": "contextab.error.read_file",
+    "description": "Message of the context A/B tool: error.read_file",
+    "other": "cannot read {{.File}}"
+  },
+  {
+    "id": "contextab.error.report",
+    "description": "Message of the context A/B tool: error.report",
+    "other": "cannot write the report"
+  },
+  {
+    "id": "contextab.error.system",
+    "description": "Message of the context A/B tool: error.system",
+    "other": "contextab failed"
+  },
+  {
+    "id": "contextab.mismatch.still_exists",
+    "description": "Message of the context A/B tool: mismatch.still_exists",
+    "other": "{{.File}} still exists"
+  },
+  {
+    "id": "contextab.mismatch.missing",
+    "description": "Message of the context A/B tool: mismatch.missing",
+    "other": "{{.File}} is missing"
+  },
+  {
+    "id": "contextab.mismatch.content",
+    "description": "Message of the context A/B tool: mismatch.content",
+    "other": "{{.File}} holds {{.Content}}"
+  },
+  {
+    "id": "contextab.table.mode",
+    "description": "Message of the context A/B tool: table.mode",
+    "other": "mode"
+  },
+  {
+    "id": "contextab.table.tasks_ok",
+    "description": "Message of the context A/B tool: table.tasks_ok",
+    "other": "tasks ok"
+  },
+  {
+    "id": "contextab.table.turns",
+    "description": "Message of the context A/B tool: table.turns",
+    "other": "turns"
+  },
+  {
+    "id": "contextab.table.input_per_turn",
+    "description": "Message of the context A/B tool: table.input_per_turn",
+    "other": "input tokens per turn"
+  },
+  {
+    "id": "contextab.table.cache_rate",
+    "description": "Message of the context A/B tool: table.cache_rate",
+    "other": "cache rate"
+  },
+  {
+    "id": "contextab.table.cost_per_task",
+    "description": "Message of the context A/B tool: table.cost_per_task",
+    "other": "cost per task (USD)"
+  },
+  {
+    "id": "contextab.table.total",
+    "description": "Message of the context A/B tool: table.total",
+    "other": "total (USD)"
+  },
+  {
+    "id": "contextab.table.task",
+    "description": "Message of the context A/B tool: table.task",
+    "other": "task"
+  },
+  {
+    "id": "contextab.table.success",
+    "description": "Message of the context A/B tool: table.success",
+    "other": "success"
+  },
+  {
+    "id": "contextab.table.session",
+    "description": "Message of the context A/B tool: table.session",
+    "other": "session"
+  },
+  {
+    "id": "contextab.table.cost",
+    "description": "Message of the context A/B tool: table.cost",
+    "other": "cost (USD)"
+  },
+  {
+    "id": "contextab.table.mismatches",
+    "description": "Message of the context A/B tool: table.mismatches",
+    "other": "mismatches"
+  },
+  {
+    "id": "contextab.yes",
+    "description": "Message of the context A/B tool: yes",
+    "other": "yes"
+  },
+  {
+    "id": "contextab.no",
+    "description": "Message of the context A/B tool: no",
+    "other": "no"
+  },
+  {
+    "id": "contextab.error.turn_timeout",
+    "description": "Message of the context A/B tool: error.turn_timeout",
+    "one": "the turn of {{.Session}} did not finish in time: {{.Count}} turn recorded",
+    "other": "the turn of {{.Session}} did not finish in time: {{.Count}} turns recorded"
+  }
+]

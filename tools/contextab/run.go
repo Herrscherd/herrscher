@@ -77,7 +77,7 @@ func (c campaign) checkCeiling(ctx context.Context) error {
 		return err
 	}
 	if spend > c.maxUSD {
-		return fmt.Errorf("%w: %.4f USD spent, ceiling %.2f", ErrSpendCap, spend, c.maxUSD)
+		return messageError{key: msgErrSpendCap, params: params{paramSpent: fmt.Sprintf("%.4f", spend), paramCeiling: fmt.Sprintf("%.2f", c.maxUSD)}}
 	}
 	return nil
 }
@@ -89,7 +89,7 @@ func (c campaign) prepareAgent(ctx context.Context, agent string, variant mode) 
 	home := filepath.Join(c.state, "agents", agent)
 	for file, content := range variant.files {
 		if err := os.WriteFile(filepath.Join(home, file), []byte(content), filePerm); err != nil {
-			return fmt.Errorf("write agent switch %s: %w", file, err)
+			return messageError{key: msgErrAgentSwitch, params: params{paramFile: file}, cause: err}
 		}
 	}
 	return nil
@@ -152,7 +152,7 @@ func (c campaign) waitForTurns(ctx context.Context, session string, want int) er
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%w: %s after %d turns", ErrTurnTimeout, session, len(turns))
+			return messageError{key: msgErrTurnTimeout, params: params{paramSession: session, paramCount: len(turns)}}
 		case <-ticker.C:
 		}
 	}
@@ -199,7 +199,7 @@ func (c campaign) spend(ctx context.Context) (float64, error) {
 func (c campaign) herrscherVersion(ctx context.Context) (string, error) {
 	raw, err := c.cli.run(ctx, "version")
 	if err != nil {
-		return "", fmt.Errorf("herrscher version: %w", err)
+		return "", messageError{key: msgErrVersion, params: params{paramName: "herrscher"}, cause: err}
 	}
 	return strings.TrimSpace(string(raw)), nil
 }
@@ -207,7 +207,7 @@ func (c campaign) herrscherVersion(ctx context.Context) (string, error) {
 func execVersion(ctx context.Context, name string) (string, error) {
 	raw, err := exec.CommandContext(ctx, name, "--version").Output()
 	if err != nil {
-		return "", fmt.Errorf("%s --version: %w", name, err)
+		return "", messageError{key: msgErrVersion, params: params{paramName: name}, cause: err}
 	}
 	return strings.TrimSpace(string(raw)), nil
 }
@@ -221,7 +221,7 @@ func initRepo(ctx context.Context, dir string) error {
 		{"-c", "user.name=contextab", "-c", "user.email=contextab@example.invalid", "commit", "-q", "--allow-empty", "-m", "init"},
 	} {
 		if out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
-			return fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))
+			return messageError{key: msgErrGit, params: params{paramCommand: args[0], paramOutput: strings.TrimSpace(string(out))}, cause: err}
 		}
 	}
 	return nil

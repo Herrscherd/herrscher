@@ -12,6 +12,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
 type exitCode int
@@ -27,8 +29,6 @@ const (
 	defaultMaxUSD = 5.0
 )
 
-var errUsage = errors.New("contextab usage")
-
 type options struct {
 	herrscher string
 	state     string
@@ -41,15 +41,20 @@ type options struct {
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.Getenv)
 	stop()
 	os.Exit(int(code))
 }
 
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) exitCode {
-	opts, err := parseOptions(args, stderr)
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) exitCode {
+	lang := defaultLanguage(getenv)
+	msgs := loadCatalogue()
+	opts, err := parseOptions(args, stderr, msgs.For(lang))
+	if errors.Is(err, flag.ErrHelp) {
+		return exitOK
+	}
 	if err != nil {
-		return fail(stderr, err, exitUsage)
+		return fail(stderr, msgs, lang, err, exitUsage)
 	}
 	camp := campaign{
 		cli:      herrscherCLI{bin: opts.herrscher, root: opts.root, state: opts.state, instance: opts.instance},
@@ -64,39 +69,45 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) exitCode 
 	}
 	rep, err := camp.measure(ctx)
 	if err != nil {
-		return fail(stderr, err, exitFail)
+		return fail(stderr, msgs, lang, err, exitFail)
 	}
-	if _, err := io.WriteString(stdout, renderTable(rep)); err != nil {
-		return fail(stderr, err, exitFail)
+	if _, err := io.WriteString(stdout, renderTable(rep, msgs.For(lang))); err != nil {
+		return fail(stderr, msgs, lang, messageError{key: msgErrReport, cause: err}, exitFail)
 	}
 	if opts.jsonOut != "" {
 		if err := writeReport(opts.jsonOut, rep); err != nil {
-			return fail(stderr, err, exitFail)
+			return fail(stderr, msgs, lang, messageError{key: msgErrReport, cause: err}, exitFail)
 		}
 	}
 	return exitOK
 }
 
-func fail(stderr io.Writer, err error, code exitCode) exitCode {
-	if _, writeErr := fmt.Fprintln(stderr, err); writeErr != nil {
+func fail(stderr io.Writer, msgs catalogue, lang i18n.Language, err error, code exitCode) exitCode {
+	if _, writeErr := fmt.Fprintln(stderr, failureText(msgs, lang, err)); writeErr != nil {
 		return exitFail
 	}
 	return code
 }
 
-func parseOptions(args []string, output io.Writer) (options, error) {
+func parseOptions(args []string, output io.Writer, tran *translator) (options, error) {
 	var opts options
 	flags := flag.NewFlagSet("contextab", flag.ContinueOnError)
 	flags.SetOutput(output)
-	flags.StringVar(&opts.herrscher, "herrscher", "", "herrscher binary to measure")
-	flags.StringVar(&opts.state, "state", "", "state directory of the running daemon")
-	flags.StringVar(&opts.root, "root", "", "directory the daemon runs in: sessions and repositories are created under it")
-	flags.StringVar(&opts.instance, "instance", "", "instance id recorded in the state")
-	flags.StringVar(&opts.model, "model", defaultModel, "model of every session")
-	flags.Float64Var(&opts.maxUSD, "max-usd", defaultMaxUSD, "spend ceiling in USD, read from the ledger before each turn and after each task")
-	flags.StringVar(&opts.jsonOut, "json", "", "also write the full report to this file")
+	flags.Usage = func() {
+		if _, err := fmt.Fprintln(output, tran.Text(msgUsage, nil)); err != nil {
+			return
+		}
+		flags.PrintDefaults()
+	}
+	flags.StringVar(&opts.herrscher, "herrscher", "", tran.Text(msgFlagHerrscher, nil))
+	flags.StringVar(&opts.state, "state", "", tran.Text(msgFlagState, nil))
+	flags.StringVar(&opts.root, "root", "", tran.Text(msgFlagRoot, nil))
+	flags.StringVar(&opts.instance, "instance", "", tran.Text(msgFlagInstance, nil))
+	flags.StringVar(&opts.model, "model", defaultModel, tran.Text(msgFlagModel, nil))
+	flags.Float64Var(&opts.maxUSD, "max-usd", defaultMaxUSD, tran.Text(msgFlagMaxUSD, nil))
+	flags.StringVar(&opts.jsonOut, "json", "", tran.Text(msgFlagJSON, nil))
 	if err := flags.Parse(args); err != nil {
-		return options{}, fmt.Errorf("%w: %w", errUsage, err)
+		return options{}, messageError{key: msgErrFlags, cause: err}
 	}
 	required := []struct{ name, value string }{
 		{"herrscher", opts.herrscher},
@@ -106,11 +117,11 @@ func parseOptions(args []string, output io.Writer) (options, error) {
 	}
 	for _, field := range required {
 		if field.value == "" {
-			return options{}, fmt.Errorf("%w: -%s is required", errUsage, field.name)
+			return options{}, messageError{key: msgErrRequired, params: params{paramName: field.name}}
 		}
 	}
 	if opts.maxUSD <= 0 {
-		return options{}, fmt.Errorf("%w: -max-usd must be positive", errUsage)
+		return options{}, messageError{key: msgErrMaxUSD}
 	}
 	return opts, nil
 }

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
 type fakeTurn struct {
@@ -193,8 +195,8 @@ func TestWaitForTurnsGivesUpAfterTheTurnWait(t *testing.T) {
 	c := testCampaign(t, fake, 20*time.Millisecond)
 	fake.histories["s"] = []fakeTurn{{record: turnRecord{Cost: 1}}}
 	err := c.waitForTurns(context.Background(), "s", 2)
-	if !errors.Is(err, ErrTurnTimeout) {
-		t.Fatalf("waitForTurns = %v, want ErrTurnTimeout", err)
+	if !isKey(err, msgErrTurnTimeout) {
+		t.Fatalf("waitForTurns = %v, want msgErrTurnTimeout", err)
 	}
 }
 
@@ -203,8 +205,8 @@ func TestWaitForTurnsWaitsForTheBillOfTheLastTurn(t *testing.T) {
 	c := testCampaign(t, fake, 20*time.Millisecond)
 	fake.histories["s"] = []fakeTurn{{record: turnRecord{Cost: 1}}, {}}
 	err := c.waitForTurns(context.Background(), "s", 2)
-	if !errors.Is(err, ErrTurnTimeout) {
-		t.Fatalf("waitForTurns = %v, want ErrTurnTimeout while the last turn is unbilled", err)
+	if !isKey(err, msgErrTurnTimeout) {
+		t.Fatalf("waitForTurns = %v, want msgErrTurnTimeout while the last turn is unbilled", err)
 	}
 }
 
@@ -246,24 +248,24 @@ func TestRunTaskStopsBeforeTheTurnThatWouldPassTheCeiling(t *testing.T) {
 	fake.turnCost = 6
 	c := testCampaign(t, fake, time.Second)
 	_, err := c.runTask(context.Background(), mode{name: "off"}, demoTask(), "agent")
-	if !errors.Is(err, ErrSpendCap) {
-		t.Fatalf("runTask = %v, want ErrSpendCap after the first turn passed the ceiling", err)
+	if !isKey(err, msgErrSpendCap) {
+		t.Fatalf("runTask = %v, want msgErrSpendCap after the first turn passed the ceiling", err)
 	}
 	if fake.sends != 1 {
 		t.Fatalf("sent %d turns, want 1: the second starts past the ceiling", fake.sends)
 	}
 }
 
-func TestMeasureNeverSendsATurnPastTheCeiling(t *testing.T) {
+func TestMeasureStopsAfterTheTaskThatPassesTheCeiling(t *testing.T) {
 	fake := newFakeCLI()
 	fake.turnCost = 2
 	c := testCampaign(t, fake, time.Second)
 	_, err := c.measure(context.Background())
-	if !errors.Is(err, ErrSpendCap) {
-		t.Fatalf("measure = %v, want ErrSpendCap", err)
+	if !isKey(err, msgErrSpendCap) {
+		t.Fatalf("measure = %v, want msgErrSpendCap", err)
 	}
 	if fake.sends != 3 {
-		t.Fatalf("sent %d turns, want 3: the fourth would start with 6 USD spent against a ceiling of 5", fake.sends)
+		t.Fatalf("sent %d turns, want 3: the first task ends at 6 USD spent, and the check after it stops the run before the second task", fake.sends)
 	}
 }
 
@@ -407,13 +409,96 @@ func TestSummarizeWeightsCacheReadsAgainstAllInputTokens(t *testing.T) {
 func TestRenderTableListsModesAndTasks(t *testing.T) {
 	rep := report{
 		Modes: []modeSummary{{Mode: "off", Tasks: 3, Successes: 2, Turns: 9, InputPerTurn: 1234, CacheRate: 0.5}},
-		Tasks: []taskResult{{Mode: "off", Task: "notes", Session: "ctxab-r1-off-notes", Success: false, Mismatches: []string{"count.txt holds \"4\\n\""}}},
+		Tasks: []taskResult{{Mode: "off", Task: "notes", Session: "ctxab-r1-off-notes", Success: false, Mismatches: []mismatch{{Kind: kindContent, File: "count.txt", Content: `"4\n"`}}}},
 	}
-	out := renderTable(rep)
-	for _, want := range []string{"| off | 2/3 | 9 | 1234 | 50.0% |", "| off | notes | false | ctxab-r1-off-notes |", "count.txt holds"} {
+	out := renderTable(rep, testTranslator(t, i18n.English))
+	for _, want := range []string{"| off | 2/3 | 9 | 1234 | 50.0% |", "| off | notes | no | ctxab-r1-off-notes |", `count.txt holds "4\n"`} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("table lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestRenderTableLocalizesItsHeadersAndMismatches(t *testing.T) {
+	rep := report{
+		Modes: []modeSummary{{Mode: "off", Tasks: 1, Successes: 1, Turns: 3}},
+		Tasks: []taskResult{{Mode: "off", Task: "words", Success: true, Session: "s", Mismatches: []mismatch{{Kind: kindMissing, File: "upper.txt"}}}},
+	}
+	out := renderTable(rep, testTranslator(t, i18n.French))
+	for _, want := range []string{"tâches réussies", "| mode | tâche | réussite | session | coût (USD) | écarts |", "| off | words | oui | s | 0.0000 | upper.txt est absent |"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("French table lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestEveryMessageIsInBothCatalogues(t *testing.T) {
+	cat := loadCatalogue()
+	if cat.err != nil {
+		t.Fatal(cat.err)
+	}
+	for _, key := range allMessageKeys() {
+		for _, lang := range i18n.Languages() {
+			if _, err := cat.text(lang, key, sampleParams()); err != nil {
+				t.Errorf("%s in %v: %v", key, lang, err)
+			}
+		}
+	}
+}
+
+func TestFailureTextNamesEachStepInTheLanguageOfTheRun(t *testing.T) {
+	cause := errors.New("exit status 1")
+	err := messageError{key: msgErrVersion, params: params{paramName: "claude"}, cause: messageError{key: msgErrCommand, params: params{paramCommand: "version"}, cause: cause}}
+	cases := []struct {
+		lang i18n.Language
+		want string
+	}{
+		{i18n.English, "cannot read the version of claude: herrscher call failed: version: exit status 1"},
+		{i18n.French, "impossible de lire la version de claude: échec de l'appel à herrscher : version: exit status 1"},
+	}
+	for _, tc := range cases {
+		if got := failureText(loadCatalogue(), tc.lang, err); got != tc.want {
+			t.Fatalf("failureText in %v = %q, want %q", tc.lang, got, tc.want)
+		}
+	}
+}
+
+func TestFailureTextRefusesAMissingKey(t *testing.T) {
+	got := failureText(loadCatalogue(), i18n.English, messageError{key: "contextab.not.declared"})
+	if got != string(msgErrSystem) {
+		t.Fatalf("failureText = %q, want the generic failure key %q", got, msgErrSystem)
+	}
+}
+
+func isKey(err error, key msgKey) bool {
+	known, ok := errors.AsType[messageError](err)
+	return ok && known.key == key
+}
+
+func testTranslator(t *testing.T, lang i18n.Language) *translator {
+	t.Helper()
+	cat := loadCatalogue()
+	if cat.err != nil {
+		t.Fatal(cat.err)
+	}
+	return cat.For(lang)
+}
+
+func allMessageKeys() []msgKey {
+	return []msgKey{
+		msgUsage, msgFlagHerrscher, msgFlagState, msgFlagRoot, msgFlagInstance, msgFlagModel, msgFlagMaxUSD, msgFlagJSON,
+		msgErrFlags, msgErrRequired, msgErrMaxUSD, msgErrVersion, msgErrCommand, msgErrSpendCap, msgErrAgentSwitch,
+		msgErrTurnTimeout, msgErrGit, msgErrNoSession, msgErrHistory, msgErrSessionInfo, msgErrUsageReport,
+		msgErrReadFile, msgErrReport, msgErrSystem, msgMismatchAbsent, msgMismatchMissing, msgMismatchContent,
+		msgTableMode, msgTableTasksOK, msgTableTurns, msgTableInputTurn, msgTableCacheRate, msgTableCostTask,
+		msgTableTotal, msgTableTask, msgTableSuccess, msgTableSession, msgTableCost, msgTableMismatches, msgYes, msgNo,
+	}
+}
+
+func sampleParams() params {
+	return params{
+		paramName: "x", paramCommand: "x", paramOutput: "x", paramFile: "x", paramContent: "x",
+		paramSession: "x", paramSpent: "1", paramCeiling: "5", paramCount: 2,
 	}
 }
 

@@ -19,7 +19,7 @@ type taskResult struct {
 	Task       string       `json:"task"`
 	Session    string       `json:"session"`
 	Turns      []turnRecord `json:"turns"`
-	Mismatches []string     `json:"mismatches,omitempty"`
+	Mismatches []mismatch   `json:"mismatches,omitempty"`
 	Success    bool         `json:"success"`
 	CostUSD    float64      `json:"costUsd"`
 }
@@ -85,21 +85,57 @@ func summarize(results []taskResult) []modeSummary {
 	return out
 }
 
-func renderTable(rep report) string {
+func renderTable(rep report, tran *translator) string {
 	var builder strings.Builder
-	builder.WriteString("| mode | tasks ok | turns | input tokens per turn | cache rate | cost per task (USD) | total (USD) |\n")
-	builder.WriteString("|---|---|---|---|---|---|---|\n")
+	header := func(keys ...msgKey) {
+		cells := make([]string, 0, len(keys))
+		rule := make([]string, 0, len(keys))
+		for _, key := range keys {
+			cells = append(cells, tran.Text(key, nil))
+			rule = append(rule, "---")
+		}
+		builder.WriteString("| " + strings.Join(cells, " | ") + " |\n")
+		builder.WriteString("|" + strings.Join(rule, "|") + "|\n")
+	}
+	header(msgTableMode, msgTableTasksOK, msgTableTurns, msgTableInputTurn, msgTableCacheRate, msgTableCostTask, msgTableTotal)
 	for _, row := range rep.Modes {
 		fmt.Fprintf(&builder, "| %s | %d/%d | %d | %.0f | %.1f%% | %.4f | %.4f |\n",
 			row.Mode, row.Successes, row.Tasks, row.Turns, row.InputPerTurn, row.CacheRate*percent, row.CostPerTask, row.TotalCostUSD)
 	}
-	builder.WriteString("\n| mode | task | success | session | cost (USD) | mismatches |\n")
-	builder.WriteString("|---|---|---|---|---|---|\n")
+	builder.WriteString("\n")
+	header(msgTableMode, msgTableTask, msgTableSuccess, msgTableSession, msgTableCost, msgTableMismatches)
 	for _, row := range rep.Tasks {
-		fmt.Fprintf(&builder, "| %s | %s | %t | %s | %.4f | %s |\n",
-			row.Mode, row.Task, row.Success, row.Session, row.CostUSD, strings.Join(row.Mismatches, "; "))
+		fmt.Fprintf(&builder, "| %s | %s | %s | %s | %.4f | %s |\n",
+			row.Mode, row.Task, yesNo(tran, row.Success), row.Session, row.CostUSD, mismatchCell(tran, row.Mismatches))
 	}
 	return builder.String()
+}
+
+func yesNo(tran *translator, value bool) string {
+	if value {
+		return tran.Text(msgYes, nil)
+	}
+	return tran.Text(msgNo, nil)
+}
+
+func mismatchCell(tran *translator, mismatches []mismatch) string {
+	texts := make([]string, 0, len(mismatches))
+	for _, m := range mismatches {
+		texts = append(texts, mismatchText(tran, m))
+	}
+	return strings.Join(texts, "; ")
+}
+
+func mismatchText(tran *translator, item mismatch) string {
+	switch item.Kind {
+	case kindStillExists:
+		return tran.Text(msgMismatchAbsent, params{paramFile: item.File})
+	case kindMissing:
+		return tran.Text(msgMismatchMissing, params{paramFile: item.File})
+	case kindContent:
+		return tran.Text(msgMismatchContent, params{paramFile: item.File, paramContent: item.Content})
+	}
+	return string(item.Kind)
 }
 
 func newRunID(now time.Time) string {

@@ -78,12 +78,18 @@ a cache row, and the free room. The
   compaction waits for its answer, the host keeps reading the bridge past 256,
   so that answer arrives. The frames beyond 256 stay in order, and the bound
   applies again as soon as no call waits. That exception has a hard ceiling of
-  4096 queued frames: at 4096 a waiting call ends at once with the error "the
-  turn queue filled up before the bridge answered", without waiting for its
-  deadline, and an answer that comes later is dropped. The host applies the
-  bound again, the turn reads its frames in order, and no frame is lost. A
-  compaction that ends this way is reported as failed, and the turn goes on as
-  after any other compaction failure.
+  4096 queued frames. At the ceiling, a call ends at once, without waiting for
+  its deadline, and the answer that comes later is dropped. Two cases:
+  - A call whose request has not reached the bridge yet fails with "the turn
+    queue filled up before the bridge answered". Its request is never sent, so
+    the bridge never runs it.
+  - A call whose request already reached the bridge fails with "the turn queue
+    filled up after the bridge received the request, which may have applied it".
+    The bridge may still apply it (a compaction or a prune), and the host cannot
+    tell, so the outcome is unknown.
+  In both cases the host applies the bound again, the turn reads its frames in
+  order, and no frame is lost. A compaction that ends this way is reported as
+  failed, and the turn goes on as after any other compaction failure.
 - A compaction that gets no answer within 10 minutes stops waiting. The host
   returns a deadline error, the compaction is reported as failed with the
   message "the compaction did not finish in time" (in the `en` and `fr`
@@ -91,7 +97,10 @@ a cache row, and the free room. The
 - Each call to the bridge (a probe, a history call or a compaction) is matched
   to its answers by the call id that the bridge echoes back. An answer whose
   call has already ended, such as a compaction that hit its deadline, is
-  dropped, so a later call never takes it.
+  dropped, so a later call never takes it. The compaction frames carry that id,
+  so the bridge must echo it: a bridge built before this change does not, and
+  each compaction on it waits the full 10 minutes. Host and bridge must come
+  from the same build.
 - A session starts one bridge reader, on the context of its driver. A start
   after that reader has stopped is refused and logged, and the turn loop stops
   with it: the session does not read the bridge again.

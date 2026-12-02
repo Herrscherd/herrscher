@@ -165,6 +165,23 @@ func TestRestoreRefusesBundleWithDigestMatchingButNotBundle(t *testing.T) {
 	}
 }
 
+func TestRestoreRefusesBundleMissingItsPrerequisites(t *testing.T) {
+	src := fixtureRepo(t)
+	m, _ := capture(t, src)
+	git(t, src, "update-ref", snapshotRefPrefix+m.Snapshot, m.Snapshot)
+	git(t, src, "update-ref", snapshotRefPrefix+m.Index, m.Index)
+	bundle, err := exec.Command("git", "-C", src, "bundle", "create", "-",
+		snapshotRefPrefix+m.Snapshot, snapshotRefPrefix+m.Index, "^"+m.Head+"~1").Output()
+	if err != nil {
+		t.Fatalf("craft incomplete bundle: %v", err)
+	}
+	m.Digest = sha256Hex(bundle)
+	err = Restore(context.Background(), emptyTarget(t), bytes.NewReader(bundle), m)
+	if !errors.Is(err, ErrBundleInvalid) {
+		t.Fatalf("want ErrBundleInvalid, got %v", err)
+	}
+}
+
 func TestRestoreRefusesManifestOfAnotherHead(t *testing.T) {
 	src := fixtureRepo(t)
 	m, bundle := capture(t, src)

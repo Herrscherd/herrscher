@@ -156,9 +156,6 @@ func Restore(ctx context.Context, dir string, in io.Reader, want Manifest) error
 	if err := spool(in, bundle, want.Digest); err != nil {
 		return err
 	}
-	if _, err := gitText(ctx, dir, nil, "bundle", "verify", bundle); err != nil {
-		return fmt.Errorf("%w: %w", ErrBundleInvalid, err)
-	}
 	if err := requireRefs(ctx, dir, bundle, want.Snapshot, want.Index); err != nil {
 		return err
 	}

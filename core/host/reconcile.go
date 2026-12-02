@@ -36,10 +36,11 @@ func (h *hub) reconcile(ctx context.Context) retiredBatch {
 	batch := h.newBatch()
 	h.forgetGoneRefusalsLocked()
 	for _, name := range liveNames {
-		s, ok := persisted[name]
-		if !ok || s.Archived {
+		stored, ok := persisted[name]
+		if !ok || stored.Archived {
 			batch.retired = append(batch.retired, h.goDeadLocked(name, batch.window)...)
 			h.announceClosed(name, renamedTo(name, incarnations[name], persisted))
+			continue
 		}
 	}
 	for name := range persisted {

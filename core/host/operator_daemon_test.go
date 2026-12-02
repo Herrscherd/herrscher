@@ -21,7 +21,7 @@ func TestApproveAskRefusesWithoutADaemon(t *testing.T) {
 		t.Fatalf("addVerbs: %v", err)
 	}
 	noDaemon := func(context.Context, string, []string) (string, bool, error) { return "", false, nil }
-	forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", noDaemon)
+	forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", noDaemon, false)
 
 	_, err := reg.Dispatch(context.Background(), []string{nsApprove, "ask"})
 	if !errors.Is(err, errDaemonRequired) {

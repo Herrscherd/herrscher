@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -13,7 +14,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -53,7 +56,7 @@ var launchProjectRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 // launched from. It is empty when dir is not a repository directly under that
 // daemon's workspace root, and the daemon then keeps its own default placement.
 func LaunchProject(ctx context.Context, statePath, dir string) string {
-	hostState, err := state.LoadState(statePath)
+	hostState, err := state.ReadState(statePath)
 	if err != nil || hostState.Workspace == "" || dir == "" {
 		return ""
 	}
@@ -74,24 +77,61 @@ func isDirectlyUnder(path, root string) bool {
 	return rootErr == nil && parentErr == nil && realParent == realRoot
 }
 
-// ServedInstanceID reports the instance id the daemon serving statePath actually
-// namespaces its sockets with, so a client can find them. The daemon freezes that
-// id into the state file at boot, resolving it from the owner when no --instance
-// was passed, and staying legacy (empty) when pre-existing sessions would be
-// orphaned. A client that only knows its own flag therefore guesses wrong every
-// time the two disagree, and dials a socket path nothing listens on.
-//
-// The stored id wins; optID is only the fallback for a state file that cannot be
-// read (no daemon has booted here yet, in which case nothing is listening either).
-func ServedInstanceID(statePath, optID string) string {
-	hostState, err := state.LoadState(statePath)
+// ServedInstanceID reports the instance id the daemon serving statePath froze
+// into its state file, so a client finds the sockets it listens on. optID is
+// only the fallback for a state file that holds no id yet, in which case no
+// daemon has booted on it and nothing is listening either. A state that cannot
+// be read, a format refusal included, is an error and names no daemon. An empty
+// statePath names no state file, so optID is the answer.
+func ServedInstanceID(statePath, optID string) (string, error) {
+	if statePath == "" {
+		return optID, nil
+	}
+	hostState, err := state.ReadState(statePath)
 	if err != nil {
-		return optID
+		return "", err
 	}
-	if hostState.InstanceID != "" {
-		return hostState.InstanceID
+	if hostState.InstanceID == "" {
+		return optID, nil
 	}
-	return optID
+	return hostState.InstanceID, nil
+}
+
+// StoredInstanceID reports the instance id frozen into the state at statePath,
+// empty for a state that holds none, and an error when the state cannot be read.
+func StoredInstanceID(statePath string) (string, error) {
+	hostState, err := state.ReadState(statePath)
+	if err != nil {
+		return "", &stateUnreadableError{path: statePath, cause: err}
+	}
+	return hostState.InstanceID, nil
+}
+
+type stateUnreadableError struct {
+	path  string
+	cause error
+}
+
+func (e *stateUnreadableError) Error() string {
+	return "state " + e.path + " unreadable: " + e.cause.Error()
+}
+
+func (e *stateUnreadableError) Unwrap() error { return e.cause }
+
+// StateUnreadableText renders in lang why StoredInstanceID could not read the state.
+func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err error) string {
+	if text, ok := stateFormatText(cliMessages, lang, err); ok {
+		return text
+	}
+	unreadable, ok := errors.AsType[*stateUnreadableError](err)
+	if !ok {
+		return err.Error()
+	}
+	detail := unreadable.cause
+	if pathErr, isPath := errors.AsType[*fs.PathError](detail); isPath {
+		detail = pathErr.Err
+	}
+	return renderText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path, clitext.ParamDetail: detail.Error()})
 }
 
 // DaemonDispatch runs one operator command inside the running daemon and returns
@@ -100,7 +140,7 @@ func ServedInstanceID(statePath, optID string) string {
 // client that meant to speak to the daemon must hear that it could not, rather
 // than silently acting on a second copy of the state.
 func DaemonDispatch(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string, argv []string) (string, error) {
-	socket := CommandSocketPathIn(layout, instanceID)
+	socket := servedSocket(layout, instanceID, CommandSocketPathIn)
 	out, handled, err := dispatchLiveCommand(ctx, messages.owner, layout, socket, argv)
 	if !handled {
 		return "", &daemonNotRunningError{Socket: socket}
@@ -128,8 +168,14 @@ func dispatchToOperatorDaemon(ctx context.Context, messages *hostMessages, layou
 // error the way DaemonDispatch folds it: false means the dial missed, so the
 // caller is free to answer as it did before there was a daemon to ask. A verb
 // that lives only inside a daemon must not claim to exist when none is running.
+// A state that cannot be read is reported as handled with its error, so the
+// refusal reaches the operator instead of reading as an unknown verb.
 func ForwardToDaemon(ctx context.Context, messages *Messages, layout RuntimeLayout, statePath, optID string, argv []string) (string, bool, error) {
-	return dispatchToOperatorDaemon(ctx, messages.owner, layout, commandSocketTarget(layout, ServedInstanceID(statePath, optID)), argv)
+	instanceID, err := ServedInstanceID(statePath, optID)
+	if err != nil {
+		return "", true, err
+	}
+	return dispatchToOperatorDaemon(ctx, messages.owner, layout, commandSocketTarget(layout, instanceID), argv)
 }
 
 // SubscribeDaemonEvents dials the daemon's events socket and streams what it
@@ -149,12 +195,17 @@ func SubscribeSessionEvents(ctx context.Context, messages *Messages, layout Runt
 	if err != nil {
 		return nil, err
 	}
-	return subscribeAt(ctx, messages.owner, layout, EventsSocketPathIn(layout, instanceID), append(line, '\n'))
+	return subscribeAt(ctx, messages.owner, layout, servedSocket(layout, instanceID, EventsSocketPathIn), append(line, '\n'))
 }
 
 var errDaemonEventsUnreachable = errors.New("the daemon does not answer on its events socket")
 
+var errDaemonInstanceUnrecorded = errors.New("the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting, try again in a moment")
+
 func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, cursor []byte) (<-chan DaemonEvent, error) {
+	if path == "" {
+		return nil, errDaemonInstanceUnrecorded
+	}
 	if err := ensureRuntimeDir(messages, layout, path); err != nil {
 		return nil, err
 	}

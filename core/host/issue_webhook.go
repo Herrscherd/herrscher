@@ -12,7 +12,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
@@ -130,11 +129,8 @@ type issueIntake struct {
 	opening    webhookOpenings
 }
 
-func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc, webhook issuewebhook.Config, messages *hostMessages, options Options, triggers map[string]config.IssueTriggerConfig, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger) error {
-	issues, err := newIssueTriggers(messages, options, triggers, store, runningHub, sessions, clock)
-	if err != nil {
-		return err
-	}
+func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc, webhook issuewebhook.Config, messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger) error {
+	issues := newIssueTriggers(messages, options, targets, store, runningHub, sessions, clock)
 	if err := releaseOrphanClaims(store, log); err != nil {
 		return err
 	}

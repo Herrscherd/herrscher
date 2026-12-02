@@ -20,6 +20,65 @@ that gateway, never through the home's. A gateway that manages no channels gets
 the banner as a plain post, and a gateway that is not running gets nothing: the
 session starts, its banner is skipped with a warning in the daemon's log.
 
+Renaming a session keeps its worktree `.herrscher-sessions/<id>/<old name>` and
+its branch `session/<id>/<old name>`: the agent runs in that folder and the
+branch may carry a pull request. Closing it, spawning or merging from it, and
+reporting its branch all read the branch checked out in the recorded worktree,
+never one derived from the current name. Creating a new session under the old
+name is refused while the renamed session still holds that folder (or that
+scratch directory): pick another name, or close the renamed session first.
+
+Checkpoints (see [rewinding](terminal-ui.md#rewinding)) are git refs
+`refs/herrscher/checkpoints/<incarnation>/<n>`, with the undo point at
+`refs/herrscher/undo/<incarnation>`. The incarnation is the random identity the
+state gives each session object: a rename keeps it, while closing a session and
+creating another under the same name gives the new one a new incarnation. So a
+renamed session lists and rewinds the checkpoints it took under its earlier
+name, and a session that takes a name freed by a rename or a close sees none of
+the checkpoints of the session that had it. The session id (`s_<name>`) is not
+used: it is handed out again to a new session once the old one is closed. The
+refs live in the repository of the worktree and are shared by all its
+worktrees. Closing a session leaves its refs where they are, under an
+incarnation no other session gets. Only local sessions take checkpoints: a
+session on another [host](remote.md), or in a scratch directory, has none.
+
+
+## The state file
+
+`state.json` carries a `format` number. This build reads and writes format 1
+and no other. A file of another format, older or newer, or one with no `format`
+field, is refused by `herrscher serve` and by every command that reads the
+state, and the refusal names the file and says to delete it, then start
+`herrscher serve` again to create a new state. Nothing is converted and no copy
+is kept: the file is left as it is, and the worktrees and branches its sessions
+used stay in their repositories.
+
+### The instance id
+
+Each daemon has an instance id, a slug that namespaces its worktrees, branches,
+sockets and channel titles, so daemons that share a repository or a home do not
+collide. It is taken from the first setting given, in this order: `serve
+-instance` or `HERRSCHER_INSTANCE_ID` (or `"instance"` in `config.json`), then
+`HERRSCHER_OWNER_ID` (or `"owner"` in `config.json`), whose id is `u` and the
+last eight characters of the owner snowflake. With none of them, `serve` generates
+one (`h` and eight random characters), writes it into the state and announces it.
+
+Once the state holds an id, that id never changes. A different setting refuses
+the start and the refusal names the stored id. A stored id that is not valid
+(lowercase letters, digits and dashes, at most 16 characters, no leading dash)
+refuses the start too, since paths built from it could leave their folders. A
+`serve` refused because another daemon holds the instance lock writes no id.
+
+`serve` reads `HERRSCHER_INSTANCE_ID` and `HERRSCHER_STATE_DIR` after loading its
+`--env-file`, so the service env file sets them. Operator commands and
+`herrscher "<task>"` load no `--env-file`: their shell needs the same values, or
+`HERRSCHER_ENV_FILE` pointing at the service env file. An operator command takes
+the stored id or the configured one, and writes the configured one with the first
+change it saves. It never generates an id: on a state with neither, commands
+that only read still run, and commands that write refuse until `serve` has run
+once or an id is configured. `herrscher "<task>"` with no daemon running holds the
+state lock and generates the id as `serve` does.
+
 
 ## Memory
 

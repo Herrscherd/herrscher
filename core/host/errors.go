@@ -14,6 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
+// ErrStateLockBusy reports a command that writes the state under its lock while another process holds that lock and no daemon answered.
+var ErrStateLockBusy = errors.New("the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
+
 var (
 	errRequestNameMissing          = errors.New("name a request (see `approve list`)")
 	errApproveModeUsage            = errors.New("usage: approve mode <session> <ask|bypass|strict|smart>")
@@ -219,7 +222,17 @@ type daemonNotRunningError struct {
 }
 
 func (e *daemonNotRunningError) Error() string {
+	if e.Socket == "" {
+		return errDaemonInstanceUnrecorded.Error()
+	}
 	return "no herrscher daemon is listening on " + e.Socket
+}
+
+func (e *daemonNotRunningError) Unwrap() error {
+	if e.Socket == "" {
+		return errDaemonInstanceUnrecorded
+	}
+	return nil
 }
 
 type noGatewayError struct {
@@ -497,6 +510,12 @@ type worktreeFlagsError struct {
 func (e *worktreeFlagsError) Error() string {
 	return fmt.Sprintf("worktree %s: --repo and --name are required", e.Sub)
 }
+
+type worktreeInstanceError struct {
+	text string
+}
+
+func (e *worktreeInstanceError) Error() string { return e.text }
 
 type unknownWorktreeSubcommandError struct {
 	Sub string

@@ -54,6 +54,19 @@ func TestForwardDecodeFr(t *testing.T) {
 	}
 }
 
+func TestAForwardedVerbShowsTheStateRefusalInTheClientLanguage(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HERRSCHER_STATE_DIR", dir)
+	t.Setenv("HERRSCHER_LANG", "fr")
+	if err := os.WriteFile(filepath.Join(dir, "state.json"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := runForwarded(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), "frobnicate", nil)
+	if err == nil || !strings.Contains(err.Error(), "supprime ce fichier") {
+		t.Fatalf("runForwarded = %v, want the french refusal naming the file to delete", err)
+	}
+}
+
 func answerNotJSON(t *testing.T, ln net.Listener) {
 	t.Helper()
 	conn, err := ln.Accept()

@@ -21,7 +21,7 @@ func TestLaunchProjectNamesTheRepositoryUnderTheWorkspace(t *testing.T) {
 	}
 	outside := t.TempDir()
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(statePath, []byte(`{"workspace":`+strconv.Quote(workspace)+`}`), 0o600); err != nil {
+	if err := os.WriteFile(statePath, []byte(`{"format":1,"workspace":`+strconv.Quote(workspace)+`}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -63,7 +63,7 @@ func TestLaunchProjectThroughASymlinkedWorkspace(t *testing.T) {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(statePath, []byte(`{"workspace":`+strconv.Quote(workspace)+`}`), 0o600); err != nil {
+	if err := os.WriteFile(statePath, []byte(`{"format":1,"workspace":`+strconv.Quote(workspace)+`}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := LaunchProject(context.Background(), statePath, repo); got != "herrscher" {

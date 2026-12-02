@@ -16,6 +16,8 @@ const (
 	programmerError
 	technicalWrap
 	keyedSentinel
+	internalSentinel
+	wireValue
 )
 
 var (
@@ -25,7 +27,7 @@ var (
 
 func (why reason) known() bool {
 	switch why {
-	case programmerError, technicalWrap, keyedSentinel:
+	case programmerError, technicalWrap, keyedSentinel, internalSentinel, wireValue:
 		return true
 	case reasonUnknown:
 		return false
@@ -41,11 +43,13 @@ type exemption struct {
 }
 
 const (
-	cliDirectory    = "core/cli"
-	cliRegistry     = "registry.go"
-	tuiDirectory    = "plugins/terminal/tui"
-	imageDecodeFile = "image_decode.go"
-	imageFetchFile  = "image_fetch.go"
+	cliDirectory       = "core/cli"
+	cliRegistry        = "registry.go"
+	tuiDirectory       = "plugins/terminal/tui"
+	imageDecodeFile    = "image_decode.go"
+	imageFetchFile     = "image_fetch.go"
+	membenchDirectory  = "tools/membench"
+	contextabDirectory = "tools/contextab"
 )
 
 func exemptions() []exemption {
@@ -62,6 +66,22 @@ func exemptions() []exemption {
 		{directory: tuiDirectory, file: imageFetchFile, text: "image url %q %w", why: technicalWrap},
 		{directory: tuiDirectory, file: imageFetchFile, text: "image host %s %w", why: technicalWrap},
 		{directory: tuiDirectory, file: imageFetchFile, text: "fetch %s: %w", why: technicalWrap},
+		{directory: membenchDirectory, file: "catalog.go", text: "membench: message key not declared", why: internalSentinel},
+		{directory: membenchDirectory, file: "catalog.go", text: "membench: message params do not match the key", why: internalSentinel},
+		{directory: membenchDirectory, file: "catalog.go", text: "membench locales: %w", why: technicalWrap},
+		{directory: membenchDirectory, file: "catalog.go", text: "%q takes %v, given %v: %w", why: internalSentinel},
+		{directory: membenchDirectory, file: "runner.go", text: "membench: spend ceiling reached", why: internalSentinel},
+		{directory: membenchDirectory, file: "runner.go", text: "membench: run canceled", why: internalSentinel},
+		{directory: membenchDirectory, file: "runner.go", text: "membench: run output exceeds the cap", why: internalSentinel},
+		{directory: membenchDirectory, file: "config.go", text: "membench: usage requested", why: internalSentinel},
+		{directory: membenchDirectory, file: "alive_unix.go", text: "malformed process stat", why: internalSentinel},
+		{directory: membenchDirectory, file: "report.go", text: "partial", why: wireValue},
+		{directory: membenchDirectory, file: "report.go", text: "interrupted", why: wireValue},
+		{directory: membenchDirectory, file: "main.go", text: "failed", why: wireValue},
+		{directory: contextabDirectory, file: "catalog.go", text: "contextab: message key not declared", why: internalSentinel},
+		{directory: contextabDirectory, file: "catalog.go", text: "contextab: message params do not match the key", why: internalSentinel},
+		{directory: contextabDirectory, file: "catalog.go", text: "contextab locales: %w", why: technicalWrap},
+		{directory: contextabDirectory, file: "catalog.go", text: "%q takes %v, given %v: %w", why: internalSentinel},
 	}
 }
 

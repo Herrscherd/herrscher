@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -133,6 +134,16 @@ func completeScope(t *testing.T, root string) {
 		}
 		if err := os.WriteFile(filepath.Join(target, "clean.go"), []byte("package fixture\n"), 0o600); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestScopeCoversLocalizedTools(t *testing.T) {
+	t.Parallel()
+	scope := presentationScope()
+	for _, want := range []string{"tools/contextab", "tools/membench"} {
+		if !slices.Contains(scope, want) {
+			t.Errorf("presentation scope misses %s: %v", want, scope)
 		}
 	}
 }

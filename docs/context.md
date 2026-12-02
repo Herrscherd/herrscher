@@ -470,3 +470,16 @@ scored 0 of 3 tasks, because the tool had bugs (a wrong session directory, and a
 last turn read before it was billed), fixed before this run. They cost 0.1137
 and 0.1272 USD. With this run, the three campaigns spent about 0.37 USD in all,
 against the same 5 USD ceiling.
+
+## Messages of the measurement tools
+
+`tools/contextab` and `tools/membench` show every sentence through their own
+message catalog: the keys are declared in `keys.go`, and each key has an English
+and a French text in `locales/en.json` and `locales/fr.json`. Both directories
+are in the presentation scope of `tools/i18ncheck` (run by `scripts/check.sh`),
+so a sentence typed directly in their Go code fails the check. The sentences
+the checker accepts without a catalog key are the typed exemptions in
+`tools/i18ncheck/exempt.go`: catalogue guards that never reach a person, a
+sentinel matched with `errors.Is`, and a status word written to the JSON report.
+Each exemption names its reason and its file, so a new sentence in those files
+is still reported.

@@ -603,8 +603,10 @@ that one is declared with a value, and reports nothing otherwise. A parameter
 assigned with `=` reports its assigned values together with that constant or
 variable. A named result starts from its zero value, which is not a text to report:
 it has no package fallback, so a sink that prints it reports only the values
-assigned to it, and nothing when none is assigned. A local declared with `:=` hides
-the package value of the same name: it reports only its own values.
+assigned to it, and nothing when none is assigned. The parameters, the receiver, the
+named results and the top level of the body share one scope, so a `:=` there that
+names one of them assigns it instead of hiding it; a `:=` in a nested block hides
+the package value of the same name and reports only its own values.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

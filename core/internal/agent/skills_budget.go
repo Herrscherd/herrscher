@@ -26,23 +26,43 @@ type SkillsBudget struct {
 	ExpansionTokens int `json:"expansionTokens"`
 }
 
-// SkillsBudgetError reports a skills-budget file that cannot be read or does not
-// parse. It names the agent so the operator knows which file to fix.
-type SkillsBudgetError struct {
+// BudgetKind names the budget a BudgetError belongs to.
+type BudgetKind uint8
+
+const (
+	BudgetSkills BudgetKind = iota + 1
+	BudgetMemory
+)
+
+func (k BudgetKind) String() string {
+	switch k {
+	case BudgetSkills:
+		return "skills"
+	case BudgetMemory:
+		return "memory"
+	default:
+		return "unknown"
+	}
+}
+
+// BudgetError reports a skills-budget or memory-budget file that cannot be read or
+// does not parse. It names the agent and the budget so the operator knows which file to fix.
+type BudgetError struct {
+	Kind      BudgetKind
 	Name      string
 	Directory bool
 	Err       error
 }
 
-func (e *SkillsBudgetError) Error() string {
-	return fmt.Sprintf("agent %s skills budget: %v", e.Name, e.Err)
+func (e *BudgetError) Error() string {
+	return fmt.Sprintf("agent %s %s budget: %v", e.Name, e.Kind, e.Err)
 }
 
-func (e *SkillsBudgetError) Unwrap() error { return e.Err }
+func (e *BudgetError) Unwrap() error { return e.Err }
 
 // SkillsBudget reads the skills budget of the named agent. It returns the zero
 // budget when the agent has no directory or no skills-budget file, and a
-// *SkillsBudgetError when the directory is a broken link or the file exists but
+// *BudgetError when the directory is a broken link or the file exists but
 // is unreadable, has unknown fields, trailing data or a negative cap.
 func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 	if !validateName(name) {
@@ -60,11 +80,11 @@ func (s *Store) SkillsBudget(name string) (SkillsBudget, error) {
 		return SkillsBudget{}, nil
 	}
 	if err != nil {
-		return SkillsBudget{}, &SkillsBudgetError{Name: name, Err: err}
+		return SkillsBudget{}, &BudgetError{Kind: BudgetSkills, Name: name, Err: err}
 	}
 	budget, err := parseSkillsBudget(data)
 	if err != nil {
-		return SkillsBudget{}, &SkillsBudgetError{Name: name, Err: err}
+		return SkillsBudget{}, &BudgetError{Kind: BudgetSkills, Name: name, Err: err}
 	}
 	return budget, nil
 }
@@ -92,7 +112,7 @@ func budgetDirectoryError(name string, err error) error {
 	if err == nil {
 		return nil
 	}
-	return &SkillsBudgetError{Name: name, Directory: true, Err: err}
+	return &BudgetError{Kind: BudgetSkills, Name: name, Directory: true, Err: err}
 }
 
 func parseSkillsBudget(data []byte) (SkillsBudget, error) {

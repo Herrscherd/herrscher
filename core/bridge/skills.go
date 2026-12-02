@@ -47,7 +47,7 @@ func AgentSkillBudget(agentsRoot, name string) (skills.Budget, error) {
 }
 
 func skillBudgetText(err error, messages *bridgeMessages, lang i18n.Language) string {
-	if broken, ok := errors.AsType[*agent.SkillsBudgetError](err); ok {
+	if broken, ok := budgetErrorOf(err, agent.BudgetSkills); ok {
 		key := "skills.budget.malformed"
 		if broken.Directory {
 			key = "skills.budget.directory"
@@ -67,8 +67,13 @@ func budgetCause(err error) string {
 	return err.Error()
 }
 
+func budgetErrorOf(err error, kind agent.BudgetKind) (*agent.BudgetError, bool) {
+	broken, ok := errors.AsType[*agent.BudgetError](err)
+	return broken, ok && broken.Kind == kind
+}
+
 func isSkillBudgetRefusal(err error) bool {
-	if _, ok := errors.AsType[*agent.SkillsBudgetError](err); ok {
+	if _, ok := budgetErrorOf(err, agent.BudgetSkills); ok {
 		return true
 	}
 	_, ok := errors.AsType[*skillMenuFloorError](err)

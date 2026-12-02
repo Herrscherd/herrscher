@@ -63,8 +63,8 @@ func TestMemoryBudgetRefusesAnUnreadableFile(t *testing.T) {
 			root := t.TempDir()
 			writeMemoryBudget(t, root, "alpha", tc.content)
 			_, err := NewStore(root).MemoryBudget("alpha")
-			if _, ok := errors.AsType[*MemoryBudgetError](err); !ok {
-				t.Fatalf("%s must be refused with a MemoryBudgetError, got %v", tc.name, err)
+			if _, ok := errors.AsType[*BudgetError](err); !ok {
+				t.Fatalf("%s must be refused with a *BudgetError, got %v", tc.name, err)
 			}
 		})
 	}
@@ -76,7 +76,7 @@ func TestMemoryBudgetDanglingDirectoryLinkIsADirectoryError(t *testing.T) {
 		t.Skipf("symbolic links unavailable: %v", err)
 	}
 	_, err := NewStore(root).MemoryBudget("alpha")
-	broken, ok := errors.AsType[*MemoryBudgetError](err)
+	broken, ok := errors.AsType[*BudgetError](err)
 	if !ok || !broken.Directory || broken.Name != "alpha" {
 		t.Fatalf("a dangling agent directory must be a directory error naming the agent, got %v", err)
 	}

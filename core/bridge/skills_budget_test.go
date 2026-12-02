@@ -112,7 +112,7 @@ func TestAgentSkillBudgetMalformedIsALocalizedError(t *testing.T) {
 	if err == nil {
 		t.Fatal("a skills-budget file with an unknown field must be refused, not ignored")
 	}
-	if _, ok := errors.AsType[*agent.SkillsBudgetError](err); !ok {
+	if _, ok := errors.AsType[*agent.BudgetError](err); !ok {
 		t.Fatalf("the error must be the typed skills budget error, got %T", err)
 	}
 	english := skillBudgetText(err, newBridgeMessages(), i18n.English)

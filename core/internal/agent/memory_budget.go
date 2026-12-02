@@ -2,7 +2,6 @@ package agent
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"path/filepath"
 )
@@ -16,23 +15,9 @@ type MemoryBudget struct {
 	RecallTokens int `json:"recallTokens"`
 }
 
-// MemoryBudgetError reports a memory-budget file that cannot be read or does not
-// parse. It names the agent so the operator knows which file to fix.
-type MemoryBudgetError struct {
-	Name      string
-	Directory bool
-	Err       error
-}
-
-func (e *MemoryBudgetError) Error() string {
-	return fmt.Sprintf("agent %s memory budget: %v", e.Name, e.Err)
-}
-
-func (e *MemoryBudgetError) Unwrap() error { return e.Err }
-
 // MemoryBudget reads the memory budget of the named agent. It returns the zero
 // budget when the agent has no directory or no memory-budget file, and a
-// *MemoryBudgetError when the directory is a broken link or the file exists but
+// *BudgetError when the directory is a broken link or the file exists but
 // is unreadable, has unknown fields, trailing data or a negative cap.
 func (s *Store) MemoryBudget(name string) (MemoryBudget, error) {
 	if !validateName(name) {
@@ -50,11 +35,11 @@ func (s *Store) MemoryBudget(name string) (MemoryBudget, error) {
 		return MemoryBudget{}, nil
 	}
 	if err != nil {
-		return MemoryBudget{}, &MemoryBudgetError{Name: name, Err: err}
+		return MemoryBudget{}, &BudgetError{Kind: BudgetMemory, Name: name, Err: err}
 	}
 	budget, err := parseMemoryBudget(data)
 	if err != nil {
-		return MemoryBudget{}, &MemoryBudgetError{Name: name, Err: err}
+		return MemoryBudget{}, &BudgetError{Kind: BudgetMemory, Name: name, Err: err}
 	}
 	return budget, nil
 }
@@ -63,7 +48,7 @@ func memoryDirectoryError(name string, err error) error {
 	if err == nil {
 		return nil
 	}
-	return &MemoryBudgetError{Name: name, Directory: true, Err: err}
+	return &BudgetError{Kind: BudgetMemory, Name: name, Directory: true, Err: err}
 }
 
 func parseMemoryBudget(data []byte) (MemoryBudget, error) {

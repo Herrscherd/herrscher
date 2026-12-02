@@ -336,7 +336,13 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   for the message.
 - A recall cut to the cap ends with a notice that says so, written in the agent's
   language, so the model knows the memory is partial. The notice counts in the cap.
-  A recall that fits gets no notice.
+  A recall that fits gets no notice, and passes byte for byte.
+- A recall framed by the orchestrator, whose last line is a closing tag such as
+  `</memory>`, keeps that tag. The notice goes inside the frame, just before the tag.
+- A `MessageContext` recall that comes back empty injects nothing and gets no notice.
+  The host cannot tell an empty recall from a cut one without asking again, and asking
+  `Context` would drain the pending recall, so it logs the empty answer at info level
+  instead. A cut recall is logged at warn level.
 - The memory block that `/context` and `herrscher usage` report is the block after the cap.
 
 **Cost and risk.**

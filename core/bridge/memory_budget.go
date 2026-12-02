@@ -2,7 +2,7 @@ package bridge
 
 import (
 	"context"
-	"errors"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -33,7 +33,7 @@ func AgentMemoryBudget(agentsRoot, name string) (int, error) {
 }
 
 func isMemoryBudgetRefusal(err error) bool {
-	_, ok := errors.AsType[*agent.MemoryBudgetError](err)
+	_, ok := budgetErrorOf(err, agent.BudgetMemory)
 	return ok
 }
 
@@ -48,7 +48,7 @@ func budgetRefusal(skillErr, memoryErr error) error {
 }
 
 func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) string {
-	broken, ok := errors.AsType[*agent.MemoryBudgetError](err)
+	broken, ok := budgetErrorOf(err, agent.BudgetMemory)
 	if !ok {
 		return skillBudgetText(err, messages, lang)
 	}
@@ -64,23 +64,62 @@ func memoryContext(ctx context.Context, orch contracts.Orchestrator, message str
 		return ""
 	}
 	if targeted, ok := orch.(contracts.MessageContext); ok && recallTokens > 0 {
-		return capRecall(targeted.ContextFor(ctx, message, recallTokens), recallTokens, lang)
+		recall := targeted.ContextFor(ctx, message, recallTokens)
+		if recall == "" {
+			logger.Info("no memory recalled for the message within the budget", "budget", recallTokens)
+			return ""
+		}
+		return fitRecall(recall, recallTokens, lang)
 	}
 	recall := orch.Context(ctx)
 	if recallTokens <= 0 {
 		return recall
 	}
+	return fitRecall(recall, recallTokens, lang)
+}
+
+func fitRecall(recall string, recallTokens int, lang i18n.Language) string {
+	tokens := contextwindow.EstimateTokens(recall)
+	if tokens <= recallTokens {
+		return recall
+	}
+	logger.Warn("memory recall is over the budget and is cut", "budget", recallTokens, "tokens", tokens)
 	return capRecall(recall, recallTokens, lang)
 }
 
 func capRecall(recall string, recallTokens int, lang i18n.Language) string {
-	if contextwindow.EstimateTokens(recall) <= recallTokens {
-		return recall
-	}
 	notice := newBridgeMessages().render(lang, "memory.recall.cut", map[string]any{"Tokens": recallTokens})
+	if frame, ok := splitMemoryFrame(recall); ok {
+		return cutFramedRecall(frame, recallTokens, notice)
+	}
 	kept := contextwindow.CutTokens(recall, recallTokens-contextwindow.EstimateTokens(blockSeparator+notice))
 	if kept == "" {
 		return notice
 	}
 	return kept + blockSeparator + notice
+}
+
+type memoryFrame struct {
+	body    string
+	closing string
+}
+
+func splitMemoryFrame(recall string) (memoryFrame, bool) {
+	trimmed := strings.TrimRight(recall, " \t\r\n")
+	lastLine := strings.LastIndex(trimmed, "\n") + 1
+	closing := trimmed[lastLine:]
+	if !strings.HasPrefix(closing, "</") || !strings.HasSuffix(closing, ">") {
+		return memoryFrame{}, false
+	}
+	return memoryFrame{body: strings.TrimRight(trimmed[:lastLine], "\n"), closing: closing}, true
+}
+
+func cutFramedRecall(frame memoryFrame, recallTokens int, notice string) string {
+	opening := "<" + strings.TrimPrefix(frame.closing, "</")
+	tail := blockSeparator + notice + "\n" + frame.closing
+	kept := contextwindow.CutTokens(frame.body, recallTokens-contextwindow.EstimateTokens(tail))
+	if kept == "" {
+		return opening + "\n" + notice + "\n" + frame.closing
+	}
+	return kept + tail
 }

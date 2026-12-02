@@ -1,5 +1,6 @@
 package clitext
 
+// Message keys of the rows that host listings, approvals, reports and whoami print.
 const (
 	HostApproveRow      = "cli.host.approve.row"
 	HostListRow         = "cli.host.list.row"
@@ -16,6 +17,7 @@ const (
 	HostNo              = "cli.host.value.no"
 )
 
+// Parameter names of the rows that host listings, approvals, reports and whoami print.
 const (
 	ParamSession   = "Session"
 	ParamTool      = "Tool"

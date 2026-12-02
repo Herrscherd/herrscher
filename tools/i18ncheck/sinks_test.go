@@ -368,8 +368,8 @@ func TestStatusFieldOutsideTheClosedListIsReported(t *testing.T) {
 
 func TestStatusFieldsAreFrozen(t *testing.T) {
 	t.Parallel()
-	if want := []string{"Status"}; !slices.Equal(statusFields, want) {
-		t.Fatalf("the status fields changed: got %q, want %q", statusFields, want)
+	if want := []string{"Status"}; !slices.Equal(statusFields(), want) {
+		t.Fatalf("the status fields changed: got %q, want %q", statusFields(), want)
 	}
 }
 

@@ -221,7 +221,7 @@ func TestFailureTextFallsBackToTheSystemKeyWhenTheCatalogueIsBroken(t *testing.T
 func TestParamsMismatchKeepsTheKeyAndTheGivenNames(t *testing.T) {
 	t.Parallel()
 	_, err := loadCatalogue().text(i18n.English, msgErrRun, params{"bogus": 1})
-	var detail paramsDetail
+	var detail paramsError
 	if !errors.Is(err, errParamsMismatch) || !errors.As(err, &detail) {
 		t.Fatalf("a parameter mismatch lost its sentinel or its detail: %v", err)
 	}

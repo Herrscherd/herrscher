@@ -51,19 +51,19 @@ func (c catalogue) text(lang i18n.Language, key msgKey, args params) (string, er
 	}
 	fields := paramsOf(key)
 	if !namesExactly(fields, args) {
-		detail := paramsDetail{key: key, declared: fields, given: slices.Sorted(maps.Keys(args))}
+		detail := paramsError{key: key, declared: fields, given: slices.Sorted(maps.Keys(args))}
 		return "", fmt.Errorf("%w: %w", errParamsMismatch, detail)
 	}
 	return c.cat.Message(lang, string(key), args)
 }
 
-type paramsDetail struct {
+type paramsError struct {
 	key      msgKey
 	declared []string
 	given    []string
 }
 
-func (detail paramsDetail) Error() string {
+func (detail paramsError) Error() string {
 	return fmt.Sprintf("%q takes %v, given %v", detail.key, detail.declared, detail.given)
 }
 

@@ -261,10 +261,12 @@ func (walker *sinkWalker) assignmentFindings(assign *ast.AssignStmt) []finding {
 	return found
 }
 
-var statusFields = []string{"Status"}
+func statusFields() []string {
+	return []string{"Status"}
+}
 
 func statusKind(field string) shape {
-	if slices.Contains(statusFields, field) {
+	if slices.Contains(statusFields(), field) {
 		return shapeStatus
 	}
 	return shapeOther

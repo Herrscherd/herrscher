@@ -1428,6 +1428,86 @@
     "other": "le déplacement a échoué, la session reste sur son hôte d'origine"
   },
   {
+    "id": "cli.host.fault.move_stopped",
+    "description": "Erreur de session move arrêtée à une de ses étapes, avec l'étape et sa cause",
+    "other": "le déplacement de session s'est arrêté à l'étape {{.Stage}} et la session reste sur son hôte d'origine : {{.Err}}"
+  },
+  {
+    "id": "cli.host.fault.move_partial",
+    "description": "Note ajoutée à une session move arrêtée quand la destination peut garder une copie partielle",
+    "other": "(la destination peut contenir une copie partielle : supprimez-la à la main, nettoyage : {{.Err}})"
+  },
+  {
+    "id": "cli.host.fault.move_state_at_destination",
+    "description": "Erreur de session move dont l'origine n'a pas pu être rétablie dans l'état du démon",
+    "other": "la session reste enregistrée sur la destination et son origine est intacte, mais le démon n'a pas pu noter le retour sur l'origine : réparez l'entrée de la session à la main ({{.Err}})"
+  },
+  {
+    "id": "cli.host.fault.move_stage_transcript",
+    "description": "Nom de l'étape de transcription d'une session move",
+    "other": "transcription"
+  },
+  {
+    "id": "cli.host.fault.move_stage_prepare",
+    "description": "Nom de l'étape de préparation d'une session move",
+    "other": "préparation"
+  },
+  {
+    "id": "cli.host.fault.move_stage_capture",
+    "description": "Nom de l'étape de capture d'une session move",
+    "other": "capture"
+  },
+  {
+    "id": "cli.host.fault.move_stage_receive",
+    "description": "Nom de l'étape de réception d'une session move",
+    "other": "réception"
+  },
+  {
+    "id": "cli.host.fault.move_stage_apply",
+    "description": "Nom de l'étape d'application d'une session move",
+    "other": "application"
+  },
+  {
+    "id": "cli.host.fault.move_stage_deposit",
+    "description": "Nom de l'étape de dépôt d'une session move",
+    "other": "dépôt"
+  },
+  {
+    "id": "cli.host.fault.move_stage_commit",
+    "description": "Nom de l'étape d'enregistrement d'une session move",
+    "other": "enregistrement"
+  },
+  {
+    "id": "cli.host.fault.move_not_worktree",
+    "description": "Erreur de session move dont le dossier source n'est pas un worktree git avec un commit",
+    "other": "le dossier n'est pas un worktree git avec un commit"
+  },
+  {
+    "id": "cli.host.fault.move_digest_mismatch",
+    "description": "Erreur de session move dont le bundle diffère de l'empreinte relevée à la capture",
+    "other": "le condensat du bundle diffère de celui relevé à la capture"
+  },
+  {
+    "id": "cli.host.fault.move_bundle_invalid",
+    "description": "Erreur de session move dont le bundle ne se vérifie pas",
+    "other": "le bundle ne se vérifie pas"
+  },
+  {
+    "id": "cli.host.fault.move_head_mismatch",
+    "description": "Erreur de session move dont le bundle ne contient pas les commits relevés",
+    "other": "le bundle ne contient pas les commits que le déplacement avait relevés"
+  },
+  {
+    "id": "cli.host.fault.move_bundle_too_large",
+    "description": "Erreur de session move dont le bundle dépasse la limite",
+    "other": "le bundle est plus grand que ce qu'un déplacement de session accepte"
+  },
+  {
+    "id": "cli.host.fault.conversation_token",
+    "description": "Erreur quand un jeton de conversation n'est pas un nom de fichier unique",
+    "other": "le jeton de conversation doit être un nom de fichier unique"
+  },
+  {
     "id": "cli.session.switch.no_resume",
     "description": "Confirmation de session switch quand la session repart à neuf sur la nouvelle cible, suivie de la note sur les approbations",
     "other": "session {{.Name}} re-ciblée sur {{.Vendor}} (sans reprise){{.Note}}"

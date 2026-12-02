@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -53,29 +54,51 @@ type moveDeps struct {
 	handoff     func(ctx context.Context, name string) bool
 }
 
-func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string) contracts.Cmd {
-	return sessionMoveVerb(moveDeps{
+type moveServices struct {
+	reserve func(ctx context.Context, host string) (*state.HostSlot, error)
+	sides   func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	claim   func(session string) (func(), bool)
+	restart func(sess state.Session) error
+	handoff func(ctx context.Context, name string) bool
+}
+
+func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *state.State, services moveServices) moveDeps {
+	return moveDeps{
 		cliMessages: cliMessages,
 		lang:        lang,
 		store:       store,
-		reserve: func(ctx context.Context, host string) (*state.HostSlot, error) {
-			if host == "" {
-				return state.NoHostSlot(), nil
-			}
-			return placer.admit(ctx, host)
-		},
-		claim: sessions.claimIdle,
-		sides: func(_ context.Context, sess state.Session, destination string) (moveTarget, error) {
-			return placer.moveTargetFor(sess, destination)
-		},
-		setMoved: store.SetMovedSession,
+		reserve:     services.reserve,
+		claim:       services.claim,
+		sides:       services.sides,
+		setMoved:    store.SetMovedSession,
+		restart:     services.restart,
+		handoff:     services.handoff,
+	}
+}
+
+func (p hostPlacer) reserveMoveSlot(ctx context.Context, host string) (*state.HostSlot, error) {
+	if host == "" {
+		return state.NoHostSlot(), nil
+	}
+	return p.admit(ctx, host)
+}
+
+func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destination string) (moveTarget, error) {
+	return p.moveTargetFor(sess, destination)
+}
+
+func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string) contracts.Cmd {
+	return sessionMoveVerb(newMoveDeps(cliMessages, lang, store, moveServices{
+		reserve: placer.reserveMoveSlot,
+		sides:   placer.moveSidesFor,
+		claim:   sessions.claimIdle,
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
 		},
 		handoff: func(ctx context.Context, name string) bool {
 			return manager.DeliverHandoff(ctx, sessions.Seed, state.TranscriptPath(partDir, name), name)
 		},
-	})
+	}))
 }
 
 type supervisorRestarter interface {
@@ -155,11 +178,7 @@ func (d moveDeps) commit(sess state.Session, destination, worktree string, resum
 		if err := d.setMoved(sess.Name, destination, worktree, token); err != nil {
 			return err
 		}
-		moved, _ := d.store.FindSession(sess.Name)
-		restartErr := d.restart(moved)
-		if restartErr == nil && !resume && !d.handoff(ctx, sess.Name) {
-			restartErr = errMoveHandoffRefused
-		}
+		restartErr := d.startMoved(ctx, sess.Name, resume)
 		if restartErr == nil {
 			return nil
 		}
@@ -170,12 +189,30 @@ func (d moveDeps) commit(sess state.Session, destination, worktree string, resum
 	}
 }
 
+func (d moveDeps) startMoved(ctx context.Context, name string, resume bool) error {
+	moved, found := d.store.FindSession(name)
+	if !found {
+		return &NotFoundError{Kind: kindSession, Name: name}
+	}
+	if err := d.restart(moved); err != nil {
+		return err
+	}
+	if !resume && !d.handoff(ctx, name) {
+		return errMoveHandoffRefused
+	}
+	return nil
+}
+
 type moveStateError struct {
 	cause error
 }
 
 func (e *moveStateError) Error() string {
-	return fmt.Sprintf("the session stays registered on the destination and its origin is intact, but the daemon could not record the return to the origin: repair the session entry by hand (%v)", e.cause)
+	return e.render(clitext.NewMessages(), i18n.English, englishText)
+}
+
+func (e *moveStateError) render(cliMessages *clitext.Messages, lang i18n.Language, localize func(error) string) string {
+	return moveText(cliMessages, lang, clitext.HostFaultMoveStateAtDest, clitext.Params{clitext.ParamErr: localize(e.cause)})
 }
 
 func (e *moveStateError) Unwrap() []error {
@@ -187,11 +224,61 @@ type moveStoppedError struct {
 }
 
 func (e *moveStoppedError) Error() string {
-	text := fmt.Sprintf("%s: %s: %v", errMoveFailed, e.stage.Stage, e.stage.Err)
+	return e.render(clitext.NewMessages(), i18n.English, englishText)
+}
+
+func (e *moveStoppedError) render(cliMessages *clitext.Messages, lang i18n.Language, localize func(error) string) string {
+	text := moveText(cliMessages, lang, clitext.HostFaultMoveStopped, clitext.Params{
+		clitext.ParamStage: moveStageText(cliMessages, lang, e.stage.Stage),
+		clitext.ParamErr:   localize(e.stage.Err),
+	})
 	if e.stage.Partial() {
-		text += fmt.Sprintf(" (the destination may hold a partial copy: remove it by hand, cleanup: %v)", e.stage.Cleanup)
+		text += " " + moveText(cliMessages, lang, clitext.HostFaultMovePartial, clitext.Params{clitext.ParamErr: localize(e.stage.Cleanup)})
 	}
 	return text
+}
+
+var moveStageKeys = map[sessionmove.Stage]clitext.Key{
+	sessionmove.StageTranscript: clitext.HostFaultMoveStageTranscript,
+	sessionmove.StagePrepare:    clitext.HostFaultMoveStagePrepare,
+	sessionmove.StageCapture:    clitext.HostFaultMoveStageCapture,
+	sessionmove.StageReceive:    clitext.HostFaultMoveStageReceive,
+	sessionmove.StageApply:      clitext.HostFaultMoveStageApply,
+	sessionmove.StageDeposit:    clitext.HostFaultMoveStageDeposit,
+	sessionmove.StageCommit:     clitext.HostFaultMoveStageCommit,
+}
+
+func moveStageText(cliMessages *clitext.Messages, lang i18n.Language, stage sessionmove.Stage) string {
+	key, known := moveStageKeys[stage]
+	if !known {
+		return string(stage)
+	}
+	return moveText(cliMessages, lang, key, nil)
+}
+
+func moveText(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params) string {
+	text, err := cliMessages.Text(lang, key, params)
+	if err != nil {
+		return err.Error()
+	}
+	return text
+}
+
+func englishText(err error) string {
+	return err.Error()
+}
+
+func localizedMoveError(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+	localize := func(cause error) string {
+		return localizeHostError(messages, cliMessages, lang, cause).Error()
+	}
+	if stopped, found := errors.AsType[*moveStoppedError](err); found {
+		return stopped.render(cliMessages, lang, localize), true
+	}
+	if stateErr, found := errors.AsType[*moveStateError](err); found {
+		return stateErr.render(cliMessages, lang, localize), true
+	}
+	return "", false
 }
 
 func (e *moveStoppedError) Unwrap() []error {

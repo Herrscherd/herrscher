@@ -125,30 +125,22 @@ func writeMoveFile(t *testing.T, path, content string) {
 func identityWrap(target moveTarget) moveTarget { return target }
 
 func (w *moveWorld) move(host string, wrap func(moveTarget) moveTarget) (string, error) {
-	deps := moveDeps{
-		cliMessages: clitext.NewMessages(),
-		lang:        testLanguage(),
-		store:       w.st,
-		reserve: func(ctx context.Context, destination string) (*state.HostSlot, error) {
-			if destination == "" {
-				return state.NoHostSlot(), nil
-			}
-			return w.placer.admit(ctx, destination)
-		},
-		claim: func(string) (func(), bool) { return func() {}, true },
-		sides: func(_ context.Context, sess state.Session, destination string) (moveTarget, error) {
-			target, err := w.placer.moveTargetFor(sess, destination)
+	deps := newMoveDeps(clitext.NewMessages(), testLanguage(), w.st, moveServices{
+		reserve: w.placer.reserveMoveSlot,
+		sides: func(ctx context.Context, sess state.Session, destination string) (moveTarget, error) {
+			target, err := w.placer.moveSidesFor(ctx, sess, destination)
 			if err != nil {
 				return moveTarget{}, err
 			}
 			return wrap(target), nil
 		},
+		claim: func(string) (func(), bool) { return func() {}, true },
 		restart: func(sess state.Session) error {
 			w.restarts = append(w.restarts, sess.Host)
 			return nil
 		},
 		handoff: func(context.Context, string) bool { return true },
-	}
+	})
 	return deps.run(w.t.Context(), moveInput(moveSessionName, host))
 }
 

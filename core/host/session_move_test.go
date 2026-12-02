@@ -123,10 +123,7 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *move
 	}
 	f := &moveFixture{st: st, log: &moveLog{}}
 	f.target = &fakeTarget{log: f.log, digest: "d"}
-	f.deps = moveDeps{
-		cliMessages: clitext.NewMessages(),
-		lang:        testLanguage(),
-		store:       st,
+	f.deps = newMoveDeps(clitext.NewMessages(), testLanguage(), st, moveServices{
 		reserve: func(context.Context, string) (*state.HostSlot, error) {
 			return state.NoHostSlot(), nil
 		},
@@ -142,9 +139,8 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *move
 			f.restart = append(f.restart, sess.Host)
 			return nil
 		},
-		setMoved: st.SetMovedSession,
-		handoff:  func(context.Context, string) bool { return true },
-	}
+		handoff: func(context.Context, string) bool { return true },
+	})
 	return f
 }
 

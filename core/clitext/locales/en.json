@@ -1428,6 +1428,86 @@
     "other": "the session move stopped and the session stays on its origin host"
   },
   {
+    "id": "cli.host.fault.move_stopped",
+    "description": "Error of session move that stopped at one of its steps, with the step and its cause",
+    "other": "the session move stopped at {{.Stage}} and the session stays on its origin host: {{.Err}}"
+  },
+  {
+    "id": "cli.host.fault.move_partial",
+    "description": "Note added to a stopped session move when the destination may hold a partial copy",
+    "other": "(the destination may hold a partial copy: remove it by hand, cleanup: {{.Err}})"
+  },
+  {
+    "id": "cli.host.fault.move_state_at_destination",
+    "description": "Error of session move whose origin could not be restored in the daemon state",
+    "other": "the session stays registered on the destination and its origin is intact, but the daemon could not record the return to the origin: repair the session entry by hand ({{.Err}})"
+  },
+  {
+    "id": "cli.host.fault.move_stage_transcript",
+    "description": "Name of the transcript step of a session move",
+    "other": "transcript"
+  },
+  {
+    "id": "cli.host.fault.move_stage_prepare",
+    "description": "Name of the prepare step of a session move",
+    "other": "prepare"
+  },
+  {
+    "id": "cli.host.fault.move_stage_capture",
+    "description": "Name of the capture step of a session move",
+    "other": "capture"
+  },
+  {
+    "id": "cli.host.fault.move_stage_receive",
+    "description": "Name of the receive step of a session move",
+    "other": "receive"
+  },
+  {
+    "id": "cli.host.fault.move_stage_apply",
+    "description": "Name of the apply step of a session move",
+    "other": "apply"
+  },
+  {
+    "id": "cli.host.fault.move_stage_deposit",
+    "description": "Name of the deposit step of a session move",
+    "other": "deposit"
+  },
+  {
+    "id": "cli.host.fault.move_stage_commit",
+    "description": "Name of the commit step of a session move",
+    "other": "commit"
+  },
+  {
+    "id": "cli.host.fault.move_not_worktree",
+    "description": "Error of session move whose source directory is not a git worktree with a commit",
+    "other": "the directory is not a git worktree with a commit"
+  },
+  {
+    "id": "cli.host.fault.move_digest_mismatch",
+    "description": "Error of session move whose bundle differs from the digest recorded at capture",
+    "other": "the bundle digest differs from the one recorded at capture"
+  },
+  {
+    "id": "cli.host.fault.move_bundle_invalid",
+    "description": "Error of session move whose bundle does not verify",
+    "other": "the bundle does not verify"
+  },
+  {
+    "id": "cli.host.fault.move_head_mismatch",
+    "description": "Error of session move whose bundle does not hold the commits recorded",
+    "other": "the bundle does not hold the commits the move recorded"
+  },
+  {
+    "id": "cli.host.fault.move_bundle_too_large",
+    "description": "Error of session move whose bundle is larger than the limit",
+    "other": "the bundle is larger than a session move accepts"
+  },
+  {
+    "id": "cli.host.fault.conversation_token",
+    "description": "Error when a conversation token is not a single file name",
+    "other": "conversation token must be a single file name"
+  },
+  {
     "id": "cli.session.switch.no_resume",
     "description": "Confirmation of session switch when the session starts fresh on the new target, with the approvals note appended",
     "other": "session {{.Name}} re-targeted to {{.Vendor}} (no resume){{.Note}}"

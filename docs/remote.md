@@ -185,9 +185,9 @@ Guarantees:
   removes it by hand.
 - If the session runs on the destination but the origin cannot be removed, the move still succeeds and
   the reply says the origin copy is left to remove.
-- The destination receives the bundle into a temporary file in its scratch directory. The file is
-  checked with `git bundle` and fetched from, then removed before the step returns, so no bundle is
-  left on either side.
+- The destination receives the bundle into a temporary directory of the system (`os.MkdirTemp`,
+  honouring `TMPDIR`), created with mode 0700. The bundle is checked with `git bundle` and fetched
+  from, then the directory is removed before the step returns, so no bundle is left on either side.
 - If the daemon cannot switch the session back to the origin after the destination failed to restart
   it, the destination is kept and nothing is removed on either side. The session stays registered on the
   destination, the origin is intact, and the error says so: the operator repairs the entry by hand

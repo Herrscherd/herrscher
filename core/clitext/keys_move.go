@@ -1,5 +1,6 @@
 package clitext
 
+// The message keys of the session move verb, shown when a session changes host.
 const (
 	SessionMoved                = "cli.session.move.done"
 	SessionMovedNoResume        = "cli.session.move.no_resume"

@@ -36,7 +36,6 @@ var errLinkCut = errors.New("the ssh link was cut in the middle of the transfer"
 
 type moveWorld struct {
 	t        *testing.T
-	ctx      context.Context
 	layout   RuntimeLayout
 	st       *state.State
 	placer   hostPlacer
@@ -50,7 +49,7 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	ctx := t.Context()
 	src := sourceRoot(t)
 	layout := testRuntime(t)
-	t.Setenv("HOME", t.TempDir())
+	isolateMoveHome(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.SetSource(src); err != nil {
 		t.Fatal(err)
@@ -66,12 +65,12 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	if err := placer.EnsureProject(ctx, moveInstance, moveProject, repo); err != nil {
 		t.Fatalf("clone onto the host: %v", err)
 	}
-	return &moveWorld{t: t, ctx: ctx, layout: layout, st: st, placer: placer, host: host, local: workspace}
+	return &moveWorld{t: t, layout: layout, st: st, placer: placer, host: host, local: workspace}
 }
 
 func (w *moveWorld) startSession() string {
 	w.t.Helper()
-	path, err := w.placer.local.Create(w.ctx, manager.RepoFor(w.local, moveProject), moveSessionName, "")
+	path, err := w.placer.local.Create(w.t.Context(), manager.RepoFor(w.local, moveProject), moveSessionName, "")
 	if err != nil {
 		w.t.Fatalf("local worktree: %v", err)
 	}
@@ -82,9 +81,33 @@ func (w *moveWorld) startSession() string {
 	writeMoveFile(w.t, filepath.Join(path, "README.md"), "e2e\nlocal commit\nuncommitted\n")
 	writeMoveFile(w.t, filepath.Join(path, "notes.txt"), "untracked\n")
 	writeMoveFile(w.t, filepath.Join(path, "build", "out.bin"), "ignored\n")
-	writeMoveFile(w.t, conversation.TranscriptPath(os.Getenv("HOME"), path, moveToken), "conversation\n")
+	writeMoveFile(w.t, mustTranscriptPath(w.t, os.Getenv("HOME"), path, moveToken), "conversation\n")
 	if err := w.st.AddSession(state.Session{Name: moveSessionName, Vendor: contracts.VendorClaude, ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
 		w.t.Fatal(err)
+	}
+	return path
+}
+
+func isolateMoveHome(t *testing.T) {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "go", "env", "GOMODCACHE", "GOCACHE").Output()
+	if err != nil {
+		t.Fatalf("go env: %v", err)
+	}
+	dirs := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(dirs) != 2 {
+		t.Fatalf("go env printed %q, want the module and build caches", out)
+	}
+	t.Setenv("GOMODCACHE", dirs[0])
+	t.Setenv("GOCACHE", dirs[1])
+	t.Setenv("HOME", t.TempDir())
+}
+
+func mustTranscriptPath(t *testing.T, home, dir, token string) string {
+	t.Helper()
+	path, err := conversation.TranscriptPath(home, dir, token)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return path
 }
@@ -126,12 +149,12 @@ func (w *moveWorld) move(host string, wrap func(moveTarget) moveTarget) (string,
 		},
 		handoff: func(context.Context, string) bool { return true },
 	}
-	return deps.run(w.ctx, moveInput(moveSessionName, host))
+	return deps.run(w.t.Context(), moveInput(moveSessionName, host))
 }
 
 func (w *moveWorld) localSnapshot(path string) string {
 	w.t.Helper()
-	out, err := exec.CommandContext(w.ctx, "sh", "-c", moveSnapshotScript, "sh", path).CombinedOutput()
+	out, err := exec.CommandContext(w.t.Context(), "sh", "-c", moveSnapshotScript, "sh", path).CombinedOutput()
 	if err != nil {
 		w.t.Fatalf("snapshot %s: %v\n%s", path, err, out)
 	}
@@ -144,7 +167,7 @@ func (w *moveWorld) remoteRun() hostRunner {
 
 func (w *moveWorld) remoteSnapshot(path string) string {
 	w.t.Helper()
-	out, err := capture(w.ctx, w.remoteRun(), "sh", "-c", moveSnapshotScript, "sh", path)
+	out, err := capture(w.t.Context(), w.remoteRun(), "sh", "-c", moveSnapshotScript, "sh", path)
 	if err != nil {
 		w.t.Fatalf("snapshot %s on the host: %v", path, err)
 	}
@@ -153,13 +176,13 @@ func (w *moveWorld) remoteSnapshot(path string) string {
 
 func (w *moveWorld) remotePresent(path string) bool {
 	w.t.Helper()
-	_, err := capture(w.ctx, w.remoteRun(), "test", "-e", path)
+	_, err := capture(w.t.Context(), w.remoteRun(), "test", "-e", path)
 	return err == nil
 }
 
 func (w *moveWorld) remoteHome() string {
 	w.t.Helper()
-	home, err := capture(w.ctx, w.remoteRun(), "sh", "-c", `printf %s "$HOME"`)
+	home, err := capture(w.t.Context(), w.remoteRun(), "sh", "-c", `printf %s "$HOME"`)
 	if err != nil {
 		w.t.Fatalf("read the home of the host account: %v", err)
 	}
@@ -168,6 +191,7 @@ func (w *moveWorld) remoteHome() string {
 
 type cutLink struct {
 	sessionmove.Target
+
 	after int64
 }
 
@@ -206,11 +230,11 @@ func TestE2EMovingASessionToTheHostAndBackKeepsItsWork(t *testing.T) {
 	if w.remotePresent(remote + "/build/out.bin") {
 		t.Fatal("ignored files must not travel to the host")
 	}
-	if !w.remotePresent(conversation.TranscriptPath(w.remoteHome(), remote, moveToken)) {
+	if !w.remotePresent(mustTranscriptPath(w.t, w.remoteHome(), remote, moveToken)) {
 		t.Fatal("the conversation transcript must be on the host")
 	}
 
-	if _, err := w.move("", identityWrap); err != nil {
+	if _, err := w.move(state.LocalHost, identityWrap); err != nil {
 		t.Fatalf("move back: %v", err)
 	}
 	back, _ := w.st.FindSession(moveSessionName)

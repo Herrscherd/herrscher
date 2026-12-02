@@ -48,6 +48,7 @@ type moveDeps struct {
 	reserve     func(ctx context.Context, host string) (*state.HostSlot, error)
 	claim       func(session string) (func(), bool)
 	sides       func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	setMoved    func(name, host, worktree, token string) error
 	restart     func(sess state.Session) error
 	handoff     func(ctx context.Context, name string) bool
 }
@@ -67,6 +68,7 @@ func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *s
 		sides: func(_ context.Context, sess state.Session, destination string) (moveTarget, error) {
 			return placer.moveTargetFor(sess, destination)
 		},
+		setMoved: store.SetMovedSession,
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
 		},
@@ -150,7 +152,7 @@ func (d moveDeps) commit(sess state.Session, destination, worktree string, resum
 		token = ""
 	}
 	return func(ctx context.Context) error {
-		if err := d.store.SetMovedSession(sess.Name, destination, worktree, token); err != nil {
+		if err := d.setMoved(sess.Name, destination, worktree, token); err != nil {
 			return err
 		}
 		moved, _ := d.store.FindSession(sess.Name)
@@ -161,9 +163,23 @@ func (d moveDeps) commit(sess state.Session, destination, worktree string, resum
 		if restartErr == nil {
 			return nil
 		}
-		revertErr := d.store.SetMovedSession(sess.Name, sess.Host, sess.Worktree, sess.ResumeToken)
-		return errors.Join(restartErr, revertErr, d.restart(sess))
+		if revertErr := d.setMoved(sess.Name, sess.Host, sess.Worktree, sess.ResumeToken); revertErr != nil {
+			return &moveStateError{cause: errors.Join(restartErr, revertErr)}
+		}
+		return errors.Join(restartErr, d.restart(sess))
 	}
+}
+
+type moveStateError struct {
+	cause error
+}
+
+func (e *moveStateError) Error() string {
+	return fmt.Sprintf("the session stays registered on the destination and its origin is intact, but the daemon could not record the return to the origin: repair the session entry by hand (%v)", e.cause)
+}
+
+func (e *moveStateError) Unwrap() []error {
+	return []error{sessionmove.ErrStateAtDestination, e.cause}
 }
 
 type moveStoppedError struct {

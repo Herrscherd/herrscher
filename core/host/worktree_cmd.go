@@ -77,7 +77,7 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 	base := flags.String("base", "", "ref the new branch starts at (create only)")
 	force := flags.Bool("force", false, "remove even with local changes (remove only)")
 	worktreePath := flags.String("worktree", "", "worktree to extract into (materialize only), or the session worktree to move")
-	op := flags.String("op", "", "session move step (move only)")
+	step := flags.String("op", "", "session move step (move only)")
 	token := flags.String("token", "", "conversation token of the session (move only)")
 	manifest := flags.String("manifest", "", "captured manifest as JSON (move apply only)")
 	if err := flags.Parse(rest); err != nil {
@@ -91,7 +91,7 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 		base:         *base,
 		force:        *force,
 		worktreePath: *worktreePath,
-		op:           *op,
+		op:           *step,
 		token:        *token,
 		manifest:     *manifest,
 	}, nil

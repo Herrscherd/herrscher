@@ -244,6 +244,10 @@ linters:
       - path: ^core/service/service\.go$
         linters: [gosec]
         text: "^G703:"
+      # git runs with an argv built here, never through a shell; the arguments are refs, paths and verbs of the move.
+      - path: ^core/internal/sessionmove/sessionmove\.go$
+        linters: [gosec]
+        text: "^G204:"
       - path: ^core/envx/hide\.go$
         linters: [gochecknoglobals]
         text: "^hidden is a global variable"

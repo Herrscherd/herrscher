@@ -40,7 +40,9 @@ type fakeOrigin struct {
 
 func (o *fakeOrigin) Capture(_ context.Context, out io.Writer) (sessionmove.Manifest, error) {
 	o.log.add("origin.capture")
-	_, _ = out.Write([]byte("bundle"))
+	if _, err := out.Write([]byte("bundle")); err != nil {
+		return sessionmove.Manifest{}, err
+	}
 	return sessionmove.Manifest{Digest: "d"}, nil
 }
 
@@ -68,7 +70,9 @@ func (t *fakeTarget) Prepare(context.Context) error {
 
 func (t *fakeTarget) Receive(_ context.Context, in io.Reader) (string, error) {
 	t.log.add("target.receive")
-	_, _ = io.Copy(io.Discard, in)
+	if _, err := io.Copy(io.Discard, in); err != nil {
+		return "", err
+	}
 	if t.receiveErr != nil {
 		return "", t.receiveErr
 	}
@@ -82,7 +86,9 @@ func (t *fakeTarget) Apply(context.Context, sessionmove.Manifest) error {
 
 func (t *fakeTarget) Deposit(_ context.Context, _ string, in io.Reader) error {
 	t.log.add("target.deposit")
-	_, _ = io.Copy(io.Discard, in)
+	if _, err := io.Copy(io.Discard, in); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -136,7 +142,8 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *move
 			f.restart = append(f.restart, sess.Host)
 			return nil
 		},
-		handoff: func(context.Context, string) bool { return true },
+		setMoved: st.SetMovedSession,
+		handoff:  func(context.Context, string) bool { return true },
 	}
 	return f
 }
@@ -145,12 +152,12 @@ func moveInput(name, host string) contracts.Input {
 	return contracts.Input{Args: map[string]string{paramName: name, paramMoveHost: host}}
 }
 
-func claudeOnBox(name string) state.Session {
-	return state.Session{Name: name, Vendor: contracts.VendorClaude, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
+func claudeOnBox() state.Session {
+	return state.Session{Name: "alpha", Vendor: contracts.VendorClaude, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
 }
 
 func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
 	reply, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
 	if err != nil {
 		t.Fatalf("move: %v", err)
@@ -175,7 +182,7 @@ func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
 }
 
 func TestMoveBackendWithoutTranscriptStartsWithoutResume(t *testing.T) {
-	sess := claudeOnBox("alpha")
+	sess := claudeOnBox()
 	sess.Vendor = "grok"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
@@ -192,7 +199,7 @@ func TestMoveBackendWithoutTranscriptStartsWithoutResume(t *testing.T) {
 }
 
 func TestMoveRefusesTheHostTheSessionAlreadyRunsOn(t *testing.T) {
-	sess := claudeOnBox("alpha")
+	sess := claudeOnBox()
 	sess.Host = "spare"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errMoveSameHost) {
@@ -201,14 +208,14 @@ func TestMoveRefusesTheHostTheSessionAlreadyRunsOn(t *testing.T) {
 }
 
 func TestMoveToThisMachineFromThisMachineIsTheSameHost(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"))
+	f := newMoveFixture(t, claudeOnBox())
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", state.LocalHost)); !errors.Is(err, errMoveSameHost) {
 		t.Fatalf("err = %v, want errMoveSameHost", err)
 	}
 }
 
 func TestMoveRefusesDuringATurnAndReservesNothing(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
 	f.deps.claim = func(string) (func(), bool) { return nil, false }
 	reserved := 0
 	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) {
@@ -227,7 +234,7 @@ func TestMoveRefusesDuringATurnAndReservesNothing(t *testing.T) {
 }
 
 func TestMoveRefusesAFullDestination(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
 	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) { return nil, errHostFull }
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errHostFull) {
 		t.Fatalf("err = %v, want errHostFull", err)
@@ -240,21 +247,21 @@ func TestMoveRefusesAFullDestination(t *testing.T) {
 func TestMoveRefusesAProjectTheDestinationDoesNotAllow(t *testing.T) {
 	spare := provisioned("spare")
 	spare.Projects = []string{"other"}
-	f := newMoveFixture(t, claudeOnBox("alpha"), spare)
+	f := newMoveFixture(t, claudeOnBox(), spare)
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errProjectNotAllowed) {
 		t.Fatalf("err = %v, want errProjectNotAllowed", err)
 	}
 }
 
 func TestMoveToAnUnknownHostIsRefused(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"))
+	f := newMoveFixture(t, claudeOnBox())
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "nowhere")); err == nil {
 		t.Fatal("a move to an unregistered host must be refused")
 	}
 }
 
 func TestMoveNeedsASessionAndAHost(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
 	if _, err := f.deps.run(t.Context(), moveInput("", "spare")); !errors.Is(err, errMoveNoName) {
 		t.Fatalf("no name: err = %v, want errMoveNoName", err)
 	}
@@ -271,7 +278,7 @@ func TestMoveRefusesAScratchSessionBeforeTouchingAnyHost(t *testing.T) {
 }
 
 func TestMoveRefusesASessionRunningInASubdirectoryOfItsWorktree(t *testing.T) {
-	nested := claudeOnBox("alpha")
+	nested := claudeOnBox()
 	nested.Dir = nested.Worktree + "/sub"
 	if _, err := (hostPlacer{}).moveTargetFor(nested, "spare"); !errors.Is(err, errMoveRunDir) {
 		t.Fatalf("err = %v, want errMoveRunDir", err)
@@ -279,7 +286,7 @@ func TestMoveRefusesASessionRunningInASubdirectoryOfItsWorktree(t *testing.T) {
 }
 
 func TestMoveFailureLeavesTheSessionOnItsOrigin(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
 	f.target.applyErr = sessionmove.ErrHeadMismatch
 	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
 	if !errors.Is(err, errMoveFailed) || !errors.Is(err, sessionmove.ErrHeadMismatch) || !strings.Contains(err.Error(), "apply") {
@@ -299,7 +306,7 @@ func TestMoveFailureLeavesTheSessionOnItsOrigin(t *testing.T) {
 }
 
 func TestMoveRefusesABundleWhoseDigestDiffersFromTheOrigin(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
 	f.target.digest = "tampered"
 	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
 	if !errors.Is(err, sessionmove.ErrDigestMismatch) {
@@ -311,7 +318,7 @@ func TestMoveRefusesABundleWhoseDigestDiffersFromTheOrigin(t *testing.T) {
 }
 
 func TestMoveRestartFailureRevertsToTheOrigin(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
 	var restarts []string
 	f.deps.restart = func(sess state.Session) error {
 		restarts = append(restarts, sess.Host)
@@ -343,7 +350,7 @@ func withoutCall(calls []string, drop string) []string {
 }
 
 func TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination(t *testing.T) {
-	sess := claudeOnBox("alpha")
+	sess := claudeOnBox()
 	sess.Vendor = "grok"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	var seeded []string
@@ -363,7 +370,7 @@ func TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination(t *testi
 }
 
 func TestMoveResumedSessionSendsNoHandoff(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
 	f.deps.handoff = func(context.Context, string) bool {
 		t.Fatal("a session that resumes its conversation must not receive a handoff")
 		return false
@@ -374,7 +381,7 @@ func TestMoveResumedSessionSendsNoHandoff(t *testing.T) {
 }
 
 func TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin(t *testing.T) {
-	sess := claudeOnBox("alpha")
+	sess := claudeOnBox()
 	sess.Vendor = "grok"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	f.deps.handoff = func(context.Context, string) bool { return false }
@@ -389,5 +396,61 @@ func TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin(t *testing.T) {
 	calls := f.log.snapshot()
 	if !slices.Contains(calls, "target.discard") || slices.Contains(calls, "origin.retire") {
 		t.Fatalf("calls = %v, the destination must be emptied and the origin kept", calls)
+	}
+}
+
+func TestMoveBackToThisMachineByItsLocalName(t *testing.T) {
+	sess := claudeOnBox()
+	sess.Host = "spare"
+	sess.Worktree = "/srv/work/moved"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	f.deps.sides = func(_ context.Context, _ state.Session, destination string) (moveTarget, error) {
+		if destination != "" {
+			t.Fatalf("destination = %q, the local name must reach the local side as an empty host", destination)
+		}
+		return moveTarget{origin: &fakeOrigin{log: f.log}, destination: f.target, worktree: "/wt/origin"}, nil
+	}
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", state.LocalHost)); err != nil {
+		t.Fatalf("move back: %v", err)
+	}
+	back, _ := f.st.FindSession("alpha")
+	if back.Host != "" || back.Worktree != "/wt/origin" {
+		t.Fatalf("session = host %q worktree %q, want this machine", back.Host, back.Worktree)
+	}
+}
+
+func TestMoveRevertFailureKeepsTheDestinationAndSaysSo(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	writes := 0
+	f.deps.setMoved = func(name, host, worktree, token string) error {
+		writes++
+		if writes == 2 {
+			return errMoveFakeRestore
+		}
+		return f.st.SetMovedSession(name, host, worktree, token)
+	}
+	f.deps.restart = func(sess state.Session) error {
+		if sess.Host == "spare" {
+			return errMoveFakeRestore
+		}
+		return nil
+	}
+	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	if !errors.Is(err, errMoveFailed) || !errors.Is(err, sessionmove.ErrStateAtDestination) || !errors.Is(err, errMoveFakeRestore) {
+		t.Fatalf("err = %v, want errMoveFailed wrapping ErrStateAtDestination and the cause", err)
+	}
+	var typed *moveStateError
+	if !errors.As(err, &typed) {
+		t.Fatalf("err = %v, want the typed moveStateError", err)
+	}
+	if kept, _ := f.st.FindSession("alpha"); kept.Host != "spare" {
+		t.Fatalf("the state must keep naming the destination, host = %q", kept.Host)
+	}
+	calls := f.log.snapshot()
+	if slices.Contains(calls, "target.discard") || slices.Contains(calls, "target.retire") {
+		t.Fatalf("the destination holds the session and must not be emptied: %v", calls)
+	}
+	if slices.Contains(calls, "origin.retire") {
+		t.Fatalf("the origin must not be retired when the state did not switch back: %v", calls)
 	}
 }

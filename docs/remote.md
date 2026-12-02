@@ -154,9 +154,10 @@ the fingerprint to confirm, and `host trust <name> --host-key SHA256:...` pins i
 ### Moving a session
 
 `herrscher session move --name <session> --host <host>` moves a session to another host. Name `local`
-as the host to bring it back to this machine. Nothing moves a session on its own: the operator asks for
-it, and it runs only between two turns. A turn in progress, or messages still queued for the session,
-refuses the move before anything is touched.
+as the host to bring it back to this machine
+(`TestE2EMovingASessionToTheHostAndBackKeepsItsWork`). Nothing moves a session on its own: the
+operator asks for it, and it runs only between two turns. A turn in progress, or messages still queued
+for the session, refuses the move before anything is touched.
 
 What travels:
 
@@ -184,6 +185,13 @@ Guarantees:
   removes it by hand.
 - If the session runs on the destination but the origin cannot be removed, the move still succeeds and
   the reply says the origin copy is left to remove.
+- The destination receives the bundle into a temporary file in its scratch directory. The file is
+  checked with `git bundle` and fetched from, then removed before the step returns, so no bundle is
+  left on either side.
+- If the daemon cannot switch the session back to the origin after the destination failed to restart
+  it, the destination is kept and nothing is removed on either side. The session stays registered on the
+  destination, the origin is intact, and the error says so: the operator repairs the entry by hand
+  (`TestMoveRevertFailureKeepsTheDestinationAndSaysSo`).
 
 Limits:
 
@@ -192,6 +200,9 @@ Limits:
   same backend conversation (`TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination`).
   If the destination does not take the seed, the move is refused and the session stays on its origin
   (`TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin`).
+- A bundle larger than 1 GiB is refused while it is received, and the move stops before the switch.
+- The conversation token must be a single file name. A token with a separator or `..` is refused
+  before any path is built (`TestTokenMustBeASingleFileName`).
 - Only worktrees under `.herrscher-sessions/<instance>` of the project can move. Scratch sessions,
   sessions that run in a subdirectory of their worktree, and worktrees of the older layout are refused.
 - The destination goes through the same checks as a new placement: the host is provisioned, its host

@@ -19,18 +19,18 @@ var (
 	errMoveManifest    = errors.New("the move manifest is not valid JSON")
 )
 
-func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, f worktreeFlags) error {
-	if f.repo == "" || f.worktreePath == "" {
-		return &worktreeFlagsError{Sub: f.sub}
+func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts worktreeFlags) error {
+	if opts.repo == "" || opts.worktreePath == "" {
+		return &worktreeFlagsError{Sub: opts.sub}
 	}
-	if !instanceid.Validate(f.instance) {
-		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(f.instance)})
+	if !instanceid.Validate(opts.instance) {
+		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(opts.instance)})
 		return &worktreeInstanceError{text: text}
 	}
-	if !worktree.OwnsSessionPath(f.repo, f.instance, f.worktreePath) {
+	if !worktree.OwnsSessionPath(opts.repo, opts.instance, opts.worktreePath) {
 		return errMoveForeignPath
 	}
-	want, err := decodeMoveManifest(f.manifest)
+	want, err := decodeMoveManifest(opts.manifest)
 	if err != nil {
 		return err
 	}
@@ -39,10 +39,10 @@ func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, f workt
 		return err
 	}
 	return sessionmove.Serve(ctx, sessionmove.Request{
-		Op:    sessionmove.Op(f.op),
-		Dir:   f.worktreePath,
+		Op:    sessionmove.Op(opts.op),
+		Dir:   opts.worktreePath,
 		Home:  home,
-		Token: f.token,
+		Token: opts.token,
 		Want:  want,
 	}, os.Stdin, os.Stdout, os.Stderr)
 }

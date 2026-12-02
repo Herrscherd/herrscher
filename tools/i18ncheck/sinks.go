@@ -86,25 +86,42 @@ func loggerNames(declaration ast.Node) map[string]bool {
 func recordLoggerNames(loggers map[string]bool, node ast.Node) {
 	switch typed := node.(type) {
 	case *ast.Field:
-		if isLoggerPointer(typed.Type) {
-			for _, name := range typed.Names {
-				loggers[name.Name] = true
-			}
-		}
+		recordFieldLoggers(loggers, typed)
 	case *ast.ValueSpec:
-		for index, name := range typed.Names {
-			if isLoggerPointer(typed.Type) || (index < len(typed.Values) && isLoggerValue(typed.Values[index])) {
-				loggers[name.Name] = true
-			}
-		}
+		recordValueSpecLoggers(loggers, typed)
 	case *ast.AssignStmt:
-		for index, target := range typed.Lhs {
-			ident, ok := target.(*ast.Ident)
-			if ok && index < len(typed.Rhs) && isLoggerValue(typed.Rhs[index]) {
-				loggers[ident.Name] = true
-			}
+		recordAssignedLoggers(loggers, typed)
+	}
+}
+
+func recordFieldLoggers(loggers map[string]bool, field *ast.Field) {
+	if !isLoggerPointer(field.Type) {
+		return
+	}
+	for _, name := range field.Names {
+		loggers[name.Name] = true
+	}
+}
+
+func recordValueSpecLoggers(loggers map[string]bool, spec *ast.ValueSpec) {
+	for index, name := range spec.Names {
+		if isLoggerPointer(spec.Type) || isLoggerValueAt(spec.Values, index) {
+			loggers[name.Name] = true
 		}
 	}
+}
+
+func recordAssignedLoggers(loggers map[string]bool, assignment *ast.AssignStmt) {
+	for index, target := range assignment.Lhs {
+		ident, ok := target.(*ast.Ident)
+		if ok && isLoggerValueAt(assignment.Rhs, index) {
+			loggers[ident.Name] = true
+		}
+	}
+}
+
+func isLoggerValueAt(values []ast.Expr, index int) bool {
+	return index < len(values) && isLoggerValue(values[index])
 }
 
 func scopedLoggers(declaration ast.Node, packageLoggers map[string]bool) map[string]bool {

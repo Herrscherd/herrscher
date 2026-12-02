@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/historywire"
 )
 
 func mustStartDemux(t *testing.T, d *sessionDriver, ctx context.Context) {
@@ -211,6 +212,50 @@ func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 			}
 		case <-time.After(2 * time.Second):
 			t.Fatalf("only %d of %d turn frames reached the inbox after the compaction", want, backlog)
+		}
+	}
+}
+
+func TestHistoryReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
+	toBridge := make(chan contracts.Event, 4)
+	fromBridge := make(chan contracts.Event, 1024)
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	mustStartDemux(t, d, t.Context())
+
+	const backlog = turnFrameQueueLimit + 1
+	for i := range backlog {
+		fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}
+	}
+	time.Sleep(100 * time.Millisecond)
+
+	request := contracts.Event{T: historywire.EventRead, Who: "h1"}
+	historied := make(chan error, 1)
+	go func() {
+		historied <- d.historyThroughBridge(t.Context(), request, func(contracts.Event) (bool, error) { return true, nil })
+	}()
+	select {
+	case <-toBridge:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the history request never reached the bridge")
+	}
+	fromBridge <- contracts.Event{T: historywire.EventHistory, Who: "h1", Done: true}
+	select {
+	case err := <-historied:
+		if err != nil {
+			t.Fatalf("history error = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the history answer stayed behind the full turn backlog")
+	}
+
+	for want := range backlog {
+		select {
+		case frame := <-d.inbox:
+			if frame.Text != strconv.Itoa(want) {
+				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("only %d of %d turn frames reached the inbox after the history call", want, backlog)
 		}
 	}
 }

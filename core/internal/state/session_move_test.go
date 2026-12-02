@@ -12,7 +12,7 @@ func TestSetMovedSessionKeepsItsGatewaysAndRules(t *testing.T) {
 		Name:          "alpha",
 		Worktree:      "/wt/origin",
 		ResumeToken:   "tok",
-		Gateways:      []string{"discord"},
+		Gateways:      []string{"relay"},
 		ApprovalRules: []string{"ask Bash(git push*)"},
 	}
 	if err := st.AddSession(sess); err != nil {
@@ -25,7 +25,7 @@ func TestSetMovedSessionKeepsItsGatewaysAndRules(t *testing.T) {
 	if moved.Host != "spare" || moved.Worktree != "/wt/destination" {
 		t.Fatalf("session = host %q worktree %q, want the destination", moved.Host, moved.Worktree)
 	}
-	if !slices.Equal(moved.Gateways, []string{"discord"}) || !slices.Equal(moved.ApprovalRules, []string{"ask Bash(git push*)"}) {
+	if !slices.Equal(moved.Gateways, []string{"relay"}) || !slices.Equal(moved.ApprovalRules, []string{"ask Bash(git push*)"}) {
 		t.Fatalf("gateways %v rules %v, a move must not touch them", moved.Gateways, moved.ApprovalRules)
 	}
 }

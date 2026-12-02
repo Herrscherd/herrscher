@@ -196,6 +196,9 @@ linters:
       - path: ^tools/membench/runner\.go$
         linters: [gosec]
         text: "^G204:"
+      - path: ^tools/contextab/(herrscher|run)\.go$
+        linters: [gosec]
+        text: "^G204:"
       - path: ^core/internal/manager/session\.go$
         linters: [misspell]
         text: "marrage"

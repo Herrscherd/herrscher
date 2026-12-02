@@ -181,8 +181,9 @@ on every input turn, so an edit applies from the next turn on without restarting
 - A zero field leaves that block unbounded.
 - A file that cannot be read, has an unknown field, trailing data, a negative cap or a wrong
   type is **refused**: the turn gets a localized reply that names the agent and the file to
-  fix, and the session keeps running. The next turn reads the file again. A broken budget is
-  never silently ignored. The reply never carries the absolute path of the file: for a file
+  fix, and the session keeps running. The next turn reads the file again. A broken budget
+  file is never silently ignored. The one case read as **no budget** without a reply is a
+  dangling link in a directory above `<agents>`, which is not checked, as said above. The reply never carries the absolute path of the file: for a file
   that cannot be read, it gives only the system cause (for example `permission denied`), and
   the full error stays in the host log.
 

@@ -2450,7 +2450,12 @@
   {
     "id": "cli.help.cmd.approve.rule",
     "description": "Help of the command approve rule",
-    "other": "add a rule, remove one with --rm, or list them with no argument; never a broad Bash rule (Bash(*), Bash(herrscher*), a shell or an interpreter): it gives every session the operator's rights"
+    "other": "add a rule or remove one with --rm; list them with `approve rules`; never a broad Bash rule (Bash(*), Bash(herrscher*), a shell or an interpreter): it gives every session the operator's rights"
+  },
+  {
+    "id": "cli.help.cmd.approve.rules",
+    "description": "Help of the command approve rules",
+    "other": "list the rules: the session's own with no argument, the session's with --session, the global ones for the operator"
   },
   {
     "id": "cli.help.cmd.approve.ask",
@@ -3786,6 +3791,11 @@
     "id": "cli.host.fault.approve_mode_usage",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage)",
     "other": "usage: approve mode <session> <ask|bypass|strict|smart>"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_uses_rules",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve rule sans règle à écrire ni à retirer)",
+    "other": "approve rule writes or removes a rule: name one, or list the rules with `approve rules`"
   },
   {
     "id": "cli.host.fault.seed_without_approval_desk",
@@ -7391,6 +7401,11 @@
     "id": "cli.help.param.approve.rule.session",
     "description": "Help of the parameter session of approve rule",
     "other": "bind the rule to this session alone; a session asking for a rule always gets one of its own"
+  },
+  {
+    "id": "cli.help.param.approve.rules.session",
+    "description": "Help of the parameter session of approve rules",
+    "other": "list the rules of this session; a session may only name itself or a session it delegated"
   },
   {
     "id": "cli.host.approve.rule_session_added",

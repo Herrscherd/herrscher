@@ -545,7 +545,7 @@ func ReadOnlyCommand(args []string) bool {
 		return false
 	}
 	switch args[0] + " " + args[1] {
-	case "skill list", "schedule list", "approve list", "approve rule":
+	case "skill list", "schedule list", "approve list", "approve rules":
 		return true
 	}
 	return false

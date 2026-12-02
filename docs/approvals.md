@@ -105,9 +105,11 @@ cannot reach a daemon, it denies the tool call and says why
 daemon's rules, and a session asking for a rule always gets one of that kind.
 
 `approve list`, `approve allow <id> [--session | --always]`,
-`approve deny <id> [--reason '…']`, `approve rule`, `approve ask` and
-`approve mode` (`ask`, `accept-edits`, `plan`, `auto`, `bypass`, `strict` or
-`smart`) are the verbs this section covers.
+`approve deny <id> [--reason '…']`, `approve rule`, `approve rules` (which
+lists the rules: the session's own, the one named with `--session`, or the
+global ones for the operator), `approve ask` and `approve mode` (`ask`,
+`accept-edits`, `plan`, `auto`, `bypass`, `strict` or `smart`) are the verbs
+this section covers.
 Flags come after the id or before it: `approve allow --session <id>` works too.
 With no rule configured nothing is ever asked, which is exactly how herrscher
 behaved before this existed.
@@ -127,6 +129,9 @@ puts `approve rule` and `approve mode` to the operator as a question
 operator's socket, where they run as `owner`. The `role` verbs follow the same
 path. The operator's socket asks for no second proof: a process running under the
 daemon's user account is the operator, as far as the daemon can tell.
+
+An `approve rule` that names no rule writes nothing and is refused before any
+question: the rules are listed with `approve rules`.
 
 That is the trust model, and it has a consequence. A shell command the approval
 hook allowed runs with the operator's rights. It can unset

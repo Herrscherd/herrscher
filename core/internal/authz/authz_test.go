@@ -80,6 +80,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 		{"session", "pr", "checks"},
 		{"session", "pr", "comments"},
 		{"approve", "list"},
+		{"approve", "rules"},
 	}
 	for _, path := range allowed {
 		if ok, why := Decide(req(p, path...), RoleAgent); !ok {
@@ -258,6 +259,7 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"host", "add"}, asks, runs},
 		{[]string{"agent", "create"}, asks, runs},
 		{[]string{"approve", "list"}, runs, runs},
+		{[]string{"approve", "rules"}, runs, runs},
 		{[]string{"approve", "rule"}, asks, asks},
 		{[]string{"approve", "mode"}, asks, asks},
 		{[]string{"approve", "allow"}, never, never},
@@ -411,6 +413,36 @@ func TestAnObserverReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 	}
 	if Writes([]string{"approve", "ask"}, false, false) {
 		t.Error("approve ask, asked by the hook at each tool call, counts as a write")
+	}
+}
+
+func TestApproveRulesIsARead(t *testing.T) {
+	human := Principal{ID: "chat:1"}
+	session := SessionPrincipal("revue")
+	for _, tc := range []struct {
+		role      Role
+		principal Principal
+	}{
+		{RoleAgent, session},
+		{RoleSteward, session},
+		{RoleObserver, human},
+	} {
+		if ok, why := Decide(req(tc.principal, "approve", "rules"), tc.role); !ok {
+			t.Fatalf("%s refused approve rules: %s", tc.role, why)
+		}
+	}
+	if Writes([]string{"approve", "rules"}, false, false) {
+		t.Fatal("approve rules changes nothing: it is a read")
+	}
+	outside := req(session, "approve", "rules")
+	outside.Subject = Subject{Session: "other", InSubtree: false}
+	if ok, _ := Decide(outside, RoleAgent); ok {
+		t.Fatal("a session read the rules of a session outside its subtree")
+	}
+	inside := req(session, "approve", "rules")
+	inside.Subject = Subject{Session: "revue", InSubtree: true}
+	if ok, why := Decide(inside, RoleAgent); !ok {
+		t.Fatalf("a session could not read its own rules: %s", why)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -52,11 +53,19 @@ func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Location.File %q is not a URL: %v", loc.File, err)
 	}
-	body, err := os.ReadFile(path.Path)
+	body, err := os.ReadFile(localPathOf(path))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(body), marker) {
 		t.Fatalf("the file named by memory locate does not hold the cut body:\n%s", body)
 	}
+}
+
+func localPathOf(location *url.URL) string {
+	name := location.Path
+	if len(name) >= 3 && name[0] == '/' && name[2] == ':' {
+		name = name[1:]
+	}
+	return filepath.FromSlash(name)
 }

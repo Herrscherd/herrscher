@@ -26,7 +26,7 @@ func (s *collectSink) Emit(event contracts.Event) {
 
 func compactFrame(t *testing.T) contracts.Event {
 	t.Helper()
-	frame, err := compactwire.Request(contracts.CompactRequest{
+	frame, err := compactwire.Request("1", contracts.CompactRequest{
 		Trigger:       contracts.TriggerManual,
 		UsageMeasured: true,
 		TokensUsed:    10,

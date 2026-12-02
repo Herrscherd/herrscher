@@ -107,6 +107,9 @@ func (m *model) handleMsg(msg tea.Msg) (tea.Cmd, bool) {
 	case compactResultMsg:
 		m.handleCompactResult(msg)
 		return nil, true
+	case contextProbeMsg:
+		m.handleContextProbe(msg)
+		return nil, true
 	case healthMsg:
 		m.handleHealthMsg(msg)
 		return nil, true

@@ -82,7 +82,11 @@ type sessionDriver struct {
 	noticeLog     *slog.Logger
 	gateways      []contracts.GatewaySet
 	toBridge      chan<- contracts.Event
-	from          <-chan contracts.Event
+	bridgeFrames  <-chan contracts.Event
+	inbox         chan contracts.Event
+	replies       replyRouter
+	demuxMu       sync.Mutex
+	demuxDone     chan struct{}
 	queue         chan queued
 	renderers     map[string]*gatewayRenderer
 	grantMu       sync.Mutex
@@ -91,6 +95,8 @@ type sessionDriver struct {
 
 	hangup         chan struct{}
 	enqueueTimeout time.Duration
+	probeWait      time.Duration
+	compactionWait time.Duration
 
 	attachHosts map[string]bool
 
@@ -139,28 +145,34 @@ type queued struct {
 }
 
 func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {
-	return &sessionDriver{
-		messages:    messages,
-		cliMessages: cliMessages,
-		warnings:    warnings,
-		name:        name,
-		gateways:    gws,
-		toBridge:    toBridge,
-		from:        fromBridge,
-		queue:       make(chan queued, turnQueueCapacity),
-		turn:        make(chan struct{}, 1),
-		renderers:   make(map[string]*gatewayRenderer),
-		hangup:      make(chan struct{}, 1),
-		seen:        make(map[string]bool),
-		stageSpent:  make(map[string]bool),
-		notices:     make(chan noticeDelivery, noticeQueueCapacity),
-		relays:      make(chan relayedEvent, noticeQueueCapacity),
-		noticeLog:   obs.Stderr(false),
-		gate:        noBudgetGate{},
-		persists:    newPersistWrites(),
+	inbox := make(chan contracts.Event)
+	driver := &sessionDriver{
+		messages:     messages,
+		cliMessages:  cliMessages,
+		warnings:     warnings,
+		name:         name,
+		gateways:     gws,
+		toBridge:     toBridge,
+		bridgeFrames: fromBridge,
+		inbox:        inbox,
+		queue:        make(chan queued, turnQueueCapacity),
+		turn:         make(chan struct{}, 1),
+		renderers:    make(map[string]*gatewayRenderer),
+		hangup:       make(chan struct{}, 1),
+		seen:         make(map[string]bool),
+		stageSpent:   make(map[string]bool),
+		notices:      make(chan noticeDelivery, noticeQueueCapacity),
+		relays:       make(chan relayedEvent, noticeQueueCapacity),
+		noticeLog:    obs.Stderr(false),
+		gate:         noBudgetGate{},
+		persists:     newPersistWrites(),
 
 		enqueueTimeout: defaultEnqueueTimeout,
+		probeWait:      defaultProbeWait,
+		compactionWait: compactionCallTimeout,
 
 		attachHosts: attachmentHosts(gws),
 	}
+	driver.replies.wake = make(chan struct{}, 1)
+	return driver
 }

@@ -114,6 +114,14 @@ func knownCompactFailure(err error) (string, bool) {
 		return eventwire.CompactReasonNoHistoryPort, true
 	case errors.Is(err, errHistoryTimeout):
 		return eventwire.CompactReasonHistoryTimeout, true
+	case errors.Is(err, errCompactionTimeout):
+		return eventwire.CompactReasonCompactionTimeout, true
+	case errors.Is(err, errTurnQueueFull):
+		return eventwire.CompactReasonTurnQueueFull, true
+	case errors.Is(err, errTurnQueueFullAfterSend):
+		return eventwire.CompactReasonTurnQueueFullAfterSend, true
+	case errors.Is(err, errDemuxStopped):
+		return eventwire.CompactReasonDemuxStopped, true
 	case errors.Is(err, historywire.ErrHistoryTooLarge):
 		return eventwire.CompactReasonHistoryTooLarge, true
 	case errors.Is(err, errTooManyEdits):

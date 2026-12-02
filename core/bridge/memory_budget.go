@@ -15,15 +15,24 @@ import (
 // MemoryBudgetReader returns the memory recall budget of a session, in estimated tokens. The bridge calls it on every turn, so an edit to the budget applies from the next turn on.
 type MemoryBudgetReader func() (int, error)
 
-// AgentMemoryBudgetReader reads the memory recall budget stored for the named agent on every call.
+// AgentMemoryBudgetReader reads the memory recall budget stored for the named agent on every call. The notice floor is computed once, when the reader is built.
 func AgentMemoryBudgetReader(agentsRoot, name string) MemoryBudgetReader {
+	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages())
+}
+
+func agentMemoryBudgetReader(agentsRoot, name string, messages *bridgeMessages) MemoryBudgetReader {
+	floor := memoryNoticeFloor(messages)
 	return func() (int, error) {
-		return AgentMemoryBudget(agentsRoot, name)
+		return readAgentMemoryBudget(agentsRoot, name, floor)
 	}
 }
 
 // AgentMemoryBudget returns the memory recall budget stored for the named agent, or zero, which leaves the recall unbounded, when no agent is named.
 func AgentMemoryBudget(agentsRoot, name string) (int, error) {
+	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages())()
+}
+
+func readAgentMemoryBudget(agentsRoot, name string, floor int) (int, error) {
 	if name == "" {
 		return 0, nil
 	}
@@ -31,10 +40,8 @@ func AgentMemoryBudget(agentsRoot, name string) (int, error) {
 	if err != nil {
 		return 0, asBudgetReadError(agent.BudgetMemory, err)
 	}
-	if stored.RecallTokens > 0 {
-		if floor := memoryNoticeFloor(); stored.RecallTokens < floor {
-			return 0, &memoryBudgetFloorError{Agent: name, Cap: stored.RecallTokens, Minimum: floor}
-		}
+	if stored.RecallTokens > 0 && stored.RecallTokens < floor {
+		return 0, &memoryBudgetFloorError{Agent: name, Cap: stored.RecallTokens, Minimum: floor}
 	}
 	return stored.RecallTokens, nil
 }
@@ -49,12 +56,14 @@ func (e *memoryBudgetFloorError) Error() string {
 	return fmt.Sprintf("memory-budget of agent %s caps recall at %d tokens, under the %d tokens of its cut notice", e.Agent, e.Cap, e.Minimum)
 }
 
-func memoryNoticeFloor() int {
-	return noticeFloor(renderMemoryNotice)
+func memoryNoticeFloor(messages *bridgeMessages) int {
+	return noticeFloor(func(lang i18n.Language, tokens int) string {
+		return renderMemoryNotice(messages, lang, tokens)
+	})
 }
 
-func renderMemoryNotice(lang i18n.Language, tokens int) string {
-	return newBridgeMessages().render(lang, "memory.recall.cut", map[string]any{"Tokens": tokens})
+func renderMemoryNotice(messages *bridgeMessages, lang i18n.Language, tokens int) string {
+	return messages.render(lang, "memory.recall.cut", map[string]any{"Tokens": tokens})
 }
 
 func noticeFloor(render func(i18n.Language, int) string) int {

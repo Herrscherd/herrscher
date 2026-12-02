@@ -66,7 +66,7 @@ func TestRunOneTurnRefusesAnUnreadableSkillsBudgetBeforeTheBackend(t *testing.T)
 
 func TestMemoryContextFramedRecallWithNoRoomKeepsOnlyTheNotice(t *testing.T) {
 	framed := "<memory>\n" + strings.Repeat("remembered fact ", 40) + "\n</memory>"
-	floor := memoryNoticeFloor()
+	floor := testMemoryFloor()
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		orch := &memBudgetRecallOrch{recall: framed, memBudgetDigestOrch: memBudgetDigestOrch{digest: "unused"}}
 		got := memoryContext(context.Background(), orch, "deploy", floor, lang)

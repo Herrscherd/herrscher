@@ -136,6 +136,7 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *move
 			f.restart = append(f.restart, sess.Host)
 			return nil
 		},
+		handoff: func(context.Context, string) bool { return true },
 	}
 	return f
 }
@@ -339,4 +340,54 @@ func withoutCall(calls []string, drop string) []string {
 		}
 	}
 	return kept
+}
+
+func TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination(t *testing.T) {
+	sess := claudeOnBox("alpha")
+	sess.Vendor = "grok"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	var seeded []string
+	f.deps.handoff = func(_ context.Context, name string) bool {
+		seeded = append(seeded, name)
+		return true
+	}
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	if !slices.Equal(seeded, []string{"alpha"}) {
+		t.Fatalf("handoff = %v, want one delivery for alpha", seeded)
+	}
+	if !slices.Equal(f.restart, []string{"spare"}) {
+		t.Fatalf("restarts = %v, the session must restart on the destination before the handoff", f.restart)
+	}
+}
+
+func TestMoveResumedSessionSendsNoHandoff(t *testing.T) {
+	f := newMoveFixture(t, claudeOnBox("alpha"), provisioned("spare"))
+	f.deps.handoff = func(context.Context, string) bool {
+		t.Fatal("a session that resumes its conversation must not receive a handoff")
+		return false
+	}
+	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+}
+
+func TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin(t *testing.T) {
+	sess := claudeOnBox("alpha")
+	sess.Vendor = "grok"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	f.deps.handoff = func(context.Context, string) bool { return false }
+	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	if !errors.Is(err, errMoveFailed) || !errors.Is(err, errMoveHandoffRefused) {
+		t.Fatalf("err = %v, want errMoveFailed wrapping errMoveHandoffRefused", err)
+	}
+	kept, _ := f.st.FindSession("alpha")
+	if kept.Host != "" || kept.Worktree != "/wt/origin" {
+		t.Fatalf("session = host %q worktree %q, it must stay on its origin", kept.Host, kept.Worktree)
+	}
+	calls := f.log.snapshot()
+	if !slices.Contains(calls, "target.discard") || slices.Contains(calls, "origin.retire") {
+		t.Fatalf("calls = %v, the destination must be emptied and the origin kept", calls)
+	}
 }

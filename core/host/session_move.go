@@ -32,6 +32,7 @@ var (
 	errMoveRunDir         = errors.New("the session runs in a subdirectory of its worktree: that layout cannot move yet")
 	errMoveNotGit         = errors.New("the destination project is not a git repository: nothing to carry the session into")
 	errMoveDestinationDir = errors.New("the destination created a worktree at another path than the one the move expects")
+	errMoveHandoffRefused = errors.New("the destination did not take the conversation handoff")
 )
 
 type moveTarget struct {
@@ -48,9 +49,10 @@ type moveDeps struct {
 	claim       func(session string) (func(), bool)
 	sides       func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
 	restart     func(sess state.Session) error
+	handoff     func(ctx context.Context, name string) bool
 }
 
-func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter) contracts.Cmd {
+func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string) contracts.Cmd {
 	return sessionMoveVerb(moveDeps{
 		cliMessages: cliMessages,
 		lang:        lang,
@@ -67,6 +69,9 @@ func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *s
 		},
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
+		},
+		handoff: func(ctx context.Context, name string) bool {
+			return manager.DeliverHandoff(ctx, sessions.Seed, state.TranscriptPath(partDir, name), name)
 		},
 	})
 }
@@ -144,12 +149,15 @@ func (d moveDeps) commit(sess state.Session, destination, worktree string, resum
 	if !resume {
 		token = ""
 	}
-	return func(context.Context) error {
+	return func(ctx context.Context) error {
 		if err := d.store.SetMovedSession(sess.Name, destination, worktree, token); err != nil {
 			return err
 		}
 		moved, _ := d.store.FindSession(sess.Name)
 		restartErr := d.restart(moved)
+		if restartErr == nil && !resume && !d.handoff(ctx, sess.Name) {
+			restartErr = errMoveHandoffRefused
+		}
 		if restartErr == nil {
 			return nil
 		}

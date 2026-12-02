@@ -78,7 +78,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return nil, hostDeps{}, err
 	}
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) })
-	if err := addVerbs(reg, sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer)); err != nil {
+	if err := addVerbs(reg, sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer)); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {

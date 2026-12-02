@@ -49,6 +49,7 @@ func (r RemoteWorktree) command(ctx context.Context, op Op, extra ...string) *ex
 	return r.Run.Command(ctx, "", append(argv, extra...)...)
 }
 
+// Capture streams the bundle of the remote worktree into out and returns the manifest its herrscher reported.
 func (r RemoteWorktree) Capture(ctx context.Context, out io.Writer) (Manifest, error) {
 	cmd := r.command(ctx, OpCapture)
 	var stderr bytes.Buffer
@@ -63,6 +64,7 @@ func (r RemoteWorktree) Capture(ctx context.Context, out io.Writer) (Manifest, e
 	return manifest, nil
 }
 
+// Transcript streams the transcript of token from the remote worktree until the stream is closed.
 func (r RemoteWorktree) Transcript(ctx context.Context, token string) (io.ReadCloser, error) {
 	cmd := r.command(ctx, OpTranscript, "--token", token)
 	stdout, err := cmd.StdoutPipe()
@@ -79,6 +81,7 @@ func (r RemoteWorktree) Transcript(ctx context.Context, token string) (io.ReadCl
 
 type streamReader struct {
 	io.ReadCloser
+
 	cmd    *exec.Cmd
 	stderr *bytes.Buffer
 }
@@ -91,9 +94,10 @@ func (s *streamReader) Close() error {
 	return closeErr
 }
 
-func (r RemoteWorktree) Receive(ctx context.Context, in io.Reader) (string, error) {
+// Receive sends the bundle read from stream to the remote worktree and returns the digest the remote side computed.
+func (r RemoteWorktree) Receive(ctx context.Context, stream io.Reader) (string, error) {
 	cmd := r.command(ctx, OpReceive)
-	cmd.Stdin = in
+	cmd.Stdin = stream
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -108,6 +112,7 @@ func (r RemoteWorktree) Receive(ctx context.Context, in io.Reader) (string, erro
 	return answer.Digest, nil
 }
 
+// Apply restores the work described by want on the remote worktree.
 func (r RemoteWorktree) Apply(ctx context.Context, want Manifest) error {
 	encoded, err := json.Marshal(want)
 	if err != nil {
@@ -116,16 +121,19 @@ func (r RemoteWorktree) Apply(ctx context.Context, want Manifest) error {
 	return r.run(ctx, OpApply, "--manifest", string(encoded))
 }
 
-func (r RemoteWorktree) Deposit(ctx context.Context, token string, in io.Reader) error {
+// Deposit stores the transcript read from stream on the remote worktree under token.
+func (r RemoteWorktree) Deposit(ctx context.Context, token string, stream io.Reader) error {
 	cmd := r.command(ctx, OpDeposit, "--token", token)
-	cmd.Stdin = in
+	cmd.Stdin = stream
 	return r.runCmd(cmd, OpDeposit)
 }
 
+// Discard removes the refs staged on the remote worktree.
 func (r RemoteWorktree) Discard(ctx context.Context) error {
 	return r.run(ctx, OpDiscard)
 }
 
+// Prepare creates the remote worktree with the creator it was given.
 func (r RemoteWorktree) Prepare(ctx context.Context) error {
 	if r.Create == nil {
 		return ErrNoCreator
@@ -133,6 +141,7 @@ func (r RemoteWorktree) Prepare(ctx context.Context) error {
 	return r.Create(ctx)
 }
 
+// Retire removes the remote worktree with the remover it was given.
 func (r RemoteWorktree) Retire(ctx context.Context) error {
 	if r.Remove == nil {
 		return ErrNoRemover
@@ -144,20 +153,20 @@ func (r RemoteWorktree) run(ctx context.Context, op Op, extra ...string) error {
 	return r.runCmd(r.command(ctx, op, extra...), op)
 }
 
-func (r RemoteWorktree) runCmd(cmd *exec.Cmd, op Op) error {
+func (r RemoteWorktree) runCmd(cmd *exec.Cmd, operation Op) error {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return remoteError(op, &stderr, err)
+		return remoteError(operation, &stderr, err)
 	}
 	return nil
 }
 
-func remoteError(op Op, stderr *bytes.Buffer, err error) error {
+func remoteError(operation Op, stderr *bytes.Buffer, err error) error {
 	if msg := strings.TrimSpace(stderr.String()); msg != "" {
-		return fmt.Errorf("remote %s: %s: %w", op, msg, err)
+		return fmt.Errorf("remote %s: %s: %w", operation, msg, err)
 	}
-	return fmt.Errorf("remote %s: %w", op, err)
+	return fmt.Errorf("remote %s: %w", operation, err)
 }
 
 func lastLine(text string) string {

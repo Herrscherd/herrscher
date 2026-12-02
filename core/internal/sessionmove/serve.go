@@ -3,6 +3,7 @@ package sessionmove
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 )
@@ -46,20 +47,19 @@ func Serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.
 		if err != nil {
 			return err
 		}
-		defer func() { _ = transcript.Close() }()
-		_, err = io.Copy(stdout, transcript)
-		return err
+		_, copyErr := io.Copy(stdout, transcript)
+		return errors.Join(copyErr, transcript.Close())
 	case OpDeposit:
 		return local.Deposit(ctx, req.Token, stdin)
 	}
 	return fmt.Errorf("%w: %q", ErrUnknownOp, req.Op)
 }
 
-func writeJSON(w io.Writer, v any) error {
+func writeJSON(dst io.Writer, v any) error {
 	encoded, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	_, err = w.Write(append(encoded, '\n'))
+	_, err = dst.Write(append(encoded, '\n'))
 	return err
 }

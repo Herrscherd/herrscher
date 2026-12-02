@@ -17,11 +17,11 @@ import (
 
 const hostileDir = "/work trees/a;b $(touch pwned) `id`"
 
-func fakeHerrscher(t *testing.T, body string) (bin, argsOut string) {
+func fakeHerrscher(t *testing.T, body string) (string, string) {
 	t.Helper()
 	dir := t.TempDir()
-	argsOut = filepath.Join(dir, "args")
-	bin = filepath.Join(dir, "herrscher")
+	argsOut := filepath.Join(dir, "args")
+	bin := filepath.Join(dir, "herrscher")
 	script := "#!/bin/sh\nprintf '%s\\0' \"$@\" > '" + argsOut + "'\n" + body + "\n"
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -117,7 +117,10 @@ func TestRemoteTranscriptStreamsAndReportsItsExit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Transcript: %v", err)
 	}
-	got, _ := io.ReadAll(reader)
+	got, readErr := io.ReadAll(reader)
+	if readErr != nil {
+		t.Fatalf("read the transcript: %v", readErr)
+	}
 	if err := reader.Close(); err != nil || string(got) != "conversation" {
 		t.Fatalf("transcript = %q, close = %v", got, err)
 	}
@@ -129,7 +132,9 @@ func TestRemoteTranscriptCloseReportsAFailedStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Transcript: %v", err)
 	}
-	_, _ = io.ReadAll(reader)
+	if _, readErr := io.ReadAll(reader); readErr != nil {
+		t.Fatalf("read the transcript: %v", readErr)
+	}
 	if err := reader.Close(); err == nil || !strings.Contains(err.Error(), "no transcript") {
 		t.Fatalf("Close = %v, want the remote message", err)
 	}

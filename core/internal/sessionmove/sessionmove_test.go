@@ -25,12 +25,21 @@ func isolateGit(t *testing.T) {
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 	return strings.TrimSpace(string(out))
+}
+
+func entriesIn(t *testing.T, dir string) int {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries)
 }
 
 func write(t *testing.T, path, body string) {
@@ -77,7 +86,7 @@ func emptyTarget(t *testing.T) string {
 
 func headOrNone(t *testing.T, dir string) string {
 	t.Helper()
-	cmd := exec.Command("git", "-C", dir, "rev-parse", "--verify", "-q", "HEAD")
+	cmd := exec.CommandContext(t.Context(), "git", "-C", dir, "rev-parse", "--verify", "-q", "HEAD")
 	out, err := cmd.Output()
 	if err != nil {
 		return "none"
@@ -163,14 +172,14 @@ func TestCaptureAndReceiveLeaveNoScratchBehind(t *testing.T) {
 	dst := emptyTarget(t)
 	scratch := isolateTempDir(t)
 	_, bundle := capture(t, src)
-	if entries, _ := os.ReadDir(scratch); len(entries) != 0 {
-		t.Fatalf("capture left %d scratch entries", len(entries))
+	if n := entriesIn(t, scratch); n != 0 {
+		t.Fatalf("capture left %d scratch entries", n)
 	}
 	if _, err := Receive(context.Background(), dst, bytes.NewReader(bundle)); err != nil {
 		t.Fatalf("Receive: %v", err)
 	}
-	if entries, _ := os.ReadDir(scratch); len(entries) != 0 {
-		t.Fatalf("receive left %d scratch entries", len(entries))
+	if n := entriesIn(t, scratch); n != 0 {
+		t.Fatalf("receive left %d scratch entries", n)
 	}
 }
 
@@ -211,7 +220,7 @@ func TestReceiveRefusesBundleMissingItsPrerequisites(t *testing.T) {
 	m, _ := capture(t, src)
 	git(t, src, "update-ref", snapshotRefPrefix+m.Snapshot, m.Snapshot)
 	git(t, src, "update-ref", snapshotRefPrefix+m.Index, m.Index)
-	bundle, err := exec.Command("git", "-C", src, "bundle", "create", "-",
+	bundle, err := exec.CommandContext(t.Context(), "git", "-C", src, "bundle", "create", "-",
 		snapshotRefPrefix+m.Snapshot, snapshotRefPrefix+m.Index, "^"+m.Head+"~1").Output()
 	if err != nil {
 		t.Fatalf("craft incomplete bundle: %v", err)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,7 +60,9 @@ type fakeOrigin struct {
 func (f *fakeOrigin) Capture(_ context.Context, out io.Writer) (Manifest, error) {
 	f.log.add("origin.capture")
 	if f.cutAfterHalf {
-		_, _ = out.Write(f.bundle[:len(f.bundle)/2])
+		if _, err := out.Write(f.bundle[:len(f.bundle)/2]); err != nil {
+			return Manifest{}, err
+		}
 	}
 	if f.captureErr != nil {
 		return Manifest{}, f.captureErr
@@ -237,7 +240,7 @@ func TestRunWithoutResumeCarriesTheWorkOnly(t *testing.T) {
 func TestRunStopsBeforeCommitWhenCaptureFails(t *testing.T) {
 	p := newPair()
 	p.origin.captureErr = errCaptureFailed
-	err := runFailing(t, p, true, StageCapture, false)
+	err := runFailing(t, p, StageCapture, false)
 	if !errors.Is(err, errCaptureFailed) {
 		t.Fatalf("the cause must be kept, got %v", err)
 	}
@@ -248,7 +251,7 @@ func TestRunRemovesThePartialCopyWhenTheBundleIsCutInTheMiddle(t *testing.T) {
 	p := newPair()
 	p.origin.cutAfterHalf = true
 	p.origin.captureErr = errCaptureFailed
-	err := runFailing(t, p, true, StageCapture, false)
+	err := runFailing(t, p, StageCapture, false)
 	if !errors.Is(err, errCaptureFailed) {
 		t.Fatalf("the cut must be reported with its cause, got %v", err)
 	}
@@ -259,7 +262,7 @@ func TestRunRemovesThePartialCopyWhenTheBundleIsCutInTheMiddle(t *testing.T) {
 func TestRunFailsOnTranscriptBeforeAnythingMoves(t *testing.T) {
 	p := newPair()
 	p.origin.transcriptErr = errTranscriptRead
-	err := runFailing(t, p, true, StageTranscript, false)
+	err := runFailing(t, p, StageTranscript, false)
 	if !errors.Is(err, errTranscriptRead) {
 		t.Fatalf("the cause must be kept, got %v", err)
 	}
@@ -271,7 +274,7 @@ func TestRunFailsOnTranscriptBeforeAnythingMoves(t *testing.T) {
 func TestRunStopsWhenThePreparedWorktreeCannotBeMade(t *testing.T) {
 	p := newPair()
 	p.destination.prepareErr = errPrepareFailed
-	err := runFailing(t, p, true, StagePrepare, false)
+	err := runFailing(t, p, StagePrepare, false)
 	if !errors.Is(err, errPrepareFailed) {
 		t.Fatalf("the cause must be kept, got %v", err)
 	}
@@ -281,7 +284,7 @@ func TestRunStopsWhenThePreparedWorktreeCannotBeMade(t *testing.T) {
 func TestRunLeavesTheSessionOnTheOriginWhenReceiveFails(t *testing.T) {
 	p := newPair()
 	p.destination.receiveErr = errReceiveFailed
-	err := runFailing(t, p, true, StageReceive, false)
+	err := runFailing(t, p, StageReceive, false)
 	if !errors.Is(err, errReceiveFailed) {
 		t.Fatalf("the cause must be kept, got %v", err)
 	}
@@ -293,7 +296,7 @@ func TestRunRefusesABundleWhoseDigestDiffersFromTheOriginsRecord(t *testing.T) {
 	p := newPair()
 	p.origin.manifest.Digest = sha256Hex([]byte("another bundle"))
 	p.destination.want = p.origin.manifest
-	err := runFailing(t, p, true, StageReceive, false)
+	err := runFailing(t, p, StageReceive, false)
 	if !errors.Is(err, ErrDigestMismatch) {
 		t.Fatalf("want ErrDigestMismatch, got %v", err)
 	}
@@ -307,7 +310,7 @@ func TestRunRefusesABundleWhoseDigestDiffersFromTheOriginsRecord(t *testing.T) {
 func TestRunRefusesAManifestTheDestinationCannotApply(t *testing.T) {
 	p := newPair()
 	p.destination.want.Head = "other"
-	err := runFailing(t, p, true, StageApply, false)
+	err := runFailing(t, p, StageApply, false)
 	if !errors.Is(err, ErrHeadMismatch) {
 		t.Fatalf("want ErrHeadMismatch, got %v", err)
 	}
@@ -318,7 +321,7 @@ func TestRunRefusesAManifestTheDestinationCannotApply(t *testing.T) {
 func TestRunApplyFailureKeepsItsCause(t *testing.T) {
 	p := newPair()
 	p.destination.applyErr = errApplyFailed
-	err := runFailing(t, p, true, StageApply, false)
+	err := runFailing(t, p, StageApply, false)
 	if !errors.Is(err, errApplyFailed) {
 		t.Fatalf("the cause must be kept, got %v", err)
 	}
@@ -328,7 +331,7 @@ func TestRunApplyFailureKeepsItsCause(t *testing.T) {
 func TestRunLeavesTheSessionOnTheOriginWhenDepositFails(t *testing.T) {
 	p := newPair()
 	p.destination.depositErr = errDepositFailed
-	err := runFailing(t, p, true, StageDeposit, false)
+	err := runFailing(t, p, StageDeposit, false)
 	if !errors.Is(err, errDepositFailed) {
 		t.Fatalf("the cause must be kept, got %v", err)
 	}
@@ -339,7 +342,7 @@ func TestRunLeavesTheSessionOnTheOriginWhenDepositFails(t *testing.T) {
 func TestRunLeavesTheSessionOnTheOriginWhenCommitFails(t *testing.T) {
 	p := newPair()
 	p.commitErr = errCommitFailed
-	err := runFailing(t, p, true, StageCommit, false)
+	err := runFailing(t, p, StageCommit, false)
 	if !errors.Is(err, errCommitFailed) {
 		t.Fatalf("the cause must be kept, got %v", err)
 	}
@@ -353,7 +356,7 @@ func TestRunReportsAPartialDestinationWhenCleanupFails(t *testing.T) {
 	p := newPair()
 	p.destination.receiveErr = errReceiveFailed
 	p.destination.discardErr = errCleanupFailed
-	err := runFailing(t, p, true, StageReceive, true)
+	err := runFailing(t, p, StageReceive, true)
 	if !errors.Is(err, errReceiveFailed) || !errors.Is(err, errCleanupFailed) {
 		t.Fatalf("both the cause and the cleanup failure must be reachable, got %v", err)
 	}
@@ -397,7 +400,7 @@ func TestLocalWorktreeDepositsTheTranscriptUnderTheDestinationPath(t *testing.T)
 	if err := destination.Deposit(context.Background(), "tok", bytes.NewReader([]byte("conversation"))); err != nil {
 		t.Fatalf("Deposit: %v", err)
 	}
-	got, err := os.ReadFile(conversation.TranscriptPath(home, dir, "tok"))
+	got, err := os.ReadFile(transcriptOf(t, home, dir))
 	if err != nil {
 		t.Fatalf("transcript not under the destination path: %v", err)
 	}
@@ -409,7 +412,7 @@ func TestLocalWorktreeDepositsTheTranscriptUnderTheDestinationPath(t *testing.T)
 func TestLocalWorktreeReadsTheTranscriptOfItsOwnPath(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(t.TempDir(), "worktree")
-	target := conversation.TranscriptPath(home, dir, "tok")
+	target := transcriptOf(t, home, dir)
 	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -420,8 +423,15 @@ func TestLocalWorktreeReadsTheTranscriptOfItsOwnPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Transcript: %v", err)
 	}
-	defer func() { _ = reader.Close() }()
-	got, _ := io.ReadAll(reader)
+	t.Cleanup(func() {
+		if closeErr := reader.Close(); closeErr != nil {
+			t.Errorf("close the transcript: %v", closeErr)
+		}
+	})
+	got, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatalf("read the transcript: %v", err)
+	}
 	if string(got) != "conversation" {
 		t.Fatalf("transcript = %q", got)
 	}
@@ -433,7 +443,7 @@ func TestRunMovesARealWorktreeBetweenTwoLocalDirectories(t *testing.T) {
 	dstParent := t.TempDir()
 	dst := filepath.Join(dstParent, "destination")
 	before := state(t, src)
-	transcriptPath := conversation.TranscriptPath(home, src, "tok")
+	transcriptPath := transcriptOf(t, home, src)
 	if err := os.MkdirAll(filepath.Dir(transcriptPath), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +454,7 @@ func TestRunMovesARealWorktreeBetweenTwoLocalDirectories(t *testing.T) {
 	destination := LocalWorktree{
 		Dir:    dst,
 		Home:   home,
-		Create: func(context.Context) error { return initEmptyRepo(dst) },
+		Create: func(ctx context.Context) error { return initEmptyRepo(ctx, dst) },
 		Remove: func(_ context.Context, dir string) error { return os.RemoveAll(dir) },
 	}
 	out, err := Run(context.Background(), Plan{
@@ -466,22 +476,22 @@ func TestRunMovesARealWorktreeBetweenTwoLocalDirectories(t *testing.T) {
 	if _, err := os.Stat(src); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("origin not retired: %v", err)
 	}
-	if got, err := os.ReadFile(conversation.TranscriptPath(home, dst, "tok")); err != nil || string(got) != "conversation" {
+	if got, err := os.ReadFile(transcriptOf(t, home, dst)); err != nil || string(got) != "conversation" {
 		t.Fatalf("transcript under the destination path = %q, %v", got, err)
 	}
 }
 
-func initEmptyRepo(dir string) error {
+func initEmptyRepo(ctx context.Context, dir string) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
-	cmd := exec.Command("git", "init", "-q", "-b", "work", dir)
+	cmd := exec.CommandContext(ctx, "git", "init", "-q", "-b", "work", dir)
 	return cmd.Run()
 }
 
-func runFailing(t *testing.T, p *movePair, resume bool, stage Stage, partial bool) error {
+func runFailing(t *testing.T, p *movePair, stage Stage, partial bool) error {
 	t.Helper()
-	out, err := Run(context.Background(), p.plan(resume))
+	out, err := Run(context.Background(), p.plan(true))
 	if err == nil {
 		t.Fatalf("Run succeeded with outcome %+v, want a failure at %s", out, stage)
 	}
@@ -512,5 +522,54 @@ func assertDestinationEmptied(t *testing.T, p *movePair) {
 	retire := slices.Index(calls, "destination.retire")
 	if discard < 0 || retire < 0 || discard > retire {
 		t.Fatalf("the partial destination was not emptied in order: %v", calls)
+	}
+}
+
+func transcriptOf(t *testing.T, home, dir string) string {
+	t.Helper()
+	path, err := conversation.TranscriptPath(home, dir, "tok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestPrepareFailureWithNoWorktreeIsNotAPartialCopy(t *testing.T) {
+	p := newPair()
+	p.destination.prepareErr = errPrepareFailed
+	p.destination.discardErr = &fs.PathError{Op: "discard", Path: "/gone", Err: fs.ErrNotExist}
+	err := runFailing(t, p, StagePrepare, false)
+	if !errors.Is(err, errPrepareFailed) {
+		t.Fatalf("the cause must be kept, got %v", err)
+	}
+	var stage *StageError
+	if !errors.As(err, &stage) || stage.Partial() {
+		t.Fatalf("a worktree that was never created is not a partial copy: %v", err)
+	}
+	if slices.Contains(p.calls(), "destination.discard") {
+		t.Fatalf("nothing was staged, so nothing may be discarded: %v", p.calls())
+	}
+}
+
+func TestSpoolRefusesABundleOverTheLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "move.bundle")
+	if _, err := spool(bytes.NewReader(make([]byte, 9)), path, 8); !errors.Is(err, ErrBundleTooLarge) {
+		t.Fatalf("spool over the limit err = %v, want ErrBundleTooLarge", err)
+	}
+	digest, err := spool(bytes.NewReader(make([]byte, 8)), filepath.Join(t.TempDir(), "exact.bundle"), 8)
+	if err != nil || digest == "" {
+		t.Fatalf("a bundle of exactly the limit must be accepted: digest %q, err %v", digest, err)
+	}
+}
+
+func TestServeRefusesATokenThatEscapesTheTranscriptsOnBothSides(t *testing.T) {
+	req := Request{Dir: t.TempDir(), Home: t.TempDir(), Token: "../../../../.config/evil"}
+	req.Op = OpTranscript
+	if err := Serve(context.Background(), req, nil, io.Discard, io.Discard); !errors.Is(err, conversation.ErrInvalidToken) {
+		t.Fatalf("transcript with an escaping token err = %v, want ErrInvalidToken", err)
+	}
+	req.Op = OpDeposit
+	if err := Serve(context.Background(), req, bytes.NewReader([]byte("x")), io.Discard, io.Discard); !errors.Is(err, conversation.ErrInvalidToken) {
+		t.Fatalf("deposit with an escaping token err = %v, want ErrInvalidToken", err)
 	}
 }

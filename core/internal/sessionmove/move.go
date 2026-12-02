@@ -24,6 +24,9 @@ var (
 	ErrNoCreator = errors.New("the local destination has no way to create its worktree")
 	// ErrUnknownOp reports a remote step this build does not know.
 	ErrUnknownOp = errors.New("unknown session move step")
+	// ErrStateAtDestination reports a commit that could not be undone: the daemon state already names the
+	// destination, so the destination holds the session and Run must not empty it.
+	ErrStateAtDestination = errors.New("the daemon state names the destination")
 )
 
 // Stage names the step of a move that failed.
@@ -110,17 +113,21 @@ type Outcome struct {
 // Run moves the session of plan. The transcript is opened first, then the work is streamed from the origin into the
 // destination, whose digest must match the one the origin computed. The destination applies the work, receives the
 // transcript and only then does Commit switch the session. The origin is retired last, after the switch. A failure
-// before Commit leaves the session on the origin, untouched, and empties the destination.
+// before Commit leaves the session on the origin, untouched, and empties the destination. A Commit error wrapping
+// [ErrStateAtDestination] keeps the destination as it is, since the daemon state already names it.
 func Run(ctx context.Context, plan Plan) (Outcome, error) {
-	var transcript io.ReadCloser
-	if plan.Resume {
-		opened, err := plan.Origin.Transcript(ctx, plan.Token)
-		if err != nil {
-			return Outcome{}, &StageError{Stage: StageTranscript, Err: err}
-		}
-		transcript = opened
-		defer func() { _ = transcript.Close() }()
+	if !plan.Resume {
+		return execute(ctx, plan, nil)
 	}
+	transcript, err := plan.Origin.Transcript(ctx, plan.Token)
+	if err != nil {
+		return Outcome{}, &StageError{Stage: StageTranscript, Err: err}
+	}
+	outcome, runErr := execute(ctx, plan, transcript)
+	return outcome, errors.Join(runErr, transcript.Close())
+}
+
+func execute(ctx context.Context, plan Plan, transcript io.Reader) (Outcome, error) {
 	if err := plan.Destination.Prepare(ctx); err != nil {
 		return Outcome{}, rollback(ctx, plan.Destination, &StageError{Stage: StagePrepare, Err: err})
 	}
@@ -137,7 +144,11 @@ func Run(ctx context.Context, plan Plan) (Outcome, error) {
 		}
 	}
 	if err := plan.Commit(ctx); err != nil {
-		return Outcome{}, rollback(ctx, plan.Destination, &StageError{Stage: StageCommit, Err: err})
+		stage := &StageError{Stage: StageCommit, Err: err}
+		if errors.Is(err, ErrStateAtDestination) {
+			return Outcome{}, stage
+		}
+		return Outcome{}, rollback(ctx, plan.Destination, stage)
 	}
 	return Outcome{Resumed: plan.Resume, OriginLeft: plan.Origin.Retire(ctx)}, nil
 }
@@ -186,6 +197,10 @@ func transfer(ctx context.Context, origin Origin, destination Target) (Manifest,
 
 func rollback(ctx context.Context, destination Target, stage *StageError) error {
 	cleanup := context.WithoutCancel(ctx)
+	if stage.Stage == StagePrepare {
+		stage.Cleanup = destination.Retire(cleanup)
+		return stage
+	}
 	stage.Cleanup = errors.Join(destination.Discard(cleanup), destination.Retire(cleanup))
 	return stage
 }
@@ -199,14 +214,25 @@ type LocalWorktree struct {
 	Remove func(ctx context.Context, dir string) error
 }
 
+// Capture writes the work of the local worktree into out, as [Capture] does, and returns its manifest.
 func (l LocalWorktree) Capture(ctx context.Context, out io.Writer) (Manifest, error) {
 	return Capture(ctx, l.Dir, out)
 }
 
+// Transcript opens the conversation transcript of token for reading.
 func (l LocalWorktree) Transcript(_ context.Context, token string) (io.ReadCloser, error) {
-	return os.Open(conversation.TranscriptPath(l.Home, l.Dir, token))
+	path, err := conversation.TranscriptPath(l.Home, l.Dir, token)
+	if err != nil {
+		return nil, err
+	}
+	file, err := openConfined(path, os.O_RDONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	return file, nil
 }
 
+// Prepare creates the worktree of the destination with the creator the local worktree was given.
 func (l LocalWorktree) Prepare(ctx context.Context) error {
 	if l.Create == nil {
 		return ErrNoCreator
@@ -214,31 +240,43 @@ func (l LocalWorktree) Prepare(ctx context.Context) error {
 	return l.Create(ctx)
 }
 
+// Receive stages the bundle read from in into the worktree, as [Receive] does.
 func (l LocalWorktree) Receive(ctx context.Context, in io.Reader) (string, error) {
 	return Receive(ctx, l.Dir, in)
 }
 
+// Apply restores the work described by want into the worktree, as [Apply] does.
 func (l LocalWorktree) Apply(ctx context.Context, want Manifest) error {
 	return Apply(ctx, l.Dir, want)
 }
 
-func (l LocalWorktree) Deposit(_ context.Context, token string, in io.Reader) error {
-	target := conversation.TranscriptPath(l.Home, l.Dir, token)
-	if err := os.MkdirAll(filepath.Dir(target), transcriptDirMode); err != nil {
-		return err
-	}
-	file, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, transcriptFileMode)
+// Deposit writes the transcript read from stream under the token of the conversation, replacing any previous copy.
+func (l LocalWorktree) Deposit(_ context.Context, token string, stream io.Reader) error {
+	target, err := conversation.TranscriptPath(l.Home, l.Dir, token)
 	if err != nil {
 		return err
 	}
-	_, copyErr := io.Copy(file, in)
+	return writeTranscript(target, stream)
+}
+
+func writeTranscript(target string, stream io.Reader) error {
+	if err := os.MkdirAll(filepath.Dir(target), transcriptDirMode); err != nil {
+		return err
+	}
+	file, err := openConfined(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, transcriptFileMode)
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(file, stream)
 	return errors.Join(copyErr, file.Close())
 }
 
+// Discard removes the refs staged in the worktree, as [Discard] does.
 func (l LocalWorktree) Discard(ctx context.Context) error {
 	return Discard(ctx, l.Dir)
 }
 
+// Retire removes the worktree with the remover the local worktree was given.
 func (l LocalWorktree) Retire(ctx context.Context) error {
 	if l.Remove == nil {
 		return ErrNoRemover

@@ -25,6 +25,8 @@ const (
 	identityMail      = "herrscher@localhost"
 	bundleFileName    = "move.bundle"
 	refHeadsPrefix    = "refs/heads/"
+	maxBundleBytes    = 1 << 30
+	bundleFileMode    = 0o600
 )
 
 var (
@@ -36,6 +38,8 @@ var (
 	ErrBundleInvalid = errors.New("the bundle does not verify")
 	// ErrHeadMismatch reports a bundle that does not hold the commits its manifest names.
 	ErrHeadMismatch = errors.New("the bundle does not hold the commits the move recorded")
+	// ErrBundleTooLarge reports a bundle longer than the limit a move accepts.
+	ErrBundleTooLarge = errors.New("the bundle is larger than a session move accepts")
 )
 
 // Manifest is what capture records beside the bundle and what restore checks the bundle against. Snapshot holds
@@ -68,28 +72,21 @@ func Capture(ctx context.Context, dir string, out io.Writer) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, err
 	}
-	snapshotTree, err := snapshotTree(ctx, dir, head)
+	tree, err := snapshotTree(ctx, dir, head)
 	if err != nil {
 		return Manifest{}, err
 	}
-	snapshot, err := commitTree(ctx, dir, snapshotTree, head, snapshotMessage)
+	snapshot, err := commitTree(ctx, dir, tree, head, snapshotMessage)
 	if err != nil {
 		return Manifest{}, err
 	}
 	refs := []string{snapshotRefPrefix + snapshot, snapshotRefPrefix + indexCommit}
-	for i, ref := range refs {
-		target := []string{snapshot, indexCommit}[i]
-		if _, err := gitText(ctx, dir, nil, "update-ref", ref, target); err != nil {
-			return Manifest{}, fmt.Errorf("record the snapshot of %s: %w", dir, err)
-		}
+	if err := recordRefs(ctx, dir, refs, []string{snapshot, indexCommit}); err != nil {
+		return Manifest{}, errors.Join(err, removeRefs(context.WithoutCancel(ctx), dir, refs))
 	}
-	defer func() {
-		for _, ref := range refs {
-			_, _ = gitText(context.WithoutCancel(ctx), dir, nil, "update-ref", "-d", ref)
-		}
-	}()
 	digest := sha256.New()
-	if err := writeBundle(ctx, dir, io.MultiWriter(out, digest), refs); err != nil {
+	writeErr := writeBundle(ctx, dir, io.MultiWriter(out, digest), refs)
+	if err := errors.Join(writeErr, removeRefs(context.WithoutCancel(ctx), dir, refs)); err != nil {
 		return Manifest{}, err
 	}
 	return Manifest{
@@ -101,24 +98,50 @@ func Capture(ctx context.Context, dir string, out io.Writer) (Manifest, error) {
 	}, nil
 }
 
+func recordRefs(ctx context.Context, dir string, refs, targets []string) error {
+	for i, ref := range refs {
+		if _, err := gitText(ctx, dir, nil, "update-ref", ref, targets[i]); err != nil {
+			return fmt.Errorf("record the snapshot of %s: %w", dir, err)
+		}
+	}
+	return nil
+}
+
+func removeRefs(ctx context.Context, dir string, refs []string) error {
+	var errs []error
+	for _, ref := range refs {
+		if _, err := gitText(ctx, dir, nil, "update-ref", "-d", ref); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
 func snapshotTree(ctx context.Context, dir, head string) (string, error) {
+	return withScratch(dir, func(scratch string) (string, error) {
+		env := []string{"GIT_INDEX_FILE=" + filepath.Join(scratch, "index")}
+		if _, err := gitText(ctx, dir, env, "read-tree", head); err != nil {
+			return "", fmt.Errorf("read the head into the scratch index of %s: %w", dir, err)
+		}
+		if _, err := gitText(ctx, dir, env, "add", "--all", "--", "."); err != nil {
+			return "", fmt.Errorf("stage the working tree of %s: %w", dir, err)
+		}
+		tree, err := gitText(ctx, dir, env, "write-tree")
+		if err != nil {
+			return "", fmt.Errorf("write the working tree of %s: %w", dir, err)
+		}
+		return tree, nil
+	})
+}
+
+func withScratch[T any](dir string, use func(scratch string) (T, error)) (T, error) {
+	var zero T
 	scratch, err := os.MkdirTemp("", "herrscher-move-")
 	if err != nil {
-		return "", fmt.Errorf("make the scratch index of %s: %w", dir, err)
+		return zero, fmt.Errorf("make the scratch directory of %s: %w", dir, err)
 	}
-	defer func() { _ = os.RemoveAll(scratch) }()
-	env := []string{"GIT_INDEX_FILE=" + filepath.Join(scratch, "index")}
-	if _, err := gitText(ctx, dir, env, "read-tree", head); err != nil {
-		return "", fmt.Errorf("read the head into the scratch index of %s: %w", dir, err)
-	}
-	if _, err := gitText(ctx, dir, env, "add", "--all", "--", "."); err != nil {
-		return "", fmt.Errorf("stage the working tree of %s: %w", dir, err)
-	}
-	tree, err := gitText(ctx, dir, env, "write-tree")
-	if err != nil {
-		return "", fmt.Errorf("write the working tree of %s: %w", dir, err)
-	}
-	return tree, nil
+	value, useErr := use(scratch)
+	return value, errors.Join(useErr, os.RemoveAll(scratch))
 }
 
 func commitTree(ctx context.Context, dir, tree, head, message string) (string, error) {
@@ -143,23 +166,27 @@ func writeBundle(ctx context.Context, dir string, out io.Writer, refs []string) 
 	return nil
 }
 
-// Receive reads a bundle from in, verifies that git can read it, and stages every snapshot it holds under the
+// Receive reads a bundle from stream, verifies that git can read it, and stages every snapshot it holds under the
 // incoming refs of dir, without touching the worktree. It returns the digest of the bytes read, which the caller
 // compares with the one the origin recorded. Staged refs are removed by [Apply] or [Discard].
-func Receive(ctx context.Context, dir string, in io.Reader) (string, error) {
-	scratch, err := os.MkdirTemp("", "herrscher-move-")
-	if err != nil {
-		return "", fmt.Errorf("make the scratch directory of %s: %w", dir, err)
-	}
-	defer func() { _ = os.RemoveAll(scratch) }()
-	bundle := filepath.Join(scratch, bundleFileName)
-	digest, err := spool(in, bundle)
-	if err != nil {
-		return "", err
-	}
+func Receive(ctx context.Context, dir string, stream io.Reader) (string, error) {
+	return withScratch(dir, func(scratch string) (string, error) {
+		bundle := filepath.Join(scratch, bundleFileName)
+		digest, err := spool(stream, bundle, maxBundleBytes)
+		if err != nil {
+			return "", err
+		}
+		if err := stageSnapshots(ctx, dir, bundle); err != nil {
+			return "", err
+		}
+		return digest, nil
+	})
+}
+
+func stageSnapshots(ctx context.Context, dir, bundle string) error {
 	heads, err := gitText(ctx, dir, nil, "bundle", "list-heads", bundle)
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrBundleInvalid, err)
+		return fmt.Errorf("%w: %w", ErrBundleInvalid, err)
 	}
 	for _, line := range strings.Split(heads, "\n") {
 		_, ref, found := strings.Cut(line, " ")
@@ -168,24 +195,43 @@ func Receive(ctx context.Context, dir string, in io.Reader) (string, error) {
 		}
 		staged := incomingRefPrefix + strings.TrimPrefix(ref, snapshotRefPrefix)
 		if _, err := gitText(ctx, dir, nil, "fetch", "--no-write-fetch-head", bundle, ref+":"+staged); err != nil {
-			return "", fmt.Errorf("%w: %w", ErrBundleInvalid, err)
+			return fmt.Errorf("%w: %w", ErrBundleInvalid, err)
 		}
 	}
-	return digest, nil
+	return nil
 }
 
-func spool(in io.Reader, path string) (string, error) {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
+func spool(stream io.Reader, path string, limit int64) (string, error) {
+	file, err := openConfined(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, bundleFileMode)
 	if err != nil {
 		return "", fmt.Errorf("create the bundle file: %w", err)
 	}
 	digest := sha256.New()
-	_, copyErr := io.Copy(io.MultiWriter(file, digest), in)
+	limited := &io.LimitedReader{R: stream, N: limit + 1}
+	_, copyErr := io.Copy(io.MultiWriter(file, digest), limited)
 	closeErr := file.Close()
 	if err := errors.Join(copyErr, closeErr); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrBundleInvalid, err)
 	}
+	if limited.N <= 0 {
+		return "", ErrBundleTooLarge
+	}
 	return hex.EncodeToString(digest.Sum(nil)), nil
+}
+
+func openConfined(path string, flag int, perm os.FileMode) (*os.File, error) {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, fmt.Errorf("open the directory of %s: %w", path, err)
+	}
+	file, openErr := root.OpenFile(filepath.Base(path), flag, perm)
+	if joined := errors.Join(openErr, root.Close()); joined != nil {
+		if file != nil {
+			return nil, errors.Join(joined, file.Close())
+		}
+		return nil, joined
+	}
+	return file, nil
 }
 
 // Apply rebuilds the work described by want in dir from the refs [Receive] staged, and removes those refs. The

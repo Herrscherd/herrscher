@@ -569,6 +569,7 @@ func TestDefaultLanguageFollowsTheEnvironment(t *testing.T) {
 		{"LC_ALL unsupported decides over LANG", map[string]string{"LC_ALL": "C", "LANG": "fr_FR.UTF-8"}, i18n.English},
 		{"LC_ALL French decides over LANG", map[string]string{"LC_ALL": "fr_FR.UTF-8", "LANG": "en_US.UTF-8"}, i18n.French},
 		{"LC_ALL German gives English", map[string]string{"LC_ALL": "de_DE.UTF-8", "LANG": "fr_FR.UTF-8"}, i18n.English},
+		{"LC_ALL empty is unset, LANG French decides", map[string]string{"LC_ALL": "", "LANG": "fr_FR.UTF-8"}, i18n.French},
 		{"LC_MESSAGES French decides over LANG", map[string]string{"LC_MESSAGES": "fr_FR.UTF-8", "LANG": "en_US.UTF-8"}, i18n.French},
 	}
 	for _, tc := range cases {

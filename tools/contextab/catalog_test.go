@@ -154,3 +154,167 @@ func sampleParams(key msgKey) params {
 	}
 	return args
 }
+
+func TestEveryMessageSiteNamesTheParamsOfItsKey(t *testing.T) {
+	fset := token.NewFileSet()
+	keys, names := declaredConstants(t, fset)
+	covered := map[msgKey]bool{}
+	check := func(pos token.Pos, keyExpr, argsExpr ast.Expr) {
+		key, ok := keys[identName(keyExpr)]
+		if !ok {
+			t.Errorf("%s: message key is not a declared constant", fset.Position(pos))
+			return
+		}
+		got, err := paramNamesAt(argsExpr, names)
+		if err != nil {
+			t.Errorf("%s: %s: %v", fset.Position(pos), key, err)
+			return
+		}
+		want := slices.Clone(paramsOf(key))
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %s is given params %v, its key takes %v", fset.Position(pos), key, got, want)
+		}
+		if len(want) > 0 {
+			covered[key] = true
+		}
+	}
+	for _, file := range packageSources(t, fset) {
+		ast.Inspect(file, func(node ast.Node) bool {
+			switch site := node.(type) {
+			case *ast.CompositeLit:
+				if identName(site.Type) == "messageError" {
+					keyExpr, argsExpr := messageErrorFields(site)
+					check(site.Pos(), keyExpr, argsExpr)
+				}
+			case *ast.CallExpr:
+				sel, ok := site.Fun.(*ast.SelectorExpr)
+				if !ok || sel.Sel.Name != "Text" || len(site.Args) != 2 {
+					return true
+				}
+				if _, constant := keys[identName(site.Args[0])]; constant {
+					check(site.Pos(), site.Args[0], site.Args[1])
+				}
+			}
+			return true
+		})
+	}
+	for _, entry := range paramTable() {
+		if !covered[entry.key] {
+			t.Errorf("no message site with params found for %s", entry.key)
+		}
+	}
+}
+
+func declaredConstants(t *testing.T, fset *token.FileSet) (map[string]msgKey, map[string]string) {
+	t.Helper()
+	file, err := parser.ParseFile(fset, "keys.go", nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]msgKey{}
+	names := map[string]string{}
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			value, ok := spec.(*ast.ValueSpec)
+			if !ok || len(value.Values) != 1 {
+				continue
+			}
+			lit, ok := value.Values[0].(*ast.BasicLit)
+			if !ok {
+				continue
+			}
+			text, err := strconv.Unquote(lit.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if isMsgKeyType(value.Type) {
+				keys[value.Names[0].Name] = msgKey(text)
+			} else {
+				names[value.Names[0].Name] = text
+			}
+		}
+	}
+	return keys, names
+}
+
+func packageSources(t *testing.T, fset *token.FileSet) []*ast.File {
+	t.Helper()
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []*ast.File
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	return files
+}
+
+func messageErrorFields(lit *ast.CompositeLit) (key, args ast.Expr) {
+	for _, elt := range lit.Elts {
+		field, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		switch identName(field.Key) {
+		case "key":
+			key = field.Value
+		case "params":
+			args = field.Value
+		}
+	}
+	return key, args
+}
+
+func paramNamesAt(expr ast.Expr, names map[string]string) ([]string, error) {
+	if expr == nil || identName(expr) == "nil" {
+		return nil, nil
+	}
+	lit, ok := expr.(*ast.CompositeLit)
+	if !ok || identName(lit.Type) != "params" {
+		return nil, errors.New("params is not a params literal")
+	}
+	var got []string
+	for _, elt := range lit.Elts {
+		field, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			return nil, errors.New("params literal entry is not a key-value pair")
+		}
+		if name, ok := names[identName(field.Key)]; ok {
+			got = append(got, name)
+			continue
+		}
+		basic, ok := field.Key.(*ast.BasicLit)
+		if !ok {
+			return nil, errors.New("param name is neither a declared param constant nor a string")
+		}
+		name, err := strconv.Unquote(basic.Value)
+		if err != nil {
+			return nil, err
+		}
+		got = append(got, name)
+	}
+	return got, nil
+}
+
+func identName(expr ast.Expr) string {
+	ident, ok := expr.(*ast.Ident)
+	if !ok {
+		return ""
+	}
+	return ident.Name
+}

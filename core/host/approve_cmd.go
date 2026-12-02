@@ -174,9 +174,8 @@ func approveRuleVerb(cliMessages *clitext.Messages, lang languageSource, store *
 					return contracts.Result{}, &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", scope, caller)}
 				}
 			}
-			removal := strings.TrimSpace(input.Get("rm"))
-			raw := firstOf(input.Get("rule"), input.Rest)
-			if removal == "" && raw == "" {
+			removal, raw := ruleArgs(input)
+			if noRuleNamed(removal, raw) {
 				return contracts.Result{}, errApproveRuleUsesRules
 			}
 			if scope != "" {

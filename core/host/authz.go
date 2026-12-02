@@ -228,7 +228,18 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 }
 
 func namesNoRule(path []string, input contracts.Input) bool {
-	return strings.Join(path, " ") == "approve rule" && strings.TrimSpace(input.Get("rm")) == "" && firstOf(input.Get("rule"), input.Rest) == ""
+	if strings.Join(path, " ") != "approve rule" {
+		return false
+	}
+	return noRuleNamed(ruleArgs(input))
+}
+
+func noRuleNamed(removal, raw string) bool {
+	return removal == "" && raw == ""
+}
+
+func ruleArgs(input contracts.Input) (removal, raw string) {
+	return strings.TrimSpace(input.Get("rm")), firstOf(input.Get("rule"), input.Rest)
 }
 
 func unprintable(char rune) bool {

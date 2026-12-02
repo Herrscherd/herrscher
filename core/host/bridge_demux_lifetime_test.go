@@ -2,8 +2,9 @@ package host
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"io"
+	"strconv"
 	"testing"
 	"time"
 
@@ -26,7 +27,9 @@ func TestTurnFrameSurvivesTheEndOfAProbeContext(t *testing.T) {
 	}()
 	<-toBridge
 	cancelProbe()
-	<-probed
+	if err := <-probed; !errors.Is(err, context.Canceled) {
+		t.Fatalf("probe error = %v, want context.Canceled", err)
+	}
 
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "fin", Done: true}
 	select {
@@ -64,7 +67,9 @@ func TestHistoryCallKeepsTurnFramesForTheTurnReader(t *testing.T) {
 		t.Fatal("the turn reply was consumed by the history call and never reached the turn reader")
 	}
 	cancelHistory()
-	<-historyDone
+	if err := <-historyDone; !errors.Is(err, context.Canceled) {
+		t.Fatalf("history error = %v, want context.Canceled", err)
+	}
 }
 
 func TestDemuxStartsOnlyOnceForTheSession(t *testing.T) {
@@ -81,12 +86,12 @@ func TestDemuxStartsOnlyOnceForTheSession(t *testing.T) {
 
 	const frames = 20
 	for i := range frames {
-		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: fmt.Sprint(i)}
+		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: strconv.Itoa(i)}
 	}
 	for want := range frames {
 		select {
 		case frame := <-d.inbox:
-			if frame.Text != fmt.Sprint(want) {
+			if frame.Text != strconv.Itoa(want) {
 				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
 			}
 		case <-time.After(2 * time.Second):

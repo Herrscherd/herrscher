@@ -114,18 +114,23 @@ func (d *sessionDriver) demux(ctx context.Context) {
 				from = nil
 				continue
 			}
-			if isCallReply(event.T) {
-				if !d.routeReply(ctx, event) {
-					return
-				}
-				continue
+			var alive bool
+			queued, alive = d.acceptBridgeFrame(ctx, event, queued)
+			if !alive {
+				return
 			}
-			queued = append(queued, event)
 		case out <- next:
 			queued = queued[1:]
 		}
 	}
 	close(d.inbox)
+}
+
+func (d *sessionDriver) acceptBridgeFrame(ctx context.Context, event contracts.Event, queued []contracts.Event) ([]contracts.Event, bool) {
+	if isCallReply(event.T) {
+		return queued, d.routeReply(ctx, event)
+	}
+	return append(queued, event), true
 }
 
 func (d *sessionDriver) routeReply(ctx context.Context, frame contracts.Event) bool {

@@ -158,51 +158,77 @@ func sampleParams(key msgKey) params {
 func TestEveryMessageSiteNamesTheParamsOfItsKey(t *testing.T) {
 	fset := token.NewFileSet()
 	keys, names := declaredConstants(t, fset)
-	covered := map[msgKey]bool{}
-	check := func(pos token.Pos, keyExpr, argsExpr ast.Expr) {
-		key, ok := keys[identName(keyExpr)]
-		if !ok {
-			t.Errorf("%s: message key is not a declared constant", fset.Position(pos))
-			return
-		}
-		got, err := paramNamesAt(argsExpr, names)
-		if err != nil {
-			t.Errorf("%s: %s: %v", fset.Position(pos), key, err)
-			return
-		}
-		want := slices.Clone(paramsOf(key))
-		slices.Sort(got)
-		slices.Sort(want)
-		if !slices.Equal(got, want) {
-			t.Errorf("%s: %s is given params %v, its key takes %v", fset.Position(pos), key, got, want)
-		}
-		if len(want) > 0 {
-			covered[key] = true
-		}
+	checker := messageSiteChecker{
+		t:       t,
+		fset:    fset,
+		keys:    keys,
+		names:   names,
+		covered: make(map[msgKey]bool),
 	}
 	for _, file := range packageSources(t, fset) {
-		ast.Inspect(file, func(node ast.Node) bool {
-			switch site := node.(type) {
-			case *ast.CompositeLit:
-				if identName(site.Type) == "messageError" {
-					keyExpr, argsExpr := messageErrorFields(site)
-					check(site.Pos(), keyExpr, argsExpr)
-				}
-			case *ast.CallExpr:
-				sel, ok := site.Fun.(*ast.SelectorExpr)
-				if !ok || sel.Sel.Name != "Text" || len(site.Args) != 2 {
-					return true
-				}
-				if _, constant := keys[identName(site.Args[0])]; constant {
-					check(site.Pos(), site.Args[0], site.Args[1])
-				}
-			}
-			return true
-		})
+		ast.Inspect(file, checker.visit)
 	}
+	checker.requireCoverage()
+}
+
+type messageSiteChecker struct {
+	t       *testing.T
+	fset    *token.FileSet
+	keys    map[string]msgKey
+	names   map[string]string
+	covered map[msgKey]bool
+}
+
+func (c messageSiteChecker) visit(node ast.Node) bool {
+	switch site := node.(type) {
+	case *ast.CompositeLit:
+		if identName(site.Type) == "messageError" {
+			keyExpr, argsExpr := messageErrorFields(site)
+			c.check(site.Pos(), keyExpr, argsExpr)
+		}
+	case *ast.CallExpr:
+		if c.isTextCallWithConstantKey(site) {
+			c.check(site.Pos(), site.Args[0], site.Args[1])
+		}
+	}
+	return true
+}
+
+func (c messageSiteChecker) isTextCallWithConstantKey(call *ast.CallExpr) bool {
+	sel, isSelector := call.Fun.(*ast.SelectorExpr)
+	if !isSelector || sel.Sel.Name != "Text" || len(call.Args) != 2 {
+		return false
+	}
+	_, constant := c.keys[identName(call.Args[0])]
+	return constant
+}
+
+func (c messageSiteChecker) check(pos token.Pos, keyExpr, argsExpr ast.Expr) {
+	key, known := c.keys[identName(keyExpr)]
+	if !known {
+		c.t.Errorf("%s: message key is not a declared constant", c.fset.Position(pos))
+		return
+	}
+	got, err := paramNamesAt(argsExpr, c.names)
+	if err != nil {
+		c.t.Errorf("%s: %s: %v", c.fset.Position(pos), key, err)
+		return
+	}
+	want := slices.Clone(paramsOf(key))
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		c.t.Errorf("%s: %s is given params %v, its key takes %v", c.fset.Position(pos), key, got, want)
+	}
+	if len(want) > 0 {
+		c.covered[key] = true
+	}
+}
+
+func (c messageSiteChecker) requireCoverage() {
 	for _, entry := range paramTable() {
-		if !covered[entry.key] {
-			t.Errorf("no message site with params found for %s", entry.key)
+		if !c.covered[entry.key] {
+			c.t.Errorf("no message site with params found for %s", entry.key)
 		}
 	}
 }
@@ -213,34 +239,40 @@ func declaredConstants(t *testing.T, fset *token.FileSet) (map[string]msgKey, ma
 	if err != nil {
 		t.Fatal(err)
 	}
-	keys := map[string]msgKey{}
-	names := map[string]string{}
+	keys := make(map[string]msgKey)
+	names := make(map[string]string)
 	for _, decl := range file.Decls {
-		gen, ok := decl.(*ast.GenDecl)
-		if !ok || gen.Tok != token.CONST {
+		gen, isGen := decl.(*ast.GenDecl)
+		if !isGen || gen.Tok != token.CONST {
 			continue
 		}
 		for _, spec := range gen.Specs {
-			value, ok := spec.(*ast.ValueSpec)
-			if !ok || len(value.Values) != 1 {
-				continue
-			}
-			lit, ok := value.Values[0].(*ast.BasicLit)
-			if !ok {
-				continue
-			}
-			text, err := strconv.Unquote(lit.Value)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if isMsgKeyType(value.Type) {
-				keys[value.Names[0].Name] = msgKey(text)
-			} else {
-				names[value.Names[0].Name] = text
-			}
+			addConstant(t, spec, keys, names)
 		}
 	}
 	return keys, names
+}
+
+func addConstant(t *testing.T, spec ast.Spec, keys map[string]msgKey, names map[string]string) {
+	t.Helper()
+	value, isValue := spec.(*ast.ValueSpec)
+	if !isValue || len(value.Values) != 1 {
+		return
+	}
+	lit, isLit := value.Values[0].(*ast.BasicLit)
+	if !isLit {
+		return
+	}
+	text, err := strconv.Unquote(lit.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := value.Names[0].Name
+	if isMsgKeyType(value.Type) {
+		keys[name] = msgKey(text)
+		return
+	}
+	names[name] = text
 }
 
 func packageSources(t *testing.T, fset *token.FileSet) []*ast.File {
@@ -264,10 +296,11 @@ func packageSources(t *testing.T, fset *token.FileSet) []*ast.File {
 	return files
 }
 
-func messageErrorFields(lit *ast.CompositeLit) (key, args ast.Expr) {
+func messageErrorFields(lit *ast.CompositeLit) (ast.Expr, ast.Expr) {
+	var key, args ast.Expr
 	for _, elt := range lit.Elts {
-		field, ok := elt.(*ast.KeyValueExpr)
-		if !ok {
+		field, isField := elt.(*ast.KeyValueExpr)
+		if !isField {
 			continue
 		}
 		switch identName(field.Key) {
@@ -284,25 +317,17 @@ func paramNamesAt(expr ast.Expr, names map[string]string) ([]string, error) {
 	if expr == nil || identName(expr) == "nil" {
 		return nil, nil
 	}
-	lit, ok := expr.(*ast.CompositeLit)
-	if !ok || identName(lit.Type) != "params" {
+	lit, isLit := expr.(*ast.CompositeLit)
+	if !isLit || identName(lit.Type) != "params" {
 		return nil, errors.New("params is not a params literal")
 	}
-	var got []string
+	got := make([]string, 0, len(lit.Elts))
 	for _, elt := range lit.Elts {
-		field, ok := elt.(*ast.KeyValueExpr)
-		if !ok {
+		field, isField := elt.(*ast.KeyValueExpr)
+		if !isField {
 			return nil, errors.New("params literal entry is not a key-value pair")
 		}
-		if name, ok := names[identName(field.Key)]; ok {
-			got = append(got, name)
-			continue
-		}
-		basic, ok := field.Key.(*ast.BasicLit)
-		if !ok {
-			return nil, errors.New("param name is neither a declared param constant nor a string")
-		}
-		name, err := strconv.Unquote(basic.Value)
+		name, err := paramNameOf(field.Key, names)
 		if err != nil {
 			return nil, err
 		}
@@ -311,9 +336,20 @@ func paramNamesAt(expr ast.Expr, names map[string]string) ([]string, error) {
 	return got, nil
 }
 
+func paramNameOf(key ast.Expr, names map[string]string) (string, error) {
+	if name, declared := names[identName(key)]; declared {
+		return name, nil
+	}
+	basic, isString := key.(*ast.BasicLit)
+	if !isString {
+		return "", errors.New("param name is neither a declared param constant nor a string")
+	}
+	return strconv.Unquote(basic.Value)
+}
+
 func identName(expr ast.Expr) string {
-	ident, ok := expr.(*ast.Ident)
-	if !ok {
+	ident, isIdent := expr.(*ast.Ident)
+	if !isIdent {
 		return ""
 	}
 	return ident.Name

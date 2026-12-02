@@ -27,10 +27,6 @@ Every socket lives in the per-user directory on the remote machine too. The daem
 resolves that directory over ssh once per host, with the same rule as locally
 (`/run/user/<uid>/herrscher` when the systemd user session provides it,
 `/tmp/herrscher-<uid>` otherwise), and creates it with mode 0700 if it is missing.
-A session forwarded by a build from before that change keeps dialling the old `/tmp`
-paths while the new daemon listens in the new directory. Restart each remote session once after the upgrade to
-forward the new paths. Until then its bridge cannot reach the daemon, and the
-session shows no answer.
 
 Three refusals replace a blind start: a host that was never provisioned, a host
 running a different build than this daemon would ship, and `--clone` combined
@@ -293,7 +289,11 @@ The command socket takes the same line as on this machine: a JSON object with
 `argv`, and optionally `token` and `lang`, then one answer line. The events socket
 takes the cursor line that `SubscribeSessionEvents` writes first, the session and
 the sequence number already seen, then streams. The proxy never reads these
-messages: it copies bytes in both directions.
+messages: it copies bytes in both directions. It finds the sockets of the daemon
+serving the remote user's state by its own rule: the id stored in that state wins,
+otherwise `HERRSCHER_INSTANCE_ID`, otherwise `instance` in `config.json`. Unlike
+the operator CLI it never derives an id from the owner. With no id at all it
+reports that no daemon answers, without dialling anything.
 
 Trust model: the route is trusted as local. The ssh login authenticates the
 client, and the proxy runs as the user that owns the daemon, so it reaches the

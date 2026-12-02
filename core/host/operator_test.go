@@ -47,7 +47,7 @@ func TestASessionVerbIsDecidedByTheRunningDaemon(t *testing.T) {
 			t.Error("the forward got no socket path")
 		}
 		return "daemon closed it", true, nil
-	})
+	}, false)
 
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"session", "close", "--name", "main", "--force"}))
 	if err != nil {
@@ -71,7 +71,7 @@ func TestAHostVerbIsDecidedByTheRunningDaemon(t *testing.T) {
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
 		sent = argv
 		return "registered build1", true, nil
-	})
+	}, false)
 
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"host", "add", "--name", "build1"}))
 	if err != nil {
@@ -90,7 +90,7 @@ func TestWithNoDaemonListeningTheCommandStillRuns(t *testing.T) {
 	reg := operatorReg(t, &ran)
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
 		return "", false, nil
-	})
+	}, false)
 
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"session", "close", "--name", "main"}))
 	if err != nil {
@@ -106,7 +106,7 @@ func TestApproveAskWithNoDaemonFailsFastInsteadOfWaiting(t *testing.T) {
 	reg := operatorReg(t, &ran)
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
 		return "", false, nil
-	})
+	}, false)
 
 	_, err := reg.Dispatch(context.Background(), []string{"approve", "ask", "--session", "s1"})
 	if err == nil {
@@ -129,7 +129,7 @@ func TestADaemonFailureIsNotRetriedLocally(t *testing.T) {
 	reg := operatorReg(t, &ran)
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
 		return "", true, errors.New("no session \"gone\"")
-	})
+	}, false)
 
 	if _, err := reg.Dispatch(context.Background(), []string{"session", "close", "--name", "gone"}); err == nil {
 		t.Fatal("want the daemon's error")
@@ -145,7 +145,7 @@ func TestSeedAndOtherNamespacesAreLeftAlone(t *testing.T) {
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
 		t.Error("this command must not be forwarded here")
 		return "", true, nil
-	})
+	}, false)
 
 	for _, argv := range [][]string{
 		{"session", "seed", "--name", "main", "--task", "go"},
@@ -172,7 +172,7 @@ func TestTheWholeInvocationSurvivesTheTrip(t *testing.T) {
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
 		sent = argv
 		return "ok", true, nil
-	})
+	}, false)
 
 	if _, err := reg.Dispatch(context.Background(),
 		[]string{"session", "create", "--json", "--name", "x", "--model", "opus", "extra"}); err != nil {

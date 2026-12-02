@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -231,9 +233,13 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 // terminal-only one. One set can only ever answer the first.
 func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, gws []Deps, options Options) (*cli.Registry, error) {
 	messages := hostMessages.owner
-	hostState, err := state.LoadState(options.StatePath)
+	lang := options.operatorLanguage()
+	hostState, err := loadOperatorState(options)
 	if err != nil {
-		return nil, err
+		return nil, localizeStateFormatError(cliMessages, lang, err)
+	}
+	if options.DefaultGateways == nil {
+		options.DefaultGateways = nonTerminalKinds(gws)
 	}
 	var home *state.HomeRef
 	if options.Home != nil {
@@ -241,9 +247,14 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	hostState.ApplyDefaults(home, options.Workspace, options.Source)
 
-	instID, err := resolveInstanceID(messages, hostState, options.InstanceID, options.Owner, obs.Stderr(false))
-	if err != nil {
-		return nil, localizeHostError(messages, cliMessages, options.operatorLanguage(), err)
+	announcer := stateAnnouncer{cliMessages: cliMessages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
+	instID, err := operatorInstanceID(messages, announcer, hostState, options)
+	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
+		return nil, localizeStateFormatError(cliMessages, lang, err)
+	}
+	unset, instanceUnset := errors.AsType[*instanceUnsetError](err)
+	if err != nil && !instanceUnset {
+		return nil, localizeHostError(messages, cliMessages, lang, err)
 	}
 
 	self, execErr := os.Executable()
@@ -252,19 +263,34 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	sup.SetStatePath(options.StatePath)
 	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
-	if options.DefaultGateways == nil {
-		options.DefaultGateways = nonTerminalKinds(gws)
-	}
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
 	if err != nil {
 		return nil, err
 	}
-	if ta := terminalAdmin(gws); ta != nil {
-		deps.handler.SetTerminalAdmin(ta)
+	wireGatewayHandler(deps.handler, gws)
+	if instanceUnset {
+		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
 	}
-	deps.handler.SetGatewayAdmins(gatewayAdmins(gws))
-	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime))
+	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil
+}
+
+func loadOperatorState(options Options) (*state.State, error) {
+	if options.OwnsState {
+		return state.LoadState(options.StatePath)
+	}
+	return state.ReadState(options.StatePath)
+}
+
+func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
+	reg.Intercept([]string{nsSession}, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
+		if !authz.Writes(cmd.Path, false, cmd.ReadOnly) {
+			return next
+		}
+		return func(context.Context, contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, refusal
+		}
+	})
 }
 
 func memoryKindAllowed(kind contracts.NodeKind) bool {

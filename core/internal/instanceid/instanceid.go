@@ -4,17 +4,38 @@
 package instanceid
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 )
 
-const maxOwnerSuffix = 8
-
-var (
-	idRe         = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,15}$`)
-	errInvalidID = errors.New("invalid instance id")
+const (
+	maxOwnerSuffix  = 8
+	generatedPrefix = "h"
+	generatedLength = 8
 )
+
+var idRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,15}$`)
+
+// InvalidIDError reports an instance id that is not a valid slug, given as Value or, when Owner is set, derived as Derived from the owner id Value.
+type InvalidIDError struct {
+	Value   string
+	Derived string
+	Owner   bool
+}
+
+// Error names the rejected value and the slug it must match.
+func (e *InvalidIDError) Error() string {
+	if e.Owner {
+		return fmt.Sprintf("invalid instance id: owner id %q derives %q, want %s", e.Value, e.Derived, idRe.String())
+	}
+	return fmt.Sprintf("invalid instance id %q, want %s", e.Value, idRe.String())
+}
+
+// ErrUnconfigured reports that neither an explicit id nor an owner was given to derive one from.
+var ErrUnconfigured = errors.New("no instance or owner id is configured")
 
 // Validate reports whether id is a well-formed instanceID slug.
 func Validate(id string) bool {
@@ -35,21 +56,25 @@ func Slugify(owner string) string {
 	return "u" + owner
 }
 
-// Resolve computes the instanceID from an explicit id (e.g. HERRSCHER_INSTANCE_ID)
-// and a fallback owner snowflake (e.g. HERRSCHER_OWNER_ID), per Spec §2:
-//  1. explicit, when set, must be a valid slug or Resolve errors;
-//  2. otherwise the owner is slugified;
-//  3. otherwise "" (legacy, non-namespaced mode).
+// Resolve computes the instanceID from an explicit id, else from the owner id, else returns ErrUnconfigured; an invalid id is an *InvalidIDError.
 func Resolve(explicit, owner string) (string, error) {
 	if explicit != "" {
 		if !Validate(explicit) {
-			return "", fmt.Errorf("%w: HERRSCHER_INSTANCE_ID %q, want %s", errInvalidID, explicit, idRe.String())
+			return "", &InvalidIDError{Value: explicit}
 		}
 		return explicit, nil
 	}
+	if owner == "" {
+		return "", ErrUnconfigured
+	}
 	derived := Slugify(owner)
-	if derived != "" && !Validate(derived) {
-		return "", fmt.Errorf("%w: HERRSCHER_OWNER_ID %q derives %q", errInvalidID, owner, derived)
+	if !Validate(derived) {
+		return "", &InvalidIDError{Value: owner, Derived: derived, Owner: true}
 	}
 	return derived, nil
+}
+
+// Generate returns a fresh random instanceID, for a daemon that was given neither an id nor an owner.
+func Generate() string {
+	return generatedPrefix + strings.ToLower(rand.Text()[:generatedLength])
 }

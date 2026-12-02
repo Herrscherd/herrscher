@@ -16,6 +16,10 @@ func daemonOnly() map[string]bool {
 	return map[string]bool{"approve ask": true, nsMCP + " " + verbWeight: true}
 }
 
+func stateLockedLocally() map[string]bool {
+	return map[string]bool{nsSession + " gateways": true}
+}
+
 func daemonOwned() [][]string {
 	return [][]string{{nsSession}, {"host"}, {nsApprove}, {"role"}, {nsMCP}}
 }
@@ -26,7 +30,7 @@ func forwarderFor(messages *hostMessages, layout RuntimeLayout) seedCommandForwa
 	}
 }
 
-func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder) {
+func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder, ownsState bool) {
 	for _, prefix := range daemonOwned() {
 		reg.Intercept(prefix, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
 			if len(cmd.Path) > 1 && forwardedLocally()[cmd.Path[1]] {
@@ -38,13 +42,23 @@ func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID 
 				if handled {
 					return contracts.DataResult(out), err
 				}
-				if path := strings.Join(cmd.Path, " "); daemonOnly()[path] {
-					return contracts.Result{}, errDaemonRequired
+				if err := localRunRefusal(strings.Join(cmd.Path, " "), ownsState); err != nil {
+					return contracts.Result{}, err
 				}
 				return next(ctx, input)
 			}
 		})
 	}
+}
+
+func localRunRefusal(path string, ownsState bool) error {
+	switch {
+	case daemonOnly()[path]:
+		return errDaemonRequired
+	case !ownsState && stateLockedLocally()[path]:
+		return ErrStateLockBusy
+	}
+	return nil
 }
 
 func argvOf(cmd contracts.Cmd, input contracts.Input) []string {

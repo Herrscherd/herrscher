@@ -202,15 +202,6 @@ func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *devi
 	}
 }
 
-func loadConfigAndListen(ctx context.Context, messages *hostMessages, store *state.State, path string) (config.Config, []*deviceListener, error) {
-	cfg, err := loadHubConfig(messages, path)
-	if err != nil {
-		return config.Config{}, nil, err
-	}
-	listeners, err := listenForDevices(ctx, messages, cfg, store, tailscale.Client{Socket: tailscale.DefaultSocket})
-	return cfg, listeners, err
-}
-
 func deviceListenConfigured(messages *hostMessages) func() (bool, error) {
 	return func() (bool, error) {
 		cfg, err := loadHubConfig(messages, "")
@@ -221,28 +212,41 @@ func deviceListenConfigured(messages *hostMessages) func() (bool, error) {
 	}
 }
 
-func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
-	var hosts []string
+type deviceRoutes struct {
+	hosts   []string
+	tailnet *tailnetAddresses
+}
+
+func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config.Config, client tailscale.Client, lookupTimeout time.Duration) (deviceRoutes, error) {
+	var routes deviceRoutes
 	if cfg.DeviceListen != "" {
 		host, _, err := net.SplitHostPort(cfg.DeviceListen)
 		if err != nil {
-			return nil, wrapHost(messages, err, "serve.device_listen", nil)
+			return deviceRoutes{}, wrapHost(messages, err, "serve.device_listen", nil)
 		}
-		hosts = append(hosts, host)
+		routes.hosts = append(routes.hosts, host)
 	}
-	var addresses *tailnetAddresses
 	if cfg.DeviceTailscale.Port != 0 {
-		found, err := readTailnetAddresses(ctx, client)
-		if err != nil {
-			return nil, wrapHost(messages, err, "serve.device_tailscale", nil)
+		lookupCtx, cancel := context.WithTimeout(ctx, lookupTimeout)
+		found, err := readTailnetAddresses(lookupCtx, client)
+		cancel()
+		if errors.Is(err, tailscale.ErrTimeout) {
+			err = &tailscale.TimeoutError{After: lookupTimeout, Err: err}
 		}
-		addresses = &found
-		hosts = append(hosts, found.hosts()...)
+		if err != nil {
+			return deviceRoutes{}, wrapHost(messages, err, "serve.device_tailscale", nil)
+		}
+		routes.tailnet = &found
+		routes.hosts = append(routes.hosts, found.hosts()...)
 	}
-	if len(hosts) == 0 {
+	return routes, nil
+}
+
+func listenOnDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, routes deviceRoutes, client tailscale.Client) ([]*deviceListener, error) {
+	if len(routes.hosts) == 0 {
 		return nil, nil
 	}
-	server, err := loadDeviceServer(ctx, messages, store, time.Now, hosts)
+	server, err := loadDeviceServer(ctx, messages, store, time.Now, routes.hosts)
 	if err != nil {
 		return nil, err
 	}
@@ -254,8 +258,8 @@ func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Co
 		}
 		listeners = append(listeners, local)
 	}
-	if addresses != nil {
-		tailnet, listenErr := listenTailnet(ctx, messages, server, *addresses, cfg.DeviceTailscale.Port, client)
+	if routes.tailnet != nil {
+		tailnet, listenErr := listenTailnet(ctx, messages, server, *routes.tailnet, cfg.DeviceTailscale.Port, client)
 		if listenErr != nil {
 			closeDeviceListeners(listeners)
 			return nil, listenErr

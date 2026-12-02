@@ -3,9 +3,11 @@ package host
 import (
 	"os"
 	"sync"
+
+	"github.com/Herrscherd/herrscher/core/internal/control"
 )
 
-const envAnnounceKey = "HERRSCHER_ANNOUNCE_KEY"
+const envAnnounceKey = control.AnnounceKeyVar
 
 var capturedAnnounce = struct {
 	mu       sync.Mutex

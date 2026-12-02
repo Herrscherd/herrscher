@@ -73,3 +73,10 @@ const SessionVar = "HERRSCHER_SESSION"
 
 // ApprovalKeyVar carries the token the daemon issued to a session at launch.
 const ApprovalKeyVar = "HERRSCHER_SESSION_TOKEN"
+
+// Daemon credentials, which a remote host never receives.
+const (
+	GatewayURLVar  = "NEUBLOX_GATEWAY_URL"
+	GatewayAuthVar = "NEUBLOX_GATEWAY_TOKEN"
+	AnnounceKeyVar = "HERRSCHER_ANNOUNCE_KEY"
+)

@@ -3,9 +3,11 @@ package supervisor
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +26,8 @@ var (
 	errUnknownHost        = errors.New("host is not registered")
 	errHostNotProvisioned = errors.New("not provisioned")
 )
+
+const remoteCleanupTimeout = 15 * time.Second
 
 // ErrStillStopping means a bridge loop has not returned within the grace the caller allowed:
 // a start was refused and no new bridge launched, a stop was reported unfinished while the
@@ -44,6 +48,7 @@ type Supervisor struct {
 	agentsRoot       string
 	statePath        string
 	bridgeEnv        []string
+	remoteEnv        []string
 	runBridge        func(context.Context, state.Session)
 	hosts            func(name string) (Placement, bool)
 	instanceID       string
@@ -216,6 +221,11 @@ func (s *Supervisor) SetBridgeEnv(kv []string) {
 	s.bridgeEnv = append([]string(nil), kv...)
 }
 
+// SetRemoteBridgeEnv names the bridge environment entries a remote run receives.
+func (s *Supervisor) SetRemoteBridgeEnv(names []string) {
+	s.remoteEnv = append([]string(nil), names...)
+}
+
 // SetLocalPrepare wires what readies the worktree of a session on this machine before each launch of its bridge.
 func (s *Supervisor) SetLocalPrepare(prepare func(ctx context.Context, sess state.Session)) {
 	s.localPrepare = prepare
@@ -302,12 +312,15 @@ func (s *Supervisor) runLoop(ctx context.Context, sess state.Session) {
 }
 
 func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
-	cmd, err := s.bridgeCommand(ctx, sess)
+	runCtx, endRun := context.WithCancel(ctx)
+	defer endRun()
+	cmd, err := s.bridgeCommand(runCtx, sess)
 	if err != nil {
 		s.reportFailure(sess, StageLaunch, "cannot launch bridge", err)
 		<-ctx.Done()
 		return
 	}
+	defer closeRunStdin(cmd)
 	if sess.Host != "" && !s.runRemotePrepare(ctx, sess) {
 		return
 	}
@@ -318,6 +331,31 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 	if err := cmd.Run(); err != nil {
 		slog.Warn("supervised command exited with error", "err", err)
 	}
+	if sess.Host != "" {
+		s.cleanupRemote(ctx, sess)
+	}
+}
+
+func (s *Supervisor) cleanupRemote(ctx context.Context, sess state.Session) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), remoteCleanupTimeout)
+	defer cancel()
+	wipe, err := s.prepareRemote(ctx, sess)
+	if err != nil {
+		s.log.Warn("remote cleanup could not reach the host", "session", sess.Name, "host", sess.Host, "err", err)
+		return
+	}
+	if removed := s.clearRemote(sess, wipe); len(removed) > 0 {
+		s.log.Warn("remote socket outlived its run and was removed", "session", sess.Name, "host", sess.Host, "sockets", removed)
+	}
+}
+
+func (s *Supervisor) clearRemote(sess state.Session, wipe *exec.Cmd) []string {
+	out, err := wipe.Output()
+	if err != nil {
+		s.log.Warn("remote socket clearing failed", "session", sess.Name, "host", sess.Host, "err", err)
+		return nil
+	}
+	return strings.Fields(string(out))
 }
 
 func (s *Supervisor) runRemotePrepare(ctx context.Context, sess state.Session) bool {
@@ -327,8 +365,8 @@ func (s *Supervisor) runRemotePrepare(ctx context.Context, sess state.Session) b
 		<-ctx.Done()
 		return false
 	}
-	if err := prep.Run(); err != nil {
-		slog.Warn("remote prepare failed", "err", err)
+	if removed := s.clearRemote(sess, prep); len(removed) > 0 {
+		s.log.Warn("remote socket left by an earlier run was removed", "session", sess.Name, "host", sess.Host, "sockets", removed)
 	}
 	return true
 }
@@ -377,8 +415,8 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 		return nil, err
 	}
 	if placement.BinSHA256 != "" {
-		if err := transport.VerifyBinary(ctx, placement.Bin, placement.BinSHA256); err != nil {
-			return nil, err
+		if verifyErr := transport.VerifyBinary(ctx, placement.Bin, placement.BinSHA256); verifyErr != nil {
+			return nil, verifyErr
 		}
 	}
 	args := s.bridgeArgs(sess)
@@ -393,9 +431,49 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	if workDir == "" {
 		workDir = sess.Worktree
 	}
-	cmd := transport.Command(ctx, workDir, append([]string{placement.Bin}, args...)...)
-	cmd.Stdin = strings.NewReader(s.remoteEnvBlock(sess, dir))
+	stdin, err := holdStdin(ctx, s.remoteEnvBlock(sess, dir))
+	if err != nil {
+		return nil, err
+	}
+	cmd := transport.OwnConnection().Command(ctx, workDir, append([]string{placement.Bin}, args...)...)
+	cmd.Stdin = stdin
+	tieRemoteToDaemon(cmd)
 	return cmd, nil
+}
+
+func holdStdin(ctx context.Context, block string) (*os.File, error) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	go writeEnvBlock(writer, block)
+	go func() {
+		<-ctx.Done()
+		closeStdinWriter(writer)
+	}()
+	return reader, nil
+}
+
+func writeEnvBlock(writer *os.File, block string) {
+	if _, err := writer.WriteString(block); err != nil {
+		slog.Debug("remote bridge environment not delivered", "err", err)
+	}
+}
+
+func closeStdinWriter(writer *os.File) {
+	if err := writer.Close(); err != nil {
+		slog.Debug("remote bridge stdin pipe close", "err", err)
+	}
+}
+
+func closeRunStdin(cmd *exec.Cmd) {
+	closer, ok := cmd.Stdin.(io.Closer)
+	if !ok {
+		return
+	}
+	if err := closer.Close(); err != nil {
+		slog.Debug("remote bridge stdin close", "err", err)
+	}
 }
 
 func (s *Supervisor) forwardsFor(sess state.Session, remoteDir string) []runner.Forward {
@@ -422,13 +500,13 @@ func (s *Supervisor) prepareRemote(ctx context.Context, sess state.Session) (*ex
 		return nil, err
 	}
 	transport.Forwards = s.forwardsFor(sess, dir)
-	return transport.PrepareForwards(ctx), nil
+	return transport.ClearForwards(ctx), nil
 }
 
 func (s *Supervisor) remoteEnvBlock(sess state.Session, remoteDir string) string {
 	env := make(map[string]string)
 	for _, kv := range s.bridgeEnv {
-		if k, v, ok := strings.Cut(kv, "="); ok && k != "" {
+		if k, v, ok := strings.Cut(kv, "="); ok && slices.Contains(s.remoteEnv, k) {
 			env[k] = v
 		}
 	}

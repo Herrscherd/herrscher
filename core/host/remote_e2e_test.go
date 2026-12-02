@@ -318,7 +318,7 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
-	if prep := run.PrepareForwards(ctx); prep != nil {
+	if prep := run.ClearForwards(ctx); prep != nil {
 		logCleanup(prep.Run())
 	}
 	remoteState, err := capture(ctx, runnerForTest(t, layout, provisioned), "mktemp", "-d")
@@ -364,7 +364,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 		remote := control.RemoteCommandSocketPath(dir, "", name)
 		removeRemoteSocketOnExit(t, target, remote)
 		run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
-		if prep := run.PrepareForwards(ctx); prep != nil {
+		if prep := run.ClearForwards(ctx); prep != nil {
 			logCleanup(prep.Run())
 		}
 		holdForward(ctx, t, run, remote)
@@ -403,7 +403,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	remote := runtimedir.Name(remoteSocketDir(ctx, t, layout, target), "herrscher-command-"+e2eProxyInstance)
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
-	if prep := run.PrepareForwards(ctx); prep != nil {
+	if prep := run.ClearForwards(ctx); prep != nil {
 		logCleanup(prep.Run())
 	}
 	holdForward(ctx, t, run, remote)
@@ -545,4 +545,37 @@ func removeRemoteSocketOnExit(t *testing.T, target, path string) {
 		_, err := capture(context.Background(), runner.SSH{Target: target}, remoteSocketRemovalArgv(path)...)
 		logCleanup(err)
 	})
+}
+
+func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
+	target := e2eTarget(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	layout := testRuntime(t)
+
+	const instID = "e2eend"
+	bare := runner.SSH{Target: target}
+	dir := remoteSocketDir(ctx, t, layout, target)
+	orphan := control.RemoteCommandSocketPath(dir, instID, e2eSessionName)
+	other := control.RemoteCommandSocketPath(dir, instID, "e2e-other")
+	work := remoteScratchDir(ctx, t, target)
+	bin := work + "/herrscher"
+	marker := work + "/run-ended"
+	installRemoteScript(ctx, t, bare, bin, orphanBridgeScript(marker))
+	if _, err := capture(ctx, bare, "sh", "-c", `: > "$1"`, "sh", other); err != nil {
+		t.Fatalf("plant the other session's socket: %v", err)
+	}
+	removeRemoteFileOnExit(t, target, other)
+	removeRemoteFileOnExit(t, target, orphan)
+
+	sup := e2eSupervisor(ctx, layout, instID, target, bin)
+	sup.Start(e2eSession(work, "true"))
+	t.Cleanup(func() { logCleanup(sup.Stop(e2eSessionName)) })
+	awaitRemote(t, "the run to end", func() bool { return remotePathPresent(ctx, t, bare, marker) })
+	awaitRemote(t, "the supervisor's post-run cleanup to remove the orphan socket", func() bool {
+		return !remotePathPresent(ctx, t, bare, orphan)
+	})
+	if !remotePathPresent(ctx, t, bare, other) {
+		t.Fatal("the post-run cleanup removed another session's socket on the same host")
+	}
 }

@@ -197,6 +197,83 @@ No token reaches a bridge on a remote machine: `remoteEnvBlock` does not carry
 `HERRSCHER_SESSION_TOKEN`, so the bridge's local hook has no credential to present.
 Its approvals go through the asker that the turn attaches (`core/bridge/approval.go`).
 
+### Ephemeral runner
+
+A remote runner starts for one session, carries nothing of the daemon, and goes away
+at the end. Three promises describe it.
+
+- **Started for one session.** Each launch starts its own ssh process and its own
+  sockets, named after the session. A runner is never shared between two sessions nor
+  reused, and no session resource is created on the host before that launch. The
+  preparation only creates the runtime directory (mode 0700), which the host's sessions
+  share. The ssh connection that carries the runner is its own (`OwnConnection`,
+  `TestOwnConnectionForwardsThroughAConnectionOfItsOwn`, which checks the arguments
+  only): the forwards it asks for belong to that ssh process. The multiplexed
+  connection, which stays open 60 seconds after its last command (`ControlPersist=60`),
+  serves only the preparation and the cleanup, with no runner and no socket. A forward
+  requested through the master is held by the master, not by the runner's process; this
+  is OpenSSH behaviour that no test here reproduces, and it is the reason for the
+  separate connection.
+- **No key of the daemon reaches the host.** The environment sent to the bridge is an
+  allowlist, not a denylist: only `HERRSCHER_CAPABILITIES`,
+  `HERRSCHER_SELF_TOOLS_BYTES`, `HERRSCHER_SELF_TOOLS_EXPOSE`, `HERRSCHER_CONTEXT_DELTA` and
+  `HERRSCHER_STABLE_PREFIX` pass (`remoteBridgeEnvNames`, `core/host/remote_env.go`).
+  Every other key is dropped, a key added later included, so the gateway token, the
+  gateway URL, the announcement key and the session token never get there. No command
+  line argument carries one. ssh runs with `ForwardAgent=no` and `ForwardX11=no`, so
+  the operator's ssh agent does not follow the session. Checked by
+  `TestRemoteEnvironmentCarriesNoDaemonCredential`,
+  `TestRemoteCommandLineCarriesNoDaemonCredential`,
+  `TestRemoteSSHNeverForwardsAgentOrX11` and `TestSSHNeverForwardsTheAgentOrX11`.
+- **Gone at the end.** The remote bridge does not outlive its ssh. Its standard input
+  stays open for the whole run, and the daemon closes it only when the run ends
+  (`TestRemoteBridgeStdinStaysOpenUntilTheRunEnds`). When the local ssh dies (killed,
+  link cut, daemon gone), the remote side reads end of file: the bridge cancels its
+  context, closes its hub and kills its backend. This path works on every platform.
+  Checked by `TestRemoteBridgeEndsWithItsStdinAndItsChildren` and, on a real sshd, by
+  `TestE2EStoppingTheLocalSSHEndsTheRemoteBridge`, which also proves that the session
+  starts a new backend afterwards. On Linux the daemon also arms `Pdeathsig` on the
+  local ssh client (`tieRemoteToDaemon`, `TestRemoteSSHClientArmsPdeathsig`).
+  `Pdeathsig` follows the thread that started the process, and the repository never
+  calls `runtime.LockOSThread`; the end of standard input does not depend on that
+  detail, which is why it is the one that counts.
+  While the daemon lives, it also removes the forwarded sockets on the host after each
+  run, when the launch fails or is stopped too (`TestRemoteRunClearsItsSocketsWhenItEnds`,
+  `TestRemoteRunClearsItsSocketsWhenItFails`, `TestStoppingARemoteRunStillClearsItsSockets`).
+  `TestE2EEphemeralRunnerLeavesNoSocketBehind` (tag `e2e`, job `e2e-ssh`) goes through
+  that real cleanup: an orphan socket at a session's path is removed, and the socket of
+  another session on the same host stays. The session's worktree stays on disk while the
+  session is archived, on purpose.
+
+Limits:
+
+- The user that runs herrscher on the host is trusted. That user can read everything
+  the bridge sees, and this model does not protect against it.
+- ControlMaster shares the ssh connection of the preparation and cleanup commands
+  between the sessions of one host. The runner opens its own.
+- Outside Linux nothing arms `Pdeathsig`. If the daemon dies, the local ssh client can
+  outlive it with its standard input open, and the remote bridge goes on until that ssh
+  is cut. At the next launch of the same session the daemon removes the sockets left
+  behind and warns `remote socket left by an earlier run was removed`; it does not
+  repair in silence.
+- OpenSSH does not always remove a forwarded socket when the client goes, so a stale
+  file can stay on the host. The daemon removes it before the next launch, since a
+  forward cannot bind over it.
+- The goroutine that reads the bridge's standard input stays blocked on the read if the
+  bridge returns before the end of its input. It goes with the process.
+- The backend learns of the end through its context and the closing of the hub only. A
+  process that leaves the group (double fork, `setsid`) is not guaranteed to be killed.
+- The remote cleanup has a 15 second limit. When the host does not answer, the daemon
+  warns `remote cleanup could not reach the host` and leaves the socket to the next
+  step.
+- The command socket forwarded to the host acts as the session's principal.
+  `authz.Decide` (`core/internal/authz/authz.go`) bounds it to the session and the
+  subtree it delegated. The verbs that touch drives (`drive`), the environment
+  (`env set/unset`, secret keys refused) and the budget (capped by the parent) are
+  guarded by `guardSessionCall` (`core/host/session_guards.go`). A restart of the
+  daemon by a session is limited to once per window. A process on the host can act on
+  its own session and on the sessions it delegated, and on nothing else.
+
 ## Route ssh
 
 `herrscher proxy <command|events>` relays one local socket of the daemon over its

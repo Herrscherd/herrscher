@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
 func TestLocalRunsInPlace(t *testing.T) {
@@ -69,14 +71,30 @@ func TestSSHCarriesForwards(t *testing.T) {
 	}
 }
 
-func TestPrepareForwardsRemovesTheRemoteSockets(t *testing.T) {
+func TestOwnConnectionForwardsThroughAConnectionOfItsOwn(t *testing.T) {
+	s := SSH{Target: "me@build1", ControlPath: "/run/user/1000/herrscher/cm/build1", Forwards: []Forward{
+		{Remote: "/tmp/hs-control.sock", Local: "/tmp/local.sock"},
+	}}
+	got := strings.Join(s.OwnConnection().Command(context.Background(), "", "true").Args, " ")
+	if !strings.Contains(got, "ControlPath=none") || strings.Contains(got, "ControlPersist") {
+		t.Fatalf("the forwarding launch joins a shared connection: %s", got)
+	}
+	if !strings.Contains(got, "-R /tmp/hs-control.sock:/tmp/local.sock") {
+		t.Fatalf("missing forward: %s", got)
+	}
+	if s.ControlPath == "" {
+		t.Fatal("OwnConnection changed the receiver")
+	}
+}
+
+func TestClearForwardsRemovesTheRemoteSockets(t *testing.T) {
 	s := SSH{Target: "me@build1", Forwards: []Forward{
 		{Remote: "/tmp/a.sock", Local: "/tmp/x"},
 		{Remote: "/tmp/b.sock", Local: "/tmp/y"},
 	}}
-	cmd := s.PrepareForwards(context.Background())
+	cmd := s.ClearForwards(context.Background())
 	script := cmd.Args[len(cmd.Args)-1]
-	want := `exec 'rm' '-f' '/tmp/a.sock' '/tmp/b.sock'`
+	want := `exec 'sh' '-c' ` + shellquote.Quote(clearSocketsScript) + ` 'sh' '/tmp/a.sock' '/tmp/b.sock'`
 	if script != want {
 		t.Fatalf("script = %s, want %s", script, want)
 	}
@@ -85,8 +103,8 @@ func TestPrepareForwardsRemovesTheRemoteSockets(t *testing.T) {
 	}
 }
 
-func TestPrepareForwardsIsNilWithoutForwards(t *testing.T) {
-	if cmd := (SSH{Target: "me@build1"}).PrepareForwards(context.Background()); cmd != nil {
+func TestClearForwardsIsNilWithoutForwards(t *testing.T) {
+	if cmd := (SSH{Target: "me@build1"}).ClearForwards(context.Background()); cmd != nil {
 		t.Fatalf("want nil, got %v", cmd.Args)
 	}
 }
@@ -126,9 +144,9 @@ func TestCheckTargetRefusesAnEmptyTarget(t *testing.T) {
 func TestEveryBuilderRefusesAnEmptyTarget(t *testing.T) {
 	empty := SSH{Target: "", Forwards: []Forward{{Remote: "/run/user/1000/herrscher/s.sock", Local: "/tmp/l.sock"}}}
 	builders := map[string]*exec.Cmd{
-		"Command":         empty.Command(t.Context(), "", "true"),
-		"PrepareForwards": empty.PrepareForwards(t.Context()),
-		"Copy":            empty.Copy(t.Context(), "src", "/dst"),
+		"Command":       empty.Command(t.Context(), "", "true"),
+		"ClearForwards": empty.ClearForwards(t.Context()),
+		"Copy":          empty.Copy(t.Context(), "src", "/dst"),
 	}
 	for name, cmd := range builders {
 		if cmd == nil {
@@ -143,9 +161,9 @@ func TestEveryBuilderRefusesAnEmptyTarget(t *testing.T) {
 func TestEveryBuilderRefusesAnOptionShapedTarget(t *testing.T) {
 	bad := SSH{Target: "-oProxyCommand=sh", Forwards: []Forward{{Remote: "/run/user/1000/herrscher/s.sock", Local: "/tmp/l.sock"}}}
 	builders := map[string]*exec.Cmd{
-		"Command":         bad.Command(t.Context(), "", "true"),
-		"PrepareForwards": bad.PrepareForwards(t.Context()),
-		"Copy":            bad.Copy(t.Context(), "src", "/dst"),
+		"Command":       bad.Command(t.Context(), "", "true"),
+		"ClearForwards": bad.ClearForwards(t.Context()),
+		"Copy":          bad.Copy(t.Context(), "src", "/dst"),
 	}
 	for name, cmd := range builders {
 		if cmd == nil {
@@ -153,6 +171,28 @@ func TestEveryBuilderRefusesAnOptionShapedTarget(t *testing.T) {
 		}
 		if err := cmd.Start(); !errors.Is(err, ErrTargetDash) {
 			t.Fatalf("%s.Start() = %v, want ErrTargetDash before any process runs", name, err)
+		}
+	}
+}
+
+func TestSSHNeverForwardsTheAgentOrX11(t *testing.T) {
+	s := SSH{Target: "me@build1", Forwards: []Forward{{Remote: "/tmp/a.sock", Local: "/tmp/x"}}}
+	ctx := context.Background()
+	for name, cmd := range map[string]*exec.Cmd{
+		"command": s.Command(ctx, "", "true"),
+		"copy":    s.Copy(ctx, "/tmp/x", "/tmp/y"),
+		"clear":   s.ClearForwards(ctx),
+	} {
+		joined := strings.Join(cmd.Args, " ")
+		for _, want := range []string{"ForwardAgent=no", "ForwardX11=no"} {
+			if !strings.Contains(joined, want) {
+				t.Fatalf("%s must carry %s: %s", name, want, joined)
+			}
+		}
+		for _, banned := range []string{" -A ", " -X ", "ForwardAgent=yes", "ForwardX11=yes"} {
+			if strings.Contains(joined, banned) {
+				t.Fatalf("%s forwards the operator's agent or display (%s): %s", name, banned, joined)
+			}
 		}
 	}
 }

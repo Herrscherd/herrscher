@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
 func TestLocalRunsInPlace(t *testing.T) {
@@ -92,7 +94,7 @@ func TestClearForwardsRemovesTheRemoteSockets(t *testing.T) {
 	}}
 	cmd := s.ClearForwards(context.Background())
 	script := cmd.Args[len(cmd.Args)-1]
-	want := `exec 'sh' '-c' ` + shellQuote(clearSocketsScript) + ` 'sh' '/tmp/a.sock' '/tmp/b.sock'`
+	want := `exec 'sh' '-c' ` + shellquote.Quote(clearSocketsScript) + ` 'sh' '/tmp/a.sock' '/tmp/b.sock'`
 	if script != want {
 		t.Fatalf("script = %s, want %s", script, want)
 	}

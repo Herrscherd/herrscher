@@ -4,12 +4,12 @@ github.com/Herrscherd/dctl v1.11.0 h1:OZn0IGyGZ0EfvwSz/NhasJylO3NlWCHJxyDrHh3hmn
 github.com/Herrscherd/dctl v1.11.0/go.mod h1:7hNu0guJ9n7fA+7oXok/Vcfso+Twc62NuKrdPCX0mXk=
 github.com/Herrscherd/herrscher-antigravity-backend v0.1.1 h1:PT4AUu5QKOf9oKfJVPlEbbc8JJnJDq1VrNviqDtRorw=
 github.com/Herrscherd/herrscher-antigravity-backend v0.1.1/go.mod h1:5MsfPvmPSXI9p/U3EohuXiFGzibRR33xh3OpR/CNv1s=
-github.com/Herrscherd/herrscher-claude-backend v0.20.0 h1:xYuTmJrT8QHQHgGEuAtTw58xEQmWJBvyIRHDcALMRGs=
-github.com/Herrscherd/herrscher-claude-backend v0.20.0/go.mod h1:S94nV5ZHqlmYmaeLwmFsQ0oAmnl4s2+v560o0zZLCJo=
+github.com/Herrscherd/herrscher-claude-backend v0.21.0 h1:AiEFd2jPSMHB0mHnxR3sd83YGa+ORk6MrCevlMKPCEM=
+github.com/Herrscherd/herrscher-claude-backend v0.21.0/go.mod h1:pjkMn4foyHTFnsT778Jj2O+QzlyYp6v/xjpYpT6c3BI=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1 h1:CXjcyrszo6GLXghloZtKVFnsTeP3ApEPLYNlFELuPFU=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1/go.mod h1:0IvBvmT4gcy6dYZ9q6B1QVe7laYOGb23oIHWkXwYxlw=
-github.com/Herrscherd/herrscher-contracts v0.54.1-0.20261201222303-90318fe72e1a h1:+taEs241y5Wu1OQHGOiqVbIutCocK/FWmE8gWnqd4yc=
-github.com/Herrscherd/herrscher-contracts v0.54.1-0.20261201222303-90318fe72e1a/go.mod h1:Z7ojTtacee1QspyJdMfsTedseexAGBD7YZaTygQbK8U=
+github.com/Herrscherd/herrscher-contracts v0.57.1-0.20261202114248-27a77b6e0ff5 h1:wolhKn1wCkmsMq/qdsUsj3wgi2c2qOIvR4VhiSLNXN4=
+github.com/Herrscherd/herrscher-contracts v0.57.1-0.20261202114248-27a77b6e0ff5/go.mod h1:Z7ojTtacee1QspyJdMfsTedseexAGBD7YZaTygQbK8U=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1 h1:fqC1tx8exlLSTw8itgQ061KGQOkNRB2/ALOlC7VgvLo=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1/go.mod h1:1m9C+FvTefElzgQHZ3ZZiTh/KkzUwoBV2Yc3SMWzEIQ=
 github.com/Herrscherd/herrscher-discord-gateway v0.35.0 h1:jeQPWR66Q6XD9BkTaGqIT5d5DtR6/cBKQ9N/SiPUmZw=
@@ -28,8 +28,8 @@ github.com/Herrscherd/herrscher-orchestrator v0.6.0 h1:eC/Kl0QC2hgXUV1AxBFR0P3sB
 github.com/Herrscherd/herrscher-orchestrator v0.6.0/go.mod h1:+R7Ttbma8Nqbo/E9bntk+7BboZuWm/7ADj2wy3byfyM=
 github.com/Herrscherd/herrscher-pixellab-backend v0.1.1 h1:wFBXof+M2Uf1MpyDojxuUgiBgRm47axupQClBBs/sYY=
 github.com/Herrscherd/herrscher-pixellab-backend v0.1.1/go.mod h1:nDgNZs364zy9ynsZ26WmRztixBuqVp9n7Qgvbs+pfso=
-github.com/Herrscherd/herrscher-rclone-drive v0.0.0-20261201230624-72048f41df9a h1:pVOGipmsMU7llICtrjr7Zzq3IGqbsKz+NGQknOr1dDo=
-github.com/Herrscherd/herrscher-rclone-drive v0.0.0-20261201230624-72048f41df9a/go.mod h1:uTLoF7YUqc9Vaj2zWiEQy+OFMOHej5eLPs6Pw+rN5Pg=
+github.com/Herrscherd/herrscher-rclone-drive v0.0.0-20261202114227-0cfc5756db5b h1:+j3mkDOljnNDwzhqsOOoZjL6WW/K3jU98uTBzfj65QY=
+github.com/Herrscherd/herrscher-rclone-drive v0.0.0-20261202114227-0cfc5756db5b/go.mod h1:ciTwSwvCH7H5MSPxrq3cGXa9PJxirsSN32o6vOejcaY=
 github.com/Herrscherd/herrscher-superset-skills v0.4.0 h1:3HFejzZKqDXcVwtYYc9/47JCUFynIVJkmI+ykpaXKtI=
 github.com/Herrscherd/herrscher-superset-skills v0.4.0/go.mod h1:W0QWCDWkqY2mnyIsum0gnGPy7NInifNMCVY/0fxGnTw=
 github.com/Herrscherd/herrscher-telegram-gateway v0.5.0 h1:p/CTvD9vxvH6rVBq4O56clsd3zx8GLqh2EkONOYjgQ0=

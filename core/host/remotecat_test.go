@@ -27,6 +27,24 @@ func TestSupportedRemoteCategoriesAreMemoryOrchestratorBackend(t *testing.T) {
 	if SupportedRemoteCategory(contracts.CategoryCompactor) {
 		t.Fatal("compactor must not be remote-supported")
 	}
+	if SupportedRemoteCategory(contracts.CategoryConnector) {
+		t.Fatal("connector must not be remote-supported")
+	}
+}
+
+func TestStartRemotePluginHostsSkipsConnectorWithWarning(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	startRemotePluginHosts(ctx, "/bin/herrscher",
+		categorySet(contracts.CategoryConnector), log)
+
+	out := buf.String()
+	if !strings.Contains(out, "not yet supported") || !strings.Contains(out, "category=connector") {
+		t.Fatalf("expected an unsupported-category warning for connector, got: %q", out)
+	}
 }
 
 func TestStartRemotePluginHostsSkipsUnsupportedWithWarning(t *testing.T) {

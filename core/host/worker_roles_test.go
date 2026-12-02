@@ -1,8 +1,10 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -215,14 +217,14 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 		t.Fatalf("refused role must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
 	}
 	english := errorTextIn(newHostMessages(), i18n.English, err)
-	if !strings.Contains(english, `no backend resolves for agent "scripter", so the model of role "research" cannot be checked`) {
-		t.Fatalf("English error does not name the agent and role without a backend: %q", english)
+	if !strings.Contains(english, "as scripter/research (model gpt-mini): no backend resolves, so the model cannot be checked") {
+		t.Fatalf("English error does not name the agent, role and model without a backend: %q", english)
 	}
 	if strings.Contains(english, "unknown model") {
 		t.Fatalf("English error blames the model although the vendor is what is missing: %q", english)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "aucun backend ne se résout pour l'agent scripter, le modèle du rôle research ne peut donc pas être vérifié") {
-		t.Fatalf("French error does not name the agent and role without a backend: %q", got)
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gpt-mini) : aucun backend ne se résout, le modèle ne peut donc pas être vérifié") {
+		t.Fatalf("French error does not name the agent, role and model without a backend: %q", got)
 	}
 }
 
@@ -316,21 +318,14 @@ func TestRosterLocalizesWhyAnAgentsWorkerRolesAreRefused(t *testing.T) {
 	if err = os.Mkdir(filepath.Join(unreadable.Home, "worker-models"), 0o755); err != nil {
 		t.Fatalf("make unreadable worker-models: %v", err)
 	}
-	workers, ok := NewRoster(root).(interface {
-		AgentsWithWorkerRoles(i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
-	})
-	if !ok {
-		t.Fatal("roster does not expose worker roles")
-	}
-
-	_, _, fr := workers.AgentsWithWorkerRoles(i18n.French)
+	fr := unreadableCauses(t, root, i18n.French)
 	if want := "worker-models de l'agent malformed, ligne 1 : attendu rôle=modèle"; fr["malformed"] != want {
 		t.Fatalf("French cause of the malformed line = %q, want %q", fr["malformed"], want)
 	}
 	if want := "worker-models de l'agent unreadable ne se lit pas : c'est un répertoire"; fr["unreadable"] != want {
 		t.Fatalf("French cause of the unreadable file = %q, want %q", fr["unreadable"], want)
 	}
-	_, _, en := workers.AgentsWithWorkerRoles(i18n.English)
+	en := unreadableCauses(t, root, i18n.English)
 	if want := "worker-models of agent malformed, line 1: expected role=model"; en["malformed"] != want {
 		t.Fatalf("English cause of the malformed line = %q, want %q", en["malformed"], want)
 	}
@@ -348,6 +343,60 @@ func TestRosterLocalizesWhyAnAgentsWorkerRolesAreRefused(t *testing.T) {
 
 func TestRosterKeepsAnAgentWhoseWorkerRolesCannotBeRead(t *testing.T) {
 	root := t.TempDir()
+	seedBrokenAndHealthyRoles(t, root)
+
+	rows, unreadable := rosterAt(t, root).AgentsAndUnreadableWorkerRoles(i18n.English)
+	if cause := unreadable["broken"]; !strings.Contains(cause, "worker-models") {
+		t.Fatalf("unreadable worker-models must carry its cause to the block, got %q", cause)
+	}
+	if _, flagged := unreadable["healthy"]; flagged {
+		t.Fatalf("healthy agent flagged as unreadable: %v", unreadable)
+	}
+	assertRoleRows(t, rows, "broken", make(map[string]string))
+	assertRoleRows(t, rows, "healthy", map[string]string{"research": "gpt-mini"})
+}
+
+func TestRosterReadsRowsAndCausesFromOneStoreReading(t *testing.T) {
+	root := t.TempDir()
+	seedBrokenAndHealthyRoles(t, root)
+
+	rows, unreadable := rosterAt(t, root).AgentsAndUnreadableWorkerRoles(i18n.English)
+	if len(unreadable) != 1 || !strings.Contains(unreadable["broken"], "worker-models of agent broken") {
+		t.Fatalf("causes of the same reading = %v, want exactly the broken agent", unreadable)
+	}
+	assertRoleRows(t, rows, "healthy", map[string]string{"research": "gpt-mini"})
+	plain := 0
+	for _, row := range rows {
+		if row.Name == "broken" && row.Role == "" {
+			plain++
+		}
+	}
+	if plain != 1 {
+		t.Fatalf("broken agent has %d plain rows in the same reading, want 1", plain)
+	}
+}
+
+func TestRosterJournalsAnUnreadableAgentsRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "agents")
+	if err := os.WriteFile(root, []byte("not a directory"), 0o644); err != nil {
+		t.Fatalf("seed agents root as a file: %v", err)
+	}
+	var journal bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&journal, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	rows, causes := rosterAt(t, root).AgentsAndUnreadableWorkerRoles(i18n.English)
+	if rows != nil || causes != nil {
+		t.Fatalf("unreadable root must offer no agent, got rows %v causes %v", rows, causes)
+	}
+	if !strings.Contains(journal.String(), "agent roster unreadable") {
+		t.Fatalf("unreadable root left no journal line, got %q", journal.String())
+	}
+}
+
+func seedBrokenAndHealthyRoles(t *testing.T, root string) {
+	t.Helper()
 	store := agent.NewStore(root)
 	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "codex"})
 	if err != nil {
@@ -363,27 +412,41 @@ func TestRosterKeepsAnAgentWhoseWorkerRolesCannotBeRead(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(healthy.Home, "worker-models"), []byte("research=gpt-mini\n"), 0o644); err != nil {
 		t.Fatalf("write worker-models: %v", err)
 	}
+}
 
-	workers, ok := NewRoster(root).(interface {
-		AgentsWithWorkerRoles(i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
-	})
+func assertRoleRows(t *testing.T, rows []contracts.AgentInfo, name string, want map[string]string) {
+	t.Helper()
+	got := make(map[string]string)
+	for _, row := range rows {
+		if row.Name == name && row.Role != "" {
+			got[row.Role] = row.Model
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("role rows of %s = %v, want %v", name, got, want)
+	}
+	for role, model := range want {
+		if got[role] != model {
+			t.Fatalf("role rows of %s = %v, want %v", name, got, want)
+		}
+	}
+}
+
+type rosterWithCauses interface {
+	AgentsAndUnreadableWorkerRoles(i18n.Language) ([]contracts.AgentInfo, map[string]string)
+}
+
+func rosterAt(t *testing.T, root string) rosterWithCauses {
+	t.Helper()
+	roster, ok := NewRoster(root).(rosterWithCauses)
 	if !ok {
-		t.Fatal("roster does not expose worker roles")
+		t.Fatal("roster does not expose worker roles with their causes")
 	}
-	agents, roles, unreadable := workers.AgentsWithWorkerRoles(i18n.English)
-	if len(agents) != 2 {
-		t.Fatalf("roster lists %d agents, want both: %+v", len(agents), agents)
-	}
-	if _, announced := roles["broken"]; announced {
-		t.Fatalf("unreadable worker-models must not be announced: %v", roles)
-	}
-	if cause := unreadable["broken"]; !strings.Contains(cause, "worker-models") {
-		t.Fatalf("unreadable worker-models must carry its cause to the block, got %q", cause)
-	}
-	if _, flagged := unreadable["healthy"]; flagged {
-		t.Fatalf("healthy agent flagged as unreadable: %v", unreadable)
-	}
-	if roles["healthy"]["research"] != "gpt-mini" {
-		t.Fatalf("healthy roles = %v, want research=gpt-mini", roles["healthy"])
-	}
+	return roster
+}
+
+func unreadableCauses(t *testing.T, root string, lang i18n.Language) map[string]string {
+	t.Helper()
+	_, causes := rosterAt(t, root).AgentsAndUnreadableWorkerRoles(lang)
+	return causes
 }

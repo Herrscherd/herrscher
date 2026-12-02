@@ -194,7 +194,7 @@ func TestTokenLinesShowTheInjectedEstimatePerSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"~250", "n/a", "estimation à environ quatre octets par jeton", "INJECTÉ PAR TOUR"} {
+	for _, want := range []string{"~250", "n/a", "estimations à environ quatre octets par jeton", "INJECTÉ PAR TOUR"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("tokens miss %q:\n%s", want, joined)
 		}

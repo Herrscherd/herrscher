@@ -72,7 +72,9 @@ order they started, with `id`, `tool`, `detail` (omitted when empty), `state`
 (`started`, `succeeded` or `failed`), `started_at`, `ended_at` and `duration_ms`
 (the last two omitted while the call is open), `error` (on a failed call) and
 `tokens`. `tokens` counts the output tokens between the previous tool event of the
-turn and this call's start, and is zero for the first call. A backend that reports
+turn and this call's start, and is zero for the first call. `output_measured` is true
+when the backend gave the size of the call's result, omitted otherwise, and
+`output_tokens` is the estimate of that size, omitted when it is zero. A backend that reports
 fewer tokens than the turn had can make it negative: `--json` keeps that raw value,
 while the text form and the terminal UI show it as zero. A call that never got
 its outcome keeps the state `started` and has no end. The text form lists the calls
@@ -283,7 +285,8 @@ and the default is the limits of each account:
 
 Each session name of the period has a row, in the `cost` view with its cost and the share
 of its input read from the prompt cache, and in the `tokens` view with its tokens and the
-tokens the host injected into its prompt per turn. The rows come from the herrscher usage
+tokens the host injected into its prompt per turn, and the tokens its tools returned per
+turn. The rows come from the herrscher usage
 ledger only, so the cost of a row is the cost written with each of its turns. The rows
 need not add up to the period total: where the vendor transcripts cover an account, the
 total prices those turns from the transcripts, not from the ledger, and a row carries no
@@ -305,6 +308,9 @@ text views show the first eight, with a line for the sessions they leave out.
   tokens injected over those turns. The average the text views show is `tokens` divided
   by `turns`. The JSON gives no average: a consumer divides, and skips the division when
   `turns` is 0, which the text views show as `n/a`.
+- `outputs`: `turns` and `tokens`, the same shape for the tokens the tools of its turns
+  returned: the turns in which a tool call reported a size, mixed turns included, and the
+  estimated tokens of their measured results.
 
 The injected figure is an estimate, marked `~`. The host measures each block it writes
 into the prompt of a turn (memory, skills, delegation, capabilities, identity), at about
@@ -312,9 +318,30 @@ four bytes per token, not a count from the vendor, and records their total in th
 ledger with the cost of that turn. The average is that total over the turns of the period
 that carry a measurement. It comes from the same ledger records as the cost of the row, and
 a name reused after a delete adds the measured turns of both sessions, as it adds the cost.
+
 A turn with no ledger record, such as one with no usage, is not counted. A record written
 before this version carries no measurement and is left out: a session whose turns all
 predate it reads `n/a`.
+
+The tool output figure is an estimate too, marked `~`. A backend that fills the size of a
+tool result on its finished call gives the host the bytes of that result, the text blocks
+only summed with no separator between them, and the host estimates them at about four
+bytes per token, as it does the injected blocks. A result that is measured and empty
+counts as measured at zero tokens, so it adds a call and no tokens. A call whose size the
+backend did not give is not measured: it is counted apart as unmeasured on its tool and
+adds no tokens. The sizes of one turn are summed per tool name: the calls of a tool in
+that turn give one count of measured calls, one count of unmeasured calls and one
+estimated total. The usage ledger keeps those sums on the first record of the turn, under
+`toolOutputs`, each `{"tool", "calls", "unmeasured", "tokens"}`, where `unmeasured` is
+left out when it is zero.
+
+The `tokens` view lists the tools of the period, most tokens first, with their measured
+call count, the count of unmeasured calls where there is one, and their estimated tokens.
+A tool with only unmeasured calls reads `n/a` for its tokens. Under `spend.toolOutputs`
+in `--json`, each entry is `{"tool", "calls", "unmeasured", "tokens"}`, and the list is
+complete: it gives every tool of the period, the text view shows the first eight and a
+line for the ones it leaves out. A turn whose calls are all unmeasured is not counted in
+the turns of `outputs`, and a session whose turns carry no size reads `n/a`.
 
 `--range` takes `24h`, `7d`, `30d` or `90d`, and `--account` and `--vendor` narrow the
 figures to one account or one vendor, with the same rule as for turns: a compaction is
@@ -586,7 +613,7 @@ not exist, the report is the same as without a role: an empty list.
 ### Lint exclusions
 
 The file `.golangci.yml` holds the path exclusions. The table below gives the reason for the
-exclusions that cover the `mcpweight`, `rtk` and `clitext` packages only; the other exclusions are not
+exclusions that cover the `mcpweight`, `rtk`, `clitext` and agent store packages only; the other exclusions are not
 listed, and adding one to `.golangci.yml` does not require changing the table.
 
 | Path | Linter | Reason |
@@ -594,6 +621,8 @@ listed, and adding one to `.golangci.yml` does not require changing the table.
 | `core/internal/mcpweight/rpc.go` | gosec G204 | `start` runs the server command that the agent's `mcp.json` declares, with its arguments after `{{WORKTREE}}` substitution. No shell is involved, and the operator trusts that file, as `--deep` says. |
 | `core/internal/mcpweight/config.go` | gosec G304 | `ReadServers` reads the `mcp.json` at the path the agent home defines. |
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |
+| `core/internal/agent/skills_budget.go` | gosec G304 | `SkillsBudget` reads `skills-budget` under the store root, in the directory of the agent name. The name is checked by `validateName` first, and the file name is a constant. |
+| `core/internal/agent/agent.go`, `store.go`, `selftools.go` | gosec G204, G304, G703 | These files read and write files under the agent home and the worktree, and under constant file names. The agent home is `<store root>/<name>`, and the store checks the name with `validateName` on each lookup, such as `Get` and `SkillsBudget`. |
 | `core/clitext/config_notice.go` | gochecknoglobals | `configNoticeMu` and `configNoticeFiles` record which files already received the notice for an invalid `contextDelta.enabled`. `ClientLanguage` runs dozens of times in one CLI process, and only process-wide state lets those calls print the notice once per stream. Nothing else reads the record. |
 | `core/internal/rtk/rtk.go`, `core/internal/rtk/condense.go`, `core/internal/rtk/rules.go` | gosec G204, G304 | `rtk.go` runs the rtk binary that `exec.LookPath` finds, with the fixed `pipe -f <filter>` arguments and no shell, and reads the Claude settings and the version output. `condense.go` runs the argv of the agent's command, after its allowlist check, with no shell, and reads the complete output that it has just written. `rules.go` reads the Claude settings files at the paths `SettingsPaths` gives: the operator's `~/.claude/settings.json` and the session project's `.claude/` files. |
 

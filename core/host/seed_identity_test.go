@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -121,7 +122,9 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "state.json")
+	dir := t.TempDir()
+	isolateSeedAgent(t, dir, "reviewer")
+	path := filepath.Join(dir, "state.json")
 	st := state.NewState(path)
 	if err := st.AddSession(state.Session{Name: "solo", ChannelID: "channel", Agent: "reviewer"}); err != nil {
 		t.Fatal(err)
@@ -225,6 +228,7 @@ func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
 	t.Cleanup(cancel)
 
 	partDir := t.TempDir()
+	isolateSeedAgent(t, partDir, "orchestrator")
 	statePath := filepath.Join(partDir, "state.json")
 	st := state.NewState(statePath)
 	if err := st.AddSession(state.Session{
@@ -317,5 +321,13 @@ func TestSeedRequiresValueAfterTurnIDFlag(t *testing.T) {
 	})
 	if response.Err == nil || !strings.Contains(*response.Err, "flag --turn_id needs a value") {
 		t.Fatalf("socket valueless turn_id response = %+v", response)
+	}
+}
+
+func isolateSeedAgent(t *testing.T, dir, agent string) {
+	t.Helper()
+	t.Setenv("HERRSCHER_STATE_DIR", dir)
+	if err := os.MkdirAll(filepath.Join(dir, "agents", agent), 0o700); err != nil {
+		t.Fatal(err)
 	}
 }

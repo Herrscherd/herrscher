@@ -23,5 +23,36 @@
     "id": "skills.config_switch",
     "description": "The skills of this turn are off because config.json switch is not true or false, Name gives the key and Value the JSON text received",
     "other": "herrscher: skills are off, config.json: {{.Name}} takes true or false, not {{.Value}}"
+  },
+  {
+    "id": "skills.config_unreadable",
+    "description": "The skills of this turn are off because config.json cannot be read or parsed; the error stays in the host log so the channel never sees the path",
+    "other": "herrscher: skills are off, config.json cannot be read, see the host log"
+  },
+  {
+    "id": "skills.menu.more",
+    "description": "Notice in the skill menu when a token budget hid skills, Count carries how many were hidden, Dirs the directories that hold every skill",
+    "one": "Skill hidden from this list: {{.Count}}. Each skill is a folder with a SKILL.md file, and the hidden one sits in these directories: {{.Dirs}}.",
+    "other": "Skills hidden from this list: {{.Count}}. Each skill is a folder with a SKILL.md file, and the hidden ones sit in these directories: {{.Dirs}}."
+  },
+  {
+    "id": "skills.expansion.cut",
+    "description": "Notice after a skill body cut by the expansions token budget, Name is the skill and Path the file to read in full",
+    "other": "The {{.Name}} skill is cut here to fit the skill budget. To read it in full, open {{.Path}}."
+  },
+  {
+    "id": "skills.budget.malformed",
+    "description": "Error when the skills-budget file of an agent cannot be read or parsed, Agent is the agent and Detail the cause",
+    "other": "The skills budget of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove its skills-budget file."
+  },
+  {
+    "id": "skills.budget.directory",
+    "description": "Error when the directory of an agent is a symbolic link to a missing target, Agent is the agent and Detail the cause",
+    "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove the link that points to it."
+  },
+  {
+    "id": "skills.budget.floor",
+    "description": "Error when the menuTokens of the skills budget is below the fixed cost of the menu, Menu is the budget and Floor the least it needs",
+    "other": "The skills menu budget ({{.Menu}} tokens) is below the {{.Floor}} tokens the menu needs even with no skill listed. Raise menuTokens in the agent's skills-budget file."
   }
 ]

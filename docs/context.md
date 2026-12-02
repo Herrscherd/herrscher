@@ -54,6 +54,8 @@ a cache row, and the free room. The
   A host part with no tokens shows a bare `0`, without the `~`.
 - The total comes from the backend's count of input tokens. The backend does not
   split it by part.
+- `tool output` is the estimated tokens the tools of the last turn returned, with
+  each tool's name. A mixed turn adds how many of its calls were not measured.
 - `n/a` means nothing has been measured yet, for example before the first turn.
 - The cache row shows the share of the last prompt read from the prompt cache.
 
@@ -77,6 +79,16 @@ input here counts the plain input, the cache read and the cache write together.
 Injected tokens per turn are `injection.tokens` divided by `injection.turns`.
 The text views show the first eight sessions. `--json` gives every row under
 `spend.sessionRows`. Turns recorded before the measurement existed show `n/a`.
+See [Usage](observability.md#usage-from-the-ledger).
+
+### Tool output tokens
+
+The tokens of tool results are measured per turn and per tool, with the same
+estimate of about four bytes per token. The size comes from the bytes the backend
+gives for each finished call. A call whose size the backend did not give is counted
+as unmeasured and adds no tokens. The `tokens` view of `herrscher usage` lists the
+tools of the period, and `--json` gives every tool under `spend.toolOutputs`.
+This is a measurement only: no switch changes it, and it changes no prompt.
 See [Usage](observability.md#usage-from-the-ledger).
 
 ### MCP schema weight
@@ -216,7 +228,13 @@ backend if the agent has none. It does not inherit the lead's command.
 - A role that is not declared is refused the same way.
 - A malformed line is refused with the agent's name and the line number.
   Delegation to any role of that agent is refused until the line is fixed.
-- The `⟢ route:` and `⟢ fanout:` trailers do not carry roles yet.
+- `⟢ fanout: <agent>/<role>` runs each of its tasks on the role's model, and the
+  same refusals apply to the whole request, before the first session is created.
+- `⟢ route/<role>:` picks, among the agents that declare the role with a readable
+  `worker-models` file, the best match for the mission. When none matches, nothing
+  is created. The plain `⟢ route:` ignores roles and is unchanged.
+- A role named twice with different values (`agent/research` with a role field of
+  another value) is refused, and a model without a role is refused too.
 
 Details: [Worker roles on a small model](sessions.md#worker-roles-on-a-small-model).
 
@@ -261,6 +279,39 @@ will use.
   blocks in place and the resend leaves out a block that has not changed, so only
   the changed memory is sent again.
 
+### 6. A token budget for the skills
+
+The skills menu and the bodies of the active skills can be capped, per agent.
+
+**Switch and default.** Off. Write `<home>/skills-budget` in the agent's home,
+a JSON object with `menuTokens` and `expansionTokens`:
+
+```json
+{
+  "menuTokens": 600,
+  "expansionTokens": 4000
+}
+```
+
+The file is read on every turn, so an edit applies from the next turn. No file
+means no budget, and so does an agent without a directory.
+
+**Cost and risk.**
+
+- A menu that does not fit the cap lists fewer skills, and the notice names the
+  directories that hold the others. An active skill always stays listed.
+- A body that does not fit is cut, with a line that gives the path to read it in full.
+- With a menu budget, the menu depends on the message, so the skills block can change
+  every turn. With the stable prefix on, the skills block sits after the stable blocks, so the
+  prefix holds. By default it comes before them.
+- A `menuTokens` below the menu's fixed cost is refused for the turn, and so is
+  a broken file, or a broken agents or agent directory. The reply names the agent, never the path.
+
+Details: [Budgets](skills.md#budgets).
+
+The memory recall budget is not implemented here. It needs a new interface in the
+contracts, `MessageContext`, which does not exist yet.
+
 ### Other switches that touch the context
 
 These existed before this work. They are listed here because they change the
@@ -294,17 +345,8 @@ These items belong to [#209](https://github.com/Herrscherd/herrscher/issues/209)
 This section names them so the next reader knows where to look. It does not
 promise any behaviour. Each one will update this guide when it merges.
 
-- Tool output tokens per turn and per tool: herrscher#362.
-- The stable prefix and the context delta, herrscher#361. The prefix puts the stable
-  blocks first, and the delta resends only a block that changed. Both are off by
-  default. Their switches are the agent files `stable-prefix` and `context-delta`, the
-  environment variables `HERRSCHER_STABLE_PREFIX` and `HERRSCHER_CONTEXT_DELTA`, and
-  `config.json` (`stablePrefix.enabled` and `contextDelta.enabled`).
-  `herrscher agent show` prints each agent file's value as `on`, `off` or `inherit`, or as
-  `invalid`, with the value received, for a file that stops the session.
-  See items 1 and 5 under [Reductions](#reductions) and
-  [Context placement](context-placement.md#the-stable-prefix).
-- A token budget for the skills menu and expansions, and for memory recall: herrscher#335.
+- A token budget for memory recall: herrscher#335 ships the skills budget only. The memory
+  budget needs a new interface in the contracts (`MessageContext`) first.
 
 ## Epic end criteria
 

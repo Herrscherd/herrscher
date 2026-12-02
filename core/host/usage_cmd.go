@@ -217,6 +217,7 @@ func (s *usageSource) spend(ledger []usage.Record, query usageQuery, now time.Ti
 	s.priceCompactions(records)
 	spend := usage.Summarize(records, query.rng, now, query.account)
 	spend.Rows = rows
+	spend.Tools = usage.ToolRows(kept)
 	return spend, notes
 }
 

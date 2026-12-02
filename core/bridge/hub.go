@@ -151,8 +151,9 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	if opts.Scope != nil && !opts.ProjectPinned {
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
 	}
+	skill := newSkillSession(backend, cwd, opts.SkillsBudget)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: newSkillSession(backend, cwd), stable: opts.StablePrefix}, pin)
+		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, skillMessages: skill.messages, stable: opts.StablePrefix}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -168,16 +169,17 @@ func reportControlScan(err error) error {
 }
 
 type affordances struct {
-	roster    contracts.RosterProvider
-	caps      string
-	selfTools int
-	user      identity.Identity
-	outbox    outboundSettings
-	approvals *approvalChannel
-	ledger    *contextLedger
-	skillSess *skillSession
-	skillErr  error
-	stable    bool
+	roster        contracts.RosterProvider
+	caps          string
+	selfTools     int
+	user          identity.Identity
+	outbox        outboundSettings
+	approvals     *approvalChannel
+	ledger        *contextLedger
+	skillSess     *skillSession
+	skillMessages *bridgeMessages
+	skillErr      error
+	stable        bool
 }
 
 func (a affordances) skillState() (*skills.Engine, error) {
@@ -335,6 +337,9 @@ func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skil
 }
 
 func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin, lang i18n.Language) error {
+	if isSkillBudgetRefusal(aff.skillErr) {
+		return refuseSkillBudget(sink, event, aff, lang)
+	}
 	turnCtx, endTurn := ctrl.begin(ctx)
 	defer endTurn()
 	turnCtx = aff.approvals.attach(turnCtx, lang)
@@ -343,13 +348,10 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	sink = turnEventSink{EventSink: sink, identity: event}
 	settledProject := pin.settle(turnCtx, event.Text)
-	var memCtx string
-	if orch != nil {
-		memCtx = orch.Context(turnCtx)
-	}
+	memCtx := memoryContext(turnCtx, orch)
 	turn := beginTurnOutbox(backend, aff.outbox)
 	defer turn.discard()
-	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), event.Text, composeTurnContext(memCtx, eng, aff, lang))
+	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), event.Text, composeTurnContext(memCtx, eng, aff, event.Text, lang))
 	prompt := contracts.Prompt{Content: event.Text, Context: injected.String(), Author: event.Who, Attachments: event.Attachments, Language: lang, Outbox: turn.dir}
 	var usage turnUsage
 	var streamed []string
@@ -388,12 +390,30 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(finishTurnReply(ctx, orch, eng, strings.TrimSpace(out)), aff.skillErr, lang)
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizes(), Resume: resumeToken(backend), Project: settledProject})
-	if orch != nil {
-		if err := orch.Observe(ctx, prompt, out); err != nil {
-			logger.Warn("memory observe failed; this turn was not recorded to memory", "err", err)
-		}
-	}
+	observeTurn(ctx, orch, &prompt, out)
 	return failure
+}
+
+func memoryContext(ctx context.Context, orch contracts.Orchestrator) string {
+	if orch == nil {
+		return ""
+	}
+	return orch.Context(ctx)
+}
+
+func observeTurn(ctx context.Context, orch contracts.Orchestrator, prompt *contracts.Prompt, reply string) {
+	if orch == nil {
+		return
+	}
+	if err := orch.Observe(ctx, *prompt, reply); err != nil {
+		logger.Warn("memory observe failed; this turn was not recorded to memory", "err", err)
+	}
+}
+
+func refuseSkillBudget(sink contracts.EventSink, event contracts.Event, aff affordances, lang i18n.Language) error {
+	logger.Warn("turn refused: the skills budget cannot be used", "err", aff.skillErr)
+	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{T: eventwire.EventReply, Text: skillBudgetText(aff.skillErr, aff.skillMessages, lang), Done: true, Outcome: contracts.TurnFailed})
+	return nil
 }
 
 type turnEventSink struct {

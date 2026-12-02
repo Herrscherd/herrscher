@@ -18,8 +18,8 @@ func (m *model) settleCalls(target *tab, event contracts.Event) {
 }
 
 func (m *model) appendCalls(target *tab, calls []timeline.Call) {
-	for _, call := range calls {
-		key, params := clitext.ToolCallLine(m.tr.lang, call)
+	for index := range calls {
+		key, params := clitext.ToolCallLine(m.tr.lang, calls[index])
 		target.appendEntry(entry{role: roleNotice, text: m.cliText(key, params)})
 	}
 }

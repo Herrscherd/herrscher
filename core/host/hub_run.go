@@ -239,6 +239,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv)
 	measured := selfTools()
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, deps.connectors, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
+	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
 	wireGatewayHandler(deps.handler, gws)

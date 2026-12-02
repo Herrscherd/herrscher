@@ -3,6 +3,7 @@ package skills
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -66,5 +67,22 @@ func TestDiscoveredSkillCarriesItsDescription(t *testing.T) {
 	got := Discover([]string{root})
 	if len(got) != 1 || got[0].Name != "playbook" || got[0].Description != "a playbook the menu shows" {
 		t.Fatalf("discovered %+v, want the playbook with its description", got)
+	}
+}
+
+func TestDiscoverReturnsSkillsSortedByName(t *testing.T) {
+	root := t.TempDir()
+	writeSkill(t, root, "a-dir", "name: zeta\ndescription: last\n", "x\n")
+	writeSkill(t, root, "b-dir", "name: alpha\ndescription: first\n", "x\n")
+	writeSkill(t, root, "c-dir", "name: mid\ndescription: middle\n", "x\n")
+
+	got := Discover([]string{root})
+
+	names := make([]string, 0, len(got))
+	for _, skill := range got {
+		names = append(names, skill.Name)
+	}
+	if want := []string{"alpha", "mid", "zeta"}; !slices.Equal(names, want) {
+		t.Fatalf("Discover names = %v, want %v", names, want)
 	}
 }

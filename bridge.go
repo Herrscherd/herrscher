@@ -61,9 +61,11 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	}
 
 	if *envStdin {
-		if err := applyEnvFromStdin(messages, os.Stdin); err != nil {
+		stdin := bufio.NewReader(os.Stdin)
+		if err := applyEnvFromStdin(messages, stdin); err != nil {
 			return err
 		}
+		ctx = endWhenStdinCloses(ctx, stdin)
 	}
 
 	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
@@ -120,6 +122,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		MemoryAgent:      *agent,
 		OutboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
 		ApprovalWait:     host.BridgeApprovalWait(),
+		SkillsBudget:     bridge.AgentBudgetReader(rosterRoot, *agent),
 	}
 	if mem != nil {
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}
@@ -312,6 +315,17 @@ func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMess
 		return orch
 	}
 	return nil
+}
+
+func endWhenStdinCloses(ctx context.Context, stdin io.Reader) context.Context {
+	ctx, cancel := context.WithCancel(ctx)
+	go func() {
+		defer cancel()
+		if _, err := io.Copy(io.Discard, stdin); err != nil {
+			slog.Debug("bridge stdin read ended with an error", "err", err)
+		}
+	}()
+	return ctx
 }
 
 func applyEnvFromStdin(messages *clitext.Messages, r io.Reader) error {

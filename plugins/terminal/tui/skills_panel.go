@@ -2,28 +2,23 @@ package tui
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"sort"
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func skillPanelRoots() ([]string, error) {
-	var roots []string
-	if home, err := os.UserHomeDir(); err == nil {
-		roots = append(roots, filepath.Join(home, ".claude", "skills"))
-	}
+func skillPanelRoots(cwd string) ([]string, error) {
 	cfg, err := config.Load(config.DefaultPath())
+	var extra []string
 	if err == nil && cfg.Skills != nil {
-		roots = append(roots, cfg.Skills.Roots...)
+		extra = cfg.Skills.Roots
 	}
-	return roots, err
+	return skills.Roots(cwd, extra), err
 }
 
 func (m *model) openSkills() {
-	roots, err := skillPanelRoots()
+	roots, err := skillPanelRoots(m.sessionDir(m.active))
 	if _, invalid := errors.AsType[config.SwitchValueError](err); invalid {
 		m.flash = localizedReason(m.tr, err)
 	}

@@ -266,6 +266,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, messages.sshVersion)
 	sup.SetStatePath(options.StatePath)
 	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
+	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
 	if err != nil {
 		return nil, err

@@ -28,7 +28,7 @@ func TestSkillSessionConfigStates(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got, err := newSkillSession(nil, t.TempDir()).resolve()
+			got, err := newSkillSession(nil, t.TempDir(), nil).resolve()
 			if err != nil && !errors.Is(err, errSkillsOff) {
 				t.Fatal(err)
 			}

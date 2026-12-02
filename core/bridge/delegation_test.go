@@ -37,19 +37,17 @@ func TestDelegationBlockIsEmptyForAnEmptyRoster(t *testing.T) {
 type rolesRoster struct {
 	stubRoster
 
-	roles      map[string]map[string]string
 	unreadable map[string]string
 }
 
-func (r rolesRoster) AgentsWithWorkerRoles(_ i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
-	return r.Agents(), r.roles, r.unreadable
+func (r rolesRoster) AgentsAndUnreadableWorkerRoles(_ i18n.Language) ([]contracts.AgentInfo, map[string]string) {
+	return r.agents, r.unreadable
 }
 
 type countingRoster struct {
 	stubRoster
 
 	rosterCalls int
-	roles       map[string]map[string]string
 }
 
 func (r *countingRoster) Agents() []contracts.AgentInfo {
@@ -57,9 +55,9 @@ func (r *countingRoster) Agents() []contracts.AgentInfo {
 	return r.stubRoster.Agents()
 }
 
-func (r *countingRoster) AgentsWithWorkerRoles(_ i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
+func (r *countingRoster) AgentsAndUnreadableWorkerRoles(_ i18n.Language) ([]contracts.AgentInfo, map[string]string) {
 	r.rosterCalls++
-	return r.stubRoster.Agents(), r.roles, nil
+	return r.agents, nil
 }
 
 func TestDelegationBlockWarnsAboutAnAgentWhoseRolesCannotBeRead(t *testing.T) {
@@ -95,8 +93,11 @@ func TestDelegationBlockWithoutUnreadableRolesHasNoWarning(t *testing.T) {
 
 func TestDelegationBlockReadsTheRosterOnceForRoles(t *testing.T) {
 	r := &countingRoster{
-		stubRoster: stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}, {Name: "scout", Backend: "claude"}}},
-		roles:      map[string]map[string]string{"codex": {"summary": "gpt-mini"}},
+		stubRoster: stubRoster{agents: []contracts.AgentInfo{
+			{Name: "codex", Backend: "codex"},
+			{Name: "codex", Backend: "codex", Role: "summary", Model: "gpt-mini"},
+			{Name: "scout", Backend: "claude"},
+		}},
 	}
 	got := delegationBlock(r, i18n.English)
 	if r.rosterCalls != 1 {
@@ -110,9 +111,9 @@ func TestDelegationBlockReadsTheRosterOnceForRoles(t *testing.T) {
 func TestDelegationBlockWithoutRolesIsUnchanged(t *testing.T) {
 	agents := []contracts.AgentInfo{{Name: "codex", Backend: "codex", Tags: []string{"refactor"}}}
 	plain := delegationBlock(stubRoster{agents: agents}, i18n.English)
-	withEmptyRoles := delegationBlock(rolesRoster{stubRoster: stubRoster{agents: agents}, roles: map[string]map[string]string{"codex": {}}}, i18n.English)
-	if plain != withEmptyRoles {
-		t.Fatalf("an agent without worker roles must not change the block:\nplain:\n%s\nempty roles:\n%s", plain, withEmptyRoles)
+	withUnreadableNothing := delegationBlock(rolesRoster{stubRoster: stubRoster{agents: agents}}, i18n.English)
+	if plain != withUnreadableNothing {
+		t.Fatalf("an agent without worker roles must not change the block:\nplain:\n%s\nwithout roles:\n%s", plain, withUnreadableNothing)
 	}
 	for _, unwanted := range []string{"roles:", "<agent>/<role>"} {
 		if strings.Contains(plain, unwanted) {
@@ -122,19 +123,18 @@ func TestDelegationBlockWithoutRolesIsUnchanged(t *testing.T) {
 }
 
 func TestDelegationBlockAnnouncesRolesWithTheirModels(t *testing.T) {
-	r := rolesRoster{
-		stubRoster: stubRoster{agents: []contracts.AgentInfo{
-			{Name: "codex", Backend: "codex", Summary: "writes code"},
-			{Name: "scout", Backend: "claude"},
-		}},
-		roles: map[string]map[string]string{
-			"codex": {"summary": "gpt-mini", "research": "claude-haiku-5-5"},
-		},
-	}
+	r := stubRoster{agents: []contracts.AgentInfo{
+		{Name: "codex", Backend: "codex", Summary: "writes code"},
+		{Name: "codex", Backend: "codex", Role: "summary", Model: "gpt-mini"},
+		{Name: "codex", Backend: "codex", Role: "research", Model: "claude-haiku-5-5"},
+		{Name: "scout", Backend: "claude"},
+	}}
 	got := delegationBlock(r, i18n.English)
 	for _, want := range []string{
 		"⟢ delegate: <agent>/<role>",
-		"Use only the roles listed for that agent",
+		"⟢ fanout: <agent>/<role>",
+		"⟢ route/<role>: <mission>",
+		"Use only the roles listed for an agent",
 		"  - codex (backend: codex): writes code roles: research=claude-haiku-5-5, summary=gpt-mini\n",
 		"  - scout (backend: claude)\n",
 	} {
@@ -144,6 +144,9 @@ func TestDelegationBlockAnnouncesRolesWithTheirModels(t *testing.T) {
 	}
 	if strings.Contains(got, "scout (backend: claude) roles:") {
 		t.Fatalf("agent without roles lists roles:\n%s", got)
+	}
+	if strings.Count(got, "  - codex (backend: codex)") != 1 {
+		t.Fatalf("role rows must fold under one agent line:\n%s", got)
 	}
 }
 

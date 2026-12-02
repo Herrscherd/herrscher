@@ -7,9 +7,9 @@ toolchain go1.27.4
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.1.1
-	github.com/Herrscherd/herrscher-claude-backend v0.20.0
+	github.com/Herrscherd/herrscher-claude-backend v0.21.0
 	github.com/Herrscherd/herrscher-codex-backend v0.11.1
-	github.com/Herrscherd/herrscher-contracts v0.54.1-0.20261201222303-90318fe72e1a
+	github.com/Herrscherd/herrscher-contracts v0.57.1-0.20261202114248-27a77b6e0ff5
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.0
 	github.com/Herrscherd/herrscher-github-forge v0.7.0
@@ -19,7 +19,7 @@ require (
 	github.com/Herrscherd/herrscher-obsidian-memory v0.6.0
 	github.com/Herrscherd/herrscher-orchestrator v0.6.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
-	github.com/Herrscherd/herrscher-rclone-drive v0.0.0-20261201230624-72048f41df9a
+	github.com/Herrscherd/herrscher-rclone-drive v0.0.0-20261202114227-0cfc5756db5b
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
 	github.com/Herrscherd/herrscher-telegram-gateway v0.5.0
 	github.com/Herrscherd/herrscher-transport v0.8.0

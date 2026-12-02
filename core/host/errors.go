@@ -270,17 +270,94 @@ func (e *unknownWorkerRoleError) render(messages *hostMessages, lang i18n.Langua
 	return messages.text(lang, "delegate.unknown_role", map[string]any{agentParam: e.Agent, roleParam: e.Role})
 }
 
+type emptySlashRoleError struct {
+	Agent string
+}
+
+func (e *emptySlashRoleError) Error() string {
+	return fmt.Sprintf("agent %q is named with a slash but no role follows it: name the role after the slash, or remove the slash", e.Agent)
+}
+
+func (e *emptySlashRoleError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.empty_slash_role", map[string]any{agentParam: e.Agent})
+}
+
+type noAgentNameError struct{}
+
+func (e *noAgentNameError) Error() string {
+	return "no agent is named before the slash: name the agent, then its role after the slash"
+}
+
+func (e *noAgentNameError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.no_agent_name", nil)
+}
+
 type noVendorRoleError struct {
 	Agent string
 	Role  string
+	Model string
 }
 
 func (e *noVendorRoleError) Error() string {
-	return fmt.Sprintf("no backend resolves for agent %q, so the model of role %q cannot be checked", e.Agent, e.Role)
+	return fmt.Sprintf("as %s/%s (model %s): no backend resolves, so the model cannot be checked", e.Agent, e.Role, e.Model)
 }
 
 func (e *noVendorRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.no_vendor", map[string]any{agentParam: e.Agent, roleParam: e.Role})
+	return messages.text(lang, "delegate.no_vendor", map[string]any{agentParam: e.Agent, roleParam: e.Role, modelParam: e.Model})
+}
+
+type roleModelMismatchError struct {
+	Agent     string
+	Role      string
+	Requested string
+	Mapped    string
+}
+
+func (e *roleModelMismatchError) Error() string {
+	return fmt.Sprintf("model %q is not the one mapped to role %q of agent %q, which is %q", e.Requested, e.Role, e.Agent, e.Mapped)
+}
+
+func (e *roleModelMismatchError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.model_mismatch", map[string]any{agentParam: e.Agent, roleParam: e.Role, "Requested": e.Requested, "Mapped": e.Mapped})
+}
+
+type noRoleAgentError struct {
+	Role string
+}
+
+func (e *noRoleAgentError) Error() string {
+	return fmt.Sprintf("no agent declares role %q and matches the task", e.Role)
+}
+
+func (e *noRoleAgentError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "route.no_role_agent", map[string]any{roleParam: e.Role})
+}
+
+type roleConflictError struct {
+	Agent string
+	Role  string
+	Slash string
+}
+
+func (e *roleConflictError) Error() string {
+	return fmt.Sprintf("agent %q is named with role %q and with role %q, name only one role", e.Agent, e.Slash, e.Role)
+}
+
+func (e *roleConflictError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.role_conflict", map[string]any{agentParam: e.Agent, roleParam: e.Role, "Slash": e.Slash})
+}
+
+type modelWithoutRoleError struct {
+	Agent string
+	Model string
+}
+
+func (e *modelWithoutRoleError) Error() string {
+	return fmt.Sprintf("model %q needs a worker role of agent %q, name one as %s/<role>", e.Model, e.Agent, e.Agent)
+}
+
+func (e *modelWithoutRoleError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "delegate.model_without_role", map[string]any{agentParam: e.Agent, modelParam: e.Model})
 }
 
 type workerModelsError struct {

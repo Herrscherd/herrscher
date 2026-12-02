@@ -1,9 +1,8 @@
 package supervisor
 
 import (
-	"bytes"
+	"bufio"
 	"context"
-	"io"
 	"strings"
 	"testing"
 
@@ -63,8 +62,8 @@ func TestRemoteBridgeRunsOverSSHWithTheRemoteBinary(t *testing.T) {
 	if !strings.Contains(joined, "ExitOnForwardFailure=yes") {
 		t.Fatalf("a failed forward would not kill the launch: %s", joined)
 	}
-	if !strings.Contains(joined, "ControlMaster=auto") || strings.Contains(joined, "ControlPath=none") {
-		t.Fatalf("the launch does not reuse the multiplexed connection of its layout: %s", joined)
+	if !strings.Contains(joined, "ControlMaster=no") || !strings.Contains(joined, "ControlPath=none") {
+		t.Fatalf("the launch joins a multiplexed connection, whose forwards outlive the run: %s", joined)
 	}
 	if cmd.Dir != "" {
 		t.Fatalf("Dir = %q, want empty", cmd.Dir)
@@ -89,20 +88,18 @@ func TestRemoteBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 	s := remoteSupervisor(t)
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1"})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cmd.Stdin == nil {
 		t.Fatal("no stdin: the remote bridge would start without its credentials")
 	}
-	var buf bytes.Buffer
-	if _, err := io.Copy(&buf, cmd.Stdin); err != nil {
-		t.Fatal(err)
-	}
-	block := buf.String()
-	if !strings.Contains(block, gatewayTokenVar+"="+secretToken+"\n") {
-		t.Fatalf("stdin block misses the token: %q", block)
+	block := readEnvBlock(t, bufio.NewReader(cmd.Stdin))
+	if strings.Contains(block, gatewayTokenVar) || strings.Contains(block, secretToken) {
+		t.Fatalf("stdin block carries the gateway credential to the far side: %q", block)
 	}
 	if !strings.HasSuffix(block, "\n\n") {
 		t.Fatalf("the block is not terminated by a blank line: %q", block)

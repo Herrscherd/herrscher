@@ -238,7 +238,7 @@ func noRuleNamed(removal, raw string) bool {
 	return removal == "" && raw == ""
 }
 
-func ruleArgs(input contracts.Input) (removal, raw string) {
+func ruleArgs(input contracts.Input) (string, string) {
 	return strings.TrimSpace(input.Get("rm")), firstOf(input.Get("rule"), input.Rest)
 }
 

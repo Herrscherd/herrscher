@@ -274,7 +274,8 @@ setting.
   A session that keeps every server gets no note. The note keeps the language the
   session was created in, fixed in the files at creation. A later `/set lang` changes
   the memory notice only for a session created without `lang=`; a session created with
-  `lang=` keeps that language for both. The note is written by the
+  `lang=` keeps that language for both, and only `/session lang` changes its memory
+  notice, never its note. The note is written by the
   materialization of the session's agent, so it reaches the files of a session on
   another host only through the same agent value.
 

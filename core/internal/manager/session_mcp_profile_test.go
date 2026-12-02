@@ -206,15 +206,20 @@ func TestProvisionWorkerNamesTheDroppedServerToTheModelInEachLanguage(t *testing
 				t.Fatal(err)
 			}
 			for _, file := range []string{filepath.Join(".claude", "CLAUDE.md"), "AGENTS.md"} {
-				raw, err := os.ReadFile(filepath.Join(dir, file))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !strings.Contains(strings.ToLower(string(raw)), tc.want) || !strings.Contains(string(raw), "mcp-profiles.json") {
-					t.Fatalf("%s must name the dropped server and its restore route, got:\n%s", file, raw)
-				}
+				assertNamesDroppedServer(t, filepath.Join(dir, file), tc.want)
 			}
 		})
+	}
+}
+
+func assertNamesDroppedServer(t *testing.T, path, want string) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ToLower(string(raw)), want) || !strings.Contains(string(raw), "mcp-profiles.json") {
+		t.Fatalf("%s must name the dropped server and its restore route, got:\n%s", path, raw)
 	}
 }
 

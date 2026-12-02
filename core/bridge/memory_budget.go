@@ -12,10 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-// MemoryBudgetReader returns the memory recall budget of a session, in estimated tokens. The bridge calls it on every turn, so an edit to the budget applies from the next turn on.
+// MemoryBudgetReader returns the memory recall budget of a session, in estimated tokens, read on every turn.
 type MemoryBudgetReader func() (int, error)
 
-// AgentMemoryBudgetReader reads the memory recall budget stored for the named agent on every call. The notice floor is computed once, when the reader is built.
+// AgentMemoryBudgetReader reads the memory recall budget of the named agent on every call, with a notice floor computed once.
 func AgentMemoryBudgetReader(agentsRoot, name string) MemoryBudgetReader {
 	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages())
 }

@@ -355,6 +355,33 @@ From [#209](https://github.com/Herrscherd/herrscher/issues/209):
 - `/context` shows no `n/a` for the parts the host writes itself. Today they show
   a number after the first turn, and `n/a` remains before it.
 - A before and after table on a fixed task set: input tokens per turn, cache
-  rate, cost per task, and the same success rate. No such table is recorded yet.
-  The table will be recorded in issue #209 once it is run.
+  rate, cost per task, and the same success rate. Recorded below, for one run.
 - Each reduction can be turned off, and none hides an error.
+
+### Measurement of 2026-12-02
+
+Produced by `tools/contextab` (run `20261202130850`). The table comes from one
+run on three fixed tasks, each of three turns, in a throwaway git repository.
+Each task is checked by its expected file contents once the session ends.
+
+| Field | Value |
+|---|---|
+| herrscher | 0.118.1-0.20261202124949-2dcfe3bde233 |
+| claude CLI | 2.1.330 |
+| model | claude-haiku-5-5 |
+| tasks | notes, scores, words (3 turns each) |
+| spend | 0.1321 USD in the ledger, against a ceiling of 5 USD |
+
+Modes: `off` turns off context-delta, stable-prefix and rtk. `on` turns them on
+and adds skills-budget. MCP profiles and worker models are not set in either
+mode: single-agent tasks do not exercise them.
+
+| mode | tasks ok | turns | input tokens per turn | cache rate | cost per task (USD) | total (USD) |
+|---|---|---|---|---|---|---|
+| off | 3/3 | 9 | 110856 | 91.8% | 0.0228 | 0.0684 |
+| on | 3/3 | 9 | 97637 | 91.5% | 0.0213 | 0.0638 |
+
+Input tokens per turn fall by 11.9% and cost per task by 6.6%, with the same
+success rate. Three tasks and one run do not establish a significant difference,
+and the cost is the ledger's estimate, not the subscription price. The cache
+rate is flat, and the fixed prompt dominates each turn.

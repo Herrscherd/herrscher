@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -14,7 +15,10 @@ import (
 )
 
 func (d *sessionDriver) pump(ctx context.Context) {
-	d.startDemux(ctx)
+	if err := d.startDemux(ctx); err != nil {
+		slog.Error("the bridge reader cannot start", "err", err)
+		return
+	}
 	for {
 		select {
 		case <-ctx.Done():

@@ -24,7 +24,7 @@ func startProbe(t *testing.T) (chan contracts.Event, chan contracts.Event, chan 
 	toBridge := make(chan contracts.Event, 4)
 	from := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
-	d.startDemux(t.Context())
+	mustStartDemux(t, d, t.Context())
 	done := make(chan probeResult, 1)
 	go func() {
 		sizes, err := d.sizeContext(context.Background())
@@ -84,7 +84,7 @@ func TestContextProbeGivesUpAsBusyWithoutInterruptingTheTurn(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	from := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
-	d.startDemux(t.Context())
+	mustStartDemux(t, d, t.Context())
 	d.probeWait = 20 * time.Millisecond
 	done := make(chan probeResult, 1)
 	go func() {

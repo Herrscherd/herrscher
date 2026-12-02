@@ -85,7 +85,8 @@ type sessionDriver struct {
 	bridgeFrames  <-chan contracts.Event
 	inbox         chan contracts.Event
 	replies       replyRouter
-	demuxOnce     sync.Once
+	demuxMu       sync.Mutex
+	demuxDone     chan struct{}
 	queue         chan queued
 	renderers     map[string]*gatewayRenderer
 	grantMu       sync.Mutex

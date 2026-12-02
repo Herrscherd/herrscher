@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,11 +14,30 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
+func mustStartDemux(t *testing.T, d *sessionDriver, ctx context.Context) {
+	t.Helper()
+	if err := d.startDemux(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func awaitDemuxStopped(t *testing.T, d *sessionDriver) {
+	t.Helper()
+	d.demuxMu.Lock()
+	done := d.demuxDone
+	d.demuxMu.Unlock()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the bridge reader never stopped after its context ended")
+	}
+}
+
 func TestTurnFrameSurvivesTheEndOfAProbeContext(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	d.startDemux(t.Context())
+	mustStartDemux(t, d, t.Context())
 
 	probeCtx, cancelProbe := context.WithCancel(context.Background())
 	probed := make(chan error, 1)
@@ -46,7 +66,7 @@ func TestHistoryCallKeepsTurnFramesForTheTurnReader(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	d.startDemux(t.Context())
+	mustStartDemux(t, d, t.Context())
 
 	historyCtx, cancelHistory := context.WithCancel(context.Background())
 	defer cancelHistory()
@@ -76,13 +96,9 @@ func TestDemuxStartsOnlyOnceForTheSession(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 64)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	lifetime, stopLifetime := context.WithCancel(context.Background())
-	defer stopLifetime()
-	d.startDemux(lifetime)
-
-	readerCtx, cancelReader := context.WithCancel(context.Background())
-	cancelReader()
-	d.startDemux(readerCtx)
+	for range 5 {
+		mustStartDemux(t, d, context.Background())
+	}
 
 	const frames = 20
 	for i := range frames {
@@ -97,5 +113,62 @@ func TestDemuxStartsOnlyOnceForTheSession(t *testing.T) {
 		case <-time.After(2 * time.Second):
 			t.Fatalf("only %d of %d turn frames reached the inbox", want, frames)
 		}
+	}
+}
+
+func TestDemuxBacklogIsBoundedUntilTheTurnReadsIt(t *testing.T) {
+	toBridge := make(chan contracts.Event, 4)
+	fromBridge := make(chan contracts.Event, 8)
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	mustStartDemux(t, d, t.Context())
+
+	const total = turnFrameQueueLimit + 100
+	var sent atomic.Int64
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		for i := range total {
+			fromBridge <- contracts.Event{T: eventwire.EventReply, Text: strconv.Itoa(i)}
+			sent.Add(1)
+		}
+	}()
+
+	select {
+	case <-finished:
+		t.Fatal("the sender passed the backlog limit with no turn reader: the demux buffers without bound")
+	case <-time.After(200 * time.Millisecond):
+	}
+	if got, limit := sent.Load(), int64(turnFrameQueueLimit+cap(fromBridge)); got > limit {
+		t.Fatalf("%d frames accepted with no turn reader, want at most %d", got, limit)
+	}
+
+	for want := range total {
+		select {
+		case frame := <-d.inbox:
+			if frame.Text != strconv.Itoa(want) {
+				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("only %d of %d turn frames reached the inbox", want, total)
+		}
+	}
+	select {
+	case <-finished:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the sender stayed blocked after the turn reader drained the backlog")
+	}
+}
+
+func TestDemuxRefusesARestartOnceItsContextEnded(t *testing.T) {
+	toBridge := make(chan contracts.Event, 4)
+	fromBridge := make(chan contracts.Event, 4)
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	first, cancelFirst := context.WithCancel(context.Background())
+	mustStartDemux(t, d, first)
+	cancelFirst()
+	awaitDemuxStopped(t, d)
+
+	if err := d.startDemux(t.Context()); !errors.Is(err, errDemuxStopped) {
+		t.Fatalf("restart error = %v, want errDemuxStopped", err)
 	}
 }

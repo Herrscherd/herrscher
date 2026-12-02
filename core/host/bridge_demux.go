@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -88,8 +89,28 @@ func isCompactionFrame(eventType string) bool {
 	return false
 }
 
-func (d *sessionDriver) startDemux(ctx context.Context) {
-	d.demuxOnce.Do(func() { go d.demux(ctx) })
+const turnFrameQueueLimit = 256
+
+var errDemuxStopped = errors.New("the bridge reader of this session has stopped")
+
+func (d *sessionDriver) startDemux(ctx context.Context) error {
+	d.demuxMu.Lock()
+	defer d.demuxMu.Unlock()
+	if d.demuxDone == nil {
+		done := make(chan struct{})
+		d.demuxDone = done
+		go func() {
+			defer close(done)
+			d.demux(ctx)
+		}()
+		return nil
+	}
+	select {
+	case <-d.demuxDone:
+		return errDemuxStopped
+	default:
+		return nil
+	}
 }
 
 func (d *sessionDriver) demux(ctx context.Context) {
@@ -106,10 +127,14 @@ func (d *sessionDriver) demux(ctx context.Context) {
 			out = d.inbox
 			next = queued[0]
 		}
+		in := from
+		if len(queued) >= turnFrameQueueLimit {
+			in = nil
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case event, ok := <-from:
+		case event, ok := <-in:
 			if !ok {
 				from = nil
 				continue

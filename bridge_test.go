@@ -13,6 +13,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
+var _ contracts.MessageContext = (*orchestrator.Curator)(nil)
+
 type fakeExtractor struct{}
 
 func (fakeExtractor) Extract(_ context.Context, _, _ string) ([]orchestrator.Candidate, error) {

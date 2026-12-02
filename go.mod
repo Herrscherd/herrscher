@@ -17,7 +17,7 @@ require (
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
 	github.com/Herrscherd/herrscher-obsidian-memory v0.6.0
-	github.com/Herrscherd/herrscher-orchestrator v0.6.0
+	github.com/Herrscherd/herrscher-orchestrator v0.7.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.0.0-20261202122901-6dad2c130db6
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0

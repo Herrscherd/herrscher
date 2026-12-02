@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strconv"
 	"testing"
@@ -39,18 +40,43 @@ func TestCompactionIsNotSentOnceTheCeilingIsReached(t *testing.T) {
 
 func waitForCeiling(t *testing.T, d *sessionDriver) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	if err := awaitCeiling(d, 2*time.Second); err != nil {
+		t.Fatal(err)
+	}
+}
+
+var errCeilingWaitTimedOut = errors.New("the demux did not declare the turn queue ceiling")
+
+func awaitCeiling(d *sessionDriver, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
 	for {
 		err := d.replies.admit()
 		if errors.Is(err, errTurnQueueFull) {
-			return
+			return nil
 		}
 		if errors.Is(err, errDemuxStopped) {
-			t.Fatal("the demux stopped before it declared the turn queue ceiling")
+			return fmt.Errorf("the demux stopped before it declared the turn queue ceiling: %w", err)
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the demux did not declare the turn queue ceiling")
+			return errCeilingWaitTimedOut
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestAwaitCeilingReportsAStoppedDemux(t *testing.T) {
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event), make(chan contracts.Event), io.Discard)
+	d.replies.stop()
+	err := awaitCeiling(d, 200*time.Millisecond)
+	if !errors.Is(err, errDemuxStopped) {
+		t.Fatalf("awaitCeiling after a stop = %v, want errDemuxStopped", err)
+	}
+}
+
+func TestAwaitCeilingTimesOutWithoutACeiling(t *testing.T) {
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event), make(chan contracts.Event), io.Discard)
+	err := awaitCeiling(d, 20*time.Millisecond)
+	if !errors.Is(err, errCeilingWaitTimedOut) {
+		t.Fatalf("awaitCeiling without a ceiling = %v, want errCeilingWaitTimedOut", err)
 	}
 }

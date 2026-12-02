@@ -147,7 +147,7 @@ func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store 
 		Help(clitext.CmdHelpApproveRules).
 		ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			session := strings.TrimSpace(input.Get(paramSession))
+			session := firstOf(input.Get(paramSession), input.Rest)
 			if session == "" {
 				session = principalOf(ctx).Session
 			}

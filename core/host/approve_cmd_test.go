@@ -98,6 +98,10 @@ func TestApproveRulesListsOneSession(t *testing.T) {
 	if !strings.Contains(out, "allow Read(*)") {
 		t.Fatalf("out = %q, want the rule of s1", out)
 	}
+	positional, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "rules", "s1"}))
+	if err != nil || positional != out {
+		t.Fatalf("approve rules s1 = %q, %v, want the same listing as --session s1", positional, err)
+	}
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "rules", "--session", "ghost"}); err == nil {
 		t.Fatal("an unknown session must be reported, not listed as empty")
 	}

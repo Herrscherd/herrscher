@@ -147,7 +147,7 @@ func TestSkillsBudgetDanglingAgentHomeIsRefusedNotTakenAsAbsent(t *testing.T) {
 	if !ok {
 		t.Fatalf("a dangling agent home must be a *BudgetError, got %v", err)
 	}
-	if broken.Name != "alpha" || !broken.Directory || !errors.Is(broken, fs.ErrNotExist) {
+	if broken.Name != "alpha" || !broken.Directory || broken.Kind != BudgetSkills || !errors.Is(broken, fs.ErrNotExist) {
 		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
 	}
 }
@@ -163,7 +163,7 @@ func TestSkillsBudgetDanglingAgentsRootIsRefusedNotTakenAsAbsent(t *testing.T) {
 	if !ok {
 		t.Fatalf("a dangling agents root must be a *BudgetError, got %v", err)
 	}
-	if broken.Name != "alpha" || !broken.Directory || !errors.Is(broken, fs.ErrNotExist) {
+	if broken.Name != "alpha" || !broken.Directory || broken.Kind != BudgetSkills || !errors.Is(broken, fs.ErrNotExist) {
 		t.Fatalf("the error must name the agent and keep the missing target, got %+v", broken)
 	}
 }

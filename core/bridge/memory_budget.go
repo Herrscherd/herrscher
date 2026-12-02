@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -27,14 +28,13 @@ func AgentMemoryBudget(agentsRoot, name string) (int, error) {
 	}
 	stored, err := agent.NewStore(agentsRoot).MemoryBudget(name)
 	if err != nil {
-		return 0, err
+		return 0, asBudgetReadError(agent.BudgetMemory, err)
 	}
 	return stored.RecallTokens, nil
 }
 
 func isMemoryBudgetRefusal(err error) bool {
-	_, ok := budgetErrorOf(err, agent.BudgetMemory)
-	return ok
+	return isBudgetError(err, agent.BudgetMemory) || isBudgetReadError(err, agent.BudgetMemory)
 }
 
 func budgetRefusal(skillErr, memoryErr error) error {
@@ -48,6 +48,9 @@ func budgetRefusal(skillErr, memoryErr error) error {
 }
 
 func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) string {
+	if read, ok := errors.AsType[*budgetReadError](err); ok {
+		return messages.render(lang, read.key(), map[string]any{detailParam: budgetCause(read.err)})
+	}
 	broken, ok := budgetErrorOf(err, agent.BudgetMemory)
 	if !ok {
 		return skillBudgetText(err, messages, lang)

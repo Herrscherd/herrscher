@@ -242,6 +242,62 @@ func (b *memRecordBackend) Respond(_ context.Context, prompt contracts.Prompt, _
 
 func (b *memRecordBackend) Close() error { return nil }
 
+func TestAgentMemoryBudgetInvalidNameRefusesTheTurn(t *testing.T) {
+	_, err := AgentMemoryBudget(t.TempDir(), "../escape")
+	if err == nil {
+		t.Fatal("an invalid agent name must be an error, not a silent zero budget")
+	}
+	if budgetRefusal(nil, err) == nil {
+		t.Fatalf("an unreadable memory budget must refuse the turn, got %v", err)
+	}
+	for lang, want := range map[i18n.Language]string{
+		i18n.English: "The memory budget cannot be read",
+		i18n.French:  "Le budget de mémoire ne peut pas être lu",
+	} {
+		if got := budgetRefusalText(err, newBridgeMessages(), lang); !strings.Contains(got, want) {
+			t.Fatalf("%s refusal must contain %q, got %q", lang, want, got)
+		}
+	}
+}
+
+func TestAgentSkillBudgetInvalidNameRefusesTheTurn(t *testing.T) {
+	_, err := AgentSkillBudget(t.TempDir(), "../escape")
+	if err == nil {
+		t.Fatal("an invalid agent name must be an error, not a silent unbounded budget")
+	}
+	if budgetRefusal(err, nil) == nil {
+		t.Fatalf("an unreadable skills budget must refuse the turn, got %v", err)
+	}
+	for lang, want := range map[i18n.Language]string{
+		i18n.English: "The skills budget cannot be read",
+		i18n.French:  "Le budget des compétences ne peut pas être lu",
+	} {
+		if got := budgetRefusalText(err, newBridgeMessages(), lang); !strings.Contains(got, want) {
+			t.Fatalf("%s refusal must contain %q, got %q", lang, want, got)
+		}
+	}
+}
+
+func TestRunOneTurnRefusesAnUnreadableMemoryBudgetBeforeTheBackend(t *testing.T) {
+	backend := &memRecordBackend{}
+	sink := &recordSink{}
+	aff := affordances{skillMessages: newBridgeMessages(), memoryBudget: AgentMemoryBudgetReader(t.TempDir(), "../escape")}
+	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
+	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
+		t.Fatalf("a refused turn must not fail the hub, got %v", err)
+	}
+	if backend.calls != 0 {
+		t.Fatalf("a refused turn must not reach the backend, got %d calls", backend.calls)
+	}
+	reply, ok := lastReply(sink)
+	if !ok || !strings.Contains(reply.Text, "The memory budget cannot be read") {
+		t.Fatalf("the unreadable budget must be named to the operator, got %+v", sink.events)
+	}
+	if reply.Outcome != contracts.TurnFailed {
+		t.Fatalf("the refusal must end the turn as failed, got outcome %q", reply.Outcome)
+	}
+}
+
 func TestRunOneTurnRefusesAMalformedMemoryBudgetBeforeTheBackend(t *testing.T) {
 	backend := &memRecordBackend{}
 	sink := &recordSink{}

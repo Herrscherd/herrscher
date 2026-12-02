@@ -41,12 +41,15 @@ func AgentSkillBudget(agentsRoot, name string) (skills.Budget, error) {
 	}
 	stored, err := agent.NewStore(agentsRoot).SkillsBudget(name)
 	if err != nil {
-		return skills.Budget{}, err
+		return skills.Budget{}, asBudgetReadError(agent.BudgetSkills, err)
 	}
 	return skills.Budget{Menu: stored.MenuTokens, Expansions: stored.ExpansionTokens}, nil
 }
 
 func skillBudgetText(err error, messages *bridgeMessages, lang i18n.Language) string {
+	if read, ok := errors.AsType[*budgetReadError](err); ok {
+		return messages.render(lang, read.key(), map[string]any{detailParam: budgetCause(read.err)})
+	}
 	if broken, ok := budgetErrorOf(err, agent.BudgetSkills); ok {
 		key := "skills.budget.malformed"
 		if broken.Directory {
@@ -73,11 +76,11 @@ func budgetErrorOf(err error, kind agent.BudgetKind) (*agent.BudgetError, bool) 
 }
 
 func isSkillBudgetRefusal(err error) bool {
-	if _, ok := budgetErrorOf(err, agent.BudgetSkills); ok {
+	if isBudgetError(err, agent.BudgetSkills) || isBudgetReadError(err, agent.BudgetSkills) {
 		return true
 	}
-	_, ok := errors.AsType[*skillMenuFloorError](err)
-	return ok
+	floor, ok := errors.AsType[*skillMenuFloorError](err)
+	return ok && floor != nil
 }
 
 func checkMenuFloor(eng *skills.Engine, budget skills.Budget, messages *bridgeMessages) error {

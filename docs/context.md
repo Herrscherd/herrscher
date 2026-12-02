@@ -335,7 +335,9 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   switch on, the bundled orchestrator's digest is cut to the cap and nothing is recalled
   for the message.
 - A recall cut to the cap ends with a notice that says so, written in the agent's
-  language, so the model knows the memory is partial. The notice counts in the cap.
+  language, so the model knows the memory is partial. The notice counts in the cap,
+  unless the cap is smaller than the notice itself: then the block is the notice alone,
+  and it is longer than the cap.
   A recall that fits gets no notice, and passes byte for byte.
 - A recall framed by the orchestrator, whose last line is a closing tag such as
   `</memory>`, keeps that tag. The notice goes inside the frame, just before the tag.

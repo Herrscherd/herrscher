@@ -77,7 +77,7 @@ func TestMemoryBudgetDanglingDirectoryLinkIsADirectoryError(t *testing.T) {
 	}
 	_, err := NewStore(root).MemoryBudget("alpha")
 	broken, ok := errors.AsType[*BudgetError](err)
-	if !ok || !broken.Directory || broken.Name != "alpha" {
-		t.Fatalf("a dangling agent directory must be a directory error naming the agent, got %v", err)
+	if !ok || !broken.Directory || broken.Name != "alpha" || broken.Kind != BudgetMemory {
+		t.Fatalf("a dangling agent directory must be a memory directory error naming the agent, got %v", err)
 	}
 }

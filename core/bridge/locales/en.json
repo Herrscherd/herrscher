@@ -48,7 +48,12 @@
   {
     "id": "skills.budget.directory",
     "description": "Error when the directory of an agent cannot be read: a symbolic link to a missing target, an unreadable directory or a permission error on it, Agent is the agent and Detail the cause",
-    "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove the link that points to it."
+    "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix the link that points to it, or the permissions on the directory."
+  },
+  {
+    "id": "skills.budget.unreadable",
+    "description": "Error when the skills budget of an agent cannot be read for a reason other than its file or directory, Detail is the cause",
+    "other": "The skills budget cannot be read ({{.Detail}}), so the turn is refused. Fix the agent's skills budget setup."
   },
   {
     "id": "skills.budget.floor",
@@ -63,7 +68,12 @@
   {
     "id": "memory.budget.directory",
     "description": "Error when the directory of an agent cannot be read: a symbolic link to a missing target, an unreadable directory or a permission error on it, Agent is the agent and Detail the cause",
-    "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix or remove the link that points to it."
+    "other": "The directory of agent {{.Agent}} cannot be read ({{.Detail}}). Fix the link that points to it, or the permissions on the directory."
+  },
+  {
+    "id": "memory.budget.unreadable",
+    "description": "Error when the memory budget of an agent cannot be read for a reason other than its file or directory, Detail is the cause",
+    "other": "The memory budget cannot be read ({{.Detail}}), so the turn is refused. Fix the agent's memory budget setup."
   },
   {
     "id": "memory.recall.cut",

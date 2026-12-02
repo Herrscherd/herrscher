@@ -179,7 +179,7 @@ func hostErrorKeys() []hostErrorKey {
 		{sessionmove.ErrBundleInvalid, clitext.HostFaultMoveBundleInvalid},
 		{sessionmove.ErrHeadMismatch, clitext.HostFaultMoveHeadMismatch},
 		{sessionmove.ErrBundleTooLarge, clitext.HostFaultMoveBundleTooLarge},
-		{conversation.ErrInvalidToken, clitext.HostFaultConversationToken},
+		{conversation.ErrInvalidToken, clitext.HostFaultConversationIDRefused},
 		{errProjectMissing, clitext.HostFaultProjectMissing},
 		{errMaxSessionsInvalid, clitext.HostFaultMaxInvalid},
 		{errHostUnreachable, clitext.HostFaultUnreachable},

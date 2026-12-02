@@ -238,18 +238,28 @@ func (e *moveStoppedError) render(cliMessages *clitext.Messages, lang i18n.Langu
 	return text
 }
 
-var moveStageKeys = map[sessionmove.Stage]clitext.Key{
-	sessionmove.StageTranscript: clitext.HostFaultMoveStageTranscript,
-	sessionmove.StagePrepare:    clitext.HostFaultMoveStagePrepare,
-	sessionmove.StageCapture:    clitext.HostFaultMoveStageCapture,
-	sessionmove.StageReceive:    clitext.HostFaultMoveStageReceive,
-	sessionmove.StageApply:      clitext.HostFaultMoveStageApply,
-	sessionmove.StageDeposit:    clitext.HostFaultMoveStageDeposit,
-	sessionmove.StageCommit:     clitext.HostFaultMoveStageCommit,
+func moveStageKey(stage sessionmove.Stage) (clitext.Key, bool) {
+	switch stage {
+	case sessionmove.StageTranscript:
+		return clitext.HostFaultMoveStageTranscript, true
+	case sessionmove.StagePrepare:
+		return clitext.HostFaultMoveStagePrepare, true
+	case sessionmove.StageCapture:
+		return clitext.HostFaultMoveStageCapture, true
+	case sessionmove.StageReceive:
+		return clitext.HostFaultMoveStageReceive, true
+	case sessionmove.StageApply:
+		return clitext.HostFaultMoveStageApply, true
+	case sessionmove.StageDeposit:
+		return clitext.HostFaultMoveStageDeposit, true
+	case sessionmove.StageCommit:
+		return clitext.HostFaultMoveStageCommit, true
+	}
+	return "", false
 }
 
 func moveStageText(cliMessages *clitext.Messages, lang i18n.Language, stage sessionmove.Stage) string {
-	key, known := moveStageKeys[stage]
+	key, known := moveStageKey(stage)
 	if !known {
 		return string(stage)
 	}

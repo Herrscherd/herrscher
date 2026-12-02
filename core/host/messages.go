@@ -29,6 +29,7 @@ const (
 	lineParam   = "Line"
 	ruleParam   = "Rule"
 	countParam  = "Count"
+	sourceParam = "Source"
 )
 
 const nilErrorText = "<nil>"
@@ -170,6 +171,8 @@ func isNilLocalizable(localizable localizableError) bool {
 	case *unsafeTarMemberError:
 		return typed == nil
 	case *instanceIDMismatchError:
+		return typed == nil
+	case *requestedInstanceInvalidError:
 		return typed == nil
 	case *remoteAccountError:
 		return typed == nil

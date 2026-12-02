@@ -141,7 +141,7 @@ func TestProvisionUnknownProfileServerRollsBackWithLocalizedError(t *testing.T) 
 			if _, statErr := os.Stat(filepath.Join(dir, ".mcp.json")); !os.IsNotExist(statErr) {
 				t.Fatalf(".mcp.json written despite the error: %v", statErr)
 			}
-			if !slices.Contains(wt.removed, "child") {
+			if !slices.Contains(wt.removed, dir) {
 				t.Fatalf("worktree not rolled back, removed = %v", wt.removed)
 			}
 		})

@@ -46,6 +46,9 @@ type cmdResponse struct {
 }
 
 func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, argv []string) (string, bool, error) {
+	if path == "" {
+		return "", false, nil
+	}
 	dialCtx, cancel := context.WithTimeout(ctx, commandDialTimeout)
 	defer cancel()
 	conn, err := dialCommandSocket(dialCtx, messages, layout, path)
@@ -126,11 +129,33 @@ var errSocketTaken = errors.New("another daemon already answers on this socket (
 var errInstanceLocked = errors.New("another daemon already holds the lock of this instance: stop it or pass --instance")
 
 func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) error {
-	for _, path := range []string{CommandSocketPathIn(layout, instID), EventsSocketPathIn(layout, instID)} {
-		if socketAnswers(ctx, messages, layout, path) {
-			return wrapHost(messages, errSocketTaken, "daemon.socket_taken", map[string]any{pathParam: path})
+	if path := answeringInstanceSocket(ctx, layout, instID); path != "" {
+		return wrapHost(messages, errSocketTaken, "daemon.socket_taken", map[string]any{pathParam: path})
+	}
+	return nil
+}
+
+func answeringInstanceSocket(ctx context.Context, layout runtimedir.Layout, instID string) string {
+	for _, path := range instanceSockets(layout, instID) {
+		if dialWithin(ctx, path) == nil {
+			return path
 		}
 	}
+	return ""
+}
+
+func instanceSockets(layout runtimedir.Layout, instID string) []string {
+	return []string{CommandSocketPathIn(layout, instID), EventsSocketPathIn(layout, instID)}
+}
+
+func dialWithin(ctx context.Context, path string) error {
+	dialCtx, cancel := context.WithTimeout(ctx, commandDialTimeout)
+	defer cancel()
+	conn, err := dialSocketAt(dialCtx, path)
+	if err != nil {
+		return err
+	}
+	logCleanup(conn.Close())
 	return nil
 }
 

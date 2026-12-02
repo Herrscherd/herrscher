@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -35,6 +36,7 @@ type fakeTailscaled struct {
 	hang     bool
 	whois    int
 	lastAddr string
+	statusQ  string
 }
 
 func newFakeTailscaled() *fakeTailscaled {
@@ -74,9 +76,18 @@ func (f *fakeTailscaled) askedAddress() string {
 	return f.lastAddr
 }
 
+func (f *fakeTailscaled) askedStatusQuery() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.statusQ
+}
+
 func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	status, stableID, unknown, broken, hang := f.status, f.stableID, f.unknown, f.broken, f.hang
+	if r.URL.Path == tailscale.StatusPath {
+		f.statusQ = r.URL.RawQuery
+	}
 	if r.URL.Path == "/localapi/v0/whois" {
 		f.whois++
 		f.lastAddr = r.URL.Query().Get("addr")
@@ -170,6 +181,73 @@ func TestTheDaemonRefusesToStartWithoutTailscaled(t *testing.T) {
 	_, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, absent)
 	if !errors.Is(err, tailscale.ErrUnavailable) {
 		t.Fatalf("got %v, want ErrUnavailable", err)
+	}
+}
+
+func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "ts.sock")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeRead(listener)
+	go holdConnectionsSilently(listener)
+	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
+	started := time.Now()
+	_, err = resolveDeviceRoutes(t.Context(), newHostMessages(), cfg, tailscale.Client{Socket: socket}, 50*time.Millisecond)
+	if !errors.Is(err, tailscale.ErrTimeout) || errors.Is(err, tailscale.ErrUnavailable) {
+		t.Fatalf("lookup on a silent tailscaled = %v, want ErrTimeout and not ErrUnavailable", err)
+	}
+	if wrapped, ok := errors.AsType[*hostWrapError](err); !ok || wrapped.key != "serve.device_tailscale" {
+		t.Fatalf("lookup on a silent tailscaled = %v, want the serve.device_tailscale remedy", err)
+	}
+	if waited := time.Since(started); waited > 5*time.Second {
+		t.Fatalf("lookup on a silent tailscaled took %v, want the deadline to cut it", waited)
+	}
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		if !strings.Contains(text, "tailscale status") || !strings.Contains(text, "deviceTailscale") {
+			t.Errorf("%s text for a silent tailscaled = %q, want the timeout remedy", lang, text)
+		}
+		if deadline := clitext.FormatDuration(lang, 50*time.Millisecond); !strings.Contains(text, deadline) {
+			t.Errorf("%s text for a silent tailscaled = %q, want the lookup deadline %q", lang, text, deadline)
+		}
+	}
+}
+
+func TestTheStartupTimeoutTextNamesTheStartupDeadline(t *testing.T) {
+	err := wrapHost(newHostMessages(), &tailscale.TimeoutError{After: tailnetStartupTimeout, Err: tailscale.ErrTimeout}, "serve.device_tailscale", nil)
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		if deadline := clitext.FormatDuration(lang, tailnetStartupTimeout); !strings.Contains(text, deadline) {
+			t.Errorf("%s startup timeout text = %q, want the startup deadline %q", lang, text, deadline)
+		}
+	}
+}
+
+func TestTheStartupLookupAsksTailscaledForItsOwnNodeOnly(t *testing.T) {
+	fake := newFakeTailscaled()
+	if _, err := readTailnetAddresses(t.Context(), fake.client(t)); err != nil {
+		t.Fatal(err)
+	}
+	if query := fake.askedStatusQuery(); query != tailscale.SelfQuery {
+		t.Fatalf("status query at startup = %q, want %q", query, tailscale.SelfQuery)
+	}
+}
+
+func holdConnectionsSilently(listener net.Listener) {
+	var held []net.Conn
+	defer func() {
+		for _, conn := range held {
+			closeRead(conn)
+		}
+	}()
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		held = append(held, conn)
 	}
 }
 
@@ -526,4 +604,12 @@ func TestARenewalFromAnotherTailnetNodeIsRefusedAndChangesNothing(t *testing.T) 
 	if after := deviceRecord(t, rig); after.Serial != before.Serial {
 		t.Fatal("a renewal refused on the tailnet must keep the certificate the record holds")
 	}
+}
+
+func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
+	routes, err := resolveDeviceRoutes(ctx, messages, cfg, client, tailnetStartupTimeout)
+	if err != nil {
+		return nil, err
+	}
+	return listenOnDeviceRoutes(ctx, messages, cfg, store, routes, client)
 }

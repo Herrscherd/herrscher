@@ -87,7 +87,7 @@ func TestRunHubHonoursTheConfigFileTelemetrySwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	statePath := filepath.Join(stateDir, "state.json")
-	if err := os.WriteFile(statePath, []byte("{}"), 0o600); err != nil {
+	if err := os.WriteFile(statePath, []byte(`{"format":1}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

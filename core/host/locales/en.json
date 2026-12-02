@@ -486,8 +486,68 @@
   },
   {
     "id": "serve.instance_id_mismatch",
-    "description": "The instance id in the state differs from the one requested, Have is the stored one and Want the requested one",
-    "other": "instanceID mismatch: state has \"{{.Have}}\" but \"{{.Want}}\" was requested; changing it would orphan existing sessions"
+    "description": "The instance id in the state differs from the one requested, Have is the stored one and Want the requested one, Source names the setting that asked for Want",
+    "other": "instance id mismatch: the state records \"{{.Have}}\", the id first written into the state, but \"{{.Want}}\" was asked for by {{.Source}}; the sessions of this state live under \"{{.Have}}\", so switching would orphan them. Ask for \"{{.Have}}\" instead, or remove the setting that asks for \"{{.Want}}\", then start again. {{.Remedy}}"
+  },
+  {
+    "id": "serve.instance_id_mismatch_unused",
+    "description": "The instance id in the state differs from the one requested while the state holds no session, Have is the stored one and Want the requested one, Source names the setting that asked for Want",
+    "other": "instance id mismatch: the state records \"{{.Have}}\", the id first written into the state, but \"{{.Want}}\" was asked for by {{.Source}}; no session lives under it yet, but the id never changes once written. Ask for \"{{.Have}}\" instead, or remove the setting that asks for \"{{.Want}}\", then start again. {{.Remedy}}"
+  },
+  {
+    "id": "serve.instance_id_remedy.flag",
+    "description": "How to ask for the stored instance id when the command takes the -instance flag, Have is the stored id",
+    "other": "The -instance flag wins over HERRSCHER_INSTANCE_ID, which wins over \"instance\" in config.json, and any of them wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): herrscher serve -instance {{.Have}} or HERRSCHER_INSTANCE_ID={{.Have}} is enough unless a setting above it asks for another id"
+  },
+  {
+    "id": "serve.instance_id_remedy.env",
+    "description": "How to ask for the stored instance id when the command takes no -instance flag, Have is the stored id",
+    "other": "HERRSCHER_INSTANCE_ID wins over \"instance\" in config.json, and either wins over the owner id (HERRSCHER_OWNER_ID, then \"owner\" in config.json): HERRSCHER_INSTANCE_ID={{.Have}} is enough"
+  },
+  {
+    "id": "serve.instance_id_invalid",
+    "description": "An instance id asked for by a setting is not a valid id, Value is the id and Source names the setting",
+    "other": "the instance id \"{{.Value}}\" asked for by {{.Source}} is not a valid id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash); fix that setting, then start again"
+  },
+  {
+    "id": "serve.instance_id_invalid_owner",
+    "description": "The instance id derived from an owner id is not a valid id, Value is the owner id, Derived the id built from it and Source names the setting",
+    "other": "the instance id \"{{.Derived}}\" built from {{.Source}} (\"{{.Value}}\") is not a valid id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash); fix that setting or set HERRSCHER_INSTANCE_ID, then start again"
+  },
+  {
+    "id": "serve.id_source.instance_flag",
+    "description": "The requested instance id came from the -instance flag",
+    "other": "the -instance flag"
+  },
+  {
+    "id": "serve.id_source.instance_env",
+    "description": "The requested instance id came from the HERRSCHER_INSTANCE_ID variable",
+    "other": "HERRSCHER_INSTANCE_ID"
+  },
+  {
+    "id": "serve.id_source.instance_config",
+    "description": "The requested instance id came from the instance field of config.json",
+    "other": "\"instance\" in config.json"
+  },
+  {
+    "id": "serve.id_source.instance_unknown",
+    "description": "The requested instance id came from a setting that is not known",
+    "other": "the -instance flag, HERRSCHER_INSTANCE_ID or \"instance\" in config.json"
+  },
+  {
+    "id": "serve.id_source.owner_env",
+    "description": "The requested instance id was derived from the HERRSCHER_OWNER_ID variable",
+    "other": "the owner id in HERRSCHER_OWNER_ID"
+  },
+  {
+    "id": "serve.id_source.owner_config",
+    "description": "The requested instance id was derived from the owner field of config.json",
+    "other": "the owner id in \"owner\" of config.json"
+  },
+  {
+    "id": "serve.id_source.owner_unknown",
+    "description": "The requested instance id was derived from an owner id whose setting is not known",
+    "other": "the owner id in HERRSCHER_OWNER_ID or \"owner\" of config.json"
   },
   {
     "id": "remote.stage_agent",

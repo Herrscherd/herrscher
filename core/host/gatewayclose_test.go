@@ -78,7 +78,7 @@ func TestRunHubCancelsTheStartContextBeforeClosingItsGateways(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(statePath, []byte("{}"), 0o600); err != nil {
+	if err := os.WriteFile(statePath, []byte(`{"format":1}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	gateway := &closingGateway{startErr: ctx.Err}

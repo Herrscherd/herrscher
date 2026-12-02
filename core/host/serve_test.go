@@ -2,13 +2,10 @@ package host
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -84,102 +81,5 @@ func TestSeedTerminalHomeWhenForeground(t *testing.T) {
 	seedTerminalHome(st2, true)
 	if st2.Home.Type != "category" {
 		t.Fatalf("existing home overwritten: %+v", st2.Home)
-	}
-}
-
-func TestResolveInstanceID(t *testing.T) {
-	tests := []instanceIDCase{
-		{
-			name:       "fresh-state-freezes-explicit",
-			optID:      "alice",
-			wantID:     "alice",
-			wantFrozen: "alice",
-		},
-		{
-			name:       "fresh-state-derives-from-owner",
-			ownerID:    "343535234303787009",
-			wantID:     "u03787009",
-			wantFrozen: "u03787009",
-		},
-		{
-			name:       "no-inputs-stays-legacy",
-			wantID:     "",
-			wantFrozen: "",
-		},
-		{
-			name:       "existing-id-matches",
-			stateID:    "alice",
-			optID:      "alice",
-			wantID:     "alice",
-			wantFrozen: "alice",
-		},
-		{
-			name:       "existing-id-differs-errors",
-			stateID:    "alice",
-			optID:      "bob",
-			wantErr:    true,
-			wantFrozen: "alice",
-		},
-		{
-			name:        "legacy-sessions-block-new-id",
-			hasSessions: true,
-			optID:       "alice",
-			wantID:      "",
-			wantFrozen:  "",
-		},
-		{
-			name:    "invalid-explicit-errors",
-			optID:   "Bad!",
-			wantErr: true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			st := newInstanceIDState(t, tt.stateID, tt.hasSessions)
-			got, err := resolveInstanceID(newHostMessages(), st, tt.optID, tt.ownerID, obs.NewLogger(io.Discard, slog.LevelInfo))
-			assertInstanceIDOutcome(t, tt, st, got, err)
-		})
-	}
-}
-
-type instanceIDCase struct {
-	name        string
-	stateID     string
-	hasSessions bool
-	optID       string
-	ownerID     string
-	wantID      string
-	wantFrozen  string
-	wantErr     bool
-}
-
-func newInstanceIDState(t *testing.T, stateID string, hasSessions bool) *state.State {
-	t.Helper()
-	st := state.NewState(t.TempDir() + "/s.json")
-	st.InstanceID = stateID
-	if hasSessions {
-		if err := st.AddSession(state.Session{Name: "old", ChannelID: "c"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return st
-}
-
-func assertInstanceIDOutcome(t *testing.T, tt instanceIDCase, st *state.State, got string, err error) {
-	t.Helper()
-	if (err != nil) != tt.wantErr {
-		t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
-	}
-	if tt.wantErr {
-		if st.InstanceID != tt.wantFrozen {
-			t.Fatalf("state id mutated on error: got %q want %q", st.InstanceID, tt.wantFrozen)
-		}
-		return
-	}
-	if got != tt.wantID {
-		t.Fatalf("effective id = %q, want %q", got, tt.wantID)
-	}
-	if st.InstanceID != tt.wantFrozen {
-		t.Fatalf("frozen id = %q, want %q", st.InstanceID, tt.wantFrozen)
 	}
 }

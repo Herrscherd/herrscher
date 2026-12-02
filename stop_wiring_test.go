@@ -37,6 +37,7 @@ func serveChild(t *testing.T) (*exec.Cmd, *bufio.Scanner) {
 	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	stateDir := filepath.Join(dir, "state")
 	logs, logsWriter, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -51,9 +52,9 @@ func serveChild(t *testing.T) (*exec.Cmd, *bufio.Scanner) {
 	child.Stderr = logsWriter
 	child.Env = []string{
 		reexecMarker + "=serve",
-		"HERRSCHER_ENV_FILE=" + envFile,
+		serveEnvFileKey + "=" + envFile,
 		"HOME=" + dir,
-		"HERRSCHER_STATE_DIR=" + filepath.Join(dir, "state"),
+		"HERRSCHER_STATE_DIR=" + stateDir,
 		testRuntimeRootKey + "=" + runtimeRoot,
 		"PATH=" + os.Getenv("PATH"),
 	}
@@ -70,12 +71,19 @@ func serveChild(t *testing.T) (*exec.Cmd, *bufio.Scanner) {
 func exitCodeAfter(t *testing.T, sig os.Signal) int {
 	t.Helper()
 	child, lines := serveChild(t)
+	return stopOnceUp(t, child, lines, sig)
+}
+
+func stopOnceUp(t *testing.T, child *exec.Cmd, lines *bufio.Scanner, sig os.Signal) int {
+	t.Helper()
 	up := false
+	var seen []string
 	for !up && lines.Scan() {
+		seen = append(seen, lines.Text())
 		up = strings.Contains(lines.Text(), "hub up")
 	}
 	if !up {
-		t.Fatalf("serve never reported the hub up: %v", lines.Err())
+		t.Fatalf("serve never reported the hub up: %v\n%s", lines.Err(), strings.Join(seen, "\n"))
 	}
 	if err := child.Process.Signal(sig); err != nil {
 		t.Fatal(err)

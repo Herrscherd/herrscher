@@ -79,3 +79,37 @@ func TestWhoIsKeepsAnotherRefusalTyped(t *testing.T) {
 		t.Fatalf("got %v, want ErrStatus and not ErrUnknownPeer", err)
 	}
 }
+
+func TestSelfKeepsACancelledContextApartFromAnAbsentDaemon(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "tailscaled.sock")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		conn, acceptErr := listener.Accept()
+		if acceptErr == nil {
+			accepted <- conn
+		}
+	}()
+	t.Cleanup(func() {
+		if closeErr := listener.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	held := make(chan net.Conn, 1)
+	go func() {
+		conn := <-accepted
+		cancel()
+		held <- conn
+	}()
+	_, err = Client{Socket: socket}.Self(ctx)
+	if closeErr := (<-held).Close(); closeErr != nil {
+		t.Error(closeErr)
+	}
+	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrUnavailable) || errors.Is(err, ErrTimeout) {
+		t.Fatalf("Self with a cancelled context = %v, want context.Canceled and neither ErrUnavailable nor ErrTimeout", err)
+	}
+}

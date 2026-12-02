@@ -108,10 +108,9 @@ func (state *binder) declareAssignment(assign *ast.AssignStmt) {
 		if paired {
 			value = assign.Rhs[index]
 		}
-		switch assign.Tok {
-		case token.DEFINE:
+		if assign.Tok == token.DEFINE {
 			state.current.declare(ident.Name, value, isLoggerValueAt(assign.Rhs, index))
-		case token.ASSIGN:
+		} else if assign.Tok == token.ASSIGN {
 			state.current.assign(ident.Name, value)
 		}
 	}
@@ -156,9 +155,16 @@ func (current *scope) assign(name string, value ast.Expr) {
 	found := current.entry(name)
 	if found == nil {
 		found = &binding{}
-		current.bindings[name] = found
+		current.root().bindings[name] = found
 	}
 	found.values = append(found.values, value)
+}
+
+func (current *scope) root() *scope {
+	for current.parent != nil {
+		current = current.parent
+	}
+	return current
 }
 
 func (current *scope) entry(name string) *binding {

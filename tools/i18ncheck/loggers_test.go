@@ -91,6 +91,58 @@ func TestOutputAndPanicAreSinks(t *testing.T) {
 			source: "package manage\n\nfunc mutant() {\n\tg := func() {\n\t\terr := errors.New(\"The run failed\")\n\t\t_ = err\n\t}\n\th := func(err error) {\n\t\tpanic(err)\n\t}\n\t_, _ = g, h\n}\n",
 			want:   []string{"The run failed"},
 		},
+		"package logger is back after an if whose init declares the name": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tif logger := 1; true {\n\t}\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package logger is back after a for whose init declares the name": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tfor logger := 1; false; {\n\t}\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package logger is back after a switch whose init declares the name": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tswitch logger := 1; true {\n\t}\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package logger is back after a case that declares the name": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tswitch 0 {\n\tcase 1:\n\t\tlogger := 1\n\t\t_ = logger\n\t}\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package logger is seen by a sibling case that the declaring case does not reach": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant() {\n\tswitch 0 {\n\tcase 1:\n\t\tlogger := 1\n\t\t_ = logger\n\tcase 2:\n\t\tlogger.Output(2, \"The run failed\")\n\t}\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package logger is seen by a sibling select clause that the declaring clause does not reach": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant(ch chan int) {\n\tselect {\n\tcase logger := <-ch:\n\t\t_ = logger\n\tcase <-ch:\n\t\tlogger.Output(2, \"The run failed\")\n\t}\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package logger is back after a select clause that declares the name": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant(ch chan int) {\n\tselect {\n\tcase logger := <-ch:\n\t\t_ = logger\n\t}\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package logger is back after a type switch that declares the name": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant(v any) {\n\tswitch logger := v.(type) {\n\tcase int:\n\t\t_ = logger\n\t}\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package logger is back after a range that declares the name": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant(items []int) {\n\tfor logger := range items {\n\t\t_ = logger\n\t}\n\tlogger.Output(2, \"The run failed\")\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"else branch sees the name declared by the if init": {
+			source: "package manage\n\nvar logger = log.New(os.Stderr, \"\", 0)\n\nfunc mutant(ok bool) {\n\tif logger := 1; ok {\n\t} else {\n\t\tlogger.Output(2, \"The run failed\")\n\t}\n}\n",
+			want:   nil,
+		},
+		"package variable assigned in an if reaches a panic after it": {
+			source: "package manage\n\nvar failure string\n\nfunc mutant(ok bool) {\n\tif !ok {\n\t\tfailure = \"The run failed\"\n\t}\n\tpanic(failure)\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"package variable assigned in a closure reaches a panic after the call": {
+			source: "package manage\n\nvar failure string\n\nfunc mutant() {\n\tset := func() {\n\t\tfailure = \"The run failed\"\n\t}\n\tset()\n\tpanic(failure)\n}\n",
+			want:   []string{"The run failed"},
+		},
+		"parameter falls back to a package constant of the same name": {
+			source: "package manage\n\nconst refused = \"The run failed\"\n\nfunc mutant(refused string) {\n\tpanic(refused)\n}\n",
+			want:   []string{"The run failed"},
+		},
 	} {
 		found := collectMutant(t, "manage", "mutant.go", mutant.source)
 		if got := textsOf(found["manage"]); !slices.Equal(got, mutant.want) {

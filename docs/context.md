@@ -577,11 +577,16 @@ those kinds, or a direct `log.Default().Output(...)` or `log.New(...).Output(...
 The names are followed by the scope that declares them: a block, a case or
 communication clause, a `for`, `if` or `switch` statement, a function, or a
 function literal. A name declared in a scope as any other value hides a logger
-of the same name in that scope and in the scopes it encloses, and a parameter
-hides it the same way. A declaration with `:=`, `var` or a parameter fixes the
-kind of the name; `=` declares nothing, so a logger reassigned with `=` stays a
-logger, and a `range` loop with `=` declares nothing either. `redact.Output(...)`
-and a method `Output(string)` on a user type are not sinks.
+of the same name in that scope and in the scopes it encloses, from the statement
+that declares it on: a use before that statement still sees the logger. A
+parameter hides it the same way. A declaration with `:=`, `var` or a parameter
+fixes the kind of the name; `=` declares nothing, so a logger reassigned with `=`
+stays a logger, and a `range` loop with `=` declares nothing either. A value
+assigned with `=` to a name that no enclosing scope declares is seen from the
+whole top-level declaration, wherever the assignment is made, so a package
+variable set inside an `if` or a closure reaches a `panic` later in the same
+declaration. `redact.Output(...)` and a method `Output(string)` on a user type are
+not sinks.
 
 Not followed as loggers: a struct field declared as `*log.Logger`, a logger
 reached through another value (`s.logger.Output(...)`), a logger returned by a
@@ -591,8 +596,9 @@ function (`lg := newLogger()`), and a logger built as a literal
 The builtin `panic` is a sink too, on all its arguments: its message is written
 to stderr when the program crashes. `panic("...")`, `panic(fmt.Sprintf(...))` and
 `panic(err)` with `err := errors.New("...")` in the same scope or an enclosing one
-are reported. A message held in a parameter is not followed: the parameter has no
-value, so a sink that prints it reports nothing.
+are reported. A parameter has no value of its own: a sink that prints it uses the
+value of a package constant or variable of the same name, when that one is
+declared with a value, and reports nothing otherwise.
 
 `WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
 passed to them in compiling code. They are checked like the other write methods

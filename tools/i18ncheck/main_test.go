@@ -41,7 +41,8 @@ func TestDirtyFixtureReportsEverySentence(t *testing.T) {
 	for _, want := range []string{
 		`"Session stopped unexpectedly"`,
 		`"Nothing was written to disk"`,
-		"5 sentences shown to a person outside a typed exemption",
+		"The dataset was not loaded",
+		"6 sentences shown to a person outside a typed exemption",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("report misses %q:\n%s", want, stdout)

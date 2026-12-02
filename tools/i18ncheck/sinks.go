@@ -29,6 +29,7 @@ type sinkWalker struct {
 	resolving  map[string]bool
 	exempt     map[ast.Node]bool
 	elided     map[*ast.CompositeLit]ast.Expr
+	sentinels  map[*ast.CallExpr]bool
 	found      []finding
 }
 
@@ -40,6 +41,7 @@ func findPackageSinks(files *token.FileSet, parsed []*ast.File) []finding {
 		resolving:  make(map[string]bool),
 		exempt:     make(map[ast.Node]bool),
 		elided:     make(map[*ast.CompositeLit]ast.Expr),
+		sentinels:  packageSentinels(parsed),
 	}
 	for _, file := range parsed {
 		for _, declaration := range file.Decls {
@@ -48,6 +50,30 @@ func findPackageSinks(files *token.FileSet, parsed []*ast.File) []finding {
 		}
 	}
 	return walker.found
+}
+
+func packageSentinels(parsed []*ast.File) map[*ast.CallExpr]bool {
+	sentinels := make(map[*ast.CallExpr]bool)
+	for _, file := range parsed {
+		for _, declaration := range file.Decls {
+			general, ok := declaration.(*ast.GenDecl)
+			if !ok || general.Tok != token.VAR {
+				continue
+			}
+			for _, spec := range general.Specs {
+				value, isValue := spec.(*ast.ValueSpec)
+				if !isValue {
+					continue
+				}
+				for _, expr := range value.Values {
+					if call, isCall := expr.(*ast.CallExpr); isCall {
+						sentinels[call] = true
+					}
+				}
+			}
+		}
+	}
+	return sentinels
 }
 
 func localValues(declaration ast.Decl) map[string][]ast.Expr {
@@ -216,9 +242,16 @@ func (walker *sinkWalker) assignmentFindings(assign *ast.AssignStmt) []finding {
 		if !ok || !isShownName(selector.Sel.Name) {
 			continue
 		}
-		found = append(found, walker.proseFindings(assign.Rhs[index])...)
+		found = append(found, walker.proseFindings(assign.Rhs[index], statusKind(selector.Sel.Name))...)
 	}
 	return found
+}
+
+func statusKind(field string) shape {
+	if strings.HasSuffix(strings.ToLower(field), "status") {
+		return shapeStatus
+	}
+	return shapeOther
 }
 
 func (walker *sinkWalker) recordElidedTypes(literal *ast.CompositeLit) {
@@ -244,7 +277,7 @@ func (walker *sinkWalker) compositeFindings(literal *ast.CompositeLit) []finding
 		if !ok || !isShownKey(literalType, pair.Key) {
 			continue
 		}
-		found = append(found, walker.proseFindings(pair.Value)...)
+		found = append(found, walker.proseFindings(pair.Value, shapeOther)...)
 	}
 	return found
 }
@@ -297,10 +330,26 @@ func (walker *sinkWalker) callFindings(call *ast.CallExpr) []finding {
 		return []finding{dynamic}
 	}
 	var found []finding
+	kind := walker.callKind(call)
 	for _, shown := range walker.shownArguments(call) {
-		found = append(found, walker.proseFindings(shown)...)
+		found = append(found, walker.proseFindings(shown, kind)...)
 	}
 	return found
+}
+
+func (walker *sinkWalker) callKind(call *ast.CallExpr) shape {
+	if walker.sentinels[call] {
+		return shapeSentinel
+	}
+	if isErrorConstructor(call) {
+		return shapeError
+	}
+	return shapeOther
+}
+
+func isErrorConstructor(call *ast.CallExpr) bool {
+	selector, ok := call.Fun.(*ast.SelectorExpr)
+	return ok && (isQualified(selector, "errors", "New") || isQualified(selector, "fmt", "Errorf"))
 }
 
 func (walker *sinkWalker) dynamicFormat(call *ast.CallExpr) (finding, bool) {
@@ -422,20 +471,20 @@ func builderArgument(method string) (int, bool) {
 	return 0, false
 }
 
-func (walker *sinkWalker) proseFindings(expr ast.Expr) []finding {
+func (walker *sinkWalker) proseFindings(expr ast.Expr, kind shape) []finding {
 	switch typed := expr.(type) {
 	case *ast.Ident:
-		return walker.nameProseFindings(typed)
+		return walker.nameProseFindings(typed, kind)
 	case *ast.BinaryExpr:
-		return walker.joinFindings(typed)
+		return walker.joinFindings(typed, kind)
 	}
-	if sentence, ok := walker.proseOf(expr); ok {
+	if sentence, ok := walker.proseOf(expr, kind); ok {
 		return []finding{sentence}
 	}
 	return nil
 }
 
-func (walker *sinkWalker) joinFindings(sum *ast.BinaryExpr) []finding {
+func (walker *sinkWalker) joinFindings(sum *ast.BinaryExpr, kind shape) []finding {
 	if sum.Op != token.ADD {
 		return nil
 	}
@@ -447,7 +496,7 @@ func (walker *sinkWalker) joinFindings(sum *ast.BinaryExpr) []finding {
 			partly = partly || part.literal
 			continue
 		}
-		if isProse(part.text) && !isExempt(position, part.text) {
+		if isProse(part.text) && !isExempt(position, part.text, kind) {
 			found = append(found, finding{position: position, text: part.text})
 		}
 	}
@@ -535,10 +584,10 @@ func distinctPieces(pieces []piece) []piece {
 	return distinct
 }
 
-func (walker *sinkWalker) nameProseFindings(ident *ast.Ident) []finding {
+func (walker *sinkWalker) nameProseFindings(ident *ast.Ident, kind shape) []finding {
 	values, isLocal := walker.locals[ident.Name]
 	if !isLocal {
-		if sentence, ok := walker.proseOf(ident); ok {
+		if sentence, ok := walker.proseOf(ident, kind); ok {
 			return []finding{sentence}
 		}
 		return nil
@@ -551,16 +600,16 @@ func (walker *sinkWalker) nameProseFindings(ident *ast.Ident) []finding {
 	var found []finding
 	for _, value := range values {
 		if value != nil {
-			found = append(found, walker.proseFindings(value)...)
+			found = append(found, walker.proseFindings(value, kind)...)
 		}
 	}
 	return found
 }
 
-func (walker *sinkWalker) proseOf(expr ast.Expr) (finding, bool) {
+func (walker *sinkWalker) proseOf(expr ast.Expr, kind shape) (finding, bool) {
 	text, ok := walker.textOf(expr)
 	position := walker.files.Position(expr.Pos())
-	if !ok || !isProse(text) || isExempt(position, text) {
+	if !ok || !isProse(text) || isExempt(position, text, kind) {
 		return finding{}, false
 	}
 	return finding{position: position, text: text}, true

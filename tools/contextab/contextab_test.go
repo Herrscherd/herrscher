@@ -446,8 +446,8 @@ func TestFailureTextNamesEachStepInTheLanguageOfTheRun(t *testing.T) {
 		lang i18n.Language
 		want string
 	}{
-		{i18n.English, "cannot read the version of claude: herrscher call failed: version: exit status 1"},
-		{i18n.French, "impossible de lire la version de claude: échec de l'appel à herrscher : version: exit status 1"},
+		{i18n.English, "cannot read the version of claude: herrscher call failed: version: contextab failed: exit status 1"},
+		{i18n.French, "impossible de lire la version de claude: échec de l'appel à herrscher : version: contextab a échoué: exit status 1"},
 	}
 	for _, tc := range cases {
 		if got := failureText(loadCatalogue(), tc.lang, err); got != tc.want {
@@ -603,5 +603,30 @@ func TestRunReportsAMissingFlagInTheEnvironmentLanguage(t *testing.T) {
 				t.Fatalf("stderr = %q, want it to contain %q", stderr.String(), tc.want)
 			}
 		})
+	}
+}
+
+func TestFailureTextPrefixesARawCauseWithTheTranslatedSystemKey(t *testing.T) {
+	t.Parallel()
+	msgs := loadCatalogue()
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		translator := msgs.For(lang)
+		prefix := translator.Text(msgErrSystem, nil)
+		if got, want := failureText(msgs, lang, errors.New("disk full")), prefix+": disk full"; got != want {
+			t.Fatalf("failureText in %v = %q, want %q", lang, got, want)
+		}
+		chained := messageError{key: msgErrCommand, params: params{paramCommand: "version"}, cause: errors.New("exit status 1")}
+		command := translator.Text(msgErrCommand, params{paramCommand: "version"})
+		if got, want := failureText(msgs, lang, chained), command+": "+prefix+": exit status 1"; got != want {
+			t.Fatalf("chained failureText in %v = %q, want %q", lang, got, want)
+		}
+	}
+}
+
+func TestFailureTextFallsBackToTheSystemKeyWhenTheCatalogueIsBroken(t *testing.T) {
+	t.Parallel()
+	broken := catalogue{err: errors.New("locales unreadable")}
+	if got := failureText(broken, i18n.French, errors.New("disk full")); got != string(msgErrSystem) {
+		t.Fatalf("failureText = %q, want the generic failure key %q", got, msgErrSystem)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"slices"
 	"strings"
 
@@ -22,6 +21,7 @@ type params map[string]any
 var (
 	errUndeclaredKey  = errors.New("contextab: message key not declared")
 	errParamsMismatch = errors.New("contextab: message params do not match the key")
+	errLocales        = errors.New("contextab locales")
 )
 
 type catalogue struct {
@@ -32,11 +32,11 @@ type catalogue struct {
 func loadCatalogue() catalogue {
 	sub, err := fs.Sub(locales, "locales")
 	if err != nil {
-		return catalogue{err: fmt.Errorf("contextab locales: %w", err)}
+		return catalogue{err: fmt.Errorf("%w: %w", errLocales, err)}
 	}
 	cat, err := i18n.NewCatalog(nil, sub)
 	if err != nil {
-		return catalogue{err: fmt.Errorf("contextab locales: %w", err)}
+		return catalogue{err: fmt.Errorf("%w: %w", errLocales, err)}
 	}
 	return catalogue{cat: cat}
 }
@@ -50,7 +50,7 @@ func (c catalogue) text(lang i18n.Language, key msgKey, args params) (string, er
 	}
 	fields := paramsOf(key)
 	if !namesExactly(fields, args) {
-		return "", fmt.Errorf("%q takes %v, given %v: %w", key, fields, slices.Sorted(maps.Keys(args)), errParamsMismatch)
+		return "", fmt.Errorf("%q: %w", key, errParamsMismatch)
 	}
 	return c.cat.Message(lang, string(key), args)
 }
@@ -111,21 +111,17 @@ func (e messageError) Unwrap() error {
 
 func failureText(msgs catalogue, lang i18n.Language, err error) string {
 	translator := msgs.For(lang)
-	known, ok := errors.AsType[messageError](err)
-	if !ok {
-		known = messageError{key: msgErrSystem, cause: err}
-	}
 	var parts []string
 	for {
-		parts = append(parts, translator.Text(known.key, known.params))
-		next, ok := errors.AsType[messageError](known.cause)
+		known, ok := errors.AsType[messageError](err)
 		if !ok {
-			if known.cause != nil {
-				parts = append(parts, known.cause.Error())
-			}
 			break
 		}
-		known = next
+		parts = append(parts, translator.Text(known.key, known.params))
+		err = known.cause
+	}
+	if err != nil {
+		parts = append(parts, translator.Text(msgErrSystem, nil), err.Error())
 	}
 	if translator.Err() != nil {
 		return string(msgErrSystem)

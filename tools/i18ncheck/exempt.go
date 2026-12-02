@@ -20,6 +20,15 @@ const (
 	wireValue
 )
 
+type shape uint8
+
+const (
+	shapeOther shape = iota
+	shapeSentinel
+	shapeError
+	shapeStatus
+)
+
 var (
 	errUnknownReason = errors.New("unknown exemption reason")
 	errWrapNotFormat = errors.New("a technical wrap ends with the wrapped error")
@@ -29,6 +38,22 @@ func (why reason) known() bool {
 	switch why {
 	case programmerError, technicalWrap, keyedSentinel, internalSentinel, wireValue:
 		return true
+	case reasonUnknown:
+		return false
+	}
+	return false
+}
+
+func (why reason) admits(kind shape) bool {
+	switch why {
+	case programmerError:
+		return kind == shapeSentinel || kind == shapeError
+	case technicalWrap:
+		return kind == shapeError
+	case keyedSentinel, internalSentinel:
+		return kind == shapeSentinel
+	case wireValue:
+		return kind == shapeStatus
 	case reasonUnknown:
 		return false
 	}
@@ -50,6 +75,12 @@ const (
 	imageFetchFile     = "image_fetch.go"
 	membenchDirectory  = "tools/membench"
 	contextabDirectory = "tools/contextab"
+	catalogFile        = "catalog.go"
+	runnerFile         = "runner.go"
+	configFile         = "config.go"
+	aliveFile          = "alive_unix.go"
+	reportFile         = "report.go"
+	mainFile           = "main.go"
 )
 
 func exemptions() []exemption {
@@ -66,22 +97,20 @@ func exemptions() []exemption {
 		{directory: tuiDirectory, file: imageFetchFile, text: "image url %q %w", why: technicalWrap},
 		{directory: tuiDirectory, file: imageFetchFile, text: "image host %s %w", why: technicalWrap},
 		{directory: tuiDirectory, file: imageFetchFile, text: "fetch %s: %w", why: technicalWrap},
-		{directory: membenchDirectory, file: "catalog.go", text: "membench: message key not declared", why: internalSentinel},
-		{directory: membenchDirectory, file: "catalog.go", text: "membench: message params do not match the key", why: internalSentinel},
-		{directory: membenchDirectory, file: "catalog.go", text: "membench locales: %w", why: technicalWrap},
-		{directory: membenchDirectory, file: "catalog.go", text: "%q takes %v, given %v: %w", why: internalSentinel},
-		{directory: membenchDirectory, file: "runner.go", text: "membench: spend ceiling reached", why: internalSentinel},
-		{directory: membenchDirectory, file: "runner.go", text: "membench: run canceled", why: internalSentinel},
-		{directory: membenchDirectory, file: "runner.go", text: "membench: run output exceeds the cap", why: internalSentinel},
-		{directory: membenchDirectory, file: "config.go", text: "membench: usage requested", why: internalSentinel},
-		{directory: membenchDirectory, file: "alive_unix.go", text: "malformed process stat", why: internalSentinel},
-		{directory: membenchDirectory, file: "report.go", text: "partial", why: wireValue},
-		{directory: membenchDirectory, file: "report.go", text: "interrupted", why: wireValue},
-		{directory: membenchDirectory, file: "main.go", text: "failed", why: wireValue},
-		{directory: contextabDirectory, file: "catalog.go", text: "contextab: message key not declared", why: internalSentinel},
-		{directory: contextabDirectory, file: "catalog.go", text: "contextab: message params do not match the key", why: internalSentinel},
-		{directory: contextabDirectory, file: "catalog.go", text: "contextab locales: %w", why: technicalWrap},
-		{directory: contextabDirectory, file: "catalog.go", text: "%q takes %v, given %v: %w", why: internalSentinel},
+		{directory: membenchDirectory, file: catalogFile, text: "membench: message key not declared", why: internalSentinel},
+		{directory: membenchDirectory, file: catalogFile, text: "membench: message params do not match the key", why: internalSentinel},
+		{directory: membenchDirectory, file: catalogFile, text: "membench locales", why: internalSentinel},
+		{directory: membenchDirectory, file: runnerFile, text: "membench: spend ceiling reached", why: internalSentinel},
+		{directory: membenchDirectory, file: runnerFile, text: "membench: run canceled", why: internalSentinel},
+		{directory: membenchDirectory, file: runnerFile, text: "membench: run output exceeds the cap", why: internalSentinel},
+		{directory: membenchDirectory, file: configFile, text: "membench: usage requested", why: internalSentinel},
+		{directory: membenchDirectory, file: aliveFile, text: "malformed process stat", why: internalSentinel},
+		{directory: membenchDirectory, file: reportFile, text: "partial", why: wireValue},
+		{directory: membenchDirectory, file: reportFile, text: "interrupted", why: wireValue},
+		{directory: membenchDirectory, file: mainFile, text: "failed", why: wireValue},
+		{directory: contextabDirectory, file: catalogFile, text: "contextab: message key not declared", why: internalSentinel},
+		{directory: contextabDirectory, file: catalogFile, text: "contextab: message params do not match the key", why: internalSentinel},
+		{directory: contextabDirectory, file: catalogFile, text: "contextab locales", why: internalSentinel},
 	}
 }
 
@@ -97,10 +126,10 @@ func validateExemptions(list []exemption) error {
 	return nil
 }
 
-func isExempt(position token.Position, text string) bool {
+func isExempt(position token.Position, text string, kind shape) bool {
 	slashed := filepath.ToSlash(position.Filename)
 	return slices.ContainsFunc(exemptions(), func(entry exemption) bool {
 		suffix := entry.directory + "/" + entry.file
-		return entry.text == text && (slashed == suffix || strings.HasSuffix(slashed, "/"+suffix))
+		return entry.text == text && entry.why.admits(kind) && (slashed == suffix || strings.HasSuffix(slashed, "/"+suffix))
 	})
 }

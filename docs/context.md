@@ -477,9 +477,41 @@ against the same 5 USD ceiling.
 message catalog: the keys are declared in `keys.go`, and each key has an English
 and a French text in `locales/en.json` and `locales/fr.json`. Both directories
 are in the presentation scope of `tools/i18ncheck` (run by `scripts/check.sh`),
-so a sentence typed directly in their Go code fails the check. The sentences
-the checker accepts without a catalog key are the typed exemptions in
-`tools/i18ncheck/exempt.go`: catalogue guards that never reach a person, a
-sentinel matched with `errors.Is`, and a status word written to the JSON report.
-Each exemption names its reason and its file, so a new sentence in those files
-is still reported.
+so a sentence typed directly in their Go code fails the check.
+
+The checker accepts a sentence without a catalog key only through a typed
+exemption in `tools/i18ncheck/exempt.go`. An exemption names a reason, a file
+and an exact text, and it binds to the shape of the code that writes the text:
+
+- `programmerError`: a sentinel or an `errors.New`/`fmt.Errorf` call in
+  `core/cli/registry.go`, for a mistake in the program itself.
+- `technicalWrap`: a `fmt.Errorf` call whose text ends with `%w`, wrapping an
+  error from the standard library in the image code of `plugins/terminal/tui`.
+- `keyedSentinel`: a name paired with a catalogue key in a two-element
+  literal, so the value is a key and not a sentence.
+- `internalSentinel`: only a package-level `var` initialised with
+  `errors.New` or `fmt.Errorf`, matched with `errors.Is`, and never shown.
+  A message of the same text returned from a function is reported.
+- `wireValue`: only the right-hand side of an assignment to a field named
+  `*status`, such as `rep.Status = statusPartial`, which is a word of the JSON
+  report and not a sentence. The same word passed to `fmt.Fprintln(os.Stderr, ...)`
+  is reported.
+
+A new sentence in an exempted file is still reported unless it has the shape
+its reason admits. The lists are frozen by tests in `sinks_test.go`, so adding
+an exemption is an explicit change to those tests.
+
+The two catalogues keep their load errors out of the locale text. `loadCatalogue`
+wraps a read or parse failure as `fmt.Errorf("%w: %w", errLocales, err)`, where
+`errLocales` is a package sentinel with a fixed text (`membench locales`,
+`contextab locales`), so the text is an `internalSentinel` and is never shown
+as a sentence. Parameter mismatches are `fmt.Errorf("%q: %w", key,
+errParamsMismatch)`, with no prose of their own.
+
+When a catalogue is broken, `failureText` returns the generic `msgErrSystem`
+key. Both tools do this, and the tests in `tools/membench/catalog_test.go` and
+`tools/contextab/contextab_test.go` pin it. `contextab` prints the
+translated `msgErrSystem` before any raw cause that the catalogue chain does
+not classify, so an untranslated system error is always introduced by a
+translated prefix. `membench` replaces such an error with the generic key alone
+and does not print its raw cause.

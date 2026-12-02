@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -203,5 +204,16 @@ func checkRendered(t *testing.T, msgs catalogue, lang i18n.Language, key msgKey,
 	}
 	if strings.Contains(text, "<no value>") {
 		t.Errorf("%s in %v renders a placeholder with no value: %q", key, lang, text)
+	}
+}
+
+func TestFailureTextFallsBackToTheSystemKeyWhenTheCatalogueIsBroken(t *testing.T) {
+	t.Parallel()
+	broken := catalogue{err: errors.New("locales unreadable")}
+	if got := failureText(broken, i18n.French, messageError{key: msgErrRun, params: params{paramRun: "arm"}}); got != string(msgErrSystem) {
+		t.Fatalf("failureText = %q, want the generic failure key %q", got, msgErrSystem)
+	}
+	if got := failureText(broken, i18n.English, errors.New("disk full")); got != string(msgErrSystem) {
+		t.Fatalf("failureText of a raw error = %q, want the generic failure key %q", got, msgErrSystem)
 	}
 }

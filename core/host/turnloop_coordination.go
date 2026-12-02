@@ -24,7 +24,15 @@ func (d *sessionDriver) maybeCoordinate(ctx context.Context, reply string) *cont
 		return nil
 	}
 	if task, ok := parseRoute(reply); ok {
-		d.routeTask(ctx, task)
+		d.routeTask(ctx, "", task)
+		return nil
+	}
+	if role, mission, ok := parseRouteRole(reply); ok {
+		d.routeTask(ctx, role, mission)
+		return nil
+	}
+	if _, ok := parseTrailer(reply, routeRoleMarker); ok {
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.route_malformed", nil)})
 		return nil
 	}
 	if n, ok := parseSeal(reply); ok {
@@ -93,9 +101,9 @@ func (d *sessionDriver) launchCohort(ctx context.Context, toAgent string, tasks 
 	})
 }
 
-func (d *sessionDriver) routeTask(ctx context.Context, task string) {
+func (d *sessionDriver) routeTask(ctx context.Context, role, task string) {
 	toAgent, session, err := d.coordinator.Route(ctx, contracts.RouteRequest{
-		FromSession: d.name, Task: task,
+		FromSession: d.name, Role: role, Task: task,
 	})
 	if err != nil {
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.route_refused", map[string]any{detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()})})

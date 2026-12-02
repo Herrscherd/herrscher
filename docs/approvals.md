@@ -114,8 +114,44 @@ Flags come after the id or before it: `approve allow --session <id>` works too.
 With no rule configured nothing is ever asked, which is exactly how herrscher
 behaved before this existed.
 
+## The verbs plugins contribute
+
+A gateway plugin can contribute verbs of its own, such as `discord channel
+post`. One it declared read only always runs for a session at once. One it did
+not declare read only follows `approvals.pluginWrites` in `config.json`, or
+`HERRSCHER_PLUGIN_WRITES`, which wins over it:
+
+- `allow`, the default, runs it for a session without asking, as herrscher
+  always did;
+- `ask` puts it to you like any other write a session may not run alone, of a
+  steward too, with the same four answers, so `allow --always` writes the rule
+  for that exact call and a rule written by hand, such as
+  `allow Herrscher(discord channel post *)`, lets a family through.
+
+`config set approvals.pluginWrites` refuses any other value, and a
+`config.json` that holds one stops the daemon from starting, as any value it
+does not read does. Any other value of `HERRSCHER_PLUGIN_WRITES` is read as
+`ask`, the safe side, and the daemon says so once in its log.
+
+The read only declaration is the plugin's word, and herrscher trusts it: a
+plugin that declares a verb that writes with `.Reads()` makes it run at once
+under `ask` too. That trust holds by construction, since every plugin is
+compiled into herrscher and runs with your rights; a plugin you do not trust
+does not belong in the build.
+
+`config set approvals.pluginWrites ask` writes it; it takes effect
+at the next start of the daemon, and `herrscher health` shows the value in use
+at the end of its `self-tools` line. A connector's verbs never follow it: they
+follow the effect the connector declares, below.
+
 A write to a connected drive is asked with the same four answers, one file at a
 time, whatever the mode of the session: see [Drives](drives.md#each-write-is-asked).
+The same holds for the write operation of every [connector](plugins.md#connectors):
+the question reads the canonical subject the connector gives the call, its
+family, its operation, its instance, its paths and then its other parameters,
+whatever form the agent typed, and an `allow --always` rule covers that exact
+call. An admin operation of a connector is never put to you on a session's
+behalf: only you run it.
 
 ## Who may change the approvals
 

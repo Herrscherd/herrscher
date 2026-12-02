@@ -428,7 +428,7 @@ func TestAgentReceivesTheHandoffCapability(t *testing.T) {
 	specs := agentVerbs([]cli.Spec{
 		{Path: []string{"session", "handoff"}},
 		{Path: []string{"session", "close"}},
-	}, nil)
+	}, nil, nil)
 	summary := CapabilitySummary(specs)
 	if !strings.Contains(summary, "session: handoff") {
 		t.Fatalf("the agent must see session handoff in its native capabilities, got %q", summary)

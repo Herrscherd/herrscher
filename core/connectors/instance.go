@@ -1,0 +1,124 @@
+package connectors
+
+import (
+	"errors"
+	"maps"
+	"slices"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+// AllAgents is the agent name that sets the default access of an instance.
+const AllAgents = "*"
+
+// ErrOutsideFolders reports a path that sits in none of the folders an instance exposes.
+var ErrOutsideFolders = errors.New("the path sits in none of the folders this instance exposes")
+
+// Instance is one instance of the catalogue: its kind, the folders it exposes,
+// the access each agent holds and its non-secret settings. Default is the
+// access of an agent the instance does not name, and of a session that runs no
+// agent. The folders are the scopes of the connector.
+type Instance struct {
+	Name     string            `json:"name"`
+	Kind     string            `json:"kind"`
+	Folders  []string          `json:"folders,omitempty"`
+	Default  Access            `json:"default"`
+	Agents   map[string]Access `json:"agents,omitempty"`
+	Settings map[string]string `json:"settings,omitempty"`
+}
+
+// AccessOf is the access the agent holds on the instance.
+func (i Instance) AccessOf(agent string) Access {
+	if held, ok := i.Agents[agent]; ok && agent != "" {
+		return held
+	}
+	return i.Default
+}
+
+// WithAccess is the instance with the access of one agent set, or the default when agent is AllAgents.
+func (i Instance) WithAccess(agent string, access Access) Instance {
+	if agent == AllAgents {
+		i.Default = access
+		return i
+	}
+	agents := make(map[string]Access, len(i.Agents)+1)
+	maps.Copy(agents, i.Agents)
+	agents[agent] = access
+	i.Agents = agents
+	return i
+}
+
+// ExposedFolders parses the folders the instance exposes. An empty list exposes the whole instance.
+func (i Instance) ExposedFolders() ([]contracts.ScopedPath, error) {
+	folders := make([]contracts.ScopedPath, 0, len(i.Folders))
+	for _, raw := range i.Folders {
+		folder, err := contracts.ParseScopedPath(raw)
+		if err != nil {
+			return nil, err
+		}
+		if !folder.IsRoot() {
+			folders = append(folders, folder)
+		}
+	}
+	return folders, nil
+}
+
+// Exposes reports whether path sits inside one of the exposed folders.
+func (i Instance) Exposes(path contracts.ScopedPath) (bool, error) {
+	folders, err := i.ExposedFolders()
+	if err != nil {
+		return false, err
+	}
+	if len(folders) == 0 {
+		return true, nil
+	}
+	return slices.ContainsFunc(folders, path.Within), nil
+}
+
+func (i Instance) config(dir string) (contracts.ConnectorConfig, error) {
+	name, err := contracts.ParseConnectorName(i.Name)
+	if err != nil {
+		return contracts.ConnectorConfig{}, err
+	}
+	return contracts.ConnectorConfig{Instance: name, Kind: i.Kind, Settings: contracts.PluginConfig{Settings: maps.Clone(i.Settings)}, Dir: dir}, nil
+}
+
+// ParseFolders reads a comma separated list of folders to expose, each a
+// checked path; empty fields and the root are left out, so an empty list
+// exposes the whole instance.
+func ParseFolders(raw string) ([]string, error) {
+	var folders []string
+	for field := range strings.SplitSeq(raw, ",") {
+		trimmed := strings.TrimSpace(field)
+		if trimmed == "" {
+			continue
+		}
+		folder, err := contracts.ParseScopedPath(trimmed)
+		if err != nil {
+			return nil, err
+		}
+		if !folder.IsRoot() {
+			folders = append(folders, folder.String())
+		}
+	}
+	return folders, nil
+}
+
+// Listing is an instance as the list verb shows it: its kind, its folders and
+// the access of the agents, never a setting.
+type Listing struct {
+	Name    string            `json:"name"`
+	Kind    string            `json:"kind"`
+	Folders []string          `json:"folders,omitempty"`
+	Default Access            `json:"default"`
+	Agents  map[string]Access `json:"agents,omitempty"`
+}
+
+// FolderList renders the exposed folders for a listing.
+func (l Listing) FolderList() string {
+	if len(l.Folders) == 0 {
+		return "/"
+	}
+	return strings.Join(l.Folders, ", ")
+}

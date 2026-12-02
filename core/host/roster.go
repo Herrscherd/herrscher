@@ -20,7 +20,7 @@ type storeRoster struct {
 // way the daemon derives it (the "agents" dir beside the state file), so the
 // separate bridge process resolves the identical roster the coordinator sees.
 func DefaultAgentsRoot() string {
-	return filepath.Join(filepath.Dir(DefaultStatePath()), "agents")
+	return filepath.Join(filepath.Dir(DefaultStatePath()), agentsDirName)
 }
 
 // NewRoster builds a RosterProvider over the agent homes under root.

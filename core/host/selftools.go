@@ -64,7 +64,7 @@ func measuredSelfTools(reg *cli.Registry, configured config.Config, getenv func(
 			asked = configured.SelfToolsExpose()
 		}
 		exposure, err := selftools.ParseExposure(asked)
-		facts := health.SelfTools{Enabled: selfToolsProvisioner(getenv, configured) != nil, Exposure: exposureName(exposure, err)}
+		facts := health.SelfTools{Enabled: selfToolsProvisioner(getenv, configured) != nil, Exposure: exposureName(exposure, err), PluginWrites: resolvePluginWrites(getenv, configured).policy.String()}
 		specs, specsErr := reg.Specs(i18n.English)
 		if specsErr != nil {
 			slog.Warn("self tools: command help texts not fully rendered", "err", specsErr)

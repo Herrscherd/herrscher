@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -52,12 +54,11 @@ func (r *selfRestarts) admit(session, verb string) error {
 	return r.store.RecordSelfRestart(session, now, now.Add(-selfRestartWindow))
 }
 
-func (h *hub) guardSessionCall(ctx context.Context, session, verb string, input contracts.Input, args []string) error {
-	switch verb {
-	case verbDriveAdd:
-		return h.guardDriveAdd(session, input, args)
-	case verbDriveLs, verbDriveRead, verbDriveWrite:
-		return h.guardDrive(ctx, session, verb, input)
+func (h *hub) guardSessionCall(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
+	if verbs, ok := h.connectors.of(path); ok {
+		return verbs.guard(ctx, session, path, input, args)
+	}
+	switch strings.Join(path, " ") {
 	case verbEnvSet, verbEnvUnset:
 		if isSecretEnvKey(input.Get(paramKey)) {
 			return &accessDeniedError{Reason: errSecretSession.Error()}
@@ -130,13 +131,14 @@ func (h *hub) announceSelfCall(session, key, subject, detail string) {
 func (h *hub) operatorChannel() operatorChannel {
 	return operatorChannel{
 		reaches: func(session string) bool { return h.sessions != nil && h.sessions.reachesOperator(session) },
-		post: func(ctx context.Context, session, key string, params map[string]any) (func(context.Context) bool, bool) {
+		post: func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool) {
 			if h.sessions == nil {
 				return func(context.Context) bool { return true }, false
 			}
 			text := h.messages.text(h.sessionLanguageSource(session)(), key, params)
-			return h.sessions.postToOperator(ctx, session, text, h.operatorPosts)
+			return h.sessions.postToOperator(ctx, session, text, ledger)
 		},
+		language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
 		tell: func(ctx context.Context, session, key string, params map[string]any) {
 			if h.sessions != nil {
 				h.sessions.tellGateways(ctx, session, h.messages.text(h.sessionLanguageSource(session)(), key, params))

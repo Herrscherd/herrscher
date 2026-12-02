@@ -43,7 +43,7 @@ func TestEveryCoreToolIsAVerbASessionRunsWithoutAsking(t *testing.T) {
 		if !slices.Contains(registered, verb) {
 			t.Errorf("core tool %q names no verb of the daemon", verb)
 		}
-		if !authz.AgentRuns(path, false) {
+		if !authz.AgentRuns(path, false, authz.NotConnector) {
 			t.Errorf("core tool %q is a verb the agent role does not run: every call would become a question", verb)
 		}
 	}

@@ -17,26 +17,32 @@ import (
 const EnvCapabilities = "HERRSCHER_CAPABILITIES"
 
 // CapabilityEnvPair renders the KEY=VALUE entry for a registry's summary, or ""
-// when there is nothing to say.
-func CapabilityEnvPair(specs []cli.Spec, contributed func(family string) bool) string {
-	summary := CapabilitySummary(agentVerbs(specs, contributed))
+// when there is nothing to say. class names the connector class of a verb, nil
+// when the registry holds no connector.
+func CapabilityEnvPair(specs []cli.Spec, contributed func(family string) bool, class func(path []string) authz.ConnectorClass) string {
+	summary := CapabilitySummary(agentVerbs(specs, contributed, class))
 	if summary == "" {
 		return ""
 	}
 	return EnvCapabilities + "=" + summary
 }
 
-func agentVerbs(specs []cli.Spec, contributed func(family string) bool) []cli.Spec {
+func agentVerbs(specs []cli.Spec, contributed func(family string) bool, class func(path []string) authz.ConnectorClass) []cli.Spec {
 	out := make([]cli.Spec, 0, len(specs))
 	for _, spec := range specs {
 		if len(spec.Path) == 0 {
 			continue
 		}
 		isPlugin := contributed != nil && contributed(spec.Path[0])
+		connector := authz.NotConnector
+		if class != nil {
+			connector = class(spec.Path)
+		}
 		ok, _ := authz.Decide(authz.Request{
 			Principal:   authz.SessionPrincipal("any"),
 			Path:        spec.Path,
 			Contributed: isPlugin,
+			Connector:   connector,
 		}, authz.RoleAgent)
 		if ok {
 			out = append(out, spec)

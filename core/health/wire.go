@@ -46,7 +46,7 @@ type wireCheck struct {
 	Forge      *wireForge            `json:"forge,omitempty"`
 	SelfTools  *wireSelfTools        `json:"self_tools,omitempty"`
 	RTK        *wireRTK              `json:"rtk,omitempty"`
-	Drives     *wireDrives           `json:"drives,omitempty"`
+	Connector  *wireConnector        `json:"connector,omitempty"`
 }
 
 type wireRTK struct {
@@ -55,17 +55,20 @@ type wireRTK struct {
 	UserHook bool   `json:"user_hook,omitempty"`
 }
 
-type wireDrives struct {
-	Rclone  string `json:"rclone,omitempty"`
+type wireConnector struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
 	Command string `json:"command,omitempty"`
+	Remedy  string `json:"remedy,omitempty"`
 	Count   int    `json:"count"`
 }
 
 type wireSelfTools struct {
-	Enabled     bool   `json:"enabled"`
-	Exposure    string `json:"exposure"`
-	Tools       int    `json:"tools"`
-	SchemaBytes int    `json:"schema_bytes"`
+	PluginWrites string `json:"plugin_writes,omitempty"`
+	Enabled      bool   `json:"enabled"`
+	Exposure     string `json:"exposure"`
+	Tools        int    `json:"tools"`
+	SchemaBytes  int    `json:"schema_bytes"`
 }
 
 type wireForge struct {
@@ -154,10 +157,10 @@ func encodeCheck(check Check) (wireCheck, error) {
 		wire.RTK = &wireRTK{Present: rtk.Present, Version: rtk.Version, UserHook: rtk.UserHook}
 	}
 	if self := check.Facts.SelfTools; self != nil {
-		wire.SelfTools = &wireSelfTools{Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
+		wire.SelfTools = &wireSelfTools{PluginWrites: self.PluginWrites, Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
 	}
-	if drives := check.Facts.Drives; drives != nil {
-		wire.Drives = &wireDrives{Rclone: drives.Rclone, Command: drives.Command, Count: drives.Count}
+	if connector := check.Facts.Connector; connector != nil {
+		wire.Connector = (*wireConnector)(connector)
 	}
 	if pool := check.Facts.Pool; pool != nil {
 		wire.Pool = &wirePool{Keys: pool.Keys, Usable: pool.Usable, LastStatus: pool.LastStatus, CoolingFor: int64(pool.CoolingFor)}
@@ -222,10 +225,10 @@ func decodeCheck(wire wireCheck) (Check, error) {
 		check.Facts.RTK = &RTK{Present: rtk.Present, Version: rtk.Version, UserHook: rtk.UserHook}
 	}
 	if self := wire.SelfTools; self != nil {
-		check.Facts.SelfTools = &SelfTools{Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
+		check.Facts.SelfTools = &SelfTools{PluginWrites: self.PluginWrites, Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
 	}
-	if drives := wire.Drives; drives != nil {
-		check.Facts.Drives = &Drives{Rclone: drives.Rclone, Command: drives.Command, Count: drives.Count}
+	if connector := wire.Connector; connector != nil {
+		check.Facts.Connector = (*Connector)(connector)
 	}
 	if pool := wire.Pool; pool != nil {
 		check.Facts.Pool = &Pool{Keys: pool.Keys, Usable: pool.Usable, LastStatus: pool.LastStatus, CoolingFor: time.Duration(pool.CoolingFor)}

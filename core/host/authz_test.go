@@ -2,11 +2,14 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -197,6 +200,12 @@ func TestAnUnknownVerbIsDispatchsErrorAndNotARefusal(t *testing.T) {
 
 func operatorRegistryForTest(t *testing.T) *cli.Registry {
 	t.Helper()
+	reg, _ := operatorRegistryWithConnectors(t, nil)
+	return reg
+}
+
+func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, *connectorHost) {
+	t.Helper()
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -204,35 +213,40 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 	dir := t.TempDir()
 	st := state.NewState(dir + "/state.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "claude"}, st, sup, "", nil, approvalTab, sessionTab)
+	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "claude", Connectors: hosted}
+	reg, deps, err := buildRegistry(ctx, Deps{}, options, st, sup, "", nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return reg
+	return reg, deps.connectors
 }
 
 func TestEverySessionNamingVerbIsClassified(t *testing.T) {
-	reg := operatorRegistryForTest(t)
+	reg, hosted := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "drive").Connector()})
+	if len(hosted.families) == 0 {
+		t.Fatal("the registry hosts no connector, so its verbs go unclassified")
+	}
 	specs, specsErr := reg.Specs(i18n.English)
-	if specsErr != nil {
+	if specsErr != nil && !errors.Is(specsErr, clitext.ErrUndeclaredKey) {
 		t.Fatal(specsErr)
 	}
 	for _, spec := range specs {
 		verb := strings.Join(spec.Path, " ")
 		for _, p := range spec.Params {
-			if p.Name != "name" && p.Name != "session" {
-				continue
+			if !classifiedArg(hosted, spec.Path, p.Name) {
+				t.Errorf("`%s --%s` names something. Add it to sessionArg if that is a session "+
+					"the caller acts on, or to notASession with the reason if it is not.", verb, p.Name)
 			}
-			if sessionArgs()[verb] == p.Name {
-				continue
-			}
-			if notASessionArgs()[verb+" "+p.Name] {
-				continue
-			}
-			t.Errorf("`%s --%s` names something. Add it to sessionArg if that is a session "+
-				"the caller acts on, or to notASession with the reason if it is not.", verb, p.Name)
 		}
 	}
+}
+
+func classifiedArg(hosted *connectorHost, path []string, param string) bool {
+	verb := strings.Join(path, " ")
+	if param != "name" && param != "session" {
+		return true
+	}
+	return sessionArgs()[verb] == param || notASessionArgs()[verb+" "+param] || hosted.notASessionArg(path, param)
 }
 
 func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {

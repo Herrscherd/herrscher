@@ -19,8 +19,8 @@ func secretVerbRequest(t *testing.T, args ...string) approval.Request {
 	}
 	return approval.Request{
 		Tool:    approval.VerbTool,
-		Subject: callSubject(path, input, args),
-		Shown:   h.displaySubject(path, input, callSubject(path, input, args)),
+		Subject: h.callSubject(path, input, args),
+		Shown:   h.displaySubject(path, input, h.callSubject(path, input, args)),
 	}
 }
 

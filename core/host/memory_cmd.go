@@ -316,6 +316,7 @@ type commandSpecJSON struct {
 	Path   []string    `json:"path"`
 	Help   string      `json:"help,omitempty"`
 	Params []paramJSON `json:"params,omitempty"`
+	Tool   bool        `json:"tool,omitempty"`
 }
 
 func commandSpecsJSON(specs []cli.Spec) []commandSpecJSON {
@@ -325,7 +326,7 @@ func commandSpecsJSON(specs []cli.Spec) []commandSpecJSON {
 		for _, p := range spec.Params {
 			params = append(params, paramJSON(p))
 		}
-		out = append(out, commandSpecJSON{Path: spec.Path, Help: spec.Help, Params: params})
+		out = append(out, commandSpecJSON{Path: spec.Path, Help: spec.Help, Params: params, Tool: spec.Tool})
 	}
 	return out
 }

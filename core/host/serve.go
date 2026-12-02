@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -126,6 +127,10 @@ type Options struct {
 
 	// HostCommands are verbs the composition root declares for the daemon itself, decided by roles like the core ones.
 	HostCommands []contracts.Cmd
+
+	// Connectors are the connectors the daemon hosts. Nil hosts every connector
+	// the build registers that passes its declaration check.
+	Connectors []*contracts.Connector
 
 	// ConfigPath is the config.json the daemon was started with, the one `config set` edits. Empty means the default path.
 	ConfigPath string
@@ -247,13 +252,13 @@ func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, ss
 	sup.SetStatePath(statePath)
 	sup.SetLogger(base)
 	sup.SetMetrics(host.Metrics())
-	sup.SetAgentsRoot(filepath.Join(partDir, "agents"))
+	sup.SetAgentsRoot(filepath.Join(partDir, agentsDirName))
 	return sup
 }
 
-func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
+func hubBridgeEnv(specs []cli.Spec, kinds map[string]bool, class func(path []string) authz.ConnectorClass, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
 	bridgeEnv := append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...)
-	if pair := CapabilityEnvPair(specs, func(family string) bool { return kinds[family] }); pair != "" {
+	if pair := CapabilityEnvPair(specs, func(family string) bool { return kinds[family] }, class); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
 	}
 	if selfToolsBytes > 0 {

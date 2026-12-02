@@ -14,7 +14,7 @@ func TestADocumentEditIsReadBackByLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range map[string]string{"compactAt": "70", "telemetry.enabled": "false", "cmd": "claude --verbose"} {
+	for key, value := range map[string]string{"compactAt": "70", "telemetry.enabled": "false", "cmd": "claude --verbose", PluginWritesKey: "ask"} {
 		if setErr := doc.Set(key, value); setErr != nil {
 			t.Fatalf("Set(%s): %v", key, setErr)
 		}
@@ -26,8 +26,11 @@ func TestADocumentEditIsReadBackByLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.CompactAt == nil || *cfg.CompactAt != 70 || !cfg.TelemetryOff() || cfg.Cmd != "claude --verbose" {
-		t.Fatalf("Load = %+v, want the three edits", cfg)
+	if cfg.CompactAt == nil || *cfg.CompactAt != 70 || !cfg.TelemetryOff() || cfg.Cmd != "claude --verbose" || cfg.PluginWrites() != "ask" {
+		t.Fatalf("Load = %+v, want the four edits", cfg)
+	}
+	if got, getErr := doc.Get(PluginWritesKey); getErr != nil || !strings.Contains(got, "ask") {
+		t.Fatalf("Get(%s) = %q, %v, want ask", PluginWritesKey, got, getErr)
 	}
 
 	reread, err := ReadDocument(path)
@@ -149,5 +152,28 @@ func TestWriteReplacesTheFilePrivatelyPastAStrayStagingName(t *testing.T) {
 	}
 	if cfg, err := Load(path); err != nil || cfg.Cmd != "claude --verbose" {
 		t.Fatalf("Load = %+v, %v; want the edit", cfg, err)
+	}
+}
+
+func TestAPluginWritesValueTheDaemonDoesNotKnowIsRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	doc, err := ReadDocument(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.Set(PluginWritesKey, "alow"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := doc.Write(path); !errors.Is(err, ErrPluginWrites) {
+		t.Fatalf("Write with alow = %v, want ErrPluginWrites", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the refused value was written: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(`{"approvals": {"pluginWrites": "alow"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); !errors.Is(err, ErrPluginWrites) {
+		t.Fatalf("Load of alow = %v, want ErrPluginWrites", err)
 	}
 }

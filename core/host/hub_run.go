@@ -115,6 +115,7 @@ type hubSettings struct {
 	compaction   compactionPolicy
 	issueTargets []issuetrigger.Target
 	routes       deviceRoutes
+	pluginWrites pluginWritesSetting
 }
 
 func serveSettingsBeforeState(ctx context.Context, messages *hostMessages, options Options, tailnet tailscale.Client) (issuewebhook.Config, hubSettings, error) {
@@ -134,7 +135,10 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 	if err != nil {
 		return hubSettings{}, err
 	}
-	settings := hubSettings{cfg: cfg}
+	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
+	if settings.pluginWrites.unknown != "" {
+		warnLive(messages, options.Warnings, options.languageSource(), "warn.plugin_writes_unknown", map[string]any{valueParam: settings.pluginWrites.unknown})
+	}
 	if settings.contextDelta, settings.stablePrefix, err = daemonSwitches(messages, envx.Getenv, cfg); err != nil {
 		return hubSettings{}, err
 	}
@@ -238,7 +242,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	specs := renderedSpecs(reg, options.Language, log)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv)
 	measured := selfTools()
-	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
+	verbClass := verbClasses(deps.connectors, settings.pluginWrites.policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)
+	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbClass, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log))
 	ensureCodexAgent(deps.agents)
@@ -255,6 +260,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer CloseKeyProxy(ctx, log, keys)
 	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forgeCredentials(options.Forge))
 	inputs.selfTools = selfTools
+	inputs.connectors = deps.connectors
 	inputs.rtk = measuredRTK
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
@@ -272,9 +278,10 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	deps.notices.bind(func(session, key string, params map[string]any) {
 		runningHub.announce(session, key, params)
 	})
-	runningHub.operatorPosts = newOperatorPostLedger(partDir)
+	runningHub.connectors = deps.connectors
+	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	runningHub.operatorPosts.withdrawLeft(withdrawCtx, gws)
+	deps.connectors.withdrawLeft(withdrawCtx, gws)
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds

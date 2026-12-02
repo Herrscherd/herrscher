@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func TestCapabilitySummaryGroupsByFamily(t *testing.T) {
@@ -47,10 +48,10 @@ func TestCapabilitySummaryIsStable(t *testing.T) {
 }
 
 func TestCapabilityEnvPairEmptyWithoutCommands(t *testing.T) {
-	if got := CapabilityEnvPair(nil, nil); got != "" {
+	if got := CapabilityEnvPair(nil, nil, nil); got != "" {
 		t.Fatalf("no commands must produce no env pair, got %q", got)
 	}
-	pair := CapabilityEnvPair([]cli.Spec{{Path: []string{"session", "list"}}}, nil)
+	pair := CapabilityEnvPair([]cli.Spec{{Path: []string{"session", "list"}}}, nil, nil)
 	if !strings.HasPrefix(pair, EnvCapabilities+"=") || !strings.Contains(pair, "session: list") {
 		t.Fatalf("env pair: %q", pair)
 	}
@@ -64,15 +65,45 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		{Path: []string{"approve", "rule"}},
 		{Path: []string{"role", "grant"}},
 		{Path: []string{"chat", "channel", "read"}},
-	}, func(family string) bool { return family == "chat" })
-	for _, promised := range []string{"send", "ask", "channel read"} {
+		{Path: []string{"drive", "ls"}},
+		{Path: []string{"drive", "write"}},
+		{Path: []string{"drive", "grant"}},
+	}, func(family string) bool { return family == "chat" || family == "drive" }, func(path []string) authz.ConnectorClass {
+		switch strings.Join(path, " ") {
+		case "drive ls":
+			return authz.ConnectorRead
+		case "drive write":
+			return authz.ConnectorAsk
+		case "drive grant":
+			return authz.ConnectorOperatorOnly
+		}
+		return authz.NotConnector
+	})
+	for _, promised := range []string{"send", "ask", "channel read", "drive: ls"} {
 		if !strings.Contains(pair, promised) {
 			t.Fatalf("block must promise %q: %s", promised, pair)
 		}
 	}
-	for _, refused := range []string{"close", "rule", "grant"} {
+	for _, refused := range []string{"close", "rule", "grant", "write"} {
 		if strings.Contains(pair, refused) {
 			t.Fatalf("block promises %q, which a session may not run: %s", refused, pair)
 		}
+	}
+}
+
+func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
+	specs := []cli.Spec{
+		{Path: []string{"chat", "channel", "read"}},
+		{Path: []string{"chat", "channel", "post"}},
+	}
+	contributed := func(family string) bool { return family == "chat" }
+	readOnly := func(path []string) bool { return strings.Join(path, " ") == "chat channel read" }
+	asked := CapabilityEnvPair(specs, contributed, verbClasses(nil, pluginWritesAsk, contributed, readOnly))
+	if !strings.Contains(asked, "channel read") || strings.Contains(asked, "post") {
+		t.Fatalf("under ask the block = %q, want the read promised and the post left out", asked)
+	}
+	allowed := CapabilityEnvPair(specs, contributed, verbClasses(nil, pluginWritesAllow, contributed, readOnly))
+	if !strings.Contains(allowed, "channel post") {
+		t.Fatalf("under allow the block = %q, want the post promised", allowed)
 	}
 }

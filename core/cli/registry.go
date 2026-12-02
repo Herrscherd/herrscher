@@ -35,6 +35,7 @@ type Registry struct {
 	secrets     map[string]map[string]bool
 	credentials map[string]map[string]bool
 	commands    map[string]map[string]bool
+	tools       map[string]bool
 }
 
 // RedactedValue stands in for a value that a rendering must not show.
@@ -55,6 +56,15 @@ func (r *Registry) MarkCredentialURL(path []string, names ...string) {
 // secret forms masked, as RedactCommand masks them.
 func (r *Registry) MarkCommand(path []string, names ...string) {
 	r.commands = markParams(r.commands, path, names)
+}
+
+// MarkTool declares the command at path a self tool of its own, given to a
+// session beside the everyday verbs.
+func (r *Registry) MarkTool(path []string) {
+	if r.tools == nil {
+		r.tools = make(map[string]bool)
+	}
+	r.tools[key(path)] = true
 }
 
 func markParams(table map[string]map[string]bool, path, names []string) map[string]map[string]bool {
@@ -408,6 +418,7 @@ type Spec struct {
 	Path   []string          `json:"path"`
 	Help   string            `json:"help,omitempty"`
 	Params []contracts.Param `json:"params,omitempty"`
+	Tool   bool              `json:"tool,omitempty"`
 }
 
 // Specs returns every registered command's shape, sorted by path, with its help texts rendered in lang.
@@ -427,7 +438,7 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
-		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params})
+		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)]})
 	}
 	sort.Slice(out, func(i, j int) bool { return key(out[i].Path) < key(out[j].Path) })
 	return out, errors.Join(failures...)

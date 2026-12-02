@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
@@ -199,9 +200,10 @@ func refuseSecretFromSession(ctx context.Context, key string) error {
 type noticeFunc func(session, key string, params map[string]any)
 
 type operatorChannel struct {
-	reaches func(session string) bool
-	post    func(ctx context.Context, session, key string, params map[string]any) (func(context.Context) bool, bool)
-	tell    func(ctx context.Context, session, key string, params map[string]any)
+	reaches  func(session string) bool
+	post     func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool)
+	tell     func(ctx context.Context, session, key string, params map[string]any)
+	language func(session string) i18n.Language
 }
 
 type noticeSlot struct {
@@ -240,12 +242,19 @@ func (s *noticeSlot) reachesOperator(session string) bool {
 	return channel.reaches != nil && channel.post != nil && channel.reaches(session)
 }
 
-func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, params map[string]any) (func(context.Context) bool, bool) {
+func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool) {
 	channel := s.operatorFor()
 	if channel.post == nil {
 		return func(context.Context) bool { return true }, false
 	}
-	return channel.post(ctx, session, key, params)
+	return channel.post(ctx, session, key, params, ledger)
+}
+
+func (s *noticeSlot) languageOf(session string) i18n.Language {
+	if channel := s.operatorFor(); channel.language != nil {
+		return channel.language(session)
+	}
+	return i18n.English
 }
 
 func (s *noticeSlot) tellOperator(ctx context.Context, session, key string, params map[string]any) {

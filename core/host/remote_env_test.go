@@ -17,7 +17,7 @@ func TestEveryBridgeEnvKeyIsAllowedOrRemovedForRemoteRuns(t *testing.T) {
 	t.Setenv(envAnnounceKey, "announce-value")
 
 	specs := []cli.Spec{{Path: []string{"session", "list"}}}
-	produced := hubBridgeEnv(specs, map[string]bool{"session": true}, 128, "core", true, true)
+	produced := hubBridgeEnv(specs, map[string]bool{"session": true}, nil, 128, "core", true, true)
 	produced = append(produced, GatewayEnvPairs()...)
 	produced = append(produced, AnnounceKeyEnvPairs()...)
 	if len(GatewayEnvPairs()) == 0 || len(AnnounceKeyEnvPairs()) == 0 {

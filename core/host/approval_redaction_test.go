@@ -57,7 +57,7 @@ func shownFor(t *testing.T, h *hub, args ...string) string {
 	if !ok {
 		t.Fatalf("%v does not resolve to a command", args)
 	}
-	return h.displaySubject(path, input, callSubject(path, input, args))
+	return h.displaySubject(path, input, h.callSubject(path, input, args))
 }
 
 func TestSecretValuesAreNeverDisplayed(t *testing.T) {

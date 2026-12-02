@@ -50,26 +50,31 @@ a cache row, and the free room. The
 [terminal UI](terminal-ui.md#context-and-what-fills-it) describes the rows.
 
 - Host parts (memory, skills and the host blocks) show a `~` before the number.
-  That number is an estimate of about four bytes per token. It is not a vendor count.
-  A host part with no tokens shows a bare `0`, without the `~`.
+  That number is an estimate of about four bytes per token. It is not a vendor
+  count. A host part with no tokens shows a bare `0`, without the `~`.
 - The total comes from the backend's count of input tokens. The backend does not
   split it by part.
-- `tool output` is the estimated tokens the tools of the last turn returned, with
-  each tool's name. A mixed turn adds how many of its calls were not measured.
-- `n/a` means nothing has been measured yet. Before the first turn, the parts the
-  host writes itself (identity, capabilities, delegation, skills menu) show their
-  estimate, composed from the blocks the next turn would send. The memory is not
-  read until a turn needs it, so it reads `0` until the first turn. The parts the
-  vendor writes, and tool output before any call, stay `n/a`.
-- The figures `/context` shows for the host parts are an approximation: the sizes
-  of the last turn the host sent, measured before the context delta, with the
-  skills as they were loaded then. A busy session gives up the probe after about
-  three seconds (`cli.host.fault.context_busy`) and keeps its figures, without
-  interrupting its turn.
+- `tool output` is the estimated tokens the tools of the last turn returned,
+  with each tool's name. A mixed turn adds how many of its calls were not
+  measured.
+- `n/a` means nothing has been measured yet. Before the first turn, the parts
+  the host writes itself (identity, capabilities, delegation, skills menu) show
+  their estimate, composed from the blocks the next turn would send. The memory
+  is not read until a turn needs it, so it reads `0` until the first turn. The
+  parts the vendor writes, and tool output before any call, stay `n/a`.
+- The figures `/context` shows for the host parts are an approximation: the
+  sizes of the last turn the host sent, measured before the context delta, with
+  the skills as they were loaded then. A busy session gives up the probe after
+  about three seconds (`cli.host.fault.context_busy`) and keeps its figures,
+  without interrupting its turn.
 - The probe never calls `Context`, `ContextFor` or `memoryContext`: those flush
   the results queued for the next turn. It only reads the sizes the host kept
   from the last turn it sent, so a probe leaves the session as it was. A session
   restored from a seed records its turns the same way.
+- The frames a turn has not yet read wait in a queue of 256. While the queue is
+  full, the host stops reading the bridge until the turn takes a frame, so the
+  bridge is held back: a probe whose answer cannot be read in time gives up as
+  busy, like any busy session.
 - The cache row shows the share of the last prompt read from the prompt cache.
 
 After a turn, `herrscher session history --json` gives each turn's sizes under

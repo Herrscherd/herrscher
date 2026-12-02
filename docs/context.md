@@ -74,7 +74,13 @@ a cache row, and the free room. The
 - The frames a turn has not yet read wait in a queue of 256. While the queue is
   full, the host stops reading the bridge until the turn takes a frame, so the
   bridge is held back: a probe whose answer cannot be read in time gives up as
-  busy, like any busy session.
+  busy, like any busy session. One exception: while a probe, a history call or a
+  compaction waits for its answer, the host keeps reading the bridge past 256,
+  so that answer arrives. The frames beyond 256 stay in order, and the bound
+  applies again as soon as no call waits.
+- A session starts one bridge reader, on the context of its driver. A start
+  after that reader has stopped is refused and logged, and the turn loop stops
+  with it: the session does not read the bridge again.
 - The cache row shows the share of the last prompt read from the prompt cache.
 
 After a turn, `herrscher session history --json` gives each turn's sizes under
@@ -412,8 +418,8 @@ closing comments conclude that a switch which sets `auto` would change nothing.
 
 From [#209](https://github.com/Herrscherd/herrscher/issues/209):
 
-- `/context` shows no `n/a` for the parts the host writes itself, before the first
-  turn too.
+- `/context` shows no `n/a` for the parts the host writes itself, before the
+  first turn too.
 - A before and after table on a fixed task set: input tokens per turn, cache
   rate, cost per task, and the same success rate. No such table is recorded yet.
   The table will be recorded in issue #209 once it is run.

@@ -25,6 +25,14 @@ type replyRouter struct {
 	calls      map[string]replyWaiter
 	compaction replyWaiter
 	compacting bool
+	wake       chan struct{}
+}
+
+func (r *replyRouter) announce() {
+	select {
+	case r.wake <- struct{}{}:
+	default:
+	}
 }
 
 func (r *replyRouter) open(call string) replyWaiter {
@@ -35,6 +43,7 @@ func (r *replyRouter) open(call string) replyWaiter {
 	}
 	waiter := newReplyWaiter()
 	r.calls[call] = waiter
+	r.announce()
 	return waiter
 }
 
@@ -54,6 +63,7 @@ func (r *replyRouter) openCompaction() replyWaiter {
 	defer r.mu.Unlock()
 	r.compaction = newReplyWaiter()
 	r.compacting = true
+	r.announce()
 	return r.compaction
 }
 
@@ -65,6 +75,12 @@ func (r *replyRouter) closeCompaction() {
 	}
 	r.compacting = false
 	close(r.compaction.gone)
+}
+
+func (r *replyRouter) awaiting() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.compacting || len(r.calls) > 0
 }
 
 func (r *replyRouter) lookup(frame contracts.Event) (replyWaiter, bool) {
@@ -128,12 +144,13 @@ func (d *sessionDriver) demux(ctx context.Context) {
 			next = queued[0]
 		}
 		in := from
-		if len(queued) >= turnFrameQueueLimit {
+		if d.backlogFull(queued) {
 			in = nil
 		}
 		select {
 		case <-ctx.Done():
 			return
+		case <-d.replies.wake:
 		case event, ok := <-in:
 			if !ok {
 				from = nil
@@ -149,6 +166,10 @@ func (d *sessionDriver) demux(ctx context.Context) {
 		}
 	}
 	close(d.inbox)
+}
+
+func (d *sessionDriver) backlogFull(queued []contracts.Event) bool {
+	return len(queued) >= turnFrameQueueLimit && !d.replies.awaiting()
 }
 
 func (d *sessionDriver) acceptBridgeFrame(ctx context.Context, event contracts.Event, queued []contracts.Event) ([]contracts.Event, bool) {

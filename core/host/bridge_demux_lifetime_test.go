@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -170,5 +171,46 @@ func TestDemuxRefusesARestartOnceItsContextEnded(t *testing.T) {
 
 	if err := d.startDemux(t.Context()); !errors.Is(err, errDemuxStopped) {
 		t.Fatalf("restart error = %v, want errDemuxStopped", err)
+	}
+}
+
+func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
+	toBridge := make(chan contracts.Event, 4)
+	fromBridge := make(chan contracts.Event, 1024)
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	mustStartDemux(t, d, t.Context())
+
+	const backlog = turnFrameQueueLimit + 1
+	for i := range backlog {
+		fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}
+	}
+	time.Sleep(100 * time.Millisecond)
+
+	compacted := make(chan struct{})
+	go func() {
+		defer close(compacted)
+		_, _ = d.compactThroughBridge(t.Context(), contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
+	}()
+	select {
+	case <-toBridge:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the compaction request never reached the bridge")
+	}
+	fromBridge <- contracts.Event{T: compactwire.EventResult, Text: "ok", Done: true}
+	select {
+	case <-compacted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the compaction result stayed behind the full turn backlog")
+	}
+
+	for want := range backlog {
+		select {
+		case frame := <-d.inbox:
+			if frame.Text != strconv.Itoa(want) {
+				t.Fatalf("turn frame %d = %q, want %d: frames reordered", want, frame.Text, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("only %d of %d turn frames reached the inbox after the compaction", want, backlog)
+		}
 	}
 }

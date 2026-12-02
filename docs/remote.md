@@ -192,8 +192,8 @@ Limits:
   same backend conversation (`TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination`).
   If the destination does not take the seed, the move is refused and the session stays on its origin
   (`TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin`).
-- Only worktrees under `.herrscher-sessions/<instance>` of the project can move. Scratch sessions, sessions
-  that run in a subdirectory of their worktree, and worktrees of the older layout are refused.
+- Only worktrees under `.herrscher-sessions/<instance>` of the project can move. Scratch sessions,
+  sessions that run in a subdirectory of their worktree, and worktrees of the older layout are refused.
 - The destination goes through the same checks as a new placement: the host is provisioned, its host
   key is unchanged, the project is allowed there, and a slot is free. The moving session counts once.
 - The end-to-end tests need `HERRSCHER_E2E_SSH`. They run in the `e2e-ssh` CI job against another

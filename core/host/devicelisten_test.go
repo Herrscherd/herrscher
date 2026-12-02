@@ -281,9 +281,11 @@ func TestAPairingCodeIsRefusedOnceItsWindowHasExpired(t *testing.T) {
 	})
 	_, parsed := rig.openWindow("observer")
 	later.Store(true)
-	_, err := PairDevice(rig.t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t))
-	if !errors.Is(err, devices.ErrDaemonRefused) {
+	if err := pairWithin(t, rig, parsed, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("an expired code = %v, want the generic refusal", err)
+	}
+	if n := len(rig.st.DeviceRegistry().Devices); n != 0 {
+		t.Fatalf("an expired code enrolled %d devices, want none", n)
 	}
 }
 
@@ -311,9 +313,11 @@ func TestACollectedCodeCannotBeReplayed(t *testing.T) {
 }
 
 func TestSeenIsRecordedOnEachAuthenticatedConnection(t *testing.T) {
-	seenAt := time.Now().Add(time.Minute)
-	rig := newDeviceRig(t, func() time.Time { return seenAt })
+	clock := &steppedClock{now: time.Now()}
+	rig := newDeviceRig(t, clock.Now)
 	creds, _ := rig.pairAndApprove("observer")
+	clock.advance(time.Hour)
+	seenAt := clock.Now()
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
 		t.Fatalf("schedule list: %v", *resp.Err)
 	}

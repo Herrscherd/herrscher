@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,24 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 )
-
-func TestAnExpiredPairingCodeIssuesNoCertificate(t *testing.T) {
-	var later atomic.Bool
-	rig := newDeviceRig(t, func() time.Time {
-		if later.Load() {
-			return time.Now().Add(11 * time.Minute)
-		}
-		return time.Now()
-	})
-	_, parsed := rig.openWindow("observer")
-	later.Store(true)
-	if err := pairWithin(t, rig, parsed, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
-		t.Fatalf("an expired code = %v, want the generic refusal", err)
-	}
-	if n := len(rig.st.DeviceRegistry().Devices); n != 0 {
-		t.Fatalf("an expired code enrolled %d devices, want none", n)
-	}
-}
 
 func TestFifthWrongPairingCodeClosesTheWindowAtTheListener(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
@@ -92,9 +73,11 @@ func TestAnApproverAnswersAnApprovalButRunsNoOperatorVerb(t *testing.T) {
 func TestAnObserverCannotAnswerAnApproval(t *testing.T) {
 	rig, answer := deviceRigWithPendingApproval(t)
 	creds, _ := rig.pairAndApprove("observer")
-	resp := deviceCommand(t, creds, rig.addr, "approve", "deny", "abc")
-	if resp.Err == nil || !strings.Contains(*resp.Err, "`observer`") {
-		t.Fatalf("an observer answered an approval: %+v", resp)
+	for _, verb := range []string{"allow", "deny"} {
+		resp := deviceCommand(t, creds, rig.addr, "approve", verb, "abc")
+		if resp.Err == nil || !strings.Contains(*resp.Err, "`observer`") {
+			t.Fatalf("an observer ran approve %s: %+v", verb, resp)
+		}
 	}
 	select {
 	case verdict := <-answer:
@@ -104,9 +87,11 @@ func TestAnObserverCannotAnswerAnApproval(t *testing.T) {
 }
 
 func TestDeviceListNamesTheRouteAndTheLastConnection(t *testing.T) {
-	seenAt := time.Now().Add(time.Minute).Truncate(time.Second)
-	rig := newDeviceRig(t, func() time.Time { return seenAt })
+	clock := &steppedClock{now: time.Now().Truncate(time.Second)}
+	rig := newDeviceRig(t, clock.Now)
 	creds, _ := rig.pairAndApprove("observer")
+	clock.advance(time.Hour)
+	seenAt := clock.Now()
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
 		t.Fatalf("schedule list: %v", *resp.Err)
 	}

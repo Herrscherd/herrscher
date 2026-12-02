@@ -352,6 +352,9 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   The host cannot tell an empty recall from a cut one without asking again, and asking
   `Context` would drain the pending recall, so it logs the empty answer at info level
   instead. A cut recall is logged at warn level.
+- The pending results of a `<recall>` are delivered once: `ContextFor`, like `Context`,
+  drains them while it builds the block, before the backend runs. A turn that fails after
+  that loses them, and the model has to ask `<recall>` again.
 - The memory block that `/context` and `herrscher usage` report is the block after the cap.
 
 **Cost and risk.**

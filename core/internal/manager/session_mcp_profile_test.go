@@ -187,3 +187,48 @@ func TestMCPProfileLineNamesKeptAndDroppedInBothLanguages(t *testing.T) {
 		t.Fatalf("a session without applied profile has a line: %q", got)
 	}
 }
+
+func TestProvisionWorkerNamesTheDroppedServerToTheModelInEachLanguage(t *testing.T) {
+	cases := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{name: "english", lang: i18n.English, want: "the profile of the agent for role worker leaves out beta"},
+		{name: "french", lang: i18n.French, want: "le profil de l'agent pour le rôle worker écarte beta"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h, wt := profiledSessionHandler(t, `{"worker": ["alpha"]}`)
+			h.SetLanguage(tc.lang)
+			dir, _, err := provisionChild(t, h, wt, "lead-session")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range []string{filepath.Join(".claude", "CLAUDE.md"), "AGENTS.md"} {
+				raw, err := os.ReadFile(filepath.Join(dir, file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(strings.ToLower(string(raw)), tc.want) || !strings.Contains(string(raw), "mcp-profiles.json") {
+					t.Fatalf("%s must name the dropped server and its restore route, got:\n%s", file, raw)
+				}
+			}
+		})
+	}
+}
+
+func TestProvisionWithoutDroppedServerWritesNoMCPNotice(t *testing.T) {
+	h, wt := profiledSessionHandler(t, `{"worker": ["alpha"]}`)
+	dir, _, err := provisionChild(t, h, wt, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, ".claude", "CLAUDE.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "mcp-profiles.json") {
+		t.Fatalf("a session that keeps every server must carry no MCP notice, got:\n%s", raw)
+	}
+}

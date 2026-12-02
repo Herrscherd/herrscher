@@ -285,6 +285,7 @@ type Agent struct {
 	ContextDeltaValue string
 	StablePrefix      Switch
 	StablePrefixValue string
+	MCPNotice         string
 }
 
 // Switch is a per-agent on or off setting read from a file under the agent's home. SwitchInherit leaves the daemon's default in force, SwitchOn and SwitchOff override it, and SwitchUnknown is a file holding another value, which the session refuses to start with.
@@ -419,6 +420,9 @@ func (a Agent) writeInstructions(home homeFS, worktreePath string) error {
 		return fmt.Errorf("read %s: %w", soulFile, err)
 	}
 	soulOut := strings.ReplaceAll(string(soul), worktreeToken, worktreePath)
+	if a.MCPNotice != "" {
+		soulOut += "\n\n" + a.MCPNotice + "\n"
+	}
 	claudeMd, agentsMd := soulOut, soulOut
 
 	userRaw, err := os.ReadFile(filepath.Join(a.Home, userFile))

@@ -15,6 +15,7 @@ const (
 	ToolWeightEstimate        = "cli.mcp.weight.estimate"
 	MCPProfile                = "cli.mcp.profile"
 	MCPProfileNone            = "cli.mcp.profile.none"
+	MCPDropped                = "cli.mcp.dropped"
 	ToolWeightNoProfile       = "cli.mcp.weight.no_profile"
 	ToolWeightCauseNotStdio   = "cli.mcp.weight.cause.not_stdio"
 	ToolWeightCauseNotStarted = "cli.mcp.weight.cause.not_started"
@@ -45,6 +46,7 @@ func mcpKeys() map[Key][]string {
 		ToolWeightEstimate:        nil,
 		MCPProfile:                {ParamRole, ParamKept, ParamDropped},
 		MCPProfileNone:            nil,
+		MCPDropped:                {ParamRole, ParamDropped},
 		ToolWeightNoProfile:       {ParamRole},
 		ToolWeightCauseNotStdio:   nil,
 		ToolWeightCauseNotStarted: nil,

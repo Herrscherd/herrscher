@@ -81,11 +81,10 @@ func (c campaign) prepareAgent(ctx context.Context, agent string, variant mode) 
 
 func (c campaign) runTask(ctx context.Context, variant mode, spec task, agent string) (taskResult, error) {
 	session := sessionName(c.runID, variant.name, spec.name)
-	project := filepath.Join(c.root, "repos", session)
-	if err := initRepo(ctx, project); err != nil {
+	if err := initRepo(ctx, filepath.Join(c.root, session)); err != nil {
 		return taskResult{}, err
 	}
-	if _, err := c.cli.run(ctx, "session", "create", "--name", session, "--project", project,
+	if _, err := c.cli.run(ctx, "session", "create", "--name", session, "--project", session,
 		"--backend", "claude", "--model", c.model, "--agent", agent); err != nil {
 		return taskResult{}, err
 	}
@@ -105,7 +104,7 @@ func (c campaign) runTask(ctx context.Context, variant mode, spec task, agent st
 	if err != nil {
 		return taskResult{}, err
 	}
-	mismatches, err := checkExpectations(filepath.Join(c.root, info.Dir), spec.want)
+	mismatches, err := checkExpectations(filepath.Join(c.root, session, info.Dir), spec.want)
 	if err != nil {
 		return taskResult{}, err
 	}

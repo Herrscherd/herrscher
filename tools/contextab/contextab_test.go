@@ -30,13 +30,17 @@ func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 		return nil, os.MkdirAll(filepath.Join(f.state, "agents", flagValue(args, "--name")), 0o700)
 	case hasArgs(args, "session", "create"):
 		name := flagValue(args, "--name")
-		f.dirs[name] = filepath.Join("repos", name)
+		f.dirs[name] = filepath.Join(".herrscher-sessions", name)
 		f.histories[name] = nil
 		return nil, nil
 	case hasArgs(args, "session", "send"):
 		name := flagValue(args, "--name")
 		if f.onSend != nil {
-			if err := f.onSend(filepath.Join(f.root, f.dirs[name]), flagValue(args, "--text")); err != nil {
+			dir := filepath.Join(f.root, name, f.dirs[name])
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return nil, err
+			}
+			if err := f.onSend(dir, flagValue(args, "--text")); err != nil {
 				return nil, err
 			}
 		}
@@ -254,7 +258,7 @@ func checkDemoRun(t *testing.T, demo task, want []expectation, success bool) {
 	if res.Session != sessionName("r1", "off", "demo") {
 		t.Fatalf("Session = %q", res.Session)
 	}
-	if _, err := os.Stat(filepath.Join(c.root, "repos", res.Session, ".git")); err != nil {
+	if _, err := os.Stat(filepath.Join(c.root, res.Session, ".git")); err != nil {
 		t.Fatalf("the task repository was not initialised: %v", err)
 	}
 }

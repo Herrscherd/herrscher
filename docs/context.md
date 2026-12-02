@@ -54,6 +54,8 @@ a cache row, and the free room. The
   A host part with no tokens shows a bare `0`, without the `~`.
 - The total comes from the backend's count of input tokens. The backend does not
   split it by part.
+- `tool output` is the estimated tokens the tools of the last turn returned, with
+  each tool's name. A mixed turn adds how many of its calls were not measured.
 - `n/a` means nothing has been measured yet, for example before the first turn.
 - The cache row shows the share of the last prompt read from the prompt cache.
 
@@ -77,6 +79,16 @@ input here counts the plain input, the cache read and the cache write together.
 Injected tokens per turn are `injection.tokens` divided by `injection.turns`.
 The text views show the first eight sessions. `--json` gives every row under
 `spend.sessionRows`. Turns recorded before the measurement existed show `n/a`.
+See [Usage](observability.md#usage-from-the-ledger).
+
+### Tool output tokens
+
+The tokens of tool results are measured per turn and per tool, with the same
+estimate of about four bytes per token. The size comes from the bytes the backend
+gives for each finished call. A call whose size the backend did not give is counted
+as unmeasured and adds no tokens. The `tokens` view of `herrscher usage` lists the
+tools of the period, and `--json` gives every tool under `spend.toolOutputs`.
+This is a measurement only: no switch changes it, and it changes no prompt.
 See [Usage](observability.md#usage-from-the-ledger).
 
 ### MCP schema weight
@@ -294,7 +306,6 @@ These items belong to [#209](https://github.com/Herrscherd/herrscher/issues/209)
 This section names them so the next reader knows where to look. It does not
 promise any behaviour. Each one will update this guide when it merges.
 
-- Tool output tokens per turn and per tool: herrscher#362.
 - The stable prefix and the context delta, herrscher#361. The prefix puts the stable
   blocks first, and the delta resends only a block that changed. Both are off by
   default. Their switches are the agent files `stable-prefix` and `context-delta`, the

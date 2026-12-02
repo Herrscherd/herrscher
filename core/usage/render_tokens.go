@@ -46,6 +46,10 @@ func tokenBody(snapshot Snapshot, text *renderer) []string {
 		lines = append(lines, "")
 		lines = append(lines, rows...)
 	}
+	if rows := sessionToolTable(snapshot.Spend.Tools, text); len(rows) > 0 {
+		lines = append(lines, "")
+		lines = append(lines, rows...)
+	}
 	return append(lines, costNotes(snapshot, text)...)
 }
 

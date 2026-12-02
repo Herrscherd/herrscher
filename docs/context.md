@@ -340,7 +340,7 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   language, so the model knows the memory is partial. The notice counts in the cap,
   unless the cap is smaller than the notice itself, or when no whole line of the recall
   fits beside it. Then the block is the notice alone, or, for a framed recall, the opening
-  tag, the notice and the closing tag, and in both cases it is longer than the cap.
+  tag, the notice and the closing tag, which can then be longer than the cap.
   A recall that fits gets no notice, and passes byte for byte.
 - A recall framed by the orchestrator, whose first line is the opening tag and whose last
   line is the matching closing tag, such as `<memory>` and `</memory>`, keeps both tags.

@@ -105,6 +105,8 @@ jobs:
         run: go test -v -count=1 -run '^TestProxyRefusesEveryChannelOnWindows$' ./core/host/
       - name: Agent home refuses in-root junction parents (Windows reparse points)
         run: go test -v -count=1 -run '^TestMaterializeRefuses' ./core/internal/agent/
+      - name: Memory cut route reaches the cut body through the default store (Obsidian file URL on Windows)
+        run: go test -v -count=1 -run '^TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore$' ./core/host/
   js-wasm-lock:
     runs-on: ubuntu-latest
     steps:

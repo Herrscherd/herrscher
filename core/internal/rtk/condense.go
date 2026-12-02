@@ -59,7 +59,7 @@ func RemoveCondensed(partDir, session string) error {
 	return os.RemoveAll(CondensedDir(partDir, session))
 }
 
-// Run executes the job's argv once and keeps its stdout and stderr byte for byte in a 0600 file in the session directory, which is private to the daemon and reached only through a root confined to the state directory. It then prints the filtered output and the marker naming that file, and returns the command's exit code. Outputs above MaxCondensedInput are printed as written, followed by the Skipped line, because rtk is not given inputs that large. The command has no timeout of its own: it runs until it exits or ctx is cancelled. When the command cannot start or its output cannot be kept, it returns an error and the command's output is not printed. When the command ran but its output cannot be shown, it returns the command's exit code with that error.
+// Run executes the job's argv once and keeps its stdout and stderr byte for byte in a 0600 file in the session directory, which is private to the daemon and reached only through a root confined to the state directory. It then prints the filtered output and the marker naming that file, and returns the command's exit code. A command that exits non-zero has its output printed as written, without the filter, so its error is never shortened. Outputs above MaxCondensedInput are printed as written, followed by the Skipped line, because rtk is not given inputs that large. The command has no timeout of its own: it runs until it exits or ctx is cancelled. When the command cannot start or its output cannot be kept, it returns an error and the command's output is not printed. When the command ran but its output cannot be shown, it returns the command's exit code with that error.
 func Run(ctx context.Context, job Job) (int, error) {
 	dir, err := openSessionDir(job)
 	if err != nil {
@@ -82,11 +82,18 @@ func keep(ctx context.Context, job Job, dir *os.Root) (int, error) {
 	if closeErr != nil {
 		return exitUnstorable, closeErr
 	}
-	if showErr := show(ctx, job, dir, name, filepath.Join(CondensedDir(job.StateDir, job.Session), name)); showErr != nil {
+	if showErr := show(ctx, presented(job, code), dir, name, filepath.Join(CondensedDir(job.StateDir, job.Session), name)); showErr != nil {
 		return code, fmt.Errorf("show condensed output: %w", showErr)
 	}
 	prune(dir, job.Keep)
 	return code, nil
+}
+
+func presented(job Job, code int) Job {
+	if code != 0 {
+		job.Filter = ""
+	}
+	return job
 }
 
 func openSessionDir(job Job) (*os.Root, error) {

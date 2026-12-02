@@ -231,6 +231,8 @@ is not condensed.
 - Condensed output can drop lines the model wanted. The full output stays in
   `<state dir>/condensed/<session>/`, the last 50 per session, and the marker
   names its path.
+- A command that exits non-zero is shown as written, without the filter, so a
+  failure is never shortened. Its exit code is kept as before.
 - rtk runs under a 2-second timeout and an output cap of 1 MiB. Above 8 MiB of
   output, rtk is not run and the output is shown as written.
 
@@ -414,6 +416,9 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   drains them while it builds the block, before the backend runs. A turn that fails after
   that loses them, and the model has to ask `<recall>` again.
 - The memory block that `/context` and `herrscher usage` report is the block after the cap.
+- The notice does not say where the rest of the memory is kept, so the model is told
+  it is not shown and given no way to reach it from the notice. This is an open gap,
+  listed in the audit below.
 
 **Cost and risk.**
 
@@ -438,6 +443,40 @@ same blocks.
   the percentages of `/context` and the threshold at which herrscher compacts,
   so a compaction changes what later turns send. See
   [Usage](observability.md#usage-from-the-ledger) for the compaction view.
+
+## Audit: switches and full output
+
+Checked against the code, for each reduction of this page. "Default" is the state
+with no file, no variable and no config key. Each test named here is in the
+repository and fails when the behaviour it names is removed.
+
+| Reduction | Switch | Default | Where the full output stays | Test that proves it |
+|---|---|---|---|---|
+| 1. Resend a block only when it changed | `<home>/context-delta`, `HERRSCHER_CONTEXT_DELTA`, `contextDelta.enabled` | off | not applicable: no output is reduced, the backend keeps its history | `TestAgentContextDeltaInheritsTheDaemonDefaultWhenAbsentOrEmpty` (`core/host/contextdelta_test.go`) |
+| 2. Condense Bash output with rtk | `<home>/rtk` (`on`) | off | `<state dir>/condensed/<session>/out-*.raw`, named by the marker. A command that exits non-zero is shown as written | `TestReadRTKIsOffByDefaultAndOnWhenWritten`, `TestRunKeepsTheRawOutputByteForByte`, `TestRunShowsAFailedCommandAsWrittenNotThroughTheFilter` |
+| 3. MCP profiles per role | `<home>/mcp-profiles.json` | off: no file keeps every server | not an output reduction; the servers a worker drops are listed by `herrscher mcp weight --role worker` | `TestSelectMCPWithoutProfileKeepsEveryServer` |
+| 4. Small models for worker roles | `<home>/worker-models` | off: no file, no role | not an output reduction; a malformed line refuses delegation to the agent's roles and names the line | `TestWorkerModelsAbsentYieldsNoRoles`, `TestWorkerModelsRefusesEachMalformedLineWithItsLine` |
+| 5. A stable prefix for the cache | `<home>/stable-prefix`, `HERRSCHER_STABLE_PREFIX`, `stablePrefix.enabled` | off | not applicable: it reorders blocks and drops none | `TestStablePrefixIsOffWhenNotConfiguredOn`, `TestReadAgentWithoutSwitchFilesInheritsBoth` |
+| 6. A token budget for the skills | `<home>/skills-budget` | off: no file, no budget | a cut body names its file to read in full; a cut menu names the directories that hold the other skills | `TestSkillsBudgetAbsentFileMeansOff`, `TestSkillExpansionCutIsLocalized` |
+| 7. A token budget for the memory recall | `<home>/memory-budget` | off: no file, no budget | open: the cut notice says the rest is not shown and names no way to reach it | `TestMemoryBudgetAbsentFileMeansOff`, `TestMemoryContextCapsAnOverlongRecallOfTheMessage` (the second proves the cut, not a route to the rest) |
+
+Gaps found and fixed:
+
+- rtk filtered the output of a failing command too. A filter that shortens an
+  error message hides the failure from the model. A command that exits non-zero
+  is now printed as written, and its full output stays on disk as before.
+  Test: `TestRunShowsAFailedCommandAsWrittenNotThroughTheFilter`.
+
+Open, not changed here:
+
+- Reduction 7: the notice gives no route to the rest of the memory. The complete
+  memory stays in the orchestrator's store, but which tool reaches it belongs to
+  the orchestrator, not to this repository, so the notice cannot name it yet.
+- Reduction 3: a worker that loses a server sees the tool missing. Whether the
+  model is told that the server was dropped is not verified.
+- Switches outside #209, such as `HERRSCHER_SELF_TOOLS` and `skills.enabled`, are
+  listed in [Other switches](#other-switches-that-touch-the-context) and are not
+  audited here.
 
 ## Measured and not shipped
 

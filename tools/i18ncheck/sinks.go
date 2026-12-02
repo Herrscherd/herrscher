@@ -29,7 +29,7 @@ type sinkWalker struct {
 	resolving  map[string]bool
 	exempt     map[ast.Node]bool
 	elided     map[*ast.CompositeLit]ast.Expr
-	sentinels  map[*ast.CallExpr]bool
+	sentinels  map[string]*ast.CallExpr
 	found      []finding
 }
 
@@ -52,8 +52,8 @@ func findPackageSinks(files *token.FileSet, parsed []*ast.File) []finding {
 	return walker.found
 }
 
-func packageSentinels(parsed []*ast.File) map[*ast.CallExpr]bool {
-	sentinels := make(map[*ast.CallExpr]bool)
+func packageSentinels(parsed []*ast.File) map[string]*ast.CallExpr {
+	sentinels := make(map[string]*ast.CallExpr)
 	for _, file := range parsed {
 		for _, declaration := range file.Decls {
 			recordVarSentinels(sentinels, declaration)
@@ -62,7 +62,7 @@ func packageSentinels(parsed []*ast.File) map[*ast.CallExpr]bool {
 	return sentinels
 }
 
-func recordVarSentinels(sentinels map[*ast.CallExpr]bool, declaration ast.Decl) {
+func recordVarSentinels(sentinels map[string]*ast.CallExpr, declaration ast.Decl) {
 	general, ok := declaration.(*ast.GenDecl)
 	if !ok || general.Tok != token.VAR {
 		return
@@ -72,19 +72,21 @@ func recordVarSentinels(sentinels map[*ast.CallExpr]bool, declaration ast.Decl) 
 	}
 }
 
-func recordSpecSentinels(sentinels map[*ast.CallExpr]bool, spec ast.Spec) {
+func recordSpecSentinels(sentinels map[string]*ast.CallExpr, spec ast.Spec) {
 	value, isValue := spec.(*ast.ValueSpec)
 	if !isValue {
 		return
 	}
-	for _, expr := range value.Values {
-		recordCallSentinel(sentinels, expr)
+	for index, name := range value.Names {
+		if index < len(value.Values) {
+			recordCallSentinel(sentinels, name.Name, value.Values[index])
+		}
 	}
 }
 
-func recordCallSentinel(sentinels map[*ast.CallExpr]bool, expr ast.Expr) {
+func recordCallSentinel(sentinels map[string]*ast.CallExpr, name string, expr ast.Expr) {
 	if call, isCall := expr.(*ast.CallExpr); isCall {
-		sentinels[call] = true
+		sentinels[name] = call
 	}
 }
 
@@ -259,8 +261,10 @@ func (walker *sinkWalker) assignmentFindings(assign *ast.AssignStmt) []finding {
 	return found
 }
 
+var statusFields = []string{"Status"}
+
 func statusKind(field string) shape {
-	if strings.HasSuffix(strings.ToLower(field), "status") {
+	if slices.Contains(statusFields, field) {
 		return shapeStatus
 	}
 	return shapeOther
@@ -350,13 +354,22 @@ func (walker *sinkWalker) callFindings(call *ast.CallExpr) []finding {
 }
 
 func (walker *sinkWalker) callKind(call *ast.CallExpr) shape {
-	if walker.sentinels[call] {
+	if walker.isSentinelCall(call) {
 		return shapeSentinel
 	}
 	if isErrorConstructor(call) {
 		return shapeError
 	}
 	return shapeOther
+}
+
+func (walker *sinkWalker) isSentinelCall(call *ast.CallExpr) bool {
+	for _, declared := range walker.sentinels {
+		if declared == call {
+			return true
+		}
+	}
+	return false
 }
 
 func isErrorConstructor(call *ast.CallExpr) bool {
@@ -386,9 +399,12 @@ func (walker *sinkWalker) shownArguments(call *ast.CallExpr) []ast.Expr {
 		return nil
 	}
 	if qualifier, isIdent := selector.X.(*ast.Ident); isIdent {
-		if shown, known := walker.shownByPackage(qualifier.Name+"."+selector.Sel.Name, call.Args); known {
+		if shown, known := shownByPackage(qualifier.Name+"."+selector.Sel.Name, call.Args); known {
 			return shown
 		}
+	}
+	if selector.Sel.Name == "Write" {
+		return argumentAt(call.Args, 0)
 	}
 	if isMenuMethod(selector.Sel.Name) {
 		return argumentAt(call.Args, menuPromptIndex)
@@ -400,7 +416,7 @@ func (walker *sinkWalker) shownArguments(call *ast.CallExpr) []ast.Expr {
 	return argumentAt(call.Args, index)
 }
 
-func (walker *sinkWalker) shownByPackage(function string, args []ast.Expr) ([]ast.Expr, bool) {
+func shownByPackage(function string, args []ast.Expr) ([]ast.Expr, bool) {
 	switch function {
 	case "contracts.DataResult", "fmt.Errorf", "errors.New":
 		return argumentAt(args, 0), true
@@ -411,53 +427,20 @@ func (walker *sinkWalker) shownByPackage(function string, args []ast.Expr) ([]as
 	case "fmt.Printf", "log.Printf":
 		return argumentAt(args, 0), true
 	case "fmt.Fprint", "fmt.Fprintln":
-		if !walker.writesToStandardStream(args) {
-			return nil, true
-		}
-		return args[1:], true
+		return afterWriter(args), true
 	case "fmt.Fprintf":
-		if !walker.writesToStandardStream(args) {
-			return nil, true
-		}
-		return argumentAt(args[1:], 0), true
+		return argumentAt(afterWriter(args), 0), true
+	case "io.WriteString":
+		return argumentAt(args, 1), true
 	}
 	return nil, false
 }
 
-func (walker *sinkWalker) writesToStandardStream(args []ast.Expr) bool {
-	return len(args) > 0 && walker.isStandardStream(args[0])
-}
-
-func (walker *sinkWalker) isStandardStream(expr ast.Expr) bool {
-	switch typed := expr.(type) {
-	case *ast.SelectorExpr:
-		return isQualified(typed, "os", "Stdout") || isQualified(typed, "os", "Stderr")
-	case *ast.Ident:
-		return walker.nameIsStandardStream(typed.Name)
+func afterWriter(args []ast.Expr) []ast.Expr {
+	if len(args) == 0 {
+		return nil
 	}
-	return false
-}
-
-func (walker *sinkWalker) nameIsStandardStream(name string) bool {
-	if walker.resolving[name] {
-		return false
-	}
-	values, isLocal := walker.locals[name]
-	if !isLocal {
-		value, isConstant := walker.constants[name]
-		values = []ast.Expr{value}
-		if !isConstant {
-			return false
-		}
-	}
-	walker.resolving[name] = true
-	defer delete(walker.resolving, name)
-	for _, value := range values {
-		if value != nil && walker.isStandardStream(value) {
-			return true
-		}
-	}
-	return false
+	return args[1:]
 }
 
 func argumentAt(args []ast.Expr, index int) []ast.Expr {
@@ -599,6 +582,9 @@ func distinctPieces(pieces []piece) []piece {
 func (walker *sinkWalker) nameProseFindings(ident *ast.Ident, kind shape) []finding {
 	values, isLocal := walker.locals[ident.Name]
 	if !isLocal {
+		if sentinel, ok := walker.printedSentinel(ident); ok {
+			return []finding{sentinel}
+		}
 		if sentence, ok := walker.proseOf(ident, kind); ok {
 			return []finding{sentence}
 		}
@@ -616,6 +602,18 @@ func (walker *sinkWalker) nameProseFindings(ident *ast.Ident, kind shape) []find
 		}
 	}
 	return found
+}
+
+func (walker *sinkWalker) printedSentinel(ident *ast.Ident) (finding, bool) {
+	call, declared := walker.sentinels[ident.Name]
+	if !declared || !isErrorConstructor(call) || len(call.Args) == 0 {
+		return finding{}, false
+	}
+	text, ok := walker.textOf(call.Args[0])
+	if !ok || !isProse(text) {
+		return finding{}, false
+	}
+	return finding{position: walker.files.Position(ident.Pos()), text: text}, true
 }
 
 func (walker *sinkWalker) proseOf(expr ast.Expr, kind shape) (finding, bool) {
@@ -639,9 +637,19 @@ func (walker *sinkWalker) textOf(expr ast.Expr) (string, bool) {
 		if text, ok := walker.formatText(typed); ok {
 			return text, true
 		}
+		if text, ok := walker.byteConversionText(typed); ok {
+			return text, true
+		}
 		return walker.joinText(typed)
 	}
 	return "", false
+}
+
+func (walker *sinkWalker) byteConversionText(call *ast.CallExpr) (string, bool) {
+	if _, isBytes := call.Fun.(*ast.ArrayType); !isBytes || len(call.Args) != 1 {
+		return "", false
+	}
+	return walker.textOf(call.Args[0])
 }
 
 func (walker *sinkWalker) joinText(call *ast.CallExpr) (string, bool) {

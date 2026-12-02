@@ -18,6 +18,7 @@ const (
 	keyedSentinel
 	internalSentinel
 	wireValue
+	modelContext
 )
 
 type shape uint8
@@ -36,7 +37,7 @@ var (
 
 func (why reason) known() bool {
 	switch why {
-	case programmerError, technicalWrap, keyedSentinel, internalSentinel, wireValue:
+	case programmerError, technicalWrap, keyedSentinel, internalSentinel, wireValue, modelContext:
 		return true
 	case reasonUnknown:
 		return false
@@ -54,6 +55,8 @@ func (why reason) admits(kind shape) bool {
 		return kind == shapeSentinel
 	case wireValue:
 		return kind == shapeStatus
+	case modelContext:
+		return kind == shapeOther
 	case reasonUnknown:
 		return false
 	}
@@ -97,6 +100,7 @@ func exemptions() []exemption {
 		{directory: tuiDirectory, file: imageFetchFile, text: "image url %q %w", why: technicalWrap},
 		{directory: tuiDirectory, file: imageFetchFile, text: "image host %s %w", why: technicalWrap},
 		{directory: tuiDirectory, file: imageFetchFile, text: "fetch %s: %w", why: technicalWrap},
+		{directory: "core/internal/manager", file: "handoff.go", text: "(%d earlier turns elided)\n", why: modelContext},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message key not declared", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message params do not match the key", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench locales", why: internalSentinel},

@@ -490,12 +490,27 @@ and an exact text, and it binds to the shape of the code that writes the text:
 - `keyedSentinel`: a name paired with a catalogue key in a two-element
   literal, so the value is a key and not a sentence.
 - `internalSentinel`: only a package-level `var` initialised with
-  `errors.New` or `fmt.Errorf`, matched with `errors.Is`, and never shown.
-  A message of the same text returned from a function is reported.
-- `wireValue`: only the right-hand side of an assignment to a field named
-  `*status`, such as `rep.Status = statusPartial`, which is a word of the JSON
-  report and not a sentence. The same word passed to `fmt.Fprintln(os.Stderr, ...)`
-  is reported.
+  `errors.New` or `fmt.Errorf` that the program consumes internally or never
+  prints to a person, such as `errMalformedStat` in `alive_unix.go`, which is
+  returned to an internal caller only. A sentinel printed to a
+  person (a `Print*`, `Fprint*`, `Write` or `io.WriteString` call, or an
+  assignment to a shown field) is reported even when its declaration is
+  exempt, and so is the same text returned from a function.
+- `wireValue`: only the right-hand side of an assignment to the field `Status`,
+  such as `rep.Status = statusPartial`, which is a word of the JSON report and
+  not a sentence. The field names are a closed list (`statusFields` in
+  `sinks.go`, frozen by a test), so `rep.bannerstatus = ...` is reported. The
+  same word written to a stream is reported too.
+- `modelContext`: a `fmt.Fprintf` call in `core/internal/manager/handoff.go`
+  that builds the context a model reads, not a text a person sees. It admits
+  only a plain text shape, so a sentence of the same file in any other shape is
+  still reported.
+
+Every writer is a display sink: `fmt.Fprint`, `fmt.Fprintln`, `fmt.Fprintf`,
+`io.WriteString` and any `Write` method are checked, whatever the writer is
+(a standard stream, a buffer or a parameter of type `io.Writer`). A sentence
+written to any of them must come from the catalog or from a reason that admits
+it.
 
 A new sentence in an exempted file is still reported unless it has the shape
 its reason admits. The lists are frozen by tests in `sinks_test.go`, so adding
@@ -515,3 +530,10 @@ translated `msgErrSystem` before any raw cause that the catalogue chain does
 not classify, so an untranslated system error is always introduced by a
 translated prefix. `membench` replaces such an error with the generic key alone
 and does not print its raw cause.
+
+A parameter mismatch is a typed error. `paramsDetail` (in both `catalog.go`
+files) carries the key, the declared parameter names and the given ones, and it
+is wrapped with `fmt.Errorf("%w: %w", errParamsMismatch, detail)`, so
+`errors.As` recovers the names and the sentinel is still matched with
+`errors.Is`. A key whose translation fails with no cause falls back to
+`msgErrSystem`, so the failure text is never empty.

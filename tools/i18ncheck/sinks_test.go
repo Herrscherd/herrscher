@@ -248,6 +248,21 @@ func TestExemptionReasonsAreClosed(t *testing.T) {
 	}
 }
 
+func TestModelContextAdmitsOnlyPlainText(t *testing.T) {
+	t.Parallel()
+	if !modelContext.known() {
+		t.Fatal("the model context reason is not a known reason")
+	}
+	if !modelContext.admits(shapeOther) {
+		t.Fatal("the model context reason refuses plain text")
+	}
+	for _, kind := range []shape{shapeSentinel, shapeError, shapeStatus} {
+		if modelContext.admits(kind) {
+			t.Fatalf("the model context reason admits shape %d", kind)
+		}
+	}
+}
+
 func TestKeyedSentinelAcceptsOnlyCatalogReferences(t *testing.T) {
 	t.Parallel()
 	source := "package manage\n\nvar errWrapped = keyed{errKnown, clitext.CommandUnknown}\nvar errOther = keyed{errLocal, other.Name}\n"
@@ -309,11 +324,52 @@ func TestStandardStreamAndLogPrintsAreSinks(t *testing.T) {
 	}
 }
 
-func TestWriterOtherThanAStandardStreamIsNotShown(t *testing.T) {
+func TestWriterOfAnyKindIsAShownSink(t *testing.T) {
 	t.Parallel()
-	found := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant(buf *bytes.Buffer) {\n\tfmt.Fprintln(buf, \"The upload was refused\")\n\tfmt.Fprintf(buf, \"The upload was refused\")\n}\n")
-	if got := textsOf(found["manage"]); len(got) != 0 {
-		t.Fatalf("a write to a buffer was reported as shown to a person: %q", got)
+	found := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant(buf *bytes.Buffer, w io.Writer) {\n\tfmt.Fprintln(buf, \"The upload was refused\")\n\tfmt.Fprintf(buf, \"The upload was refused\")\n\tio.WriteString(w, \"The run failed\")\n\tw.Write([]byte(\"The run failed\"))\n}\n")
+	want := []string{"The run failed", "The run failed", "The upload was refused", "The upload was refused"}
+	if got := textsOf(found["manage"]); !slices.Equal(got, want) {
+		t.Fatalf("a write to a writer of any kind was not reported: got %q, want %q", got, want)
+	}
+}
+
+func TestStreamParameterOfMembenchIsShown(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "tools/membench", "main.go", "package main\n\nfunc fail(stderr io.Writer) {\n\tfmt.Fprintln(stderr, \"The dataset was not loaded\")\n}\n")
+	if got := textsOf(found["tools/membench"]); !slices.Equal(got, []string{"The dataset was not loaded"}) {
+		t.Fatalf("a message written to an io.Writer parameter was not reported: %q", got)
+	}
+}
+
+func TestPrintedSentinelIsReportedEvenWhenItsDeclarationIsExempt(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "tools/membench", "config.go", "package main\n\nvar errUsageRequested = errors.New(\"membench: usage requested\")\n\nfunc show(stderr io.Writer) {\n\tfmt.Fprintln(os.Stderr, errUsageRequested)\n\tfmt.Fprintln(stderr, errUsageRequested)\n}\n")
+	want := []string{"membench: usage requested", "membench: usage requested"}
+	if got := textsOf(found["tools/membench"]); !slices.Equal(got, want) {
+		t.Fatalf("a sentinel printed to a stream was not reported: got %q, want %q", got, want)
+	}
+}
+
+func TestSentinelNotPrintedIsStillExempt(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "tools/membench", "config.go", "package main\n\nvar errUsageRequested = errors.New(\"membench: usage requested\")\n\nfunc check(err error) bool {\n\treturn errors.Is(err, errUsageRequested)\n}\n")
+	if got := textsOf(found["tools/membench"]); len(got) != 0 {
+		t.Fatalf("a sentinel that is only compared was reported: %q", got)
+	}
+}
+
+func TestStatusFieldOutsideTheClosedListIsReported(t *testing.T) {
+	t.Parallel()
+	found := collectMutant(t, "tools/membench", "main.go", "package main\n\nfunc mark(rep *report) {\n\trep.bannerstatus = \"The run failed\"\n}\n")
+	if got := textsOf(found["tools/membench"]); !slices.Equal(got, []string{"The run failed"}) {
+		t.Fatalf("a field that only ends in status was exempt as a wire value: %q", got)
+	}
+}
+
+func TestStatusFieldsAreFrozen(t *testing.T) {
+	t.Parallel()
+	if want := []string{"Status"}; !slices.Equal(statusFields, want) {
+		t.Fatalf("the status fields changed: got %q, want %q", statusFields, want)
 	}
 }
 
@@ -365,11 +421,11 @@ func TestWriterLocalToStandardStreamIsShown(t *testing.T) {
 	}
 }
 
-func TestWriterLocalToBufferIsNotShown(t *testing.T) {
+func TestWriterLocalToBufferIsShown(t *testing.T) {
 	t.Parallel()
 	found := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant(buf *bytes.Buffer) {\n\tout := buf\n\tfmt.Fprintln(out, \"The upload was refused\")\n}\n")
-	if got := textsOf(found["manage"]); len(got) != 0 {
-		t.Fatalf("a write through a local bound to a buffer was reported: %q", got)
+	if got := textsOf(found["manage"]); !slices.Equal(got, []string{"The upload was refused"}) {
+		t.Fatalf("a write through a local bound to a buffer was not reported: %q", got)
 	}
 }
 

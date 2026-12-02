@@ -300,7 +300,8 @@ means no budget, and so does an agent without a directory.
 
 - A menu that does not fit the cap lists fewer skills, and the notice names the
   directories that hold the others. An active skill always stays listed.
-- A body that does not fit is cut, with a line that gives the path to read it in full.
+- A body that does not fit is cut at a whole line, with a line that gives the path to read
+  it in full. When its first line does not fit, only that line that gives the path remains.
 - With a menu budget, the menu depends on the message, so the skills block can change
   every turn. With the stable prefix on, the skills block sits after the stable blocks, so the
   prefix holds. By default it comes before them.
@@ -330,17 +331,21 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
 - An orchestrator that implements the optional contracts interface `MessageContext`
   recalls the memory of the message being answered, within the cap.
 - An orchestrator that does not implement it keeps its fixed digest, and the host
-  cuts that digest to the cap at a line boundary.
+  cuts that digest to the cap at a line boundary. A line is never cut in the middle:
+  when the first line does not fit, nothing of the digest is kept, and the block is the notice alone.
 - No orchestrator bundled with herrscher implements `MessageContext` yet. With the
   switch on, the bundled orchestrator's digest is cut to the cap and nothing is recalled
   for the message.
 - A recall cut to the cap ends with a notice that says so, written in the agent's
   language, so the model knows the memory is partial. The notice counts in the cap,
-  unless the cap is smaller than the notice itself: then the block is the notice alone,
-  and it is longer than the cap.
+  unless the cap is smaller than the notice itself, or when no whole line of the recall
+  fits beside it. Then the block is the notice alone, or, for a framed recall, the opening
+  tag, the notice and the closing tag, and in both cases it is longer than the cap.
   A recall that fits gets no notice, and passes byte for byte.
-- A recall framed by the orchestrator, whose last line is a closing tag such as
-  `</memory>`, keeps that tag. The notice goes inside the frame, just before the tag.
+- A recall framed by the orchestrator, whose first line is the opening tag and whose last
+  line is the matching closing tag, such as `<memory>` and `</memory>`, keeps both tags.
+  The notice goes inside the frame, just before the closing tag. A digest that only ends
+  with a closing tag, such as `</details>`, is not a frame: it gets no tag added.
 - A `MessageContext` recall that comes back empty injects nothing and gets no notice.
   The host cannot tell an empty recall from a cut one without asking again, and asking
   `Context` would drain the pending recall, so it logs the empty answer at info level
@@ -354,8 +359,8 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
 - With the stable prefix on, the memory block sits last, after the stable blocks, so
   the prefix holds. Without it, the memory block comes first, as it does by default.
 - A targeted recall changes the memory block on every turn, so it is sent again on each turn.
-- A malformed file, or a broken agent directory, is refused for the turn. The reply names
-  the agent, never the path, as for the skills budget.
+- A malformed file, a broken agent directory, or any other read failure, is refused for the
+  turn. The reply names the agent, never the path, as for the skills budget.
 
 ### Other switches that touch the context
 

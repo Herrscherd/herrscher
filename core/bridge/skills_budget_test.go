@@ -247,8 +247,8 @@ func TestDanglingAgentHomeIsRefusedWithoutThePath(t *testing.T) {
 		lang i18n.Language
 		want string
 	}{
-		{"en", i18n.English, "The directory of agent alpha cannot be read ("},
-		{"fr", i18n.French, "Le répertoire de l'agent alpha est illisible ("},
+		{"en", i18n.English, "The skills budget directory of agent alpha cannot be read ("},
+		{"fr", i18n.French, "Le répertoire du budget des compétences de l'agent alpha est illisible ("},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -287,8 +287,8 @@ func TestDanglingAgentsRootIsRefusedWithoutThePath(t *testing.T) {
 		lang i18n.Language
 		want string
 	}{
-		{"en", i18n.English, "The directory of agent alpha cannot be read ("},
-		{"fr", i18n.French, "Le répertoire de l'agent alpha est illisible ("},
+		{"en", i18n.English, "The skills budget directory of agent alpha cannot be read ("},
+		{"fr", i18n.French, "Le répertoire du budget des compétences de l'agent alpha est illisible ("},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

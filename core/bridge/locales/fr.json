@@ -47,8 +47,8 @@
   },
   {
     "id": "skills.budget.directory",
-    "description": "Erreur quand le répertoire d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
-    "other": "Le répertoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige le lien qui le désigne ou les permissions du répertoire."
+    "description": "Erreur quand le répertoire du budget des compétences d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
+    "other": "Le répertoire du budget des compétences de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige le lien qui le désigne ou les permissions du répertoire."
   },
   {
     "id": "skills.budget.unreadable",
@@ -67,8 +67,8 @@
   },
   {
     "id": "memory.budget.directory",
-    "description": "Erreur quand le répertoire d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
-    "other": "Le répertoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige le lien qui le désigne ou les permissions du répertoire."
+    "description": "Erreur quand le répertoire du budget de mémoire d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
+    "other": "Le répertoire du budget de mémoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrige le lien qui le désigne ou les permissions du répertoire."
   },
   {
     "id": "memory.budget.unreadable",

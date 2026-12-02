@@ -217,7 +217,7 @@ func TestMemoryBudgetRefusalForADanglingDirectoryNamesNoPath(t *testing.T) {
 	if strings.Contains(got, "/srv/herrscher") {
 		t.Fatalf("the refusal must not carry the path, got %q", got)
 	}
-	if !strings.Contains(got, "The directory of agent alpha cannot be read") {
+	if !strings.Contains(got, "The memory budget directory of agent alpha cannot be read") {
 		t.Fatalf("refusal = %q", got)
 	}
 }

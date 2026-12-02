@@ -103,6 +103,7 @@ func capRecall(recall string, recallTokens int, lang i18n.Language) string {
 }
 
 type memoryFrame struct {
+	opening string
 	body    string
 	closing string
 }
@@ -114,15 +115,21 @@ func splitMemoryFrame(recall string) (memoryFrame, bool) {
 	if !strings.HasPrefix(closing, "</") || !strings.HasSuffix(closing, ">") {
 		return memoryFrame{}, false
 	}
-	return memoryFrame{body: strings.TrimRight(trimmed[:lastLine], "\n"), closing: closing}, true
+	opening := "<" + strings.TrimPrefix(closing, "</")
+	firstLine := strings.IndexByte(trimmed, '\n')
+	if firstLine < 0 || trimmed[:firstLine] != opening {
+		return memoryFrame{}, false
+	}
+	body := strings.TrimRight(trimmed[firstLine+1:lastLine], "\n")
+	return memoryFrame{opening: opening, body: body, closing: closing}, true
 }
 
 func cutFramedRecall(frame memoryFrame, recallTokens int, notice string) string {
-	opening := "<" + strings.TrimPrefix(frame.closing, "</")
 	tail := blockSeparator + notice + "\n" + frame.closing
-	kept := contextwindow.CutTokens(frame.body, recallTokens-contextwindow.EstimateTokens(tail))
+	head := frame.opening + "\n"
+	kept := contextwindow.CutTokens(frame.body, recallTokens-contextwindow.EstimateTokens(head+tail))
 	if kept == "" {
-		return opening + "\n" + notice + "\n" + frame.closing
+		return head + notice + "\n" + frame.closing
 	}
-	return kept + tail
+	return head + kept + tail
 }

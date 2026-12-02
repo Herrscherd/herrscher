@@ -2,7 +2,6 @@ package contextwindow
 
 import (
 	"strings"
-	"unicode/utf8"
 )
 
 const bytesPerToken = 4
@@ -27,8 +26,9 @@ func BytesForTokens(tokens int) int {
 	return tokens * bytesPerToken
 }
 
-// CutTokens returns the longest prefix of text whose estimate fits in tokens, cut at a line
-// boundary and never inside a rune. It returns "" when tokens is not positive.
+// CutTokens returns the longest prefix of text that ends at a line break and whose
+// estimate fits in tokens. It returns "" when tokens is not positive or when not even
+// the first line fits: a line is never cut in the middle.
 func CutTokens(text string, tokens int) string {
 	if tokens <= 0 {
 		return ""
@@ -37,12 +37,9 @@ func CutTokens(text string, tokens int) string {
 	if len(text) <= limit {
 		return text
 	}
-	kept := text[:limit]
-	if line := strings.LastIndexByte(kept, '\n'); line >= 0 {
-		kept = kept[:line]
+	line := strings.LastIndexByte(text[:limit+1], '\n')
+	if line < 0 {
+		return ""
 	}
-	for kept != "" && !utf8.RuneStart(text[len(kept)]) {
-		kept = kept[:len(kept)-1]
-	}
-	return kept
+	return text[:line]
 }

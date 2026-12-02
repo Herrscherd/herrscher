@@ -19,13 +19,22 @@ type campaign struct {
 	runID    string
 	turnWait time.Duration
 	poll     time.Duration
+	version  func(ctx context.Context, name string) (string, error)
 }
 
 func (c campaign) measure(ctx context.Context) (report, error) {
-	rep := report{RunID: c.runID, Model: c.model, ClaudeCLI: toolVersion(ctx, "claude"), Herrscher: c.herrscherVersion(ctx)}
+	herrscher, err := c.herrscherVersion(ctx)
+	if err != nil {
+		return report{}, err
+	}
+	claude, err := c.version(ctx, "claude")
+	if err != nil {
+		return report{}, err
+	}
+	rep := report{RunID: c.runID, Model: c.model, ClaudeCLI: claude, Herrscher: herrscher}
 	for _, variant := range modes() {
-		if err := c.measureMode(ctx, variant, &rep); err != nil {
-			return report{}, err
+		if modeErr := c.measureMode(ctx, variant, &rep); modeErr != nil {
+			return report{}, modeErr
 		}
 	}
 	costs, err := c.costs(ctx)
@@ -55,13 +64,20 @@ func (c campaign) measureMode(ctx context.Context, variant mode, rep *report) er
 			return err
 		}
 		rep.Tasks = append(rep.Tasks, result)
-		spend, err := c.spend(ctx)
-		if err != nil {
+		if err := c.checkCeiling(ctx); err != nil {
 			return err
 		}
-		if spend > c.maxUSD {
-			return fmt.Errorf("%w: %.4f USD spent, ceiling %.2f", ErrSpendCap, spend, c.maxUSD)
-		}
+	}
+	return nil
+}
+
+func (c campaign) checkCeiling(ctx context.Context) error {
+	spend, err := c.spend(ctx)
+	if err != nil {
+		return err
+	}
+	if spend > c.maxUSD {
+		return fmt.Errorf("%w: %.4f USD spent, ceiling %.2f", ErrSpendCap, spend, c.maxUSD)
 	}
 	return nil
 }
@@ -89,6 +105,9 @@ func (c campaign) runTask(ctx context.Context, variant mode, spec task, agent st
 		return taskResult{}, err
 	}
 	for index, prompt := range spec.turns {
+		if err := c.checkCeiling(ctx); err != nil {
+			return taskResult{}, err
+		}
 		if _, err := c.cli.run(ctx, "session", "send", "--name", session, "--text", prompt); err != nil {
 			return taskResult{}, err
 		}
@@ -177,20 +196,20 @@ func (c campaign) spend(ctx context.Context) (float64, error) {
 	return total, nil
 }
 
-func (c campaign) herrscherVersion(ctx context.Context) string {
+func (c campaign) herrscherVersion(ctx context.Context) (string, error) {
 	raw, err := c.cli.run(ctx, "version")
 	if err != nil {
-		return "unknown"
+		return "", fmt.Errorf("herrscher version: %w", err)
 	}
-	return strings.TrimSpace(string(raw))
+	return strings.TrimSpace(string(raw)), nil
 }
 
-func toolVersion(ctx context.Context, name string) string {
+func execVersion(ctx context.Context, name string) (string, error) {
 	raw, err := exec.CommandContext(ctx, name, "--version").Output()
 	if err != nil {
-		return "unknown"
+		return "", fmt.Errorf("%s --version: %w", name, err)
 	}
-	return strings.TrimSpace(string(raw))
+	return strings.TrimSpace(string(raw)), nil
 }
 
 func initRepo(ctx context.Context, dir string) error {

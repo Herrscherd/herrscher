@@ -613,11 +613,13 @@ not exist, the report is the same as without a role: an empty list.
 ### Lint exclusions
 
 The file `.golangci.yml` holds the path exclusions. The table below gives the reason for the
-exclusions that cover the `mcpweight`, `rtk`, `clitext` and agent store packages only; the other exclusions are not
-listed, and adding one to `.golangci.yml` does not require changing the table.
+gosec exclusions of the files that run a command or read a file by path, and for a few other rules
+listed with them. The other exclusions are justified in the pull request that adds them and are not
+listed here. Adding an exclusion for a file that runs a command needs a row in this table.
 
 | Path | Linter | Reason |
 |---|---|---|
+| `tools/contextab/herrscher.go`, `tools/contextab/run.go` | gosec G204 | `herrscherCLI.run` runs the herrscher binary that `-herrscher` names, with arguments built from fixed verbs and the run's own names. `initRepo` runs `git` with fixed arguments, and `execVersion` runs `claude --version`. No shell is involved, and no file of tasks is read: the tasks are Go literals. |
 | `core/internal/mcpweight/rpc.go` | gosec G204 | `start` runs the server command that the agent's `mcp.json` declares, with its arguments after `{{WORKTREE}}` substitution. No shell is involved, and the operator trusts that file, as `--deep` says. |
 | `core/internal/mcpweight/config.go` | gosec G304 | `ReadServers` reads the `mcp.json` at the path the agent home defines. |
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |

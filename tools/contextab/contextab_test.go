@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,16 +13,25 @@ import (
 	"time"
 )
 
+type fakeTurn struct {
+	sentAt time.Time
+	record turnRecord
+}
+
 type fakeCLI struct {
 	root       string
 	state      string
-	perSession float64
-	histories  map[string][]turnRecord
+	turnCost   float64
+	billLag    time.Duration
+	sends      int
+	early      int
+	versionErr error
+	histories  map[string][]fakeTurn
 	onSend     func(dir, text string) error
 }
 
 func newFakeCLI() *fakeCLI {
-	return &fakeCLI{histories: make(map[string][]turnRecord)}
+	return &fakeCLI{turnCost: 0.01, histories: make(map[string][]fakeTurn)}
 }
 
 func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
@@ -31,18 +42,7 @@ func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 		f.histories[flagValue(args, "--name")] = nil
 		return nil, nil
 	case hasArgs(args, "session", "send"):
-		name := flagValue(args, "--name")
-		if f.onSend != nil {
-			dir := f.dirOf(name)
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				return nil, err
-			}
-			if err := f.onSend(dir, flagValue(args, "--text")); err != nil {
-				return nil, err
-			}
-		}
-		f.histories[name] = append(f.histories[name], turnRecord{TokensIn: 10, CacheRead: 5, CacheCreate: 1, Cost: 0.01})
-		return nil, nil
+		return nil, f.send(args)
 	case hasArgs(args, "session", "info"):
 		var infos []sessionInfo
 		for name := range f.histories {
@@ -50,21 +50,70 @@ func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 		}
 		return json.Marshal(infos)
 	case hasArgs(args, "session", "history"):
-		return json.Marshal(f.histories[flagValue(args, "--name")])
+		return json.Marshal(f.visible(flagValue(args, "--name")))
 	case hasArgs(args, "usage"):
-		type row struct {
-			Session string  `json:"session"`
-			Cost    float64 `json:"cost"`
-		}
-		var rows []row
-		for name := range f.histories {
-			rows = append(rows, row{Session: name, Cost: f.perSession})
-		}
-		return json.Marshal(map[string]any{"spend": map[string]any{"sessionRows": rows}})
+		return f.usage()
 	case hasArgs(args, "version"):
+		if f.versionErr != nil {
+			return nil, f.versionErr
+		}
 		return []byte("herrscher-test\n"), nil
 	}
 	return nil, errors.New("unexpected call: " + strings.Join(args, " "))
+}
+
+func (f *fakeCLI) send(args []string) error {
+	name := flagValue(args, "--name")
+	f.sends++
+	if turns := f.histories[name]; len(turns) > 0 && !f.billed(turns[len(turns)-1]) {
+		f.early++
+	}
+	if f.onSend != nil {
+		dir := f.dirOf(name)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		if err := f.onSend(dir, flagValue(args, "--text")); err != nil {
+			return err
+		}
+	}
+	f.histories[name] = append(f.histories[name], fakeTurn{
+		sentAt: time.Now(),
+		record: turnRecord{TokensIn: 10, CacheRead: 5, CacheCreate: 1, Cost: f.turnCost},
+	})
+	return nil
+}
+
+func (f *fakeCLI) billed(turn fakeTurn) bool {
+	return time.Since(turn.sentAt) >= f.billLag
+}
+
+func (f *fakeCLI) visible(name string) []turnRecord {
+	turns := make([]turnRecord, 0, len(f.histories[name]))
+	for _, turn := range f.histories[name] {
+		record := turn.record
+		if !f.billed(turn) {
+			record.Cost = 0
+		}
+		turns = append(turns, record)
+	}
+	return turns
+}
+
+func (f *fakeCLI) usage() ([]byte, error) {
+	type row struct {
+		Session string  `json:"session"`
+		Cost    float64 `json:"cost"`
+	}
+	var rows []row
+	for name := range f.histories {
+		var cost float64
+		for _, turn := range f.visible(name) {
+			cost += turn.Cost
+		}
+		rows = append(rows, row{Session: name, Cost: cost})
+	}
+	return json.Marshal(map[string]any{"spend": map[string]any{"sessionRows": rows}})
 }
 
 func (f *fakeCLI) dirOf(name string) string {
@@ -101,6 +150,10 @@ func appendLine(dir, text string) error {
 	return errors.Join(writeErr, file.Close())
 }
 
+func fakeVersion(_ context.Context, name string) (string, error) {
+	return name + "-test", nil
+}
+
 func testCampaign(t *testing.T, fake *fakeCLI, turnWait time.Duration) campaign {
 	t.Helper()
 	fake.state = t.TempDir()
@@ -114,13 +167,22 @@ func testCampaign(t *testing.T, fake *fakeCLI, turnWait time.Duration) campaign 
 		runID:    "r1",
 		turnWait: turnWait,
 		poll:     time.Millisecond,
+		version:  fakeVersion,
+	}
+}
+
+func demoTask() task {
+	return task{
+		name:  "demo",
+		turns: []string{"one", "two"},
+		want:  []expectation{{file: "out.txt", content: "one\ntwo\n"}},
 	}
 }
 
 func TestWaitForTurnsReturnsOnceTheTargetIsBilled(t *testing.T) {
 	fake := newFakeCLI()
 	c := testCampaign(t, fake, time.Second)
-	fake.histories["s"] = []turnRecord{{Cost: 1}, {Cost: 1}}
+	fake.histories["s"] = []fakeTurn{{record: turnRecord{Cost: 1}}, {record: turnRecord{Cost: 1}}}
 	if err := c.waitForTurns(context.Background(), "s", 2); err != nil {
 		t.Fatalf("waitForTurns = %v, want nil", err)
 	}
@@ -129,7 +191,7 @@ func TestWaitForTurnsReturnsOnceTheTargetIsBilled(t *testing.T) {
 func TestWaitForTurnsGivesUpAfterTheTurnWait(t *testing.T) {
 	fake := newFakeCLI()
 	c := testCampaign(t, fake, 20*time.Millisecond)
-	fake.histories["s"] = []turnRecord{{Cost: 1}}
+	fake.histories["s"] = []fakeTurn{{record: turnRecord{Cost: 1}}}
 	err := c.waitForTurns(context.Background(), "s", 2)
 	if !errors.Is(err, ErrTurnTimeout) {
 		t.Fatalf("waitForTurns = %v, want ErrTurnTimeout", err)
@@ -139,10 +201,137 @@ func TestWaitForTurnsGivesUpAfterTheTurnWait(t *testing.T) {
 func TestWaitForTurnsWaitsForTheBillOfTheLastTurn(t *testing.T) {
 	fake := newFakeCLI()
 	c := testCampaign(t, fake, 20*time.Millisecond)
-	fake.histories["s"] = []turnRecord{{Cost: 1}, {}}
+	fake.histories["s"] = []fakeTurn{{record: turnRecord{Cost: 1}}, {}}
 	err := c.waitForTurns(context.Background(), "s", 2)
 	if !errors.Is(err, ErrTurnTimeout) {
 		t.Fatalf("waitForTurns = %v, want ErrTurnTimeout while the last turn is unbilled", err)
+	}
+}
+
+func TestWaitForTurnsReturnsOnlyOnceTheBillArrives(t *testing.T) {
+	fake := newFakeCLI()
+	fake.billLag = 30 * time.Millisecond
+	c := testCampaign(t, fake, 2*time.Second)
+	start := time.Now()
+	if _, err := c.cli.run(context.Background(), "session", "send", "--name", "s", "--text", "hi"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.waitForTurns(context.Background(), "s", 1); err != nil {
+		t.Fatalf("waitForTurns = %v, want nil once the bill is out", err)
+	}
+	if elapsed := time.Since(start); elapsed < fake.billLag {
+		t.Fatalf("waitForTurns returned after %v, before the bill at %v", elapsed, fake.billLag)
+	}
+}
+
+func TestRunTaskSendsEachTurnOnlyAfterThePreviousOneIsBilled(t *testing.T) {
+	fake := newFakeCLI()
+	fake.billLag = 30 * time.Millisecond
+	fake.onSend = appendLine
+	c := testCampaign(t, fake, 5*time.Second)
+	res, err := c.runTask(context.Background(), mode{name: "off"}, demoTask(), "agent")
+	if err != nil {
+		t.Fatalf("runTask: %v", err)
+	}
+	if fake.early != 0 {
+		t.Fatalf("%d turns were sent while the previous one was still unbilled", fake.early)
+	}
+	if len(res.Turns) != 2 || res.Turns[0].Cost == 0 || res.Turns[1].Cost == 0 {
+		t.Fatalf("turns = %+v, want two billed turns", res.Turns)
+	}
+}
+
+func TestRunTaskStopsBeforeTheTurnThatWouldPassTheCeiling(t *testing.T) {
+	fake := newFakeCLI()
+	fake.turnCost = 6
+	c := testCampaign(t, fake, time.Second)
+	_, err := c.runTask(context.Background(), mode{name: "off"}, demoTask(), "agent")
+	if !errors.Is(err, ErrSpendCap) {
+		t.Fatalf("runTask = %v, want ErrSpendCap after the first turn passed the ceiling", err)
+	}
+	if fake.sends != 1 {
+		t.Fatalf("sent %d turns, want 1: the second starts past the ceiling", fake.sends)
+	}
+}
+
+func TestMeasureNeverSendsATurnPastTheCeiling(t *testing.T) {
+	fake := newFakeCLI()
+	fake.turnCost = 2
+	c := testCampaign(t, fake, time.Second)
+	_, err := c.measure(context.Background())
+	if !errors.Is(err, ErrSpendCap) {
+		t.Fatalf("measure = %v, want ErrSpendCap", err)
+	}
+	if fake.sends != 3 {
+		t.Fatalf("sent %d turns, want 3: the fourth would start with 6 USD spent against a ceiling of 5", fake.sends)
+	}
+}
+
+func TestMeasureTakesTheCostOfEachTaskFromItsOwnSessions(t *testing.T) {
+	fake := newFakeCLI()
+	c := testCampaign(t, fake, time.Second)
+	rep, err := c.measure(context.Background())
+	if err != nil {
+		t.Fatalf("measure: %v", err)
+	}
+	if len(rep.Tasks) != 6 {
+		t.Fatalf("measured %d tasks, want 6 (three per mode)", len(rep.Tasks))
+	}
+	for _, result := range rep.Tasks {
+		if math.Abs(result.CostUSD-0.03) > 1e-9 {
+			t.Fatalf("%s cost = %v, want 0.03: its three turns at 0.01 each", result.Session, result.CostUSD)
+		}
+	}
+	if math.Abs(rep.SpendUSD-0.18) > 1e-9 {
+		t.Fatalf("SpendUSD = %v, want 0.18 over the six tasks", rep.SpendUSD)
+	}
+}
+
+func TestMeasureRefusesToRunWithoutItsVersions(t *testing.T) {
+	cases := []struct {
+		name string
+		fail func(*fakeCLI, *campaign)
+	}{
+		{"herrscher", func(f *fakeCLI, _ *campaign) { f.versionErr = errors.New("no herrscher binary") }},
+		{"claude", func(_ *fakeCLI, c *campaign) {
+			c.version = func(context.Context, string) (string, error) { return "", errors.New("claude not on PATH") }
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := newFakeCLI()
+			c := testCampaign(t, fake, time.Second)
+			tc.fail(fake, &c)
+			if _, err := c.measure(context.Background()); err == nil {
+				t.Fatal("measure succeeded without a version")
+			}
+			if fake.sends != 0 {
+				t.Fatalf("sent %d turns before the versions were known", fake.sends)
+			}
+		})
+	}
+}
+
+func TestModesSetEachSwitchOfEachArm(t *testing.T) {
+	arms := make(map[string]map[string]string)
+	for _, variant := range modes() {
+		arms[variant.name] = variant.files
+	}
+	if len(arms) != 2 {
+		t.Fatalf("modes = %d, want the off and on arms", len(arms))
+	}
+	wantOff := map[string]string{"context-delta": "off", "stable-prefix": "off", "rtk": "off"}
+	if !maps.Equal(arms["off"], wantOff) {
+		t.Fatalf("off arm = %v, want %v", arms["off"], wantOff)
+	}
+	wantOn := map[string]string{
+		"context-delta": "on",
+		"stable-prefix": "on",
+		"rtk":           "on",
+		"skills-budget": "{\"menuTokens\": 600, \"expansionTokens\": 4000}\n",
+	}
+	if !maps.Equal(arms["on"], wantOn) {
+		t.Fatalf("on arm = %v, want %v", arms["on"], wantOn)
 	}
 }
 
@@ -229,11 +418,7 @@ func TestRenderTableListsModesAndTasks(t *testing.T) {
 }
 
 func TestRunTaskRecordsEveryTurnAndChecksTheFiles(t *testing.T) {
-	demo := task{
-		name:  "demo",
-		turns: []string{"one", "two"},
-		want:  []expectation{{file: "out.txt", content: "one\ntwo\n"}},
-	}
+	demo := demoTask()
 	cases := []struct {
 		name    string
 		want    []expectation
@@ -271,15 +456,5 @@ func checkDemoRun(t *testing.T, demo task, want []expectation, success bool) {
 	}
 	if _, err := os.Stat(filepath.Join(c.root, res.Session, ".git")); err != nil {
 		t.Fatalf("the task repository was not initialised: %v", err)
-	}
-}
-
-func TestMeasureStopsWhenSpendPassesTheCeiling(t *testing.T) {
-	fake := newFakeCLI()
-	fake.perSession = 6
-	c := testCampaign(t, fake, time.Second)
-	_, err := c.measure(context.Background())
-	if !errors.Is(err, ErrSpendCap) {
-		t.Fatalf("measure = %v, want ErrSpendCap", err)
 	}
 }

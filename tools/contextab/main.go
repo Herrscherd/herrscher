@@ -60,6 +60,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) exitCode 
 		runID:    newRunID(time.Now()),
 		turnWait: turnTimeout,
 		poll:     pollInterval,
+		version:  execVersion,
 	}
 	rep, err := camp.measure(ctx)
 	if err != nil {
@@ -92,7 +93,7 @@ func parseOptions(args []string, output io.Writer) (options, error) {
 	flags.StringVar(&opts.root, "root", "", "directory the daemon runs in: sessions and repositories are created under it")
 	flags.StringVar(&opts.instance, "instance", "", "instance id recorded in the state")
 	flags.StringVar(&opts.model, "model", defaultModel, "model of every session")
-	flags.Float64Var(&opts.maxUSD, "max-usd", defaultMaxUSD, "spend ceiling in USD, read from the ledger after each task")
+	flags.Float64Var(&opts.maxUSD, "max-usd", defaultMaxUSD, "spend ceiling in USD, read from the ledger before each turn and after each task")
 	flags.StringVar(&opts.jsonOut, "json", "", "also write the full report to this file")
 	if err := flags.Parse(args); err != nil {
 		return options{}, fmt.Errorf("%w: %w", errUsage, err)

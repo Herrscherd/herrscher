@@ -59,7 +59,7 @@ func TestMCPWeightRefusesWithoutADaemon(t *testing.T) {
 				t.Fatalf("addVerbs: %v", err)
 			}
 			noDaemon := func(context.Context, string, []string) (string, bool, error) { return "", false, nil }
-			forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", noDaemon)
+			forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", noDaemon, false)
 
 			_, err := reg.Dispatch(context.Background(), tc.args)
 			if !errors.Is(err, errDaemonRequired) {
@@ -79,7 +79,7 @@ func TestMCPWeightIsAnsweredByTheDaemonWhenOneListens(t *testing.T) {
 		forwarded = argv
 		return "[]", true, nil
 	}
-	forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", daemon)
+	forwardDaemonOwnedCommands(reg, RuntimeLayout{}, "inst", daemon, false)
 
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{nsMCP, verbWeight, "--agent", "arc", "--deep"}))
 	if err != nil || out != "[]" {

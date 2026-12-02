@@ -80,6 +80,7 @@ const (
 	DeviceFaultRequestTooLarge       = "cli.host.fault.device_request_too_large"
 	DeviceFaultName                  = "cli.host.fault.device_name"
 	DeviceFaultTailscaleUnavailable  = "cli.host.fault.device_tailscale_unavailable"
+	DeviceFaultTailscaleTimeout      = "cli.host.fault.device_tailscale_timeout"
 	DeviceFaultTailnetAddress        = "cli.host.fault.device_tailnet_address"
 )
 
@@ -156,6 +157,7 @@ func deviceKeys() map[Key][]string {
 		DeviceFaultRequestTooLarge:       nil,
 		DeviceFaultName:                  nil,
 		DeviceFaultTailscaleUnavailable:  nil,
+		DeviceFaultTailscaleTimeout:      {ParamDuration},
 		DeviceFaultTailnetAddress:        nil,
 	}
 }

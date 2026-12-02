@@ -73,6 +73,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errMemoryForgetUnsupported, "cli.host.fault.memory_forget_unsupported"},
 		{errCommandSocketEmpty, "cli.host.fault.command_socket_empty"},
 		{errDaemonRequired, "cli.host.fault.daemon_required"},
+		{ErrStateLockBusy, "cli.host.fault.state_lock_busy"},
 		{errNoGatewayPlugin, "cli.host.fault.no_gateway_plugin"},
 		{errGatewayFactoryEmpty, "cli.host.fault.gateway_factory_empty"},
 		{errHostNameMissing, "cli.host.fault.host_name_missing"},
@@ -120,6 +121,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errHandoffQuota, "cli.host.fault.handoff_quota"},
 		{errShellRefused, "cli.host.fault.shell_refused"},
 		{errDaemonEventsUnreachable, "cli.host.fault.daemon_events_unreachable"},
+		{errDaemonInstanceUnrecorded, "cli.host.fault.daemon_instance_unrecorded"},
 		{errProxyDaemonAbsent, "cli.host.fault.proxy_daemon_absent"},
 		{errProxyDialFailed, "cli.host.fault.proxy_dial_failed"},
 		{errProxyUnsupportedPlatform, "cli.host.fault.proxy_unsupported_platform"},
@@ -184,12 +186,21 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 		return nil
 	}
 	resolved := i18n.Resolve(lang)
+	if stateText, ok := stateFormatText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: stateText, cause: err}
+	}
+	return localizeResolvedHostError(messages, cliMessages, resolved, err)
+}
+
+func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Messages, resolved i18n.Language, err error) error {
 	text := errorTextIn(messages, resolved, err)
 	isLocal := isLocalized(err)
 	translated := false
-	if phrase, original, ok := symlinkPhrase(cliMessages, resolved, err); ok {
-		text = strings.Replace(text, original, phrase, 1)
-		translated = true
+	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase} {
+		if phrase, original, ok := phraseOf(cliMessages, resolved, err); ok {
+			text = strings.Replace(text, original, phrase, 1)
+			translated = true
+		}
 	}
 	for _, table := range [...][]hostErrorKey{hostErrorKeys(), deviceErrorKeys()} {
 		for _, known := range table {
@@ -220,6 +231,18 @@ func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error)
 		return "", "", false
 	}
 	return phrase, linkErr.Error(), true
+}
+
+func tailscaleTimeoutPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+	timeout, found := errors.AsType[*tailscale.TimeoutError](err)
+	if !found {
+		return "", "", false
+	}
+	phrase, textErr := cliMessages.Text(lang, clitext.DeviceFaultTailscaleTimeout, clitext.Params{clitext.ParamDuration: clitext.FormatDuration(lang, timeout.After)})
+	if textErr != nil {
+		return "", "", false
+	}
+	return phrase, tailscale.ErrTimeout.Error(), true
 }
 
 func localizeCommandErrors(messages *hostMessages, cliMessages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {

@@ -115,7 +115,7 @@ func isRandomSuffix(suffix string) bool {
 
 func stage(staging *os.File, data []byte, perm os.FileMode) error {
 	_, writeErr := staging.Write(data)
-	return errors.Join(writeErr, staging.Chmod(perm), staging.Close())
+	return errors.Join(writeErr, staging.Chmod(perm), staging.Sync(), staging.Close())
 }
 
 func remove(name string) error {

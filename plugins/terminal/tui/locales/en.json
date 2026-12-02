@@ -2966,5 +2966,17 @@
   {
     "id": "tui.usage.render_failed",
     "other": "cannot render the usage"
+  },
+  {
+    "id": "tui.context.tool_output",
+    "other": "tool output"
+  },
+  {
+    "id": "tui.context.tool_output_need",
+    "other": "sizes of tool results, from backends that report them"
+  },
+  {
+    "id": "tui.context.tool_output_unmeasured",
+    "other": "{{.Unmeasured}} not measured"
   }
 ]

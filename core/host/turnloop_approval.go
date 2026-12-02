@@ -48,24 +48,28 @@ func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req 
 	d.publishApproval(d.approvalEvents(approvalID, req, deadline, streamSubject(req)))
 	announcements := d.approvalEvents(approvalID, req, deadline, describeRequest(req))
 	for _, gateway := range d.gateways {
-		channel := d.renderChannel(gateway)
-		if gateway.Gateway != nil {
-			conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
-			for idx := range announcements {
-				emitApprovalEvent(gateway.Gateway, conv, announcements[idx])
-			}
-		}
-		if mr, ok := gateway.Reader.(contracts.MenuRouter); ok && channel != "" {
-			if _, err := mr.RouteMenu(ctx, channel, "", prompt, d.name, opts); err == nil {
-				continue
-			}
-		}
-		if gateway.Gateway == nil {
-			continue
-		}
-		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
-		logCleanup(contracts.Degrade(gateway.Gateway).Menu(ctx, conv, "", prompt+hint, opts))
+		d.announceApproval(ctx, gateway, announcements, prompt, hint, opts)
 	}
+}
+
+func (d *sessionDriver) announceApproval(ctx context.Context, gateway contracts.GatewaySet, announcements []contracts.Event, prompt, hint string, opts []contracts.Choice) {
+	channel := d.renderChannel(gateway)
+	if gateway.Gateway != nil {
+		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
+		for idx := range announcements {
+			emitApprovalEvent(gateway.Gateway, conv, announcements[idx])
+		}
+	}
+	if mr, ok := gateway.Reader.(contracts.MenuRouter); ok && channel != "" {
+		if _, err := mr.RouteMenu(ctx, channel, "", prompt, d.name, opts); err == nil {
+			return
+		}
+	}
+	if gateway.Gateway == nil {
+		return
+	}
+	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
+	logCleanup(contracts.Degrade(gateway.Gateway).Menu(ctx, conv, "", prompt+hint, opts))
 }
 
 func (d *sessionDriver) approvalEvents(approvalID string, req approval.Request, deadline time.Time, subject string) []contracts.Event {

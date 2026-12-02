@@ -1,37 +1,46 @@
 package state
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
-func TestLoadStateBackfillsSessionID(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "state.json")
-	legacy := `{"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`
-	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+func TestReadStateBackfillsInMemoryAndLeavesTheFileUntouched(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	legacy := []byte(`{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`)
+	if err := os.WriteFile(path, legacy, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st, err := LoadState(path)
+	mtime := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(path, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	read, err := ReadState(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, ok := st.FindSession("alpha")
-	if !ok {
-		t.Fatal("session alpha missing after load")
+	if sess, ok := read.FindSession("alpha"); !ok || sess.Incarnation == "" {
+		t.Fatalf("ReadState session = %+v, want alpha with an incarnation backfilled in memory", sess)
 	}
-	if s.ID == "" {
-		t.Fatalf("legacy session should get a generated ID")
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if onDisk := mustRead(t, path); !bytes.Equal(onDisk, legacy) || !info.ModTime().Equal(mtime) {
+		t.Fatalf("ReadState rewrote the file (mtime %v, was %v):\n%s", info.ModTime(), mtime, onDisk)
 	}
 }
 
 func TestLoadStateBackfillsAndPersistsSessionIncarnation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	legacy := `{"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`
-	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+	saved := `{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`
+	if err := os.WriteFile(path, []byte(saved), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,7 +53,7 @@ func TestLoadStateBackfillsAndPersistsSessionIncarnation(t *testing.T) {
 		t.Fatal("session alpha missing after first load")
 	}
 	if firstSession.Incarnation == "" {
-		t.Fatal("legacy session should get a non-empty incarnation")
+		t.Fatal("saved session should get a non-empty incarnation")
 	}
 	persistedBytes, err := os.ReadFile(path)
 	if err != nil {
@@ -187,7 +196,6 @@ func TestQualifiedName(t *testing.T) {
 		want       string
 	}{
 		{"namespaced", "alice", "foo", "alice__foo"},
-		{"legacy-empty-id", "", "foo", "foo"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -197,6 +205,27 @@ func TestQualifiedName(t *testing.T) {
 				t.Fatalf("QualifiedName(%q) with id %q = %q, want %q", tt.logical, tt.instanceID, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestSetInstanceIDRefusesAnotherID(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.json")
+	s := NewState(path)
+	if err := s.SetInstanceID("alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetInstanceID("bob"); !errors.Is(err, ErrInstanceIDRecorded) {
+		t.Fatalf("SetInstanceID(bob) = %v, want ErrInstanceIDRecorded", err)
+	}
+	if err := s.SetInstanceID("alice"); err != nil {
+		t.Fatalf("SetInstanceID(alice) again = %v, want nil", err)
+	}
+	got, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.InstanceID != "alice" {
+		t.Fatalf("InstanceID on disk = %q, want alice", got.InstanceID)
 	}
 }
 
@@ -227,21 +256,6 @@ func TestSetWorkspacePersists(t *testing.T) {
 	}
 	if reloaded.Workspace != "/home/u/dev" {
 		t.Fatalf("workspace not persisted: %q", reloaded.Workspace)
-	}
-}
-
-func TestWorkspaceRootFallsBack(t *testing.T) {
-	s := NewState(t.TempDir() + "/s.json")
-	if got := s.WorkspaceRoot(); got != "" {
-		t.Fatalf("empty state should give empty root, got %q", got)
-	}
-	s.Repo = "/legacy/repo"
-	if got := s.WorkspaceRoot(); got != "/legacy/repo" {
-		t.Fatalf("should fall back to Repo, got %q", got)
-	}
-	must(t, s.SetWorkspace("/ws"))
-	if got := s.WorkspaceRoot(); got != "/ws" {
-		t.Fatalf("Workspace should win, got %q", got)
 	}
 }
 
@@ -351,25 +365,6 @@ func TestSetBudgetWritesAllFieldsAndPersists(t *testing.T) {
 
 	if err := st.SetBudget("ghost", 1, 1, 1, 1, "cost"); err != nil {
 		t.Fatalf("SetBudget on unknown session should be a no-op, got err: %v", err)
-	}
-}
-
-func TestIsLegacy(t *testing.T) {
-	cases := []struct {
-		name string
-		sess Session
-		want bool
-	}{
-		{"channel, no stored set", Session{ChannelID: "c1"}, true},
-		{"channel with stored set", Session{ChannelID: "c1", Gateways: []string{"chat"}}, false},
-		{"no channel", Session{}, false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.sess.IsLegacy(); got != tc.want {
-				t.Errorf("IsLegacy() = %v, want %v", got, tc.want)
-			}
-		})
 	}
 }
 

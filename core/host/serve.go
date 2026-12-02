@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/health"
-	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -91,16 +90,16 @@ type Options struct {
 	CompactStack   []string
 	ContextLimits  map[string]int
 
-	// InstanceID is the explicit per-daemon namespace (-instance flag /
-	// HERRSCHER_INSTANCE_ID). Empty falls back to HERRSCHER_OWNER_ID, then legacy
-	// mode.
-	InstanceID string
+	Instance IDSetting
+
+	InstanceFlag bool
+
+	OwnsState bool
 
 	// Declarative config.json defaults. Owner is the per-daemon instance-id
-	// fallback (env HERRSCHER_OWNER_ID takes precedence, resolved by the caller).
 	// Home, Workspace and Source seed state in-memory only if unset, so a live
 	// /set always wins (see state.ApplyDefaults).
-	Owner     string
+	Owner     IDSetting
 	Home      *HomeRef
 	Workspace string
 	Source    string
@@ -142,7 +141,7 @@ type HomeRef struct {
 
 // StoredOperatorLanguage returns the operator language set with /set lang in the state file at statePath, "" when none is.
 func StoredOperatorLanguage(statePath string) (string, error) {
-	persisted, err := state.LoadState(statePath)
+	persisted, err := state.ReadState(statePath)
 	if err != nil {
 		return "", err
 	}
@@ -166,31 +165,6 @@ func DefaultStatePath() string {
 	home, homeErr := os.UserHomeDir()
 	logCleanup(homeErr)
 	return filepath.Join(home, ".config", "herrscher", "state.json")
-}
-
-func resolveInstanceID(messages *hostMessages, hostState *state.State, optID, ownerID string, log *slog.Logger) (string, error) {
-	resolved, err := instanceid.Resolve(optID, ownerID)
-	if err != nil {
-		return "", err
-	}
-	if hostState.InstanceID != "" {
-		if resolved != "" && resolved != hostState.InstanceID {
-			return "", &instanceIDMismatchError{messages: messages, Have: hostState.InstanceID, Want: resolved}
-		}
-		return hostState.InstanceID, nil
-	}
-	if resolved == "" {
-		return "", nil
-	}
-	if len(hostState.SnapshotSessions()) > 0 {
-		log.Warn("legacy sessions present; staying in non-namespaced mode",
-			"sessions", len(hostState.SnapshotSessions()))
-		return "", nil
-	}
-	if err := hostState.SetInstanceID(resolved); err != nil {
-		return "", wrapHost(messages, err, "serve.instance_persist", nil)
-	}
-	return resolved, nil
 }
 
 func (options Options) operatorLanguage() i18n.Language {
@@ -255,13 +229,17 @@ func loadHubState(opts Options) (*state.State, error) {
 		return nil, err
 	}
 	sweepTranscriptStaging(filepath.Dir(opts.StatePath))
+	applyHubDefaults(store, opts)
+	return store, nil
+}
+
+func applyHubDefaults(store *state.State, opts Options) {
 	var home *state.HomeRef
 	if opts.Home != nil {
 		home = &state.HomeRef{ID: opts.Home.ID, Type: opts.Home.Type}
 	}
 	store.ApplyDefaults(home, opts.Workspace, opts.Source)
 	seedTerminalHome(store, opts.ForegroundBound)
-	return store, nil
 }
 
 func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, sshVersion *runner.SSHVersion, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
@@ -460,16 +438,6 @@ func firstReader(gws []Deps) contracts.ChannelReader {
 	return nil
 }
 
-func effectiveKinds(all []Deps, sess state.Session) []string {
-	if kinds := sess.BoundGateways(); len(kinds) > 0 {
-		return kinds
-	}
-	if sess.IsLegacy() {
-		return nonTerminalKinds(all)
-	}
-	return nil
-}
-
 func kindsOf(all []Deps) []string {
 	out := make([]string, 0, len(all))
 	for _, dep := range all {
@@ -481,13 +449,14 @@ func kindsOf(all []Deps) []string {
 }
 
 func nonTerminalKinds(all []Deps) []string {
+	return channelKinds(kindsOf(all))
+}
+
+func channelKinds(kinds []string) []string {
 	var out []string
-	for _, dep := range all {
-		if dep.Gateway == nil {
-			continue
-		}
-		if dep.Gateway.Manifest().Kind != kindTerminal {
-			out = append(out, dep.Gateway.Manifest().Kind)
+	for _, kind := range kinds {
+		if kind != kindTerminal {
+			out = append(out, kind)
 		}
 	}
 	return out

@@ -44,11 +44,11 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if cwd, cwdErr := os.Getwd(); cwdErr == nil {
 		opts.repo = host.CheckoutOrigin(ctx, cwd)
 	}
-	instance := host.ServedInstanceID(host.DefaultStatePath(), "")
+	statePath := host.DefaultStatePath()
 	if opts.watch {
-		return watchHealth(ctx, layout, messages, hostMessages, instance, opts, lang)
+		return watchHealth(ctx, layout, messages, hostMessages, statePath, opts, lang)
 	}
-	code, err := checkHealth(ctx, layout, messages, hostMessages, instance, opts, lang, os.Stdout)
+	code, err := checkHealth(ctx, layout, messages, hostMessages, readServedInstance(statePath), opts, lang, os.Stdout)
 	if err != nil {
 		return err
 	}
@@ -58,20 +58,43 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	return nil
 }
 
-func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, instance string, opts healthOptions, lang i18n.Language) error {
+func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, statePath string, opts healthOptions, lang i18n.Language) error {
 	ticker := time.NewTicker(healthWatchInterval)
 	defer ticker.Stop()
-	for {
-		if _, err := checkHealth(ctx, layout, messages, hostMessages, instance, opts, lang, os.Stdout); err != nil {
+	return watchServedInstance(ctx, statePath, ticker.C, func(served servedInstance) error {
+		if _, err := checkHealth(ctx, layout, messages, hostMessages, served, opts, lang, os.Stdout); err != nil {
 			return err
 		}
-		if err := writeRefreshed(messages, os.Stdout, lang); err != nil {
+		return writeRefreshed(messages, os.Stdout, lang)
+	})
+}
+
+type servedInstance struct {
+	id         string
+	unreadable error
+}
+
+func readServedInstance(statePath string) servedInstance {
+	id, err := host.StoredInstanceID(statePath)
+	return servedInstance{id: id, unreadable: err}
+}
+
+func (s servedInstance) unreadableNotice(messages *clitext.Messages, lang i18n.Language) (string, bool) {
+	if s.unreadable == nil {
+		return "", false
+	}
+	return host.StateUnreadableText(messages, lang, s.unreadable), true
+}
+
+func watchServedInstance(ctx context.Context, statePath string, ticks <-chan time.Time, check func(served servedInstance) error) error {
+	for {
+		if err := check(readServedInstance(statePath)); err != nil {
 			return err
 		}
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-ticker.C:
+		case <-ticks:
 		}
 	}
 }
@@ -89,10 +112,20 @@ func daemonDownText(messages *clitext.Messages, lang i18n.Language, socket strin
 	return messages.Text(lang, clitext.HealthDaemonDown, clitext.Params{clitext.ParamSocket: termpaint.Escape(socket).String()})
 }
 
-func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, instance string, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
-	snapshot, err := fetchHealth(ctx, hostMessages, layout, instance, opts)
+func daemonDownNotice(messages *clitext.Messages, lang i18n.Language, layout host.RuntimeLayout, served servedInstance, socketText func(*clitext.Messages, i18n.Language, string) (string, error)) (string, error) {
+	if text, unreadable := served.unreadableNotice(messages, lang); unreadable {
+		return text, nil
+	}
+	if served.id == "" {
+		return messages.Text(lang, clitext.HealthDaemonUnnamed, nil)
+	}
+	return socketText(messages, lang, host.CommandSocketPathIn(layout, served.id))
+}
+
+func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, served servedInstance, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
+	snapshot, err := fetchHealth(ctx, hostMessages, layout, served.id, opts)
 	if host.IsDaemonNotRunning(err) {
-		text, textErr := daemonDownText(messages, lang, host.CommandSocketPathIn(layout, instance))
+		text, textErr := daemonDownNotice(messages, lang, layout, served, daemonDownText)
 		if textErr != nil {
 			return 0, textErr
 		}

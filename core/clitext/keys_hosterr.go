@@ -3,7 +3,6 @@ package clitext
 func hostErrKeys() map[Key][]string {
 	return map[Key][]string{
 		"cli.host.fault.conversation_account":          nil,
-		HostFaultUnsupportedLang:                       nil,
 		"cli.host.fault.conversation_fork":             nil,
 		"cli.host.fault.conversation_restore":          nil,
 		"cli.host.fault.scope_conflict":                nil,
@@ -16,6 +15,8 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.risk_unreadable":               nil,
 		"cli.host.fault.what_invalid":                  nil,
 		"cli.host.fault.daemon_required":               nil,
+		HostFaultUnsupportedLang:                       nil,
+		"cli.host.fault.state_lock_busy":               nil,
 		"cli.host.fault.rewind_needs_daemon":           nil,
 		"cli.host.fault.fork_needs_daemon":             nil,
 		"cli.host.fault.turn_in_flight":                nil,
@@ -90,6 +91,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.proxy_unsupported_platform":    nil,
 		"cli.host.fault.proxy_no_half_close":           nil,
 		"cli.host.fault.daemon_events_unreachable":     nil,
+		"cli.host.fault.daemon_instance_unrecorded":    nil,
 		"cli.host.fault.no_runtime_dir":                nil,
 		"cli.host.fault.issue_webhook_stopped":         nil,
 		"cli.host.fault.orphan_claim_release":          nil,

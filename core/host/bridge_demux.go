@@ -30,6 +30,7 @@ type replyRouter struct {
 	calls   map[string]replyWaiter
 	wake    chan struct{}
 	ceiling bool
+	stopped bool
 }
 
 func (r *replyRouter) announce() {
@@ -75,10 +76,22 @@ func (r *replyRouter) observe(queued int) {
 	}
 }
 
-func (r *replyRouter) admit() bool {
+func (r *replyRouter) admit() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return !r.ceiling
+	if r.stopped {
+		return errDemuxStopped
+	}
+	if r.ceiling {
+		return errTurnQueueFull
+	}
+	return nil
+}
+
+func (r *replyRouter) stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.stopped = true
 }
 
 func (r *replyRouter) awaiting() bool {
@@ -133,6 +146,7 @@ func (d *sessionDriver) startDemux(ctx context.Context) error {
 }
 
 func (d *sessionDriver) demux(ctx context.Context) {
+	defer d.replies.stop()
 	from := d.bridgeFrames
 	if from == nil {
 		<-ctx.Done()

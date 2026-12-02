@@ -69,6 +69,7 @@ func (d *sessionDriver) historyThroughBridge(ctx context.Context, request contra
 		cause:     errHistoryTimeout,
 		ended:     historyCallEnded,
 		interrupt: true,
+		overflow:  errTurnQueueFullAfterSend,
 		answer: func(frame contracts.Event) (bool, error) {
 			return d.historyAnswer(request, frame, accept)
 		},

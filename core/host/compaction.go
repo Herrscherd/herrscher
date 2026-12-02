@@ -67,7 +67,7 @@ var (
 	errNoCompactorPlugin      = errors.New("no compactor plugin is registered under this name")
 	errCompactQueueFull       = errors.New("the turn queue is full, the compaction was not queued")
 	errTurnQueueFull          = errors.New("the turn queue filled up before the bridge answered")
-	errTurnQueueFullAfterSend = errors.New("the turn queue filled up after the bridge received the request, which may have applied it")
+	errTurnQueueFullAfterSend = errors.New("the turn queue filled up after the request was handed to the bridge, which may have applied it")
 )
 
 type compactorSettingsError struct {

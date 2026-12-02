@@ -40,7 +40,7 @@ func TestCompactionIsNotSentOnceTheCeilingIsReached(t *testing.T) {
 func waitForCeiling(t *testing.T, d *sessionDriver) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
-	for d.replies.admit() {
+	for d.replies.admit() == nil {
 		if time.Now().After(deadline) {
 			t.Fatal("the demux did not declare the turn queue ceiling")
 		}

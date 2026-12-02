@@ -212,6 +212,7 @@ func (d *sessionDriver) compactThroughBridge(ctx context.Context, req contracts.
 		cause:     errCompactionTimeout,
 		ended:     compactionCallEnded,
 		interrupt: true,
+		overflow:  errTurnQueueFullAfterSend,
 		answer: func(reply contracts.Event) (bool, error) {
 			switch reply.T {
 			case compactwire.EventResult:

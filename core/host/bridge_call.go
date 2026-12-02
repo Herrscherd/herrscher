@@ -15,6 +15,7 @@ type bridgeCall struct {
 	cause     error
 	ended     func(context.Context) error
 	interrupt bool
+	overflow  error
 	answer    func(contracts.Event) (bool, error)
 }
 
@@ -24,11 +25,13 @@ func (d *sessionDriver) exchangeWithBridge(ctx context.Context, call bridgeCall)
 		ctx, cancel = context.WithTimeoutCause(ctx, call.timeout, call.cause)
 		defer cancel()
 	}
-	if !d.replies.admit() {
-		return errTurnQueueFull
+	if err := d.replies.admit(); err != nil {
+		return err
 	}
 	select {
 	case d.toBridge <- call.request:
+	case <-call.full:
+		return errTurnQueueFull
 	case <-d.hangup:
 		return errBridgeGone
 	case <-ctx.Done():
@@ -64,5 +67,5 @@ func (d *sessionDriver) overflowedAfterSend(call bridgeCall) error {
 	if call.interrupt {
 		d.Interrupt()
 	}
-	return errTurnQueueFullAfterSend
+	return call.overflow
 }

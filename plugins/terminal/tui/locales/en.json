@@ -714,8 +714,8 @@
   },
   {
     "id": "tui.compaction.turn_queue_full_after_send",
-    "description": "The turn queue reached its ceiling after a compaction request had reached the bridge",
-    "other": "the turn queue filled up after the bridge got the compaction request, which may have applied it"
+    "description": "The turn queue reached its ceiling after a compaction request was handed to the bridge",
+    "other": "the turn queue filled up after the compaction request was handed to the bridge, which may have applied it"
   },
   {
     "id": "tui.compaction.history_too_large",

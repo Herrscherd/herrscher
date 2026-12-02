@@ -714,7 +714,7 @@
   },
   {
     "id": "tui.compaction.turn_queue_full_after_send",
-    "description": "La file du tour a atteint son plafond après l'arrivée d'une compaction au bridge",
+    "description": "La file du tour a atteint son plafond après la remise d'une compaction au bridge",
     "other": "la file du tour s'est remplie après l'envoi de la compaction au bridge, qui a pu l'appliquer"
   },
   {

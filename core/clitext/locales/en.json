@@ -3585,7 +3585,7 @@
   {
     "id": "cli.host.fault.turn_queue_full_after_send",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full, requête déjà envoyée)",
-    "other": "the turn queue filled up after the bridge received the request, which may have applied it"
+    "other": "the turn queue filled up after the request was handed to the bridge, which may have applied it"
   },
   {
     "id": "cli.host.fault.demux_stopped",
@@ -4878,7 +4878,7 @@
   {
     "id": "cli.health.facts.compact_note.turn_queue_full_after_send",
     "description": "Health: the cause of a failed compaction note, in words",
-    "other": "the turn queue filled up after the bridge got the compaction, which may have applied it"
+    "other": "the turn queue filled up after the compaction was handed to the bridge, which may have applied it"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",

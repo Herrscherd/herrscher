@@ -56,6 +56,21 @@ func TestContextOverlayCountsTheUnmeasuredCallsOfAMixedTurn(t *testing.T) {
 	}
 }
 
+func TestContextOverlayReadsNAForAToolWithOnlyUnmeasuredCalls(t *testing.T) {
+	m := contextModel(t, 0)
+	size := 41
+	tab := m.tabs["c"]
+	m.settleCalls(tab, contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "a", Tool: "bash", State: contracts.ToolCallStarted}})
+	m.settleCalls(tab, contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "a", State: contracts.ToolCallSucceeded, OutputBytes: &size}})
+	m.settleCalls(tab, contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "b", Tool: "read", State: contracts.ToolCallStarted}})
+	m.settleCalls(tab, contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "b", State: contracts.ToolCallSucceeded}})
+	m.settleCalls(tab, contracts.Event{T: eventwire.EventReply, Done: true})
+	view := ansi.Strip(m.contextView())
+	if !strings.Contains(view, "bash ~11") || !strings.Contains(view, "read n/a") || strings.Contains(view, "read 0") {
+		t.Fatalf("a tool with no measured call must read n/a, not 0:\n%s", view)
+	}
+}
+
 func TestContextOverlayEscapesTheToolNameInTheNote(t *testing.T) {
 	m := contextModel(t, 0)
 	size := 41

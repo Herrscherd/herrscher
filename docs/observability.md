@@ -325,14 +325,15 @@ predate it reads `n/a`.
 
 The tool output figure is an estimate too, marked `~`. A backend that fills the size of a
 tool result on its finished call gives the host the bytes of that result, the text blocks
-only summed with no separator between them, and the host estimates them at about four bytes per token, as it does the injected
-blocks. A result that is measured and empty counts as measured at zero tokens, so it adds
-a call and no tokens. A call whose size the backend did not give is not measured: it is
-counted apart as unmeasured on its tool and adds no tokens. The sizes of one turn are
-summed per tool name: the calls of a tool in that turn give one count of measured calls,
-one count of unmeasured calls and one estimated total. The usage ledger keeps those sums
-on the first record of the turn, under `toolOutputs`, each `{"tool", "calls", "unmeasured",
-"tokens"}`, where `unmeasured` is left out when it is zero.
+only summed with no separator between them, and the host estimates them at about four
+bytes per token, as it does the injected blocks. A result that is measured and empty
+counts as measured at zero tokens, so it adds a call and no tokens. A call whose size the
+backend did not give is not measured: it is counted apart as unmeasured on its tool and
+adds no tokens. The sizes of one turn are summed per tool name: the calls of a tool in
+that turn give one count of measured calls, one count of unmeasured calls and one
+estimated total. The usage ledger keeps those sums on the first record of the turn, under
+`toolOutputs`, each `{"tool", "calls", "unmeasured", "tokens"}`, where `unmeasured` is
+left out when it is zero.
 
 The `tokens` view lists the tools of the period, most tokens first, with their measured
 call count, the count of unmeasured calls where there is one, and their estimated tokens.

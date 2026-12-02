@@ -116,17 +116,21 @@ backend, which reports one count of input tokens per turn, not a breakdown. The
 parts the host writes itself are sized by the host at the end of each turn:
 `memory` (the recall block), `skills` (the menu and the loaded skills) and
 `host` (the delegation, capabilities and identity blocks, and any block a newer
-host adds), and `tool output` (the estimated tokens the tools of the last turn
-returned, with each tool's name and its estimate; a mixed turn adds how many of its
-calls were not measured). Their figures start with `~`: they are estimates at about four bytes
+host adds). Their figures start with `~`: they are estimates at about four bytes
 per token, not counts from the vendor. Every turn reply sizes all of them, so a
-part the host left empty on the last turn reads `0`. A reply that carries no
-sizes, such as a posted notice or a reply from a daemon that does not measure
-them, leaves the last figures in place. The other parts read `n/a` until a
-backend reports them, and so does every host part before the first measured
-turn. Without any count yet, the total reads `n/a` too, and no percentage is
-invented. Below 80 columns the bars go and the overlay becomes a plain list.
-`esc` or `z` closes it, `k` re-reads the figures.
+part the host left empty on the last turn reads `0`.
+
+`tool output` is not written by the host. The backend gives the size of each
+finished tool result, and the host estimates the tokens of the last turn's
+tools, with each tool's name and its estimate, at the same four bytes per token.
+A mixed turn adds how many of its calls were not measured. A tool with no
+measured call reads `n/a`, and the row reads `n/a` until a call of the turn is
+measured. A reply that carries no sizes, such as a posted notice or a reply from
+a daemon that does not measure them, leaves the last figures in place. The other
+parts read `n/a` until a backend reports them, and so does every host part
+before the first measured turn. Without any count yet, the total reads `n/a`
+too, and no percentage is invented. Below 80 columns the bars go and the overlay
+becomes a plain list. `esc` or `z` closes it, `k` re-reads the figures.
 
 `/compact`, or `c` inside `/context`, asks the session to compact its conversation
 through the host (`herrscher session compact --name <name> [--instruction <text>]`).

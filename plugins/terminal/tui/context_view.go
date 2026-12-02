@@ -199,13 +199,20 @@ func (m *model) toolOutputNote(outputs []contextwindow.ToolOutput) string {
 	parts := make([]string, 0, len(outputs))
 	unmeasured := 0
 	for index := range outputs {
-		parts = append(parts, termpaint.Escape(outputs[index].Tool).String()+" "+estimatedTokens(outputs[index].Tokens))
+		parts = append(parts, termpaint.Escape(outputs[index].Tool).String()+" "+toolOutputTokens(outputs[index]))
 		unmeasured += outputs[index].Unmeasured
 	}
 	if unmeasured > 0 {
 		parts = append(parts, m.tr.t("tui.context.tool_output_unmeasured", map[string]any{"Unmeasured": unmeasured}))
 	}
 	return strings.Join(parts, ", ")
+}
+
+func toolOutputTokens(output contextwindow.ToolOutput) string {
+	if output.Calls == 0 {
+		return unavailable
+	}
+	return estimatedTokens(output.Tokens)
 }
 
 func estimatedTokens(tokens int) string {

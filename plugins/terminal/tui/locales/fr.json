@@ -2969,7 +2969,7 @@
   },
   {
     "id": "tui.context.tool_output",
-    "other": "sorties outils"
+    "other": "sorties d'outils"
   },
   {
     "id": "tui.context.tool_output_need",

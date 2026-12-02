@@ -61,13 +61,21 @@ func TestContextProbeReportsTheSizesOfTheTurnThatWasSent(t *testing.T) {
 	}
 }
 
-func TestContextProbeBeforeAnyTurnIsEmpty(t *testing.T) {
+func TestContextProbeBeforeAnyTurnEstimatesTheHostBlocks(t *testing.T) {
+	reads := 0
 	backend := &captureBackend{reply: "ok"}
 	sink := &recordSink{}
-	router := turnRouter{sink: sink, backend: backend, aff: affordances{lastTurn: &turnSizes{}}}
+	router := turnRouter{sink: sink, backend: backend, orch: countingMemory{recall: "remembered fact", reads: &reads}, aff: affordances{caps: "the verbs", lastTurn: &turnSizes{}}}
 	mustRoute(t, router, probewire.Probe("c2"))
-	if len(sink.events) != 1 || sink.events[0].T != probewire.EventSizes || len(sink.events[0].Injected) != 0 {
-		t.Fatalf("probe before any turn emitted %+v, want one empty sizes answer", sink.events)
+	answer := sink.events[len(sink.events)-1]
+	if answer.T != probewire.EventSizes || answer.Who != "c2" {
+		t.Fatalf("probe answer = %+v, want the sizes for call c2", answer)
+	}
+	if partTokens(answer.Injected, contracts.ContextCapabilities) <= 0 {
+		t.Fatalf("before any turn the capabilities block must be estimated, got %+v", answer.Injected)
+	}
+	if partTokens(answer.Injected, contracts.ContextMemory) != 0 || reads != 0 {
+		t.Fatalf("before any turn the memory is unknown without consuming it: part %d, reads %d", partTokens(answer.Injected, contracts.ContextMemory), reads)
 	}
 	if len(backend.texts) != 0 {
 		t.Fatalf("a probe ran the backend on %v", backend.texts)
@@ -91,7 +99,7 @@ func TestContextProbeLeavesTheRecallForTheNextTurn(t *testing.T) {
 func TestContextProbeLeavesTheLedgerAlone(t *testing.T) {
 	ledger := newContextLedger(true)
 	before := ledger.generation
-	runContextProbe(&recordSink{}, affordances{ledger: ledger, lastTurn: &turnSizes{}}, probewire.Probe("c1"))
+	runContextProbe(&recordSink{}, affordances{ledger: ledger, lastTurn: &turnSizes{}}, i18n.English, probewire.Probe("c1"))
 	if ledger.generation != before || ledger.sent != nil || ledger.reported {
 		t.Fatalf("a probe changed the context ledger: generation %d, sent %v, reported %v", ledger.generation, ledger.sent, ledger.reported)
 	}

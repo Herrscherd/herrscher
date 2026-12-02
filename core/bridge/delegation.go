@@ -22,18 +22,22 @@ const delegationIntro = "You can hand a full mission to another agent. It runs a
 	"This requires your session to be an isolated, committed worktree."
 
 const delegationRoleIntro = "Some agents below list worker roles. A role runs its worker on a model set " +
-	"for that role, which may be a smaller and cheaper one: name it after the agent with a slash, " +
-	"as in \"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\". Use only the roles listed for that agent."
+	"for that role, which may be a smaller and cheaper one. Name a role after the agent with a slash: " +
+	"\"⟢ delegate: <agent>/<role> " + trailer.Separator + " <mission>\" for one worker, " +
+	"\"⟢ fanout: <agent>/<role> " + trailer.Separator + " <task> ;; <task>\" for a cohort on that role, " +
+	"and \"⟢ route/<role>: <mission>\" to let the host pick, among the agents declaring that role, the best match. " +
+	"Use only the roles listed for an agent."
 
-type workerRoster interface {
-	AgentsWithWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string)
+type rosterSnapshot interface {
+	AgentsAndUnreadableWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]string)
 }
 
 func delegationBlock(roster contracts.RosterProvider, lang i18n.Language) string {
 	if roster == nil {
 		return ""
 	}
-	agents, roles, unreadable := rosterAgents(roster, lang)
+	rows, unreadable := readRoster(roster, lang)
+	agents, roles := groupRoster(rows)
 	if len(agents) == 0 {
 		return ""
 	}
@@ -69,11 +73,27 @@ func hasWorkerRoles(roles map[string]map[string]string) bool {
 	return false
 }
 
-func rosterAgents(roster contracts.RosterProvider, lang i18n.Language) ([]contracts.AgentInfo, map[string]map[string]string, map[string]string) {
-	if workers, ok := roster.(workerRoster); ok {
-		return workers.AgentsWithWorkerRoles(lang)
+func groupRoster(rows []contracts.AgentInfo) ([]contracts.AgentInfo, map[string]map[string]string) {
+	var agents []contracts.AgentInfo
+	roles := make(map[string]map[string]string)
+	for _, row := range rows {
+		if row.Role == "" {
+			agents = append(agents, row)
+			continue
+		}
+		if roles[row.Name] == nil {
+			roles[row.Name] = make(map[string]string)
+		}
+		roles[row.Name][row.Role] = row.Model
 	}
-	return roster.Agents(), nil, nil
+	return agents, roles
+}
+
+func readRoster(roster contracts.RosterProvider, lang i18n.Language) ([]contracts.AgentInfo, map[string]string) {
+	if snapshot, ok := roster.(rosterSnapshot); ok {
+		return snapshot.AgentsAndUnreadableWorkerRoles(lang)
+	}
+	return roster.Agents(), nil
 }
 
 func delegationLine(agent contracts.AgentInfo, roles map[string]string) string {

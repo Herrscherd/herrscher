@@ -228,7 +228,13 @@ backend if the agent has none. It does not inherit the lead's command.
 - A role that is not declared is refused the same way.
 - A malformed line is refused with the agent's name and the line number.
   Delegation to any role of that agent is refused until the line is fixed.
-- The `⟢ route:` and `⟢ fanout:` trailers do not carry roles yet.
+- `⟢ fanout: <agent>/<role>` runs each of its tasks on the role's model, and the
+  same refusals apply to the whole request, before the first session is created.
+- `⟢ route/<role>:` picks, among the agents that declare the role with a readable
+  `worker-models` file, the best match for the mission. When none matches, nothing
+  is created. The plain `⟢ route:` ignores roles and is unchanged.
+- A role named twice with different values (`agent/research` with a role field of
+  another value) is refused, and a model without a role is refused too.
 
 Details: [Worker roles on a small model](sessions.md#worker-roles-on-a-small-model).
 

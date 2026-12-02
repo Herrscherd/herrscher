@@ -155,8 +155,41 @@ not declare, and so is a role whose backend cannot be resolved at all. All these
 refusals happen before any session is created and are reported in the session's
 language.
 
-Routing with `⟢ route:` and `⟢ fanout:` does not carry roles yet; use
-`⟢ delegate:` with the role name.
+Fan-out and routing take roles too. `⟢ fanout:` with `scripter/research` runs each
+of its tasks on the role's model, and `⟢ route/research:` lets the host pick, among
+the agents that declare that role, the best match for the mission; when none does,
+nothing is created. The plain `⟢ route:` ignores roles. The refusals above apply to
+each of these forms, and a worker never falls back to another model.
+
+A role route looks first at the agents whose `worker-models` file is readable and
+declares the role, and picks the best match among them. An agent with a broken file
+is only considered when no readable declarer matches the mission, and then its
+refusal names the cause. A healthy agent is therefore never refused because another
+agent with the same tags is broken.
+
+The roster is read once per delegation block, and the agents, their roles and the
+causes all come from that one reading. A cause is a message the host localizes, and
+the shared roster contract has no field for it, so it travels through an optional
+method of the host roster instead of through `AgentInfo`. When the agents root cannot
+be listed at all, no agent is offered for that block and the daemon logs a warning
+in the journal.
+
+The role can be named in one place only. A caller of the coordinator that sets the
+role field on a request whose agent already names a role after a slash
+(`scripter/research` with the role field set to `audit`) is refused, in a delegation
+and in a fan-out, while the same value twice is accepted. A request that carries a
+model without a role is refused too, because a model is only ever the one mapped to a
+role. The trailer never sets the role field nor the model, so these two refusals
+concern only callers of the coordinator. An empty role after the slash (`⟢ delegate:
+scripter/`) is refused both in the trailer and for callers, before anything is created.
+A request with no agent before the slash (`⟢ delegate: /research`, `⟢ fanout: /research`)
+is refused the same way, before anything is created.
+
+The role follows the agent after a slash because `delegate` and `fanout` name the
+agent they start. `route` names no agent, so its role sits in the keyword, as in
+`route/research`. A role route is a separate marker from the plain `route:`, which
+still takes no role, so a trailer written before roles existed keeps its exact
+meaning.
 
 The other ways to cut what a session sends to the model are in
 [Context tokens](context.md#reductions).

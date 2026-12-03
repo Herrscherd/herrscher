@@ -132,6 +132,19 @@ func TestRunPrintsTheFilteredOutputAndThenThePath(t *testing.T) {
 	}
 }
 
+func TestRunShowsAFailedCommandAsWrittenNotThroughTheFilter(t *testing.T) {
+	state := t.TempDir()
+	rtk := fakeRTK(t, `cat >/dev/null; echo filtered`)
+	code, out, err := runJob(t, Job{StateDir: state, Binary: rtk, Filter: "git-status", Argv: []string{"sh", "-c", "echo 'fatal: not a git repository'; exit 128"}})
+	if err != nil || code != 128 {
+		t.Fatalf("Run = %d, %v; want 128, nil", code, err)
+	}
+	kept := filepath.Join(sessionDir(state), rawFiles(t, sessionDir(state))[0])
+	if out != "fatal: not a git repository\n"+marker(kept)+"\n" {
+		t.Fatalf("condensed output = %q, want the failed command's output as written", out)
+	}
+}
+
 func TestRunShowsTheCompleteOutputWhenRTKFails(t *testing.T) {
 	rtk := fakeRTK(t, `cat >/dev/null; exit 1`)
 	_, out, err := runJob(t, Job{Binary: rtk, Filter: "rg", Argv: []string{"sh", "-c", "echo raw; echo more"}})

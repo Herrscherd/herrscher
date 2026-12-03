@@ -3563,6 +3563,11 @@
     "other": "aucun"
   },
   {
+    "id": "cli.mcp.dropped",
+    "description": "Note écrite dans les consignes d'une session dont le profil de rôle écarte des serveurs MCP : elle les nomme et dit comment l'opérateur les rétablit",
+    "other": "Certains serveurs MCP ne sont pas chargés dans cette session : le profil de l'agent pour le rôle {{.Role}} écarte {{.Dropped}}. Leurs outils manquent ici, n'y compte donc pas. Pour les charger, l'opérateur modifie mcp-profiles.json dans le répertoire de l'agent (ajouter les noms des serveurs à la liste du rôle, ou retirer l'entrée du rôle) puis lance une nouvelle session."
+  },
+  {
     "id": "cli.mcp.weight.no_profile",
     "description": "Note du rapport mcp weight quand le rôle n'a pas de profil",
     "other": "Aucun profil pour le rôle {{.Role}} : tous les serveurs sont chargés."

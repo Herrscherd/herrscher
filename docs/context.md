@@ -231,6 +231,14 @@ is not condensed.
 - Condensed output can drop lines the model wanted. The full output stays in
   `<state dir>/condensed/<session>/`, the last 50 per session, and the marker
   names its path.
+- A command that exits with a non-zero code is shown as written, without the filter.
+  Its exit code is kept as before. Up to 8 MiB of output, so a failing command's
+  output is shown in full up to that size; above 8 MiB it is shown as written with
+  the skipped line, the same as any output that large.
+- The filter does run on a command that exits with zero, even when it writes errors
+  to stderr. The exit code is the failure contract. A tool that prints progress or
+  warnings to stderr and exits zero is condensed like any other output, and its full
+  output stays in the file the marker names.
 - rtk runs under a 2-second timeout and an output cap of 1 MiB. Above 8 MiB of
   output, rtk is not run and the output is shown as written.
 
@@ -258,6 +266,18 @@ setting.
 - A server name that `mcp.json` does not declare stops the session's provisioning,
   with an error.
 - The filtered `.mcp.json` and the Codex config are written with mode `0600`.
+- A session whose profile leaves servers out gets a note in its instructions
+  (`.claude/CLAUDE.md` and `AGENTS.md`). The note is translated into the operator's
+  language (`cli.mcp.dropped`, English and French), names the role and the dropped
+  servers, and says how the operator loads them again: add the names to the role's
+  list in `mcp-profiles.json`, or remove the role's entry, then start a new session.
+  A session that keeps every server gets no note. The note keeps the language the
+  session was created in, fixed in the files at creation. A later `/set lang` changes
+  the memory notice only for a session created without `lang=`; a session created with
+  `lang=` keeps that language for both, and only `/session lang` changes its memory
+  notice, never its note. The note is written by the
+  materialization of the session's agent, so it reaches the files of a session on
+  another host only through the same agent value.
 
 **Cost and risk.** A worker that needs a dropped server loses its tools. Check
 the result with `herrscher mcp weight --agent <name> --role worker` before you
@@ -397,11 +417,19 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   cuts that digest to the cap at a line boundary. A line is never cut in the middle:
   when the first line does not fit, nothing of the digest is kept, and the block is the notice alone.
 - A recall cut to the cap ends with a notice that says so, written in the agent's
-  language, so the model knows the memory is partial. The notice counts in the cap,
-  unless the cap is smaller than the notice itself, or when no whole line of the recall
-  fits beside it. Then the block is the notice alone, or, for a framed recall, the opening
-  tag, the notice and the closing tag, which can then be longer than the cap.
-  A recall that fits gets no notice, and passes byte for byte.
+  language, so the model knows the memory is partial. The notice counts in the cap.
+  When no whole line of the recall fits beside it, the block is the notice alone. A framed
+  recall keeps its opening and closing tags around the notice only when they fit within the
+  cap too, and otherwise the block is the notice alone. So the block never exceeds a cap at
+  or above the floor below. A recall that fits gets no notice, and passes byte for byte.
+- A cap that is not zero and is below the floor is refused for the turn, and the refusal
+  names the agent, the `memory-budget` file and the floor. The floor is the smallest cap
+  that the cut notice fits in, in every catalog language: the largest token count of the
+  notice rendered at that cap, over `i18n.Languages()`, computed from the catalog and not
+  a constant. It is 76 today, set by the French notice. The check runs in `core/bridge`
+  (`AgentMemoryBudget`), not in `core/internal/agent`, because the notice text lives in the
+  bridge catalog and `core/internal/agent` cannot import `core/bridge`. The refusal goes
+  through the catalog keys `memory.budget.floor` (en and fr).
 - A recall framed by the orchestrator, whose first line is the opening tag and whose last
   line is the matching closing tag, such as `<memory>` and `</memory>`, keeps both tags.
   The notice goes inside the frame, just before the closing tag. A digest that only ends
@@ -414,11 +442,26 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   drains them while it builds the block, before the backend runs. A turn that fails after
   that loses them, and the model has to ask `<recall>` again.
 - The memory block that `/context` and `herrscher usage` report is the block after the cap.
+- The notice names a two-step route to the rest of the memory. First
+  `herrscher memory search --text <query>` prints up to 10 hits by default, one per line,
+  as the key, the kind (`genre`) and the title, tab-separated, with no body (`--limit`
+  raises the count). Then `herrscher memory locate --key <key> --json`
+  returns a `File` URL, and the file it names holds the node's body. The route works
+  with the default memory, the Obsidian vault, which implements the optional `Locator`
+  capability (`herrscher-obsidian-memory` v0.6.0, `locate.go`) and is the only memory
+  plugin in `plugins.go`. A memory without `Locator` would get an error from `locate`,
+  and the notice would not hold for it. The end-to-end test is
+  `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (`core/host/memory_route_test.go`).
+  `--text` and `--key` are the parameters the verbs declare, not positional arguments.
+- `locate --json` returns a valid `file://` URL on Windows too, since `herrscher-obsidian-memory`
+  v0.7.0 (the dependency is pinned to it). The route test has no skip, and the `windows-lock`
+  job of CI runs it as a targeted step on `windows-latest`, which is the proof for Windows.
 
 **Cost and risk.**
 
-- A cap below the size of the notice leaves only the notice in the block. Keep the cap
-  above the size of the digest you need.
+- The cut notice is 68 tokens in English and 76 in French, so the floor is 76. A cap below
+  the floor is refused, as described above. Keep the cap above the size of the notice and of
+  the digest you need: the tests use 120, which leaves room for a recall beside the notice.
 - With the stable prefix on, the memory block sits last, after the stable blocks, so
   the prefix holds. Without it, the memory block comes first, as it does by default.
 - A targeted recall changes the memory block on every turn, so it is sent again on each turn.
@@ -438,6 +481,66 @@ same blocks.
   the percentages of `/context` and the threshold at which herrscher compacts,
   so a compaction changes what later turns send. See
   [Usage](observability.md#usage-from-the-ledger) for the compaction view.
+
+## Audit: switches and full output
+
+Checked against the code, for each reduction of this page. "Default" is the state
+with no file, no variable and no config key. Each test named here is in the
+repository and fails when the behaviour it names is removed.
+
+| Reduction | Switch | Default | Where the full output stays | Test that proves it |
+|---|---|---|---|---|
+| 1. Resend a block only when it changed | `<home>/context-delta`, `HERRSCHER_CONTEXT_DELTA`, `contextDelta.enabled` | off | not applicable: no output is reduced, the backend keeps its history | `TestAgentContextDeltaInheritsTheDaemonDefaultWhenAbsentOrEmpty` (file absent or empty, variable empty: off), `TestContextDeltaIsOffWithoutFileVariableOrKey` (no variable, no key: off), `TestContextDeltaSettingTakesTheConfigurationOnlyWhenEnvIsEmpty` (`core/host/contextdelta_test.go`, `core/host/switches_default_test.go`) |
+| 2. Condense Bash output with rtk | `<home>/rtk` (`on`) | off | `<state dir>/condensed/<session>/out-*.raw`, named by the marker. A command that exits non-zero is shown as written | `TestReadRTKIsOffByDefaultAndOnWhenWritten`, `TestRunKeepsTheRawOutputByteForByte`, `TestRunShowsAFailedCommandAsWrittenNotThroughTheFilter` |
+| 3. MCP profiles per role | `<home>/mcp-profiles.json` | off: no file keeps every server | not an output reduction. A dropped server is named to the model: its instructions (`.claude/CLAUDE.md`, `AGENTS.md`) get a translated note with the servers and the restore route (`mcpDropNotice`, `core/internal/manager/materialize_problem.go`). The drop is also logged (`mcp profile applied`, `core/internal/manager/session_workspace.go`), shown in the session banner, and listed by `herrscher mcp weight --role worker` | `TestSelectMCPWithoutProfileKeepsEveryServer`, `TestMaterializeAppliesTheRoleProfileToBothFiles`, `TestProvisionWorkerNamesTheDroppedServerToTheModelInEachLanguage` (the note, en and fr), `TestProvisionWithoutDroppedServerWritesNoMCPNotice` (no note when nothing is dropped). What the vendor CLI prints when the model calls a dropped tool is not run here |
+| 4. Small models for worker roles | `<home>/worker-models` | off: no file, no role | not an output reduction; a malformed line refuses delegation to the agent's roles and names the line | `TestWorkerModelsAbsentYieldsNoRoles`, `TestWorkerModelsRefusesEachMalformedLineWithItsLine` |
+| 5. A stable prefix for the cache | `<home>/stable-prefix`, `HERRSCHER_STABLE_PREFIX`, `stablePrefix.enabled` | off | not applicable: it reorders blocks and drops none | `TestStablePrefixIsOffWhenNotConfiguredOn` (config), `TestStablePrefixIsOffWithoutFileVariableOrKey` (host: no file, no variable, no key), `TestReadAgentWithoutSwitchFilesInheritsBoth` |
+| 6. A token budget for the skills | `<home>/skills-budget` | off: no file, no budget | a cut body names its file to read in full; a cut menu names the directories that hold the other skills | `TestSkillsBudgetAbsentFileMeansOff`, `TestSkillExpansionCutIsLocalized`, `TestSkillMenuNoticeIsLocalized` (`core/bridge/skills_budget_test.go`) |
+| 7. A token budget for the memory recall | `<home>/memory-budget` | off: no file, no budget | the cut notice names `herrscher memory search --text <query>` (up to 10 hits, each a key, kind and title, no body), then `herrscher memory locate --key <key> --json`, whose `File` holds the body | `TestMemoryBudgetAbsentFileMeansOff`, `TestMemoryContextCapsAnOverlongRecallOfTheMessage` (the cut), `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage` (the text, en and fr), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end), `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused` and `TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock` (the floor), `TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog` (the floor is computed), `TestAgentMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn` (the floor is computed once per reader), `TestFramedRecallWhoseFirstLineOverflowsKeepsItsEnvelope` (the envelope is kept when the body is cut away) |
+
+Gaps found and fixed:
+
+- rtk filtered the output of a failing command too. A filter that shortens an
+  error message hides the failure from the model. A command that exits non-zero
+  is now printed as written, and its full output stays on disk as before.
+  Test: `TestRunShowsAFailedCommandAsWrittenNotThroughTheFilter`.
+- The memory cut notice named no route to the rest. It now names the two-step route
+  `herrscher memory search --text <query>` then `herrscher memory locate --key <key> --json`,
+  in English and French. Tests: `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage`
+  (the text), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end,
+  resolved through `buildFirstMemory`).
+- A cap smaller than the cut notice gave a block larger than the cap, and the notice
+  announced a cap the block did not keep. Such a cap is now refused at read time, with the
+  floor of 76 tokens computed from the catalog. Tests: `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused`,
+  `TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock`, `TestMemoryContextNoticeStaysWithinTheCap`
+  (en and fr, at 100 and at the floor).
+- The memory floor was recomputed on every turn, about 89 ms each time, because each
+  render loaded the catalog again. The reader now computes it once, from one catalog
+  instance, when it is built. Test: `TestAgentMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn`.
+- A framed recall whose first body line was larger than the cap lost its `<memory>` and
+  `</memory>` envelope. The envelope is now kept when it fits with the notice.
+  Test: `TestFramedRecallWhoseFirstLineOverflowsKeepsItsEnvelope` (en and fr). Mutant
+  (`return framed` replaced by `return notice`): test red, file restored.
+- Reduction 3 did not name a dropped server to the model. The instructions now carry the
+  translated note described in section 3. Tests: `TestProvisionWorkerNamesTheDroppedServerToTheModelInEachLanguage`,
+  `TestProvisionWithoutDroppedServerWritesNoMCPNotice`.
+- The default-off claim of the stable prefix and context delta rested on the config
+  test alone. Host tests now cover the absent file, the empty variable and the absent
+  key together. Tests: `TestStablePrefixIsOffWithoutFileVariableOrKey`,
+  `TestContextDeltaIsOffWithoutFileVariableOrKey`.
+
+Known limits, kept on purpose:
+
+- rtk filters a command that exits with zero even when it writes to stderr. The exit
+  code is the failure contract, and many tools write progress to stderr. The full
+  output stays on disk and the marker names it.
+
+Open, not changed here: none of the seven reductions. The switches outside this
+epic are listed under other switches.
+
+Out of scope for #209: the switches `HERRSCHER_SELF_TOOLS` and `skills.enabled` existed
+before this epic and are not reductions of it, so they are listed in
+[Other switches](#other-switches-that-touch-the-context) and not audited here.
 
 ## Measured and not shipped
 

@@ -204,7 +204,7 @@ The write-failure tests of `core/forgecreds` skip on Windows and as root, where 
 
 ## Duration of the race suite
 
-Under `-race`, `core/host` took 851 to 965 seconds on green master runs of the book job, and 1172 seconds in a local run, against the 20-minute package limit. The full `go test -race ./...` therefore runs with a 30-minute limit, so that the slowest package keeps a margin instead of failing on an unrelated change.
+Under `-race`, `core/host` took 805 to 965 seconds on green master runs of the book job, and 1172 seconds in a local run, against the 20-minute package limit. The full `go test -race ./...` therefore runs with a 30-minute limit, so that the slowest package keeps a margin instead of failing on an unrelated change.
 
 ## Lint exclusions
 

@@ -10,7 +10,7 @@ depends=('glibc')
 makedepends=('go' 'git')
 conflicts=('herrscherd')
 replaces=('herrscherd')
-source=("$pkgname::git+https://github.com/Herrscherd/herrscher.git#branch=master")
+source=("$pkgname::git+ssh://git@github.com/Herrscherd/herrscher.git#branch=master")
 sha256sums=('SKIP')
 options=('!debug')
 
@@ -25,6 +25,7 @@ pkgver() {
 build() {
 	cd "$srcdir/$pkgname"
 	export GOWORK=off
+	export GOPRIVATE="${GOPRIVATE:+$GOPRIVATE,}github.com/Herrscherd/*"
 	export CGO_ENABLED=0
 	export GOFLAGS="-trimpath -mod=readonly -modcacherw"
 	go build -ldflags "-s -w" -o "$pkgname" .

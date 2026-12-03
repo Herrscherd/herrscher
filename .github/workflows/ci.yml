@@ -61,9 +61,7 @@ jobs:
           done
           mkdir -p releases/download/v0.0.0-dryrun
           cp herrscher_* checksums.txt releases/download/v0.0.0-dryrun/
-          sed 's#https://github.com/$repo/releases#http://127.0.0.1:8765/releases#' "$GITHUB_WORKSPACE/scripts/install.sh" > install-local.sh
-          test "$(grep -c 127.0.0.1:8765 install-local.sh)" -eq 2
-          HERRSCHER_VERSION=v0.0.0-dryrun HERRSCHER_INSTALL_DIR="$RUNNER_TEMP/bin" sh install-local.sh
+          HERRSCHER_RELEASES_URL=http://127.0.0.1:8765/releases HERRSCHER_VERSION=v0.0.0-dryrun HERRSCHER_INSTALL_DIR="$RUNNER_TEMP/bin" sh "$GITHUB_WORKSPACE/scripts/install.sh"
           "$RUNNER_TEMP/bin/herrscher" version | grep -F 0.0.0-dryrun
   e2e-ssh:
     runs-on: ubuntu-latest

@@ -180,9 +180,9 @@ its full size.
 
 1. `<home>/context-delta` in the agent's home, holding `on` or `off`. `1`,
    `true`, `yes`, `0`, `false` and `no` also work. An empty or absent file
-   leaves the next setting in force. Any other value stops that session from starting.
+   leaves the next setting in force. Any other value: the session reads it as off and logs a warning that names the file and the value.
 2. `HERRSCHER_CONTEXT_DELTA` in the daemon's environment, with the same values.
-   Any other value stops the daemon from starting.
+   Any other value: the daemon reads it as off, warns once at start naming the variable and the value, and `herrscher health` lists it.
 3. `contextDelta.enabled` in `~/.config/herrscher/config.json`:
 
 ```jsonc
@@ -330,10 +330,9 @@ is described in [Context placement](context-placement.md#the-stable-prefix).
 
 1. `<home>/stable-prefix` in the agent home, holding `on` or `off`, with the same
    spellings as `context-delta`. An absent or empty file leaves the next setting in
-   force. Any other value stops that session from starting.
+   force. Any other value: the session reads it as off and logs a warning that names the file and the value.
 2. `HERRSCHER_STABLE_PREFIX` in the daemon's environment, with the same spellings.
-   Unset or empty leaves the next setting in force. Any other value stops the daemon
-   from starting.
+   Unset or empty leaves the next setting in force. Any other value: the daemon reads it as off, warns once at start naming the variable and the value, and `herrscher health` lists it.
 3. `stablePrefix.enabled` in `~/.config/herrscher/config.json`:
 
 ```jsonc
@@ -348,7 +347,7 @@ configuration before it reads the switches.
 
 `herrscher agent show <name>` prints the value of the `context-delta` and
 `stable-prefix` files, each as `on`, `off` or `inherit`, or as `invalid`, with the
-value received, for a file that stops the session. It shows which setting a session
+value received, for a file the session reads as off. It shows which setting a session
 will use.
 
 **Cost and risk.**

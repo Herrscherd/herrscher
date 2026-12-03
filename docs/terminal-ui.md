@@ -182,7 +182,9 @@ shows a flash naming the file and falls back to the built-in sizes, or to the
 `HERRSCHER_CONTEXT_LIMIT` override when it is set. A refused entry of `contextLimits`,
 such as a size of 0, is dropped and the others are kept, by the daemon and the TUI
 alike; the daemon warns about it once at start (see
-[A value the daemon does not accept](self-tools.md#a-value-the-daemon-does-not-accept)). After a measured compaction still above the threshold, automatic compaction does not retrigger: it rearms once a
+[A value the daemon does not accept](self-tools.md#a-value-the-daemon-does-not-accept)).
+The `/skills` panel shows a flash when it cannot read `config.json` at all, such as a
+syntax error, and then lists the skills of the built-in roots only. After a measured compaction still above the threshold, automatic compaction does not retrigger: it rearms once a
 measured turn lands under the threshold. A compaction the backend does not measure
 never retriggers. `compactStack` lists the stages in order, where `backend` is the
 session's own compaction and every other name is the kind of a plugin of the

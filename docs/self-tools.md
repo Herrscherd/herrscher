@@ -152,9 +152,10 @@ as `config.json.bak` and the reply says so.
 
 ### A value the daemon does not accept
 
-A `config.json` that is not JSON, or whose top level is not an object, stops the
-daemon from starting with the parse error: herrscher cannot tell what it meant,
-and reading it without its `approvals` would widen what sessions may do. The same
+A `config.json` that is not JSON, whose top level is not an object, or that sets
+one top-level key twice (letter case aside), stops the daemon from starting with
+the cause: herrscher cannot tell what it meant, and reading it without its
+`approvals` would widen what sessions may do. The same
 holds for a wrongly typed `instance` or `owner`, since reading them as unset could
 write a generated instance id into the state that the fixed value then refuses.
 
@@ -166,20 +167,26 @@ read as written, and the bad one is read as the side that grants less:
 |---|---|
 | `compactAt` | unset, the built-in percent |
 | `compactStack` | unset, the `backend` stage alone |
-| `contextLimits` | only the refused vendors dropped, every spelling of a vendor listed twice included; the others are kept |
-| `keys` | only the refused providers dropped, so their sessions get no pool key; a wrongly typed `keys` turns the proxy off |
+| `contextLimits` | only the refused vendors dropped, out of range or of the wrong type, every spelling of a vendor listed twice included; the others are kept |
+| `keys` | only the refused providers dropped, out of range or of the wrong type, so their sessions get no pool key; a wrongly typed value outside `providers`, such as `proxy`, turns the proxy off |
 | `deviceListen` | off, no local device listener |
 | `deviceTailscale` | off, no tailnet route |
 | `outboundFileMaxMB` | unset, 25 MB |
-| `issueTriggers` | only the refused triggers dropped, the others run |
+| `issueTriggers` | only the refused triggers dropped, out of range or of the wrong type; the others run |
 | `contextDelta.enabled`, `stablePrefix.enabled` | off |
 | `approvals.pluginWrites` | `ask` |
 | `skills`, `selfTools`, `telemetry`, `deviceAnnounce` of the wrong type | off |
 | any other key of the wrong type | unset |
 
-The daemon logs one warning per value when it starts, naming the key, the value
-as written between quotes, why it was refused and what it reads instead; no
-request repeats it. `herrscher health` lists the values on a `config` line, in the
+The daemon logs one warning per value when it starts, naming what fell back (the
+whole section, or one entry of `contextLimits`, `keys.providers` or
+`issueTriggers`), the value as written between quotes, why it was refused and
+what it reads instead; no request repeats it. A value under `keys` is shown with
+every string masked as `…`, since a `key_cmd` or a base URL can carry a secret.
+A wrongly typed value is named in JSON words, such as `contextDelta.enabled holds
+string where the daemon reads boolean`. `HERRSCHER_CONTEXT_DELTA` and
+`HERRSCHER_STABLE_PREFIX` holding neither on nor off are read as off the same way,
+with one warning each and a place on the same `config` line of health. `herrscher health` lists the values on a `config` line, in the
 degraded state, and `herrscher setup check` reports them as a warning, or as
 broken for a file the daemon cannot start with.
 

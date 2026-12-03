@@ -642,13 +642,12 @@ The switch is off by default. The first setting that is present wins:
 
 1. `<home>/context-delta` in the agent home, holding `on` or `off` (or `1`, `true`, `yes`,
    `0`, `false`, `no`). A file that is absent or empty leaves the next setting in force. A
-   file holding any other value stops the session from starting, with an error that names
-   the file.
+   file holding any other value is read as off, with a warning that names the file.
 2. `HERRSCHER_CONTEXT_DELTA`, with the same spellings. Unset or empty leaves the next
-   setting in force. Another value stops the daemon from starting, with an error that names
-   the variable.
+   setting in force. Another value is read as off: the daemon starts, warns once naming
+   the variable, and `herrscher health` lists it.
 3. `contextDelta.enabled` in `config.json`, `true` or `false`. Omitted means off. Any other
-   value stops the daemon from starting, with an error that names the key and the value.
+   value is read as off, with a warning at start that names the key and the value.
 
 The keys are written in the sample `config.json` that `herrscher config` prints, next to
 `contextLimits`, so an operator finds them where the other settings are. An unparsable

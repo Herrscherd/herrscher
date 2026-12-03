@@ -273,11 +273,11 @@ func limitOf(raw string, fallback int) int {
 	return fallback
 }
 
-func whoamiVerb() contracts.Cmd {
+func whoamiVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
 	return contracts.New("whoami").
 		Help(clitext.CmdHelpIdentity).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(WhoamiOut(ctx, in.JSON))
+			return cli.Data(WhoamiOut(ctx, cliMessages, lang(), in.JSON))
 		})
 }
 

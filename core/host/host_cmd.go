@@ -146,11 +146,10 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 		return string(body), err
 	}
 	var body strings.Builder
-	_, _ = body.WriteString("- local (this machine)\n")
+	fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostLocalRow, nil)))
 	for idx := range hosts {
 		host := &hosts[idx]
-		fmt.Fprintf(&body, "- %s: %s, workspace %s, herrscher %s (%s/%s)\n",
-			host.Name, host.SSH, host.Workspace, orAbsent(host.Version), host.GOOS, host.GOARCH)
+		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostListRow, clitext.Params{clitext.ParamName: host.Name, clitext.ParamSSH: host.SSH, clitext.ParamWorkspace: host.Workspace, clitext.ParamVersion: orAbsent(cliMessages, lang, host.Version), clitext.ParamGOOS: host.GOOS, clitext.ParamGOARCH: host.GOARCH})))
 		fmt.Fprintf(&body, "%s\n", hostKeyLine(cliMessages, lang, *host, store.SessionsOn(host.Name)))
 		if projectsUnset(*host) {
 			fmt.Fprintf(&body, "  %s\n", projectsUnsetText(cliMessages, lang, host.Name))
@@ -198,7 +197,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 		b, err := json.Marshal(rep)
 		return string(b), err
 	}
-	return formatHostReport(rep), nil
+	return formatHostReport(cliMessages, lang(), rep), nil
 }
 
 func projectsUnset(host state.Host) bool {
@@ -209,13 +208,13 @@ func projectsUnsetText(cliMessages *clitext.Messages, lang i18n.Language, name s
 	return textOrError(cliMessages.Text(lang, clitext.HostProjectsUnset, clitext.Params{clitext.ParamHost: name}))
 }
 
-func formatHostReport(rep hostReport) string {
+func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hostReport) string {
 	var body strings.Builder
 	fmt.Fprintf(&body, "%s (%s)\n", rep.Host, rep.SSH)
-	fmt.Fprintf(&body, "- ssh: %s\n", yesNo(rep.Reachable))
-	fmt.Fprintf(&body, "- herrscher: %s\n", orAbsent(rep.Herrscher))
-	fmt.Fprintf(&body, "- workspace: %s\n", yesNo(rep.Workspace))
-	fmt.Fprintf(&body, "- git: %s", yesNo(rep.Git))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportSSH, yesNo(cliMessages, lang, rep.Reachable)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportHerrscher, orAbsent(cliMessages, lang, rep.Herrscher)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportWorkspace, yesNo(cliMessages, lang, rep.Workspace)))
+	fmt.Fprint(&body, hostReportLine(cliMessages, lang, clitext.HostReportGit, yesNo(cliMessages, lang, rep.Git)))
 	for _, n := range rep.Notes {
 		fmt.Fprintf(&body, "\n  %s", n)
 	}
@@ -325,16 +324,24 @@ func sourceVersionOf(ctx context.Context, st *state.State) string {
 	return service.SourceVersion(ctx, src)
 }
 
-func yesNo(b bool) string {
+func yesNo(messages *clitext.Messages, lang i18n.Language, b bool) string {
 	if b {
-		return "yes"
+		return presentedWord(messages, lang, clitext.HostYes)
 	}
-	return "no"
+	return presentedWord(messages, lang, clitext.HostNo)
 }
 
-func orAbsent(text string) string {
+func orAbsent(messages *clitext.Messages, lang i18n.Language, text string) string {
 	if text == "" {
-		return "absent"
+		return presentedWord(messages, lang, clitext.HostAbsent)
 	}
 	return text
+}
+
+func presentedWord(messages *clitext.Messages, lang i18n.Language, key clitext.Key) string {
+	return textOrError(messages.Text(lang, key, nil))
+}
+
+func hostReportLine(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, value string) string {
+	return textOrError(cliMessages.Text(lang, key, clitext.Params{clitext.ParamValue: value}))
 }

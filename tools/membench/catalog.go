@@ -22,6 +22,7 @@ type params map[string]any
 var (
 	errUndeclaredKey  = errors.New("membench: message key not declared")
 	errParamsMismatch = errors.New("membench: message params do not match the key")
+	errLocales        = errors.New("membench locales")
 )
 
 type catalogue struct {
@@ -32,11 +33,11 @@ type catalogue struct {
 func loadCatalogue() catalogue {
 	sub, err := fs.Sub(locales, "locales")
 	if err != nil {
-		return catalogue{err: fmt.Errorf("membench locales: %w", err)}
+		return catalogue{err: fmt.Errorf("%w: %w", errLocales, err)}
 	}
 	cat, err := i18n.NewCatalog(nil, sub)
 	if err != nil {
-		return catalogue{err: fmt.Errorf("membench locales: %w", err)}
+		return catalogue{err: fmt.Errorf("%w: %w", errLocales, err)}
 	}
 	return catalogue{cat: cat}
 }
@@ -50,9 +51,20 @@ func (c catalogue) text(lang i18n.Language, key msgKey, args params) (string, er
 	}
 	fields := paramsOf(key)
 	if !namesExactly(fields, args) {
-		return "", fmt.Errorf("%q takes %v, given %v: %w", key, fields, slices.Sorted(maps.Keys(args)), errParamsMismatch)
+		detail := paramsError{key: key, declared: fields, given: slices.Sorted(maps.Keys(args))}
+		return "", fmt.Errorf("%w: %w", errParamsMismatch, detail)
 	}
 	return c.cat.Message(lang, string(key), args)
+}
+
+type paramsError struct {
+	key      msgKey
+	declared []string
+	given    []string
+}
+
+func (detail paramsError) Error() string {
+	return fmt.Sprintf("%q takes %v, given %v", detail.key, detail.declared, detail.given)
 }
 
 func namesExactly(fields []string, args params) bool {

@@ -158,10 +158,18 @@ func decode(clean []byte) (Config, error) {
 	if err != nil {
 		return cfg, err
 	}
-	for _, member := range members {
-		if err := decodeMember(&cfg, member); err != nil {
+	var fellBack []section
+	for _, group := range groupedByName(members) {
+		known, wrongType, err := decodeGroup(&cfg, group)
+		if err != nil {
 			return cfg, err
 		}
+		if wrongType {
+			fellBack = append(fellBack, known)
+		}
+	}
+	for _, known := range fellBack {
+		known.wrongType(&cfg)
 	}
 	for _, known := range sections() {
 		if known.repair != nil {
@@ -188,28 +196,64 @@ func topLevelMembers(clean []byte) ([]member, error) {
 	if !isObject {
 		return nil, ErrNotADocument
 	}
-	return lastOfEach(members, strings.ToLower), nil
+	return members, nil
 }
 
-func decodeMember(cfg *Config, entry member) error {
-	known, found := sectionNamed(entry.name)
-	value := entry.value
+func groupedByName(members []member) [][]member {
+	position := make(map[string]int)
+	var groups [][]member
+	for _, entry := range members {
+		folded := strings.ToLower(entry.name)
+		index, seen := position[folded]
+		if !seen {
+			index = len(groups)
+			position[folded] = index
+			groups = append(groups, nil)
+		}
+		groups[index] = append(groups[index], entry)
+	}
+	return groups
+}
+
+func decodeGroup(cfg *Config, occurrences []member) (section, bool, error) {
+	known, found := sectionNamed(occurrences[0].name)
 	if found && known.entries != nil {
+		occurrences = mergedOccurrences(known, occurrences)
 		var dropped []IgnoredValue
-		value, dropped = dropRefusedEntries(known, entry.name, value)
+		occurrences[0].value, dropped = dropRefusedEntries(known, occurrences[0].name, occurrences[0].value)
 		cfg.Ignored = append(cfg.Ignored, dropped...)
 	}
-	decodeErr := decodeSection(entry.name, value, &Config{})
-	if decodeErr == nil {
-		return decodeSection(entry.name, value, cfg)
+	for _, entry := range occurrences {
+		decodeErr := decodeSection(entry.name, entry.value, &Config{})
+		if decodeErr == nil {
+			continue
+		}
+		field, reason := wrongTypeOf(entry.name, decodeErr)
+		if !found || known.wrongType == nil {
+			return section{}, false, fmt.Errorf("%s: %w", field, reason)
+		}
+		_, inside, _ := strings.Cut(field, keySeparator)
+		cfg.Ignored = append(cfg.Ignored, IgnoredValue{Key: entry.name, Value: known.shown(rawAt(entry.value, pointerSegments(inside))), Reason: reason, Fallback: known.wrongType(&Config{})})
+		return known, true, nil
 	}
-	field, reason := wrongTypeOf(entry.name, decodeErr)
-	if !found || known.wrongType == nil {
-		return fmt.Errorf("%s: %w", field, reason)
+	for _, entry := range occurrences {
+		if err := decodeSection(entry.name, entry.value, cfg); err != nil {
+			return section{}, false, fmt.Errorf("%s: %w", entry.name, err)
+		}
 	}
-	_, inside, _ := strings.Cut(field, keySeparator)
-	cfg.Ignored = append(cfg.Ignored, IgnoredValue{Key: entry.name, Value: known.shown(rawAt(value, pointerSegments(inside))), Reason: reason, Fallback: known.wrongType(cfg)})
-	return nil
+	return known, false, nil
+}
+
+func mergedOccurrences(known section, occurrences []member) []member {
+	values := make([]json.RawMessage, 0, len(occurrences))
+	for _, entry := range occurrences {
+		values = append(values, entry.value)
+	}
+	merged, isObject := mergedObjects(values, known.entries)
+	if !isObject {
+		return occurrences
+	}
+	return []member{{name: occurrences[len(occurrences)-1].name, value: merged}}
 }
 
 func decodeSection(name string, value json.RawMessage, into *Config) error {

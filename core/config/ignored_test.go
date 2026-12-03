@@ -315,22 +315,46 @@ func TestAWrongTypeIsNamedInJSONWords(t *testing.T) {
 	}
 }
 
-func TestTheLastSpellingOfATopLevelKeyWinsWithoutAStaleWarning(t *testing.T) {
-	approvals := loadBody(t, `{"approvals": 5, "approvals": {"pluginWrites": "allow"}}`)
-	if approvals.PluginWrites() != "allow" || len(approvals.Ignored) != 0 {
-		t.Fatalf("plugin writes %q, ignored %+v, want allow and no warning", approvals.PluginWrites(), approvals.Ignored)
+func TestEveryOccurrenceOfASectionIsMergedAsTheStandardDecoderDid(t *testing.T) {
+	approvals := loadBody(t, `{"approvals": {"pluginWrites": "ask"}, "approvals": {}}`)
+	if approvals.PluginWrites() != "ask" || len(approvals.Ignored) != 0 {
+		t.Fatalf("plugin writes %q, ignored %+v, want ask as the base read", approvals.PluginWrites(), approvals.Ignored)
 	}
-	skills := loadBody(t, `{"skills": "x", "Skills": {"enabled": true}}`)
-	if skills.Skills == nil || skills.Skills.Enabled == nil || !*skills.Skills.Enabled || len(skills.Ignored) != 0 {
-		t.Fatalf("skills %+v, ignored %+v, want on and no warning", skills.Skills, skills.Ignored)
+	skills := loadBody(t, `{"skills": {"enabled": false}, "skills": {"roots": ["/x"]}}`)
+	if skills.Skills == nil || skills.Skills.Enabled == nil || *skills.Skills.Enabled || len(skills.Skills.Roots) != 1 {
+		t.Fatalf("skills %+v, want off with the roots, as the base read", skills.Skills)
 	}
-	cmd := loadBody(t, `{"compactAt": 70, "cmd": "a", "cmd": "b"}`)
-	if cmd.Cmd != "b" || cmd.CompactAt == nil || *cmd.CompactAt != 70 || len(cmd.Ignored) != 0 {
-		t.Fatalf("config %+v, want cmd b and compactAt 70 as before", cmd)
+	if selfTools := loadBody(t, `{"selfTools": {"enabled": false}, "selfTools": {"expose": "all"}}`); !selfTools.SelfToolsOff() || selfTools.SelfToolsExpose() != "all" {
+		t.Fatalf("self tools %+v, want off and all, as the base read", selfTools.SelfTools)
+	}
+	if telemetry := loadBody(t, `{"telemetry": {"enabled": false}, "Telemetry": {}}`); !telemetry.TelemetryOff() {
+		t.Fatalf("telemetry %+v, want off, as the base read", telemetry.Telemetry)
+	}
+	const provider = `{"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}`
+	if keys := loadBody(t, `{"keys": {"proxy": false, "providers": `+provider+`}, "keys": {"providers": `+provider+`}}`); keys.Keys.ProxyEnabled() || len(keys.Ignored) != 0 {
+		t.Fatalf("keys %+v, ignored %+v, want the proxy off, as the base read", keys.Keys, keys.Ignored)
+	}
+	if cmd := loadBody(t, `{"compactAt": 70, "cmd": "a", "cmd": "b"}`); cmd.Cmd != "b" || cmd.CompactAt == nil || *cmd.CompactAt != 70 || len(cmd.Ignored) != 0 {
+		t.Fatalf("config %+v, want cmd b and compactAt 70, as the base read", cmd)
 	}
 	stale := loadBody(t, `{"compactAt": 70, "CompactAt": 150}`)
 	if stale.CompactAt != nil || strings.Join(ignoredKeys(stale), ",") != "compactAt" {
-		t.Fatalf("compactAt %v, ignored %v, want the last spelling read and refused", stale.CompactAt, ignoredKeys(stale))
+		t.Fatalf("compactAt %v, ignored %v, want the merged 150 refused", stale.CompactAt, ignoredKeys(stale))
+	}
+}
+
+func TestAWronglyTypedOccurrenceSendsTheWholeSectionToItsSafeSide(t *testing.T) {
+	approvals := loadBody(t, `{"approvals": 5, "approvals": {"pluginWrites": "allow"}}`)
+	if approvals.PluginWrites() != "ask" || len(approvals.Ignored) != 1 || approvals.Ignored[0].Fallback != FallbackAsk {
+		t.Fatalf("plugin writes %q, ignored %+v, want ask applied and said", approvals.PluginWrites(), approvals.Ignored)
+	}
+	skills := loadBody(t, `{"skills": "x", "Skills": {"enabled": true}}`)
+	if skills.Skills == nil || skills.Skills.Enabled == nil || *skills.Skills.Enabled || len(skills.Ignored) != 1 || skills.Ignored[0].Fallback != FallbackOff {
+		t.Fatalf("skills %+v, ignored %+v, want off applied and said", skills.Skills, skills.Ignored)
+	}
+	compactAt := loadBody(t, `{"compactAt": "x", "compactAt": 70}`)
+	if compactAt.CompactAt != nil || len(compactAt.Ignored) != 1 || compactAt.Ignored[0].Fallback != FallbackUnset {
+		t.Fatalf("compactAt %v, ignored %+v, want unset applied and said", compactAt.CompactAt, compactAt.Ignored)
 	}
 }
 
@@ -345,12 +369,38 @@ func TestADuplicatedEntryIsReadOnceFromItsLastValue(t *testing.T) {
 	}
 }
 
-func TestTheEntriesKeyOfASectionIsReadFromItsLastSpelling(t *testing.T) {
+func TestAnEntryWrittenAgainInALaterOccurrenceTakesItsLastValue(t *testing.T) {
+	cfg := loadBody(t, `{"contextLimits": {"openai": "big", "claude": 3}, "contextLimits": {"openai": 5}}`)
+	if cfg.ContextLimits["openai"] != 5 || cfg.ContextLimits["claude"] != 3 || len(cfg.Ignored) != 0 {
+		t.Fatalf("limits %v, ignored %+v, want openai 5 and claude kept without a warning", cfg.ContextLimits, cfg.Ignored)
+	}
+}
+
+func TestConfigSetRefusesAFileThatWritesAKeyTwice(t *testing.T) {
+	for _, file := range []string{`{"approvals": {"pluginWrites": "ask"}, "approvals": {}}`, `{"telemetry": {"enabled": false}, "Telemetry": {}}`, `{"contextLimits": {"codex": 1, "codex": 2}}`} {
+		path := filepath.Join(t.TempDir(), "config.json")
+		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "claude") }); !errors.Is(err, ErrDuplicateKey) {
+			t.Fatalf("%s: Write = %v, want ErrDuplicateKey", file, err)
+		}
+		doc, err := ReadDocument(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := doc.Get(""); err != nil {
+			t.Fatalf("%s: Get = %v, want config get to keep working", file, err)
+		}
+	}
+}
+
+func TestEverySpellingOfTheEntriesKeyIsMergedDeterministically(t *testing.T) {
 	const body = `{"keys": {"providers": {"openai": {"strategy": 5, "sources": [{"name": "o", "key_env": "O"}]}}, "Providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}}}`
 	for range 50 {
 		cfg := loadBody(t, body)
-		if cfg.Keys == nil || len(cfg.Keys.Providers) != 1 || len(cfg.Ignored) != 0 {
-			t.Fatalf("keys %+v, ignored %+v, want the last spelling of providers read alone", cfg.Keys, cfg.Ignored)
+		if cfg.Keys == nil || len(cfg.Keys.Providers) != 1 || strings.Join(ignoredKeys(cfg), ",") != "keys.providers.openai" {
+			t.Fatalf("keys %+v, ignored %+v, want both spellings of providers merged, openai refused and anthropic kept", cfg.Keys, cfg.Ignored)
 		}
 		if _, anthropic := cfg.Keys.Providers[ProviderAnthropic]; !anthropic {
 			t.Fatalf("providers %v, want anthropic", cfg.Keys.Providers)

@@ -74,6 +74,37 @@ func lastOfEach(members []member, identity func(string) string) []member {
 
 func sameName(name string) string { return name }
 
+func mergedObjects(values []json.RawMessage, path []string) (json.RawMessage, bool) {
+	var all []member
+	for _, value := range values {
+		members, isObject := orderedMembers(value)
+		if !isObject {
+			return nil, false
+		}
+		all = append(all, members...)
+	}
+	if len(path) == 0 {
+		return encodeMembers(all), true
+	}
+	var inner []json.RawMessage
+	var rest []member
+	for _, entry := range all {
+		if strings.EqualFold(entry.name, path[0]) {
+			inner = append(inner, entry.value)
+			continue
+		}
+		rest = append(rest, entry)
+	}
+	if len(inner) == 0 {
+		return encodeMembers(all), true
+	}
+	child, isObject := mergedObjects(inner, path[1:])
+	if !isObject {
+		return nil, false
+	}
+	return encodeMembers(append(rest, member{name: path[0], value: child})), true
+}
+
 func readMembers(value json.RawMessage) []member {
 	members, isObject := orderedMembers(value)
 	if !isObject {

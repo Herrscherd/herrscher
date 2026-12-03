@@ -29,14 +29,17 @@ var (
 	ErrNotAnObject = errors.New("config: the key crosses a value that is not an object")
 	// ErrUnknownKey reports a key the daemon does not read, or reads under another spelling.
 	ErrUnknownKey = errors.New("config: the daemon reads no such key")
+	// ErrDuplicateKey reports a file that writes one key twice, which a rewrite would collapse into a value the daemon did not read; the duplicate is removed by hand.
+	ErrDuplicateKey = errors.New("config: the file writes a key twice, remove the duplicate by hand before an edit")
 )
 
 // Document is config.json as a tree of JSON values, the way an editor sees it rather than the way the daemon reads it.
 type Document struct {
-	root     map[string]any
-	comments bool
-	edited   []string
-	touched  []string
+	root      map[string]any
+	comments  bool
+	edited    []string
+	touched   []string
+	duplicate string
 }
 
 // ReadDocument reads the config.json at path. A missing file is an empty document.
@@ -55,7 +58,36 @@ func ReadDocument(path string) (Document, error) {
 			return Document{}, fmt.Errorf("parse %s: %w", path, err)
 		}
 	}
-	return Document{root: root, comments: !bytes.Equal(bytes.TrimSpace(stripped), bytes.TrimSpace(buf))}, nil
+	duplicate, _ := duplicatedKey(stripped, "", strings.ToLower)
+	return Document{root: root, comments: !bytes.Equal(bytes.TrimSpace(stripped), bytes.TrimSpace(buf)), duplicate: duplicate}, nil
+}
+
+func duplicatedKey(value json.RawMessage, path string, identity func(string) string) (string, bool) {
+	members, isObject := orderedMembers(value)
+	if !isObject {
+		var items []json.RawMessage
+		if json.Unmarshal(value, &items) != nil {
+			return "", false
+		}
+		for _, item := range items {
+			if found, duplicated := duplicatedKey(item, path, sameName); duplicated {
+				return found, true
+			}
+		}
+		return "", false
+	}
+	seen := make(map[string]bool, len(members))
+	for _, entry := range members {
+		key := strings.TrimPrefix(path+keySeparator+entry.name, keySeparator)
+		if seen[identity(entry.name)] {
+			return key, true
+		}
+		seen[identity(entry.name)] = true
+		if found, duplicated := duplicatedKey(entry.value, key, sameName); duplicated {
+			return found, true
+		}
+	}
+	return "", false
 }
 
 func splitKey(key string) ([]string, error) {
@@ -171,6 +203,9 @@ func parseValue(value string) any {
 
 // Validate refuses a document the daemon would refuse to start with, read the way Load reads it, a value set or unset since it was read that the daemon would not accept and would read as its fallback, and a key set since it was read that the daemon does not read under that exact spelling. A value the daemon does not accept under a key left alone is not refused.
 func (d *Document) Validate() error {
+	if d.duplicate != "" {
+		return fmt.Errorf("%w: %q", ErrDuplicateKey, d.duplicate)
+	}
 	raw, err := json.Marshal(d.root)
 	if err != nil {
 		return fmt.Errorf("config: encode: %w", err)

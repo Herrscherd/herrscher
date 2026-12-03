@@ -3085,7 +3085,7 @@
   {
     "id": "cli.host.agent.switch_invalid",
     "description": "State of a switch line of agent show, the file holds a value that is neither on nor off, Value gives it",
-    "other": "invalid, {{.Value}} is neither on nor off"
+    "other": "invalid, {{.Value}} is neither on nor off, read as off"
   },
   {
     "id": "cli.host.agent.switch_on",

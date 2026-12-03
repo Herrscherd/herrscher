@@ -4,20 +4,15 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/language"
 )
 
-func TestConfiguredInstanceIDReportsAnInvalidContextDelta(t *testing.T) {
+func TestConfiguredInstanceIDReadsTheInstanceBesideAContextDeltaReadAsOff(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("LANG", "en_US.UTF-8")
-	t.Setenv(language.EnvVar, "")
 	t.Setenv("HERRSCHER_INSTANCE_ID", "")
 	state := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", state)
-	if err := os.WriteFile(filepath.Join(state, "config.json"), []byte(`{"contextDelta": {"enabled": "yes"}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(state, "config.json"), []byte(`{"instance": "alpha", "contextDelta": {"enabled": "yes"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	read, write, err := os.Pipe()
@@ -35,23 +30,7 @@ func TestConfiguredInstanceIDReportsAnInvalidContextDelta(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if instance != "" {
-		t.Fatalf("instance = %q, want none for an unreadable config", instance)
-	}
-	if !strings.Contains(string(out), `contextDelta.enabled takes true or false, not "yes"`) {
-		t.Fatalf("stderr = %q, want the contextDelta notice", out)
-	}
-}
-
-func TestConfiguredInstanceIDStaysQuietForAValidContextDelta(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("HERRSCHER_INSTANCE_ID", "")
-	state := t.TempDir()
-	t.Setenv("HERRSCHER_STATE_DIR", state)
-	if err := os.WriteFile(filepath.Join(state, "config.json"), []byte(`{"instance": "alpha", "contextDelta": {"enabled": true}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got := configuredInstanceID(); got != "alpha" {
-		t.Fatalf("instance = %q, want the configured one", got)
+	if instance != "alpha" || len(out) != 0 {
+		t.Fatalf("instance = %q, stderr = %q, want alpha and nothing on stderr", instance, out)
 	}
 }

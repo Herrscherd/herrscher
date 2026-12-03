@@ -2490,14 +2490,6 @@
     "other": "unknown key"
   },
   {
-    "id": "tui.reason.switch_env",
-    "other": "{{.Name}} is {{.Value}}, which is neither on nor off"
-  },
-  {
-    "id": "tui.reason.switch_agent",
-    "other": "the agent's {{.Name}} file holds {{.Value}}, which is neither on nor off"
-  },
-  {
     "id": "tui.reason.invalid_color",
     "other": "invalid colour"
   },

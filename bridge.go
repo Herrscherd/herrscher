@@ -24,13 +24,18 @@ import (
 
 var errModelNotRoutable = errors.New("cannot be routed through the remote backend resolver")
 
-func agentSwitches(hostMessages *host.Messages, rosterRoot, name string) (bool, bool, error) {
-	contextDelta, err := host.AgentContextDelta(hostMessages, rosterRoot, name, os.Getenv(host.EnvContextDelta))
-	if err != nil {
-		return false, false, err
+func agentSwitches(hostMessages *host.Messages, log *slog.Logger, rosterRoot, name string) (bool, bool) {
+	lang := clitext.ClientLanguage()
+	switches := []host.AgentSwitch{
+		host.AgentContextDelta(hostMessages, lang, rosterRoot, name, os.Getenv(host.EnvContextDelta)),
+		host.AgentStablePrefix(hostMessages, lang, rosterRoot, name, os.Getenv(host.EnvStablePrefix)),
 	}
-	stablePrefix, err := host.AgentStablePrefix(hostMessages, rosterRoot, name, os.Getenv(host.EnvStablePrefix))
-	return contextDelta, stablePrefix, err
+	for _, setting := range switches {
+		if setting.Warning != "" {
+			log.Warn("agent switch read as off", "notice", setting.Warning)
+		}
+	}
+	return switches[0].On, switches[1].On
 }
 
 func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
@@ -105,10 +110,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		defer closeLogged(log, "orchestrator", orch)
 	}
 	rosterRoot := agentsRootOrDefault(*agentsRoot)
-	contextDelta, stablePrefix, err := agentSwitches(hostMessages, rosterRoot, *agent)
-	if err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
-	}
+	contextDelta, stablePrefix := agentSwitches(hostMessages, log, rosterRoot, *agent)
 	opts := bridge.Options{
 		Channel:          *channel,
 		HubSocket:        *hubSocket,

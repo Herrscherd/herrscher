@@ -12,7 +12,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/config"
 )
 
 const (
@@ -173,9 +172,6 @@ func localizedReason(trans translator, err error) string {
 	if keyed, ok := errors.AsType[keyedError](err); ok {
 		return trans.t(keyed.key, keyed.params)
 	}
-	if switchErr, ok := errors.AsType[config.SwitchValueError](err); ok {
-		return switchReason(trans, switchErr)
-	}
 	message := err.Error()
 	var detailed reasonError
 	if errors.As(err, &detailed) {
@@ -187,16 +183,6 @@ func localizedReason(trans translator, err error) string {
 		}
 	}
 	return message
-}
-
-func switchReason(trans translator, switchErr config.SwitchValueError) string {
-	switch switchErr.Source {
-	case config.ContextDeltaFromEnv, config.StablePrefixFromEnv:
-		return trans.t("tui.reason.switch_env", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
-	case config.ContextDeltaFromAgentFile, config.StablePrefixFromAgentFile:
-		return trans.t("tui.reason.switch_agent", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
-	}
-	return switchErr.Error()
 }
 
 // Language sets the language the TUI renders its texts in. The zero value

@@ -288,7 +288,7 @@ type Agent struct {
 	MCPNotice         string
 }
 
-// Switch is a per-agent on or off setting read from a file under the agent's home. SwitchInherit leaves the daemon's default in force, SwitchOn and SwitchOff override it, and SwitchUnknown is a file holding another value, which the session refuses to start with.
+// Switch is a per-agent on or off setting read from a file under the agent's home. SwitchInherit leaves the daemon's default in force, SwitchOn and SwitchOff override it, and SwitchUnknown is a file holding another value, which the session reads as off with a warning.
 type Switch int
 
 // Switch values: SwitchInherit keeps the daemon default, SwitchOn and SwitchOff override it, and SwitchUnknown marks a value that is none of them.

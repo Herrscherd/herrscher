@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 )
 
@@ -27,11 +26,11 @@ func writeAgentContextDelta(t *testing.T, root, name, setting string) {
 
 func contextDeltaFor(t *testing.T, root, name, rawEnv string) bool {
 	t.Helper()
-	on, err := AgentContextDelta(NewMessages(), root, name, rawEnv)
-	if err != nil {
-		t.Fatalf("AgentContextDelta(%q, env %q) error %v", name, rawEnv, err)
+	got := AgentContextDelta(NewMessages(), i18n.English, root, name, rawEnv)
+	if got.Warning != "" {
+		t.Fatalf("AgentContextDelta(%q, env %q) warned %q", name, rawEnv, got.Warning)
 	}
-	return on
+	return got.On
 }
 
 func TestAgentContextDeltaOnOverridesAnOffDaemonDefault(t *testing.T) {
@@ -67,34 +66,25 @@ func TestAgentContextDeltaInheritsTheDaemonDefaultWhenAbsentOrEmpty(t *testing.T
 	}
 }
 
-func TestAgentContextDeltaRejectsAnUnknownFileValue(t *testing.T) {
+func TestAgentContextDeltaReadsAnUnknownFileValueAsOffAndWarns(t *testing.T) {
 	root := t.TempDir()
 	writeAgentContextDelta(t, root, "eve", "maybe")
-	_, err := AgentContextDelta(NewMessages(), root, "eve", "1")
-	if err == nil {
-		t.Fatal("an unknown context-delta file value must be an error, not an inherited default")
-	}
 	file := filepath.Join(root, "eve", "context-delta")
-	english := NewMessages().Localize(clitext.NewMessages(), i18n.English, err).Error()
-	if !strings.Contains(english, "takes on or off") || !strings.Contains(english, file) {
-		t.Fatalf("English error = %q, want the file %q and the on or off rule", english, file)
+	english := AgentContextDelta(NewMessages(), i18n.English, root, "eve", "1")
+	if english.On || !strings.Contains(english.Warning, "neither on nor off") || !strings.Contains(english.Warning, file) || !strings.Contains(english.Warning, `"maybe"`) {
+		t.Fatalf("AgentContextDelta = %+v, want off and a warning naming the file %q and the value", english, file)
 	}
-	french := NewMessages().Localize(clitext.NewMessages(), i18n.French, err).Error()
-	if !strings.Contains(french, "accepte on ou off") || !strings.Contains(french, file) {
-		t.Fatalf("French error = %q, want the file %q and the on ou off rule", french, file)
+	french := AgentContextDelta(NewMessages(), i18n.French, root, "eve", "1")
+	if french.On || !strings.Contains(french.Warning, "ni on ni off") || !strings.Contains(french.Warning, file) {
+		t.Fatalf("AgentContextDelta in French = %+v, want off and the warning in French", french)
 	}
 }
 
-func TestAgentContextDeltaRejectsAnUnknownEnvValue(t *testing.T) {
+func TestAgentContextDeltaReadsAnUnknownEnvValueAsOffWithoutAWarning(t *testing.T) {
 	root := t.TempDir()
 	writeAgentContextDelta(t, root, "fay", "")
-	_, err := AgentContextDelta(NewMessages(), root, "fay", "maybe")
-	if err == nil {
-		t.Fatal("an unknown HERRSCHER_CONTEXT_DELTA value must be an error")
-	}
-	french := NewMessages().Localize(clitext.NewMessages(), i18n.French, err).Error()
-	if !strings.Contains(french, "HERRSCHER_CONTEXT_DELTA") || !strings.Contains(french, `"maybe"`) {
-		t.Fatalf("French error = %q, want the variable and the value received", french)
+	if got := AgentContextDelta(NewMessages(), i18n.English, root, "fay", "maybe"); got.On || got.Warning != "" {
+		t.Fatalf("AgentContextDelta with HERRSCHER_CONTEXT_DELTA maybe = %+v, want off, the daemon warns once at its start", got)
 	}
 }
 
@@ -102,24 +92,20 @@ func TestContextDeltaSettingTakesTheConfigurationOnlyWhenEnvIsEmpty(t *testing.T
 	yes := true
 	configured := config.Config{ContextDelta: &config.ContextDeltaConfig{Enabled: &yes}}
 	getenv := func(string) string { return "" }
-	on, err := contextDeltaSetting(NewMessages().owner, getenv, configured)
-	if err != nil || !on {
-		t.Fatalf("contextDeltaSetting with empty env and enabled config = %v, %v; want true, nil", on, err)
+	on, ignored := contextDeltaSetting(getenv, configured)
+	if ignored != nil || !on {
+		t.Fatalf("contextDeltaSetting with empty env and enabled config = %v, %v; want true, nil", on, ignored)
 	}
-	off, err := contextDeltaSetting(NewMessages().owner, func(string) string { return "off" }, configured)
-	if err != nil || off {
-		t.Fatalf("contextDeltaSetting with env off = %v, %v; want false, nil", off, err)
+	off, ignored := contextDeltaSetting(func(string) string { return "off" }, configured)
+	if ignored != nil || off {
+		t.Fatalf("contextDeltaSetting with env off = %v, %v; want false, nil", off, ignored)
 	}
 }
 
-func TestContextDeltaSettingRejectsAnUnknownEnvValue(t *testing.T) {
-	getenv := func(string) string { return "perhaps" }
-	_, err := contextDeltaSetting(NewMessages().owner, getenv, config.Config{})
-	if err == nil {
-		t.Fatal("an unknown HERRSCHER_CONTEXT_DELTA must stop the daemon, not be read as configured")
-	}
-	english := NewMessages().Localize(clitext.NewMessages(), i18n.English, err).Error()
-	if !strings.Contains(english, "takes on or off") || !strings.Contains(english, `"perhaps"`) {
-		t.Fatalf("English error = %q, want the on or off rule and the value", english)
+func TestContextDeltaSettingReadsAnUnknownEnvValueAsOffAndListsIt(t *testing.T) {
+	yes := true
+	on, ignored := contextDeltaSetting(func(string) string { return " perhaps " }, config.Config{ContextDelta: &config.ContextDeltaConfig{Enabled: &yes}})
+	if on || ignored == nil || ignored.Key != "HERRSCHER_CONTEXT_DELTA" || ignored.Value != "perhaps" || ignored.Fallback != config.FallbackOff {
+		t.Fatalf("contextDeltaSetting with HERRSCHER_CONTEXT_DELTA perhaps = %v, %+v, want off and the value listed", on, ignored)
 	}
 }

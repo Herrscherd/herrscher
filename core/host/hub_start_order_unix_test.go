@@ -23,11 +23,6 @@ func startServe(t *testing.T, options Options) error {
 	return RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, options)
 }
 
-func TestABadContextDeltaSettingRefusesTheStartBeforeItWritesAnything(t *testing.T) {
-	t.Setenv(EnvContextDelta, "sometimes")
-	requireRefusedBeforeAnyWrite(t, Options{}, "")
-}
-
 func TestAnUnknownCompactionStageRefusesTheStartBeforeItWritesAnything(t *testing.T) {
 	requireRefusedBeforeAnyWrite(t, Options{CompactStack: []string{"nosuchstage"}}, "")
 }

@@ -12,7 +12,7 @@ func TestHubConfigReadsAContextDeltaThatIsNotABooleanAsOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := loadHubConfig(newHostMessages(), path)
-	if err != nil || cfg.ContextDeltaEnabled() || len(cfg.Ignored) != 1 || cfg.Ignored[0].Key != "contextDelta.enabled" {
+	if err != nil || cfg.ContextDeltaEnabled() || len(cfg.Ignored) != 1 || cfg.Ignored[0].Key != "contextDelta" {
 		t.Fatalf("loadHubConfig = %+v, %v, want the switch read as off and listed", cfg, err)
 	}
 }

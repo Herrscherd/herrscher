@@ -34,7 +34,7 @@ func TestAgentShowReportsEachSwitchValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}
-	for _, want := range []string{"context-delta: on", "stable-prefix: invalid, maybe is neither on nor off"} {
+	for _, want := range []string{"context-delta: on", "stable-prefix: invalid, maybe is neither on nor off, read as off"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("show lacks %q:\n%s", want, out)
 		}

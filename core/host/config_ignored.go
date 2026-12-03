@@ -11,9 +11,9 @@ import (
 
 const fallbackParam = "Fallback"
 
-func warnIgnoredConfig(messages *hostMessages, warnings io.Writer, lang languageSource, ignored []config.IgnoredValue) {
+func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key string, ignored []config.IgnoredValue) {
 	for _, value := range ignored {
-		warnLive(messages, warnings, lang, "warn.config_ignored", map[string]any{
+		warnLive(messages, warnings, lang, key, map[string]any{
 			nameParam:     value.Key,
 			valueParam:    value.Shown(),
 			reasonParam:   value.Reason.Error(),

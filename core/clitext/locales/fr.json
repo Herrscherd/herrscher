@@ -3085,7 +3085,7 @@
   {
     "id": "cli.host.agent.switch_invalid",
     "description": "État d'une ligne de bascule de agent show, le fichier contient une valeur ni on ni off, Value la donne",
-    "other": "invalide, {{.Value}} n'est ni on ni off"
+    "other": "invalide, {{.Value}} n'est ni on ni off, lu comme off"
   },
   {
     "id": "cli.host.agent.switch_on",

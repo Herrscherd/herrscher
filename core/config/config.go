@@ -274,39 +274,14 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// SwitchSource names where a switch value was read, and is the label the English message shows.
-type SwitchSource string
-
-// The places a switch can be read from, in the order the operator meets them.
-const (
-	ContextDeltaFromEnv       SwitchSource = "HERRSCHER_CONTEXT_DELTA"
-	ContextDeltaFromAgentFile SwitchSource = "the agent's context-delta file"
-	StablePrefixFromEnv       SwitchSource = "HERRSCHER_STABLE_PREFIX"
-	StablePrefixFromAgentFile SwitchSource = "the agent's stable-prefix file"
-)
+// ErrSwitchValue reports a switch variable or agent file that holds neither on nor off.
+var ErrSwitchValue = errors.New("the accepted values are on and off, or 1, true, yes, 0, false and no")
 
 // The config keys whose values are switches.
 const (
 	ContextDeltaKey = "contextDelta.enabled"
 	StablePrefixKey = "stablePrefix.enabled"
 )
-
-// SwitchValueError reports a switch whose value no source accepts. Key names the environment variable or the agent file it was read from, Source says where and Raw is the value as written.
-type SwitchValueError struct {
-	Key    string
-	Source SwitchSource
-	Raw    string
-}
-
-// Shown is Raw cut to a short prefix, so an oversized value cannot flood a notice.
-func (e SwitchValueError) Shown() string {
-	return shortened(e.Raw)
-}
-
-// Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
-func (e SwitchValueError) Error() string {
-	return fmt.Sprintf("invalid value %s for %s", e.Shown(), e.Source)
-}
 
 func repairCompactAt(cfg *Config) []IgnoredValue {
 	if cfg.CompactAt == nil {

@@ -41,7 +41,7 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 	for _, want := range []string{
 		`config.json compactAt is "150"`,
 		`config.json contextLimits.codex is "0"`,
-		`config.json contextDelta.enabled is "yes"`,
+		`config.json contextDelta is "yes"`,
 		`config.json deviceListen is "host:0"`,
 	} {
 		if strings.Count(out, want) != 1 {
@@ -53,6 +53,27 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 	}
 	if _, err := loadHubConfig(newHostMessages(), options.ConfigPath); err != nil || strings.Count(warnings.String(), "\n") != 4 {
 		t.Fatalf("a later read of the config = %v, warnings:\n%s\nwant no warning repeated", err, warnings.String())
+	}
+}
+
+func TestTheDaemonStartsBesideABadSwitchVariableAndWarnsOnce(t *testing.T) {
+	t.Setenv(EnvContextDelta, "sometimes")
+	t.Setenv(EnvStablePrefix, "")
+	var warnings bytes.Buffer
+	options := Options{ConfigPath: writeConfig(t, `{"contextDelta": {"enabled": true}}`), Warnings: &warnings, Language: i18n.English}
+	settings, err := hubSettingsBeforeState(t.Context(), newHostMessages(), options, tailscale.Client{})
+	if err != nil {
+		t.Fatalf("start settings beside a bad HERRSCHER_CONTEXT_DELTA: %v", err)
+	}
+	if settings.contextDelta {
+		t.Fatal("a bad HERRSCHER_CONTEXT_DELTA must read as off, even over an enabled key")
+	}
+	if out := warnings.String(); strings.Count(out, "\n") != 1 || !strings.Contains(out, `HERRSCHER_CONTEXT_DELTA is "sometimes"`) || !strings.Contains(out, "so it reads it as off") {
+		t.Fatalf("warnings:\n%s\nwant one line naming the variable, the value and off", out)
+	}
+	facts := ignoredConfigFacts(settings.ignored)
+	if len(facts) != 1 || facts[0].Key != EnvContextDelta || facts[0].Fallback != "off" {
+		t.Fatalf("health facts = %+v, want the variable listed as off", facts)
 	}
 }
 

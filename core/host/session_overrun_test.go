@@ -41,7 +41,7 @@ func TestNoWarningWriteStartsAfterStopReturns(t *testing.T) {
 	name := "stderr-" + newTurnID()
 	writer := newFrozenWriter()
 	t.Cleanup(writer.unblock)
-	h := newInflightHub(t, name, time.Minute, writer)
+	h := newInflightHub(t, name, 2*time.Second, writer)
 	h.warnSessionOverrun(name)
 	awaitBackground(t, writer.entered, "the first overrun line never reached the warnings writer")
 	h.warnSessionOverrun(name)

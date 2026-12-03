@@ -69,7 +69,7 @@ func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, approvals 
 	}
 	var body strings.Builder
 	for _, p := range pending {
-		fmt.Fprintf(&body, "- %s  %s  %s(%s)  waiting %s\n", p.ID, p.Session, p.Tool, p.Subject, p.Age)
+		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostApproveRow, clitext.Params{clitext.ParamID: p.ID, clitext.ParamSession: p.Session, clitext.ParamTool: p.Tool, clitext.ParamSubject: p.Subject, clitext.ParamAge: p.Age.String()})))
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }

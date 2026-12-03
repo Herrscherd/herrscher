@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,7 +41,8 @@ func TestDirtyFixtureReportsEverySentence(t *testing.T) {
 	for _, want := range []string{
 		`"Session stopped unexpectedly"`,
 		`"Nothing was written to disk"`,
-		"5 sentences shown to a person outside a typed exemption",
+		"The dataset was not loaded",
+		"6 sentences shown to a person outside a typed exemption",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("report misses %q:\n%s", want, stdout)
@@ -133,6 +135,16 @@ func completeScope(t *testing.T, root string) {
 		}
 		if err := os.WriteFile(filepath.Join(target, "clean.go"), []byte("package fixture\n"), 0o600); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestScopeCoversLocalizedTools(t *testing.T) {
+	t.Parallel()
+	scope := presentationScope()
+	for _, want := range []string{"tools/contextab", "tools/membench"} {
+		if !slices.Contains(scope, want) {
+			t.Errorf("presentation scope misses %s: %v", want, scope)
 		}
 	}
 }

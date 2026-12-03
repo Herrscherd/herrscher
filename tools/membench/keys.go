@@ -59,6 +59,7 @@ const (
 	msgErrVault           msgKey = "membench.error.vault"
 	msgErrSweep           msgKey = "membench.error.sweep"
 	msgErrReport          msgKey = "membench.error.report"
+	msgErrUsageLedger     msgKey = "membench.error.usage_ledger"
 	msgErrSystem          msgKey = "membench.error.system"
 	msgErrFlagsSyntax     msgKey = "membench.error.flags_syntax"
 	msgErrAuthFileAbsent  msgKey = "membench.error.credentials_absent"

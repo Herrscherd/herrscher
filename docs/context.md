@@ -631,3 +631,144 @@ scored 0 of 3 tasks, because the tool had bugs (a wrong session directory, and a
 last turn read before it was billed), fixed before this run. They cost 0.1137
 and 0.1272 USD. With this run, the three campaigns spent about 0.37 USD in all,
 against the same 5 USD ceiling.
+
+## Messages of the measurement tools
+
+`tools/contextab` and `tools/membench` show every sentence through their own
+message catalog: the keys are declared in `keys.go`, and each key has an English
+and a French text in `locales/en.json` and `locales/fr.json`. Both directories
+are in the presentation scope of `tools/i18ncheck` (run by `scripts/check.sh`),
+so a sentence typed directly in their Go code fails the check.
+
+The checker accepts a sentence without a catalog key only through a typed
+exemption in `tools/i18ncheck/exempt.go`. An exemption names a reason, a file
+and an exact text, and it binds to the shape of the code that writes the text:
+
+- `programmerError`: a sentinel or an `errors.New`/`fmt.Errorf` call in
+  `core/cli/registry.go`, for a mistake in the program itself.
+- `technicalWrap`: a `fmt.Errorf` call whose text ends with `%w`, wrapping an
+  error from the standard library in the image code of `plugins/terminal/tui`.
+- `keyedSentinel`: a name paired with a catalogue key in a two-element
+  literal, so the value is a key and not a sentence.
+- `internalSentinel`: only a package-level `var` initialised with
+  `errors.New` or `fmt.Errorf` that the program consumes internally or never
+  prints to a person, such as `errMalformedStat` in `alive_unix.go`, which is
+  returned to an internal caller only. A sentinel printed to a
+  person (a `Print*`, `Fprint*`, `Write` or `io.WriteString` call, or an
+  assignment to a shown field) is reported even when its declaration is
+  exempt, and so is the same text returned from a function.
+- `wireValue`: only the right-hand side of an assignment to the field `Status`,
+  such as `rep.Status = statusPartial`, which is a word of the JSON report and
+  not a sentence. The field names are a closed list (`statusFields` in
+  `sinks.go`, frozen by a test), so `rep.bannerstatus = ...` is reported. The
+  same word written to a stream is reported too.
+- `modelContext`: a text that `core/internal/manager/handoff.go` builds in a
+  `strings.Builder` local declared with `var text strings.Builder`, by
+  `text.WriteString` or `fmt.Fprintf(&text, ...)`. That builder is the only
+  place that produces the shape this reason admits, so the same text written to
+  `os.Stderr` or to any other writer is still reported.
+
+Every writer is a display sink: `fmt.Fprint`, `fmt.Fprintln`, `fmt.Fprintf`,
+`io.WriteString` and the `Write`, `WriteString`, `WriteByte` and `WriteRune`
+methods are checked, whatever the writer is (a standard stream, a buffer or a
+parameter of type `io.Writer`). The builtins `print` and `println` check all
+their arguments, as does the builtin `panic`. `fmt.Printf` and `log.Printf`
+check every argument, the format included, and `fmt.Fprintf` checks every
+argument after its writer, the format included. A sentence written to any of
+them must come from the catalog or from a reason that admits it.
+
+A new sentence in an exempted file is still reported unless it has the shape
+its reason admits. The lists are frozen by tests in `sinks_test.go`, so adding
+an exemption is an explicit change to those tests.
+
+The two catalogues keep their load errors out of the locale text. `loadCatalogue`
+wraps a read or parse failure as `fmt.Errorf("%w: %w", errLocales, err)`, where
+`errLocales` is a package sentinel with a fixed text (`membench locales`,
+`contextab locales`), so the text is an `internalSentinel` and is never shown
+as a sentence. Parameter mismatches are `fmt.Errorf("%q: %w", key,
+errParamsMismatch)`, with no prose of their own.
+
+When a catalogue is broken, `failureText` returns the generic `msgErrSystem`
+key. Both tools do this, and the tests in `tools/membench/catalog_test.go` and
+`tools/contextab/contextab_test.go` pin it. `contextab` prints the
+translated `msgErrSystem` before any raw cause that the catalogue chain does
+not classify, so an untranslated system error is always introduced by a
+translated prefix. `membench` replaces such an error with the generic key alone
+and does not print its raw cause.
+
+A parameter mismatch is a typed error. `paramsError` (in both `catalog.go`
+files) carries the key, the declared parameter names and the given ones, and it
+is wrapped with `fmt.Errorf("%w: %w", errParamsMismatch, detail)`, so
+`errors.As` recovers the names and the sentinel is still matched with
+`errors.Is`. A key whose translation fails with no cause falls back to
+`msgErrSystem`, so the failure text is never empty.
+
+Known limits: `tools/i18ncheck` reads each file as written. It does not know
+types, and it does not follow values. It follows a literal written directly as
+an argument of a sink, and a local variable or a package constant whose value
+is that literal (`msg := "..."` then `fmt.Println(msg)`, or a `strings.Builder`
+local whose `String()` reaches a sink). It does not follow:
+
+- values through a `range` loop, an index, a map lookup, a struct field, a
+  conversion such as `string(msg)`, or a function's return value. A loop such as
+  `for _, msg := range []string{"..."} { fmt.Println(msg) }`, `fmt.Println(names[0])`
+  or `fmt.Println(m["key"])` passes the checker unnoticed, so a sentence that
+  reaches a display through one of these paths must be reviewed by hand;
+- a sentence returned by a function and displayed by its caller, such as a
+  helper `show(w io.Writer, msg string)` called with a literal that it writes.
+  The `core/host` helpers that held such sentences (`orAbsent`, `yesNo` and the
+  empty `whoami` report) now read the catalogue through `clitext` keys
+  (`cli.host.value.*`, `cli.whoami.empty`, `cli.whoami.set_hint`), in English
+  and French;
+- a function value that displays text when it is called, such as
+  `write := fmt.Fprintln` followed by `write(stderr, "...")`, or a method value
+  such as `emit := stderr.Write`;
+- the `.Error()` of a sentinel passed to a display call, such as
+  `fmt.Println(sentinel.Error())`. A sentinel named directly as an argument is
+  reported (see `printedSentinel`).
+
+A literal is reported once, even when it reaches several sinks, so
+`fmt.Println(fmt.Errorf("The run failed: %w", err))` gives one finding. The
+`log` package functions `Print*`, `Fatal*`, `Panic*` and `Output` are sinks. The
+methods `Print*`, `Fatal*` and `Panic*` are sinks on any receiver. The method
+`Output` is a sink only on a receiver the checker can see is a logger: a
+parameter or a variable declared as `*log.Logger` or as `log.Logger`, a variable
+assigned from `log.New(...)` or `log.Default()`, a package-level variable of
+those kinds, or a direct `log.Default().Output(...)` or `log.New(...).Output(...)`.
+The names are followed by the scope that declares them: a block, a case or
+communication clause, a `for`, `if` or `switch` statement, a function, or a
+function literal. A name declared in a scope as any other value hides a logger
+of the same name in that scope and in the scopes it encloses, everywhere in that
+scope: a use placed before the declaration does not see the logger either. A
+parameter hides it the same way. A declaration with `:=`, `var` or a parameter
+fixes the kind of the name; `=` declares nothing, so a logger reassigned with `=`
+stays a logger, and a `range` loop with `=` declares nothing either. A value
+assigned with `=` to a name that no enclosing scope declares is seen from the
+whole top-level declaration, wherever the assignment is made and wherever the sink
+is, so a package variable set inside an `if` or a closure is reported by a `panic`
+of that declaration. A package variable keeps its initial value: a sink reports
+that value together with every value assigned to it. `redact.Output(...)` and a method `Output(string)` on a user type are
+not sinks.
+
+Not followed as loggers: a struct field declared as `*log.Logger`, a logger
+reached through another value (`s.logger.Output(...)`), a logger returned by a
+function (`lg := newLogger()`), and a logger built as a literal
+(`&log.Logger{}`). A literal passed to any of them is not reported.
+
+The builtin `panic` is a sink too, on all its arguments: its message is written
+to stderr when the program crashes. `panic("...")`, `panic(fmt.Sprintf(...))` and
+`panic(err)` with `err := errors.New("...")` in the same scope or an enclosing one
+are reported. A parameter and the receiver have no value of their own: a sink that
+prints one uses the value of a package constant or variable of the same name, when
+that one is declared with a value, and reports nothing otherwise. A parameter
+assigned with `=` reports its assigned values together with that constant or
+variable. A named result starts from its zero value, which is not a text to report:
+it has no package fallback, so a sink that prints it reports only the values
+assigned to it, and nothing when none is assigned. The parameters, the receiver, the
+named results and the top level of the body share one scope, so a `:=` there that
+names one of them assigns it instead of hiding it; a `:=` in a nested block hides
+the package value of the same name and reports only its own values.
+
+`WriteByte` and `WriteRune` take a single byte or rune, so no sentence can be
+passed to them in compiling code. They are checked like the other write methods
+so that the list of sinks stays complete.

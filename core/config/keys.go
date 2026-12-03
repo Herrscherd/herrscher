@@ -151,12 +151,8 @@ func validateBaseURL(raw string) error {
 		return nil
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil {
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return ErrKeysBaseURL
-	}
-	if parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		parsed.User = nil
-		return fmt.Errorf("%q: %w", parsed.String(), ErrKeysBaseURL)
 	}
 	return nil
 }

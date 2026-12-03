@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"strconv"
 	"strings"
@@ -33,41 +34,142 @@ func stepInto(value json.RawMessage, segment string) (json.RawMessage, bool) {
 	return memberFolded(object, segment)
 }
 
-func objectAt(value json.RawMessage, path []string) (map[string]json.RawMessage, bool) {
-	for _, segment := range path {
-		next, found := stepInto(value, segment)
-		if !found {
-			return nil, false
-		}
-		value = next
-	}
-	var object map[string]json.RawMessage
-	if json.Unmarshal(value, &object) != nil || object == nil {
+func orderedMembers(value json.RawMessage) ([]member, bool) {
+	decoder := json.NewDecoder(bytes.NewReader(value))
+	if open, err := decoder.Token(); err != nil || open != json.Delim('{') {
 		return nil, false
 	}
-	return object, true
+	var members []member
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, false
+		}
+		name, isName := token.(string)
+		if !isName {
+			return nil, false
+		}
+		var raw json.RawMessage
+		if err := decoder.Decode(&raw); err != nil {
+			return nil, false
+		}
+		members = append(members, member{name: name, value: raw})
+	}
+	return members, true
 }
 
-func withEntries(value json.RawMessage, path []string, entries map[string]json.RawMessage) (json.RawMessage, error) {
-	if len(path) == 0 {
-		return json.Marshal(entries)
+func lastOfEach(members []member, identity func(string) string) []member {
+	last := make(map[string]int, len(members))
+	for index, entry := range members {
+		last[identity(entry.name)] = index
 	}
-	object := make(map[string]json.RawMessage)
-	if value != nil && json.Unmarshal(value, &object) != nil {
-		object = make(map[string]json.RawMessage)
-	}
-	name := path[0]
-	for spelled := range object {
-		if strings.EqualFold(spelled, name) {
-			name = spelled
+	kept := make([]member, 0, len(last))
+	for index, entry := range members {
+		if last[identity(entry.name)] == index {
+			kept = append(kept, entry)
 		}
 	}
-	child, err := withEntries(object[name], path[1:], entries)
+	return kept
+}
+
+func sameName(name string) string { return name }
+
+func readMembers(value json.RawMessage) []member {
+	members, isObject := orderedMembers(value)
+	if !isObject {
+		return nil
+	}
+	return lastOfEach(members, strings.ToLower)
+}
+
+func memberNamed(members []member, name string) (member, bool) {
+	for _, entry := range members {
+		if strings.EqualFold(entry.name, name) {
+			return entry, true
+		}
+	}
+	return member{}, false
+}
+
+func entriesAt(value json.RawMessage, path []string) ([]member, bool) {
+	for _, segment := range path {
+		found, present := memberNamed(readMembers(value), segment)
+		if !present {
+			return nil, false
+		}
+		value = found.value
+	}
+	members, isObject := orderedMembers(value)
+	if !isObject {
+		return nil, false
+	}
+	return lastOfEach(members, sameName), true
+}
+
+func withEntries(value json.RawMessage, path []string, entries []member) (json.RawMessage, error) {
+	if len(path) == 0 {
+		return encodeMembers(entries), nil
+	}
+	members := readMembers(value)
+	var child json.RawMessage
+	position := len(members)
+	for index, entry := range members {
+		if strings.EqualFold(entry.name, path[0]) {
+			child, position = entry.value, index
+		}
+	}
+	rebuilt, err := withEntries(child, path[1:], entries)
 	if err != nil {
 		return nil, err
 	}
-	object[name] = child
-	return json.Marshal(object)
+	if position == len(members) {
+		members = append(members, member{name: path[0]})
+	}
+	members[position].value = rebuilt
+	return encodeMembers(members), nil
+}
+
+func encodeMembers(members []member) json.RawMessage {
+	var out bytes.Buffer
+	out.WriteByte('{')
+	for index, entry := range members {
+		if index > 0 {
+			out.WriteByte(',')
+		}
+		name, err := json.Marshal(entry.name)
+		if err != nil {
+			name = []byte(strconv.Quote(entry.name))
+		}
+		out.Write(name)
+		out.WriteByte(':')
+		out.Write(entry.value)
+	}
+	out.WriteByte('}')
+	return out.Bytes()
+}
+
+func pointerEscaped(segments ...string) string {
+	escaped := make([]string, len(segments))
+	for index, segment := range segments {
+		escaped[index] = strings.ReplaceAll(strings.ReplaceAll(segment, "~", "~0"), "/", "~1")
+	}
+	return strings.Join(escaped, keySeparator)
+}
+
+func pointerUnescaped(field string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(field, "~1", "/"), "~0", "~")
+}
+
+func pointerSegments(field string) []string {
+	trimmed := strings.TrimPrefix(field, keySeparator)
+	if trimmed == "" {
+		return nil
+	}
+	segments := strings.Split(trimmed, keySeparator)
+	for index, segment := range segments {
+		segments[index] = pointerUnescaped(segment)
+	}
+	return segments
 }
 
 func maskedText(value json.RawMessage) string {

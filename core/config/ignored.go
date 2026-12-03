@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -42,8 +40,6 @@ var (
 	ErrWrongType = errors.New("the JSON type is not the one the daemon reads")
 	// ErrNotADocument reports a config.json whose top level is not a JSON object.
 	ErrNotADocument = errors.New("config.json is not a JSON object")
-	// ErrDuplicateKey reports a config.json that sets one top-level key twice, letter case aside.
-	ErrDuplicateKey = errors.New("config.json sets the key twice")
 )
 
 // IgnoredValue is a config.json value the daemon does not accept and reads as Fallback: Key is the dotted key of what fell back, a whole section or one entry of it, Value the value as written (the text of a string, the JSON text of anything else, the JSON text with every string masked under keys) and Reason why it is refused.
@@ -56,7 +52,7 @@ type IgnoredValue struct {
 
 // Shown is Value cut to a short prefix and quoted, so an oversized value cannot flood a warning.
 func (v IgnoredValue) Shown() string {
-	return strconv.Quote(shortened(v.Value))
+	return strconv.Quote(Shortened(v.Value))
 }
 
 // RefusedValueError is the refusal config set gives for a value the daemon would ignore, under the key it edits.
@@ -188,32 +184,11 @@ func topLevelMembers(clean []byte) ([]member, error) {
 	if bytes.Equal(top, []byte("null")) {
 		return nil, nil
 	}
-	decoder := json.NewDecoder(bytes.NewReader(top))
-	if open, err := decoder.Token(); err != nil || open != json.Delim('{') {
+	members, isObject := orderedMembers(top)
+	if !isObject {
 		return nil, ErrNotADocument
 	}
-	var members []member
-	seen := make(map[string]bool)
-	for decoder.More() {
-		token, err := decoder.Token()
-		if err != nil {
-			return nil, err
-		}
-		name, isName := token.(string)
-		if !isName {
-			return nil, ErrNotADocument
-		}
-		if seen[strings.ToLower(name)] {
-			return nil, fmt.Errorf("%w: %q", ErrDuplicateKey, name)
-		}
-		seen[strings.ToLower(name)] = true
-		var value json.RawMessage
-		if err := decoder.Decode(&value); err != nil {
-			return nil, err
-		}
-		members = append(members, member{name: name, value: value})
-	}
-	return members, nil
+	return lastOfEach(members, strings.ToLower), nil
 }
 
 func decodeMember(cfg *Config, entry member) error {
@@ -232,7 +207,8 @@ func decodeMember(cfg *Config, entry member) error {
 	if !found || known.wrongType == nil {
 		return fmt.Errorf("%s: %w", field, reason)
 	}
-	cfg.Ignored = append(cfg.Ignored, IgnoredValue{Key: entry.name, Value: known.shown(rawAt(value, fieldPath(field))), Reason: reason, Fallback: known.wrongType(cfg)})
+	_, inside, _ := strings.Cut(field, keySeparator)
+	cfg.Ignored = append(cfg.Ignored, IgnoredValue{Key: entry.name, Value: known.shown(rawAt(value, pointerSegments(inside))), Reason: reason, Fallback: known.wrongType(cfg)})
 	return nil
 }
 
@@ -245,27 +221,26 @@ func decodeSection(name string, value json.RawMessage, into *Config) error {
 }
 
 func dropRefusedEntries(known section, name string, value json.RawMessage) (json.RawMessage, []IgnoredValue) {
-	entries, isObject := objectAt(value, known.entries)
+	entries, isObject := entriesAt(value, known.entries)
 	if !isObject {
 		return value, nil
 	}
-	kept := make(map[string]json.RawMessage, len(entries))
+	prefix := pointerEscaped(append([]string{known.name}, known.entries...)...)
+	kept := make([]member, 0, len(entries))
 	var dropped []IgnoredValue
-	for _, entryName := range slices.Sorted(maps.Keys(entries)) {
-		alone, err := withEntries(nil, known.entries, map[string]json.RawMessage{entryName: entries[entryName]})
+	for _, entry := range entries {
+		alone, err := withEntries(nil, known.entries, []member{entry})
 		if err != nil {
 			return value, nil
 		}
 		if decodeErr := decodeSection(name, alone, &Config{}); decodeErr != nil {
 			field, reason := wrongTypeOf(name, decodeErr)
-			key := strings.Join(append(append([]string{name}, known.entries...), entryName), keySeparator)
-			dropped = append(dropped, IgnoredValue{Key: key, Value: known.shown(rawAt(alone, fieldPath(field))), Reason: reason, Fallback: FallbackUnset})
+			inside := strings.TrimPrefix(field, prefix+keySeparator+pointerEscaped(entry.name))
+			key := strings.Join(append(append([]string{name}, known.entries...), entry.name), keySeparator)
+			dropped = append(dropped, IgnoredValue{Key: key, Value: known.shown(rawAt(entry.value, pointerSegments(inside))), Reason: reason, Fallback: FallbackUnset})
 			continue
 		}
-		kept[entryName] = entries[entryName]
-	}
-	if len(dropped) == 0 {
-		return value, nil
+		kept = append(kept, entry)
 	}
 	rebuilt, err := withEntries(value, known.entries, kept)
 	if err != nil {
@@ -281,11 +256,6 @@ func (s section) shown(value json.RawMessage) string {
 	return rawText(value)
 }
 
-func fieldPath(field string) []string {
-	segments := strings.Split(field, keySeparator)
-	return segments[1:]
-}
-
 func wrongTypeOf(name string, err error) (string, error) {
 	typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err)
 	if !ok {
@@ -293,9 +263,9 @@ func wrongTypeOf(name string, err error) (string, error) {
 	}
 	field := typeErr.Field
 	if field == "" {
-		field = name
+		field = pointerEscaped(name)
 	}
-	return field, fmt.Errorf("%w: %s holds %s where the daemon reads %s", ErrWrongType, field, jsonValueWord(typeErr.Value), jsonTypeWord(typeErr))
+	return field, fmt.Errorf("%w: %s holds %s where the daemon reads %s", ErrWrongType, pointerUnescaped(field), jsonValueWord(typeErr.Value), jsonTypeWord(typeErr))
 }
 
 func memberFolded(object map[string]json.RawMessage, name string) (json.RawMessage, bool) {
@@ -339,7 +309,8 @@ func ignore(key string, value any, reason error, fallback Fallback) IgnoredValue
 
 const shownLimit = 64
 
-func shortened(raw string) string {
+// Shortened is raw cut to a short prefix with an ellipsis, invalid UTF-8 replaced, so an oversized value cannot flood a notice.
+func Shortened(raw string) string {
 	end := 0
 	for count := 0; count < shownLimit && end < len(raw); count++ {
 		_, size := utf8.DecodeRuneInString(raw[end:])

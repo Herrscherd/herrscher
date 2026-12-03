@@ -201,13 +201,18 @@ func editAndWrite(t *testing.T, path string, edit func(*Document) error) error {
 	return err
 }
 
-func TestConfigSetRefusesAKeyThatDuplicatesAnotherInAnotherCase(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"compactAt": 150}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := editAndWrite(t, path, func(d *Document) error { return d.Set("CompactAt", "70") }); !errors.Is(err, ErrDuplicateKey) {
-		t.Fatalf("Write = %v, want ErrDuplicateKey", err)
+func TestConfigSetOfAKeyInAnotherCaseNamesTheSpellingTheDaemonReads(t *testing.T) {
+	for _, file := range []string{`{"compactAt": 70}`, `{"compactAt": 150}`} {
+		path := filepath.Join(t.TempDir(), "config.json")
+		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, value := range []string{"50", `"fifty"`} {
+			err := editAndWrite(t, path, func(d *Document) error { return d.Set("CompactAt", value) })
+			if !errors.Is(err, ErrUnknownKey) || !strings.Contains(err.Error(), `the daemon reads "compactAt"`) {
+				t.Fatalf("%s, CompactAt %s: Write = %v, want the spelling the daemon reads", file, value, err)
+			}
+		}
 	}
 }
 
@@ -269,9 +274,11 @@ func TestNoValueUnderKeysShowsAStringItHolds(t *testing.T) {
 		body   string
 		secret string
 	}{
-		"key_cmd as a string":          {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": "vault read -field=token secret/anthropic"}]}}}}`, "vault"},
-		"a wrongly typed key_cmd item": {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": ["vault", "read", 7, "secret/anthropic"]}]}}}}`, "secret/anthropic"},
-		"a base URL with userinfo":     {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://user:hunter2@x.example", "sources": [{"name": "a", "key_env": "A"}]}}}}`, "hunter2"},
+		"key_cmd as a string":                  {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": "vault read -field=token secret/anthropic"}]}}}}`, "vault"},
+		"a wrongly typed key_cmd item":         {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": ["vault", "read", 7, "secret/anthropic"]}]}}}}`, "secret/anthropic"},
+		"a base URL with userinfo":             {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://user:hunter2@x.example", "sources": [{"name": "a", "key_env": "A"}]}}}}`, "hunter2"},
+		"a base URL with a token in its query": {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/p?api_key=sk-SECRET", "sources": [{"name": "a", "key_env": "A"}]}}}}`, "sk-SECRET"},
+		"a base URL with a token in its path":  {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/sk-PATHSECRET/v1", "sources": [{"name": "a", "key_env": "A"}]}}}}`, "sk-PATHSECRET"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -308,15 +315,64 @@ func TestAWrongTypeIsNamedInJSONWords(t *testing.T) {
 	}
 }
 
-func TestATopLevelKeySetTwiceBlocksLoad(t *testing.T) {
-	for _, body := range []string{`{"approvals": 5, "approvals": {"pluginWrites": "allow"}}`, `{"skills": "x", "Skills": {"enabled": true}}`} {
-		path := filepath.Join(t.TempDir(), "config.json")
-		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
+func TestTheLastSpellingOfATopLevelKeyWinsWithoutAStaleWarning(t *testing.T) {
+	approvals := loadBody(t, `{"approvals": 5, "approvals": {"pluginWrites": "allow"}}`)
+	if approvals.PluginWrites() != "allow" || len(approvals.Ignored) != 0 {
+		t.Fatalf("plugin writes %q, ignored %+v, want allow and no warning", approvals.PluginWrites(), approvals.Ignored)
+	}
+	skills := loadBody(t, `{"skills": "x", "Skills": {"enabled": true}}`)
+	if skills.Skills == nil || skills.Skills.Enabled == nil || !*skills.Skills.Enabled || len(skills.Ignored) != 0 {
+		t.Fatalf("skills %+v, ignored %+v, want on and no warning", skills.Skills, skills.Ignored)
+	}
+	cmd := loadBody(t, `{"compactAt": 70, "cmd": "a", "cmd": "b"}`)
+	if cmd.Cmd != "b" || cmd.CompactAt == nil || *cmd.CompactAt != 70 || len(cmd.Ignored) != 0 {
+		t.Fatalf("config %+v, want cmd b and compactAt 70 as before", cmd)
+	}
+	stale := loadBody(t, `{"compactAt": 70, "CompactAt": 150}`)
+	if stale.CompactAt != nil || strings.Join(ignoredKeys(stale), ",") != "compactAt" {
+		t.Fatalf("compactAt %v, ignored %v, want the last spelling read and refused", stale.CompactAt, ignoredKeys(stale))
+	}
+}
+
+func TestADuplicatedEntryIsReadOnceFromItsLastValue(t *testing.T) {
+	limits := loadBody(t, `{"contextLimits": {"openai": "big", "openai": 5, "claude": 3}}`)
+	if limits.ContextLimits["openai"] != 5 || limits.ContextLimits["claude"] != 3 || len(limits.Ignored) != 0 {
+		t.Fatalf("limits %v, ignored %+v, want the last openai and claude kept", limits.ContextLimits, limits.Ignored)
+	}
+	triggers := loadBody(t, `{"issueTriggers": {"github.com/a/b": {"labels": "x"}, "github.com/a/b": {"labels": ["ready"]}, "github.com/a/c": {"labels": ["ready"]}}}`)
+	if len(triggers.IssueTriggers) != 2 || len(triggers.Ignored) != 0 {
+		t.Fatalf("triggers %v, ignored %+v, want both repositories kept", triggers.IssueTriggers, triggers.Ignored)
+	}
+}
+
+func TestTheEntriesKeyOfASectionIsReadFromItsLastSpelling(t *testing.T) {
+	const body = `{"keys": {"providers": {"openai": {"strategy": 5, "sources": [{"name": "o", "key_env": "O"}]}}, "Providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}}}`
+	for range 50 {
+		cfg := loadBody(t, body)
+		if cfg.Keys == nil || len(cfg.Keys.Providers) != 1 || len(cfg.Ignored) != 0 {
+			t.Fatalf("keys %+v, ignored %+v, want the last spelling of providers read alone", cfg.Keys, cfg.Ignored)
 		}
-		if _, err := Load(path); !errors.Is(err, ErrDuplicateKey) {
-			t.Fatalf("Load(%s) = %v, want ErrDuplicateKey", body, err)
+		if _, anthropic := cfg.Keys.Providers[ProviderAnthropic]; !anthropic {
+			t.Fatalf("providers %v, want anthropic", cfg.Keys.Providers)
 		}
+	}
+}
+
+func TestEverySpellingOfAVendorIsDroppedEvenOneOfTheWrongType(t *testing.T) {
+	cfg := loadBody(t, `{"contextLimits": {"Claude": "x", "claude": 5, "codex": 4}}`)
+	if len(cfg.ContextLimits) != 1 || cfg.ContextLimits["codex"] != 4 || strings.Join(ignoredKeys(cfg), ",") != "contextLimits.Claude,contextLimits.claude" {
+		t.Fatalf("limits %v, ignored %v, want both claude spellings dropped", cfg.ContextLimits, ignoredKeys(cfg))
+	}
+}
+
+func TestADottedEntryNameIsShownWhole(t *testing.T) {
+	triggers := loadBody(t, `{"issueTriggers": {"github.com/a/b.c": {"labels": "ready"}}}`)
+	if len(triggers.Ignored) != 1 || triggers.Ignored[0].Key != "issueTriggers.github.com/a/b.c" || triggers.Ignored[0].Value != "ready" || !strings.Contains(triggers.Ignored[0].Reason.Error(), "issueTriggers.github.com/a/b.c.labels holds string") {
+		t.Fatalf("ignored = %+v, want the dotted repository, its labels value and an unescaped field", triggers.Ignored)
+	}
+	limits := loadBody(t, `{"contextLimits": {"vendor.v2": "big"}}`)
+	if len(limits.Ignored) != 1 || limits.Ignored[0].Key != "contextLimits.vendor.v2" || limits.Ignored[0].Value != "big" {
+		t.Fatalf("ignored = %+v, want the dotted vendor and its value", limits.Ignored)
 	}
 }
 

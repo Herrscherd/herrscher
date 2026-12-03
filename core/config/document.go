@@ -179,14 +179,14 @@ func (d *Document) Validate() error {
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
-	for _, ignored := range cfg.Ignored {
-		if d.touches(ignored.Key) {
-			return RefusedValueError{Value: ignored}
-		}
-	}
 	for _, key := range d.edited {
 		if err := d.checkKnown(key); err != nil {
 			return err
+		}
+	}
+	for _, ignored := range cfg.Ignored {
+		if d.touches(ignored.Key) {
+			return RefusedValueError{Value: ignored}
 		}
 	}
 	return nil
@@ -226,7 +226,9 @@ func (d *Document) checkKnown(key string) error {
 	decoder.DisallowUnknownFields()
 	var cfg Config
 	if err := decoder.Decode(&cfg); err != nil {
-		return fmt.Errorf("%w: %q: %w", ErrUnknownKey, key, err)
+		if _, wrongType := errors.AsType[*json.UnmarshalTypeError](err); !wrongType {
+			return fmt.Errorf("%w: %q: %w", ErrUnknownKey, key, err)
+		}
 	}
 	return spelledAsRead(cfg, segments, key)
 }

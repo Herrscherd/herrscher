@@ -308,6 +308,11 @@ func repairCompactStack(cfg *Config) []IgnoredValue {
 
 func repairContextLimits(cfg *Config) []IgnoredValue {
 	spellings := vendorSpellings(cfg.ContextLimits)
+	for _, dropped := range cfg.Ignored {
+		if vendor, isEntry := strings.CutPrefix(dropped.Key, contextLimitsKey+keySeparator); isEntry {
+			spellings[strings.ToLower(vendor)]++
+		}
+	}
 	var ignored []IgnoredValue
 	for _, vendor := range slices.Sorted(maps.Keys(cfg.ContextLimits)) {
 		size := cfg.ContextLimits[vendor]

@@ -340,7 +340,7 @@ func readPair(certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, e
 }
 
 func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rnd)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rnd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrRandomSource, err)
 	}
@@ -356,6 +356,7 @@ func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath 
 		IsCA:                  true,
 		BasicConstraintsValid: true,
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		SignatureAlgorithm:    x509.ECDSAWithSHA384,
 	}
 	der, err := x509.CreateCertificate(rnd, template, template, &key.PublicKey, key)
 	if err != nil {
@@ -381,7 +382,7 @@ func namesAll(server *x509.Certificate, hosts []string) bool {
 }
 
 func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, hosts []string, now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rnd)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rnd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrRandomSource, err)
 	}

@@ -202,6 +202,10 @@ an ssh host when two environment variables are set:
 
 The write-failure tests of `core/forgecreds` skip on Windows and as root, where file and directory modes are not enforced. `core/internal/atomicfile` has no test that the old content survives a failed rename over a regular file on Linux: without an injection seam that rename cannot be made to fail, and none exists.
 
+## Duration of the race suite
+
+Under `-race`, `core/host` took 805 to 965 seconds on green master runs of the book job, and 1172 seconds in a local run, against the 20-minute package limit. The full `go test -race ./...` therefore runs with a 30-minute limit, so that the slowest package keeps a margin instead of failing on an unrelated change.
+
 ## Lint exclusions
 
 `.golangci.yml` excludes one gosec rule by path for the test support tree:

@@ -1,10 +1,8 @@
 package config
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -73,35 +71,35 @@ func TestLoadCompactAtBounds(t *testing.T) {
 		name    string
 		body    string
 		want    int
-		wantErr bool
+		ignored bool
 	}{
-		{name: "above 100 is refused", body: `{"compactAt": 150}`, wantErr: true},
-		{name: "negative is refused", body: `{"compactAt": -1}`, wantErr: true},
+		{name: "above 100 is read as unset", body: `{"compactAt": 150}`, ignored: true},
+		{name: "negative is read as unset", body: `{"compactAt": -1}`, ignored: true},
 		{name: "zero disables", body: `{"compactAt": 0}`, want: 0},
 		{name: "default percent is accepted", body: `{"compactAt": 92}`, want: 92},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			checkCompactAt(t, tc.body, tc.want, tc.wantErr)
+			checkCompactAt(t, tc.body, tc.want, tc.ignored)
 		})
 	}
 }
 
-func checkCompactAt(t *testing.T, body string, want int, wantErr bool) {
+func checkCompactAt(t *testing.T, body string, want int, ignored bool) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := Load(path)
-	if wantErr {
-		if err == nil {
-			t.Fatalf("Load(%s) accepted an out-of-range compactAt", body)
-		}
-		return
-	}
 	if err != nil {
 		t.Fatalf("Load(%s): %v", body, err)
+	}
+	if ignored {
+		if cfg.CompactAt != nil || len(cfg.Ignored) != 1 || cfg.Ignored[0].Key != compactAtKey {
+			t.Fatalf("Load(%s) = CompactAt %v, ignored %+v, want compactAt read as unset", body, cfg.CompactAt, cfg.Ignored)
+		}
+		return
 	}
 	if cfg.CompactAt == nil || *cfg.CompactAt != want {
 		t.Fatalf("CompactAt = %v, want %d", cfg.CompactAt, want)
@@ -129,16 +127,6 @@ func TestValidateCompactStack(t *testing.T) {
 	}
 }
 
-func TestLoadRefusesDuplicateCompactStack(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"compactStack": ["backend", "backend"]}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Load(path); err == nil {
-		t.Fatal("Load accepted a compactStack listing backend twice")
-	}
-}
-
 func TestValidateContextLimits(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -159,20 +147,6 @@ func TestValidateContextLimits(t *testing.T) {
 				t.Fatalf("ValidateContextLimits(%v) = %v, want error %t", tc.limits, err, tc.wantErr)
 			}
 		})
-	}
-}
-
-func TestLoadRefusesInvalidContextLimitNamingTheVendor(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"contextLimits": {"codex": 0}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := Load(path)
-	if err == nil {
-		t.Fatal("Load accepted a zero window size")
-	}
-	if !strings.Contains(err.Error(), `"codex"`) {
-		t.Fatalf("Load error %q does not name the vendor", err)
 	}
 }
 
@@ -242,17 +216,5 @@ func TestLoadReadsDeviceListen(t *testing.T) {
 	}
 	if cfg.DeviceListen != "192.0.2.10:8443" {
 		t.Fatalf("DeviceListen = %q, want the configured address", cfg.DeviceListen)
-	}
-}
-
-func TestLoadRefusesADeviceListenAddressWithoutAUsablePort(t *testing.T) {
-	for _, address := range []string{"8443", "host:", "host:0", "host:70000", "host:port"} {
-		path := filepath.Join(t.TempDir(), "config.json")
-		if err := os.WriteFile(path, []byte(`{"deviceListen": "`+address+`"}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := Load(path); !errors.Is(err, errDeviceListenAddress) {
-			t.Fatalf("Load(%q) = %v, want errDeviceListenAddress", address, err)
-		}
 	}
 }

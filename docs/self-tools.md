@@ -150,6 +150,63 @@ a key it ignores, such as `$schema`, does not block an edit. A rewrite cannot
 keep full-line comments: when the file had some, the previous version is kept
 as `config.json.bak` and the reply says so.
 
+### A value the daemon does not accept
+
+A `config.json` that is not JSON, or whose top level is not an object, stops the
+daemon from starting with the cause: herrscher cannot tell what it meant, and
+reading it without its `approvals` would widen what sessions may do. The same
+holds for a wrongly typed `instance` or `owner`, since reading them as unset could
+write a generated instance id into the state that the fixed value then refuses.
+
+A section written twice, letter case aside, is read as before: its occurrences are
+merged in file order, field by field, so a later scalar wins and a field only an
+earlier occurrence sets stays. An entry of `contextLimits`, `keys.providers` or
+`issueTriggers` written twice under the same name takes its last value. When one
+occurrence of a section has the wrong type, the whole section is read as its safe
+side, whatever the other occurrences say, and the warning names it. `config set`
+and `config unset` refuse a file that writes a key twice, letter case aside (the
+names of the entries of `contextLimits`, `keys.providers` and `issueTriggers` are
+compared exactly, since the daemon reads them so), because a rewrite would keep one
+occurrence only, in another order: remove the duplicate by hand first.
+
+Any other value the daemon does not accept, out of range or of the wrong JSON type,
+does not stop it. Each key is read on its own, so one bad key leaves the others
+read as written, and the bad one is read as the side that grants less:
+
+| Key | Read as |
+|---|---|
+| `compactAt` | unset, the built-in percent |
+| `compactStack` | unset, the `backend` stage alone |
+| `contextLimits` | only the refused vendors dropped, out of range or of the wrong type, every spelling of a vendor listed twice included; the others are kept |
+| `keys` | only the refused providers dropped, out of range or of the wrong type, so their sessions get no pool key; a wrongly typed value outside `providers`, such as `proxy`, turns the proxy off |
+| `deviceListen` | off, no local device listener |
+| `deviceTailscale` | off, no tailnet route |
+| `outboundFileMaxMB` | unset, 25 MB |
+| `issueTriggers` | only the refused triggers dropped, out of range or of the wrong type; the others run |
+| `contextDelta.enabled`, `stablePrefix.enabled` | off |
+| `approvals.pluginWrites` | `ask` |
+| `skills`, `selfTools`, `telemetry`, `deviceAnnounce` of the wrong type | off |
+| any other key of the wrong type | unset |
+
+The daemon logs one warning per value when it starts, naming what fell back (the
+whole section, or one entry of `contextLimits`, `keys.providers` or
+`issueTriggers`), the value as written between quotes, why it was refused and
+what it reads instead; no request repeats it. A value under `keys` is shown with
+every string masked as `…`, and a refused base URL is not quoted in the reason,
+since a `key_cmd` or a base URL can carry a secret.
+A wrongly typed value is named in JSON words, such as `contextDelta.enabled holds
+string where the daemon reads boolean`. `HERRSCHER_CONTEXT_DELTA` and
+`HERRSCHER_STABLE_PREFIX` holding neither on nor off are read as off the same way,
+with one warning each and a place on the same `config` line of health. `herrscher health` lists the values on a `config` line, in the
+degraded state, and `herrscher setup check` reports them as a warning, or as
+broken for a file the daemon cannot start with.
+
+`config set` and `config unset` refuse a value the daemon would not accept only
+under the key they edit, its section or one of its entries, letter case aside:
+an edit of `cmd` goes through while `compactAt` holds a bad value elsewhere, and
+`config set compactAt 70` fixes it. A file the daemon cannot start with refuses
+every edit, as before.
+
 `env get`, `env set` and `env unset` do the same on the daemon's settings file
 (`HERRSCHER_ENV_FILE`). Comments and the other lines are kept, a variable set
 twice is left once, and `env get` hides the value of every variable it does

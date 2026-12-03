@@ -130,9 +130,13 @@ not declare read only follows `approvals.pluginWrites` in `config.json`, or
 
 `config set approvals.pluginWrites` refuses any other value. A typo written by
 hand never stops the daemon: any other value, in `config.json` or in
-`HERRSCHER_PLUGIN_WRITES`, is read as `ask`, the safe side, the daemon says so
-once in its log, naming the key, the value and `allow` and `ask`, and
-`herrscher health` shows it on its `self-tools` line with the `ask` in force.
+`HERRSCHER_PLUGIN_WRITES`, is read as `ask`, the safe side, and the daemon says
+so once in its log, naming the key, the value and `allow` and `ask`. A typo in
+`config.json` shows on the `config` line of `herrscher health`, as every value
+the daemon does not accept (see
+[A value the daemon does not accept](self-tools.md#a-value-the-daemon-does-not-accept));
+a typo in `HERRSCHER_PLUGIN_WRITES` shows on its `self-tools` line with the
+`ask` in force. A wrongly typed `approvals` is read as `ask` too.
 
 The read only declaration is the plugin's word, and herrscher trusts it: a
 plugin that declares a verb that writes with `.Reads()` makes it run at once

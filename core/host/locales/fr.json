@@ -660,21 +660,6 @@
     "other": "proxy de clés : {{.Detail}}"
   },
   {
-    "id": "serve.config_switch",
-    "description": "The config.json contextDelta.enabled is not true or false, Name gives the key, Value the JSON text received and Path the file",
-    "other": "chargement de la configuration {{.Path}} : {{.Name}} accepte true ou false, pas {{.Value}}"
-  },
-  {
-    "id": "serve.context_delta",
-    "description": "The context delta setting in the environment is neither on nor off, Name gives the variable and Value the value received",
-    "other": "{{.Name}} accepte on ou off, pas \"{{.Value}}\""
-  },
-  {
-    "id": "serve.stable_prefix",
-    "description": "The stable prefix setting in the environment is neither on nor off, Name gives the variable and Value the value received",
-    "other": "{{.Name}} accepte on ou off, pas \"{{.Value}}\""
-  },
-  {
     "id": "serve.device_listen",
     "description": "L'écoute réseau des appareils ne démarre pas, Detail donne la cause",
     "other": "écoute des appareils impossible : {{.Detail}}"
@@ -693,16 +678,6 @@
     "id": "serve.outbox",
     "description": "The turn outbox root cannot be resolved, Detail carries the cause",
     "other": "résolution de la boîte de sortie des tours impossible : {{.Detail}}"
-  },
-  {
-    "id": "session.context_delta_file",
-    "description": "The agent's context-delta file is neither on nor off, Name gives the agent and Path the file; the session does not start",
-    "other": "agent {{.Name}} : le fichier context-delta {{.Path}} accepte on ou off, la session ne démarre pas"
-  },
-  {
-    "id": "session.stable_prefix_file",
-    "description": "The agent's stable-prefix file is neither on nor off, Name gives the agent and Path the file; the session does not start",
-    "other": "agent {{.Name}} : le fichier stable-prefix {{.Path}} accepte on ou off, la session ne démarre pas"
   },
   {
     "id": "session.since",
@@ -1320,5 +1295,40 @@
     "id": "warn.plugin_writes_unknown",
     "description": "Warning: the treatment of the plugin writes names no known value",
     "other": "herrscher : {{.Name}} vaut {{.Value}}, ni allow ni ask, donc il est lu comme ask et les verbes d'écriture des plugins sont posés à l'opérateur."
+  },
+  {
+    "id": "warn.config_ignored",
+    "description": "Warning at startup: a config.json value the daemon does not accept. Name is the key, Value the value quoted, Reason why it is refused and Fallback what the daemon reads instead",
+    "other": "herrscher : config.json {{.Name}} vaut {{.Value}}, que le daemon n'accepte pas ({{.Reason}}), donc il le lit comme {{.Fallback}}."
+  },
+  {
+    "id": "config.fallback.unset",
+    "description": "What the daemon reads in place of a refused config.json value: the key as if it were not set",
+    "other": "absent, avec sa valeur par défaut"
+  },
+  {
+    "id": "config.fallback.off",
+    "description": "What the daemon reads in place of a refused config.json value: what the key configures turned off",
+    "other": "désactivé"
+  },
+  {
+    "id": "config.fallback.ask",
+    "description": "What the daemon reads in place of a refused config.json value: the verbs it governs put to the operator",
+    "other": "ask, les verbes d'écriture des plugins étant posés à l'opérateur"
+  },
+  {
+    "id": "warn.env_ignored",
+    "description": "Warning at startup: a switch in the daemon's environment holds neither on nor off. Name is the variable, Value the value quoted, Reason the accepted values and Fallback what the daemon reads instead",
+    "other": "herrscher : {{.Name}} vaut {{.Value}}, que le daemon n'accepte pas ({{.Reason}}), donc il le lit comme {{.Fallback}}."
+  },
+  {
+    "id": "warn.context_delta_file_ignored",
+    "description": "Warning as a session starts: the agent's context-delta file holds neither on nor off. Name is the agent, Path the file and Value the value quoted",
+    "other": "agent {{.Name}} : le fichier context-delta {{.Path}} contient {{.Value}}, ni on ni off, donc la session le lit comme off."
+  },
+  {
+    "id": "warn.stable_prefix_file_ignored",
+    "description": "Warning as a session starts: the agent's stable-prefix file holds neither on nor off. Name is the agent, Path the file and Value the value quoted",
+    "other": "agent {{.Name}} : le fichier stable-prefix {{.Path}} contient {{.Value}}, ni on ni off, donc la session le lit comme off."
   }
 ]

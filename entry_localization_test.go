@@ -12,10 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
-func TestRunRegistryVerbRefusesAContextDeltaThatIsNotABooleanInBothLanguages(t *testing.T) {
+func TestRunRegistryVerbRefusesAConfigThatIsNotJSONInBothLanguages(t *testing.T) {
 	cases := map[string][]string{
-		"en": {"contextDelta.enabled", `"yes"`, "takes true or false"},
-		"fr": {"contextDelta.enabled", `"yes"`, "accepte true ou false"},
+		"en": {"load config"},
+		"fr": {"chargement de la configuration impossible"},
 	}
 	for lang, want := range cases {
 		t.Run(lang, func(t *testing.T) {
@@ -27,10 +27,10 @@ func TestRunRegistryVerbRefusesAContextDeltaThatIsNotABooleanInBothLanguages(t *
 	}
 }
 
-func TestRunBridgeRefusesAContextDeltaThatIsNotABooleanInBothLanguages(t *testing.T) {
+func TestRunBridgeRefusesAConfigThatIsNotJSONInBothLanguages(t *testing.T) {
 	cases := map[string][]string{
-		"en": {"contextDelta.enabled", `"yes"`, "takes true or false"},
-		"fr": {"contextDelta.enabled", `"yes"`, "accepte true ou false"},
+		"en": {"load config"},
+		"fr": {"chargement de la configuration impossible"},
 	}
 	for lang, want := range cases {
 		t.Run(lang, func(t *testing.T) {
@@ -59,12 +59,12 @@ func refusedEntryOutput(t *testing.T, lang string, enter func() error) string {
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
 	t.Setenv(language.EnvVar, lang)
-	if err := os.WriteFile(filepath.Join(stateDir, "config.json"), []byte(`{"contextDelta": {"enabled": "yes"}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(stateDir, "config.json"), []byte(`{"contextDelta": {"enabled": true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	err := enter()
 	if err == nil {
-		t.Fatal("the entry accepted a contextDelta.enabled that is not a boolean")
+		t.Fatal("the entry accepted a config.json that is not JSON")
 	}
 	var stderr bytes.Buffer
 	if code := reportErrorTo(clitext.NewMessages(), &stderr, err); code != 1 {

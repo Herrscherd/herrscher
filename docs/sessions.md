@@ -287,7 +287,8 @@ directory, and no larger than the limit. At most 10 files a turn are sent, and a
 refused file is named in the reply with a notice, its content never logged.
 
 The limit is 25 MB by default. `outboundFileMaxMB` in `config.json` sets another
-size in megabytes, up to 1024. The daemon delivers the reply text first, as a
+size in megabytes, up to 1024; a negative size or one above 1024 is read as the
+default, with a warning at start. The daemon delivers the reply text first, as a
 normal reply. The valid files then go through the gateway's `SendFiles` when the
 gateway implements it, as a separate message without a reply target, because an
 event carries no message ID to reply to. A gateway that does not implement

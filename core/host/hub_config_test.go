@@ -3,21 +3,26 @@ package host
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
-func TestHubConfigRefusesAContextDeltaThatIsNotABoolean(t *testing.T) {
+func TestHubConfigReadsAContextDeltaThatIsNotABooleanAsOff(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{"contextDelta": {"enabled": "yes"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := loadHubConfig(newHostMessages(), path)
-	if err == nil {
-		t.Fatal("loadHubConfig accepted a contextDelta.enabled that is not a boolean")
+	cfg, err := loadHubConfig(newHostMessages(), path)
+	if err != nil || cfg.ContextDeltaEnabled() || len(cfg.Ignored) != 1 || cfg.Ignored[0].Key != "contextDelta" {
+		t.Fatalf("loadHubConfig = %+v, %v, want the switch read as off and listed", cfg, err)
 	}
-	text := err.Error()
-	if !strings.Contains(text, "contextDelta.enabled") || !strings.Contains(text, `"yes"`) {
-		t.Fatalf("error = %q, want the key and the value received named", text)
+}
+
+func TestHubConfigRefusesAFileThatIsNotJSON(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"contextDelta": {"enabled": true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadHubConfig(newHostMessages(), path); err == nil {
+		t.Fatal("loadHubConfig accepted a config.json that is not JSON")
 	}
 }

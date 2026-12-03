@@ -47,6 +47,14 @@ type wireCheck struct {
 	SelfTools  *wireSelfTools        `json:"self_tools,omitempty"`
 	RTK        *wireRTK              `json:"rtk,omitempty"`
 	Connector  *wireConnector        `json:"connector,omitempty"`
+	Ignored    []wireConfigValue     `json:"config_ignored,omitempty"`
+}
+
+type wireConfigValue struct {
+	Key      string `json:"key"`
+	Value    string `json:"value"`
+	Reason   string `json:"reason"`
+	Fallback string `json:"fallback"`
 }
 
 type wireRTK struct {
@@ -170,6 +178,9 @@ func encodeCheck(check Check) (wireCheck, error) {
 	if last := check.Facts.Compaction; last != nil {
 		wire.Compaction = &wireCompaction{At: last.At, Outcome: last.Outcome}
 	}
+	for _, value := range check.Facts.ConfigIgnored {
+		wire.Ignored = append(wire.Ignored, wireConfigValue(value))
+	}
 	wire.Forge = wireForgeOf(check.Facts.Forge)
 	return wire, nil
 }
@@ -237,6 +248,9 @@ func decodeCheck(wire wireCheck) (Check, error) {
 	}
 	if last := wire.Compaction; last != nil {
 		check.Facts.Compaction = &Compaction{At: last.At, Outcome: last.Outcome}
+	}
+	for _, value := range wire.Ignored {
+		check.Facts.ConfigIgnored = append(check.Facts.ConfigIgnored, ConfigValue(value))
 	}
 	check.Facts.Forge = forgeOf(wire.Forge)
 	return check, nil

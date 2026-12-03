@@ -14,10 +14,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
-func TestRunServeRefusesAContextDeltaThatIsNotABooleanInBothLanguages(t *testing.T) {
+func TestRunServeRefusesAConfigThatIsNotJSONInBothLanguages(t *testing.T) {
 	cases := map[string][]string{
-		"en": {"contextDelta.enabled", `"yes"`, "takes true or false"},
-		"fr": {"contextDelta.enabled", `"yes"`, "accepte true ou false"},
+		"en": {"load config"},
+		"fr": {"chargement de la configuration impossible"},
 	}
 	for lang, want := range cases {
 		t.Run(lang, func(t *testing.T) {
@@ -32,7 +32,7 @@ func refusedServeOutput(t *testing.T, lang string) string {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Setenv(language.EnvVar, lang)
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"contextDelta": {"enabled": "yes"}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"contextDelta": {"enabled": true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	served := false
@@ -42,7 +42,7 @@ func refusedServeOutput(t *testing.T, lang string) string {
 	}
 	err := runServe(context.Background(), testRuntime(t), clitext.NewMessages(), host.NewMessages(), []string{"-config", path}, capture)
 	if err == nil {
-		t.Fatal("runServe accepted a contextDelta.enabled that is not a boolean")
+		t.Fatal("runServe accepted a config.json that is not JSON")
 	}
 	if served {
 		t.Fatal("runServe served after refusing the configuration")
@@ -52,6 +52,25 @@ func refusedServeOutput(t *testing.T, lang string) string {
 		t.Fatalf("reportErrorTo code = %d, want 1", code)
 	}
 	return stderr.String()
+}
+
+func TestRunServeServesBesideAContextDeltaReadAsOff(t *testing.T) {
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"contextDelta": {"enabled": "yes"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var served config.Config
+	capture := func(_ context.Context, _ host.RuntimeLayout, _ *clitext.Messages, _ *host.Messages, _ []string, cfg config.Config, _ language.Languages) error {
+		served = cfg
+		return nil
+	}
+	if err := runServe(context.Background(), testRuntime(t), clitext.NewMessages(), host.NewMessages(), []string{"-config", path}, capture); err != nil {
+		t.Fatalf("runServe = %v, want it to serve", err)
+	}
+	if served.ContextDeltaEnabled() || len(served.Ignored) != 1 {
+		t.Fatalf("served config = %+v, want the switch read as off and listed", served)
+	}
 }
 
 func requireFragments(t *testing.T, lang, text string, fragments []string) {

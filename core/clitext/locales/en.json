@@ -150,16 +150,6 @@
     "other": "herrscher: {{.Message}}"
   },
   {
-    "id": "cli.config.switch_value",
-    "description": "A config.json switch is not true or false, without the file path (tool output may be repeated by a model), Name gives the key and Value the JSON text received",
-    "other": "herrscher: config.json: {{.Name}} takes true or false, not {{.Value}}"
-  },
-  {
-    "id": "cli.config.switch",
-    "description": "A config.json switch is not true or false, Name gives the key, Value the JSON text received and Path the file",
-    "other": "herrscher: config.json {{.Path}}: {{.Name}} takes true or false, not {{.Value}}"
-  },
-  {
     "id": "cli.command.unknown",
     "description": "Error for a command that no verb handles",
     "other": "unknown command {{.Name}}"
@@ -3095,7 +3085,7 @@
   {
     "id": "cli.host.agent.switch_invalid",
     "description": "State of a switch line of agent show, the file holds a value that is neither on nor off, Value gives it",
-    "other": "invalid, {{.Value}} is neither on nor off"
+    "other": "invalid, {{.Value}} is neither on nor off, read as off"
   },
   {
     "id": "cli.host.agent.switch_on",
@@ -8253,5 +8243,35 @@
     "id": "cli.health.facts.self_tools_plugin_writes_unknown",
     "description": "End of the self tools line of health when the plugin writes setting holds a value that is none of allow and ask: the treatment in force, the value and where it was read",
     "other": "; plugin writes: {{.Mode}}, because {{.Value}} in {{.Name}} is none of allow and ask"
+  },
+  {
+    "id": "cli.health.facts.config_ignored",
+    "description": "One config.json value the daemon did not accept, in health and setup check: Name is the key, Value the value quoted, Mode what the daemon reads instead and Reason why it was refused",
+    "other": "{{.Name}} {{.Value}} read as {{.Mode}} ({{.Reason}})"
+  },
+  {
+    "id": "cli.config.fallback.unset",
+    "description": "What the daemon reads in place of a refused config.json value: the key as if it were not set",
+    "other": "unset"
+  },
+  {
+    "id": "cli.config.fallback.off",
+    "description": "What the daemon reads in place of a refused config.json value: what the key configures turned off",
+    "other": "off"
+  },
+  {
+    "id": "cli.config.fallback.ask",
+    "description": "What the daemon reads in place of a refused config.json value: the verbs it governs put to the operator",
+    "other": "ask"
+  },
+  {
+    "id": "cli.setup.section.config",
+    "description": "Section name of setup check for config.json",
+    "other": "config.json"
+  },
+  {
+    "id": "cli.setup.config_unreadable",
+    "description": "Setup check state of a config.json the daemon cannot read and will not start with: Detail is the parse error",
+    "other": "unreadable, the daemon will not start: {{.Detail}}"
   }
 ]

@@ -2,7 +2,10 @@ package host
 
 import (
 	"path/filepath"
+	"strconv"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -18,12 +21,8 @@ const valueParam = "Value"
 
 type switchSetting struct {
 	env         string
-	envSource   config.SwitchSource
 	fileName    string
-	fileSource  config.SwitchSource
-	configKey   string
-	envWhere    string
-	fileWhere   string
+	fileWarning string
 	configured  func(config.Config) bool
 	agentSwitch func(agent.Agent) (agent.Switch, string)
 }
@@ -31,12 +30,8 @@ type switchSetting struct {
 func contextDeltaSwitch() switchSetting {
 	return switchSetting{
 		env:         EnvContextDelta,
-		envSource:   config.ContextDeltaFromEnv,
 		fileName:    agent.ContextDeltaFile,
-		fileSource:  config.ContextDeltaFromAgentFile,
-		configKey:   config.ContextDeltaKey,
-		envWhere:    "serve.context_delta",
-		fileWhere:   "session.context_delta_file",
+		fileWarning: "warn.context_delta_file_ignored",
 		configured:  config.Config.ContextDeltaEnabled,
 		agentSwitch: func(a agent.Agent) (agent.Switch, string) { return a.ContextDelta, a.ContextDeltaValue },
 	}
@@ -45,22 +40,18 @@ func contextDeltaSwitch() switchSetting {
 func stablePrefixSwitch() switchSetting {
 	return switchSetting{
 		env:         EnvStablePrefix,
-		envSource:   config.StablePrefixFromEnv,
 		fileName:    agent.StablePrefixFile,
-		fileSource:  config.StablePrefixFromAgentFile,
-		configKey:   config.StablePrefixKey,
-		envWhere:    "serve.stable_prefix",
-		fileWhere:   "session.stable_prefix_file",
+		fileWarning: "warn.stable_prefix_file_ignored",
 		configured:  config.Config.StablePrefixEnabled,
 		agentSwitch: func(a agent.Agent) (agent.Switch, string) { return a.StablePrefix, a.StablePrefixValue },
 	}
 }
 
-func (s switchSetting) fromEnv(owner *hostMessages, raw string, fallback bool) (bool, error) {
+func (s switchSetting) fromEnv(raw string, fallback bool) (bool, *config.IgnoredValue) {
 	trimmed := strings.TrimSpace(raw)
 	switch agent.ParseSwitch(trimmed) {
 	case agent.SwitchUnknown:
-		return false, wrapHost(owner, config.SwitchValueError{Key: s.env, Source: s.envSource, Raw: trimmed}, s.envWhere, map[string]any{nameParam: s.env, valueParam: trimmed})
+		return false, &config.IgnoredValue{Key: s.env, Value: trimmed, Reason: config.ErrSwitchValue, Fallback: config.FallbackOff}
 	case agent.SwitchInherit:
 		return fallback, nil
 	case agent.SwitchOn:
@@ -71,57 +62,61 @@ func (s switchSetting) fromEnv(owner *hostMessages, raw string, fallback bool) (
 	return fallback, nil
 }
 
-func (s switchSetting) forAgent(owner *Messages, agentsRoot, name, rawEnv string) (bool, error) {
-	global, err := s.fromEnv(owner.owner, rawEnv, false)
-	if err != nil {
-		return false, err
-	}
+// AgentSwitch is a per-agent switch as a session starts with it: On, and Warning, the operator notice when the agent's file holds neither on nor off and is read as off, empty otherwise.
+type AgentSwitch struct {
+	On      bool
+	Warning string
+}
+
+func (s switchSetting) forAgent(owner *Messages, lang i18n.Language, agentsRoot, name, rawEnv string) AgentSwitch {
+	global, _ := s.fromEnv(rawEnv, false)
 	found, ok := agent.NewStore(agentsRoot).Get(name)
 	if !ok {
-		return global, nil
+		return AgentSwitch{On: global}
 	}
 	value, raw := s.agentSwitch(found)
 	switch value {
 	case agent.SwitchUnknown:
-		return false, wrapHost(owner.owner, config.SwitchValueError{Key: s.fileName, Source: s.fileSource, Raw: raw}, s.fileWhere, map[string]any{nameParam: name, pathParam: filepath.Join(found.Home, s.fileName)})
+		path := filepath.Join(found.Home, s.fileName)
+		return AgentSwitch{Warning: owner.owner.text(lang, s.fileWarning, map[string]any{nameParam: name, pathParam: path, valueParam: strconv.Quote(config.Shortened(raw))})}
 	case agent.SwitchOn:
-		return true, nil
+		return AgentSwitch{On: true}
 	case agent.SwitchOff:
-		return false, nil
+		return AgentSwitch{}
 	case agent.SwitchInherit:
-		return global, nil
 	}
-	return global, nil
+	return AgentSwitch{On: global}
 }
 
-func contextDeltaSetting(owner *hostMessages, getenv func(string) string, configured config.Config) (bool, error) {
+func contextDeltaSetting(getenv func(string) string, configured config.Config) (bool, *config.IgnoredValue) {
 	setting := contextDeltaSwitch()
-	return setting.fromEnv(owner, getenv(EnvContextDelta), setting.configured(configured))
+	return setting.fromEnv(getenv(EnvContextDelta), setting.configured(configured))
 }
 
-func stablePrefixSetting(owner *hostMessages, getenv func(string) string, configured config.Config) (bool, error) {
+func stablePrefixSetting(getenv func(string) string, configured config.Config) (bool, *config.IgnoredValue) {
 	setting := stablePrefixSwitch()
-	return setting.fromEnv(owner, getenv(EnvStablePrefix), setting.configured(configured))
+	return setting.fromEnv(getenv(EnvStablePrefix), setting.configured(configured))
 }
 
-func daemonSwitches(owner *hostMessages, getenv func(string) string, configured config.Config) (bool, bool, error) {
-	contextDelta, err := contextDeltaSetting(owner, getenv, configured)
-	if err != nil {
-		return false, false, err
+func daemonSwitches(getenv func(string) string, configured config.Config) (bool, bool, []config.IgnoredValue) {
+	var ignored []config.IgnoredValue
+	contextDelta, contextIgnored := contextDeltaSetting(getenv, configured)
+	if contextIgnored != nil {
+		ignored = append(ignored, *contextIgnored)
 	}
-	stablePrefix, err := stablePrefixSetting(owner, getenv, configured)
-	if err != nil {
-		return false, false, err
+	stablePrefix, stableIgnored := stablePrefixSetting(getenv, configured)
+	if stableIgnored != nil {
+		ignored = append(ignored, *stableIgnored)
 	}
-	return contextDelta, stablePrefix, nil
+	return contextDelta, stablePrefix, ignored
 }
 
-// AgentContextDelta reports whether the context delta is on for the agent named name, whose home lies under agentsRoot. The agent's <home>/context-delta file wins over the daemon default rawEnv, the HERRSCHER_CONTEXT_DELTA value the daemon handed down. An agent without the file gets that default; a file with an unknown value stops the session from starting.
-func AgentContextDelta(owner *Messages, agentsRoot, name, rawEnv string) (bool, error) {
-	return contextDeltaSwitch().forAgent(owner, agentsRoot, name, rawEnv)
+// AgentContextDelta reports whether the context delta is on for the agent named name, whose home lies under agentsRoot. The agent's <home>/context-delta file wins over the daemon default rawEnv, the HERRSCHER_CONTEXT_DELTA value the daemon handed down. An agent without the file gets that default; a file with an unknown value is read as off, with a warning rendered in lang.
+func AgentContextDelta(owner *Messages, lang i18n.Language, agentsRoot, name, rawEnv string) AgentSwitch {
+	return contextDeltaSwitch().forAgent(owner, lang, agentsRoot, name, rawEnv)
 }
 
-// AgentStablePrefix reports whether the stable prefix is on for the agent named name, whose home lies under agentsRoot. The agent's <home>/stable-prefix file wins over the daemon default rawEnv, the HERRSCHER_STABLE_PREFIX value the daemon handed down. An agent without the file gets that default; a file with an unknown value stops the session from starting.
-func AgentStablePrefix(owner *Messages, agentsRoot, name, rawEnv string) (bool, error) {
-	return stablePrefixSwitch().forAgent(owner, agentsRoot, name, rawEnv)
+// AgentStablePrefix reports whether the stable prefix is on for the agent named name, whose home lies under agentsRoot. The agent's <home>/stable-prefix file wins over the daemon default rawEnv, the HERRSCHER_STABLE_PREFIX value the daemon handed down. An agent without the file gets that default; a file with an unknown value is read as off, with a warning rendered in lang.
+func AgentStablePrefix(owner *Messages, lang i18n.Language, agentsRoot, name, rawEnv string) AgentSwitch {
+	return stablePrefixSwitch().forAgent(owner, lang, agentsRoot, name, rawEnv)
 }

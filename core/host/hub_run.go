@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -117,6 +118,7 @@ type hubSettings struct {
 	issueTargets []issuetrigger.Target
 	routes       deviceRoutes
 	pluginWrites pluginWritesSetting
+	ignored      []config.IgnoredValue
 }
 
 func serveSettingsBeforeState(ctx context.Context, messages *hostMessages, options Options, tailnet tailscale.Client) (issuewebhook.Config, hubSettings, error) {
@@ -136,13 +138,15 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 	if err != nil {
 		return hubSettings{}, err
 	}
+	warnIgnored(messages, options.Warnings, options.languageSource(), "warn.config_ignored", cfg.Ignored)
 	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
 	if settings.pluginWrites.unknown != "" {
 		warnLive(messages, options.Warnings, options.languageSource(), "warn.plugin_writes_unknown", map[string]any{nameParam: settings.pluginWrites.from, valueParam: strconv.Quote(settings.pluginWrites.unknown)})
 	}
-	if settings.contextDelta, settings.stablePrefix, err = daemonSwitches(messages, envx.Getenv, cfg); err != nil {
-		return hubSettings{}, err
-	}
+	var envIgnored []config.IgnoredValue
+	settings.contextDelta, settings.stablePrefix, envIgnored = daemonSwitches(envx.Getenv, cfg)
+	warnIgnored(messages, options.Warnings, options.languageSource(), "warn.env_ignored", envIgnored)
+	settings.ignored = append(slices.Clone(cfg.Ignored), envIgnored...)
 	settings.compaction, err = newCompactionPolicy(ctx, messages, options.languageSource(), options.Warnings, options.CompactPercent, options.CompactStack, options.ContextLimits)
 	if err != nil {
 		return hubSettings{}, wrapHost(messages, err, "serve.compaction", nil)
@@ -261,6 +265,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer CloseKeyProxy(ctx, log, keys)
 	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forgeCredentials(options.Forge))
 	inputs.selfTools = selfTools
+	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
 	inputs.connectors = deps.connectors
 	inputs.rtk = measuredRTK
 	inputs.selfToolsAnswer = askSelfToolsServer

@@ -484,7 +484,8 @@ trigger is off until you list a repository under `issueTriggers` in
 - `agent` is the agent the sessions run as. It is optional.
 
 A trigger needs at least one label or one mention. The settings are checked when
-herrscher loads the configuration, and an invalid one stops the start.
+herrscher loads the configuration: an invalid trigger is left out, the daemon warns
+about it once at start and `herrscher health` names it, and the other triggers run.
 
 The rules that apply to every trigger:
 

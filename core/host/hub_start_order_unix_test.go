@@ -23,11 +23,6 @@ func startServe(t *testing.T, options Options) error {
 	return RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, options)
 }
 
-func TestABadContextDeltaSettingRefusesTheStartBeforeItWritesAnything(t *testing.T) {
-	t.Setenv(EnvContextDelta, "sometimes")
-	requireRefusedBeforeAnyWrite(t, Options{}, "")
-}
-
 func TestAnUnknownCompactionStageRefusesTheStartBeforeItWritesAnything(t *testing.T) {
 	requireRefusedBeforeAnyWrite(t, Options{CompactStack: []string{"nosuchstage"}}, "")
 }
@@ -38,8 +33,8 @@ func TestAnUnreadableKeySourceRefusesTheStartBeforeItWritesAnything(t *testing.T
 	requireRefusedBeforeAnyWrite(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "key_env": "`+keyEnv+`"}]}}}}`)
 }
 
-func TestABadIssueTriggerRefusesTheStartBeforeItWritesAnything(t *testing.T) {
-	requireRefusedBeforeAnyWrite(t, Options{}, `{"issueTriggers": {"owner/repo": {"period": "soon"}}}`)
+func TestAConfigFileThatIsNotJSONRefusesTheStartBeforeItWritesAnything(t *testing.T) {
+	requireRefusedBeforeAnyWrite(t, Options{}, `{"issueTriggers": {"github.com/owner/repo": {"labels": ["ready"]}}`)
 }
 
 func requireRefusedBeforeAnyWrite(t *testing.T, options Options, configJSON string) {

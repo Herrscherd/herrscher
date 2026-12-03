@@ -34,10 +34,23 @@ func TestAgentShowReportsEachSwitchValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}
-	for _, want := range []string{"context-delta: on", "stable-prefix: invalid, maybe is neither on nor off"} {
+	for _, want := range []string{"context-delta: on", "stable-prefix: invalid, maybe is neither on nor off, read as off"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("show lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestAgentShowCapsAnOversizedSwitchValue(t *testing.T) {
+	h, _, _, _, _, _ := newTestHandler(t, "")
+	createRin(t, h)
+	writeRinSwitchFile(t, h, agent.StablePrefixFile, strings.Repeat("x", 100000))
+	out, err := cli.Plain(h.agentShowRun(context.Background(), args("name", "rin")))
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	if len(out) > 4000 || !strings.Contains(out, "…") {
+		t.Fatalf("show is %d bytes, want the switch value cut short", len(out))
 	}
 }
 

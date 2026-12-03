@@ -20,11 +20,6 @@
     "other": "worker roles of {{.Name}} are unavailable, so a delegation to them is refused: {{.Detail}}"
   },
   {
-    "id": "skills.config_switch",
-    "description": "The skills of this turn are off because config.json switch is not true or false, Name gives the key and Value the JSON text received",
-    "other": "herrscher: skills are off, config.json: {{.Name}} takes true or false, not {{.Value}}"
-  },
-  {
     "id": "skills.config_unreadable",
     "description": "The skills of this turn are off because config.json cannot be read or parsed; the error stays in the host log so the channel never sees the path",
     "other": "herrscher: skills are off, config.json cannot be read, see the host log"

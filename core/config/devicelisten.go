@@ -12,7 +12,10 @@ var (
 	errDeviceTailscalePort = errors.New("the port must be from 1 to 65535, or 0 to leave the tailnet route off")
 )
 
-const maxTCPPort = 65535
+const (
+	maxTCPPort             = 65535
+	deviceTailscalePortKey = "deviceTailscale.port"
+)
 
 // ValidateDeviceListen refuses an address that is not host:port with a usable port. The empty address is valid and
 // means that the daemon listens for no device.
@@ -29,6 +32,26 @@ func ValidateDeviceListen(address string) error {
 		return fmt.Errorf("%q: %w", address, errDeviceListenAddress)
 	}
 	return nil
+}
+
+func repairDeviceListen(cfg *Config) []IgnoredValue {
+	err := ValidateDeviceListen(cfg.DeviceListen)
+	if err == nil {
+		return nil
+	}
+	ignored := ignore(deviceListenKey, cfg.DeviceListen, err, FallbackOff)
+	cfg.DeviceListen = ""
+	return []IgnoredValue{ignored}
+}
+
+func repairDeviceTailscale(cfg *Config) []IgnoredValue {
+	err := cfg.DeviceTailscale.Validate()
+	if err == nil {
+		return nil
+	}
+	ignored := ignore(deviceTailscalePortKey, cfg.DeviceTailscale.Port, err, FallbackOff)
+	cfg.DeviceTailscale.Port = 0
+	return []IgnoredValue{ignored}
 }
 
 // DeviceTailscale is the tailnet route of the device listener. A port of 0 leaves the route off.

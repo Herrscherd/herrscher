@@ -87,7 +87,7 @@ func TestContextGaugeFollowsTheContextLimitsTable(t *testing.T) {
 	}
 }
 
-func TestLoadContextLimitsReadsTheTableAndFlagsAnInvalidFile(t *testing.T) {
+func TestLoadContextLimitsReadsTheTableDropsARefusedEntryAndFlagsAnUnreadableFile(t *testing.T) {
 	dir := t.TempDir()
 	valid := filepath.Join(dir, "valid.json")
 	if err := os.WriteFile(valid, []byte(`{"contextLimits": {"codex": 400000}}`), 0o600); err != nil {
@@ -104,11 +104,17 @@ func TestLoadContextLimitsReadsTheTableAndFlagsAnInvalidFile(t *testing.T) {
 	}
 	m = newTestModel()
 	m.loadContextLimits(invalid, func(string) string { return "" })
-	if got := m.contextLimit("codex"); got != 200_000 {
-		t.Fatalf("an invalid file must leave the default window, got %d", got)
+	if got := m.contextLimit("codex"); got != 200_000 || m.flash != "" {
+		t.Fatalf("a refused entry must leave the default window without a flash, got %d and %q", got, m.flash)
 	}
-	if !strings.Contains(m.flash, "contextLimits") {
-		t.Fatalf("flash = %q, want the invalid contextLimits named", m.flash)
+	unreadable := filepath.Join(dir, "unreadable.json")
+	if err := os.WriteFile(unreadable, []byte(`{"contextLimits": {"codex": 400000}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m = newTestModel()
+	m.loadContextLimits(unreadable, func(string) string { return "" })
+	if got := m.contextLimit("codex"); got != 200_000 || m.flash == "" {
+		t.Fatalf("an unreadable file must leave the default window and flash, got %d and %q", got, m.flash)
 	}
 }
 

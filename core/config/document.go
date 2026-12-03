@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
@@ -29,13 +30,17 @@ var (
 	ErrNotAnObject = errors.New("config: the key crosses a value that is not an object")
 	// ErrUnknownKey reports a key the daemon does not read, or reads under another spelling.
 	ErrUnknownKey = errors.New("config: the daemon reads no such key")
+	// ErrDuplicateKey reports a file that writes one key twice, which a rewrite would collapse into a value the daemon did not read; the duplicate is removed by hand.
+	ErrDuplicateKey = errors.New("config: the file writes a key twice, remove the duplicate by hand before an edit")
 )
 
 // Document is config.json as a tree of JSON values, the way an editor sees it rather than the way the daemon reads it.
 type Document struct {
-	root     map[string]any
-	comments bool
-	edited   []string
+	root      map[string]any
+	comments  bool
+	edited    []string
+	touched   []string
+	duplicate string
 }
 
 // ReadDocument reads the config.json at path. A missing file is an empty document.
@@ -54,7 +59,56 @@ func ReadDocument(path string) (Document, error) {
 			return Document{}, fmt.Errorf("parse %s: %w", path, err)
 		}
 	}
-	return Document{root: root, comments: !bytes.Equal(bytes.TrimSpace(stripped), bytes.TrimSpace(buf))}, nil
+	duplicate, _ := duplicatedKey(stripped, nil)
+	return Document{root: root, comments: !bytes.Equal(bytes.TrimSpace(stripped), bytes.TrimSpace(buf)), duplicate: duplicate}, nil
+}
+
+func duplicatedKey(value json.RawMessage, path []string) (string, bool) {
+	members, isObject := orderedMembers(value)
+	if !isObject {
+		var items []json.RawMessage
+		if json.Unmarshal(value, &items) != nil {
+			return "", false
+		}
+		for _, item := range items {
+			if found, duplicated := duplicatedKey(item, path); duplicated {
+				return found, true
+			}
+		}
+		return "", false
+	}
+	identity := strings.ToLower
+	if isEntryMap(path) {
+		identity = sameName
+	}
+	seen := make(map[string]bool, len(members))
+	for _, entry := range members {
+		key := append(slices.Clone(path), entry.name)
+		if seen[identity(entry.name)] {
+			return strings.Join(key, keySeparator), true
+		}
+		seen[identity(entry.name)] = true
+		if found, duplicated := duplicatedKey(entry.value, key); duplicated {
+			return found, true
+		}
+	}
+	return "", false
+}
+
+func isEntryMap(path []string) bool {
+	if len(path) == 0 {
+		return false
+	}
+	known, found := sectionNamed(path[0])
+	if !found || known.entries == nil || len(path) != len(known.entries)+1 {
+		return false
+	}
+	for index, segment := range known.entries {
+		if !strings.EqualFold(path[index+1], segment) {
+			return false
+		}
+	}
+	return true
 }
 
 func splitKey(key string) ([]string, error) {
@@ -113,7 +167,9 @@ func (d *Document) Set(key, value string) error {
 		return err
 	}
 	parent[segments[len(segments)-1]] = parseValue(value)
-	d.edited = append(d.edited, strings.Join(segments, keySeparator))
+	normalized := strings.Join(segments, keySeparator)
+	d.edited = append(d.edited, normalized)
+	d.touched = append(d.touched, normalized)
 	return nil
 }
 
@@ -132,6 +188,7 @@ func (d *Document) Unset(key string) error {
 		return fmt.Errorf("%w: %q", ErrNoSuchKey, key)
 	}
 	delete(parent, last)
+	d.touched = append(d.touched, strings.Join(segments, keySeparator))
 	return nil
 }
 
@@ -165,36 +222,35 @@ func parseValue(value string) any {
 	return value
 }
 
-// Validate refuses a document the daemon would refuse to start with, read the way Load reads it, a plugin writes value set since it was read that is none of allow and ask, which the daemon would read as ask, and a key set since it was read that the daemon does not read under that exact spelling.
+// Validate refuses a document the daemon would refuse to start with, read the way Load reads it, a value set or unset since it was read that the daemon would not accept and would read as its fallback, and a key set since it was read that the daemon does not read under that exact spelling. A value the daemon does not accept under a key left alone is not refused.
 func (d *Document) Validate() error {
+	if d.duplicate != "" {
+		return fmt.Errorf("%w: %q", ErrDuplicateKey, d.duplicate)
+	}
 	raw, err := json.Marshal(d.root)
 	if err != nil {
 		return fmt.Errorf("config: encode: %w", err)
 	}
-	var cfg Config
-	if err := json.Unmarshal(raw, &cfg); err != nil {
+	cfg, err := decode(raw)
+	if err != nil {
 		return fmt.Errorf("config: %w", err)
-	}
-	if err := validateLoaded(cfg); err != nil {
-		return err
-	}
-	if d.editsPluginWrites() {
-		if err := ValidatePluginWrites(cfg.PluginWrites()); err != nil {
-			return err
-		}
 	}
 	for _, key := range d.edited {
 		if err := d.checkKnown(key); err != nil {
 			return err
 		}
 	}
+	for _, ignored := range cfg.Ignored {
+		if d.touches(ignored.Key) {
+			return RefusedValueError{Value: ignored}
+		}
+	}
 	return nil
 }
 
-func (d *Document) editsPluginWrites() bool {
-	parent, _, _ := strings.Cut(PluginWritesKey, ".")
-	for _, key := range d.edited {
-		if strings.EqualFold(key, parent) || strings.EqualFold(key, PluginWritesKey) {
+func (d *Document) touches(ignored string) bool {
+	for _, key := range d.touched {
+		if touches(key, ignored) {
 			return true
 		}
 	}
@@ -226,7 +282,9 @@ func (d *Document) checkKnown(key string) error {
 	decoder.DisallowUnknownFields()
 	var cfg Config
 	if err := decoder.Decode(&cfg); err != nil {
-		return fmt.Errorf("%w: %q: %w", ErrUnknownKey, key, err)
+		if _, wrongType := errors.AsType[*json.UnmarshalTypeError](err); !wrongType {
+			return fmt.Errorf("%w: %q: %w", ErrUnknownKey, key, err)
+		}
 	}
 	return spelledAsRead(cfg, segments, key)
 }

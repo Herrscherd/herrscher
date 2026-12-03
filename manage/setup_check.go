@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
@@ -76,7 +77,33 @@ func CheckSetup(ctx context.Context, messages *clitext.Messages, hostMessages *h
 	for _, section := range model.sections() {
 		report.Sections = append(report.Sections, SectionCheck{Section: section.name, Tone: toneWord(section.tone), State: section.state})
 	}
+	if section, troubled := configCheck(messages, config.DefaultPath()); troubled {
+		report.Sections = append(report.Sections, section)
+	}
 	return report
+}
+
+func configCheck(messages *clitext.Messages, path string) (SectionCheck, bool) {
+	section := SectionCheck{Section: msg(messages, clitext.SetupSectionConfig, nil)}
+	cfg, err := config.Load(path)
+	if err != nil {
+		section.Tone, section.State = checkBad, msg(messages, clitext.SetupConfigUnreadable, clitext.Params{clitext.ParamDetail: err.Error()})
+		return section, true
+	}
+	if len(cfg.Ignored) == 0 {
+		return SectionCheck{}, false
+	}
+	values := make([]string, 0, len(cfg.Ignored))
+	for _, ignored := range cfg.Ignored {
+		values = append(values, msg(messages, clitext.HealthConfigIgnored, clitext.Params{
+			clitext.ParamName:   ignored.Key,
+			clitext.ParamValue:  ignored.Shown(),
+			clitext.ParamReason: ignored.Reason.Error(),
+			clitext.ParamMode:   msg(messages, clitext.ConfigFallbackKey(ignored.Fallback.String()), nil),
+		}))
+	}
+	section.Tone, section.State = checkWarning, strings.Join(values, "; ")
+	return section, true
 }
 
 func toneWord(tone lineTone) checkTone {

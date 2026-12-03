@@ -100,6 +100,21 @@ func ValidateKeys(keys *KeysConfig) error {
 	return nil
 }
 
+func repairKeys(cfg *Config) []IgnoredValue {
+	if cfg.Keys == nil {
+		return nil
+	}
+	var ignored []IgnoredValue
+	for _, provider := range sortedProviders(cfg.Keys.Providers) {
+		pool := cfg.Keys.Providers[provider]
+		if err := validateProvider(provider, pool); err != nil {
+			ignored = append(ignored, IgnoredValue{Key: keysKey + ".providers." + provider, Value: maskedValue(pool), Reason: err, Fallback: FallbackUnset})
+			delete(cfg.Keys.Providers, provider)
+		}
+	}
+	return ignored
+}
+
 func sortedProviders(providers map[string]ProviderKeys) []string {
 	names := make([]string, 0, len(providers))
 	for name := range providers {
@@ -137,7 +152,7 @@ func validateBaseURL(raw string) error {
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return fmt.Errorf("%q: %w", raw, ErrKeysBaseURL)
+		return ErrKeysBaseURL
 	}
 	return nil
 }

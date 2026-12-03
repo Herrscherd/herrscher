@@ -626,7 +626,6 @@ have no row in this table.
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |
 | `core/internal/agent/budget.go` | gosec G703 | `budgetDirectoryAbsent` stats the agent home, whose path is built from the agent name. `validateName` checks the name first. `readBudgetFile` reads `skills-budget` and `memory-budget` through `filepath.Clean`, so G304 needs no exclusion, and G204 does not apply. Only G703 is excluded for this file, and only here. |
 | `core/internal/agent/agent.go`, `store.go`, `selftools.go` | gosec G204, G304, G703 | These files read and write files under the agent home and the worktree, and under constant file names. The agent home is `<store root>/<name>`, and the store checks the name with `validateName` on each lookup, such as `Get` and `SkillsBudget`. |
-| `core/clitext/config_notice.go` | gochecknoglobals | `configNoticeMu` and `configNoticeFiles` record which files already received the notice for an invalid `contextDelta.enabled`. `ClientLanguage` runs dozens of times in one CLI process, and only process-wide state lets those calls print the notice once per stream. Nothing else reads the record. |
 | `core/internal/rtk/rtk.go`, `core/internal/rtk/condense.go`, `core/internal/rtk/rules.go` | gosec G204, G304 | `rtk.go` runs the rtk binary that `exec.LookPath` finds, with the fixed `pipe -f <filter>` arguments and no shell, and reads the Claude settings and the version output. `condense.go` runs the argv of the agent's command, after its allowlist check, with no shell, and reads the complete output that it has just written. `rules.go` reads the Claude settings files at the paths `SettingsPaths` gives: the operator's `~/.claude/settings.json` and the session project's `.claude/` files. |
 
 ## Context resend on change
@@ -643,13 +642,12 @@ The switch is off by default. The first setting that is present wins:
 
 1. `<home>/context-delta` in the agent home, holding `on` or `off` (or `1`, `true`, `yes`,
    `0`, `false`, `no`). A file that is absent or empty leaves the next setting in force. A
-   file holding any other value stops the session from starting, with an error that names
-   the file.
+   file holding any other value is read as off, with a warning that names the file.
 2. `HERRSCHER_CONTEXT_DELTA`, with the same spellings. Unset or empty leaves the next
-   setting in force. Another value stops the daemon from starting, with an error that names
-   the variable.
+   setting in force. Another value is read as off: the daemon starts, warns once naming
+   the variable, and `herrscher health` lists it.
 3. `contextDelta.enabled` in `config.json`, `true` or `false`. Omitted means off. Any other
-   value stops the daemon from starting, with an error that names the key and the value.
+   value is read as off, with a warning at start that names the key and the value.
 
 The keys are written in the sample `config.json` that `herrscher config` prints, next to
 `contextLimits`, so an operator finds them where the other settings are. An unparsable

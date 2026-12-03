@@ -18,19 +18,23 @@ func loadOutboundConfig(t *testing.T, megabytes string) (Config, error) {
 	return Load(path)
 }
 
-func TestLoadRefusesOutboundFileMaxMBOutOfRange(t *testing.T) {
+func TestLoadReadsAnOutboundFileMaxMBOutOfRangeAsTheDefault(t *testing.T) {
 	cases := []struct {
 		name      string
 		megabytes string
-		wantErr   error
+		reason    error
 	}{
-		{name: "negative is refused", megabytes: "-1", wantErr: errOutboundFileNegative},
-		{name: "above the maximum is refused", megabytes: "1025", wantErr: errOutboundFileTooLarge},
+		{name: "negative", megabytes: "-1", reason: errOutboundFileNegative},
+		{name: "above the maximum", megabytes: "1025", reason: errOutboundFileTooLarge},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := loadOutboundConfig(t, tc.megabytes); !errors.Is(err, tc.wantErr) {
-				t.Fatalf("Load error = %v, want %v", err, tc.wantErr)
+			cfg, err := loadOutboundConfig(t, tc.megabytes)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if cfg.EffectiveOutboundMaxBytes() != outbox.DefaultMaxBytes || len(cfg.Ignored) != 1 || !errors.Is(cfg.Ignored[0].Reason, tc.reason) {
+				t.Fatalf("max %d, ignored %+v, want the default and %v", cfg.EffectiveOutboundMaxBytes(), cfg.Ignored, tc.reason)
 			}
 		})
 	}

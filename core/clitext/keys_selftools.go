@@ -70,6 +70,27 @@ const ParamSize = "Size"
 // HealthSelfToolsPluginWritesUnknown ends the self tools line of health when the plugin writes setting holds a value that is none of allow and ask.
 const HealthSelfToolsPluginWritesUnknown = "cli.health.facts.self_tools_plugin_writes_unknown"
 
+// The keys of the config.json values the daemon did not accept: one value in health and setup check, the fallback it reads, and the setup check line of a config.json that cannot be read.
+const (
+	HealthConfigIgnored   = "cli.health.facts.config_ignored"
+	ConfigFallbackUnset   = "cli.config.fallback.unset"
+	ConfigFallbackOff     = "cli.config.fallback.off"
+	ConfigFallbackAsk     = "cli.config.fallback.ask"
+	SetupSectionConfig    = "cli.setup.section.config"
+	SetupConfigUnreadable = "cli.setup.config_unreadable"
+)
+
+// ConfigFallbackKey is the key of the fallback named name (unset, off or ask), the unset one for any other name.
+func ConfigFallbackKey(name string) Key {
+	switch name {
+	case "off":
+		return ConfigFallbackOff
+	case "ask":
+		return ConfigFallbackAsk
+	}
+	return ConfigFallbackUnset
+}
+
 func selfToolsKeys() map[Key][]string {
 	return map[Key][]string{
 		CmdHelpConfigGet:       nil,
@@ -134,5 +155,12 @@ func selfToolsKeys() map[Key][]string {
 		HostApproveRuleSessionAdded: {ParamRule, ParamName},
 
 		HealthSelfToolsPluginWritesUnknown: {ParamMode, ParamValue, ParamName},
+
+		HealthConfigIgnored:   {ParamName, ParamValue, ParamReason, ParamMode},
+		ConfigFallbackUnset:   nil,
+		ConfigFallbackOff:     nil,
+		ConfigFallbackAsk:     nil,
+		SetupSectionConfig:    nil,
+		SetupConfigUnreadable: {ParamDetail},
 	}
 }

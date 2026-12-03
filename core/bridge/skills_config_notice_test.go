@@ -24,38 +24,13 @@ func isolateBridgeConfig(t *testing.T, body string) {
 	}
 }
 
-func TestSkillSessionSurfacesAnInvalidContextDelta(t *testing.T) {
-	isolateBridgeConfig(t, `{"contextDelta": {"enabled": "yes"}}`)
-	eng, err := newSkillSession(plainBackend{}, t.TempDir(), nil).resolve()
-	if eng != nil {
-		t.Fatal("an invalid contextDelta must still disable the skills")
-	}
-	if _, ok := errors.AsType[config.SwitchValueError](err); !ok {
-		t.Fatalf("err = %v, want the contextDelta error", err)
-	}
-}
-
-func TestSkillSessionReportsNothingForAValidContextDelta(t *testing.T) {
-	isolateBridgeConfig(t, `{"contextDelta": {"enabled": true}}`)
-	eng, err := newSkillSession(plainBackend{}, t.TempDir(), nil).resolve()
-	if err != nil || eng == nil {
-		t.Fatalf("engine nil=%v, err = %v, want an engine and no error", eng == nil, err)
-	}
-}
-
-func TestSkillConfigNoticeNeverNamesTheConfigPath(t *testing.T) {
-	isolateBridgeConfig(t, `{"contextDelta": {"enabled": "yes"}}`)
-	_, skillErr := newSkillSession(plainBackend{}, t.TempDir(), nil).resolve()
-	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{skillErr: skillErr}, nil, i18n.English); err != nil {
-		t.Fatalf("runOneTurn: %v", err)
-	}
-	reply := replyText(t, sink)
-	if !strings.Contains(reply, "contextDelta.enabled") {
-		t.Fatalf("reply = %q, want the notice", reply)
-	}
-	if strings.Contains(reply, config.DefaultPath()) {
-		t.Fatalf("reply = %q, must not name the config path to the channel", reply)
+func TestSkillSessionKeepsItsSkillsBesideAContextDeltaReadAsOff(t *testing.T) {
+	for _, body := range []string{`{"contextDelta": {"enabled": true}}`, `{"contextDelta": {"enabled": "yes"}}`} {
+		isolateBridgeConfig(t, body)
+		eng, err := newSkillSession(plainBackend{}, t.TempDir(), nil).resolve()
+		if err != nil || eng == nil {
+			t.Fatalf("%s: engine nil=%v, err = %v, want an engine and no error", body, eng == nil, err)
+		}
 	}
 }
 
@@ -87,18 +62,6 @@ func TestAnUnreadableConfigIsAnnouncedInTheReplyWithoutItsPath(t *testing.T) {
 				t.Fatalf("reply = %q, must not name the config path to the channel", reply)
 			}
 		})
-	}
-}
-
-func TestTurnReplyCarriesTheSkillConfigNotice(t *testing.T) {
-	sink := &recordSink{}
-	aff := affordances{skillErr: config.SwitchValueError{Key: config.ContextDeltaKey, Source: config.ContextDeltaFromConfig, Raw: `"yes"`}}
-	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, aff, nil, i18n.English); err != nil {
-		t.Fatalf("runOneTurn: %v", err)
-	}
-	reply := replyText(t, sink)
-	if !strings.HasPrefix(reply, errPrefix) || !strings.Contains(reply, `not "yes"`) || !strings.HasSuffix(reply, "done") {
-		t.Fatalf("reply = %q, want the notice before the answer", reply)
 	}
 }
 
@@ -139,27 +102,6 @@ func (b *configFixingBackend) Respond(context.Context, contracts.Prompt, func(co
 }
 
 func (b *configFixingBackend) Close() error { return nil }
-
-func TestHubNoticeClearsOnceTheConfigIsFixed(t *testing.T) {
-	isolateBridgeConfig(t, `{"contextDelta": {"enabled": "yes"}}`)
-	backend := &configFixingBackend{path: filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "config.json")}
-	in := make(chan contracts.Event, 2)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
-	close(in)
-	sink := &recordSink{}
-	runHubTurnsCtl(context.Background(), in, sink, backend, nil, &turnController{}, sessionAffordances(newSkillSession(backend, t.TempDir(), nil)), nil)
-	replies := replyTexts(sink)
-	if len(replies) != 2 {
-		t.Fatalf("replies = %q, want two", replies)
-	}
-	if !strings.HasPrefix(replies[0], errPrefix) || !strings.Contains(replies[0], "contextDelta.enabled") {
-		t.Fatalf("first reply = %q, want the notice while the config is invalid", replies[0])
-	}
-	if strings.Contains(replies[1], errPrefix) {
-		t.Fatalf("second reply = %q, want no notice once the config is fixed", replies[1])
-	}
-}
 
 func replyTexts(sink *recordSink) []string {
 	var texts []string

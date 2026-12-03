@@ -19,7 +19,7 @@ func TestIssueTriggerPeriodDefaultsAndBounds(t *testing.T) {
 	}
 }
 
-func TestValidateIssueTriggers(t *testing.T) {
+func TestOnlyTheRefusedIssueTriggersAreDropped(t *testing.T) {
 	cases := map[string]struct {
 		triggers map[string]IssueTriggerConfig
 		want     error
@@ -34,13 +34,25 @@ func TestValidateIssueTriggers(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			err := validateIssueTriggers(tc.triggers)
-			if tc.want == nil && err != nil {
-				t.Fatalf("error = %v, want none", err)
+			cfg := Config{IssueTriggers: withAValidTrigger(tc.triggers)}
+			ignored := repairIssueTriggers(&cfg)
+			if _, stays := cfg.IssueTriggers["github.com/kept/repo"]; !stays {
+				t.Fatalf("the valid trigger was dropped: %+v", cfg.IssueTriggers)
 			}
-			if tc.want != nil && !errors.Is(err, tc.want) {
-				t.Fatalf("error = %v, want %v", err, tc.want)
+			if tc.want == nil && len(ignored) != 0 {
+				t.Fatalf("ignored = %+v, want none", ignored)
+			}
+			if tc.want != nil && (len(ignored) != 1 || !errors.Is(ignored[0].Reason, tc.want) || len(cfg.IssueTriggers) != 1) {
+				t.Fatalf("ignored = %+v, triggers %+v, want only the refused trigger dropped for %v", ignored, cfg.IssueTriggers, tc.want)
 			}
 		})
 	}
+}
+
+func withAValidTrigger(triggers map[string]IssueTriggerConfig) map[string]IssueTriggerConfig {
+	all := map[string]IssueTriggerConfig{"github.com/kept/repo": {Labels: []string{"ready"}}}
+	for repo, trigger := range triggers {
+		all[repo] = trigger
+	}
+	return all
 }

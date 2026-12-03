@@ -108,6 +108,7 @@ func TestTheDaemonReadsAPluginWritesTypoAsAskAndWarnsOnce(t *testing.T) {
 		{"env wins over config", "allow", "ask", pluginWritesAllow, ""},
 		{"env letter case", " ASK ", "", pluginWritesAsk, ""},
 		{"config typo", "", "alow", pluginWritesAsk, config.PluginWritesKey + ` is "alow"`},
+		{"env wins over a config typo", "allow", "alow", pluginWritesAllow, config.PluginWritesKey + ` is "alow"`},
 		{"env typo", "maybe", "allow", pluginWritesAsk, EnvPluginWrites + ` is "maybe"`},
 	}
 	for _, tc := range cases {
@@ -117,7 +118,7 @@ func TestTheDaemonReadsAPluginWritesTypoAsAskAndWarnsOnce(t *testing.T) {
 			if settings.pluginWrites.policy != tc.want {
 				t.Fatalf("policy = %v, want %v", settings.pluginWrites.policy, tc.want)
 			}
-			warned := strings.Count(warnings, "none of allow and ask")
+			warned := strings.Count(warnings, "allow and ask")
 			if tc.warning == "" && warned != 0 {
 				t.Fatalf("a valid setting warned: %q", warnings)
 			}

@@ -148,7 +148,7 @@ In `~/.config/herrscher/config.json`, all optional:
 
 A missing `skills` object, or a missing `enabled`, means the feature is **on**.
 
-`skills.roots` is read once, when the session first builds its skill engine, so a change to it takes effect after the session restarts. `skills.enabled` and a broken `contextDelta` value are read on every input turn.
+`skills.roots` is read once, when the session first builds its skill engine, so a change to it takes effect after the session restarts. `skills.enabled` is read on every input turn. A `skills` object of the wrong JSON type turns injection off.
 
 The budget is not in this file. It is set per agent, in the agent's home (see
 [Budgets](#budgets)), so two agents on the same daemon can carry different budgets.

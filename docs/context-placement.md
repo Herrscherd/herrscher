@@ -58,14 +58,14 @@ The first setting that is present wins:
 
 1. `<home>/stable-prefix` in the agent home, holding `on` or `off` (or `1`, `true`,
    `yes`, `0`, `false`, `no`). A file that is absent or empty leaves the next setting
-   in force. A file holding any other value stops the session from starting, with an
-   error that names the file.
+   in force. A file holding any other value is read as off, with a warning that names
+   the file.
 2. `HERRSCHER_STABLE_PREFIX`, with the same spellings, read by the daemon. Unset or
-   empty leaves the next setting in force. Another value stops the daemon from
-   starting, with an error that names the variable.
+   empty leaves the next setting in force. Another value is read as off: the daemon
+   starts, warns once naming the variable, and `herrscher health` lists it.
 3. `stablePrefix.enabled` in `config.json`, `true` or `false`. Omitted means off. Any
-   other value stops the daemon from starting, with an error that names the key and
-   the value.
+   other value is read as off: the daemon starts and warns once, naming the key and
+   the value, and `herrscher health` lists it.
 
 The daemon resolves the global value (the variable, then the configuration) and hands
 it to each bridge as `HERRSCHER_STABLE_PREFIX=1` only when it is on. The bridge does

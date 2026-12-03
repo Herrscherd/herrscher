@@ -742,12 +742,15 @@ Not covered. These are the limits of this model:
   as the device record, so a device is never registered without its role. If the
   save fails, the daemon's memory goes back to what was saved. `device deny <code>`
   closes the window without granting anything.
-- **Authority.** The authority is an ECDSA P-256 key, created by `device pair`
+- **Authority.** The authority is an ECDSA P-384 key, created by `device pair`
   before its window opens, so the fingerprint that command prints is the one the
-  device pins. Nothing is signed at that point. P-256 rather
-  than Ed25519 because the Secure Enclave and the platform keystores of phones
-  sign with P-256 keys, and the Go TLS stack accepts P-256 for client
-  certificates. Its files live in a `devices` subdirectory of the state directory,
+  device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is the
+  curve of the internal CA and of the server certificate, for post-quantum margin.
+  An authority created earlier as P-256 keeps loading and signing unchanged. The
+  device key in the signing request stays P-256, because the Secure Enclave and the
+  platform keystores of phones sign with P-256 keys, and the Go TLS stack accepts
+  P-256 for client certificates. Its files live in a `devices` subdirectory of the
+  state directory,
   created with mode 0700 (POSIX modes; on Windows the ACL inherited from the
   parent directory applies, and herrscher sets no ACL of its own). Creating the
   authority takes an exclusive lock file, `devices/authority.lock`, so a one-off

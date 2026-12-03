@@ -2083,6 +2083,11 @@
     "other": "compacter maintenant le contexte d'une session, via sa pile de compaction, en file après le tour en cours"
   },
   {
+    "id": "cli.help.cmd.session.context",
+    "description": "Aide de la commande session context",
+    "other": "afficher les blocs que la prochaine réponse enverrait, mesurés en jetons, sans lancer de tour"
+  },
+  {
     "id": "cli.help.cmd.session.set_compact",
     "description": "Help of the command session set-compact",
     "other": "régler le seuil de compaction automatique d'une session, en pourcentage de sa fenêtre de contexte : 0 le désactive, vide revient au défaut de la configuration"
@@ -2180,6 +2185,11 @@
   {
     "id": "cli.help.param.session.compact.name",
     "description": "Help of the --name param of the command session compact",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.help.param.session.context.name",
+    "description": "Aide du paramètre --name de la commande session context",
     "other": "nom de la session"
   },
   {
@@ -3553,6 +3563,11 @@
     "other": "aucun"
   },
   {
+    "id": "cli.mcp.dropped",
+    "description": "Note écrite dans les consignes d'une session dont le profil de rôle écarte des serveurs MCP : elle les nomme et dit comment l'opérateur les rétablit",
+    "other": "Certains serveurs MCP ne sont pas chargés dans cette session : le profil de l'agent pour le rôle {{.Role}} écarte {{.Dropped}}. Leurs outils manquent ici, n'y compte donc pas. Pour les charger, l'opérateur modifie mcp-profiles.json dans le répertoire de l'agent (ajouter les noms des serveurs à la liste du rôle, ou retirer l'entrée du rôle) puis lance une nouvelle session."
+  },
+  {
     "id": "cli.mcp.weight.no_profile",
     "description": "Note du rapport mcp weight quand le rôle n'a pas de profil",
     "other": "Aucun profil pour le rôle {{.Role}} : tous les serveurs sont chargés."
@@ -3746,6 +3761,31 @@
     "id": "cli.host.fault.history_timeout",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (history timeout)",
     "other": "le pont n'a pas répondu à temps à un appel sur l'historique"
+  },
+  {
+    "id": "cli.host.fault.compaction_timeout",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (compaction timeout)",
+    "other": "la compaction n'a pas abouti à temps"
+  },
+  {
+    "id": "cli.host.fault.turn_queue_full",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full)",
+    "other": "la file du tour s'est remplie avant la réponse du bridge"
+  },
+  {
+    "id": "cli.host.fault.turn_queue_full_after_send",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full, requête déjà envoyée)",
+    "other": "la file du tour s'est remplie après que la requête a été remise au bridge, qui a pu l'appliquer"
+  },
+  {
+    "id": "cli.host.fault.demux_stopped",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (demux stopped)",
+    "other": "le lecteur du pont de cette session s'est arrêté"
+  },
+  {
+    "id": "cli.host.fault.context_busy",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (context busy)",
+    "other": "la session est occupée : son contexte n'a pas pu être lu à temps"
   },
   {
     "id": "cli.host.fault.too_many_edits",
@@ -5019,6 +5059,26 @@
     "id": "cli.health.facts.compact_note.history_timeout",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "le relais n'a pas répondu à temps à un appel sur l'historique"
+  },
+  {
+    "id": "cli.health.facts.compact_note.compaction_timeout",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "la compaction n'a pas abouti à temps"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "la file du tour s'est remplie pendant la compaction"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full_after_send",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "la file du tour s'est remplie après que la compaction a été remise au bridge, qui a pu s'appliquer"
+  },
+  {
+    "id": "cli.health.facts.compact_note.demux_stopped",
+    "description": "Santé : la cause d'une note de compaction échouée, en clair",
+    "other": "le lecteur du pont de cette session s'est arrêté"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",
@@ -8188,5 +8248,10 @@
     "id": "cli.health.facts.self_tools_plugin_writes",
     "description": "End of the self tools line of health: how a session's agent treats the verbs plugins contribute that write",
     "other": " ; écritures des plugins : {{.Mode}}"
+  },
+  {
+    "id": "cli.health.facts.self_tools_plugin_writes_unknown",
+    "description": "End of the self tools line of health when the plugin writes setting holds a value that is none of allow and ask: the treatment in force, the value and where it was read",
+    "other": " ; écritures des plugins : {{.Mode}}, car {{.Value}} dans {{.Name}} n'est ni allow ni ask"
   }
 ]

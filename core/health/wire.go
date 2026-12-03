@@ -64,11 +64,13 @@ type wireConnector struct {
 }
 
 type wireSelfTools struct {
-	PluginWrites string `json:"plugin_writes,omitempty"`
-	Enabled      bool   `json:"enabled"`
-	Exposure     string `json:"exposure"`
-	Tools        int    `json:"tools"`
-	SchemaBytes  int    `json:"schema_bytes"`
+	PluginWrites        string `json:"plugin_writes,omitempty"`
+	PluginWritesUnknown string `json:"plugin_writes_unknown,omitempty"`
+	PluginWritesFrom    string `json:"plugin_writes_from,omitempty"`
+	Enabled             bool   `json:"enabled"`
+	Exposure            string `json:"exposure"`
+	Tools               int    `json:"tools"`
+	SchemaBytes         int    `json:"schema_bytes"`
 }
 
 type wireForge struct {
@@ -157,7 +159,7 @@ func encodeCheck(check Check) (wireCheck, error) {
 		wire.RTK = &wireRTK{Present: rtk.Present, Version: rtk.Version, UserHook: rtk.UserHook}
 	}
 	if self := check.Facts.SelfTools; self != nil {
-		wire.SelfTools = &wireSelfTools{PluginWrites: self.PluginWrites, Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
+		wire.SelfTools = &wireSelfTools{PluginWrites: self.PluginWrites, PluginWritesUnknown: self.PluginWritesUnknown, PluginWritesFrom: self.PluginWritesFrom, Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
 	}
 	if connector := check.Facts.Connector; connector != nil {
 		wire.Connector = (*wireConnector)(connector)
@@ -225,7 +227,7 @@ func decodeCheck(wire wireCheck) (Check, error) {
 		check.Facts.RTK = &RTK{Present: rtk.Present, Version: rtk.Version, UserHook: rtk.UserHook}
 	}
 	if self := wire.SelfTools; self != nil {
-		check.Facts.SelfTools = &SelfTools{PluginWrites: self.PluginWrites, Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
+		check.Facts.SelfTools = &SelfTools{PluginWrites: self.PluginWrites, PluginWritesUnknown: self.PluginWritesUnknown, PluginWritesFrom: self.PluginWritesFrom, Enabled: self.Enabled, Exposure: self.Exposure, Tools: self.Tools, SchemaBytes: self.SchemaBytes}
 	}
 	if connector := wire.Connector; connector != nil {
 		check.Facts.Connector = (*Connector)(connector)

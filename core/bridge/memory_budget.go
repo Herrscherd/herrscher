@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -11,18 +12,27 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-// MemoryBudgetReader returns the memory recall budget of a session, in estimated tokens. The bridge calls it on every turn, so an edit to the budget applies from the next turn on.
+// MemoryBudgetReader returns the memory recall budget of a session, in estimated tokens, read on every turn.
 type MemoryBudgetReader func() (int, error)
 
-// AgentMemoryBudgetReader reads the memory recall budget stored for the named agent on every call.
+// AgentMemoryBudgetReader reads the memory recall budget of the named agent on every call, with a notice floor computed once.
 func AgentMemoryBudgetReader(agentsRoot, name string) MemoryBudgetReader {
+	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages())
+}
+
+func agentMemoryBudgetReader(agentsRoot, name string, messages *bridgeMessages) MemoryBudgetReader {
+	floor := memoryNoticeFloor(messages)
 	return func() (int, error) {
-		return AgentMemoryBudget(agentsRoot, name)
+		return readAgentMemoryBudget(agentsRoot, name, floor)
 	}
 }
 
 // AgentMemoryBudget returns the memory recall budget stored for the named agent, or zero, which leaves the recall unbounded, when no agent is named.
 func AgentMemoryBudget(agentsRoot, name string) (int, error) {
+	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages())()
+}
+
+func readAgentMemoryBudget(agentsRoot, name string, floor int) (int, error) {
 	if name == "" {
 		return 0, nil
 	}
@@ -30,11 +40,51 @@ func AgentMemoryBudget(agentsRoot, name string) (int, error) {
 	if err != nil {
 		return 0, asBudgetReadError(agent.BudgetMemory, err)
 	}
+	if stored.RecallTokens > 0 && stored.RecallTokens < floor {
+		return 0, &memoryBudgetFloorError{Agent: name, Cap: stored.RecallTokens, Minimum: floor}
+	}
 	return stored.RecallTokens, nil
 }
 
+type memoryBudgetFloorError struct {
+	Agent   string
+	Cap     int
+	Minimum int
+}
+
+func (e *memoryBudgetFloorError) Error() string {
+	return fmt.Sprintf("memory-budget of agent %s caps recall at %d tokens, under the %d tokens of its cut notice", e.Agent, e.Cap, e.Minimum)
+}
+
+func memoryNoticeFloor(messages *bridgeMessages) int {
+	return noticeFloor(func(lang i18n.Language, tokens int) string {
+		return renderMemoryNotice(messages, lang, tokens)
+	})
+}
+
+func renderMemoryNotice(messages *bridgeMessages, lang i18n.Language, tokens int) string {
+	return messages.render(lang, "memory.recall.cut", map[string]any{"Tokens": tokens})
+}
+
+func noticeFloor(render func(i18n.Language, int) string) int {
+	for tokens := 1; ; tokens++ {
+		if longestNotice(render, tokens) <= tokens {
+			return tokens
+		}
+	}
+}
+
+func longestNotice(render func(i18n.Language, int) string, tokens int) int {
+	longest := 0
+	for _, lang := range i18n.Languages() {
+		longest = max(longest, contextwindow.EstimateTokens(render(lang, tokens)))
+	}
+	return longest
+}
+
 func isMemoryBudgetRefusal(err error) bool {
-	return isBudgetError(err, agent.BudgetMemory) || isBudgetReadError(err, agent.BudgetMemory)
+	_, isFloor := errors.AsType[*memoryBudgetFloorError](err)
+	return isFloor || isBudgetError(err, agent.BudgetMemory) || isBudgetReadError(err, agent.BudgetMemory)
 }
 
 func budgetRefusal(skillErr, memoryErr error) error {
@@ -48,6 +98,9 @@ func budgetRefusal(skillErr, memoryErr error) error {
 }
 
 func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) string {
+	if floor, ok := errors.AsType[*memoryBudgetFloorError](err); ok {
+		return messages.render(lang, "memory.budget.floor", map[string]any{agentParam: floor.Agent, "Cap": floor.Cap, "Minimum": floor.Minimum})
+	}
 	if read, ok := errors.AsType[*budgetReadError](err); ok {
 		return messages.render(lang, read.key(), map[string]any{detailParam: budgetCause(read.err)})
 	}
@@ -59,7 +112,7 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 	if broken.Directory {
 		key = "memory.budget.directory"
 	}
-	return messages.render(lang, key, map[string]any{"Agent": broken.Name, detailParam: budgetCause(broken.Err)})
+	return messages.render(lang, key, map[string]any{agentParam: broken.Name, detailParam: budgetCause(broken.Err)})
 }
 
 func memoryContext(ctx context.Context, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) string {
@@ -128,8 +181,12 @@ func cutFramedRecall(frame memoryFrame, recallTokens int, notice string) string 
 	tail := blockSeparator + notice + "\n" + frame.closing
 	head := frame.opening + "\n"
 	kept := contextwindow.CutTokens(frame.body, recallTokens-contextwindow.EstimateTokens(head+tail))
-	if kept == "" {
-		return head + notice + "\n" + frame.closing
+	if kept != "" {
+		return head + kept + tail
 	}
-	return head + kept + tail
+	framed := head + notice + "\n" + frame.closing
+	if contextwindow.EstimateTokens(framed) > recallTokens {
+		return notice
+	}
+	return framed
 }

@@ -2083,6 +2083,11 @@
     "other": "compact a session's context now, through its compaction stack, queued after the turn in progress"
   },
   {
+    "id": "cli.help.cmd.session.context",
+    "description": "Help of the command session context",
+    "other": "show the host blocks the next turn would send, sized in tokens, without running a turn"
+  },
+  {
     "id": "cli.help.cmd.session.set_compact",
     "description": "Help of the command session set-compact",
     "other": "set a session's automatic compaction threshold, in percent of its context window: 0 disables it, empty falls back to the config default"
@@ -2181,6 +2186,11 @@
     "id": "cli.help.param.session.compact.name",
     "description": "Help of the --name param of the command session compact",
     "other": "session name"
+  },
+  {
+    "id": "cli.help.param.session.context.name",
+    "description": "Help of the --name param of the command session context",
+    "other": "name of the session"
   },
   {
     "id": "cli.help.param.session.compact.instruction",
@@ -3553,6 +3563,11 @@
     "other": "none"
   },
   {
+    "id": "cli.mcp.dropped",
+    "description": "Note written to the instructions of a session whose role profile leaves MCP servers out: it names them and how the operator restores them",
+    "other": "Some MCP servers are not loaded in this session: the profile of the agent for role {{.Role}} leaves out {{.Dropped}}. Their tools are missing here, so do not expect them. To load them, the operator edits mcp-profiles.json in the agent's home (add the server names to the role's list, or remove the role's entry) and starts a new session."
+  },
+  {
     "id": "cli.mcp.weight.no_profile",
     "description": "Note of the mcp weight report when the role has no profile",
     "other": "No profile for role {{.Role}}: every server is loaded."
@@ -3746,6 +3761,31 @@
     "id": "cli.host.fault.history_timeout",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (history timeout)",
     "other": "the bridge did not answer a history call in time"
+  },
+  {
+    "id": "cli.host.fault.compaction_timeout",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (compaction timeout)",
+    "other": "the compaction did not finish in time"
+  },
+  {
+    "id": "cli.host.fault.turn_queue_full",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full)",
+    "other": "the turn queue filled up before the bridge answered"
+  },
+  {
+    "id": "cli.host.fault.turn_queue_full_after_send",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full, requête déjà envoyée)",
+    "other": "the turn queue filled up after the request was handed to the bridge, which may have applied it"
+  },
+  {
+    "id": "cli.host.fault.demux_stopped",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (demux stopped)",
+    "other": "the bridge reader of this session has stopped"
+  },
+  {
+    "id": "cli.host.fault.context_busy",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (context busy)",
+    "other": "the session is busy: its context was not read in time"
   },
   {
     "id": "cli.host.fault.too_many_edits",
@@ -5019,6 +5059,26 @@
     "id": "cli.health.facts.compact_note.history_timeout",
     "description": "Health: the cause of a failed compaction note, in words",
     "other": "the bridge did not answer a history call in time"
+  },
+  {
+    "id": "cli.health.facts.compact_note.compaction_timeout",
+    "description": "Health: the cause of a failed compaction note, in words",
+    "other": "the compaction did not finish in time"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full",
+    "description": "Health: the cause of a failed compaction note, in words",
+    "other": "the turn queue filled up during the compaction"
+  },
+  {
+    "id": "cli.health.facts.compact_note.turn_queue_full_after_send",
+    "description": "Health: the cause of a failed compaction note, in words",
+    "other": "the turn queue filled up after the compaction was handed to the bridge, which may have applied it"
+  },
+  {
+    "id": "cli.health.facts.compact_note.demux_stopped",
+    "description": "Health: the cause of a failed compaction note, in words",
+    "other": "the bridge reader of this session has stopped"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",
@@ -8188,5 +8248,10 @@
     "id": "cli.health.facts.self_tools_plugin_writes",
     "description": "End of the self tools line of health: how a session's agent treats the verbs plugins contribute that write",
     "other": "; plugin writes: {{.Mode}}"
+  },
+  {
+    "id": "cli.health.facts.self_tools_plugin_writes_unknown",
+    "description": "End of the self tools line of health when the plugin writes setting holds a value that is none of allow and ask: the treatment in force, the value and where it was read",
+    "other": "; plugin writes: {{.Mode}}, because {{.Value}} in {{.Name}} is none of allow and ask"
   }
 ]

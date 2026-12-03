@@ -55,7 +55,7 @@ func skillBudgetText(err error, messages *bridgeMessages, lang i18n.Language) st
 		if broken.Directory {
 			key = "skills.budget.directory"
 		}
-		return messages.render(lang, key, map[string]any{"Agent": broken.Name, detailParam: budgetCause(broken.Err)})
+		return messages.render(lang, key, map[string]any{agentParam: broken.Name, detailParam: budgetCause(broken.Err)})
 	}
 	if floor, ok := errors.AsType[*skillMenuFloorError](err); ok {
 		return messages.render(lang, "skills.budget.floor", map[string]any{"Menu": floor.menu, "Floor": floor.floor})

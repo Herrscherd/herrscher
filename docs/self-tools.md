@@ -79,7 +79,9 @@ The daemon decides each call under the role of the session, as it decides the
   such as `allow Herrscher(discord channel post *)` let it through. A verb
   the plugin declared read only always runs at once: herrscher trusts that
   declaration, as it trusts the compiled-in plugin, so a write a plugin
-  declares read only is never asked. See
+  declares read only is never asked. A value that is none of `allow` and
+  `ask` is read as `ask` and shown on the `self-tools` line of
+  `herrscher health`; it never stops the daemon. See
   [Approvals](approvals.md#the-verbs-plugins-contribute). A connector's verbs
   follow their declared effect instead, below.
 - **Some verbs are never run for a session.** `role *`, `approve allow`,

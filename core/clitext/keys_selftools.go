@@ -67,6 +67,9 @@ const (
 // ParamSize is the parameter that carries a size in bytes.
 const ParamSize = "Size"
 
+// HealthSelfToolsPluginWritesUnknown ends the self tools line of health when the plugin writes setting holds a value that is none of allow and ask.
+const HealthSelfToolsPluginWritesUnknown = "cli.health.facts.self_tools_plugin_writes_unknown"
+
 func selfToolsKeys() map[Key][]string {
 	return map[Key][]string{
 		CmdHelpConfigGet:       nil,
@@ -129,5 +132,7 @@ func selfToolsKeys() map[Key][]string {
 		CmdParamApproveRuleSession:  nil,
 		CmdParamApproveRulesSession: nil,
 		HostApproveRuleSessionAdded: {ParamRule, ParamName},
+
+		HealthSelfToolsPluginWritesUnknown: {ParamMode, ParamValue, ParamName},
 	}
 }

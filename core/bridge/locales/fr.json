@@ -76,8 +76,13 @@
     "other": "Le budget de mémoire ne peut pas être lu ({{.Detail}}), le tour est donc refusé. Corrige la configuration du budget de mémoire de l'agent."
   },
   {
+    "id": "memory.budget.floor",
+    "description": "Erreur quand le plafond memory-budget d'un agent est sous le minimum de l'avis de coupe, donc sous ce qu'il faut pour tenir dans le plafond, Agent est l'agent, Cap le plafond lu et Minimum le plafond le plus bas accepté",
+    "other": "Le budget de mémoire de l'agent {{.Agent}} plafonne le rappel à {{.Cap}} jetons, sous les {{.Minimum}} jetons de son avis de coupe, le tour est donc refusé. Augmente recallTokens dans son fichier memory-budget à au moins {{.Minimum}}, ou mets-le à 0 pour laisser le rappel sans limite."
+  },
+  {
     "id": "memory.recall.cut",
     "description": "Avis ajouté au bloc de mémoire quand le budget de mémoire coupe le rappel, Tokens est le plafond de l'agent",
-    "other": "Le rappel de mémoire est coupé à {{.Tokens}} jetons par le budget de mémoire, la suite n'est donc pas montrée au modèle."
+    "other": "Le rappel de mémoire est coupé à {{.Tokens}} jetons par le budget de mémoire, la suite n'est donc pas montrée au modèle. Pour lire la suite, lance `herrscher memory search --text <requête>` pour les clés, puis `herrscher memory locate --key <clé> --json` et lis le fichier désigné par son champ File."
   }
 ]

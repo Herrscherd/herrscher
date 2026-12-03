@@ -76,13 +76,15 @@ type Connector struct {
 	Count   int
 }
 
-// SelfTools is what a session's herrscher MCP server lists: whether sessions get it, the exposure, the tools and the bytes their declarations add to each turn.
+// SelfTools is what a session's herrscher MCP server lists: whether sessions get it, the exposure, the tools and the bytes their declarations add to each turn. PluginWritesUnknown is the value of PluginWritesFrom that is none of allow and ask, read as ask.
 type SelfTools struct {
-	PluginWrites string
-	Enabled      bool
-	Exposure     string
-	Tools        int
-	SchemaBytes  int
+	PluginWrites        string
+	PluginWritesUnknown string
+	PluginWritesFrom    string
+	Enabled             bool
+	Exposure            string
+	Tools               int
+	SchemaBytes         int
 }
 
 // TurnBytes is what the declarations add to each turn of a session: their size when sessions get the server, nothing otherwise.

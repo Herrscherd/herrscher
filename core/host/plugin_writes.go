@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -34,12 +35,13 @@ func (p pluginWrites) String() string {
 type pluginWritesSetting struct {
 	policy  pluginWrites
 	unknown string
+	from    string
 }
 
 func resolvePluginWrites(getenv func(string) string, configured config.Config) pluginWritesSetting {
-	raw := strings.TrimSpace(getenv(EnvPluginWrites))
+	raw, from := strings.TrimSpace(getenv(EnvPluginWrites)), EnvPluginWrites
 	if raw == "" {
-		raw = strings.TrimSpace(configured.PluginWrites())
+		raw, from = strings.TrimSpace(configured.PluginWrites()), config.PluginWritesKey
 	}
 	switch strings.ToLower(raw) {
 	case "", pluginWritesAllowName:
@@ -47,7 +49,12 @@ func resolvePluginWrites(getenv func(string) string, configured config.Config) p
 	case pluginWritesAskName:
 		return pluginWritesSetting{policy: pluginWritesAsk}
 	}
-	return pluginWritesSetting{policy: pluginWritesAsk, unknown: raw}
+	return pluginWritesSetting{policy: pluginWritesAsk, unknown: raw, from: from}
+}
+
+func (s pluginWritesSetting) healthFacts(facts health.SelfTools) health.SelfTools {
+	facts.PluginWrites, facts.PluginWritesUnknown, facts.PluginWritesFrom = s.policy.String(), s.unknown, s.from
+	return facts
 }
 
 func verbClasses(connectors *connectorHost, policy pluginWrites, contributed func(family string) bool, readOnly func(path []string) bool) func(path []string) authz.ConnectorClass {

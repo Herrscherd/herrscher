@@ -14,6 +14,7 @@ import (
 func TestAwaitTurnPersistsResumeToken(t *testing.T) {
 	from := make(chan contracts.Event, 1)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
+	mustStartDemux(t.Context(), t, d)
 	var got string
 	d.sink.Resume = func(tok string) { got = tok }
 
@@ -29,6 +30,7 @@ func TestAwaitTurnPersistsResumeToken(t *testing.T) {
 func TestAwaitTurnSkipsEmptyResumeToken(t *testing.T) {
 	from := make(chan contracts.Event, 1)
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
+	mustStartDemux(t.Context(), t, d)
 	called := false
 	d.sink.Resume = func(string) { called = true }
 

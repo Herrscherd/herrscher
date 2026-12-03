@@ -3,12 +3,15 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
+
+const compactionCallTimeout = 10 * time.Minute
 
 func (d *sessionDriver) runCompaction(ctx context.Context, trigger contracts.CompactTrigger, instruction string, run compactionPass) (contracts.CompactResult, error) {
 	d.compacting.Store(true)
@@ -185,40 +188,47 @@ func (d *sessionDriver) decodeCompactResult(frame contracts.Event) (contracts.Co
 	return res, err
 }
 
+func compactionCallEnded(ctx context.Context) error {
+	if errors.Is(context.Cause(ctx), errCompactionTimeout) {
+		return fmt.Errorf("%w: %w", errCompactionTimeout, ctx.Err())
+	}
+	return ctx.Err()
+}
+
 func (d *sessionDriver) compactThroughBridge(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	frame, err := compactwire.Request(req)
+	callID := d.nextCallID()
+	frame, err := compactwire.Request(callID, req)
 	if err != nil {
 		return contracts.CompactResult{}, err
 	}
-	select {
-	case d.toBridge <- frame:
-	case <-d.hangup:
-		return contracts.CompactResult{}, errBridgeGone
-	case <-ctx.Done():
-		return contracts.CompactResult{}, ctx.Err()
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			d.Interrupt()
-			return contracts.CompactResult{}, ctx.Err()
-		case <-d.hangup:
-			return contracts.CompactResult{}, errBridgeGone
-		case frame, ok := <-d.from:
-			if !ok {
-				return contracts.CompactResult{}, errBridgeGone
-			}
-			switch frame.T {
+	waiter := d.replies.open(callID)
+	defer d.replies.forget(callID)
+	var result contracts.CompactResult
+	err = d.exchangeWithBridge(ctx, bridgeCall{
+		request:   frame,
+		replies:   waiter.in,
+		full:      waiter.full,
+		timeout:   d.compactionWait,
+		cause:     errCompactionTimeout,
+		ended:     compactionCallEnded,
+		interrupt: true,
+		overflow:  errTurnQueueFullAfterSend,
+		answer: func(reply contracts.Event) (bool, error) {
+			switch reply.T {
 			case compactwire.EventResult:
-				return d.decodeCompactResult(frame)
+				decoded, decodeErr := d.decodeCompactResult(reply)
+				result = decoded
+				return true, decodeErr
 			case compactwire.EventError:
-				if frame.Value == compactwire.NoCompactor {
+				if reply.Value == compactwire.NoCompactor {
 					d.compaction.warnNoPort(d.modelNow().vendor)
 				}
-				return contracts.CompactResult{}, compactwire.DecodeFailure(frame)
+				return true, compactwire.DecodeFailure(reply)
 			case compactwire.EventProgress:
-				onEvent(contracts.BackendEvent{Kind: "progress", Detail: frame.Text})
+				onEvent(contracts.BackendEvent{Kind: "progress", Detail: reply.Text})
 			}
-		}
-	}
+			return false, nil
+		},
+	})
+	return result, err
 }

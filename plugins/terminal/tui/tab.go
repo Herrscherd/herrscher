@@ -28,6 +28,7 @@ type tab struct {
 	ctxMeasured        bool
 	injected           []contracts.InjectedPart
 	injectedKnown      bool
+	sizesEpoch         uint64
 	lastPrompt         promptReading
 	compaction         compaction
 	lastCompact        compaction

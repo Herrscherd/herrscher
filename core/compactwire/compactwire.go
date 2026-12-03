@@ -33,14 +33,16 @@ type statsFrame struct {
 	Stats *contracts.CompactStats `json:"stats,omitempty"`
 }
 
-// Request encodes a compaction request as the frame the host sends to the bridge.
-func Request(req contracts.CompactRequest) (contracts.Event, error) {
+// Request encodes a compaction request as the frame the host sends to the bridge,
+// stamped with the call id the answer must carry back.
+func Request(callID string, req contracts.CompactRequest) (contracts.Event, error) {
 	trigger, err := req.Trigger.MarshalText()
 	if err != nil {
 		return contracts.Event{}, err
 	}
 	return contracts.Event{
 		T:        EventRequest,
+		Who:      callID,
 		Value:    string(trigger),
 		Text:     req.Instruction,
 		Tokens:   req.TokensUsed,
@@ -62,6 +64,13 @@ func DecodeRequest(frame contracts.Event) (contracts.CompactRequest, error) {
 		TokenLimit:    frame.TokensIn,
 		Instruction:   frame.Text,
 	}, nil
+}
+
+// Answer stamps answer with the call id of the request it answers, so the host
+// routes it to that call and drops the late answer of an abandoned one.
+func Answer(request, answer contracts.Event) contracts.Event {
+	answer.Who = request.Who
+	return answer
 }
 
 // Progress encodes one progress line of a running compaction.

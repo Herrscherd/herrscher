@@ -45,6 +45,16 @@ func MCPProfileSummary(selection agent.MCPSelection, translate func(clitext.Key,
 	})
 }
 
+func (h *Handler) mcpDropNotice(lang i18n.Language, selection agent.MCPSelection) string {
+	if !selection.Applied || len(selection.Dropped) == 0 {
+		return ""
+	}
+	return h.textIn(lang, clitext.MCPDropped, clitext.Params{
+		clitext.ParamRole:    selection.Role,
+		clitext.ParamDropped: strings.Join(selection.Dropped, ", "),
+	})
+}
+
 func namesOrNone(translate func(clitext.Key, clitext.Params) string, names []string) string {
 	if len(names) == 0 {
 		return translate(clitext.MCPProfileNone, nil)

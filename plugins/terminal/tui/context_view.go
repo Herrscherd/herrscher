@@ -73,9 +73,10 @@ func contextCategories() []contextCategory {
 
 const unavailable = "n/a"
 
-func (m *model) openContext() {
+func (m *model) openContext() tea.Cmd {
 	m.ctxOpen = true
 	m.relayout()
+	return m.probeContextCmd(false)
 }
 
 func (m *model) closeContext() {
@@ -95,7 +96,10 @@ func contextRuns() (map[keyAction]keyRun, error) {
 	return dispatchOf(
 		bind[keyRun](actInterrupt, cmdKey((*model).overlayCtrlC)),
 		bind[keyRun](actContextCompact, cmdKey((*model).compactCmd)),
-		bind[keyRun](actContextSync, stepKey(func(app *model) { app.syncTabs() })),
+		bind[keyRun](actContextSync, cmdKey(func(app *model) tea.Cmd {
+			app.syncTabs()
+			return app.probeContextCmd(true)
+		})),
 		bind[keyRun](actNotifyCycle, cmdKey((*model).cycleNotify)),
 		bind[keyRun](actContextClose, stepKey((*model).closeContext)),
 	)

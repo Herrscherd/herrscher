@@ -158,10 +158,14 @@ reading it without its `approvals` would widen what sessions may do. The same
 holds for a wrongly typed `instance` or `owner`, since reading them as unset could
 write a generated instance id into the state that the fixed value then refuses.
 
-A key written twice, letter case aside, is read from its last occurrence only, as
-before, and an earlier occurrence leaves no warning; the same holds for an entry of
-`contextLimits`, `keys.providers` or `issueTriggers` written twice under the same
-name.
+A section written twice, letter case aside, is read as before: its occurrences are
+merged in file order, field by field, so a later scalar wins and a field only an
+earlier occurrence sets stays. An entry of `contextLimits`, `keys.providers` or
+`issueTriggers` written twice under the same name takes its last value. When one
+occurrence of a section has the wrong type, the whole section is read as its safe
+side, whatever the other occurrences say, and the warning names it. `config set`
+and `config unset` refuse a file that writes a key twice, since a rewrite would
+keep one occurrence only: remove the duplicate by hand first.
 
 Any other value the daemon does not accept, out of range or of the wrong JSON type,
 does not stop it. Each key is read on its own, so one bad key leaves the others

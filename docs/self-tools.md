@@ -164,8 +164,10 @@ earlier occurrence sets stays. An entry of `contextLimits`, `keys.providers` or
 `issueTriggers` written twice under the same name takes its last value. When one
 occurrence of a section has the wrong type, the whole section is read as its safe
 side, whatever the other occurrences say, and the warning names it. `config set`
-and `config unset` refuse a file that writes a key twice, since a rewrite would
-keep one occurrence only: remove the duplicate by hand first.
+and `config unset` refuse a file that writes a key twice, letter case aside (the
+names of the entries of `contextLimits`, `keys.providers` and `issueTriggers` are
+compared exactly, since the daemon reads them so), because a rewrite would keep one
+occurrence only, in another order: remove the duplicate by hand first.
 
 Any other value the daemon does not accept, out of range or of the wrong JSON type,
 does not stop it. Each key is read on its own, so one bad key leaves the others

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
@@ -58,11 +59,11 @@ func ReadDocument(path string) (Document, error) {
 			return Document{}, fmt.Errorf("parse %s: %w", path, err)
 		}
 	}
-	duplicate, _ := duplicatedKey(stripped, "", strings.ToLower)
+	duplicate, _ := duplicatedKey(stripped, nil)
 	return Document{root: root, comments: !bytes.Equal(bytes.TrimSpace(stripped), bytes.TrimSpace(buf)), duplicate: duplicate}, nil
 }
 
-func duplicatedKey(value json.RawMessage, path string, identity func(string) string) (string, bool) {
+func duplicatedKey(value json.RawMessage, path []string) (string, bool) {
 	members, isObject := orderedMembers(value)
 	if !isObject {
 		var items []json.RawMessage
@@ -70,24 +71,44 @@ func duplicatedKey(value json.RawMessage, path string, identity func(string) str
 			return "", false
 		}
 		for _, item := range items {
-			if found, duplicated := duplicatedKey(item, path, sameName); duplicated {
+			if found, duplicated := duplicatedKey(item, path); duplicated {
 				return found, true
 			}
 		}
 		return "", false
 	}
+	identity := strings.ToLower
+	if isEntryMap(path) {
+		identity = sameName
+	}
 	seen := make(map[string]bool, len(members))
 	for _, entry := range members {
-		key := strings.TrimPrefix(path+keySeparator+entry.name, keySeparator)
+		key := append(slices.Clone(path), entry.name)
 		if seen[identity(entry.name)] {
-			return key, true
+			return strings.Join(key, keySeparator), true
 		}
 		seen[identity(entry.name)] = true
-		if found, duplicated := duplicatedKey(entry.value, key, sameName); duplicated {
+		if found, duplicated := duplicatedKey(entry.value, key); duplicated {
 			return found, true
 		}
 	}
 	return "", false
+}
+
+func isEntryMap(path []string) bool {
+	if len(path) == 0 {
+		return false
+	}
+	known, found := sectionNamed(path[0])
+	if !found || known.entries == nil || len(path) != len(known.entries)+1 {
+		return false
+	}
+	for index, segment := range known.entries {
+		if !strings.EqualFold(path[index+1], segment) {
+			return false
+		}
+	}
+	return true
 }
 
 func splitKey(key string) ([]string, error) {

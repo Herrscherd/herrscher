@@ -141,7 +141,7 @@ func withEntries(value json.RawMessage, path []string, entries []member) (json.R
 	if len(path) == 0 {
 		return encodeMembers(entries), nil
 	}
-	members := readMembers(value)
+	members, _ := orderedMembers(value)
 	var child json.RawMessage
 	position := len(members)
 	for index, entry := range members {

@@ -376,6 +376,52 @@ func TestAnEntryWrittenAgainInALaterOccurrenceTakesItsLastValue(t *testing.T) {
 	}
 }
 
+func TestAWronglyTypedFieldBesideTheEntriesSendsTheSectionToItsSafeSide(t *testing.T) {
+	const providers = `"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}`
+	for _, body := range []string{
+		`{"keys": {"proxy": "x", ` + providers + `}, "keys": {"proxy": true}}`,
+		`{"keys": {"proxy": "x", "proxy": true, ` + providers + `}}`,
+		`{"keys": {"proxy": "x", "Proxy": true, ` + providers + `}}`,
+	} {
+		cfg := loadBody(t, body)
+		if cfg.Keys.ProxyEnabled() || strings.Join(ignoredKeys(cfg), ",") != "keys" {
+			t.Fatalf("%s: keys %+v, ignored %v, want the proxy off and keys named", body, cfg.Keys, ignoredKeys(cfg))
+		}
+	}
+}
+
+func TestConfigSetRefusesAStructFieldWrittenTwiceInAnotherCase(t *testing.T) {
+	for _, file := range []string{
+		`{"skills": {"enabled": true, "Enabled": false}}`,
+		`{"keys": {"providers": {"anthropic": {"strategy": "failover", "Strategy": "round_robin", "sources": [{"name": "a", "key_env": "A"}]}}}}`,
+		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "Name": "b", "key_env": "A"}]}}}}`,
+	} {
+		path := filepath.Join(t.TempDir(), "config.json")
+		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "claude") }); !errors.Is(err, ErrDuplicateKey) {
+			t.Fatalf("%s: Write = %v, want ErrDuplicateKey", file, err)
+		}
+	}
+}
+
+func TestConfigSetKeepsExactNamesInsideTheEntryMaps(t *testing.T) {
+	for _, file := range []string{
+		`{"contextLimits": {"Codex": 1, "codex": 2}}`,
+		`{"issueTriggers": {"github.com/a/B": {"labels": ["x"]}, "github.com/a/b": {"labels": ["x"]}}}`,
+		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}, "Anthropic": {"sources": [{"name": "b", "key_env": "B"}]}}}}`,
+	} {
+		path := filepath.Join(t.TempDir(), "config.json")
+		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "claude") }); errors.Is(err, ErrDuplicateKey) {
+			t.Fatalf("%s: Write = %v, want the entries in two cases accepted as distinct names", file, err)
+		}
+	}
+}
+
 func TestConfigSetRefusesAFileThatWritesAKeyTwice(t *testing.T) {
 	for _, file := range []string{`{"approvals": {"pluginWrites": "ask"}, "approvals": {}}`, `{"telemetry": {"enabled": false}, "Telemetry": {}}`, `{"contextLimits": {"codex": 1, "codex": 2}}`} {
 		path := filepath.Join(t.TempDir(), "config.json")

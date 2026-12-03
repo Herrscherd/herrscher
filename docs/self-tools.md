@@ -152,12 +152,16 @@ as `config.json.bak` and the reply says so.
 
 ### A value the daemon does not accept
 
-A `config.json` that is not JSON, whose top level is not an object, or that sets
-one top-level key twice (letter case aside), stops the daemon from starting with
-the cause: herrscher cannot tell what it meant, and reading it without its
-`approvals` would widen what sessions may do. The same
+A `config.json` that is not JSON, or whose top level is not an object, stops the
+daemon from starting with the cause: herrscher cannot tell what it meant, and
+reading it without its `approvals` would widen what sessions may do. The same
 holds for a wrongly typed `instance` or `owner`, since reading them as unset could
 write a generated instance id into the state that the fixed value then refuses.
+
+A key written twice, letter case aside, is read from its last occurrence only, as
+before, and an earlier occurrence leaves no warning; the same holds for an entry of
+`contextLimits`, `keys.providers` or `issueTriggers` written twice under the same
+name.
 
 Any other value the daemon does not accept, out of range or of the wrong JSON type,
 does not stop it. Each key is read on its own, so one bad key leaves the others
@@ -182,7 +186,8 @@ The daemon logs one warning per value when it starts, naming what fell back (the
 whole section, or one entry of `contextLimits`, `keys.providers` or
 `issueTriggers`), the value as written between quotes, why it was refused and
 what it reads instead; no request repeats it. A value under `keys` is shown with
-every string masked as `…`, since a `key_cmd` or a base URL can carry a secret.
+every string masked as `…`, and a refused base URL is not quoted in the reason,
+since a `key_cmd` or a base URL can carry a secret.
 A wrongly typed value is named in JSON words, such as `contextDelta.enabled holds
 string where the daemon reads boolean`. `HERRSCHER_CONTEXT_DELTA` and
 `HERRSCHER_STABLE_PREFIX` holding neither on nor off are read as off the same way,

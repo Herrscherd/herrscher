@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -40,9 +42,11 @@ var (
 	ErrWrongType = errors.New("the JSON type is not the one the daemon reads")
 	// ErrNotADocument reports a config.json whose top level is not a JSON object.
 	ErrNotADocument = errors.New("config.json is not a JSON object")
+	// ErrDuplicateKey reports a config.json that sets one top-level key twice, letter case aside.
+	ErrDuplicateKey = errors.New("config.json sets the key twice")
 )
 
-// IgnoredValue is a config.json value the daemon does not accept and reads as Fallback: Key is the dotted key, Value the value as written (the text of a string, the JSON text of anything else) and Reason why it is refused.
+// IgnoredValue is a config.json value the daemon does not accept and reads as Fallback: Key is the dotted key of what fell back, a whole section or one entry of it, Value the value as written (the text of a string, the JSON text of anything else, the JSON text with every string masked under keys) and Reason why it is refused.
 type IgnoredValue struct {
 	Key      string
 	Value    string
@@ -74,6 +78,8 @@ type section struct {
 	name      string
 	wrongType func(*Config) Fallback
 	repair    func(*Config) []IgnoredValue
+	entries   []string
+	masked    bool
 }
 
 func readUnset(*Config) Fallback { return FallbackUnset }
@@ -93,7 +99,7 @@ func sections() []section {
 		{name: "owner"},
 		{name: compactAtKey, wrongType: readUnset, repair: repairCompactAt},
 		{name: compactStackKey, wrongType: readUnset, repair: repairCompactStack},
-		{name: contextLimitsKey, wrongType: readUnset, repair: repairContextLimits},
+		{name: contextLimitsKey, wrongType: readUnset, repair: repairContextLimits, entries: []string{}},
 		{name: "sessionMaxIdleDays", wrongType: readUnset},
 		{name: outboundFileMaxMBKey, wrongType: readUnset, repair: repairOutboundFileMaxMB},
 		{name: "home", wrongType: readUnset},
@@ -101,10 +107,10 @@ func sections() []section {
 		{name: "source", wrongType: readUnset},
 		{name: "skills", wrongType: skillsOff},
 		{name: "accounts", wrongType: readUnset},
-		{name: keysKey, wrongType: readUnset, repair: repairKeys},
+		{name: keysKey, wrongType: readUnset, repair: repairKeys, entries: []string{"providers"}, masked: true},
 		{name: "telemetry", wrongType: telemetryOff},
 		{name: "selfTools", wrongType: selfToolsOff},
-		{name: issueTriggersKey, wrongType: readUnset, repair: repairIssueTriggers},
+		{name: issueTriggersKey, wrongType: readUnset, repair: repairIssueTriggers, entries: []string{}},
 		{name: "contextDelta", wrongType: readOff},
 		{name: "stablePrefix", wrongType: readOff},
 		{name: approvalsKey, wrongType: pluginWritesAsk, repair: repairPluginWrites},
@@ -187,6 +193,7 @@ func topLevelMembers(clean []byte) ([]member, error) {
 		return nil, ErrNotADocument
 	}
 	var members []member
+	seen := make(map[string]bool)
 	for decoder.More() {
 		token, err := decoder.Token()
 		if err != nil {
@@ -196,6 +203,10 @@ func topLevelMembers(clean []byte) ([]member, error) {
 		if !isName {
 			return nil, ErrNotADocument
 		}
+		if seen[strings.ToLower(name)] {
+			return nil, fmt.Errorf("%w: %q", ErrDuplicateKey, name)
+		}
+		seen[strings.ToLower(name)] = true
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil {
 			return nil, err
@@ -206,22 +217,73 @@ func topLevelMembers(clean []byte) ([]member, error) {
 }
 
 func decodeMember(cfg *Config, entry member) error {
-	object, err := json.Marshal(map[string]json.RawMessage{entry.name: entry.value})
-	if err != nil {
-		return fmt.Errorf("%s: %w", entry.name, err)
-	}
-	var probe Config
-	decodeErr := json.Unmarshal(object, &probe)
-	if decodeErr == nil {
-		return json.Unmarshal(object, cfg)
-	}
-	key, reason := wrongTypeOf(entry.name, decodeErr)
 	known, found := sectionNamed(entry.name)
-	if !found || known.wrongType == nil {
-		return fmt.Errorf("%s: %w", key, reason)
+	value := entry.value
+	if found && known.entries != nil {
+		var dropped []IgnoredValue
+		value, dropped = dropRefusedEntries(known, entry.name, value)
+		cfg.Ignored = append(cfg.Ignored, dropped...)
 	}
-	cfg.Ignored = append(cfg.Ignored, IgnoredValue{Key: key, Value: rawText(rawAt(entry.value, strings.Split(key, keySeparator)[1:])), Reason: reason, Fallback: known.wrongType(cfg)})
+	decodeErr := decodeSection(entry.name, value, &Config{})
+	if decodeErr == nil {
+		return decodeSection(entry.name, value, cfg)
+	}
+	field, reason := wrongTypeOf(entry.name, decodeErr)
+	if !found || known.wrongType == nil {
+		return fmt.Errorf("%s: %w", field, reason)
+	}
+	cfg.Ignored = append(cfg.Ignored, IgnoredValue{Key: entry.name, Value: known.shown(rawAt(value, fieldPath(field))), Reason: reason, Fallback: known.wrongType(cfg)})
 	return nil
+}
+
+func decodeSection(name string, value json.RawMessage, into *Config) error {
+	object, err := json.Marshal(map[string]json.RawMessage{name: value})
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return json.Unmarshal(object, into)
+}
+
+func dropRefusedEntries(known section, name string, value json.RawMessage) (json.RawMessage, []IgnoredValue) {
+	entries, isObject := objectAt(value, known.entries)
+	if !isObject {
+		return value, nil
+	}
+	kept := make(map[string]json.RawMessage, len(entries))
+	var dropped []IgnoredValue
+	for _, entryName := range slices.Sorted(maps.Keys(entries)) {
+		alone, err := withEntries(nil, known.entries, map[string]json.RawMessage{entryName: entries[entryName]})
+		if err != nil {
+			return value, nil
+		}
+		if decodeErr := decodeSection(name, alone, &Config{}); decodeErr != nil {
+			field, reason := wrongTypeOf(name, decodeErr)
+			key := strings.Join(append(append([]string{name}, known.entries...), entryName), keySeparator)
+			dropped = append(dropped, IgnoredValue{Key: key, Value: known.shown(rawAt(alone, fieldPath(field))), Reason: reason, Fallback: FallbackUnset})
+			continue
+		}
+		kept[entryName] = entries[entryName]
+	}
+	if len(dropped) == 0 {
+		return value, nil
+	}
+	rebuilt, err := withEntries(value, known.entries, kept)
+	if err != nil {
+		return value, dropped
+	}
+	return rebuilt, dropped
+}
+
+func (s section) shown(value json.RawMessage) string {
+	if s.masked {
+		return maskedText(value)
+	}
+	return rawText(value)
+}
+
+func fieldPath(field string) []string {
+	segments := strings.Split(field, keySeparator)
+	return segments[1:]
 }
 
 func wrongTypeOf(name string, err error) (string, error) {
@@ -229,26 +291,11 @@ func wrongTypeOf(name string, err error) (string, error) {
 	if !ok {
 		return name, fmt.Errorf("%w: %w", ErrWrongType, err)
 	}
-	key := typeErr.Field
-	if key == "" {
-		key = name
+	field := typeErr.Field
+	if field == "" {
+		field = name
 	}
-	return key, fmt.Errorf("%w: %s where it reads %s", ErrWrongType, typeErr.Value, typeErr.Type)
-}
-
-func rawAt(value json.RawMessage, path []string) json.RawMessage {
-	for _, segment := range path {
-		var object map[string]json.RawMessage
-		if json.Unmarshal(value, &object) != nil {
-			return value
-		}
-		next, found := memberFolded(object, segment)
-		if !found {
-			return value
-		}
-		value = next
-	}
-	return value
+	return field, fmt.Errorf("%w: %s holds %s where the daemon reads %s", ErrWrongType, field, jsonValueWord(typeErr.Value), jsonTypeWord(typeErr))
 }
 
 func memberFolded(object map[string]json.RawMessage, name string) (json.RawMessage, bool) {

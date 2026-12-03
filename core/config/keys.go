@@ -108,23 +108,11 @@ func repairKeys(cfg *Config) []IgnoredValue {
 	for _, provider := range sortedProviders(cfg.Keys.Providers) {
 		pool := cfg.Keys.Providers[provider]
 		if err := validateProvider(provider, pool); err != nil {
-			ignored = append(ignored, ignore(keysKey+".providers."+provider, withoutCommandArguments(pool), err, FallbackUnset))
+			ignored = append(ignored, IgnoredValue{Key: keysKey + ".providers." + provider, Value: maskedValue(pool), Reason: err, Fallback: FallbackUnset})
 			delete(cfg.Keys.Providers, provider)
 		}
 	}
 	return ignored
-}
-
-func withoutCommandArguments(pool ProviderKeys) ProviderKeys {
-	sources := make([]KeySource, len(pool.Sources))
-	for index, source := range pool.Sources {
-		if len(source.KeyCmd) > 1 {
-			source.KeyCmd = source.KeyCmd[:1]
-		}
-		sources[index] = source
-	}
-	pool.Sources = sources
-	return pool
 }
 
 func sortedProviders(providers map[string]ProviderKeys) []string {
@@ -163,8 +151,12 @@ func validateBaseURL(raw string) error {
 		return nil
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return fmt.Errorf("%q: %w", raw, ErrKeysBaseURL)
+	if err != nil {
+		return ErrKeysBaseURL
+	}
+	if parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		parsed.User = nil
+		return fmt.Errorf("%q: %w", parsed.String(), ErrKeysBaseURL)
 	}
 	return nil
 }

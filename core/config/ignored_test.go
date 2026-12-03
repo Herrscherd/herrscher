@@ -3,8 +3,12 @@ package config
 import (
 	"encoding/json"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -42,7 +46,7 @@ func TestEachRefusedValueIsReadAsTheSideThatGrantsLess(t *testing.T) {
 		{"compactAt out of range", `{"compactAt": 150}`, compactAtKey, "150", FallbackUnset, func(c Config) bool { return c.CompactAt == nil }},
 		{"compactStack listing a stage twice", `{"compactStack": ["backend", "backend"]}`, compactStackKey, `["backend","backend"]`, FallbackUnset, func(c Config) bool { return c.CompactStack == nil }},
 		{"contextLimits with a zero size", `{"contextLimits": {"codex": 0, "claude": 5}}`, "contextLimits.codex", "0", FallbackUnset, func(c Config) bool { return len(c.ContextLimits) == 1 && c.ContextLimits["claude"] == 5 }},
-		{"keys with a refused provider", `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}, "openai": {"strategy": "random", "sources": [{"name": "o", "key_cmd": ["pass", "show", "o"]}]}}}}`, "keys.providers.openai", `{"strategy":"random","sources":[{"name":"o","key_cmd":["pass"]}]}`, FallbackUnset, func(c Config) bool {
+		{"keys with a refused provider", `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}, "openai": {"strategy": "random", "sources": [{"name": "o", "key_cmd": ["pass", "show", "o"]}]}}}}`, "keys.providers.openai", `{"sources":[{"key_cmd":["…","…","…"],"name":"…"}],"strategy":"…"}`, FallbackUnset, func(c Config) bool {
 			_, openai := c.Keys.Providers[ProviderOpenAI]
 			_, anthropic := c.Keys.Providers[ProviderAnthropic]
 			return anthropic && !openai && c.Keys.ProxyEnabled()
@@ -55,8 +59,8 @@ func TestEachRefusedValueIsReadAsTheSideThatGrantsLess(t *testing.T) {
 			return kept && len(c.IssueTriggers) == 1
 		}},
 		{"approvals.pluginWrites typo", `{"approvals": {"pluginWrites": "alow"}}`, PluginWritesKey, "alow", FallbackAsk, func(c Config) bool { return c.PluginWrites() == "ask" }},
-		{"contextDelta.enabled not a boolean", `{"contextDelta": {"enabled": "yes"}}`, ContextDeltaKey, "yes", FallbackOff, func(c Config) bool { return !c.ContextDeltaEnabled() }},
-		{"stablePrefix.enabled not a boolean", `{"stablePrefix": {"enabled": 1}}`, StablePrefixKey, "1", FallbackOff, func(c Config) bool { return !c.StablePrefixEnabled() }},
+		{"contextDelta.enabled not a boolean", `{"contextDelta": {"enabled": "yes"}}`, "contextDelta", "yes", FallbackOff, func(c Config) bool { return !c.ContextDeltaEnabled() }},
+		{"stablePrefix.enabled not a boolean", `{"stablePrefix": {"enabled": 1}}`, "stablePrefix", "1", FallbackOff, func(c Config) bool { return !c.StablePrefixEnabled() }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -103,7 +107,7 @@ func TestAWronglyTypedKeyFallsBackWithoutSinkingTheOthers(t *testing.T) {
 	if cfg.Skills == nil || cfg.Skills.Enabled == nil || *cfg.Skills.Enabled {
 		t.Fatalf("skills = %+v, want off", cfg.Skills)
 	}
-	if strings.Join(ignoredKeys(cfg), ",") != "approvals,skills.enabled,selfTools,telemetry,deviceAnnounce,compactAt,keys.proxy" {
+	if strings.Join(ignoredKeys(cfg), ",") != "approvals,skills,selfTools,telemetry,deviceAnnounce,compactAt,keys" {
 		t.Fatalf("ignored keys = %v, want each wrongly typed key in file order", ignoredKeys(cfg))
 	}
 	for _, ignored := range cfg.Ignored {
@@ -161,10 +165,9 @@ func TestConfigSetRefusesABadValueOnlyUnderTheEditedKey(t *testing.T) {
 		{"the bad key fixed", func(d *Document) error { return d.Set("compactAt", "70") }, ""},
 		{"a sibling entry", func(d *Document) error { return d.Set("contextLimits.claude", "5") }, ""},
 		{"the bad key kept bad", func(d *Document) error { return d.Set("compactAt", "250") }, compactAtKey},
-		{"the bad key in another case", func(d *Document) error { return d.Set("CompactAt", "250") }, compactAtKey},
 		{"the bad entry", func(d *Document) error { return d.Set("contextLimits.codex", "-1") }, "contextLimits.codex"},
 		{"the section of the bad entry", func(d *Document) error { return d.Set("contextLimits", `{"codex": 0}`) }, "contextLimits.codex"},
-		{"a switch set to a word", func(d *Document) error { return d.Set(ContextDeltaKey, "maybe") }, ContextDeltaKey},
+		{"a switch set to a word", func(d *Document) error { return d.Set(ContextDeltaKey, "maybe") }, "contextDelta"},
 		{"an unset that leaves a provider without a key", func(d *Document) error { return d.Unset("keys.providers.anthropic.sources") }, "keys.providers.anthropic"},
 	}
 	for _, tc := range cases {
@@ -198,6 +201,16 @@ func editAndWrite(t *testing.T, path string, edit func(*Document) error) error {
 	return err
 }
 
+func TestConfigSetRefusesAKeyThatDuplicatesAnotherInAnotherCase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"compactAt": 150}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := editAndWrite(t, path, func(d *Document) error { return d.Set("CompactAt", "70") }); !errors.Is(err, ErrDuplicateKey) {
+		t.Fatalf("Write = %v, want ErrDuplicateKey", err)
+	}
+}
+
 func TestConfigSetRefusesAFileTheDaemonCannotStartWith(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{"instance": 5}`), 0o600); err != nil {
@@ -213,4 +226,156 @@ func TestConfigSetRefusesAFileTheDaemonCannotStartWith(t *testing.T) {
 	if _, err := doc.Write(path); !errors.Is(err, ErrWrongType) {
 		t.Fatalf("Write = %v, want the wrongly typed instance refused", err)
 	}
+}
+
+func TestAWronglyTypedEntryDropsOnlyThatEntry(t *testing.T) {
+	limits := loadBody(t, `{"contextLimits": {"anthropic": 200000, "openai": "big"}}`)
+	if len(limits.ContextLimits) != 1 || limits.ContextLimits["anthropic"] != 200000 || strings.Join(ignoredKeys(limits), ",") != "contextLimits.openai" {
+		t.Fatalf("limits %v, ignored %v, want only openai dropped", limits.ContextLimits, ignoredKeys(limits))
+	}
+	keys := loadBody(t, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}, "openai": {"statuses": "429", "sources": [{"name": "o", "key_env": "O"}]}}}}`)
+	if _, anthropic := keys.Keys.Providers[ProviderAnthropic]; !anthropic || len(keys.Keys.Providers) != 1 || !keys.Keys.ProxyEnabled() || strings.Join(ignoredKeys(keys), ",") != "keys.providers.openai" {
+		t.Fatalf("keys %+v, ignored %v, want only openai dropped and the proxy on", keys.Keys, ignoredKeys(keys))
+	}
+	triggers := loadBody(t, `{"issueTriggers": {"github.com/a/b": {"labels": ["ready"]}, "github.com/a/c": {"labels": "ready"}}}`)
+	if _, kept := triggers.IssueTriggers["github.com/a/b"]; !kept || len(triggers.IssueTriggers) != 1 || strings.Join(ignoredKeys(triggers), ",") != "issueTriggers.github.com/a/c" {
+		t.Fatalf("triggers %v, ignored %v, want only github.com/a/c dropped", triggers.IssueTriggers, ignoredKeys(triggers))
+	}
+}
+
+func TestAWronglyTypedValueOutsideTheEntriesDropsTheWholeSectionUnderItsName(t *testing.T) {
+	cfg := loadBody(t, `{"keys": {"proxy": "yes", "providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}}}`)
+	if cfg.Keys != nil || strings.Join(ignoredKeys(cfg), ",") != "keys" {
+		t.Fatalf("keys %+v, ignored %v, want the whole section dropped and named keys", cfg.Keys, ignoredKeys(cfg))
+	}
+}
+
+func TestConfigSetOfAGoodEntryBesideAWronglyTypedOneIsReadBack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"contextLimits": {"anthropic": 200000, "openai": "big"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := editAndWrite(t, path, func(d *Document) error { return d.Set("contextLimits.anthropic", "300000") }); err != nil {
+		t.Fatalf("Write = %v, want the good entry written", err)
+	}
+	cfg, err := Load(path)
+	if err != nil || cfg.ContextLimits["anthropic"] != 300000 {
+		t.Fatalf("Load = %v, %v, want anthropic read as 300000", cfg.ContextLimits, err)
+	}
+}
+
+func TestNoValueUnderKeysShowsAStringItHolds(t *testing.T) {
+	cases := map[string]struct {
+		body   string
+		secret string
+	}{
+		"key_cmd as a string":          {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": "vault read -field=token secret/anthropic"}]}}}}`, "vault"},
+		"a wrongly typed key_cmd item": {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": ["vault", "read", 7, "secret/anthropic"]}]}}}}`, "secret/anthropic"},
+		"a base URL with userinfo":     {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://user:hunter2@x.example", "sources": [{"name": "a", "key_env": "A"}]}}}}`, "hunter2"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			cfg := loadBody(t, tc.body)
+			if len(cfg.Ignored) != 1 {
+				t.Fatalf("ignored = %+v, want one entry", cfg.Ignored)
+			}
+			shown := RefusedValueError{Value: cfg.Ignored[0]}.Error()
+			if strings.Contains(shown, tc.secret) || strings.Contains(shown, "user") {
+				t.Fatalf("refusal %q shows %q", shown, tc.secret)
+			}
+		})
+	}
+}
+
+func TestAWronglyTypedArrayItemIsShownByItsIndex(t *testing.T) {
+	cfg := loadBody(t, `{"compactStack": ["backend", 7]}`)
+	if len(cfg.Ignored) != 1 || cfg.Ignored[0].Key != compactStackKey || cfg.Ignored[0].Value != "7" {
+		t.Fatalf("ignored = %+v, want compactStack with the value 7", cfg.Ignored)
+	}
+}
+
+func TestAWrongTypeIsNamedInJSONWords(t *testing.T) {
+	cases := map[string]string{
+		`{"approvals": 5}`: "approvals holds number where the daemon reads object",
+		`{"keys": {"providers": {"openai": {"statuses": "429", "sources": [{"name": "o", "key_env": "O"}]}}}}`: "keys.providers.openai.statuses holds string where the daemon reads array",
+		`{"contextDelta": {"enabled": "yes"}}`: "contextDelta.enabled holds string where the daemon reads boolean",
+	}
+	for body, want := range cases {
+		cfg := loadBody(t, body)
+		if len(cfg.Ignored) != 1 || !strings.Contains(cfg.Ignored[0].Reason.Error(), want) {
+			t.Fatalf("%s: ignored = %+v, want a reason saying %q", body, cfg.Ignored, want)
+		}
+	}
+}
+
+func TestATopLevelKeySetTwiceBlocksLoad(t *testing.T) {
+	for _, body := range []string{`{"approvals": 5, "approvals": {"pluginWrites": "allow"}}`, `{"skills": "x", "Skills": {"enabled": true}}`} {
+		path := filepath.Join(t.TempDir(), "config.json")
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(path); !errors.Is(err, ErrDuplicateKey) {
+			t.Fatalf("Load(%s) = %v, want ErrDuplicateKey", body, err)
+		}
+	}
+}
+
+func TestEveryConfigFieldHasASection(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), "config.go", nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags := configTags(t, file)
+	known := make(map[string]bool)
+	for _, entry := range sections() {
+		known[entry.name] = true
+	}
+	for _, tag := range tags {
+		if !known[tag] {
+			t.Errorf("Config field %q has no entry in sections()", tag)
+		}
+		delete(known, tag)
+	}
+	for name := range known {
+		t.Errorf("sections() lists %q, which no Config field reads", name)
+	}
+}
+
+func configTags(t *testing.T, file *ast.File) []string {
+	t.Helper()
+	var tags []string
+	ast.Inspect(file, func(node ast.Node) bool {
+		spec, isType := node.(*ast.TypeSpec)
+		if !isType || spec.Name.Name != "Config" {
+			return true
+		}
+		structType, isStruct := spec.Type.(*ast.StructType)
+		if !isStruct {
+			t.Fatal("Config is not a struct")
+		}
+		for _, field := range structType.Fields.List {
+			if field.Tag == nil {
+				continue
+			}
+			name, _, _ := strings.Cut(strings.Trim(structTag(field.Tag.Value, "json"), `"`), ",")
+			if name != "" && name != "-" {
+				tags = append(tags, name)
+			}
+		}
+		return false
+	})
+	return tags
+}
+
+func structTag(literal, key string) string {
+	unquoted, err := strconv.Unquote(literal)
+	if err != nil {
+		return ""
+	}
+	for field := range strings.FieldsSeq(unquoted) {
+		if value, found := strings.CutPrefix(field, key+":"); found {
+			return value
+		}
+	}
+	return ""
 }

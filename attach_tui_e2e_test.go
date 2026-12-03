@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -117,6 +118,7 @@ func (setup tuiSetup) serve(t *testing.T) (tuiDaemon, func()) {
 	daemon := exec.CommandContext(context.Background(), filepath.Join(setup.binDir, "herrscher"), "serve")
 	daemon.Dir = setup.repo
 	daemon.Env = env
+	daemon.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	var stderr bytes.Buffer
 	daemon.Stderr = &stderr
 	if err := daemon.Start(); err != nil {

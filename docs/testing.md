@@ -43,7 +43,11 @@ Two limits bound the suite:
   invocations, including the build of `herrscher` that `TestScenarios` runs itself, and
   `check.sh` fails above 120 seconds and prints the measured duration. The budget applies
   locally too, on purpose. Each test binary also runs with `-timeout 2m` as a safety net.
-  The `TestE2E` invocation of the e2e-ssh job runs with `-timeout 2m` only.
+  The `TestE2E` invocation of the e2e-ssh job runs with `-timeout 2m` only. The TUI attach
+  tests start the daemon with `Pdeathsig` (Linux only): the kernel kills it when the OS
+  thread that forked it exits. That thread binding is a known limit (golang/go#27505), so
+  the signal is not tied to the process. Unlike `t.Cleanup`, it still fires when `-timeout`
+  panics, so no daemon outlives the test binary.
 - Memory: the e2e invocations run under a cgroup that caps the sum of their processes at
   6 GiB (`MemoryMax=6G`, 6442450944 bytes): the same RAM ceiling as on the development
   machine. CI also forbids swap (`MemorySwapMax=0`), which the development machine does
@@ -123,11 +127,13 @@ The `e2e` build also reads two variables that the production binary ignores:
   runs its spawns, and it answers with the `text` steps of that turn joined by a blank
   line, or with the `echo` line when the turn has no text. Its other steps (`tool`,
   `error`, `apierror`, `hang`, `crash`) are ignored. A one-shot turn reads its prompt from
-  standard input: the value of `-p` is the prompt only for the health probe, so a backend
-  that sends the turn in argv alone gets an empty prompt and fails the scenarios that grep
-  it. The health probe is the exception: it is recognised by its argv, `--tools` and
-  `--no-session-persistence`, as herrscher-claude-backend v0.15.6 sends it, and it consumes
-  no turn and spawns nothing.
+  standard input, not from the value of `-p`, so a backend that sends the turn in argv alone
+  gets an empty prompt and fails the scenarios that grep it. Two one-shot calls are answered
+  without consuming a turn and without spawning anything, and are recognised by their argv:
+  `auth status`, which herrscher-claude-backend v0.21.0 sends as `claude auth status` to
+  check the login (extra flags after `auth status` are accepted), and the deep health
+  probe, recognised by `--tools` and `--no-session-persistence`. Any other one-shot call
+  is a turn, even with empty stdin.
   The one-shot mode is reached with `herrscher session create --backend oneshot` or
   `herrscher bridge --backend oneshot`, not with `CLAUDE_KIND`, which the stream backend
   of a session overrides. Every start and every prompt is appended to `$VENDORTEST_LOG`.

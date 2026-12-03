@@ -173,6 +173,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	h.logMCPSelection(req.name, selection)
+	agentSpec.MCPNotice = h.mcpDropNotice(h.noticeLanguage(req.lang), selection)
 	if err := h.materializeOn(ctx, req.hostName, agentSpec, space.path, req.mode != approval.ModeBypass.String()); err != nil {
 		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)

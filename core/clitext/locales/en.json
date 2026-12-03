@@ -3553,6 +3553,11 @@
     "other": "none"
   },
   {
+    "id": "cli.mcp.dropped",
+    "description": "Note written to the instructions of a session whose role profile leaves MCP servers out: it names them and how the operator restores them",
+    "other": "Some MCP servers are not loaded in this session: the profile of the agent for role {{.Role}} leaves out {{.Dropped}}. Their tools are missing here, so do not expect them. To load them, the operator edits mcp-profiles.json in the agent's home (add the server names to the role's list, or remove the role's entry) and starts a new session."
+  },
+  {
     "id": "cli.mcp.weight.no_profile",
     "description": "Note of the mcp weight report when the role has no profile",
     "other": "No profile for role {{.Role}}: every server is loaded."

@@ -12,6 +12,7 @@ import (
 var bridgeLocales embed.FS
 
 const (
+	agentParam  = "Agent"
 	detailParam = "Detail"
 	nameParam   = "Name"
 	valueParam  = "Value"

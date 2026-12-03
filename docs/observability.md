@@ -217,7 +217,8 @@ rewrite.
 
 `herrscher condense` runs the command once, with standard output and standard error going
 to the same file. It then prints the output that `rtk pipe -f <filter>` gives back, or the
-raw output when rtk fails, and ends with a marker that names the complete output:
+raw output when rtk fails or when the command exits non-zero, and ends with a marker
+that names the complete output:
 
 ```
 [full output: <state dir>/condensed/<session>/out-<random>.raw]

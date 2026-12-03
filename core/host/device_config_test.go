@@ -1,15 +1,10 @@
 package host
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/config"
 )
 
 func stateDirWithConfig(t *testing.T, body string) {
@@ -21,24 +16,15 @@ func stateDirWithConfig(t *testing.T, body string) {
 	}
 }
 
-func TestDevicePairRefusesToOpenAWindowWhenContextDeltaIsInvalid(t *testing.T) {
-	stateDirWithConfig(t, `{"contextDelta":{"enabled":"maybe"}}`)
-	reg, st := deviceRegistryListening(t, deviceListenConfigured(newHostMessages()))
-	_, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
-	var switchErr config.SwitchValueError
-	if !errors.As(err, &switchErr) || switchErr.Raw != `"maybe"` {
-		t.Fatalf("device pair with an invalid contextDelta = %v, want the SwitchValueError for \"maybe\"", err)
+func TestDevicePairIsNotBlockedByAContextDeltaReadAsOff(t *testing.T) {
+	stateDirWithConfig(t, `{"contextDelta":{"enabled":"maybe"},"deviceListen":"127.0.0.1:7443"}`)
+	reg, _ := deviceRegistryListening(t, deviceListenConfigured(newHostMessages()))
+	out, err := dispatchDevice(t, reg, "device", "pair")
+	if err != nil {
+		t.Fatalf("device pair beside a contextDelta read as off: %v", err)
 	}
-	if st.DeviceRegistry().Pairing != nil {
-		t.Fatal("a pairing window must not open while config.json cannot be read")
-	}
-	english := err.Error()
-	if !strings.Contains(english, "contextDelta.enabled") {
-		t.Fatalf("the refusal does not name the key: %q", english)
-	}
-	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
-	if french == english {
-		t.Fatalf("the refusal is not localized for French: %q", french)
+	if strings.Contains(out, "deviceListen") {
+		t.Fatalf("device pair with a configured listener warned:\n%s", out)
 	}
 }
 

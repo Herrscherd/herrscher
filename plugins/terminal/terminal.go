@@ -688,22 +688,11 @@ func slug(text string) string {
 func bestEffort(_ error) {}
 
 func (t *Terminal) textResult(res contracts.Result, err error) (string, error) {
-	lang, configErr := clientLanguageChecked()
-	text, renderErr := cli.Render(t.messages, res, err, lang)
-	if notice, ok := clitext.ConfigSwitchValueText(t.messages, lang, configErr); ok {
-		text = notice + "\n" + text
-	}
-	return text, renderErr
+	return cli.Render(t.messages, res, err, clientLanguage())
 }
 
 func (t *Terminal) terminalFailure(cause error, key clitext.Key, params clitext.Params) error {
-	lang, configErr := clientLanguageChecked()
-	failure := t.messages.Failure(lang, cause, key, params)
-	notice, ok := clitext.ConfigSwitchValueText(t.messages, lang, configErr)
-	if !ok {
-		return failure
-	}
-	return fmt.Errorf("%w\n%s", failure, notice)
+	return t.messages.Failure(clientLanguage(), cause, key, params)
 }
 
 func clientLanguage() i18n.Language {
@@ -712,12 +701,4 @@ func clientLanguage() i18n.Language {
 		return language.ForClient("")
 	}
 	return language.ForClient(cfg.Language)
-}
-
-func clientLanguageChecked() (i18n.Language, error) {
-	cfg, err := config.Load(config.DefaultPath())
-	if err != nil {
-		return language.ForClient(""), err
-	}
-	return language.ForClient(cfg.Language), nil
 }

@@ -173,8 +173,8 @@ func TestConfigSetRefusesAPluginWritesTypoThatLoadStillReads(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"approvals": {"pluginWrites": "alow"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, err := Load(path); err != nil || cfg.PluginWrites() != "alow" {
-		t.Fatalf("Load of alow = %+v, %v, want it loaded for the daemon to read as ask", cfg, err)
+	if cfg, err := Load(path); err != nil || cfg.PluginWrites() != "ask" || len(cfg.Ignored) != 1 || cfg.Ignored[0].Value != "alow" {
+		t.Fatalf("Load of alow = %+v, %v, want it read as ask and listed", cfg, err)
 	}
 }
 

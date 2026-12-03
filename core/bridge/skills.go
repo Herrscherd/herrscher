@@ -133,10 +133,6 @@ func (s *skillSession) resolve() (*skills.Engine, error) {
 	}
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
-		if _, invalid := errors.AsType[config.SwitchValueError](err); invalid {
-			s.warned = ""
-			return nil, err
-		}
 		return nil, s.unreadable(err)
 	}
 	s.warned = ""
@@ -189,17 +185,10 @@ func (e *skillConfigUnreadableError) Unwrap() []error {
 }
 
 func skillConfigNotice(err error, lang i18n.Language) (string, bool) {
-	if _, ok := errors.AsType[*skillConfigUnreadableError](err); ok {
-		return newBridgeMessages().render(lang, "skills.config_unreadable", nil), true
-	}
-	switchErr, ok := errors.AsType[config.SwitchValueError](err)
-	if !ok {
+	if _, ok := errors.AsType[*skillConfigUnreadableError](err); !ok {
 		return "", false
 	}
-	return newBridgeMessages().render(lang, "skills.config_switch", map[string]any{
-		nameParam:  switchErr.Key,
-		valueParam: switchErr.Shown(),
-	}), true
+	return newBridgeMessages().render(lang, "skills.config_unreadable", nil), true
 }
 
 func withSkillNotice(out string, err error, lang i18n.Language) string {

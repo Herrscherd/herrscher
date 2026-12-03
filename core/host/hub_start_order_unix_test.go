@@ -38,8 +38,8 @@ func TestAnUnreadableKeySourceRefusesTheStartBeforeItWritesAnything(t *testing.T
 	requireRefusedBeforeAnyWrite(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "key_env": "`+keyEnv+`"}]}}}}`)
 }
 
-func TestABadIssueTriggerRefusesTheStartBeforeItWritesAnything(t *testing.T) {
-	requireRefusedBeforeAnyWrite(t, Options{}, `{"issueTriggers": {"owner/repo": {"period": "soon"}}}`)
+func TestAConfigFileThatIsNotJSONRefusesTheStartBeforeItWritesAnything(t *testing.T) {
+	requireRefusedBeforeAnyWrite(t, Options{}, `{"issueTriggers": {"github.com/owner/repo": {"labels": ["ready"]}}`)
 }
 
 func requireRefusedBeforeAnyWrite(t *testing.T, options Options, configJSON string) {

@@ -224,6 +224,8 @@ func (s Snapshot) facts(check Check, text *renderer) string {
 		return rtkFacts(check.Facts.RTK, text)
 	case check.Facts.Connector != nil:
 		return connectorFacts(check.Facts.Connector, text)
+	case len(check.Facts.ConfigIgnored) > 0:
+		return configFacts(check.Facts.ConfigIgnored, text)
 	case check.Group == GroupCore && check.Name == ServiceProxy:
 		return text.key(clitext.HealthProxyFacts, clitext.Params{
 			clitext.ParamListen: check.Facts.Listen,
@@ -266,6 +268,19 @@ func selfToolsFacts(self *SelfTools, text *renderer) string {
 		return line + text.key(clitext.HealthSelfToolsPluginWrites, clitext.Params{clitext.ParamMode: self.PluginWrites})
 	}
 	return line
+}
+
+func configFacts(ignored []ConfigValue, text *renderer) string {
+	segments := make([]string, 0, len(ignored))
+	for _, value := range ignored {
+		segments = append(segments, text.key(clitext.HealthConfigIgnored, clitext.Params{
+			clitext.ParamName:   value.Key,
+			clitext.ParamValue:  value.Value,
+			clitext.ParamReason: value.Reason,
+			clitext.ParamMode:   text.key(clitext.ConfigFallbackKey(value.Fallback), nil),
+		}))
+	}
+	return strings.Join(segments, factsSep)
 }
 
 func connectorFacts(connector *Connector, text *renderer) string {

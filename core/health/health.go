@@ -20,6 +20,8 @@ const (
 	ServiceSelfTools = "self-tools"
 	// ServiceRTK names the check of the rtk CLI that condenses agent command output, in [GroupCore].
 	ServiceRTK = "rtk"
+	// ServiceConfig names the check of the config.json values the daemon did not accept, in [GroupCore].
+	ServiceConfig = "config"
 	// ConnectorSuffix ends the name of the check of a connector family in
 	// [GroupCore]: the family, then this suffix, such as drives.
 	ConnectorSuffix = "s"
@@ -54,6 +56,15 @@ type Facts struct {
 	SelfTools           *SelfTools
 	RTK                 *RTK
 	Connector           *Connector
+	ConfigIgnored       []ConfigValue
+}
+
+// ConfigValue is a config.json value the daemon did not accept: the dotted key, the value quoted and cut short, why it was refused and the name of the fallback it reads instead (unset, off or ask).
+type ConfigValue struct {
+	Key      string
+	Value    string
+	Reason   string
+	Fallback string
 }
 
 // RTK is the state of the rtk CLI: whether it is on the PATH, its version, and whether the operator's own Claude settings (~/.claude/settings.json) already run it through a hook.

@@ -2490,10 +2490,6 @@
     "other": "clé inconnue"
   },
   {
-    "id": "tui.reason.switch_config",
-    "other": "{{.Name}} dans config.json vaut {{.Value}}, ce qui n'est pas un booléen"
-  },
-  {
     "id": "tui.reason.switch_env",
     "other": "{{.Name}} vaut {{.Value}}, ce qui n'est ni activé ni désactivé"
   },

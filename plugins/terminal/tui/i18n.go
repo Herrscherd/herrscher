@@ -195,10 +195,8 @@ func switchReason(trans translator, switchErr config.SwitchValueError) string {
 		return trans.t("tui.reason.switch_env", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
 	case config.ContextDeltaFromAgentFile, config.StablePrefixFromAgentFile:
 		return trans.t("tui.reason.switch_agent", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
-	case config.ContextDeltaFromConfig, config.StablePrefixFromConfig:
-		return trans.t("tui.reason.switch_config", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
 	}
-	return trans.t("tui.reason.switch_config", map[string]any{tplArgName: switchErr.Key, tplArgValue: switchErr.Shown()})
+	return switchErr.Error()
 }
 
 // Language sets the language the TUI renders its texts in. The zero value

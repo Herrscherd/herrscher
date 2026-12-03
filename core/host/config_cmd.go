@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"sync"
 
@@ -47,16 +46,13 @@ func configPathOr(path string) string {
 	return config.DefaultPath()
 }
 
-// LoadConfig reads the configuration at path, or the default one when path is empty. A switch such as contextDelta.enabled that is not a boolean comes back as a localized error that names the key and the value.
+// LoadConfig reads the configuration at path, or the default one when path is empty. A value the daemon does not accept comes back read as its fallback and listed in Ignored; only a file it cannot read safely is an error.
 func LoadConfig(messages *Messages, path string) (config.Config, error) {
 	return loadHubConfig(messages.owner, path)
 }
 
 func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 	configured, err := config.Load(configPathOr(path))
-	if switchErr, ok := errors.AsType[config.SwitchValueError](err); ok {
-		return config.Config{}, wrapHost(messages, switchErr, "serve.config_switch", map[string]any{nameParam: switchErr.Key, valueParam: switchErr.Shown(), pathParam: configPathOr(path)})
-	}
 	if err != nil {
 		return config.Config{}, wrapHost(messages, err, "serve.config", nil)
 	}

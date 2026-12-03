@@ -22,16 +22,12 @@ const (
 	FlagUnknown                 = "cli.flag.unknown"
 	FlagNeedsValue              = "cli.flag.needs_value"
 	FirstRunHint                = "cli.first_run.hint"
-	ConfigSwitch                = "cli.config.switch"
-	ConfigSwitchValue           = "cli.config.switch_value"
 )
 
 func cliKeys() map[Key][]string {
 	return map[Key][]string{
 		TaskNeedsText:               {ParamVerb},
 		ErrorLine:                   {ParamMessage},
-		ConfigSwitch:                {ParamName, ParamValue, ParamPath},
-		ConfigSwitchValue:           {ParamName, ParamValue},
 		CommandUnknown:              {ParamName},
 		WhoamiUnknownArgument:       {ParamArg},
 		EnvContinuing:               {ParamErr},

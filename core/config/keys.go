@@ -100,6 +100,33 @@ func ValidateKeys(keys *KeysConfig) error {
 	return nil
 }
 
+func repairKeys(cfg *Config) []IgnoredValue {
+	if cfg.Keys == nil {
+		return nil
+	}
+	var ignored []IgnoredValue
+	for _, provider := range sortedProviders(cfg.Keys.Providers) {
+		pool := cfg.Keys.Providers[provider]
+		if err := validateProvider(provider, pool); err != nil {
+			ignored = append(ignored, ignore(keysKey+".providers."+provider, withoutCommandArguments(pool), err, FallbackUnset))
+			delete(cfg.Keys.Providers, provider)
+		}
+	}
+	return ignored
+}
+
+func withoutCommandArguments(pool ProviderKeys) ProviderKeys {
+	sources := make([]KeySource, len(pool.Sources))
+	for index, source := range pool.Sources {
+		if len(source.KeyCmd) > 1 {
+			source.KeyCmd = source.KeyCmd[:1]
+		}
+		sources[index] = source
+	}
+	pool.Sources = sources
+	return pool
+}
+
 func sortedProviders(providers map[string]ProviderKeys) []string {
 	names := make([]string, 0, len(providers))
 	for name := range providers {

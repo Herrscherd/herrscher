@@ -3,6 +3,8 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,13 +51,16 @@ func (c IssueTriggerConfig) PollPeriod() (time.Duration, error) {
 	return period, nil
 }
 
-func validateIssueTriggers(triggers map[string]IssueTriggerConfig) error {
-	for repo, trigger := range triggers {
+func repairIssueTriggers(cfg *Config) []IgnoredValue {
+	var ignored []IgnoredValue
+	for _, repo := range slices.Sorted(maps.Keys(cfg.IssueTriggers)) {
+		trigger := cfg.IssueTriggers[repo]
 		if err := validateIssueTrigger(repo, trigger); err != nil {
-			return err
+			ignored = append(ignored, ignore(issueTriggersKey+keySeparator+repo, trigger, err, FallbackUnset))
+			delete(cfg.IssueTriggers, repo)
 		}
 	}
-	return nil
+	return ignored
 }
 
 func validateIssueTrigger(repo string, trigger IssueTriggerConfig) error {

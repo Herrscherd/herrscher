@@ -7,7 +7,7 @@ import (
 )
 
 func TestSwitchValueErrorShownKeepsAShortValue(t *testing.T) {
-	err := SwitchValueError{Source: ContextDeltaFromConfig, Raw: `"yes"`}
+	err := SwitchValueError{Source: ContextDeltaFromEnv, Raw: `"yes"`}
 	if got := err.Shown(); got != `"yes"` {
 		t.Fatalf("Shown() = %q, want the value unchanged", got)
 	}
@@ -15,10 +15,10 @@ func TestSwitchValueErrorShownKeepsAShortValue(t *testing.T) {
 
 func TestSwitchValueErrorShownCapsAnOversizedValue(t *testing.T) {
 	long := strings.Repeat("é", 200)
-	err := SwitchValueError{Source: ContextDeltaFromConfig, Raw: `"` + long + `"`}
+	err := SwitchValueError{Source: ContextDeltaFromEnv, Raw: `"` + long + `"`}
 	got := err.Shown()
-	if !strings.HasSuffix(got, "…") || len([]rune(got)) != switchShownLimit+1 {
-		t.Fatalf("Shown() = %q, want %d characters and an ellipsis", got, switchShownLimit)
+	if !strings.HasSuffix(got, "…") || len([]rune(got)) != shownLimit+1 {
+		t.Fatalf("Shown() = %q, want %d characters and an ellipsis", got, shownLimit)
 	}
 	if strings.Contains(err.Error(), long) {
 		t.Fatalf("Error() = %q, must not echo the whole value", err.Error())
@@ -26,22 +26,22 @@ func TestSwitchValueErrorShownCapsAnOversizedValue(t *testing.T) {
 }
 
 func TestSwitchValueErrorShownReplacesInvalidUTF8(t *testing.T) {
-	short := SwitchValueError{Source: ContextDeltaFromConfig, Raw: "\xff\xfe"}
+	short := SwitchValueError{Source: ContextDeltaFromEnv, Raw: "\xff\xfe"}
 	if got := short.Shown(); !utf8.ValidString(got) || strings.Contains(got, "\xff") {
 		t.Fatalf("Shown() = %q, want valid UTF-8 with the invalid bytes replaced", got)
 	}
-	long := SwitchValueError{Source: ContextDeltaFromConfig, Raw: strings.Repeat("\xff", 1<<20)}
+	long := SwitchValueError{Source: ContextDeltaFromEnv, Raw: strings.Repeat("\xff", 1<<20)}
 	got := long.Shown()
-	if !utf8.ValidString(got) || !strings.HasSuffix(got, "…") || len(got) > 2*switchShownLimit {
+	if !utf8.ValidString(got) || !strings.HasSuffix(got, "…") || len(got) > 2*shownLimit {
 		t.Fatalf("Shown() of a long invalid value = %q (%d bytes), want valid UTF-8 cut short with an ellipsis", got, len(got))
 	}
 }
 
 func TestSwitchValueErrorShownCutsOnARuneBoundary(t *testing.T) {
-	raw := strings.Repeat("é", switchShownLimit) + "\xff"
-	err := SwitchValueError{Source: ContextDeltaFromConfig, Raw: raw}
+	raw := strings.Repeat("é", shownLimit) + "\xff"
+	err := SwitchValueError{Source: ContextDeltaFromEnv, Raw: raw}
 	got := err.Shown()
-	if !utf8.ValidString(got) || got != strings.Repeat("é", switchShownLimit)+"…" {
-		t.Fatalf("Shown() = %q, want %d é and an ellipsis", got, switchShownLimit)
+	if !utf8.ValidString(got) || got != strings.Repeat("é", shownLimit)+"…" {
+		t.Fatalf("Shown() = %q, want %d é and an ellipsis", got, shownLimit)
 	}
 }

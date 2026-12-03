@@ -20,7 +20,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -38,6 +37,7 @@ type HomeRef struct {
 // Config is the parsed config.json. Every field is optional; an absent field
 // falls through to the next source in the precedence chain (env / built-in
 // default for knobs, live state.json for the declarative runtime fields).
+// Ignored lists the values Load did not accept and read as their fallback.
 type Config struct {
 	Language string `json:"language,omitempty"`
 	// Daemon knobs (precedence: explicit flag > env > this > built-in default).
@@ -81,7 +81,21 @@ type Config struct {
 	StablePrefix *StablePrefixConfig `json:"stablePrefix,omitempty"`
 
 	Approvals *ApprovalsConfig `json:"approvals,omitempty"`
+
+	Ignored []IgnoredValue `json:"-"`
 }
+
+const (
+	approvalsKey         = "approvals"
+	compactAtKey         = "compactAt"
+	compactStackKey      = "compactStack"
+	contextLimitsKey     = "contextLimits"
+	deviceListenKey      = "deviceListen"
+	issueTriggersKey     = "issueTriggers"
+	keysKey              = "keys"
+	outboundFileMaxMBKey = "outboundFileMaxMB"
+	pluginWritesAskValue = "ask"
+)
 
 // PluginWritesKey is the config key of how a session's agent role treats the
 // verbs plugins contribute that are not declared read only.
@@ -97,16 +111,14 @@ type ApprovalsConfig struct {
 // allow and ask.
 var ErrPluginWrites = errors.New("the accepted values are allow and ask")
 
-// ValidatePluginWrites accepts allow, ask, letter case and surrounding spaces
-// aside, and the empty value, which means the default. Load does not call it:
-// the daemon reads any other value as ask and warns, so only config set refuses
-// it.
-func ValidatePluginWrites(value string) error {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", "allow", "ask":
+func repairPluginWrites(cfg *Config) []IgnoredValue {
+	switch strings.ToLower(strings.TrimSpace(cfg.PluginWrites())) {
+	case "", "allow", pluginWritesAskValue:
 		return nil
 	}
-	return fmt.Errorf("%s %q: %w", PluginWritesKey, value, ErrPluginWrites)
+	ignored := ignore(PluginWritesKey, cfg.PluginWrites(), ErrPluginWrites, FallbackAsk)
+	cfg.Approvals.PluginWrites = pluginWritesAskValue
+	return []IgnoredValue{ignored}
 }
 
 // PluginWrites is the treatment of the plugin writes the configuration asks
@@ -208,6 +220,16 @@ func validateOutboundFileMaxMB(megabytes int) error {
 	return nil
 }
 
+func repairOutboundFileMaxMB(cfg *Config) []IgnoredValue {
+	err := validateOutboundFileMaxMB(cfg.OutboundFileMaxMB)
+	if err == nil {
+		return nil
+	}
+	ignored := ignore(outboundFileMaxMBKey, cfg.OutboundFileMaxMB, err, FallbackUnset)
+	cfg.OutboundFileMaxMB = 0
+	return []IgnoredValue{ignored}
+}
+
 // EffectiveOutboundMaxBytes is the largest file, in bytes, a reply may carry: the
 // configured megabytes, or the built-in default when none is set.
 func (c Config) EffectiveOutboundMaxBytes() int64 {
@@ -233,22 +255,21 @@ func DefaultPath() string {
 
 // Load reads and parses config.json. A missing file yields a zero Config and no
 // error (config.json is entirely optional). Full-line // comments are stripped
-// before parsing so the file can be commented.
+// before parsing so the file can be commented. A file that is not JSON, a top
+// level that is not an object and a wrongly typed instance or owner are errors;
+// any other value the daemon does not accept is read as its fallback and listed
+// in Ignored.
 func Load(path string) (Config, error) {
-	var cfg Config
 	buf, err := os.ReadFile(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
-		return cfg, nil
+		return Config{}, nil
 	}
 	if err != nil {
-		return cfg, fmt.Errorf("read %s: %w", path, err)
+		return Config{}, fmt.Errorf("read %s: %w", path, err)
 	}
-	clean := stripComments(buf)
-	if err := json.Unmarshal(clean, &cfg); err != nil {
-		return cfg, fmt.Errorf("parse %s: %w", path, unmarshalCause(clean, err))
-	}
-	if err := validateLoaded(cfg); err != nil {
-		return cfg, fmt.Errorf("parse %s: %w", path, err)
+	cfg, err := decode(stripComments(buf))
+	if err != nil {
+		return Config{}, fmt.Errorf("parse %s: %w", path, err)
 	}
 	return cfg, nil
 }
@@ -258,10 +279,8 @@ type SwitchSource string
 
 // The places a switch can be read from, in the order the operator meets them.
 const (
-	ContextDeltaFromConfig    SwitchSource = "contextDelta.enabled in config.json"
 	ContextDeltaFromEnv       SwitchSource = "HERRSCHER_CONTEXT_DELTA"
 	ContextDeltaFromAgentFile SwitchSource = "the agent's context-delta file"
-	StablePrefixFromConfig    SwitchSource = "stablePrefix.enabled in config.json"
 	StablePrefixFromEnv       SwitchSource = "HERRSCHER_STABLE_PREFIX"
 	StablePrefixFromAgentFile SwitchSource = "the agent's stable-prefix file"
 )
@@ -272,27 +291,16 @@ const (
 	StablePrefixKey = "stablePrefix.enabled"
 )
 
-// SwitchValueError reports a switch whose value no source accepts. Key names the config key, the environment variable or the agent file it was read from, Source says where and Raw is the value as written, JSON text for config.json.
+// SwitchValueError reports a switch whose value no source accepts. Key names the environment variable or the agent file it was read from, Source says where and Raw is the value as written.
 type SwitchValueError struct {
 	Key    string
 	Source SwitchSource
 	Raw    string
 }
 
-const switchShownLimit = 64
-
 // Shown is Raw cut to a short prefix, so an oversized value cannot flood a notice.
 func (e SwitchValueError) Shown() string {
-	end := 0
-	for count := 0; count < switchShownLimit && end < len(e.Raw); count++ {
-		_, size := utf8.DecodeRuneInString(e.Raw[end:])
-		end += size
-	}
-	shown := strings.ToValidUTF8(e.Raw[:end], "�")
-	if end < len(e.Raw) {
-		return shown + "…"
-	}
-	return shown
+	return shortened(e.Raw)
 }
 
 // Error is the English fallback for any path that does not localize it; the host and the TUI render the words a person reads.
@@ -300,66 +308,40 @@ func (e SwitchValueError) Error() string {
 	return fmt.Sprintf("invalid value %s for %s", e.Shown(), e.Source)
 }
 
-func switchSectionOf(field string) (string, SwitchSource, bool) {
-	switch field {
-	case ContextDeltaKey:
-		return "contextDelta", ContextDeltaFromConfig, true
-	case StablePrefixKey:
-		return "stablePrefix", StablePrefixFromConfig, true
+func repairCompactAt(cfg *Config) []IgnoredValue {
+	if cfg.CompactAt == nil {
+		return nil
 	}
-	return "", "", false
+	err := contracts.ValidateAutoCompactPercent(*cfg.CompactAt)
+	if err == nil {
+		return nil
+	}
+	ignored := ignore(compactAtKey, *cfg.CompactAt, err, FallbackUnset)
+	cfg.CompactAt = nil
+	return []IgnoredValue{ignored}
 }
 
-func unmarshalCause(clean []byte, err error) error {
-	typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err)
-	if !ok {
-		return err
+func repairCompactStack(cfg *Config) []IgnoredValue {
+	err := ValidateCompactStack(cfg.CompactStack)
+	if err == nil {
+		return nil
 	}
-	section, source, known := switchSectionOf(typeErr.Field)
-	if !known {
-		return err
-	}
-	var top map[string]json.RawMessage
-	if json.Unmarshal(clean, &top) != nil {
-		return err
-	}
-	var body struct {
-		Enabled json.RawMessage `json:"enabled"`
-	}
-	if json.Unmarshal(top[section], &body) != nil || body.Enabled == nil {
-		return err
-	}
-	return SwitchValueError{Key: typeErr.Field, Source: source, Raw: string(body.Enabled)}
+	ignored := ignore(compactStackKey, cfg.CompactStack, err, FallbackUnset)
+	cfg.CompactStack = nil
+	return []IgnoredValue{ignored}
 }
 
-func validateLoaded(cfg Config) error {
-	if cfg.CompactAt != nil {
-		if err := contracts.ValidateAutoCompactPercent(*cfg.CompactAt); err != nil {
-			return fmt.Errorf("compactAt: %w", err)
+func repairContextLimits(cfg *Config) []IgnoredValue {
+	spellings := vendorSpellings(cfg.ContextLimits)
+	var ignored []IgnoredValue
+	for _, vendor := range slices.Sorted(maps.Keys(cfg.ContextLimits)) {
+		size := cfg.ContextLimits[vendor]
+		if err := contextLimitError(vendor, size, spellings); err != nil {
+			ignored = append(ignored, ignore(contextLimitsKey+keySeparator+vendor, size, err, FallbackUnset))
+			delete(cfg.ContextLimits, vendor)
 		}
 	}
-	if err := ValidateCompactStack(cfg.CompactStack); err != nil {
-		return fmt.Errorf("compactStack: %w", err)
-	}
-	if err := ValidateContextLimits(cfg.ContextLimits); err != nil {
-		return fmt.Errorf("contextLimits: %w", err)
-	}
-	if err := ValidateKeys(cfg.Keys); err != nil {
-		return err
-	}
-	if err := ValidateDeviceListen(cfg.DeviceListen); err != nil {
-		return fmt.Errorf("deviceListen: %w", err)
-	}
-	if err := cfg.DeviceTailscale.Validate(); err != nil {
-		return fmt.Errorf("deviceTailscale: %w", err)
-	}
-	if err := validateOutboundFileMaxMB(cfg.OutboundFileMaxMB); err != nil {
-		return fmt.Errorf("outboundFileMaxMB: %w", err)
-	}
-	if err := validateIssueTriggers(cfg.IssueTriggers); err != nil {
-		return fmt.Errorf("issueTriggers: %w", err)
-	}
-	return nil
+	return ignored
 }
 
 var (
@@ -374,19 +356,31 @@ var (
 // not a positive number of tokens, and a vendor listed twice in two spellings of
 // its name. The vendors are checked in sorted order, so the first refusal is stable.
 func ValidateContextLimits(limits map[string]int) error {
-	seen := make(map[string]bool, len(limits))
+	spellings := vendorSpellings(limits)
 	for _, vendor := range slices.Sorted(maps.Keys(limits)) {
-		if strings.TrimSpace(vendor) == "" {
-			return errEmptyVendor
+		if err := contextLimitError(vendor, limits[vendor], spellings); err != nil {
+			return err
 		}
-		if limits[vendor] <= 0 {
-			return fmt.Errorf("%q: %w", vendor, errNotPositive)
-		}
-		key := strings.ToLower(vendor)
-		if seen[key] {
-			return fmt.Errorf("%q: %w", vendor, errDuplicateVendor)
-		}
-		seen[key] = true
+	}
+	return nil
+}
+
+func vendorSpellings(limits map[string]int) map[string]int {
+	spellings := make(map[string]int, len(limits))
+	for vendor := range limits {
+		spellings[strings.ToLower(vendor)]++
+	}
+	return spellings
+}
+
+func contextLimitError(vendor string, size int, spellings map[string]int) error {
+	switch {
+	case strings.TrimSpace(vendor) == "":
+		return errEmptyVendor
+	case size <= 0:
+		return fmt.Errorf("%q: %w", vendor, errNotPositive)
+	case spellings[strings.ToLower(vendor)] > 1:
+		return fmt.Errorf("%q: %w", vendor, errDuplicateVendor)
 	}
 	return nil
 }

@@ -23,21 +23,22 @@ import (
 )
 
 type healthInputs struct {
-	daemon     health.Daemon
-	keys       *keyproxy.Proxy
-	live       map[string]bool
-	memory     string
-	accounts   accounts.Store
-	compaction compactionPolicy
-	ledger     usage.Ledger
-	forge      contracts.ForgeCredentials
-	forgeCache *forgeCache
-	repo       string
-	watching   bool
-	now        func() time.Time
-	selfTools  func() health.SelfTools
-	rtk        func() health.RTK
-	connectors *connectorHost
+	daemon        health.Daemon
+	keys          *keyproxy.Proxy
+	live          map[string]bool
+	memory        string
+	accounts      accounts.Store
+	compaction    compactionPolicy
+	ledger        usage.Ledger
+	forge         contracts.ForgeCredentials
+	forgeCache    *forgeCache
+	repo          string
+	watching      bool
+	now           func() time.Time
+	selfTools     func() health.SelfTools
+	rtk           func() health.RTK
+	connectors    *connectorHost
+	configIgnored []health.ConfigValue
 
 	selfToolsAnswer func(ctx context.Context, socket string) (int, error)
 }
@@ -69,6 +70,7 @@ func probeHealth(ctx context.Context, inputs healthInputs, deep bool) health.Sna
 
 func healthProbes(inputs healthInputs) []health.Probe {
 	probes := []health.Probe{daemonProbe(inputs.daemon)}
+	probes = append(probes, configProbes(inputs)...)
 	probes = append(probes, keyProbes(inputs)...)
 	probes = append(probes, gatewayProbes(inputs)...)
 	probes = append(probes, backendProbes(inputs)...)

@@ -517,7 +517,6 @@ func configuredInstanceID() string {
 	instance := envx.Get("INSTANCE_ID")
 	if instance == "" {
 		cfg, err := config.Load(config.DefaultPath())
-		clitext.ReportConfigError(os.Stderr, err)
 		if err == nil {
 			instance = cfg.Instance
 		}

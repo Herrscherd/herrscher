@@ -36,6 +36,7 @@ type Document struct {
 	root     map[string]any
 	comments bool
 	edited   []string
+	touched  []string
 }
 
 // ReadDocument reads the config.json at path. A missing file is an empty document.
@@ -113,7 +114,9 @@ func (d *Document) Set(key, value string) error {
 		return err
 	}
 	parent[segments[len(segments)-1]] = parseValue(value)
-	d.edited = append(d.edited, strings.Join(segments, keySeparator))
+	normalized := strings.Join(segments, keySeparator)
+	d.edited = append(d.edited, normalized)
+	d.touched = append(d.touched, normalized)
 	return nil
 }
 
@@ -132,6 +135,7 @@ func (d *Document) Unset(key string) error {
 		return fmt.Errorf("%w: %q", ErrNoSuchKey, key)
 	}
 	delete(parent, last)
+	d.touched = append(d.touched, strings.Join(segments, keySeparator))
 	return nil
 }
 
@@ -165,22 +169,19 @@ func parseValue(value string) any {
 	return value
 }
 
-// Validate refuses a document the daemon would refuse to start with, read the way Load reads it, a plugin writes value set since it was read that is none of allow and ask, which the daemon would read as ask, and a key set since it was read that the daemon does not read under that exact spelling.
+// Validate refuses a document the daemon would refuse to start with, read the way Load reads it, a value set or unset since it was read that the daemon would not accept and would read as its fallback, and a key set since it was read that the daemon does not read under that exact spelling. A value the daemon does not accept under a key left alone is not refused.
 func (d *Document) Validate() error {
 	raw, err := json.Marshal(d.root)
 	if err != nil {
 		return fmt.Errorf("config: encode: %w", err)
 	}
-	var cfg Config
-	if err := json.Unmarshal(raw, &cfg); err != nil {
+	cfg, err := decode(raw)
+	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
-	if err := validateLoaded(cfg); err != nil {
-		return err
-	}
-	if d.editsPluginWrites() {
-		if err := ValidatePluginWrites(cfg.PluginWrites()); err != nil {
-			return err
+	for _, ignored := range cfg.Ignored {
+		if d.touches(ignored.Key) {
+			return RefusedValueError{Value: ignored}
 		}
 	}
 	for _, key := range d.edited {
@@ -191,10 +192,9 @@ func (d *Document) Validate() error {
 	return nil
 }
 
-func (d *Document) editsPluginWrites() bool {
-	parent, _, _ := strings.Cut(PluginWritesKey, ".")
-	for _, key := range d.edited {
-		if strings.EqualFold(key, parent) || strings.EqualFold(key, PluginWritesKey) {
+func (d *Document) touches(ignored string) bool {
+	for _, key := range d.touched {
+		if touches(key, ignored) {
 			return true
 		}
 	}

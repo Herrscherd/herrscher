@@ -78,7 +78,7 @@ func (s switchSetting) forAgent(owner *Messages, lang i18n.Language, agentsRoot,
 	switch value {
 	case agent.SwitchUnknown:
 		path := filepath.Join(found.Home, s.fileName)
-		return AgentSwitch{Warning: owner.owner.text(lang, s.fileWarning, map[string]any{nameParam: name, pathParam: path, valueParam: strconv.Quote(raw)})}
+		return AgentSwitch{Warning: owner.owner.text(lang, s.fileWarning, map[string]any{nameParam: name, pathParam: path, valueParam: strconv.Quote(config.Shortened(raw))})}
 	case agent.SwitchOn:
 		return AgentSwitch{On: true}
 	case agent.SwitchOff:

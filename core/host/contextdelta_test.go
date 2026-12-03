@@ -80,6 +80,15 @@ func TestAgentContextDeltaReadsAnUnknownFileValueAsOffAndWarns(t *testing.T) {
 	}
 }
 
+func TestAgentContextDeltaCapsAnOversizedFileValueInItsWarning(t *testing.T) {
+	root := t.TempDir()
+	writeAgentContextDelta(t, root, "huge", strings.Repeat("x", 100000))
+	got := AgentContextDelta(NewMessages(), i18n.English, root, "huge", "")
+	if got.On || len(got.Warning) > 1000 || !strings.Contains(got.Warning, "…") {
+		t.Fatalf("warning is %d bytes, want off and the value cut short", len(got.Warning))
+	}
+}
+
 func TestAgentContextDeltaReadsAnUnknownEnvValueAsOffWithoutAWarning(t *testing.T) {
 	root := t.TempDir()
 	writeAgentContextDelta(t, root, "fay", "")

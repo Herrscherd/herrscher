@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -165,7 +166,7 @@ func (h *Handler) switchLine(file string, value agent.Switch, raw string) string
 	case agent.SwitchOff:
 		state = h.text(clitext.HostAgentSwitchOff, nil)
 	case agent.SwitchUnknown:
-		state = h.text(clitext.HostAgentSwitchInvalid, clitext.Params{clitext.ParamValue: raw})
+		state = h.text(clitext.HostAgentSwitchInvalid, clitext.Params{clitext.ParamValue: config.Shortened(raw)})
 	case agent.SwitchInherit:
 	}
 	return h.text(clitext.HostAgentShowSwitch, clitext.Params{clitext.ParamName: file, clitext.ParamState: state})

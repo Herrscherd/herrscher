@@ -177,9 +177,12 @@ only as a fallback, when the daemon gives no size (a daemon older than this fiel
 from the `config.json` of its own process and its own environment. The two can differ
 when `herrscher serve -config <file>` reads another file, or when the TUI runs under an
 environment that the daemon does not share; the daemon's figure is the one that counts.
-An invalid `config.json` makes `herrscher serve` refuse to start, while the TUI shows a
-flash naming the file and falls back to the built-in sizes, or to the
-`HERRSCHER_CONTEXT_LIMIT` override when it is set. After a measured compaction still above the threshold, automatic compaction does not retrigger: it rearms once a
+A `config.json` that is not JSON makes `herrscher serve` refuse to start, while the TUI
+shows a flash naming the file and falls back to the built-in sizes, or to the
+`HERRSCHER_CONTEXT_LIMIT` override when it is set. A refused entry of `contextLimits`,
+such as a size of 0, is dropped and the others are kept, by the daemon and the TUI
+alike; the daemon warns about it once at start (see
+[A value the daemon does not accept](self-tools.md#a-value-the-daemon-does-not-accept)). After a measured compaction still above the threshold, automatic compaction does not retrigger: it rearms once a
 measured turn lands under the threshold. A compaction the backend does not measure
 never retriggers. `compactStack` lists the stages in order, where `backend` is the
 session's own compaction and every other name is the kind of a plugin of the

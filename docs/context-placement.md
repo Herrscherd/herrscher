@@ -64,8 +64,8 @@ The first setting that is present wins:
    empty leaves the next setting in force. Another value stops the daemon from
    starting, with an error that names the variable.
 3. `stablePrefix.enabled` in `config.json`, `true` or `false`. Omitted means off. Any
-   other value stops the daemon from starting, with an error that names the key and
-   the value.
+   other value is read as off: the daemon starts and warns once, naming the key and
+   the value, and `herrscher health` lists it.
 
 The daemon resolves the global value (the variable, then the configuration) and hands
 it to each bridge as `HERRSCHER_STABLE_PREFIX=1` only when it is on. The bridge does

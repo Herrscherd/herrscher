@@ -1155,7 +1155,9 @@ authority did not sign for the new key.
 
 The daemon serves paired devices on a TCP address over mutual TLS. It is off by
 default: the `deviceListen` key of `config.json` names the address as `host:port`,
-and the empty value opens no socket. When an address is set, the daemon checks the
+and the empty value opens no socket. An address that is not `host:port` with a port
+from 1 to 65535 is read as empty: the daemon starts without the listener and warns
+once at start. When an address is set, the daemon checks the
 listener before it starts anything else. It refuses to start if its device authority
 cannot provide a valid server certificate for the address, and the refusal names the
 cause. It refuses an address with no host or an unspecified one such as `0.0.0.0` or
@@ -1261,7 +1263,8 @@ Limits of this first version:
 
 The device listener can also serve devices on the tailnet. The route is off by
 default. The `deviceTailscale` key of `config.json` takes a `port`, and the default
-`{"port": 0}` opens no socket. With a port set, the daemon listens on the tailnet
+`{"port": 0}` opens no socket. A port outside 0 to 65535 is read as 0, with a warning
+at start. With a port set, the daemon listens on the tailnet
 addresses of this node, IPv4 and IPv6, and never on `0.0.0.0`. It reads those
 addresses from the local API of tailscaled, the same socket that discovery reads,
 so the config names only the port.

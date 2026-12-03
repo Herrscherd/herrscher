@@ -189,6 +189,9 @@ its full size.
 "contextDelta": { "enabled": true }
 ```
 
+A value there that is not `true` or `false` is read as off: the daemon starts and
+warns once, naming the key and the value.
+
 The agent's file applies to every session of that agent. The bridge reads it when a
 session starts, so restart a session to apply a change.
 
@@ -316,6 +319,8 @@ is described in [Context placement](context-placement.md#the-stable-prefix).
 ```jsonc
 "stablePrefix": { "enabled": true }
 ```
+
+A value there that is not `true` or `false` is read as off, with a warning at start.
 
 A `config.json` that cannot be parsed stops a bridge session from starting, switches
 included, as it does on master. The switch does not change that: the bridge reads the

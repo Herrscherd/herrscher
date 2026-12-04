@@ -244,6 +244,72 @@ func TestMCPAddRefusesASecretShorterThanFourCharacters(t *testing.T) {
 	}
 }
 
+func TestMCPAddAndImportRefuseANULByteInAValue(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", true))
+	_, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-bin", paramMCPEnv: `{"TOKEN":"abc\u0000def1"}`})
+	if err == nil || !strings.Contains(err.Error(), "TOKEN") {
+		t.Fatalf("add with a NUL byte in a value = %v, want a refusal naming the variable", err)
+	}
+	path := filepath.Join(t.TempDir(), "mcp.json")
+	if werr := os.WriteFile(path, []byte(`{"mcpServers":{"docs":{"command":"docs-bin","env":{"TOKEN":"abc\u0000def1"}}}}`), 0o600); werr != nil {
+		t.Fatal(werr)
+	}
+	if _, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: path}); err == nil {
+		t.Fatal("import of a value with a NUL byte was accepted")
+	}
+	if len(store.SnapshotMCPServers()) != 0 {
+		t.Fatal("a refused NUL byte must not register a server")
+	}
+}
+
+func TestMCPImportRefusesATargetThatDoesNotMatchItsTransport(t *testing.T) {
+	cases := map[string]string{
+		"http with a command": `{"mcpServers":{"docs":{"type":"http","command":"docs-bin","url":"https://mcp.example.test"}}}`,
+		"http without a URL":  `{"mcpServers":{"docs":{"type":"http"}}}`,
+	}
+	for label, body := range cases {
+		t.Run(label, func(t *testing.T) {
+			cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+			path := filepath.Join(t.TempDir(), "mcp.json")
+			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: path}); err == nil {
+				t.Fatalf("import of %s must be refused", body)
+			}
+			if len(store.SnapshotMCPServers()) != 0 {
+				t.Fatal("a refused target must register nothing")
+			}
+		})
+	}
+}
+
+func TestMCPRemoveKeepsTheVaultWhenTheRegistryCannotSave(t *testing.T) {
+	useVaultState(t)
+	saving := true
+	errSave := errors.New("save refused")
+	store := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(name string, data []byte, perm os.FileMode) error {
+		if !saving {
+			return errSave
+		}
+		return os.WriteFile(name, data, perm)
+	})
+	cmds := make(map[string]contracts.Cmd)
+	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, fakeProbe("", true)) {
+		cmds[cmd.Path[1]] = cmd
+	}
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-bin", paramMCPEnv: `{"TOKEN":"` + knownMCPSecret + `"}`}); err != nil {
+		t.Fatal(err)
+	}
+	saving = false
+	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err == nil {
+		t.Fatal("remove with a failing registry save must fail")
+	}
+	if got := envOf(t, store, "docs"); got["TOKEN"] != knownMCPSecret {
+		t.Fatalf("the vault lost the value of a server the registry still holds: %v", got)
+	}
+}
+
 func TestMCPRemoveForgetsTheVaultEntries(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: `{"TOKEN":"` + knownMCPSecret + `"}`}); err != nil {

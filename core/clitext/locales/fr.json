@@ -8730,6 +8730,11 @@
     "other": "la valeur de la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient un saut de ligne"
   },
   {
+    "id": "cli.mcp.error.env_value_nul",
+    "description": "Refus d'une valeur de variable d'environnement contenant un octet NUL",
+    "other": "la valeur de la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient un octet NUL"
+  },
+  {
     "id": "cli.mcp.error.import_too_large",
     "description": "Refusal of mcp import on a file over the size limit",
     "other": "{{.From}} dépasse 1 Mio"

@@ -86,6 +86,7 @@ const (
 	MCPErrImportTracked   = "cli.mcp.error.import_tracked"
 	MCPErrEnvMissing      = "cli.mcp.error.env_missing"
 	MCPErrEnvValueNewline = "cli.mcp.error.env_value_newline"
+	MCPErrEnvValueNUL     = "cli.mcp.error.env_value_nul"
 	CmdParamMCPTrust      = "cli.help.param.mcp.trust_tracked"
 )
 
@@ -174,6 +175,7 @@ func mcpKeys() map[Key][]string {
 		MCPErrImportTracked:       {ParamFrom},
 		MCPErrEnvMissing:          {ParamServer, ParamKey},
 		MCPErrEnvValueNewline:     {ParamServer, ParamKey},
+		MCPErrEnvValueNUL:         {ParamServer, ParamKey},
 		CmdParamMCPTrust:          nil,
 	}
 }

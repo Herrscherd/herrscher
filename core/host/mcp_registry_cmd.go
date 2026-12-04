@@ -241,6 +241,9 @@ func (r mcpRegistry) checkEnvValues(server string, env map[string]string) error 
 		if strings.ContainsAny(env[key], "\r\n") {
 			return r.fail(nil, clitext.MCPErrEnvValueNewline, params)
 		}
+		if strings.ContainsRune(env[key], 0) {
+			return r.fail(nil, clitext.MCPErrEnvValueNUL, params)
+		}
 		if len(env[key]) < mcpMinSecret {
 			return r.fail(nil, clitext.MCPErrEnvShort, params)
 		}
@@ -355,11 +358,11 @@ func (r mcpRegistry) remove(ctx context.Context, input contracts.Input) (string,
 	if !ok {
 		return "", r.unknown(name)
 	}
-	if err := mcpregistry.Forget(ctx, r.dir, name, server.EnvKeys); err != nil {
-		return "", r.fail(err, clitext.MCPErrVault, nil)
-	}
 	if _, err := r.store.RemoveMCPServer(name); err != nil {
 		return "", err
+	}
+	if err := mcpregistry.Forget(ctx, r.dir, name, server.EnvKeys); err != nil {
+		return "", r.fail(err, clitext.MCPErrVault, nil)
 	}
 	return r.text().Text(clitext.MCPRemoved, clitext.Params{clitext.ParamName: name}), nil
 }
@@ -549,6 +552,9 @@ func (r mcpRegistry) fromAgentServer(server agent.MCPServer, from string) (state
 	transport, err := normalizeTransport(server.Transport())
 	if err != nil {
 		return state.MCPServer{}, r.transportFailure(err)
+	}
+	if !targetMatches(transport, server.Command, server.URL) {
+		return state.MCPServer{}, r.fail(nil, clitext.MCPErrTarget, nil)
 	}
 	return state.MCPServer{Name: server.Name, Transport: transport, Command: server.Command, Args: server.Args, URL: server.URL, EnvKeys: slices.Sorted(maps.Keys(server.Env)), Origin: from, Status: state.MCPPending}, nil
 }

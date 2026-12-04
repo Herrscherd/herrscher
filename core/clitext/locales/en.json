@@ -7288,6 +7288,16 @@
     "other": "the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
   },
   {
+    "id": "cli.host.fault.tls_partial",
+    "description": "Error of a remote plugin connection, the TLS settings are only partly set: cli.host.fault.tls_partial",
+    "other": "TLS is half-configured: {{.Settings}} missing, set the CA, the certificate and the key together, or none of them for plaintext on loopback"
+  },
+  {
+    "id": "cli.host.fault.tls_ca_file",
+    "description": "Error of a remote plugin connection, the CA file holds no usable certificate: cli.host.fault.tls_ca_file",
+    "other": "the CA file {{.File}} holds no usable certificate"
+  },
+  {
     "id": "cli.host.fault.authority_curve",
     "description": "Error of a device command, the device authority is not on P-384",
     "other": "the device authority is not on ECDSA P-384: revoke each paired device with `herrscher device revoke`, then restart the daemon"

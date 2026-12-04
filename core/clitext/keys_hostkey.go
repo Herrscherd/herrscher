@@ -47,6 +47,8 @@ const (
 	HostFaultHostKeyType      = "cli.host.fault.host_key_type"
 	HostFaultPinnedECDSA      = "cli.host.fault.pinned_ecdsa"
 	HostFaultAuthorityCurve   = "cli.host.fault.authority_curve"
+	HostFaultTLSPartial       = "cli.host.fault.tls_partial"
+	HostFaultTLSCAFile        = "cli.host.fault.tls_ca_file"
 	HostProjectsUnset         = "cli.host.projects.unset"
 	CmdParamHostAddAllowAll   = "cli.help.param.host.add.allow_all_projects"
 	CmdHelpHostTrust          = "cli.help.cmd.host.trust"
@@ -117,6 +119,8 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultHostKeyType:      nil,
 		HostFaultPinnedECDSA:      nil,
 		HostFaultAuthorityCurve:   nil,
+		HostFaultTLSPartial:       {ParamSettings},
+		HostFaultTLSCAFile:        {ParamFile},
 		HostProjectsUnset:         {ParamHost},
 		CmdParamHostAddAllowAll:   nil,
 		CmdHelpHostTrust:          nil,

@@ -7288,6 +7288,16 @@
     "other": "l'hôte est épinglé avec une clé d'hôte ECDSA, que herrscher n'accepte plus : ajoutez à l'hôte une clé ed25519, puis réapprenez-le avec `herrscher host trust`, en donnant le nom de l'hôte et l'empreinte qu'il affiche"
   },
   {
+    "id": "cli.host.fault.tls_partial",
+    "description": "Erreur de connexion à un plugin distant, les réglages TLS ne sont renseignés qu'en partie : cli.host.fault.tls_partial",
+    "other": "TLS est configuré à moitié : {{.Settings}} manque ; renseignez ensemble l'autorité (CA), le certificat et la clé, ou aucun des trois pour un loopback en clair"
+  },
+  {
+    "id": "cli.host.fault.tls_ca_file",
+    "description": "Erreur de connexion à un plugin distant, le fichier de CA ne contient aucun certificat utilisable : cli.host.fault.tls_ca_file",
+    "other": "le fichier de CA {{.File}} ne contient aucun certificat utilisable"
+  },
+  {
     "id": "cli.host.fault.authority_curve",
     "description": "Error of a device command, the device authority is not on P-384",
     "other": "l'autorité des appareils n'est pas en ECDSA P-384 : révoquez chaque appareil appairé avec `herrscher device revoke`, puis redémarrez le daemon"

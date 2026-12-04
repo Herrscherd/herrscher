@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -259,7 +260,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 	text := errorTextIn(messages, resolved, err)
 	isLocal := isLocalized(err)
 	translated := false
-	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase} {
+	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase, tlsHalfConfiguredPhrase, tlsCAFilePhrase} {
 		if phrase, original, ok := phraseOf(cliMessages, resolved, err); ok {
 			text = strings.Replace(text, original, phrase, 1)
 			translated = true
@@ -294,6 +295,30 @@ func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error)
 		return "", "", false
 	}
 	return phrase, linkErr.Error(), true
+}
+
+func tlsHalfConfiguredPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+	half, found := errors.AsType[*transport.TLSHalfConfiguredError](err)
+	if !found {
+		return "", "", false
+	}
+	phrase, textErr := cliMessages.Text(lang, clitext.HostFaultTLSPartial, clitext.Params{clitext.ParamSettings: strings.Join(half.Missing, ", ")})
+	if textErr != nil {
+		return "", "", false
+	}
+	return phrase, half.Error(), true
+}
+
+func tlsCAFilePhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+	caErr, found := errors.AsType[*transport.CAFileError](err)
+	if !found {
+		return "", "", false
+	}
+	phrase, textErr := cliMessages.Text(lang, clitext.HostFaultTLSCAFile, clitext.Params{clitext.ParamFile: caErr.File})
+	if textErr != nil {
+		return "", "", false
+	}
+	return phrase, caErr.Error(), true
 }
 
 func tailscaleTimeoutPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {

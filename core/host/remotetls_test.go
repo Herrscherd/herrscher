@@ -2,9 +2,14 @@ package host
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestRemoteTLSFromEnvReadsPaths(t *testing.T) {
@@ -38,6 +43,34 @@ func TestNewResolverWithTLSFailsClosedOnHalfConfig(t *testing.T) {
 	}
 	if len(half.Missing) != 2 {
 		t.Fatalf("missing = %v, want the CA and the certificate", half.Missing)
+	}
+}
+
+func TestNewResolverWithTLSHalfConfiguredLocalizesInFrench(t *testing.T) {
+	setTLSEnvEmpty(t)
+	t.Setenv(transport.EnvTLSKey, "/key.pem")
+	messages := NewMessages()
+	_, err := NewResolverWithTLS(messages, nil, "", RemoteTLSFromEnv())
+	got := messages.Localize(clitext.NewMessages(), i18n.French, err).Error()
+	if !strings.Contains(got, "configuré à moitié") || !strings.Contains(got, transport.EnvTLSCA) {
+		t.Fatalf("French partial TLS message = %q, want the localized text naming %s", got, transport.EnvTLSCA)
+	}
+	if strings.Contains(got, "half-configured") {
+		t.Fatalf("French partial TLS message still in English: %q", got)
+	}
+}
+
+func TestNewResolverWithTLSCAFileLocalizesInFrench(t *testing.T) {
+	dir := genTestCerts(t)
+	setTLSEnv(t, dir)
+	if err := os.WriteFile(filepath.Join(dir, "ca.pem"), []byte("pas un certificat\n"), 0o600); err != nil {
+		t.Fatalf("write ca: %v", err)
+	}
+	messages := NewMessages()
+	_, err := NewResolverWithTLS(messages, nil, "", RemoteTLSFromEnv())
+	got := messages.Localize(clitext.NewMessages(), i18n.French, err).Error()
+	if !strings.Contains(got, "ne contient aucun certificat utilisable") {
+		t.Fatalf("French CA file message = %q", got)
 	}
 }
 

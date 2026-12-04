@@ -9,6 +9,7 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Remote sessions](remote.md) | Sessions that run on another machine, the trust model, plugins there. |
 | [Security baseline](security.md) | The cryptographic choices herrscher enforces, what depends on OpenSSH, and the limits. |
 | [Approvals](approvals.md) | Tool calls under policy, who may change approvals, the daemon that knows its callers. |
+| [People](people.md) | Who the daemon acts for: the local person, linked identities, the roles of owner, operator, member and viewer. |
 | [Observability](observability.md) | Following a session, health, usage, model routing. |
 | [Context placement](context-placement.md) | Where each backend puts the injected context, the stable prefix and its switch. |
 | [Context tokens](context.md) | What goes into a turn's context, how to measure it, and each switch that reduces it. |

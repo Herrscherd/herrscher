@@ -3265,7 +3265,7 @@
   {
     "id": "cli.host.role.first_grant",
     "description": "Reply of a host command, role first grant",
-    "other": "this is the first role: from now on every gateway account without one is `observer`. Name the others with `role grant` before they find out."
+    "other": "this is the first role: from now on every gateway account without one is `viewer`. Name the others with `role grant` before they find out."
   },
   {
     "id": "cli.host.role.grantable",
@@ -3290,7 +3290,7 @@
   {
     "id": "cli.host.role.revoked",
     "description": "Reply of a host command, role revoked",
-    "other": "{{.Principal}} holds no role, so it is an `observer`"
+    "other": "{{.Principal}} holds no role, so it is an `viewer`"
   },
   {
     "id": "cli.host.role.holds",
@@ -7715,7 +7715,7 @@
   {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
-    "other": "open a pairing window and print its one-time code; the role defaults to approver"
+    "other": "open a pairing window and print its one-time code; the role defaults to viewer"
   },
   {
     "id": "cli.help.cmd.device.approve",
@@ -7745,7 +7745,7 @@
   {
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
-    "other": "the role the device is granted once approved, one of the grantable roles; approver by default"
+    "other": "the role the device is granted once approved, one of the grantable roles; viewer by default"
   },
   {
     "id": "cli.help.param.device.approve.code",
@@ -7770,7 +7770,7 @@
   {
     "id": "cli.host.device.first_grant",
     "description": "Reply or error of a device command: first grant",
-    "other": "this is the first role: from now on every gateway account without one is `observer`, and so is the account that approved this device if it holds no role. Name the others with `role grant` before they find out."
+    "other": "this is the first role: from now on every gateway account without one is `viewer`, and so is the account that approved this device if it holds no role. Name the others with `role grant` before they find out."
   },
   {
     "id": "cli.host.device.announced",
@@ -8303,5 +8303,90 @@
     "id": "cli.setup.config_unreadable",
     "description": "Setup check state of a config.json the daemon cannot read and will not start with: Detail is the parse error",
     "other": "unreadable, the daemon will not start: {{.Detail}}"
+  },
+  {
+    "id": "cli.host.person.added",
+    "description": "Reply of a host command, a person was added",
+    "other": "person {{.ID}} added"
+  },
+  {
+    "id": "cli.host.person.linked",
+    "description": "Reply of a host command, identities were linked to a person",
+    "other": "{{.ID}} now holds {{.Identities}}"
+  },
+  {
+    "id": "cli.host.person.row",
+    "description": "One row of the person listing: identifier, name and linked identities",
+    "other": "{{.ID}}  {{.Name}}  {{.Identities}}"
+  },
+  {
+    "id": "cli.whoami.person",
+    "description": "Line of whoami naming the person the caller acts for",
+    "other": "person {{.ID}}, named {{.Name}}"
+  },
+  {
+    "id": "cli.whoami.role",
+    "description": "Line of whoami naming the role the caller holds on the daemon",
+    "other": "role {{.Role}} on the daemon"
+  },
+  {
+    "id": "cli.whoami.orgs",
+    "description": "Line of whoami naming organisations, none exist before the organisations feature",
+    "other": "organisations: none yet"
+  },
+  {
+    "id": "cli.help.cmd.person.add",
+    "description": "Help of the person add command",
+    "other": "add a person, a second human the daemon names"
+  },
+  {
+    "id": "cli.help.cmd.person.link",
+    "description": "Help of the person link command",
+    "other": "link identities to a person, so the sessions and approvals of those identities are that person's"
+  },
+  {
+    "id": "cli.help.cmd.person.list",
+    "description": "Help of the person list command",
+    "other": "list the people the daemon knows and the identities each holds"
+  },
+  {
+    "id": "cli.help.param.person.id",
+    "description": "Help of the person identifier parameter",
+    "other": "the person's identifier, without spaces, such as sam"
+  },
+  {
+    "id": "cli.help.param.person.identity",
+    "description": "Help of the identity parameters",
+    "other": "an identity such as chat:189234, chat:5521, device:laptop-7f2c or local"
+  },
+  {
+    "id": "cli.host.fault.identity_unlinked",
+    "description": "Error of a host command: the identity holds no person",
+    "other": "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`"
+  },
+  {
+    "id": "cli.host.fault.person_operator",
+    "description": "Error of a host command: a person verb run by a gateway identity that holds no role",
+    "other": "herrscher: the person verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them"
+  },
+  {
+    "id": "cli.host.fault.approval_person",
+    "description": "Error of a host command: an answer to an approval addressed to a person, given by an identity or a device linked to another person, or by none",
+    "other": "herrscher: this approval is addressed to {{.Person}}; only an owner, or an operator or device linked to {{.Person}}, may answer it"
+  },
+  {
+    "id": "cli.host.fault.person_id_missing",
+    "description": "Error of a host command: person add or link named no person",
+    "other": "herrscher: name the person, for example `herrscher person add sam`"
+  },
+  {
+    "id": "cli.host.fault.person_id_invalid",
+    "description": "Error of a host command: the person identifier is not valid",
+    "other": "herrscher: a person identifier has no space and no colon, for example sam"
+  },
+  {
+    "id": "cli.host.fault.person_identity_invalid",
+    "description": "Error of a host command: an identity is malformed",
+    "other": "herrscher: an identity is local, or a kind and an id, such as chat:189234"
   }
 ]

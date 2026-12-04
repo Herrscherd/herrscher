@@ -40,6 +40,14 @@ func localizeStateFormatError(cliMessages *clitext.Messages, lang i18n.Language,
 	return localizedHostError{text: text, cause: err}
 }
 
+func approvalPersonText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+	addressed, found := errors.AsType[*approvalPersonError](err)
+	if !found {
+		return "", false
+	}
+	return renderText(cliMessages, lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: addressed.person}), true
+}
+
 func stateFormatText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	if incompatible, ok := errors.AsType[*state.IncompatibleFormatError](err); ok {
 		return renderText(cliMessages, lang, clitext.StateIncompatible, clitext.Params{clitext.ParamPath: incompatible.Path}), true

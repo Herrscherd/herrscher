@@ -90,7 +90,7 @@ and the rest is dropped. Within that bound they are stored verbatim: the `detail
 the backend reported, and it is written as it is to the session's local transcript, a file
 created with mode `0600` and read back by `session history`. `session watch` shows the same
 values from the events the daemon keeps in memory. Both verbs need the same right, the
-`observer` role or above, the one that already lets a user read the turns. A `detail` can
+`viewer` role or above, the one that already lets a user read the turns. A `detail` can
 carry sensitive arguments, such as a path, a command or a query, so grant that role only to
 people who may read the session's content.
 

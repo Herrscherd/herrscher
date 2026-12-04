@@ -381,7 +381,7 @@ func TestRolesRoundTripThroughTheFile(t *testing.T) {
 	if !first {
 		t.Fatal("SetRole must report the first assignment: it changes what every unnamed caller gets")
 	}
-	first, err = st.SetRole("chat:5678", "observer", "")
+	first, err = st.SetRole("chat:5678", "viewer", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,12 +424,12 @@ func TestRoleAccessorsHandBackCopies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SetRole("chat:1234", "observer", ""); err != nil {
+	if _, err := st.SetRole("chat:1234", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
 	st.RoleAssignments()["chat:1234"] = RoleAssignment{Role: "owner"}
 	st.RoleNames()["chat:9999"] = "owner"
-	if st.RoleNames()["chat:1234"] != "observer" {
+	if st.RoleNames()["chat:1234"] != "viewer" {
 		t.Fatal("RoleAssignments handed out the live map")
 	}
 	if _, ok := st.RoleNames()["chat:9999"]; ok {

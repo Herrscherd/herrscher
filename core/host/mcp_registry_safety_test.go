@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -287,4 +288,23 @@ func readHostFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+func TestMCPJournalMasksASecretStraddlingTheStderrWindow(t *testing.T) {
+	half := len(journalSecret) / 2
+	const lastLine = "\nlast line"
+	window := journalSecret[half:] + strings.Repeat("y", mcpweight.StderrTailBytes-(len(journalSecret)-half)-len(lastLine)) + lastLine
+	if len(window) != mcpweight.StderrTailBytes {
+		t.Fatalf("the window holds %d bytes, want the %d of the cut", len(window), mcpweight.StderrTailBytes)
+	}
+	var stored state.MCPServer
+	recordProbe(&stored, mcpweight.Result{Stderr: window}, map[string]string{"TOKEN": journalSecret})
+	if stored.Journal != "last line" {
+		t.Fatalf("the journal = %q, want the last line of the window", stored.Journal)
+	}
+	for start := 0; start+4 <= len(journalSecret); start++ {
+		if fragment := journalSecret[start : start+4]; strings.Contains(stored.Journal, fragment) {
+			t.Fatalf("the journal keeps %q of the secret", fragment)
+		}
+	}
 }

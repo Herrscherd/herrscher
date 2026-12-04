@@ -25,7 +25,7 @@ herrscher mcp import --from <file>
 - A file git tracks is refused, because a tracked `mcp.json` can name a command that runs at the next start. Read it, then run `mcp import --from <file> --trust-tracked` to accept it. The flag belongs to the owner, like the verb.
 - `import` reads only the top-level `mcpServers` of `~/.claude.json`. The servers declared per project in that file are ignored, without a warning.
 
-Only the owner runs these verbs. The operator, a session agent and a steward cannot run the writes (`add`, `remove`, `restart`, `import`, `enable`, `disable`). A session's request for one of them is refused outright and never put to the approval desk, and `mcp list` stays open to every role.
+The writes (`add`, `remove`, `restart`, `import`, `enable`, `disable`) belong to the owner: the operator, a session agent and a steward cannot run them. A session's request for one of them is refused outright and never put to the approval desk. `mcp list` is open to the owner, the operator and the steward only: a session agent, an approver and an observer are refused it.
 
 ## Secrets
 
@@ -33,7 +33,7 @@ The environment variables of a server are write-only. `mcp add` and `mcp import`
 
 `--args` is not a secret channel: its arguments are stored in clear in `state.json` and shown by `mcp list`. A secret goes in `--env`, never in `--args`. The registry does not guess which arguments are secret.
 
-`mcp remove` deletes the vault entries of the server. `restart` and the generation of the provider files read the values from the vault at the moment they are used. A registered server whose vault entry is gone fails closed: no provider receives it, and the error names the server and the variable, with the remedy `mcp remove <server>` or adding the server again.
+`mcp remove` deletes the vault entries of the server. `restart` and the generation of the provider files read the values from the vault at the moment they are used. A registered server whose vault entry is gone fails closed, and so does every agent. The registry resolves all its servers before any provider file is written, so one missing entry blocks the provisioning of all the agents, not only of those that use that server. This is deliberate: a provider never runs with a partial set of servers. The error names the server and the variable, with the remedy `mcp remove <server>`, or adding the server again after the removal.
 
 ## Provider configuration
 
@@ -45,12 +45,12 @@ When a session is provisioned, the registry's enabled servers are written to the
 | `.cursor/mcp.json` | Cursor | `stdio` as a command, `http` and `sse` as a URL |
 | `.codex/config.toml` | Codex | `stdio` only |
 
-- The files are owner-only (mode 0600) and excluded from git locally. Each one is written to a temporary file in its directory and renamed over the old one, so a generation never leaves a half-written file.
+- The files are owner-only (mode 0600) and excluded from git locally. Each one is written to a temporary file under `.herrscher/tmp/`, excluded from git with the rest of `.herrscher/`, then renamed over the old one, so a generation never leaves a half-written file. A generation that a cut interrupts can leave its temporary file there, and the next generation removes what is left in that directory.
 - The files a git repository tracks in the worktree are never rewritten: the session is refused with a typed error that names the file and its remedy (the French catalog calls it « fichier suivi refusé »). No consent path exists yet, so a tracked file always refuses.
-- Each generation records the hash of what it wrote in `.herrscher/mcp-footprint.json`, right after each file is written, so a generation that fails part way does not make the files it did write look edited by hand. A file changed by hand since then is refused with its own error, instead of being overwritten. A file with no footprint, which Herrscher never wrote, is refused with another error that tells the operator to remove it or rename it. The footprint detects accidental edits only: a session can change both the file and the footprint, so it is not a security boundary.
+- Each generation records the hash of what it wrote in `.herrscher/mcp-footprint.json`, right after each file is written, so a generation that fails part way does not make the files it did write look edited by hand. A file whose footprint cannot be recorded is removed again, so the next generation starts from an absent file. A file changed by hand since then is refused with its own error, instead of being overwritten. A provider file another program holds open, on Windows, cannot be replaced: the session is refused with a typed error that names the file and asks to close the provider, then start the session again. A file with no footprint, which Herrscher never wrote, is refused with another error that tells the operator to remove it or rename it. The footprint detects accidental edits only: a session can change both the file and the footprint, so it is not a security boundary.
 - An agent whose backend is Codex refuses a server Codex cannot run, with a typed transport error. Any other agent gets a Codex file holding its `stdio` servers only, so a remote server never blocks a Claude or Cursor session.
 - The values of the environment variables are written into these generated files, because a provider reads them from there. The files stay out of git (excluded, owner-only), and a tracked file is refused before anything is written, so no value reaches a file the repository owns.
-- A remote worktree is checked where it lives, before the staged files are extracted into it: the same refusals apply (tracked file, file edited by hand, file Herrscher never wrote), and when one fires nothing is extracted.
+- A remote worktree is checked where it lives, before the staged files are extracted into it: the same refusals apply (tracked file, file edited by hand, file Herrscher never wrote), and when one fires nothing is extracted. Under unix, each extracted file is opened with `O_NOFOLLOW`, so a symbolic link planted in the worktree after the check is refused and nothing is written through it. Windows has no such flag: between the remote check and the extraction, an actor local to the host can still replace a provider file, so that window stays open there and needs such an actor on the host to be exploited.
 - Claude Code is not given a permission rule for each MCP server: the `mcp__<server>__*` entry is no longer written to `settings.json`, so Claude Code asks for confirmation before each call to an MCP tool.
 
 ## Not in this release

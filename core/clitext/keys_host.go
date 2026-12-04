@@ -123,6 +123,7 @@ const (
 	HostErrMCPTracked           = "cli.host.err.mcp_tracked"
 	HostErrMCPHandEdited        = "cli.host.err.mcp_hand_edited"
 	HostErrMCPForeign           = "cli.host.err.mcp_foreign"
+	HostErrFileInUse            = "cli.host.err.file_in_use"
 	HostErrMCPTransport         = "cli.host.err.mcp_transport"
 	HostErrAgentMCPRemoved      = "cli.host.err.agent_mcp_removed"
 	HostErrCreateChannel        = "cli.host.err.create_channel"
@@ -255,6 +256,7 @@ func hostKeys() map[Key][]string {
 		HostErrMCPTracked:           {ParamPath},
 		HostErrMCPHandEdited:        {ParamPath},
 		HostErrMCPForeign:           {ParamPath},
+		HostErrFileInUse:            {ParamPath},
 		HostErrMCPTransport:         {ParamServer, ParamTransport, ParamProvider},
 		HostErrAgentMCPRemoved:      nil,
 		HostErrMCPRole:              {ParamRole, ParamAccepted},

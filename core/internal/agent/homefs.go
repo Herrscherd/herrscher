@@ -11,6 +11,13 @@ import (
 	"strings"
 )
 
+const (
+	herrscherDir  = ".herrscher"
+	scratchDir    = herrscherDir + "/tmp"
+	tempExt       = ".tmp"
+	tempNameBytes = 8
+)
+
 type homeFS struct {
 	root *os.Root
 }
@@ -82,7 +89,7 @@ func (h homeFS) write(rel string, content []byte, mode fs.FileMode) error {
 	if err := h.root.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create %s: %w", dir, err)
 	}
-	temp, err := h.writeTemp(dir, content)
+	temp, err := h.writeTemp(content)
 	if err != nil {
 		return err
 	}
@@ -90,17 +97,28 @@ func (h homeFS) write(rel string, content []byte, mode fs.FileMode) error {
 		return errors.Join(err, h.root.Remove(temp))
 	}
 	if err := h.root.Rename(temp, rel); err != nil {
-		return errors.Join(err, h.root.Remove(temp))
+		return errors.Join(renameFailure(rel, err, lockedByOpenFile), h.root.Remove(temp))
 	}
 	return nil
 }
 
-func (h homeFS) writeTemp(dir string, content []byte) (string, error) {
+func (h homeFS) remove(rel string) error {
+	err := h.root.Remove(rel)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func (h homeFS) writeTemp(content []byte) (string, error) {
+	if err := h.prepareScratch(); err != nil {
+		return "", err
+	}
 	suffix, err := randomSuffix()
 	if err != nil {
 		return "", err
 	}
-	name := filepath.Join(dir, "."+suffix+".tmp")
+	name := filepath.Join(scratchDir, suffix+tempExt)
 	file, err := h.root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, ownerFileMode)
 	if err != nil {
 		return "", fmt.Errorf("create %s: %w", filepath.Base(name), err)
@@ -112,7 +130,49 @@ func (h homeFS) writeTemp(dir string, content []byte) (string, error) {
 	return name, nil
 }
 
-const tempNameBytes = 8
+func (h homeFS) prepareScratch() error {
+	if err := h.refuseSymlinkedPath(scratchDir); err != nil {
+		return err
+	}
+	if err := h.root.MkdirAll(scratchDir, dirMode); err != nil {
+		return fmt.Errorf("create %s: %w", scratchDir, err)
+	}
+	return nil
+}
+
+func (h homeFS) sweepScratch() error {
+	if err := h.refuseSymlinkedPath(scratchDir); err != nil {
+		return err
+	}
+	entries, err := fs.ReadDir(h.root.FS(), scratchDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("list %s: %w", scratchDir, err)
+	}
+	var errs []error
+	for _, entry := range entries {
+		errs = append(errs, h.remove(filepath.Join(scratchDir, entry.Name())))
+	}
+	return errors.Join(errs...)
+}
+
+// FileInUseError reports a provider file another program holds open, so its replacement is refused.
+type FileInUseError struct {
+	Path string
+}
+
+func (e *FileInUseError) Error() string {
+	return e.Path + " is open in another program, close the provider that holds it and start the session again"
+}
+
+func renameFailure(rel string, err error, locked func(error) bool) error {
+	if locked(err) {
+		return &FileInUseError{Path: rel}
+	}
+	return err
+}
 
 func randomSuffix() (string, error) {
 	raw := make([]byte, tempNameBytes)

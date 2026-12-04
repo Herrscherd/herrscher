@@ -381,6 +381,9 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 	if err != nil {
 		return err
 	}
+	if err := home.sweepScratch(); err != nil {
+		return err
+	}
 	if err := checkFootprints(home, providerRels()); err != nil {
 		return err
 	}

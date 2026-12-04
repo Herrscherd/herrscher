@@ -129,7 +129,7 @@ func refuseLinkMember(root *os.Root, name string) error {
 }
 
 func writeTarMember(reader *tar.Reader, hdr *tar.Header, root *os.Root, name string) error {
-	file, err := root.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, hdr.FileInfo().Mode().Perm())
+	file, err := root.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY|memberNoFollow, hdr.FileInfo().Mode().Perm())
 	if err != nil {
 		return err
 	}

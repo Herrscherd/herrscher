@@ -135,17 +135,23 @@ func IsTrackedFile(ctx context.Context, path string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("resolve %s: %w", path, err)
 	}
-	dir := filepath.Dir(abs)
+	dir, name := filepath.Dir(abs), filepath.Base(abs)
 	if !isWorkTree(ctx, dir) {
 		return false, nil
 	}
-	listing := exec.CommandContext(ctx, "git", "ls-files", "-z")
-	listing.Dir = dir
-	out, err := listing.Output()
+	out, err := listTracked(ctx, dir)
 	if err != nil {
 		return false, fmt.Errorf("list tracked files: %w", err)
 	}
-	return slices.Contains(strings.Split(string(out), "\x00"), filepath.Base(abs)), nil
+	return slices.ContainsFunc(strings.Split(string(out), "\x00"), func(listed string) bool {
+		return listed != "" && sameTrackedName(listed, name)
+	}), nil
+}
+
+func listTracked(ctx context.Context, dir string) ([]byte, error) {
+	listing := exec.CommandContext(ctx, "git", "ls-files", "-z", "--", ".")
+	listing.Dir = dir
+	return listing.Output()
 }
 
 func refuseTrackedFiles(ctx context.Context, worktree string) error {
@@ -219,8 +225,15 @@ func writeProviderFiles(home homeFS, files []providerFile) error {
 		}
 		recorded[files[idx].rel] = footprintOf(files[idx].content)
 		if err := writeFootprints(home, recorded); err != nil {
-			return err
+			return errors.Join(err, removeFileWithoutFootprint(home, files[idx].rel))
 		}
+	}
+	return nil
+}
+
+func removeFileWithoutFootprint(home homeFS, rel string) error {
+	if err := home.remove(rel); err != nil {
+		return fmt.Errorf("remove %s: %w", rel, err)
 	}
 	return nil
 }

@@ -423,11 +423,7 @@ func recordProbe(stored *state.MCPServer, result mcpweight.Result, env map[strin
 }
 
 func stderrTail(window string, env map[string]string) string {
-	masked := redactEnv(window, env)
-	if len(window) >= mcpweight.StderrTailBytes {
-		masked = withoutPartialLine(masked)
-	}
-	return tailBytes(masked, mcpStderrBytes)
+	return tailBytes(redactEnv(window, env), mcpStderrBytes)
 }
 
 func redactEnv(output string, env map[string]string) string {
@@ -435,13 +431,6 @@ func redactEnv(output string, env map[string]string) string {
 		if value != "" {
 			output = strings.ReplaceAll(output, value, mcpRedacted)
 		}
-	}
-	return output
-}
-
-func withoutPartialLine(output string) string {
-	if idx := strings.IndexByte(output, '\n'); idx >= 0 {
-		return output[idx+1:]
 	}
 	return output
 }
@@ -509,7 +498,7 @@ func (r mcpRegistry) readImport(from string) ([]byte, error) {
 	if !linked.Mode().IsRegular() {
 		return nil, r.fail(nil, clitext.MCPErrImportNotFile, clitext.Params{clitext.ParamFrom: from})
 	}
-	file, err := os.Open(path)
+	file, err := openImportFile(path)
 	if err != nil {
 		return nil, r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
 	}

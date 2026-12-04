@@ -8750,6 +8750,11 @@
     "other": "{{.Path}} a été modifié à la main depuis la dernière génération, écrasement refusé. Le supprimer, puis relancer la session"
   },
   {
+    "id": "cli.host.err.file_in_use",
+    "description": "Réponse d'une commande de l'hôte, un fichier de configuration du fournisseur ouvert par un autre programme ne peut pas être remplacé",
+    "other": "{{.Path}} est ouvert dans un autre programme, il ne peut pas être remplacé : ferme le fournisseur qui le tient, puis relance la session"
+  },
+  {
     "id": "cli.host.err.mcp_transport",
     "description": "Reply of a host command, a provider cannot run the transport of an MCP server",
     "other": "le serveur MCP {{.Server}} utilise le transport {{.Transport}}, que {{.Provider}} ne prend pas en charge"

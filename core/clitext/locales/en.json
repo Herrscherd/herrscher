@@ -8750,6 +8750,11 @@
     "other": "refusing to overwrite {{.Path}}: it was edited by hand since the last generation. Delete it, then start the session again"
   },
   {
+    "id": "cli.host.err.file_in_use",
+    "description": "Reply of a host command, a provider configuration file held open by another program cannot be replaced",
+    "other": "{{.Path}} is open in another program, so it cannot be replaced: close the provider that holds it, then start the session again"
+  },
+  {
     "id": "cli.host.err.mcp_transport",
     "description": "Reply of a host command, a provider cannot run the transport of an MCP server",
     "other": "MCP server {{.Server}} uses transport {{.Transport}}, which {{.Provider}} does not support"

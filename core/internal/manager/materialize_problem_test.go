@@ -16,6 +16,7 @@ func TestMaterializeProblemNamesEachGenerationRefusal(t *testing.T) {
 	}{
 		{name: "tracked file", err: &agent.TrackedFileError{Path: ".mcp.json"}, key: clitext.HostErrMCPTracked},
 		{name: "hand edited file", err: &agent.HandEditedError{Path: ".cursor/mcp.json"}, key: clitext.HostErrMCPHandEdited},
+		{name: "file open in another program", err: &agent.FileInUseError{Path: ".mcp.json"}, key: clitext.HostErrFileInUse},
 		{name: "transport", err: &agent.UnsupportedMCPTransportError{Provider: "Codex", Server: "remote", Transport: "http"}, key: clitext.HostErrMCPTransport},
 	}
 	for _, tc := range cases {

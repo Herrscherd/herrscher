@@ -12,8 +12,8 @@ import (
 func TestUpdateSweepsAStaleStagingFileOfTheStore(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
-	stale := filepath.Join(dir, "."+storeFileName+".4242550")
-	fresh := filepath.Join(dir, "."+storeFileName+".4242551")
+	stale := filepath.Join(dir, "."+"vault.json"+".4242550")
+	fresh := filepath.Join(dir, "."+"vault.json"+".4242551")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
 

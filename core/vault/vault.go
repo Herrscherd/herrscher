@@ -115,17 +115,22 @@ type Vault struct {
 	file file
 }
 
+// FilePath returns the vault file of the vault directory dir.
+func FilePath(dir string) string {
+	return filepath.Join(dir, fileName)
+}
+
 // DefaultDir returns the directory of the daemon state, where the vault and its key live.
 func DefaultDir() string {
 	return filepath.Dir(config.DefaultPath())
 }
 
 // Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrWriteInProgress when a write holds the lock for longer than the wait allows, and ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
-func Open(dir string) (*Vault, error) {
+func Open(ctx context.Context, dir string) (*Vault, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := lockWithin(context.Background(), filepath.Join(dir, lockFileName), lockWait, filelock.AcquireShared)
+	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.AcquireShared)
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +169,7 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 		return err
 	}
 	defer release()
+	atomicfile.SweepLogged(FilePath(dir))
 	opened, err := openVault(dir, create, osRing())
 	if err != nil {
 		return err
@@ -499,4 +505,87 @@ func newAEAD(key []byte) (cipher.AEAD, error) {
 		return nil, fmt.Errorf("vault cipher: %w", err)
 	}
 	return cipher.NewGCM(block)
+}
+
+const (
+	// EnvKind is the type of a vault entry that holds an environment variable.
+	EnvKind   = "env"
+	envPrefix = "env."
+)
+
+func secretEnvMarkers() []string {
+	return []string{"TOKEN", "KEY", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH", "HEADERS", "DSN", "URL", "PAT", "PASS"}
+}
+
+func clearEnvPrefixes() []string {
+	return []string{"HERRSCHER_", "MEMORY_", "AGENT_", "JEV_", "OBSIDIAN_", "OTEL_"}
+}
+
+func clearEnvSuffixes() []string {
+	return []string{"_MODEL", "_STREAM", "_DIR", "_KIND", "_EFFORT", "_VERBOSITY", "_CONTEXT_MESSAGES", "_TIDY_PINGS", "_MESSAGE_DELETES"}
+}
+
+// IsSecretEnv reports whether the environment variable key is a secret, which the vault holds rather than the settings file. A name marked as a secret always is one; otherwise only a name with a clear prefix or suffix is shown in clear.
+func IsSecretEnv(key string) bool {
+	upper := strings.ToUpper(key)
+	if containsAny(upper, secretEnvMarkers()) {
+		return true
+	}
+	return !hasAnyPrefix(upper, clearEnvPrefixes()) && !hasAnySuffix(upper, clearEnvSuffixes())
+}
+
+func containsAny(text string, markers []string) bool {
+	return slices.ContainsFunc(markers, func(marker string) bool { return strings.Contains(text, marker) })
+}
+
+func hasAnyPrefix(text string, prefixes []string) bool {
+	return slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(text, prefix) })
+}
+
+func hasAnySuffix(text string, suffixes []string) bool {
+	return slices.ContainsFunc(suffixes, func(suffix string) bool { return strings.HasSuffix(text, suffix) })
+}
+
+// EnvName returns the vault name that holds the environment variable key.
+func EnvName(key string) string {
+	return envPrefix + key
+}
+
+// EnvNames returns the names of the environment variables the vault in dir holds, sorted. It reads nothing and creates nothing when the vault file does not exist.
+func EnvNames(ctx context.Context, dir string) ([]string, error) {
+	if _, err := os.Stat(FilePath(dir)); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	opened, err := Open(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, info := range opened.List() {
+		if key, isEnv := strings.CutPrefix(info.Name, envPrefix); isEnv && info.Type == EnvKind {
+			names = append(names, key)
+		}
+	}
+	return names, nil
+}
+
+// EnvVars returns the environment variables the vault in dir holds, by variable name, decrypted. It reads nothing and creates nothing when the vault file does not exist.
+func EnvVars(ctx context.Context, dir string) (map[string]string, error) {
+	names, err := EnvNames(ctx, dir)
+	if err != nil || len(names) == 0 {
+		return nil, err
+	}
+	opened, err := Open(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	vars := make(map[string]string, len(names))
+	for _, key := range names {
+		value, valueErr := opened.Value(EnvName(key))
+		if valueErr != nil {
+			return nil, valueErr
+		}
+		vars[key] = value
+	}
+	return vars, nil
 }

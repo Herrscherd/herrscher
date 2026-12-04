@@ -138,16 +138,7 @@ func connectFailure(messages *clitext.Messages, lang i18n.Language, forgeHost co
 
 func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, output io.Writer) error {
 	translator := messages.For(lang)
-	insecure, err := creds.Store().Insecure()
-	if err != nil {
-		return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: connectDefaultHost, clitext.ParamErr: termpaint.Escape(err.Error()).String()})
-	}
-	if insecure {
-		if writeErr := writeText(output, translator, clitext.ConnectInsecure, clitext.Params{clitext.ParamPath: creds.Store().Path()}); writeErr != nil {
-			return writeErr
-		}
-	}
-	hosts, err := statusHosts(creds)
+	hosts, err := statusHosts(ctx, creds)
 	if errors.Is(err, forgecreds.ErrStoreCorrupt) {
 		return renderError(messages, lang, err, clitext.ConnectStoreCorrupt, clitext.Params{clitext.ParamPath: creds.Store().Path()})
 	}
@@ -162,7 +153,7 @@ func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.La
 		if err := emitf(output, "%s\n", line); err != nil {
 			return err
 		}
-		if err := renewalWarning(messages, lang, creds, forgeHost, output); err != nil {
+		if err := renewalWarning(ctx, messages, lang, creds, forgeHost, output); err != nil {
 			return err
 		}
 	}
@@ -172,8 +163,8 @@ func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	return writeText(output, translator, clitext.ConnectRevokeLine, clitext.Params{clitext.ParamURL: gitHubAppRevokeURLBase + forgecreds.ClientID})
 }
 
-func statusHosts(creds *forgecreds.Credentials) ([]contracts.ForgeHost, error) {
-	saved, err := creds.Store().Hosts()
+func statusHosts(ctx context.Context, creds *forgecreds.Credentials) ([]contracts.ForgeHost, error) {
+	saved, err := creds.Store().Hosts(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -196,8 +187,8 @@ func statusHosts(creds *forgecreds.Credentials) ([]contracts.ForgeHost, error) {
 	return hosts, nil
 }
 
-func renewalWarning(messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, output io.Writer) error {
-	record, found, err := creds.Store().Get(forgeHost)
+func renewalWarning(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, output io.Writer) error {
+	record, found, err := creds.Store().Get(ctx, forgeHost)
 	now := time.Now()
 	if err != nil || !found || record.Expired(now) || !record.RenewSoon(now) {
 		return err
@@ -207,7 +198,7 @@ func renewalWarning(messages *clitext.Messages, lang i18n.Language, creds *forge
 
 func statusLine(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost) (string, error) {
 	translator := messages.For(lang)
-	access, err := accessText(messages, lang, creds, forgeHost, time.Now())
+	access, err := accessText(ctx, messages, lang, creds, forgeHost, time.Now())
 	if err != nil {
 		return "", err
 	}
@@ -262,9 +253,9 @@ func gitHubForge() (contracts.ForgeFactory, bool) {
 	return nil, false
 }
 
-func accessText(messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, now time.Time) (string, error) {
+func accessText(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, now time.Time) (string, error) {
 	translator := messages.For(lang)
-	record, found, err := creds.Store().Get(forgeHost)
+	record, found, err := creds.Store().Get(ctx, forgeHost)
 	if err != nil {
 		return "", renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: forgeHost.String(), clitext.ParamErr: termpaint.Escape(err.Error()).String()})
 	}

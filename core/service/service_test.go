@@ -15,6 +15,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func TestWriteFileNeverOverwritesTemplate(t *testing.T) {
@@ -103,8 +104,11 @@ func TestLinuxPlan(t *testing.T) {
 	if !env.Template || env.Mode != 0o600 {
 		t.Fatalf("env file should be a 0600 template, got mode=%o template=%v", env.Mode, env.Template)
 	}
-	if strings.Contains(env.Content, "GW_TOKEN=x") || !strings.Contains(env.Content, "GW_TOKEN=") {
-		t.Errorf("env template should list the var with no value:\n%s", env.Content)
+	if strings.Contains(env.Content, "GW_TOKEN") {
+		t.Errorf("env template names a secret, which lives in the vault:\n%s", env.Content)
+	}
+	if !strings.Contains(env.Content, "HERRSCHER_OWNER_ID=") {
+		t.Errorf("env template should list the plain setting with no value:\n%s", env.Content)
 	}
 	assertCmd(t, p, "systemctl --user enable --now herrscher.service")
 	assertCmd(t, p, "loginctl enable-linger me")
@@ -575,34 +579,45 @@ func TestSkipStartOmitsImmediateStart(t *testing.T) {
 }
 
 func TestEnvFileHasRequired(t *testing.T) {
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	vars := testEnvVars()
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "absent.env")
-	if envFileHasRequired(missing, vars) {
+	if envFileHasRequired(t.Context(), missing, vars) {
 		t.Error("absent env file should report not ready")
 	}
 	tmpl := filepath.Join(dir, "tmpl.env")
 	if err := os.WriteFile(tmpl, []byte(renderEnvTemplate(vars)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if envFileHasRequired(tmpl, vars) {
+	if envFileHasRequired(t.Context(), tmpl, vars) {
 		t.Error("empty template should report not ready")
 	}
-	filled := filepath.Join(dir, "filled.env")
-	if err := os.WriteFile(filled, []byte("# c\nGW_TOKEN=  abc.def  \n"), 0o600); err != nil {
+	legacy := filepath.Join(dir, "legacy.env")
+	if err := os.WriteFile(legacy, []byte("GW_TOKEN=  abc.def  \n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if !envFileHasRequired(filled, vars) {
-		t.Error("a filled required var should be detected")
+	if envFileHasRequired(t.Context(), legacy, vars) {
+		t.Error("a secret written in the env file should not count: the vault holds the secret")
+	}
+	opened, err := vault.OpenForWrite(vault.DefaultDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := opened.Set(vault.EnvName("GW_TOKEN"), vault.EnvKind, "abc.def"); err != nil {
+		t.Fatal(err)
+	}
+	if !envFileHasRequired(t.Context(), tmpl, vars) {
+		t.Error("a required secret stored in the vault should be detected")
 	}
 	commented := filepath.Join(dir, "commented.env")
 	if err := os.WriteFile(commented, []byte("#GW_TOKEN=abc\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if envFileHasRequired(commented, vars) {
-		t.Error("commented required line should not count")
+	if !envFileHasRequired(t.Context(), commented, vars) {
+		t.Error("the vault secret should count whatever the file holds")
 	}
-	if !envFileHasRequired(missing, []EnvVar{{Key: "OPTIONAL"}}) {
+	if !envFileHasRequired(t.Context(), missing, []EnvVar{{Key: "OPTIONAL"}}) {
 		t.Error("no required vars should always report ready")
 	}
 }
@@ -611,7 +626,7 @@ func TestInstallSkipsStartWhenNoToken(t *testing.T) {
 	dir := t.TempDir()
 	c := testConfig("linux")
 	c.EnvFile = filepath.Join(dir, "herrscher.env")
-	if envFileHasRequired(c.EnvFile, c.EnvVars) {
+	if envFileHasRequired(t.Context(), c.EnvFile, c.EnvVars) {
 		t.Fatal("precondition: env file should not be ready")
 	}
 	c.SkipStart = true
@@ -628,6 +643,12 @@ func TestEnvTemplateCarriesNoValues(t *testing.T) {
 	vars := testEnvVars()
 	tmpl := renderEnvTemplate(vars)
 	for _, v := range vars {
+		if vault.IsSecretEnv(v.Key) {
+			if strings.Contains(tmpl, v.Key) {
+				t.Errorf("env template names secret %s, which lives in the vault:\n%s", v.Key, tmpl)
+			}
+			continue
+		}
 		if !strings.Contains(tmpl, v.Key+"=\n") && !strings.HasSuffix(tmpl, v.Key+"=") {
 			t.Errorf("env template should declare %s with an empty value:\n%s", v.Key, tmpl)
 		}

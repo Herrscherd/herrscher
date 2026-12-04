@@ -46,7 +46,7 @@ func TestEachRefusedValueIsReadAsTheSideThatGrantsLess(t *testing.T) {
 		{"compactAt out of range", `{"compactAt": 150}`, compactAtKey, "150", FallbackUnset, func(c Config) bool { return c.CompactAt == nil }},
 		{"compactStack listing a stage twice", `{"compactStack": ["backend", "backend"]}`, compactStackKey, `["backend","backend"]`, FallbackUnset, func(c Config) bool { return c.CompactStack == nil }},
 		{"contextLimits with a zero size", `{"contextLimits": {"codex": 0, "claude": 5}}`, "contextLimits.codex", "0", FallbackUnset, func(c Config) bool { return len(c.ContextLimits) == 1 && c.ContextLimits["claude"] == 5 }},
-		{"keys with a refused provider", `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}, "openai": {"strategy": "random", "sources": [{"name": "o", "key_cmd": ["pass", "show", "o"]}]}}}}`, "keys.providers.openai", `{"sources":[{"key_cmd":["…","…","…"],"name":"…"}],"strategy":"…"}`, FallbackUnset, func(c Config) bool {
+		{"keys with a refused provider", `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "openai": {"strategy": "random", "sources": [{"name": "o", "key_cmd": ["pass", "show", "o"]}]}}}}`, "keys.providers.openai", `{"sources":[{"key_cmd":["…","…","…"],"name":"…"}],"strategy":"…"}`, FallbackUnset, func(c Config) bool {
 			_, openai := c.Keys.Providers[ProviderOpenAI]
 			_, anthropic := c.Keys.Providers[ProviderAnthropic]
 			return anthropic && !openai && c.Keys.ProxyEnabled()
@@ -155,7 +155,7 @@ func TestAnIgnoredValueNamesTheKeyTheQuotedValueAndTheReason(t *testing.T) {
 }
 
 func TestConfigSetRefusesABadValueOnlyUnderTheEditedKey(t *testing.T) {
-	const file = `{"compactAt": 150, "contextLimits": {"codex": 0}, "contextDelta": {"enabled": "yes"}, "keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}}}`
+	const file = `{"compactAt": 150, "contextLimits": {"codex": 0}, "contextDelta": {"enabled": "yes"}, "keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`
 	cases := []struct {
 		name    string
 		edit    func(*Document) error
@@ -238,7 +238,7 @@ func TestAWronglyTypedEntryDropsOnlyThatEntry(t *testing.T) {
 	if len(limits.ContextLimits) != 1 || limits.ContextLimits["anthropic"] != 200000 || strings.Join(ignoredKeys(limits), ",") != "contextLimits.openai" {
 		t.Fatalf("limits %v, ignored %v, want only openai dropped", limits.ContextLimits, ignoredKeys(limits))
 	}
-	keys := loadBody(t, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}, "openai": {"statuses": "429", "sources": [{"name": "o", "key_env": "O"}]}}}}`)
+	keys := loadBody(t, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "openai": {"statuses": "429", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`)
 	if _, anthropic := keys.Keys.Providers[ProviderAnthropic]; !anthropic || len(keys.Keys.Providers) != 1 || !keys.Keys.ProxyEnabled() || strings.Join(ignoredKeys(keys), ",") != "keys.providers.openai" {
 		t.Fatalf("keys %+v, ignored %v, want only openai dropped and the proxy on", keys.Keys, ignoredKeys(keys))
 	}
@@ -249,7 +249,7 @@ func TestAWronglyTypedEntryDropsOnlyThatEntry(t *testing.T) {
 }
 
 func TestAWronglyTypedValueOutsideTheEntriesDropsTheWholeSectionUnderItsName(t *testing.T) {
-	cfg := loadBody(t, `{"keys": {"proxy": "yes", "providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}}}`)
+	cfg := loadBody(t, `{"keys": {"proxy": "yes", "providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`)
 	if cfg.Keys != nil || strings.Join(ignoredKeys(cfg), ",") != "keys" {
 		t.Fatalf("keys %+v, ignored %v, want the whole section dropped and named keys", cfg.Keys, ignoredKeys(cfg))
 	}
@@ -276,9 +276,9 @@ func TestNoValueUnderKeysShowsAStringItHolds(t *testing.T) {
 	}{
 		"key_cmd as a string":                  {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": "vault read -field=token secret/anthropic"}]}}}}`, "vault"},
 		"a wrongly typed key_cmd item":         {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": ["vault", "read", 7, "secret/anthropic"]}]}}}}`, "secret/anthropic"},
-		"a base URL with userinfo":             {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://user:hunter2@x.example", "sources": [{"name": "a", "key_env": "A"}]}}}}`, "hunter2"},
-		"a base URL with a token in its query": {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/p?api_key=sk-SECRET", "sources": [{"name": "a", "key_env": "A"}]}}}}`, "sk-SECRET"},
-		"a base URL with a token in its path":  {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/sk-PATHSECRET/v1", "sources": [{"name": "a", "key_env": "A"}]}}}}`, "sk-PATHSECRET"},
+		"a base URL with userinfo":             {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://user:hunter2@x.example", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "hunter2"},
+		"a base URL with a token in its query": {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/p?api_key=sk-SECRET", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "sk-SECRET"},
+		"a base URL with a token in its path":  {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/sk-PATHSECRET/v1", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "sk-PATHSECRET"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -304,7 +304,7 @@ func TestAWronglyTypedArrayItemIsShownByItsIndex(t *testing.T) {
 func TestAWrongTypeIsNamedInJSONWords(t *testing.T) {
 	cases := map[string]string{
 		`{"approvals": 5}`: "approvals holds number where the daemon reads object",
-		`{"keys": {"providers": {"openai": {"statuses": "429", "sources": [{"name": "o", "key_env": "O"}]}}}}`: "keys.providers.openai.statuses holds string where the daemon reads array",
+		`{"keys": {"providers": {"openai": {"statuses": "429", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`: "keys.providers.openai.statuses holds string where the daemon reads array",
 		`{"contextDelta": {"enabled": "yes"}}`: "contextDelta.enabled holds string where the daemon reads boolean",
 	}
 	for body, want := range cases {
@@ -330,7 +330,7 @@ func TestEveryOccurrenceOfASectionIsMergedAsTheStandardDecoderDid(t *testing.T) 
 	if telemetry := loadBody(t, `{"telemetry": {"enabled": false}, "Telemetry": {}}`); !telemetry.TelemetryOff() {
 		t.Fatalf("telemetry %+v, want off, as the base read", telemetry.Telemetry)
 	}
-	const provider = `{"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}`
+	const provider = `{"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}`
 	if keys := loadBody(t, `{"keys": {"proxy": false, "providers": `+provider+`}, "keys": {"providers": `+provider+`}}`); keys.Keys.ProxyEnabled() || len(keys.Ignored) != 0 {
 		t.Fatalf("keys %+v, ignored %+v, want the proxy off, as the base read", keys.Keys, keys.Ignored)
 	}
@@ -377,7 +377,7 @@ func TestAnEntryWrittenAgainInALaterOccurrenceTakesItsLastValue(t *testing.T) {
 }
 
 func TestAWronglyTypedFieldBesideTheEntriesSendsTheSectionToItsSafeSide(t *testing.T) {
-	const providers = `"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}`
+	const providers = `"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}`
 	for _, body := range []string{
 		`{"keys": {"proxy": "x", ` + providers + `}, "keys": {"proxy": true}}`,
 		`{"keys": {"proxy": "x", "proxy": true, ` + providers + `}}`,
@@ -393,8 +393,8 @@ func TestAWronglyTypedFieldBesideTheEntriesSendsTheSectionToItsSafeSide(t *testi
 func TestConfigSetRefusesAStructFieldWrittenTwiceInAnotherCase(t *testing.T) {
 	for _, file := range []string{
 		`{"skills": {"enabled": true, "Enabled": false}}`,
-		`{"keys": {"providers": {"anthropic": {"strategy": "failover", "Strategy": "round_robin", "sources": [{"name": "a", "key_env": "A"}]}}}}`,
-		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "Name": "b", "key_env": "A"}]}}}}`,
+		`{"keys": {"providers": {"anthropic": {"strategy": "failover", "Strategy": "round_robin", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`,
+		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "Name": "b", "vault": "a-entry"}]}}}}`,
 	} {
 		path := filepath.Join(t.TempDir(), "config.json")
 		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
@@ -410,7 +410,7 @@ func TestConfigSetKeepsExactNamesInsideTheEntryMaps(t *testing.T) {
 	for _, file := range []string{
 		`{"contextLimits": {"Codex": 1, "codex": 2}}`,
 		`{"issueTriggers": {"github.com/a/B": {"labels": ["x"]}, "github.com/a/b": {"labels": ["x"]}}}`,
-		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}, "Anthropic": {"sources": [{"name": "b", "key_env": "B"}]}}}}`,
+		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "Anthropic": {"sources": [{"name": "b", "vault": "b-entry"}]}}}}`,
 	} {
 		path := filepath.Join(t.TempDir(), "config.json")
 		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
@@ -442,7 +442,7 @@ func TestConfigSetRefusesAFileThatWritesAKeyTwice(t *testing.T) {
 }
 
 func TestEverySpellingOfTheEntriesKeyIsMergedDeterministically(t *testing.T) {
-	const body = `{"keys": {"providers": {"openai": {"strategy": 5, "sources": [{"name": "o", "key_env": "O"}]}}, "Providers": {"anthropic": {"sources": [{"name": "a", "key_env": "A"}]}}}}`
+	const body = `{"keys": {"providers": {"openai": {"strategy": 5, "sources": [{"name": "o", "vault": "o-entry"}]}}, "Providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`
 	for range 50 {
 		cfg := loadBody(t, body)
 		if cfg.Keys == nil || len(cfg.Keys.Providers) != 1 || strings.Join(ignoredKeys(cfg), ",") != "keys.providers.openai" {

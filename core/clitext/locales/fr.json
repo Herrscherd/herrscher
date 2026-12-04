@@ -746,6 +746,16 @@
     "other": "attention : {{.Count}} sessions {{.Vendor}} vont reprendre sous ce défaut : {{.Sessions}}. Pour les garder sur un autre compte, utilise herrscher session set-account <session> <profil> (ou fresh pour une nouvelle conversation)."
   },
   {
+    "id": "cli.env.vault_read",
+    "description": "Erreur : le coffre n'a pas pu être lu pour charger ses variables d'environnement",
+    "other": "lecture du coffre : {{.Err}}"
+  },
+  {
+    "id": "cli.env.legacy_secret",
+    "description": "Erreur : une variable secrète est encore dans le fichier d'environnement, avec son chemin",
+    "other": "{{.Key}} est un secret dans {{.Path}}, que le daemon refuse de lire. Supprime cette ligne, puis enregistre la valeur avec `herrscher env set {{.Key}}`."
+  },
+  {
     "id": "cli.env.read_failed",
     "description": "Erreur : le fichier d'environnement a été ouvert mais n'a pas pu être lu jusqu'au bout",
     "other": "lecture du fichier d'environnement : {{.Err}}"
@@ -6063,13 +6073,13 @@
   },
   {
     "id": "cli.connect.store_corrupt",
-    "description": "Erreur : le fichier des connexions du forge est illisible, avec son chemin",
-    "other": "Le fichier des connexions du forge {{.Path}} est illisible. Lance herrscher connect logout pour le supprimer, puis reconnecte-toi."
+    "description": "Erreur : les connexions aux forges dans le coffre ne peuvent pas être lues, avec son chemin",
+    "other": "Les connexions aux forges dans le coffre {{.Path}} ne peuvent pas être lues. Lance herrscher connect logout pour l'hôte illisible, puis reconnecte-toi."
   },
   {
-    "id": "cli.connect.status.insecure",
-    "description": "Avertissement : le fichier des connexions du forge est lisible par d'autres utilisateurs, avec son chemin",
-    "other": "avertissement : {{.Path}} est lisible par d'autres utilisateurs de cette machine. Reconnecte-toi pour le réécrire en accès réservé au propriétaire."
+    "id": "cli.connect.legacy_file",
+    "description": "Erreur : un fichier de connexions aux forges en clair d'une version antérieure est encore dans le répertoire d'état, avec son chemin",
+    "other": "Le fichier de connexions aux forges en clair {{.Path}} est encore dans le répertoire d'état, et le daemon refuse de le lire. Supprime-le, puis relance herrscher connect pour enregistrer le jeton dans le coffre."
   },
   {
     "id": "cli.connect.status.access_expired",
@@ -6975,6 +6985,16 @@
     "id": "cli.help.param.env.value",
     "description": "Help of the parameter value of env set",
     "other": "la valeur, sur une ligne"
+  },
+  {
+    "id": "cli.host.env.secret_set",
+    "description": "Réponse de env set pour un secret, qui va dans le coffre",
+    "other": "{{.Key}} enregistré dans le coffre. Le daemon le lit à son prochain démarrage : `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.env.secret_unset",
+    "description": "Réponse de env unset pour un secret, qui quitte le coffre",
+    "other": "{{.Key}} retiré du coffre."
   },
   {
     "id": "cli.host.env.set",

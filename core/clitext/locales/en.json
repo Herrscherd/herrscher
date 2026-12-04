@@ -746,6 +746,16 @@
     "other": "attention: {{.Count}} sessions {{.Vendor}} will resume under this default: {{.Sessions}}. To keep them on another account, use herrscher session set-account <session> <profile> (or fresh for a new conversation)."
   },
   {
+    "id": "cli.env.vault_read",
+    "description": "Error: the vault could not be read to load its environment variables",
+    "other": "read the vault: {{.Err}}"
+  },
+  {
+    "id": "cli.env.legacy_secret",
+    "description": "Error: a secret variable is still in the env file, with its path",
+    "other": "{{.Key}} is a secret in {{.Path}}, which the daemon refuses to read. Delete that line, then store the value with `herrscher env set {{.Key}}`."
+  },
+  {
     "id": "cli.env.read_failed",
     "description": "Error: the env file was opened but could not be read to the end",
     "other": "read env file: {{.Err}}"
@@ -6063,13 +6073,13 @@
   },
   {
     "id": "cli.connect.store_corrupt",
-    "description": "Error: the forge connections file cannot be read, with its path",
-    "other": "The forge connections file {{.Path}} cannot be read. Run herrscher connect logout to remove it, then connect again."
+    "description": "Error: the forge connections in the vault cannot be read, with its path",
+    "other": "The forge connections in the vault {{.Path}} cannot be read. Run herrscher connect logout for the unreadable host, then connect again."
   },
   {
-    "id": "cli.connect.status.insecure",
-    "description": "Warning: the forge connections file can be read by other users, with its path",
-    "other": "warning: {{.Path}} can be read by other users of this machine. Connect again to rewrite it with owner-only access."
+    "id": "cli.connect.legacy_file",
+    "description": "Error: a plaintext forge connections file from an earlier version is still in the state directory, with its path",
+    "other": "The plaintext forge connections file {{.Path}} is still in the state directory, and the daemon refuses to read it. Delete it, then run herrscher connect again to store the token in the vault."
   },
   {
     "id": "cli.connect.status.access_expired",
@@ -6975,6 +6985,16 @@
     "id": "cli.help.param.env.value",
     "description": "Help of the parameter value of env set",
     "other": "the value, on one line"
+  },
+  {
+    "id": "cli.host.env.secret_set",
+    "description": "Reply of env set for a secret, which goes to the vault",
+    "other": "{{.Key}} set in the vault. The daemon reads it at its next start: `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.env.secret_unset",
+    "description": "Reply of env unset for a secret, which leaves the vault",
+    "other": "{{.Key}} removed from the vault."
   },
   {
     "id": "cli.host.env.set",

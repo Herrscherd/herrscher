@@ -42,12 +42,14 @@ var (
 	ErrKeysStrategy = errors.New("unknown key strategy")
 	// ErrKeysStatus reports a failover status outside 400 to 599.
 	ErrKeysStatus = errors.New("failover status outside 400 to 599")
-	// ErrKeysSource reports a key source with no origin, or with more than one.
-	ErrKeysSource = errors.New("a key needs exactly one of key_env, key_file, key_cmd or vault")
+	// ErrKeysSource reports a key source that names no vault entry: the vault is the only place a key comes from.
+	ErrKeysSource = errors.New("a key needs a vault entry")
+	// ErrKeysSourceRemoved reports a key source that still names a retired origin, such as key_env, key_file or key_cmd.
+	ErrKeysSourceRemoved = errors.New("key_env, key_file and key_cmd are retired: store the key with herrscher vault set and name it with vault")
+	// ErrKeysPlaintext reports a key value written in config.json, which the daemon refuses: the key lives in the vault.
+	ErrKeysPlaintext = errors.New("a key value in config.json is refused: store it with herrscher vault set and name the entry with vault")
 	// ErrKeysSourceName reports a key name that is empty or listed twice in one provider.
 	ErrKeysSourceName = errors.New("a key name is empty or listed twice")
-	// ErrKeysCommand reports a key_cmd with no program to run.
-	ErrKeysCommand = errors.New("key_cmd names no program")
 	// ErrKeysBaseURL reports a base URL that is not an absolute http or https URL.
 	ErrKeysBaseURL = errors.New("key base URL is not an absolute http or https URL")
 	// ErrKeysCooldown reports a negative cooldown or body cap.
@@ -81,13 +83,14 @@ type ProviderKeys struct {
 	Sources         []KeySource `json:"sources"`
 }
 
-// KeySource says where one key is read from: exactly one of its three origins is set.
+// KeySource says where one key is read from: the vault entry named by Vault. Literal and the retired origins are read only to refuse them.
 type KeySource struct {
 	Name    string   `json:"name"`
+	Vault   string   `json:"vault,omitempty"`
+	Literal string   `json:"key,omitempty"`
 	KeyEnv  string   `json:"key_env,omitempty"`
 	KeyFile string   `json:"key_file,omitempty"`
 	KeyCmd  []string `json:"key_cmd,omitempty"`
-	Vault   string   `json:"vault,omitempty"`
 }
 
 // ProxyEnabled reports whether the local proxy runs.
@@ -199,27 +202,17 @@ func validateSources(sources []KeySource) error {
 }
 
 func validateSourceOrigin(source KeySource) error {
-	origins := 0
-	if source.KeyEnv != "" {
-		origins++
+	if source.Literal != "" {
+		return ErrKeysPlaintext
 	}
-	if source.KeyFile != "" {
-		origins++
+	if source.KeyEnv != "" || source.KeyFile != "" || len(source.KeyCmd) > 0 {
+		return ErrKeysSourceRemoved
 	}
-	if len(source.KeyCmd) > 0 {
-		origins++
-		if strings.TrimSpace(source.KeyCmd[0]) == "" {
-			return ErrKeysCommand
-		}
-	}
-	if source.Vault != "" {
-		if !ValidVaultName(source.Vault) {
-			return ErrKeysVaultName
-		}
-		origins++
-	}
-	if origins != 1 {
+	if source.Vault == "" {
 		return ErrKeysSource
+	}
+	if !ValidVaultName(source.Vault) {
+		return ErrKeysVaultName
 	}
 	return nil
 }

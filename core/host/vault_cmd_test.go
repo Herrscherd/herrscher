@@ -67,7 +67,7 @@ func TestVaultSetTakesTheSecretFromStdin(t *testing.T) {
 	if !strings.Contains(reply, "anthropic-main") {
 		t.Fatalf("reply %q does not name the entry", reply)
 	}
-	opened, err := vault.Open(vault.DefaultDir())
+	opened, err := vault.Open(t.Context(), vault.DefaultDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestVaultSetStopsAtTheFirstLineBreak(t *testing.T) {
 	if _, err := runVaultVerb(t, "a\nb", "set", map[string]string{paramName: "anthropic-main"}); err != nil {
 		t.Fatalf("vault set from a piped multi-line value: %v", err)
 	}
-	opened, err := vault.Open(vault.DefaultDir())
+	opened, err := vault.Open(t.Context(), vault.DefaultDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestVaultKeyAbsentAdvisesRestoringTheKey(t *testing.T) {
 
 func vaultKeyAccount(t *testing.T) string {
 	t.Helper()
-	opened, err := vault.Open(vault.DefaultDir())
+	opened, err := vault.Open(t.Context(), vault.DefaultDir())
 	if err != nil {
 		t.Fatal(err)
 	}

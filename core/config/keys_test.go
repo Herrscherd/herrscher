@@ -6,29 +6,20 @@ import (
 	"testing"
 )
 
-func TestValidateKeysAcceptsAWellFormedPool(t *testing.T) {
+func TestValidateKeysAcceptsVaultEntries(t *testing.T) {
 	keys := &KeysConfig{Providers: map[string]ProviderKeys{
-		ProviderAnthropic: {Sources: []KeySource{{Name: "main", KeyEnv: "ANTHROPIC_KEY"}}},
-		ProviderXAI:       {Sources: []KeySource{{Name: "main", KeyEnv: "XAI_KEY"}}},
+		ProviderAnthropic: {Sources: []KeySource{{Name: "main", Vault: "anthropic-main"}}},
+		ProviderXAI:       {Sources: []KeySource{{Name: "main", Vault: "xai-main"}}},
 		ProviderOpenAI: {
 			Strategy: StrategyRoundRobin,
 			Sources: []KeySource{
-				{Name: "a", KeyFile: "~/keys/a"},
-				{Name: "b", KeyCmd: []string{"pass", "show", "openai"}},
+				{Name: "a", Vault: "openai-a"},
+				{Name: "b", Vault: "openai-b"},
 			},
 		},
 	}}
 	if err := ValidateKeys(keys); err != nil {
 		t.Fatalf("ValidateKeys: %v", err)
-	}
-}
-
-func TestValidateKeysAcceptsAVaultEntryName(t *testing.T) {
-	keys := &KeysConfig{Providers: map[string]ProviderKeys{
-		ProviderAnthropic: {Sources: []KeySource{{Name: "main", Vault: "anthropic-main"}}},
-	}}
-	if err := ValidateKeys(keys); err != nil {
-		t.Fatalf("ValidateKeys with a vault entry: %v", err)
 	}
 }
 
@@ -38,24 +29,36 @@ func TestValidateKeysRejections(t *testing.T) {
 		want error
 	}{
 		"unknown provider": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{"cursor": {Sources: []KeySource{{Name: "k", KeyEnv: "X"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"cursor": {Sources: []KeySource{{Name: "k", Vault: "x"}}}}},
 			want: ErrKeysProvider,
 		},
-		"two origins on one source": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", KeyEnv: "X", KeyFile: "f"}}}}},
-			want: ErrKeysSource,
-		},
-		"no origin on one source": {
+		"no vault entry on one source": {
 			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k"}}}}},
 			want: ErrKeysSource,
 		},
-		"empty key_cmd program": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", KeyCmd: []string{" "}}}}}},
-			want: ErrKeysCommand,
+		"literal key value in config": {
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Literal: "sk-live-value"}}}}},
+			want: ErrKeysPlaintext,
+		},
+		"literal key value beside a vault entry": {
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Vault: "anthropic-main", Literal: "sk-live-value"}}}}},
+			want: ErrKeysPlaintext,
+		},
+		"retired key_env origin": {
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", KeyEnv: "ANTHROPIC_KEY"}}}}},
+			want: ErrKeysSourceRemoved,
+		},
+		"retired key_file origin": {
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderOpenAI: {Sources: []KeySource{{Name: "k", KeyFile: "~/keys/a"}}}}},
+			want: ErrKeysSourceRemoved,
+		},
+		"retired key_cmd origin": {
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderOpenAI: {Sources: []KeySource{{Name: "k", KeyCmd: []string{"pass", "show", "openai"}}}}}},
+			want: ErrKeysSourceRemoved,
 		},
 		"duplicate key name": {
 			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{
-				{Name: "k", KeyEnv: "A"}, {Name: "k", KeyEnv: "B"},
+				{Name: "k", Vault: "a"}, {Name: "k", Vault: "b"},
 			}}}},
 			want: ErrKeysSourceName,
 		},
@@ -64,19 +67,19 @@ func TestValidateKeysRejections(t *testing.T) {
 			want: ErrKeysNoSource,
 		},
 		"base URL without scheme": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {BaseURL: "api.example.com", Sources: []KeySource{{Name: "k", KeyEnv: "A"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {BaseURL: "api.example.com", Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
 			want: ErrKeysBaseURL,
 		},
 		"unknown strategy": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Strategy: "random", Sources: []KeySource{{Name: "k", KeyEnv: "A"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Strategy: "random", Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
 			want: ErrKeysStrategy,
 		},
 		"status outside error range": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Statuses: []int{200}, Sources: []KeySource{{Name: "k", KeyEnv: "A"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Statuses: []int{200}, Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
 			want: ErrKeysStatus,
 		},
 		"negative cooldown": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {CooldownSeconds: -1, Sources: []KeySource{{Name: "k", KeyEnv: "A"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {CooldownSeconds: -1, Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
 			want: ErrKeysCooldown,
 		},
 		"vault entry name with a path": {
@@ -86,10 +89,6 @@ func TestValidateKeysRejections(t *testing.T) {
 		"vault entry name too long": {
 			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Vault: strings.Repeat("a", 65)}}}}},
 			want: ErrKeysVaultName,
-		},
-		"vault beside an env origin": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", KeyEnv: "A", Vault: "anthropic-main"}}}}},
-			want: ErrKeysSource,
 		},
 	}
 	for name, tc := range cases {
@@ -103,7 +102,7 @@ func TestValidateKeysRejections(t *testing.T) {
 
 func TestProxyEnabledFollowsTheSwitch(t *testing.T) {
 	off := false
-	withPool := map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", KeyEnv: "A"}}}}
+	withPool := map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Vault: "a"}}}}
 	if (&KeysConfig{Providers: withPool}).ProxyEnabled() != true {
 		t.Fatal("a configured pool should enable the proxy by default")
 	}

@@ -15,7 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func startServe(t *testing.T, options Options) error {
@@ -27,10 +27,9 @@ func TestAnUnknownCompactionStageRefusesTheStartBeforeItWritesAnything(t *testin
 	requireRefusedBeforeAnyWrite(t, Options{CompactStack: []string{"nosuchstage"}}, "")
 }
 
-func TestAnUnreadableKeySourceRefusesTheStartBeforeItWritesAnything(t *testing.T) {
-	const keyEnv = "HERRSCHER_TEST_UNSET_KEY"
-	t.Setenv(keyEnv, "")
-	requireRefusedBeforeAnyWrite(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "key_env": "`+keyEnv+`"}]}}}}`)
+func TestAMissingVaultKeySourceRefusesTheStartBeforeItWritesAnything(t *testing.T) {
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	requireRefusedBeforeAnyWrite(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "vault": "absent-entry"}]}}}}`)
 }
 
 func TestAConfigFileThatIsNotJSONRefusesTheStartBeforeItWritesAnything(t *testing.T) {
@@ -120,7 +119,7 @@ func TestAStartThatFailsAtItsDeviceListenerReleasesTheInstanceItClaimed(t *testi
 	release()
 }
 
-func TestASecondServeOnATakenInstanceRunsNoKeyCommand(t *testing.T) {
+func TestASecondServeOnATakenInstanceReadsNoVaultKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	if err := state.NewState(path).SetInstanceID("inst"); err != nil {
 		t.Fatal(err)
@@ -131,27 +130,26 @@ func TestASecondServeOnATakenInstanceRunsNoKeyCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	marker := filepath.Join(t.TempDir(), "ran")
-	configPath := writeKeyCommandConfig(t, "touch "+marker+"; echo sk-test")
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	storeVaultKey(t, "anthropic-main")
+	configPath := writeVaultKeyConfig(t)
 	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
 	if !errors.Is(err, errInstanceLocked) {
 		t.Fatalf("second serve on a taken instance = %v, want errInstanceLocked", err)
 	}
-	if _, statErr := os.Stat(marker); !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatalf("a serve refused for a taken instance ran the key command (stat = %v)", statErr)
-	}
 }
 
-func TestAFailingKeyCommandReleasesTheInstanceItClaimed(t *testing.T) {
+func TestAMissingVaultKeyReleasesTheInstanceItClaimed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	if err := state.NewState(path).SetInstanceID("inst"); err != nil {
 		t.Fatal(err)
 	}
 	layout := testRuntime(t)
-	configPath := writeKeyCommandConfig(t, "exit 3")
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	configPath := writeVaultKeyConfig(t)
 	err := RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
-	if !errors.Is(err, keyproxy.ErrKeyCommand) {
-		t.Fatalf("serve with a failing key command = %v, want ErrKeyCommand", err)
+	if !errors.Is(err, vault.ErrNotFound) {
+		t.Fatalf("serve with a missing vault key = %v, want vault.ErrNotFound", err)
 	}
 	release, err := lockInstance(newHostMessages(), layout, "inst")
 	if err != nil {
@@ -160,9 +158,20 @@ func TestAFailingKeyCommandReleasesTheInstanceItClaimed(t *testing.T) {
 	release()
 }
 
-func writeKeyCommandConfig(t *testing.T, script string) string {
+func storeVaultKey(t *testing.T, name string) {
 	t.Helper()
-	encoded, err := json.Marshal(map[string]any{"keys": map[string]any{"providers": map[string]any{"anthropic": map[string]any{"sources": []map[string]any{{"name": "main", "key_cmd": []string{"sh", "-c", script}}}}}}})
+	opened, err := vault.OpenForWrite(vault.DefaultDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := opened.Set(name, "api_key", "sk-test-vault-key"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeVaultKeyConfig(t *testing.T) string {
+	t.Helper()
+	encoded, err := json.Marshal(map[string]any{"keys": map[string]any{"providers": map[string]any{"anthropic": map[string]any{"sources": []map[string]any{{"name": "main", "vault": "anthropic-main"}}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

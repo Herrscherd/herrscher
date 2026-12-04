@@ -147,7 +147,7 @@ func TestInvalidateMarksTheServedSavedTokenAndKeepsIt(t *testing.T) {
 
 	setup.creds.Invalidate(t.Context(), host)
 
-	record, found, err := setup.creds.Store().Get(host)
+	record, found, err := setup.creds.Store().Get(t.Context(), host)
 	if err != nil || !found {
 		t.Fatalf("Get after Invalidate = found %v, err %v; want the record kept", found, err)
 	}
@@ -170,7 +170,7 @@ func TestInvalidateLeavesAnotherHostsSavedRecordAlone(t *testing.T) {
 
 	setup.creds.Invalidate(t.Context(), host)
 
-	if _, found, err := setup.creds.Store().Get(mustHost(t, "github.com")); err != nil || !found {
+	if _, found, err := setup.creds.Store().Get(t.Context(), mustHost(t, "github.com")); err != nil || !found {
 		t.Fatalf("saved record of another host lost: found %v, err %v", found, err)
 	}
 	if storedRecord(t, setup.creds).Rejected {

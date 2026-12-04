@@ -55,11 +55,11 @@ func openProxyWithLog(t *testing.T, upstreamURL string, provider config.Provider
 	for index, value := range keys {
 		name := fmt.Sprintf("K%d", index)
 		env[name] = value
-		sources = append(sources, config.KeySource{Name: name, KeyEnv: name})
+		sources = append(sources, config.KeySource{Name: name, Vault: name})
 	}
 	provider.BaseURL = upstreamURL
 	provider.Sources = sources
-	loader := Loader{Getenv: func(name string) string { return env[name] }}
+	loader := Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
 	keysConfig := &config.KeysConfig{Providers: map[string]config.ProviderKeys{config.ProviderAnthropic: provider}}
 	proxy, err := Open(context.Background(), keysConfig, loader, log)
 	if err != nil {
@@ -399,29 +399,5 @@ func TestSecretsNeverReachTheLog(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), "sk-") {
 		t.Fatalf("a key value reached the log: %s", logs.String())
-	}
-}
-
-func TestKeyCommandOutputIsCapped(t *testing.T) {
-	_, err := runKeyCommand(t.Context(), []string{"head", "-c", "20000", "/dev/zero"})
-	if !errors.Is(err, errKeyOutputTooLarge) {
-		t.Fatalf("err = %v, want the output cap", err)
-	}
-}
-
-func TestKeyCommandStopsWhenCancelled(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-	defer cancel()
-	started := time.Now()
-	_, err := runKeyCommand(ctx, []string{"sleep", "10"})
-	if err == nil || time.Since(started) > 3*time.Second {
-		t.Fatalf("err = %v after %s, want the command stopped early", err, time.Since(started))
-	}
-}
-
-func TestKeyCommandStderrNeverReachesTheError(t *testing.T) {
-	_, err := runKeyCommand(t.Context(), []string{"sh", "-c", "echo leaked-key-material 1>&2; exit 3"})
-	if err == nil || strings.Contains(err.Error(), "leaked-key-material") {
-		t.Fatalf("err = %v, want a failure without the stderr", err)
 	}
 }

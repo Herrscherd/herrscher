@@ -63,7 +63,7 @@ func TestRenewalLockNameIsPerHostAndPathFree(t *testing.T) {
 		if strings.ContainsAny(filepath.Base(path), `:/\`) {
 			t.Fatalf("renewal lock name %q carries a path or port character", filepath.Base(path))
 		}
-		if path == store.lockPath() {
+		if path == filepath.Join(dir, vaultLockFile) {
 			t.Fatalf("renewal lock %q is the shared lock", path)
 		}
 	}
@@ -120,7 +120,7 @@ func TestLogoutDuringRenewalIsNotUndone(t *testing.T) {
 	if err := <-result; !errors.Is(err, contracts.ErrForgeNotConnected) {
 		t.Fatalf("Token after logout = %v, want ErrForgeNotConnected", err)
 	}
-	if _, found, err := NewStore(dir).Get(mustHost(t, "github.com")); err != nil || found {
+	if _, found, err := NewStore(dir).Get(t.Context(), mustHost(t, "github.com")); err != nil || found {
 		t.Fatalf("logout undone by the renewal: found %v, err %v", found, err)
 	}
 }

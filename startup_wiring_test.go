@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
+	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
 )
 
 const (
@@ -30,7 +31,17 @@ func TestMain(m *testing.M) {
 	case reexecBridge:
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	cleanup, err := vaultstate.Isolate()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	code := m.Run()
+	if cleanupErr := cleanup(); cleanupErr != nil {
+		fmt.Fprintln(os.Stderr, cleanupErr)
+		code = 1
+	}
+	os.Exit(code)
 }
 
 func runServeChild() int {

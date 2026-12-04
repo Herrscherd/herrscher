@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/scope"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func declaredGatewayKeys(t *testing.T) []string {
@@ -52,19 +53,39 @@ func TestEveryCompiledInGatewayKeyIsScrubbedFromTheEnvironment(t *testing.T) {
 	envKeepsNoneOf(t, keys)
 }
 
-func TestTheEnvFileServePassesLeavesNoGatewayKeyBehind(t *testing.T) {
-	keys := declaredGatewayKeys(t)
+func writeGatewaySettings(t *testing.T, keys []string) string {
+	t.Helper()
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	path := filepath.Join(t.TempDir(), "herrscher.env")
 	var body strings.Builder
+	var opened *vault.Vault
 	for _, k := range keys {
-		body.WriteString(k + "=s3cret\n")
+		if !vault.IsSecretEnv(k) {
+			body.WriteString(k + "=s3cret\n")
+			continue
+		}
+		if opened == nil {
+			var err error
+			if opened, err = vault.OpenForWrite(vault.DefaultDir()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := opened.Set(vault.EnvName(k), vault.EnvKind, "s3cret"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(path, []byte(body.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	return path
+}
+
+func TestTheEnvFileServePassesLeavesNoGatewayKeyBehind(t *testing.T) {
+	keys := declaredGatewayKeys(t)
+	path := writeGatewaySettings(t, keys)
 	t.Cleanup(host.CaptureGatewayConfig(contracts.Default.Gateways()))
 
-	if err := loadEnvFile(testMessages(), path, testLang()); err != nil {
+	if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -73,14 +94,7 @@ func TestTheEnvFileServePassesLeavesNoGatewayKeyBehind(t *testing.T) {
 
 func TestTheProductionSequenceStillResolvesEveryDeclaredGatewaySetting(t *testing.T) {
 	keys := declaredGatewayKeys(t)
-	path := filepath.Join(t.TempDir(), "herrscher.env")
-	var body strings.Builder
-	for _, k := range keys {
-		body.WriteString(k + "=s3cret\n")
-	}
-	if err := os.WriteFile(path, []byte(body.String()), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	path := writeGatewaySettings(t, keys)
 	var stubs []contracts.Plugin
 	for _, p := range contracts.Default.Gateways() {
 		m := p.Manifest
@@ -94,7 +108,7 @@ func TestTheProductionSequenceStillResolvesEveryDeclaredGatewaySetting(t *testin
 	}
 
 	t.Cleanup(host.CaptureGatewayConfig(contracts.Default.Gateways()))
-	if err := loadEnvFile(testMessages(), path, testLang()); err != nil {
+	if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); err != nil {
 		t.Fatal(err)
 	}
 

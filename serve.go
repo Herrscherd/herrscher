@@ -103,9 +103,13 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		return parseErr
 	}
 	if *parsed.envFile != "" {
-		if loadErr := loadEnvFile(messages, *parsed.envFile, langs.Operator); loadErr != nil {
+		if loadErr := loadEnvFile(ctx, messages, *parsed.envFile, langs.Operator); loadErr != nil {
 			return loadErr
 		}
+	}
+	if legacyErr := forgecreds.CheckLegacy(filepath.Dir(*parsed.state)); legacyErr != nil {
+		legacy, _ := errors.AsType[forgecreds.LegacyFileError](legacyErr)
+		return renderError(messages, langs.Operator, legacyErr, clitext.ConnectLegacyFile, clitext.Params{clitext.ParamPath: legacy.Path})
 	}
 	models := host.ModelDiscoveryFor(hostMessages, *parsed.state)
 	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))

@@ -55,17 +55,22 @@ func osRing() *ringGate {
 type ringGate struct {
 	backend secretRing
 	wait    time.Duration
+	serial  sync.Mutex
 	mu      sync.Mutex
 	busy    bool
 }
 
 func (gate *ringGate) get(account string) (string, error) {
+	gate.serial.Lock()
+	defer gate.serial.Unlock()
 	return bounded(gate, func() (string, error) {
 		return gate.backend.Get(keyringService, account)
 	})
 }
 
 func (gate *ringGate) set(account, secret string) error {
+	gate.serial.Lock()
+	defer gate.serial.Unlock()
 	_, err := bounded(gate, func() (struct{}, error) {
 		return struct{}{}, gate.backend.Set(keyringService, account, secret)
 	})
@@ -73,6 +78,8 @@ func (gate *ringGate) set(account, secret string) error {
 }
 
 func (gate *ringGate) remove(account string) error {
+	gate.serial.Lock()
+	defer gate.serial.Unlock()
 	_, err := bounded(gate, func() (struct{}, error) {
 		return struct{}{}, gate.backend.Delete(keyringService, account)
 	})

@@ -8327,7 +8327,7 @@
   {
     "id": "cli.help.param.person.identity",
     "description": "Aide des paramètres identité",
-    "other": "une identité comme chat:189234, telegram:5521, device:laptop-7f2c ou local"
+    "other": "une identité comme chat:189234, chat:5521, device:laptop-7f2c ou local"
   },
   {
     "id": "cli.host.fault.identity_unlinked",

@@ -8340,6 +8340,11 @@
     "other": "herrscher: the person verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them"
   },
   {
+    "id": "cli.host.fault.approval_person",
+    "description": "Error of a host command: an answer to an approval addressed to a person, given by an identity or a device linked to another person, or by none",
+    "other": "herrscher: this approval is addressed to {{.Person}}; only an owner, or an operator or device linked to {{.Person}}, may answer it"
+  },
+  {
     "id": "cli.host.fault.person_id_missing",
     "description": "Error of a host command: person add or link named no person",
     "other": "herrscher: name the person, for example `herrscher person add sam`"

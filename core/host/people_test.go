@@ -255,3 +255,69 @@ func TestTheApprovalIsAddressedToTheSessionsPerson(t *testing.T) {
 		t.Fatalf("the request for revue is addressed to %q, want sam", got.Person)
 	}
 }
+
+func samApprovalHub(t *testing.T) *hub {
+	t.Helper()
+	h := answerHub(t, nil, map[string]approval.Request{"abc": {Tool: "Bash", Subject: "ls", Person: "sam"}})
+	for _, person := range []string{"sam", "alex"} {
+		if err := h.st.AddPerson(state.Person{ID: person}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return h
+}
+
+func TestAnOperatorLinkedToSamAnswersAnApprovalAddressedToSam(t *testing.T) {
+	h := samApprovalHub(t)
+	if _, err := h.st.LinkIdentities("sam", []string{"chat:2"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.SetRole("chat:2", "operator", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), []string{"approve", "allow", "abc"}); err != nil {
+		t.Fatalf("an operator linked to sam was refused an approval addressed to sam: %v", err)
+	}
+}
+
+func TestAnOperatorLinkedToAlexCannotAnswerAnApprovalAddressedToSam(t *testing.T) {
+	h := samApprovalHub(t)
+	if _, err := h.st.LinkIdentities("alex", []string{"chat:1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.SetRole("chat:1", "operator", ""); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"approve", "allow", "abc"})
+	if addressed, found := errors.AsType[*approvalPersonError](err); !found || addressed.person != "sam" {
+		t.Fatalf("an operator linked to alex answered an approval addressed to sam: %v", err)
+	}
+}
+
+func TestAnOwnerLinkedToAlexAnswersAnApprovalAddressedToSam(t *testing.T) {
+	h := samApprovalHub(t)
+	if _, err := h.st.LinkIdentities("alex", []string{"chat:3"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.SetRole("chat:3", "owner", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), []string{"approve", "allow", "abc"}); err != nil {
+		t.Fatalf("an owner linked to alex was refused an approval addressed to sam: %v", err)
+	}
+}
+
+func TestADeviceLinkedToAlexCannotAnswerAnApprovalAddressedToSam(t *testing.T) {
+	h := samApprovalHub(t)
+	if _, err := h.st.LinkIdentities("alex", []string{"device:laptop"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.SetRole("device:laptop", "operator", ""); err != nil {
+		t.Fatal(err)
+	}
+	ctx := withDevicePrincipal(context.Background(), authz.DevicePrincipal("laptop"))
+	_, err := h.authorize(ctx, []string{"approve", "allow", "abc"})
+	if addressed, found := errors.AsType[*approvalPersonError](err); !found || addressed.person != "sam" {
+		t.Fatalf("a device linked to alex answered an approval addressed to sam: %v", err)
+	}
+}

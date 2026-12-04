@@ -392,8 +392,15 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, role authz.Role, pat
 	if h.approvals == nil {
 		return nil
 	}
-	if request, found := h.approvals.requestOf(approvalID); found && approval.RequiresHuman(request) && role != authz.RoleOwner {
+	request, found := h.approvals.requestOf(approvalID)
+	if !found {
+		return nil
+	}
+	if approval.RequiresHuman(request) && role != authz.RoleOwner {
 		return h.localized(errHumanAnswerRole)
+	}
+	if role != authz.RoleOwner && request.Person != "" && personOf(h.st, principal) != request.Person {
+		return h.localized(&approvalPersonError{person: request.Person})
 	}
 	return nil
 }

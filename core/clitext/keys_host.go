@@ -131,6 +131,7 @@ const (
 	HostFaultIdentityUnlinked   = "cli.host.fault.identity_unlinked"
 	HostFaultPersonIDMissing    = "cli.host.fault.person_id_missing"
 	HostFaultPersonOperator     = "cli.host.fault.person_operator"
+	HostFaultApprovalPerson     = "cli.host.fault.approval_person"
 	HostFaultPersonIDInvalid    = "cli.host.fault.person_id_invalid"
 	HostFaultPersonIdentityBad  = "cli.host.fault.person_identity_invalid"
 	HostPersonLinked            = "cli.host.person.linked"
@@ -197,6 +198,7 @@ func hostKeys() map[Key][]string {
 		HostFaultIdentityUnlinked:   nil,
 		HostFaultPersonIDMissing:    nil,
 		HostFaultPersonOperator:     nil,
+		HostFaultApprovalPerson:     {ParamPerson},
 		HostFaultPersonIDInvalid:    nil,
 		HostFaultPersonIdentityBad:  nil,
 		HostPersonLinked:            {ParamID, ParamIdentities},

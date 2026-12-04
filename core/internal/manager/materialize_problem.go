@@ -39,6 +39,9 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 	if foreignErr, ok := errors.AsType[*agent.ForeignFileError](err); ok {
 		return clitext.HostErrMCPForeign, clitext.Params{clitext.ParamPath: foreignErr.Path}, true
 	}
+	if footprintErr, ok := errors.AsType[*agent.FootprintFormatError](err); ok {
+		return clitext.HostErrMCPFootprint, clitext.Params{clitext.ParamPath: footprintErr.Path}, true
+	}
 	if inUseErr, ok := errors.AsType[*agent.FileInUseError](err); ok {
 		return clitext.HostErrFileInUse, clitext.Params{clitext.ParamPath: inUseErr.Path}, true
 	}

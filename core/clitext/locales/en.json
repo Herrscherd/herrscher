@@ -8755,6 +8755,11 @@
     "other": "{{.Path}} exists and was not written by Herrscher; remove it or rename it, then start the session again"
   },
   {
+    "id": "cli.host.err.mcp_footprint",
+    "description": "Reply of a host command, the footprint file of the provider configuration files is in an incompatible format and is not migrated",
+    "other": "{{.Path}} is in a footprint format this version of Herrscher does not read: remove this file, then start the session again. Herrscher does not migrate it"
+  },
+  {
     "id": "cli.host.err.mcp_hand_edited",
     "description": "Reply of a host command, a provider configuration file edited by hand is not overwritten",
     "other": "refusing to overwrite {{.Path}}: it was edited by hand since the last generation. Delete it, then start the session again"

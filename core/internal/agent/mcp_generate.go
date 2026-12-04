@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -49,6 +50,15 @@ type ForeignFileError struct {
 
 func (e *ForeignFileError) Error() string {
 	return e.Path + " exists and was not written by Herrscher, remove it or rename it"
+}
+
+// FootprintFormatError reports a footprint file that is not in the validated and pending form, which Herrscher refuses rather than migrates.
+type FootprintFormatError struct {
+	Path string
+}
+
+func (e *FootprintFormatError) Error() string {
+	return e.Path + " has an incompatible format, remove it to start again"
 }
 
 type providerFile struct {
@@ -221,8 +231,10 @@ func readFootprints(home homeFS) (footprints, error) {
 		return footprints{}, fmt.Errorf("read %s: %w", footprintFile, err)
 	}
 	recorded := newFootprints()
-	if err := json.Unmarshal(raw, &recorded); err != nil {
-		return footprints{}, fmt.Errorf("parse %s: %w", footprintFile, err)
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&recorded); err != nil {
+		return footprints{}, &FootprintFormatError{Path: footprintFile}
 	}
 	if recorded.Validated == nil {
 		recorded.Validated = make(map[string]string)
@@ -257,6 +269,10 @@ func writeFootprinted(home homeFS, rel string, content []byte, beforeRename func
 		}
 	}
 	if err := writeOwnerOnly(home, rel, content); err != nil {
+		delete(recorded.Pending, rel)
+		if retireErr := writeFootprints(home, recorded); retireErr != nil {
+			return errors.Join(err, retireErr)
+		}
 		return err
 	}
 	recorded.Validated[rel] = recorded.Pending[rel]

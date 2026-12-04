@@ -172,7 +172,7 @@ func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *test
 		t.Fatal(err)
 	}
 	cut := errors.New("generation cut before the rename")
-	a.beforeProviderRename = func(rel string) error {
+	a.resumeTestBreakpoint = func(rel string) error {
 		if rel == cursorMCPFile {
 			return cut
 		}
@@ -185,7 +185,7 @@ func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *test
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
 		t.Fatalf("the file the cut generation left behind was taken for edited by hand: %v", err)
 	}
-	a.beforeProviderRename = nil
+	a.resumeTestBreakpoint = nil
 	if err := a.Materialize(t.Context(), wt); err != nil {
 		t.Fatalf("the generation after the cut: %v", err)
 	}

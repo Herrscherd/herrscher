@@ -8225,9 +8225,44 @@
     "other": "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`"
   },
   {
-    "id": "cli.host.fault.connector_oauth_unhosted",
+    "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
-    "other": "this herrscher does not run the browser sign in of an oauth kind yet"
+    "other": "the provider refused to renew the access of this instance, so it must be signed in again: remove it, then add it again"
+  },
+  {
+    "id": "cli.host.fault.oauth_no_tokens",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the host holds no token for this instance: sign in again"
+  },
+  {
+    "id": "cli.host.fault.oauth_late",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the sign in was not finished before its deadline, so nothing was connected"
+  },
+  {
+    "id": "cli.host.fault.oauth_refused",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the provider refused the sign in"
+  },
+  {
+    "id": "cli.host.fault.oauth_state",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the answer of the sign in does not carry its state, so its code was not used"
+  },
+  {
+    "id": "cli.host.fault.oauth_loopback",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the loopback address of the sign in could not be listened on"
+  },
+  {
+    "id": "cli.host.fault.oauth_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "another sign in of this family is waiting: try again once it ends"
+  },
+  {
+    "id": "cli.connector.oauth_link",
+    "description": "Reply of herrscher <family> add",
+    "other": "open this link in a browser to sign in, then come back here: {{.Link}}"
   },
   {
     "id": "cli.host.fault.connector_add_setting",

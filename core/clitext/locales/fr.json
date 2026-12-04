@@ -8225,9 +8225,44 @@
     "other": "aucune passerelle de la session ne sait poster un message qu'aucune session ne lit, le lien de connexion n'a donc nulle part où aller sans risque : branche l'instance depuis un terminal avec `herrscher <famille> add`"
   },
   {
-    "id": "cli.host.fault.connector_oauth_unhosted",
+    "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
-    "other": "ce herrscher ne mène pas encore la connexion par navigateur d'un type oauth"
+    "other": "le fournisseur a refusé de renouveler l'accès de cette instance, elle doit donc être reconnectée : retire-la, puis rajoute-la"
+  },
+  {
+    "id": "cli.host.fault.oauth_no_tokens",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "l'hôte ne détient aucun jeton pour cette instance : reconnecte-la"
+  },
+  {
+    "id": "cli.host.fault.oauth_late",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "la connexion n'a pas été terminée avant sa limite, rien n'a donc été branché"
+  },
+  {
+    "id": "cli.host.fault.oauth_refused",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le fournisseur a refusé la connexion"
+  },
+  {
+    "id": "cli.host.fault.oauth_state",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "la réponse de la connexion ne porte pas son état, son code n'a donc pas été utilisé"
+  },
+  {
+    "id": "cli.host.fault.oauth_loopback",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "l'adresse de bouclage de la connexion n'a pas pu être écoutée"
+  },
+  {
+    "id": "cli.host.fault.oauth_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "une autre connexion de cette famille est en attente : réessaie quand elle sera terminée"
+  },
+  {
+    "id": "cli.connector.oauth_link",
+    "description": "Reply of herrscher <family> add",
+    "other": "ouvre ce lien dans un navigateur pour te connecter, puis reviens ici : {{.Link}}"
   },
   {
     "id": "cli.host.fault.connector_add_setting",

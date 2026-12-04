@@ -79,9 +79,6 @@ func acceptedConnectors(declared []*contracts.Connector, statePath string, reser
 			err = contracts.ValidateFamily(connector.Family(), reserved, families)
 		}
 		if err == nil {
-			err = refuseUnhostedSignIn(connector)
-		}
-		if err == nil {
 			err = connectors.CheckFamilyFiles(connector.Family())
 		}
 		if err == nil {
@@ -95,28 +92,6 @@ func acceptedConnectors(declared []*contracts.Connector, statePath string, reser
 		families = append(families, connector.Family())
 	}
 	return accepted
-}
-
-var errOAuthUnhosted = errors.New("this herrscher does not run the browser sign in of an oauth kind yet")
-
-type unhostedKindError struct {
-	Kind string
-}
-
-func (e *unhostedKindError) Error() string {
-	return "kind " + e.Kind + ": " + errOAuthUnhosted.Error()
-}
-
-func (e *unhostedKindError) Unwrap() error { return errOAuthUnhosted }
-
-func refuseUnhostedSignIn(connector *contracts.Connector) error {
-	kinds := connector.Kinds()
-	for index := range kinds {
-		if kinds[index].SignIn == contracts.SignInOAuth {
-			return &unhostedKindError{Kind: kinds[index].Name}
-		}
-	}
-	return nil
 }
 
 func connectorService(partDir string, store *state.State, connector *contracts.Connector) connectors.Service {

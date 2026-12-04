@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -128,7 +129,13 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectorSignInBusy, "cli.host.fault.connector_sign_in_busy"},
 		{errConnectorSignInLate, "cli.host.fault.connector_sign_in_late"},
 		{errConnectorSignInNowhere, "cli.host.fault.connector_sign_in_nowhere"},
-		{errOAuthUnhosted, "cli.host.fault.connector_oauth_unhosted"},
+		{oauthflow.ErrReconnect, clitext.HostFaultOAuthReconnect},
+		{oauthflow.ErrNoTokens, clitext.HostFaultOAuthNoTokens},
+		{oauthflow.ErrFlowLate, clitext.HostFaultOAuthLate},
+		{oauthflow.ErrProviderRefused, clitext.HostFaultOAuthRefused},
+		{oauthflow.ErrStateMismatch, clitext.HostFaultOAuthState},
+		{oauthflow.ErrLoopbackBusy, clitext.HostFaultOAuthLoopback},
+		{oauthflow.ErrFlowBusy, clitext.HostFaultOAuthBusy},
 		{errConnectorAddSetting, "cli.host.fault.connector_add_setting"},
 		{errGatewayOnlyNoModel, "cli.host.fault.gateway_only_no_model"},
 		{errFanoutNoTasks, "cli.host.fault.fanout_no_tasks"},
@@ -231,6 +238,27 @@ func hostErrorKeys() []hostErrorKey {
 		{runner.ErrDigestUnreadable, clitext.HostFaultDigestUnread},
 		{runner.ErrKnownHostsPath, clitext.HostFaultKnownHostsPath},
 	}
+}
+
+// OAuthSignInKey returns the catalog key of a failure of a browser sign in, and false when err is none of them.
+func OAuthSignInKey(err error) (clitext.Key, bool) {
+	switch {
+	case errors.Is(err, oauthflow.ErrReconnect):
+		return clitext.HostFaultOAuthReconnect, true
+	case errors.Is(err, oauthflow.ErrNoTokens):
+		return clitext.HostFaultOAuthNoTokens, true
+	case errors.Is(err, oauthflow.ErrFlowLate):
+		return clitext.HostFaultOAuthLate, true
+	case errors.Is(err, oauthflow.ErrProviderRefused):
+		return clitext.HostFaultOAuthRefused, true
+	case errors.Is(err, oauthflow.ErrStateMismatch):
+		return clitext.HostFaultOAuthState, true
+	case errors.Is(err, oauthflow.ErrLoopbackBusy):
+		return clitext.HostFaultOAuthLoopback, true
+	case errors.Is(err, oauthflow.ErrFlowBusy):
+		return clitext.HostFaultOAuthBusy, true
+	}
+	return "", false
 }
 
 func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, err error) error {

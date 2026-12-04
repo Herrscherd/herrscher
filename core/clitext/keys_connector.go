@@ -44,11 +44,21 @@ const (
 	HealthConnectorFacts          = "cli.health.facts.connector"
 	HealthConnectorNoTool         = "cli.health.facts.connector_no_tool"
 	HealthConnectorCount          = "cli.health.facts.connector_count"
+	ConnectorOAuthLink            = "cli.connector.oauth_link"
+	HostFaultOAuthReconnect       = "cli.host.fault.oauth_reconnect"
+	HostFaultOAuthNoTokens        = "cli.host.fault.oauth_no_tokens"
+	HostFaultOAuthLate            = "cli.host.fault.oauth_late"
+	HostFaultOAuthRefused         = "cli.host.fault.oauth_refused"
+	HostFaultOAuthState           = "cli.host.fault.oauth_state"
+	HostFaultOAuthLoopback        = "cli.host.fault.oauth_loopback"
+	HostFaultOAuthBusy            = "cli.host.fault.oauth_busy"
 )
 
 const (
 	// ParamInstance is the parameter that carries the name of a connector instance.
 	ParamInstance = "Instance"
+	// ParamLink is the parameter that carries the authorization link of an OAuth sign in.
+	ParamLink = "Link"
 	// ParamFamily is the parameter that carries the family of a connector.
 	ParamFamily = "Family"
 	// ParamOperation is the parameter that carries the name of an operation of a connector.
@@ -94,6 +104,7 @@ func connectorKeys() map[Key][]string {
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},
 		ConnectorSecretMissing:                     {ParamName},
+		ConnectorOAuthLink:                         {ParamLink},
 		ConnectorSettingMissing:                    {ParamKind, ParamFamily, ParamName},
 		ConnectorSettingValue:                      {ParamName},
 		ConnectorPrompt:                            {ParamHelp},
@@ -113,7 +124,13 @@ func connectorKeys() map[Key][]string {
 		"cli.host.fault.connector_sign_in_busy":    nil,
 		"cli.host.fault.connector_sign_in_late":    nil,
 		"cli.host.fault.connector_sign_in_nowhere": nil,
-		"cli.host.fault.connector_oauth_unhosted":  nil,
+		HostFaultOAuthReconnect:                    nil,
+		HostFaultOAuthNoTokens:                     nil,
+		HostFaultOAuthLate:                         nil,
+		HostFaultOAuthRefused:                      nil,
+		HostFaultOAuthState:                        nil,
+		HostFaultOAuthLoopback:                     nil,
+		HostFaultOAuthBusy:                         nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

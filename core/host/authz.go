@@ -134,6 +134,8 @@ func notASessionArgs() map[string]bool {
 		"schedule run name":     true,
 		"schedule pause name":   true,
 		"schedule resume name":  true,
+		"vault set name":        true,
+		"vault rm name":         true,
 	}
 }
 
@@ -182,16 +184,17 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	subject := h.callSubject(path, input, args)
 	shown := h.displaySubject(path, input, subject)
 	allowed, why := authz.Decide(req, role)
+	escalable := !allowed && authz.Escalable(req, role) && h.desk != nil
+	if !allowed && !escalable {
+		return admission{}, &accessDeniedError{Reason: why}
+	}
+	if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
+		return admission{}, err
+	}
 	if allowed {
-		if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
-			return admission{}, err
-		}
 		return h.admitted(principal.Session, path, shown, role, req.Contributed, req.Connector)
 	}
-	if authz.Escalable(req, role) && h.desk != nil {
-		return h.escalate(ctx, principal.Session, path, subject, shown)
-	}
-	return admission{}, &accessDeniedError{Reason: why}
+	return h.escalate(ctx, principal.Session, path, subject, shown)
 }
 
 func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool, class authz.ConnectorClass) (admission, error) {

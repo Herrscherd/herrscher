@@ -62,7 +62,7 @@ func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
 func fileVerbs(cliMessages *clitext.Messages, options Options, notices *noticeSlot) []contracts.Cmd {
 	configPath := func() string { return configPathOr(options.ConfigPath) }
 	edits := newEditLock()
-	return append(configVerbs(cliMessages, options.live.Get, configPath, edits), envVerbs(cliMessages, options.live.Get, daemonEnvFile, edits, notices)...)
+	return append(append(configVerbs(cliMessages, options.live.Get, configPath, edits), envVerbs(cliMessages, options.live.Get, daemonEnvFile, edits, notices)...), vaultVerbs(cliMessages, options.live.Get, consoleSecrets())...)
 }
 
 func configVerbs(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) []contracts.Cmd {

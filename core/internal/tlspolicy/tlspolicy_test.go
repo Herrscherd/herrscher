@@ -10,33 +10,56 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"strings"
 	"testing"
 	"time"
 )
 
+type handshakeOutcome struct {
+	state     tls.ConnectionState
+	clientErr error
+	serverErr error
+}
+
 func TestHandshakeNegotiatesTheHybridCurve(t *testing.T) {
-	state := handshake(t, tls.VersionTLS13)
-	if state.CurveID != tls.X25519MLKEM768 {
-		t.Fatalf("negotiated curve %v, want X25519MLKEM768", state.CurveID)
+	outcome := handshake(t, Base())
+	if outcome.clientErr != nil {
+		t.Fatal(outcome.clientErr)
+	}
+	if outcome.state.CurveID != tls.X25519MLKEM768 {
+		t.Fatalf("negotiated curve %v, want X25519MLKEM768", outcome.state.CurveID)
 	}
 }
 
-func TestClientBelowTLS13IsRefused(t *testing.T) {
-	if _, err := tryHandshake(t, tls.VersionTLS12); err == nil {
+func TestLegacyClientIsRefusedWithProtocolVersionAlert(t *testing.T) {
+	outcome := handshake(t, legacyClient())
+	if outcome.clientErr == nil {
 		t.Fatal("a TLS 1.2 client must be refused")
 	}
-}
-
-func handshake(t *testing.T, clientMax uint16) tls.ConnectionState {
-	t.Helper()
-	state, err := tryHandshake(t, clientMax)
-	if err != nil {
-		t.Fatal(err)
+	if !strings.Contains(outcome.clientErr.Error(), "protocol version not supported") {
+		t.Fatalf("client error %q, want the protocol version alert", outcome.clientErr)
 	}
-	return state
 }
 
-func tryHandshake(t *testing.T, clientMax uint16) (tls.ConnectionState, error) {
+func TestServerRejectsLegacyClientHello(t *testing.T) {
+	outcome := handshake(t, legacyClient())
+	if outcome.serverErr == nil {
+		t.Fatal("the server must reject a TLS 1.2 only ClientHello")
+	}
+	if !strings.Contains(outcome.serverErr.Error(), "unsupported versions") {
+		t.Fatalf("server error %q, want an unsupported versions rejection", outcome.serverErr)
+	}
+}
+
+func legacyClient() *tls.Config {
+	return &tls.Config{
+		MinVersion:         tls.VersionTLS10,
+		MaxVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: true,
+	}
+}
+
+func handshake(t *testing.T, client *tls.Config) handshakeOutcome {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -58,18 +81,15 @@ func tryHandshake(t *testing.T, clientMax uint16) (tls.ConnectionState, error) {
 		tlsConn := tls.Server(conn, server)
 		served <- tlsConn.HandshakeContext(ctx)
 	}()
-	client := Base()
 	client.InsecureSkipVerify = true
-	client.MaxVersion = clientMax
 	dialer := tls.Dialer{NetDialer: &net.Dialer{}, Config: client}
-	conn, err := dialer.DialContext(ctx, "tcp", listener.Addr().String())
-	if err != nil {
-		return tls.ConnectionState{}, err
+	conn, clientErr := dialer.DialContext(ctx, "tcp", listener.Addr().String())
+	outcome := handshakeOutcome{serverErr: <-served, clientErr: clientErr}
+	if conn != nil {
+		defer conn.Close()
+		outcome.state = conn.(*tls.Conn).ConnectionState()
 	}
-	defer conn.Close()
-	state := conn.(*tls.Conn).ConnectionState()
-	<-served
-	return state, nil
+	return outcome
 }
 
 func selfSigned(t *testing.T) tls.Certificate {

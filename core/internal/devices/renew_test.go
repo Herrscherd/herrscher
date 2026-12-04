@@ -289,3 +289,35 @@ func TestALegacyRecordRenewsAndGainsAnExpiryAndKeepsItsLifetime(t *testing.T) {
 		t.Fatal("renewing a legacy record must keep the pairing date and so its lifetime")
 	}
 }
+
+func TestARenewalOfAP384KeyReplacesTheCertificate(t *testing.T) {
+	registry, authority, enrolment := pairedRegistryOn(t, elliptic.P384())
+	at := enrolment.Certificate.NotAfter.Add(-5 * renewalDay)
+	oldVerified, err := authority.VerifyClient(enrolment.Certificate, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der := renewalRequest(t, key, x509.CertificateRequest{Subject: pkix.Name{CommonName: "phone"}})
+
+	renewal, err := registry.Renew(at, oldVerified, der, signerFor(authority))
+	if err != nil {
+		t.Fatalf("renew a P-384 device: %v", err)
+	}
+	if renewal.Certificate.PublicKey.(*ecdsa.PublicKey).Curve != elliptic.P384() {
+		t.Fatal("the renewed certificate must carry the P-384 key")
+	}
+	newVerified, err := authority.VerifyClient(renewal.Certificate, at)
+	if err != nil {
+		t.Fatalf("the renewed P-384 certificate does not verify: %v", err)
+	}
+	if _, _, authErr := registry.Authenticate(newVerified, at); authErr != nil {
+		t.Fatalf("the renewed P-384 certificate cannot authenticate: %v", authErr)
+	}
+	if _, _, authErr := registry.Authenticate(oldVerified, at); !errors.Is(authErr, devices.ErrCertificateMismatch) {
+		t.Fatalf("the replaced P-384 certificate = %v, want ErrCertificateMismatch", authErr)
+	}
+}

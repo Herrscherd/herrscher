@@ -179,6 +179,30 @@ func TestSignClientRefusesARequestWhoseSignatureDoesNotCheck(t *testing.T) {
 	}
 }
 
+func TestSignClientCertifiesAP384RequestWithTheAuthority(t *testing.T) {
+	authority := newAuthority(t, epochInstant())
+	csr, _ := requestFor(t, elliptic.P384())
+	cert, err := authority.SignClient(csr, mustDeviceID(t), epochInstant(), rand.Reader)
+	if err != nil {
+		t.Fatalf("P-384 request = %v, want it certified", err)
+	}
+	if _, err := authority.VerifyClient(cert, epochInstant()); err != nil {
+		t.Fatalf("the P-384 client certificate does not verify against its authority: %v", err)
+	}
+}
+
+func TestSignClientRefusesAP384RequestWhoseSignatureDoesNotCheck(t *testing.T) {
+	authority := newAuthority(t, epochInstant())
+	csr, _ := requestFor(t, elliptic.P384())
+	tampered, err := x509.ParseCertificateRequest(tamperLastByte(csr.Raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := authority.SignClient(tampered, mustDeviceID(t), epochInstant(), rand.Reader); !errors.Is(err, devices.ErrBadRequest) {
+		t.Fatalf("tampered P-384 request = %v, want ErrBadRequest", err)
+	}
+}
+
 func TestSignClientRefusesARequestSignedWithSHA1(t *testing.T) {
 	authority := newAuthority(t, epochInstant())
 	key, err := ecdsaKey(t)

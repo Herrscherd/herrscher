@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -454,8 +455,14 @@ func (r *Registry) indexOf(deviceID DeviceID) int {
 	return -1
 }
 
+var acceptedDeviceCurves = []elliptic.Curve{elliptic.P256(), elliptic.P384()}
+
 func acceptsSignature(algorithm x509.SignatureAlgorithm) bool {
 	return algorithm == x509.ECDSAWithSHA256 || algorithm == x509.ECDSAWithSHA384
+}
+
+func acceptsCurve(curve elliptic.Curve) bool {
+	return slices.Contains(acceptedDeviceCurves, curve)
 }
 
 func checkRequest(csr *x509.CertificateRequest) error {
@@ -469,7 +476,7 @@ func checkRequest(csr *x509.CertificateRequest) error {
 		return fmt.Errorf("%w: %w", ErrBadRequest, err)
 	}
 	key, isECDSA := csr.PublicKey.(*ecdsa.PublicKey)
-	if !isECDSA || key.Curve != elliptic.P256() {
+	if !isECDSA || !acceptsCurve(key.Curve) {
 		return ErrUnsupportedKey
 	}
 	return nil

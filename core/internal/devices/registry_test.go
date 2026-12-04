@@ -2,6 +2,7 @@ package devices_test
 
 import (
 	"bytes"
+	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
@@ -199,12 +200,29 @@ func TestRedeemRefusesARequestWhoseSignatureDoesNotCheck(t *testing.T) {
 	}
 }
 
-func TestRedeemRefusesAKeyThatIsNotP256(t *testing.T) {
+func TestRedeemRefusesAKeyOutsideTheAcceptedCurves(t *testing.T) {
+	for name, curve := range map[string]elliptic.Curve{"P-224": elliptic.P224(), "P-521": elliptic.P521()} {
+		t.Run(name, func(t *testing.T) {
+			var registry devices.Registry
+			code := openWindow(t, &registry, epochInstant())
+			key, err := ecdsa.GenerateKey(curve, rand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			der := renewalRequest(t, key, x509.CertificateRequest{Subject: pkix.Name{CommonName: "phone"}, SignatureAlgorithm: x509.ECDSAWithSHA256})
+			if err := registry.Redeem(epochInstant(), code, der); !errors.Is(err, devices.ErrUnsupportedKey) {
+				t.Fatalf("%s request = %v, want ErrUnsupportedKey", name, err)
+			}
+		})
+	}
+}
+
+func TestRedeemAcceptsAP384Key(t *testing.T) {
 	var registry devices.Registry
 	code := openWindow(t, &registry, epochInstant())
 	csr, _ := requestFor(t, elliptic.P384())
-	if err := registry.Redeem(epochInstant(), code, csr.Raw); !errors.Is(err, devices.ErrUnsupportedKey) {
-		t.Fatalf("P-384 request = %v, want ErrUnsupportedKey", err)
+	if err := registry.Redeem(epochInstant(), code, csr.Raw); err != nil {
+		t.Fatalf("P-384 request = %v, want it accepted", err)
 	}
 }
 
@@ -410,9 +428,14 @@ func TestDeviceStatusNamesItsState(t *testing.T) {
 
 func pairedRegistry(t *testing.T) (*devices.Registry, *devices.Authority, devices.Enrolment) {
 	t.Helper()
+	return pairedRegistryOn(t, elliptic.P256())
+}
+
+func pairedRegistryOn(t *testing.T, curve elliptic.Curve) (*devices.Registry, *devices.Authority, devices.Enrolment) {
+	t.Helper()
 	var registry devices.Registry
 	code := openWindow(t, &registry, epochInstant())
-	csr, _ := requestFor(t, elliptic.P256())
+	csr, _ := requestFor(t, curve)
 	if err := registry.Redeem(epochInstant(), code, csr.Raw); err != nil {
 		t.Fatal(err)
 	}

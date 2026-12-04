@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -525,4 +526,29 @@ func waitForClose(conn net.Conn) error {
 		return errors.New("the connection stayed open")
 	}
 	return nil
+}
+
+func TestADeviceWithAP384KeyPairsAndRenewsWithTheSameKey(t *testing.T) {
+	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
+	rig := newDeviceRig(t, clock.Now)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	creds, _ := rig.pairAndApproveWith("observer", key)
+	if curve := creds.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey).Curve; curve != elliptic.P384() {
+		t.Fatal("the paired certificate must carry the P-384 key")
+	}
+	renewalNow(clock)
+
+	renewed, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, key)
+	if err != nil {
+		t.Fatalf("renew a P-384 device in the window: %v", err)
+	}
+	if curve := renewed.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey).Curve; curve != elliptic.P384() {
+		t.Fatal("the renewed certificate must carry the P-384 key")
+	}
+	if resp := deviceCommand(t, renewed, rig.addr, "schedule", "list"); resp.Err != nil {
+		t.Fatalf("the renewed P-384 certificate must run the observer's read verb: %v", *resp.Err)
+	}
 }

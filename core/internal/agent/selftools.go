@@ -93,15 +93,14 @@ func refuseUnsafe(ctx context.Context, home homeFS, rels ...string) error {
 }
 
 func materializeCursorSelfTools(ctx context.Context, home homeFS, herrscherBin string) error {
-	rel := filepath.Join(".cursor", "mcp.json")
-	if err := refuseUnsafe(ctx, home, rel); err != nil {
+	if err := refuseUnsafe(ctx, home, cursorMCPFile); err != nil {
 		return err
 	}
-	return writeClaudeSelfTools(home, rel, herrscherBin)
+	return writeClaudeSelfTools(home, cursorMCPFile, herrscherBin)
 }
 
 func materializeClaudeSelfTools(ctx context.Context, home homeFS, herrscherBin string) error {
-	declaration, settings := ".mcp.json", filepath.Join(".claude", localSettingsFile)
+	declaration, settings := claudeMCPFile, filepath.Join(".claude", localSettingsFile)
 	if err := refuseUnsafe(ctx, home, declaration, settings); err != nil {
 		return err
 	}
@@ -119,11 +118,10 @@ func materializeClaudeSelfTools(ctx context.Context, home homeFS, herrscherBin s
 }
 
 func materializeCodexSelfTools(ctx context.Context, home homeFS, herrscherBin string) error {
-	rel := filepath.Join(".codex", "config.toml")
-	if err := refuseUnsafe(ctx, home, rel); err != nil {
+	if err := refuseUnsafe(ctx, home, codexMCPFile); err != nil {
 		return err
 	}
-	return writeCodexSelfTools(home, rel, herrscherBin)
+	return writeCodexSelfTools(home, codexMCPFile, herrscherBin)
 }
 
 func claudeServerEntry(herrscherBin string) map[string]any {
@@ -166,6 +164,17 @@ func readOrEmpty(home homeFS, rel, empty string) ([]byte, error) {
 		return []byte(empty), nil
 	}
 	return nil, fmt.Errorf("read %s: %w", rel, err)
+}
+
+func writeProviderJSON(home homeFS, rel string, doc map[string]any) error {
+	out, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode %s: %w", rel, err)
+	}
+	if err := writeFootprinted(home, rel, append(out, '\n')); err != nil {
+		return fmt.Errorf("write %s: %w", rel, err)
+	}
+	return nil
 }
 
 func writeJSONDoc(home homeFS, rel string, doc map[string]any) error {
@@ -217,7 +226,7 @@ func writeClaudeSelfTools(home homeFS, rel, herrscherBin string) error {
 	}
 	servers[SelfToolsServer] = claudeServerEntry(herrscherBin)
 	doc["mcpServers"] = servers
-	return writeJSONDoc(home, rel, doc)
+	return writeProviderJSON(home, rel, doc)
 }
 
 func enableClaudeSelfTools(home homeFS, rel string) error {
@@ -282,7 +291,7 @@ func writeCodexSelfTools(home homeFS, rel, herrscherBin string) error {
 	if _, decodeErr := toml.Decode(string(out), &reread); decodeErr != nil {
 		return fmt.Errorf("encode %s: %w", rel, decodeErr)
 	}
-	if err := home.write(rel, out, fileMode); err != nil {
+	if err := writeFootprinted(home, rel, out); err != nil {
 		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil

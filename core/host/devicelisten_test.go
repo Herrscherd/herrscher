@@ -127,8 +127,12 @@ func (r deviceRig) openWindow(role string) (string, devices.PairingCode) {
 
 func (r deviceRig) pairAndApprove(role string) (DeviceCredentials, devices.PairingCode) {
 	r.t.Helper()
+	return r.pairAndApproveWith(role, newDeviceKey(r.t))
+}
+
+func (r deviceRig) pairAndApproveWith(role string, key *ecdsa.PrivateKey) (DeviceCredentials, devices.PairingCode) {
+	r.t.Helper()
 	code, parsed := r.openWindow(role)
-	key := newDeviceKey(r.t)
 	done := make(chan pairOutcome, 1)
 	go func() {
 		creds, err := PairDevice(r.t.Context(), r.addr, parsed, r.pin(), key)

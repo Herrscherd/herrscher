@@ -458,6 +458,10 @@ func acceptsSignature(algorithm x509.SignatureAlgorithm) bool {
 	return algorithm == x509.ECDSAWithSHA256 || algorithm == x509.ECDSAWithSHA384
 }
 
+func acceptsCurve(curve elliptic.Curve) bool {
+	return curve == elliptic.P256() || curve == elliptic.P384()
+}
+
 func checkRequest(csr *x509.CertificateRequest) error {
 	if csr == nil {
 		return ErrBadRequest
@@ -469,7 +473,7 @@ func checkRequest(csr *x509.CertificateRequest) error {
 		return fmt.Errorf("%w: %w", ErrBadRequest, err)
 	}
 	key, isECDSA := csr.PublicKey.(*ecdsa.PublicKey)
-	if !isECDSA || key.Curve != elliptic.P256() {
+	if !isECDSA || !acceptsCurve(key.Curve) {
 		return ErrUnsupportedKey
 	}
 	return nil

@@ -1,6 +1,7 @@
 package state
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -210,5 +211,5 @@ func TestASessionMayHoldTheStewardRole(t *testing.T) {
 func sameJSON(got, want any) bool {
 	gotJSON, gotErr := json.Marshal(got)
 	wantJSON, wantErr := json.Marshal(want)
-	return gotErr == nil && wantErr == nil && string(gotJSON) == string(wantJSON)
+	return gotErr == nil && wantErr == nil && bytes.Equal(gotJSON, wantJSON)
 }

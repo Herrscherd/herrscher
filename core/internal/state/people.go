@@ -52,11 +52,11 @@ func (s *State) SnapshotPeople() []Person {
 	return out
 }
 
-// FindPerson returns the person named id.
-func (s *State) FindPerson(id string) (Person, bool) {
+// FindPerson returns the person with the given identifier.
+func (s *State) FindPerson(person string) (Person, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if idx := s.personIndexLocked(id); idx >= 0 {
+	if idx := s.personIndexLocked(person); idx >= 0 {
 		return s.People[idx], true
 	}
 	return Person{}, false

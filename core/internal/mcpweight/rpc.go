@@ -103,10 +103,10 @@ func (b *tailBuffer) String() string {
 	return strings.TrimSpace(string(b.data))
 }
 
-func start(ctx context.Context, server agent.MCPServer, dir string) (*session, error) {
+func start(ctx context.Context, server agent.MCPServer, dir string, cfg settings) (*session, error) {
 	cmd := exec.CommandContext(ctx, substitute(server.Command, dir), substituteAll(server.Args, dir)...)
 	cmd.Dir = dir
-	cmd.Env = environment(server.Env, dir)
+	cmd.Env = environment(cfg.base(), server.Env, dir)
 	cmd.WaitDelay = stopWaitDelay
 	cmd.Cancel = func() error { return killProcessTree(cmd) }
 	isolateProcessGroup(cmd)

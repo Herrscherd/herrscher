@@ -5,27 +5,39 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const knownMCPSecret = "known-secret-406-value"
 
 func mcpTestRegistry(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, *state.State) {
 	t.Helper()
-	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	cmds, store, _ := mcpTestRegistryAt(t, probe)
+	return cmds, store
+}
+
+func mcpTestRegistryAt(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, *state.State, string) {
+	t.Helper()
+	useVaultState(t)
+	path := filepath.Join(t.TempDir(), "state.json")
+	store := state.NewState(path)
 	cmds := make(map[string]contracts.Cmd)
 	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe) {
 		cmds[cmd.Path[1]] = cmd
 	}
-	return cmds, store
+	return cmds, store, path
 }
 
 func runMCP(t *testing.T, cmds map[string]contracts.Cmd, verb string, args map[string]string) (string, error) {
@@ -48,6 +60,19 @@ func fakeProbe(stderr string, measured bool) mcpProbe {
 		}
 		return mcpweight.Result{Name: "docs", Transport: "stdio", Cause: mcpweight.CauseExited, Stderr: stderr}
 	}
+}
+
+func envOf(t *testing.T, store *state.State, name string) map[string]string {
+	t.Helper()
+	record, ok := store.FindMCPServer(name)
+	if !ok {
+		t.Fatalf("server %q is not registered", name)
+	}
+	server, err := mcpregistry.Resolve(context.Background(), record, vault.DefaultDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return server.Env
 }
 
 func TestMCPEnvValuesNeverReachListOrRestartOutput(t *testing.T) {
@@ -79,8 +104,26 @@ func TestMCPEnvValuesNeverReachListOrRestartOutput(t *testing.T) {
 	}
 }
 
-func TestMCPImportKeepsEnvValuesOutOfItsOutput(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+func TestMCPAddKeepsValuesOutOfTheStateFileAndInTheVault(t *testing.T) {
+	cmds, store, path := mcpTestRegistryAt(t, fakeProbe("", false))
+	env := `{"TOKEN":"` + knownMCPSecret + `"}`
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: env}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), knownMCPSecret) {
+		t.Fatalf("state.json holds the value: %s", raw)
+	}
+	if got := envOf(t, store, "docs"); got["TOKEN"] != knownMCPSecret {
+		t.Fatalf("the vault must give the value back, got %v", got)
+	}
+}
+
+func TestMCPImportKeepsEnvValuesOutOfItsOutputAndStateFile(t *testing.T) {
+	cmds, store, path := mcpTestRegistryAt(t, fakeProbe("", false))
 	file := filepath.Join(t.TempDir(), "mcp.json")
 	body := `{"mcpServers":{"docs":{"command":"docs-mcp","env":{"TOKEN":"` + knownMCPSecret + `"}}}}`
 	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
@@ -93,8 +136,15 @@ func TestMCPImportKeepsEnvValuesOutOfItsOutput(t *testing.T) {
 	if strings.Contains(out, knownMCPSecret) {
 		t.Fatalf("import output leaked the value: %q", out)
 	}
-	if got, ok := store.FindMCPServer("docs"); !ok || got.Env["TOKEN"] != knownMCPSecret {
-		t.Fatalf("the imported server must keep its value in the registry, got %+v", got)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), knownMCPSecret) {
+		t.Fatalf("state.json holds the imported value: %s", raw)
+	}
+	if got := envOf(t, store, "docs"); got["TOKEN"] != knownMCPSecret {
+		t.Fatalf("the imported server must keep its value in the vault, got %v", got)
 	}
 }
 
@@ -136,5 +186,229 @@ func TestMCPRestartMarksAConnectedServer(t *testing.T) {
 	}
 	if got, _ := store.FindMCPServer("docs"); got.Status != state.MCPConnected || got.Cause != "" || got.Journal != "" {
 		t.Fatalf("server = %+v, want connected with no failure left over", got)
+	}
+}
+
+func TestMCPAddRefusesInvalidServerNames(t *testing.T) {
+	cases := map[string]string{
+		"dot in the name":   "my.server",
+		"space in the name": "my server",
+		"leading dash":      "-docs",
+		"slash in the name": "a/b",
+		"too long":          strings.Repeat("a", 33),
+		"non ascii letters": "docs-é",
+	}
+	for label, name := range cases {
+		t.Run(label, func(t *testing.T) {
+			cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+			_, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: name, paramMCPCmd: "docs-mcp"})
+			if err == nil {
+				t.Fatalf("add of %q must be refused", name)
+			}
+			if len(store.SnapshotMCPServers()) != 0 {
+				t.Fatalf("a refused name %q must not be registered", name)
+			}
+		})
+	}
+}
+
+func TestMCPAddRefusesEachBadEnvironmentName(t *testing.T) {
+	cases := map[string]string{
+		"empty name":      `{"":"value-value"}`,
+		"equal sign":      `{"A=B":"value-value"}`,
+		"NUL in the name": `{"A\u0000B":"value-value"}`,
+		"line break":      `{"A\nB":"value-value"}`,
+		"space":           `{"A B":"value-value"}`,
+	}
+	for label, env := range cases {
+		t.Run(label, func(t *testing.T) {
+			cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+			_, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: env})
+			if err == nil {
+				t.Fatalf("add with environment %s must be refused", env)
+			}
+			if len(store.SnapshotMCPServers()) != 0 {
+				t.Fatal("a refused environment must not register the server")
+			}
+		})
+	}
+}
+
+func TestMCPAddRefusesASecretShorterThanFourCharacters(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	_, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: `{"TOKEN":"abc"}`})
+	if err == nil || !strings.Contains(err.Error(), "TOKEN") {
+		t.Fatalf("add with a 3-character secret = %v, want a refusal naming the variable", err)
+	}
+	if len(store.SnapshotMCPServers()) != 0 {
+		t.Fatal("a refused secret must not register the server")
+	}
+}
+
+func TestMCPRemoveForgetsTheVaultEntries(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: `{"TOKEN":"` + knownMCPSecret + `"}`}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.SnapshotMCPServers()) != 0 {
+		t.Fatal("remove must drop the server from the registry")
+	}
+	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, vault.DefaultDir()); err == nil {
+		t.Fatal("remove must leave no value of the server in the vault")
+	}
+}
+
+func TestMCPDisableKeepsTheServerOutOfListedAsDisabled(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMCP(t, cmds, verbMCPDisable, map[string]string{paramName: "docs"}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := runMCP(t, cmds, verbMCPList, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(list, "disabled") {
+		t.Fatalf("list = %q, want the server shown as disabled", list)
+	}
+	if got, _ := store.FindMCPServer("docs"); got.Status != state.MCPDisabled {
+		t.Fatalf("status = %q, want disabled", got.Status)
+	}
+	if _, err := runMCP(t, cmds, verbMCPRestart, map[string]string{paramName: "docs"}); err == nil {
+		t.Fatal("restart of a disabled server must be refused")
+	}
+	if _, err := runMCP(t, cmds, verbMCPEnable, map[string]string{paramName: "docs"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.FindMCPServer("docs"); got.Status != state.MCPPending {
+		t.Fatalf("status after enable = %q, want pending", got.Status)
+	}
+}
+
+func TestMCPEnableAndDisableRefuseUnknownNames(t *testing.T) {
+	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	for _, verb := range []string{verbMCPEnable, verbMCPDisable} {
+		if _, err := runMCP(t, cmds, verb, map[string]string{paramName: "ghost"}); err == nil {
+			t.Fatalf("%s of an unknown server must fail", verb)
+		}
+	}
+}
+
+func TestMCPListShowsTheTargetAndTheOrigin(t *testing.T) {
+	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPArgs: `["--read","--root","/srv"]`}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "web", paramMCPURL: "https://mcp.example.test/sse"}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := runMCP(t, cmds, verbMCPList, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"docs-mcp --read --root /srv", "https://mcp.example.test/sse", "added by hand"} {
+		if !strings.Contains(list, want) {
+			t.Fatalf("list = %q, want %q", list, want)
+		}
+	}
+}
+
+func TestMCPListNamesTheImportedFile(t *testing.T) {
+	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	file := filepath.Join(t.TempDir(), "claude.json")
+	if err := os.WriteFile(file, []byte(`{"mcpServers":{"docs":{"command":"docs-mcp"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: file}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := runMCP(t, cmds, verbMCPList, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(list, "imported from "+file) {
+		t.Fatalf("list = %q, want the origin file", list)
+	}
+}
+
+func TestMCPImportRefusesANonRegularFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("device files and fifos are unix only")
+	}
+	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	_, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: "/dev/zero"})
+	if err == nil || !strings.Contains(err.Error(), "/dev/zero") {
+		t.Fatalf("import of /dev/zero = %v, want a refusal naming the file", err)
+	}
+}
+
+func TestMCPImportRefusesAFifoWithoutBlocking(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fifos are unix only")
+	}
+	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	fifo := filepath.Join(t.TempDir(), "pipe")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: fifo})
+	if err == nil {
+		t.Fatal("import of a fifo must be refused")
+	}
+}
+
+func TestMCPImportRefusesAFileOverTheSizeLimit(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	file := filepath.Join(t.TempDir(), "big.json")
+	if err := os.WriteFile(file, []byte(strings.Repeat(" ", mcpImportLimit+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: file})
+	if err == nil || !strings.Contains(err.Error(), "1 MiB") {
+		t.Fatalf("import of an oversized file = %v, want a refusal naming the limit", err)
+	}
+	if len(store.SnapshotMCPServers()) != 0 {
+		t.Fatal("an oversized file must register nothing")
+	}
+}
+
+func TestMCPImportAcceptsAFileAtTheSizeLimit(t *testing.T) {
+	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	body := `{"mcpServers":{"docs":{"command":"docs-mcp"}}}`
+	padding := strings.Repeat(" ", mcpImportLimit-len(body))
+	file := filepath.Join(t.TempDir(), "exact.json")
+	if err := os.WriteFile(file, []byte(body+padding), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: file}); err != nil {
+		t.Fatalf("a file of exactly 1 MiB must be read: %v", err)
+	}
+}
+
+func TestMCPImportRefusesInvalidNamesAndEnvKeys(t *testing.T) {
+	cases := map[string]string{
+		"invalid server name":   `{"mcpServers":{"my.server":{"command":"docs-mcp"}}}`,
+		"equal sign in env key": `{"mcpServers":{"docs":{"command":"docs-mcp","env":{"A=B":"` + knownMCPSecret + `"}}}}`,
+		"short env value":       `{"mcpServers":{"docs":{"command":"docs-mcp","env":{"TOKEN":"abc"}}}}`,
+	}
+	for label, body := range cases {
+		t.Run(label, func(t *testing.T) {
+			cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+			file := filepath.Join(t.TempDir(), "mcp.json")
+			if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: file}); err == nil {
+				t.Fatalf("import of %s must be refused", body)
+			}
+			if len(store.SnapshotMCPServers()) != 0 {
+				t.Fatal("a refused import must register nothing")
+			}
+		})
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 )
 
@@ -22,25 +21,23 @@ const (
 	MCPPending   MCPStatus = "pending"
 	MCPConnected MCPStatus = "connected"
 	MCPFailed    MCPStatus = "failed"
+	MCPDisabled  MCPStatus = "disabled"
 )
 
-// MCPServer is one entry of the daemon's MCP registry. Env holds the values the server is started with: they are written
-// to the state and never read back to an operator, see EnvNames. Cause and Journal record the last probe that failed.
+// MCPServer is one entry of the daemon's MCP registry. EnvKeys names the environment variables of the server, sorted: their
+// values live in the vault, never in the state. Origin says where the server came from, empty when it was added by hand.
+// Cause and Journal record the last probe that failed.
 type MCPServer struct {
-	Name      string            `json:"name"`
-	Transport string            `json:"transport"`
-	Command   string            `json:"command,omitempty"`
-	Args      []string          `json:"args,omitempty"`
-	URL       string            `json:"url,omitempty"`
-	Env       map[string]string `json:"env,omitempty"`
-	Status    MCPStatus         `json:"status"`
-	Cause     string            `json:"cause,omitempty"`
-	Journal   string            `json:"journal,omitempty"`
-}
-
-// EnvNames lists the names of the environment variables of the server, sorted. The values are never listed.
-func (s MCPServer) EnvNames() []string {
-	return slices.Sorted(maps.Keys(s.Env))
+	Name      string    `json:"name"`
+	Transport string    `json:"transport"`
+	Command   string    `json:"command,omitempty"`
+	Args      []string  `json:"args,omitempty"`
+	URL       string    `json:"url,omitempty"`
+	EnvKeys   []string  `json:"env_keys,omitempty"`
+	Origin    string    `json:"origin,omitempty"`
+	Status    MCPStatus `json:"status"`
+	Cause     string    `json:"cause,omitempty"`
+	Journal   string    `json:"journal,omitempty"`
 }
 
 // SnapshotMCPServers returns a copy of the registered MCP servers, sorted by name.
@@ -83,6 +80,19 @@ func (s *State) AddMCPServers(servers []MCPServer) error {
 	}
 	s.MCPServers = append(s.MCPServers, servers...)
 	return s.saveLocked()
+}
+
+// SetMCPDisabled turns the MCP server named name off or back on, and saves the result.
+func (s *State) SetMCPDisabled(name string, disabled bool) (MCPServer, error) {
+	return s.UpdateMCPServer(name, func(server *MCPServer) {
+		if disabled {
+			server.Status, server.Cause, server.Journal = MCPDisabled, "", ""
+			return
+		}
+		if server.Status == MCPDisabled {
+			server.Status = MCPPending
+		}
+	})
 }
 
 // UpdateMCPServer applies change to the stored record of name, under the state lock, and saves the result. change must not do I/O.

@@ -81,7 +81,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return nil, hostDeps{}, err
 	}
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) })
-	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, probeMCPServer)...)
+	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, probeMCPServer)...)
 	if err := addVerbs(reg, moveVerbs...); err != nil {
 		return nil, hostDeps{}, err
 	}

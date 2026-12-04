@@ -36,7 +36,7 @@ func settingsMap(t *testing.T, b []byte) map[string]any {
 }
 
 func TestInjectApprovalHook(t *testing.T) {
-	base, err := buildSettings("neublox")
+	base, err := buildSettings()
 	if err != nil {
 		t.Fatalf("buildSettings: %v", err)
 	}
@@ -140,13 +140,12 @@ func TestInjectApprovalHookQuotesTheBinaryPath(t *testing.T) {
 
 func writeHomeFiles(t *testing.T, home string) {
 	t.Helper()
-	settings, err := buildSettings("")
+	settings, err := buildSettings()
 	if err != nil {
 		t.Fatalf("buildSettings: %v", err)
 	}
 	for name, data := range map[string][]byte{
 		soulFile:     []byte("You are a test agent working in {{WORKTREE}}.\n"),
-		mcpFile:      []byte(`{"mcpServers":{}}`),
 		settingsFile: settings,
 	} {
 		if err := os.WriteFile(filepath.Join(home, name), data, 0o644); err != nil {

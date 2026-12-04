@@ -211,6 +211,7 @@ const (
 	ParamCron       = "Cron"
 	ParamWhen       = "When"
 	ParamTarget     = "Target"
+	ParamProvider   = "Provider"
 	ParamSource     = "Source"
 	ParamReply      = "Reply"
 	ParamBrief      = "Brief"

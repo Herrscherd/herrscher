@@ -120,6 +120,10 @@ const (
 	HostErrMCPProfileEmpty      = "cli.host.err.mcp_profile_empty"
 	HostErrMCPRole              = "cli.host.err.mcp_role"
 	HostErrMaterializeSymlink   = "cli.host.err.materialize_symlink"
+	HostErrMCPTracked           = "cli.host.err.mcp_tracked"
+	HostErrMCPHandEdited        = "cli.host.err.mcp_hand_edited"
+	HostErrMCPTransport         = "cli.host.err.mcp_transport"
+	HostErrAgentMCPRemoved      = "cli.host.err.agent_mcp_removed"
 	HostErrCreateChannel        = "cli.host.err.create_channel"
 	HostErrCreateForumPost      = "cli.host.err.create_forum_post"
 	HostErrPersist              = "cli.host.err.persist"
@@ -247,6 +251,10 @@ func hostKeys() map[Key][]string {
 		HostErrMCPProfileNull:       {ParamAgent, ParamRole},
 		HostErrMCPProfileEmpty:      {ParamAgent, ParamRole},
 		HostErrMaterializeSymlink:   {ParamPath},
+		HostErrMCPTracked:           {ParamPath},
+		HostErrMCPHandEdited:        {ParamPath},
+		HostErrMCPTransport:         {ParamServer, ParamTransport, ParamProvider},
+		HostErrAgentMCPRemoved:      nil,
 		HostErrMCPRole:              {ParamRole, ParamAccepted},
 		HostErrCreateChannel:        {ParamErr},
 		HostErrCreateForumPost:      {ParamErr},

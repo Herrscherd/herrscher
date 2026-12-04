@@ -14,21 +14,27 @@ import (
 	"testing"
 )
 
-const profilesMCPJSON = `{
-  "mcpServers": {
-    "alpha": {"command": "alpha-bin", "args": ["serve"]},
-    "beta": {"command": "beta-bin", "env": {"BETA_TOKEN": "secret-beta"}},
-    "gamma": {"command": "gamma-bin"}
-  }
-}`
+func profilesServers() []MCPServer {
+	return []MCPServer{
+		{Name: "alpha", Type: TransportStdio, Command: "alpha-bin", Args: []string{"serve"}},
+		{Name: "beta", Type: TransportStdio, Command: "beta-bin", Env: map[string]string{"BETA_TOKEN": "secret-beta"}},
+		{Name: "gamma", Type: TransportStdio, Command: "gamma-bin"},
+	}
+}
+
+func sourceOf(servers ...MCPServer) MCPSource {
+	return func() ([]MCPServer, error) {
+		return slices.Clone(servers), nil
+	}
+}
 
 func profiledAgent(t *testing.T, profiles string) Agent {
 	t.Helper()
-	a, err := NewStore(t.TempDir()).Create(CreateSpec{Name: "roblox", Soul: "PERSONA", MCP: "neublox serve --project {{WORKTREE}}"})
+	a, err := NewStore(t.TempDir()).Create(CreateSpec{Name: "roblox", Soul: "PERSONA"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeAgentFile(t, a, "mcp.json", profilesMCPJSON)
+	a.MCPSource = sourceOf(profilesServers()...)
 	if profiles != "" {
 		writeAgentFile(t, a, mcpProfilesFile, profiles)
 	}
@@ -88,7 +94,7 @@ func TestSelectMCPPreservesRawServerEntries(t *testing.T) {
 
 func TestSelectMCPWithoutProfileKeepsEveryServer(t *testing.T) {
 	a := profiledAgent(t, "")
-	raw, err := os.ReadFile(filepath.Join(a.Home, mcpFile))
+	want, err := renderMCPDocument(profilesServers())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,17 +102,17 @@ func TestSelectMCPWithoutProfileKeepsEveryServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if selection.Applied || selection.Kept != nil || selection.Dropped != nil {
-		t.Fatalf("no profile must not be applied: %+v", selection)
+	if selection.Applied || selection.Kept == nil || selection.Dropped != nil {
+		t.Fatalf("no profile must not drop anything: %+v", selection)
 	}
-	if !bytes.Equal(selection.Document, raw) {
+	if !bytes.Equal(selection.Document, want) {
 		t.Fatalf("document changed without a profile:\n%s", selection.Document)
 	}
 }
 
 func TestSelectMCPRoleWithoutEntryKeepsEveryServer(t *testing.T) {
 	a := profiledAgent(t, `{}`)
-	raw, err := os.ReadFile(filepath.Join(a.Home, mcpFile))
+	want, err := renderMCPDocument(profilesServers())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,9 +121,48 @@ func TestSelectMCPRoleWithoutEntryKeepsEveryServer(t *testing.T) {
 		if err != nil {
 			t.Fatalf("role %q: %v", role, err)
 		}
-		if selection.Applied || !bytes.Equal(selection.Document, raw) {
+		if selection.Applied || !bytes.Equal(selection.Document, want) {
 			t.Fatalf("role %q changed the document: %+v", role, selection)
 		}
+	}
+}
+
+func TestSelectMCPLeavesDisabledServersOutOfEveryRole(t *testing.T) {
+	a := profiledAgent(t, `{"worker": ["alpha", "beta"]}`)
+	servers := profilesServers()
+	servers[1].Disabled = true
+	a.MCPSource = sourceOf(servers...)
+	for _, role := range []string{"", RoleWorker} {
+		selection, err := a.SelectMCP(role)
+		if err != nil {
+			t.Fatalf("role %q: %v", role, err)
+		}
+		if slices.Contains(selection.Kept, "beta") || slices.Contains(selection.Dropped, "beta") {
+			t.Fatalf("role %q: disabled beta listed as kept %v or dropped %v", role, selection.Kept, selection.Dropped)
+		}
+		if got := serverNames(t, selection.Document); slices.Contains(got, "beta") {
+			t.Fatalf("role %q: disabled beta written into %v", role, got)
+		}
+	}
+}
+
+func TestSelectMCPWithoutRegistryHasNoServer(t *testing.T) {
+	a := profiledAgent(t, "")
+	a.MCPSource = nil
+	selection, err := a.SelectMCP("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(selection.Servers) != 0 {
+		t.Fatalf("an agent without a registry must start no server, got %v", selection.Servers)
+	}
+}
+
+func TestSelectMCPSourceErrorIsReturned(t *testing.T) {
+	a := profiledAgent(t, "")
+	a.MCPSource = func() ([]MCPServer, error) { return nil, errors.New("vault locked") }
+	if _, err := a.SelectMCP(""); err == nil || !strings.Contains(err.Error(), "vault locked") {
+		t.Fatalf("SelectMCP = %v, want the registry error", err)
 	}
 }
 
@@ -166,30 +211,16 @@ func TestSelectMCPNullProfileEntryIsAnError(t *testing.T) {
 	}
 }
 
-func TestSelectMCPValidatesOnlyTheKeptServers(t *testing.T) {
+func TestSelectMCPDoesNotEscapeHTMLInArguments(t *testing.T) {
 	a := profiledAgent(t, `{"worker": ["alpha"]}`)
-	writeAgentFile(t, a, "mcp.json", `{"mcpServers": {"alpha": {"command": "alpha-bin"}, "broken": {"type": "stdio"}}}`)
-	selection, err := a.SelectMCP(RoleWorker)
-	if err != nil {
-		t.Fatalf("a dropped server without command must not block the session: %v", err)
-	}
-	if !slices.Equal(selection.Kept, []string{"alpha"}) || !slices.Equal(selection.Dropped, []string{"broken"}) {
-		t.Fatalf("kept %v, dropped %v", selection.Kept, selection.Dropped)
-	}
-}
-
-func TestSelectMCPKeepsTheOtherTopLevelKeysWithoutHTMLEscaping(t *testing.T) {
-	a := profiledAgent(t, `{"worker": ["alpha"]}`)
-	writeAgentFile(t, a, "mcp.json", `{"$schema": "https://example.test/mcp.json", "note": "a<b & c>d", "mcpServers": {"alpha": {"command": "alpha-bin", "args": ["x<y&z"]}, "gamma": {"command": "gamma-bin"}}}`)
+	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Type: TransportStdio, Command: "alpha-bin", Args: []string{"x<y&z"}}, MCPServer{Name: "gamma", Type: TransportStdio, Command: "gamma-bin"})
 	selection, err := a.SelectMCP(RoleWorker)
 	if err != nil {
 		t.Fatal(err)
 	}
 	document := string(selection.Document)
-	for _, want := range []string{`"$schema": "https://example.test/mcp.json"`, `"note": "a<b & c>d"`, `"x<y&z"`} {
-		if !strings.Contains(document, want) {
-			t.Fatalf("document lost %s:\n%s", want, document)
-		}
+	if !strings.Contains(document, `"x<y&z"`) {
+		t.Fatalf("document escaped its arguments:\n%s", document)
 	}
 	if strings.Contains(document, "gamma") {
 		t.Fatalf("dropped server kept:\n%s", document)
@@ -326,13 +357,10 @@ func TestMaterializeWritesServerFilesOwnerOnly(t *testing.T) {
 	a.Role = RoleWorker
 	wt := t.TempDir()
 	serverFiles := []string{filepath.Join(wt, ".mcp.json"), filepath.Join(wt, ".codex", "config.toml")}
+	if err := a.Materialize(t.Context(), wt); err != nil {
+		t.Fatal(err)
+	}
 	for _, path := range serverFiles {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte("stale"), 0o644); err != nil {
-			t.Fatal(err)
-		}
 		if err := os.Chmod(path, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -453,43 +481,4 @@ func readFileOrEmpty(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(raw)
-}
-
-func TestMaterializeDroppedServerWithoutCommandDoesNotBlockWorker(t *testing.T) {
-	a := profiledAgent(t, `{"worker": ["alpha"]}`)
-	writeAgentFile(t, a, "mcp.json", `{"mcpServers": {"alpha": {"command": "alpha-bin"}, "broken": {"type": "stdio"}}}`)
-	a.Role = RoleWorker
-	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
-		t.Fatalf("a dropped server without command must not block a worker: %v", err)
-	}
-	mcp, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := serverNames(t, mcp); !slices.Equal(got, []string{"alpha"}) {
-		t.Fatalf(".mcp.json holds %v, want alpha only", got)
-	}
-}
-
-func TestMaterializeKeepsTopLevelKeysAndUnescapedTextInMCPJSON(t *testing.T) {
-	a := profiledAgent(t, `{"worker": ["alpha"]}`)
-	writeAgentFile(t, a, "mcp.json", `{"$schema": "https://example.test/mcp.json", "note": "a<b & c>d", "mcpServers": {"alpha": {"command": "alpha-bin", "args": ["x<y&z"]}, "gamma": {"command": "gamma-bin"}}}`)
-	a.Role = RoleWorker
-	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
-		t.Fatal(err)
-	}
-	mcp, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{`"$schema": "https://example.test/mcp.json"`, `"note": "a<b & c>d"`, `"x<y&z"`} {
-		if !strings.Contains(string(mcp), want) {
-			t.Fatalf(".mcp.json lost %s:\n%s", want, mcp)
-		}
-	}
-	if strings.Contains(string(mcp), "gamma") {
-		t.Fatalf("dropped server written to .mcp.json:\n%s", mcp)
-	}
 }

@@ -1,0 +1,111 @@
+// Package mcpregistry reads and writes the environment of the daemon's MCP servers, whose values live in the vault while the
+// registry in the state keeps their names.
+package mcpregistry
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
+)
+
+const entryKind = "mcp_env"
+
+// ProbeEnvironment returns the variables of the daemon's environment a probed server inherits. Any other variable of the daemon
+// stays out of its process.
+func ProbeEnvironment() []string {
+	return []string{"PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "USER", "LOGNAME"}
+}
+
+func readEnv(ctx context.Context, dir string, record state.MCPServer) (map[string]string, error) {
+	env := make(map[string]string, len(record.EnvKeys))
+	if len(record.EnvKeys) == 0 {
+		return env, nil
+	}
+	err := vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
+		for _, key := range record.EnvKeys {
+			value, err := opened.Value(agent.VaultNameOfEnv(record.Name, key))
+			if err != nil {
+				return fmt.Errorf("read the environment of MCP server %q: %w", record.Name, err)
+			}
+			env[key] = value
+		}
+		return nil
+	})
+	return env, err
+}
+
+// Resolve returns the server of the record with its environment values read from the vault in dir.
+func Resolve(ctx context.Context, record state.MCPServer, dir string) (agent.MCPServer, error) {
+	env, err := readEnv(ctx, dir, record)
+	if err != nil {
+		return agent.MCPServer{}, err
+	}
+	return agent.MCPServer{
+		Name:     record.Name,
+		Type:     record.Transport,
+		URL:      record.URL,
+		Command:  record.Command,
+		Args:     record.Args,
+		Env:      env,
+		Disabled: record.Status == state.MCPDisabled,
+	}, nil
+}
+
+// Servers returns every server of the registry, sorted by name, with its environment values read from the vault in dir.
+func Servers(ctx context.Context, store *state.State, dir string) ([]agent.MCPServer, error) {
+	records := store.SnapshotMCPServers()
+	servers := make([]agent.MCPServer, 0, len(records))
+	for idx := range records {
+		server, err := Resolve(ctx, records[idx], dir)
+		if err != nil {
+			return nil, err
+		}
+		servers = append(servers, server)
+	}
+	return servers, nil
+}
+
+// Source returns the registry of store as the MCP source of an agent, reading the values from the vault in dir each time it is
+// called.
+func Source(ctx context.Context, store *state.State, dir string) agent.MCPSource {
+	return func() ([]agent.MCPServer, error) {
+		return Servers(ctx, store, dir)
+	}
+}
+
+// Store writes the environment values of server into the vault in dir, one entry per variable.
+func Store(ctx context.Context, dir, server string, env map[string]string) error {
+	if len(env) == 0 {
+		return nil
+	}
+	return vault.Edit(ctx, dir, true, func(opened *vault.Vault) error {
+		for _, key := range slices.Sorted(maps.Keys(env)) {
+			if err := opened.Set(agent.VaultNameOfEnv(server, key), entryKind, env[key]); err != nil {
+				return fmt.Errorf("store the environment of MCP server %q: %w", server, err)
+			}
+		}
+		return nil
+	})
+}
+
+// Forget removes the environment entries of server named by keys from the vault in dir. An entry already gone is not an error.
+func Forget(ctx context.Context, dir, server string, keys []string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	return vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
+		for _, key := range keys {
+			err := opened.Remove(agent.VaultNameOfEnv(server, key))
+			if err != nil && !errors.Is(err, vault.ErrNotFound) {
+				return fmt.Errorf("forget the environment of MCP server %q: %w", server, err)
+			}
+		}
+		return nil
+	})
+}

@@ -14,8 +14,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const cloneTimeout = 10 * time.Minute
@@ -167,6 +169,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		req.runtime.cmd = agentSpec.Cmd
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
+	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir())
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
 		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)

@@ -2909,8 +2909,8 @@
   },
   {
     "id": "cli.help.param.agent.create.mcp",
-    "description": "Help of the --mcp param of the command agent create",
-    "other": "ligne de commande du serveur MCP en stdio, ex. 'neublox serve --project' suivie du marqueur du worktree entre doubles accolades"
+    "description": "Help of the --mcp param, retired, of the command agent create",
+    "other": "retiré, enregistrer le serveur avec mcp add"
   },
   {
     "id": "cli.help.param.agent.create.backend",
@@ -3564,8 +3564,8 @@
   },
   {
     "id": "cli.host.err.mcp_profile_server",
-    "description": "Réponse d'une commande d'hôte, le profil MCP d'un rôle nomme un serveur que mcp.json ne déclare pas",
-    "other": "le profil MCP du rôle « {{.Role}} » de l'agent « {{.Agent}} » nomme le serveur « {{.Server}} », que son mcp.json ne déclare pas"
+    "description": "Réponse d'une commande d'hôte, le profil MCP d'un rôle nomme un serveur que le registre MCP ne déclare pas",
+    "other": "le profil MCP du rôle « {{.Role}} » de l'agent « {{.Agent}} » nomme le serveur « {{.Server}} », que le registre MCP ne déclare pas"
   },
   {
     "id": "cli.host.err.mcp_profile_role",
@@ -8613,5 +8613,120 @@
     "id": "cli.mcp.error.import_parse",
     "description": "Refusal of mcp import on a file that is not an MCP config, From is the path",
     "other": "{{.From}} n'est pas une configuration MCP valide"
+  },
+  {
+    "id": "cli.help.cmd.mcp.enable",
+    "description": "Help of the command mcp enable",
+    "other": "réactiver un serveur MCP du registre pour les fournisseurs"
+  },
+  {
+    "id": "cli.help.cmd.mcp.disable",
+    "description": "Help of the command mcp disable",
+    "other": "retirer un serveur MCP du registre de toutes les configurations de fournisseur"
+  },
+  {
+    "id": "cli.mcp.enabled",
+    "description": "Reply of mcp enable",
+    "other": "le serveur MCP {{.Name}} est activé"
+  },
+  {
+    "id": "cli.mcp.disabled",
+    "description": "Reply of mcp disable",
+    "other": "le serveur MCP {{.Name}} est désactivé"
+  },
+  {
+    "id": "cli.mcp.status.disabled",
+    "description": "Status of an MCP server turned off",
+    "other": "désactivé"
+  },
+  {
+    "id": "cli.mcp.list.target",
+    "description": "Line of mcp list giving the command and arguments, or the URL, of a server",
+    "other": "cible : {{.Target}}"
+  },
+  {
+    "id": "cli.mcp.list.origin_imported",
+    "description": "Line of mcp list giving the file a server was imported from",
+    "other": "importé de {{.From}}"
+  },
+  {
+    "id": "cli.mcp.list.origin_added",
+    "description": "Line of mcp list for a server added with mcp add",
+    "other": "ajouté"
+  },
+  {
+    "id": "cli.mcp.error.name",
+    "description": "Refusal of a server name the registry cannot keep",
+    "other": "le nom de serveur {{.Name}} n'est pas valide : 1 à 32 lettres, chiffres, tirets ou tirets bas, le premier étant une lettre ou un chiffre"
+  },
+  {
+    "id": "cli.mcp.error.env_empty",
+    "description": "Refusal of an empty environment variable name",
+    "other": "une variable d'environnement du serveur MCP {{.Server}} a un nom vide"
+  },
+  {
+    "id": "cli.mcp.error.env_equals",
+    "description": "Refusal of an environment variable name holding an equal sign",
+    "other": "la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient '=', interdit dans un nom"
+  },
+  {
+    "id": "cli.mcp.error.env_nul",
+    "description": "Refusal of an environment variable name holding a NUL",
+    "other": "une variable d'environnement du serveur MCP {{.Server}} contient un caractère NUL"
+  },
+  {
+    "id": "cli.mcp.error.env_newline",
+    "description": "Refusal of an environment variable name holding a line break",
+    "other": "la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient un saut de ligne"
+  },
+  {
+    "id": "cli.mcp.error.env_vault",
+    "description": "Refusal of an environment variable name the vault cannot keep under the server name",
+    "other": "la variable d'environnement {{.Key}} du serveur MCP {{.Server}} ne donne pas un nom d'entrée de coffre valide, utiliser lettres, chiffres, point, tiret ou tiret bas, 64 caractères au plus une fois jointe au nom du serveur"
+  },
+  {
+    "id": "cli.mcp.error.env_short",
+    "description": "Refusal of an environment value shorter than four characters",
+    "other": "la valeur de {{.Key}} pour le serveur MCP {{.Server}} fait moins de 4 caractères : le registre refuse un secret aussi court"
+  },
+  {
+    "id": "cli.mcp.error.vault",
+    "description": "Refusal when the vault cannot store the environment of a server",
+    "other": "le coffre n'a pas pu garder l'environnement du serveur MCP"
+  },
+  {
+    "id": "cli.mcp.error.disabled",
+    "description": "Refusal of mcp restart on a disabled server",
+    "other": "le serveur MCP {{.Name}} est désactivé : l'activer d'abord"
+  },
+  {
+    "id": "cli.mcp.error.import_not_file",
+    "description": "Refusal of mcp import on a path that is not a regular file",
+    "other": "{{.From}} n'est pas un fichier régulier"
+  },
+  {
+    "id": "cli.mcp.error.import_too_large",
+    "description": "Refusal of mcp import on a file over the size limit",
+    "other": "{{.From}} dépasse 1 Mio"
+  },
+  {
+    "id": "cli.host.err.mcp_tracked",
+    "description": "Reply of a host command, a provider configuration file tracked by git is never regenerated",
+    "other": "fichier suivi refusé : {{.Path}} est suivi par git. Le retirer de l'index avec git rm --cached, puis relancer la session"
+  },
+  {
+    "id": "cli.host.err.mcp_hand_edited",
+    "description": "Reply of a host command, a provider configuration file edited by hand is not overwritten",
+    "other": "{{.Path}} a été modifié à la main depuis la dernière génération, écrasement refusé. Le supprimer, puis relancer la session"
+  },
+  {
+    "id": "cli.host.err.mcp_transport",
+    "description": "Reply of a host command, a provider cannot run the transport of an MCP server",
+    "other": "le serveur MCP {{.Server}} utilise le transport {{.Transport}}, que {{.Provider}} ne prend pas en charge"
+  },
+  {
+    "id": "cli.host.err.agent_mcp_removed",
+    "description": "Reply of agent create given the removed --mcp parameter",
+    "other": "agent create ne prend plus --mcp : enregistrer le serveur avec mcp add, le registre est la seule source des serveurs MCP"
   }
 ]

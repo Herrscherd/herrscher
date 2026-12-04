@@ -14,7 +14,7 @@ import (
 
 func TestStagedAgentTarCarriesTheFilesAndTheRemotePath(t *testing.T) {
 	store := agent.NewStore(t.TempDir())
-	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}", MCP: "neublox serve"})
+	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
 	if err != nil {
 		t.Fatal(err)
 	}

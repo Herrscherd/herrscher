@@ -57,7 +57,6 @@ type CreateSpec struct {
 	Name    string
 	Soul    string
 	User    string
-	MCP     string
 	Backend string
 	Cmd     string
 	Host    string
@@ -70,30 +69,8 @@ You are a durable companion agent. You keep working on this project across
 sessions, remember what matters, and act carefully inside your worktree.
 `
 
-type mcpServer struct {
-	Type    string   `json:"type"`
-	Command string   `json:"command"`
-	Args    []string `json:"args,omitempty"`
-}
-
-type mcpConfig struct {
-	MCPServers map[string]mcpServer `json:"mcpServers"`
-}
-
-func parseMCP(cmdline string) (string, mcpServer, bool) {
-	fields := strings.Fields(cmdline)
-	if len(fields) == 0 {
-		return "", mcpServer{}, false
-	}
-	return fields[0], mcpServer{Type: "stdio", Command: fields[0], Args: fields[1:]}, true
-}
-
-func buildSettings(serverName string) ([]byte, error) {
-	var allow []string
-	if serverName != "" {
-		allow = append(allow, "mcp__"+serverName+"__*")
-	}
-	allow = append(allow, "Bash", "Edit", "Write")
+func buildSettings() ([]byte, error) {
+	allow := []string{"Bash", "Edit", "Write"}
 	type perms struct {
 		DefaultMode string   `json:"defaultMode"`
 		Allow       []string `json:"allow"`
@@ -359,17 +336,7 @@ func seedFiles(spec CreateSpec) ([]seedFile, error) {
 	if soul == "" {
 		soul = defaultSoul
 	}
-	serverName := ""
-	servers := make(map[string]mcpServer)
-	if srvName, srv, ok := parseMCP(spec.MCP); ok {
-		serverName = srvName
-		servers[srvName] = srv
-	}
-	mcpBuf, err := json.MarshalIndent(mcpConfig{MCPServers: servers}, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("render mcp.json: %w", err)
-	}
-	settingsBuf, err := buildSettings(serverName)
+	settingsBuf, err := buildSettings()
 	if err != nil {
 		return nil, fmt.Errorf("render settings.json: %w", err)
 	}
@@ -377,7 +344,7 @@ func seedFiles(spec CreateSpec) ([]seedFile, error) {
 	if len(spec.Tags) > 0 {
 		tags = strings.Join(spec.Tags, " ") + "\n"
 	}
-	files := []seedFile{{soulFile, []byte(soul)}, {mcpFile, mcpBuf}, {settingsFile, settingsBuf}}
+	files := []seedFile{{soulFile, []byte(soul)}, {settingsFile, settingsBuf}}
 	files = append(files, optionalSeed(userFile, spec.User)...)
 	files = append(files, optionalSeed(backendFile, spec.Backend)...)
 	files = append(files, optionalSeed(cmdFile, spec.Cmd)...)

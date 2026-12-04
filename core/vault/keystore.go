@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/zalando/go-keyring"
@@ -45,36 +46,60 @@ func (osKeyring) Delete(service, account string) error {
 	return keyring.Delete(service, account)
 }
 
-func osRing() secretRing {
-	return boundedRing{inner: osKeyring{}, wait: keyringWait}
+var osGate = &ringGate{backend: osKeyring{}, wait: keyringWait}
+
+func osRing() *ringGate {
+	return osGate
 }
 
-type boundedRing struct {
-	inner secretRing
-	wait  time.Duration
+type ringGate struct {
+	backend secretRing
+	wait    time.Duration
+	mu      sync.Mutex
+	busy    bool
 }
 
-func (r boundedRing) Get(service, account string) (string, error) {
-	return bounded(r.wait, func() (string, error) {
-		return r.inner.Get(service, account)
+func (gate *ringGate) get(account string) (string, error) {
+	return bounded(gate, func() (string, error) {
+		return gate.backend.Get(keyringService, account)
 	})
 }
 
-func (r boundedRing) Set(service, account, secret string) error {
-	_, err := bounded(r.wait, func() (struct{}, error) {
-		return struct{}{}, r.inner.Set(service, account, secret)
-	})
-	return err
-}
-
-func (r boundedRing) Delete(service, account string) error {
-	_, err := bounded(r.wait, func() (struct{}, error) {
-		return struct{}{}, r.inner.Delete(service, account)
+func (gate *ringGate) set(account, secret string) error {
+	_, err := bounded(gate, func() (struct{}, error) {
+		return struct{}{}, gate.backend.Set(keyringService, account, secret)
 	})
 	return err
 }
 
-func bounded[Reply any](wait time.Duration, call func() (Reply, error)) (Reply, error) {
+func (gate *ringGate) remove(account string) error {
+	_, err := bounded(gate, func() (struct{}, error) {
+		return struct{}{}, gate.backend.Delete(keyringService, account)
+	})
+	return err
+}
+
+func (gate *ringGate) claim() bool {
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+	if gate.busy {
+		return false
+	}
+	gate.busy = true
+	return true
+}
+
+func (gate *ringGate) free() {
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+	gate.busy = false
+}
+
+func bounded[Reply any](gate *ringGate, call func() (Reply, error)) (Reply, error) {
+	var zero Reply
+	if !gate.claim() {
+		return zero, ErrKeyringTimeout
+	}
 	type outcome struct {
 		value Reply
 		err   error
@@ -82,54 +107,16 @@ func bounded[Reply any](wait time.Duration, call func() (Reply, error)) (Reply, 
 	answered := make(chan outcome, 1)
 	go func() {
 		value, err := call()
+		gate.free()
 		answered <- outcome{value: value, err: err}
 	}()
-	timer := time.NewTimer(wait)
+	timer := time.NewTimer(gate.wait)
 	defer timer.Stop()
 	select {
 	case result := <-answered:
 		return result.value, result.err
 	case <-timer.C:
-		var zero Reply
 		return zero, ErrKeyringTimeout
-	}
-}
-
-type ringGate struct {
-	backend secretRing
-	stalled bool
-}
-
-func (g *ringGate) get(service, account string) (string, error) {
-	if g.stalled {
-		return "", ErrKeyringTimeout
-	}
-	secret, err := g.backend.Get(service, account)
-	g.note(err)
-	return secret, err
-}
-
-func (g *ringGate) set(service, account, secret string) error {
-	if g.stalled {
-		return ErrKeyringTimeout
-	}
-	err := g.backend.Set(service, account, secret)
-	g.note(err)
-	return err
-}
-
-func (g *ringGate) remove(service, account string) error {
-	if g.stalled {
-		return ErrKeyringTimeout
-	}
-	err := g.backend.Delete(service, account)
-	g.note(err)
-	return err
-}
-
-func (g *ringGate) note(err error) {
-	if errors.Is(err, ErrKeyringTimeout) {
-		g.stalled = true
 	}
 }
 
@@ -139,7 +126,7 @@ type keyStore struct {
 	ring    *ringGate
 }
 
-func newKeyStore(dir string, ring secretRing) (keyStore, error) {
+func newKeyStore(dir string, ring *ringGate) (keyStore, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return keyStore{}, fmt.Errorf("resolve vault directory: %w", err)
@@ -152,7 +139,7 @@ func newKeyStore(dir string, ring secretRing) (keyStore, error) {
 	return keyStore{
 		dir:     resolved,
 		account: accountPrefix + hex.EncodeToString(sum[:accountBytes]),
-		ring:    &ringGate{backend: ring},
+		ring:    ring,
 	}, nil
 }
 
@@ -195,14 +182,6 @@ type keyCandidate struct {
 	staged bool
 }
 
-func (s keySlot) usable() []keyCandidate {
-	found, err := s.candidates()
-	if err != nil {
-		return nil
-	}
-	return found
-}
-
 func (s keySlot) candidates() ([]keyCandidate, error) {
 	var found []keyCandidate
 	ringErr := s.readKeyring(&found)
@@ -219,8 +198,27 @@ func (s keySlot) candidates() ([]keyCandidate, error) {
 	return nil, absentKey(s, ringErr)
 }
 
+func (s keySlot) staged() ([]keyCandidate, error) {
+	var found []keyCandidate
+	ringErr := s.readKeyring(&found)
+	if errors.Is(ringErr, ErrKeyEncoding) || errors.Is(ringErr, ErrKeyLength) {
+		return nil, ringErr
+	}
+	fileKey, fileErr := readKey(s.file)
+	switch {
+	case fileErr == nil:
+		found = append(found, keyCandidate{key: fileKey, home: KeyHome{Path: s.file}})
+	case !errors.Is(fileErr, ErrKeyAbsent):
+		return nil, fileErr
+	}
+	for index := range found {
+		found[index].staged = true
+	}
+	return found, nil
+}
+
 func (s keySlot) readKeyring(found *[]keyCandidate) error {
-	encoded, err := s.ring.get(keyringService, s.account)
+	encoded, err := s.ring.get(s.account)
 	if err != nil {
 		return err
 	}
@@ -247,7 +245,7 @@ func fallbackReason(ringErr error) error {
 }
 
 func (s keySlot) store(key []byte) (KeyHome, error) {
-	setErr := s.ring.set(keyringService, s.account, base64.StdEncoding.EncodeToString(key))
+	setErr := s.ring.set(s.account, base64.StdEncoding.EncodeToString(key))
 	if setErr == nil {
 		if err := removeIfPresent(s.file); err != nil {
 			return KeyHome{}, err
@@ -267,7 +265,7 @@ func (s keySlot) remove() error {
 }
 
 func forgetKeyring(ring *ringGate, account string) {
-	if err := ring.remove(keyringService, account); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+	if err := ring.remove(account); err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		slog.Debug("vault keyring entry not removed", "err", err)
 	}
 }
@@ -282,7 +280,7 @@ func removeIfPresent(path string) error {
 func decodeKey(encoded string) ([]byte, error) {
 	key, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
-		return nil, fmt.Errorf("vault key in system keyring is not base64: %w", err)
+		return nil, fmt.Errorf("vault key in system keyring: %w", ErrKeyEncoding)
 	}
 	if len(key) != keyBytes {
 		return nil, fmt.Errorf("vault key in system keyring: %w", ErrKeyLength)

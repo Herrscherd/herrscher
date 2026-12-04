@@ -54,8 +54,8 @@ var (
 	ErrKeysCooldown = errors.New("cooldownSeconds and maxBodyBytes must not be negative")
 	// ErrKeysNoSource reports a provider with no key to send requests with.
 	ErrKeysNoSource = errors.New("a provider needs at least one key source")
-	// ErrKeysVaultName reports a vault entry name outside letters, digits, dot, dash and underscore, or longer than 64 characters.
-	ErrKeysVaultName = errors.New("vault entry name must be 1 to 64 letters, digits, dot, dash or underscore")
+	// ErrKeysVaultName reports a vault entry name that is empty or longer than 64 characters, starts with a character other than a letter or digit, or holds a character outside letters, digits, dot, dash and underscore.
+	ErrKeysVaultName = errors.New("vault entry name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore")
 )
 
 var vaultNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)

@@ -466,11 +466,18 @@ type stubbornRing struct {
 	stallGet bool
 	stallSet bool
 	release  chan struct{}
+	unblocks sync.Once
+	gets     atomic.Int32
 	sets     atomic.Int32
 	deletes  atomic.Int32
 }
 
+func (r *stubbornRing) unblock() {
+	r.unblocks.Do(func() { close(r.release) })
+}
+
 func (r *stubbornRing) Get(_, _ string) (string, error) {
+	r.gets.Add(1)
 	if r.stallGet {
 		<-r.release
 	}
@@ -490,11 +497,11 @@ func (r *stubbornRing) Delete(_, _ string) error {
 	return keyring.ErrNotFound
 }
 
-func silentRing(t *testing.T, ring *stubbornRing) secretRing {
+func silentRing(t *testing.T, ring *stubbornRing) *ringGate {
 	t.Helper()
 	ring.release = make(chan struct{})
-	t.Cleanup(func() { close(ring.release) })
-	return boundedRing{inner: ring, wait: 20 * time.Millisecond}
+	t.Cleanup(ring.unblock)
+	return &ringGate{backend: ring, wait: 20 * time.Millisecond}
 }
 
 func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
@@ -713,5 +720,138 @@ func checkEveryEntryOpens(t *testing.T, dir string, writes int) {
 	}
 	if got, err := reopened.Value("seed"); err != nil || got != sentinel {
 		t.Fatalf("Value(seed) = %q, %v", got, err)
+	}
+}
+
+func TestOpenRefusesAKeyFileThatOpensNoEntry(t *testing.T) {
+	v, dir := openWritable(t)
+	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, keyFileName), bytes.Repeat([]byte{7}, keyBytes), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); !errors.Is(err, ErrLocked) {
+		t.Fatalf("Open with a key that opens no entry: %v, want ErrLocked", err)
+	}
+}
+
+func TestListOfAFreshVaultIsEmpty(t *testing.T) {
+	keyringDown(t)
+	opened, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("Open of a fresh vault: %v", err)
+	}
+	if infos := opened.List(); len(infos) != 0 {
+		t.Fatalf("List of a fresh vault = %v, want no entry", infos)
+	}
+}
+
+func TestRemoveOnAFreshVaultIsNotFound(t *testing.T) {
+	keyringDown(t)
+	err := Edit(t.Context(), t.TempDir(), false, func(opened *Vault) error {
+		return opened.Remove("x")
+	})
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Remove on a fresh vault: %v, want ErrNotFound", err)
+	}
+}
+
+func TestRotateOnAFreshVaultRefusesWithoutMentioningTheKey(t *testing.T) {
+	keyringDown(t)
+	err := Edit(t.Context(), t.TempDir(), false, func(opened *Vault) error {
+		return opened.Rotate()
+	})
+	if !errors.Is(err, ErrNothingToRotate) {
+		t.Fatalf("Rotate on a fresh vault: %v, want ErrNothingToRotate", err)
+	}
+	if errors.Is(err, ErrKeyAbsent) {
+		t.Fatalf("Rotate on a fresh vault blames a missing key: %v", err)
+	}
+}
+
+func TestRefusesANameThatStartsWithADash(t *testing.T) {
+	v, _ := openWritable(t)
+	if err := v.Set("-x", "token", sentinel); !errors.Is(err, ErrBadName) {
+		t.Fatalf("Set of the name -x: %v, want ErrBadName", err)
+	}
+}
+
+func TestAnUnreadableStagedKeyIsReported(t *testing.T) {
+	v, dir := openWritable(t)
+	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, keyStaging), []byte("short"), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); !errors.Is(err, ErrKeyLength) {
+		t.Fatalf("Open with an unreadable staged key: %v, want ErrKeyLength", err)
+	}
+}
+
+func TestAStalledKeyringIsNotCalledAgainUntilItReturns(t *testing.T) {
+	ring := &stubbornRing{stallGet: true}
+	gate := silentRing(t, ring)
+	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
+		t.Fatalf("first Get of a stalled keyring: %v, want ErrKeyringTimeout", err)
+	}
+	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
+		t.Fatalf("second Get while the first is still blocked: %v, want ErrKeyringTimeout", err)
+	}
+	if got := ring.gets.Load(); got != 1 {
+		t.Fatalf("keyring called %d times while its first call was still blocked, want 1", got)
+	}
+	ring.unblock()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, err := gate.get("vault-test")
+		if !errors.Is(err, ErrKeyringTimeout) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the stalled keyring call never gave the gate back")
+		}
+		runtime.Gosched()
+	}
+}
+
+func TestOpenDuringRotationNeverLosesTheKey(t *testing.T) {
+	v, dir := openWritable(t)
+	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	var group sync.WaitGroup
+	failures := make(chan error, 64)
+	group.Add(1)
+	go func() {
+		defer group.Done()
+		for range 20 {
+			if err := Edit(t.Context(), dir, false, func(opened *Vault) error { return opened.Rotate() }); err != nil {
+				failures <- err
+				return
+			}
+		}
+	}()
+	for range 50 {
+		reopened, err := Open(dir)
+		if err != nil {
+			failures <- err
+			break
+		}
+		got, err := reopened.Value("anthropic-main")
+		if err != nil {
+			failures <- fmt.Errorf("value during rotation: %w", err)
+			break
+		}
+		if got != sentinel {
+			failures <- fmt.Errorf("value during rotation: %q", got)
+			break
+		}
+	}
+	group.Wait()
+	close(failures)
+	for err := range failures {
+		t.Fatalf("open during rotation: %v", err)
 	}
 }

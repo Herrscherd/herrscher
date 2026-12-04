@@ -48,14 +48,18 @@ var (
 	ErrKeyNotRegular = errors.New("vault key file must be a regular file, not a link, pipe or device")
 	// ErrKeyLength reports a key that does not hold a whole key.
 	ErrKeyLength = errors.New("vault key does not hold a whole key")
+	// ErrKeyEncoding reports a key in the system keyring that is not base64, so it cannot be a key.
+	ErrKeyEncoding = errors.New("vault key in system keyring is not base64")
 	// ErrLocked reports a vault entry that its key does not open.
 	ErrLocked = errors.New("vault entry cannot be opened with the vault key")
 	// ErrEmptySecret reports a secret value that is blank.
 	ErrEmptySecret = errors.New("secret value is empty")
 	// ErrNotFound reports a name with no entry in the vault.
 	ErrNotFound = errors.New("no secret under this name")
-	// ErrBadName reports a name that is empty, too long, or holds characters outside letters, digits, dot, dash and underscore.
-	ErrBadName = errors.New("secret name must be 1 to 64 letters, digits, dot, dash or underscore")
+	// ErrBadName reports a name that is empty, too long, starts with a character other than a letter or digit, or holds characters outside letters, digits, dot, dash and underscore.
+	ErrBadName = errors.New("secret name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore")
+	// ErrNothingToRotate reports a vault with no entry, so a key rotation has nothing to re-encrypt.
+	ErrNothingToRotate = errors.New("vault holds no entry, so there is nothing to rotate")
 )
 
 type file struct {
@@ -112,8 +116,16 @@ func DefaultDir() string {
 	return filepath.Dir(config.DefaultPath())
 }
 
-// Open reads the vault in dir; it returns ErrKeyAbsent when the key is in neither the keyring nor the key file.
+// Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
 func Open(dir string) (*Vault, error) {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return nil, fmt.Errorf("create vault directory: %w", err)
+	}
+	release, err := filelock.AcquireShared(context.Background(), filepath.Join(dir, lockFileName))
+	if err != nil {
+		return nil, fmt.Errorf("lock vault: %w", err)
+	}
+	defer release()
 	return openVault(dir, false, osRing())
 }
 
@@ -142,7 +154,7 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 	return edit(opened)
 }
 
-func openVault(dir string, create bool, ring secretRing) (*Vault, error) {
+func openVault(dir string, create bool, ring *ringGate) (*Vault, error) {
 	keys, err := newKeyStore(dir, ring)
 	if err != nil {
 		return nil, err
@@ -154,6 +166,9 @@ func openVault(dir string, create bool, ring secretRing) (*Vault, error) {
 	key, home, err := resolveKey(keys, stored)
 	if create && len(stored.Entries) == 0 && errors.Is(err, ErrKeyAbsent) {
 		key, home, err = createKey(keys)
+	}
+	if absent, isAbsent := errors.AsType[KeyAbsentError](err); isAbsent && !create && len(stored.Entries) == 0 {
+		return &Vault{dir: dir, home: absent.Home, keys: keys, file: stored}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -178,9 +193,9 @@ func createKey(keys keyStore) ([]byte, KeyHome, error) {
 
 func resolveKey(keys keyStore, stored file) ([]byte, KeyHome, error) {
 	current, currentErr := keys.current().candidates()
-	staged := keys.pending().usable()
-	for index := range staged {
-		staged[index].staged = true
+	staged, stagedErr := keys.pending().staged()
+	if stagedErr != nil {
+		return nil, KeyHome{}, stagedErr
 	}
 	all := slices.Concat(current, staged)
 	if len(all) == 0 {
@@ -283,6 +298,9 @@ func (v *Vault) Home() KeyHome {
 
 // Rotate replaces the vault key and re-encrypts every entry under it with fresh nonces. The old vault file and key are kept as .bak copies, and the new key is staged before the vault file is rewritten, so an interrupted rotation still opens.
 func (v *Vault) Rotate() error {
+	if len(v.file.Entries) == 0 {
+		return ErrNothingToRotate
+	}
 	fresh, err := newKey()
 	if err != nil {
 		return err

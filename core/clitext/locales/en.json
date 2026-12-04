@@ -7258,6 +7258,26 @@
     "other": "the ssh host key could not be read"
   },
   {
+    "id": "cli.host.fault.ssh_too_old",
+    "description": "Reply of a host command, the installed ssh has no post-quantum key exchange",
+    "other": "OpenSSH 9.0 or newer is required for the post-quantum key exchange herrscher negotiates"
+  },
+  {
+    "id": "cli.host.fault.ssh_version_unknown",
+    "description": "Reply of a host command, the installed ssh prints no OpenSSH version",
+    "other": "the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange"
+  },
+  {
+    "id": "cli.host.fault.rsa_key_short",
+    "description": "Reply of a host command, the host RSA key is shorter than the minimum",
+    "other": "the host RSA key is shorter than 3072 bits and is refused"
+  },
+  {
+    "id": "cli.host.fault.authority_curve",
+    "description": "Error of a device command, the device authority is not on P-384",
+    "other": "the device authority is not on ECDSA P-384: delete its authority files so the daemon generates it again"
+  },
+  {
     "id": "cli.host.fault.key_pin_missing",
     "description": "Reply of a host command, a pinned host without its known_hosts file",
     "other": "the host has a pinned key but its known_hosts file is missing: run `host trust` again"

@@ -53,8 +53,8 @@ confirmed, the key is written to a known_hosts file that only herrscher reads
 for this host, under the state directory. Every connection to the host uses it
 with `StrictHostKeyChecking=yes`, and the user's own known_hosts is not consulted.
 A `KnownHostsCommand` in `~/.ssh/config` is switched off for these connections
-too (`-o KnownHostsCommand=none`, OpenSSH 8.5 and later). An older ssh cannot be
-told to ignore it, so herrscher logs a warning once and connects anyway. The scan
+too (`-o KnownHostsCommand=none`, OpenSSH 8.5 and later). An ssh older than
+OpenSSH 9.0 is refused outright, see [Security baseline](security.md). The scan
 that learns a key does not log in: it runs with `PreferredAuthentications=none`
 and reads the key during the key exchange, so a server that refuses the login
 still gives its key.
@@ -746,10 +746,11 @@ Not covered. These are the limits of this model:
   before its window opens, so the fingerprint that command prints is the one the
   device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is
   the curve of the internal CA and of the server certificate, for post-quantum
-  margin. An authority created earlier as P-256 keeps loading and signing
-  unchanged. The device key in the signing request is ECDSA P-256 or P-384, the
-  two curves accepted for devices: a device whose hardware keystore signs only
-  with P-256, as the Secure Enclave and the platform keystores of phones do today,
+  margin. An authority created earlier as P-256 is refused with an error that asks
+  for its files to be deleted: once they are gone, the next start generates it on
+  P-384. The device key in the signing request is ECDSA P-256 or P-384, the two
+  curves accepted for devices: a device whose hardware keystore signs only with
+  P-256, as the Secure Enclave and the platform keystores of phones do today,
   keeps pairing with P-256, and a keystore that offers P-384 can pair with it. The
   key never leaves the device in either case. Any other curve is refused. Its
   files live in a `devices` subdirectory of the state directory, created with mode

@@ -8,7 +8,9 @@ import (
 func TestHostKeyPolicySwitchesOffKnownHostsCommandWhereOpenSSHHasIt(t *testing.T) {
 	policy := SSH{KnownHosts: "/tmp/pinned.known_hosts", Version: NewSSHVersion()}.hostKeyPolicy()
 	got := slices.Contains(policy, "KnownHostsCommand=none")
-	if want := readKnownHostsCommand(); got != want {
+	release, err := readSSHRelease()
+	want := err == nil && release.atLeast(knownHostsCommandMajor, knownHostsCommandMinor)
+	if got != want {
 		t.Fatalf("KnownHostsCommand=none present = %v, ssh supports it = %v", got, want)
 	}
 }

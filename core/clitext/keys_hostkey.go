@@ -41,6 +41,10 @@ const (
 	HostFaultHostExists       = "cli.host.fault.host_exists"
 	HostFaultDigestCommand    = "cli.host.fault.digest_command"
 	HostFaultLoadUnread       = "cli.host.fault.load_unreadable"
+	HostFaultSSHTooOld        = "cli.host.fault.ssh_too_old"
+	HostFaultSSHNoVersion     = "cli.host.fault.ssh_version_unknown"
+	HostFaultRSAKeyShort      = "cli.host.fault.rsa_key_short"
+	HostFaultAuthorityCurve   = "cli.host.fault.authority_curve"
 	HostProjectsUnset         = "cli.host.projects.unset"
 	CmdParamHostAddAllowAll   = "cli.help.param.host.add.allow_all_projects"
 	CmdHelpHostTrust          = "cli.help.cmd.host.trust"
@@ -105,6 +109,10 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultHostExists:       nil,
 		HostFaultDigestCommand:    nil,
 		HostFaultLoadUnread:       nil,
+		HostFaultSSHTooOld:        nil,
+		HostFaultSSHNoVersion:     nil,
+		HostFaultRSAKeyShort:      nil,
+		HostFaultAuthorityCurve:   nil,
 		HostProjectsUnset:         {ParamHost},
 		CmdParamHostAddAllowAll:   nil,
 		CmdHelpHostTrust:          nil,

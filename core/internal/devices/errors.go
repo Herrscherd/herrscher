@@ -68,6 +68,9 @@ var ErrAuthorityExpired = errors.New("the device authority certificate has expir
 // ErrAuthorityFiles reports a device authority whose files are missing, partial or unreadable.
 var ErrAuthorityFiles = errors.New("the device authority files are missing or unreadable")
 
+// ErrAuthorityCurve reports a device authority whose key is not ECDSA P-384, which must be generated again.
+var ErrAuthorityCurve = errors.New("the device authority key is not ECDSA P-384: delete the authority files so it is generated again")
+
 // ErrRandomSource reports that the operating system's random source failed.
 var ErrRandomSource = errors.New("the operating system's random source failed")
 

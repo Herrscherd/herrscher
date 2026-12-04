@@ -207,6 +207,9 @@ func hostErrorKeys() []hostErrorKey {
 		{runner.ErrBinaryChanged, clitext.HostFaultBinaryChanged},
 		{runner.ErrDigestUnreadable, clitext.HostFaultDigestUnread},
 		{runner.ErrKnownHostsPath, clitext.HostFaultKnownHostsPath},
+		{runner.ErrSSHTooOld, clitext.HostFaultSSHTooOld},
+		{runner.ErrSSHVersionUnknown, clitext.HostFaultSSHNoVersion},
+		{runner.ErrRSAKeyTooShort, clitext.HostFaultRSAKeyShort},
 	}
 }
 
@@ -311,6 +314,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrUnsupportedKey, clitext.DeviceFaultUnsupportedKey},
 		{devices.ErrUnknownDevice, clitext.DeviceFaultUnknown},
 		{devices.ErrAuthorityFiles, clitext.DeviceFaultAuthority},
+		{devices.ErrAuthorityCurve, clitext.HostFaultAuthorityCurve},
 		{devices.ErrAuthorityExpired, clitext.DeviceFaultAuthority},
 		{devices.ErrUnspecifiedHost, clitext.DeviceFaultUnspecifiedHost},
 		{devices.ErrRandomSource, clitext.DeviceFaultRandom},

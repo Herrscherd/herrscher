@@ -1,45 +1,93 @@
 package runner
 
 import (
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
 )
 
+func fixedVersion(major, minor int) *SSHVersion {
+	return &SSHVersion{release: func() (sshRelease, error) {
+		return sshRelease{major: major, minor: minor}, nil
+	}}
+}
+
 func TestSSHBannerDecidesTheKnownHostsCommandOption(t *testing.T) {
 	cases := []struct {
-		banner   string
-		want     bool
-		readable bool
+		banner string
+		want   bool
 	}{
-		{"OpenSSH_10.6p2, OpenSSL 4.1.0 23 Oct 2026", true, true},
-		{"OpenSSH_8.5p1 Ubuntu-1", true, true},
-		{"OpenSSH_8.4p1 Debian-5", false, true},
-		{"OpenSSH_for_Windows_8.9p1, LibreSSL 3.8.2", true, true},
-		{"OpenSSH_for_Windows_7.7p1", false, true},
-		{"dbclient 2020.81", false, false},
-		{"", false, false},
+		{"OpenSSH_10.6p2, OpenSSL 4.1.0 23 Oct 2026", true},
+		{"OpenSSH_8.5p1 Ubuntu-1", true},
+		{"OpenSSH_8.4p1 Debian-5", false},
+		{"OpenSSH_for_Windows_8.9p1, LibreSSL 3.8.2", true},
+		{"OpenSSH_for_Windows_7.7p1", false},
 	}
 	for _, tc := range cases {
-		got, readable := versionAtLeast([]byte(tc.banner), 8, 5)
-		if got != tc.want || readable != tc.readable {
-			t.Errorf("versionAtLeast(%q, 8.5) = (%v, %v), want (%v, %v)", tc.banner, got, readable, tc.want, tc.readable)
+		release, ok := parseSSHRelease([]byte(tc.banner))
+		if !ok || release.atLeast(knownHostsCommandMajor, knownHostsCommandMinor) != tc.want {
+			t.Errorf("banner %q: release %v readable %v, want KnownHostsCommand support %v", tc.banner, release, ok, tc.want)
+		}
+	}
+}
+
+func TestSSHBannerWithoutAnOpenSSHVersionIsUnreadable(t *testing.T) {
+	for _, banner := range []string{"dbclient 2020.81", ""} {
+		if _, ok := parseSSHRelease([]byte(banner)); ok {
+			t.Errorf("banner %q must not read as an OpenSSH version", banner)
 		}
 	}
 }
 
 func TestSSHVersionMemoReadsTheBannerOnce(t *testing.T) {
 	var reads atomic.Int32
-	version := &SSHVersion{knownHostsCommand: sync.OnceValue(func() bool {
+	version := &SSHVersion{release: sync.OnceValues(func() (sshRelease, error) {
 		reads.Add(1)
-		return true
+		return sshRelease{major: 10, minor: 6}, nil
 	})}
 	for range 3 {
 		if got := version.knownHostsCommandOff(); len(got) != 2 {
 			t.Fatalf("a supported ssh must switch the KnownHostsCommand off, got %v", got)
+		}
+		if _, err := version.algorithmOptions(); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if reads.Load() != 1 {
 		t.Fatalf("the banner must be read once per process, read %d times", reads.Load())
 	}
 }
+
+func TestKexAlgorithmsFollowTheOpenSSHRelease(t *testing.T) {
+	cases := []struct {
+		major, minor int
+		want         string
+	}{
+		{10, 6, "mlkem768x25519-sha256,sntrup761x25519-sha512"},
+		{9, 9, "mlkem768x25519-sha256,sntrup761x25519-sha512"},
+		{9, 8, "sntrup761x25519-sha512"},
+		{9, 0, "sntrup761x25519-sha512"},
+	}
+	for _, tc := range cases {
+		got, err := fixedVersion(tc.major, tc.minor).kexAlgorithms()
+		if err != nil || got != tc.want {
+			t.Errorf("OpenSSH %d.%d: kex = %q, %v; want %q", tc.major, tc.minor, got, err, tc.want)
+		}
+	}
+}
+
+func TestSSHBelowNineZeroIsRefusedWithATypedError(t *testing.T) {
+	if _, err := fixedVersion(8, 9).algorithmOptions(); !errors.Is(err, ErrSSHTooOld) {
+		t.Fatalf("OpenSSH 8.9 must be refused with ErrSSHTooOld, got %v", err)
+	}
+}
+
+func TestAnUnreadableSSHVersionIsRefused(t *testing.T) {
+	version := &SSHVersion{release: func() (sshRelease, error) { return sshRelease{}, ErrSSHVersionUnknown }}
+	if _, err := version.algorithmOptions(); !errors.Is(err, ErrSSHVersionUnknown) {
+		t.Fatalf("an ssh without a version must be refused, got %v", err)
+	}
+}
+
+var testVersion = fixedVersion(10, 6)

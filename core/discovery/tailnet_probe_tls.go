@@ -1,15 +1,18 @@
 package discovery
 
-import "crypto/tls"
+import (
+	"crypto/tls"
+
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
+)
 
 func probeTLSConfig(fingerprint *Fingerprint) *tls.Config {
-	return &tls.Config{
-		InsecureSkipVerify: true,
-		MinVersion:         tls.VersionTLS13,
-		VerifyConnection: func(state tls.ConnectionState) error {
-			found, err := daemonFingerprint(state.PeerCertificates)
-			*fingerprint = found
-			return err
-		},
+	config := tlspolicy.Base()
+	config.InsecureSkipVerify = true
+	config.VerifyConnection = func(state tls.ConnectionState) error {
+		found, err := daemonFingerprint(state.PeerCertificates)
+		*fingerprint = found
+		return err
 	}
+	return config
 }

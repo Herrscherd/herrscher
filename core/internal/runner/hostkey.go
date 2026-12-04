@@ -21,9 +21,11 @@ import (
 )
 
 const (
-	knownHostFields = 3
-	scratchDirPerm  = 0o700
-	pinnedFilePerm  = 0o600
+	knownHostFields   = 3
+	scratchDirPerm    = 0o700
+	pinnedFilePerm    = 0o600
+	rsaHostKeyType    = "ssh-rsa"
+	minRSAHostKeyBits = 3072
 )
 
 // ErrHostKeyUnreadable reports that no host key could be learned from the target.
@@ -41,11 +43,16 @@ var ErrDigestCommand = errors.New("the binary digest command failed on the host"
 // ErrLoadUnreadable reports a load average command whose output has no number.
 var ErrLoadUnreadable = errors.New("the load average could not be read")
 
+// ErrRSAKeyTooShort reports an RSA host key shorter than minRSAHostKeyBits.
+var ErrRSAKeyTooShort = errors.New("the host's RSA key is shorter than 3072 bits")
+
 // ErrKnownHostsPath reports a known_hosts path that ssh options cannot carry.
 var ErrKnownHostsPath = errors.New("the known_hosts path cannot be quoted for ssh")
 
-// HostKey is the public key an ssh server presents, kept as the line a known_hosts file holds and as its SHA256 fingerprint.
+// HostKey is the public key an ssh server presents, kept as the line a known_hosts file holds, its key type and its
+// SHA256 fingerprint.
 type HostKey struct {
+	Type        string
 	Line        string
 	Fingerprint string
 }
@@ -61,7 +68,7 @@ func ParseHostKey(line string) (HostKey, error) {
 		return HostKey{}, fmt.Errorf("%w: %w", ErrHostKeyUnreadable, err)
 	}
 	sum := sha256.Sum256(blob)
-	return HostKey{Line: strings.Join(fields[:3], " "), Fingerprint: "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])}, nil
+	return HostKey{Type: fields[1], Line: strings.Join(fields[:3], " "), Fingerprint: "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])}, nil
 }
 
 // ScanHostKey connects to target once and returns the key its server presented. The connection learns the key into a
@@ -77,17 +84,11 @@ func ScanHostKey(ctx context.Context, target string, version *SSHVersion) (HostK
 	}
 	defer removeScratch(dir)
 	learned := filepath.Join(dir, "known_hosts")
-	args := []string{
-		"-o", batchModeOption,
-		"-o", "ConnectTimeout=10",
-		"-o", "PreferredAuthentications=none",
-		"-o", "StrictHostKeyChecking=accept-new",
-		"-o", "UserKnownHostsFile=\"" + learned + "\"",
-		"-o", "GlobalKnownHostsFile=" + os.DevNull,
-		"-o", "ControlMaster=no",
-		"-o", "ControlPath=none",
+	args, err := scanArgs(learned, version)
+	if err != nil {
+		return HostKey{}, err
 	}
-	cmd := exec.CommandContext(ctx, "ssh", append(append(args, version.knownHostsCommandOff()...), "--", target, "true")...)
+	cmd := exec.CommandContext(ctx, "ssh", append(args, "--", target, "true")...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	runErr := cmd.Run()
@@ -101,6 +102,65 @@ func ScanHostKey(ctx context.Context, target string, version *SSHVersion) (HostK
 		}
 	}
 	return HostKey{}, fmt.Errorf("%w: %s", ErrHostKeyUnreadable, failureText(stderr.String(), runErr))
+}
+
+func scanArgs(learned string, version *SSHVersion) ([]string, error) {
+	algorithms, err := version.algorithmOptions()
+	if err != nil {
+		return nil, err
+	}
+	args := []string{
+		"-o", batchModeOption,
+		"-o", "ConnectTimeout=10",
+		"-o", "PreferredAuthentications=none",
+		"-o", "StrictHostKeyChecking=accept-new",
+		"-o", "UserKnownHostsFile=\"" + learned + "\"",
+		"-o", "GlobalKnownHostsFile=" + os.DevNull,
+		"-o", "ControlMaster=no",
+		"-o", "ControlPath=none",
+	}
+	args = append(args, algorithms...)
+	return append(args, version.knownHostsCommandOff()...), nil
+}
+
+// CheckHostKeyStrength refuses an RSA host key shorter than 3072 bits. Other key types pass unchanged.
+func CheckHostKeyStrength(ctx context.Context, key HostKey) error {
+	if key.Type != rsaHostKeyType {
+		return nil
+	}
+	bits, err := rsaKeyBits(ctx, key.Line)
+	if err != nil {
+		return err
+	}
+	if bits < minRSAHostKeyBits {
+		return fmt.Errorf("%w: %d bits", ErrRSAKeyTooShort, bits)
+	}
+	return nil
+}
+
+func rsaKeyBits(ctx context.Context, line string) (int, error) {
+	dir, err := os.MkdirTemp("", "herrscher-keybits-")
+	if err != nil {
+		return 0, err
+	}
+	defer removeScratch(dir)
+	path := filepath.Join(dir, "host.pub")
+	if err := os.WriteFile(path, []byte(line+"\n"), pinnedFilePerm); err != nil {
+		return 0, err
+	}
+	out, err := exec.CommandContext(ctx, "ssh-keygen", "-lf", path).Output()
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", ErrHostKeyUnreadable, commandError(err))
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) == 0 {
+		return 0, fmt.Errorf("%w: %q", ErrHostKeyUnreadable, out)
+	}
+	bits, err := strconv.Atoi(fields[0])
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", ErrHostKeyUnreadable, err)
+	}
+	return bits, nil
 }
 
 func removeScratch(dir string) {

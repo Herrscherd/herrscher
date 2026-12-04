@@ -35,20 +35,20 @@ func TestParseHostKeyRefusesAnUnreadableLine(t *testing.T) {
 }
 
 func TestHostKeyPolicyPinsTheConnection(t *testing.T) {
-	pinned := SSH{Target: "me@build1", KnownHosts: "/state/known_hosts/abc.known_hosts"}.Command(context.Background(), "", "true")
+	pinned := SSH{Version: testVersion, Target: "me@build1", KnownHosts: "/state/known_hosts/abc.known_hosts"}.Command(context.Background(), "", "true")
 	for _, want := range []string{"StrictHostKeyChecking=yes", `UserKnownHostsFile="/state/known_hosts/abc.known_hosts"`, "GlobalKnownHostsFile=" + os.DevNull} {
 		if !slices.Contains(pinned.Args, want) {
 			t.Fatalf("a pinned connection must carry %q, args %q", want, pinned.Args)
 		}
 	}
-	legacy := SSH{Target: "me@build1"}.Command(context.Background(), "", "true")
+	legacy := SSH{Version: testVersion, Target: "me@build1"}.Command(context.Background(), "", "true")
 	if slices.ContainsFunc(legacy.Args, func(arg string) bool { return strings.Contains(arg, "StrictHostKeyChecking") }) {
 		t.Fatalf("a host without a pinned key keeps the ssh defaults, args %q", legacy.Args)
 	}
 }
 
 func TestPinnedCopyUsesTheSameKnownHosts(t *testing.T) {
-	copied := SSH{Target: "me@build1", KnownHosts: "/state/k"}.Copy(context.Background(), "/tmp/a", "/home/me/bin/herrscher")
+	copied := SSH{Version: testVersion, Target: "me@build1", KnownHosts: "/state/k"}.Copy(context.Background(), "/tmp/a", "/home/me/bin/herrscher")
 	if !slices.Contains(copied.Args, "StrictHostKeyChecking=yes") {
 		t.Fatalf("scp must refuse an unpinned host too, args %q", copied.Args)
 	}

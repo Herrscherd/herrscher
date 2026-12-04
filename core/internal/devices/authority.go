@@ -264,7 +264,14 @@ func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, 
 	}
 	switch {
 	case state == pairComplete:
-		return readPair(certPath, keyPath)
+		cert, key, err := readPair(certPath, keyPath)
+		if err != nil {
+			return nil, nil, err
+		}
+		if key.Curve != elliptic.P384() {
+			return nil, nil, fmt.Errorf("%w: %s", ErrAuthorityCurve, key.Curve.Params().Name)
+		}
+		return cert, key, nil
 	case state == pairAbsent && enrolled:
 		return nil, nil, ErrAuthorityMissing
 	case state == pairPartial && enrolled:

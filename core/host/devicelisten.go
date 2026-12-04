@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 const (
@@ -278,12 +279,11 @@ func enrolledDevices(store *state.State) bool {
 }
 
 func deviceTLSConfig(authority *devices.Authority, certificate tls.Certificate) *tls.Config {
-	return &tls.Config{
-		Certificates: []tls.Certificate{certificate},
-		ClientAuth:   tls.RequestClientCert,
-		ClientCAs:    authority.ClientPool(),
-		MinVersion:   tls.VersionTLS13,
-	}
+	config := tlspolicy.Base()
+	config.Certificates = []tls.Certificate{certificate}
+	config.ClientAuth = tls.RequestClientCert
+	config.ClientCAs = authority.ClientPool()
+	return config
 }
 
 func serveDevices(ctx context.Context, listener *deviceListener, hubCore *hub) <-chan struct{} {

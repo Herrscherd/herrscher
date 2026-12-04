@@ -270,18 +270,18 @@ func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, 
 	}
 	switch {
 	case state == pairComplete:
-		cert, key, err := readPair(certPath, keyPath)
-		if err != nil {
-			return nil, nil, false, err
+		pairCert, pairKey, readErr := readPair(certPath, keyPath)
+		if readErr != nil {
+			return nil, nil, false, readErr
 		}
-		if key.Curve == elliptic.P384() {
-			return cert, key, false, nil
+		if pairKey.Curve == elliptic.P384() {
+			return pairCert, pairKey, false, nil
 		}
 		if enrolled {
-			return nil, nil, false, fmt.Errorf("%w: %s", ErrAuthorityCurve, key.Curve.Params().Name)
+			return nil, nil, false, fmt.Errorf("%w: %s", ErrAuthorityCurve, pairKey.Curve.Params().Name)
 		}
-		cert, key, err = createAuthorityCertificate(now, rnd, certPath, keyPath)
-		return cert, key, true, err
+		cert, key, createErr := createAuthorityCertificate(now, rnd, certPath, keyPath)
+		return cert, key, true, createErr
 	case state == pairAbsent && enrolled:
 		return nil, nil, false, ErrAuthorityMissing
 	case state == pairPartial && enrolled:

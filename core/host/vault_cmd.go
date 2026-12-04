@@ -134,11 +134,11 @@ type exportBuffer struct {
 	limit int
 }
 
-func (b *exportBuffer) Write(p []byte) (int, error) {
-	if b.buf.Len()+len(p) > b.limit {
+func (b *exportBuffer) Write(chunk []byte) (int, error) {
+	if b.buf.Len()+len(chunk) > b.limit {
 		return 0, vault.ErrExportTooLarge
 	}
-	return b.buf.Write(p)
+	return b.buf.Write(chunk)
 }
 
 func exportArmored(opened *vault.Vault, recipient age.Recipient, limit int) (string, error) {

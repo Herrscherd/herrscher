@@ -14,6 +14,8 @@ import (
 
 	"filippo.io/age"
 	"filippo.io/age/armor"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -36,15 +38,33 @@ type exportedVault struct {
 
 func inProcessForward(t *testing.T) func(context.Context, []string) (string, error) {
 	t.Helper()
-	return func(_ context.Context, argv []string) (string, error) {
-		args := map[string]string{}
+	return func(ctx context.Context, argv []string) (string, error) {
+		recipient := ""
 		for index := 0; index+1 < len(argv); index++ {
 			if argv[index] == "--"+paramVaultTo {
-				args[paramVaultTo] = argv[index+1]
+				recipient = argv[index+1]
 			}
 		}
-		return runVaultVerb(t, "", verbExport, args)
+		return runExportVerb(ctx, recipient)
 	}
+}
+
+func runExportVerb(ctx context.Context, recipient string) (string, error) {
+	for _, cmd := range vaultVerbsFor("") {
+		if cmd.Path[1] != verbExport {
+			continue
+		}
+		result, err := cmd.Run(ctx, contracts.Input{Args: map[string]string{paramVaultTo: recipient}})
+		if err != nil {
+			return "", err
+		}
+		text, ok := result.Data().(string)
+		if !ok {
+			return "", errors.New("vault export replied with no armored text")
+		}
+		return text, nil
+	}
+	return "", errors.New("no vault export verb")
 }
 
 func exportOutFile(t *testing.T, forward func(context.Context, []string) (string, error), recipient, out string) (string, bool, error) {
@@ -115,8 +135,8 @@ func TestVaultExportWritesAnArmoredFileOnlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := exportOutFile(t, inProcessForward(t), identity.Recipient().String(), out); !errors.Is(err, vault.ErrExportExists) {
-		t.Fatalf("second export over the file: %v, want ErrExportExists", err)
+	if _, _, secondErr := exportOutFile(t, inProcessForward(t), identity.Recipient().String(), out); !errors.Is(secondErr, vault.ErrExportExists) {
+		t.Fatalf("second export over the file: %v, want ErrExportExists", secondErr)
 	}
 	after, err := os.ReadFile(out)
 	if err != nil {

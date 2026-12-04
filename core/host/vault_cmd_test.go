@@ -207,8 +207,8 @@ func TestExportArmoredRefusesAVaultPastTheBound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := exportArmored(opened, recipient, 64); !errors.Is(err, vault.ErrExportTooLarge) {
-		t.Fatalf("export past a 64-byte bound: %v, want ErrExportTooLarge", err)
+	if _, boundErr := exportArmored(opened, recipient, 64); !errors.Is(boundErr, vault.ErrExportTooLarge) {
+		t.Fatalf("export past a 64-byte bound: %v, want ErrExportTooLarge", boundErr)
 	}
 	reply, err := exportArmored(opened, recipient, maxExportBytes)
 	if err != nil || reply == "" {

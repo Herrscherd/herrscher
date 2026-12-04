@@ -19,8 +19,8 @@ import (
 const verbExport = "export"
 
 type exportFileRequest struct {
-	to  string
-	out string
+	recipient string
+	out       string
 }
 
 // ExportVaultFile writes to the file named by --out on this machine the armored export the daemon answers for args, after refusing an existing path before the daemon is asked. handled is false when args name no --out file, and the caller forwards them unchanged.
@@ -29,25 +29,25 @@ func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	if !ok {
 		return "", false, nil
 	}
-	if _, err := vault.ParseExportRecipient(request.to); err != nil {
-		return "", true, err
+	if _, parseErr := vault.ParseExportRecipient(request.recipient); parseErr != nil {
+		return "", true, parseErr
 	}
-	path, err := filepath.Abs(request.out)
-	if err != nil {
-		return "", true, fmt.Errorf("%w: %w", vault.ErrExportWrite, err)
+	path, absErr := filepath.Abs(request.out)
+	if absErr != nil {
+		return "", true, fmt.Errorf("%w: %w", vault.ErrExportWrite, absErr)
 	}
-	if err := refuseExistingExport(path); err != nil {
-		return "", true, err
+	if existErr := refuseExistingExport(path); existErr != nil {
+		return "", true, existErr
 	}
-	armored, err := forward(ctx, []string{nsVault, verbExport, "--" + paramVaultTo, request.to})
-	if err != nil {
-		return "", true, err
+	armored, forwardErr := forward(ctx, []string{nsVault, verbExport, "--" + paramVaultTo, request.recipient})
+	if forwardErr != nil {
+		return "", true, forwardErr
 	}
-	if err := writeExportFile(path, armored); err != nil {
-		return "", true, err
+	if writeErr := writeExportFile(path, armored); writeErr != nil {
+		return "", true, writeErr
 	}
-	reply, err := cliMessages.Text(lang, clitext.HostVaultExport, clitext.Params{clitext.ParamVaultPath: path})
-	return reply, true, err
+	reply, textErr := cliMessages.Text(lang, clitext.HostVaultExport, clitext.Params{clitext.ParamVaultPath: path})
+	return reply, true, textErr
 }
 
 func parseExportFileArgs(args []string) (exportFileRequest, bool) {
@@ -56,7 +56,7 @@ func parseExportFileArgs(args []string) (exportFileRequest, bool) {
 	}
 	flags := flag.NewFlagSet(nsVault+" "+verbExport, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	to := flags.String(paramVaultTo, "", "")
+	recipient := flags.String(paramVaultTo, "", "")
 	out := flags.String(paramVaultOut, "", "")
 	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 0 {
 		return exportFileRequest{}, false
@@ -65,10 +65,10 @@ func parseExportFileArgs(args []string) (exportFileRequest, bool) {
 	flags.Visit(func(set *flag.Flag) {
 		outGiven = outGiven || set.Name == paramVaultOut
 	})
-	if !outGiven || *out == "" || *to == "" {
+	if !outGiven || *out == "" || *recipient == "" {
 		return exportFileRequest{}, false
 	}
-	return exportFileRequest{to: *to, out: *out}, true
+	return exportFileRequest{recipient: *recipient, out: *out}, true
 }
 
 func refuseExistingExport(path string) error {
@@ -88,7 +88,7 @@ func writeExportFile(path, armored string) error {
 	if err != nil {
 		return err
 	}
-	_, writeErr := io.WriteString(file, armored)
+	_, writeErr := file.WriteString(armored)
 	closeErr := file.Close()
 	if err := errors.Join(writeErr, closeErr); err != nil {
 		return errors.Join(fmt.Errorf("%w: %w", vault.ErrExportWrite, err), os.Remove(path))

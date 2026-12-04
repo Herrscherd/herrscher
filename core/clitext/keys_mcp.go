@@ -79,6 +79,7 @@ const (
 	MCPErrEnvVault        = "cli.mcp.error.env_vault"
 	MCPErrEnvShort        = "cli.mcp.error.env_short"
 	MCPErrVault           = "cli.mcp.error.vault"
+	MCPErrForget          = "cli.mcp.error.forget"
 	MCPErrDisabled        = "cli.mcp.error.disabled"
 	MCPErrImportNotFile   = "cli.mcp.error.import_not_file"
 	MCPErrImportTooLarge  = "cli.mcp.error.import_too_large"
@@ -168,6 +169,7 @@ func mcpKeys() map[Key][]string {
 		MCPErrEnvVault:            {ParamServer, ParamKey},
 		MCPErrEnvShort:            {ParamServer, ParamKey},
 		MCPErrVault:               nil,
+		MCPErrForget:              {ParamName},
 		MCPErrDisabled:            {ParamName},
 		MCPErrImportNotFile:       {ParamFrom},
 		MCPErrImportTooLarge:      {ParamFrom},

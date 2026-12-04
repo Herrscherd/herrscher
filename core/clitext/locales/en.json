@@ -8700,6 +8700,11 @@
     "other": "the vault could not keep the environment of the MCP server"
   },
   {
+    "id": "cli.mcp.error.forget",
+    "description": "Refusal when mcp remove cannot erase the vault entries of a server already removed from the registry",
+    "other": "MCP server {{.Name}} is already removed from the registry: run mcp remove {{.Name}} again to erase its vault entries"
+  },
+  {
     "id": "cli.mcp.error.disabled",
     "description": "Refusal of mcp restart on a disabled server",
     "other": "MCP server {{.Name}} is disabled: enable it first"

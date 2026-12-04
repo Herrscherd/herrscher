@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -95,6 +96,26 @@ func Store(ctx context.Context, dir, server string, env map[string]string) error
 		}
 		return nil
 	})
+}
+
+// ForgetServer removes every environment entry of server from the vault in dir and returns how many it removed. It reads the
+// entries the vault holds, so it also reaches a server the registry no longer names.
+func ForgetServer(ctx context.Context, dir, server string) (int, error) {
+	prefix := agent.VaultNameOfEnv(server, "")
+	removed := 0
+	err := vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
+		for _, info := range opened.List() {
+			if !strings.HasPrefix(info.Name, prefix) {
+				continue
+			}
+			if err := opened.Remove(info.Name); err != nil {
+				return fmt.Errorf("forget the environment of MCP server %q: %w", server, err)
+			}
+			removed++
+		}
+		return nil
+	})
+	return removed, err
 }
 
 // Forget removes the environment entries of server named by keys from the vault in dir. An entry already gone is not an error.

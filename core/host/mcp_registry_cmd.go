@@ -354,15 +354,18 @@ func (r mcpRegistry) remove(ctx context.Context, input contracts.Input) (string,
 	if name == "" {
 		return "", r.fail(nil, clitext.MCPErrNoName, nil)
 	}
-	server, ok := r.store.FindMCPServer(name)
-	if !ok {
+	_, registered := r.store.FindMCPServer(name)
+	if registered {
+		if _, err := r.store.RemoveMCPServer(name); err != nil {
+			return "", err
+		}
+	}
+	erased, err := mcpregistry.ForgetServer(ctx, r.dir, name)
+	if err != nil {
+		return "", r.fail(err, clitext.MCPErrForget, clitext.Params{clitext.ParamName: name})
+	}
+	if !registered && erased == 0 {
 		return "", r.unknown(name)
-	}
-	if _, err := r.store.RemoveMCPServer(name); err != nil {
-		return "", err
-	}
-	if err := mcpregistry.Forget(ctx, r.dir, name, server.EnvKeys); err != nil {
-		return "", r.fail(err, clitext.MCPErrVault, nil)
 	}
 	return r.text().Text(clitext.MCPRemoved, clitext.Params{clitext.ParamName: name}), nil
 }

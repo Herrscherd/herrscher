@@ -8700,6 +8700,11 @@
     "other": "le coffre n'a pas pu garder l'environnement du serveur MCP"
   },
   {
+    "id": "cli.mcp.error.forget",
+    "description": "Refus quand mcp remove ne peut pas effacer les entrées du coffre d'un serveur déjà retiré du registre",
+    "other": "le serveur MCP {{.Name}} est déjà retiré du registre : relancer mcp remove {{.Name}} pour effacer ses entrées du coffre"
+  },
+  {
     "id": "cli.mcp.error.disabled",
     "description": "Refusal of mcp restart on a disabled server",
     "other": "le serveur MCP {{.Name}} est désactivé : l'activer d'abord"

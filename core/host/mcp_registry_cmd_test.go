@@ -330,6 +330,70 @@ func TestMCPRemoveForgetsTheVaultEntries(t *testing.T) {
 	}
 }
 
+func TestMCPRemoveErasesTheVaultEntriesOfAServerTheRegistryNoLongerHolds(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: `{"TOKEN":"` + knownMCPSecret + `"}`}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "notes", paramMCPCmd: "notes-mcp", paramMCPEnv: `{"KEY":"other-secret-406-value"}`}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RemoveMCPServer("docs"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err != nil {
+		t.Fatalf("remove of a server the registry no longer holds, with its vault entry left: %v", err)
+	}
+	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, vault.DefaultDir()); err == nil {
+		t.Fatal("remove must erase the vault entry of the server the registry no longer holds")
+	}
+	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "notes", EnvKeys: []string{"KEY"}}, vault.DefaultDir()); err != nil {
+		t.Fatalf("remove of docs must keep the vault entry of notes: %v", err)
+	}
+}
+
+func TestMCPRemoveRetriedAfterTheVaultFailedErasesTheEntries(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: `{"TOKEN":"` + knownMCPSecret + `"}`}); err != nil {
+		t.Fatal(err)
+	}
+	vaultFile := filepath.Join(vault.DefaultDir(), "vault.json")
+	intact, err := os.ReadFile(vaultFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(vaultFile, []byte("not a vault"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"})
+	if err == nil || !strings.Contains(err.Error(), "mcp remove docs") {
+		t.Fatalf("remove with the vault unreadable = %v, want a refusal that asks to run mcp remove docs again", err)
+	}
+	if len(store.SnapshotMCPServers()) != 0 {
+		t.Fatal("the registry drops the server before the vault, so the failed remove leaves it out of the registry")
+	}
+	if err := os.WriteFile(vaultFile, intact, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err != nil {
+		t.Fatalf("the retry of remove must succeed once it erases the entries: %v", err)
+	}
+	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, vault.DefaultDir()); err == nil {
+		t.Fatal("the retry must leave no vault entry of the server")
+	}
+}
+
+func TestMCPRemoveOfAnUnknownServerIsRefusedWhenNeitherTheRegistryNorTheVaultHoldsIt(t *testing.T) {
+	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "notes", paramMCPCmd: "notes-mcp", paramMCPEnv: `{"KEY":"other-secret-406-value"}`}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "ghost"})
+	if !errors.Is(err, state.ErrUnknownMCPServer) {
+		t.Fatalf("remove of a name the registry and the vault do not hold = %v, want an unknown server", err)
+	}
+}
+
 func TestMCPDisableKeepsTheServerOutOfListedAsDisabled(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp"}); err != nil {

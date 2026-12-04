@@ -3,11 +3,12 @@ package tui
 import (
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func compactionFailureValue(t *testing.T, failure eventwire.CompactionFailure) string {

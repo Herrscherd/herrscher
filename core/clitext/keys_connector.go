@@ -22,6 +22,7 @@ const (
 	CmdParamConnectorFolders      = "cli.help.param.connector.folders"
 	CmdParamConnectorAgents       = "cli.help.param.connector.agents"
 	HostConnectorNone             = "cli.host.connector.none"
+	HostConnectorNeedsReconnect   = "cli.host.connector.needs_reconnect"
 	HostConnectorCopied           = "cli.host.connector.copied"
 	HostConnectorWrote            = "cli.host.connector.wrote"
 	HostConnectorDone             = "cli.host.connector.done"
@@ -50,7 +51,6 @@ const (
 	HostFaultOAuthNoTokens        = "cli.host.fault.oauth_no_tokens"
 	HostFaultOAuthLate            = "cli.host.fault.oauth_late"
 	HostFaultOAuthRefused         = "cli.host.fault.oauth_refused"
-	HostFaultOAuthState           = "cli.host.fault.oauth_state"
 	HostFaultOAuthLoopback        = "cli.host.fault.oauth_loopback"
 	HostFaultOAuthBusy            = "cli.host.fault.oauth_busy"
 	HostFaultOAuthUnavailable     = "cli.host.fault.oauth_unavailable"
@@ -90,6 +90,7 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorFolders:                   nil,
 		CmdParamConnectorAgents:                    nil,
 		HostConnectorNone:                          {ParamFamily},
+		HostConnectorNeedsReconnect:                nil,
 		HostConnectorCopied:                        {ParamBytes, ParamInstance, ParamPath, ParamTo},
 		HostConnectorWrote:                         {ParamBytes, ParamInstance, ParamPath},
 		HostConnectorDone:                          {ParamFamily, ParamOperation, ParamInstance},
@@ -131,7 +132,6 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthNoTokens:                     nil,
 		HostFaultOAuthLate:                         nil,
 		HostFaultOAuthRefused:                      nil,
-		HostFaultOAuthState:                        nil,
 		HostFaultOAuthLoopback:                     nil,
 		HostFaultOAuthBusy:                         nil,
 		HostFaultOAuthUnavailable:                  nil,

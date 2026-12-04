@@ -15,8 +15,6 @@ const (
 )
 
 var (
-	// ErrStateMismatch reports a redirect that carries no state of this sign in, so its code is never exchanged.
-	ErrStateMismatch = errors.New("the sign in answer carries no state of this sign in")
 	// ErrProviderRefused reports a provider that refused the sign in or its token exchange, without saying why to the operator's log.
 	ErrProviderRefused = errors.New("the provider refused the sign in")
 	// ErrProviderUnavailable reports a token request the provider could not answer as a refusal: the tokens stay held, and the request can be tried again.

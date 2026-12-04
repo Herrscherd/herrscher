@@ -240,7 +240,6 @@ func oauthErrorKeys() []hostErrorKey {
 		{oauthflow.ErrFlowLate, clitext.HostFaultOAuthLate},
 		{oauthflow.ErrProviderRefused, clitext.HostFaultOAuthRefused},
 		{oauthflow.ErrProviderUnavailable, clitext.HostFaultOAuthUnavailable},
-		{oauthflow.ErrStateMismatch, clitext.HostFaultOAuthState},
 		{oauthflow.ErrLoopbackBusy, clitext.HostFaultOAuthLoopback},
 		{oauthflow.ErrFlowBusy, clitext.HostFaultOAuthBusy},
 	}

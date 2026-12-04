@@ -149,7 +149,12 @@ func callbackHandler(state string, hosts []string, answers chan<- answer) http.H
 			http.NotFound(writer, request)
 			return
 		}
-		got := answerOf(request.URL.Query(), state)
+		query := request.URL.Query()
+		if subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(state)) != 1 {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		got := answerOf(query)
 		offer(answers, got)
 		if got.err != nil {
 			writer.WriteHeader(http.StatusBadRequest)
@@ -159,10 +164,7 @@ func callbackHandler(state string, hosts []string, answers chan<- answer) http.H
 	})
 }
 
-func answerOf(query url.Values, state string) answer {
-	if subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(state)) != 1 {
-		return answer{err: ErrStateMismatch}
-	}
+func answerOf(query url.Values) answer {
 	if query.Get("error") != "" {
 		return answer{err: ErrProviderRefused}
 	}

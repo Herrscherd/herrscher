@@ -8044,6 +8044,11 @@
     "other": "Aucun {{.Family}}. L'opérateur en branche un avec `herrscher {{.Family}} add <nom> --kind <type>`."
   },
   {
+    "id": "cli.host.connector.needs_reconnect",
+    "description": "Marker of a connector instance whose sign in must be done again, shown in list",
+    "other": "à reconnecter"
+  },
+  {
     "id": "cli.host.connector.copied",
     "description": "Reply of an operation that copied a stream to a local file",
     "other": "{{.Bytes}} octets de {{.Instance}}:{{.Path}} copiés dans {{.To}}."
@@ -8243,11 +8248,6 @@
     "id": "cli.host.fault.oauth_refused",
     "description": "Error of a connector verb shown to the operator",
     "other": "le fournisseur a refusé la connexion"
-  },
-  {
-    "id": "cli.host.fault.oauth_state",
-    "description": "Error of a connector verb shown to the operator",
-    "other": "la réponse de la connexion ne porte pas son état, son code n'a donc pas été utilisé"
   },
   {
     "id": "cli.host.fault.oauth_loopback",

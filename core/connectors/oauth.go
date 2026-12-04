@@ -78,6 +78,17 @@ func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(
 	return nil
 }
 
+func (s Service) needsReconnect(ctx context.Context, instance *Instance) (bool, error) {
+	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
+		return false, nil
+	}
+	_, err := s.oauth.store.Load(ctx, s.tokenSlot(instance.Name))
+	if errors.Is(err, oauthflow.ErrNoTokens) {
+		return true, nil
+	}
+	return false, err
+}
+
 func (s Service) forgetTokens(ctx context.Context, instance Instance) error {
 	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
 		return nil

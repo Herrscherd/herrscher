@@ -446,7 +446,7 @@ func localOf(spec contracts.OperationSpec, request connectors.Request, role cont
 }
 
 func (v *connectorVerbs) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	visible, err := v.service.Visible(v.caller(ctx))
+	visible, err := v.service.Visible(ctx, v.caller(ctx))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -458,18 +458,22 @@ func (v *connectorVerbs) list(ctx context.Context, input contracts.Input) (contr
 	}
 	lines := make([]string, 0, len(visible))
 	for _, listed := range visible {
-		lines = append(lines, listingLine(listed))
+		lines = append(lines, v.listingLine(ctx, listed))
 	}
 	return contracts.DataResult(strings.Join(lines, "\n")), nil
 }
 
-func listingLine(listed connectors.Listing) string {
+func (v *connectorVerbs) listingLine(ctx context.Context, listed connectors.Listing) string {
 	var access strings.Builder
 	access.WriteString(listed.Default.String())
 	for _, agent := range slices.Sorted(maps.Keys(listed.Agents)) {
 		access.WriteString(", " + agent + ": " + listed.Agents[agent].String())
 	}
-	return fmt.Sprintf("%s  %s  %s  %s", listed.Name, listed.Kind, listed.FolderList(), access.String())
+	line := fmt.Sprintf("%s  %s  %s  %s", listed.Name, listed.Kind, listed.FolderList(), access.String())
+	if listed.NeedsReconnect {
+		line += "  " + v.text(ctx, clitext.HostConnectorNeedsReconnect, nil)
+	}
+	return line
 }
 
 func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contracts.Result, error) {

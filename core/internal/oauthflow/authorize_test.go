@@ -57,21 +57,25 @@ func TestAuthorizeExchangesTheCodeWithPKCE(t *testing.T) {
 	assertNotListening(t, redirect)
 }
 
-func TestAuthorizeRefusesAStateThatIsNotOurs(t *testing.T) {
+func TestAuthorizeWaitsForTheRightStateAfterAForeignCallback(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
-	_, err := Authorize(context.Background(), Request{
+	tokens, err := Authorize(context.Background(), Request{
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
 			redirect = listenedAt(t, link)
-			provider.browser(link, url.Values{"code": {goodCode}, "state": {"forged"}})
+			provider.answerAt(link, redirect, url.Values{"code": {goodCode}, "state": {"WRONG"}})
+			provider.browser(link, url.Values{"code": {goodCode}})
 		},
 	})
-	if !errors.Is(err, ErrStateMismatch) {
-		t.Fatalf("Authorize error = %v, want ErrStateMismatch", err)
+	if err != nil {
+		t.Fatalf("Authorize: %v", err)
 	}
-	if exchanges, _ := provider.counts(); exchanges != 0 {
-		t.Fatalf("a code answered with a foreign state was exchanged %d times", exchanges)
+	if tokens.AccessToken != "AT-1" {
+		t.Fatalf("access token = %q, want the one of the sign in", tokens.AccessToken)
+	}
+	if exchanges, _ := provider.counts(); exchanges != 1 {
+		t.Fatalf("%d exchanges, want one: the foreign callback is never exchanged", exchanges)
 	}
 	assertNotListening(t, redirect)
 }

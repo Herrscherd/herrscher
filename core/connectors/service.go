@@ -142,7 +142,7 @@ func (s Service) Connector() *contracts.Connector { return s.connector }
 
 // Visible lists the instances the caller holds at least read access on. The
 // operator sees every instance and every access, a session its own access alone.
-func (s Service) Visible(caller Caller) ([]Listing, error) {
+func (s Service) Visible(ctx context.Context, caller Caller) ([]Listing, error) {
 	all, err := s.catalog.Load()
 	if err != nil {
 		return nil, err
@@ -150,13 +150,21 @@ func (s Service) Visible(caller Caller) ([]Listing, error) {
 	visible := make([]Listing, 0, len(all))
 	for index := range all {
 		instance := &all[index]
+		listing := Listing{Name: instance.Name, Kind: instance.Kind, Folders: instance.Folders}
 		if caller.isOperator() {
-			visible = append(visible, Listing{Name: instance.Name, Kind: instance.Kind, Folders: instance.Folders, Default: instance.Default, Agents: instance.Agents})
-			continue
+			listing.Default, listing.Agents = instance.Default, instance.Agents
+		} else {
+			held := instance.AccessOf(caller.Agent)
+			if !held.Allows(AccessRead) {
+				continue
+			}
+			listing.Default = held
 		}
-		if held := instance.AccessOf(caller.Agent); held.Allows(AccessRead) {
-			visible = append(visible, Listing{Name: instance.Name, Kind: instance.Kind, Folders: instance.Folders, Default: held})
+		listing.NeedsReconnect, err = s.needsReconnect(ctx, instance)
+		if err != nil {
+			return nil, err
 		}
+		visible = append(visible, listing)
 	}
 	return visible, nil
 }

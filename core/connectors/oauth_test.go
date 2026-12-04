@@ -120,7 +120,9 @@ func (p *fakeOAuthProvider) token(writer http.ResponseWriter, request *http.Requ
 		p.writeOAuthTokens(writer, oauthAccess, oauthRefresh)
 	case "refresh_token":
 		if p.refuseRefresh || request.PostForm.Get("refresh_token") != oauthRefresh {
-			http.Error(writer, "refused", http.StatusBadRequest)
+			writer.Header().Set("Content-Type", "application/json")
+			writer.WriteHeader(http.StatusBadRequest)
+			_, _ = fmt.Fprint(writer, `{"error":"invalid_grant"}`)
 			return
 		}
 		p.writeOAuthTokens(writer, oauthRefreshed, oauthRefresh)
@@ -296,4 +298,52 @@ func TestTheOAuthPluginReadsOnlyItsAccessToken(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	fake, _, _ := oauthService(t, provider)
 	connectorstest.CheckOAuth(t, fake.Connector())
+}
+
+func TestAnInstanceWhoseRefusedTokensAreGoneIsListedToReconnect(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	provider.refuseRefresh = true
+	_, service, store := oauthService(t, provider)
+	stale := oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour)}
+	fresh := oauthflow.Tokens{AccessToken: "fresh", RefreshToken: oauthRefresh, Expiry: time.Now().Add(time.Hour)}
+	for _, name := range []string{"stale-one", "fresh-one"} {
+		if err := service.Catalog().Add(t.Context(), oauthInstance(name), nil, ""); err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+	}
+	if err := store.Save(t.Context(), service.tokenSlot("stale-one"), stale); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := store.Save(t.Context(), service.tokenSlot("fresh-one"), fresh); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	operator := Caller{}
+
+	listed, err := service.Visible(t.Context(), operator)
+	if err != nil {
+		t.Fatalf("Visible: %v", err)
+	}
+	for _, listing := range listed {
+		if listing.NeedsReconnect {
+			t.Fatalf("instance %s is listed to reconnect before any refusal", listing.Name)
+		}
+	}
+
+	if _, err := service.build(t.Context(), oauthInstance("stale-one")); !errors.Is(err, oauthflow.ErrReconnect) {
+		t.Fatalf("build of the refused instance = %v, want ErrReconnect", err)
+	}
+	listed, err = service.Visible(t.Context(), operator)
+	if err != nil {
+		t.Fatalf("Visible after the refusal: %v", err)
+	}
+	reconnect := make(map[string]bool)
+	for _, listing := range listed {
+		reconnect[listing.Name] = listing.NeedsReconnect
+	}
+	if !reconnect["stale-one"] {
+		t.Fatal("the refused instance is not listed to reconnect")
+	}
+	if reconnect["fresh-one"] {
+		t.Fatal("the healthy instance is listed to reconnect")
+	}
 }

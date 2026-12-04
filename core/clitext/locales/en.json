@@ -8044,6 +8044,11 @@
     "other": "No {{.Family}}. The operator connects one with `herrscher {{.Family}} add <name> --kind <kind>`."
   },
   {
+    "id": "cli.host.connector.needs_reconnect",
+    "description": "Marker of a connector instance whose sign in must be done again, shown in list",
+    "other": "to reconnect"
+  },
+  {
     "id": "cli.host.connector.copied",
     "description": "Reply of an operation that copied a stream to a local file",
     "other": "{{.Bytes}} bytes of {{.Instance}}:{{.Path}} copied to {{.To}}."
@@ -8243,11 +8248,6 @@
     "id": "cli.host.fault.oauth_refused",
     "description": "Error of a connector verb shown to the operator",
     "other": "the provider refused the sign in"
-  },
-  {
-    "id": "cli.host.fault.oauth_state",
-    "description": "Error of a connector verb shown to the operator",
-    "other": "the sign in answer carries no state of this sign in"
   },
   {
     "id": "cli.host.fault.oauth_loopback",

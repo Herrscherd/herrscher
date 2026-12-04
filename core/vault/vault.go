@@ -35,6 +35,8 @@ const (
 	dirMode       = 0o700
 )
 
+var lockWait = 10 * time.Second
+
 var (
 	// ErrUnknownVersion reports a vault file written by a format this daemon does not read.
 	ErrUnknownVersion = errors.New("vault format version is not supported")
@@ -60,6 +62,8 @@ var (
 	ErrBadName = errors.New("secret name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore")
 	// ErrNothingToRotate reports a vault with no entry, so a key rotation has nothing to re-encrypt.
 	ErrNothingToRotate = errors.New("vault holds no entry, so there is nothing to rotate")
+	// ErrWriteInProgress reports a vault whose lock stayed held for longer than the wait allows, so the command gave up.
+	ErrWriteInProgress = errors.New("a vault write holds the lock, try again once it finishes")
 )
 
 type file struct {
@@ -116,17 +120,30 @@ func DefaultDir() string {
 	return filepath.Dir(config.DefaultPath())
 }
 
-// Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
+// Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrWriteInProgress when a write holds the lock for longer than the wait allows, and ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
 func Open(dir string) (*Vault, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := filelock.AcquireShared(context.Background(), filepath.Join(dir, lockFileName))
+	release, err := lockWithin(context.Background(), filepath.Join(dir, lockFileName), lockWait, filelock.AcquireShared)
 	if err != nil {
-		return nil, fmt.Errorf("lock vault: %w", err)
+		return nil, err
 	}
 	defer release()
 	return openVault(dir, false, osRing())
+}
+
+func lockWithin(ctx context.Context, path string, wait time.Duration, take func(context.Context, string) (func(), error)) (func(), error) {
+	waitCtx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	release, err := take(waitCtx, path)
+	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+		return nil, fmt.Errorf("lock vault: %w", ErrWriteInProgress)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lock vault: %w", err)
+	}
+	return release, nil
 }
 
 // OpenForWrite opens the vault in dir and creates its key when the vault holds no entry yet; it refuses to make a new key for a vault that has entries.
@@ -137,14 +154,14 @@ func OpenForWrite(dir string) (*Vault, error) {
 	return openVault(dir, true, osRing())
 }
 
-// Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry.
+// Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry. It waits for the lock as long as Open does, and returns ErrWriteInProgress when a write holds it for longer; the wait does not cover edit.
 func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
+	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.Acquire)
 	if err != nil {
-		return fmt.Errorf("lock vault: %w", err)
+		return err
 	}
 	defer release()
 	opened, err := openVault(dir, create, osRing())
@@ -197,7 +214,7 @@ func resolveKey(keys keyStore, stored file) ([]byte, KeyHome, error) {
 	if stagedErr != nil {
 		return nil, KeyHome{}, stagedErr
 	}
-	all := slices.Concat(current, staged)
+	all := slices.Concat(current.found, staged.found)
 	if len(all) == 0 {
 		return nil, KeyHome{}, currentErr
 	}
@@ -207,13 +224,25 @@ func resolveKey(keys keyStore, stored file) ([]byte, KeyHome, error) {
 			best, opened = candidate, count
 		}
 	}
+	fault := errors.Join(current.fault, staged.fault)
 	if len(stored.Entries) > 0 && opened == 0 {
-		return nil, KeyHome{}, fmt.Errorf("the vault key opens none of the %d entries: %w", len(stored.Entries), ErrLocked)
+		return nil, KeyHome{}, lockedError(len(stored.Entries), fault)
 	}
 	if best.staged && opened == len(stored.Entries) {
 		return promote(keys, best.key)
 	}
-	return best.key, best.home, nil
+	return best.key, withKeyringFault(best.home, fault), nil
+}
+
+func lockedError(entries int, keyringFault error) error {
+	return fmt.Errorf("the vault key opens none of the %d entries: %w", entries, errors.Join(ErrLocked, keyringFault))
+}
+
+func withKeyringFault(home KeyHome, fault error) KeyHome {
+	if !home.Keyring && home.Fallback == nil {
+		home.Fallback = fault
+	}
+	return home
 }
 
 func promote(keys keyStore, key []byte) ([]byte, KeyHome, error) {

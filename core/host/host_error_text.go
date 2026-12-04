@@ -54,6 +54,7 @@ func hostErrorKeys() []hostErrorKey {
 		{vault.ErrNotFound, "cli.host.fault.vault_not_found"},
 		{vault.ErrBadName, "cli.host.fault.vault_bad_name"},
 		{vault.ErrNothingToRotate, "cli.host.fault.vault_nothing_to_rotate"},
+		{vault.ErrWriteInProgress, "cli.host.fault.vault_write_in_progress"},
 		{errConversationAccount, "cli.host.fault.conversation_account"},
 		{errConversationFork, "cli.host.fault.conversation_fork"},
 		{errConversationRestore, "cli.host.fault.conversation_restore"},
@@ -172,6 +173,11 @@ func hostErrorKeys() []hostErrorKey {
 		{errScopedAnswerRole, clitext.FaultScopedAnswerRole},
 		{errHumanAnswerRole, clitext.FaultHumanAnswerRole},
 		{errRoleNeedsLocal, clitext.FaultRoleNeedsLocal},
+		{errIdentityUnlinked, clitext.HostFaultIdentityUnlinked},
+		{errPersonNeedsOperator, clitext.HostFaultPersonOperator},
+		{errPersonIDMissing, clitext.HostFaultPersonIDMissing},
+		{errPersonIDInvalid, clitext.HostFaultPersonIDInvalid},
+		{errPersonIdentityBad, clitext.HostFaultPersonIdentityBad},
 		{errEnvKey, "cli.host.fault.env_key"},
 		{errEnvValue, "cli.host.fault.env_value"},
 		{errEnvNoFile, "cli.host.fault.env_no_file"},
@@ -234,6 +240,9 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	resolved := i18n.Resolve(lang)
 	if stateText, ok := stateFormatText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: stateText, cause: err}
+	}
+	if personText, ok := approvalPersonText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: personText, cause: err}
 	}
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}

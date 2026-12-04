@@ -27,7 +27,7 @@ func TestRestartWithResumeKeepsOldTokenAndMarkOnDiskWhenPersistFails(t *testing.
 	if err := h.RestartWithResume(name, "new"); err == nil {
 		t.Fatal("RestartWithResume succeeded although the state could not be saved")
 	}
-	onDisk, err := state.LoadState(path)
+	onDisk, err := state.ReadState(path)
 	if err != nil {
 		t.Fatal(err)
 	}

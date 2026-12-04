@@ -25,7 +25,7 @@ herrscher mcp import --from <file>
 - A file git tracks is refused, because a tracked `mcp.json` can name a command that runs at the next start. Read it, then run `mcp import --from <file> --trust-tracked` to accept it. The flag belongs to the owner, like the verb.
 - `import` reads only the top-level `mcpServers` of `~/.claude.json`. The servers declared per project in that file are ignored, without a warning.
 
-The writes (`add`, `remove`, `restart`, `import`, `enable`, `disable`) belong to the owner: the operator, a session agent and a steward cannot run them. A session's request for one of them is refused outright and never put to the approval desk. `mcp list` is open to the owner, the operator and the steward only: a session agent, an approver and an observer are refused it.
+The writes (`add`, `remove`, `restart`, `import`, `enable`, `disable`) belong to the owner: the operator, a session agent and a steward cannot run them. A session's request for one of them is refused outright and never put to the approval desk. `mcp list` is open to the owner, the operator and the steward only: a session agent, a member and a viewer are refused it.
 
 ## Secrets
 

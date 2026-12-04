@@ -24,20 +24,20 @@ func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	return reg, st
 }
 
-func TestTheFirstGrantWarnsThatEveryoneElseBecomesAnObserver(t *testing.T) {
+func TestTheFirstGrantWarnsThatEveryoneElseBecomesAViewer(t *testing.T) {
 	reg, _ := roleRegistry(t)
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "observer") {
+	if !strings.Contains(out, "viewer") {
 		t.Fatalf("the first grant said %q, which does not warn about the cliff", out)
 	}
 	out, err = cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:2", "--role", "operator"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(out, "observer") {
+	if strings.Contains(out, "viewer") {
 		t.Fatalf("the second grant repeated the warning: %q", out)
 	}
 }
@@ -88,11 +88,11 @@ func TestGrantTakesItsArgumentsBareOrAsFlags(t *testing.T) {
 	if got := st.RoleAssignments()["chat:1"].Role; got != "owner" {
 		t.Fatalf("bare form stored %q, want owner", got)
 	}
-	if _, err := reg.Dispatch(context.Background(), []string{"role", "grant", "chat:2", "observer", "--label", "revue"}); err != nil {
+	if _, err := reg.Dispatch(context.Background(), []string{"role", "grant", "chat:2", "viewer", "--label", "revue"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := st.RoleAssignments()["chat:2"]; got.Role != "observer" || got.Label != "revue" {
-		t.Fatalf("mixed form stored %+v, want observer/revue", got)
+	if got := st.RoleAssignments()["chat:2"]; got.Role != "viewer" || got.Label != "revue" {
+		t.Fatalf("mixed form stored %+v, want viewer/revue", got)
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"role", "revoke", "chat:2"}); err != nil {
 		t.Fatalf("revoke must take a bare principal: %v", err)
@@ -127,7 +127,7 @@ func TestListSaysWhenNothingIsAssigned(t *testing.T) {
 	if out == "" {
 		t.Fatal("an empty table must still say what that means")
 	}
-	if !strings.Contains(out, "observer") {
+	if !strings.Contains(out, "viewer") {
 		t.Fatalf("an empty table must warn what the first grant will do: %q", out)
 	}
 }
@@ -141,14 +141,14 @@ func TestRevokeReportsAPrincipalThatHeldNothing(t *testing.T) {
 
 func TestShowNamesTheRoleAndWhatItRuns(t *testing.T) {
 	reg, _ := roleRegistry(t)
-	if _, err := reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "observer"}); err != nil {
+	if _, err := reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "viewer"}); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "show", "--principal", "chat:1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"observer", "session list"} {
+	for _, want := range []string{"viewer", "session list"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("role show %q must mention %q", out, want)
 		}
@@ -159,7 +159,7 @@ func TestRoleGrantHelpListsTheGrantableRolesInEachLanguage(t *testing.T) {
 	reg, _ := roleRegistry(t)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		help := roleGrantParamHelp(t, reg, lang, "role")
-		if !strings.Contains(help, "observer, operator, owner") {
+		if !strings.Contains(help, "member, operator, owner, viewer") {
 			t.Fatalf("the role help in %s says %q, without the grantable roles", lang, help)
 		}
 	}

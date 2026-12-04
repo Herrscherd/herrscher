@@ -269,13 +269,23 @@ runs a registered agent and answers to a policy the way its lead does.
 
 That much applies from the upgrade, with nothing to configure.
 
-For humans, nothing changes while nobody holds a role. Each gateway keeps its own
-rules and herrscher decides nothing. `role grant <principal> <owner|operator|observer>`
+For humans, herrscher decides nothing while nobody holds a role, except that a
+chat identity no person holds runs no verb ([People](people.md)). `role grant <principal> <owner|operator|member|viewer>`
 hands the decision to the core, and says so plainly the first time, because from
-then on every gateway account without a role is `observer`. `role list`,
+then on every gateway account without a role is `viewer`. `role list`,
 `role show` and `role revoke` are the rest of the surface. A session principal
 (`session:<name>`) takes one role, `steward`, which does not count as that first
 human grant ([Self tools](self-tools.md#a-trusted-agent)).
+
+An answer also has to come from the person the request is addressed to: an
+identity or a paired device linked to another person is refused, whatever its
+role, unless that role is `owner`. The refusal names the person the request is
+addressed to. See [People](people.md#approvals).
+
+An identity that no person holds is refused as well, whatever its role, because
+it acts for no one and so cannot answer for the person a request is addressed
+to. The refusal gives the remedy, `herrscher person link <person> <identity>`
+([People](people.md#unlinked-identities)).
 
 Locally this is a guardrail rather than a wall: the agent and the daemon run
 under one account, so nothing stops a determined agent from looking for the

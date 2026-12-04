@@ -72,12 +72,12 @@ func TestDeviceCommandsCountByOutcomeAndRole(t *testing.T) {
 	r := NewRegistry()
 	r.DeviceCommand("accepted", "owner")
 	r.DeviceCommand("accepted", "owner")
-	r.DeviceCommand("refused_role", "observer")
+	r.DeviceCommand("refused_role", "viewer")
 
 	got := r.Snapshot().DeviceCommands
 	want := []DeviceCommandCount{
 		{Outcome: "accepted", Role: "owner", Count: 2},
-		{Outcome: "refused_role", Role: "observer", Count: 1},
+		{Outcome: "refused_role", Role: "viewer", Count: 1},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("device commands = %+v, want %+v", got, want)

@@ -648,9 +648,9 @@ Covered, with the test that checks each one:
 - **A revoked device loses its open connections.** Its connections are closed within a second, on both
   channels (`TestARevokedDeviceIsCutWhileItsCommandConnectionIsOpen`,
   `TestARevokedDeviceIsCutOffWhileItsEventsAreOpen`).
-- **A device writes or reads back a managed secret.** An observer cannot write a secret or read it back,
+- **A device writes or reads back a managed secret.** A viewer cannot write a secret or read it back,
   and an owner device never gets a secret value in an answer
-  (`TestAnObserverCannotWriteASecretNorReadItBack`, `TestAnOwnerDeviceWritesASecretButGetsItHidden`,
+  (`TestAViewerCannotWriteASecretNorReadItBack`, `TestAnOwnerDeviceWritesASecretButGetsItHidden`,
   `TestNoVerbAnOwnerDeviceRunsReturnsASecretValue`).
 - **A device command that leaves no trace.** Each one is audited with its device, role, route, verb
   and outcome, and a secret it carries reaches no log line, span or count
@@ -693,23 +693,27 @@ Not covered. These are the limits of this model:
   only from a client certificate that the daemon's own authority verified, and a
   caller that claims the prefix itself is treated as unverified, as `local` and
   `session:` are. A device holds a role through `role grant`, like any principal.
-  `approver` runs what `observer` runs, plus `approve allow` and `approve deny`.
-  A device with no assignment is an `observer`, even in an empty table.
+  `member` runs what `viewer` runs, plus what a session runs, and never answers an
+  approval: `approve allow` and `approve deny` belong to `operator` and `owner`.
+  A device with no assignment is a `viewer`, even in an empty table.
 - **No role table.** While nothing holds a role, the device verbs and the role
   verbs are refused to every principal except the local operator, with a message
-  that points to `role grant` from the local shell. A gateway account keeps the
-  verbs it always had, except that it cannot leave a standing answer or answer a
-  request about devices or roles (see below).
+  that points to `role grant` from the local shell. A gateway account that no
+  person holds is refused every verb, with the remedy `person link` (see
+  [People](people.md)); a linked one keeps the verbs it always had, except that
+  it cannot leave a standing answer or answer a request about devices or roles
+  (see below).
 - **Who runs what.** `device pair`, `device list`, `device deny` and `device
   revoke` run for `owner`, `operator` and `local`. `device approve` runs for
   `owner` and `local` only. An `operator` may open a window with
   `device pair --role owner`, but only an owner can sign, so an operator opens a
-  window that an owner must validate. `observer`, `approver` and a session never
-  run any device verb.
+  window that an owner must validate. `viewer`, `member` and a session never
+  run any device verb. The `vault` verbs run for `owner` and `local` only, on
+  every route.
 - **Answers to approvals.** `approve allow --always` and `approve allow --session`
   leave a standing answer, so they need `owner` or `operator` (or `local`). A
   request whose command runs `herrscher device` or `herrscher role` is answered by
-  `owner` or `local` only, so an `approver` or an `operator` cannot grant itself
+  `owner` or `local` only, so an `operator` cannot grant itself
   an owner role through an agent's shell.
 - **Pairing.** `device pair` opens one window at a time and prints a code of ten
   characters from an alphabet without the ambiguous symbols, drawn from the
@@ -744,27 +748,29 @@ Not covered. These are the limits of this model:
   closes the window without granting anything.
 - **Authority.** The authority is an ECDSA P-384 key, created by `device pair`
   before its window opens, so the fingerprint that command prints is the one the
-  device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is the
-  curve of the internal CA and of the server certificate, for post-quantum margin.
-  An authority created earlier as P-256 keeps loading and signing unchanged. The
-  device key in the signing request stays P-256, because the Secure Enclave and the
-  platform keystores of phones sign with P-256 keys, and the Go TLS stack accepts
-  P-256 for client certificates. Its files live in a `devices` subdirectory of the
-  state directory,
-  created with mode 0700 (POSIX modes; on Windows the ACL inherited from the
-  parent directory applies, and herrscher sets no ACL of its own). Creating the
-  authority takes an exclusive lock file, `devices/authority.lock`, so a one-off
-  command run while the daemon is up cannot write a key and a certificate that do
-  not match. The state directory's own mode is left as it is. Each key file has
-  mode 0600 and is written through a fresh exclusive temporary file, then renamed,
-  and the directory is synced. A temporary file left by an interrupted write is
-  removed under the lock at the next load. The key is written before the
-  certificate. A partial pair is rebuilt when no device has been enrolled under
-  it. Once devices are paired, a partial or absent authority is refused with a
-  message and nothing is rebuilt, since replacing it would unpair the devices
-  already signed. The server certificate signed by the authority is not a CA. A
-  device pins the authority at pairing, so a server certificate reissued under the
-  same authority needs no new pin.
+  device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is
+  the curve of the internal CA and of the server certificate, for post-quantum
+  margin. An authority created earlier as P-256 keeps loading and signing
+  unchanged. The device key in the signing request is ECDSA P-256 or P-384, the
+  two curves accepted for devices: a device whose hardware keystore signs only
+  with P-256, as the Secure Enclave and the platform keystores of phones do today,
+  keeps pairing with P-256, and a keystore that offers P-384 can pair with it. The
+  key never leaves the device in either case. Any other curve is refused. Its
+  files live in a `devices` subdirectory of the state directory, created with mode
+  0700 (POSIX modes; on Windows the ACL inherited from the parent directory
+  applies, and herrscher sets no ACL of its own). Creating the authority takes an
+  exclusive lock file, `devices/authority.lock`, so a one-off command run while
+  the daemon is up cannot write a key and a certificate that do not match. The
+  state directory's own mode is left as it is. Each key file has mode 0600 and is
+  written through a fresh exclusive temporary file, then renamed, and the
+  directory is synced. A temporary file left by an interrupted write is removed
+  under the lock at the next load. The key is written before the certificate. A
+  partial pair is rebuilt when no device has been enrolled under it. Once devices
+  are paired, a partial or absent authority is refused with a message and nothing
+  is rebuilt, since replacing it would unpair the devices already signed. The
+  server certificate signed by the authority is not a CA. A device pins the
+  authority at pairing, so a server certificate reissued under the same authority
+  needs no new pin.
 - **Keys are not exposed by the commands, and that is all.** No command prints a
   key, and no log line carries one. This holds against the commands, not against
   a process of the same user: such a process can read the authority's key file,
@@ -795,7 +801,7 @@ Not covered. These are the limits of this model:
 - The event socket trusts the uid of the daemon, as the
   command socket does: any process of that user, an agent included, reads the
   whole stream, the approvals and the text of every session. A device sees the
-  stream only when its role may `session watch`: `observer`, `approver`, `operator`
+  stream only when its role may `session watch`: `viewer`, `member`, `operator`
   and `owner`. Such a device sees the approvals of every session, with the tool and
   its command or path clipped at 200 characters, and the outcome. A parameter
   declared secret is shown as `…` wherever it was written, as `--value X`,
@@ -1131,7 +1137,7 @@ authority did not sign for the new key.
 - **The request.** The daemon checks that the request is signed with the key it
   carries, and it ignores the subject and the names the request asks for: the new
   certificate names the authenticated device identifier and no other name. The key must
-  be ECDSA P-256, as for pairing.
+  be ECDSA P-256 or P-384, as for pairing.
 - **Budget.** Each device has three renewal attempts in a burst and then one every ten
   minutes. Only an attempt from an authenticated device that is in its window takes from
   that budget, so a device outside its window, or one whose certificate is refused,
@@ -1239,7 +1245,7 @@ Nothing filters the content of transcripts and lists. `session log`, `history`,
 `scrollback`, `watch`, `approve list`, `approve rules`, `memory search` and
 `schedule list` print what they read. A secret that appeared in a session, a
 transcript, a memory, an approval rule or a schedule is therefore readable by any
-device with at least the `observer` role. Keeping such a secret out of sessions is
+device with at least the `viewer` role. Keeping such a secret out of sessions is
 the operator's job, and no device guarantee covers it.
 
 The other verbs have not been checked against the rule for managed secrets, so this
@@ -1354,7 +1360,7 @@ Nothing else leaves the daemon through this verb or this reply: no user name, se
 name, version, path or secret. The routes reply has only the fields above. An old
 client ignores the `routes` field of the `issued` reply.
 
-The `routes` verb is read-only. Every paired device may run it, with the observer
+The `routes` verb is read-only. Every paired device may run it, with the viewer
 role, on every route, the ssh one included.
 
 The addresses are those the listeners were bound to at startup. A tailnet address that
@@ -1371,16 +1377,16 @@ Info level, as a `device command` line with these keys: `device` (the device ID)
 A line that is not a valid request, because it is not JSON or its `argv` is empty, leaves
 an entry too, with the verb `unknown` and the outcome `error`. Its content is never logged.
 
-The `role` is one of `owner`, `operator`, `approver` or `observer`. The value `none` is the
+The `role` is one of `owner`, `operator`, `member` or `viewer`. The value `none` is the
 role of a principal that holds no role at all. A device never has it: a device with no
-grant is an `observer`, so no device entry carries `none`. It is there only so that the
+grant is a `viewer`, so no device entry carries `none`. It is there only so that the
 field is never empty.
 
 The outcome is one of:
 
 - `accepted`: the command ran.
 - `refused_role`: the device's role does not run the command. A device with no grant is an
-  `observer`; grant it a role with `role grant`.
+  `viewer`; grant it a role with `role grant`.
 - `refused_human`: the command is an answer that only the owner may give, such as an
   approval about the devices or the roles. An `operator` is refused here, and the entry
   carries the role `operator`.

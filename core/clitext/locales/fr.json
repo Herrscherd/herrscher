@@ -3265,7 +3265,7 @@
   {
     "id": "cli.host.role.first_grant",
     "description": "Reply of a host command, role first grant",
-    "other": "c'est le premier rôle : désormais, tout compte de passerelle sans rôle est `observer`. Nommez les autres avec `role grant` avant qu'ils ne s'en aperçoivent."
+    "other": "c'est le premier rôle : désormais, tout compte de passerelle sans rôle est `viewer`. Nommez les autres avec `role grant` avant qu'ils ne s'en aperçoivent."
   },
   {
     "id": "cli.host.role.grantable",
@@ -3290,7 +3290,7 @@
   {
     "id": "cli.host.role.revoked",
     "description": "Reply of a host command, role revoked",
-    "other": "{{.Principal}} n'a aucun rôle, il est donc `observer`"
+    "other": "{{.Principal}} n'a aucun rôle, il est donc `viewer`"
   },
   {
     "id": "cli.host.role.holds",
@@ -7685,7 +7685,7 @@
   {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
-    "other": "ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut approver par défaut"
+    "other": "ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut viewer par défaut"
   },
   {
     "id": "cli.help.cmd.device.approve",
@@ -7715,7 +7715,7 @@
   {
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
-    "other": "le rôle accordé à l'appareil une fois approuvé, parmi les rôles accordables ; approver par défaut"
+    "other": "le rôle accordé à l'appareil une fois approuvé, parmi les rôles accordables ; viewer par défaut"
   },
   {
     "id": "cli.help.param.device.approve.code",
@@ -7736,6 +7736,11 @@
     "id": "cli.host.device.preview",
     "description": "Reply or error of a device command: preview",
     "other": "en attente d'approbation : {{.Name}} comme `{{.Role}}`. Vérifiez que l'appareil affiche l'empreinte {{.Fingerprint}}, puis approuvez avec `device approve <code> --fingerprint {{.Fingerprint}}`. Rien n'est encore signé."
+  },
+  {
+    "id": "cli.host.device.first_grant",
+    "description": "Reply or error of a device command: first grant",
+    "other": "c'est le premier rôle : désormais chaque compte passerelle sans rôle est `viewer`, et c'est aussi le cas du compte qui a approuvé cet appareil s'il n'a pas de rôle. Nommez les autres avec `role grant` avant qu'ils ne le découvrent."
   },
   {
     "id": "cli.host.device.announced",
@@ -7761,11 +7766,6 @@
     "id": "cli.host.device.no_listener",
     "description": "Reply of a device command: no device listener is configured",
     "other": "aucune écoute des appareils n'est configurée : l'appareil ne pourra joindre ce démon qu'après que `deviceListen` dans config.json aura nommé un hôte et un port"
-  },
-  {
-    "id": "cli.host.device.first_grant",
-    "description": "Reply or error of a device command: first grant",
-    "other": "c'est le premier rôle : désormais chaque compte passerelle sans rôle est `observer`, et c'est aussi le cas du compte qui a approuvé cet appareil s'il n'a pas de rôle. Nommez les autres avec `role grant` avant qu'ils ne le découvrent."
   },
   {
     "id": "cli.host.fault.device_random_source",
@@ -8352,7 +8352,7 @@
   {
     "id": "cli.host.vault.keyring_timeout",
     "description": "Ligne de raison d'une réponse de coffre : le trousseau système n'a pas répondu, la clé est dans le fichier de clé",
-    "other": "le trousseau système n'a pas répondu à temps, la clé est donc passée dans le fichier de clé"
+    "other": "le trousseau système n'a pas répondu à temps, la clé est donc passée dans le fichier de clé ; il reste écarté tant que l'appel bloqué n'a pas répondu, et si l'appel ne revient jamais, jusqu'au redémarrage du daemon"
   },
   {
     "id": "cli.host.vault.keyring_unavailable",
@@ -8763,5 +8763,100 @@
     "id": "cli.host.err.agent_mcp_removed",
     "description": "Reply of agent create given the removed --mcp parameter",
     "other": "agent create ne prend plus --mcp : enregistrer le serveur avec mcp add, le registre est la seule source des serveurs MCP"
+  },
+  {
+    "id": "cli.host.vault.keyring_unreadable",
+    "description": "Ligne de raison d'une réponse de coffre : le trousseau système contient une clé illisible, le fichier de clé la porte",
+    "other": "le trousseau système contient une clé illisible, la clé est donc passée dans le fichier de clé"
+  },
+  {
+    "id": "cli.host.fault.vault_write_in_progress",
+    "description": "Erreur du coffre : écriture en cours",
+    "other": "une écriture du coffre tient le verrou, réessayez quand elle sera finie"
+  },
+  {
+    "id": "cli.host.person.added",
+    "description": "Réponse d'une commande de l'hôte, une personne a été ajoutée",
+    "other": "personne {{.ID}} ajoutée"
+  },
+  {
+    "id": "cli.host.person.linked",
+    "description": "Réponse d'une commande de l'hôte, des identités ont été liées à une personne",
+    "other": "{{.ID}} détient désormais {{.Identities}}"
+  },
+  {
+    "id": "cli.host.person.row",
+    "description": "Une ligne de la liste des personnes : identifiant, nom et identités liées",
+    "other": "{{.ID}}  {{.Name}}  {{.Identities}}"
+  },
+  {
+    "id": "cli.whoami.person",
+    "description": "Ligne de whoami qui nomme la personne pour qui agit l'appelant",
+    "other": "personne {{.ID}}, nommée {{.Name}}"
+  },
+  {
+    "id": "cli.whoami.role",
+    "description": "Ligne de whoami qui nomme le rôle que l'appelant tient sur le démon",
+    "other": "rôle {{.Role}} sur le démon"
+  },
+  {
+    "id": "cli.whoami.orgs",
+    "description": "Ligne de whoami qui nomme les organisations, aucune n'existe avant la fonctionnalité des organisations",
+    "other": "organisations : aucune pour l'instant"
+  },
+  {
+    "id": "cli.help.cmd.person.add",
+    "description": "Aide de la commande person add",
+    "other": "ajoute une personne, un second humain que le démon nomme"
+  },
+  {
+    "id": "cli.help.cmd.person.link",
+    "description": "Aide de la commande person link",
+    "other": "lie des identités à une personne, leurs sessions et approbations deviennent celles de cette personne"
+  },
+  {
+    "id": "cli.help.cmd.person.list",
+    "description": "Aide de la commande person list",
+    "other": "liste les personnes connues du démon et les identités de chacune"
+  },
+  {
+    "id": "cli.help.param.person.id",
+    "description": "Aide du paramètre identifiant de personne",
+    "other": "l'identifiant de la personne, sans espace, par exemple sam"
+  },
+  {
+    "id": "cli.help.param.person.identity",
+    "description": "Aide des paramètres identité",
+    "other": "une identité comme chat:189234, chat:5521, device:laptop-7f2c ou local"
+  },
+  {
+    "id": "cli.host.fault.identity_unlinked",
+    "description": "Erreur d'une commande de l'hôte : l'identité n'a aucune personne",
+    "other": "herrscher : cette identité n'est liée à aucune personne, elle n'agit donc pour personne ; liez-la avec `herrscher person link <personne> <identité>`"
+  },
+  {
+    "id": "cli.host.fault.person_operator",
+    "description": "Erreur d'une commande de l'hôte : un verbe person lancé par une identité de passerelle sans rôle",
+    "other": "herrscher : les verbes person sont réservés au propriétaire ou à l'opérateur ; tant qu'aucun rôle n'est accordé, seul le propriétaire local les lance"
+  },
+  {
+    "id": "cli.host.fault.approval_person",
+    "description": "Erreur d'une commande de l'hôte : une réponse à une approbation adressée à une personne, donnée par une identité ou un appareil lié à une autre personne, ou par aucune",
+    "other": "herrscher : cette approbation est adressée à {{.Person}} ; seul un propriétaire, ou un opérateur ou un appareil lié à {{.Person}}, peut y répondre"
+  },
+  {
+    "id": "cli.host.fault.person_id_missing",
+    "description": "Erreur d'une commande de l'hôte : person add ou link ne nomme aucune personne",
+    "other": "herrscher : nommez la personne, par exemple `herrscher person add sam`"
+  },
+  {
+    "id": "cli.host.fault.person_id_invalid",
+    "description": "Erreur d'une commande de l'hôte : l'identifiant de personne n'est pas valide",
+    "other": "herrscher : un identifiant de personne n'a ni espace ni deux-points, par exemple sam"
+  },
+  {
+    "id": "cli.host.fault.person_identity_invalid",
+    "description": "Erreur d'une commande de l'hôte : une identité est mal formée",
+    "other": "herrscher : une identité est local, ou un type et un identifiant, comme chat:189234"
   }
 ]

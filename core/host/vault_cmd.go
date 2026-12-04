@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -77,7 +78,7 @@ func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 				if err := opened.Remove(name); err != nil {
 					return "", err
 				}
-				return cliMessages.Text(lang(), clitext.HostVaultRemove, clitext.Params{clitext.ParamName: name})
+				return vaultReply(cliMessages, lang(), clitext.HostVaultRemove, clitext.Params{clitext.ParamName: name}, opened.Home())
 			}))
 		})
 }
@@ -122,14 +123,14 @@ func (s secretSource) read(cliMessages *clitext.Messages, lang i18n.Language) (s
 	if console, ok := s.in.(*os.File); ok && term.IsTerminal(int(console.Fd())) {
 		return s.readHidden(cliMessages, lang, console)
 	}
-	data, err := io.ReadAll(io.LimitReader(s.in, maxSecretBytes+1))
-	if err != nil {
+	secret, err := readBoundedLine(s.in, maxSecretBytes)
+	switch {
+	case errors.Is(err, bufio.ErrTooLong):
+		return "", cliMessages.Failure(lang, bufio.ErrTooLong, clitext.HostVaultValueTooLarge, nil)
+	case err != nil:
 		return "", cliMessages.Failure(lang, err, clitext.HostVaultValueRead, nil)
 	}
-	if len(data) > maxSecretBytes {
-		return "", cliMessages.Failure(lang, bufio.ErrTooLong, clitext.HostVaultValueTooLarge, nil)
-	}
-	return strings.TrimRight(string(data), "\r\n"), nil
+	return string(secret), nil
 }
 
 func (s secretSource) readHidden(cliMessages *clitext.Messages, lang i18n.Language, console *os.File) (string, error) {
@@ -210,20 +211,26 @@ func vaultReply(cliMessages *clitext.Messages, lang i18n.Language, key clitext.K
 	if err != nil {
 		return "", err
 	}
-	lines := []string{reply}
-	place, err := keyPlaceLine(cliMessages, lang, home)
+	keyLines, err := keyLinesOf(cliMessages, lang, home)
 	if err != nil {
 		return "", err
 	}
-	lines = append(lines, place)
-	if home.Fallback != nil {
-		reason, reasonErr := keyFallbackLine(cliMessages, lang, home.Fallback)
-		if reasonErr != nil {
-			return "", reasonErr
-		}
-		lines = append(lines, reason)
+	return strings.Join(append([]string{reply}, keyLines...), "\n"), nil
+}
+
+func keyLinesOf(cliMessages *clitext.Messages, lang i18n.Language, home vault.KeyHome) ([]string, error) {
+	place, err := keyPlaceLine(cliMessages, lang, home)
+	if err != nil {
+		return nil, err
 	}
-	return strings.Join(lines, "\n"), nil
+	if home.Fallback == nil {
+		return []string{place}, nil
+	}
+	reason, err := keyFallbackLine(cliMessages, lang, home.Fallback)
+	if err != nil {
+		return nil, err
+	}
+	return []string{place, reason}, nil
 }
 
 func keyPlaceLine(cliMessages *clitext.Messages, lang i18n.Language, home vault.KeyHome) (string, error) {
@@ -234,10 +241,14 @@ func keyPlaceLine(cliMessages *clitext.Messages, lang i18n.Language, home vault.
 }
 
 func keyFallbackLine(cliMessages *clitext.Messages, lang i18n.Language, reason error) (string, error) {
-	if errors.Is(reason, vault.ErrKeyringTimeout) {
+	switch {
+	case errors.Is(reason, vault.ErrKeyringTimeout):
 		return cliMessages.Text(lang, clitext.HostVaultKeyringTimeout, nil)
+	case errors.Is(reason, vault.ErrKeyEncoding), errors.Is(reason, vault.ErrKeyLength):
+		return cliMessages.Text(lang, clitext.HostVaultKeyringUnreadable, nil)
+	default:
+		return cliMessages.Text(lang, clitext.HostVaultKeyringUnavailable, nil)
 	}
-	return cliMessages.Text(lang, clitext.HostVaultKeyringUnavailable, nil)
 }
 
 func keyExpectLine(cliMessages *clitext.Messages, lang i18n.Language, home vault.KeyHome) (string, error) {
@@ -256,15 +267,22 @@ func vaultFailure(cliMessages *clitext.Messages, lang i18n.Language, err error) 
 	if textErr != nil {
 		return textErr
 	}
-	return cliMessages.Failure(lang, err, clitext.HostVaultKeyAbsent, clitext.Params{clitext.ParamVaultPlace: place})
+	failure := cliMessages.Failure(lang, err, clitext.HostVaultKeyAbsent, clitext.Params{clitext.ParamVaultPlace: place})
+	if absent.Home.Fallback == nil {
+		return failure
+	}
+	reason, reasonErr := keyFallbackLine(cliMessages, lang, absent.Home.Fallback)
+	if reasonErr != nil {
+		return reasonErr
+	}
+	return fmt.Errorf("%w\n%s", failure, reason)
 }
 
 func renderVaultList(cliMessages *clitext.Messages, lang i18n.Language, home vault.KeyHome, infos []vault.Info) (string, error) {
-	place, err := keyPlaceLine(cliMessages, lang, home)
+	lines, err := keyLinesOf(cliMessages, lang, home)
 	if err != nil {
 		return "", err
 	}
-	lines := []string{place}
 	if len(infos) == 0 {
 		empty, emptyErr := cliMessages.Text(lang, clitext.HostVaultListEmpty, nil)
 		if emptyErr != nil {

@@ -15,7 +15,7 @@ The account `<id>` is derived from the path of the state directory once its symb
 
 Moving the state directory changes the account, because the account comes from the path. After a move, `vault list` reports the account the daemon now expects, and the key must be restored under that account (or copied to `vault.key` in the new directory). The old account stays in the keyring until someone removes it.
 
-The key goes to the system keyring when one answers: Secret Service on Linux, the Keychain on macOS, Credential Manager on Windows. When none answers (a Linux server with no Secret Service, a systemd unit with no D-Bus session, a platform without a keyring), the key goes to the key file instead. A keyring that does not answer within 5 seconds, for instance a locked collection waiting for a prompt, counts as one that answers nothing: the key file is used and `vault` says why.
+The key goes to the system keyring when one answers: Secret Service on Linux, the Keychain on macOS, Credential Manager on Windows. When none answers (a Linux server with no Secret Service, a systemd unit with no D-Bus session, a platform without a keyring), the key goes to the key file instead. A keyring that does not answer within 5 seconds, for instance a locked collection waiting for a prompt, counts as one that answers nothing: the key file is used and `vault` says why. A keyring that has not answered stays out until the stalled call answers; if that call never answers, it stays out until the daemon restarts. Every `vault` command says so while it is out.
 
 The daemon reads the keyring and the key file, and uses the key that opens the entries. A key left stale by an interrupted write, in either place, therefore never wins over the key that opens the vault. After a keyring write times out, the same operation writes nothing more to the keyring, so the next start finds the key that opens the vault wherever it is.
 
@@ -33,14 +33,15 @@ herrscher vault list
 herrscher vault rotate
 ```
 
-- `vault set` reads the secret from standard input, so it never appears in the command line, the shell history or the process list. On a terminal it prompts with hidden input.
+- `vault set` reads the secret from standard input, so it never appears in the command line, the shell history or the process list. On a terminal it prompts with hidden input. The value is one line: it ends at the first line break, from a terminal or from a pipe, so a multi-line value cannot be stored and whatever follows the first line break is not read. A line longer than 64 KiB is refused, and the rest of that line is discarded.
 - `vault set` creates the vault and its key on the first write. It replaces an entry with the same name.
 - `vault set` refuses to create a key for a vault that already holds entries. A vault whose key is missing is restored from a backup, never regenerated.
 - `vault list` prints where the key lives, then the name, the type and the last write of each entry. It never prints a value.
-- `vault set`, `vault rm`, `vault rotate` and `vault list` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave.
+- `vault set`, `vault rm`, `vault rotate` and `vault list` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave. A command that cannot take the lock within 10 seconds, because a write holds it, gives up with an error that says a write holds the lock. The 10 seconds count only the wait for the lock: once it is taken, the command runs to the end without a time limit.
+- The vault verbs emit no event: `vault set`, `vault rm`, `vault rotate` and `vault list` publish nothing on the event stream, and `TestVaultVerbsNeverPrintTheSecret` enforces it. A new event on these verbs first needs a proof that it never holds the secret.
 - `vault rotate` generates a new vault key and re-encrypts every entry under it. On a vault with no entry it refuses, since there is nothing to re-encrypt. To replace a secret's value, run `vault set` again with the new value.
 
-Only the owner role may run `vault` verbs. Agents, operators, stewards and observers cannot read, write or rotate the vault from a session.
+Only the owner role may run `vault` verbs. Operators, members, viewers, stewards and the agents of sessions cannot read, write or rotate the vault.
 
 The key proxy reads its keys when the daemon starts, so restart the daemon after a value changes: `herrscher service restart`.
 
@@ -78,7 +79,7 @@ A rotation keeps a recoverable copy before it changes anything:
 
 If the daemon stops between steps 2 and 4, the next start finds the staged key opens every entry, uses it, and finishes the swap. Nothing is lost in that case.
 
-The `.bak` copies open only with the key they were written under. Back up the key before a rotation if it lives in the keyring, because the old key is gone from the keyring once the rotation ends.
+The `.bak` copies open only with the key they were written under. Back up the key before a rotation if it lives in the keyring, because the old key is gone from the keyring once the rotation ends, when the keyring answers.
 
 ## Format
 

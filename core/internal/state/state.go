@@ -57,6 +57,7 @@ type Session struct {
 	Dir      string `json:"dir,omitempty"`
 	Project  string `json:"project,omitempty"`
 	Agent    string `json:"agent,omitempty"`
+	Person   string `json:"person,omitempty"`
 	Account  string `json:"account,omitempty"`
 	// Host names the place this session's process runs, as registered by
 	// `host add`. Empty means this machine, which is every session written
@@ -185,6 +186,7 @@ type State struct {
 	// write. See hosts.go for the accessors.
 	Hosts      []Host      `json:"hosts,omitempty"`
 	MCPServers []MCPServer `json:"mcpServers,omitempty"`
+	People     []Person    `json:"people,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in
@@ -264,6 +266,7 @@ func readState(path string) (*State, bool, error) {
 	fresh := NewState(path)
 	buf, err := os.ReadFile(filepath.Clean(path))
 	if os.IsNotExist(err) {
+		fresh.ensurePeopleLocked()
 		return fresh, false, nil
 	}
 	if err != nil {
@@ -275,8 +278,12 @@ func readState(path string) (*State, bool, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, false, err
 	}
+	if err := fresh.checkRolesLocked(path); err != nil {
+		return nil, false, err
+	}
 	backfilled := fresh.ensureSessionIncarnationsLocked()
-	return fresh, backfilled, nil
+	migrated := fresh.ensurePeopleLocked()
+	return fresh, backfilled || migrated, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {
@@ -389,6 +396,9 @@ func (s *State) addSessionLocked(sess Session) error {
 		sess.ID = newSessionID(sess.Name, seen)
 	}
 	sess.Incarnation = ""
+	if sess.Person == "" {
+		sess.Person = LocalPersonID
+	}
 	s.Sessions = append(s.Sessions, sess)
 	return s.saveLocked()
 }

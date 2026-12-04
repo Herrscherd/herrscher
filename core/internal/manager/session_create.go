@@ -49,6 +49,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		runDir = place.repo
 	}
 	sess := newSessionRecord(req, place.space, place.project, runDir)
+	sess.Person = h.personOfCaller(ctx)
 	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
 	if err != nil {
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
@@ -75,6 +76,13 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	}
 	h.announceAccount(ctx, req, sess.ChannelID)
 	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
+}
+
+func (h *Handler) personOfCaller(ctx context.Context) string {
+	if person, linked := h.st.PersonOf(contracts.PrincipalFrom(ctx)); linked {
+		return person
+	}
+	return state.LocalPersonID
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {

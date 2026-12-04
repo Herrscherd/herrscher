@@ -222,15 +222,15 @@ func TestARoleRefusalIsAuditedAsRefusedByRole(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "intrus"); resp.Err == nil {
-		t.Fatal("an observer wrote a secret")
+		t.Fatal("a viewer wrote a secret")
 	}
-	requireAuditLine(t, logged.String(), "role=observer", "verb=env", "subverb=set", "outcome=refused_role")
+	requireAuditLine(t, logged.String(), "role=viewer", "verb=env", "subverb=set", "outcome=refused_role")
 	if command := requireOneCommand(t, spans); command.Outcome != otelexport.CommandRefusedByRole {
 		t.Fatalf("outcome = %q, want refused_role", command.Outcome)
 	}
-	if got := counts.Snapshot().DeviceCommands; len(got) != 1 || got[0].Outcome != "refused_role" || got[0].Role != "observer" {
+	if got := counts.Snapshot().DeviceCommands; len(got) != 1 || got[0].Outcome != "refused_role" || got[0].Role != "viewer" {
 		t.Fatalf("device command counts = %+v", got)
 	}
 }
@@ -302,9 +302,9 @@ func TestATailnetRefusalByRoleIsAuditedOnTheTailnetRoute(t *testing.T) {
 	rig := auditedTailnetRig(t, fake.client(t), spans)
 	creds, _ := pairOverTailnet(t, rig)
 	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "intrus"); resp.Err == nil {
-		t.Fatal("an observer wrote a secret over the tailnet")
+		t.Fatal("a viewer wrote a secret over the tailnet")
 	}
-	requireAuditLine(t, logged.String(), "route=tailnet", "role=observer", "verb=env", "subverb=set", "outcome=refused_role")
+	requireAuditLine(t, logged.String(), "route=tailnet", "role=viewer", "verb=env", "subverb=set", "outcome=refused_role")
 	if command := requireOneCommand(t, spans); command.Route != pairingRouteTailnet || command.Outcome != otelexport.CommandRefusedByRole {
 		t.Fatalf("exported %+v, want a tailnet refusal by role", command)
 	}

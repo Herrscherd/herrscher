@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -46,7 +47,7 @@ func pairedTwentyFiveDaysAgo(t *testing.T) (deviceRig, *stepClock, DeviceCredent
 	t.Helper()
 	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
 	rig := newDeviceRig(t, clock.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	return rig, clock, creds
 }
 
@@ -75,7 +76,7 @@ func TestADeviceInItsRenewalWindowGetsANewCertificateThatRunsItsRole(t *testing.
 		t.Fatal("the renewed certificate must carry a new serial")
 	}
 	if resp := deviceCommand(t, renewed, rig.addr, "schedule", "list"); resp.Err != nil {
-		t.Fatalf("the renewed certificate must run the observer's read verb: %v", *resp.Err)
+		t.Fatalf("the renewed certificate must run the viewer's read verb: %v", *resp.Err)
 	}
 	record := deviceRecord(t, rig)
 	if !record.CertExpiry().Equal(renewed.Certificate.Leaf.NotAfter) {
@@ -127,7 +128,7 @@ func TestAnExpiredCertificateCannotBeRenewed(t *testing.T) {
 func TestAnExpiredCertificateIsRefusedWithItsReasonOnTheWireOnTheRealClock(t *testing.T) {
 	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
 	rig := newDeviceRig(t, clock.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	key := newDeviceKey(t)
 	issuedAt := clock.Now().Add(time.Hour)
 	leaf, err := rig.listener.authority.SignClientUntil(signedCSR(t, key), deviceRecord(t, rig).ID, issuedAt, issuedAt.Add(time.Hour), rand.Reader)
@@ -154,7 +155,7 @@ func TestPastTheLifetimeLimitTheCertificateIsRefusedAsExpired(t *testing.T) {
 
 func TestAnExpiredCertificateOfAnotherAuthorityStaysUntrustedOnTheWire(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	key := newDeviceKey(t)
 	past := time.Now().Add(-3 * time.Hour)
 	foreign := newAuthorityFor(t, past)
@@ -291,7 +292,7 @@ func TestADeviceInItsWindowExhaustsItsOwnRenewalBudget(t *testing.T) {
 func TestADeviceOutsideItsWindowDoesNotThrottleAnotherDeviceInItsWindow(t *testing.T) {
 	rig, clock, inWindow := pairedTwentyFiveDaysAgo(t)
 	clock.Set(time.Now().Add(-10 * renewalTestDay))
-	outside, _ := rig.pairAndApprove("observer")
+	outside, _ := rig.pairAndApprove("viewer")
 	renewalNow(clock)
 	for range renewalDeviceBurst + 2 {
 		if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), outside, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
@@ -525,4 +526,29 @@ func waitForClose(conn net.Conn) error {
 		return errors.New("the connection stayed open")
 	}
 	return nil
+}
+
+func TestADeviceWithAP384KeyPairsAndRenewsWithTheSameKey(t *testing.T) {
+	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
+	rig := newDeviceRig(t, clock.Now)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	creds, _ := rig.pairAndApproveWith("viewer", key)
+	if leafKey, isECDSA := creds.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey); !isECDSA || leafKey.Curve != elliptic.P384() {
+		t.Fatal("the paired certificate must carry the P-384 key")
+	}
+	renewalNow(clock)
+
+	renewed, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, key)
+	if err != nil {
+		t.Fatalf("renew a P-384 device in the window: %v", err)
+	}
+	if leafKey, isECDSA := renewed.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey); !isECDSA || leafKey.Curve != elliptic.P384() {
+		t.Fatal("the renewed certificate must carry the P-384 key")
+	}
+	if resp := deviceCommand(t, renewed, rig.addr, "schedule", "list"); resp.Err != nil {
+		t.Fatalf("the renewed P-384 certificate must run the observer's read verb: %v", *resp.Err)
+	}
 }

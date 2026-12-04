@@ -1,0 +1,126 @@
+package oauthflow
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func staleTokens(refresh string) Tokens {
+	return Tokens{AccessToken: "AT-old", RefreshToken: refresh, Expiry: time.Now().Add(-time.Minute)}
+}
+
+func freshTokens() Tokens {
+	return Tokens{AccessToken: "AT-live", RefreshToken: goodRefresh, Expiry: time.Now().Add(time.Hour)}
+}
+
+func TestRefresherRefreshesAStaleTokenOnceForConcurrentCallers(t *testing.T) {
+	provider := newFakeProvider(t)
+	store := newMemoryStore()
+	store.slots["drive.one"] = staleTokens(goodRefresh)
+	refresher := NewRefresher(provider.endpoint(), store, nil)
+
+	const callers = 16
+	var group sync.WaitGroup
+	results := make([]string, callers)
+	errs := make([]error, callers)
+	for index := range callers {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			results[index], errs[index] = refresher.Access(context.Background(), "drive.one")
+		}()
+	}
+	group.Wait()
+
+	for index := range callers {
+		if errs[index] != nil {
+			t.Fatalf("caller %d: %v", index, errs[index])
+		}
+		if results[index] != results[0] {
+			t.Fatalf("caller %d got %q, caller 0 got %q", index, results[index], results[0])
+		}
+	}
+	if _, refreshes := provider.counts(); refreshes != 1 {
+		t.Fatalf("%d refresh exchanges for one stale token, want 1", refreshes)
+	}
+	if store.saves != 1 {
+		t.Fatalf("%d saves, want 1", store.saves)
+	}
+}
+
+func TestRefresherLeavesAFreshTokenAlone(t *testing.T) {
+	provider := newFakeProvider(t)
+	store := newMemoryStore()
+	store.slots["drive.one"] = freshTokens()
+	access, err := NewRefresher(provider.endpoint(), store, nil).Access(context.Background(), "drive.one")
+	if err != nil {
+		t.Fatalf("Access: %v", err)
+	}
+	if access != "AT-live" {
+		t.Fatalf("Access = %q, want the stored access token", access)
+	}
+	if _, refreshes := provider.counts(); refreshes != 0 {
+		t.Fatalf("%d refreshes of a fresh token, want 0", refreshes)
+	}
+}
+
+func TestRefusedRefreshAsksToReconnectOnlyThatInstance(t *testing.T) {
+	provider := newFakeProvider(t)
+	provider.refuse = true
+	store := newMemoryStore()
+	store.slots["drive.revoked"] = staleTokens(goodRefresh)
+	store.slots["drive.fine"] = freshTokens()
+	refresher := NewRefresher(provider.endpoint(), store, nil)
+
+	_, err := refresher.Access(context.Background(), "drive.revoked")
+	if !errors.Is(err, ErrReconnect) {
+		t.Fatalf("Access of the revoked instance = %v, want ErrReconnect", err)
+	}
+	if strings.Contains(err.Error(), "AT-") || strings.Contains(err.Error(), goodRefresh) {
+		t.Fatalf("the refusal names a token: %v", err)
+	}
+	if _, err := refresher.Access(context.Background(), "drive.fine"); err != nil {
+		t.Fatalf("Access of the other instance: %v", err)
+	}
+}
+
+func TestRefresherAsksToSignInWhenNoTokensAreHeld(t *testing.T) {
+	provider := newFakeProvider(t)
+	_, err := NewRefresher(provider.endpoint(), newMemoryStore(), nil).Access(context.Background(), "drive.new")
+	if !errors.Is(err, ErrNoTokens) {
+		t.Fatalf("Access = %v, want ErrNoTokens", err)
+	}
+}
+
+func TestStaleTokenWithoutRefreshTokenAsksToReconnect(t *testing.T) {
+	provider := newFakeProvider(t)
+	store := newMemoryStore()
+	store.slots["drive.one"] = staleTokens("")
+	_, err := NewRefresher(provider.endpoint(), store, nil).Access(context.Background(), "drive.one")
+	if !errors.Is(err, ErrReconnect) {
+		t.Fatalf("Access = %v, want ErrReconnect", err)
+	}
+}
+
+func TestRefreshKeepsTheRefreshTokenWhenTheProviderDoesNotRotateIt(t *testing.T) {
+	provider := newFakeProvider(t)
+	store := newMemoryStore()
+	store.slots["drive.one"] = staleTokens(goodRefresh)
+	if _, err := NewRefresher(provider.endpoint(), store, nil).Access(context.Background(), "drive.one"); err != nil {
+		t.Fatalf("Access: %v", err)
+	}
+	if got := store.slots["drive.one"].RefreshToken; got != goodRefresh {
+		t.Fatalf("refresh token after refresh = %q, want the one kept", got)
+	}
+}
+
+func TestTokensPrintNoValue(t *testing.T) {
+	tokens := freshTokens()
+	if text := tokens.String(); strings.Contains(text, tokens.AccessToken) || strings.Contains(text, tokens.RefreshToken) {
+		t.Fatalf("Tokens prints a value: %s", text)
+	}
+}

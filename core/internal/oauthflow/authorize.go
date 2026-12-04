@@ -1,0 +1,222 @@
+package oauthflow
+
+import (
+	"context"
+	"crypto/subtle"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+const callbackPath = "/callback"
+
+// Request is one sign in of a SignInOAuth kind. Link receives the authorization
+// URL the operator opens; it is the only place the link goes. Wait bounds the
+// sign in and is DefaultWait when zero. Client carries the calls to the
+// provider and is the default client when nil.
+type Request struct {
+	Endpoint contracts.OAuthEndpoint
+	Link     func(link string)
+	Wait     time.Duration
+	Client   *http.Client
+}
+
+type answer struct {
+	code string
+	err  error
+}
+
+// Authorize runs the sign in: it listens on a loopback port the system picks,
+// hands the authorization URL to req.Link, waits for the provider's redirect
+// with a matching state, exchanges the code with the PKCE verifier and returns
+// the tokens. The listener is closed before it returns on every path.
+func Authorize(ctx context.Context, req Request) (Tokens, error) {
+	if req.Link == nil {
+		return Tokens{}, ErrNoLink
+	}
+	pk, err := newPKCE()
+	if err != nil {
+		return Tokens{}, err
+	}
+	state, err := randomToken(stateBytes)
+	if err != nil {
+		return Tokens{}, err
+	}
+	code, err := awaitCode(ctx, req, pk, state)
+	if err != nil {
+		return Tokens{}, err
+	}
+	form := url.Values{}
+	form.Set("grant_type", "authorization_code")
+	form.Set("code", code)
+	form.Set("code_verifier", pk.verifier)
+	return exchange(ctx, clientOf(req.Client), req.Endpoint, form, ErrProviderRefused)
+}
+
+func awaitCode(ctx context.Context, req Request, pk pkce, state string) (code string, err error) {
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", errors.Join(ErrLoopbackBusy, err)
+	}
+	answers := make(chan answer, 1)
+	server := &http.Server{Handler: callbackHandler(state, answers), ReadHeaderTimeout: requestTimeout}
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		if serveErr := server.Serve(listener); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			offer(answers, answer{err: errors.Join(ErrLoopbackBusy, serveErr)})
+		}
+	}()
+	defer func() {
+		closeErr := server.Close()
+		<-served
+		if closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			err = errors.Join(err, closeErr)
+		}
+	}()
+
+	authURL, err := authorizeURL(req.Endpoint, "http://"+listener.Addr().String()+callbackPath, state, pk.challenge())
+	if err != nil {
+		return "", err
+	}
+	req.Link(authURL)
+
+	wait := req.Wait
+	if wait <= 0 {
+		wait = DefaultWait
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case got := <-answers:
+		return got.code, got.err
+	case <-timer.C:
+		return "", ErrFlowLate
+	case <-ctx.Done():
+		return "", context.Cause(ctx)
+	}
+}
+
+func callbackHandler(state string, answers chan<- answer) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodGet || request.URL.Path != callbackPath {
+			http.NotFound(writer, request)
+			return
+		}
+		got := answerOf(request.URL.Query(), state)
+		offer(answers, got)
+		if got.err != nil {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		writer.WriteHeader(http.StatusOK)
+	})
+}
+
+func answerOf(query url.Values, state string) answer {
+	if subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(state)) != 1 {
+		return answer{err: ErrStateMismatch}
+	}
+	if query.Get("error") != "" {
+		return answer{err: ErrProviderRefused}
+	}
+	code := query.Get("code")
+	if code == "" {
+		return answer{err: ErrProviderRefused}
+	}
+	return answer{code: code}
+}
+
+func offer(answers chan<- answer, got answer) {
+	select {
+	case answers <- got:
+	default:
+	}
+}
+
+func authorizeURL(endpoint contracts.OAuthEndpoint, redirect, state, challenge string) (string, error) {
+	authURL, err := url.Parse(endpoint.AuthURL)
+	if err != nil {
+		return "", err
+	}
+	query := authURL.Query()
+	query.Set("response_type", "code")
+	query.Set("client_id", endpoint.ClientID)
+	query.Set("redirect_uri", redirect)
+	query.Set("state", state)
+	query.Set("code_challenge", challenge)
+	query.Set("code_challenge_method", challengeS256)
+	query.Set("access_type", "offline")
+	if len(endpoint.Scopes) > 0 {
+		query.Set("scope", strings.Join(endpoint.Scopes, " "))
+	}
+	authURL.RawQuery = query.Encode()
+	return authURL.String(), nil
+}
+
+type tokenAnswer struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	ExpiresIn    int64  `json:"expires_in"`
+}
+
+func exchange(ctx context.Context, client *http.Client, endpoint contracts.OAuthEndpoint, form url.Values, refused error) (Tokens, error) {
+	form.Set("client_id", endpoint.ClientID)
+	if endpoint.PublicClientSecret != "" {
+		form.Set("client_secret", endpoint.PublicClientSecret)
+	}
+	return postToken(ctx, client, endpoint.TokenURL, form, refused)
+}
+
+func postToken(ctx context.Context, client *http.Client, tokenURL string, form url.Values, refused error) (tokens Tokens, err error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return Tokens{}, err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Accept", "application/json")
+	response, err := client.Do(request)
+	if err != nil {
+		return Tokens{}, err
+	}
+	defer func() {
+		err = errors.Join(err, response.Body.Close())
+	}()
+	if response.StatusCode != http.StatusOK {
+		return Tokens{}, fmt.Errorf("%w: status %d", refused, response.StatusCode)
+	}
+	var reply tokenAnswer
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswerBytes)).Decode(&reply); err != nil {
+		return Tokens{}, errors.Join(ErrNoAccessToken, err)
+	}
+	if reply.AccessToken == "" {
+		return Tokens{}, ErrNoAccessToken
+	}
+	tokens = Tokens{AccessToken: reply.AccessToken, RefreshToken: reply.RefreshToken}
+	if reply.ExpiresIn > 0 {
+		tokens.Expiry = time.Now().Add(time.Duration(reply.ExpiresIn) * time.Second)
+	}
+	return tokens, nil
+}
+
+func clientOf(client *http.Client) *http.Client {
+	if client != nil {
+		return client
+	}
+	return &http.Client{
+		Timeout: requestTimeout,
+		Transport: &http.Transport{
+			Proxy:           http.ProxyFromEnvironment,
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13},
+		},
+	}
+}

@@ -1,0 +1,57 @@
+// Package oauthflow runs the OAuth 2.0 installed application sign in of a connector kind on the host: PKCE, a state compared in constant time, a loopback redirect on a port the system picks, a bounded wait, and the refresh of the access token before it expires.
+package oauthflow
+
+import (
+	"errors"
+	"time"
+)
+
+const (
+	// DefaultWait bounds how long a sign in waits for the operator to finish it in the browser.
+	DefaultWait = 10 * time.Minute
+	// refreshSkew is how early before its expiry an access token is refreshed.
+	refreshSkew = 60 * time.Second
+	// maxAnswerBytes bounds what the host reads back from a provider's token endpoint.
+	maxAnswerBytes = 64 << 10
+	// requestTimeout bounds one call to a provider's token endpoint.
+	requestTimeout = 30 * time.Second
+)
+
+var (
+	// ErrStateMismatch reports a redirect that carries no state of this sign in, so its code is never exchanged.
+	ErrStateMismatch = errors.New("the sign in answer carries no state of this sign in")
+	// ErrProviderRefused reports a provider that refused the sign in or its token exchange, without saying why to the operator's log.
+	ErrProviderRefused = errors.New("the provider refused the sign in")
+	// ErrFlowLate reports a sign in the operator did not finish before its deadline.
+	ErrFlowLate = errors.New("the operator did not finish the sign in before the deadline")
+	// ErrFlowBusy reports a sign in of the same family while another waits for the operator.
+	ErrFlowBusy = errors.New("another sign in of this family is waiting for the operator")
+	// ErrLoopbackBusy reports that the loopback address of the redirect could not be listened on.
+	ErrLoopbackBusy = errors.New("the loopback address of the sign in could not be listened on")
+	// ErrNoLink reports a sign in started without the function that shows the operator its link.
+	ErrNoLink = errors.New("a sign in needs a function that shows the operator its link")
+	// ErrNoAccessToken reports a token answer without an access token.
+	ErrNoAccessToken = errors.New("the provider answered no access token")
+	// ErrReconnect reports an instance whose refresh the provider refused: the operator signs in again, and the other instances are unaffected.
+	ErrReconnect = errors.New("the provider refused the refresh of this instance: sign in again")
+	// ErrNoTokens reports an instance the host holds no token for.
+	ErrNoTokens = errors.New("the host holds no token for this instance: sign in again")
+)
+
+// Tokens are the tokens of one instance. They never leave the host except the
+// access token, which the host hands to the plugin under its access token key.
+type Tokens struct {
+	AccessToken  string    `json:"access_token"`
+	RefreshToken string    `json:"refresh_token"`
+	Expiry       time.Time `json:"expiry"`
+}
+
+// String hides the tokens, so that a log or a message printing them shows none.
+func (t Tokens) String() string {
+	return "oauthflow.Tokens(redacted)"
+}
+
+// Fresh reports whether the access token is still valid at now, with the margin a refresh needs.
+func (t Tokens) Fresh(now time.Time) bool {
+	return t.AccessToken != "" && !t.Expiry.IsZero() && now.Add(refreshSkew).Before(t.Expiry)
+}

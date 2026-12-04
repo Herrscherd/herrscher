@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -171,10 +172,38 @@ func writeProviderJSON(home homeFS, rel string, doc map[string]any) error {
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", rel, err)
 	}
-	if err := writeFootprinted(home, rel, append(out, '\n'), nil); err != nil {
+	if err := writeSelfToolsFile(home, rel, append(out, '\n')); err != nil {
 		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil
+}
+
+func writeSelfToolsFile(home homeFS, rel string, content []byte) error {
+	existed, err := fileExists(home, rel)
+	if err != nil {
+		return err
+	}
+	recorded, err := readFootprints(home)
+	if err != nil {
+		return err
+	}
+	_, validated := recorded.Validated[rel]
+	_, pending := recorded.Pending[rel]
+	if existed && !validated && !pending {
+		return writeOwnerOnly(home, rel, content)
+	}
+	return writeFootprinted(home, rel, content, nil)
+}
+
+func fileExists(home homeFS, rel string) (bool, error) {
+	_, err := home.read(rel)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	}
+	return false, fmt.Errorf("read %s: %w", rel, err)
 }
 
 func writeJSONDoc(home homeFS, rel string, doc map[string]any) error {
@@ -291,7 +320,7 @@ func writeCodexSelfTools(home homeFS, rel, herrscherBin string) error {
 	if _, decodeErr := toml.Decode(string(out), &reread); decodeErr != nil {
 		return fmt.Errorf("encode %s: %w", rel, decodeErr)
 	}
-	if err := writeFootprinted(home, rel, out, nil); err != nil {
+	if err := writeSelfToolsFile(home, rel, out); err != nil {
 		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil

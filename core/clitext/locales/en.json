@@ -3680,7 +3680,7 @@
   {
     "id": "cli.host.fault.nats_needs_tls_url",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (nats needs tls url)",
-    "other": "the NATS server requires TLS: write its URL with tls://"
+    "other": "a NATS server off this machine needs a tls:// or wss:// URL: nats:// and ws:// are accepted only for localhost or a loopback address"
   },
   {
     "id": "cli.host.fault.announce_stopped",

@@ -14,26 +14,43 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy/tlspolicytest"
 )
 
-func TestNATSURLAsksForTLSOnlyForATLSScheme(t *testing.T) {
+func TestNATSURLsAsksForTLSOnlyForATLSScheme(t *testing.T) {
 	cases := map[string]bool{
 		"nats://127.0.0.1:4222":                       false,
 		"127.0.0.1:4222":                              false,
+		"localhost:4222":                              false,
+		"nats://[::1]:4222":                           false,
 		"ws://127.0.0.1:8080":                         false,
 		"tls://nats.example:4222":                     true,
 		"TLS://nats.example:4222":                     true,
 		"wss://nats.example:443":                      true,
-		"nats://a.example:4222, tls://b.example:4222": true,
+		"nats://127.0.0.1:4222, tls://b.example:4222": true,
 	}
-	for url, want := range cases {
-		if got := natsURLAsksForTLS(url); got != want {
-			t.Errorf("natsURLAsksForTLS(%q) = %v, want %v", url, got, want)
+	for urls, want := range cases {
+		got, err := natsURLsAsksForTLS(urls)
+		if err != nil || got != want {
+			t.Errorf("natsURLsAsksForTLS(%q) = %v, %v, want %v, nil", urls, got, err, want)
 		}
 	}
 }
 
-func TestNATSTLSOptionsApplyTheThirdPartyPolicy(t *testing.T) {
+func TestConnectNATSRefusesAPlaintextURLOffThisMachine(t *testing.T) {
+	for _, urls := range []string{
+		"nats://user:pass@192.0.2.1:4222",
+		"192.0.2.1:4222",
+		"ws://nats.example:8080",
+		"nats://localhost.example:4222",
+		"tls://nats.example:4222, nats://192.0.2.1:4222",
+	} {
+		if _, err := ConnectNATS(urls); !errors.Is(err, ErrNATSNeedsTLSURL) {
+			t.Errorf("ConnectNATS(%q) err = %v, want ErrNATSNeedsTLSURL", urls, err)
+		}
+	}
+}
+
+func TestNATSOptionsApplyTheThirdPartyPolicyAndIgnoreDiscoveredServers(t *testing.T) {
 	options := nats.GetDefaultOptions()
-	for _, option := range natsTLSOptions(true) {
+	for _, option := range natsOptions(true) {
 		if err := option(&options); err != nil {
 			t.Fatal(err)
 		}
@@ -45,19 +62,17 @@ func TestNATSTLSOptionsApplyTheThirdPartyPolicy(t *testing.T) {
 	if !slices.Equal(options.TLSConfig.CurvePreferences, want) {
 		t.Fatalf("NATS curves = %v, want %v", options.TLSConfig.CurvePreferences, want)
 	}
-	if len(natsTLSOptions(false)) != 0 {
-		t.Fatal("a plaintext NATS URL must not be forced into TLS")
+	if !options.IgnoreDiscoveredServers {
+		t.Fatal("servers announced by the cluster must be ignored")
 	}
-}
-
-func TestRefuseUnaskedTLSRefusesAPlaintextURLToATLSServer(t *testing.T) {
-	if err := refuseUnaskedTLS(false, true); !errors.Is(err, ErrNATSNeedsTLSURL) {
-		t.Fatalf("plaintext URL to a TLS server: err = %v, want ErrNATSNeedsTLSURL", err)
-	}
-	for _, asked := range []bool{true, false} {
-		if err := refuseUnaskedTLS(asked, asked); err != nil {
-			t.Fatalf("refuseUnaskedTLS(%v, %v) = %v, want nil", asked, asked, err)
+	plain := nats.GetDefaultOptions()
+	for _, option := range natsOptions(false) {
+		if err := option(&plain); err != nil {
+			t.Fatal(err)
 		}
+	}
+	if plain.TLSConfig != nil || !plain.IgnoreDiscoveredServers {
+		t.Fatalf("plaintext NATS options = TLS %#v, ignore discovered %v", plain.TLSConfig, plain.IgnoreDiscoveredServers)
 	}
 }
 

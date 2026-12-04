@@ -2,6 +2,8 @@ package host
 
 import (
 	"errors"
+	"net"
+	"net/url"
 	"strings"
 
 	"github.com/nats-io/nats.go"
@@ -9,47 +11,64 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
-// ErrNATSNeedsTLSURL reports a NATS server that requires TLS reached through a URL that does not ask for it.
-var ErrNATSNeedsTLSURL = errors.New("the NATS server requires TLS: write its URL with tls://")
+// ErrNATSNeedsTLSURL reports a plaintext NATS URL that points off this machine.
+var ErrNATSNeedsTLSURL = errors.New("a NATS server off this machine needs a tls:// or wss:// URL")
 
-// ConnectNATS dials the NATS server at url. A tls:// or wss:// server is reached under the third-party TLS policy, and
-// a server that requires TLS behind a plaintext URL is refused instead of being upgraded with weaker settings.
-func ConnectNATS(url string) (*nats.Conn, error) {
-	asksForTLS := natsURLAsksForTLS(url)
-	conn, err := nats.Connect(url, natsTLSOptions(asksForTLS)...)
+// ConnectNATS dials the NATS servers listed in urls. A tls:// or wss:// server is reached under the third-party TLS
+// policy, a plaintext URL is refused unless it points at this machine, and servers announced by the cluster are ignored.
+func ConnectNATS(urls string) (*nats.Conn, error) {
+	asksForTLS, err := natsURLsAsksForTLS(urls)
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseUnaskedTLS(asksForTLS, conn.TLSRequired()); err != nil {
-		conn.Close()
-		return nil, err
-	}
-	return conn, nil
+	return nats.Connect(urls, natsOptions(asksForTLS)...)
 }
 
-func refuseUnaskedTLS(asksForTLS, serverRequiresTLS bool) error {
-	if serverRequiresTLS && !asksForTLS {
-		return ErrNATSNeedsTLSURL
-	}
-	return nil
-}
-
-func natsTLSOptions(asksForTLS bool) []nats.Option {
+func natsOptions(asksForTLS bool) []nats.Option {
+	options := []nats.Option{nats.IgnoreDiscoveredServers()}
 	if !asksForTLS {
-		return nil
+		return options
 	}
-	return []nats.Option{func(options *nats.Options) error {
+	return append(options, func(options *nats.Options) error {
 		options.TLSConfig = tlspolicy.EnforceThirdParty(options.TLSConfig)
 		return nil
-	}}
+	})
 }
 
-func natsURLAsksForTLS(url string) bool {
-	for server := range strings.SplitSeq(url, ",") {
-		scheme, _, found := strings.Cut(strings.TrimSpace(server), "://")
-		if found && (strings.EqualFold(scheme, "tls") || strings.EqualFold(scheme, "wss")) {
-			return true
+func natsURLsAsksForTLS(urls string) (bool, error) {
+	asksForTLS := false
+	for server := range strings.SplitSeq(urls, ",") {
+		secure, err := natsURLIsSecure(strings.TrimSpace(server))
+		if err != nil {
+			return false, err
 		}
+		asksForTLS = asksForTLS || secure
 	}
-	return false
+	return asksForTLS, nil
+}
+
+func natsURLIsSecure(server string) (bool, error) {
+	if !strings.Contains(server, "://") {
+		server = "nats://" + server
+	}
+	parsed, err := url.Parse(server)
+	if err != nil {
+		return false, err
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "tls", "wss":
+		return true, nil
+	}
+	if !natsHostIsThisMachine(parsed.Hostname()) {
+		return false, ErrNATSNeedsTLSURL
+	}
+	return false, nil
+}
+
+func natsHostIsThisMachine(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

@@ -413,8 +413,9 @@ channels, so a client cannot pose as the agent asking.
 
 A plugin category can run in a plugin-host on another machine. Name the category
 in `HERRSCHER_REMOTE` and point `HERRSCHER_NATS` at the shared NATS server. A
-server that requires TLS takes a `tls://` URL, and a `nats://` URL to such a
-server is refused (see [security](security.md#outbound-connections)). Two
+server on another machine takes a `tls://` or `wss://` URL: a plaintext
+`nats://` URL is accepted only for `localhost` or a loopback address (see
+[security](security.md#outbound-connections)). Two
 settings guard it:
 
 - `HERRSCHER_ANNOUNCE_KEY` authenticates the announcements a plugin-host publishes.

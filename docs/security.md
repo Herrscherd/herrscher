@@ -72,9 +72,12 @@ the setup probes, the NATS client and the OTLP exporter) take the third-party po
 for servers that do not speak ML-KEM yet.
 
 The NATS server is third-party software, so its client takes the third-party policy when the URL asks for TLS
-(`tls://` or `wss://`). A plaintext `nats://` URL stays in plaintext, which suits a server on the same machine, since
-the announcements it carries are signed and hold no secret. A server that requires TLS behind a `nats://` URL is
-refused, because the NATS client would otherwise upgrade with its own TLS 1.2 settings: write its URL with `tls://`.
+(`tls://` or `wss://`): TLS 1.3 only, with `X25519` kept next to `X25519MLKEM768` because a NATS server does not
+always speak ML-KEM yet. A plaintext `nats://` or `ws://` URL is accepted only for `localhost` or a loopback address,
+and any other host is refused before a connection is opened. The CONNECT line carries the credentials of the URL, so a
+plaintext URL off this machine would send them in clear, and the NATS client would upgrade such a URL to TLS with its
+own TLS 1.2 settings when the server asks for it. The client also ignores the servers a cluster announces, so a
+reconnection only goes to the servers of the URL.
 
 The OTLP exporter is the one client that may run in plaintext, and only on purpose. The gRPC exporter goes in
 plaintext when the endpoint is `http://`, or when it is a bare address and `OTEL_EXPORTER_OTLP_INSECURE` (or its traces

@@ -9,9 +9,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 
+	"filippo.io/age"
 	"golang.org/x/term"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -28,6 +28,7 @@ const (
 	paramVaultOut    = "out"
 	defaultVaultType = "secret"
 	maxSecretBytes   = 64 << 10
+	maxExportBytes   = 4 << 20
 	ctrlC            = 0x03
 	exportFileMode   = fs.FileMode(0o600)
 )
@@ -117,45 +118,38 @@ func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 	return contracts.New(nsVault, "export").
 		Help(clitext.CmdHelpVaultExport).
 		Param(paramVaultTo, clitext.CmdParamVaultTo, true).
-		ValueParam(paramVaultOut, clitext.CmdParamVaultOut, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			recipient := strings.TrimSpace(input.Get(paramVaultTo))
-			out := strings.TrimSpace(input.Get(paramVaultOut))
+			recipient, err := vault.ParseExportRecipient(input.Get(paramVaultTo))
+			if err != nil {
+				return contracts.Result{}, err
+			}
 			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
-				if out == "" {
-					var armored bytes.Buffer
-					if err := opened.Export(&armored, recipient); err != nil {
-						return "", err
-					}
-					return armored.String(), nil
-				}
-				return exportToFile(cliMessages, lang(), opened, recipient, out)
+				return exportArmored(opened, recipient, maxExportBytes)
 			}))
 		})
 }
 
-func exportToFile(cliMessages *clitext.Messages, lang i18n.Language, opened *vault.Vault, recipient, path string) (string, error) {
-	file, err := createExportFile(path)
-	if err != nil {
-		return "", err
-	}
-	exportErr := opened.Export(file, recipient)
-	closeErr := file.Close()
-	if err := errors.Join(exportErr, closeErr); err != nil {
-		return "", errors.Join(err, os.Remove(path))
-	}
-	return vaultReply(cliMessages, lang, clitext.HostVaultExport, clitext.Params{clitext.ParamVaultPath: path}, opened.Home())
+type exportBuffer struct {
+	buf   bytes.Buffer
+	limit int
 }
 
-func createExportFile(path string) (*os.File, error) {
-	file, err := os.OpenFile(filepath.Clean(path), os.O_WRONLY|os.O_CREATE|os.O_EXCL, exportFileMode)
-	switch {
-	case errors.Is(err, fs.ErrExist):
-		return nil, fmt.Errorf("%s: %w", path, vault.ErrExportExists)
-	case err != nil:
-		return nil, fmt.Errorf("%w: %w", vault.ErrExportWrite, err)
+func (b *exportBuffer) Write(p []byte) (int, error) {
+	if b.buf.Len()+len(p) > b.limit {
+		return 0, vault.ErrExportTooLarge
 	}
-	return file, nil
+	return b.buf.Write(p)
+}
+
+func exportArmored(opened *vault.Vault, recipient age.Recipient, limit int) (string, error) {
+	armored := &exportBuffer{limit: limit}
+	if err := opened.Export(armored, recipient); err != nil {
+		if errors.Is(err, vault.ErrExportTooLarge) {
+			return "", vault.ErrExportTooLarge
+		}
+		return "", err
+	}
+	return armored.buf.String(), nil
 }
 
 func editVault(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, create bool, run func(*vault.Vault) (string, error)) (string, error) {

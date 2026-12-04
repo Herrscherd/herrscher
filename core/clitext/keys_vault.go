@@ -8,7 +8,6 @@ const (
 	CmdHelpVaultList            = "cli.help.cmd.vault.list"
 	CmdHelpVaultExport          = "cli.help.cmd.vault.export"
 	CmdParamVaultTo             = "cli.help.param.vault.to"
-	CmdParamVaultOut            = "cli.help.param.vault.out"
 	CmdParamVaultName           = "cli.help.param.vault.name"
 	CmdParamVaultType           = "cli.help.param.vault.type"
 	HostVaultSet                = "cli.host.vault.set"
@@ -43,7 +42,6 @@ func vaultKeys() map[Key][]string {
 		CmdHelpVaultList:            nil,
 		CmdHelpVaultExport:          nil,
 		CmdParamVaultTo:             nil,
-		CmdParamVaultOut:            nil,
 		HostVaultExport:             {ParamVaultPath},
 		CmdParamVaultName:           nil,
 		CmdParamVaultType:           nil,

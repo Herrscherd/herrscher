@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"strconv"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -27,6 +28,25 @@ func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return nil
 	}
 	return runRegistryVerb(ctx, layout, messages, hostMessages, "approve", args)
+}
+
+func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+	lang := clitext.ClientLanguage()
+	forward := func(ctx context.Context, argv []string) (string, error) {
+		out, handled, err := forwardUnknownVerb(ctx, layout, hostMessages, argv)
+		if !handled {
+			return "", renderError(messages, lang, errUnknownCommand, clitext.CommandUnknown, clitext.Params{clitext.ParamName: strconv.Quote(argv[0])})
+		}
+		return out, err
+	}
+	reply, handled, err := host.ExportVaultFile(ctx, messages, lang, forward, args)
+	if !handled {
+		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
+	}
+	if err != nil {
+		return hostMessages.Localize(messages, lang, err)
+	}
+	return writeCLIText(os.Stdout, reply)
 }
 
 func runSession(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {

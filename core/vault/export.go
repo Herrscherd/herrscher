@@ -30,6 +30,8 @@ var (
 	ErrExportWrite = errors.New("vault export could not be written")
 	// ErrExportExists reports an export file that already exists, which the export never overwrites.
 	ErrExportExists = errors.New("export file already exists, choose another name")
+	// ErrExportTooLarge reports an export whose armored text is past the bound a daemon reply carries, so nothing is sent.
+	ErrExportTooLarge = errors.New("vault export is too large for one reply")
 )
 
 type exportEntry struct {
@@ -58,6 +60,7 @@ func (v *Vault) Export(dst io.Writer, recipient age.Recipient) error {
 	return nil
 }
 
+// ParseExportRecipient reads a post-quantum recipient in lower case or all upper case and refuses any other key: a classic or SSH key with ErrNotPostQuantum, a malformed or mixed-case one with ErrBadRecipient.
 func ParseExportRecipient(text string) (age.Recipient, error) {
 	trimmed := strings.TrimSpace(text)
 	lowered := strings.ToLower(trimmed)

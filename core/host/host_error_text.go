@@ -57,6 +57,7 @@ func hostErrorKeys() []hostErrorKey {
 		{vault.ErrWriteInProgress, "cli.host.fault.vault_write_in_progress"},
 		{vault.ErrNotPostQuantum, "cli.host.fault.vault_not_post_quantum"},
 		{vault.ErrBadRecipient, "cli.host.fault.vault_bad_recipient"},
+		{vault.ErrExportTooLarge, "cli.host.fault.vault_export_too_large"},
 		{vault.ErrExportWrite, "cli.host.fault.vault_export_write"},
 		{vault.ErrExportExists, "cli.host.fault.vault_export_exists"},
 		{errConversationAccount, "cli.host.fault.conversation_account"},

@@ -36,6 +36,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.vault_write_in_progress":       nil,
 		"cli.host.fault.vault_not_post_quantum":        nil,
 		"cli.host.fault.vault_bad_recipient":           nil,
+		"cli.host.fault.vault_export_too_large":        nil,
 		"cli.host.fault.vault_export_write":            nil,
 		"cli.host.fault.vault_export_exists":           nil,
 		"cli.host.fault.turn_in_flight":                nil,

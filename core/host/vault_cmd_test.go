@@ -9,10 +9,8 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -161,46 +159,56 @@ func postQuantumRecipient(t *testing.T) string {
 	return identity.Recipient().String()
 }
 
-func TestVaultExportWritesAnArmoredFileOnlyOnce(t *testing.T) {
+func TestVaultExportReturnsTheArmoredExportAndWritesNoFile(t *testing.T) {
 	useVaultState(t)
 	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
 		t.Fatal(err)
 	}
-	out := filepath.Join(t.TempDir(), "backup.age")
-	args := map[string]string{paramVaultTo: postQuantumRecipient(t), paramVaultOut: out}
-	reply, err := runVaultVerb(t, "", "export", args)
+	dir := t.TempDir()
+	t.Chdir(dir)
+	reply, err := runVaultVerb(t, "", verbExport, map[string]string{paramVaultTo: postQuantumRecipient(t)})
 	if err != nil {
-		t.Fatalf("vault export --out: %v", err)
+		t.Fatalf("vault export: %v", err)
 	}
-	if !strings.Contains(reply, out) {
-		t.Fatalf("reply %q does not name the file written", reply)
+	if !strings.HasPrefix(reply, "-----BEGIN AGE ENCRYPTED FILE-----") {
+		t.Fatalf("export reply is not an armored age file: %.60q", reply)
 	}
-	info, err := os.Stat(out)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runtime.GOOS != "windows" && info.Mode().Perm() != exportFileMode {
-		t.Fatalf("export file mode = %v, want %v", info.Mode().Perm(), exportFileMode)
-	}
-	if _, err := runVaultVerb(t, "", "export", args); !errors.Is(err, vault.ErrExportExists) {
-		t.Fatalf("second export over the file: %v, want ErrExportExists", err)
+	if len(entries) != 0 {
+		t.Fatalf("the daemon wrote %d file(s) in the working directory", len(entries))
 	}
 }
 
-const classicRecipient = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"
+func TestVaultExportChecksTheRecipientBeforeOpeningTheVault(t *testing.T) {
+	useVaultState(t)
+	_, err := runVaultVerb(t, "", verbExport, map[string]string{paramVaultTo: classicRecipient})
+	if !errors.Is(err, vault.ErrNotPostQuantum) {
+		t.Fatalf("export to a classic recipient on an absent vault: %v, want ErrNotPostQuantum", err)
+	}
+}
 
-func TestVaultExportRefusesAClassicRecipientBeforeWriting(t *testing.T) {
+func TestExportArmoredRefusesAVaultPastTheBound(t *testing.T) {
 	useVaultState(t)
 	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
 		t.Fatal(err)
 	}
-	out := filepath.Join(t.TempDir(), "backup.age")
-	_, err := runVaultVerb(t, "", "export", map[string]string{paramVaultTo: classicRecipient, paramVaultOut: out})
-	if !errors.Is(err, vault.ErrNotPostQuantum) {
-		t.Fatalf("export to a classic recipient: %v, want ErrNotPostQuantum", err)
+	opened, err := vault.Open(vault.DefaultDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, statErr := os.Stat(out); !errors.Is(statErr, fs.ErrNotExist) {
-		t.Fatalf("a refused export left a file behind: %v", statErr)
+	recipient, err := vault.ParseExportRecipient(postQuantumRecipient(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := exportArmored(opened, recipient, 64); !errors.Is(err, vault.ErrExportTooLarge) {
+		t.Fatalf("export past a 64-byte bound: %v, want ErrExportTooLarge", err)
+	}
+	reply, err := exportArmored(opened, recipient, maxExportBytes)
+	if err != nil || reply == "" {
+		t.Fatalf("export within the bound = %d bytes, %v", len(reply), err)
 	}
 }
 
@@ -481,6 +489,7 @@ func TestEveryVaultSentinelHasItsText(t *testing.T) {
 		"ErrNotPostQuantum":  vault.ErrNotPostQuantum,
 		"ErrBadRecipient":    vault.ErrBadRecipient,
 		"ErrExportWrite":     vault.ErrExportWrite,
+		"ErrExportTooLarge":  vault.ErrExportTooLarge,
 		"ErrExportExists":    vault.ErrExportExists,
 	}
 	exported := exportedVaultSentinels(t)

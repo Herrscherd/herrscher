@@ -8315,11 +8315,6 @@
     "other": "the post-quantum recipient, an age1pq1 key made by age-keygen -pq"
   },
   {
-    "id": "cli.help.param.vault.out",
-    "description": "Help of the parameter out of vault export",
-    "other": "the file to write, created readable by its owner only and never overwritten; standard output when left out"
-  },
-  {
     "id": "cli.host.vault.set",
     "description": "Reply of vault set: Name is the entry",
     "other": "{{.Name}} stored in the vault. The daemon reads keys at its next start: `herrscher service restart`."
@@ -8488,6 +8483,11 @@
     "id": "cli.host.fault.vault_bad_recipient",
     "description": "Vault error: malformed post-quantum recipient",
     "other": "export recipient is not a valid post-quantum age key"
+  },
+  {
+    "id": "cli.host.fault.vault_export_too_large",
+    "description": "Vault error: export exceeds one reply",
+    "other": "vault export is too large for one reply"
   },
   {
     "id": "cli.host.fault.vault_export_write",

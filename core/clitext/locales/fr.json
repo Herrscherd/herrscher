@@ -8315,11 +8315,6 @@
     "other": "le destinataire post-quantique, une clé age1pq1 produite par age-keygen -pq"
   },
   {
-    "id": "cli.help.param.vault.out",
-    "description": "Aide du paramètre out de vault export",
-    "other": "le fichier à écrire, lisible par son seul propriétaire et jamais écrasé ; sortie standard si omis"
-  },
-  {
     "id": "cli.host.vault.set",
     "description": "Réponse de vault set : Name est l'entrée",
     "other": "{{.Name}} enregistré dans le coffre. Le daemon lit les clés à son prochain démarrage : `herrscher service restart`."
@@ -8488,6 +8483,11 @@
     "id": "cli.host.fault.vault_bad_recipient",
     "description": "Erreur du coffre : destinataire post-quantique mal formé",
     "other": "le destinataire d'export n'est pas une clé age post-quantique valide"
+  },
+  {
+    "id": "cli.host.fault.vault_export_too_large",
+    "description": "Erreur du coffre : export au-delà d'une réponse",
+    "other": "l'export du coffre est trop gros pour une seule réponse"
   },
   {
     "id": "cli.host.fault.vault_export_write",

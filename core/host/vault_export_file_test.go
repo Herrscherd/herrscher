@@ -1,0 +1,223 @@
+package host
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"filippo.io/age"
+	"filippo.io/age/armor"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/vault"
+)
+
+const classicRecipient = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"
+
+const forgeTokenSentinel = "gho-export-sentinel-4c1e"
+
+type exportedEntry struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+type exportedVault struct {
+	Version int             `json:"version"`
+	Entries []exportedEntry `json:"entries"`
+}
+
+func inProcessForward(t *testing.T) func(context.Context, []string) (string, error) {
+	t.Helper()
+	return func(_ context.Context, argv []string) (string, error) {
+		args := map[string]string{}
+		for index := 0; index+1 < len(argv); index++ {
+			if argv[index] == "--"+paramVaultTo {
+				args[paramVaultTo] = argv[index+1]
+			}
+		}
+		return runVaultVerb(t, "", verbExport, args)
+	}
+}
+
+func exportOutFile(t *testing.T, forward func(context.Context, []string) (string, error), recipient, out string) (string, bool, error) {
+	t.Helper()
+	return ExportVaultFile(t.Context(), clitext.NewMessages(), i18n.English, forward, []string{verbExport, "--to", recipient, "--out", out})
+}
+
+func setExportEntries(t *testing.T) map[string]string {
+	t.Helper()
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runVaultVerb(t, forgeTokenSentinel, "set", map[string]string{paramName: "forge-token", paramVaultType: "token"}); err != nil {
+		t.Fatal(err)
+	}
+	return map[string]string{"anthropic-main": verbSentinel, "forge-token": forgeTokenSentinel}
+}
+
+func decryptFileExport(t *testing.T, path string, identity age.Identity) exportedVault {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := age.Decrypt(armor.NewReader(bytes.NewReader(data)), identity)
+	if err != nil {
+		t.Fatalf("decrypt the written file: %v", err)
+	}
+	var got exportedVault
+	if err := json.NewDecoder(plain).Decode(&got); err != nil {
+		t.Fatalf("decode the written file: %v", err)
+	}
+	return got
+}
+
+func TestVaultExportWritesAnArmoredFileOnlyOnce(t *testing.T) {
+	useVaultState(t)
+	values := setExportEntries(t)
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "backup.age")
+	reply, handled, err := exportOutFile(t, inProcessForward(t), identity.Recipient().String(), out)
+	if err != nil || !handled {
+		t.Fatalf("vault export --out: handled %v, %v", handled, err)
+	}
+	if !strings.Contains(reply, out) {
+		t.Fatalf("reply %q does not name the file written", reply)
+	}
+	info, err := os.Stat(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != exportFileMode {
+		t.Fatalf("export file mode = %v, want %v", info.Mode().Perm(), exportFileMode)
+	}
+	got := decryptFileExport(t, out, identity)
+	if len(got.Entries) != len(values) {
+		t.Fatalf("file holds %d entries, want %d", len(got.Entries), len(values))
+	}
+	for _, entry := range got.Entries {
+		if values[entry.Name] != entry.Value {
+			t.Fatalf("entry %s reads back as %q, want its stored value", entry.Name, entry.Value)
+		}
+	}
+	before, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := exportOutFile(t, inProcessForward(t), identity.Recipient().String(), out); !errors.Is(err, vault.ErrExportExists) {
+		t.Fatalf("second export over the file: %v, want ErrExportExists", err)
+	}
+	after, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("a refused export changed the file that exists")
+	}
+}
+
+func TestVaultExportRefusesAClassicRecipientBeforeTheFile(t *testing.T) {
+	useVaultState(t)
+	setExportEntries(t)
+	out := filepath.Join(t.TempDir(), "backup.age")
+	if err := os.WriteFile(out, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	asked := func(context.Context, []string) (string, error) {
+		t.Fatal("the daemon was asked for an export the client refused")
+		return "", nil
+	}
+	_, handled, err := exportOutFile(t, asked, classicRecipient, out)
+	if !handled || !errors.Is(err, vault.ErrNotPostQuantum) {
+		t.Fatalf("export to a classic recipient over an existing file: handled %v, %v, want ErrNotPostQuantum", handled, err)
+	}
+	if data, readErr := os.ReadFile(out); readErr != nil || string(data) != "keep" {
+		t.Fatalf("the existing file changed: %q, %v", data, readErr)
+	}
+}
+
+func TestVaultExportRefusesAnExistingFileBeforeAskingTheDaemon(t *testing.T) {
+	useVaultState(t)
+	setExportEntries(t)
+	out := filepath.Join(t.TempDir(), "backup.age")
+	if err := os.WriteFile(out, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	asked := func(context.Context, []string) (string, error) {
+		t.Fatal("the daemon was asked for an export over an existing file")
+		return "", nil
+	}
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := exportOutFile(t, asked, identity.Recipient().String(), out); !errors.Is(err, vault.ErrExportExists) {
+		t.Fatalf("export over an existing file: %v, want ErrExportExists", err)
+	}
+}
+
+func TestVaultExportRefusesASymlinkAtThePath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic links need a privilege on Windows")
+	}
+	useVaultState(t)
+	setExportEntries(t)
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	link := filepath.Join(dir, "backup.age")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := exportOutFile(t, inProcessForward(t), identity.Recipient().String(), link); !errors.Is(err, vault.ErrExportExists) {
+		t.Fatalf("export through a symbolic link: %v, want ErrExportExists", err)
+	}
+	if _, err := os.Stat(target); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the export followed the link and wrote its target: %v", err)
+	}
+}
+
+func TestCreateExportFileNeverOverwrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "backup.age")
+	if err := os.WriteFile(path, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := createExportFile(path); !errors.Is(err, vault.ErrExportExists) {
+		t.Fatalf("createExportFile over an existing file: %v, want ErrExportExists", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "keep" {
+		t.Fatalf("createExportFile changed the existing file: %q, %v", data, err)
+	}
+}
+
+func TestExportVaultFileLeavesArgsWithoutOutToTheDaemon(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{verbExport, "--to", identity.Recipient().String()},
+		{"list"},
+		{verbExport, "--to", identity.Recipient().String(), "--out", ""},
+		{verbExport, "--out", filepath.Join(t.TempDir(), "backup.age")},
+	} {
+		_, handled, err := ExportVaultFile(t.Context(), clitext.NewMessages(), i18n.English, inProcessForward(t), args)
+		if handled || err != nil {
+			t.Fatalf("args %v: handled %v, %v; want not handled and no error", args, handled, err)
+		}
+	}
+}

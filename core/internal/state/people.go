@@ -96,15 +96,15 @@ func (s *State) AddPerson(person Person) error {
 }
 
 // LinkIdentities adds identities to the person named id, skipping those it already holds.
-func (s *State) LinkIdentities(id string, identities []string) (Person, error) {
+func (s *State) LinkIdentities(person string, identities []string) (Person, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx := s.personIndexLocked(id)
+	idx := s.personIndexLocked(person)
 	if idx < 0 {
-		return Person{}, fmt.Errorf("%w: %q", ErrUnknownPerson, id)
+		return Person{}, fmt.Errorf("%w: %q", ErrUnknownPerson, person)
 	}
 	for _, identity := range identities {
-		if owner, linked := s.personOfLocked(identity); linked && owner != id {
+		if owner, linked := s.personOfLocked(identity); linked && owner != person {
 			return Person{}, fmt.Errorf("%w: %q belongs to %q", ErrIdentityLinked, identity, owner)
 		}
 	}
@@ -116,9 +116,9 @@ func (s *State) LinkIdentities(id string, identities []string) (Person, error) {
 	return s.People[idx], s.saveLocked()
 }
 
-func (s *State) personIndexLocked(id string) int {
+func (s *State) personIndexLocked(person string) int {
 	for idx := range s.People {
-		if s.People[idx].ID == id {
+		if s.People[idx].ID == person {
 			return idx
 		}
 	}

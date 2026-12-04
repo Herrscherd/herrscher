@@ -16,7 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func linkedHub(t *testing.T, sessions []state.Session, roles map[string]string) (*hub, *state.State) {
+func linkedHub(t *testing.T, sessions []state.Session) (*hub, *state.State) {
 	t.Helper()
 	st, err := state.LoadState(t.TempDir() + "/state.json")
 	if err != nil {
@@ -31,7 +31,7 @@ func linkedHub(t *testing.T, sessions []state.Session, roles map[string]string) 
 }
 
 func TestAGatewayIdentityLinkedToAlexCannotActForSam(t *testing.T) {
-	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}, {Name: "alexs", Person: "alex"}}, nil)
+	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}, {Name: "alexs", Person: "alex"}})
 	for _, person := range []string{"sam", "alex"} {
 		if err := st.AddPerson(state.Person{ID: person}); err != nil {
 			t.Fatal(err)
@@ -53,7 +53,7 @@ func TestAGatewayIdentityLinkedToAlexCannotActForSam(t *testing.T) {
 }
 
 func TestAnUnlinkedGatewayIdentityIsRefusedOnceRolesExist(t *testing.T) {
-	h, st := linkedHub(t, nil, nil)
+	h, st := linkedHub(t, nil)
 	if _, err := st.SetRole("chat:9", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestAnUnlinkedGatewayIdentityIsRefusedOnceRolesExist(t *testing.T) {
 }
 
 func TestAnUnlinkedDeviceIsRefusedOnceRolesExist(t *testing.T) {
-	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}})
 	if _, err := st.SetRole("chat:2", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestAnUnlinkedDeviceIsRefusedOnceRolesExist(t *testing.T) {
 }
 
 func TestADeviceLinkedToAlexCannotActForSam(t *testing.T) {
-	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}, {Name: "alexs", Person: "alex"}}, nil)
+	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}, {Name: "alexs", Person: "alex"}})
 	for _, person := range []string{"sam", "alex"} {
 		if err := st.AddPerson(state.Person{ID: person}); err != nil {
 			t.Fatal(err)
@@ -101,7 +101,7 @@ func TestADeviceLinkedToAlexCannotActForSam(t *testing.T) {
 }
 
 func TestWithNoRoleAnUnlinkedGatewayIdentityIsRefusedWithItsRemedy(t *testing.T) {
-	h, _ := linkedHub(t, nil, nil)
+	h, _ := linkedHub(t, nil)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
 	if _, err := h.authorize(ctx, []string{"person", "link", "local", "discord:9"}); !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("an unlinked identity linked a person with no role granted: %v", err)
@@ -112,7 +112,7 @@ func TestWithNoRoleAnUnlinkedGatewayIdentityIsRefusedWithItsRemedy(t *testing.T)
 }
 
 func TestWithNoRoleALinkedIdentityCannotRunAPersonVerb(t *testing.T) {
-	h, st := linkedHub(t, nil, nil)
+	h, st := linkedHub(t, nil)
 	if err := st.AddPerson(state.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
@@ -129,14 +129,14 @@ func TestWithNoRoleALinkedIdentityCannotRunAPersonVerb(t *testing.T) {
 }
 
 func TestWithNoRoleTheLocalOwnerRunsThePersonVerbs(t *testing.T) {
-	h, _ := linkedHub(t, nil, nil)
+	h, _ := linkedHub(t, nil)
 	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"person", "link", "local", "discord:9"}); err != nil {
 		t.Fatalf("the local owner was refused a person verb: %v", err)
 	}
 }
 
 func TestASessionMayNotAddAPersonThroughTheHub(t *testing.T) {
-	h, _ := linkedHub(t, []state.Session{{Name: "revue"}}, nil)
+	h, _ := linkedHub(t, []state.Session{{Name: "revue"}})
 	ctx := withSessionPrincipal(context.Background(), "revue")
 	if _, err := h.authorize(ctx, []string{"person", "add", "sam"}); err == nil {
 		t.Fatal("a session added a person")
@@ -149,23 +149,23 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addPersonCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	if err = addPersonCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err := cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err != nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "discord:1", "telegram:5521"})); err != nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "discord:1", "telegram:5521"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err == nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err == nil {
 		t.Fatal("a second sam was added")
 	}
-	if _, err := cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "alex", "discord:1"})); err == nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "alex", "discord:1"})); err == nil {
 		t.Fatal("alex took an identity sam holds")
 	}
-	if _, err := cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "not an identity"})); err == nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "not an identity"})); err == nil {
 		t.Fatal("a malformed identity was linked")
 	}
 	out, err := cli.Plain(reg.Dispatch(ctx, []string{"person", "list"}))

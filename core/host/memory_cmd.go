@@ -190,8 +190,8 @@ func listSkills(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 }
 
 func skillStateOf(n contracts.Node) string {
-	if state := n.Meta[contracts.MetaState]; state != "" {
-		return state
+	if value := n.Meta[contracts.MetaState]; value != "" {
+		return value
 	}
 	return contracts.StateActive
 }

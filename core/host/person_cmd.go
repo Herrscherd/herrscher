@@ -35,15 +35,15 @@ func personAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		})
 }
 
-func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, in contracts.Input) (string, error) {
-	id, err := personIDOperand(in)
+func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
+	personID, err := personIDOperand(input)
 	if err != nil {
 		return "", err
 	}
-	if err := store.AddPerson(state.Person{ID: id, Name: id, Identities: nil}); err != nil {
-		return "", personStoreError(messages, err, id)
+	if err := store.AddPerson(state.Person{ID: personID, Name: personID, Identities: nil}); err != nil {
+		return "", personStoreError(messages, err, personID)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: id}), nil
+	return replyText(cliMessages, lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: personID}), nil
 }
 
 func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -55,12 +55,12 @@ func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang 
 		})
 }
 
-func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, in contracts.Input) (string, error) {
-	id, err := personIDOperand(in)
+func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
+	personID, err := personIDOperand(input)
 	if err != nil {
 		return "", err
 	}
-	identities := linkOperands(in)
+	identities := linkOperands(input)
 	if len(identities) == 0 {
 		return "", errPersonIdentityBad
 	}
@@ -70,13 +70,13 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 		}
 	}
 	for _, identity := range identities {
-		if owner, linked := store.PersonOf(identity); linked && owner != id {
+		if owner, linked := store.PersonOf(identity); linked && owner != personID {
 			return "", wrapHost(messages, state.ErrIdentityLinked, "person.identity_linked", map[string]any{nameParam: identity})
 		}
 	}
-	person, err := store.LinkIdentities(id, identities)
+	person, err := store.LinkIdentities(personID, identities)
 	if err != nil {
-		return "", personStoreError(messages, err, id)
+		return "", personStoreError(messages, err, personID)
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, ", ")}), nil
 }
@@ -104,20 +104,20 @@ func listPeople(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 }
 
 func personIDOperand(in contracts.Input) (string, error) {
-	id := strings.TrimSpace(firstOf(in.Get("id"), in.Rest))
-	if id == "" {
+	personID := strings.TrimSpace(firstOf(in.Get("id"), in.Rest))
+	if personID == "" {
 		return "", errPersonIDMissing
 	}
-	if strings.ContainsAny(id, " \t\n:") {
+	if strings.ContainsAny(personID, " \t\n:") {
 		return "", errPersonIDInvalid
 	}
-	return id, nil
+	return personID, nil
 }
 
-func linkOperands(in contracts.Input) []string {
+func linkOperands(input contracts.Input) []string {
 	var out []string
-	rest := in.Rest
-	if strings.TrimSpace(in.Get("id")) == "" && len(rest) > 0 {
+	rest := input.Rest
+	if strings.TrimSpace(input.Get("id")) == "" && len(rest) > 0 {
 		rest = rest[1:]
 	}
 	for _, identity := range rest {
@@ -136,12 +136,12 @@ func validIdentity(identity string) bool {
 	return found && kind != "" && id != "" && !strings.ContainsAny(identity, " \t\n")
 }
 
-func personStoreError(messages *hostMessages, err error, id string) error {
+func personStoreError(messages *hostMessages, err error, personID string) error {
 	switch {
 	case errors.Is(err, state.ErrPersonExists):
-		return wrapHost(messages, err, "person.exists", map[string]any{nameParam: id})
+		return wrapHost(messages, err, "person.exists", map[string]any{nameParam: personID})
 	case errors.Is(err, state.ErrUnknownPerson):
-		return wrapHost(messages, err, "person.unknown", map[string]any{nameParam: id})
+		return wrapHost(messages, err, "person.unknown", map[string]any{nameParam: personID})
 	}
 	return err
 }

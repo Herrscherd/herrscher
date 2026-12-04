@@ -71,14 +71,15 @@ func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.
 	role := authz.RoleOf(principal, roleNamesOf(store))
 	person, name := whoamiPersonOf(store, principal)
 	if asJSON {
-		b, err := json.Marshal(struct {
+		body, err := json.Marshal(struct {
 			identity.Identity
+
 			Person        string   `json:"person,omitempty"`
 			PersonName    string   `json:"personName,omitempty"`
 			Role          string   `json:"role"`
 			Organisations []string `json:"organisations"`
 		}{Identity: who, Person: person, PersonName: name, Role: string(role), Organisations: []string{}})
-		return string(b), err
+		return string(body), err
 	}
 	var builder strings.Builder
 	builder.WriteString(whoamiReport(messages, lang, who))
@@ -105,13 +106,13 @@ func whoamiPersonOf(store *state.State, principal authz.Principal) (string, stri
 	if store == nil {
 		return "", ""
 	}
-	id := personOf(store, principal)
+	personID := personOf(store, principal)
 	if principal.ID == authz.LocalPrincipal {
-		id, _ = store.PersonOf(authz.LocalPrincipal)
+		personID, _ = store.PersonOf(authz.LocalPrincipal)
 	}
-	if id == "" {
+	if personID == "" {
 		return "", ""
 	}
-	found, _ := store.FindPerson(id)
-	return id, found.Name
+	found, _ := store.FindPerson(personID)
+	return personID, found.Name
 }

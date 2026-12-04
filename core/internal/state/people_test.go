@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -31,7 +31,7 @@ func TestAnEmptyStateGetsTheLocalPersonWithoutAsking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := st.SnapshotPeople(); !reflect.DeepEqual(got, localOnly()) {
+	if got := st.SnapshotPeople(); !sameJSON(got, localOnly()) {
 		t.Fatalf("an empty state holds %+v, want only the local person", got)
 	}
 }
@@ -45,7 +45,7 @@ func TestAnExistingStateWithoutPeopleGetsTheLocalPersonOnceWithItsSessions(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := st.SnapshotPeople(); !reflect.DeepEqual(got, localOnly()) {
+	if got := st.SnapshotPeople(); !sameJSON(got, localOnly()) {
 		t.Fatalf("migrated people = %+v, want only the local person", got)
 	}
 	for _, name := range []string{"alpha", "beta"} {
@@ -57,7 +57,7 @@ func TestAnExistingStateWithoutPeopleGetsTheLocalPersonOnceWithItsSessions(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reloaded.SnapshotPeople(); !reflect.DeepEqual(got, localOnly()) {
+	if got := reloaded.SnapshotPeople(); !sameJSON(got, localOnly()) {
 		t.Fatalf("second load holds %+v, the migration must run once", got)
 	}
 	if got := reloaded.PersonOfSession("beta"); got != LocalPersonID {
@@ -160,7 +160,7 @@ func TestLinkingTheSameIdentityTwiceKeepsOneCopy(t *testing.T) {
 		}
 	}
 	person, _ := st.FindPerson("sam")
-	if !reflect.DeepEqual(person.Identities, []string{"telegram:5521"}) {
+	if !slices.Equal(person.Identities, []string{"telegram:5521"}) {
 		t.Fatalf("sam holds %v, want one copy of telegram:5521", person.Identities)
 	}
 }
@@ -205,4 +205,10 @@ func TestASessionMayHoldTheStewardRole(t *testing.T) {
 	if _, err := LoadState(path); err != nil {
 		t.Fatalf("a session holding steward gave %v, want it to load", err)
 	}
+}
+
+func sameJSON(got, want any) bool {
+	gotJSON, gotErr := json.Marshal(got)
+	wantJSON, wantErr := json.Marshal(want)
+	return gotErr == nil && wantErr == nil && string(gotJSON) == string(wantJSON)
 }

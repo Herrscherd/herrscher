@@ -44,6 +44,12 @@ type schedulerSlot struct {
 	sched scheduleRunner
 }
 
+func applyUserBudget(agents *agent.Store) {
+	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
+		agents.SetUserBudget(n)
+	}
+}
+
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
 	options = withOperatorLanguage(options)
 	partDir := filepath.Dir(options.StatePath)
@@ -53,9 +59,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	updater := serviceUpdater{cfg: upCfg, st: hostState, messages: sessions.cliMessages, lang: options.languageSource()}
 	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer()
-	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
-		agents.SetUserBudget(n)
-	}
+	applyUserBudget(agents)
 	models := options.modelDiscovery(sessions.messages)
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)

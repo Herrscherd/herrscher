@@ -37,10 +37,6 @@ func remoteCategories() map[contracts.Category]bool {
 	return out
 }
 
-func tlsConfigFromEnv() transport.TLSConfig {
-	return host.RemoteTLSFromEnv()
-}
-
 func bindAddr() string {
 	if a := strings.TrimSpace(os.Getenv("HERRSCHER_BIND")); a != "" {
 		return a
@@ -50,7 +46,7 @@ func bindAddr() string {
 
 func newResolver(messages *clitext.Messages, hostMessages *host.Messages, log *slog.Logger) (*host.Resolver, error) {
 	categories := remoteCategories()
-	resolver, err := host.NewResolverWithTLS(hostMessages, categories, os.Getenv("HERRSCHER_NATS"), tlsConfigFromEnv())
+	resolver, err := host.NewResolverWithTLS(hostMessages, categories, os.Getenv("HERRSCHER_NATS"), host.RemoteTLSFromEnv())
 	if err != nil {
 		return nil, err
 	}

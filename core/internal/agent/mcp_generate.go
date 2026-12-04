@@ -172,6 +172,22 @@ func refuseTrackedFiles(ctx context.Context, worktree string) error {
 	return nil
 }
 
+var beforeProviderRename = func(string) error { return nil }
+
+type footprints struct {
+	Validated map[string]string `json:"validated"`
+	Pending   map[string]string `json:"pending"`
+}
+
+func newFootprints() footprints {
+	return footprints{Validated: make(map[string]string), Pending: make(map[string]string)}
+}
+
+func (f footprints) pendingMatches(rel, hash string) bool {
+	pending, known := f.Pending[rel]
+	return known && pending == hash
+}
+
 func checkFootprints(home homeFS, rels []string) error {
 	recorded, err := readFootprints(home)
 	if err != nil {
@@ -185,64 +201,70 @@ func checkFootprints(home homeFS, rels []string) error {
 		if err != nil {
 			return fmt.Errorf("read %s: %w", rel, err)
 		}
-		footprint, known := recorded[rel]
+		footprint, known := recorded.Validated[rel]
+		hash := footprintOf(current)
+		if known && hash == footprint || recorded.pendingMatches(rel, hash) {
+			continue
+		}
 		if !known {
 			return &ForeignFileError{Path: rel}
 		}
-		if footprintOf(current) != footprint {
-			return &HandEditedError{Path: rel}
-		}
+		return &HandEditedError{Path: rel}
 	}
 	return nil
 }
 
-func readFootprints(home homeFS) (map[string]string, error) {
+func readFootprints(home homeFS) (footprints, error) {
 	raw, err := home.read(footprintFile)
 	if errors.Is(err, fs.ErrNotExist) {
-		return make(map[string]string), nil
+		return newFootprints(), nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", footprintFile, err)
+		return footprints{}, fmt.Errorf("read %s: %w", footprintFile, err)
 	}
-	var recorded map[string]string
+	recorded := newFootprints()
 	if err := json.Unmarshal(raw, &recorded); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", footprintFile, err)
+		return footprints{}, fmt.Errorf("parse %s: %w", footprintFile, err)
 	}
-	if recorded == nil {
-		recorded = make(map[string]string)
+	if recorded.Validated == nil {
+		recorded.Validated = make(map[string]string)
+	}
+	if recorded.Pending == nil {
+		recorded.Pending = make(map[string]string)
 	}
 	return recorded, nil
 }
 
 func writeProviderFiles(home homeFS, files []providerFile) error {
-	recorded, err := readFootprints(home)
-	if err != nil {
-		return err
-	}
 	for idx := range files {
-		rel := files[idx].rel
-		previous, known := recorded[rel]
-		recorded[rel] = footprintOf(files[idx].content)
-		if err := writeFootprints(home, recorded); err != nil {
+		if err := writeFootprinted(home, files[idx].rel, files[idx].content); err != nil {
 			return err
-		}
-		if err := writeOwnerOnly(home, rel, files[idx].content); err != nil {
-			restoreFootprint(recorded, rel, previous, known)
-			return errors.Join(err, writeFootprints(home, recorded))
 		}
 	}
 	return nil
 }
 
-func restoreFootprint(recorded map[string]string, rel, previous string, known bool) {
-	if known {
-		recorded[rel] = previous
-		return
+func writeFootprinted(home homeFS, rel string, content []byte) error {
+	recorded, err := readFootprints(home)
+	if err != nil {
+		return err
 	}
-	delete(recorded, rel)
+	recorded.Pending[rel] = footprintOf(content)
+	if err := writeFootprints(home, recorded); err != nil {
+		return err
+	}
+	if err := beforeProviderRename(rel); err != nil {
+		return err
+	}
+	if err := writeOwnerOnly(home, rel, content); err != nil {
+		return err
+	}
+	recorded.Validated[rel] = recorded.Pending[rel]
+	delete(recorded.Pending, rel)
+	return writeFootprints(home, recorded)
 }
 
-func writeFootprints(home homeFS, recorded map[string]string) error {
+func writeFootprints(home homeFS, recorded footprints) error {
 	raw, err := encodeJSON(recorded)
 	if err != nil {
 		return fmt.Errorf("render %s: %w", footprintFile, err)

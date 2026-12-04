@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -161,5 +162,71 @@ func TestIsTrackedFileReportsOnlyTheFilesGitTracks(t *testing.T) {
 		if got != want {
 			t.Fatalf("IsTrackedFile(%s) = %v, want %v", path, got, want)
 		}
+	}
+}
+
+func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *testing.T) {
+	a := profiledAgent(t, "")
+	wt := t.TempDir()
+	if err := a.Materialize(t.Context(), wt); err != nil {
+		t.Fatal(err)
+	}
+	cut := errors.New("generation cut before the rename")
+	beforeProviderRename = func(rel string) error {
+		if rel == cursorMCPFile {
+			return cut
+		}
+		return nil
+	}
+	t.Cleanup(func() { beforeProviderRename = func(string) error { return nil } })
+	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
+	if err := a.Materialize(t.Context(), wt); !errors.Is(err, cut) {
+		t.Fatalf("Materialize = %v, want the injected cut", err)
+	}
+	if err := CheckProviderFiles(t.Context(), wt); err != nil {
+		t.Fatalf("the file the cut generation left behind was taken for edited by hand: %v", err)
+	}
+	beforeProviderRename = func(string) error { return nil }
+	if err := a.Materialize(t.Context(), wt); err != nil {
+		t.Fatalf("the generation after the cut: %v", err)
+	}
+	if err := CheckProviderFiles(t.Context(), wt); err != nil {
+		t.Fatalf("a worktree the retried generation wrote: %v", err)
+	}
+}
+
+func TestCheckProviderFilesAcceptsTheFileOfAPendingFootprint(t *testing.T) {
+	wt := t.TempDir()
+	if err := profiledAgent(t, "").Materialize(t.Context(), wt); err != nil {
+		t.Fatal(err)
+	}
+	recordedRaw, err := os.ReadFile(filepath.Join(wt, footprintFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorded := newFootprints()
+	if err := json.Unmarshal(recordedRaw, &recorded); err != nil {
+		t.Fatal(err)
+	}
+	next := []byte(`{"mcpServers":{"pending":{"command":"pending-bin"}}}`)
+	recorded.Pending[cursorMCPFile] = footprintOf(next)
+	raw, err := json.Marshal(recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, footprintFile), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, cursorMCPFile), next, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckProviderFiles(t.Context(), wt); err != nil {
+		t.Fatalf("a file that matches the pending footprint was refused: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, cursorMCPFile), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if hand, ok := errors.AsType[*HandEditedError](CheckProviderFiles(t.Context(), wt)); !ok || hand.Path != cursorMCPFile {
+		t.Fatalf("a file matching neither footprint = %v, want HandEditedError", hand)
 	}
 }

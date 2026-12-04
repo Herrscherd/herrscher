@@ -291,3 +291,9 @@ func TestConnectOAuthRefusesAKindThatRunsNoBrowserSignIn(t *testing.T) {
 		t.Fatalf("ConnectOAuth = %v, want ErrNotOAuthKind", err)
 	}
 }
+
+func TestTheOAuthPluginReadsOnlyItsAccessToken(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	fake, _, _ := oauthService(t, provider)
+	connectorstest.CheckOAuth(t, fake.Connector())
+}

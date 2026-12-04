@@ -3,12 +3,16 @@ package oauthflow
 import (
 	"context"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func listenedAt(t *testing.T, link string) string {
@@ -268,4 +272,24 @@ func statusOf(t *testing.T, request *http.Request) int {
 		t.Fatalf("close: %v", err)
 	}
 	return response.StatusCode
+}
+
+func TestTheAuthorizationLinkCarriesNoSecretAndNoVerifier(t *testing.T) {
+	endpoint := contracts.OAuthEndpoint{AuthURL: "https://id.example/authorize", TokenURL: "https://id.example/token", ClientID: "client-test", PublicClientSecret: "client-secret-value", Scopes: []string{"a", "b"}}
+	link, err := authorizeURL(endpoint, "http://127.0.0.1:4000/callback", "state-value", "challenge-value")
+	if err != nil {
+		t.Fatalf("authorizeURL: %v", err)
+	}
+	query, err := url.Parse(link)
+	if err != nil {
+		t.Fatalf("link: %v", err)
+	}
+	keys := slices.Sorted(maps.Keys(query.Query()))
+	want := []string{"access_type", "client_id", "code_challenge", "code_challenge_method", "redirect_uri", "response_type", "scope", "state"}
+	if !slices.Equal(keys, want) {
+		t.Fatalf("link query keys = %q, want %q", keys, want)
+	}
+	if strings.Contains(link, "client-secret-value") || strings.Contains(link, "code_verifier") {
+		t.Fatalf("the link carries a secret or the verifier: %s", link)
+	}
 }

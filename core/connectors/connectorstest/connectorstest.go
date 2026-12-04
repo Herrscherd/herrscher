@@ -445,3 +445,54 @@ func (f *Fake) SignIns() []contracts.SignInRun {
 	defer f.mu.Unlock()
 	return slices.Clone(f.runs)
 }
+
+const (
+	checkAccess     = "checked-access-token"
+	checkRefresh    = "checked-refresh-token"
+	checkRefreshKey = "refresh_token"
+	checkInstance   = "checked"
+)
+
+// CheckOAuth fails tb unless every OAuth kind of connector builds from its
+// access token alone: the plugin's build asks the secrets for
+// [contracts.ConnectorAccessToken] and for nothing else, and the refresh token
+// the host keeps never reaches it.
+func CheckOAuth(tb testing.TB, connector *contracts.Connector) {
+	tb.Helper()
+	name, err := contracts.ParseConnectorName(checkInstance)
+	if err != nil {
+		tb.Fatalf("ParseConnectorName: %v", err)
+	}
+	kinds := connector.Kinds()
+	for index := range kinds {
+		if kinds[index].SignIn != contracts.SignInOAuth {
+			continue
+		}
+		source := &checkedSecrets{values: map[string]string{contracts.ConnectorAccessToken: checkAccess, checkRefreshKey: checkRefresh}}
+		config := contracts.ConnectorConfig{Instance: name, Kind: kinds[index].Name, Dir: tb.TempDir()}
+		if _, err := connector.Build(context.Background(), config, source); err != nil {
+			tb.Fatalf("Build of the OAuth kind %s = %v", kinds[index].Name, err)
+		}
+		if !slices.Equal(source.asked, []string{contracts.ConnectorAccessToken}) {
+			tb.Fatalf("the OAuth kind %s asked for %q, want only %q", kinds[index].Name, source.asked, contracts.ConnectorAccessToken)
+		}
+	}
+}
+
+type checkedSecrets struct {
+	values map[string]string
+	asked  []string
+}
+
+func (s *checkedSecrets) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
+	s.asked = append(s.asked, key)
+	value, held := s.values[key]
+	if !held {
+		return contracts.ConnectorSecret{}, contracts.ErrConnectorSecretMissing
+	}
+	return contracts.NewConnectorSecret(value)
+}
+
+func (s *checkedSecrets) Replace(context.Context, string, contracts.ConnectorSecret) error {
+	return contracts.ErrUndeclaredSecret
+}

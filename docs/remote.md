@@ -744,27 +744,29 @@ Not covered. These are the limits of this model:
   closes the window without granting anything.
 - **Authority.** The authority is an ECDSA P-384 key, created by `device pair`
   before its window opens, so the fingerprint that command prints is the one the
-  device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is the
-  curve of the internal CA and of the server certificate, for post-quantum margin.
-  An authority created earlier as P-256 keeps loading and signing unchanged. The
-  device key in the signing request stays P-256, because the Secure Enclave and the
-  platform keystores of phones sign with P-256 keys, and the Go TLS stack accepts
-  P-256 for client certificates. Its files live in a `devices` subdirectory of the
-  state directory,
-  created with mode 0700 (POSIX modes; on Windows the ACL inherited from the
-  parent directory applies, and herrscher sets no ACL of its own). Creating the
-  authority takes an exclusive lock file, `devices/authority.lock`, so a one-off
-  command run while the daemon is up cannot write a key and a certificate that do
-  not match. The state directory's own mode is left as it is. Each key file has
-  mode 0600 and is written through a fresh exclusive temporary file, then renamed,
-  and the directory is synced. A temporary file left by an interrupted write is
-  removed under the lock at the next load. The key is written before the
-  certificate. A partial pair is rebuilt when no device has been enrolled under
-  it. Once devices are paired, a partial or absent authority is refused with a
-  message and nothing is rebuilt, since replacing it would unpair the devices
-  already signed. The server certificate signed by the authority is not a CA. A
-  device pins the authority at pairing, so a server certificate reissued under the
-  same authority needs no new pin.
+  device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is
+  the curve of the internal CA and of the server certificate, for post-quantum
+  margin. An authority created earlier as P-256 keeps loading and signing
+  unchanged. The device key in the signing request is ECDSA P-256 or P-384, the
+  two curves accepted for devices: a device whose hardware keystore signs only
+  with P-256, as the Secure Enclave and the platform keystores of phones do today,
+  keeps pairing with P-256, and a keystore that offers P-384 can pair with it. The
+  key never leaves the device in either case. Any other curve is refused. Its
+  files live in a `devices` subdirectory of the state directory, created with mode
+  0700 (POSIX modes; on Windows the ACL inherited from the parent directory
+  applies, and herrscher sets no ACL of its own). Creating the authority takes an
+  exclusive lock file, `devices/authority.lock`, so a one-off command run while
+  the daemon is up cannot write a key and a certificate that do not match. The
+  state directory's own mode is left as it is. Each key file has mode 0600 and is
+  written through a fresh exclusive temporary file, then renamed, and the
+  directory is synced. A temporary file left by an interrupted write is removed
+  under the lock at the next load. The key is written before the certificate. A
+  partial pair is rebuilt when no device has been enrolled under it. Once devices
+  are paired, a partial or absent authority is refused with a message and nothing
+  is rebuilt, since replacing it would unpair the devices already signed. The
+  server certificate signed by the authority is not a CA. A device pins the
+  authority at pairing, so a server certificate reissued under the same authority
+  needs no new pin.
 - **Keys are not exposed by the commands, and that is all.** No command prints a
   key, and no log line carries one. This holds against the commands, not against
   a process of the same user: such a process can read the authority's key file,
@@ -1131,7 +1133,7 @@ authority did not sign for the new key.
 - **The request.** The daemon checks that the request is signed with the key it
   carries, and it ignores the subject and the names the request asks for: the new
   certificate names the authenticated device identifier and no other name. The key must
-  be ECDSA P-256, as for pairing.
+  be ECDSA P-256 or P-384, as for pairing.
 - **Budget.** Each device has three renewal attempts in a burst and then one every ten
   minutes. Only an attempt from an authenticated device that is in its window takes from
   that budget, so a device outside its window, or one whose certificate is refused,

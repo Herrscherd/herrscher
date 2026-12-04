@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/BurntSushi/toml"
+
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 

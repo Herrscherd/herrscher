@@ -94,7 +94,7 @@ The daemon decides each call under the role of the session, as it decides the
   `memory record`, a verb run after an approval or as steward, ...) is posted
   to the session's gateways as a notice, cut at 240 characters, and so is a
   question the operator refused. Reads stay silent: a verb declared read only
-  (`contracts.New(...).Reads()`), and among the daemon's own verbs what an
+  (`contracts.New(...).Reads()`), and among the daemon's own verbs what a
   `viewer` runs, a verb whose last word names a read (`list`, `show`, `get`,
   `get-mode`, `status`, `checks`, `comments`, ...), and `approve rules`, which
   only lists the rules of the session that asks, or of the session it names

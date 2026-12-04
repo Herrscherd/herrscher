@@ -152,7 +152,7 @@ func TestHumanRefusalNamesTheRoleThatWouldRunIt(t *testing.T) {
 	}
 }
 
-func TestPluginVerbsAreAllowedToAnAgentAndNotToAnViewer(t *testing.T) {
+func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
 	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"chat", "channel", "post"}, Contributed: true}
 	if ok, why := Decide(r, RoleAgent); !ok {
 		t.Fatalf("agent must reach the verbs its capabilities block promises: %s", why)
@@ -338,7 +338,7 @@ func TestAnEmptyTableEnforcesNothingOnHumans(t *testing.T) {
 	}
 }
 
-func TestTheFirstAssignmentMakesEveryoneElseAnViewer(t *testing.T) {
+func TestTheFirstAssignmentMakesEveryoneElseAViewer(t *testing.T) {
 	assignments := map[string]string{"chat:1": "owner"}
 	if got := RoleOf(Principal{ID: "chat:1"}, assignments); got != RoleOwner {
 		t.Fatalf("RoleOf(named) = %q, want owner", got)
@@ -522,7 +522,7 @@ func TestAgentNeverReachesDevices(t *testing.T) {
 	}
 }
 
-func TestADeviceWithoutAnAssignmentIsAnViewerEvenInAnEmptyTable(t *testing.T) {
+func TestADeviceWithoutAnAssignmentIsAViewerEvenInAnEmptyTable(t *testing.T) {
 	if got := RoleOf(DevicePrincipal("0123"), nil); got != RoleViewer {
 		t.Fatalf("RoleOf(device, empty table) = %q, want viewer: a verified device must never fall back to no role", got)
 	}
@@ -662,6 +662,17 @@ func TestOnlyTheOwnerRunsVaultVerbs(t *testing.T) {
 	for _, path := range paths {
 		if ok, why := Decide(req(Principal{ID: LocalPrincipal}, path...), RoleOwner); !ok {
 			t.Fatalf("owner refused %v: %s", path, why)
+		}
+	}
+}
+
+func TestASessionNeverPutsAVaultVerbToTheOperator(t *testing.T) {
+	session := SessionPrincipal("revue")
+	for _, role := range []Role{RoleAgent, RoleSteward} {
+		for _, path := range [][]string{{"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}} {
+			if Escalable(req(session, path...), role) {
+				t.Fatalf("a %s session may put %v to the operator", role, path)
+			}
 		}
 	}
 }

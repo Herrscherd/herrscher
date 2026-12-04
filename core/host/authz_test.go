@@ -154,7 +154,7 @@ func TestASubtreeWalkTerminatesOnACycle(t *testing.T) {
 	}
 }
 
-func TestTheFirstGrantMakesEveryOtherAccountAnViewer(t *testing.T) {
+func TestTheFirstGrantMakesEveryOtherAccountAViewer(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "owner"})
 	h := authzHub(t, st, []string{"host", "rm"})
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"host", "rm"}); err != nil {

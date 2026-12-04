@@ -8277,7 +8277,7 @@
   {
     "id": "cli.help.cmd.vault.set",
     "description": "Aide de la commande vault set",
-    "other": "enregistrer un secret dans le coffre ; écriture seule, jamais renvoyé"
+    "other": "enregistrer un secret lu sur stdin, jamais sur la ligne de commande ; il est en écriture seule et jamais réaffiché"
   },
   {
     "id": "cli.help.cmd.vault.rm",
@@ -8298,11 +8298,6 @@
     "id": "cli.help.param.vault.name",
     "description": "Aide du paramètre name de vault",
     "other": "le nom de l'entrée, par exemple anthropic-main"
-  },
-  {
-    "id": "cli.help.param.vault.value",
-    "description": "Aide du paramètre value de vault set",
-    "other": "le secret, sur une ligne"
   },
   {
     "id": "cli.help.param.vault.type",
@@ -8333,5 +8328,35 @@
     "id": "cli.host.vault.list_row",
     "description": "Une ligne de vault list : Name, Type et Updated (dernière écriture)",
     "other": "{{.Name}}  {{.Type}}  {{.Updated}}"
+  },
+  {
+    "id": "cli.host.vault.key_keyring",
+    "description": "Réponse de vault set et rotate : où vit la clé du coffre quand le trousseau système la détient ; Account est le compte du trousseau",
+    "other": "la clé du coffre est dans le trousseau système, compte {{.Account}} : la sauvegarder avec l'outil du trousseau, vault.json seul ne déchiffre rien"
+  },
+  {
+    "id": "cli.host.vault.key_file",
+    "description": "Réponse de vault set et rotate : où vit la clé du coffre quand le fichier de clé la détient faute de trousseau système ; Path est le fichier de clé",
+    "other": "la clé du coffre est dans le fichier {{.Path}}, faute de trousseau système disponible : la sauvegarder à part de vault.json"
+  },
+  {
+    "id": "cli.host.vault.key_absent",
+    "description": "Échec d'un verbe vault quand le coffre contient des entrées mais que sa clé est absente du trousseau et du fichier de clé",
+    "other": "le coffre contient des entrées mais sa clé est absente du trousseau système et du fichier de clé : la restaurer depuis la sauvegarde, le daemon ne crée jamais de clé pour un coffre qui contient des entrées"
+  },
+  {
+    "id": "cli.host.vault.value_prompt",
+    "description": "Invite de vault set quand la personne tape le secret sur un terminal, écrite sans retour à la ligne",
+    "other": "valeur du secret (saisie masquée) : "
+  },
+  {
+    "id": "cli.host.vault.value_too_large",
+    "description": "Échec de vault set quand le secret lu sur stdin dépasse 64 Kio",
+    "other": "la valeur du secret dépasse 64 Kio"
+  },
+  {
+    "id": "cli.host.vault.value_read",
+    "description": "Échec de vault set quand l'entrée standard ou le terminal ne fournit pas le secret",
+    "other": "le secret n'a pas pu être lu"
   }
 ]

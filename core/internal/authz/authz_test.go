@@ -617,3 +617,20 @@ func TestAConnectorVerbNeverRunsAsAContributedOne(t *testing.T) {
 		t.Fatalf("refusal = %q, want the operator-only reason", why)
 	}
 }
+
+func TestOnlyTheOwnerRunsVaultVerbs(t *testing.T) {
+	paths := [][]string{{"vault"}, {"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}}
+	p := Principal{ID: "chat:1"}
+	for _, role := range []Role{RoleOperator, RoleSteward, RoleObserver, RoleApprover, RoleAgent} {
+		for _, path := range paths {
+			if ok, _ := Decide(req(p, path...), role); ok {
+				t.Fatalf("%s must not run %v", role, path)
+			}
+		}
+	}
+	for _, path := range paths {
+		if ok, why := Decide(req(Principal{ID: LocalPrincipal}, path...), RoleOwner); !ok {
+			t.Fatalf("owner refused %v: %s", path, why)
+		}
+	}
+}

@@ -8277,7 +8277,7 @@
   {
     "id": "cli.help.cmd.vault.set",
     "description": "Help of the command vault set",
-    "other": "store a secret in the vault; it is write-only and never printed back"
+    "other": "store a secret read from stdin, never from the command line; it is write-only and never printed back"
   },
   {
     "id": "cli.help.cmd.vault.rm",
@@ -8298,11 +8298,6 @@
     "id": "cli.help.param.vault.name",
     "description": "Help of the parameter name of vault",
     "other": "the entry name, such as anthropic-main"
-  },
-  {
-    "id": "cli.help.param.vault.value",
-    "description": "Help of the parameter value of vault set",
-    "other": "the secret, on one line"
   },
   {
     "id": "cli.help.param.vault.type",
@@ -8333,5 +8328,35 @@
     "id": "cli.host.vault.list_row",
     "description": "One line of vault list: Name, Type and Updated (last write)",
     "other": "{{.Name}}  {{.Type}}  {{.Updated}}"
+  },
+  {
+    "id": "cli.host.vault.key_keyring",
+    "description": "Reply of vault set and rotate: where the vault key lives when the system keyring holds it; Account is the keyring account",
+    "other": "the vault key is in the system keyring, account {{.Account}}: back it up with your keyring tool, vault.json alone opens nothing"
+  },
+  {
+    "id": "cli.host.vault.key_file",
+    "description": "Reply of vault set and rotate: where the vault key lives when the key file holds it because no keyring answered; Path is the key file",
+    "other": "the vault key is in the key file {{.Path}}, because no system keyring answered: back it up apart from vault.json"
+  },
+  {
+    "id": "cli.host.vault.key_absent",
+    "description": "Failure of a vault verb when the vault holds entries but its key is in neither the keyring nor the key file",
+    "other": "the vault holds entries but its key is missing from the system keyring and the key file: restore the key from your backup, the daemon never makes a new key for a vault that holds entries"
+  },
+  {
+    "id": "cli.host.vault.value_prompt",
+    "description": "Prompt of vault set when a person types the secret on a terminal, written without a newline",
+    "other": "secret value (typed hidden): "
+  },
+  {
+    "id": "cli.host.vault.value_too_large",
+    "description": "Failure of vault set when the secret read from stdin is larger than 64 KiB",
+    "other": "the secret value is larger than 64 KiB"
+  },
+  {
+    "id": "cli.host.vault.value_read",
+    "description": "Failure of vault set when standard input or the terminal cannot yield the secret",
+    "other": "the secret could not be read"
   }
 ]

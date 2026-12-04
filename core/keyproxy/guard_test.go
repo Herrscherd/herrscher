@@ -17,6 +17,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/zalando/go-keyring"
 )
 
 func grantCount(proxy *Proxy) int {
@@ -176,6 +177,7 @@ func waitForReleasedBudget(t *testing.T, proxy *Proxy) {
 
 func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 	const secret = "sk-vault-sentinel-4c1e9b7d-never-print"
+	keyring.MockInit()
 	store, err := vault.OpenForWrite(filepath.Join(t.TempDir(), "state"))
 	if err != nil {
 		t.Fatal(err)

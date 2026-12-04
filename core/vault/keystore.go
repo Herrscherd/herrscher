@@ -57,7 +57,6 @@ type ringGate struct {
 	wait    time.Duration
 	mu      sync.Mutex
 	busy    bool
-	gaveUp  bool
 }
 
 func (gate *ringGate) get(account string) (string, error) {
@@ -83,7 +82,7 @@ func (gate *ringGate) remove(account string) error {
 func (gate *ringGate) claim() bool {
 	gate.mu.Lock()
 	defer gate.mu.Unlock()
-	if gate.busy || gate.gaveUp {
+	if gate.busy {
 		return false
 	}
 	gate.busy = true
@@ -94,12 +93,6 @@ func (gate *ringGate) free() {
 	gate.mu.Lock()
 	defer gate.mu.Unlock()
 	gate.busy = false
-}
-
-func (gate *ringGate) giveUp() {
-	gate.mu.Lock()
-	defer gate.mu.Unlock()
-	gate.gaveUp = true
 }
 
 func bounded[Reply any](gate *ringGate, call func() (Reply, error)) (Reply, error) {
@@ -123,7 +116,6 @@ func bounded[Reply any](gate *ringGate, call func() (Reply, error)) (Reply, erro
 	case result := <-answered:
 		return result.value, result.err
 	case <-timer.C:
-		gate.giveUp()
 		return zero, ErrKeyringTimeout
 	}
 }

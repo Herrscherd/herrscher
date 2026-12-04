@@ -792,7 +792,7 @@ func TestAnUnreadableStagedKeyIsReported(t *testing.T) {
 	}
 }
 
-func TestAStalledKeyringStaysOutUntilTheDaemonRestarts(t *testing.T) {
+func TestAStalledKeyringIsNotCalledAgainUntilItReturns(t *testing.T) {
 	ring := &stubbornRing{stallGet: true}
 	gate := silentRing(t, ring)
 	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
@@ -800,6 +800,9 @@ func TestAStalledKeyringStaysOutUntilTheDaemonRestarts(t *testing.T) {
 	}
 	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
 		t.Fatalf("second Get while the first is still blocked: %v, want ErrKeyringTimeout", err)
+	}
+	if got := ring.gets.Load(); got != 1 {
+		t.Fatalf("keyring called %d times while blocked, want 1", got)
 	}
 	ring.unblock()
 	deadline := time.Now().Add(5 * time.Second)
@@ -815,11 +818,11 @@ func TestAStalledKeyringStaysOutUntilTheDaemonRestarts(t *testing.T) {
 		}
 		runtime.Gosched()
 	}
-	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
-		t.Fatalf("Get after the stalled call returned: %v, want ErrKeyringTimeout, the keyring stays out for this process", err)
+	if _, err := gate.get("vault-test"); !errors.Is(err, keyring.ErrNotFound) {
+		t.Fatalf("Get after the stalled call returned: %v, want keyring.ErrNotFound, the keyring is used again", err)
 	}
-	if got := ring.gets.Load(); got != 1 {
-		t.Fatalf("keyring called %d times, want 1: once it did not answer it is not asked again", got)
+	if got := ring.gets.Load(); got != 2 {
+		t.Fatalf("keyring called %d times, want 2: once the stalled call returned it is asked again", got)
 	}
 }
 

@@ -8352,7 +8352,7 @@
   {
     "id": "cli.host.vault.keyring_timeout",
     "description": "Ligne de raison d'une réponse de coffre : le trousseau système n'a pas répondu, la clé est dans le fichier de clé",
-    "other": "le trousseau système n'a pas répondu à temps, la clé est donc passée dans le fichier de clé"
+    "other": "le trousseau système n'a pas répondu à temps, la clé est donc passée dans le fichier de clé ; il reste écarté tant que l'appel bloqué n'a pas répondu, et si l'appel ne revient jamais, jusqu'au redémarrage du daemon"
   },
   {
     "id": "cli.host.vault.keyring_unavailable",

@@ -8352,7 +8352,7 @@
   {
     "id": "cli.host.vault.keyring_timeout",
     "description": "Reason line of a vault reply: the system keyring did not answer in time, so the key file holds the key",
-    "other": "the system keyring did not answer in time, so the key went to the key file instead"
+    "other": "the system keyring did not answer in time, so the key went to the key file instead; it stays out until the stalled call answers, and if that call never answers, until the daemon restarts"
   },
   {
     "id": "cli.host.vault.keyring_unavailable",

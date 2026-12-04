@@ -119,7 +119,20 @@ list`, `notes grant`, the journal and the rest. The contract and its checks
 are in herrscher-contracts (`connector.go`, and `connectortest` for the
 plugin's own tests); [herrscher-rclone-drive] is the reference connector, and
 [Drives](drives.md) what it looks like to the operator. A kind that signs in
-with OAuth is refused for now: herrscher does not run that sign in yet.
+with OAuth runs its browser sign in on the host. `herrscher <family> add` run
+from a terminal prints the authorization link, and the host listens on
+`127.0.0.1` on a port the system picks for the redirect. The sign in uses PKCE
+and a `state` compared in constant time, waits a bounded time, and closes the
+listener on success, failure, deadline and cancellation. The tokens go to the
+vault, as the entry `oauth.<family>.<instance>` (see [Secrets](secrets.md)).
+The plugin reads only its access token, under `ConnectorAccessToken`: the host
+refreshes it before it expires and never hands the refresh token out. A
+provider that refuses a refresh marks that instance as needing a new sign in
+and leaves the other instances working. A session that runs `add` for such a
+kind does not start the sign in: the request is put to the operator, and the
+link is never sent to a session. `herrscher <family> remove` deletes the tokens
+of the instance. The kind declares no revocation endpoint, so herrscher does
+not call the provider to revoke them.
 
 ## Languages
 

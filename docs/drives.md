@@ -40,7 +40,9 @@ wait until it ends.
 An S3 or R2 drive never touches the file, so it takes no lock and never
 waits.
 
-The OAuth tokens and the Proton sessions live in `drives/rclone.conf`. An S3 or R2 drive never enters
+The OAuth tokens and the Proton sessions live in `drives/rclone.conf`. The drives keep signing in through rclone: the host's own OAuth flow of
+[plugins](plugins.md) is not used by them yet.
+An S3 or R2 drive never enters
 it: its settings are kept with the drive in `drives/drives.json`, its secret in
 `drives/secrets.json` (0600), and both reach rclone as `RCLONE_CONFIG_<NAME>_*`
 variables in the environment of each run, which only your account can read.

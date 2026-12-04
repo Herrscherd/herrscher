@@ -10,6 +10,7 @@ The daemon keeps its secrets in one encrypted vault, read only by the key proxy 
 | The vault key, when a system keyring answers | the keyring, service `herrscher`, account `vault-<id>` |
 | The vault key, when no keyring answers | `vault.key` in the state directory, mode 0600 |
 | The state directory | `$HERRSCHER_STATE_DIR`, or the directory of `config.json` by default |
+| The access and refresh tokens of an OAuth connector instance | one vault entry, `oauth.<family>.<instance>`, of type `oauth_token`, written with both tokens together |
 
 The account `<id>` is derived from the path of the state directory once its symbolic links are resolved, so two daemons with different state directories never share a key, and a link to the same directory keeps its account. `vault set`, `vault rotate` and `vault list` tell where the key lives. `vault list` also tells where the key is expected when it is missing, so the owner knows which account or file to restore.
 

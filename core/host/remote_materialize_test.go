@@ -18,6 +18,7 @@ func TestStagedAgentTarCarriesTheFilesAndTheRemotePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.MCPSource = noMCPRegistry()
 	r, err := stageAgentTar(newHostMessages(), a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)

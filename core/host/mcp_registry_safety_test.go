@@ -127,7 +127,7 @@ func TestMCPAddLeavesTheVaultAloneWhenTheNameIsTaken(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-bin", paramMCPEnv: `{"TOKEN":"second-secret-2"}`}); err == nil {
 		t.Fatal("a second add under a taken name was accepted")
 	}
-	if got := envOf(t, store, "docs")["TOKEN"]; got != "first-secret-1" {
+	if got := docsEnv(t, store)["TOKEN"]; got != "first-secret-1" {
 		t.Fatalf("the refused add overwrote the vault entry: %q", got)
 	}
 }
@@ -259,6 +259,7 @@ func materializeStaged(t *testing.T, dst string) error {
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.MCPSource = noMCPRegistry()
 	payload, err := stageAgentTar(newHostMessages(), a, dst, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)

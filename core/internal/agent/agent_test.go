@@ -185,7 +185,7 @@ func TestMaterializeWithUserProfile(t *testing.T) {
 	}
 
 	wt := t.TempDir()
-	a := Agent{Name: "alice", Home: home}
+	a := Agent{Name: "alice", Home: home, MCPSource: sourceOf()}
 	if err := a.Materialize(t.Context(), wt); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestMaterializeWithoutUserProfileUnchanged(t *testing.T) {
 	}
 
 	wt := t.TempDir()
-	a := Agent{Name: "alice", Home: home}
+	a := Agent{Name: "alice", Home: home, MCPSource: sourceOf()}
 	if err := a.Materialize(t.Context(), wt); err != nil {
 		t.Fatal(err)
 	}

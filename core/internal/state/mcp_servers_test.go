@@ -71,10 +71,10 @@ func TestSetMCPDisabledTurnsAServerOffAndBackOn(t *testing.T) {
 	}
 }
 
-func TestMCPServerChangesStayInMemoryOnlyWhenTheSaveFails(t *testing.T) {
+func stateWithFailingSave(t *testing.T) (*State, *bool) {
+	t.Helper()
 	saving := true
-	path := filepath.Join(t.TempDir(), "state.json")
-	s := NewStateWith(path, func(name string, data []byte, perm os.FileMode) error {
+	s := NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(name string, data []byte, perm os.FileMode) error {
 		if !saving {
 			return errSave
 		}
@@ -83,29 +83,38 @@ func TestMCPServerChangesStayInMemoryOnlyWhenTheSaveFails(t *testing.T) {
 	if err := s.AddMCPServers([]MCPServer{{Name: "docs", Transport: "stdio", Command: "a", Status: MCPPending}}); err != nil {
 		t.Fatal(err)
 	}
-	saving = false
-	t.Run("add", func(t *testing.T) {
-		if err := s.AddMCPServers([]MCPServer{{Name: "mail", Transport: "stdio", Command: "b"}}); !errors.Is(err, errSave) {
-			t.Fatalf("add with a failing save = %v, want the save error", err)
-		}
-		if got := s.SnapshotMCPServers(); len(got) != 1 || got[0].Name != "docs" {
-			t.Fatalf("the registry after a failed add = %+v, want only docs", got)
-		}
-	})
-	t.Run("update", func(t *testing.T) {
-		if _, err := s.UpdateMCPServer("docs", func(server *MCPServer) { server.Status = MCPDisabled }); !errors.Is(err, errSave) {
-			t.Fatalf("update with a failing save = %v, want the save error", err)
-		}
-		if got, _ := s.FindMCPServer("docs"); got.Status != MCPPending {
-			t.Fatalf("the status after a failed update = %q, want %q", got.Status, MCPPending)
-		}
-	})
-	t.Run("remove", func(t *testing.T) {
-		if _, err := s.RemoveMCPServer("docs"); !errors.Is(err, errSave) {
-			t.Fatalf("remove with a failing save = %v, want the save error", err)
-		}
-		if _, ok := s.FindMCPServer("docs"); !ok {
-			t.Fatal("a failed remove must keep the server in memory")
-		}
-	})
+	return s, &saving
+}
+
+func TestAddMCPServersStaysOutOfMemoryWhenTheSaveFails(t *testing.T) {
+	s, saving := stateWithFailingSave(t)
+	*saving = false
+	if err := s.AddMCPServers([]MCPServer{{Name: "mail", Transport: "stdio", Command: "b"}}); !errors.Is(err, errSave) {
+		t.Fatalf("add with a failing save = %v, want the save error", err)
+	}
+	if got := s.SnapshotMCPServers(); len(got) != 1 || got[0].Name != "docs" {
+		t.Fatalf("the registry after a failed add = %+v, want only docs", got)
+	}
+}
+
+func TestUpdateMCPServerRollsBackWhenTheSaveFails(t *testing.T) {
+	s, saving := stateWithFailingSave(t)
+	*saving = false
+	if _, err := s.UpdateMCPServer("docs", func(server *MCPServer) { server.Status = MCPDisabled }); !errors.Is(err, errSave) {
+		t.Fatalf("update with a failing save = %v, want the save error", err)
+	}
+	if got, _ := s.FindMCPServer("docs"); got.Status != MCPPending {
+		t.Fatalf("the status after a failed update = %q, want %q", got.Status, MCPPending)
+	}
+}
+
+func TestRemoveMCPServerKeepsTheServerWhenTheSaveFails(t *testing.T) {
+	s, saving := stateWithFailingSave(t)
+	*saving = false
+	if _, err := s.RemoveMCPServer("docs"); !errors.Is(err, errSave) {
+		t.Fatalf("remove with a failing save = %v, want the save error", err)
+	}
+	if _, ok := s.FindMCPServer("docs"); !ok {
+		t.Fatal("a failed remove must keep the server in memory")
+	}
 }

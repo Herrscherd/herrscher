@@ -61,11 +61,15 @@ func fakeProbe(stderr string, measured bool) mcpProbe {
 	}
 }
 
-func envOf(t *testing.T, store *state.State, name string) map[string]string {
+func noMCPRegistry() agent.MCPSource {
+	return func() ([]agent.MCPServer, error) { return nil, nil }
+}
+
+func docsEnv(t *testing.T, store *state.State) map[string]string {
 	t.Helper()
-	record, ok := store.FindMCPServer(name)
+	record, ok := store.FindMCPServer("docs")
 	if !ok {
-		t.Fatalf("server %q is not registered", name)
+		t.Fatal(`server "docs" is not registered`)
 	}
 	server, err := mcpregistry.Resolve(context.Background(), record, vault.DefaultDir())
 	if err != nil {
@@ -116,7 +120,7 @@ func TestMCPAddKeepsValuesOutOfTheStateFileAndInTheVault(t *testing.T) {
 	if strings.Contains(string(raw), knownMCPSecret) {
 		t.Fatalf("state.json holds the value: %s", raw)
 	}
-	if got := envOf(t, store, "docs"); got["TOKEN"] != knownMCPSecret {
+	if got := docsEnv(t, store); got["TOKEN"] != knownMCPSecret {
 		t.Fatalf("the vault must give the value back, got %v", got)
 	}
 }
@@ -142,7 +146,7 @@ func TestMCPImportKeepsEnvValuesOutOfItsOutputAndStateFile(t *testing.T) {
 	if strings.Contains(string(raw), knownMCPSecret) {
 		t.Fatalf("state.json holds the imported value: %s", raw)
 	}
-	if got := envOf(t, store, "docs"); got["TOKEN"] != knownMCPSecret {
+	if got := docsEnv(t, store); got["TOKEN"] != knownMCPSecret {
 		t.Fatalf("the imported server must keep its value in the vault, got %v", got)
 	}
 }
@@ -305,7 +309,7 @@ func TestMCPRemoveKeepsTheVaultWhenTheRegistryCannotSave(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err == nil {
 		t.Fatal("remove with a failing registry save must fail")
 	}
-	if got := envOf(t, store, "docs"); got["TOKEN"] != knownMCPSecret {
+	if got := docsEnv(t, store); got["TOKEN"] != knownMCPSecret {
 		t.Fatalf("the vault lost the value of a server the registry still holds: %v", got)
 	}
 }

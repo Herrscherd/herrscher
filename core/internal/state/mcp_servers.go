@@ -78,8 +78,13 @@ func (s *State) AddMCPServers(servers []MCPServer) error {
 		}
 		taken[name] = true
 	}
+	before := len(s.MCPServers)
 	s.MCPServers = append(s.MCPServers, servers...)
-	return s.saveLocked()
+	if err := s.saveLocked(); err != nil {
+		s.MCPServers = s.MCPServers[:before]
+		return err
+	}
+	return nil
 }
 
 // SetMCPDisabled turns the MCP server named name off or back on, and saves the result.
@@ -103,8 +108,13 @@ func (s *State) UpdateMCPServer(name string, change func(*MCPServer)) (MCPServer
 		if s.MCPServers[idx].Name != name {
 			continue
 		}
+		previous := s.MCPServers[idx]
 		change(&s.MCPServers[idx])
-		return s.MCPServers[idx], s.saveLocked()
+		if err := s.saveLocked(); err != nil {
+			s.MCPServers[idx] = previous
+			return previous, err
+		}
+		return s.MCPServers[idx], nil
 	}
 	return MCPServer{}, fmt.Errorf("%w: %q", ErrUnknownMCPServer, name)
 }
@@ -115,8 +125,13 @@ func (s *State) RemoveMCPServer(name string) (bool, error) {
 	defer s.mu.Unlock()
 	for idx := range s.MCPServers {
 		if s.MCPServers[idx].Name == name {
-			s.MCPServers = append(s.MCPServers[:idx], s.MCPServers[idx+1:]...)
-			return true, s.saveLocked()
+			previous := slices.Clone(s.MCPServers)
+			s.MCPServers = slices.Delete(s.MCPServers, idx, idx+1)
+			if err := s.saveLocked(); err != nil {
+				s.MCPServers = previous
+				return true, err
+			}
+			return true, nil
 		}
 	}
 	return false, nil

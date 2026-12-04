@@ -2,9 +2,14 @@ package state
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
+
+var errSave = errors.New("save refused")
 
 func TestMCPServersRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -64,4 +69,43 @@ func TestSetMCPDisabledTurnsAServerOffAndBackOn(t *testing.T) {
 	if _, err := s.SetMCPDisabled("ghost", true); !errors.Is(err, ErrUnknownMCPServer) {
 		t.Fatalf("disable of an unknown server = %v, want ErrUnknownMCPServer", err)
 	}
+}
+
+func TestMCPServerChangesStayInMemoryOnlyWhenTheSaveFails(t *testing.T) {
+	saving := true
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewStateWith(path, func(name string, data []byte, perm os.FileMode) error {
+		if !saving {
+			return errSave
+		}
+		return atomicfile.Write(name, data, perm)
+	})
+	if err := s.AddMCPServers([]MCPServer{{Name: "docs", Transport: "stdio", Command: "a", Status: MCPPending}}); err != nil {
+		t.Fatal(err)
+	}
+	saving = false
+	t.Run("add", func(t *testing.T) {
+		if err := s.AddMCPServers([]MCPServer{{Name: "mail", Transport: "stdio", Command: "b"}}); !errors.Is(err, errSave) {
+			t.Fatalf("add with a failing save = %v, want the save error", err)
+		}
+		if got := s.SnapshotMCPServers(); len(got) != 1 || got[0].Name != "docs" {
+			t.Fatalf("the registry after a failed add = %+v, want only docs", got)
+		}
+	})
+	t.Run("update", func(t *testing.T) {
+		if _, err := s.UpdateMCPServer("docs", func(server *MCPServer) { server.Status = MCPDisabled }); !errors.Is(err, errSave) {
+			t.Fatalf("update with a failing save = %v, want the save error", err)
+		}
+		if got, _ := s.FindMCPServer("docs"); got.Status != MCPPending {
+			t.Fatalf("the status after a failed update = %q, want %q", got.Status, MCPPending)
+		}
+	})
+	t.Run("remove", func(t *testing.T) {
+		if _, err := s.RemoveMCPServer("docs"); !errors.Is(err, errSave) {
+			t.Fatalf("remove with a failing save = %v, want the save error", err)
+		}
+		if _, ok := s.FindMCPServer("docs"); !ok {
+			t.Fatal("a failed remove must keep the server in memory")
+		}
+	})
 }

@@ -8227,7 +8227,7 @@
   {
     "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
-    "other": "the provider refused to renew the access of this instance, so it must be signed in again: remove it, then add it again"
+    "other": "the provider refused the refresh of this instance: sign in again"
   },
   {
     "id": "cli.host.fault.oauth_no_tokens",
@@ -8237,7 +8237,7 @@
   {
     "id": "cli.host.fault.oauth_late",
     "description": "Error of a connector verb shown to the operator",
-    "other": "the sign in was not finished before its deadline, so nothing was connected"
+    "other": "the operator did not finish the sign in before the deadline"
   },
   {
     "id": "cli.host.fault.oauth_refused",
@@ -8247,7 +8247,7 @@
   {
     "id": "cli.host.fault.oauth_state",
     "description": "Error of a connector verb shown to the operator",
-    "other": "the answer of the sign in does not carry its state, so its code was not used"
+    "other": "the sign in answer carries no state of this sign in"
   },
   {
     "id": "cli.host.fault.oauth_loopback",
@@ -8257,7 +8257,7 @@
   {
     "id": "cli.host.fault.oauth_busy",
     "description": "Error of a connector verb shown to the operator",
-    "other": "another sign in of this family is waiting: try again once it ends"
+    "other": "another sign in of this family is waiting for the operator"
   },
   {
     "id": "cli.connector.oauth_link",

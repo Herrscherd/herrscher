@@ -2,6 +2,7 @@ package oauthflow
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"sync"
@@ -36,7 +37,9 @@ func NewRefresher(endpoint contracts.OAuthEndpoint, store Store, client *http.Cl
 }
 
 // Access returns a valid access token for slot, refreshing it first when it is
-// stale. A refresh the provider refuses returns ErrReconnect for that slot only.
+// stale. A refresh the provider refuses drops the tokens of that slot, so that
+// it stays out until the operator signs in again, and returns ErrReconnect; the
+// other slots are untouched.
 func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 	lock := r.lockOf(slot)
 	lock.Lock()
@@ -49,12 +52,15 @@ func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 		return tokens.AccessToken, nil
 	}
 	if tokens.RefreshToken == "" {
-		return "", ErrReconnect
+		return "", r.reconnect(ctx, slot)
 	}
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", tokens.RefreshToken)
 	refreshed, err := exchange(ctx, clientOf(r.client), r.endpoint, form, ErrReconnect)
+	if errors.Is(err, ErrReconnect) {
+		return "", r.reconnect(ctx, slot)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -65,6 +71,13 @@ func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 		return "", err
 	}
 	return refreshed.AccessToken, nil
+}
+
+func (r *Refresher) reconnect(ctx context.Context, slot string) error {
+	if err := r.store.Forget(context.WithoutCancel(ctx), slot); err != nil {
+		return errors.Join(ErrReconnect, err)
+	}
+	return ErrReconnect
 }
 
 func (r *Refresher) lockOf(slot string) *sync.Mutex {

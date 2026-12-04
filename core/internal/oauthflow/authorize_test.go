@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -152,4 +153,119 @@ func TestAuthorizeNeverPrintsTheTokens(t *testing.T) {
 	if strings.Contains(tokens.String(), tokens.AccessToken) || strings.Contains(tokens.String(), tokens.RefreshToken) {
 		t.Fatalf("Tokens prints a token: %s", tokens.String())
 	}
+}
+
+func TestAuthorizeAcceptsTheLoopbackByItsName(t *testing.T) {
+	provider := newFakeProvider(t)
+	var redirect string
+	tokens, err := Authorize(context.Background(), Request{
+		Endpoint: provider.endpoint(),
+		Link: func(link string) {
+			redirect = listenedAt(t, link)
+			byName := strings.Replace(redirect, loopbackIP, loopbackName, 1)
+			provider.answerAt(link, byName, url.Values{"code": {goodCode}, "state": {stateOf(t, link)}})
+		},
+	})
+	if err != nil {
+		t.Fatalf("Authorize: %v", err)
+	}
+	if tokens.AccessToken != "AT-1" {
+		t.Fatalf("tokens = %v, want the access token of the first exchange", tokens)
+	}
+	assertNotListening(t, redirect)
+}
+
+func TestAuthorizeRefusesACallbackThatIsNotTheLoopback(t *testing.T) {
+	provider := newFakeProvider(t)
+	var redirect string
+	tokens, err := Authorize(context.Background(), Request{
+		Endpoint: provider.endpoint(),
+		Link: func(link string) {
+			redirect = listenedAt(t, link)
+			state := stateOf(t, link)
+			foreign := mustRequest(t, redirect+"?"+url.Values{"code": {goodCode}, "state": {state}}.Encode())
+			foreign.Host = "rebind.example:" + portOf(t, redirect)
+			if status := statusOf(t, foreign); status != http.StatusNotFound {
+				t.Errorf("a callback named %q answered %d, want 404", foreign.Host, status)
+			}
+			provider.answerAt(link, redirect, url.Values{"code": {goodCode}, "state": {state}})
+		},
+	})
+	if err != nil {
+		t.Fatalf("Authorize after a refused foreign callback: %v", err)
+	}
+	if tokens.AccessToken != "AT-1" {
+		t.Fatalf("tokens = %v, want the access token of the first exchange", tokens)
+	}
+}
+
+func TestAGateAdmitsOneSignInAtATime(t *testing.T) {
+	provider := newFakeProvider(t)
+	gate := new(Gate)
+	var redirect string
+	_, err := Authorize(context.Background(), Request{
+		Endpoint: provider.endpoint(),
+		Gate:     gate,
+		Link: func(link string) {
+			redirect = listenedAt(t, link)
+			_, second := Authorize(context.Background(), Request{
+				Endpoint: provider.endpoint(),
+				Gate:     gate,
+				Link: func(string) {
+					t.Error("a second sign in of the family showed its link while the first one waited")
+				},
+			})
+			if !errors.Is(second, ErrFlowBusy) {
+				t.Errorf("second sign in = %v, want ErrFlowBusy", second)
+			}
+			provider.answerAt(link, redirect, url.Values{"code": {goodCode}, "state": {stateOf(t, link)}})
+		},
+	})
+	if err != nil {
+		t.Fatalf("first sign in: %v", err)
+	}
+	release, err := gate.Enter()
+	if err != nil {
+		t.Fatalf("the gate is still held after the first sign in ended: %v", err)
+	}
+	release()
+}
+
+func stateOf(t *testing.T, link string) string {
+	t.Helper()
+	authURL, err := url.Parse(link)
+	if err != nil {
+		t.Fatalf("authorization URL: %v", err)
+	}
+	return authURL.Query().Get("state")
+}
+
+func portOf(t *testing.T, redirect string) string {
+	t.Helper()
+	parsed, err := url.Parse(redirect)
+	if err != nil {
+		t.Fatalf("redirect: %v", err)
+	}
+	return parsed.Port()
+}
+
+func mustRequest(t *testing.T, target string) *http.Request {
+	t.Helper()
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, target, http.NoBody)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	return request
+}
+
+func statusOf(t *testing.T, request *http.Request) int {
+	t.Helper()
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatalf("request %s: %v", request.URL, err)
+	}
+	if err := response.Body.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	return response.StatusCode
 }

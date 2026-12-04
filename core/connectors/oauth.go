@@ -15,6 +15,7 @@ var ErrNotOAuthKind = errors.New("the kind of this instance does not run a brows
 type oauthTokens struct {
 	store      oauthflow.Store
 	client     *http.Client
+	gate       *oauthflow.Gate
 	refreshers map[string]*oauthflow.Refresher
 }
 
@@ -26,7 +27,7 @@ func newOAuthTokens(connector *contracts.Connector, store oauthflow.Store, clien
 			refreshers[kinds[index].Name] = oauthflow.NewRefresher(kinds[index].OAuth, store, client)
 		}
 	}
-	return &oauthTokens{store: store, client: client, refreshers: refreshers}
+	return &oauthTokens{store: store, client: client, gate: new(oauthflow.Gate), refreshers: refreshers}
 }
 
 func (s Service) tokenSlot(instance string) string {
@@ -56,7 +57,7 @@ func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(
 	if kind.SignIn != contracts.SignInOAuth {
 		return ErrNotOAuthKind
 	}
-	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: kind.OAuth, Link: link, Client: s.oauth.client})
+	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: kind.OAuth, Link: link, Client: s.oauth.client, Gate: s.oauth.gate})
 	if err != nil {
 		return err
 	}

@@ -11,23 +11,46 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const callbackPath = "/callback"
+const (
+	callbackPath = "/callback"
+	loopbackIP   = "127.0.0.1"
+	loopbackName = "localhost"
+)
+
+// Gate lets one sign in at a time through: a sign in that finds another one
+// waiting for the operator is refused with ErrFlowBusy.
+type Gate struct {
+	mu sync.Mutex
+}
+
+// Enter takes the gate for one sign in and returns the function that gives it
+// back, or ErrFlowBusy when another sign in holds it.
+func (g *Gate) Enter() (func(), error) {
+	if !g.mu.TryLock() {
+		return nil, ErrFlowBusy
+	}
+	return g.mu.Unlock, nil
+}
 
 // Request is one sign in of a SignInOAuth kind. Link receives the authorization
 // URL the operator opens; it is the only place the link goes. Wait bounds the
 // sign in and is DefaultWait when zero. Client carries the calls to the
-// provider and is the default client when nil.
+// provider and is the default client when nil. Gate, when set, admits one sign
+// in at a time.
 type Request struct {
 	Endpoint contracts.OAuthEndpoint
 	Link     func(link string)
 	Wait     time.Duration
 	Client   *http.Client
+	Gate     *Gate
 }
 
 type answer struct {
@@ -42,6 +65,13 @@ type answer struct {
 func Authorize(ctx context.Context, req Request) (Tokens, error) {
 	if req.Link == nil {
 		return Tokens{}, ErrNoLink
+	}
+	if req.Gate != nil {
+		release, err := req.Gate.Enter()
+		if err != nil {
+			return Tokens{}, err
+		}
+		defer release()
 	}
 	proof, err := newPKCE()
 	if err != nil {
@@ -63,12 +93,17 @@ func Authorize(ctx context.Context, req Request) (Tokens, error) {
 }
 
 func awaitCode(ctx context.Context, req Request, proof pkce, state string) (string, error) {
-	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(loopbackIP, "0"))
 	if err != nil {
 		return "", errors.Join(ErrLoopbackBusy, err)
 	}
 	answers := make(chan answer, 1)
-	server := &http.Server{Handler: callbackHandler(state, answers), ReadHeaderTimeout: requestTimeout}
+	_, port, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		return "", errors.Join(ErrLoopbackBusy, listener.Close(), err)
+	}
+	hosts := []string{net.JoinHostPort(loopbackIP, port), net.JoinHostPort(loopbackName, port)}
+	server := &http.Server{Handler: callbackHandler(state, hosts, answers), ReadHeaderTimeout: requestTimeout}
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
@@ -108,9 +143,9 @@ func waitForCode(ctx context.Context, req Request, proof pkce, state, addr strin
 	}
 }
 
-func callbackHandler(state string, answers chan<- answer) http.Handler {
+func callbackHandler(state string, hosts []string, answers chan<- answer) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodGet || request.URL.Path != callbackPath {
+		if request.Method != http.MethodGet || request.URL.Path != callbackPath || !slices.Contains(hosts, request.Host) {
 			http.NotFound(writer, request)
 			return
 		}

@@ -122,6 +122,16 @@ func (p *fakeProvider) browser(link string, query url.Values) {
 	}()
 }
 
+func (p *fakeProvider) answerAt(link, redirect string, query url.Values) {
+	authURL, err := url.Parse(link)
+	if err != nil {
+		p.t.Errorf("authorization URL: %v", err)
+		return
+	}
+	p.recordChallenge(authURL)
+	p.visit(redirect + "?" + query.Encode())
+}
+
 func (p *fakeProvider) recordChallenge(authURL *url.URL) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

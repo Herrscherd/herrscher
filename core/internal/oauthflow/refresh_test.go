@@ -124,3 +124,24 @@ func TestTokensPrintNoValue(t *testing.T) {
 		t.Fatalf("Tokens prints a value: %s", text)
 	}
 }
+
+func TestRefusedRefreshDropsTheTokensOfThatInstanceUntilItSignsInAgain(t *testing.T) {
+	provider := newFakeProvider(t)
+	provider.refuse = true
+	store := newMemoryStore()
+	store.slots["drive.revoked"] = staleTokens(goodRefresh)
+	refresher := NewRefresher(provider.endpoint(), store, nil)
+
+	if _, err := refresher.Access(context.Background(), "drive.revoked"); !errors.Is(err, ErrReconnect) {
+		t.Fatalf("first Access = %v, want ErrReconnect", err)
+	}
+	if _, held := store.slots["drive.revoked"]; held {
+		t.Fatal("the tokens of the refused instance are still held")
+	}
+	if _, err := refresher.Access(context.Background(), "drive.revoked"); !errors.Is(err, ErrNoTokens) {
+		t.Fatalf("second Access = %v, want ErrNoTokens", err)
+	}
+	if _, refreshes := provider.counts(); refreshes != 1 {
+		t.Fatalf("refresh calls = %d, want one: the refused instance is not asked again", refreshes)
+	}
+}

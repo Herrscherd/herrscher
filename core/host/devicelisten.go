@@ -273,7 +273,7 @@ func listenOnDeviceRoutes(ctx context.Context, messages *hostMessages, cfg confi
 func enrolledDevices(store *state.State) bool {
 	enrolled := false
 	store.ViewDevices(func(registry *devices.Registry) {
-		enrolled = len(registry.Devices) > 0
+		enrolled = registry.Enrolled()
 	})
 	return enrolled
 }

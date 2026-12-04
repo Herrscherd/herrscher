@@ -7275,7 +7275,7 @@
   {
     "id": "cli.host.fault.authority_curve",
     "description": "Error of a device command, the device authority is not on P-384",
-    "other": "l'autorité des appareils n'est pas en ECDSA P-384 : supprimez ses fichiers d'autorité pour que le daemon la régénère"
+    "other": "l'autorité des appareils n'est pas en ECDSA P-384 : révoquez chaque appareil appairé avec `herrscher device revoke`, supprimez les fichiers d'autorité, redémarrez le daemon, puis appairez de nouveau les appareils"
   },
   {
     "id": "cli.host.fault.key_pin_missing",

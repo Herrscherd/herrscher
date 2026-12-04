@@ -68,8 +68,8 @@ configuration cannot re-enable a weaker algorithm there.
 Every TLS client starts from one of the two policies above. The clients of herrscher processes (the device pairing,
 renewal and the tailnet probe) take the herrscher policy, with `X25519MLKEM768` as the only curve. The clients of
 third-party services (the key proxy to the model providers, the attachment and price downloads, the forge sign-in flow,
-and the OTLP exporter) take the third-party policy, which keeps `X25519` as a fallback for servers that do not speak
-ML-KEM yet.
+the setup probes and the OTLP exporter) take the third-party policy, which keeps `X25519` as a fallback for servers that
+do not speak ML-KEM yet.
 
 The OTLP exporter is the one client that may run in plaintext, and only on purpose. The gRPC exporter goes in
 plaintext when the endpoint is `http://`, or when it is a bare address and `OTEL_EXPORTER_OTLP_INSECURE` (or its traces

@@ -124,7 +124,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 
 	tlsCfg := host.RemoteTLSFromEnv()
 	if err := tlsCfg.Validate(); err != nil {
-		return hostMessages.Localize(messages, lang, err)
+		return renderError(messages, lang, err, clitext.PluginHostFailed, clitext.Params{clitext.ParamErr: hostMessages.Localize(messages, lang, err).Error()})
 	}
 
 	host.CaptureAnnounceKey()

@@ -102,11 +102,22 @@ func mcpProfileNote(cliMessages *clitext.Messages, lang i18n.Language, selection
 
 func mcpWeigh(ctx context.Context, measurer *mcpweight.Measurer, servers []agent.MCPServer, deep bool) []mcpweight.Result {
 	if deep {
-		return measurer.MeasureAll(ctx, servers, mcpweight.DefaultBudget)
+		return mcpWeighed(measurer.MeasureAll(ctx, servers, mcpweight.DefaultBudget), servers)
 	}
 	results := make([]mcpweight.Result, 0, len(servers))
 	for _, server := range servers {
 		results = append(results, mcpweight.Describe(server))
+	}
+	return mcpWeighed(results, servers)
+}
+
+func mcpWeighed(results []mcpweight.Result, servers []agent.MCPServer) []mcpweight.Result {
+	envs := make(map[string]map[string]string, len(servers))
+	for idx := range servers {
+		envs[servers[idx].Name] = servers[idx].Env
+	}
+	for idx := range results {
+		results[idx].Stderr = stderrTail(results[idx].Stderr, envs[results[idx].Name])
 	}
 	return results
 }

@@ -21,15 +21,19 @@ herrscher mcp import --from <file>
 - `list` shows each server with its state: `to connect`, `connected`, `failed` or `disabled`, then its command and arguments or its URL, then where it came from (`added by hand` or `imported from <file>`). A failed server also shows why its last start failed and the last line of its journal.
 - `restart` starts a stdio server once, the same way `mcp weight --deep` does, and records whether it answered. The started process inherits only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TMPDIR`, `USER` and `LOGNAME` from the daemon, plus the variables the server declares. A URL server cannot be started locally, so its restart records `failed` with the cause `not_stdio`. A disabled server cannot be restarted.
 - `enable` and `disable` switch a server on or off. A disabled server is in no provider configuration, and `list` shows it as disabled.
-- `import` reads a Claude Code `.mcp.json` (or `~/.claude.json`), a Cursor `mcp.json`, or a Codex `config.toml` (a file whose name ends in `.toml`), and adds its servers to the registry. The file must be a regular file of at most 1 MiB, so a pipe, a device or an oversized file is refused before it is read. A name already registered refuses the whole import, and the file is only read, never written.
+- `import` reads a Claude Code `.mcp.json` (or `~/.claude.json`), a Cursor `mcp.json`, or a Codex `config.toml` (a file whose name ends in `.toml`), and adds its servers to the registry. The file must be a regular file of at most 1 MiB, so a pipe, a device, a symbolic link or an oversized file is refused before it is read. A name already registered refuses the whole import, and the file is only read, never written.
+- A file git tracks is refused, because a tracked `mcp.json` can name a command that runs at the next start. Read it, then run `mcp import --from <file> --trust-tracked` to accept it. The flag belongs to the owner, like the verb.
+- `import` reads only the top-level `mcpServers` of `~/.claude.json`. The servers declared per project in that file are ignored, without a warning.
 
-Only the owner runs these verbs. The operator, a session agent and a steward are refused the writes (`add`, `remove`, `restart`, `import`, `enable`, `disable`), and they can still run `mcp list`.
+Only the owner runs these verbs. The operator, a session agent and a steward cannot run the writes (`add`, `remove`, `restart`, `import`, `enable`, `disable`). A session's request for one of them is refused outright and never put to the approval desk, and `mcp list` stays open to every role.
 
 ## Secrets
 
-The environment variables of a server are write-only. `mcp add` and `mcp import` take their values, and the values go to the vault (see [secrets](secrets.md)) under the entry name `mcp.<server>.<NAME>`. The registry keeps the names only, so `state.json` never holds a value. `mcp list` shows the names, and the journal of a failed start has every value replaced by `***`. Errors never echo a value.
+The environment variables of a server are write-only. `mcp add` and `mcp import` take their values, and the values go to the vault (see [secrets](secrets.md)) under the entry name `mcp.<server>.<NAME>`. The vault entries are written before the registry entry, and a registry that refuses the server takes its vault entries back. The registry keeps the names only, so `state.json` never holds a value. `mcp list` shows the names. The journal of a failed start is cut from the last 16 KiB the server wrote, every value is replaced by `***` in that window, and the result is cut to its last kilobyte, so no fragment of a value survives the cut. A value holding a line break is refused, since the journal works line by line. Errors never echo a value.
 
-`mcp remove` deletes the vault entries of the server. `restart` and the generation of the provider files read the values from the vault at the moment they are used.
+`--args` is not a secret channel: its arguments are stored in clear in `state.json` and shown by `mcp list`. A secret goes in `--env`, never in `--args`. The registry does not guess which arguments are secret.
+
+`mcp remove` deletes the vault entries of the server. `restart` and the generation of the provider files read the values from the vault at the moment they are used. A registered server whose vault entry is gone fails closed: no provider receives it, and the error names the server and the variable, with the remedy `mcp remove <server>` or adding the server again.
 
 ## Provider configuration
 
@@ -41,11 +45,13 @@ When a session is provisioned, the registry's enabled servers are written to the
 | `.cursor/mcp.json` | Cursor | `stdio` as a command, `http` and `sse` as a URL |
 | `.codex/config.toml` | Codex | `stdio` only |
 
-- The files are owner-only (mode 0600) and excluded from git locally.
+- The files are owner-only (mode 0600) and excluded from git locally. Each one is written to a temporary file in its directory and renamed over the old one, so a generation never leaves a half-written file.
 - The files a git repository tracks in the worktree are never rewritten: the session is refused with a typed error that names the file and its remedy (the French catalog calls it « fichier suivi refusé »). No consent path exists yet, so a tracked file always refuses.
-- Each generation records the hash of what it wrote in `.herrscher/mcp-footprint.json`. A file changed by hand since then is refused with its own error, instead of being overwritten.
+- Each generation records the hash of what it wrote in `.herrscher/mcp-footprint.json`, right after each file is written, so a generation that fails part way does not make the files it did write look edited by hand. A file changed by hand since then is refused with its own error, instead of being overwritten. A file with no footprint, which Herrscher never wrote, is refused with another error that tells the operator to remove it or rename it. The footprint detects accidental edits only: a session can change both the file and the footprint, so it is not a security boundary.
 - An agent whose backend is Codex refuses a server Codex cannot run, with a typed transport error. Any other agent gets a Codex file holding its `stdio` servers only, so a remote server never blocks a Claude or Cursor session.
-- The values of the environment variables are written into these generated files, because a provider reads them from there. The files stay out of git (excluded, owner-only), and a tracked file is refused before anything is written, so no value reaches a file the repository owns. Remote worktrees are staged from the daemon: the check on tracked files runs on the local worktree only.
+- The values of the environment variables are written into these generated files, because a provider reads them from there. The files stay out of git (excluded, owner-only), and a tracked file is refused before anything is written, so no value reaches a file the repository owns.
+- A remote worktree is checked where it lives, before the staged files are extracted into it: the same refusals apply (tracked file, file edited by hand, file Herrscher never wrote), and when one fires nothing is extracted.
+- Claude Code is not given a permission rule for each MCP server: the `mcp__<server>__*` entry is no longer written to `settings.json`, so Claude Code asks for confirmation before each call to an MCP tool.
 
 ## Not in this release
 

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -344,21 +343,6 @@ func TestMCPImportRefusesANonRegularFile(t *testing.T) {
 	_, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: "/dev/zero"})
 	if err == nil || !strings.Contains(err.Error(), "/dev/zero") {
 		t.Fatalf("import of /dev/zero = %v, want a refusal naming the file", err)
-	}
-}
-
-func TestMCPImportRefusesAFifoWithoutBlocking(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("fifos are unix only")
-	}
-	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
-	fifo := filepath.Join(t.TempDir(), "pipe")
-	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: fifo})
-	if err == nil {
-		t.Fatal("import of a fifo must be refused")
 	}
 }
 

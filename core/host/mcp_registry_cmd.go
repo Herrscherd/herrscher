@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -37,9 +39,11 @@ const (
 	paramMCPTrans   = "transport"
 	paramMCPEnv     = "env"
 	paramMCPFrom    = "from"
+	paramMCPTrust   = "trust-tracked"
 	mcpRedacted     = "***"
 	mcpMinSecret    = 4
 	mcpImportLimit  = 1 << 20
+	mcpStderrBytes  = 1 << 10
 	transportStdio  = "stdio"
 	transportHTTP   = "http"
 	transportSSE    = "sse"
@@ -124,6 +128,7 @@ func (r mcpRegistry) importVerb() contracts.Cmd {
 	return contracts.New(nsMCP, verbMCPImport).
 		Help(clitext.CmdHelpMCPImport).
 		ValueParam(paramMCPFrom, clitext.CmdParamMCPFrom, true).
+		Param(paramMCPTrust, clitext.CmdParamMCPTrust, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(r.importFile(ctx, input))
 		})
@@ -146,6 +151,11 @@ func (r mcpRegistry) fail(cause error, key clitext.Key, params clitext.Params) e
 	return r.cliMessages.Failure(i18n.Resolve(r.lang()), cause, key, params)
 }
 
+type mcpBatch struct {
+	records []state.MCPServer
+	envs    map[string]map[string]string
+}
+
 func (r mcpRegistry) add(ctx context.Context, input contracts.Input) (string, error) {
 	name := mcpNameOf(input)
 	if name == "" {
@@ -158,13 +168,43 @@ func (r mcpRegistry) add(ctx context.Context, input contracts.Input) (string, er
 	if err != nil {
 		return "", err
 	}
-	if err := r.store.AddMCPServers([]state.MCPServer{record}); err != nil {
-		return "", r.duplicate(err, name)
-	}
-	if err := r.storeEnv(ctx, name, env); err != nil {
-		return "", errors.Join(err, r.rollbackRecord(name))
+	batch := mcpBatch{records: []state.MCPServer{record}, envs: map[string]map[string]string{name: env}}
+	if err := r.persist(ctx, batch); err != nil {
+		return "", err
 	}
 	return r.text().Text(clitext.MCPAdded, clitext.Params{clitext.ParamName: name}), nil
+}
+
+func (r mcpRegistry) persist(ctx context.Context, batch mcpBatch) error {
+	if err := r.checkAbsent(batch.records); err != nil {
+		return err
+	}
+	for idx := range batch.records {
+		name := batch.records[idx].Name
+		if err := r.storeEnv(ctx, name, batch.envs[name]); err != nil {
+			return errors.Join(err, r.forgetBatch(ctx, batch))
+		}
+	}
+	if err := r.store.AddMCPServers(batch.records); err != nil {
+		return errors.Join(r.duplicate(err, firstDuplicate(r.store, batch.records)), r.forgetBatch(ctx, batch))
+	}
+	return nil
+}
+
+func (r mcpRegistry) checkAbsent(records []state.MCPServer) error {
+	if name := firstDuplicate(r.store, records); name != "" {
+		return r.fail(state.ErrMCPServerExists, clitext.MCPErrExists, clitext.Params{clitext.ParamName: name})
+	}
+	return nil
+}
+
+func (r mcpRegistry) forgetBatch(ctx context.Context, batch mcpBatch) error {
+	var errs []error
+	for idx := range batch.records {
+		name := batch.records[idx].Name
+		errs = append(errs, mcpregistry.Forget(ctx, r.dir, name, slices.Sorted(maps.Keys(batch.envs[name]))))
+	}
+	return errors.Join(errs...)
 }
 
 func (r mcpRegistry) recordFromInput(name string, input contracts.Input) (state.MCPServer, map[string]string, error) {
@@ -197,8 +237,12 @@ func (r mcpRegistry) recordFromInput(name string, input contracts.Input) (state.
 
 func (r mcpRegistry) checkEnvValues(server string, env map[string]string) error {
 	for _, key := range slices.Sorted(maps.Keys(env)) {
+		params := clitext.Params{clitext.ParamServer: server, clitext.ParamKey: key}
+		if strings.ContainsAny(env[key], "\r\n") {
+			return r.fail(nil, clitext.MCPErrEnvValueNewline, params)
+		}
 		if len(env[key]) < mcpMinSecret {
-			return r.fail(nil, clitext.MCPErrEnvShort, clitext.Params{clitext.ParamServer: server, clitext.ParamKey: key})
+			return r.fail(nil, clitext.MCPErrEnvShort, params)
 		}
 	}
 	return nil
@@ -227,9 +271,11 @@ func (r mcpRegistry) storeEnv(ctx context.Context, server string, env map[string
 	return nil
 }
 
-func (r mcpRegistry) rollbackRecord(name string) error {
-	_, err := r.store.RemoveMCPServer(name)
-	return err
+func (r mcpRegistry) vaultFailure(err error) error {
+	if missing, ok := errors.AsType[*agent.MissingMCPEnvError](err); ok {
+		return r.fail(err, clitext.MCPErrEnvMissing, clitext.Params{clitext.ParamServer: missing.Server, clitext.ParamKey: missing.Key})
+	}
+	return r.fail(err, clitext.MCPErrVault, nil)
 }
 
 func (r mcpRegistry) duplicate(err error, name string) error {
@@ -336,7 +382,7 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 	}
 	server, err := mcpregistry.Resolve(ctx, record, r.dir)
 	if err != nil {
-		return "", r.fail(err, clitext.MCPErrVault, nil)
+		return "", r.vaultFailure(err)
 	}
 	result := r.probe(ctx, server)
 	updated, err := r.store.UpdateMCPServer(name, func(stored *state.MCPServer) {
@@ -373,7 +419,15 @@ func recordProbe(stored *state.MCPServer, result mcpweight.Result, env map[strin
 	}
 	stored.Status = state.MCPFailed
 	stored.Cause = string(result.Cause)
-	stored.Journal = lastLine(redactEnv(result.Stderr, env))
+	stored.Journal = lastLine(stderrTail(result.Stderr, env))
+}
+
+func stderrTail(window string, env map[string]string) string {
+	masked := redactEnv(window, env)
+	if len(window) >= mcpweight.StderrTailBytes {
+		masked = withoutPartialLine(masked)
+	}
+	return tailBytes(masked, mcpStderrBytes)
 }
 
 func redactEnv(output string, env map[string]string) string {
@@ -383,6 +437,24 @@ func redactEnv(output string, env map[string]string) string {
 		}
 	}
 	return output
+}
+
+func withoutPartialLine(output string) string {
+	if idx := strings.IndexByte(output, '\n'); idx >= 0 {
+		return output[idx+1:]
+	}
+	return output
+}
+
+func tailBytes(output string, limit int) string {
+	if len(output) <= limit {
+		return output
+	}
+	start := len(output) - limit
+	for start < len(output) && !utf8.RuneStart(output[start]) {
+		start++
+	}
+	return output[start:]
 }
 
 func lastLine(output string) string {
@@ -396,12 +468,18 @@ func (r mcpRegistry) importFile(ctx context.Context, input contracts.Input) (str
 	if err != nil {
 		return "", err
 	}
+	tracked, err := agent.IsTrackedFile(ctx, from)
+	if err != nil {
+		return "", r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
+	}
+	if tracked && !input.Bool(paramMCPTrust) {
+		return "", r.fail(nil, clitext.MCPErrImportTracked, clitext.Params{clitext.ParamFrom: from})
+	}
 	parsed, err := parseMCPImport(from, raw)
 	if err != nil {
 		return "", r.importParseFailure(err, from)
 	}
-	records := make([]state.MCPServer, 0, len(parsed))
-	envs := make(map[string]map[string]string, len(parsed))
+	batch := mcpBatch{records: make([]state.MCPServer, 0, len(parsed)), envs: make(map[string]map[string]string, len(parsed))}
 	for _, server := range parsed {
 		record, err := r.fromAgentServer(server, from)
 		if err != nil {
@@ -410,35 +488,45 @@ func (r mcpRegistry) importFile(ctx context.Context, input contracts.Input) (str
 		if err := r.checkEnvValues(server.Name, server.Env); err != nil {
 			return "", err
 		}
-		records = append(records, record)
-		envs[server.Name] = server.Env
+		batch.records = append(batch.records, record)
+		batch.envs[server.Name] = server.Env
 	}
-	if err := r.store.AddMCPServers(records); err != nil {
-		return "", r.duplicate(err, firstDuplicate(r.store, records))
+	if err := r.persist(ctx, batch); err != nil {
+		return "", err
 	}
-	for idx := range records {
-		if err := r.storeEnv(ctx, records[idx].Name, envs[records[idx].Name]); err != nil {
-			return "", errors.Join(err, r.rollbackImport(records))
-		}
-	}
-	return r.text().Text(clitext.MCPImported, clitext.Params{clitext.ParamCount: len(records), clitext.ParamFrom: from}), nil
+	return r.text().Text(clitext.MCPImported, clitext.Params{clitext.ParamCount: len(batch.records), clitext.ParamFrom: from}), nil
 }
 
 func (r mcpRegistry) readImport(from string) ([]byte, error) {
-	info, err := os.Stat(filepath.Clean(from))
+	path := filepath.Clean(from)
+	linked, err := os.Lstat(path)
 	if err != nil {
 		return nil, r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
 	}
-	if !info.Mode().IsRegular() {
+	if linked.Mode()&fs.ModeSymlink != 0 {
+		return nil, r.fail(nil, clitext.MCPErrImportLink, clitext.Params{clitext.ParamFrom: from})
+	}
+	if !linked.Mode().IsRegular() {
 		return nil, r.fail(nil, clitext.MCPErrImportNotFile, clitext.Params{clitext.ParamFrom: from})
 	}
-	file, err := os.Open(filepath.Clean(from))
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
 	}
-	raw, readErr := io.ReadAll(io.LimitReader(file, mcpImportLimit+1))
-	closeErr := file.Close()
-	if err := errors.Join(readErr, closeErr); err != nil {
+	defer closeRead(file)
+	return r.readOpenedImport(file, linked, from)
+}
+
+func (r mcpRegistry) readOpenedImport(file *os.File, linked fs.FileInfo, from string) ([]byte, error) {
+	opened, err := file.Stat()
+	if err != nil {
+		return nil, r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
+	}
+	if !opened.Mode().IsRegular() || !os.SameFile(linked, opened) {
+		return nil, r.fail(nil, clitext.MCPErrImportNotFile, clitext.Params{clitext.ParamFrom: from})
+	}
+	raw, err := io.ReadAll(io.LimitReader(file, mcpImportLimit+1))
+	if err != nil {
 		return nil, r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
 	}
 	if len(raw) > mcpImportLimit {
@@ -457,14 +545,6 @@ func (r mcpRegistry) importParseFailure(err error, from string) error {
 		return r.envFailure(err)
 	}
 	return r.fail(err, clitext.MCPErrImportParse, clitext.Params{clitext.ParamFrom: from})
-}
-
-func (r mcpRegistry) rollbackImport(records []state.MCPServer) error {
-	var errs []error
-	for idx := range records {
-		errs = append(errs, r.rollbackRecord(records[idx].Name))
-	}
-	return errors.Join(errs...)
 }
 
 func firstDuplicate(store *state.State, servers []state.MCPServer) string {

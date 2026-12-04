@@ -17,18 +17,19 @@ const (
 	sshTransportExit       = 255
 	mlkemKEX               = "mlkem768x25519-sha256"
 	sntrupKEX              = "sntrup761x25519-sha512"
+	sntrupLegacyKEX        = "sntrup761x25519-sha512@openssh.com"
 	mlkemMajor             = 9
 	mlkemMinor             = 9
-	sntrupMajor            = 9
-	sntrupMinor            = 0
+	sntrupLegacyMajor      = 8
+	sntrupLegacyMinor      = 5
 	signatureAlgorithms    = "ssh-ed25519,rsa-sha2-512"
 )
 
-// ErrSSHTooOld reports an installed ssh older than OpenSSH 9.0, which has no post-quantum key exchange to offer.
-var ErrSSHTooOld = errors.New("the installed ssh is older than OpenSSH 9.0")
+// ErrSSHTooOld reports an installed ssh older than OpenSSH 8.5, which has no post-quantum key exchange to offer.
+var ErrSSHTooOld = errors.New("OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates")
 
 // ErrSSHVersionUnknown reports an installed ssh that does not print an OpenSSH version, so its algorithms cannot be chosen.
-var ErrSSHVersionUnknown = errors.New("the installed ssh does not report an OpenSSH version")
+var ErrSSHVersionUnknown = errors.New("the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange")
 
 var sshVersionPattern = regexp.MustCompile(`OpenSSH[A-Za-z_]*?(\d+)\.(\d+)`)
 
@@ -87,8 +88,8 @@ func (v *SSHVersion) kexAlgorithms() (string, error) {
 	switch {
 	case release.atLeast(mlkemMajor, mlkemMinor):
 		return mlkemKEX + "," + sntrupKEX, nil
-	case release.atLeast(sntrupMajor, sntrupMinor):
-		return sntrupKEX, nil
+	case release.atLeast(sntrupLegacyMajor, sntrupLegacyMinor):
+		return sntrupLegacyKEX, nil
 	default:
 		return "", fmt.Errorf("%w: found OpenSSH %d.%d", ErrSSHTooOld, release.major, release.minor)
 	}

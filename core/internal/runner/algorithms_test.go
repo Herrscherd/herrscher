@@ -36,13 +36,20 @@ func TestSSHCommandCarriesTheAlgorithmOptions(t *testing.T) {
 
 func TestSSHCommandOnOlderOpenSSHDropsMLKEMFromTheList(t *testing.T) {
 	cmd := SSH{Target: "me@build1", Version: fixedVersion(9, 6)}.Command(context.Background(), "", "true")
-	if !hasOption(cmd.Args, "KexAlgorithms=sntrup761x25519-sha512") {
-		t.Fatalf("OpenSSH 9.6 must be offered sntrup761 alone, got %v", cmd.Args)
+	if !hasOption(cmd.Args, "KexAlgorithms=sntrup761x25519-sha512@openssh.com") {
+		t.Fatalf("OpenSSH 9.6 must be offered the suffixed sntrup761 alone, got %v", cmd.Args)
+	}
+}
+
+func TestSSHCommandOnOpenSSH85UsesTheSuffixedSntrup(t *testing.T) {
+	cmd := SSH{Target: "me@build1", Version: fixedVersion(8, 5)}.Command(context.Background(), "", "true")
+	if !hasOption(cmd.Args, "KexAlgorithms=sntrup761x25519-sha512@openssh.com") {
+		t.Fatalf("OpenSSH 8.5 must be offered the suffixed sntrup761 alone, got %v", cmd.Args)
 	}
 }
 
 func TestSSHCommandRefusesAnOldOpenSSH(t *testing.T) {
-	cmd := SSH{Target: "me@build1", Version: fixedVersion(8, 9)}.Command(context.Background(), "", "true")
+	cmd := SSH{Target: "me@build1", Version: fixedVersion(8, 4)}.Command(context.Background(), "", "true")
 	if !errors.Is(cmd.Err, ErrSSHTooOld) {
 		t.Fatalf("command error = %v, want ErrSSHTooOld", cmd.Err)
 	}
@@ -77,7 +84,7 @@ func TestScanArgsCarryTheAlgorithmOptions(t *testing.T) {
 }
 
 func TestScanArgsRefuseAnOldOpenSSH(t *testing.T) {
-	if _, err := scanArgs("/tmp/learned", fixedVersion(8, 9)); !errors.Is(err, ErrSSHTooOld) {
+	if _, err := scanArgs("/tmp/learned", fixedVersion(8, 4)); !errors.Is(err, ErrSSHTooOld) {
 		t.Fatalf("scan error = %v, want ErrSSHTooOld", err)
 	}
 }

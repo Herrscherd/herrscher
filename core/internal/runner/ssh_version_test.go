@@ -60,14 +60,19 @@ func TestSSHVersionMemoReadsTheBannerOnce(t *testing.T) {
 }
 
 func TestKexAlgorithmsFollowTheOpenSSHRelease(t *testing.T) {
+	const legacy = "sntrup761x25519-sha512@openssh.com"
+	const hybrid = "mlkem768x25519-sha256,sntrup761x25519-sha512"
 	cases := []struct {
 		major, minor int
 		want         string
 	}{
-		{10, 6, "mlkem768x25519-sha256,sntrup761x25519-sha512"},
-		{9, 9, "mlkem768x25519-sha256,sntrup761x25519-sha512"},
-		{9, 8, "sntrup761x25519-sha512"},
-		{9, 0, "sntrup761x25519-sha512"},
+		{10, 6, hybrid},
+		{9, 9, hybrid},
+		{9, 8, legacy},
+		{9, 6, legacy},
+		{9, 0, legacy},
+		{8, 9, legacy},
+		{8, 5, legacy},
 	}
 	for _, tc := range cases {
 		got, err := fixedVersion(tc.major, tc.minor).kexAlgorithms()
@@ -77,9 +82,16 @@ func TestKexAlgorithmsFollowTheOpenSSHRelease(t *testing.T) {
 	}
 }
 
-func TestSSHBelowNineZeroIsRefusedWithATypedError(t *testing.T) {
-	if _, err := fixedVersion(8, 9).algorithmOptions(); !errors.Is(err, ErrSSHTooOld) {
-		t.Fatalf("OpenSSH 8.9 must be refused with ErrSSHTooOld, got %v", err)
+func TestSSHBelowEightFiveIsRefusedWithATypedError(t *testing.T) {
+	if _, err := fixedVersion(8, 4).algorithmOptions(); !errors.Is(err, ErrSSHTooOld) {
+		t.Fatalf("OpenSSH 8.4 must be refused with ErrSSHTooOld, got %v", err)
+	}
+}
+
+func TestTheWindowsBannerReadsItsOpenSSHRelease(t *testing.T) {
+	release, ok := parseSSHRelease([]byte("OpenSSH_for_Windows_9.5p1, LibreSSL 3.8.2"))
+	if !ok || release != (sshRelease{major: 9, minor: 5}) {
+		t.Fatalf("Windows banner read as %v, readable %v; want OpenSSH 9.5", release, ok)
 	}
 }
 

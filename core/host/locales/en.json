@@ -981,6 +981,11 @@
     "other": "herrscher: the approval request could not be read, so this tool call is refused: {{.Detail}}"
   },
   {
+    "id": "approval.protocol_mismatch",
+    "description": "The daemon refuses an approval request from the bridge that speaks another protocol version, or none, so this tool call is refused",
+    "other": "herrscher: the approval request speaks another protocol version, so this tool call is refused"
+  },
+  {
     "id": "approval.no_desk",
     "description": "The daemon refuses an approval request from the bridge because the session has no approval desk",
     "other": "herrscher: this session has no approval desk, so this tool call is refused"

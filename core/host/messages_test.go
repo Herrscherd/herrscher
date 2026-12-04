@@ -271,6 +271,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"approve.wait_truncated":                 {"Wait", "Bound"},
 		"approval.request_unreadable":            {"Detail"},
 		"approval.no_desk":                       nil,
+		"approval.protocol_mismatch":             nil,
 		"approval.unknown_consumer":              nil,
 		"approval.refusal.invalid":               nil,
 		"approval.refusal.too_large":             nil,

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -85,6 +86,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 const (
 	hostApprovalRequestUnreadable = "approval.request_unreadable"
 	hostApprovalNoDesk            = "approval.no_desk"
+	hostApprovalProtocolMismatch  = "approval.protocol_mismatch"
 )
 
 func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event, hangup chan<- struct{}, approvals bridgeApprovals) {
@@ -155,6 +157,11 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 		}
 		return
 	}
+	if err := checkBridgeProtocol(req.Protocol); err != nil {
+		slog.Warn("approval request from the bridge is refused", "err", err)
+		writeBridgeAnswer(conn, approvals.refusal(req.ID, hostApprovalProtocolMismatch, nil))
+		return
+	}
 	if approvals.asker == nil {
 		writeBridgeAnswer(conn, approvals.refusal(req.ID, hostApprovalNoDesk, nil))
 		return
@@ -162,7 +169,15 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 	writeBridgeAnswer(conn, approvals.asker(ctx, req))
 }
 
+func checkBridgeProtocol(version int) error {
+	if version != protocol.Version {
+		return errBridgeProtocolMismatch
+	}
+	return nil
+}
+
 func writeBridgeAnswer(conn *control.Conn, answer contracts.ApprovalAnswer) {
+	answer.Protocol = protocol.Version
 	payload, err := json.Marshal(answer)
 	if err != nil {
 		slog.Warn("approval answer cannot be encoded", "err", err)

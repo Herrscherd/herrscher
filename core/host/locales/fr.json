@@ -981,6 +981,11 @@
     "other": "herrscher : la demande d'approbation est illisible, cet appel d'outil est donc refusé : {{.Detail}}"
   },
   {
+    "id": "approval.protocol_mismatch",
+    "description": "Le démon refuse une demande d'approbation du pont qui parle une autre version du protocole, ou aucune, cet appel d'outil est donc refusé",
+    "other": "herrscher : la demande d'approbation parle une autre version du protocole, cet appel d'outil est donc refusé"
+  },
+  {
     "id": "approval.no_desk",
     "description": "Le démon refuse une demande d'approbation du pont parce que la session n'a pas de bureau d'approbation",
     "other": "herrscher : cette session n'a pas de bureau d'approbation, cet appel d'outil est donc refusé"

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -39,6 +40,7 @@ func (c *approvalChannel) asker(lang i18n.Language) contracts.ApprovalAsker {
 }
 
 func (c *approvalChannel) ask(ctx context.Context, lang i18n.Language, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
+	req.Protocol = protocol.Version
 	payload, err := json.Marshal(req)
 	if err != nil {
 		return c.refusal(lang, req, err.Error())

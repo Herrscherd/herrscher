@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -106,6 +107,25 @@ func TestTurnCompactAndTurnEachReceiveTheBridgeAsker(t *testing.T) {
 		if record.answer.ID != want || !record.answer.Allowed() {
 			t.Fatalf("%s answer %+v, want the operator's allow for that request", want, record.answer)
 		}
+	}
+}
+
+func TestApprovalChannelAsksWithTheProtocolVersion(t *testing.T) {
+	sent := make(chan contracts.Event, 1)
+	approvals := newTestChannel(func(event contracts.Event) error {
+		sent <- event
+		return nil
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go approvals.ask(ctx, i18n.English, contracts.ApprovalRequest{ID: "req-7", Tool: "Bash", Subject: "git push"})
+	event := <-sent
+	var asked contracts.ApprovalRequest
+	if err := json.Unmarshal([]byte(event.Value), &asked); err != nil {
+		t.Fatalf("request %q unreadable: %v", event.Value, err)
+	}
+	if asked.Protocol != protocol.Version {
+		t.Fatalf("request protocol %d, want %d: the bridge writes its version on every request", asked.Protocol, protocol.Version)
 	}
 }
 

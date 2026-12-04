@@ -78,11 +78,11 @@ The events socket carries the version on every event frame instead of on a greet
 
 ## Approvals
 
-Four messages cross the approval path, and they have different names on purpose: the request and the answer on the approval socket, `approval_answered` on the events socket, and `approval_answer` on the daemon's hub.
+Five messages cross the approval path, and they have different names on purpose: the request and the answer on the approval socket, `approval_ask` and `approval_answer` on the daemon's hub, and `approval_answered` on the events socket.
 
 - The approval socket carries an `ApprovalRequest` from the client and an `ApprovalAnswer` from the daemon, one pair per tool call. The rules that decide an answer are in [Approvals](approvals.md). A refused answer carries a `Refusal` code and a decision of `deny`, and a client must not read an allowance from a refused answer.
 - The events socket carries `approval_answered`, whose `value` is the ID of the approval that was answered and whose `text` is the outcome (`allow`, `deny`, `expired` or `ended`). It is the public signal, and it never carries the answer itself.
-- A bridge process receives the `ApprovalAnswer` as JSON in an `approval_answer` message on its hub connection. That message is internal to the Go code: it is not in the schema, and it never reaches the events socket.
+- A bridge process sends each `ApprovalRequest` as JSON in an `approval_ask` message on its hub connection, and receives the `ApprovalAnswer` as JSON in an `approval_answer` message on the same connection. Both carry `protocol`, as the approval socket does: the daemon writes its version on every answer, and it refuses a request whose version is absent or unknown with a denial whose reason says so. These messages are internal to the Go code: they are not in the schema, and they never reach the events socket.
 
 ## Compaction payloads
 

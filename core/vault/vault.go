@@ -297,7 +297,7 @@ func (v *Vault) Remove(name string) error {
 	return v.commit(next)
 }
 
-// Value decrypts the entry under name; it is the only way a value leaves the vault, and only the key proxy calls it.
+// Value decrypts the entry under name; it is the only way a value leaves the vault, and only the key proxy and the export call it.
 func (v *Vault) Value(name string) (string, error) {
 	stored, ok := v.file.Entries[name]
 	if !ok {

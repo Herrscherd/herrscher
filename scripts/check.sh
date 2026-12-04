@@ -94,7 +94,7 @@ runs_without_skip() {
 }
 
 golangci_lint=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-govulncheck=golang.org/x/vuln/cmd/govulncheck@v1.9.0
+govulncheck=golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 if [ "$(uname -s)" = Linux ]; then
 	host_only=$(e2e_only_tests ./core/host/)

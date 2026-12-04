@@ -75,7 +75,7 @@ func New(stateFile string) *Credentials {
 	return &Credentials{
 		store: NewStore(filepath.Dir(stateFile)),
 		flow: Flow{
-			http:     &http.Client{Timeout: flowTimeout, Transport: tlspolicy.Transport()},
+			http:     &http.Client{Timeout: flowTimeout, Transport: tlspolicy.ThirdPartyTransport()},
 			clientID: ClientID,
 			wait:     waitFor,
 			now:      time.Now,

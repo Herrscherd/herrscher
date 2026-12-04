@@ -6617,6 +6617,11 @@
     "other": "worktree : --instance {{.Value}} n'est pas un id d'instance valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête), et un id vide bâtirait les chemins et branches d'un daemon sans id d'instance ; le daemon qui pilote cet hôte est plus ancien que ce herrscher, donc mets-le à jour, puis réessaie"
   },
   {
+    "id": "cli.authority.replaced",
+    "description": "Avis du démarrage de l'autorité des appareils, une autorité P-256 sans appareil appairé a été remplacée par une P-384",
+    "other": "herrscher : l'autorité des appareils était en ECDSA P-256 sans aucun appareil appairé : elle a été remplacée par une nouvelle autorité ECDSA P-384, l'ancienne autorité P-256 n'existe plus"
+  },
+  {
     "id": "cli.instance.generated",
     "description": "Id d'instance généré pour un état neuf",
     "other": "herrscher : aucun réglage d'instance ou de propriétaire (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, « instance » ou « owner » dans config.json), id d'instance {{.Value}} généré et écrit dans l'état"
@@ -7260,12 +7265,12 @@
   {
     "id": "cli.host.fault.ssh_too_old",
     "description": "Reply of a host command, the installed ssh has no post-quantum key exchange",
-    "other": "OpenSSH 8.5 ou plus récent est requis pour l'échange de clés post-quantique que herrscher négocie"
+    "other": "OpenSSH 8.5 ou plus récent est requis pour l'échange de clés post-quantique que herrscher négocie : installez-le, ou placez ce ssh en tête du PATH"
   },
   {
     "id": "cli.host.fault.ssh_version_unknown",
     "description": "Reply of a host command, the installed ssh prints no OpenSSH version",
-    "other": "le binaire ssh installé n'annonce pas de version OpenSSH : herrscher ne peut pas choisir son échange de clés"
+    "other": "le binaire ssh installé n'annonce pas de version OpenSSH : herrscher ne peut pas choisir son échange de clés : installez OpenSSH 8.5 ou plus récent, ou placez ce ssh en tête du PATH"
   },
   {
     "id": "cli.host.fault.rsa_key_short",

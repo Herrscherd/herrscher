@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -51,11 +52,12 @@ type deviceListener struct {
 }
 
 type deviceServer struct {
-	authority   *devices.Authority
-	certificate tls.Certificate
-	store       *state.State
-	clock       func() time.Time
-	renewals    *renewalLimiter
+	authority         *devices.Authority
+	certificate       tls.Certificate
+	store             *state.State
+	clock             func() time.Time
+	renewals          *renewalLimiter
+	replacedAuthority bool
 }
 
 type preAuthSlots chan struct{}
@@ -172,7 +174,7 @@ func loadDeviceServer(ctx context.Context, messages *hostMessages, store *state.
 	if err != nil {
 		return deviceServer{}, wrapHost(messages, err, "serve.device_listen", nil)
 	}
-	return deviceServer{authority: authority, certificate: certificate, store: store, clock: clock, renewals: newRenewalLimiter()}, nil
+	return deviceServer{authority: authority, certificate: certificate, store: store, clock: clock, renewals: newRenewalLimiter(), replacedAuthority: authority.ReplacedLegacyCurve()}, nil
 }
 
 func listenLocal(ctx context.Context, messages *hostMessages, server deviceServer, address string) (*deviceListener, error) {
@@ -243,13 +245,16 @@ func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config
 	return routes, nil
 }
 
-func listenOnDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, routes deviceRoutes, client tailscale.Client) ([]*deviceListener, error) {
+func listenOnDeviceRoutes(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, cfg config.Config, store *state.State, routes deviceRoutes, client tailscale.Client) ([]*deviceListener, error) {
 	if len(routes.hosts) == 0 {
 		return nil, nil
 	}
 	server, err := loadDeviceServer(ctx, messages, store, time.Now, routes.hosts)
 	if err != nil {
 		return nil, err
+	}
+	if server.replacedAuthority {
+		announcer.announce(clitext.AuthorityReplaced, nil)
 	}
 	var listeners []*deviceListener
 	if cfg.DeviceListen != "" {
@@ -279,7 +284,7 @@ func enrolledDevices(store *state.State) bool {
 }
 
 func deviceTLSConfig(authority *devices.Authority, certificate tls.Certificate) *tls.Config {
-	tlsConfig := tlspolicy.Base()
+	tlsConfig := tlspolicy.Herrscher()
 	tlsConfig.Certificates = []tls.Certificate{certificate}
 	tlsConfig.ClientAuth = tls.RequestClientCert
 	tlsConfig.ClientCAs = authority.ClientPool()

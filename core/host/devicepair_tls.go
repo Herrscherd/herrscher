@@ -15,7 +15,7 @@ func renewalTLSConfig(pin devices.AuthorityPin, host string, certificate tls.Cer
 }
 
 func pairingTLSConfig(pin devices.AuthorityPin, host string) *tls.Config {
-	config := tlspolicy.Base()
+	config := tlspolicy.Herrscher()
 	config.InsecureSkipVerify = true
 	config.VerifyConnection = func(state tls.ConnectionState) error {
 		_, err := devices.VerifyDaemon(pin, host, state.PeerCertificates, time.Now())

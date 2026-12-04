@@ -22,8 +22,8 @@ type handshakeOutcome struct {
 	serverErr error
 }
 
-func TestHandshakeNegotiatesTheHybridCurve(t *testing.T) {
-	outcome := handshake(t, Base())
+func TestHerrscherLinkNegotiatesTheHybridCurve(t *testing.T) {
+	outcome := handshake(t, Herrscher(), Herrscher())
 	if outcome.clientErr != nil {
 		t.Fatal(outcome.clientErr)
 	}
@@ -32,8 +32,28 @@ func TestHandshakeNegotiatesTheHybridCurve(t *testing.T) {
 	}
 }
 
+func TestHerrscherListenerRefusesAClientThatOffersOnlyX25519(t *testing.T) {
+	outcome := handshake(t, Herrscher(), x25519OnlyClient())
+	if outcome.clientErr == nil {
+		t.Fatal("a client that offers only X25519 must be refused by a herrscher listener")
+	}
+	if outcome.serverErr == nil {
+		t.Fatal("the herrscher listener must end the handshake it refuses")
+	}
+}
+
+func TestThirdPartyClientKeepsTheX25519Fallback(t *testing.T) {
+	outcome := handshake(t, x25519OnlyServer(), ThirdParty())
+	if outcome.clientErr != nil {
+		t.Fatal(outcome.clientErr)
+	}
+	if outcome.state.CurveID != tls.X25519 {
+		t.Fatalf("negotiated curve %v, want the X25519 fallback", outcome.state.CurveID)
+	}
+}
+
 func TestLegacyClientIsRefusedWithProtocolVersionAlert(t *testing.T) {
-	outcome := handshake(t, legacyClient())
+	outcome := handshake(t, Herrscher(), legacyClient())
 	if outcome.clientErr == nil {
 		t.Fatal("a TLS 1.2 client must be refused")
 	}
@@ -43,12 +63,26 @@ func TestLegacyClientIsRefusedWithProtocolVersionAlert(t *testing.T) {
 }
 
 func TestServerRejectsLegacyClientHello(t *testing.T) {
-	outcome := handshake(t, legacyClient())
+	outcome := handshake(t, Herrscher(), legacyClient())
 	if outcome.serverErr == nil {
 		t.Fatal("the server must reject a TLS 1.2 only ClientHello")
 	}
 	if !strings.Contains(outcome.serverErr.Error(), "unsupported versions") {
 		t.Fatalf("server error %q, want an unsupported versions rejection", outcome.serverErr)
+	}
+}
+
+func x25519OnlyClient() *tls.Config {
+	return &tls.Config{
+		MinVersion:       tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{tls.X25519},
+	}
+}
+
+func x25519OnlyServer() *tls.Config {
+	return &tls.Config{
+		MinVersion:       tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{tls.X25519},
 	}
 }
 
@@ -60,11 +94,10 @@ func legacyClient() *tls.Config {
 	}
 }
 
-func handshake(t *testing.T, client *tls.Config) handshakeOutcome {
+func handshake(t *testing.T, server, client *tls.Config) handshakeOutcome {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	server := Base()
 	server.Certificates = []tls.Certificate{selfSigned(t)}
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {

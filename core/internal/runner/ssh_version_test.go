@@ -2,13 +2,12 @@ package runner
 
 import (
 	"errors"
-	"sync"
 	"sync/atomic"
 	"testing"
 )
 
 func fixedVersion(major, minor int) *SSHVersion {
-	return &SSHVersion{release: func() (sshRelease, error) {
+	return &SSHVersion{read: func() (sshRelease, error) {
 		return sshRelease{major: major, minor: minor}, nil
 	}}
 }
@@ -42,10 +41,10 @@ func TestSSHBannerWithoutAnOpenSSHVersionIsUnreadable(t *testing.T) {
 
 func TestSSHVersionMemoReadsTheBannerOnce(t *testing.T) {
 	var reads atomic.Int32
-	version := &SSHVersion{release: sync.OnceValues(func() (sshRelease, error) {
+	version := &SSHVersion{read: func() (sshRelease, error) {
 		reads.Add(1)
 		return sshRelease{major: 10, minor: 6}, nil
-	})}
+	}}
 	for range 3 {
 		if got := version.knownHostsCommandOff(); len(got) != 2 {
 			t.Fatalf("a supported ssh must switch the KnownHostsCommand off, got %v", got)
@@ -56,6 +55,28 @@ func TestSSHVersionMemoReadsTheBannerOnce(t *testing.T) {
 	}
 	if reads.Load() != 1 {
 		t.Fatalf("the banner must be read once per process, read %d times", reads.Load())
+	}
+}
+
+func TestAFailedSSHVersionReadIsTriedAgain(t *testing.T) {
+	var reads atomic.Int32
+	version := &SSHVersion{read: func() (sshRelease, error) {
+		if reads.Add(1) == 1 {
+			return sshRelease{}, ErrSSHVersionUnknown
+		}
+		return sshRelease{major: 9, minor: 9}, nil
+	}}
+	if _, err := version.algorithmOptions(); !errors.Is(err, ErrSSHVersionUnknown) {
+		t.Fatalf("the first read must fail with ErrSSHVersionUnknown, got %v", err)
+	}
+	if _, err := version.algorithmOptions(); err != nil {
+		t.Fatalf("a second read after a transient failure must succeed, got %v", err)
+	}
+	if got := version.knownHostsCommandOff(); len(got) != 2 {
+		t.Fatalf("the recovered ssh must switch the KnownHostsCommand off, got %v", got)
+	}
+	if reads.Load() != 2 {
+		t.Fatalf("the failure must not be kept and the success must be kept: %d reads, want 2", reads.Load())
 	}
 }
 
@@ -96,7 +117,7 @@ func TestTheWindowsBannerReadsItsOpenSSHRelease(t *testing.T) {
 }
 
 func TestAnUnreadableSSHVersionIsRefused(t *testing.T) {
-	version := &SSHVersion{release: func() (sshRelease, error) { return sshRelease{}, ErrSSHVersionUnknown }}
+	version := &SSHVersion{read: func() (sshRelease, error) { return sshRelease{}, ErrSSHVersionUnknown }}
 	if _, err := version.algorithmOptions(); !errors.Is(err, ErrSSHVersionUnknown) {
 		t.Fatalf("an ssh without a version must be refused, got %v", err)
 	}

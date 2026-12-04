@@ -189,7 +189,7 @@ func newTransport() *http.Transport {
 		IdleConnTimeout:       idleConnTimeout,
 		MaxIdleConns:          maxIdleConns,
 		ForceAttemptHTTP2:     true,
-		TLSClientConfig:       tlspolicy.Base(),
+		TLSClientConfig:       tlspolicy.ThirdParty(),
 	}
 }
 

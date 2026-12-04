@@ -88,7 +88,7 @@ func exchangePairing(ctx context.Context, addr, host string, pin devices.Authori
 }
 
 func deviceClientTLS(credentials DeviceCredentials) *tls.Config {
-	config := tlspolicy.Base()
+	config := tlspolicy.Herrscher()
 	config.Certificates = []tls.Certificate{credentials.Certificate}
 	config.RootCAs = credentials.Authority
 	return config

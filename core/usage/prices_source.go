@@ -112,7 +112,7 @@ func (s *PriceSource) download(ctx context.Context) ([]byte, error) {
 	}
 	client := s.Client
 	if client == nil {
-		transport := tlspolicy.Transport()
+		transport := tlspolicy.ThirdPartyTransport()
 		defer transport.CloseIdleConnections()
 		client = &http.Client{Transport: transport}
 	}

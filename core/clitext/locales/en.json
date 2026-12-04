@@ -6617,6 +6617,11 @@
     "other": "worktree: --instance {{.Value}} is not a valid instance id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash), and an empty one would build the paths and branches of a daemon without an instance id; the daemon driving this host is older than this herrscher, so upgrade it, then try again"
   },
   {
+    "id": "cli.authority.replaced",
+    "description": "Notice of the device authority start, a P-256 authority with no paired device was replaced by P-384",
+    "other": "herrscher: the device authority was on ECDSA P-256 with no device paired to it, so it was replaced by a new ECDSA P-384 authority: the old P-256 authority no longer exists"
+  },
+  {
     "id": "cli.instance.generated",
     "description": "Instance id generated for a fresh state",
     "other": "herrscher: no instance or owner setting (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, \"instance\" or \"owner\" in config.json), instance id {{.Value}} generated and written into the state"
@@ -7260,12 +7265,12 @@
   {
     "id": "cli.host.fault.ssh_too_old",
     "description": "Reply of a host command, the installed ssh has no post-quantum key exchange",
-    "other": "OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates"
+    "other": "OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates: install it, or put that ssh first on the PATH"
   },
   {
     "id": "cli.host.fault.ssh_version_unknown",
     "description": "Reply of a host command, the installed ssh prints no OpenSSH version",
-    "other": "the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange"
+    "other": "the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange: install OpenSSH 8.5 or newer, or put that ssh first on the PATH"
   },
   {
     "id": "cli.host.fault.rsa_key_short",

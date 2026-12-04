@@ -208,7 +208,7 @@ func grpcOptions(target otlpTarget) []otlptracegrpc.Option {
 }
 
 func tlsCredentials() credentials.TransportCredentials {
-	return credentials.NewTLS(tlspolicy.Base())
+	return credentials.NewTLS(tlspolicy.ThirdParty())
 }
 
 func plaintextURL(raw string) bool {
@@ -226,7 +226,7 @@ func httpOptions(target otlpTarget) ([]otlptracehttp.Option, error) {
 	}
 	options := []otlptracehttp.Option{otlptracehttp.WithEndpointURL(endpoint.String())}
 	if !plaintextURL(target.raw) {
-		options = append(options, otlptracehttp.WithTLSClientConfig(tlspolicy.Base()))
+		options = append(options, otlptracehttp.WithTLSClientConfig(tlspolicy.ThirdParty()))
 	}
 	return options, nil
 }

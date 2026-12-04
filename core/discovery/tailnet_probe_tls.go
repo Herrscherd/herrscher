@@ -7,7 +7,7 @@ import (
 )
 
 func probeTLSConfig(fingerprint *Fingerprint) *tls.Config {
-	config := tlspolicy.Base()
+	config := tlspolicy.Herrscher()
 	config.InsecureSkipVerify = true
 	config.VerifyConnection = func(state tls.ConnectionState) error {
 		found, err := daemonFingerprint(state.PeerCertificates)

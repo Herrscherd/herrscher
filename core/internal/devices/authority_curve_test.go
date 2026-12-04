@@ -8,7 +8,6 @@ import (
 	"crypto/x509/pkix"
 	"errors"
 	"math/big"
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -19,16 +18,38 @@ const p256Refusal = "the device authority key is not ECDSA P-384: revoke each pa
 func TestAnAuthorityOnP256IsRefusedWithATypedError(t *testing.T) {
 	dir := t.TempDir()
 	writeP256Authority(t, dir)
-	_, _, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, false)
+	_, _, _, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, true)
 	if !errors.Is(err, ErrAuthorityCurve) {
-		t.Fatalf("a P-256 authority must be refused with ErrAuthorityCurve, got %v", err)
+		t.Fatalf("a P-256 authority with paired devices must be refused with ErrAuthorityCurve, got %v", err)
+	}
+}
+
+func TestAnUnpairedP256AuthorityIsReplacedWithP384(t *testing.T) {
+	dir := t.TempDir()
+	writeP256Authority(t, dir)
+	_, key, replaced, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, false)
+	if err != nil {
+		t.Fatalf("a P-256 authority with no paired device must be replaced, got %v", err)
+	}
+	if key.Curve != elliptic.P384() {
+		t.Fatalf("replacement authority curve %s, want P-384", key.Curve.Params().Name)
+	}
+	if !replaced {
+		t.Fatal("the replacement must be reported so the operator is told the old authority went")
+	}
+	_, reloaded, replaced, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replaced || reloaded.Curve != elliptic.P384() {
+		t.Fatalf("the replaced P-384 authority must load as is, got curve %s replaced %v", reloaded.Curve.Params().Name, replaced)
 	}
 }
 
 func TestAPairedP256AuthoritySaysTheRemedyInOrder(t *testing.T) {
 	dir := t.TempDir()
 	writeP256Authority(t, dir)
-	_, _, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, true)
+	_, _, _, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, true)
 	if err == nil || err.Error() != p256Refusal {
 		t.Fatalf("a paired P-256 authority = %v, want %q", err, p256Refusal)
 	}
@@ -45,7 +66,7 @@ func TestAPairedP256AuthorityIsReplacedOnceTheDevicesAreRevoked(t *testing.T) {
 	if !registry.Enrolled() {
 		t.Fatal("a device that is not revoked is paired")
 	}
-	_, _, err = loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, registry.Enrolled())
+	_, _, _, err = loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, registry.Enrolled())
 	if !errors.Is(err, ErrAuthorityCurve) {
 		t.Fatalf("paired P-256 authority = %v, want ErrAuthorityCurve", err)
 	}
@@ -55,22 +76,17 @@ func TestAPairedP256AuthorityIsReplacedOnceTheDevicesAreRevoked(t *testing.T) {
 	if registry.Enrolled() {
 		t.Fatal("a revoked device is no longer paired")
 	}
-	for _, name := range []string{authorityCertFile, authorityKeyFile} {
-		if err = os.Remove(filepath.Join(dir, name)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	_, key, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, registry.Enrolled())
+	_, key, replaced, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, registry.Enrolled())
 	if err != nil {
-		t.Fatalf("after revoking and deleting the files the authority must be generated: %v", err)
+		t.Fatalf("after revoking the devices the P-256 authority must be replaced: %v", err)
 	}
-	if key.Curve != elliptic.P384() {
-		t.Fatalf("regenerated authority curve %s, want P-384", key.Curve.Params().Name)
+	if key.Curve != elliptic.P384() || !replaced {
+		t.Fatalf("replaced authority curve %s replaced %v, want P-384 and reported", key.Curve.Params().Name, replaced)
 	}
 }
 
 func TestANewAuthorityIsSignedWithP384AndSHA384(t *testing.T) {
-	cert, key, err := loadOrCreateAuthorityCertificate(t.TempDir(), time.Now(), rand.Reader, false)
+	cert, key, _, err := loadOrCreateAuthorityCertificate(t.TempDir(), time.Now(), rand.Reader, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"sync"
+	"time"
 )
 
 const (
@@ -23,13 +24,14 @@ const (
 	sntrupLegacyMajor      = 8
 	sntrupLegacyMinor      = 5
 	signatureAlgorithms    = "ssh-ed25519,rsa-sha2-512"
+	sshVersionTimeout      = 5 * time.Second
 )
 
 // ErrSSHTooOld reports an installed ssh older than OpenSSH 8.5, which has no post-quantum key exchange to offer.
-var ErrSSHTooOld = errors.New("OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates")
+var ErrSSHTooOld = errors.New("OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates: install it, or put that ssh first on the PATH")
 
 // ErrSSHVersionUnknown reports an installed ssh that does not print an OpenSSH version, so its algorithms cannot be chosen.
-var ErrSSHVersionUnknown = errors.New("the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange")
+var ErrSSHVersionUnknown = errors.New("the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange: install OpenSSH 8.5 or newer, or put that ssh first on the PATH")
 
 var sshVersionPattern = regexp.MustCompile(`OpenSSH[A-Za-z_]*?(\d+)\.(\d+)`)
 
@@ -42,22 +44,36 @@ func (r sshRelease) atLeast(major, minor int) bool {
 	return r.major > major || (r.major == major && r.minor >= minor)
 }
 
-// SSHVersion is what the installed ssh can do, read by running ssh -V once. Build one per process with
-// NewSSHVersion and hand it to every SSH value and scan of that process. A nil SSHVersion reads the banner on each use.
+// SSHVersion is what the installed ssh can do, read by running ssh -V. A successful read is kept for the life of the
+// process, a failed one is read again on the next use. Build one per process with NewSSHVersion and hand it to every
+// SSH value and scan of that process. A nil SSHVersion reads the banner on each use.
 type SSHVersion struct {
-	release func() (sshRelease, error)
+	mu      sync.Mutex
+	read    func() (sshRelease, error)
+	release sshRelease
+	known   bool
 }
 
-// NewSSHVersion returns a memo that reads the ssh banner on first use and keeps the answer for good.
+// NewSSHVersion returns a memo that reads the ssh banner on first use and keeps a successful answer.
 func NewSSHVersion() *SSHVersion {
-	return &SSHVersion{release: sync.OnceValues(readSSHRelease)}
+	return &SSHVersion{read: readSSHRelease}
 }
 
 func (v *SSHVersion) current() (sshRelease, error) {
 	if v == nil {
-		return NewSSHVersion().release()
+		return readSSHRelease()
 	}
-	return v.release()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.known {
+		return v.release, nil
+	}
+	release, err := v.read()
+	if err != nil {
+		return sshRelease{}, err
+	}
+	v.release, v.known = release, true
+	return v.release, nil
 }
 
 func (v *SSHVersion) knownHostsCommandOff() []string {
@@ -96,7 +112,9 @@ func (v *SSHVersion) kexAlgorithms() (string, error) {
 }
 
 func readSSHRelease() (sshRelease, error) {
-	banner, err := exec.CommandContext(context.Background(), "ssh", "-V").CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), sshVersionTimeout)
+	defer cancel()
+	banner, err := exec.CommandContext(ctx, "ssh", "-V").CombinedOutput()
 	if err != nil {
 		slog.Warn("ssh -V failed: herrscher cannot choose its ssh algorithms", "err", err)
 		return sshRelease{}, fmt.Errorf("%w: %w", ErrSSHVersionUnknown, err)

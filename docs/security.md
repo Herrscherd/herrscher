@@ -9,17 +9,19 @@ OpenSSH installed on the machine, and which stay outside what herrscher can cont
 
 | Area | Rule | Where it lives |
 |------|------|----------------|
-| TLS version | TLS 1.3 only, on every listener and every client | `core/internal/tlspolicy`, the one policy every TLS configuration starts from |
-| TLS key exchange | `X25519MLKEM768` preferred, `X25519` as the fallback | the same policy |
-| TLS clients | the device pairing, renewal and tailnet probe, the key proxy, the attachment and price downloads, the forge sign-in flow and the OTLP exporter all start from the policy | `core/host`, `core/keyproxy`, `core/bridge`, `core/usage`, `core/forgecreds`, `core/otelexport` |
+| TLS version | TLS 1.3 only, on every listener and every client | `core/internal/tlspolicy`, the policies every TLS configuration starts from |
+| TLS key exchange between herrscher processes | `X25519MLKEM768` only, with no `X25519` fallback: a client that offers only `X25519` is refused by a herrscher listener | `tlspolicy.Herrscher` |
+| TLS key exchange with third-party services | `X25519MLKEM768` preferred, `X25519` as the fallback for servers that do not speak ML-KEM yet | `tlspolicy.ThirdParty` |
+| TLS links between herrscher processes | the device listener, the device pairing, renewal and the tailnet probe | `core/host`, `core/discovery` |
+| TLS clients of third-party services | the key proxy to the model providers, the attachment and price downloads, the forge sign-in flow and the OTLP exporter | `core/keyproxy`, `core/bridge`, `core/usage`, `core/forgecreds`, `core/otelexport` |
 | Device authority | ECDSA P-384, certificates signed with SHA-384 | `core/internal/devices` |
-| Authority from before | an authority on P-256 is refused with an error that gives the order to follow: revoke the paired devices, delete the authority files, restart, pair again | `core/internal/devices`, [remote](remote.md) |
+| Authority from before | an authority on P-256 with no paired device is replaced by a P-384 one at start, and the log says so. With paired devices it is refused with an error that gives the order to follow: revoke the paired devices, delete the authority files, restart, pair again | `core/internal/devices`, [remote](remote.md) |
 | ssh key exchange | `mlkem768x25519-sha256,sntrup761x25519-sha512` on OpenSSH 9.9 and later, `sntrup761x25519-sha512@openssh.com` on 8.5 to 9.8 | `core/internal/runner`, on every `ssh`, `scp` and host key scan |
 | ssh host and login keys | `ssh-ed25519,rsa-sha2-512` only, which leaves out `ssh-rsa` (SHA-1) and the ECDSA keys | `core/internal/runner`, the same calls |
 | RSA host key size | an RSA host key under 3072 bits is refused when `host add` learns it | `core/internal/runner` and `core/host` |
 
-The version-dependent rules refuse instead of falling back: an old ssh and an old authority both stop with a typed
-error that names the fix.
+The version-dependent rules refuse instead of falling back: an old ssh stops with a typed error that names the fix, and
+an authority on P-256 stops with an error that names the fix when devices are paired to it.
 
 ## What depends on the system
 
@@ -31,8 +33,11 @@ herrscher reads the version from the banner of `ssh -V`, which also covers the W
 - OpenSSH 8.5 to 9.8 offer `sntrup761x25519-sha512@openssh.com` alone. The name without the suffix first appears in
   OpenSSH 9.9, so these versions would refuse it.
 - OpenSSH older than 8.5 is refused: herrscher does not connect with it, since it has no post-quantum key exchange.
+  The fix is to install OpenSSH 8.5 or newer, or to put that `ssh` first in the PATH.
 - An `ssh` that prints no OpenSSH version, such as a binary from another package whose banner does not name OpenSSH,
-  is refused for the same reason: its algorithms cannot be chosen.
+  is refused for the same reason: its algorithms cannot be chosen. The fix is the same as above.
+- A failed `ssh -V` is not remembered: herrscher reads the banner again on the next connection, and a successful read is
+  kept for the life of the process.
 
 The remote end matters too. Its sshd must accept one of the key exchanges above: OpenSSH 8.9 and later offer
 `sntrup761x25519-sha512@openssh.com` by default, and 8.5 to 8.8 offer it only when configured. Its host key must be of
@@ -45,7 +50,8 @@ add an ed25519 host key to the host, then pin it again with `herrscher host trus
 fingerprint it shows.
 
 The TLS key exchange `X25519MLKEM768` comes from the Go standard library the herrscher binary is built with, so a
-binary built with an older Go does not offer it.
+binary built with an older Go does not offer it. Between herrscher processes the policy offers no other curve, so two
+herrscher processes built with an older Go cannot talk to each other over TLS.
 
 The options herrscher passes to `ssh` take precedence over `~/.ssh/config` for its own connections, so a personal
 configuration cannot re-enable a weaker algorithm there.
@@ -59,8 +65,11 @@ configuration cannot re-enable a weaker algorithm there.
 
 ## Outbound connections
 
-Every outbound TLS client starts from the policy above: the key proxy to the model providers, the attachment and price
-downloads, the forge sign-in flow, and the OTLP exporter.
+Every TLS client starts from one of the two policies above. The clients of herrscher processes (the device pairing,
+renewal and the tailnet probe) take the herrscher policy, with `X25519MLKEM768` as the only curve. The clients of
+third-party services (the key proxy to the model providers, the attachment and price downloads, the forge sign-in flow,
+and the OTLP exporter) take the third-party policy, which keeps `X25519` as a fallback for servers that do not speak
+ML-KEM yet.
 
 The OTLP exporter is the one client that may run in plaintext, and only on purpose. The gRPC exporter goes in
 plaintext when the endpoint is `http://`, or when it is a bare address and `OTEL_EXPORTER_OTLP_INSECURE` (or its traces
@@ -79,6 +88,6 @@ The tailscale local API is reached over a unix socket, which carries no TLS.
   comes with the vault itself.
 - The ssh algorithm options cover herrscher's own connections. Other tools that run ssh, and `git` when it is pointed
   at ssh by the user, keep whatever their own configuration says.
-- The gRPC connections to remote plugins take the transport credentials their caller installs with
-  `Resolver.SetCredentials`. This repository installs none, so those connections stay in plaintext on loopback, the
-  default, until a caller installs mutual TLS credentials built on the same policy.
+- The gRPC connections to remote plugins take the transport credentials the binary builds from its TLS settings in the
+  environment, through `Resolver.SetCredentials`. Without those settings the connections stay in plaintext on loopback,
+  the default.

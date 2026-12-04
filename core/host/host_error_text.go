@@ -210,6 +210,8 @@ func hostErrorKeys() []hostErrorKey {
 		{runner.ErrSSHTooOld, clitext.HostFaultSSHTooOld},
 		{runner.ErrSSHVersionUnknown, clitext.HostFaultSSHNoVersion},
 		{runner.ErrRSAKeyTooShort, clitext.HostFaultRSAKeyShort},
+		{runner.ErrHostKeyTypeUnsupported, clitext.HostFaultHostKeyType},
+		{runner.ErrPinnedHostKeyECDSA, clitext.HostFaultPinnedECDSA},
 	}
 }
 

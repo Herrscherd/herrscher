@@ -44,6 +44,8 @@ const (
 	HostFaultSSHTooOld        = "cli.host.fault.ssh_too_old"
 	HostFaultSSHNoVersion     = "cli.host.fault.ssh_version_unknown"
 	HostFaultRSAKeyShort      = "cli.host.fault.rsa_key_short"
+	HostFaultHostKeyType      = "cli.host.fault.host_key_type"
+	HostFaultPinnedECDSA      = "cli.host.fault.pinned_ecdsa"
 	HostFaultAuthorityCurve   = "cli.host.fault.authority_curve"
 	HostProjectsUnset         = "cli.host.projects.unset"
 	CmdParamHostAddAllowAll   = "cli.help.param.host.add.allow_all_projects"
@@ -112,6 +114,8 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultSSHTooOld:        nil,
 		HostFaultSSHNoVersion:     nil,
 		HostFaultRSAKeyShort:      nil,
+		HostFaultHostKeyType:      nil,
+		HostFaultPinnedECDSA:      nil,
 		HostFaultAuthorityCurve:   nil,
 		HostProjectsUnset:         {ParamHost},
 		CmdParamHostAddAllowAll:   nil,

@@ -21,11 +21,14 @@ import (
 )
 
 const (
-	knownHostFields   = 3
-	scratchDirPerm    = 0o700
-	pinnedFilePerm    = 0o600
-	rsaHostKeyType    = "ssh-rsa"
-	minRSAHostKeyBits = 3072
+	knownHostFields           = 3
+	scratchDirPerm            = 0o700
+	pinnedFilePerm            = 0o600
+	rsaHostKeyType            = "ssh-rsa"
+	minRSAHostKeyBits         = 3072
+	noMatchingHostKeyType     = "no matching host key type found"
+	hostKeyVerificationFailed = "Host key verification failed."
+	ecdsaKeyTypePrefix        = "ecdsa-sha2-"
 )
 
 // ErrHostKeyUnreadable reports that no host key could be learned from the target.
@@ -44,7 +47,13 @@ var ErrDigestCommand = errors.New("the binary digest command failed on the host"
 var ErrLoadUnreadable = errors.New("the load average could not be read")
 
 // ErrRSAKeyTooShort reports an RSA host key shorter than minRSAHostKeyBits.
-var ErrRSAKeyTooShort = errors.New("the host's RSA key is shorter than 3072 bits")
+var ErrRSAKeyTooShort = errors.New("the host RSA key is shorter than 3072 bits and is refused")
+
+// ErrHostKeyTypeUnsupported reports a host whose sshd offers no key type herrscher accepts: ed25519, or RSA of 3072 bits or more.
+var ErrHostKeyTypeUnsupported = errors.New("the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
+
+// ErrPinnedHostKeyECDSA reports a host pinned with an ECDSA key, which the ssh options herrscher passes no longer accept.
+var ErrPinnedHostKeyECDSA = errors.New("the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
 
 // ErrKnownHostsPath reports a known_hosts path that ssh options cannot carry.
 var ErrKnownHostsPath = errors.New("the known_hosts path cannot be quoted for ssh")
@@ -94,14 +103,21 @@ func ScanHostKey(ctx context.Context, target string, version *SSHVersion) (HostK
 	runErr := cmd.Run()
 	data, readErr := fs.ReadFile(os.DirFS(dir), filepath.Base(learned))
 	if readErr != nil {
-		return HostKey{}, fmt.Errorf("%w: %s", ErrHostKeyUnreadable, failureText(stderr.String(), runErr))
+		return HostKey{}, scanFailure(stderr.String(), runErr)
 	}
 	for _, line := range strings.Split(string(data), "\n") {
 		if strings.TrimSpace(line) != "" {
 			return ParseHostKey(line)
 		}
 	}
-	return HostKey{}, fmt.Errorf("%w: %s", ErrHostKeyUnreadable, failureText(stderr.String(), runErr))
+	return HostKey{}, scanFailure(stderr.String(), runErr)
+}
+
+func scanFailure(stderr string, runErr error) error {
+	if strings.Contains(stderr, noMatchingHostKeyType) {
+		return fmt.Errorf("%w: %s", ErrHostKeyTypeUnsupported, failureText(stderr, runErr))
+	}
+	return fmt.Errorf("%w: %s", ErrHostKeyUnreadable, failureText(stderr, runErr))
 }
 
 func scanArgs(learned string, version *SSHVersion) ([]string, error) {
@@ -167,6 +183,30 @@ func removeScratch(dir string) {
 	if err := os.RemoveAll(dir); err != nil {
 		slog.Warn("remove scratch directory", "dir", dir, "err", err)
 	}
+}
+
+func (s SSH) commandError(err error) error {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok && strings.Contains(string(exitErr.Stderr), hostKeyVerificationFailed) && s.pinnedWithECDSA() {
+		return fmt.Errorf("host %q: %w: %w", s.Target, ErrPinnedHostKeyECDSA, commandError(err))
+	}
+	return commandError(err)
+}
+
+func (s SSH) pinnedWithECDSA() bool {
+	if s.KnownHosts == "" {
+		return false
+	}
+	data, err := os.ReadFile(s.KnownHosts)
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= knownHostFields && strings.HasPrefix(fields[1], ecdsaKeyTypePrefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func failureText(stderr string, runErr error) string {
@@ -291,9 +331,9 @@ func (s SSH) BinaryDigest(ctx context.Context, bin string) (string, error) {
 	out, err := s.Command(ctx, "", BinaryDigestArgv(bin)...).Output()
 	if err != nil {
 		if IsTransportFailure(err) {
-			return "", fmt.Errorf("host %q: %w", s.Target, commandError(err))
+			return "", fmt.Errorf("host %q: %w", s.Target, s.commandError(err))
 		}
-		return "", fmt.Errorf("%w: host %q: %w", ErrDigestCommand, s.Target, commandError(err))
+		return "", fmt.Errorf("%w: host %q: %w", ErrDigestCommand, s.Target, s.commandError(err))
 	}
 	return ParseDigest(string(out))
 }

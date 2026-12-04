@@ -7260,7 +7260,7 @@
   {
     "id": "cli.host.fault.ssh_too_old",
     "description": "Reply of a host command, the installed ssh has no post-quantum key exchange",
-    "other": "OpenSSH 9.0 or newer is required for the post-quantum key exchange herrscher negotiates"
+    "other": "OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates"
   },
   {
     "id": "cli.host.fault.ssh_version_unknown",
@@ -7271,6 +7271,16 @@
     "id": "cli.host.fault.rsa_key_short",
     "description": "Reply of a host command, the host RSA key is shorter than the minimum",
     "other": "the host RSA key is shorter than 3072 bits and is refused"
+  },
+  {
+    "id": "cli.host.fault.host_key_type",
+    "description": "Reply of a host command, the host offers no key type herrscher accepts",
+    "other": "the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
+  },
+  {
+    "id": "cli.host.fault.pinned_ecdsa",
+    "description": "Reply of a host command, the host is pinned with an ECDSA key that herrscher no longer accepts",
+    "other": "the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
   },
   {
     "id": "cli.host.fault.authority_curve",

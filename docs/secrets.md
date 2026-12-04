@@ -41,7 +41,7 @@ herrscher vault rotate
 - The vault verbs emit no event: `vault set`, `vault rm`, `vault rotate` and `vault list` publish nothing on the event stream, and `TestVaultVerbsNeverPrintTheSecret` enforces it. A new event on these verbs first needs a proof that it never holds the secret.
 - `vault rotate` generates a new vault key and re-encrypts every entry under it. On a vault with no entry it refuses, since there is nothing to re-encrypt. To replace a secret's value, run `vault set` again with the new value.
 
-Only the owner role may run `vault` verbs. Agents, operators, stewards and observers cannot read, write or rotate the vault from a session.
+Only the owner role may run `vault` verbs. Operators, members, viewers, stewards and the agents of sessions cannot read, write or rotate the vault.
 
 The key proxy reads its keys when the daemon starts, so restart the daemon after a value changes: `herrscher service restart`.
 

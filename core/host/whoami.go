@@ -11,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/identity"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 // WhoamiOut answers what `herrscher whoami` prints: the identity git describes
@@ -59,4 +61,58 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 		fmt.Fprintf(&builder, "%-7s %-*s %s\n", row.label, width, value, detail)
 	}
 	return strings.TrimRight(builder.String(), "\n")
+}
+
+func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool, store *state.State) (string, error) {
+	cwd, cwdErr := os.Getwd()
+	logCleanup(cwdErr)
+	who := identity.FromDir(ctx, cwd)
+	principal := principalOf(ctx)
+	role := authz.RoleOf(principal, roleNamesOf(store))
+	person, name := whoamiPersonOf(store, principal)
+	if asJSON {
+		body, err := json.Marshal(struct {
+			identity.Identity
+
+			Person        string   `json:"person,omitempty"`
+			PersonName    string   `json:"personName,omitempty"`
+			Role          string   `json:"role"`
+			Organisations []string `json:"organisations"`
+		}{Identity: who, Person: person, PersonName: name, Role: string(role), Organisations: []string{}})
+		return string(body), err
+	}
+	var builder strings.Builder
+	builder.WriteString(whoamiReport(messages, lang, who))
+	if person != "" {
+		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiPerson, clitext.Params{clitext.ParamID: person, clitext.ParamName: name})))
+	}
+	roleLabel := string(role)
+	if role == authz.RoleNone {
+		roleLabel = "none"
+	}
+	builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiRole, clitext.Params{clitext.ParamRole: roleLabel})))
+	builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgs, nil)))
+	return builder.String(), nil
+}
+
+func roleNamesOf(store *state.State) map[string]string {
+	if store == nil {
+		return nil
+	}
+	return store.RoleNames()
+}
+
+func whoamiPersonOf(store *state.State, principal authz.Principal) (string, string) {
+	if store == nil {
+		return "", ""
+	}
+	personID := personOf(store, principal)
+	if principal.ID == authz.LocalPrincipal {
+		personID, _ = store.PersonOf(authz.LocalPrincipal)
+	}
+	if personID == "" {
+		return "", ""
+	}
+	found, _ := store.FindPerson(personID)
+	return personID, found.Name
 }

@@ -41,7 +41,7 @@ var ErrTooManyAttempts = errors.New("too many wrong pairing codes: the window is
 // ErrBadRequest reports a certificate request whose signature does not check out.
 var ErrBadRequest = errors.New("the certificate request is not valid")
 
-// ErrUnsupportedKey reports a device key that is not ECDSA on P-256.
+// ErrUnsupportedKey reports a device key that is not ECDSA on an accepted curve.
 var ErrUnsupportedKey = errors.New("the device key must be an ECDSA P-256 key")
 
 // ErrUnknownDevice reports a certificate naming a device the registry does not hold.

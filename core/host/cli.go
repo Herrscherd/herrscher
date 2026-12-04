@@ -44,6 +44,12 @@ type schedulerSlot struct {
 	sched scheduleRunner
 }
 
+func applyUserBudget(agents *agent.Store) {
+	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
+		agents.SetUserBudget(n)
+	}
+}
+
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
 	options = withOperatorLanguage(options)
 	partDir := filepath.Dir(options.StatePath)
@@ -53,9 +59,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	updater := serviceUpdater{cfg: upCfg, st: hostState, messages: sessions.cliMessages, lang: options.languageSource()}
 	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer()
-	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
-		agents.SetUserBudget(n)
-	}
+	applyUserBudget(agents)
 	models := options.modelDiscovery(sessions.messages)
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
@@ -105,7 +109,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
+	if err := addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
+		return nil, hostDeps{}, err
+	}
+	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
 		return nil, hostDeps{}, err
 	}
 	hosted, hostErr := addPluginAndConnectorVerbs(sessions, reg, extra, options, hostState, partDir, notices)

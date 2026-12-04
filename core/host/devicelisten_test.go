@@ -127,8 +127,12 @@ func (r deviceRig) openWindow(role string) (string, devices.PairingCode) {
 
 func (r deviceRig) pairAndApprove(role string) (DeviceCredentials, devices.PairingCode) {
 	r.t.Helper()
+	return r.pairAndApproveWith(role, newDeviceKey(r.t))
+}
+
+func (r deviceRig) pairAndApproveWith(role string, key *ecdsa.PrivateKey) (DeviceCredentials, devices.PairingCode) {
+	r.t.Helper()
 	code, parsed := r.openWindow(role)
-	key := newDeviceKey(r.t)
 	done := make(chan pairOutcome, 1)
 	go func() {
 		creds, err := PairDevice(r.t.Context(), r.addr, parsed, r.pin(), key)
@@ -146,6 +150,9 @@ func (r deviceRig) pairAndApprove(role string) (DeviceCredentials, devices.Pairi
 	case outcome := <-done:
 		if outcome.err != nil {
 			r.t.Fatalf("PairDevice: %v", outcome.err)
+		}
+		if _, err := r.st.LinkIdentities(state.LocalPersonID, []string{r.deviceID().Principal().ID}); err != nil {
+			r.t.Fatalf("link the device to the local person: %v", err)
 		}
 		return outcome.creds, parsed
 	case <-time.After(deviceTestTimeout):
@@ -240,14 +247,14 @@ func TestTheListenerIsOffWhenNoAddressIsSet(t *testing.T) {
 
 func TestADeviceReceivesItsCertificateThroughTheListenerAndRunsItsRoleOnly(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
-		t.Fatalf("an observer must run a read verb: %v", *resp.Err)
+		t.Fatalf("a viewer must run a read verb: %v", *resp.Err)
 	}
 	resp := deviceCommand(t, creds, rig.addr, "schedule", "add")
 	if resp.Err == nil || !strings.Contains(*resp.Err, "schedule add") {
-		t.Fatalf("an observer ran an operator verb: %+v", resp)
+		t.Fatalf("a viewer ran an operator verb: %+v", resp)
 	}
 }
 
@@ -279,7 +286,7 @@ func TestAPairingCodeIsRefusedOnceItsWindowHasExpired(t *testing.T) {
 		}
 		return time.Now()
 	})
-	_, parsed := rig.openWindow("observer")
+	_, parsed := rig.openWindow("viewer")
 	later.Store(true)
 	if err := pairWithin(t, rig, parsed, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("an expired code = %v, want the generic refusal", err)
@@ -291,7 +298,7 @@ func TestAPairingCodeIsRefusedOnceItsWindowHasExpired(t *testing.T) {
 
 func TestAWrongPairingCodeIsRefusedAndCounted(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	_, parsed := rig.openWindow("observer")
+	_, parsed := rig.openWindow("viewer")
 	wrong, err := devices.ParsePairingCode(wrongCodeLike(parsed.String()))
 	if err != nil {
 		t.Fatal(err)
@@ -306,7 +313,7 @@ func TestAWrongPairingCodeIsRefusedAndCounted(t *testing.T) {
 
 func TestACollectedCodeCannotBeReplayed(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	_, parsed := rig.pairAndApprove("observer")
+	_, parsed := rig.pairAndApprove("viewer")
 	if _, err := PairDevice(rig.t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("a replayed code = %v, want ErrNoPairingWindow", err)
 	}
@@ -315,7 +322,7 @@ func TestACollectedCodeCannotBeReplayed(t *testing.T) {
 func TestSeenIsRecordedOnEachAuthenticatedConnection(t *testing.T) {
 	clock := &steppedClock{now: time.Now()}
 	rig := newDeviceRig(t, clock.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	clock.advance(time.Hour)
 	seenAt := clock.Now()
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
@@ -329,7 +336,7 @@ func TestSeenIsRecordedOnEachAuthenticatedConnection(t *testing.T) {
 
 func TestARevokedDeviceCannotConnectAgain(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	rig.revoke(rig.deviceID())
 	_, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelCommand)
 	if !errors.Is(err, devices.ErrDeviceRevoked) {
@@ -339,7 +346,7 @@ func TestARevokedDeviceCannotConnectAgain(t *testing.T) {
 
 func TestARevokedDeviceIsCutOffWhileItsEventsAreOpen(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelEvents)
 	if err != nil {
 		t.Fatalf("DialDevice events: %v", err)
@@ -356,11 +363,11 @@ func TestARevokedDeviceIsCutOffWhileItsEventsAreOpen(t *testing.T) {
 	}
 }
 
-func TestAnObserverCannotWriteASecretNorReadItBack(t *testing.T) {
+func TestAViewerCannotWriteASecretNorReadItBack(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "intrus"); resp.Err == nil || !strings.Contains(*resp.Err, "env set") {
-		t.Fatalf("an observer wrote a secret: %+v", resp)
+		t.Fatalf("a viewer wrote a secret: %+v", resp)
 	}
 	resp := deviceCommand(t, creds, rig.addr, "env", "get", "GATEWAY_BOT_TOKEN")
 	if resp.Err != nil {
@@ -388,7 +395,7 @@ func TestAnOwnerDeviceWritesASecretButGetsItHidden(t *testing.T) {
 
 func TestAListenerRefusesToStartWithoutAValidAuthority(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	rig.pairAndApprove("observer")
+	rig.pairAndApprove("viewer")
 	keyPath := filepath.Join(rig.st.PrivateDir(), "devices", "authority-key.pem")
 	if err := os.Remove(keyPath); err != nil {
 		t.Fatal(err)

@@ -154,6 +154,9 @@ const (
 
 func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	principal := principalOf(ctx)
+	if unlinked := h.unlinkedIdentity(principal); unlinked != "" {
+		return admission{}, h.localized(errIdentityUnlinked)
+	}
 	role := authz.RoleOf(principal, h.roleNames())
 	if role == authz.RoleNone {
 		return admission{}, h.refuseWithoutRoles(principal, args)
@@ -171,6 +174,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Contributed: h.isContributedCommand(args),
 		Connector:   h.verbClass(path),
 		Subject:     h.subjectOf(principal, path, input),
+		Person:      personOf(h.st, principal),
 	}
 	if principal.Session != "" {
 		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
@@ -282,9 +286,6 @@ func (h *hub) roleNames() map[string]string {
 }
 
 func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {
-	if principal.Session == "" {
-		return authz.Subject{}
-	}
 	arg, ok := sessionArgs()[strings.Join(path, " ")]
 	if !ok {
 		return authz.Subject{}
@@ -296,7 +297,38 @@ func (h *hub) subjectOf(principal authz.Principal, path []string, input contract
 	if name == "" {
 		return authz.Subject{}
 	}
-	return authz.Subject{Session: name, InSubtree: h.inSubtree(principal.Session, name)}
+	subject := authz.Subject{Session: name}
+	if h.st != nil {
+		subject.Person = h.st.PersonOfSession(name)
+	}
+	if principal.Session != "" {
+		subject.InSubtree = h.inSubtree(principal.Session, name)
+	}
+	return subject
+}
+
+func (h *hub) unlinkedIdentity(principal authz.Principal) string {
+	if h.st == nil || principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal {
+		return ""
+	}
+	if _, linked := h.st.PersonOf(principal.ID); linked {
+		return ""
+	}
+	if strings.HasPrefix(principal.ID, authz.DevicePrefix) && !authz.HoldsHumanAssignment(h.roleNames()) {
+		return ""
+	}
+	return principal.ID
+}
+
+func personOf(store *state.State, principal authz.Principal) string {
+	if store == nil || principal.ID == authz.LocalPrincipal {
+		return ""
+	}
+	if principal.Session != "" {
+		return store.PersonOfSession(principal.Session)
+	}
+	person, _ := store.PersonOf(principal.ID)
+	return person
 }
 
 func (h *hub) inSubtree(caller, target string) bool {
@@ -342,6 +374,8 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 		return h.localized(errDeviceNeedsRoles)
 	case "role":
 		return h.localized(errRoleNeedsLocal)
+	case nsPerson:
+		return h.localized(errPersonNeedsOperator)
 	}
 	return h.refuseUnsafeAnswer(principal, authz.RoleNone, path, input)
 }
@@ -360,8 +394,15 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, role authz.Role, pat
 	if h.approvals == nil {
 		return nil
 	}
-	if request, found := h.approvals.requestOf(approvalID); found && approval.RequiresHuman(request) && role != authz.RoleOwner {
+	request, found := h.approvals.requestOf(approvalID)
+	if !found {
+		return nil
+	}
+	if approval.RequiresHuman(request) && role != authz.RoleOwner {
 		return h.localized(errHumanAnswerRole)
+	}
+	if role != authz.RoleOwner && request.Person != "" && personOf(h.st, principal) != request.Person {
+		return h.localized(&approvalPersonError{person: request.Person})
 	}
 	return nil
 }

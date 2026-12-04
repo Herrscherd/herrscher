@@ -307,7 +307,7 @@ func TestARenewalOfAP384KeyReplacesTheCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("renew a P-384 device: %v", err)
 	}
-	if renewal.Certificate.PublicKey.(*ecdsa.PublicKey).Curve != elliptic.P384() {
+	if renewedKey, isECDSA := renewal.Certificate.PublicKey.(*ecdsa.PublicKey); !isECDSA || renewedKey.Curve != elliptic.P384() {
 		t.Fatal("the renewed certificate must carry the P-384 key")
 	}
 	newVerified, err := authority.VerifyClient(renewal.Certificate, at)

@@ -536,7 +536,7 @@ func TestADeviceWithAP384KeyPairsAndRenewsWithTheSameKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	creds, _ := rig.pairAndApproveWith("observer", key)
-	if curve := creds.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey).Curve; curve != elliptic.P384() {
+	if leafKey, isECDSA := creds.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey); !isECDSA || leafKey.Curve != elliptic.P384() {
 		t.Fatal("the paired certificate must carry the P-384 key")
 	}
 	renewalNow(clock)
@@ -545,7 +545,7 @@ func TestADeviceWithAP384KeyPairsAndRenewsWithTheSameKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("renew a P-384 device in the window: %v", err)
 	}
-	if curve := renewed.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey).Curve; curve != elliptic.P384() {
+	if leafKey, isECDSA := renewed.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey); !isECDSA || leafKey.Curve != elliptic.P384() {
 		t.Fatal("the renewed certificate must carry the P-384 key")
 	}
 	if resp := deviceCommand(t, renewed, rig.addr, "schedule", "list"); resp.Err != nil {

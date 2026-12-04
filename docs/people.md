@@ -85,7 +85,10 @@ Who may answer depends on the answer:
   the requests addressed to that person. The same rule applies to the answering
   identity, and to a paired device.
 - A pick with the scope `session` or `always` needs the role `owner` or
-  `operator`, whatever the answering identity.
+  `operator`, and the same person rule: an operator answers only the requests
+  addressed to the person it is linked to.
+- A request that comes from a `device` or `role` command is answered by the
+  owner only, whatever the answer and its scope.
 - A member, a viewer and an agent answer no approval.
 
 So an operator linked to `sam` answers `sam`'s requests; an operator linked to

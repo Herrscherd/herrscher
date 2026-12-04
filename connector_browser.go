@@ -14,7 +14,9 @@ func openBrowser(link string) {
 	if err := command.Start(); err != nil {
 		return
 	}
-	_ = command.Process.Release()
+	if err := command.Process.Release(); err != nil {
+		return
+	}
 }
 
 func browserCommand(goos, link string) (string, []string, bool) {

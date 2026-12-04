@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"net/http"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -23,7 +22,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -97,14 +95,9 @@ func acceptedConnectors(declared []*contracts.Connector, statePath string, reser
 	return accepted
 }
 
-var oauthServices = func() (oauthflow.Store, *http.Client) {
-	return oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil
-}
-
 func connectorService(partDir string, store *state.State, connector *contracts.Connector) connectors.Service {
 	catalog := connectors.Open(connectors.DirOf(partDir, connector.Family()), connector.Family())
-	tokens, client := oauthServices()
-	service := connectors.NewService(catalog, connector).WithTokenStore(tokens).WithOAuthClient(client).Protecting(agent.ControlPaths())
+	service := connectors.NewService(catalog, connector).Protecting(agent.ControlPaths())
 	if store == nil {
 		return service
 	}

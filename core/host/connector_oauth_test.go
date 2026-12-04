@@ -5,7 +5,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -47,7 +46,9 @@ func newOAuthProvider(t *testing.T) *oauthProvider {
 			return
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(writer, `{"access_token":"AT-host","refresh_token":"RT-host","expires_in":3600}`)
+		if _, err := writer.Write([]byte(`{"access_token":"AT-host","refresh_token":"RT-host","expires_in":3600}`)); err != nil {
+			t.Errorf("the token answer could not be written: %v", err)
+		}
 	})
 	provider.server = httptest.NewTLSServer(mux)
 	t.Cleanup(provider.server.Close)
@@ -68,15 +69,6 @@ func (p *oauthProvider) linkIn(text string) string {
 		return text[start:]
 	}
 	return text[start : start+end]
-}
-
-func useTokenStore(t *testing.T, provider *oauthProvider) *memoryOAuthTokens {
-	t.Helper()
-	store := newMemoryOAuthTokens()
-	previous := oauthServices
-	oauthServices = func() (oauthflow.Store, *http.Client) { return store, provider.server.Client() }
-	t.Cleanup(func() { oauthServices = previous })
-	return store
 }
 
 type memoryOAuthTokens struct {
@@ -105,19 +97,54 @@ func (m *memoryOAuthTokens) Forget(_ context.Context, slot string) error {
 	return nil
 }
 
-func newOAuthAddRig(t *testing.T, provider *oauthProvider, existing ...connectors.Instance) driveRig {
+func newOAuthAddRig(t *testing.T, provider *oauthProvider) (driveRig, *memoryOAuthTokens) {
 	t.Helper()
 	fake := connectorstest.New(t, "drive")
 	fake.UseOAuth(provider.endpoint())
 	rig := newConnectorRig(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked})
 	rig.fake = fake
-	return rig
+	tokens := newMemoryOAuthTokens()
+	for _, verbs := range rig.hub.connectors.families {
+		verbs.service = verbs.service.WithTokenStore(tokens).WithOAuthClient(provider.server.Client())
+	}
+	return rig, tokens
+}
+
+func browse(t *testing.T, client *http.Client, link string) {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, link, http.NoBody)
+	if err != nil {
+		t.Fatalf("authorization link: %v", err)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatalf("the browser could not reach the authorization link: %v", err)
+	}
+	if closeErr := response.Body.Close(); closeErr != nil {
+		t.Fatalf("close: %v", closeErr)
+	}
+}
+
+func assertLinkStaysOffTheSession(t *testing.T, rig driveRig, provider *oauthProvider, call driveCall) {
+	t.Helper()
+	if strings.Contains(call.out, provider.server.URL) || strings.Contains(call.out, "AT-host") {
+		t.Fatalf("the agent's result holds the link or a token: %q", call.out)
+	}
+	if plain := strings.Join(rig.gateway.plainGateway.received(), "\n"); strings.Contains(plain, provider.server.URL) {
+		t.Fatalf("the link went through a port a session reads back: %q", plain)
+	}
+	if events := strings.Join(rig.events.all(), "\n"); strings.Contains(events, provider.server.URL) {
+		t.Fatalf("the events of the session hold the link: %q", events)
+	}
+	transcript := state.ReadTranscript(state.TranscriptPath(rig.partDir, "s1"), 0)
+	if raw, err := json.Marshal(transcript); err != nil || strings.Contains(string(raw), provider.server.URL) {
+		t.Fatalf("the transcript that session log and session history read holds the link: %s, %v", raw, err)
+	}
 }
 
 func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 	provider := newOAuthProvider(t)
-	tokens := useTokenStore(t, provider)
-	rig := newOAuthAddRig(t, provider)
+	rig, tokens := newOAuthAddRig(t, provider)
 	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
 
 	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
@@ -130,20 +157,13 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 		t.Fatalf("ledger while the sign in waits = %q, %v, want the link post noted", raw, err)
 	}
 	private, _ := rig.gateway.operatorPosts()
-	response, err := provider.server.Client().Get(provider.linkIn(private[0]))
-	if err != nil {
-		t.Fatalf("the browser could not reach the authorization link: %v", err)
-	}
-	if err := response.Body.Close(); err != nil {
-		t.Fatalf("close: %v", err)
-	}
+	browse(t, provider.server.Client(), provider.linkIn(private[0]))
 	call := <-done
 	if call.err != nil {
 		t.Fatalf("the oauth add failed: %v", call.err)
 	}
-	if strings.Contains(call.out, provider.server.URL) || strings.Contains(call.out, "AT-host") {
-		t.Fatalf("the agent's result holds the link or a token: %q", call.out)
-	}
+
+	assertLinkStaysOffTheSession(t, rig, provider, call)
 	private, withdrawn := rig.gateway.operatorPosts()
 	if len(private) != 1 || !strings.HasPrefix(private[0], "chat: ") || !strings.Contains(private[0], provider.server.URL+"/authorize") {
 		t.Fatalf("operator posts = %q, want the link posted once for the operator alone", private)
@@ -153,17 +173,6 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 	}
 	if _, err := os.Stat(ledger); !os.IsNotExist(err) {
 		t.Fatalf("the ledger still notes a link after the sign in ended: %v", err)
-	}
-	if plain := strings.Join(rig.gateway.plainGateway.received(), "\n"); strings.Contains(plain, provider.server.URL) {
-		t.Fatalf("the link went through a port a session reads back: %q", plain)
-	}
-	events := strings.Join(rig.events.all(), "\n")
-	if strings.Contains(events, provider.server.URL) {
-		t.Fatalf("the events of the session hold the link: %q", events)
-	}
-	transcript := state.ReadTranscript(state.TranscriptPath(rig.partDir, "s1"), 0)
-	if raw, err := json.Marshal(transcript); err != nil || strings.Contains(string(raw), provider.server.URL) {
-		t.Fatalf("the transcript that session log and session history read holds the link: %s, %v", raw, err)
 	}
 	if held := tokens.slots[connectorTokenSlot("box")]; held.AccessToken != "AT-host" || held.RefreshToken != "RT-host" {
 		t.Fatalf("the vault holds %v, want the tokens of the sign in", held)
@@ -180,8 +189,7 @@ func connectorTokenSlot(instance string) string {
 
 func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
 	provider := newOAuthProvider(t)
-	tokens := useTokenStore(t, provider)
-	rig := newOAuthAddRig(t, provider)
+	rig, tokens := newOAuthAddRig(t, provider)
 	for _, role := range []string{"agent", "steward"} {
 		if _, err := rig.store.SetRole("session:s1", role, ""); err != nil {
 			t.Fatal(err)
@@ -210,8 +218,7 @@ func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
 
 func TestAnOAuthAddIsRefusedForAHumanWhoMayNotAsk(t *testing.T) {
 	provider := newOAuthProvider(t)
-	useTokenStore(t, provider)
-	rig := newOAuthAddRig(t, provider)
+	rig, _ := newOAuthAddRig(t, provider)
 	claims := []struct{ principal, role string }{{"device:0123", "viewer"}, {"chat:1", "member"}}
 	for _, claim := range claims {
 		if _, err := rig.store.SetRole(claim.principal, claim.role, ""); err != nil {
@@ -235,8 +242,7 @@ func TestAnOAuthAddIsRefusedForAHumanWhoMayNotAsk(t *testing.T) {
 
 func TestAnOAuthAddIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	provider := newOAuthProvider(t)
-	useTokenStore(t, provider)
-	rig := newOAuthAddRig(t, provider)
+	rig, _ := newOAuthAddRig(t, provider)
 	plain := &plainGateway{}
 	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}, nil, nil, io.Discard))
 
@@ -254,8 +260,7 @@ func TestAnOAuthAddIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T
 
 func TestARefusedRefreshAsksToSignInAgainAndKeepsTheOtherInstances(t *testing.T) {
 	provider := newOAuthProvider(t)
-	tokens := useTokenStore(t, provider)
-	rig := newOAuthAddRig(t, provider)
+	rig, tokens := newOAuthAddRig(t, provider)
 	for _, name := range []string{"revoked", "fine"} {
 		if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: name, Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
 			t.Fatalf("Add(%s): %v", name, err)

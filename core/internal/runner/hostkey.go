@@ -161,8 +161,8 @@ func rsaKeyBits(ctx context.Context, line string) (int, error) {
 	}
 	defer removeScratch(dir)
 	path := filepath.Join(dir, "host.pub")
-	if err = os.WriteFile(path, []byte(line+"\n"), pinnedFilePerm); err != nil {
-		return 0, err
+	if writeErr := os.WriteFile(path, []byte(line+"\n"), pinnedFilePerm); writeErr != nil {
+		return 0, writeErr
 	}
 	out, err := exec.CommandContext(ctx, "ssh-keygen", "-lf", path).Output()
 	if err != nil {

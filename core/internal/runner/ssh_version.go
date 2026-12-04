@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -54,7 +55,7 @@ func NewSSHVersion() *SSHVersion {
 
 func (v *SSHVersion) current() (sshRelease, error) {
 	if v == nil {
-		return readSSHRelease()
+		return NewSSHVersion().release()
 	}
 	return v.release()
 }
@@ -95,7 +96,7 @@ func (v *SSHVersion) kexAlgorithms() (string, error) {
 }
 
 func readSSHRelease() (sshRelease, error) {
-	banner, err := exec.Command("ssh", "-V").CombinedOutput()
+	banner, err := exec.CommandContext(context.Background(), "ssh", "-V").CombinedOutput()
 	if err != nil {
 		slog.Warn("ssh -V failed: herrscher cannot choose its ssh algorithms", "err", err)
 		return sshRelease{}, fmt.Errorf("%w: %w", ErrSSHVersionUnknown, err)

@@ -401,7 +401,7 @@ waiting for an answer on the event stream: `herrscher proxy events` relays the
 daemon's event socket, which carries an `approval` event with the identifier and
 the deadline, then `approval_risk` and `approval_subject` (the request, such as
 `Bash(make test)`), all with the session's name. The outcome follows as
-`approval_answered`, whose text is `allow` or `deny`, `expired` when the deadline passed
+`approval_answered`, whose text is the outcome and is read as one of `allow` or `deny`, `expired` when the deadline passed
 with no answer, or `ended` when the session finished or was cancelled first. The
 client answers with
 `approve allow|deny <id>` through the command socket, which `herrscher proxy

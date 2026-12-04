@@ -8,10 +8,12 @@ The messages are defined by the `protocol` package of [herrscher-contracts](http
 
 ## Transport
 
-Each daemon instance has two unix sockets in its runtime directory, `/run/user/<uid>/herrscher` when the systemd user session provides it, `/tmp/herrscher-<uid>` otherwise:
+Each daemon instance has an operator command socket and an events socket in its runtime directory, `/run/user/<uid>/herrscher` when the systemd user session provides it, `/tmp/herrscher-<uid>` otherwise:
 
-- `herrscher-command-<instance>.sock`, the command socket;
+- `herrscher-command-<instance>.sock`, the operator command socket;
 - `herrscher-events-<instance>.sock`, the events socket.
+
+Each session also has its own command socket, `herrscher-command-<instance>-s-<session>.sock`, which the daemon opens with the session's hub (`core/host/cmdsocket_unix.go`). It takes the same `CommandRequest` lines and answers with the same `CommandResponse` lines as the operator socket.
 
 When the full path would be longer than a unix socket allows, the name is replaced by `hs-<key>.sock`, where `<key>` is a short digest of the name the socket would have had, so the same instance always maps to the same path. The Go client builds these names with `runtimedir.Name`, and any other client must apply the same rule.
 
@@ -21,7 +23,7 @@ On Windows both are named pipes with the same names. A remote session forwards t
 
 Every message is one JSON object on one line, UTF-8, ended by `\n`. A side never writes a second object on a line.
 
-- Command socket: the client writes one `CommandRequest` line, the daemon answers with one `CommandResponse` line, and both close the connection. A request with no `argv` is malformed.
+- Command socket: the client writes one `CommandRequest` line, the daemon answers with one `CommandResponse` line, and both close the connection. A request with no `argv` is malformed. A line that is empty, cut before its end, or not a request, and a connection that sends nothing before the read timeout, all get a `malformed_request` answer before the connection closes, when the write is still possible.
 - Events socket: the daemon writes one `EventFrame` line per event. The client may write one `EventCursor` line first, within 200 ms of connecting, to catch up. A client that writes nothing gets the live stream from now on.
 
 ## Replay
@@ -33,18 +35,33 @@ An `EventCursor` names a session and optionally the last `seq` the client saw.
 - A `gap` frame with `value` `expired` says the requested seq is older than the journal keeps, or ahead of the daemon. The journal is in memory, so a daemon restart empties it.
 - A `gap` frame with `value` `dropped` says this subscriber fell behind and lost events. The client should resynchronise from its last complete state.
 - The `caught_up` frame's value says the state of the turn: `idle`, `running`, or `empty`.
-- A cursor that is not a JSON object, or that is cut before its line ends, gets an `error` frame with `value` `malformed_cursor`, and the daemon closes the subscription. Nothing is replayed.
+- A cursor that is not a JSON object, that is cut before its line ends, or that carries a `since` without a `session`, gets an `error` frame with `value` `malformed_cursor`, and the daemon closes the subscription. Nothing is replayed.
 
 ## Errors
 
-A failed command answers with `err` set, the readable text for a person, and `code` set, the stable name for a program:
+Each socket has its own set of stable codes, and the schema lists each set where it applies: a code of one socket is refused on another. A code is a name for a program. A request the daemon refuses on a socket is answered with its code before the connection closes, when the write is possible.
+
+The command socket answers a failed command with `err` set, the readable text for a person, and `code` set:
 
 | `code` | Meaning |
 |---|---|
-| `malformed_request` | The request line is not a `CommandRequest`, or has no argv. |
+| `malformed_request` | The request line is not a `CommandRequest`, has no argv, or never arrived in time. |
 | `command_failed` | The verb ran and failed. `notice`, when present, carries the encoded notice, and `output` any partial output. |
 
-The events socket has its own error event. An `error` frame has a `value` that is one of the codes in the schema, and `malformed_cursor` is the one a cursor can cause. A `gap` frame is not an error: it says the stream lost or skipped events, and the client keeps reading.
+The events socket has its own error event. An `error` frame has a `value` that is one of its codes, and `malformed_cursor` is the one a cursor can cause. A `gap` frame is not an error: it says the stream lost or skipped events, and the client keeps reading.
+
+The approval socket answers with an `ApprovalAnswer` whose `Refusal` is set, and whose `Decision` is `deny`. The codes it writes are these:
+
+| `Refusal` | Meaning |
+|---|---|
+| `invalid` | The request line is not an `ApprovalRequest`, or is empty. |
+| `too_large` | The request line exceeds 64 KiB. |
+| `too_many` | The socket already answers its maximum of connections. |
+| `deadline` | The client sent no line before the read deadline. |
+| `stream_closed` | The client closed the connection before sending a line. |
+| `unclassified` | Any other failure to read the request. |
+
+No code of the approval socket allows anything, and a client reads a refused answer as a denial. The other `Refusal` codes of the contracts (`no_asker`, `cancelled`, `send_failed`) are not written on the approval socket.
 
 A client also refuses on its own side, without a code on the wire, when the daemon's answer carries a `protocol` it does not speak, or no `protocol` at all.
 
@@ -56,24 +73,26 @@ The events socket carries the version on every event frame instead of on a greet
 
 ## Approvals
 
-Two messages cross the approval path, and they have different names on purpose:
+Four messages cross the approval path, and they have different names on purpose: the request and the answer on the approval socket, `approval_answered` on the events socket, and `approval_answer` on the daemon's hub.
 
 - The approval socket carries an `ApprovalRequest` from the client and an `ApprovalAnswer` from the daemon, one pair per tool call. The rules that decide an answer are in [Approvals](approvals.md). A refused answer carries a `Refusal` code and a decision of `deny`, and a client must not read an allowance from a refused answer.
 - The events socket carries `approval_answered`, whose `value` is the ID of the approval that was answered and whose `text` is the outcome (`allow`, `deny`, `expired` or `ended`). It is the public signal, and it never carries the answer itself.
-- A bridge process receives the `ApprovalAnswer` as JSON in an `approval_answer` message on its hub connection. That message never reaches the events socket.
+- A bridge process receives the `ApprovalAnswer` as JSON in an `approval_answer` message on its hub connection. That message is internal to the Go code: it is not in the schema, and it never reaches the events socket.
 
 ## Compaction payloads
 
-The `value` of `compaction_done`, `compaction_failed`, `compact_result` and `menu` is a JSON object. Its shape is the definition the schema names in `contentSchema`, and its types are the Go types of package `protocol`.
+The `value` of `compaction_done`, `compaction_failed`, `outbound_files` and `menu` is a JSON object. Its shape is the definition the schema names in `contentSchema`, and its types are the Go types of package `protocol`.
 
 What is checked where:
 
 - A JSON Schema validator checks the `value` against its definition only when it asserts `contentSchema`. A validator that ignores it accepts text such as `{not json`, because the schema only requires the text to start with `{`. Any client written in another language must assert `contentSchema`.
-- Even with `contentSchema` asserted, the schema cannot express everything the Go types refuse. Only the Go decoders and the tests of the contracts repository check the rest, such as the exact trigger and reason names. A client should refuse a payload that does not decode, not only one that does not validate.
+- A `reason` of `compaction_failed` is one of the closed set the schema lists, and the daemon writes only those. A Go reader reads any other reason, the empty one included, as `unknown`, so a failure from a newer daemon still shows as a failure. A schema validator refuses such a reason, and a client in another language should refuse the payload, not show it as a known reason.
 - A payload that is a bare trigger, the form an older daemon wrote, is refused by the Go decoder with `eventwire.ErrNotPayload`, and the event is not shown.
 
 ## Event values
 
-The `value` of each event type is described per type in the schema: an approval id for `approval`, `approval_risk` and `approval_subject`, a trigger for `compaction_started`, a decimal code for `backend_notice`, a fixed set for `gap`, `caught_up`, `closed` and `error`, and a JSON object for the payloads listed above. The `text` field is free text for a person and is never parsed.
+The `value` of each event type is described per type in the schema: an approval id for `approval`, `approval_risk`, `approval_subject` and `approval_answered`, a trigger for `compaction_started`, a decimal code for `backend_notice`, a fixed set for `gap`, `caught_up`, `closed` and `error`, and a JSON object for the payloads listed above. The `text` field is free text for a person and is never parsed, except for `approval_answered`, whose `text` is the outcome and is read as one of `allow`, `deny`, `expired` or `ended`.
+
+The history and compaction exchanges between the daemon and its bridge (`history_*`, `compact`, `compact_now`, `compact_progress`, `compact_result` and `compact_error`) never reach the events socket: a client does not see them, and the schema does not describe them.
 
 `outbound_files` carries the files a turn produced for a gateway to send. Its `value` lists each file by `name` and `content_type`, and the names of the files the daemon refused. It never carries a path, neither the directory of the turn nor the path of a file, so a client of the socket cannot read the files from it.

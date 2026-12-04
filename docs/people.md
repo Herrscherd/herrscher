@@ -91,6 +91,10 @@ Who may answer depends on the answer:
   owner only, whatever the answer and its scope.
 - A member, a viewer and an agent answer no approval.
 
+An agent that sends a `session pick` its role does not run is put to the operator
+only when the rules above would let that pick through. A pick refused by them is
+refused at once, and the operator is not asked.
+
 So an operator linked to `sam` answers `sam`'s requests; an operator linked to
 `alex` is refused them, and the refusal names `sam`. An owner answers any
 request. The local shell is the owner.

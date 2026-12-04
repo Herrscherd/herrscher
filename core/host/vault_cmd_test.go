@@ -9,11 +9,14 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"filippo.io/age"
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -136,6 +139,8 @@ func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 	run("vault", "list")
 	run("vault", "rm", "--name", "anthropic-main")
 	run("vault", "list")
+	run("vault", "set", "--name", "anthropic-main")
+	run("vault", "export", "--to", postQuantumRecipient(t))
 	run("vault", "rm", "--name", "anthropic-main")
 	for index, output := range outputs {
 		if strings.Contains(output, verbSentinel) {
@@ -144,6 +149,58 @@ func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 	}
 	if outputs[0] == "" || !strings.Contains(outputs[0], "anthropic-main") {
 		t.Fatalf("vault set through the dispatcher replied %q, want the entry name", outputs[0])
+	}
+}
+
+func postQuantumRecipient(t *testing.T) string {
+	t.Helper()
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return identity.Recipient().String()
+}
+
+func TestVaultExportWritesAnArmoredFileOnlyOnce(t *testing.T) {
+	useVaultState(t)
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "backup.age")
+	args := map[string]string{paramVaultTo: postQuantumRecipient(t), paramVaultOut: out}
+	reply, err := runVaultVerb(t, "", "export", args)
+	if err != nil {
+		t.Fatalf("vault export --out: %v", err)
+	}
+	if !strings.Contains(reply, out) {
+		t.Fatalf("reply %q does not name the file written", reply)
+	}
+	info, err := os.Stat(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != exportFileMode {
+		t.Fatalf("export file mode = %v, want %v", info.Mode().Perm(), exportFileMode)
+	}
+	if _, err := runVaultVerb(t, "", "export", args); !errors.Is(err, vault.ErrExportExists) {
+		t.Fatalf("second export over the file: %v, want ErrExportExists", err)
+	}
+}
+
+const classicRecipient = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"
+
+func TestVaultExportRefusesAClassicRecipientBeforeWriting(t *testing.T) {
+	useVaultState(t)
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "backup.age")
+	_, err := runVaultVerb(t, "", "export", map[string]string{paramVaultTo: classicRecipient, paramVaultOut: out})
+	if !errors.Is(err, vault.ErrNotPostQuantum) {
+		t.Fatalf("export to a classic recipient: %v, want ErrNotPostQuantum", err)
+	}
+	if _, statErr := os.Stat(out); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("a refused export left a file behind: %v", statErr)
 	}
 }
 
@@ -421,6 +478,10 @@ func TestEveryVaultSentinelHasItsText(t *testing.T) {
 		"ErrBadName":         vault.ErrBadName,
 		"ErrNothingToRotate": vault.ErrNothingToRotate,
 		"ErrWriteInProgress": vault.ErrWriteInProgress,
+		"ErrNotPostQuantum":  vault.ErrNotPostQuantum,
+		"ErrBadRecipient":    vault.ErrBadRecipient,
+		"ErrExportWrite":     vault.ErrExportWrite,
+		"ErrExportExists":    vault.ErrExportExists,
 	}
 	exported := exportedVaultSentinels(t)
 	if len(exported) != len(sentinels) {

@@ -2,11 +2,14 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/term"
@@ -21,9 +24,12 @@ import (
 const (
 	nsVault          = "vault"
 	paramVaultType   = "type"
+	paramVaultTo     = "to"
+	paramVaultOut    = "out"
 	defaultVaultType = "secret"
 	maxSecretBytes   = 64 << 10
 	ctrlC            = 0x03
+	exportFileMode   = fs.FileMode(0o600)
 )
 
 type secretSource struct {
@@ -41,6 +47,7 @@ func vaultVerbs(cliMessages *clitext.Messages, lang languageSource, secrets secr
 		vaultRemoveVerb(cliMessages, lang),
 		vaultRotateVerb(cliMessages, lang),
 		vaultListVerb(cliMessages, lang),
+		vaultExportVerb(cliMessages, lang),
 	}
 }
 
@@ -104,6 +111,51 @@ func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) contracts
 				return renderVaultList(cliMessages, lang(), opened.Home(), opened.List())
 			}))
 		})
+}
+
+func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+	return contracts.New(nsVault, "export").
+		Help(clitext.CmdHelpVaultExport).
+		Param(paramVaultTo, clitext.CmdParamVaultTo, true).
+		ValueParam(paramVaultOut, clitext.CmdParamVaultOut, false).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			recipient := strings.TrimSpace(input.Get(paramVaultTo))
+			out := strings.TrimSpace(input.Get(paramVaultOut))
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
+				if out == "" {
+					var armored bytes.Buffer
+					if err := opened.Export(&armored, recipient); err != nil {
+						return "", err
+					}
+					return armored.String(), nil
+				}
+				return exportToFile(cliMessages, lang(), opened, recipient, out)
+			}))
+		})
+}
+
+func exportToFile(cliMessages *clitext.Messages, lang i18n.Language, opened *vault.Vault, recipient, path string) (string, error) {
+	file, err := createExportFile(path)
+	if err != nil {
+		return "", err
+	}
+	exportErr := opened.Export(file, recipient)
+	closeErr := file.Close()
+	if err := errors.Join(exportErr, closeErr); err != nil {
+		return "", errors.Join(err, os.Remove(path))
+	}
+	return vaultReply(cliMessages, lang, clitext.HostVaultExport, clitext.Params{clitext.ParamVaultPath: path}, opened.Home())
+}
+
+func createExportFile(path string) (*os.File, error) {
+	file, err := os.OpenFile(filepath.Clean(path), os.O_WRONLY|os.O_CREATE|os.O_EXCL, exportFileMode)
+	switch {
+	case errors.Is(err, fs.ErrExist):
+		return nil, fmt.Errorf("%s: %w", path, vault.ErrExportExists)
+	case err != nil:
+		return nil, fmt.Errorf("%w: %w", vault.ErrExportWrite, err)
+	}
+	return file, nil
 }
 
 func editVault(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, create bool, run func(*vault.Vault) (string, error)) (string, error) {

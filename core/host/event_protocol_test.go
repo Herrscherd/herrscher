@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -125,6 +126,9 @@ func TestUnreadableOutboundFramesAreNotPublished(t *testing.T) {
 func TestCursorWithSinceAndNoSessionAnswersMalformedCursor(t *testing.T) {
 	server, client := net.Pipe()
 	t.Cleanup(func() { logCleanup(client.Close()) })
+	deadline := time.Now().Add(5 * time.Second)
+	logCleanup(server.SetDeadline(deadline))
+	logCleanup(client.SetDeadline(deadline))
 	socket := newEventSocket()
 	sub := &subscriber{conn: server, ch: make(chan []byte, 1)}
 	var outcome cursorOutcome

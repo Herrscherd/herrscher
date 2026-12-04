@@ -294,10 +294,25 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 			resp.Ok = &out
 		}
 	}
-	payload, marshalErr := json.Marshal(resp)
-	logCleanup(marshalErr)
+	payload := encodeCommandResponse(resp)
 	logCleanup(conn.SetWriteDeadline(time.Now().Add(readTimeout)))
 	logWriteFailure(conn.Write(append(payload, '\n')))
+}
+
+func encodeCommandResponse(resp cmdResponse) []byte {
+	payload, err := json.Marshal(resp)
+	if err == nil {
+		return payload
+	}
+	logCleanup(err)
+	return encodeCommandFailure()
+}
+
+func encodeCommandFailure() []byte {
+	msg := "command socket: response could not be encoded"
+	payload, err := json.Marshal(cmdResponse{Protocol: protocol.Version, Err: &msg, Code: protocol.ErrorCommandFailed})
+	logCleanup(err)
+	return payload
 }
 
 func auditMalformedRequest(ctx context.Context, disp dispatcher) {

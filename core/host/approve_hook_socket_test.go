@@ -136,7 +136,7 @@ func TestHookRefusesAnAnswerThatNamesAnotherRequest(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	t.Cleanup(func() { closeRead(listener) })
-	go answerWith(listener, `{"ID":"someone-else","Decision":"allow"}`)
+	go answerWith(listener, `{"ID":"someone-else","Decision":"allow","protocol":1}`)
 	t.Setenv(approvalsock.EnvApprovalSocket, path)
 	var out, errOut bytes.Buffer
 	mustRunHook(context.Background(), t, strings.NewReader(bashPayload), &out, &errOut, testTarget, forbidDaemon(t))
@@ -144,6 +144,25 @@ func TestHookRefusesAnAnswerThatNamesAnotherRequest(t *testing.T) {
 	const want = "herrscher: the approval socket answered another request, so this tool call is refused"
 	if d != "deny" || reason != want {
 		t.Fatalf("got %q/%q, want deny/%q for the answer that names another request", d, reason, want)
+	}
+}
+
+func TestHookRefusesAnAnswerOfAnotherProtocolVersion(t *testing.T) {
+	pinEnglish(t)
+	path := privateSocketPath(t)
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { closeRead(listener) })
+	go answerWith(listener, `{"ID":"any","Decision":"allow","protocol":2}`)
+	t.Setenv(approvalsock.EnvApprovalSocket, path)
+	var out, errOut bytes.Buffer
+	mustRunHook(context.Background(), t, strings.NewReader(bashPayload), &out, &errOut, testTarget, forbidDaemon(t))
+	d, reason := hookDecision(t, out.String())
+	const want = "herrscher: the approval socket speaks another protocol version, so this tool call is refused"
+	if d != "deny" || reason != want {
+		t.Fatalf("got %q/%q, want deny/%q for an answer of another protocol version", d, reason, want)
 	}
 }
 

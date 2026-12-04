@@ -48,22 +48,27 @@ The command socket answers a failed command with `err` set, the readable text fo
 | `malformed_request` | The request line is not a `CommandRequest`, has no argv, or never arrived in time. |
 | `command_failed` | The verb ran and failed. `notice`, when present, carries the encoded notice, and `output` any partial output. |
 
+A reader that receives a `code` this version does not define, such as one a newer daemon writes, reads it as `unknown` and keeps the `err` text, so the error still shows. The daemon itself writes only the two codes of the table.
+
 The events socket has its own error event. An `error` frame has a `value` that is one of its codes, and `malformed_cursor` is the one a cursor can cause. A `gap` frame is not an error: it says the stream lost or skipped events, and the client keeps reading.
 
 The approval socket answers with an `ApprovalAnswer` whose `Refusal` is set, and whose `Decision` is `deny`. The codes it writes are these:
 
 | `Refusal` | Meaning |
 |---|---|
-| `invalid` | The request line is not an `ApprovalRequest`, or is empty. |
+| `invalid` | The request line is not an `ApprovalRequest`, is empty, or speaks another `protocol`. |
 | `too_large` | The request line exceeds 64 KiB. |
 | `too_many` | The socket already answers its maximum of connections. |
-| `deadline` | The client sent no line before the read deadline. |
+| `deadline` | The client sent no line before the read deadline, or the daemon gave no answer within ten minutes. |
 | `stream_closed` | The client closed the connection before sending a line. |
+| `cancelled` | The daemon stopped while the request waited for its answer. |
 | `unclassified` | Any other failure to read the request. |
 
-No code of the approval socket allows anything, and a client reads a refused answer as a denial. The other `Refusal` codes of the contracts (`no_asker`, `cancelled`, `send_failed`) are not written on the approval socket.
+No code of the approval socket allows anything, and a client reads a refused answer as a denial. The other `Refusal` codes of the contracts (`no_asker`, `send_failed`) are not written on the approval socket.
 
-A client also refuses on its own side, without a code on the wire, when the daemon's answer carries a `protocol` it does not speak, or no `protocol` at all.
+A client also refuses on its own side, without a code on the wire, when the daemon's answer carries a `protocol` it does not speak, or no `protocol` at all. The approval socket is versioned the same way: each `ApprovalRequest` and each `ApprovalAnswer` carries `protocol`, the daemon answers a request of another version or without one with `invalid`, and the Go client returns `contracts/approvalsock.ErrProtocolMismatch` for an answer of another version, which the hook reports as a denial.
+
+The `ok` field of a command answer is text for every verb. For `session list --json` that text is a JSON `SessionList`, the definition the schema names `SessionList`, and the schema does not attach it to `ok`: a client reads the text as a `SessionList` only for that command.
 
 ## Version
 

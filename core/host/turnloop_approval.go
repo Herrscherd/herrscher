@@ -5,6 +5,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -100,8 +102,8 @@ func answerPublisher(sessions *sessionTable, session, approvalID string) func(ou
 }
 
 const (
-	approvalExpired = "expired"
-	approvalEnded   = "ended"
+	approvalExpired = protocol.ApprovalOutcomeExpired
+	approvalEnded   = protocol.ApprovalOutcomeEnded
 )
 
 func displayedSubject(req approval.Request) string {

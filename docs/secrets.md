@@ -37,8 +37,8 @@ herrscher vault rotate
 - `vault set` creates the vault and its key on the first write. It replaces an entry with the same name.
 - `vault set` refuses to create a key for a vault that already holds entries. A vault whose key is missing is restored from a backup, never regenerated.
 - `vault list` prints where the key lives, then the name, the type and the last write of each entry. It never prints a value.
-- `vault set`, `vault rm` and `vault rotate` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave.
-- `vault rotate` generates a new vault key and re-encrypts every entry under it. To replace a secret's value, run `vault set` again with the new value.
+- `vault set`, `vault rm`, `vault rotate` and `vault list` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave.
+- `vault rotate` generates a new vault key and re-encrypts every entry under it. On a vault with no entry it refuses, since there is nothing to re-encrypt. To replace a secret's value, run `vault set` again with the new value.
 
 Only the owner role may run `vault` verbs. Agents, operators, stewards and observers cannot read, write or rotate the vault from a session.
 

@@ -210,11 +210,14 @@ scenarios, the race tests, the four golangci-lint passes, the source rules (`go 
 cross builds and govulncheck. Each step writes its own log. At the end the script prints the log of every failed step
 and one duration line per step. A full run takes about four minutes on a 32-core machine.
 
-Outside CI the script first takes a lock and moves into a single memory scope, so two runs never overlap and the whole
-run shares one cap instead of a cap per process. The lock is `$XDG_RUNTIME_DIR/herrscher-check.lock` unless
-`HERRSCHER_CHECK_LOCK` names another file, and the cap is 20G unless `HERRSCHER_CHECK_MEMORY` sets another value. The
-last line prints the memory peak of the run. A step killed by the cap fails with its log. Stopping the script, or a
-failure before the steps finish, stops every step still running.
+Outside CI the script first moves into a single memory scope, then takes a lock, so two runs never overlap and the
+whole run shares one cap instead of a cap per process. The cap is 16G unless `HERRSCHER_CHECK_MEMORY` sets another
+value; a full run peaks at about 9.5G. The lock is `$XDG_RUNTIME_DIR/herrscher-check.lock` unless
+`HERRSCHER_CHECK_LOCK` names another file, for example a lock that other heavy Go commands of the machine already
+share. Pass that file through the variable rather than wrapping the script in `flock` on the same file: the script
+would wait for a lock its own caller holds. When the lock is taken, the script says so and waits. The last line prints
+the memory peak of the run. A step killed by the cap fails with its log. Stopping the script, or a failure before the
+steps finish, stops every step still running and releases the lock.
 
 The e2e scenarios run beside the other steps, so their 240-second budget leaves room for a loaded machine.
 

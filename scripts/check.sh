@@ -5,9 +5,17 @@ cd "$(dirname "$0")/.."
 export GOWORK=off
 
 if [ -z "${CI:-}" ] && [ -z "${HERRSCHER_CHECK_SCOPED:-}" ]; then
-	exec flock "${HERRSCHER_CHECK_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/herrscher-check.lock}" \
-		systemd-run --user --scope -q -p MemoryMax="${HERRSCHER_CHECK_MEMORY:-20G}" -p MemorySwapMax=0 \
-		env HERRSCHER_CHECK_SCOPED=1 "$(pwd)/scripts/check.sh" "$@"
+	exec systemd-run --user --scope -q -p MemoryMax="${HERRSCHER_CHECK_MEMORY:-16G}" -p MemorySwapMax=0 \
+		env HERRSCHER_CHECK_SCOPED=1 bash "$(pwd)/scripts/check.sh" "$@"
+fi
+
+if [ -z "${CI:-}" ]; then
+	check_lock=${HERRSCHER_CHECK_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/herrscher-check.lock}
+	exec {check_lock_fd}>>"$check_lock"
+	if ! flock -n "$check_lock_fd"; then
+		echo "waiting for $check_lock, held by another run" >&2
+		flock "$check_lock_fd"
+	fi
 fi
 
 capped() {
@@ -263,16 +271,20 @@ selected_packages() {
 }
 
 race_tests_unsharded() {
-	local entry sharded=() sharded_paths unsharded=()
+	local entry sharded=() sharded_paths unsharded_list grep_status=0 unsharded=()
 	for entry in "${test_shards[@]}"; do
 		sharded+=("${entry%:*}")
 	done
 	sharded_paths=$(go list "${sharded[@]}")
-	mapfile -t unsharded < <(grep -vxF "$sharded_paths" "$job_logs/selected-packages" || true)
-	if [ "${#unsharded[@]}" -eq 0 ]; then
+	unsharded_list=$(grep -vxF "$sharded_paths" "$job_logs/selected-packages") || grep_status=$?
+	if [ "$grep_status" -gt 1 ]; then
+		return "$grep_status"
+	fi
+	if [ -z "$unsharded_list" ]; then
 		echo "no other package touched by the change"
 		return
 	fi
+	mapfile -t unsharded <<<"$unsharded_list"
 	capped go test -race -shuffle=on -timeout 30m "${unsharded[@]}"
 }
 
@@ -356,7 +368,8 @@ start_job cross-builds cross_builds
 start_job govulncheck capped go run "$govulncheck" ./...
 status=0
 wait_jobs || status=$?
-if [ -n "${HERRSCHER_CHECK_SCOPED:-}" ]; then
-	echo "memory peak $(( $(cat "/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.peak") / 1048576 )) MiB"
+memory_peak_file="/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.peak"
+if [ -n "${HERRSCHER_CHECK_SCOPED:-}" ] && [ -r "$memory_peak_file" ]; then
+	echo "memory peak $(( $(cat "$memory_peak_file") / 1048576 )) MiB"
 fi
 exit "$status"

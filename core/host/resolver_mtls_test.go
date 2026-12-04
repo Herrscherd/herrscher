@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -18,6 +19,7 @@ import (
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
@@ -25,16 +27,64 @@ import (
 
 func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 	dir := genTestCerts(t)
-	tlsCfg := transport.TLSConfig{
-		CAFile:   filepath.Join(dir, "ca.pem"),
-		CertFile: filepath.Join(dir, "leaf.pem"),
-		KeyFile:  filepath.Join(dir, "leaf-key.pem"),
-	}
-	serverCreds, err := tlsCfg.ServerCredentials()
+	setTLSEnv(t, dir)
+	serverCreds, err := RemoteTLSFromEnv().ServerCredentials()
 	if err != nil {
 		t.Fatalf("server creds: %v", err)
 	}
+	natsURL, key := startMTLSMemoryPlugin(t, serverCreds)
 
+	r, err := NewResolverWithTLS(NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
+	if err != nil {
+		t.Fatalf("resolver over mTLS: %v", err)
+	}
+	r.SetAnnounceKey(key)
+	mem, _, err := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
+	if err != nil {
+		t.Fatalf("remote resolve over mTLS: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if recordErr := mem.Record(ctx, contracts.Node{Key: "k"}); recordErr != nil {
+		t.Fatalf("Record over mTLS: %v", recordErr)
+	}
+
+	plain := NewResolver(NewMessages(), categorySet(contracts.CategoryMemory), natsURL)
+	plain.SetAnnounceKey(key)
+	memPlain, _, err := plain.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
+	if err != nil {
+		t.Fatalf("resolve (lazy dial) should not fail: %v", err)
+	}
+	rctx, rcancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer rcancel()
+	if err := memPlain.Record(rctx, contracts.Node{Key: "k"}); err == nil {
+		t.Fatal("a plaintext client must be rejected by the mTLS server")
+	}
+}
+
+func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
+	dir := genTestCerts(t)
+	setTLSEnv(t, dir)
+	natsURL, key := startMTLSMemoryPlugin(t, x25519OnlyServerCreds(t, dir))
+
+	r, err := NewResolverWithTLS(NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
+	if err != nil {
+		t.Fatalf("resolver over mTLS: %v", err)
+	}
+	r.SetAnnounceKey(key)
+	mem, _, err := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
+	if err != nil {
+		t.Fatalf("resolve (lazy dial) should not fail: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if recordErr := mem.Record(ctx, contracts.Node{Key: "k"}); recordErr == nil {
+		t.Fatal("a server offering only X25519 must be refused by the ML-KEM-only client")
+	}
+}
+
+func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCredentials) (string, transport.AnnounceKey) {
+	t.Helper()
 	srv, err := natsserver.NewServer(&natsserver.Options{Host: "127.0.0.1", Port: -1})
 	if err != nil {
 		t.Fatalf("nats server: %v", err)
@@ -77,35 +127,37 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 		}
 	}()
 	t.Cleanup(func() { close(stop) })
+	return srv.ClientURL(), key
+}
 
-	clientCreds, err := tlsCfg.ClientCredentials()
-	if err != nil {
-		t.Fatalf("client creds: %v", err)
-	}
-	r := NewResolver(NewMessages(), categorySet(contracts.CategoryMemory), srv.ClientURL())
-	r.SetAnnounceKey(key)
-	r.SetCredentials(clientCreds)
-	mem, _, err := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
-	if err != nil {
-		t.Fatalf("remote resolve over mTLS: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	if recordErr := mem.Record(ctx, contracts.Node{Key: "k"}); recordErr != nil {
-		t.Fatalf("Record over mTLS: %v", recordErr)
-	}
+func setTLSEnv(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv(transport.EnvTLSCA, filepath.Join(dir, "ca.pem"))
+	t.Setenv(transport.EnvTLSCert, filepath.Join(dir, "leaf.pem"))
+	t.Setenv(transport.EnvTLSKey, filepath.Join(dir, "leaf-key.pem"))
+}
 
-	plain := NewResolver(NewMessages(), categorySet(contracts.CategoryMemory), srv.ClientURL())
-	plain.SetAnnounceKey(key)
-	memPlain, _, err := plain.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
+func x25519OnlyServerCreds(t *testing.T, dir string) credentials.TransportCredentials {
+	t.Helper()
+	cert, err := tls.LoadX509KeyPair(filepath.Join(dir, "leaf.pem"), filepath.Join(dir, "leaf-key.pem"))
 	if err != nil {
-		t.Fatalf("resolve (lazy dial) should not fail: %v", err)
+		t.Fatalf("load leaf: %v", err)
 	}
-	rctx, rcancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer rcancel()
-	if err := memPlain.Record(rctx, contracts.Node{Key: "k"}); err == nil {
-		t.Fatal("a plaintext client must be rejected by the mTLS server")
+	caPEM, err := os.ReadFile(filepath.Join(dir, "ca.pem"))
+	if err != nil {
+		t.Fatalf("read ca: %v", err)
 	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(caPEM) {
+		t.Fatal("ca pem holds no certificate")
+	}
+	return credentials.NewTLS(&tls.Config{
+		Certificates:     []tls.Certificate{cert},
+		ClientCAs:        pool,
+		ClientAuth:       tls.RequireAndVerifyClientCert,
+		MinVersion:       tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{tls.X25519},
+	})
 }
 
 func genTestCerts(t *testing.T) string {

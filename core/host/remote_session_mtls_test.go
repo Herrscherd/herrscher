@@ -158,7 +158,7 @@ func (r mtlsRemote) build(t *testing.T, creds credentials.TransportCredentials) 
 	t.Helper()
 	resolver := NewResolver(NewMessages(), categorySet(contracts.CategoryBackend), r.natsURL)
 	resolver.SetAnnounceKey(r.key)
-	resolver.SetCredentials(creds)
+	resolver.setCredentials(creds)
 	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
 		Vendor:       "fakeremote",
 		Cmd:          "fakeremote",

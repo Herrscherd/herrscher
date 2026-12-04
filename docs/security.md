@@ -15,7 +15,7 @@ OpenSSH installed on the machine, and which stay outside what herrscher can cont
 | TLS links between herrscher processes | the device listener, the device pairing, renewal and the tailnet probe | `core/host`, `core/discovery` |
 | TLS clients of third-party services | the key proxy to the model providers, the attachment and price downloads, the forge sign-in flow and the OTLP exporter | `core/keyproxy`, `core/bridge`, `core/usage`, `core/forgecreds`, `core/otelexport` |
 | Device authority | ECDSA P-384, certificates signed with SHA-384 | `core/internal/devices` |
-| Authority from before | an authority on P-256 with no paired device is replaced by a P-384 one at start, and the log says so. With paired devices it is refused with an error that gives the order to follow: revoke the paired devices, delete the authority files, restart, pair again | `core/internal/devices`, [remote](remote.md) |
+| Authority from before | an authority on P-256 with no paired device is replaced by a P-384 one at start, and the log says so. With paired devices it is refused with an error that gives the order to follow: revoke the paired devices, restart, which replaces the authority, then pair the devices again | `core/internal/devices`, [remote](remote.md) |
 | ssh key exchange | `mlkem768x25519-sha256,sntrup761x25519-sha512` on OpenSSH 9.9 and later, `sntrup761x25519-sha512@openssh.com` on 8.5 to 9.8 | `core/internal/runner`, on every `ssh`, `scp` and host key scan |
 | ssh host and login keys | `ssh-ed25519,rsa-sha2-512` only, which leaves out `ssh-rsa` (SHA-1) and the ECDSA keys | `core/internal/runner`, the same calls |
 | RSA host key size | an RSA host key under 3072 bits is refused when `host add` learns it | `core/internal/runner` and `core/host` |
@@ -88,6 +88,10 @@ The tailscale local API is reached over a unix socket, which carries no TLS.
   comes with the vault itself.
 - The ssh algorithm options cover herrscher's own connections. Other tools that run ssh, and `git` when it is pointed
   at ssh by the user, keep whatever their own configuration says.
-- The gRPC connections to remote plugins take the transport credentials the binary builds from its TLS settings in the
-  environment, through `Resolver.SetCredentials`. Without those settings the connections stay in plaintext on loopback,
-  the default.
+- The gRPC connections to remote plugins use mTLS, built from `HERRSCHER_TLS_CA`, `HERRSCHER_TLS_CERT` and
+  `HERRSCHER_TLS_KEY` when the host starts. The client presents the host's certificate, verifies the plugin against the
+  CA, and accepts only the post-quantum hybrid key exchange `X25519MLKEM768` with TLS 1.3, so a plugin that offers only
+  X25519 is refused. A partial setting stops the start with a typed error. Without those settings the connections stay
+  in plaintext on loopback, the default, and a remote address is refused. Known limit: the plugin side of the handshake
+  is built by `herrscher-transport`, which keeps an X25519 fallback there; herrscher's client offers only ML-KEM, so the
+  handshake runs with ML-KEM.

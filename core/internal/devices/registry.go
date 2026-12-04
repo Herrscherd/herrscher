@@ -320,8 +320,8 @@ func (r *Registry) Revoke(now time.Time, deviceID DeviceID) error {
 
 // Enrolled reports whether a device that is not revoked is paired, which keeps the authority that signed it in place.
 func (r *Registry) Enrolled() bool {
-	for _, device := range r.Devices {
-		if !device.Revoked {
+	for idx := range r.Devices {
+		if !r.Devices[idx].Revoked {
 			return true
 		}
 	}

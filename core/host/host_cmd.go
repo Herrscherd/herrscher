@@ -67,7 +67,7 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if err != nil {
 		return "", err
 	}
-	if err := runner.CheckHostKeyStrength(ctx, key); err != nil {
+	if err = runner.CheckHostKeyStrength(ctx, key); err != nil {
 		return "", err
 	}
 	given := strings.TrimSpace(input.Get(paramHostKey))

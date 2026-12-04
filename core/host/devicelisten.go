@@ -279,11 +279,11 @@ func enrolledDevices(store *state.State) bool {
 }
 
 func deviceTLSConfig(authority *devices.Authority, certificate tls.Certificate) *tls.Config {
-	config := tlspolicy.Base()
-	config.Certificates = []tls.Certificate{certificate}
-	config.ClientAuth = tls.RequestClientCert
-	config.ClientCAs = authority.ClientPool()
-	return config
+	tlsConfig := tlspolicy.Base()
+	tlsConfig.Certificates = []tls.Certificate{certificate}
+	tlsConfig.ClientAuth = tls.RequestClientCert
+	tlsConfig.ClientCAs = authority.ClientPool()
+	return tlsConfig
 }
 
 func serveDevices(ctx context.Context, listener *deviceListener, hubCore *hub) <-chan struct{} {

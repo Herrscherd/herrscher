@@ -45,17 +45,18 @@ func TestAPairedP256AuthorityIsReplacedOnceTheDevicesAreRevoked(t *testing.T) {
 	if !registry.Enrolled() {
 		t.Fatal("a device that is not revoked is paired")
 	}
-	if _, _, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, registry.Enrolled()); !errors.Is(err, ErrAuthorityCurve) {
+	_, _, err = loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, registry.Enrolled())
+	if !errors.Is(err, ErrAuthorityCurve) {
 		t.Fatalf("paired P-256 authority = %v, want ErrAuthorityCurve", err)
 	}
-	if err := registry.Revoke(time.Now(), id); err != nil {
+	if err = registry.Revoke(time.Now(), id); err != nil {
 		t.Fatal(err)
 	}
 	if registry.Enrolled() {
 		t.Fatal("a revoked device is no longer paired")
 	}
 	for _, name := range []string{authorityCertFile, authorityKeyFile} {
-		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+		if err = os.Remove(filepath.Join(dir, name)); err != nil {
 			t.Fatal(err)
 		}
 	}

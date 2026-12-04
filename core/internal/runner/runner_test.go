@@ -24,7 +24,7 @@ func TestLocalRunsInPlace(t *testing.T) {
 }
 
 func TestSSHBuildsACdAndExecScript(t *testing.T) {
-	s := SSH{Version: testVersion, Target: "me@build1"}
+	s := SSH{Version: testVersion(), Target: "me@build1"}
 	cmd := s.Command(context.Background(), "/srv/work/proj", "herrscher", "worktree", "create")
 	args := cmd.Args
 	if args[0] != "ssh" {
@@ -44,14 +44,14 @@ func TestSSHBuildsACdAndExecScript(t *testing.T) {
 }
 
 func TestSSHWithoutDirJustExecs(t *testing.T) {
-	cmd := SSH{Version: testVersion, Target: "me@build1"}.Command(context.Background(), "", "uname", "-sm")
+	cmd := SSH{Version: testVersion(), Target: "me@build1"}.Command(context.Background(), "", "uname", "-sm")
 	if got := cmd.Args[len(cmd.Args)-1]; got != `exec 'uname' '-sm'` {
 		t.Fatalf("script = %s", got)
 	}
 }
 
 func TestSSHAlwaysRefusesAFailedForward(t *testing.T) {
-	cmd := SSH{Version: testVersion, Target: "me@build1"}.Command(context.Background(), "", "true")
+	cmd := SSH{Version: testVersion(), Target: "me@build1"}.Command(context.Background(), "", "true")
 	joined := strings.Join(cmd.Args, " ")
 	if !strings.Contains(joined, "ExitOnForwardFailure=yes") {
 		t.Fatalf("missing ExitOnForwardFailure: %v", cmd.Args)
@@ -62,7 +62,7 @@ func TestSSHAlwaysRefusesAFailedForward(t *testing.T) {
 }
 
 func TestSSHCarriesForwards(t *testing.T) {
-	s := SSH{Version: testVersion, Target: "me@build1", Forwards: []Forward{
+	s := SSH{Version: testVersion(), Target: "me@build1", Forwards: []Forward{
 		{Remote: "/tmp/hs-control.sock", Local: "/tmp/local.sock"},
 	}}
 	got := strings.Join(s.Command(context.Background(), "", "true").Args, " ")
@@ -72,7 +72,7 @@ func TestSSHCarriesForwards(t *testing.T) {
 }
 
 func TestOwnConnectionForwardsThroughAConnectionOfItsOwn(t *testing.T) {
-	s := SSH{Version: testVersion, Target: "me@build1", ControlPath: "/run/user/1000/herrscher/cm/build1", Forwards: []Forward{
+	s := SSH{Version: testVersion(), Target: "me@build1", ControlPath: "/run/user/1000/herrscher/cm/build1", Forwards: []Forward{
 		{Remote: "/tmp/hs-control.sock", Local: "/tmp/local.sock"},
 	}}
 	got := strings.Join(s.OwnConnection().Command(context.Background(), "", "true").Args, " ")
@@ -88,7 +88,7 @@ func TestOwnConnectionForwardsThroughAConnectionOfItsOwn(t *testing.T) {
 }
 
 func TestClearForwardsRemovesTheRemoteSockets(t *testing.T) {
-	s := SSH{Version: testVersion, Target: "me@build1", Forwards: []Forward{
+	s := SSH{Version: testVersion(), Target: "me@build1", Forwards: []Forward{
 		{Remote: "/tmp/a.sock", Local: "/tmp/x"},
 		{Remote: "/tmp/b.sock", Local: "/tmp/y"},
 	}}
@@ -104,13 +104,13 @@ func TestClearForwardsRemovesTheRemoteSockets(t *testing.T) {
 }
 
 func TestClearForwardsIsNilWithoutForwards(t *testing.T) {
-	if cmd := (SSH{Version: testVersion, Target: "me@build1"}).ClearForwards(context.Background()); cmd != nil {
+	if cmd := (SSH{Version: testVersion(), Target: "me@build1"}).ClearForwards(context.Background()); cmd != nil {
 		t.Fatalf("want nil, got %v", cmd.Args)
 	}
 }
 
 func TestSSHCopyUsesScp(t *testing.T) {
-	cmd := SSH{Version: testVersion, Target: "me@build1"}.Copy(context.Background(), "/tmp/herrscher", "/home/me/.herrscher/bin/herrscher")
+	cmd := SSH{Version: testVersion(), Target: "me@build1"}.Copy(context.Background(), "/tmp/herrscher", "/home/me/.herrscher/bin/herrscher")
 	if cmd.Args[0] != "scp" {
 		t.Fatalf("argv[0] = %q", cmd.Args[0])
 	}
@@ -120,7 +120,7 @@ func TestSSHCopyUsesScp(t *testing.T) {
 }
 
 func TestSSHPlacesTheTargetAfterOptionTerminator(t *testing.T) {
-	cmd := SSH{Version: testVersion, Target: "me@build1"}.Command(context.Background(), "", "true")
+	cmd := SSH{Version: testVersion(), Target: "me@build1"}.Command(context.Background(), "", "true")
 	if got := cmd.Args[len(cmd.Args)-3]; got != "--" {
 		t.Fatalf("argv before the target = %q, want --: %v", got, cmd.Args)
 	}
@@ -142,7 +142,7 @@ func TestCheckTargetRefusesAnEmptyTarget(t *testing.T) {
 }
 
 func TestEveryBuilderRefusesAnEmptyTarget(t *testing.T) {
-	empty := SSH{Version: testVersion, Target: "", Forwards: []Forward{{Remote: "/run/user/1000/herrscher/s.sock", Local: "/tmp/l.sock"}}}
+	empty := SSH{Version: testVersion(), Target: "", Forwards: []Forward{{Remote: "/run/user/1000/herrscher/s.sock", Local: "/tmp/l.sock"}}}
 	builders := map[string]*exec.Cmd{
 		"Command":       empty.Command(t.Context(), "", "true"),
 		"ClearForwards": empty.ClearForwards(t.Context()),
@@ -159,7 +159,7 @@ func TestEveryBuilderRefusesAnEmptyTarget(t *testing.T) {
 }
 
 func TestEveryBuilderRefusesAnOptionShapedTarget(t *testing.T) {
-	bad := SSH{Version: testVersion, Target: "-oProxyCommand=sh", Forwards: []Forward{{Remote: "/run/user/1000/herrscher/s.sock", Local: "/tmp/l.sock"}}}
+	bad := SSH{Version: testVersion(), Target: "-oProxyCommand=sh", Forwards: []Forward{{Remote: "/run/user/1000/herrscher/s.sock", Local: "/tmp/l.sock"}}}
 	builders := map[string]*exec.Cmd{
 		"Command":       bad.Command(t.Context(), "", "true"),
 		"ClearForwards": bad.ClearForwards(t.Context()),
@@ -176,7 +176,7 @@ func TestEveryBuilderRefusesAnOptionShapedTarget(t *testing.T) {
 }
 
 func TestSSHNeverForwardsTheAgentOrX11(t *testing.T) {
-	s := SSH{Version: testVersion, Target: "me@build1", Forwards: []Forward{{Remote: "/tmp/a.sock", Local: "/tmp/x"}}}
+	s := SSH{Version: testVersion(), Target: "me@build1", Forwards: []Forward{{Remote: "/tmp/a.sock", Local: "/tmp/x"}}}
 	ctx := context.Background()
 	for name, cmd := range map[string]*exec.Cmd{
 		"command": s.Command(ctx, "", "true"),

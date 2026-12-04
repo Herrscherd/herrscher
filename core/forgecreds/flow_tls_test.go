@@ -1,6 +1,7 @@
 package forgecreds
 
 import (
+	"crypto/tls"
 	"path/filepath"
 	"testing"
 
@@ -9,5 +10,5 @@ import (
 
 func TestTheForgeFlowRefusesAServerThatSpeaksTLS12Only(t *testing.T) {
 	credentials := New(filepath.Join(t.TempDir(), "state.json"))
-	tlspolicytest.RequireProtocolRefusal(t, tlspolicytest.RefusedBy(t, credentials.flow.http, tlspolicytest.LegacyServer(t).URL))
+	tlspolicytest.RequireProtocolRefusal(t, tlspolicytest.RefusedBy(t, credentials.flow.http, tlspolicytest.LegacyServer(t, &tls.Config{MaxVersion: tls.VersionTLS12}).URL))
 }

@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"crypto/tls"
 	"net/http"
 	"testing"
 
@@ -9,5 +10,5 @@ import (
 
 func TestAnAttachmentFetchRefusesAServerThatSpeaksTLS12Only(t *testing.T) {
 	client := pinnedClient(&http.Client{}, nil)
-	tlspolicytest.RequireProtocolRefusal(t, tlspolicytest.RefusedBy(t, client, tlspolicytest.LegacyServer(t).URL))
+	tlspolicytest.RequireProtocolRefusal(t, tlspolicytest.RefusedBy(t, client, tlspolicytest.LegacyServer(t, &tls.Config{MaxVersion: tls.VersionTLS12}).URL))
 }

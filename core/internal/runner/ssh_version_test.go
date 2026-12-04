@@ -102,4 +102,6 @@ func TestAnUnreadableSSHVersionIsRefused(t *testing.T) {
 	}
 }
 
-var testVersion = fixedVersion(10, 6)
+func testVersion() *SSHVersion {
+	return fixedVersion(10, 6)
+}

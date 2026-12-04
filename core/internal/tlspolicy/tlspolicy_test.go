@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"math/big"
 	"net"
 	"strings"
@@ -69,7 +70,11 @@ func handshake(t *testing.T, client *tls.Config) handshakeOutcome {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	t.Cleanup(func() {
+		if closeErr := listener.Close(); closeErr != nil {
+			t.Errorf("close listener: %v", closeErr)
+		}
+	})
 	served := make(chan error, 1)
 	go func() {
 		conn, acceptErr := listener.Accept()
@@ -77,17 +82,23 @@ func handshake(t *testing.T, client *tls.Config) handshakeOutcome {
 			served <- acceptErr
 			return
 		}
-		defer conn.Close()
 		tlsConn := tls.Server(conn, server)
-		served <- tlsConn.HandshakeContext(ctx)
+		handshakeErr := tlsConn.HandshakeContext(ctx)
+		served <- errors.Join(handshakeErr, conn.Close())
 	}()
 	client.InsecureSkipVerify = true
 	dialer := tls.Dialer{NetDialer: &net.Dialer{}, Config: client}
 	conn, clientErr := dialer.DialContext(ctx, "tcp", listener.Addr().String())
 	outcome := handshakeOutcome{serverErr: <-served, clientErr: clientErr}
 	if conn != nil {
-		defer conn.Close()
-		outcome.state = conn.(*tls.Conn).ConnectionState()
+		t.Cleanup(func() {
+			if closeErr := conn.Close(); closeErr != nil {
+				t.Errorf("close client: %v", closeErr)
+			}
+		})
+		if tlsConn, ok := conn.(*tls.Conn); ok {
+			outcome.state = tlsConn.ConnectionState()
+		}
 	}
 	return outcome
 }

@@ -1,3 +1,4 @@
+// Package tlspolicy holds the TLS settings every herrscher listener and client starts from.
 package tlspolicy
 
 import (

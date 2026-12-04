@@ -1,7 +1,9 @@
 package eventwire
 
 import (
+	"errors"
 	"fmt"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -27,7 +29,7 @@ func TestCompactionDoneWireFormatIsFrozen(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := tc.done.Encode()
+			got, err := protocol.EncodeCompactionDone(tc.done)
 			if err != nil {
 				t.Fatalf("Encode() = %v", err)
 			}
@@ -38,12 +40,11 @@ func TestCompactionDoneWireFormatIsFrozen(t *testing.T) {
 	}
 }
 
-func TestDecodeCompactionDoneReadsAnOlderHostsBareTrigger(t *testing.T) {
-	done, err := DecodeCompactionDone("automatic")
-	if err != nil {
-		t.Fatalf("DecodeCompactionDone(bare trigger) = %v, want no error", err)
-	}
-	if done.Trigger != "automatic" || done.Notice != nil {
-		t.Fatalf("DecodeCompactionDone(bare trigger) = %+v, want the trigger and no notice", done)
+func TestDecodeCompactionDoneRefusesAnOlderHostsBareTrigger(t *testing.T) {
+	for _, value := range []string{"automatic", "", "  manual \n"} {
+		_, err := DecodeCompactionDone(value)
+		if !errors.Is(err, ErrNotPayload) {
+			t.Fatalf("DecodeCompactionDone(%q) = %v, want ErrNotPayload", value, err)
+		}
 	}
 }

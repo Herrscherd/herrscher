@@ -5,6 +5,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -19,11 +20,7 @@ const (
 	journalEntryOverhead = 128
 )
 
-// EventCursor is the first line a subscriber may write on the events socket: the session to catch up on and the last seq it saw, or no seq for the turn in progress.
-type EventCursor struct {
-	Session string  `json:"session"`
-	Since   *uint64 `json:"since,omitempty"`
-}
+type EventCursor = protocol.EventCursor
 
 type chunkMark struct {
 	seq uint64

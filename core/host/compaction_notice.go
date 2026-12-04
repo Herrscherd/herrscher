@@ -8,6 +8,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
+
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
@@ -85,7 +87,7 @@ func (d *sessionDriver) compactedFallback(trigger contracts.CompactTrigger, noti
 }
 
 func (d *sessionDriver) encodedCompactionFailure(payload eventwire.CompactionFailure) contracts.Event {
-	value, err := payload.Encode()
+	value, err := protocol.EncodeCompactionFailure(payload)
 	if err != nil {
 		d.noticeLog.Warn("compaction failure not encoded", keySession, d.name, "err", err)
 	}
@@ -93,7 +95,7 @@ func (d *sessionDriver) encodedCompactionFailure(payload eventwire.CompactionFai
 }
 
 func (d *sessionDriver) compactionDone(trigger contracts.CompactTrigger, notice *contracts.Notice, text string, tokens int) contracts.Event {
-	value, err := eventwire.CompactionDone{Trigger: trigger.String(), Notice: notice}.Encode()
+	value, err := protocol.EncodeCompactionDone(eventwire.CompactionDone{Trigger: trigger.String(), Notice: notice})
 	if err != nil {
 		d.noticeLog.Warn("compaction done not encoded", keySession, d.name, "err", err)
 	}

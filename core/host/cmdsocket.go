@@ -12,6 +12,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher-contracts/protocol"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
@@ -32,18 +34,9 @@ type malformedAuditor interface {
 	auditMalformed(context.Context)
 }
 
-type cmdRequest struct {
-	Argv  []string `json:"argv"`
-	Token string   `json:"token,omitempty"`
-	Lang  string   `json:"lang,omitempty"`
-}
+type cmdRequest = protocol.CommandRequest
 
-type cmdResponse struct {
-	Ok     *string `json:"ok,omitempty"`
-	Err    *string `json:"err,omitempty"`
-	Notice string  `json:"notice,omitempty"`
-	Output string  `json:"output,omitempty"`
-}
+type cmdResponse = protocol.CommandResponse
 
 func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, argv []string) (string, bool, error) {
 	if path == "" {
@@ -79,6 +72,9 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	if err := json.Unmarshal(line, &resp); err != nil {
 		return "", true, wrapHost(messages, err, "command.socket_decode", nil)
 	}
+	if resp.Protocol != protocol.Version {
+		return "", true, errProtocolMismatch
+	}
 	if resp.Err != nil {
 		return "", true, commandFailure(resp)
 	}
@@ -89,7 +85,7 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 }
 
 func commandFailure(resp cmdResponse) error {
-	plain := commandSocketError{Message: *resp.Err, output: resp.Output}
+	plain := commandSocketError{Message: *resp.Err, Code: resp.Code, output: resp.Output}
 	if resp.Notice == "" {
 		return &plain
 	}
@@ -273,7 +269,7 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 	logCleanup(conn.SetReadDeadline(time.Now().Add(readTimeout)))
 	reader := bufio.NewReader(conn)
 	line, err := reader.ReadBytes('\n')
-	var resp cmdResponse
+	resp := cmdResponse{Protocol: protocol.Version}
 	var req cmdRequest
 	switch {
 	case len(line) == 0 && err != nil:
@@ -281,6 +277,7 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 	case json.Unmarshal(line, &req) != nil || len(req.Argv) == 0:
 		msg := "command socket: malformed request"
 		resp.Err = &msg
+		resp.Code = protocol.ErrorMalformedRequest
 		auditMalformedRequest(ctx, disp)
 	default:
 		callCtx, stopWatching := watchHangUp(ctx, conn, reader, disp)
@@ -289,6 +286,7 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 		if derr != nil {
 			msg := derr.Error()
 			resp.Err = &msg
+			resp.Code = protocol.ErrorCommandFailed
 			resp.Notice = encodedNotice(derr)
 			resp.Output = cli.PartialOutputOf(derr)
 		} else {

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 
 func compactionDoneValue(t *testing.T, done eventwire.CompactionDone) string {
 	t.Helper()
-	value, err := done.Encode()
+	value, err := protocol.EncodeCompactionDone(done)
 	if err != nil {
 		t.Fatalf("Encode(%+v) = %v", done, err)
 	}

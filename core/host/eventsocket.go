@@ -13,16 +13,12 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-type wireEvent struct {
-	contracts.Event
-
-	Session string `json:"session"`
-	Seq     uint64 `json:"seq,omitempty"`
-}
+type wireEvent = protocol.EventFrame
 
 func marshalSessionEvent(session string, event contracts.Event) ([]byte, error) {
 	return marshalWireEvent(wireEvent{Session: session, Event: event})

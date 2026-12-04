@@ -49,6 +49,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.memory_locate_unsupported":     nil,
 		"cli.host.fault.memory_forget_unsupported":     nil,
 		"cli.host.fault.command_socket_empty":          nil,
+		"cli.host.fault.protocol_mismatch":             nil,
 		"cli.host.fault.no_gateway_plugin":             nil,
 		"cli.host.fault.gateway_factory_empty":         nil,
 		"cli.host.fault.host_name_missing":             nil,

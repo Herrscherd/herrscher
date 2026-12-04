@@ -2,6 +2,7 @@ package eventwire
 
 import (
 	"fmt"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -32,7 +33,7 @@ func TestCompactionFailureWireFormatIsFrozen(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := tc.failure.Encode()
+			got, err := protocol.EncodeCompactionFailure(tc.failure)
 			if err != nil {
 				t.Fatalf("Encode() = %v", err)
 			}

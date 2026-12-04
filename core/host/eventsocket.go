@@ -166,6 +166,8 @@ func readCursor(conn net.Conn) (EventCursor, cursorOutcome) {
 		return cursor, cursorAbsent
 	case err != nil || json.Unmarshal(line, &cursor) != nil:
 		return cursor, cursorUnreadable
+	case cursor.Session == "" && cursor.Since != nil:
+		return cursor, cursorUnreadable
 	case cursor.Session == "":
 		return cursor, cursorAbsent
 	}

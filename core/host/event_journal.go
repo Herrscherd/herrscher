@@ -20,6 +20,7 @@ const (
 	journalEntryOverhead = 128
 )
 
+// EventCursor is the first line a subscriber may write on the events socket, as package protocol defines it.
 type EventCursor = protocol.EventCursor
 
 type chunkMark struct {

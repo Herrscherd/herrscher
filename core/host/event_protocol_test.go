@@ -61,7 +61,7 @@ func TestDaemonEventsRefuseAnotherProtocolVersion(t *testing.T) {
 
 func TestMalformedCursorAnswersWithItsErrorCode(t *testing.T) {
 	server, client := net.Pipe()
-	defer client.Close()
+	t.Cleanup(func() { logCleanup(client.Close()) })
 	socket := newEventSocket()
 	sub := &subscriber{conn: server, ch: make(chan []byte, 1)}
 	var outcome cursorOutcome
@@ -119,5 +119,37 @@ func TestOutboundFilesLeaveTheSocketWithoutPaths(t *testing.T) {
 func TestUnreadableOutboundFramesAreNotPublished(t *testing.T) {
 	if _, ok := forWire(contracts.Event{T: outbox.EventFiles, Value: "{not json"}); ok {
 		t.Fatal("an unreadable outbound frame was published")
+	}
+}
+
+func TestCursorWithSinceAndNoSessionAnswersMalformedCursor(t *testing.T) {
+	server, client := net.Pipe()
+	t.Cleanup(func() { logCleanup(client.Close()) })
+	socket := newEventSocket()
+	sub := &subscriber{conn: server, ch: make(chan []byte, 1)}
+	var outcome cursorOutcome
+	var open bool
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		outcome, open = socket.catchUp(sub, 0)
+	}()
+	if _, err := client.Write([]byte(`{"since":3}` + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	line, err := bufio.NewReader(client).ReadBytes('\n')
+	if err != nil {
+		t.Fatalf("read the answer: %v", err)
+	}
+	<-done
+	if outcome != cursorUnreadable || open {
+		t.Fatalf("catchUp = %v, %v, want an unreadable cursor that ends the subscription", outcome, open)
+	}
+	var frame protocol.EventFrame
+	if err := json.Unmarshal(line, &frame); err != nil {
+		t.Fatal(err)
+	}
+	if frame.T != protocol.EventError || frame.Value != string(protocol.ErrorMalformedCursor) {
+		t.Fatalf("answer = %+v, want an error event with malformed_cursor", frame)
 	}
 }

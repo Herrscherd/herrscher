@@ -66,8 +66,10 @@ func TestDispatchLiveCommandRefusesADaemonOfAnotherProtocolVersion(t *testing.T)
 		if acceptErr != nil {
 			return
 		}
-		defer conn.Close()
-		bufio.NewReader(conn).ReadBytes('\n')
+		defer func() { logCleanup(conn.Close()) }()
+		if _, readErr := bufio.NewReader(conn).ReadBytes('\n'); readErr != nil {
+			return
+		}
 		logCleanup(writeLine(conn, `{"ok":"from an older daemon"}`))
 	}()
 
@@ -80,4 +82,11 @@ func TestDispatchLiveCommandRefusesADaemonOfAnotherProtocolVersion(t *testing.T)
 func writeLine(conn net.Conn, line string) error {
 	_, err := conn.Write([]byte(line + "\n"))
 	return err
+}
+
+func TestCommandSocketAnswersAnEmptyLineWithMalformedRequest(t *testing.T) {
+	resp := answerOverPipe(t, "")
+	if resp.Protocol != protocol.Version || resp.Code != protocol.ErrorMalformedRequest || resp.Err == nil {
+		t.Fatalf("empty line response = %+v, want protocol %d and code %q", resp, protocol.Version, protocol.ErrorMalformedRequest)
+	}
 }

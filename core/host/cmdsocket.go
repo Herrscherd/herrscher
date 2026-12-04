@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
 	"sync"
 	"time"
 
@@ -272,7 +273,7 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 	resp := cmdResponse{Protocol: protocol.Version}
 	var req cmdRequest
 	switch {
-	case len(line) == 0 && err != nil:
+	case len(line) == 0 && err != nil && !errors.Is(err, os.ErrDeadlineExceeded):
 		return
 	case json.Unmarshal(line, &req) != nil || len(req.Argv) == 0:
 		msg := "command socket: malformed request"

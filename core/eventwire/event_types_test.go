@@ -12,8 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
-func TestEveryEventTypeTheCodeEmitsIsInTheProtocol(t *testing.T) {
-	emitted := []string{
+func TestHostWireEventTypesAreListedInTheProtocol(t *testing.T) {
+	listed := []string{
 		eventwire.EventMenu,
 		eventwire.EventApprovalAnswered,
 		eventwire.EventCompactionDone,
@@ -30,10 +30,10 @@ func TestEveryEventTypeTheCodeEmitsIsInTheProtocol(t *testing.T) {
 		historywire.EventError,
 		outbox.EventFiles,
 	}
-	types := protocol.EventTypes()
-	for _, eventType := range emitted {
+	types := append(protocol.EventTypes(), protocol.BridgeEventTypes()...)
+	for _, eventType := range listed {
 		if !slices.Contains(types, eventType) {
-			t.Errorf("event type %q is emitted but missing from protocol.EventTypes", eventType)
+			t.Errorf("event type %q is used by the host wire but missing from protocol.EventTypes and BridgeEventTypes", eventType)
 		}
 	}
 }

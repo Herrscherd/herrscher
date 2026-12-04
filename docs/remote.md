@@ -54,7 +54,7 @@ for this host, under the state directory. Every connection to the host uses it
 with `StrictHostKeyChecking=yes`, and the user's own known_hosts is not consulted.
 A `KnownHostsCommand` in `~/.ssh/config` is switched off for these connections
 too (`-o KnownHostsCommand=none`, OpenSSH 8.5 and later). An ssh older than
-OpenSSH 9.0 is refused outright, see [Security baseline](security.md). The scan
+OpenSSH 8.5 is refused outright, see [Security baseline](security.md). The scan
 that learns a key does not log in: it runs with `PreferredAuthentications=none`
 and reads the key during the key exchange, so a server that refuses the login
 still gives its key.
@@ -746,9 +746,11 @@ Not covered. These are the limits of this model:
   before its window opens, so the fingerprint that command prints is the one the
   device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is
   the curve of the internal CA and of the server certificate, for post-quantum
-  margin. An authority created earlier as P-256 is refused with an error that asks
-  for its files to be deleted: once they are gone, the next start generates it on
-  P-384. The device key in the signing request is ECDSA P-256 or P-384, the two
+  margin. An authority created earlier as P-256 is refused with an error that gives
+  the order to follow: revoke each paired device with `herrscher device revoke`,
+  delete the authority files in the `devices` directory, restart the daemon, then
+  pair the devices again. Deleting the files while a device is still paired does not
+  help, since the next start would refuse the missing authority. The device key in the signing request is ECDSA P-256 or P-384, the two
   curves accepted for devices: a device whose hardware keystore signs only with
   P-256, as the Secure Enclave and the platform keystores of phones do today,
   keeps pairing with P-256, and a keystore that offers P-384 can pair with it. The
@@ -762,10 +764,11 @@ Not covered. These are the limits of this model:
   written through a fresh exclusive temporary file, then renamed, and the
   directory is synced. A temporary file left by an interrupted write is removed
   under the lock at the next load. The key is written before the certificate. A
-  partial pair is rebuilt when no device has been enrolled under it. Once devices
-  are paired, a partial or absent authority is refused with a message and nothing
-  is rebuilt, since replacing it would unpair the devices already signed. The
-  server certificate signed by the authority is not a CA. A device pins the
+  partial pair is rebuilt when no device has been enrolled under it. Once a device
+  that is not revoked is paired, a partial or absent authority is refused with a
+  message and nothing is rebuilt, since replacing it would unpair the devices already
+  signed. A revoked device no longer holds the authority in place. The server
+  certificate signed by the authority is not a CA. A device pins the
   authority at pairing, so a server certificate reissued under the same authority
   needs no new pin.
 - **Keys are not exposed by the commands, and that is all.** No command prints a

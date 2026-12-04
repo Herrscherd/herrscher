@@ -42,8 +42,8 @@ Each agent can have its own bot on a gateway. Its token is the variable
 `<KIND>_BOT_TOKEN_<NAME>`, the gateway kind and the agent name in capitals with
 dashes turned into underscores (`DISCORD_BOT_TOKEN_RIN`,
 `TELEGRAM_BOT_TOKEN_MY_AGENT`). Set it with `herrscher env set`, which keeps it
-secret because its name contains `TOKEN`. The daemon reads these at startup, so a
-new token takes effect after a restart. Agents whose names clash on one key
+secret because its name contains `TOKEN`, and the vault holds it (`env.<NAME>`).
+The daemon reads these at startup, so a new token takes effect after a restart. Agents whose names clash on one key
 (`my-agent` and `my_agent`) get none. The token never goes in the agent's folder.
 
 ## Backends
@@ -337,8 +337,10 @@ deployment.
 The service sources its secrets from a separate `0600` file so they never live in
 the unit:
 
-- `~/.config/herrscher/herrscher.env`, the secrets file the service sources
-  (`DISCORD_BOT_TOKEN=`, `DISCORD_USER_ID=`).
+- `~/.config/herrscher/herrscher.env`, the settings file the service sources
+  (`DISCORD_USER_ID=`, `HERRSCHER_OWNER_ID=`). Secret variables are not written
+  here: `herrscher env set DISCORD_BOT_TOKEN` stores them in the vault, see
+  [Secrets](secrets.md).
 - root `.env`, auto-loaded by the host; seeded from `.env.example` by
   `herrscher setup`.
 - `~/.config/herrscher/config.json`, the config template.

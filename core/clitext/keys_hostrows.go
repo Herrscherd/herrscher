@@ -13,6 +13,10 @@ const (
 	WhoamiUnset         = "cli.whoami.unset"
 	WhoamiEmpty         = "cli.whoami.empty"
 	WhoamiSetHint       = "cli.whoami.set_hint"
+	WhoamiPerson        = "cli.whoami.person"
+	WhoamiRole          = "cli.whoami.role"
+	WhoamiOrgs          = "cli.whoami.orgs"
+	HostPersonRow       = "cli.host.person.row"
 	HostAbsent          = "cli.host.value.absent"
 	HostYes             = "cli.host.value.yes"
 	HostNo              = "cli.host.value.no"
@@ -20,14 +24,15 @@ const (
 
 // Parameter names of the rows that host listings, approvals, reports and whoami print.
 const (
-	ParamSession   = "Session"
-	ParamTool      = "Tool"
-	ParamSubject   = "Subject"
-	ParamAge       = "Age"
-	ParamSSH       = "SSH"
-	ParamWorkspace = "Workspace"
-	ParamGOOS      = "GOOS"
-	ParamGOARCH    = "GOARCH"
+	ParamSession    = "Session"
+	ParamTool       = "Tool"
+	ParamSubject    = "Subject"
+	ParamAge        = "Age"
+	ParamSSH        = "SSH"
+	ParamWorkspace  = "Workspace"
+	ParamGOOS       = "GOOS"
+	ParamGOARCH     = "GOARCH"
+	ParamIdentities = "Identities"
 )
 
 func hostRowKeys() map[Key][]string {
@@ -43,6 +48,10 @@ func hostRowKeys() map[Key][]string {
 		WhoamiUnset:         nil,
 		WhoamiEmpty:         nil,
 		WhoamiSetHint:       {ParamCommand},
+		WhoamiPerson:        {ParamID, ParamName},
+		WhoamiRole:          {ParamRole},
+		WhoamiOrgs:          nil,
+		HostPersonRow:       {ParamID, ParamName, ParamIdentities},
 		HostAbsent:          nil,
 		HostYes:             nil,
 		HostNo:              nil,

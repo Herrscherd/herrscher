@@ -150,7 +150,7 @@ func TestTheIssuedPairingReplyCarriesTheServedRoutes(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	announced := announceRoutes([]*deviceListener{rig.listener})
 	rig.listener.announce(announced)
-	reply := pairingReplyOf(t, rig, "observer")
+	reply := pairingReplyOf(t, rig, "viewer")
 	if reply.Status != deviceStatusIssued {
 		t.Fatalf("status = %q, want issued", reply.Status)
 	}

@@ -140,7 +140,7 @@ func TestHostRepliesRenderInEachLanguage(t *testing.T) {
 		{"agent created", HostAgentCreated, Params{ParamName: "scout", ParamHome: "/w"}, "agent scout created at \"/w\".", "agent scout créé dans \"/w\"."},
 		{"checkpoint none", HostCheckpointNone, nil, "no checkpoints", "aucun point de contrôle"},
 		{"approve none", HostApproveNone, nil, "nothing is waiting", "rien n'attend de réponse"},
-		{"role holds", HostRoleHolds, Params{ParamPrincipal: "chat:1", ParamRole: "observer"}, "chat:1 holds \"observer\"", "chat:1 a le rôle \"observer\""},
+		{"role holds", HostRoleHolds, Params{ParamPrincipal: "chat:1", ParamRole: "viewer"}, "chat:1 holds \"viewer\"", "chat:1 a le rôle \"viewer\""},
 	}
 	messages := NewMessages()
 	for _, tc := range cases {

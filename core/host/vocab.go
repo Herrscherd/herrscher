@@ -14,6 +14,7 @@ const (
 	verbAllow       = "allow"
 	verbDeny        = "deny"
 	nsSchedule      = "schedule"
+	nsPerson        = "person"
 	verbApprove     = "approve"
 	verbSeed        = "seed"
 	kindSession     = "session"

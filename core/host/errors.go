@@ -124,6 +124,14 @@ var (
 	errRoleNeedsLocal   = errors.New("the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
 )
 
+type approvalPersonError struct {
+	person string
+}
+
+func (e *approvalPersonError) Error() string {
+	return "this approval is addressed to " + e.person + "; only an owner, or an operator or device linked to " + e.person + ", may answer it"
+}
+
 type accessDeniedError struct {
 	Reason string
 }

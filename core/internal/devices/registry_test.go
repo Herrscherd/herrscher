@@ -73,7 +73,7 @@ func TestParsePairingCodeAcceptsCaseAndDashButNotOtherText(t *testing.T) {
 func TestOnlyOneWindowIsOpenAtATime(t *testing.T) {
 	var registry devices.Registry
 	openWindow(t, &registry, epochInstant())
-	if _, err := registry.OpenWindow(epochInstant().Add(time.Minute), "other", authz.RoleApprover, rand.Reader); !errors.Is(err, devices.ErrPairingOpen) {
+	if _, err := registry.OpenWindow(epochInstant().Add(time.Minute), "other", authz.RoleOperator, rand.Reader); !errors.Is(err, devices.ErrPairingOpen) {
 		t.Fatalf("second window = %v, want ErrPairingOpen", err)
 	}
 }
@@ -81,7 +81,7 @@ func TestOnlyOneWindowIsOpenAtATime(t *testing.T) {
 func TestAWindowOpensAgainOnceTheFirstHasExpired(t *testing.T) {
 	var registry devices.Registry
 	openWindow(t, &registry, epochInstant())
-	if _, err := registry.OpenWindow(epochInstant().Add(11*time.Minute), "other", authz.RoleApprover, rand.Reader); err != nil {
+	if _, err := registry.OpenWindow(epochInstant().Add(11*time.Minute), "other", authz.RoleOperator, rand.Reader); err != nil {
 		t.Fatalf("a window after the first expired was refused: %v", err)
 	}
 }
@@ -89,7 +89,7 @@ func TestAWindowOpensAgainOnceTheFirstHasExpired(t *testing.T) {
 func TestAWindowRefusesANameThatIsTooLongOrNotPrintable(t *testing.T) {
 	var registry devices.Registry
 	for _, name := range []string{strings.Repeat("n", 65), "phone\x07", "phone\nline", "bad\xff", "tab\there"} {
-		if _, err := registry.OpenWindow(epochInstant(), name, authz.RoleApprover, rand.Reader); !errors.Is(err, devices.ErrInvalidName) {
+		if _, err := registry.OpenWindow(epochInstant(), name, authz.RoleOperator, rand.Reader); !errors.Is(err, devices.ErrInvalidName) {
 			t.Fatalf("OpenWindow(%q) = %v, want ErrInvalidName", name, err)
 		}
 	}
@@ -98,7 +98,7 @@ func TestAWindowRefusesANameThatIsTooLongOrNotPrintable(t *testing.T) {
 	}
 	for _, name := range []string{"", strings.Repeat("n", 64), "Édith's phone"} {
 		var fresh devices.Registry
-		if _, err := fresh.OpenWindow(epochInstant(), name, authz.RoleApprover, rand.Reader); err != nil {
+		if _, err := fresh.OpenWindow(epochInstant(), name, authz.RoleOperator, rand.Reader); err != nil {
 			t.Fatalf("OpenWindow(%q) = %v, want a window", name, err)
 		}
 	}
@@ -247,8 +247,8 @@ func TestApproveRegistersTheDeviceWithItsCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if enrolment.Role != authz.RoleApprover {
-		t.Fatalf("approved role = %q, want approver", enrolment.Role)
+	if enrolment.Role != authz.RoleOperator {
+		t.Fatalf("approved role = %q, want operator", enrolment.Role)
 	}
 	device, found := registry.Find(enrolment.Device.ID)
 	if !found {
@@ -488,7 +488,7 @@ func TestPreviewShowsTheRequestAndSignsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("preview: %v", err)
 	}
-	if preview.Name != "phone" || preview.Role != authz.RoleApprover || preview.Fingerprint != devices.ShortFingerprint(csr.RawSubjectPublicKeyInfo) {
+	if preview.Name != "phone" || preview.Role != authz.RoleOperator || preview.Fingerprint != devices.ShortFingerprint(csr.RawSubjectPublicKeyInfo) {
 		t.Fatalf("preview = %+v", preview)
 	}
 	if len(registry.Devices) != 0 || registry.Pairing == nil || registry.Pairing.Pending == nil {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -73,8 +74,8 @@ func (r mcpRegistry) addVerb() contracts.Cmd {
 		ValueParam(paramMCPURL, clitext.CmdParamMCPURL, false).
 		ValueParam(paramMCPTrans, clitext.CmdParamMCPTransport, false).
 		ValueParam(paramMCPEnv, clitext.CmdParamMCPEnv, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.add(in))
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(r.add(input))
 		})
 }
 
@@ -91,8 +92,8 @@ func (r mcpRegistry) removeVerb() contracts.Cmd {
 	return contracts.New(nsMCP, verbMCPRemove).
 		Help(clitext.CmdHelpMCPRemove).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.remove(in))
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(r.remove(input))
 		})
 }
 
@@ -100,8 +101,8 @@ func (r mcpRegistry) restartVerb() contracts.Cmd {
 	return contracts.New(nsMCP, verbMCPRestart).
 		Help(clitext.CmdHelpMCPRestart).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.restart(ctx, in))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(r.restart(ctx, input))
 		})
 }
 
@@ -109,8 +110,8 @@ func (r mcpRegistry) importVerb() contracts.Cmd {
 	return contracts.New(nsMCP, verbMCPImport).
 		Help(clitext.CmdHelpMCPImport).
 		ValueParam(paramMCPFrom, clitext.CmdParamMCPFrom, true).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.importFile(in))
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(r.importFile(input))
 		})
 }
 
@@ -122,12 +123,12 @@ func (r mcpRegistry) fail(cause error, key clitext.Key, params clitext.Params) e
 	return r.cliMessages.Failure(i18n.Resolve(r.lang()), cause, key, params)
 }
 
-func (r mcpRegistry) add(in contracts.Input) (string, error) {
-	name := mcpNameOf(in)
+func (r mcpRegistry) add(input contracts.Input) (string, error) {
+	name := mcpNameOf(input)
 	if name == "" {
 		return "", r.fail(nil, clitext.MCPErrNoName, nil)
 	}
-	server, err := r.serverFromInput(name, in)
+	server, err := r.serverFromInput(name, input)
 	if err != nil {
 		return "", err
 	}
@@ -137,21 +138,21 @@ func (r mcpRegistry) add(in contracts.Input) (string, error) {
 	return r.text().Text(clitext.MCPAdded, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func (r mcpRegistry) serverFromInput(name string, in contracts.Input) (state.MCPServer, error) {
-	command := strings.TrimSpace(in.Get(paramMCPCmd))
-	url := strings.TrimSpace(in.Get(paramMCPURL))
-	transport, err := mcpTransportOf(in.Get(paramMCPTrans), command, url)
+func (r mcpRegistry) serverFromInput(name string, input contracts.Input) (state.MCPServer, error) {
+	command := strings.TrimSpace(input.Get(paramMCPCmd))
+	url := strings.TrimSpace(input.Get(paramMCPURL))
+	transport, err := mcpTransportOf(input.Get(paramMCPTrans), command, url)
 	if err != nil {
 		return state.MCPServer{}, r.transportFailure(err)
 	}
 	if !targetMatches(transport, command, url) {
 		return state.MCPServer{}, r.fail(nil, clitext.MCPErrTarget, nil)
 	}
-	args, ok := parseMCPArgs(in.Get(paramMCPArgs))
+	args, ok := parseMCPArgs(input.Get(paramMCPArgs))
 	if !ok {
 		return state.MCPServer{}, r.fail(nil, clitext.MCPErrArgs, nil)
 	}
-	env, ok := parseMCPEnv(in.Get(paramMCPEnv))
+	env, ok := parseMCPEnv(input.Get(paramMCPEnv))
 	if !ok {
 		return state.MCPServer{}, r.fail(nil, clitext.MCPErrEnv, nil)
 	}
@@ -201,18 +202,16 @@ func (r mcpRegistry) list() string {
 }
 
 func (r mcpRegistry) statusText(status state.MCPStatus) string {
-	text := r.text()
-	switch status {
-	case state.MCPConnected:
-		return text.Text(clitext.MCPStatusConnected, nil)
-	case state.MCPFailed:
-		return text.Text(clitext.MCPStatusFailed, nil)
+	keys := map[state.MCPStatus]clitext.Key{
+		state.MCPPending:   clitext.MCPStatusPending,
+		state.MCPConnected: clitext.MCPStatusConnected,
+		state.MCPFailed:    clitext.MCPStatusFailed,
 	}
-	return text.Text(clitext.MCPStatusPending, nil)
+	return r.text().Text(keys[status], nil)
 }
 
-func (r mcpRegistry) remove(in contracts.Input) (string, error) {
-	name := mcpNameOf(in)
+func (r mcpRegistry) remove(input contracts.Input) (string, error) {
+	name := mcpNameOf(input)
 	if name == "" {
 		return "", r.fail(nil, clitext.MCPErrNoName, nil)
 	}
@@ -230,8 +229,8 @@ func (r mcpRegistry) unknown(name string) error {
 	return r.fail(state.ErrUnknownMCPServer, clitext.MCPErrUnknown, clitext.Params{clitext.ParamName: name})
 }
 
-func (r mcpRegistry) restart(ctx context.Context, in contracts.Input) (string, error) {
-	name := mcpNameOf(in)
+func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string, error) {
+	name := mcpNameOf(input)
 	if name == "" {
 		return "", r.fail(nil, clitext.MCPErrNoName, nil)
 	}
@@ -274,9 +273,9 @@ func lastLine(output string) string {
 	return strings.TrimSpace(lines[len(lines)-1])
 }
 
-func (r mcpRegistry) importFile(in contracts.Input) (string, error) {
-	from := in.Get(paramMCPFrom)
-	raw, err := os.ReadFile(from)
+func (r mcpRegistry) importFile(input contracts.Input) (string, error) {
+	from := input.Get(paramMCPFrom)
+	raw, err := os.ReadFile(filepath.Clean(from))
 	if err != nil {
 		return "", r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
 	}
@@ -315,8 +314,8 @@ func (r mcpRegistry) fromAgentServer(server agent.MCPServer) (state.MCPServer, e
 	return state.MCPServer{Name: server.Name, Transport: transport, Command: server.Command, Args: server.Args, URL: server.URL, Env: server.Env, Status: state.MCPPending}, nil
 }
 
-func mcpNameOf(in contracts.Input) string {
-	return strings.TrimSpace(firstOf(in.Get(paramName), in.Rest))
+func mcpNameOf(input contracts.Input) string {
+	return strings.TrimSpace(firstOf(input.Get(paramName), input.Rest))
 }
 
 func mcpTransportOf(raw, command, url string) (string, error) {

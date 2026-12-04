@@ -277,6 +277,11 @@ then on every gateway account without a role is `viewer`. `role list`,
 (`session:<name>`) takes one role, `steward`, which does not count as that first
 human grant ([Self tools](self-tools.md#a-trusted-agent)).
 
+An answer also has to come from the person the request is addressed to: an
+identity or a paired device linked to another person is refused, whatever its
+role, unless that role is `owner`. The refusal names the person the request is
+addressed to. See [People](people.md#approvals).
+
 Locally this is a guardrail rather than a wall: the agent and the daemon run
 under one account, so nothing stops a determined agent from looking for the
 operator's socket in the same directory. The real boundary is a session on a

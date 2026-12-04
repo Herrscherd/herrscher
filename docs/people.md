@@ -71,11 +71,15 @@ runs without a link and without a role.
 ## Approvals
 
 An approval request records the person of the session that asks for it. The
-question still reaches the operator in that session's channel. Routing it to the
-person's own identities is not done yet: the gateway contract has no way to
-address a person's direct conversation. Who may answer does not depend on the
-person: an answer runs only for `owner` and `operator`, as before, and a member
-of another person is refused.
+question still reaches the operator in that session's channel: it is not sent to
+the person's own conversation, since the gateway contract cannot address one yet.
+
+An answer (`approve allow`, `approve deny`, or a pick on a gateway) needs a role
+that answers, `owner` or `operator`, and then the answering identity must belong
+to the person the request is addressed to, unless it is `owner`. So an operator
+linked to `sam` answers `sam`'s requests; an operator linked to `alex` is refused
+them, and the refusal names `sam`. A paired device follows the same rule, and an
+owner answers any request. The local shell is the owner.
 
 ## Not in this page
 

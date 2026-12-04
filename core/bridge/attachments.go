@@ -15,6 +15,8 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 var (
@@ -240,6 +242,7 @@ func pinnedTransport(src *http.Transport) *http.Transport {
 		}
 	}
 	transport := src.Clone()
+	transport.TLSClientConfig = tlspolicy.Enforce(transport.TLSClientConfig)
 	transport.DialContext = pinnedDial(&net.Dialer{Timeout: dialTimeout, KeepAlive: dialKeepAlive})
 	stored, _ := pinnedTransports.LoadOrStore(src, transport)
 	if cached, ok := stored.(*http.Transport); ok {

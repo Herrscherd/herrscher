@@ -15,6 +15,9 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
 	"go.opentelemetry.io/otel/trace"
+	"google.golang.org/grpc/credentials"
+
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 const (
@@ -191,13 +194,26 @@ func newSpanExporter(ctx context.Context, proto protocol, target otlpTarget) (sd
 
 func grpcOptions(target otlpTarget) []otlptracegrpc.Option {
 	if strings.Contains(target.raw, "://") {
-		return []otlptracegrpc.Option{otlptracegrpc.WithEndpointURL(target.raw)}
+		options := []otlptracegrpc.Option{otlptracegrpc.WithEndpointURL(target.raw)}
+		if !plaintextURL(target.raw) {
+			options = append(options, otlptracegrpc.WithTLSCredentials(tlsCredentials()))
+		}
+		return options
 	}
 	options := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(target.raw)}
 	if target.insecure {
-		options = append(options, otlptracegrpc.WithInsecure())
+		return append(options, otlptracegrpc.WithInsecure())
 	}
-	return options
+	return append(options, otlptracegrpc.WithTLSCredentials(tlsCredentials()))
+}
+
+func tlsCredentials() credentials.TransportCredentials {
+	return credentials.NewTLS(tlspolicy.Base())
+}
+
+func plaintextURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	return err == nil && parsed.Scheme == "http"
 }
 
 func httpOptions(target otlpTarget) ([]otlptracehttp.Option, error) {
@@ -208,5 +224,9 @@ func httpOptions(target otlpTarget) ([]otlptracehttp.Option, error) {
 	if !target.signalSpecific {
 		endpoint = endpoint.JoinPath(defaultTracesPath)
 	}
-	return []otlptracehttp.Option{otlptracehttp.WithEndpointURL(endpoint.String())}, nil
+	options := []otlptracehttp.Option{otlptracehttp.WithEndpointURL(endpoint.String())}
+	if !plaintextURL(target.raw) {
+		options = append(options, otlptracehttp.WithTLSClientConfig(tlspolicy.Base()))
+	}
+	return options, nil
 }

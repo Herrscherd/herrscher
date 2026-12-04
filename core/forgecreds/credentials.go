@@ -13,6 +13,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 const (
@@ -73,7 +75,7 @@ func New(stateFile string) *Credentials {
 	return &Credentials{
 		store: NewStore(filepath.Dir(stateFile)),
 		flow: Flow{
-			http:     &http.Client{Timeout: flowTimeout},
+			http:     &http.Client{Timeout: flowTimeout, Transport: tlspolicy.Transport()},
 			clientID: ClientID,
 			wait:     waitFor,
 			now:      time.Now,

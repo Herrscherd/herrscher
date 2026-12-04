@@ -12,7 +12,10 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
+
+var defaultPricesClient = &http.Client{Transport: tlspolicy.Transport()}
 
 // PricesURL is the LiteLLM price list the cost of the transcripts is computed from.
 const PricesURL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
@@ -111,7 +114,7 @@ func (s *PriceSource) download(ctx context.Context) ([]byte, error) {
 	}
 	client := s.Client
 	if client == nil {
-		client = http.DefaultClient
+		client = defaultPricesClient
 	}
 	response, err := client.Do(request)
 	if err != nil {

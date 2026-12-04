@@ -535,7 +535,7 @@ func TestADeviceWithAP384KeyPairsAndRenewsWithTheSameKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	creds, _ := rig.pairAndApproveWith("observer", key)
+	creds, _ := rig.pairAndApproveWith("viewer", key)
 	if leafKey, isECDSA := creds.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey); !isECDSA || leafKey.Curve != elliptic.P384() {
 		t.Fatal("the paired certificate must carry the P-384 key")
 	}

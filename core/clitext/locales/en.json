@@ -8505,6 +8505,11 @@
     "other": "the environment variables of the server, as a JSON object of strings; write-only, never shown back"
   },
   {
+    "id": "cli.help.param.mcp.trust_tracked",
+    "description": "Help of the --trust-tracked flag of mcp import",
+    "other": "import a file git tracks, once you have read it"
+  },
+  {
     "id": "cli.help.param.mcp.from",
     "description": "Help of the --from param of mcp import",
     "other": "the config file to import, as an absolute path"
@@ -8705,6 +8710,26 @@
     "other": "{{.From}} is not a regular file"
   },
   {
+    "id": "cli.mcp.error.import_link",
+    "description": "Refusal of mcp import on a symbolic link",
+    "other": "{{.From}} is a symbolic link: mcp import reads a regular file, not a link"
+  },
+  {
+    "id": "cli.mcp.error.import_tracked",
+    "description": "Refusal of mcp import on a file git tracks, without --trust-tracked",
+    "other": "{{.From}} is tracked by git: it may carry a command that runs at the next start. Read it, then run mcp import again with --trust-tracked"
+  },
+  {
+    "id": "cli.mcp.error.env_missing",
+    "description": "Refusal of a registered MCP server whose vault entry is gone",
+    "other": "the vault holds no value for the variable {{.Key}} of MCP server {{.Server}}: run mcp remove {{.Server}}, or add the server again"
+  },
+  {
+    "id": "cli.mcp.error.env_value_newline",
+    "description": "Refusal of an environment variable value holding a line break",
+    "other": "the value of environment variable {{.Key}} of MCP server {{.Server}} contains a line break"
+  },
+  {
     "id": "cli.mcp.error.import_too_large",
     "description": "Refusal of mcp import on a file over the size limit",
     "other": "{{.From}} is larger than 1 MiB"
@@ -8713,6 +8738,11 @@
     "id": "cli.host.err.mcp_tracked",
     "description": "Reply of a host command, a provider configuration file tracked by git is never regenerated",
     "other": "refusing to regenerate {{.Path}}: git tracks it. Take it out of the index with git rm --cached, then start the session again"
+  },
+  {
+    "id": "cli.host.err.mcp_foreign",
+    "description": "Reply of a host command, a provider configuration file that exists without a footprint of Herrscher is not overwritten",
+    "other": "{{.Path}} exists and was not written by Herrscher; remove it or rename it, then start the session again"
   },
   {
     "id": "cli.host.err.mcp_hand_edited",

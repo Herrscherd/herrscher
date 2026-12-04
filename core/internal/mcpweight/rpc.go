@@ -110,7 +110,7 @@ func start(ctx context.Context, server agent.MCPServer, dir string, cfg settings
 	cmd.WaitDelay = stopWaitDelay
 	cmd.Cancel = func() error { return killProcessTree(cmd) }
 	isolateProcessGroup(cmd)
-	stderr := &tailBuffer{limit: stderrTailBytes}
+	stderr := &tailBuffer{limit: StderrTailBytes}
 	cmd.Stderr = stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

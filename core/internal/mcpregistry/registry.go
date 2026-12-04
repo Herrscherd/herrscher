@@ -30,6 +30,9 @@ func readEnv(ctx context.Context, dir string, record state.MCPServer) (map[strin
 	err := vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
 		for _, key := range record.EnvKeys {
 			value, err := opened.Value(agent.VaultNameOfEnv(record.Name, key))
+			if errors.Is(err, vault.ErrNotFound) {
+				return &agent.MissingMCPEnvError{Server: record.Name, Key: key}
+			}
 			if err != nil {
 				return fmt.Errorf("read the environment of MCP server %q: %w", record.Name, err)
 			}

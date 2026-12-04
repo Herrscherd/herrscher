@@ -82,6 +82,11 @@ const (
 	MCPErrDisabled        = "cli.mcp.error.disabled"
 	MCPErrImportNotFile   = "cli.mcp.error.import_not_file"
 	MCPErrImportTooLarge  = "cli.mcp.error.import_too_large"
+	MCPErrImportLink      = "cli.mcp.error.import_link"
+	MCPErrImportTracked   = "cli.mcp.error.import_tracked"
+	MCPErrEnvMissing      = "cli.mcp.error.env_missing"
+	MCPErrEnvValueNewline = "cli.mcp.error.env_value_newline"
+	CmdParamMCPTrust      = "cli.help.param.mcp.trust_tracked"
 )
 
 func mcpKeys() map[Key][]string {
@@ -165,5 +170,10 @@ func mcpKeys() map[Key][]string {
 		MCPErrDisabled:            {ParamName},
 		MCPErrImportNotFile:       {ParamFrom},
 		MCPErrImportTooLarge:      {ParamFrom},
+		MCPErrImportLink:          {ParamFrom},
+		MCPErrImportTracked:       {ParamFrom},
+		MCPErrEnvMissing:          {ParamServer, ParamKey},
+		MCPErrEnvValueNewline:     {ParamServer, ParamKey},
+		CmdParamMCPTrust:          nil,
 	}
 }

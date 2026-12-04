@@ -26,6 +26,9 @@ const DefaultBudget = 40 * time.Second
 // ReplyMargin is the room kept between the budget and the caller's deadline, for the servers still stopping and for the report to be written.
 const ReplyMargin = 10 * time.Second
 
+// StderrTailBytes is how much of a server's stderr a Result keeps, the last bytes the server wrote. The result is raw: a caller masks what it must hide, then cuts it, before showing it.
+const StderrTailBytes = 16 << 10
+
 // Concurrency caps how many servers are measured at the same time.
 const Concurrency = 4
 
@@ -36,7 +39,6 @@ const (
 	maxMessageBytes     = 4 << 20
 	maxDefinitionBytes  = 16 << 20
 	initialBuffer       = 64 << 10
-	stderrTailBytes     = 1 << 10
 	stopWaitDelay       = 2 * time.Second
 	rpcVersion          = "2.0"
 	protocolVersion     = "2025-06-18"
@@ -77,7 +79,7 @@ var (
 	errBudgetExceeded      = errors.New("the measure budget of all the servers is spent")
 )
 
-// Result is the weight of one server's tool definitions, or the reason it has none. Cause is set when the server was not measured, and also when it was measured but did not stop cleanly, in which case Measured stays true. Detail is the Go error text, a machine field for --json only, and Stderr is the tail of the server's own stderr, which is data from a third party.
+// Result is the weight of one server's tool definitions, or the reason it has none. Cause is set when the server was not measured, and also when it was measured but did not stop cleanly, in which case Measured stays true. Detail is the Go error text, a machine field for --json only, and Stderr is the raw tail of the server's own stderr, up to StderrTailBytes, which is data from a third party: the caller masks and cuts it before it is shown.
 type Result struct {
 	Name      string `json:"name"`
 	Transport string `json:"transport"`

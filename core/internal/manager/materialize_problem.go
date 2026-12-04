@@ -36,6 +36,12 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 	if handErr, ok := errors.AsType[*agent.HandEditedError](err); ok {
 		return clitext.HostErrMCPHandEdited, clitext.Params{clitext.ParamPath: handErr.Path}, true
 	}
+	if foreignErr, ok := errors.AsType[*agent.ForeignFileError](err); ok {
+		return clitext.HostErrMCPForeign, clitext.Params{clitext.ParamPath: foreignErr.Path}, true
+	}
+	if missingErr, ok := errors.AsType[*agent.MissingMCPEnvError](err); ok {
+		return clitext.MCPErrEnvMissing, clitext.Params{clitext.ParamServer: missingErr.Server, clitext.ParamKey: missingErr.Key}, true
+	}
 	if transportErr, ok := errors.AsType[*agent.UnsupportedMCPTransportError](err); ok {
 		return clitext.HostErrMCPTransport, clitext.Params{clitext.ParamServer: transportErr.Server, clitext.ParamTransport: transportErr.Transport, clitext.ParamProvider: transportErr.Provider}, true
 	}

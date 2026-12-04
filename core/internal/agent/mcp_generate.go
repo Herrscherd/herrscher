@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -40,13 +42,18 @@ func (e *HandEditedError) Error() string {
 	return e.Path + " was edited since the last generation, refusing to overwrite it"
 }
 
+// ForeignFileError reports a provider configuration file the worktree holds without any footprint of a generation, so it was not written by Herrscher and is never overwritten.
+type ForeignFileError struct {
+	Path string
+}
+
+func (e *ForeignFileError) Error() string {
+	return e.Path + " exists and was not written by Herrscher, remove it or rename it"
+}
+
 type providerFile struct {
 	rel     string
 	content []byte
-}
-
-func renderMCPDocument(servers []MCPServer) ([]byte, error) {
-	return renderProviderDocument(servers, true)
 }
 
 func renderProviderDocument(servers []MCPServer, typed bool) ([]byte, error) {
@@ -108,7 +115,40 @@ func (a Agent) codexServers(servers []MCPServer) ([]MCPServer, error) {
 	return stdio, nil
 }
 
-func (a Agent) refuseTrackedFiles(ctx context.Context, worktree string) error {
+func providerRels() []string {
+	return []string{claudeMCPFile, cursorMCPFile, codexMCPFile}
+}
+
+// CheckProviderFiles refuses a worktree whose provider configuration files git tracks, or that holds one Herrscher did not write or that was edited since its last generation. A remote worktree is checked where it lives, before the staged files are extracted over it.
+func CheckProviderFiles(ctx context.Context, worktree string) error {
+	if err := refuseTrackedFiles(ctx, worktree); err != nil {
+		return err
+	}
+	return withHome(worktree, func(home homeFS) error {
+		return checkFootprints(home, providerRels())
+	})
+}
+
+// IsTrackedFile reports whether git tracks the file at path. A file outside any git worktree is not tracked.
+func IsTrackedFile(ctx context.Context, path string) (bool, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return false, fmt.Errorf("resolve %s: %w", path, err)
+	}
+	dir := filepath.Dir(abs)
+	if !isWorkTree(ctx, dir) {
+		return false, nil
+	}
+	listing := exec.CommandContext(ctx, "git", "ls-files", "-z")
+	listing.Dir = dir
+	out, err := listing.Output()
+	if err != nil {
+		return false, fmt.Errorf("list tracked files: %w", err)
+	}
+	return slices.Contains(strings.Split(string(out), "\x00"), filepath.Base(abs)), nil
+}
+
+func refuseTrackedFiles(ctx context.Context, worktree string) error {
 	if !isWorkTree(ctx, worktree) {
 		return nil
 	}
@@ -126,21 +166,25 @@ func (a Agent) refuseTrackedFiles(ctx context.Context, worktree string) error {
 	return nil
 }
 
-func checkFootprints(home homeFS, files []providerFile) error {
+func checkFootprints(home homeFS, rels []string) error {
 	recorded, err := readFootprints(home)
 	if err != nil {
 		return err
 	}
-	for idx := range files {
-		current, err := home.read(files[idx].rel)
+	for _, rel := range rels {
+		current, err := home.read(rel)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("read %s: %w", files[idx].rel, err)
+			return fmt.Errorf("read %s: %w", rel, err)
 		}
-		if footprintOf(current) != recorded[files[idx].rel] {
-			return &HandEditedError{Path: files[idx].rel}
+		footprint, known := recorded[rel]
+		if !known {
+			return &ForeignFileError{Path: rel}
+		}
+		if footprintOf(current) != footprint {
+			return &HandEditedError{Path: rel}
 		}
 	}
 	return nil
@@ -158,17 +202,30 @@ func readFootprints(home homeFS) (map[string]string, error) {
 	if err := json.Unmarshal(raw, &recorded); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", footprintFile, err)
 	}
+	if recorded == nil {
+		recorded = make(map[string]string)
+	}
 	return recorded, nil
 }
 
 func writeProviderFiles(home homeFS, files []providerFile) error {
-	recorded := make(map[string]string, len(files))
+	recorded, err := readFootprints(home)
+	if err != nil {
+		return err
+	}
 	for idx := range files {
 		if err := writeOwnerOnly(home, files[idx].rel, files[idx].content); err != nil {
 			return err
 		}
 		recorded[files[idx].rel] = footprintOf(files[idx].content)
+		if err := writeFootprints(home, recorded); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+func writeFootprints(home homeFS, recorded map[string]string) error {
 	raw, err := encodeJSON(recorded)
 	if err != nil {
 		return fmt.Errorf("render %s: %w", footprintFile, err)

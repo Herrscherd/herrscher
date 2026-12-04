@@ -48,6 +48,15 @@ func writeAgentFile(t *testing.T, a Agent, name, content string) {
 	}
 }
 
+func documentOf(t *testing.T, selection MCPSelection) []byte {
+	t.Helper()
+	document, err := renderProviderDocument(selection.Servers, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return document
+}
+
 func serverNames(t *testing.T, document []byte) []string {
 	t.Helper()
 	servers, err := ParseMCPServers(document)
@@ -73,7 +82,7 @@ func TestSelectMCPKeepsOnlyTheRoleServers(t *testing.T) {
 	if !slices.Equal(selection.Kept, []string{"alpha", "beta"}) || !slices.Equal(selection.Dropped, []string{"gamma"}) {
 		t.Fatalf("kept %v, dropped %v", selection.Kept, selection.Dropped)
 	}
-	if got := serverNames(t, selection.Document); !slices.Equal(got, []string{"alpha", "beta"}) {
+	if got := serverNames(t, documentOf(t, selection)); !slices.Equal(got, []string{"alpha", "beta"}) {
 		t.Fatalf("document holds %v, want alpha and beta", got)
 	}
 }
@@ -84,17 +93,17 @@ func TestSelectMCPPreservesRawServerEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(selection.Document), `"BETA_TOKEN": "secret-beta"`) {
-		t.Fatalf("env of the kept server lost:\n%s", selection.Document)
+	if !strings.Contains(string(documentOf(t, selection)), `"BETA_TOKEN": "secret-beta"`) {
+		t.Fatalf("env of the kept server lost:\n%s", documentOf(t, selection))
 	}
-	if !json.Valid(selection.Document) {
-		t.Fatalf("selected document is not valid JSON:\n%s", selection.Document)
+	if !json.Valid(documentOf(t, selection)) {
+		t.Fatalf("selected document is not valid JSON:\n%s", documentOf(t, selection))
 	}
 }
 
 func TestSelectMCPWithoutProfileKeepsEveryServer(t *testing.T) {
 	a := profiledAgent(t, "")
-	want, err := renderMCPDocument(profilesServers())
+	want, err := renderProviderDocument(profilesServers(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,14 +114,14 @@ func TestSelectMCPWithoutProfileKeepsEveryServer(t *testing.T) {
 	if selection.Applied || selection.Kept == nil || selection.Dropped != nil {
 		t.Fatalf("no profile must not drop anything: %+v", selection)
 	}
-	if !bytes.Equal(selection.Document, want) {
-		t.Fatalf("document changed without a profile:\n%s", selection.Document)
+	if !bytes.Equal(documentOf(t, selection), want) {
+		t.Fatalf("document changed without a profile:\n%s", documentOf(t, selection))
 	}
 }
 
 func TestSelectMCPRoleWithoutEntryKeepsEveryServer(t *testing.T) {
 	a := profiledAgent(t, `{}`)
-	want, err := renderMCPDocument(profilesServers())
+	want, err := renderProviderDocument(profilesServers(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +130,7 @@ func TestSelectMCPRoleWithoutEntryKeepsEveryServer(t *testing.T) {
 		if err != nil {
 			t.Fatalf("role %q: %v", role, err)
 		}
-		if selection.Applied || !bytes.Equal(selection.Document, want) {
+		if selection.Applied || !bytes.Equal(documentOf(t, selection), want) {
 			t.Fatalf("role %q changed the document: %+v", role, selection)
 		}
 	}
@@ -140,7 +149,7 @@ func TestSelectMCPLeavesDisabledServersOutOfEveryRole(t *testing.T) {
 		if slices.Contains(selection.Kept, "beta") || slices.Contains(selection.Dropped, "beta") {
 			t.Fatalf("role %q: disabled beta listed as kept %v or dropped %v", role, selection.Kept, selection.Dropped)
 		}
-		if got := serverNames(t, selection.Document); slices.Contains(got, "beta") {
+		if got := serverNames(t, documentOf(t, selection)); slices.Contains(got, "beta") {
 			t.Fatalf("role %q: disabled beta written into %v", role, got)
 		}
 	}
@@ -218,7 +227,7 @@ func TestSelectMCPDoesNotEscapeHTMLInArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	document := string(selection.Document)
+	document := string(documentOf(t, selection))
 	if !strings.Contains(document, `"x<y&z"`) {
 		t.Fatalf("document escaped its arguments:\n%s", document)
 	}

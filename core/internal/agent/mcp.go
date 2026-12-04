@@ -65,6 +65,16 @@ func (e *InvalidMCPEnvKeyError) Error() string {
 	return fmt.Sprintf("environment variable %q of MCP server %q is not valid: %s", e.Key, e.Server, e.Reason)
 }
 
+// MissingMCPEnvError reports an environment variable of a registered MCP server whose value the vault no longer holds. The server stays registered and fails closed until it is removed or added again.
+type MissingMCPEnvError struct {
+	Server string
+	Key    string
+}
+
+func (e *MissingMCPEnvError) Error() string {
+	return fmt.Sprintf("the vault holds no value for environment variable %q of MCP server %q, remove the server or add it again", e.Key, e.Server)
+}
+
 // UnsupportedMCPTransportError reports a server whose transport the named provider cannot run.
 type UnsupportedMCPTransportError struct {
 	Provider  string

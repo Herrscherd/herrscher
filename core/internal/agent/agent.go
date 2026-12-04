@@ -335,7 +335,7 @@ func (a Agent) MaterializeAs(ctx context.Context, worktree, herrscherBin string)
 	if err != nil {
 		return err
 	}
-	if err := a.refuseTrackedFiles(ctx, worktree); err != nil {
+	if err := refuseTrackedFiles(ctx, worktree); err != nil {
 		return err
 	}
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
@@ -381,7 +381,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 	if err != nil {
 		return err
 	}
-	if err := checkFootprints(home, files); err != nil {
+	if err := checkFootprints(home, providerRels()); err != nil {
 		return err
 	}
 	if err := a.writeSettings(home, worktreePath, herrscherBin); err != nil {
@@ -452,9 +452,6 @@ func (a Agent) writeInstructions(home homeFS, worktreePath string) error {
 func writeOwnerOnly(home homeFS, rel string, content []byte) error {
 	if err := home.write(rel, content, ownerFileMode); err != nil {
 		return fmt.Errorf("write %s: %w", filepath.Base(rel), err)
-	}
-	if err := home.restrict(rel, ownerFileMode); err != nil {
-		return fmt.Errorf("restrict %s: %w", filepath.Base(rel), err)
 	}
 	return nil
 }

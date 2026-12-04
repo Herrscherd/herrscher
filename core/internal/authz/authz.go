@@ -196,7 +196,7 @@ func observerVerbs() []string {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, "approve allow", "approve deny", vaultFamily}
+	return append([]string{roleFamily, deviceFamily, "approve allow", "approve deny", vaultFamily}, mcpWrites()...)
 }
 
 const (

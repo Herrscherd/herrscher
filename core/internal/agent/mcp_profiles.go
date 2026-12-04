@@ -30,14 +30,13 @@ func DelegationRole(parent string) string {
 	return RoleWorker
 }
 
-// MCPSelection is the set of MCP servers a session keeps for its role. Document is the mcp.json the session receives, Kept and Dropped name the servers of the agent's mcp.json on each side of the profile, sorted by name. Servers are the parsed servers of Document when a profile applies. Applied is false when no profile matches the role, and then every server is kept.
+// MCPSelection is the set of MCP servers a session keeps for its role. Kept and Dropped name the servers of the registry on each side of the profile, sorted by name. Servers are the servers kept for the role. Applied is false when no profile matches the role, and then every server is kept.
 type MCPSelection struct {
-	Role     string
-	Applied  bool
-	Kept     []string
-	Dropped  []string
-	Document []byte
-	Servers  []MCPServer
+	Role    string
+	Applied bool
+	Kept    []string
+	Dropped []string
+	Servers []MCPServer
 }
 
 // UnknownProfileServerError reports a profile that names a server the MCP registry does not declare.
@@ -98,7 +97,7 @@ func (a Agent) SelectMCP(role string) (MCPSelection, error) {
 	}
 	keep, applied := profiles[role]
 	if role == "" || !applied {
-		return selectionOf(role, false, enabledServers(declared), nil)
+		return selectionOf(role, false, enabledServers(declared), nil), nil
 	}
 	return filterMCP(role, declared, keep)
 }
@@ -164,7 +163,7 @@ func filterMCP(role string, declared []MCPServer, keep []string) (MCPSelection, 
 			wanted = append(wanted, enabled[idx])
 		}
 	}
-	return selectionOf(role, true, enabled, wanted)
+	return selectionOf(role, true, enabled, wanted), nil
 }
 
 func enabledServers(declared []MCPServer) []MCPServer {
@@ -177,7 +176,7 @@ func enabledServers(declared []MCPServer) []MCPServer {
 	return enabled
 }
 
-func selectionOf(role string, applied bool, enabled, kept []MCPServer) (MCPSelection, error) {
+func selectionOf(role string, applied bool, enabled, kept []MCPServer) MCPSelection {
 	if !applied {
 		kept = enabled
 	}
@@ -189,12 +188,7 @@ func selectionOf(role string, applied bool, enabled, kept []MCPServer) (MCPSelec
 		}
 		selection.Dropped = append(selection.Dropped, enabled[idx].Name)
 	}
-	document, err := renderMCPDocument(kept)
-	if err != nil {
-		return MCPSelection{}, fmt.Errorf("render mcp servers for role %q: %w", role, err)
-	}
-	selection.Document = document
-	return selection, nil
+	return selection
 }
 
 func encodeJSON(value any) ([]byte, error) {

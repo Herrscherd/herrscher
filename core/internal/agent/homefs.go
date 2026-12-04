@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -76,15 +78,46 @@ func (h homeFS) write(rel string, content []byte, mode fs.FileMode) error {
 	if err := h.refuseSymlinkedPath(rel); err != nil {
 		return err
 	}
-	if err := h.root.MkdirAll(filepath.Dir(rel), dirMode); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(rel), err)
+	dir := filepath.Dir(rel)
+	if err := h.root.MkdirAll(dir, dirMode); err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
 	}
-	return h.root.WriteFile(rel, content, mode)
-}
-
-func (h homeFS) restrict(rel string, mode fs.FileMode) error {
-	if err := h.refuseSymlinkedPath(rel); err != nil {
+	temp, err := h.writeTemp(dir, content)
+	if err != nil {
 		return err
 	}
-	return h.root.Chmod(rel, mode)
+	if err := h.root.Chmod(temp, mode); err != nil {
+		return errors.Join(err, h.root.Remove(temp))
+	}
+	if err := h.root.Rename(temp, rel); err != nil {
+		return errors.Join(err, h.root.Remove(temp))
+	}
+	return nil
+}
+
+func (h homeFS) writeTemp(dir string, content []byte) (string, error) {
+	suffix, err := randomSuffix()
+	if err != nil {
+		return "", err
+	}
+	name := filepath.Join(dir, "."+suffix+".tmp")
+	file, err := h.root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, ownerFileMode)
+	if err != nil {
+		return "", fmt.Errorf("create %s: %w", filepath.Base(name), err)
+	}
+	_, writeErr := file.Write(content)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		return "", errors.Join(fmt.Errorf("write %s: %w", filepath.Base(name), err), h.root.Remove(name))
+	}
+	return name, nil
+}
+
+const tempNameBytes = 8
+
+func randomSuffix() (string, error) {
+	raw := make([]byte, tempNameBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("draw a temporary name: %w", err)
+	}
+	return hex.EncodeToString(raw), nil
 }

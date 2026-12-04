@@ -8505,6 +8505,11 @@
     "other": "les variables d'environnement du serveur, sous forme d'objet JSON de chaînes ; écriture seule, jamais réaffichées"
   },
   {
+    "id": "cli.help.param.mcp.trust_tracked",
+    "description": "Aide du drapeau --trust-tracked de mcp import",
+    "other": "importer un fichier suivi par git, une fois celui-ci relu"
+  },
+  {
     "id": "cli.help.param.mcp.from",
     "description": "Help of the --from param of mcp import",
     "other": "le fichier de configuration à importer, en chemin absolu"
@@ -8705,6 +8710,26 @@
     "other": "{{.From}} n'est pas un fichier régulier"
   },
   {
+    "id": "cli.mcp.error.import_link",
+    "description": "Refus de mcp import sur un lien symbolique",
+    "other": "{{.From}} est un lien symbolique : mcp import ne lit qu'un fichier régulier"
+  },
+  {
+    "id": "cli.mcp.error.import_tracked",
+    "description": "Refus de mcp import sur un fichier suivi par git, sans --trust-tracked",
+    "other": "{{.From}} est suivi par git : il peut porter une commande lancée au prochain démarrage. Relis-le, puis relance mcp import avec --trust-tracked"
+  },
+  {
+    "id": "cli.mcp.error.env_missing",
+    "description": "Refus d'un serveur MCP enregistré dont l'entrée du coffre a disparu",
+    "other": "le coffre n'a pas de valeur pour la variable {{.Key}} du serveur MCP {{.Server}} : lance « mcp remove {{.Server}} » ou ajoute-le de nouveau"
+  },
+  {
+    "id": "cli.mcp.error.env_value_newline",
+    "description": "Refus d'une valeur de variable d'environnement contenant un saut de ligne",
+    "other": "la valeur de la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient un saut de ligne"
+  },
+  {
     "id": "cli.mcp.error.import_too_large",
     "description": "Refusal of mcp import on a file over the size limit",
     "other": "{{.From}} dépasse 1 Mio"
@@ -8713,6 +8738,11 @@
     "id": "cli.host.err.mcp_tracked",
     "description": "Reply of a host command, a provider configuration file tracked by git is never regenerated",
     "other": "fichier suivi refusé : {{.Path}} est suivi par git. Le retirer de l'index avec git rm --cached, puis relancer la session"
+  },
+  {
+    "id": "cli.host.err.mcp_foreign",
+    "description": "Réponse d'une commande de l'hôte, un fichier de configuration du fournisseur qui existe sans empreinte de Herrscher n'est pas écrasé",
+    "other": "{{.Path}} existe et n'a pas été écrit par Herrscher ; retire-le ou renomme-le, puis relance la session"
   },
   {
     "id": "cli.host.err.mcp_hand_edited",

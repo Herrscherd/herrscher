@@ -12,7 +12,7 @@ import (
 )
 
 // ErrNATSNeedsTLSURL reports a plaintext NATS URL that points off this machine.
-var ErrNATSNeedsTLSURL = errors.New("a NATS server off this machine needs a tls:// or wss:// URL")
+var ErrNATSNeedsTLSURL = errors.New("a NATS server off this machine needs a tls:// or wss:// URL: nats:// and ws:// are accepted only for localhost or a loopback address")
 
 // ConnectNATS dials the NATS servers listed in urls. A tls:// or wss:// server is reached under the third-party TLS
 // policy, a plaintext URL is refused unless it points at this machine, and servers announced by the cluster are ignored.

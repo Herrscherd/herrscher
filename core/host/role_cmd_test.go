@@ -24,7 +24,7 @@ func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	return reg, st
 }
 
-func TestTheFirstGrantWarnsThatEveryoneElseBecomesAnViewer(t *testing.T) {
+func TestTheFirstGrantWarnsThatEveryoneElseBecomesAViewer(t *testing.T) {
 	reg, _ := roleRegistry(t)
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}))
 	if err != nil {

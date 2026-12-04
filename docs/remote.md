@@ -708,7 +708,8 @@ Not covered. These are the limits of this model:
   `owner` and `local` only. An `operator` may open a window with
   `device pair --role owner`, but only an owner can sign, so an operator opens a
   window that an owner must validate. `viewer`, `member` and a session never
-  run any device verb.
+  run any device verb. The `vault` verbs run for `owner` and `local` only, on
+  every route.
 - **Answers to approvals.** `approve allow --always` and `approve allow --session`
   leave a standing answer, so they need `owner` or `operator` (or `local`). A
   request whose command runs `herrscher device` or `herrscher role` is answered by

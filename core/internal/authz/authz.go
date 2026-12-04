@@ -46,6 +46,7 @@ const (
 const (
 	roleFamily    = "role *"
 	deviceFamily  = "device *"
+	vaultFamily   = "vault *"
 	personFamily  = "person *"
 	sessionCreate = "session create"
 	approveAllow  = "approve allow"
@@ -145,7 +146,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOwner:
 		return definition{allowAll: true, plugins: true}, true
 	case RoleOperator:
-		return definition{allowAll: true, deny: []string{roleFamily, "device approve"}, plugins: true}, true
+		return definition{allowAll: true, deny: []string{roleFamily, "device approve", vaultFamily}, plugins: true}, true
 	case RoleMember:
 		return definition{allow: append(viewerVerbs(), agentVerbs()...), deny: agentDenies()}, true
 	case RoleViewer:
@@ -178,7 +179,7 @@ func agentVerbs() []string {
 func agentDenies() []string {
 	return []string{
 		approveAllow, approveDeny, "approve rule", "approve mode",
-		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily,
+		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, vaultFamily,
 		"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
 		"service *", "set *", "plugin add", "plugin rm",
 		"skill approve", "memory forget",
@@ -205,7 +206,7 @@ func viewerVerbs() []string {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, personFamily, approveAllow, approveDeny}
+	return []string{roleFamily, deviceFamily, personFamily, approveAllow, approveDeny, vaultFamily}
 }
 
 func stewardAsks() []string {

@@ -8310,6 +8310,191 @@
     "other": "unreadable, the daemon will not start: {{.Detail}}"
   },
   {
+    "id": "cli.help.cmd.vault.set",
+    "description": "Help of the command vault set",
+    "other": "store a secret read from stdin, never from the command line; it is write-only and never printed back"
+  },
+  {
+    "id": "cli.help.cmd.vault.rm",
+    "description": "Help of the command vault rm",
+    "other": "delete one entry from the vault"
+  },
+  {
+    "id": "cli.help.cmd.vault.rotate",
+    "description": "Help of the command vault rotate",
+    "other": "generate a new vault key and re-encrypt every entry under it"
+  },
+  {
+    "id": "cli.help.cmd.vault.list",
+    "description": "Help of the command vault list",
+    "other": "list the vault entries with their type and last write, never their values"
+  },
+  {
+    "id": "cli.help.param.vault.name",
+    "description": "Help of the parameter name of vault",
+    "other": "the entry name, such as anthropic-main"
+  },
+  {
+    "id": "cli.help.param.vault.type",
+    "description": "Help of the parameter type of vault set",
+    "other": "what the secret is for, such as api_key or token; secret by default"
+  },
+  {
+    "id": "cli.host.vault.set",
+    "description": "Reply of vault set: Name is the entry",
+    "other": "{{.Name}} stored in the vault. The daemon reads keys at its next start: `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rm",
+    "description": "Reply of vault rm: Name is the entry",
+    "other": "{{.Name}} removed from the vault. The daemon reads keys at its next start: `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rotate",
+    "description": "Reply of vault rotate",
+    "other": "vault key rotated: every entry is re-encrypted under the new key"
+  },
+  {
+    "id": "cli.host.vault.list_empty",
+    "description": "Reply of vault list when the vault holds no entry",
+    "other": "the vault holds no entry"
+  },
+  {
+    "id": "cli.host.vault.list_row",
+    "description": "One line of vault list: Name, Type and Updated (last write)",
+    "other": "{{.Name}}  {{.Type}}  {{.Updated}}"
+  },
+  {
+    "id": "cli.host.vault.key_keyring",
+    "description": "Reply of vault set and rotate: where the vault key lives when the system keyring holds it; Account is the keyring account",
+    "other": "the vault key is in the system keyring, account {{.Account}}: back it up with your keyring tool, vault.json alone opens nothing"
+  },
+  {
+    "id": "cli.host.vault.key_file",
+    "description": "Reply of vault set and rotate: where the vault key lives when the key file holds it; Path is the key file",
+    "other": "the vault key is in the key file {{.Path}}: back it up apart from vault.json"
+  },
+  {
+    "id": "cli.host.vault.key_expect_keyring",
+    "description": "Place of a missing vault key in the system keyring; Account is the keyring account",
+    "other": "in the system keyring under account {{.Account}}"
+  },
+  {
+    "id": "cli.host.vault.key_expect_file",
+    "description": "Place of a missing vault key in the key file; Path is the key file",
+    "other": "in the key file {{.Path}}"
+  },
+  {
+    "id": "cli.host.vault.keyring_timeout",
+    "description": "Reason line of a vault reply: the system keyring did not answer in time, so the key file holds the key",
+    "other": "the system keyring did not answer in time, so the key went to the key file instead; it stays out until the stalled call answers, and if that call never answers, until the daemon restarts"
+  },
+  {
+    "id": "cli.host.vault.keyring_unavailable",
+    "description": "Reason line of a vault reply: no system keyring answered, so the key file holds the key",
+    "other": "no system keyring answered, so the key went to the key file instead"
+  },
+  {
+    "id": "cli.host.vault.keyring_unreadable",
+    "description": "Reason line of a vault reply: the system keyring holds a key that cannot be read, so the key file holds the key",
+    "other": "the system keyring holds an unreadable key, so the key went to the key file instead"
+  },
+  {
+    "id": "cli.host.vault.key_absent",
+    "description": "Failure of a vault verb when the vault key is in neither the keyring nor the key file; Place says where it was expected",
+    "other": "the vault key is missing from the system keyring and the key file: restore the key from your backup, the daemon never makes a new key for a vault that holds entries; it was expected {{.Place}}"
+  },
+  {
+    "id": "cli.host.vault.value_prompt",
+    "description": "Prompt of vault set when a person types the secret on a terminal, written without a newline",
+    "other": "secret value (typed hidden): "
+  },
+  {
+    "id": "cli.host.vault.value_too_large",
+    "description": "Failure of vault set when the secret read from stdin is larger than 64 KiB",
+    "other": "the secret value is larger than 64 KiB"
+  },
+  {
+    "id": "cli.host.vault.value_read",
+    "description": "Failure of vault set when standard input or the terminal cannot yield the secret",
+    "other": "the secret could not be read"
+  },
+  {
+    "id": "cli.host.fault.keys_vault_name",
+    "description": "Erreur de configuration : nom d'entrée de coffre invalide",
+    "other": "vault entry name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore"
+  },
+  {
+    "id": "cli.host.fault.key_vault",
+    "description": "Erreur de clé : la clé désigne une entrée de coffre sans coffre ouvert",
+    "other": "key names a vault entry, but no vault is open"
+  },
+  {
+    "id": "cli.host.fault.vault_unknown_version",
+    "description": "Vault error: unknown version",
+    "other": "vault format version is not supported"
+  },
+  {
+    "id": "cli.host.fault.vault_key_absent",
+    "description": "Vault error: key absent",
+    "other": "vault key is missing from the system keyring and the key file"
+  },
+  {
+    "id": "cli.host.fault.vault_keyring_timeout",
+    "description": "Vault error: keyring timeout",
+    "other": "the system keyring did not answer in time"
+  },
+  {
+    "id": "cli.host.fault.vault_key_file_open",
+    "description": "Vault error: key file open",
+    "other": "vault key file is readable by others than its owner, chmod 600 it"
+  },
+  {
+    "id": "cli.host.fault.vault_key_not_regular",
+    "description": "Vault error: key not regular",
+    "other": "vault key file must be a regular file, not a link, pipe or device"
+  },
+  {
+    "id": "cli.host.fault.vault_key_length",
+    "description": "Vault error: key length",
+    "other": "vault key does not hold a whole key"
+  },
+  {
+    "id": "cli.host.fault.vault_key_encoding",
+    "description": "Vault error: key encoding",
+    "other": "vault key in system keyring is not base64"
+  },
+  {
+    "id": "cli.host.fault.vault_locked",
+    "description": "Vault error: locked",
+    "other": "vault entry cannot be opened with the vault key"
+  },
+  {
+    "id": "cli.host.fault.vault_empty_secret",
+    "description": "Vault error: empty secret",
+    "other": "secret value is empty"
+  },
+  {
+    "id": "cli.host.fault.vault_not_found",
+    "description": "Vault error: not found",
+    "other": "no secret under this name"
+  },
+  {
+    "id": "cli.host.fault.vault_bad_name",
+    "description": "Vault error: bad name",
+    "other": "secret name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore"
+  },
+  {
+    "id": "cli.host.fault.vault_nothing_to_rotate",
+    "description": "Vault error: nothing to rotate",
+    "other": "vault holds no entry, so there is nothing to rotate"
+  },
+  {
+    "id": "cli.host.fault.vault_write_in_progress",
+    "description": "Vault error: write in progress",
+    "other": "a vault write holds the lock, try again once it finishes"
+  },
+  {
     "id": "cli.host.person.added",
     "description": "Reply of a host command, a person was added",
     "other": "person {{.ID}} added"

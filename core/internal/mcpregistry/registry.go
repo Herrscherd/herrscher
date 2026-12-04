@@ -101,6 +101,9 @@ func Store(ctx context.Context, dir, server string, env map[string]string) error
 // ForgetServer removes every environment entry of server from the vault in dir and returns how many it removed. It reads the
 // entries the vault holds, so it also reaches a server the registry no longer names.
 func ForgetServer(ctx context.Context, dir, server string) (int, error) {
+	if !agent.ValidMCPName(server) {
+		return 0, &agent.InvalidMCPNameError{Name: server}
+	}
 	prefix := agent.VaultNameOfEnv(server, "")
 	removed := 0
 	err := vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {

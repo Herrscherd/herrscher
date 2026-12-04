@@ -354,6 +354,9 @@ func (r mcpRegistry) remove(ctx context.Context, input contracts.Input) (string,
 	if name == "" {
 		return "", r.fail(nil, clitext.MCPErrNoName, nil)
 	}
+	if !agent.ValidMCPName(name) {
+		return "", r.fail(&agent.InvalidMCPNameError{Name: name}, clitext.MCPErrName, clitext.Params{clitext.ParamName: name})
+	}
 	_, registered := r.store.FindMCPServer(name)
 	if registered {
 		if _, err := r.store.RemoveMCPServer(name); err != nil {

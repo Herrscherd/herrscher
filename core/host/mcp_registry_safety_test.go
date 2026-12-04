@@ -291,16 +291,15 @@ func readHostFile(t *testing.T, path string) string {
 }
 
 func TestMCPJournalMasksASecretStraddlingTheStderrWindow(t *testing.T) {
-	half := len(journalSecret) / 2
-	const lastLine = "\nlast line"
-	window := journalSecret[half:] + strings.Repeat("y", mcpweight.StderrTailBytes-(len(journalSecret)-half)-len(lastLine)) + lastLine
+	const lastLinePrefix = "\nlast "
+	window := strings.Repeat("y", mcpweight.StderrTailBytes-len(lastLinePrefix)-len(journalSecret)) + lastLinePrefix + journalSecret
 	if len(window) != mcpweight.StderrTailBytes {
 		t.Fatalf("the window holds %d bytes, want the %d of the cut", len(window), mcpweight.StderrTailBytes)
 	}
 	var stored state.MCPServer
 	recordProbe(&stored, mcpweight.Result{Stderr: window}, map[string]string{"TOKEN": journalSecret})
-	if stored.Journal != "last line" {
-		t.Fatalf("the journal = %q, want the last line of the window", stored.Journal)
+	if want := "last " + mcpRedacted; stored.Journal != want {
+		t.Fatalf("the journal = %q, want %q", stored.Journal, want)
 	}
 	for start := 0; start+4 <= len(journalSecret); start++ {
 		if fragment := journalSecret[start : start+4]; strings.Contains(stored.Journal, fragment) {

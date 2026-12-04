@@ -3,10 +3,13 @@
 package host
 
 import (
+	"context"
 	"path/filepath"
 	"syscall"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestMCPImportRefusesAFifoWithoutBlocking(t *testing.T) {
@@ -17,7 +20,7 @@ func TestMCPImportRefusesAFifoWithoutBlocking(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := runMCP(t, cmds, verbMCPImport, map[string]string{paramMCPFrom: fifo})
+		_, err := cmds[verbMCPImport].Run(context.Background(), contracts.Input{Args: map[string]string{paramMCPFrom: fifo}})
 		done <- err
 	}()
 	select {

@@ -215,7 +215,10 @@ whole run shares one cap instead of a cap per process. The cap is 16G unless `HE
 value; a full run peaks at about 9.5G. The lock is `$XDG_RUNTIME_DIR/herrscher-check.lock` unless
 `HERRSCHER_CHECK_LOCK` names another file, for example a lock that other heavy Go commands of the machine already
 share. Pass that file through the variable rather than wrapping the script in `flock` on the same file: the script
-would wait for a lock its own caller holds. When the lock is taken, the script says so and waits. The last line prints
+would wait for a lock its own caller holds. The default lock only keeps two runs of the script apart: a heavy Go
+command started outside the script still runs beside it unless it takes the same file. When the lock is taken, the
+script says so and waits up to an hour (`HERRSCHER_CHECK_LOCK_WAIT` sets another number of seconds), then gives up with
+an error. The last line prints
 the memory peak of the run. A step killed by the cap fails with its log. Stopping the script, or a failure before the
 steps finish, stops every step still running and releases the lock.
 

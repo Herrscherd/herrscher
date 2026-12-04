@@ -14,7 +14,10 @@ if [ -z "${CI:-}" ]; then
 	exec {check_lock_fd}>>"$check_lock"
 	if ! flock -n "$check_lock_fd"; then
 		echo "waiting for $check_lock, held by another run" >&2
-		flock "$check_lock_fd"
+		if ! flock -w "${HERRSCHER_CHECK_LOCK_WAIT:-3600}" "$check_lock_fd"; then
+			echo "$check_lock is still held after ${HERRSCHER_CHECK_LOCK_WAIT:-3600} s, giving up" >&2
+			exit 1
+		fi
 	fi
 fi
 

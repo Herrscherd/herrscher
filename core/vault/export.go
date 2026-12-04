@@ -40,13 +40,9 @@ type exportEntry struct {
 }
 
 // Export writes every entry, values included, to dst as an ASCII-armored age file encrypted to the post-quantum recipient. The clear text streams entry by entry and is never assembled in one buffer, and the vault key is never written.
-func (v *Vault) Export(dst io.Writer, recipient string) error {
-	parsed, err := parseExportRecipient(recipient)
-	if err != nil {
-		return err
-	}
+func (v *Vault) Export(dst io.Writer, recipient age.Recipient) error {
 	armored := armor.NewWriter(dst)
-	encrypted, err := age.Encrypt(armored, parsed)
+	encrypted, err := age.Encrypt(armored, recipient)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrExportWrite, err)
 	}
@@ -62,12 +58,16 @@ func (v *Vault) Export(dst io.Writer, recipient string) error {
 	return nil
 }
 
-func parseExportRecipient(text string) (age.Recipient, error) {
+func ParseExportRecipient(text string) (age.Recipient, error) {
 	trimmed := strings.TrimSpace(text)
-	if !strings.HasPrefix(trimmed, pqRecipientPrefix) {
+	lowered := strings.ToLower(trimmed)
+	if !strings.HasPrefix(lowered, pqRecipientPrefix) {
 		return nil, ErrNotPostQuantum
 	}
-	recipient, err := age.ParseHybridRecipient(trimmed)
+	if trimmed != lowered && trimmed != strings.ToUpper(trimmed) {
+		return nil, ErrBadRecipient
+	}
+	recipient, err := age.ParseHybridRecipient(lowered)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrBadRecipient, err)
 	}

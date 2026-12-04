@@ -35,6 +35,14 @@ func setTwoEntries(t *testing.T, v *Vault) map[string]string {
 	return values
 }
 
+func exportText(v *Vault, dst io.Writer, text string) error {
+	recipient, err := ParseExportRecipient(text)
+	if err != nil {
+		return err
+	}
+	return v.Export(dst, recipient)
+}
+
 func decryptExport(t *testing.T, armored []byte, identity age.Identity) decryptedExport {
 	t.Helper()
 	plain, err := age.Decrypt(armor.NewReader(bytes.NewReader(armored)), identity)
@@ -56,7 +64,7 @@ func TestExportRoundTripsEveryEntryThroughAPostQuantumIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := v.Export(&out, identity.Recipient().String()); err != nil {
+	if err := v.Export(&out, identity.Recipient()); err != nil {
 		t.Fatalf("Export: %v", err)
 	}
 	if bytes.Contains(out.Bytes(), []byte(sentinel)) {
@@ -90,7 +98,7 @@ func TestExportOfAFreshVaultHoldsNoEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := v.Export(&out, identity.Recipient().String()); err != nil {
+	if err := v.Export(&out, identity.Recipient()); err != nil {
 		t.Fatal(err)
 	}
 	if got := decryptExport(t, out.Bytes(), identity); len(got.Entries) != 0 {
@@ -102,7 +110,7 @@ func TestExportRefusesAClassicRecipient(t *testing.T) {
 	v, _ := openWritable(t)
 	setTwoEntries(t, v)
 	var out bytes.Buffer
-	err := v.Export(&out, classicRecipient)
+	err := exportText(v, &out, classicRecipient)
 	if !errors.Is(err, ErrNotPostQuantum) {
 		t.Fatalf("Export to a classic X25519 recipient: %v, want ErrNotPostQuantum", err)
 	}
@@ -120,7 +128,7 @@ func TestExportRefusesAnSSHRecipient(t *testing.T) {
 	v, _ := openWritable(t)
 	setTwoEntries(t, v)
 	var out bytes.Buffer
-	err := v.Export(&out, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINP0xL9tnLmsZ+jf/Gn+g4iPKcSZINXpdSREFHrbY1IW")
+	err := exportText(v, &out, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINP0xL9tnLmsZ+jf/Gn+g4iPKcSZINXpdSREFHrbY1IW")
 	if !errors.Is(err, ErrNotPostQuantum) {
 		t.Fatalf("Export to an SSH recipient: %v, want ErrNotPostQuantum", err)
 	}
@@ -130,7 +138,7 @@ func TestExportRefusesAMalformedPostQuantumRecipient(t *testing.T) {
 	v, _ := openWritable(t)
 	setTwoEntries(t, v)
 	var out bytes.Buffer
-	err := v.Export(&out, "age1pq1notakey")
+	err := exportText(v, &out, "age1pq1notakey")
 	if !errors.Is(err, ErrBadRecipient) {
 		t.Fatalf("Export to a malformed recipient: %v, want ErrBadRecipient", err)
 	}
@@ -144,7 +152,7 @@ func TestExportNeverWritesTheVaultKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err = v.Export(&out, identity.Recipient().String()); err != nil {
+	if err = v.Export(&out, identity.Recipient()); err != nil {
 		t.Fatal(err)
 	}
 	key, err := readKey(filepath.Join(dir, keyFileName))
@@ -168,5 +176,33 @@ func TestExportNeverWritesTheVaultKey(t *testing.T) {
 		if bytes.Contains(cleartext, encoded) {
 			t.Fatalf("the decrypted export holds the vault key in %s form", form)
 		}
+	}
+}
+
+func TestParseExportRecipientAcceptsAnUppercaseKey(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseExportRecipient(strings.ToUpper(identity.Recipient().String())); err != nil {
+		t.Fatalf("uppercase post-quantum recipient: %v", err)
+	}
+}
+
+func TestParseExportRecipientRefusesMixedCase(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := identity.Recipient().String()
+	mixed := strings.ToUpper(text[:1]) + text[1:]
+	if _, err := ParseExportRecipient(mixed); !errors.Is(err, ErrBadRecipient) {
+		t.Fatalf("mixed-case recipient: %v, want ErrBadRecipient", err)
+	}
+}
+
+func TestParseExportRecipientRefusesAnUppercaseClassicKey(t *testing.T) {
+	if _, err := ParseExportRecipient(strings.ToUpper(classicRecipient)); !errors.Is(err, ErrNotPostQuantum) {
+		t.Fatalf("uppercase classic recipient: %v, want ErrNotPostQuantum", err)
 	}
 }

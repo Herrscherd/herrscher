@@ -112,9 +112,12 @@ func (v *SSHVersion) kexAlgorithms(ctx context.Context) (string, error) {
 }
 
 func readSSHRelease(ctx context.Context) (sshRelease, error) {
-	ctx, cancel := context.WithTimeout(ctx, sshVersionTimeout)
+	probeCtx, cancel := context.WithTimeout(ctx, sshVersionTimeout)
 	defer cancel()
-	banner, err := exec.CommandContext(ctx, "ssh", "-V").CombinedOutput()
+	banner, err := exec.CommandContext(probeCtx, "ssh", "-V").CombinedOutput()
+	if callerErr := ctx.Err(); callerErr != nil {
+		return sshRelease{}, callerErr
+	}
 	if err != nil {
 		slog.Warn("ssh -V failed: herrscher cannot choose its ssh algorithms", "err", err)
 		return sshRelease{}, fmt.Errorf("%w: %w", ErrSSHVersionUnknown, err)

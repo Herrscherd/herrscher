@@ -127,3 +127,12 @@ func TestAnUnreadableSSHVersionIsRefused(t *testing.T) {
 func testVersion() *SSHVersion {
 	return fixedVersion(10, 6)
 }
+
+func TestReadSSHReleaseReportsTheCallerCancellationNotAnUnknownSSH(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := readSSHRelease(ctx)
+	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrSSHVersionUnknown) {
+		t.Fatalf("readSSHRelease(cancelled) = %v, want context.Canceled without ErrSSHVersionUnknown", err)
+	}
+}

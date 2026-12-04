@@ -25,10 +25,24 @@ func TestRunPluginHostFailsClosedOnHalfTLS(t *testing.T) {
 			t.Setenv("HERRSCHER_TLS_CA", tc.ca)
 			t.Setenv("HERRSCHER_TLS_CERT", tc.cert)
 			t.Setenv("HERRSCHER_TLS_KEY", tc.key)
+			t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+			t.Setenv("LANG", "en_US.UTF-8")
 			err := runPluginHost(context.Background(), testMessages(), host.NewMessages(), []string{"--category", "memory"})
-			if err == nil || !strings.Contains(err.Error(), "TLS half-configured") {
+			if err == nil || !strings.Contains(err.Error(), "TLS is half-configured") {
 				t.Fatalf("want a fail-closed TLS error, got %v", err)
 			}
 		})
+	}
+}
+
+func TestRunPluginHostLocalizesHalfTLSInFrench(t *testing.T) {
+	t.Setenv("HERRSCHER_TLS_CA", "")
+	t.Setenv("HERRSCHER_TLS_CERT", "")
+	t.Setenv("HERRSCHER_TLS_KEY", "/k.pem")
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Setenv("LANG", "fr_FR.UTF-8")
+	err := runPluginHost(context.Background(), testMessages(), host.NewMessages(), []string{"--category", "memory"})
+	if err == nil || !strings.Contains(err.Error(), "configuré à moitié") || strings.Contains(err.Error(), "half-configured") {
+		t.Fatalf("want the French partial TLS error, got %v", err)
 	}
 }

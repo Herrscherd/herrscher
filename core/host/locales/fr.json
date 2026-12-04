@@ -828,7 +828,7 @@
   {
     "id": "warn.role_undefined",
     "description": "A principal holds a role name herrscher does not define",
-    "other": "herrscher serve : {{.Name}} porte le rôle \"{{.Role}}\", que herrscher ne définit pas ; il est traité comme `observer`"
+    "other": "herrscher serve : {{.Name}} porte le rôle \"{{.Role}}\", que herrscher ne définit pas ; il est traité comme `viewer`"
   },
   {
     "id": "warn.ssh_multiplexing_disabled",
@@ -1330,5 +1330,20 @@
     "id": "warn.stable_prefix_file_ignored",
     "description": "Warning as a session starts: the agent's stable-prefix file holds neither on nor off. Name is the agent, Path the file and Value the value quoted",
     "other": "agent {{.Name}} : le fichier stable-prefix {{.Path}} contient {{.Value}}, ni on ni off, donc la session le lit comme off."
+  },
+  {
+    "id": "person.exists",
+    "description": "person add refuse un identifiant déjà utilisé ; Name est cet identifiant",
+    "other": "herrscher : une personne nommée {{.Name}} existe déjà"
+  },
+  {
+    "id": "person.unknown",
+    "description": "person link nomme une personne que le démon ne connaît pas ; Name est cet identifiant",
+    "other": "herrscher : aucune personne nommée {{.Name}} ; ajoutez-la avec `herrscher person add {{.Name}}`"
+  },
+  {
+    "id": "person.identity_linked",
+    "description": "Une personne refuse une identité qu'une autre personne détient déjà ; Name est cette identité",
+    "other": "herrscher : {{.Name}} est déjà lié à une autre personne"
   }
 ]

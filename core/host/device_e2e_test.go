@@ -17,7 +17,7 @@ import (
 
 func TestFifthWrongPairingCodeClosesTheWindowAtTheListener(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	_, parsed := rig.openWindow("observer")
+	_, parsed := rig.openWindow("viewer")
 	for attempt := 1; attempt <= 5; attempt++ {
 		wrong, err := devices.ParsePairingCode(wrongCodeLike(parsed.String()))
 		if err != nil {
@@ -49,39 +49,53 @@ func deviceRigWithPendingApproval(t *testing.T) (deviceRig, chan approvalVerdict
 	return rig, answer
 }
 
-func TestAnApproverAnswersAnApprovalButRunsNoOperatorVerb(t *testing.T) {
+func TestAnOperatorDeviceAnswersAnApprovalWithTheOperatorVerbs(t *testing.T) {
 	rig, answer := deviceRigWithPendingApproval(t)
-	creds, _ := rig.pairAndApprove("approver")
-	resp := deviceCommand(t, creds, rig.addr, "schedule", "add")
-	if resp.Err == nil || !strings.Contains(*resp.Err, "`approver`") {
-		t.Fatalf("an approver ran an operator verb: %+v", resp)
-	}
+	creds, _ := rig.pairAndApprove("operator")
 	answered := deviceCommand(t, creds, rig.addr, "approve", "deny", "abc")
 	if answered.Err != nil {
-		t.Fatalf("an approver was refused the answer to an approval: %v", *answered.Err)
+		t.Fatalf("an operator was refused the answer to an approval: %v", *answered.Err)
 	}
 	select {
 	case verdict := <-answer:
 		if verdict.decision != approval.Deny {
-			t.Fatalf("the approver's answer was %v, want a denial", verdict.decision)
+			t.Fatalf("the operator's answer was %v, want a denial", verdict.decision)
 		}
 	case <-time.After(deviceTestTimeout):
-		t.Fatal("the approver's answer never reached the pending approval")
+		t.Fatal("the operator's answer never reached the pending approval")
 	}
 }
 
-func TestAnObserverCannotAnswerAnApproval(t *testing.T) {
+func TestAMemberDeviceRunsNoOperatorVerbAndAnswersNothing(t *testing.T) {
 	rig, answer := deviceRigWithPendingApproval(t)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("member")
+	resp := deviceCommand(t, creds, rig.addr, "schedule", "add")
+	if resp.Err == nil || !strings.Contains(*resp.Err, "`operator`") {
+		t.Fatalf("a member ran an operator verb: %+v", resp)
+	}
+	answered := deviceCommand(t, creds, rig.addr, "approve", "deny", "abc")
+	if answered.Err == nil {
+		t.Fatalf("a member answered an approval: %+v", answered)
+	}
+	select {
+	case verdict := <-answer:
+		t.Fatalf("a member's refused answer still decided the approval: %+v", verdict)
+	default:
+	}
+}
+
+func TestAViewerCannotAnswerAnApproval(t *testing.T) {
+	rig, answer := deviceRigWithPendingApproval(t)
+	creds, _ := rig.pairAndApprove("viewer")
 	for _, verb := range []string{"allow", "deny"} {
 		resp := deviceCommand(t, creds, rig.addr, "approve", verb, "abc")
-		if resp.Err == nil || !strings.Contains(*resp.Err, "`observer`") {
-			t.Fatalf("an observer ran approve %s: %+v", verb, resp)
+		if resp.Err == nil || !strings.Contains(*resp.Err, "`operator`") {
+			t.Fatalf("a viewer ran approve %s: %+v", verb, resp)
 		}
 	}
 	select {
 	case verdict := <-answer:
-		t.Fatalf("an observer's refused answer still decided the approval: %+v", verdict)
+		t.Fatalf("a viewer's refused answer still decided the approval: %+v", verdict)
 	default:
 	}
 }
@@ -89,7 +103,7 @@ func TestAnObserverCannotAnswerAnApproval(t *testing.T) {
 func TestDeviceListNamesTheRouteAndTheLastConnection(t *testing.T) {
 	clock := &steppedClock{now: time.Now().Truncate(time.Second)}
 	rig := newDeviceRig(t, clock.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	clock.advance(time.Hour)
 	seenAt := clock.Now()
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {

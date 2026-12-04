@@ -13,13 +13,16 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
@@ -78,8 +81,10 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if recordErr := mem.Record(ctx, contracts.Node{Key: "k"}); recordErr == nil {
-		t.Fatal("a server offering only X25519 must be refused by the ML-KEM-only client")
+	recordErr := mem.Record(ctx, contracts.Node{Key: "k"})
+	st, _ := status.FromError(recordErr)
+	if st.Code() != codes.Unavailable || !strings.Contains(st.Message(), "tls: handshake failure") {
+		t.Fatalf("a server offering only X25519 must fail the TLS handshake, got %v", recordErr)
 	}
 }
 

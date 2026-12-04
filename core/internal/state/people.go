@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -150,9 +151,16 @@ func (s *State) ensurePeopleLocked() bool {
 
 func (s *State) checkRolesLocked(path string) error {
 	for principal, assignment := range s.Roles {
-		if !authz.Known(assignment.Role) {
+		if !assignableTo(principal, assignment.Role) {
 			return &UnknownRoleError{Path: path, Principal: principal, Role: assignment.Role}
 		}
 	}
 	return nil
+}
+
+func assignableTo(principal, name string) bool {
+	if strings.HasPrefix(principal, authz.SessionPrefix) {
+		return authz.Known(name)
+	}
+	return authz.Grantable(name)
 }

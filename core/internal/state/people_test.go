@@ -180,3 +180,29 @@ func TestASessionWithoutAPersonBelongsToTheLocalPerson(t *testing.T) {
 		t.Fatalf("an unknown session belongs to %q, want nobody", got)
 	}
 }
+
+func TestAHumanHoldingASessionOnlyRoleRefusesTheState(t *testing.T) {
+	for _, principal := range []string{"chat:1", "device:abc"} {
+		for _, role := range []string{"steward", "agent"} {
+			path := writeRawState(t, map[string]any{
+				"format": CurrentFormat,
+				"roles":  map[string]any{principal: map[string]any{"role": role}},
+			})
+			_, err := LoadState(path)
+			var unknown *UnknownRoleError
+			if !errors.As(err, &unknown) || unknown.Principal != principal {
+				t.Fatalf("%s holding %q gave %v, want an UnknownRoleError naming it", principal, role, err)
+			}
+		}
+	}
+}
+
+func TestASessionMayHoldTheStewardRole(t *testing.T) {
+	path := writeRawState(t, map[string]any{
+		"format": CurrentFormat,
+		"roles":  map[string]any{"session:revue": map[string]any{"role": "steward"}},
+	})
+	if _, err := LoadState(path); err != nil {
+		t.Fatalf("a session holding steward gave %v, want it to load", err)
+	}
+}

@@ -139,7 +139,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOwner:
 		return definition{allowAll: true, plugins: true}, true
 	case RoleOperator:
-		return definition{allowAll: true, deny: []string{roleFamily, "device approve"}, plugins: true}, true
+		return definition{allowAll: true, deny: []string{roleFamily, "device approve", "vault *"}, plugins: true}, true
 	case RoleObserver:
 		return definition{allow: observerVerbs()}, true
 	case RoleApprover:
@@ -161,7 +161,7 @@ func definitionOf(role Role) (definition, bool) {
 			},
 			deny: []string{
 				"approve allow", "approve deny", "approve rule", "approve mode",
-				"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily,
+				"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, "vault *",
 				"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
 				"service *", "set *", "plugin add", "plugin rm",
 				"skill approve", "memory forget",
@@ -195,7 +195,7 @@ func observerVerbs() []string {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, "approve allow", "approve deny"}
+	return []string{roleFamily, deviceFamily, "approve allow", "approve deny", "vault *"}
 }
 
 func stewardAsks() []string {

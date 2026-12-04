@@ -8273,5 +8273,65 @@
     "id": "cli.setup.config_unreadable",
     "description": "Setup check state of a config.json the daemon cannot read and will not start with: Detail is the parse error",
     "other": "illisible, le daemon ne démarrera pas : {{.Detail}}"
+  },
+  {
+    "id": "cli.help.cmd.vault.set",
+    "description": "Aide de la commande vault set",
+    "other": "enregistrer un secret dans le coffre ; écriture seule, jamais renvoyé"
+  },
+  {
+    "id": "cli.help.cmd.vault.rm",
+    "description": "Aide de la commande vault rm",
+    "other": "supprimer une entrée du coffre"
+  },
+  {
+    "id": "cli.help.cmd.vault.rotate",
+    "description": "Aide de la commande vault rotate",
+    "other": "générer une nouvelle clé de coffre et rechiffrer chaque entrée avec elle"
+  },
+  {
+    "id": "cli.help.cmd.vault.list",
+    "description": "Aide de la commande vault list",
+    "other": "lister les entrées du coffre avec leur type et leur dernière écriture, jamais leurs valeurs"
+  },
+  {
+    "id": "cli.help.param.vault.name",
+    "description": "Aide du paramètre name de vault",
+    "other": "le nom de l'entrée, par exemple anthropic-main"
+  },
+  {
+    "id": "cli.help.param.vault.value",
+    "description": "Aide du paramètre value de vault set",
+    "other": "le secret, sur une ligne"
+  },
+  {
+    "id": "cli.help.param.vault.type",
+    "description": "Aide du paramètre type de vault set",
+    "other": "à quoi sert le secret, par exemple api_key ou token ; secret par défaut"
+  },
+  {
+    "id": "cli.host.vault.set",
+    "description": "Réponse de vault set : Name est l'entrée",
+    "other": "{{.Name}} enregistré dans le coffre. Le daemon lit les clés à son prochain démarrage : `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rm",
+    "description": "Réponse de vault rm : Name est l'entrée",
+    "other": "{{.Name}} retiré du coffre. Le daemon lit les clés à son prochain démarrage : `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rotate",
+    "description": "Réponse de vault rotate",
+    "other": "clé du coffre renouvelée : chaque entrée est rechiffrée avec la nouvelle clé"
+  },
+  {
+    "id": "cli.host.vault.list_empty",
+    "description": "Réponse de vault list quand le coffre est vide",
+    "other": "le coffre ne contient aucune entrée"
+  },
+  {
+    "id": "cli.host.vault.list_row",
+    "description": "Une ligne de vault list : Name, Type et Updated (dernière écriture)",
+    "other": "{{.Name}}  {{.Type}}  {{.Updated}}"
   }
 ]

@@ -8273,5 +8273,65 @@
     "id": "cli.setup.config_unreadable",
     "description": "Setup check state of a config.json the daemon cannot read and will not start with: Detail is the parse error",
     "other": "unreadable, the daemon will not start: {{.Detail}}"
+  },
+  {
+    "id": "cli.help.cmd.vault.set",
+    "description": "Help of the command vault set",
+    "other": "store a secret in the vault; it is write-only and never printed back"
+  },
+  {
+    "id": "cli.help.cmd.vault.rm",
+    "description": "Help of the command vault rm",
+    "other": "delete one entry from the vault"
+  },
+  {
+    "id": "cli.help.cmd.vault.rotate",
+    "description": "Help of the command vault rotate",
+    "other": "generate a new vault key and re-encrypt every entry under it"
+  },
+  {
+    "id": "cli.help.cmd.vault.list",
+    "description": "Help of the command vault list",
+    "other": "list the vault entries with their type and last write, never their values"
+  },
+  {
+    "id": "cli.help.param.vault.name",
+    "description": "Help of the parameter name of vault",
+    "other": "the entry name, such as anthropic-main"
+  },
+  {
+    "id": "cli.help.param.vault.value",
+    "description": "Help of the parameter value of vault set",
+    "other": "the secret, on one line"
+  },
+  {
+    "id": "cli.help.param.vault.type",
+    "description": "Help of the parameter type of vault set",
+    "other": "what the secret is for, such as api_key or token; secret by default"
+  },
+  {
+    "id": "cli.host.vault.set",
+    "description": "Reply of vault set: Name is the entry",
+    "other": "{{.Name}} stored in the vault. The daemon reads keys at its next start: `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rm",
+    "description": "Reply of vault rm: Name is the entry",
+    "other": "{{.Name}} removed from the vault. The daemon reads keys at its next start: `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rotate",
+    "description": "Reply of vault rotate",
+    "other": "vault key rotated: every entry is re-encrypted under the new key"
+  },
+  {
+    "id": "cli.host.vault.list_empty",
+    "description": "Reply of vault list when the vault holds no entry",
+    "other": "the vault holds no entry"
+  },
+  {
+    "id": "cli.host.vault.list_row",
+    "description": "One line of vault list: Name, Type and Updated (last write)",
+    "other": "{{.Name}}  {{.Type}}  {{.Updated}}"
   }
 ]

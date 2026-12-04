@@ -42,7 +42,7 @@ var (
 	// ErrKeysStatus reports a failover status outside 400 to 599.
 	ErrKeysStatus = errors.New("failover status outside 400 to 599")
 	// ErrKeysSource reports a key source with no origin, or with more than one.
-	ErrKeysSource = errors.New("a key needs exactly one of key_env, key_file or key_cmd")
+	ErrKeysSource = errors.New("a key needs exactly one of key_env, key_file, key_cmd or vault")
 	// ErrKeysSourceName reports a key name that is empty or listed twice in one provider.
 	ErrKeysSourceName = errors.New("a key name is empty or listed twice")
 	// ErrKeysCommand reports a key_cmd with no program to run.
@@ -77,6 +77,7 @@ type KeySource struct {
 	KeyEnv  string   `json:"key_env,omitempty"`
 	KeyFile string   `json:"key_file,omitempty"`
 	KeyCmd  []string `json:"key_cmd,omitempty"`
+	Vault   string   `json:"vault,omitempty"`
 }
 
 // ProxyEnabled reports whether the local proxy runs.
@@ -200,6 +201,9 @@ func validateSourceOrigin(source KeySource) error {
 		if strings.TrimSpace(source.KeyCmd[0]) == "" {
 			return ErrKeysCommand
 		}
+	}
+	if source.Vault != "" {
+		origins++
 	}
 	if origins != 1 {
 		return ErrKeysSource

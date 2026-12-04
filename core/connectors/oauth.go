@@ -1,0 +1,109 @@
+package connectors
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+)
+
+// ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
+var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
+
+type oauthTokens struct {
+	store      oauthflow.Store
+	client     *http.Client
+	refreshers map[string]*oauthflow.Refresher
+}
+
+func newOAuthTokens(connector *contracts.Connector, store oauthflow.Store, client *http.Client) *oauthTokens {
+	kinds := connector.Kinds()
+	refreshers := make(map[string]*oauthflow.Refresher)
+	for index := range kinds {
+		if kinds[index].SignIn == contracts.SignInOAuth {
+			refreshers[kinds[index].Name] = oauthflow.NewRefresher(kinds[index].OAuth, store, client)
+		}
+	}
+	return &oauthTokens{store: store, client: client, refreshers: refreshers}
+}
+
+func (s Service) tokenSlot(instance string) string {
+	return "oauth." + s.catalog.family + "." + instance
+}
+
+// WithTokenStore is the service keeping the OAuth tokens of its instances in
+// store instead of the vault of the daemon.
+func (s Service) WithTokenStore(store oauthflow.Store) Service {
+	s.oauth = newOAuthTokens(s.connector, store, s.oauth.client)
+	return s
+}
+
+// WithOAuthClient is the service calling the providers of its OAuth kinds
+// with client instead of the default client of the sign in.
+func (s Service) WithOAuthClient(client *http.Client) Service {
+	s.oauth = newOAuthTokens(s.connector, s.oauth.store, client)
+	return s
+}
+
+// ConnectOAuth runs the browser sign in of instance's OAuth kind: link receives
+// the authorization URL the operator opens, and the tokens are kept in the
+// vault before the instance is recorded, so an instance never exists without
+// its tokens.
+func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(string)) error {
+	kind := s.kindOf(instance.Kind)
+	if kind.SignIn != contracts.SignInOAuth {
+		return ErrNotOAuthKind
+	}
+	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: kind.OAuth, Link: link, Client: s.oauth.client})
+	if err != nil {
+		return err
+	}
+	name, err := contracts.ParseConnectorName(instance.Name)
+	if err != nil {
+		return err
+	}
+	if err := s.Free(ctx, name); err != nil {
+		return err
+	}
+	slot := s.tokenSlot(instance.Name)
+	if err := s.oauth.store.Save(ctx, slot, tokens); err != nil {
+		return err
+	}
+	if err := s.Add(ctx, instance, nil); err != nil {
+		return errors.Join(err, s.oauth.store.Forget(context.WithoutCancel(ctx), slot))
+	}
+	return nil
+}
+
+func (s Service) forgetTokens(ctx context.Context, instance Instance) error {
+	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
+		return nil
+	}
+	return s.oauth.store.Forget(ctx, s.tokenSlot(instance.Name))
+}
+
+type oauthSecrets struct {
+	inner     contracts.ConnectorSecrets
+	refresher *oauthflow.Refresher
+	slot      string
+}
+
+func (s oauthSecrets) Secret(ctx context.Context, key string) (contracts.ConnectorSecret, error) {
+	if key != contracts.ConnectorAccessToken {
+		return s.inner.Secret(ctx, key)
+	}
+	access, err := s.refresher.Access(ctx, s.slot)
+	if err != nil {
+		return contracts.ConnectorSecret{}, err
+	}
+	return contracts.NewConnectorSecret(access)
+}
+
+func (s oauthSecrets) Replace(ctx context.Context, key string, secret contracts.ConnectorSecret) error {
+	if key == contracts.ConnectorAccessToken {
+		return contracts.ErrUndeclaredSecret
+	}
+	return s.inner.Replace(ctx, key, secret)
+}

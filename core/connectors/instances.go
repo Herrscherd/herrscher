@@ -110,6 +110,9 @@ func (s Service) Remove(ctx context.Context, name string) error {
 	if err := s.connector.Forget(ctx, config); err != nil {
 		return err
 	}
+	if err := s.forgetTokens(ctx, instance); err != nil {
+		return err
+	}
 	return s.catalog.Remove(ctx, name)
 }
 

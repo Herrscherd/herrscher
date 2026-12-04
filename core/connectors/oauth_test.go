@@ -1,0 +1,293 @@
+package connectors
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+)
+
+const (
+	oauthGoodCode  = "good-code"
+	oauthAccess    = "access-one"
+	oauthRefreshed = "access-two"
+	oauthRefresh   = "refresh-one"
+	oauthClient    = "client-test"
+)
+
+type memoryTokens struct {
+	mu    sync.Mutex
+	slots map[string]oauthflow.Tokens
+}
+
+func newMemoryTokens() *memoryTokens {
+	return &memoryTokens{slots: make(map[string]oauthflow.Tokens)}
+}
+
+func (m *memoryTokens) Load(_ context.Context, slot string) (oauthflow.Tokens, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	tokens, held := m.slots[slot]
+	if !held {
+		return oauthflow.Tokens{}, oauthflow.ErrNoTokens
+	}
+	return tokens, nil
+}
+
+func (m *memoryTokens) Save(_ context.Context, slot string, tokens oauthflow.Tokens) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.slots[slot] = tokens
+	return nil
+}
+
+func (m *memoryTokens) Forget(_ context.Context, slot string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.slots, slot)
+	return nil
+}
+
+func (m *memoryTokens) held() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.slots)
+}
+
+type fakeOAuthProvider struct {
+	t             *testing.T
+	server        *httptest.Server
+	denied        bool
+	refuseRefresh bool
+}
+
+func newFakeOAuthProvider(t *testing.T) *fakeOAuthProvider {
+	t.Helper()
+	provider := &fakeOAuthProvider{t: t}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/authorize", provider.authorize)
+	mux.HandleFunc("/token", provider.token)
+	provider.server = httptest.NewTLSServer(mux)
+	t.Cleanup(provider.server.Close)
+	return provider
+}
+
+func (p *fakeOAuthProvider) endpoint() contracts.OAuthEndpoint {
+	return contracts.OAuthEndpoint{
+		AuthURL:  p.server.URL + "/authorize",
+		TokenURL: p.server.URL + "/token",
+		ClientID: oauthClient,
+	}
+}
+
+func (p *fakeOAuthProvider) authorize(writer http.ResponseWriter, request *http.Request) {
+	redirect, err := url.Parse(request.URL.Query().Get("redirect_uri"))
+	if err != nil {
+		http.Error(writer, "no redirect", http.StatusBadRequest)
+		return
+	}
+	answer := url.Values{"state": {request.URL.Query().Get("state")}}
+	if p.denied {
+		answer.Set("error", "access_denied")
+	} else {
+		answer.Set("code", oauthGoodCode)
+	}
+	redirect.RawQuery = answer.Encode()
+	http.Redirect(writer, request, redirect.String(), http.StatusFound)
+}
+
+func (p *fakeOAuthProvider) token(writer http.ResponseWriter, request *http.Request) {
+	if err := request.ParseForm(); err != nil {
+		http.Error(writer, err.Error(), http.StatusBadRequest)
+		return
+	}
+	switch request.PostForm.Get("grant_type") {
+	case "authorization_code":
+		if request.PostForm.Get("code") != oauthGoodCode {
+			http.Error(writer, "bad code", http.StatusBadRequest)
+			return
+		}
+		p.writeOAuthTokens(writer, oauthAccess, oauthRefresh)
+	case "refresh_token":
+		if p.refuseRefresh || request.PostForm.Get("refresh_token") != oauthRefresh {
+			http.Error(writer, "refused", http.StatusBadRequest)
+			return
+		}
+		p.writeOAuthTokens(writer, oauthRefreshed, oauthRefresh)
+	default:
+		http.Error(writer, "unknown grant", http.StatusBadRequest)
+	}
+}
+
+func (p *fakeOAuthProvider) writeOAuthTokens(writer http.ResponseWriter, access, refresh string) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(http.StatusOK)
+	if _, err := fmt.Fprintf(writer, `{"access_token":%q,"refresh_token":%q,"expires_in":3600}`, access, refresh); err != nil {
+		p.t.Errorf("the provider could not answer: %v", err)
+	}
+}
+
+func browseTo(t *testing.T, provider *fakeOAuthProvider, wait *sync.WaitGroup) func(string) {
+	t.Helper()
+	return func(link string) {
+		wait.Go(func() {
+			request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, link, http.NoBody)
+			if err != nil {
+				t.Errorf("the link could not be requested: %v", err)
+				return
+			}
+			response, err := provider.server.Client().Do(request)
+			if err != nil {
+				t.Errorf("the browser could not reach the link: %v", err)
+				return
+			}
+			if err := response.Body.Close(); err != nil {
+				t.Errorf("the browser could not close the answer: %v", err)
+			}
+		})
+	}
+}
+
+func oauthService(t *testing.T, provider *fakeOAuthProvider) (*connectorstest.Fake, Service, *memoryTokens) {
+	t.Helper()
+	fake := connectorstest.New(t, testFamily)
+	fake.UseOAuth(provider.endpoint())
+	store := newMemoryTokens()
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	service := NewService(catalog, fake.Connector()).WithTokenStore(store).WithOAuthClient(provider.server.Client())
+	return fake, service, store
+}
+
+func oauthInstance(name string) Instance {
+	return Instance{Name: name, Kind: connectorstest.KindOAuth}
+}
+
+func connectOAuthInstance(t *testing.T, provider *fakeOAuthProvider, service Service, name string) {
+	t.Helper()
+	var browser sync.WaitGroup
+	t.Cleanup(browser.Wait)
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(name), browseTo(t, provider, &browser)); err != nil {
+		t.Fatalf("ConnectOAuth: %v", err)
+	}
+}
+
+func TestConnectOAuthKeepsTheTokensAndHandsThePluginOnlyTheAccessToken(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	fake, service, store := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service, testInstance)
+
+	tokens, err := store.Load(t.Context(), service.tokenSlot(testInstance))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if tokens.AccessToken != oauthAccess || tokens.RefreshToken != oauthRefresh {
+		t.Fatalf("the vault holds %v, want both tokens of the sign in", tokens)
+	}
+	if _, err := service.Catalog().Find(testInstance); err != nil {
+		t.Fatalf("Find: %v", err)
+	}
+	if _, err := service.build(t.Context(), oauthInstance(testInstance)); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if got := fake.Lent(); len(got) != 1 || got[0] != oauthAccess {
+		t.Fatalf("the plugin was lent %q, want the access token alone", got)
+	}
+}
+
+func TestFailedSignInLeavesNoInstanceAndNoTokens(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	provider.denied = true
+	_, service, store := oauthService(t, provider)
+	var browser sync.WaitGroup
+	t.Cleanup(browser.Wait)
+
+	err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser))
+	if !errors.Is(err, oauthflow.ErrProviderRefused) {
+		t.Fatalf("ConnectOAuth = %v, want ErrProviderRefused", err)
+	}
+	if _, findErr := service.Catalog().Find(testInstance); findErr == nil {
+		t.Fatal("a refused sign in recorded an instance")
+	}
+	if store.held() != 0 {
+		t.Fatal("a refused sign in kept tokens")
+	}
+}
+
+func TestRemoveRevokesTheTokensWithTheInstance(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, store := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service, testInstance)
+
+	if err := service.Remove(t.Context(), testInstance); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if _, err := store.Load(t.Context(), service.tokenSlot(testInstance)); !errors.Is(err, oauthflow.ErrNoTokens) {
+		t.Fatalf("after Remove the vault still holds the tokens: %v", err)
+	}
+	if _, err := service.Catalog().Find(testInstance); err == nil {
+		t.Fatal("Remove left the instance in the catalogue")
+	}
+}
+
+func TestRefusedRefreshAsksToReconnectOnlyThatInstance(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	provider.refuseRefresh = true
+	fake, service, store := oauthService(t, provider)
+	stale := oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour)}
+	fresh := oauthflow.Tokens{AccessToken: "fresh", RefreshToken: oauthRefresh, Expiry: time.Now().Add(time.Hour)}
+	for _, name := range []string{"stale-one", "fresh-one"} {
+		if err := service.Catalog().Add(t.Context(), oauthInstance(name), nil, ""); err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+	}
+	if err := store.Save(t.Context(), service.tokenSlot("stale-one"), stale); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := store.Save(t.Context(), service.tokenSlot("fresh-one"), fresh); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	if _, err := service.build(t.Context(), oauthInstance("stale-one")); !errors.Is(err, oauthflow.ErrReconnect) {
+		t.Fatalf("build of the refused instance = %v, want ErrReconnect", err)
+	}
+	if _, err := service.build(t.Context(), oauthInstance("fresh-one")); err != nil {
+		t.Fatalf("build of the other instance: %v", err)
+	}
+	if got := fake.Lent(); len(got) != 1 || got[0] != "fresh" {
+		t.Fatalf("the plugin was lent %q, want the fresh token of the other instance", got)
+	}
+}
+
+func TestPluginCannotReplaceTheAccessToken(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, _ := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service, testInstance)
+
+	secrets := oauthSecrets{inner: instanceSecrets{catalog: service.catalog, name: testInstance}, slot: service.tokenSlot(testInstance)}
+	secret, err := contracts.NewConnectorSecret("replaced")
+	if err != nil {
+		t.Fatalf("NewConnectorSecret: %v", err)
+	}
+	if err := secrets.Replace(t.Context(), contracts.ConnectorAccessToken, secret); !errors.Is(err, contracts.ErrUndeclaredSecret) {
+		t.Fatalf("Replace = %v, want ErrUndeclaredSecret", err)
+	}
+}
+
+func TestConnectOAuthRefusesAKindThatRunsNoBrowserSignIn(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, _ := oauthService(t, provider)
+	err := service.ConnectOAuth(t.Context(), Instance{Name: testInstance, Kind: connectorstest.KindPlain}, func(string) {})
+	if !errors.Is(err, ErrNotOAuthKind) {
+		t.Fatalf("ConnectOAuth = %v, want ErrNotOAuthKind", err)
+	}
+}

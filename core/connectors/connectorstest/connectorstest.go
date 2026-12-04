@@ -33,6 +33,8 @@ const (
 	KindTyped = "typed"
 	// KindPlain needs no sign in.
 	KindPlain = "plain"
+	// KindOAuth signs in through a browser sign in the host runs, and the plugin reads only its access token.
+	KindOAuth = "oauth"
 	// Link is the link a linked sign in hands the operator, before the instance name.
 	Link = "https://sign.example/"
 	// Note is what the operator needs to open the link.
@@ -53,6 +55,7 @@ type Fake struct {
 	ops    []string
 	runs   []contracts.SignInRun
 	lent   []string
+	oauth  contracts.OAuthEndpoint
 	hold   chan struct{}
 	held   chan struct{}
 	unsent bool
@@ -67,6 +70,13 @@ type Listed struct {
 
 // Truncated is the line the text of a listing ends with when entries were left out.
 const Truncated = "(more entries were left out)"
+
+// UseOAuth sets the endpoint of the KindOAuth kind, before Connector declares it.
+func (f *Fake) UseOAuth(endpoint contracts.OAuthEndpoint) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.oauth = endpoint
+}
 
 // CapListings makes every listing keep its first limit entries and say it left the others out.
 func (f *Fake) CapListings(limit int) {
@@ -111,7 +121,7 @@ func (f *Fake) Connector() *contracts.Connector {
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
-	return []contracts.ConnectorKind{
+	kinds := []contracts.ConnectorKind{
 		{Name: KindKeyed, Help: "fake.kind.keyed", SignIn: contracts.SignInKeys, Settings: []contracts.ConnectorSetting{
 			{Key: "region", Help: "fake.setting.region"},
 			{Key: "secret", Help: "fake.setting.secret", Required: true, Secret: true},
@@ -124,6 +134,10 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 		}},
 		{Name: KindPlain, Help: "fake.kind.plain"},
 	}
+	if endpoint := f.oauthEndpoint(); endpoint.AuthURL != "" {
+		kinds = append(kinds, contracts.ConnectorKind{Name: KindOAuth, Help: "fake.kind.oauth", SignIn: contracts.SignInOAuth, OAuth: endpoint})
+	}
+	return kinds
 }
 
 type instance struct {
@@ -131,7 +145,22 @@ type instance struct {
 	dir  string
 }
 
+func (f *Fake) oauthEndpoint() contracts.OAuthEndpoint {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.oauth
+}
+
 func (f *Fake) build(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) (*instance, error) {
+	if config.Kind == KindOAuth {
+		access, err := secrets.Secret(ctx, contracts.ConnectorAccessToken)
+		if err != nil {
+			return nil, err
+		}
+		f.mu.Lock()
+		f.lent = append(f.lent, access.Reveal())
+		f.mu.Unlock()
+	}
 	if config.Kind == KindKeyed {
 		secret, err := secrets.Secret(ctx, "secret")
 		if err != nil {

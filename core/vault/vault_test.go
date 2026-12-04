@@ -888,35 +888,69 @@ func TestLockedVaultNamesAnUnreadableKeyringKey(t *testing.T) {
 	}
 }
 
+func shortenLockWait(t *testing.T) {
+	t.Helper()
+	saved := lockWait
+	lockWait = 50 * time.Millisecond
+	t.Cleanup(func() { lockWait = saved })
+}
+
+type openOutcome struct {
+	vault *Vault
+	err   error
+}
+
+func openWithinDeadline(t *testing.T, dir string) openOutcome {
+	t.Helper()
+	done := make(chan openOutcome, 1)
+	go func() {
+		opened, err := Open(dir)
+		done <- openOutcome{opened, err}
+	}()
+	select {
+	case got := <-done:
+		return got
+	case <-time.After(5 * time.Second):
+		t.Fatal("Open did not return within 5 s while a write holds the lock")
+		return openOutcome{}
+	}
+}
+
 func TestOpenGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	keyringDown(t)
+	shortenLockWait(t)
 	dir := t.TempDir()
 	if _, err := OpenForWrite(dir); err != nil {
 		t.Fatal(err)
 	}
-	release, err := filelock.Acquire(t.Context(), filepath.Join(dir, lockFileName))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	t.Cleanup(cancel)
+	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
-	if _, err := openWithin(dir, 50*time.Millisecond); !errors.Is(err, ErrWriteInProgress) {
-		t.Fatalf("Open while a write holds the lock: %v, want ErrWriteInProgress", err)
+	if got := openWithinDeadline(t, dir); !errors.Is(got.err, ErrWriteInProgress) {
+		t.Fatalf("Open while a write holds the lock: %v, want ErrWriteInProgress", got.err)
 	}
 }
 
 func TestEditGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	keyringDown(t)
+	shortenLockWait(t)
 	dir := t.TempDir()
 	if _, err := OpenForWrite(dir); err != nil {
 		t.Fatal(err)
 	}
-	release, err := filelock.Acquire(t.Context(), filepath.Join(dir, lockFileName))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	t.Cleanup(cancel)
+	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
 	ran := false
-	err = editWithin(t.Context(), dir, false, 50*time.Millisecond, func(*Vault) error {
+	err = Edit(ctx, dir, false, func(*Vault) error {
 		ran = true
 		return nil
 	})

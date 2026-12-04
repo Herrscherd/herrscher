@@ -31,10 +31,11 @@ const (
 	keyStaging    = "vault.key.new"
 	lockFileName  = "vault.lock"
 	keyBytes      = 32
-	lockWait      = 10 * time.Second
 	fileMode      = 0o600
 	dirMode       = 0o700
 )
+
+var lockWait = 10 * time.Second
 
 var (
 	// ErrUnknownVersion reports a vault file written by a format this daemon does not read.
@@ -121,14 +122,10 @@ func DefaultDir() string {
 
 // Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrWriteInProgress when a write holds the lock for longer than the wait allows, and ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
 func Open(dir string) (*Vault, error) {
-	return openWithin(dir, lockWait)
-}
-
-func openWithin(dir string, wait time.Duration) (*Vault, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := lockWithin(context.Background(), filepath.Join(dir, lockFileName), wait, filelock.AcquireShared)
+	release, err := lockWithin(context.Background(), filepath.Join(dir, lockFileName), lockWait, filelock.AcquireShared)
 	if err != nil {
 		return nil, err
 	}
@@ -159,14 +156,10 @@ func OpenForWrite(dir string) (*Vault, error) {
 
 // Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry. It waits for the lock as long as Open does, and returns ErrWriteInProgress when a write holds it for longer; the wait does not cover edit.
 func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error) error {
-	return editWithin(ctx, dir, create, lockWait, edit)
-}
-
-func editWithin(ctx context.Context, dir string, create bool, wait time.Duration, edit func(*Vault) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), wait, filelock.Acquire)
+	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.Acquire)
 	if err != nil {
 		return err
 	}

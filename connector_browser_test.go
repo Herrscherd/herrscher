@@ -6,26 +6,47 @@ import (
 )
 
 func TestTheBrowserOpensTheLinkWithTheSystemsOwnOpener(t *testing.T) {
-	const link = "https://id.example/authorize?state=abc&code_challenge=def"
+	const raw = "https://id.example/authorize?state=abc&code_challenge=def"
+	link, err := httpsLink(raw)
+	if err != nil {
+		t.Fatalf("httpsLink(%q): %v", raw, err)
+	}
 	cases := []struct {
 		goos string
-		name string
 		args []string
 	}{
-		{"linux", "xdg-open", []string{link}},
-		{"darwin", "open", []string{link}},
-		{"windows", "rundll32", []string{"url.dll,FileProtocolHandler", link}},
+		{"linux", []string{"xdg-open", raw}},
+		{"darwin", []string{"open", raw}},
+		{"windows", []string{"rundll32", "url.dll,FileProtocolHandler", raw}},
 	}
 	for _, tc := range cases {
-		name, args, ok := browserCommand(tc.goos, link)
-		if !ok || name != tc.name || !slices.Equal(args, tc.args) {
-			t.Errorf("browserCommand(%s) = %q %q %v, want %q %q", tc.goos, name, args, ok, tc.name, tc.args)
+		command := browserCommand(tc.goos, link)
+		if command == nil || !slices.Equal(command.Args, tc.args) {
+			t.Errorf("browserCommand(%s) = %v, want %q", tc.goos, command, tc.args)
 		}
 	}
 }
 
 func TestAnUnknownSystemOpensNothingAndSaysNothing(t *testing.T) {
-	if _, _, ok := browserCommand("plan9", "https://id.example/"); ok {
+	link, err := httpsLink("https://id.example/")
+	if err != nil {
+		t.Fatalf("httpsLink: %v", err)
+	}
+	if browserCommand("plan9", link) != nil {
 		t.Fatal("browserCommand on plan9 found an opener")
+	}
+}
+
+func TestTheBrowserRefusesAnythingButAnHTTPSLinkBeforeOpeningIt(t *testing.T) {
+	for _, raw := range []string{
+		"http://id.example/authorize",
+		"file:///etc/passwd",
+		"javascript:alert(1)",
+		"https:///authorize",
+		"ftp://id.example/",
+	} {
+		if _, err := httpsLink(raw); err == nil {
+			t.Errorf("httpsLink(%q) accepted a link the browser must not open", raw)
+		}
 	}
 }

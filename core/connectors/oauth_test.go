@@ -122,7 +122,9 @@ func (p *fakeOAuthProvider) token(writer http.ResponseWriter, request *http.Requ
 		if p.refuseRefresh || request.PostForm.Get("refresh_token") != oauthRefresh {
 			writer.Header().Set("Content-Type", "application/json")
 			writer.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprint(writer, `{"error":"invalid_grant"}`)
+			if _, err := fmt.Fprint(writer, `{"error":"invalid_grant"}`); err != nil {
+				p.t.Errorf("the provider could not answer: %v", err)
+			}
 			return
 		}
 		p.writeOAuthTokens(writer, oauthRefreshed, oauthRefresh)
@@ -329,7 +331,8 @@ func TestAnInstanceWhoseRefusedTokensAreGoneIsListedToReconnect(t *testing.T) {
 		}
 	}
 
-	if _, err := service.build(t.Context(), oauthInstance("stale-one")); !errors.Is(err, oauthflow.ErrReconnect) {
+	_, err = service.build(t.Context(), oauthInstance("stale-one"))
+	if !errors.Is(err, oauthflow.ErrReconnect) {
 		t.Fatalf("build of the refused instance = %v, want ErrReconnect", err)
 	}
 	listed, err = service.Visible(t.Context(), operator)

@@ -235,8 +235,6 @@ type tokenError struct {
 	Code string `json:"error"`
 }
 
-var refusalCodes = []string{"invalid_grant", "invalid_client", "unauthorized_client"}
-
 func readTokens(response *http.Response, refused error) (Tokens, error) {
 	if response.StatusCode != http.StatusOK {
 		return Tokens{}, refusalOf(response, refused)
@@ -271,7 +269,15 @@ func refusedCode(body io.Reader) bool {
 	if err := json.NewDecoder(io.LimitReader(body, maxAnswerBytes)).Decode(&reply); err != nil {
 		return false
 	}
-	return slices.Contains(refusalCodes, reply.Code)
+	return isRefusalCode(reply.Code)
+}
+
+func isRefusalCode(code string) bool {
+	switch code {
+	case "invalid_grant", "invalid_client", "unauthorized_client":
+		return true
+	}
+	return false
 }
 
 func clientOf(client *http.Client) *http.Client {

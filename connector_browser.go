@@ -1,16 +1,23 @@
 package main
 
 import (
+	"errors"
+	"net/url"
 	"os/exec"
 	"runtime"
 )
 
-func openBrowser(link string) {
-	name, args, ok := browserCommand(runtime.GOOS, link)
-	if !ok {
+var errLinkNotHTTPS = errors.New("the sign in link is not an https address with a host")
+
+func openBrowser(raw string) {
+	link, err := httpsLink(raw)
+	if err != nil {
 		return
 	}
-	command := exec.Command(name, args...)
+	command := browserCommand(runtime.GOOS, link)
+	if command == nil {
+		return
+	}
 	if err := command.Start(); err != nil {
 		return
 	}
@@ -19,14 +26,25 @@ func openBrowser(link string) {
 	}
 }
 
-func browserCommand(goos, link string) (string, []string, bool) {
+func httpsLink(raw string) (*url.URL, error) {
+	link, err := url.Parse(raw)
+	if err != nil {
+		return nil, err
+	}
+	if link.Scheme != "https" || link.Host == "" {
+		return nil, errLinkNotHTTPS
+	}
+	return link, nil
+}
+
+func browserCommand(goos string, link *url.URL) *exec.Cmd {
 	switch goos {
 	case "darwin":
-		return "open", []string{link}, true
+		return exec.Command("open", link.String())
 	case "windows":
-		return "rundll32", []string{"url.dll,FileProtocolHandler", link}, true
+		return exec.Command("rundll32", "url.dll,FileProtocolHandler", link.String())
 	case "linux", "freebsd", "netbsd", "openbsd":
-		return "xdg-open", []string{link}, true
+		return exec.Command("xdg-open", link.String())
 	}
-	return "", nil, false
+	return nil
 }

@@ -57,6 +57,7 @@ type ringGate struct {
 	wait    time.Duration
 	mu      sync.Mutex
 	busy    bool
+	gaveUp  bool
 }
 
 func (gate *ringGate) get(account string) (string, error) {
@@ -82,7 +83,7 @@ func (gate *ringGate) remove(account string) error {
 func (gate *ringGate) claim() bool {
 	gate.mu.Lock()
 	defer gate.mu.Unlock()
-	if gate.busy {
+	if gate.busy || gate.gaveUp {
 		return false
 	}
 	gate.busy = true
@@ -93,6 +94,12 @@ func (gate *ringGate) free() {
 	gate.mu.Lock()
 	defer gate.mu.Unlock()
 	gate.busy = false
+}
+
+func (gate *ringGate) giveUp() {
+	gate.mu.Lock()
+	defer gate.mu.Unlock()
+	gate.gaveUp = true
 }
 
 func bounded[Reply any](gate *ringGate, call func() (Reply, error)) (Reply, error) {
@@ -116,6 +123,7 @@ func bounded[Reply any](gate *ringGate, call func() (Reply, error)) (Reply, erro
 	case result := <-answered:
 		return result.value, result.err
 	case <-timer.C:
+		gate.giveUp()
 		return zero, ErrKeyringTimeout
 	}
 }
@@ -182,39 +190,46 @@ type keyCandidate struct {
 	staged bool
 }
 
-func (s keySlot) candidates() ([]keyCandidate, error) {
-	var found []keyCandidate
-	ringErr := s.readKeyring(&found)
-	fileKey, fileErr := readKey(s.file)
-	if fileErr == nil {
-		found = append(found, keyCandidate{key: fileKey, home: KeyHome{Path: s.file, Fallback: fallbackReason(ringErr)}})
-	}
-	if len(found) > 0 {
-		return found, nil
-	}
-	if !errors.Is(fileErr, ErrKeyAbsent) {
-		return nil, fileErr
-	}
-	return nil, absentKey(s, ringErr)
+type keySlotReading struct {
+	found []keyCandidate
+	fault error
 }
 
-func (s keySlot) staged() ([]keyCandidate, error) {
+func (s keySlot) candidates() (keySlotReading, error) {
+	var found []keyCandidate
+	ringErr := s.readKeyring(&found)
+	fault := fallbackReason(ringErr)
+	fileKey, fileErr := readKey(s.file)
+	if fileErr == nil {
+		found = append(found, keyCandidate{key: fileKey, home: KeyHome{Path: s.file, Fallback: fault}})
+	}
+	reading := keySlotReading{found: found, fault: fault}
+	if len(found) > 0 {
+		return reading, nil
+	}
+	if !errors.Is(fileErr, ErrKeyAbsent) {
+		return reading, fileErr
+	}
+	return reading, absentKey(s, ringErr)
+}
+
+func (s keySlot) staged() (keySlotReading, error) {
 	var found []keyCandidate
 	ringErr := s.readKeyring(&found)
 	if errors.Is(ringErr, ErrKeyEncoding) || errors.Is(ringErr, ErrKeyLength) {
-		return nil, ringErr
+		return keySlotReading{}, ringErr
 	}
 	fileKey, fileErr := readKey(s.file)
 	switch {
 	case fileErr == nil:
 		found = append(found, keyCandidate{key: fileKey, home: KeyHome{Path: s.file}})
 	case !errors.Is(fileErr, ErrKeyAbsent):
-		return nil, fileErr
+		return keySlotReading{}, fileErr
 	}
 	for index := range found {
 		found[index].staged = true
 	}
-	return found, nil
+	return keySlotReading{found: found, fault: fallbackReason(ringErr)}, nil
 }
 
 func (s keySlot) readKeyring(found *[]keyCandidate) error {

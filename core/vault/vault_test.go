@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/zalando/go-keyring"
+
+	"github.com/Herrscherd/herrscher/core/internal/filelock"
 )
 
 const sentinel = "sk-sentinel-7f3a91c2-do-not-print"
@@ -790,7 +792,7 @@ func TestAnUnreadableStagedKeyIsReported(t *testing.T) {
 	}
 }
 
-func TestAStalledKeyringIsNotCalledAgainUntilItReturns(t *testing.T) {
+func TestAStalledKeyringStaysOutUntilTheDaemonRestarts(t *testing.T) {
 	ring := &stubbornRing{stallGet: true}
 	gate := silentRing(t, ring)
 	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
@@ -799,20 +801,103 @@ func TestAStalledKeyringIsNotCalledAgainUntilItReturns(t *testing.T) {
 	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
 		t.Fatalf("second Get while the first is still blocked: %v, want ErrKeyringTimeout", err)
 	}
-	if got := ring.gets.Load(); got != 1 {
-		t.Fatalf("keyring called %d times while its first call was still blocked, want 1", got)
-	}
 	ring.unblock()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		_, err := gate.get("vault-test")
-		if !errors.Is(err, ErrKeyringTimeout) {
+		gate.mu.Lock()
+		busy := gate.busy
+		gate.mu.Unlock()
+		if !busy {
 			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("the stalled keyring call never gave the gate back")
 		}
 		runtime.Gosched()
+	}
+	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
+		t.Fatalf("Get after the stalled call returned: %v, want ErrKeyringTimeout, the keyring stays out for this process", err)
+	}
+	if got := ring.gets.Load(); got != 1 {
+		t.Fatalf("keyring called %d times, want 1: once it did not answer it is not asked again", got)
+	}
+}
+
+type fixedRing struct {
+	account string
+	secret  string
+}
+
+func (r fixedRing) Get(_, account string) (string, error) {
+	if account != r.account {
+		return "", keyring.ErrNotFound
+	}
+	return r.secret, nil
+}
+
+func (r fixedRing) Set(_, _, _ string) error { return nil }
+
+func (r fixedRing) Delete(_, _ string) error { return nil }
+
+func replaceKeyFileWithUnrelatedKey(t *testing.T, dir string) {
+	t.Helper()
+	unrelated, err := newKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, keyFileName), unrelated, fileMode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLockedVaultNamesAKeyringThatDidNotAnswer(t *testing.T) {
+	v, dir := openWritable(t)
+	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	replaceKeyFileWithUnrelatedKey(t, dir)
+	_, err := openVault(dir, false, silentRing(t, &stubbornRing{stallGet: true}))
+	if !errors.Is(err, ErrLocked) || !errors.Is(err, ErrKeyringTimeout) {
+		t.Fatalf("locked vault with a silent keyring: %v, want ErrLocked and ErrKeyringTimeout", err)
+	}
+	if !strings.Contains(err.Error(), ErrKeyringTimeout.Error()) {
+		t.Fatalf("message %q does not say the keyring did not answer", err)
+	}
+}
+
+func TestLockedVaultNamesAnUnreadableKeyringKey(t *testing.T) {
+	v, dir := openWritable(t)
+	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	replaceKeyFileWithUnrelatedKey(t, dir)
+	store, err := newKeyStore(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring := &ringGate{backend: fixedRing{account: store.current().account, secret: "not base64 !!"}, wait: time.Second}
+	_, err = openVault(dir, false, ring)
+	if !errors.Is(err, ErrLocked) || !errors.Is(err, ErrKeyEncoding) {
+		t.Fatalf("locked vault with an unreadable keyring key: %v, want ErrLocked and ErrKeyEncoding", err)
+	}
+	if !strings.Contains(err.Error(), ErrKeyEncoding.Error()) {
+		t.Fatalf("message %q does not say the keyring held an unreadable key", err)
+	}
+}
+
+func TestOpenGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
+	keyringDown(t)
+	dir := t.TempDir()
+	if _, err := OpenForWrite(dir); err != nil {
+		t.Fatal(err)
+	}
+	release, err := filelock.Acquire(t.Context(), filepath.Join(dir, lockFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if _, err := openWithin(dir, 50*time.Millisecond); !errors.Is(err, ErrWriteInProgress) {
+		t.Fatalf("Open while a write holds the lock: %v, want ErrWriteInProgress", err)
 	}
 }
 

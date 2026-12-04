@@ -120,19 +120,25 @@ are in herrscher-contracts (`connector.go`, and `connectortest` for the
 plugin's own tests); [herrscher-rclone-drive] is the reference connector, and
 [Drives](drives.md) what it looks like to the operator. A kind that signs in
 with OAuth runs its browser sign in on the host. `herrscher <family> add` run
-from a terminal prints the authorization link, and the host listens on
-`127.0.0.1` on a port the system picks for the redirect. The sign in uses PKCE
-and a `state` compared in constant time, waits a bounded time, and closes the
-listener on success, failure, deadline and cancellation. The tokens go to the
-vault, as the entry `oauth.<family>.<instance>` (see [Secrets](secrets.md)).
-The plugin reads only its access token, under `ConnectorAccessToken`: the host
-refreshes it before it expires and never hands the refresh token out. A
-provider that refuses a refresh marks that instance as needing a new sign in
-and leaves the other instances working. A session that runs `add` for such a
-kind does not start the sign in: the request is put to the operator, and the
-link is never sent to a session. `herrscher <family> remove` deletes the tokens
-of the instance. The kind declares no revocation endpoint, so herrscher does
-not call the provider to revoke them.
+from a terminal prints the authorization link and opens it in the browser of
+that terminal's machine when the system has an opener. The redirect comes back
+to a port the system picks, on `127.0.0.1` or `localhost`, so the browser must
+run on the machine that holds the sign in. The sign in uses PKCE and a `state`
+compared in constant time, waits a bounded time, and admits one sign in at a
+time per family in each process (the daemon's and the terminal's). The listener
+closes on success, failure, deadline and
+cancellation. The tokens go to the vault, as the entry `oauth.<family>.<instance>`
+(see [Secrets](secrets.md)). The plugin reads only its access token, under
+`ConnectorAccessToken`: the host refreshes it before it expires and never hands
+the refresh token out. A provider that refuses a refresh drops the tokens of
+that instance, which then has to be removed and added again; the operator is
+told so, and the other instances keep working. A session that runs `add` for
+such a kind asks the operator first, as for any kind. Once the operator allows
+it, the daemon runs the sign in, and the link goes to the operator alone, through
+the private channel of the session's gateways, never into a turn, a history, a
+transcript or an event. `herrscher <family> remove` deletes the tokens of the
+instance. The kind declares no revocation endpoint, so herrscher does not call
+the provider to revoke them.
 
 ## Languages
 

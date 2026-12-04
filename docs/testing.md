@@ -210,13 +210,25 @@ scenarios, the race tests, the four golangci-lint passes, the source rules (`go 
 cross builds and govulncheck. Each step writes its own log. At the end the script prints the log of every failed step
 and one duration line per step. A full run takes about four minutes on a 32-core machine.
 
+Outside CI the script first takes a lock and moves into a single memory scope, so two runs never overlap and the whole
+run shares one cap instead of a cap per process. The lock is `$XDG_RUNTIME_DIR/herrscher-check.lock` unless
+`HERRSCHER_CHECK_LOCK` names another file, and the cap is 20G unless `HERRSCHER_CHECK_MEMORY` sets another value. The
+last line prints the memory peak of the run. A step killed by the cap fails with its log. Stopping the script, or a
+failure before the steps finish, stops every step still running.
+
+The e2e scenarios run beside the other steps, so their 240-second budget leaves room for a loaded machine.
+
 The race tests run only on the packages a change can reach. The script lists the files changed since the merge base
 with `origin/master` (`HERRSCHER_CHECK_BASE` names another base), plus the untracked files, and maps each file to the
 package of its directory or of the nearest parent that holds Go files. It keeps those packages, every package whose
 dependencies include one of them, and every package whose tests import such a package. Four packages always run,
 because their tests read the whole repository or build the binary: `internal/productionlayout`, `tools/i18ncheck`,
-`tools/commentcheck` and `tools/membench`. A change to `go.mod`, `go.sum`, `scripts/` or `.golangci.yml`, a missing
-merge base, or `HERRSCHER_CHECK_FULL=1` runs every package. The other steps always cover the whole module.
+`tools/commentcheck` and `tools/membench`. Some tests read files outside their package, so a change to those files
+selects them: `docs/terminal-ui.md` selects `plugins/terminal/tui`, `plugins.go` selects `manage`, and any file under
+`core/` selects the `core` package, whose purity test reads every core directory. A test that starts reading another
+file outside its package adds that file to `files_read_by_tests` in the script. A rename counts as a change to both
+paths. A change to `go.mod`, `go.sum`, `scripts/` or `.golangci.yml`, or `HERRSCHER_CHECK_FULL=1`, runs every
+package. A missing merge base also runs every package and says so. The other steps always cover the whole module.
 
 The slowest packages (`core/host`, `plugins/terminal/tui`, `core/internal/manager`, `manage` and the root package)
 are compiled once with `-race` and their tests are split into batches that a pool of workers takes in turn, each batch

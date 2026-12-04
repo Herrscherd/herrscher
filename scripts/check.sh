@@ -4,15 +4,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOWORK=off
 
+if [ -z "${CI:-}" ] && [ -z "${HERRSCHER_CHECK_SCOPED:-}" ]; then
+	exec flock "${HERRSCHER_CHECK_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/herrscher-check.lock}" \
+		systemd-run --user --scope -q -p MemoryMax="${HERRSCHER_CHECK_MEMORY:-20G}" -p MemorySwapMax=0 \
+		env HERRSCHER_CHECK_SCOPED=1 "$(pwd)/scripts/check.sh" "$@"
+fi
+
 capped() {
-	if [ -n "${CI:-}" ]; then
+	if [ -n "${CI:-}" ] || [ -n "${HERRSCHER_CHECK_SCOPED:-}" ]; then
 		"$@"
 	else
 		systemd-run --user --scope -p MemoryMax=6G -q "$@"
 	fi
 }
 
-e2e_budget_ms=120000
+e2e_budget_ms=240000
 e2e_cgroup_env=(PATH HOME GOPATH GOCACHE GOMODCACHE GOFLAGS GOWORK CGO_ENABLED GOTOOLCHAIN)
 
 e2e_capped() {
@@ -36,7 +42,24 @@ e2e_cgroup_control() {
 regenerated_copy=$(mktemp -d)
 lint_tools=$(mktemp -d)
 job_logs=$(mktemp -d)
-trap 'rm -rf "$regenerated_copy" "$lint_tools" "$job_logs"' EXIT
+
+stop_process_tree() {
+	local child
+	for child in $(pgrep -P "$1"); do
+		stop_process_tree "$child"
+	done
+	kill "$1" 2>/dev/null || true
+}
+
+stop_running_jobs() {
+	local pid
+	for pid in $(jobs -p); do
+		stop_process_tree "$pid"
+	done
+}
+
+trap 'stop_running_jobs; rm -rf "$regenerated_copy" "$lint_tools" "$job_logs"' EXIT
+trap 'exit 130' INT TERM
 
 job_names=()
 job_pids=()
@@ -156,19 +179,29 @@ race_tests_in_shards() {
 
 whole_repository_readers=(./internal/productionlayout/ ./tools/i18ncheck/ ./tools/commentcheck/ ./tools/membench/)
 full_run_triggers='^(go\.mod|go\.sum|scripts/|\.golangci\.yml$)'
+files_read_by_tests=(docs/terminal-ui.md:./plugins/terminal/tui/ plugins.go:./manage/ core/:./core/)
 
 changed_files() {
 	local base
-	base=$(git merge-base HEAD "${HERRSCHER_CHECK_BASE:-origin/master}")
-	git diff --name-only "$base"
-	git ls-files --others --exclude-standard
+	base=$(git merge-base HEAD "${HERRSCHER_CHECK_BASE:-origin/master}") || return 1
+	git diff --name-only --no-renames "$base" || return 1
+	git ls-files --others --exclude-standard || return 1
 }
 
-touched_packages() {
-	local root
-	root=$(pwd -P)
-	go list -f '{{.Dir}} {{.ImportPath}}' ./... | awk -v root="$root/" -v module="$(go list -m)" '
-		NR == FNR { sub(root, "", $1); if ($1 == substr(root, 1, length(root) - 1)) $1 = "."; packages[$1] = $2; next }
+package_of_each_file() {
+	local root module
+	root=$(pwd -P) || return 1
+	module=$(go list -m) || return 1
+	go list -f '{{.Dir}} {{.ImportPath}}' ./... > "$job_logs/package-dirs" || return 1
+	awk -v root="$root" -v module="$module" '
+		NR != FNR && $0 == "" { next }
+		NR == FNR {
+			dir = $1
+			if (dir == root) dir = "."
+			else if (index(dir, root "/") == 1) dir = substr(dir, length(root) + 2)
+			packages[dir] = $2
+			next
+		}
 		{
 			dir = $0
 			while (1) {
@@ -177,43 +210,65 @@ touched_packages() {
 				if (dir in packages) break
 			}
 			print (dir in packages) ? packages[dir] : module
-		}' - <(changed_files)
+		}' "$job_logs/package-dirs" -
+}
+
+packages_reading_changed_files() {
+	local entry file
+	while IFS= read -r file; do
+		for entry in "${files_read_by_tests[@]}"; do
+			case $file in
+			"${entry%%:*}"*) go list "${entry#*:}" || return 1 ;;
+			esac
+		done
+	done
+}
+
+touched_packages() {
+	package_of_each_file <<<"$1" || return 1
+	packages_reading_changed_files <<<"$1" || return 1
 }
 
 selected_packages() {
-	local changed directly=()
-	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || ! changed=$(changed_files) || grep -qE "$full_run_triggers" <<<"$changed"; then
-		go list ./...
+	local changed touched every_package
+	every_package=$(go list -f '{{.ImportPath}}|{{join .Deps " "}}|{{join .TestImports " "}} {{join .XTestImports " "}}' ./...) || return 1
+	if ! changed=$(changed_files); then
+		echo "no merge base with ${HERRSCHER_CHECK_BASE:-origin/master}, running every package" >&2
+		cut -d'|' -f1 <<<"$every_package"
 		return
 	fi
-	mapfile -t directly < <(touched_packages)
-	go list "${whole_repository_readers[@]}"
-	go list -f '{{.ImportPath}}|{{join .Deps " "}}|{{join .TestImports " "}} {{join .XTestImports " "}}' ./... |
-		awk -F'|' -v changed="${directly[*]}" '
-			BEGIN { split(changed, list, " "); for (i in list) touched[list[i]] = 1 }
-			{
-				path[NR] = $1; tests[NR] = $3
-				reached = ($1 in touched)
-				split($2, deps, " ")
-				for (i in deps) if (deps[i] in touched) reached = 1
-				if (reached) affected[$1] = 1
+	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || grep -qE "$full_run_triggers" <<<"$changed"; then
+		cut -d'|' -f1 <<<"$every_package"
+		return
+	fi
+	touched=$(touched_packages "$changed") || return 1
+	go list "${whole_repository_readers[@]}" || return 1
+	awk -F'|' -v changed="$touched" '
+		BEGIN { split(changed, list, "\n"); for (i in list) touched[list[i]] = 1 }
+		{
+			path[NR] = $1; tests[NR] = $3
+			reached = ($1 in touched)
+			split($2, deps, " ")
+			for (i in deps) if (deps[i] in touched) reached = 1
+			if (reached) affected[$1] = 1
+		}
+		END {
+			for (n = 1; n <= NR; n++) {
+				hit = (path[n] in affected)
+				split(tests[n], imports, " ")
+				for (i in imports) if (imports[i] in affected) hit = 1
+				if (hit) print path[n]
 			}
-			END {
-				for (n = 1; n <= NR; n++) {
-					hit = (path[n] in affected)
-					split(tests[n], imports, " ")
-					for (i in imports) if (imports[i] in affected) hit = 1
-					if (hit) print path[n]
-				}
-			}'
+		}' <<<"$every_package"
 }
 
 race_tests_unsharded() {
-	local entry sharded=() unsharded=()
+	local entry sharded=() sharded_paths unsharded=()
 	for entry in "${test_shards[@]}"; do
 		sharded+=("${entry%:*}")
 	done
-	mapfile -t unsharded < <(grep -vxF "$(go list "${sharded[@]}")" "$job_logs/selected-packages")
+	sharded_paths=$(go list "${sharded[@]}")
+	mapfile -t unsharded < <(grep -vxF "$sharded_paths" "$job_logs/selected-packages" || true)
 	if [ "${#unsharded[@]}" -eq 0 ]; then
 		echo "no other package touched by the change"
 		return
@@ -279,10 +334,12 @@ if [ "$(uname -s)" = Linux ]; then
 else
 	echo "skipping the e2e scenarios: they run on Linux only" >&2
 fi
-selected_packages | sort -u > "$job_logs/selected-packages"
+selected=$(selected_packages)
+sort -u <<<"$selected" > "$job_logs/selected-packages"
 echo "race tests on $(wc -l < "$job_logs/selected-packages") of $(go list ./... | wc -l) packages"
 for entry in "${test_shards[@]}"; do
-	if ! grep -qxF "$(go list "${entry%:*}")" "$job_logs/selected-packages"; then
+	shard_path=$(go list "${entry%:*}")
+	if ! grep -qxF "$shard_path" "$job_logs/selected-packages"; then
 		continue
 	fi
 	start_job "race-$(package_label "${entry%:*}")" race_tests_in_shards "${entry%:*}" "${entry##*:}"
@@ -297,4 +354,9 @@ start_job regenerate regenerated_from_scratch
 start_job worktree-skip runs_without_skip '^TestOutsideAnyRepositoryTellsAFolderOfNoRepositoryFromAFolderOfOne$' ./core/internal/worktree/
 start_job cross-builds cross_builds
 start_job govulncheck capped go run "$govulncheck" ./...
-wait_jobs
+status=0
+wait_jobs || status=$?
+if [ -n "${HERRSCHER_CHECK_SCOPED:-}" ]; then
+	echo "memory peak $(( $(cat "/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.peak") / 1048576 )) MiB"
+fi
+exit "$status"

@@ -2,8 +2,11 @@ package vault
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -148,7 +151,22 @@ func TestExportNeverWritesTheVaultKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(out.Bytes(), key) {
-		t.Fatal("the export holds the vault key")
+	plain, err := age.Decrypt(armor.NewReader(bytes.NewReader(out.Bytes())), identity)
+	if err != nil {
+		t.Fatalf("decrypt export: %v", err)
+	}
+	cleartext, err := io.ReadAll(plain)
+	if err != nil {
+		t.Fatalf("read decrypted export: %v", err)
+	}
+	forms := map[string][]byte{
+		"raw":    key,
+		"hex":    []byte(hex.EncodeToString(key)),
+		"base64": []byte(base64.StdEncoding.EncodeToString(key)),
+	}
+	for form, encoded := range forms {
+		if bytes.Contains(cleartext, encoded) {
+			t.Fatalf("the decrypted export holds the vault key in %s form", form)
+		}
 	}
 }

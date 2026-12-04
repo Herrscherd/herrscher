@@ -35,7 +35,45 @@ e2e_cgroup_control() {
 
 regenerated_copy=$(mktemp -d)
 lint_tools=$(mktemp -d)
-trap 'rm -rf "$regenerated_copy" "$lint_tools"' EXIT
+job_logs=$(mktemp -d)
+trap 'rm -rf "$regenerated_copy" "$lint_tools" "$job_logs"' EXIT
+
+job_names=()
+job_pids=()
+
+timed() {
+	local name=$1 started=$SECONDS
+	shift
+	"$@"
+	echo "$name took $((SECONDS - started)) s"
+}
+
+start_job() {
+	local name=$1
+	shift
+	timed "$name" "$@" > "$job_logs/$name.log" 2>&1 &
+	job_names+=("$name")
+	job_pids+=("$!")
+}
+
+wait_jobs() {
+	local index name status=0 failed=()
+	for index in "${!job_pids[@]}"; do
+		name=${job_names[$index]}
+		if ! wait "${job_pids[$index]}"; then
+			failed+=("$name")
+			status=1
+		fi
+	done
+	for name in "${failed[@]}"; do
+		echo "=== $name failed" >&2
+		cat "$job_logs/$name.log" >&2
+	done
+	for name in "${job_names[@]}"; do
+		tail -n 1 "$job_logs/$name.log"
+	done
+	return "$status"
+}
 
 regenerated_from_scratch() {
 	cp -a . "$regenerated_copy"
@@ -93,10 +131,98 @@ runs_without_skip() {
 	fi
 }
 
-golangci_lint=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-govulncheck=golang.org/x/vuln/cmd/govulncheck@v1.10.0
+test_shards=(./core/host/:12 ./plugins/terminal/tui/:6 ./core/internal/manager/:3 ./manage/:3 ./:3)
 
-if [ "$(uname -s)" = Linux ]; then
+race_batch() {
+	local dir=$1 binary=$2 pattern=$3 log
+	log=$(mktemp "$binary.XXXXXX.log")
+	if ! (cd "$dir" && capped "$binary" -test.paniconexit0 -test.shuffle=on -test.timeout=30m -test.run "^($pattern)\$") > "$log" 2>&1; then
+		cat "$log"
+		return 1
+	fi
+}
+
+race_tests_in_shards() {
+	local pkg=$1 workers=$2 dir binary names batch_size
+	dir=$(go list -f '{{.Dir}}' "$pkg")
+	binary="$job_logs/$(package_label "$pkg").test"
+	capped go test -race -c -o "$binary" "$pkg"
+	names=$(cd "$dir" && "$binary" -test.list '^(Test|Example|Fuzz)' | grep -E '^(Test|Example|Fuzz)')
+	batch_size=$(( ($(wc -l <<<"$names") + workers * 8 - 1) / (workers * 8) ))
+	export -f capped race_batch
+	shuf <<<"$names" | xargs -d '\n' -n "$batch_size" | tr ' ' '|' |
+		xargs -d '\n' -P "$workers" -n 1 bash -c 'race_batch "$@"' race_batch "$dir" "$binary"
+}
+
+whole_repository_readers=(./internal/productionlayout/ ./tools/i18ncheck/ ./tools/commentcheck/ ./tools/membench/)
+full_run_triggers='^(go\.mod|go\.sum|scripts/|\.golangci\.yml$)'
+
+changed_files() {
+	local base
+	base=$(git merge-base HEAD "${HERRSCHER_CHECK_BASE:-origin/master}")
+	git diff --name-only "$base"
+	git ls-files --others --exclude-standard
+}
+
+touched_packages() {
+	local root
+	root=$(pwd -P)
+	go list -f '{{.Dir}} {{.ImportPath}}' ./... | awk -v root="$root/" -v module="$(go list -m)" '
+		NR == FNR { sub(root, "", $1); if ($1 == substr(root, 1, length(root) - 1)) $1 = "."; packages[$1] = $2; next }
+		{
+			dir = $0
+			while (1) {
+				if (index(dir, "/") == 0) { dir = "."; break }
+				sub("/[^/]*$", "", dir)
+				if (dir in packages) break
+			}
+			print (dir in packages) ? packages[dir] : module
+		}' - <(changed_files)
+}
+
+selected_packages() {
+	local changed directly=()
+	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || ! changed=$(changed_files) || grep -qE "$full_run_triggers" <<<"$changed"; then
+		go list ./...
+		return
+	fi
+	mapfile -t directly < <(touched_packages)
+	go list "${whole_repository_readers[@]}"
+	go list -f '{{.ImportPath}}|{{join .Deps " "}}|{{join .TestImports " "}} {{join .XTestImports " "}}' ./... |
+		awk -F'|' -v changed="${directly[*]}" '
+			BEGIN { split(changed, list, " "); for (i in list) touched[list[i]] = 1 }
+			{
+				path[NR] = $1; tests[NR] = $3
+				reached = ($1 in touched)
+				split($2, deps, " ")
+				for (i in deps) if (deps[i] in touched) reached = 1
+				if (reached) affected[$1] = 1
+			}
+			END {
+				for (n = 1; n <= NR; n++) {
+					hit = (path[n] in affected)
+					split(tests[n], imports, " ")
+					for (i in imports) if (imports[i] in affected) hit = 1
+					if (hit) print path[n]
+				}
+			}'
+}
+
+race_tests_unsharded() {
+	local entry sharded=() unsharded=()
+	for entry in "${test_shards[@]}"; do
+		sharded+=("${entry%:*}")
+	done
+	mapfile -t unsharded < <(grep -vxF "$(go list "${sharded[@]}")" "$job_logs/selected-packages")
+	if [ "${#unsharded[@]}" -eq 0 ]; then
+		echo "no other package touched by the change"
+		return
+	fi
+	capped go test -race -shuffle=on -timeout 30m "${unsharded[@]}"
+}
+
+e2e_scenarios() {
+	local host_only membench_only started_ms elapsed_ms
 	host_only=$(e2e_only_tests ./core/host/)
 	membench_only=$(e2e_only_tests ./tools/membench/)
 	e2e_only_tests ./e2e/... > /dev/null
@@ -113,26 +239,62 @@ if [ "$(uname -s)" = Linux ]; then
 	elapsed_ms=$(( $(date +%s%3N) - started_ms ))
 	if [ "$elapsed_ms" -gt "$e2e_budget_ms" ]; then
 		echo "the e2e suite took ${elapsed_ms} ms, over the ${e2e_budget_ms} ms budget" >&2
-		exit 1
+		return 1
 	fi
+}
+
+source_rules() {
+	go mod tidy -diff
+	go mod verify
+	go run ./tools/commentcheck .
+	go run ./tools/i18ncheck .
+	no_dash_punctuation
+}
+
+lint_windows() {
+	GOOS=windows capped "$lint_tools/golangci-lint" run --allow-parallel-runners ./...
+}
+
+package_label() {
+	local label
+	label=$(tr -s '/.' '--' <<<"$1")
+	label=${label#-}
+	label=${label%-}
+	echo "${label:-root}"
+}
+
+cross_builds() {
+	CGO_ENABLED=0 capped go build -p 8 ./...
+	CGO_ENABLED=0 GOOS=windows capped go vet -p 8 ./...
+	CGO_ENABLED=0 GOOS=darwin capped go build -p 8 ./...
+}
+
+golangci_lint=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+govulncheck=golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
+GOBIN=$lint_tools capped go install "$golangci_lint"
+
+if [ "$(uname -s)" = Linux ]; then
+	start_job e2e e2e_scenarios
 else
 	echo "skipping the e2e scenarios: they run on Linux only" >&2
 fi
-
-GOBIN=$lint_tools capped go install "$golangci_lint"
-go mod tidy -diff
-go mod verify
-capped go run "$golangci_lint" fmt --diff
-capped go run "$golangci_lint" run --build-tags e2e ./...
-capped go run "$golangci_lint" run ./...
-GOOS=windows capped "$lint_tools/golangci-lint" run ./...
-go run ./tools/commentcheck .
-go run ./tools/i18ncheck .
-regenerated_from_scratch
-no_dash_punctuation
-capped go test -race -shuffle=on -timeout 30m ./...
-runs_without_skip '^TestOutsideAnyRepositoryTellsAFolderOfNoRepositoryFromAFolderOfOne$' ./core/internal/worktree/
-CGO_ENABLED=0 capped go build ./...
-CGO_ENABLED=0 GOOS=windows capped go vet ./...
-CGO_ENABLED=0 GOOS=darwin capped go build ./...
-capped go run "$govulncheck" ./...
+selected_packages | sort -u > "$job_logs/selected-packages"
+echo "race tests on $(wc -l < "$job_logs/selected-packages") of $(go list ./... | wc -l) packages"
+for entry in "${test_shards[@]}"; do
+	if ! grep -qxF "$(go list "${entry%:*}")" "$job_logs/selected-packages"; then
+		continue
+	fi
+	start_job "race-$(package_label "${entry%:*}")" race_tests_in_shards "${entry%:*}" "${entry##*:}"
+done
+start_job race-others race_tests_unsharded
+start_job lint-fmt capped "$lint_tools/golangci-lint" fmt --diff
+start_job lint-e2e capped "$lint_tools/golangci-lint" run --allow-parallel-runners --build-tags e2e ./...
+start_job lint capped "$lint_tools/golangci-lint" run --allow-parallel-runners ./...
+start_job lint-windows lint_windows
+start_job source-rules source_rules
+start_job regenerate regenerated_from_scratch
+start_job worktree-skip runs_without_skip '^TestOutsideAnyRepositoryTellsAFolderOfNoRepositoryFromAFolderOfOne$' ./core/internal/worktree/
+start_job cross-builds cross_builds
+start_job govulncheck capped go run "$govulncheck" ./...
+wait_jobs

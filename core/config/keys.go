@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -53,7 +54,16 @@ var (
 	ErrKeysCooldown = errors.New("cooldownSeconds and maxBodyBytes must not be negative")
 	// ErrKeysNoSource reports a provider with no key to send requests with.
 	ErrKeysNoSource = errors.New("a provider needs at least one key source")
+	// ErrKeysVaultName reports a vault entry name outside letters, digits, dot, dash and underscore, or longer than 64 characters.
+	ErrKeysVaultName = errors.New("vault entry name must be 1 to 64 letters, digits, dot, dash or underscore")
 )
+
+var vaultNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// ValidVaultName reports whether name is an entry name the vault accepts.
+func ValidVaultName(name string) bool {
+	return vaultNamePattern.MatchString(name)
+}
 
 // KeysConfig is the keys section of config.json: the key pools the local proxy rotates across.
 type KeysConfig struct {
@@ -203,6 +213,9 @@ func validateSourceOrigin(source KeySource) error {
 		}
 	}
 	if source.Vault != "" {
+		if !ValidVaultName(source.Vault) {
+			return ErrKeysVaultName
+		}
 		origins++
 	}
 	if origins != 1 {

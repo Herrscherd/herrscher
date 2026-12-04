@@ -7290,7 +7290,7 @@
   {
     "id": "cli.host.fault.authority_curve",
     "description": "Error of a device command, the device authority is not on P-384",
-    "other": "the device authority is not on ECDSA P-384: revoke each paired device with `herrscher device revoke`, delete the authority files, restart the daemon, then pair the devices again"
+    "other": "the device authority is not on ECDSA P-384: revoke each paired device with `herrscher device revoke`, then restart the daemon"
   },
   {
     "id": "cli.host.fault.key_pin_missing",

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const p256Refusal = "the device authority key is not ECDSA P-384: revoke each paired device, delete the authority files, restart the daemon, then pair the devices again: P-256"
+const p256Refusal = "the device authority key is not ECDSA P-384: revoke each paired device, then restart the daemon: P-256"
 
 func TestAnAuthorityOnP256IsRefusedWithATypedError(t *testing.T) {
 	dir := t.TempDir()

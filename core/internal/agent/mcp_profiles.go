@@ -49,6 +49,9 @@ func (e *UnknownProfileServerError) Error() string {
 	return fmt.Sprintf("%s: role %q names MCP server %q, which the MCP registry does not declare", mcpProfilesFile, e.Role, e.Server)
 }
 
+// ErrMCPSourceMissing reports an agent provisioned without the MCP registry it reads its servers from, a wiring fault rather than an empty registry.
+var ErrMCPSourceMissing = errors.New("the agent has no MCP registry source")
+
 // UnassignableRoleError reports a role the provisioning never assigns. InProfile tells whether the role is a key of mcp-profiles.json, the file being wrong, or the role asked for by a caller such as mcp weight.
 type UnassignableRoleError struct {
 	Role      string
@@ -104,7 +107,7 @@ func (a Agent) SelectMCP(role string) (MCPSelection, error) {
 
 func (a Agent) registeredServers() ([]MCPServer, error) {
 	if a.MCPSource == nil {
-		return nil, nil
+		return nil, ErrMCPSourceMissing
 	}
 	servers, err := a.MCPSource()
 	if err != nil {

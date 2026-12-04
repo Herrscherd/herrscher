@@ -92,6 +92,33 @@ func TestGenerationRecordsEachFileRightAfterItsWrite(t *testing.T) {
 	}
 }
 
+func TestAFailedGenerationKeepsTheFootprintOfTheFileItKept(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("a read-only directory is enforced by unix permissions only, and root writes anywhere")
+	}
+	a := profiledAgent(t, "")
+	wt := t.TempDir()
+	if err := a.Materialize(t.Context(), wt); err != nil {
+		t.Fatal(err)
+	}
+	cursorDir := filepath.Join(wt, ".cursor")
+	if err := os.Chmod(cursorDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(cursorDir, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
+	if err := a.Materialize(t.Context(), wt); err == nil {
+		t.Fatal("a generation into a read-only directory must fail")
+	}
+	if err := CheckProviderFiles(t.Context(), wt); err != nil {
+		t.Fatalf("the file the failed generation kept no longer matches its footprint: %v", err)
+	}
+}
+
 func TestWritesLeaveNoTemporaryFileBehind(t *testing.T) {
 	wt := t.TempDir()
 	if err := profiledAgent(t, "").Materialize(t.Context(), wt); err != nil {

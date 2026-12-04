@@ -155,15 +155,11 @@ func TestSelectMCPLeavesDisabledServersOutOfEveryRole(t *testing.T) {
 	}
 }
 
-func TestSelectMCPWithoutRegistryHasNoServer(t *testing.T) {
+func TestSelectMCPWithoutRegistrySourceIsATypedError(t *testing.T) {
 	a := profiledAgent(t, "")
 	a.MCPSource = nil
-	selection, err := a.SelectMCP("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(selection.Servers) != 0 {
-		t.Fatalf("an agent without a registry must start no server, got %v", selection.Servers)
+	if _, err := a.SelectMCP(""); !errors.Is(err, ErrMCPSourceMissing) {
+		t.Fatalf("an agent without a registry source = %v, want ErrMCPSourceMissing", err)
 	}
 }
 

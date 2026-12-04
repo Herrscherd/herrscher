@@ -220,22 +220,26 @@ func writeProviderFiles(home homeFS, files []providerFile) error {
 		return err
 	}
 	for idx := range files {
-		if err := writeOwnerOnly(home, files[idx].rel, files[idx].content); err != nil {
+		rel := files[idx].rel
+		previous, known := recorded[rel]
+		recorded[rel] = footprintOf(files[idx].content)
+		if err := writeFootprints(home, recorded); err != nil {
 			return err
 		}
-		recorded[files[idx].rel] = footprintOf(files[idx].content)
-		if err := writeFootprints(home, recorded); err != nil {
-			return errors.Join(err, removeFileWithoutFootprint(home, files[idx].rel))
+		if err := writeOwnerOnly(home, rel, files[idx].content); err != nil {
+			restoreFootprint(recorded, rel, previous, known)
+			return errors.Join(err, writeFootprints(home, recorded))
 		}
 	}
 	return nil
 }
 
-func removeFileWithoutFootprint(home homeFS, rel string) error {
-	if err := home.remove(rel); err != nil {
-		return fmt.Errorf("remove %s: %w", rel, err)
+func restoreFootprint(recorded map[string]string, rel, previous string, known bool) {
+	if known {
+		recorded[rel] = previous
+		return
 	}
-	return nil
+	delete(recorded, rel)
 }
 
 func writeFootprints(home homeFS, recorded map[string]string) error {

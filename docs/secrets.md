@@ -11,9 +11,13 @@ The daemon keeps its secrets in one encrypted vault, read only by the key proxy 
 | The vault key, when no keyring answers | `vault.key` in the state directory, mode 0600 |
 | The state directory | `$HERRSCHER_STATE_DIR`, or the directory of `config.json` by default |
 
-The account `<id>` is derived from the absolute path of the state directory, so two daemons with different state directories never share a key. `vault set`, `vault rotate` and `vault list` tell where the key lives.
+The account `<id>` is derived from the path of the state directory once its symbolic links are resolved, so two daemons with different state directories never share a key, and a link to the same directory keeps its account. `vault set`, `vault rotate` and `vault list` tell where the key lives. `vault list` also tells where the key is expected when it is missing, so the owner knows which account or file to restore.
 
-The key goes to the system keyring when one answers: Secret Service on Linux, the Keychain on macOS, Credential Manager on Windows. When none answers (a Linux server with no Secret Service, a systemd unit with no D-Bus session, a platform without a keyring), the key goes to the key file instead. The daemon looks in the keyring first and in the key file second.
+Moving the state directory changes the account, because the account comes from the path. After a move, `vault list` reports the account the daemon now expects, and the key must be restored under that account (or copied to `vault.key` in the new directory). The old account stays in the keyring until someone removes it.
+
+The key goes to the system keyring when one answers: Secret Service on Linux, the Keychain on macOS, Credential Manager on Windows. When none answers (a Linux server with no Secret Service, a systemd unit with no D-Bus session, a platform without a keyring), the key goes to the key file instead. A keyring that does not answer within 5 seconds, for instance a locked collection waiting for a prompt, counts as one that answers nothing: the key file is used and `vault` says why.
+
+The daemon reads the keyring and the key file, and uses the key that opens the entries. A key left stale by an interrupted write, in either place, therefore never wins over the key that opens the vault. After a keyring write times out, the same operation writes nothing more to the keyring, so the next start finds the key that opens the vault wherever it is.
 
 The vault holds the secret values. `config.json` keeps only names: a key source with `"vault": "<name>"` names the entry the key proxy reads at start.
 
@@ -32,7 +36,8 @@ herrscher vault rotate
 - `vault set` reads the secret from standard input, so it never appears in the command line, the shell history or the process list. On a terminal it prompts with hidden input.
 - `vault set` creates the vault and its key on the first write. It replaces an entry with the same name.
 - `vault set` refuses to create a key for a vault that already holds entries. A vault whose key is missing is restored from a backup, never regenerated.
-- `vault list` prints the name, the type and the last write of each entry. It never prints a value.
+- `vault list` prints where the key lives, then the name, the type and the last write of each entry. It never prints a value.
+- `vault set`, `vault rm` and `vault rotate` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave.
 - `vault rotate` generates a new vault key and re-encrypts every entry under it. To replace a secret's value, run `vault set` again with the new value.
 
 Only the owner role may run `vault` verbs. Agents, operators, stewards and observers cannot read, write or rotate the vault from a session.
@@ -56,7 +61,7 @@ Back up the vault file and the key apart, on two different media, so that losing
    - macOS Keychain: `security find-generic-password -s herrscher -a vault-<id> -w`, which prints the key in base64;
    - Windows Credential Manager: the generic credential named `herrscher:vault-<id>`, whose password is the key in base64.
 
-The `<id>` is the account that `vault list` prints after the key location.
+The `<id>` is the account that `vault list` prints after the key location. When the key is missing, `vault list` and the verbs that need it print the account or file they expected, which is the place to restore the key to.
 
 A vault file without its key yields nothing. A key without the vault file is useless. Restoring needs both: put the key back in the keyring (`printf %s "$KEY_BASE64" | secret-tool store --label herrscher service herrscher username vault-<id>` on Linux) or copy `vault.key` into the state directory, then copy `vault.json` back, before the daemon starts.
 

@@ -8336,13 +8336,33 @@
   },
   {
     "id": "cli.host.vault.key_file",
-    "description": "Réponse de vault set et rotate : où vit la clé du coffre quand le fichier de clé la détient faute de trousseau système ; Path est le fichier de clé",
-    "other": "la clé du coffre est dans le fichier {{.Path}}, faute de trousseau système disponible : la sauvegarder à part de vault.json"
+    "description": "Réponse de vault set, rotate et list : où vit la clé du coffre quand le fichier de clé la détient ; Path est le fichier de clé",
+    "other": "la clé du coffre est dans le fichier {{.Path}} : la sauvegarder à part de vault.json"
+  },
+  {
+    "id": "cli.host.vault.key_expect_keyring",
+    "description": "Place d'une clé de coffre absente du trousseau système ; Account est le compte du trousseau",
+    "other": "dans le trousseau système, compte {{.Account}}"
+  },
+  {
+    "id": "cli.host.vault.key_expect_file",
+    "description": "Place d'une clé de coffre absente du fichier de clé ; Path est le fichier de clé",
+    "other": "dans le fichier de clé {{.Path}}"
+  },
+  {
+    "id": "cli.host.vault.keyring_timeout",
+    "description": "Ligne de raison d'une réponse de coffre : le trousseau système n'a pas répondu, la clé est dans le fichier de clé",
+    "other": "le trousseau système n'a pas répondu à temps, la clé est donc passée dans le fichier de clé"
+  },
+  {
+    "id": "cli.host.vault.keyring_unavailable",
+    "description": "Ligne de raison d'une réponse de coffre : aucun trousseau système n'a répondu, la clé est dans le fichier de clé",
+    "other": "aucun trousseau système n'a répondu, la clé est donc passée dans le fichier de clé"
   },
   {
     "id": "cli.host.vault.key_absent",
-    "description": "Échec d'un verbe vault quand le coffre contient des entrées mais que sa clé est absente du trousseau et du fichier de clé",
-    "other": "le coffre contient des entrées mais sa clé est absente du trousseau système et du fichier de clé : la restaurer depuis la sauvegarde, le daemon ne crée jamais de clé pour un coffre qui contient des entrées"
+    "description": "Échec d'un verbe vault quand la clé du coffre est absente du trousseau système et du fichier de clé ; Place dit où elle était attendue",
+    "other": "la clé du coffre est absente du trousseau système et du fichier de clé : la restaurer depuis la sauvegarde, le daemon ne crée jamais de clé pour un coffre qui contient des entrées ; elle était attendue {{.Place}}"
   },
   {
     "id": "cli.host.vault.value_prompt",
@@ -8358,5 +8378,15 @@
     "id": "cli.host.vault.value_read",
     "description": "Échec de vault set quand l'entrée standard ou le terminal ne fournit pas le secret",
     "other": "le secret n'a pas pu être lu"
+  },
+  {
+    "id": "cli.host.fault.keys_vault_name",
+    "description": "Erreur de configuration : nom d'entrée de coffre invalide",
+    "other": "le nom d'entrée du coffre doit faire de 1 à 64 lettres, chiffres, points, tirets ou tirets bas"
+  },
+  {
+    "id": "cli.host.fault.key_vault",
+    "description": "Erreur de clé : la clé désigne une entrée de coffre sans coffre ouvert",
+    "other": "la clé désigne une entrée du coffre, mais aucun coffre n'est ouvert"
   }
 ]

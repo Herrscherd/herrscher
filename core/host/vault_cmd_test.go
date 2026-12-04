@@ -1,14 +1,21 @@
 package host
 
 import (
+	"bufio"
+	"context"
 	"errors"
+	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/zalando/go-keyring"
 )
@@ -85,27 +92,154 @@ func TestVaultSetDeclaresNoValueParameter(t *testing.T) {
 	t.Fatal("no vault set verb")
 }
 
+func vaultHub(t *testing.T, stdin string) (*hub, *[]contracts.Event) {
+	t.Helper()
+	h := newTestHub(t)
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addVerbs(reg, vaultVerbsFor(stdin)...); err != nil {
+		t.Fatal(err)
+	}
+	h.reg = reg
+	var events []contracts.Event
+	h.eventPublisher = func(_ string, event contracts.Event) {
+		events = append(events, event)
+	}
+	return h, &events
+}
+
 func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 	useVaultState(t)
+	h, events := vaultHub(t, verbSentinel)
 	var outputs []string
-	collect := func(reply string, err error) {
+	run := func(args ...string) {
+		reply, err := cli.Plain(h.Dispatch(withLocalPrincipal(t.Context()), args))
 		if err != nil {
 			outputs = append(outputs, err.Error())
 			return
 		}
 		outputs = append(outputs, reply)
 	}
-	collect(runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}))
-	collect(runVaultVerb(t, "", "list", nil))
-	collect(runVaultVerb(t, "", "rotate", nil))
-	collect(runVaultVerb(t, "", "list", nil))
-	collect(runVaultVerb(t, "", "rm", map[string]string{paramName: "anthropic-main"}))
-	collect(runVaultVerb(t, "", "list", nil))
-	collect(runVaultVerb(t, "", "rm", map[string]string{paramName: "anthropic-main"}))
+	run("vault", "set", "--name", "anthropic-main")
+	run("vault", "list")
+	run("vault", "rotate")
+	run("vault", "list")
+	run("vault", "rm", "--name", "anthropic-main")
+	run("vault", "list")
+	run("vault", "rm", "--name", "anthropic-main")
 	for index, output := range outputs {
 		if strings.Contains(output, verbSentinel) {
 			t.Fatalf("vault output %d holds the secret: %s", index, output)
 		}
+	}
+	for index, event := range *events {
+		if strings.Contains(event.Text, verbSentinel) || strings.Contains(fmt.Sprint(event), verbSentinel) {
+			t.Fatalf("vault event %d holds the secret: %+v", index, event)
+		}
+	}
+	if outputs[0] == "" || !strings.Contains(outputs[0], "anthropic-main") {
+		t.Fatalf("vault set through the dispatcher replied %q, want the entry name", outputs[0])
+	}
+}
+
+func TestVaultListNamesWhereTheKeyIs(t *testing.T) {
+	useVaultState(t)
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+		t.Fatal(err)
+	}
+	account := vaultKeyAccount(t)
+	listing, err := runVaultVerb(t, "", "list", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(listing, "system keyring, account "+account) {
+		t.Fatalf("list %q does not name the keyring account %s", listing, account)
+	}
+	if err := keyring.Delete("herrscher", account); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runVaultVerb(t, "", "list", nil)
+	if !errors.Is(err, vault.ErrKeyAbsent) {
+		t.Fatalf("list without its key: %v, want ErrKeyAbsent", err)
+	}
+	if !strings.Contains(err.Error(), "under account "+account) {
+		t.Fatalf("missing-key message %q does not name the account it was expected in", err)
+	}
+}
+
+func TestVaultListNamesTheKeyFileWhenNoKeyringAnswers(t *testing.T) {
+	keyring.MockInitWithError(errors.New("no secret service in this test"))
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+		t.Fatal(err)
+	}
+	listing, err := runVaultVerb(t, "", "list", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyFile := filepath.Join(vault.DefaultDir(), "vault.key")
+	if !strings.Contains(listing, keyFile) {
+		t.Fatalf("list %q does not name the key file %s", listing, keyFile)
+	}
+}
+
+func TestVaultReplySaysWhyTheKeyWentToTheKeyFile(t *testing.T) {
+	home := vault.KeyHome{Path: "/state/vault.key", Fallback: fmt.Errorf("keyring: %w", vault.ErrKeyringTimeout)}
+	english, err := vaultReply(clitext.NewMessages(), i18n.English, clitext.HostVaultRotate, nil, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(english, "did not answer in time") || !strings.Contains(english, "/state/vault.key") {
+		t.Fatalf("english reply %q does not say why the key file holds the key", english)
+	}
+	french, err := vaultReply(clitext.NewMessages(), i18n.French, clitext.HostVaultRotate, nil, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(french, "n'a pas répondu à temps") {
+		t.Fatalf("french reply %q does not say why the key file holds the key", french)
+	}
+	unavailable := vault.KeyHome{Path: "/state/vault.key", Fallback: errors.New("no dbus")}
+	reason, err := vaultReply(clitext.NewMessages(), i18n.English, clitext.HostVaultRotate, nil, unavailable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(reason, "no system keyring answered") {
+		t.Fatalf("unavailable keyring reply %q does not say why", reason)
+	}
+}
+
+func TestReadBoundedLineStopsAtTheLimit(t *testing.T) {
+	got, err := readBoundedLine(strings.NewReader("sk-short\rignored"), 64)
+	if err != nil || string(got) != "sk-short" {
+		t.Fatalf("readBoundedLine = %q, %v; want the line before the carriage return", got, err)
+	}
+	if _, err := readBoundedLine(strings.NewReader(strings.Repeat("a", 65)+"\n"), 64); !errors.Is(err, bufio.ErrTooLong) {
+		t.Fatalf("readBoundedLine over the limit: %v, want bufio.ErrTooLong", err)
+	}
+	exact, err := readBoundedLine(strings.NewReader(strings.Repeat("b", 64)+"\n"), 64)
+	if err != nil || len(exact) != 64 {
+		t.Fatalf("readBoundedLine at the limit = %d bytes, %v; want 64 bytes", len(exact), err)
+	}
+}
+
+func TestReadBoundedLineStopsOnCtrlC(t *testing.T) {
+	if _, err := readBoundedLine(strings.NewReader("sk"+string(rune(ctrlC))), 64); !errors.Is(err, context.Canceled) {
+		t.Fatalf("readBoundedLine on Ctrl+C: %v, want context.Canceled", err)
+	}
+}
+
+func TestVaultKeysRenderInFrench(t *testing.T) {
+	err := fmt.Errorf("keys.providers.anthropic: %w", config.ErrKeysVaultName)
+	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
+	if !strings.Contains(french.Error(), "1 à 64 lettres") || !errors.Is(french, config.ErrKeysVaultName) {
+		t.Fatalf("french = %q, want the localized vault name rule with its sentinel", french.Error())
+	}
+	missing := fmt.Errorf("keys.providers.anthropic: %w", keyproxy.ErrKeyVault)
+	if got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, missing).Error(); !strings.Contains(got, "aucun coffre n'est ouvert") {
+		t.Fatalf("french = %q, want the localized missing vault", got)
+	}
+	if got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, missing).Error(); got != missing.Error() {
+		t.Fatalf("english = %q, want %q", got, missing.Error())
 	}
 }
 

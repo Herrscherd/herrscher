@@ -19,6 +19,8 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.state_lock_busy":               nil,
 		"cli.host.fault.rewind_needs_daemon":           nil,
 		"cli.host.fault.fork_needs_daemon":             nil,
+		"cli.host.fault.keys_vault_name":               nil,
+		"cli.host.fault.key_vault":                     nil,
 		"cli.host.fault.turn_in_flight":                nil,
 		"cli.host.fault.checkpoint_number":             nil,
 		"cli.host.fault.not_checkpointable":            nil,

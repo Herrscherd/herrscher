@@ -8336,13 +8336,33 @@
   },
   {
     "id": "cli.host.vault.key_file",
-    "description": "Reply of vault set and rotate: where the vault key lives when the key file holds it because no keyring answered; Path is the key file",
-    "other": "the vault key is in the key file {{.Path}}, because no system keyring answered: back it up apart from vault.json"
+    "description": "Reply of vault set and rotate: where the vault key lives when the key file holds it; Path is the key file",
+    "other": "the vault key is in the key file {{.Path}}: back it up apart from vault.json"
+  },
+  {
+    "id": "cli.host.vault.key_expect_keyring",
+    "description": "Place of a missing vault key in the system keyring; Account is the keyring account",
+    "other": "in the system keyring under account {{.Account}}"
+  },
+  {
+    "id": "cli.host.vault.key_expect_file",
+    "description": "Place of a missing vault key in the key file; Path is the key file",
+    "other": "in the key file {{.Path}}"
+  },
+  {
+    "id": "cli.host.vault.keyring_timeout",
+    "description": "Reason line of a vault reply: the system keyring did not answer in time, so the key file holds the key",
+    "other": "the system keyring did not answer in time, so the key went to the key file instead"
+  },
+  {
+    "id": "cli.host.vault.keyring_unavailable",
+    "description": "Reason line of a vault reply: no system keyring answered, so the key file holds the key",
+    "other": "no system keyring answered, so the key went to the key file instead"
   },
   {
     "id": "cli.host.vault.key_absent",
-    "description": "Failure of a vault verb when the vault holds entries but its key is in neither the keyring nor the key file",
-    "other": "the vault holds entries but its key is missing from the system keyring and the key file: restore the key from your backup, the daemon never makes a new key for a vault that holds entries"
+    "description": "Failure of a vault verb when the vault key is in neither the keyring nor the key file; Place says where it was expected",
+    "other": "the vault key is missing from the system keyring and the key file: restore the key from your backup, the daemon never makes a new key for a vault that holds entries; it was expected {{.Place}}"
   },
   {
     "id": "cli.host.vault.value_prompt",
@@ -8358,5 +8378,15 @@
     "id": "cli.host.vault.value_read",
     "description": "Failure of vault set when standard input or the terminal cannot yield the secret",
     "other": "the secret could not be read"
+  },
+  {
+    "id": "cli.host.fault.keys_vault_name",
+    "description": "Erreur de configuration : nom d'entrée de coffre invalide",
+    "other": "vault entry name must be 1 to 64 letters, digits, dot, dash or underscore"
+  },
+  {
+    "id": "cli.host.fault.key_vault",
+    "description": "Erreur de clé : la clé désigne une entrée de coffre sans coffre ouvert",
+    "other": "key names a vault entry, but no vault is open"
   }
 ]

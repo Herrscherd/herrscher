@@ -1,12 +1,12 @@
 package host
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
 	"os"
 	"strings"
-	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -21,11 +21,8 @@ const (
 	paramVaultType   = "type"
 	defaultVaultType = "secret"
 	maxSecretBytes   = 64 << 10
+	ctrlC            = 0x03
 )
-
-type vaultLock struct {
-	mu sync.Mutex
-}
 
 type secretSource struct {
 	in     io.Reader
@@ -37,21 +34,20 @@ func consoleSecrets() secretSource {
 }
 
 func vaultVerbs(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) []contracts.Cmd {
-	lock := &vaultLock{}
 	return []contracts.Cmd{
-		vaultSetVerb(cliMessages, lang, lock, secrets),
-		vaultRemoveVerb(cliMessages, lang, lock),
-		vaultRotateVerb(cliMessages, lang, lock),
-		vaultListVerb(cliMessages, lang, lock),
+		vaultSetVerb(cliMessages, lang, secrets),
+		vaultRemoveVerb(cliMessages, lang),
+		vaultRotateVerb(cliMessages, lang),
+		vaultListVerb(cliMessages, lang),
 	}
 }
 
-func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, lock *vaultLock, secrets secretSource) contracts.Cmd {
+func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, secrets secretSource) contracts.Cmd {
 	return contracts.New(nsVault, "set").
 		Help(clitext.CmdHelpVaultSet).
 		Param(paramName, clitext.CmdParamVaultName, true).
 		ValueParam(paramVaultType, clitext.CmdParamVaultType, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			name := strings.TrimSpace(input.Get(paramName))
 			kind := strings.TrimSpace(input.Get(paramVaultType))
 			if kind == "" {
@@ -61,11 +57,7 @@ func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, lock *vaul
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			return cli.Data(withVault(lock, func() (string, error) {
-				opened, err := vault.OpenForWrite(vault.DefaultDir())
-				if err != nil {
-					return "", vaultFailure(cliMessages, lang(), err)
-				}
+			return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Vault) (string, error) {
 				if err := opened.Set(name, kind, value); err != nil {
 					return "", err
 				}
@@ -74,17 +66,13 @@ func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, lock *vaul
 		})
 }
 
-func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource, lock *vaultLock) contracts.Cmd {
+func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
 	return contracts.New(nsVault, "rm").
 		Help(clitext.CmdHelpVaultRemove).
 		Param(paramName, clitext.CmdParamVaultName, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			name := strings.TrimSpace(input.Get(paramName))
-			return cli.Data(withVault(lock, func() (string, error) {
-				opened, err := vault.Open(vault.DefaultDir())
-				if err != nil {
-					return "", vaultFailure(cliMessages, lang(), err)
-				}
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
 				if err := opened.Remove(name); err != nil {
 					return "", err
 				}
@@ -93,15 +81,11 @@ func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource, lock *v
 		})
 }
 
-func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource, lock *vaultLock) contracts.Cmd {
+func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
 	return contracts.New(nsVault, "rotate").
 		Help(clitext.CmdHelpVaultRotate).
-		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-			return cli.Data(withVault(lock, func() (string, error) {
-				opened, err := vault.Open(vault.DefaultDir())
-				if err != nil {
-					return "", vaultFailure(cliMessages, lang(), err)
-				}
+		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
 				if err := opened.Rotate(); err != nil {
 					return "", err
 				}
@@ -110,18 +94,27 @@ func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource, lock *v
 		})
 }
 
-func vaultListVerb(cliMessages *clitext.Messages, lang languageSource, lock *vaultLock) contracts.Cmd {
+func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
 	return contracts.New(nsVault, "list").
 		Help(clitext.CmdHelpVaultList).
-		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-			return cli.Data(withVault(lock, func() (string, error) {
-				opened, err := vault.Open(vault.DefaultDir())
-				if err != nil {
-					return "", vaultFailure(cliMessages, lang(), err)
-				}
-				return renderVaultList(cliMessages, lang(), opened.List())
+		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
+				return renderVaultList(cliMessages, lang(), opened.Home(), opened.List())
 			}))
 		})
+}
+
+func editVault(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, create bool, run func(*vault.Vault) (string, error)) (string, error) {
+	var reply string
+	err := vault.Edit(ctx, vault.DefaultDir(), create, func(opened *vault.Vault) error {
+		text, runErr := run(opened)
+		reply = text
+		return runErr
+	})
+	if err != nil {
+		return "", vaultFailure(cliMessages, lang, err)
+	}
+	return reply, nil
 }
 
 func (s secretSource) read(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
@@ -146,14 +139,53 @@ func (s secretSource) readHidden(cliMessages *clitext.Messages, lang i18n.Langua
 	if _, err := io.WriteString(s.prompt, prompt); err != nil {
 		return "", err
 	}
-	secret, err := term.ReadPassword(int(console.Fd()))
+	secret, readErr := readTerminalLine(console)
 	if _, newlineErr := io.WriteString(s.prompt, "\n"); newlineErr != nil {
-		return "", errors.Join(err, newlineErr)
+		return "", errors.Join(readErr, newlineErr)
 	}
-	if err != nil {
-		return "", cliMessages.Failure(lang, err, clitext.HostVaultValueRead, nil)
+	switch {
+	case errors.Is(readErr, bufio.ErrTooLong):
+		return "", cliMessages.Failure(lang, errSecretTooLarge(cliMessages, lang), clitext.HostVaultValueTooLarge, nil)
+	case readErr != nil:
+		return "", cliMessages.Failure(lang, readErr, clitext.HostVaultValueRead, nil)
 	}
 	return string(secret), nil
+}
+
+func readTerminalLine(console *os.File) ([]byte, error) {
+	fd := int(console.Fd())
+	state, err := term.MakeRaw(fd)
+	if err != nil {
+		return nil, err
+	}
+	secret, readErr := readBoundedLine(console, maxSecretBytes)
+	return secret, errors.Join(readErr, term.Restore(fd, state))
+}
+
+func readBoundedLine(in io.Reader, limit int) ([]byte, error) {
+	var line []byte
+	var one [1]byte
+	for {
+		count, err := in.Read(one[:])
+		if count == 1 {
+			switch one[0] {
+			case '\n', '\r':
+				return line, nil
+			case ctrlC:
+				return nil, context.Canceled
+			}
+			if len(line) == limit {
+				return nil, bufio.ErrTooLong
+			}
+			line = append(line, one[0])
+		}
+		if errors.Is(err, io.EOF) {
+			return line, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 }
 
 func errSecretTooLarge(cliMessages *clitext.Messages, lang i18n.Language) error {
@@ -169,11 +201,20 @@ func vaultReply(cliMessages *clitext.Messages, lang i18n.Language, key clitext.K
 	if err != nil {
 		return "", err
 	}
+	lines := []string{reply}
 	place, err := keyPlaceLine(cliMessages, lang, home)
 	if err != nil {
 		return "", err
 	}
-	return reply + "\n" + place, nil
+	lines = append(lines, place)
+	if home.Fallback != nil {
+		reason, reasonErr := keyFallbackLine(cliMessages, lang, home.Fallback)
+		if reasonErr != nil {
+			return "", reasonErr
+		}
+		lines = append(lines, reason)
+	}
+	return strings.Join(lines, "\n"), nil
 }
 
 func keyPlaceLine(cliMessages *clitext.Messages, lang i18n.Language, home vault.KeyHome) (string, error) {
@@ -183,34 +224,55 @@ func keyPlaceLine(cliMessages *clitext.Messages, lang i18n.Language, home vault.
 	return cliMessages.Text(lang, clitext.HostVaultKeyFile, clitext.Params{clitext.ParamVaultPath: home.Path})
 }
 
-func vaultFailure(cliMessages *clitext.Messages, lang i18n.Language, err error) error {
-	if errors.Is(err, vault.ErrKeyAbsent) {
-		return cliMessages.Failure(lang, err, clitext.HostVaultKeyAbsent, nil)
+func keyFallbackLine(cliMessages *clitext.Messages, lang i18n.Language, reason error) (string, error) {
+	if errors.Is(reason, vault.ErrKeyringTimeout) {
+		return cliMessages.Text(lang, clitext.HostVaultKeyringTimeout, nil)
 	}
-	return err
+	return cliMessages.Text(lang, clitext.HostVaultKeyringUnavailable, nil)
 }
 
-func renderVaultList(cliMessages *clitext.Messages, lang i18n.Language, infos []vault.Info) (string, error) {
-	if len(infos) == 0 {
-		return cliMessages.Text(lang, clitext.HostVaultListEmpty, nil)
+func keyExpectLine(cliMessages *clitext.Messages, lang i18n.Language, home vault.KeyHome) (string, error) {
+	if home.Keyring {
+		return cliMessages.Text(lang, clitext.HostVaultKeyExpectKeyring, clitext.Params{clitext.ParamVaultAccount: home.Account})
 	}
-	rows := make([]string, 0, len(infos))
+	return cliMessages.Text(lang, clitext.HostVaultKeyExpectFile, clitext.Params{clitext.ParamVaultPath: home.Path})
+}
+
+func vaultFailure(cliMessages *clitext.Messages, lang i18n.Language, err error) error {
+	var absent vault.KeyAbsentError
+	if !errors.As(err, &absent) {
+		return err
+	}
+	place, textErr := keyExpectLine(cliMessages, lang, absent.Home)
+	if textErr != nil {
+		return textErr
+	}
+	return cliMessages.Failure(lang, err, clitext.HostVaultKeyAbsent, clitext.Params{clitext.ParamVaultPlace: place})
+}
+
+func renderVaultList(cliMessages *clitext.Messages, lang i18n.Language, home vault.KeyHome, infos []vault.Info) (string, error) {
+	place, err := keyPlaceLine(cliMessages, lang, home)
+	if err != nil {
+		return "", err
+	}
+	lines := []string{place}
+	if len(infos) == 0 {
+		empty, emptyErr := cliMessages.Text(lang, clitext.HostVaultListEmpty, nil)
+		if emptyErr != nil {
+			return "", emptyErr
+		}
+		return strings.Join(append(lines, empty), "\n"), nil
+	}
 	for _, info := range infos {
-		row, err := cliMessages.Text(lang, clitext.HostVaultListRow, clitext.Params{
+		row, rowErr := cliMessages.Text(lang, clitext.HostVaultListRow, clitext.Params{
 			clitext.ParamName:         info.Name,
 			clitext.ParamVaultType:    info.Type,
 			clitext.ParamVaultUpdated: info.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		})
-		if err != nil {
-			return "", err
+		if rowErr != nil {
+			return "", rowErr
 		}
-		rows = append(rows, row)
+		lines = append(lines, row)
 	}
-	return strings.Join(rows, "\n"), nil
-}
-
-func withVault(lock *vaultLock, run func() (string, error)) (string, error) {
-	lock.mu.Lock()
-	defer lock.mu.Unlock()
-	return run()
+	return strings.Join(lines, "\n"), nil
 }

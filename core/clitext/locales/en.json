@@ -8382,11 +8382,71 @@
   {
     "id": "cli.host.fault.keys_vault_name",
     "description": "Erreur de configuration : nom d'entrée de coffre invalide",
-    "other": "vault entry name must be 1 to 64 letters, digits, dot, dash or underscore"
+    "other": "vault entry name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore"
   },
   {
     "id": "cli.host.fault.key_vault",
     "description": "Erreur de clé : la clé désigne une entrée de coffre sans coffre ouvert",
     "other": "key names a vault entry, but no vault is open"
+  },
+  {
+    "id": "cli.host.fault.vault_unknown_version",
+    "description": "Vault error: unknown version",
+    "other": "vault format version is not supported"
+  },
+  {
+    "id": "cli.host.fault.vault_key_absent",
+    "description": "Vault error: key absent",
+    "other": "vault key is missing from the system keyring and the key file"
+  },
+  {
+    "id": "cli.host.fault.vault_keyring_timeout",
+    "description": "Vault error: keyring timeout",
+    "other": "the system keyring did not answer in time"
+  },
+  {
+    "id": "cli.host.fault.vault_key_file_open",
+    "description": "Vault error: key file open",
+    "other": "vault key file is readable by others than its owner, chmod 600 it"
+  },
+  {
+    "id": "cli.host.fault.vault_key_not_regular",
+    "description": "Vault error: key not regular",
+    "other": "vault key file must be a regular file, not a link, pipe or device"
+  },
+  {
+    "id": "cli.host.fault.vault_key_length",
+    "description": "Vault error: key length",
+    "other": "vault key does not hold a whole key"
+  },
+  {
+    "id": "cli.host.fault.vault_key_encoding",
+    "description": "Vault error: key encoding",
+    "other": "vault key in system keyring is not base64"
+  },
+  {
+    "id": "cli.host.fault.vault_locked",
+    "description": "Vault error: locked",
+    "other": "vault entry cannot be opened with the vault key"
+  },
+  {
+    "id": "cli.host.fault.vault_empty_secret",
+    "description": "Vault error: empty secret",
+    "other": "secret value is empty"
+  },
+  {
+    "id": "cli.host.fault.vault_not_found",
+    "description": "Vault error: not found",
+    "other": "no secret under this name"
+  },
+  {
+    "id": "cli.host.fault.vault_bad_name",
+    "description": "Vault error: bad name",
+    "other": "secret name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore"
+  },
+  {
+    "id": "cli.host.fault.vault_nothing_to_rotate",
+    "description": "Vault error: nothing to rotate",
+    "other": "vault holds no entry, so there is nothing to rotate"
   }
 ]

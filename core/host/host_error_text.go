@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 type localizedHostError struct {
@@ -41,6 +42,18 @@ func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
+		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},
+		{vault.ErrKeyAbsent, "cli.host.fault.vault_key_absent"},
+		{vault.ErrKeyringTimeout, "cli.host.fault.vault_keyring_timeout"},
+		{vault.ErrKeyFileOpen, "cli.host.fault.vault_key_file_open"},
+		{vault.ErrKeyNotRegular, "cli.host.fault.vault_key_not_regular"},
+		{vault.ErrKeyLength, "cli.host.fault.vault_key_length"},
+		{vault.ErrKeyEncoding, "cli.host.fault.vault_key_encoding"},
+		{vault.ErrLocked, "cli.host.fault.vault_locked"},
+		{vault.ErrEmptySecret, "cli.host.fault.vault_empty_secret"},
+		{vault.ErrNotFound, "cli.host.fault.vault_not_found"},
+		{vault.ErrBadName, "cli.host.fault.vault_bad_name"},
+		{vault.ErrNothingToRotate, "cli.host.fault.vault_nothing_to_rotate"},
 		{errConversationAccount, "cli.host.fault.conversation_account"},
 		{errConversationFork, "cli.host.fault.conversation_fork"},
 		{errConversationRestore, "cli.host.fault.conversation_restore"},

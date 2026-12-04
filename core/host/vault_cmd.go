@@ -8,12 +8,13 @@ import (
 	"os"
 	"strings"
 
+	"golang.org/x/term"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
-	"golang.org/x/term"
 )
 
 const (
@@ -126,7 +127,7 @@ func (s secretSource) read(cliMessages *clitext.Messages, lang i18n.Language) (s
 		return "", cliMessages.Failure(lang, err, clitext.HostVaultValueRead, nil)
 	}
 	if len(data) > maxSecretBytes {
-		return "", cliMessages.Failure(lang, errSecretTooLarge(cliMessages, lang), clitext.HostVaultValueTooLarge, nil)
+		return "", cliMessages.Failure(lang, bufio.ErrTooLong, clitext.HostVaultValueTooLarge, nil)
 	}
 	return strings.TrimRight(string(data), "\r\n"), nil
 }
@@ -145,7 +146,7 @@ func (s secretSource) readHidden(cliMessages *clitext.Messages, lang i18n.Langua
 	}
 	switch {
 	case errors.Is(readErr, bufio.ErrTooLong):
-		return "", cliMessages.Failure(lang, errSecretTooLarge(cliMessages, lang), clitext.HostVaultValueTooLarge, nil)
+		return "", cliMessages.Failure(lang, bufio.ErrTooLong, clitext.HostVaultValueTooLarge, nil)
 	case readErr != nil:
 		return "", cliMessages.Failure(lang, readErr, clitext.HostVaultValueRead, nil)
 	}
@@ -153,20 +154,20 @@ func (s secretSource) readHidden(cliMessages *clitext.Messages, lang i18n.Langua
 }
 
 func readTerminalLine(console *os.File) ([]byte, error) {
-	fd := int(console.Fd())
-	state, err := term.MakeRaw(fd)
+	descriptor := int(console.Fd())
+	state, err := term.MakeRaw(descriptor)
 	if err != nil {
 		return nil, err
 	}
 	secret, readErr := readBoundedLine(console, maxSecretBytes)
-	return secret, errors.Join(readErr, term.Restore(fd, state))
+	return secret, errors.Join(readErr, term.Restore(descriptor, state))
 }
 
-func readBoundedLine(in io.Reader, limit int) ([]byte, error) {
+func readBoundedLine(reader io.Reader, limit int) ([]byte, error) {
 	var line []byte
 	var one [1]byte
 	for {
-		count, err := in.Read(one[:])
+		count, err := reader.Read(one[:])
 		if count == 1 {
 			switch one[0] {
 			case '\n', '\r':
@@ -175,7 +176,7 @@ func readBoundedLine(in io.Reader, limit int) ([]byte, error) {
 				return nil, context.Canceled
 			}
 			if len(line) == limit {
-				return nil, bufio.ErrTooLong
+				return nil, errors.Join(bufio.ErrTooLong, discardLine(reader))
 			}
 			line = append(line, one[0])
 		}
@@ -188,12 +189,20 @@ func readBoundedLine(in io.Reader, limit int) ([]byte, error) {
 	}
 }
 
-func errSecretTooLarge(cliMessages *clitext.Messages, lang i18n.Language) error {
-	text, err := cliMessages.Text(lang, clitext.HostVaultValueTooLarge, nil)
-	if err != nil {
-		return err
+func discardLine(reader io.Reader) error {
+	var one [1]byte
+	for {
+		count, err := reader.Read(one[:])
+		if count == 1 && (one[0] == '\n' || one[0] == '\r' || one[0] == ctrlC) {
+			return nil
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 	}
-	return errors.New(text)
 }
 
 func vaultReply(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, home vault.KeyHome) (string, error) {

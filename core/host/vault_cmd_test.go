@@ -5,10 +5,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -17,7 +23,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/vault"
-	"github.com/zalando/go-keyring"
 )
 
 const verbSentinel = "sk-verb-sentinel-9d2b6f11-never-print"
@@ -37,7 +42,10 @@ func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (str
 		if err != nil {
 			return "", err
 		}
-		text, _ := result.Data().(string)
+		text, ok := result.Data().(string)
+		if !ok {
+			t.Fatalf("vault %s replied %T, want a string", verb, result.Data())
+		}
 		return text, nil
 	}
 	t.Fatalf("no vault %s verb", verb)
@@ -154,7 +162,7 @@ func TestVaultListNamesWhereTheKeyIs(t *testing.T) {
 	if !strings.Contains(listing, "system keyring, account "+account) {
 		t.Fatalf("list %q does not name the keyring account %s", listing, account)
 	}
-	if err := keyring.Delete("herrscher", account); err != nil {
+	if err = keyring.Delete("herrscher", account); err != nil {
 		t.Fatal(err)
 	}
 	_, err = runVaultVerb(t, "", "list", nil)
@@ -213,7 +221,7 @@ func TestReadBoundedLineStopsAtTheLimit(t *testing.T) {
 	if err != nil || string(got) != "sk-short" {
 		t.Fatalf("readBoundedLine = %q, %v; want the line before the carriage return", got, err)
 	}
-	if _, err := readBoundedLine(strings.NewReader(strings.Repeat("a", 65)+"\n"), 64); !errors.Is(err, bufio.ErrTooLong) {
+	if _, err = readBoundedLine(strings.NewReader(strings.Repeat("a", 65)+"\n"), 64); !errors.Is(err, bufio.ErrTooLong) {
 		t.Fatalf("readBoundedLine over the limit: %v, want bufio.ErrTooLong", err)
 	}
 	exact, err := readBoundedLine(strings.NewReader(strings.Repeat("b", 64)+"\n"), 64)
@@ -231,7 +239,7 @@ func TestReadBoundedLineStopsOnCtrlC(t *testing.T) {
 func TestVaultKeysRenderInFrench(t *testing.T) {
 	err := fmt.Errorf("keys.providers.anthropic: %w", config.ErrKeysVaultName)
 	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
-	if !strings.Contains(french.Error(), "1 à 64 lettres") || !errors.Is(french, config.ErrKeysVaultName) {
+	if !strings.Contains(french.Error(), "lettre ou un chiffre") || !errors.Is(french, config.ErrKeysVaultName) {
 		t.Fatalf("french = %q, want the localized vault name rule with its sentinel", french.Error())
 	}
 	missing := fmt.Errorf("keys.providers.anthropic: %w", keyproxy.ErrKeyVault)
@@ -279,7 +287,147 @@ func TestVaultSetRefusesAnOversizedSecret(t *testing.T) {
 	if err == nil {
 		t.Fatal("vault set accepted a secret larger than the limit")
 	}
-	if _, openErr := vault.Open(vault.DefaultDir()); !errors.Is(openErr, vault.ErrKeyAbsent) {
-		t.Fatalf("an oversized secret created a vault: %v", openErr)
+	if _, statErr := os.Stat(filepath.Join(vault.DefaultDir(), "vault.json")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("an oversized secret wrote a vault file: %v", statErr)
 	}
+}
+
+func TestReadBoundedLineDrainsAnOversizedLine(t *testing.T) {
+	reader := strings.NewReader(strings.Repeat("a", 65) + "\nNEXT")
+	if _, err := readBoundedLine(reader, 64); !errors.Is(err, bufio.ErrTooLong) {
+		t.Fatalf("readBoundedLine over the limit: %v, want bufio.ErrTooLong", err)
+	}
+	rest, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(rest) != "NEXT" {
+		t.Fatalf("after an oversized line the terminal still holds %q, want the input after its line end", rest)
+	}
+}
+
+func TestVaultNameMessageSaysTheFirstCharacterIsALetterOrDigit(t *testing.T) {
+	useVaultState(t)
+	_, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "-x"})
+	if !errors.Is(err, vault.ErrBadName) {
+		t.Fatalf("vault set with the name -x: %v, want ErrBadName", err)
+	}
+	if !strings.Contains(err.Error(), "first a letter or digit") {
+		t.Fatalf("name message %q does not say the first character must be a letter or digit", err)
+	}
+}
+
+func TestVaultListOfAFreshVaultIsEmpty(t *testing.T) {
+	useVaultState(t)
+	listing, err := runVaultVerb(t, "", "list", nil)
+	if err != nil {
+		t.Fatalf("vault list on a fresh vault: %v", err)
+	}
+	if !strings.Contains(listing, "holds no entry") {
+		t.Fatalf("vault list on a fresh vault = %q, want the empty listing", listing)
+	}
+}
+
+func TestVaultRemoveOnAFreshVaultIsNotFound(t *testing.T) {
+	useVaultState(t)
+	if _, err := runVaultVerb(t, "", "rm", map[string]string{paramName: "x"}); !errors.Is(err, vault.ErrNotFound) {
+		t.Fatalf("vault rm x on a fresh vault: %v, want ErrNotFound", err)
+	}
+}
+
+func TestVaultRotateOnAFreshVaultSaysThereIsNothingToDo(t *testing.T) {
+	useVaultState(t)
+	_, err := runVaultVerb(t, "", "rotate", nil)
+	if !errors.Is(err, vault.ErrNothingToRotate) {
+		t.Fatalf("vault rotate on a fresh vault: %v, want ErrNothingToRotate", err)
+	}
+	if strings.Contains(err.Error(), "key") {
+		t.Fatalf("vault rotate on a fresh vault names a key: %q", err)
+	}
+}
+
+func TestEveryVaultSentinelHasItsText(t *testing.T) {
+	sentinels := map[string]error{
+		"ErrUnknownVersion":  vault.ErrUnknownVersion,
+		"ErrKeyAbsent":       vault.ErrKeyAbsent,
+		"ErrKeyringTimeout":  vault.ErrKeyringTimeout,
+		"ErrKeyFileOpen":     vault.ErrKeyFileOpen,
+		"ErrKeyNotRegular":   vault.ErrKeyNotRegular,
+		"ErrKeyLength":       vault.ErrKeyLength,
+		"ErrKeyEncoding":     vault.ErrKeyEncoding,
+		"ErrLocked":          vault.ErrLocked,
+		"ErrEmptySecret":     vault.ErrEmptySecret,
+		"ErrNotFound":        vault.ErrNotFound,
+		"ErrBadName":         vault.ErrBadName,
+		"ErrNothingToRotate": vault.ErrNothingToRotate,
+	}
+	exported := exportedVaultSentinels(t)
+	if len(exported) != len(sentinels) {
+		t.Fatalf("core/vault exports %d sentinels %v, the test lists %d", len(exported), exported, len(sentinels))
+	}
+	for _, name := range exported {
+		sentinel, known := sentinels[name]
+		if !known {
+			t.Fatalf("core/vault exports %s, which this test does not list", name)
+		}
+		probe := fmt.Errorf("probe: %w", sentinel)
+		french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, probe)
+		if !errors.Is(french, sentinel) {
+			t.Fatalf("%s lost its sentinel in French: %v", name, french)
+		}
+		if strings.Contains(french.Error(), sentinel.Error()) {
+			t.Fatalf("%s has no French text: %q", name, french.Error())
+		}
+		english := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, probe)
+		if !strings.Contains(english.Error(), sentinel.Error()) {
+			t.Fatalf("%s has no English text: %q", name, english.Error())
+		}
+	}
+}
+
+func exportedVaultSentinels(t *testing.T) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join("..", "vault", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	var names []string
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, exportedErrVars(file)...)
+	}
+	return names
+}
+
+func exportedErrVars(file *ast.File) []string {
+	var names []string
+	for _, decl := range file.Decls {
+		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR {
+			names = append(names, exportedErrNames(gen)...)
+		}
+	}
+	return names
+}
+
+func exportedErrNames(gen *ast.GenDecl) []string {
+	var names []string
+	for _, spec := range gen.Specs {
+		valueSpec, ok := spec.(*ast.ValueSpec)
+		if !ok {
+			continue
+		}
+		for _, ident := range valueSpec.Names {
+			if ast.IsExported(ident.Name) && strings.HasPrefix(ident.Name, "Err") {
+				names = append(names, ident.Name)
+			}
+		}
+	}
+	return names
 }

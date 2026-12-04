@@ -171,7 +171,7 @@ func writeProviderJSON(home homeFS, rel string, doc map[string]any) error {
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", rel, err)
 	}
-	if err := writeFootprinted(home, rel, append(out, '\n')); err != nil {
+	if err := writeFootprinted(home, rel, append(out, '\n'), nil); err != nil {
 		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil
@@ -291,7 +291,7 @@ func writeCodexSelfTools(home homeFS, rel, herrscherBin string) error {
 	if _, decodeErr := toml.Decode(string(out), &reread); decodeErr != nil {
 		return fmt.Errorf("encode %s: %w", rel, decodeErr)
 	}
-	if err := writeFootprinted(home, rel, out); err != nil {
+	if err := writeFootprinted(home, rel, out, nil); err != nil {
 		return fmt.Errorf("write %s: %w", rel, err)
 	}
 	return nil

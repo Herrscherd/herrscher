@@ -279,13 +279,14 @@ type Agent struct {
 	Account string
 	RTK     bool
 	// Role is the delegation role of the session being provisioned, RoleWorker for a session a lead spawned and empty otherwise. It selects the MCP servers the session keeps, see SelectMCP.
-	Role              string
-	ContextDelta      Switch
-	ContextDeltaValue string
-	StablePrefix      Switch
-	StablePrefixValue string
-	MCPNotice         string
-	MCPSource         MCPSource
+	Role                 string
+	ContextDelta         Switch
+	ContextDeltaValue    string
+	StablePrefix         Switch
+	StablePrefixValue    string
+	MCPNotice            string
+	MCPSource            MCPSource
+	beforeProviderRename func(rel string) error
 }
 
 // Switch is a per-agent on or off setting read from a file under the agent's home. SwitchInherit leaves the daemon's default in force, SwitchOn and SwitchOff override it, and SwitchUnknown is a file holding another value, which the session reads as off with a warning.
@@ -398,7 +399,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 			return err
 		}
 	}
-	return writeProviderFiles(home, files)
+	return writeProviderFiles(home, files, a.beforeProviderRename)
 }
 
 func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string) error {

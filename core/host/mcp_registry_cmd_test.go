@@ -362,7 +362,7 @@ func TestMCPRemoveRetriedAfterTheVaultFailedErasesTheEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(vaultFile, []byte("not a vault"), 0o600); err != nil {
+	if err = os.WriteFile(vaultFile, []byte("not a vault"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err = runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"})

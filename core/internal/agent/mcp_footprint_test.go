@@ -172,13 +172,12 @@ func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *test
 		t.Fatal(err)
 	}
 	cut := errors.New("generation cut before the rename")
-	beforeProviderRename = func(rel string) error {
+	a.beforeProviderRename = func(rel string) error {
 		if rel == cursorMCPFile {
 			return cut
 		}
 		return nil
 	}
-	t.Cleanup(func() { beforeProviderRename = func(string) error { return nil } })
 	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
 	if err := a.Materialize(t.Context(), wt); !errors.Is(err, cut) {
 		t.Fatalf("Materialize = %v, want the injected cut", err)
@@ -186,7 +185,7 @@ func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *test
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
 		t.Fatalf("the file the cut generation left behind was taken for edited by hand: %v", err)
 	}
-	beforeProviderRename = func(string) error { return nil }
+	a.beforeProviderRename = nil
 	if err := a.Materialize(t.Context(), wt); err != nil {
 		t.Fatalf("the generation after the cut: %v", err)
 	}
@@ -205,7 +204,7 @@ func TestCheckProviderFilesAcceptsTheFileOfAPendingFootprint(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorded := newFootprints()
-	if err := json.Unmarshal(recordedRaw, &recorded); err != nil {
+	if err = json.Unmarshal(recordedRaw, &recorded); err != nil {
 		t.Fatal(err)
 	}
 	next := []byte(`{"mcpServers":{"pending":{"command":"pending-bin"}}}`)

@@ -172,8 +172,6 @@ func refuseTrackedFiles(ctx context.Context, worktree string) error {
 	return nil
 }
 
-var beforeProviderRename = func(string) error { return nil }
-
 type footprints struct {
 	Validated map[string]string `json:"validated"`
 	Pending   map[string]string `json:"pending"`
@@ -235,16 +233,16 @@ func readFootprints(home homeFS) (footprints, error) {
 	return recorded, nil
 }
 
-func writeProviderFiles(home homeFS, files []providerFile) error {
+func writeProviderFiles(home homeFS, files []providerFile, beforeRename func(rel string) error) error {
 	for idx := range files {
-		if err := writeFootprinted(home, files[idx].rel, files[idx].content); err != nil {
+		if err := writeFootprinted(home, files[idx].rel, files[idx].content, beforeRename); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func writeFootprinted(home homeFS, rel string, content []byte) error {
+func writeFootprinted(home homeFS, rel string, content []byte, beforeRename func(rel string) error) error {
 	recorded, err := readFootprints(home)
 	if err != nil {
 		return err
@@ -253,8 +251,10 @@ func writeFootprinted(home homeFS, rel string, content []byte) error {
 	if err := writeFootprints(home, recorded); err != nil {
 		return err
 	}
-	if err := beforeProviderRename(rel); err != nil {
-		return err
+	if beforeRename != nil {
+		if err := beforeRename(rel); err != nil {
+			return err
+		}
 	}
 	if err := writeOwnerOnly(home, rel, content); err != nil {
 		return err

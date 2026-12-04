@@ -8327,7 +8327,7 @@
   {
     "id": "cli.help.param.person.identity",
     "description": "Help of the identity parameters",
-    "other": "an identity such as discord:189234, telegram:5521, device:laptop-7f2c or local"
+    "other": "an identity such as chat:189234, telegram:5521, device:laptop-7f2c or local"
   },
   {
     "id": "cli.host.fault.identity_unlinked",
@@ -8357,6 +8357,6 @@
   {
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Error of a host command: an identity is malformed",
-    "other": "herrscher: an identity is local, or a kind and an id, such as discord:189234"
+    "other": "herrscher: an identity is local, or a kind and an id, such as chat:189234"
   }
 ]

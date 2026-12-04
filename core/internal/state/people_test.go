@@ -69,7 +69,7 @@ func TestAnExistingStateWithoutPeopleGetsTheLocalPersonOnceWithItsSessions(t *te
 func TestAStateThatAlreadyHasPeopleKeepsThem(t *testing.T) {
 	path := writeRawState(t, map[string]any{
 		"format":   CurrentFormat,
-		"people":   []map[string]any{{"id": "sam", "identities": []string{"discord:1"}}},
+		"people":   []map[string]any{{"id": "sam", "identities": []string{"chat:1"}}},
 		"sessions": []map[string]any{{"name": "alpha", "person": "sam", "channelID": "c1"}},
 	})
 	st, err := LoadState(path)
@@ -124,25 +124,25 @@ func TestAnIdentityBelongsToOnePerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"discord:1"}}); err != nil {
+	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddPerson(Person{ID: "alex", Identities: []string{"discord:1"}}); !errors.Is(err, ErrIdentityLinked) {
+	if err := st.AddPerson(Person{ID: "alex", Identities: []string{"chat:1"}}); !errors.Is(err, ErrIdentityLinked) {
 		t.Fatalf("adding alex with sam's identity gave %v, want ErrIdentityLinked", err)
 	}
 	if err := st.AddPerson(Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.LinkIdentities("alex", []string{"discord:1"}); !errors.Is(err, ErrIdentityLinked) {
+	if _, err := st.LinkIdentities("alex", []string{"chat:1"}); !errors.Is(err, ErrIdentityLinked) {
 		t.Fatalf("linking sam's identity to alex gave %v, want ErrIdentityLinked", err)
 	}
-	if owner, linked := st.PersonOf("discord:1"); !linked || owner != "sam" {
-		t.Fatalf("discord:1 belongs to %q, want sam", owner)
+	if owner, linked := st.PersonOf("chat:1"); !linked || owner != "sam" {
+		t.Fatalf("chat:1 belongs to %q, want sam", owner)
 	}
 	if err := st.AddPerson(Person{ID: "sam"}); !errors.Is(err, ErrPersonExists) {
 		t.Fatalf("a second sam gave %v, want ErrPersonExists", err)
 	}
-	if _, err := st.LinkIdentities("nobody", []string{"discord:2"}); !errors.Is(err, ErrUnknownPerson) {
+	if _, err := st.LinkIdentities("nobody", []string{"chat:2"}); !errors.Is(err, ErrUnknownPerson) {
 		t.Fatalf("linking to an unknown person gave %v, want ErrUnknownPerson", err)
 	}
 }

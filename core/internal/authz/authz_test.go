@@ -661,7 +661,7 @@ func TestAnAgentNeverAddsAPerson(t *testing.T) {
 
 func TestAnIdentityLinkedToAlexCannotActForSam(t *testing.T) {
 	request := Request{
-		Principal: Principal{ID: "discord:1"},
+		Principal: Principal{ID: "chat:1"},
 		Path:      []string{"session", "send"},
 		Subject:   Subject{Session: "revue", Person: "sam"},
 		Person:    "alex",

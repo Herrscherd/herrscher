@@ -10,10 +10,10 @@ import (
 
 func TestASessionStartedByAnIdentityBelongsToItsPerson(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"discord:1"}}); err != nil {
+	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	ctx := contracts.WithPrincipal(context.Background(), "discord:1")
+	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
 	if _, err := h.sessionCreateRun(ctx, args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}

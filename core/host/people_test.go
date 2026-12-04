@@ -37,13 +37,13 @@ func TestAGatewayIdentityLinkedToAlexCannotActForSam(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.LinkIdentities("alex", []string{"discord:1"}); err != nil {
+	if _, err := st.LinkIdentities("alex", []string{"chat:1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SetRole("discord:1", "operator", ""); err != nil {
+	if _, err := st.SetRole("chat:1", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := contracts.WithPrincipal(context.Background(), "discord:1")
+	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
 	if _, err := h.authorize(ctx, []string{"session", "send", "revue"}); err == nil {
 		t.Fatal("an identity linked to alex acted for sam")
 	}
@@ -103,7 +103,7 @@ func TestADeviceLinkedToAlexCannotActForSam(t *testing.T) {
 func TestWithNoRoleAnUnlinkedGatewayIdentityIsRefusedWithItsRemedy(t *testing.T) {
 	h, _ := linkedHub(t, nil)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
-	if _, err := h.authorize(ctx, []string{"person", "link", "local", "discord:9"}); !errors.Is(err, errIdentityUnlinked) {
+	if _, err := h.authorize(ctx, []string{"person", "link", "local", "chat:9"}); !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("an unlinked identity linked a person with no role granted: %v", err)
 	}
 	if _, err := h.authorize(ctx, []string{"host", "rm", "build1"}); !errors.Is(err, errIdentityUnlinked) {
@@ -120,7 +120,7 @@ func TestWithNoRoleALinkedIdentityCannotRunAPersonVerb(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(ctx, []string{"person", "link", "local", "discord:9"}); !errors.Is(err, errPersonNeedsOperator) {
+	if _, err := h.authorize(ctx, []string{"person", "link", "local", "chat:9"}); !errors.Is(err, errPersonNeedsOperator) {
 		t.Fatalf("a linked identity with no role ran a person verb: %v, want errPersonNeedsOperator", err)
 	}
 	if _, err := h.authorize(ctx, []string{"host", "rm", "build1"}); err != nil {
@@ -130,7 +130,7 @@ func TestWithNoRoleALinkedIdentityCannotRunAPersonVerb(t *testing.T) {
 
 func TestWithNoRoleTheLocalOwnerRunsThePersonVerbs(t *testing.T) {
 	h, _ := linkedHub(t, nil)
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"person", "link", "local", "discord:9"}); err != nil {
+	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"person", "link", "local", "chat:9"}); err != nil {
 		t.Fatalf("the local owner was refused a person verb: %v", err)
 	}
 }
@@ -156,13 +156,13 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "discord:1", "telegram:5521"})); err != nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "chat:1", "telegram:5521"})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err == nil {
 		t.Fatal("a second sam was added")
 	}
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "alex", "discord:1"})); err == nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "alex", "chat:1"})); err == nil {
 		t.Fatal("alex took an identity sam holds")
 	}
 	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "not an identity"})); err == nil {
@@ -172,7 +172,7 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "sam") || !strings.Contains(out, "discord:1, telegram:5521") {
+	if !strings.Contains(out, "sam") || !strings.Contains(out, "chat:1, telegram:5521") {
 		t.Fatalf("person list = %q, want sam with both identities", out)
 	}
 }

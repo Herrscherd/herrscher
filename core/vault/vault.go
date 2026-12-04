@@ -31,7 +31,7 @@ const (
 	keyStaging    = "vault.key.new"
 	lockFileName  = "vault.lock"
 	keyBytes      = 32
-	sharedWait    = 10 * time.Second
+	lockWait      = 10 * time.Second
 	fileMode      = 0o600
 	dirMode       = 0o700
 )
@@ -61,7 +61,7 @@ var (
 	ErrBadName = errors.New("secret name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore")
 	// ErrNothingToRotate reports a vault with no entry, so a key rotation has nothing to re-encrypt.
 	ErrNothingToRotate = errors.New("vault holds no entry, so there is nothing to rotate")
-	// ErrWriteInProgress reports a vault whose write lock stayed held for longer than a read waits, so the read gave up.
+	// ErrWriteInProgress reports a vault whose lock stayed held for longer than the wait allows, so the command gave up.
 	ErrWriteInProgress = errors.New("a vault write holds the lock, try again once it finishes")
 )
 
@@ -119,26 +119,34 @@ func DefaultDir() string {
 	return filepath.Dir(config.DefaultPath())
 }
 
-// Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrWriteInProgress when a write holds the lock for longer than the read waits, and ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
+// Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrWriteInProgress when a write holds the lock for longer than the wait allows, and ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
 func Open(dir string) (*Vault, error) {
-	return openWithin(dir, sharedWait)
+	return openWithin(dir, lockWait)
 }
 
 func openWithin(dir string, wait time.Duration) (*Vault, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, fmt.Errorf("create vault directory: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	release, err := lockWithin(context.Background(), filepath.Join(dir, lockFileName), wait, filelock.AcquireShared)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return openVault(dir, false, osRing())
+}
+
+func lockWithin(ctx context.Context, path string, wait time.Duration, take func(context.Context, string) (func(), error)) (func(), error) {
+	waitCtx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
-	release, err := filelock.AcquireShared(ctx, filepath.Join(dir, lockFileName))
-	if errors.Is(err, context.DeadlineExceeded) {
+	release, err := take(waitCtx, path)
+	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
 		return nil, fmt.Errorf("lock vault: %w", ErrWriteInProgress)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("lock vault: %w", err)
 	}
-	defer release()
-	return openVault(dir, false, osRing())
+	return release, nil
 }
 
 // OpenForWrite opens the vault in dir and creates its key when the vault holds no entry yet; it refuses to make a new key for a vault that has entries.
@@ -149,14 +157,18 @@ func OpenForWrite(dir string) (*Vault, error) {
 	return openVault(dir, true, osRing())
 }
 
-// Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry.
+// Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry. It waits for the lock as long as Open does, and returns ErrWriteInProgress when a write holds it for longer; the wait does not cover edit.
 func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error) error {
+	return editWithin(ctx, dir, create, lockWait, edit)
+}
+
+func editWithin(ctx context.Context, dir string, create bool, wait time.Duration, edit func(*Vault) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
+	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), wait, filelock.Acquire)
 	if err != nil {
-		return fmt.Errorf("lock vault: %w", err)
+		return err
 	}
 	defer release()
 	opened, err := openVault(dir, create, osRing())

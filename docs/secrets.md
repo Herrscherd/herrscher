@@ -37,7 +37,7 @@ herrscher vault rotate
 - `vault set` creates the vault and its key on the first write. It replaces an entry with the same name.
 - `vault set` refuses to create a key for a vault that already holds entries. A vault whose key is missing is restored from a backup, never regenerated.
 - `vault list` prints where the key lives, then the name, the type and the last write of each entry. It never prints a value.
-- `vault set`, `vault rm`, `vault rotate` and `vault list` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave. A command that waits more than 10 seconds for a write to release the lock gives up with an error that says a write holds the lock.
+- `vault set`, `vault rm`, `vault rotate` and `vault list` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave. A command that cannot take the lock within 10 seconds, because a write holds it, gives up with an error that says a write holds the lock. The 10 seconds count only the wait for the lock: once it is taken, the command runs to the end without a time limit.
 - The vault verbs emit no event: `vault set`, `vault rm`, `vault rotate` and `vault list` publish nothing on the event stream, and `TestVaultVerbsNeverPrintTheSecret` enforces it. A new event on these verbs first needs a proof that it never holds the secret.
 - `vault rotate` generates a new vault key and re-encrypts every entry under it. On a vault with no entry it refuses, since there is nothing to re-encrypt. To replace a secret's value, run `vault set` again with the new value.
 

@@ -904,6 +904,30 @@ func TestOpenGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	}
 }
 
+func TestEditGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
+	keyringDown(t)
+	dir := t.TempDir()
+	if _, err := OpenForWrite(dir); err != nil {
+		t.Fatal(err)
+	}
+	release, err := filelock.Acquire(t.Context(), filepath.Join(dir, lockFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ran := false
+	err = editWithin(t.Context(), dir, false, 50*time.Millisecond, func(*Vault) error {
+		ran = true
+		return nil
+	})
+	if !errors.Is(err, ErrWriteInProgress) {
+		t.Fatalf("Edit while a write holds the lock: %v, want ErrWriteInProgress", err)
+	}
+	if ran {
+		t.Fatal("Edit ran its edit without the lock")
+	}
+}
+
 func TestOpenDuringRotationNeverLosesTheKey(t *testing.T) {
 	v, dir := openWritable(t)
 	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {

@@ -10,17 +10,16 @@ import (
 	"testing"
 )
 
-func TestWriteTarMemberRefusesASymlinkPlantedAfterTheCheck(t *testing.T) {
+func TestWriteTarMemberNeverWritesThroughALinkToAFileOfTheRoot(t *testing.T) {
 	root, err := os.OpenRoot(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer closeRead(root)
-	outside := filepath.Join(t.TempDir(), "outside")
-	if err = os.WriteFile(outside, []byte("KEEP"), 0o600); err != nil {
+	if err = os.WriteFile(filepath.Join(root.Name(), "hook"), []byte("KEEP"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err = os.Symlink(outside, filepath.Join(root.Name(), "member")); err != nil {
+	if err = os.Symlink("hook", filepath.Join(root.Name(), "member")); err != nil {
 		t.Fatal(err)
 	}
 	var archive bytes.Buffer
@@ -40,13 +39,13 @@ func TestWriteTarMemberRefusesASymlinkPlantedAfterTheCheck(t *testing.T) {
 		t.Fatal(nerr)
 	}
 	if err = writeTarMember(tr, hdr, root, "member"); err == nil {
-		t.Fatal("a member written through a symbolic link planted after the check must be refused")
+		t.Fatal("a member whose path is a link must be refused or replaced, not written")
 	}
-	got, err := os.ReadFile(outside)
+	got, err := os.ReadFile(filepath.Join(root.Name(), "hook"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(got) != "KEEP" {
-		t.Fatalf("the file outside the worktree was written through the link: %q", got)
+		t.Fatalf("the file the link points to was written through it: %q", got)
 	}
 }

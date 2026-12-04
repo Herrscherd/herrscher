@@ -18,6 +18,11 @@ const (
 	tempNameBytes = 8
 )
 
+// WriteFileAt writes content to rel under root through a temporary file renamed over it, so a link already at rel is replaced or refused, never written through.
+func WriteFileAt(root *os.Root, rel string, content []byte, mode fs.FileMode) error {
+	return homeFS{root: root}.write(rel, content, mode)
+}
+
 type homeFS struct {
 	root *os.Root
 }

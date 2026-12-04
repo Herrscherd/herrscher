@@ -218,9 +218,8 @@ share. Pass that file through the variable rather than wrapping the script in `f
 would wait for a lock its own caller holds. The default lock only keeps two runs of the script apart: a heavy Go
 command started outside the script still runs beside it unless it takes the same file. When the lock is taken, the
 script says so and waits up to an hour (`HERRSCHER_CHECK_LOCK_WAIT` sets another number of seconds), then gives up with
-an error. The last line prints
-the memory peak of the run. A step killed by the cap fails with its log. Stopping the script, or a failure before the
-steps finish, stops every step still running and releases the lock.
+an error. The last line prints the memory peak of the run. A step killed by the cap fails with its log. Stopping the
+script, or a failure before the steps finish, stops every step still running and releases the lock.
 
 The e2e scenarios run beside the other steps, so their 240-second budget leaves room for a loaded machine.
 

@@ -54,6 +54,7 @@ func hostErrorKeys() []hostErrorKey {
 		{vault.ErrNotFound, "cli.host.fault.vault_not_found"},
 		{vault.ErrBadName, "cli.host.fault.vault_bad_name"},
 		{vault.ErrNothingToRotate, "cli.host.fault.vault_nothing_to_rotate"},
+		{vault.ErrWriteInProgress, "cli.host.fault.vault_write_in_progress"},
 		{errConversationAccount, "cli.host.fault.conversation_account"},
 		{errConversationFork, "cli.host.fault.conversation_fork"},
 		{errConversationRestore, "cli.host.fault.conversation_restore"},

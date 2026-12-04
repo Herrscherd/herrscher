@@ -8360,6 +8360,11 @@
     "other": "no system keyring answered, so the key went to the key file instead"
   },
   {
+    "id": "cli.host.vault.keyring_unreadable",
+    "description": "Reason line of a vault reply: the system keyring holds a key that cannot be read, so the key file holds the key",
+    "other": "the system keyring holds an unreadable key, so the key went to the key file instead"
+  },
+  {
     "id": "cli.host.vault.key_absent",
     "description": "Failure of a vault verb when the vault key is in neither the keyring nor the key file; Place says where it was expected",
     "other": "the vault key is missing from the system keyring and the key file: restore the key from your backup, the daemon never makes a new key for a vault that holds entries; it was expected {{.Place}}"
@@ -8448,5 +8453,10 @@
     "id": "cli.host.fault.vault_nothing_to_rotate",
     "description": "Vault error: nothing to rotate",
     "other": "vault holds no entry, so there is nothing to rotate"
+  },
+  {
+    "id": "cli.host.fault.vault_write_in_progress",
+    "description": "Vault error: write in progress",
+    "other": "a vault write holds the lock, try again once it finishes"
   }
 ]

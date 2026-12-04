@@ -123,9 +123,12 @@ func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 		reply, err := cli.Plain(h.Dispatch(withLocalPrincipal(t.Context()), args))
 		if err != nil {
 			outputs = append(outputs, err.Error())
-			return
+		} else {
+			outputs = append(outputs, reply)
 		}
-		outputs = append(outputs, reply)
+		if len(*events) != 0 {
+			t.Fatalf("vault %s emitted %d event(s), want none: a new event on a vault verb must first be proven to hold no secret before this assertion changes", args[1], len(*events))
+		}
 	}
 	run("vault", "set", "--name", "anthropic-main")
 	run("vault", "list")
@@ -137,11 +140,6 @@ func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 	for index, output := range outputs {
 		if strings.Contains(output, verbSentinel) {
 			t.Fatalf("vault output %d holds the secret: %s", index, output)
-		}
-	}
-	for index, event := range *events {
-		if strings.Contains(event.Text, verbSentinel) || strings.Contains(fmt.Sprint(event), verbSentinel) {
-			t.Fatalf("vault event %d holds the secret: %+v", index, event)
 		}
 	}
 	if outputs[0] == "" || !strings.Contains(outputs[0], "anthropic-main") {
@@ -188,6 +186,25 @@ func TestVaultListNamesTheKeyFileWhenNoKeyringAnswers(t *testing.T) {
 	if !strings.Contains(listing, keyFile) {
 		t.Fatalf("list %q does not name the key file %s", listing, keyFile)
 	}
+	if !strings.Contains(listing, "no system keyring answered") {
+		t.Fatalf("list %q does not say why the key file holds the key", listing)
+	}
+}
+
+func TestVaultRemoveSaysWhereTheKeyIs(t *testing.T) {
+	keyring.MockInitWithError(errors.New("no secret service in this test"))
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+		t.Fatal(err)
+	}
+	reply, err := runVaultVerb(t, "", "rm", map[string]string{paramName: "anthropic-main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyFile := filepath.Join(vault.DefaultDir(), "vault.key")
+	if !strings.Contains(reply, keyFile) || !strings.Contains(reply, "no system keyring answered") {
+		t.Fatalf("rm reply %q does not say where the key is", reply)
+	}
 }
 
 func TestVaultReplySaysWhyTheKeyWentToTheKeyFile(t *testing.T) {
@@ -227,6 +244,49 @@ func TestReadBoundedLineStopsAtTheLimit(t *testing.T) {
 	exact, err := readBoundedLine(strings.NewReader(strings.Repeat("b", 64)+"\n"), 64)
 	if err != nil || len(exact) != 64 {
 		t.Fatalf("readBoundedLine at the limit = %d bytes, %v; want 64 bytes", len(exact), err)
+	}
+}
+
+func TestVaultSetStopsAtTheFirstLineBreak(t *testing.T) {
+	useVaultState(t)
+	if _, err := runVaultVerb(t, "a\nb", "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+		t.Fatalf("vault set from a piped multi-line value: %v", err)
+	}
+	opened, err := vault.Open(vault.DefaultDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := opened.Value("anthropic-main"); err != nil || got != "a" {
+		t.Fatalf("stored value = %q, %v; want the first line only", got, err)
+	}
+}
+
+func TestVaultKeyAbsentSaysWhyTheKeyringWasNotRead(t *testing.T) {
+	absent := vault.KeyAbsentError{Home: vault.KeyHome{Path: "/state/vault.key", Fallback: fmt.Errorf("keyring: %w", vault.ErrKeyringTimeout)}}
+	err := vaultFailure(clitext.NewMessages(), i18n.English, absent)
+	if !errors.Is(err, vault.ErrKeyAbsent) {
+		t.Fatalf("vaultFailure lost ErrKeyAbsent: %v", err)
+	}
+	if !strings.Contains(err.Error(), "/state/vault.key") || !strings.Contains(err.Error(), "did not answer in time") {
+		t.Fatalf("message %q does not say the keyring did not answer", err)
+	}
+}
+
+func TestVaultReplySaysTheKeyringHeldAnUnreadableKey(t *testing.T) {
+	home := vault.KeyHome{Path: "/state/vault.key", Fallback: fmt.Errorf("keyring: %w", vault.ErrKeyEncoding)}
+	english, err := vaultReply(clitext.NewMessages(), i18n.English, clitext.HostVaultRotate, nil, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(english, "holds an unreadable key") {
+		t.Fatalf("english reply %q does not say the keyring held an unreadable key", english)
+	}
+	french, err := vaultReply(clitext.NewMessages(), i18n.French, clitext.HostVaultRotate, nil, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(french, "clé illisible") {
+		t.Fatalf("french reply %q does not say the keyring held an unreadable key", french)
 	}
 }
 
@@ -360,6 +420,7 @@ func TestEveryVaultSentinelHasItsText(t *testing.T) {
 		"ErrNotFound":        vault.ErrNotFound,
 		"ErrBadName":         vault.ErrBadName,
 		"ErrNothingToRotate": vault.ErrNothingToRotate,
+		"ErrWriteInProgress": vault.ErrWriteInProgress,
 	}
 	exported := exportedVaultSentinels(t)
 	if len(exported) != len(sentinels) {

@@ -20,6 +20,7 @@ const (
 	HostVaultKeyAbsent          = "cli.host.vault.key_absent"
 	HostVaultKeyringTimeout     = "cli.host.vault.keyring_timeout"
 	HostVaultKeyringUnavailable = "cli.host.vault.keyring_unavailable"
+	HostVaultKeyringUnreadable  = "cli.host.vault.keyring_unreadable"
 	HostVaultValuePrompt        = "cli.host.vault.value_prompt"
 	HostVaultValueTooLarge      = "cli.host.vault.value_too_large"
 	HostVaultValueRead          = "cli.host.vault.value_read"
@@ -50,6 +51,7 @@ func vaultKeys() map[Key][]string {
 		HostVaultKeyAbsent:          {ParamVaultPlace},
 		HostVaultKeyringTimeout:     nil,
 		HostVaultKeyringUnavailable: nil,
+		HostVaultKeyringUnreadable:  nil,
 		HostVaultValuePrompt:        nil,
 		HostVaultValueTooLarge:      nil,
 		HostVaultValueRead:          nil,

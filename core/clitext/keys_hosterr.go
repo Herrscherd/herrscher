@@ -33,6 +33,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.vault_not_found":               nil,
 		"cli.host.fault.vault_bad_name":                nil,
 		"cli.host.fault.vault_nothing_to_rotate":       nil,
+		"cli.host.fault.vault_write_in_progress":       nil,
 		"cli.host.fault.turn_in_flight":                nil,
 		"cli.host.fault.checkpoint_number":             nil,
 		"cli.host.fault.not_checkpointable":            nil,

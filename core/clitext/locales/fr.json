@@ -8360,6 +8360,11 @@
     "other": "aucun trousseau système n'a répondu, la clé est donc passée dans le fichier de clé"
   },
   {
+    "id": "cli.host.vault.keyring_unreadable",
+    "description": "Ligne de raison d'une réponse de coffre : le trousseau système contient une clé illisible, le fichier de clé la porte",
+    "other": "le trousseau système contient une clé illisible, la clé est donc passée dans le fichier de clé"
+  },
+  {
     "id": "cli.host.vault.key_absent",
     "description": "Échec d'un verbe vault quand la clé du coffre est absente du trousseau système et du fichier de clé ; Place dit où elle était attendue",
     "other": "la clé du coffre est absente du trousseau système et du fichier de clé : la restaurer depuis la sauvegarde, le daemon ne crée jamais de clé pour un coffre qui contient des entrées ; elle était attendue {{.Place}}"
@@ -8448,5 +8453,10 @@
     "id": "cli.host.fault.vault_nothing_to_rotate",
     "description": "Erreur du coffre : nothing to rotate",
     "other": "le coffre ne contient aucune entrée, il n'y a rien à faire pour la rotation"
+  },
+  {
+    "id": "cli.host.fault.vault_write_in_progress",
+    "description": "Erreur du coffre : écriture en cours",
+    "other": "une écriture du coffre tient le verrou, réessayez quand elle sera finie"
   }
 ]

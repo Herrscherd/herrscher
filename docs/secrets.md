@@ -7,10 +7,13 @@ The daemon keeps its secrets in one encrypted vault, read only by the key proxy 
 | What | Where |
 |------|-------|
 | The vault: every secret, encrypted | `vault.json` in the state directory |
-| The vault key | `vault.key` in the state directory, a separate file |
+| The vault key, when a system keyring answers | the keyring, service `herrscher`, account `vault-<id>` |
+| The vault key, when no keyring answers | `vault.key` in the state directory, mode 0600 |
 | The state directory | `$HERRSCHER_STATE_DIR`, or the directory of `config.json` by default |
 
-The state directory is the one that holds `state.json` and `config.json`. The vault and its key sit next to them, so moving the daemon means copying that folder and the key file.
+The account `<id>` is derived from the absolute path of the state directory, so two daemons with different state directories never share a key. `vault set`, `vault rotate` and `vault list` tell where the key lives.
+
+The key goes to the system keyring when one answers: Secret Service on Linux, the Keychain on macOS, Credential Manager on Windows. When none answers (a Linux server with no Secret Service, a systemd unit with no D-Bus session, a platform without a keyring), the key goes to the key file instead. The daemon looks in the keyring first and in the key file second.
 
 The vault holds the secret values. `config.json` keeps only names: a key source with `"vault": "<name>"` names the entry the key proxy reads at start.
 
@@ -19,40 +22,62 @@ The vault holds the secret values. `config.json` keeps only names: a key source 
 The vault is write-only. A secret goes in and never comes out through a command, an event or a log.
 
 ```
-herrscher vault set anthropic-main "$KEY" --type api_key
+printf %s "$KEY" | herrscher vault set anthropic-main --type api_key
+herrscher vault set anthropic-main
 herrscher vault rm anthropic-main
 herrscher vault list
 herrscher vault rotate
 ```
 
-- `vault set` creates the vault and its key on first use. It replaces an entry with the same name.
+- `vault set` reads the secret from standard input, so it never appears in the command line, the shell history or the process list. On a terminal it prompts with hidden input.
+- `vault set` creates the vault and its key on the first write. It replaces an entry with the same name.
+- `vault set` refuses to create a key for a vault that already holds entries. A vault whose key is missing is restored from a backup, never regenerated.
 - `vault list` prints the name, the type and the last write of each entry. It never prints a value.
 - `vault rotate` generates a new vault key and re-encrypts every entry under it. To replace a secret's value, run `vault set` again with the new value.
 
-Only the owner role may run `vault` verbs. Agents, operators and the steward cannot read, write or rotate the vault from a session.
+Only the owner role may run `vault` verbs. Agents, operators, stewards and observers cannot read, write or rotate the vault from a session.
 
 The key proxy reads its keys when the daemon starts, so restart the daemon after a value changes: `herrscher service restart`.
 
-## Key file
+## Key
 
-The key file is 32 random bytes with mode 0600. The daemon refuses a key file readable or writable by anyone but its owner, and refuses a key that is not a regular file. The key is not derived from a password, so there is no passphrase to remember and nothing else protects it: whoever holds the key file and the vault file can read every secret.
+The key is 32 random bytes. It is not derived from a password, so there is no passphrase to remember, and nothing else protects it: whoever holds the key and the vault file can read every secret.
 
-The key lives in a file rather than in the system keyring. The keyring is not a dependency of this build, and a file lets the daemon run on a server with no desktop session.
+On Unix, the daemon refuses a key file readable or writable by anyone but its owner, and refuses a key that is not a regular file. On other systems that permission check is not made: keep the state directory in a place only its owner can read.
 
 ## Backup
 
-Save the vault file and the key file apart, on two different media, so that losing one never gives the other:
+Back up the vault file and the key apart, on two different media, so that losing one never gives the other:
 
 1. Copy `vault.json` to the backup place.
-2. Copy `vault.key` to another backup place, offline if possible.
+2. Copy the key to another backup place, offline if possible:
+   - key file: copy `vault.key`;
+   - Linux keyring: `secret-tool lookup service herrscher username vault-<id>`, which prints the key in base64;
+   - macOS Keychain: `security find-generic-password -s herrscher -a vault-<id> -w`, which prints the key in base64;
+   - Windows Credential Manager: the generic credential named `herrscher:vault-<id>`, whose password is the key in base64.
 
-A vault file without its key yields nothing. A key without the vault file is useless. Restoring needs both, copied back into the state directory before the daemon starts.
+The `<id>` is the account that `vault list` prints after the key location.
 
-A rotation rewrites `vault.json` and then replaces `vault.key`. If the daemon stops between those two steps, restore both files from the backup taken before the rotation.
+A vault file without its key yields nothing. A key without the vault file is useless. Restoring needs both: put the key back in the keyring (`printf %s "$KEY_BASE64" | secret-tool store --label herrscher service herrscher username vault-<id>` on Linux) or copy `vault.key` into the state directory, then copy `vault.json` back, before the daemon starts.
+
+Moving the daemon to another machine means copying the state directory and restoring the key on the new machine, which is the same step.
+
+## Rotation
+
+A rotation keeps a recoverable copy before it changes anything:
+
+1. `vault.json` is copied to `vault.json.bak`. When the key is in the key file, `vault.key` is copied to `vault.key.bak`. When the key is in the keyring, no copy of the key is written to disk.
+2. The new key is staged: in the keyring under `vault-<id>.new`, or in `vault.key.new`.
+3. `vault.json` is rewritten under the new key.
+4. The new key replaces the current one, and the staged key is removed.
+
+If the daemon stops between steps 2 and 4, the next start finds the staged key opens every entry, uses it, and finishes the swap. Nothing is lost in that case.
+
+The `.bak` copies open only with the key they were written under. Back up the key before a rotation if it lives in the keyring, because the old key is gone from the keyring once the rotation ends.
 
 ## Format
 
-`vault.json` carries a format version. The daemon refuses a version it does not know. Each entry is encrypted with AES-256-GCM under the vault key, with a fresh random nonce on every write. The entry name is authenticated with the value, so a ciphertext copied under another name does not open.
+`vault.json` carries a format version. The daemon refuses a version it does not know. Each entry is encrypted with AES-256-GCM under the vault key, with a fresh random nonce on every write. The entry name, its type and its last write are authenticated with the value: a ciphertext copied under another name, or an entry whose type or time was edited, does not open.
 
 ## Not in the vault yet
 

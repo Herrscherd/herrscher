@@ -282,6 +282,11 @@ identity or a paired device linked to another person is refused, whatever its
 role, unless that role is `owner`. The refusal names the person the request is
 addressed to. See [People](people.md#approvals).
 
+An identity that no person holds is refused as well, whatever its role, because
+it acts for no one and so cannot answer for the person a request is addressed
+to. The refusal gives the remedy, `herrscher person link <person> <identity>`
+([People](people.md#unlinked-identities)).
+
 Locally this is a guardrail rather than a wall: the agent and the daemon run
 under one account, so nothing stops a determined agent from looking for the
 operator's socket in the same directory. The real boundary is a session on a

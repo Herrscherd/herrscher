@@ -3,7 +3,7 @@
 The daemon acts for people. A session, an approval and a command are made for
 someone, and that someone is a person: an identifier, a name, and the identities
 that reach the daemon on that person's behalf. An identity is a chat account
-(`discord:189234`, `telegram:5521`), a paired device (`device:laptop-7f2c`) or
+(`chat:189234`, `chat:5521`), a paired device (`device:laptop-7f2c`) or
 `local` for the operator's own shell.
 
 On a machine with one person, nothing changes. The local person `local` exists
@@ -74,12 +74,23 @@ An approval request records the person of the session that asks for it. The
 question still reaches the operator in that session's channel: it is not sent to
 the person's own conversation, since the gateway contract cannot address one yet.
 
-An answer (`approve allow`, `approve deny`, or a pick on a gateway) needs a role
-that answers, `owner` or `operator`, and then the answering identity must belong
-to the person the request is addressed to, unless it is `owner`. So an operator
-linked to `sam` answers `sam`'s requests; an operator linked to `alex` is refused
-them, and the refusal names `sam`. A paired device follows the same rule, and an
-owner answers any request. The local shell is the owner.
+Who may answer depends on the answer:
+
+- `approve allow` and `approve deny` need the role `owner` or `operator`. The
+  identity or paired device answering must belong to the person the request is
+  addressed to, unless its role is `owner`. A session never answers them, even
+  one granted `steward`.
+- A pick on a gateway (`session pick`) with the scope `once` may also come from
+  a `steward` session. A steward session belongs to a person, so it answers only
+  the requests addressed to that person. The same rule applies to the answering
+  identity, and to a paired device.
+- A pick with the scope `session` or `always` needs the role `owner` or
+  `operator`, whatever the answering identity.
+- A member, a viewer and an agent answer no approval.
+
+So an operator linked to `sam` answers `sam`'s requests; an operator linked to
+`alex` is refused them, and the refusal names `sam`. An owner answers any
+request. The local shell is the owner.
 
 ## Not in this page
 

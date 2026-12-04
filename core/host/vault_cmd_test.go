@@ -184,6 +184,10 @@ func TestVaultExportReturnsTheArmoredExportAndWritesNoFile(t *testing.T) {
 
 func TestVaultExportChecksTheRecipientBeforeOpeningTheVault(t *testing.T) {
 	useVaultState(t)
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+		t.Fatal(err)
+	}
+	keyring.MockInit()
 	_, err := runVaultVerb(t, "", verbExport, map[string]string{paramVaultTo: classicRecipient})
 	if !errors.Is(err, vault.ErrNotPostQuantum) {
 		t.Fatalf("export to a classic recipient on an absent vault: %v, want ErrNotPostQuantum", err)

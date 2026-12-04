@@ -99,8 +99,8 @@ func TestVaultExportWritesAnArmoredFileOnlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runtime.GOOS != "windows" && info.Mode().Perm() != exportFileMode {
-		t.Fatalf("export file mode = %v, want %v", info.Mode().Perm(), exportFileMode)
+	if runtime.GOOS != "windows" && info.Mode().Perm() != fs.FileMode(0o600) {
+		t.Fatalf("export file mode = %v, want 0600", info.Mode().Perm())
 	}
 	got := decryptFileExport(t, out, identity)
 	if len(got.Entries) != len(values) {

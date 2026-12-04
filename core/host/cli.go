@@ -84,6 +84,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addVerbs(reg, sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer)); err != nil {
 		return nil, hostDeps{}, err
 	}
+	if err := addVerbs(reg, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, probeMCPServer)...); err != nil {
+		return nil, hostDeps{}, err
+	}
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
 		return nil, hostDeps{}, err
 	}
@@ -131,6 +134,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkSecret([]string{nsEnv, "set"}, paramValue)
 	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
 	reg.MarkSecret([]string{nsAgent, verbCreate}, "mcp")
+	reg.MarkSecret([]string{nsMCP, verbMCPAdd}, paramMCPEnv)
 	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
 	reg.MarkCommand([]string{nsAgent, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)

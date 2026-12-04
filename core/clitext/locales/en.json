@@ -8448,5 +8448,170 @@
     "id": "cli.host.fault.vault_nothing_to_rotate",
     "description": "Vault error: nothing to rotate",
     "other": "vault holds no entry, so there is nothing to rotate"
+  },
+  {
+    "id": "cli.help.cmd.mcp.add",
+    "description": "Help of the command mcp add",
+    "other": "register an MCP server in the daemon's registry"
+  },
+  {
+    "id": "cli.help.cmd.mcp.list",
+    "description": "Help of the command mcp list",
+    "other": "list the registered MCP servers with their state; environment variables are shown by name only"
+  },
+  {
+    "id": "cli.help.cmd.mcp.remove",
+    "description": "Help of the command mcp remove",
+    "other": "remove an MCP server from the registry"
+  },
+  {
+    "id": "cli.help.cmd.mcp.restart",
+    "description": "Help of the command mcp restart",
+    "other": "start an MCP server again to probe it, and record its state and last journal line"
+  },
+  {
+    "id": "cli.help.cmd.mcp.import",
+    "description": "Help of the command mcp import",
+    "other": "import the MCP servers of a Claude, Codex or Cursor config file"
+  },
+  {
+    "id": "cli.help.param.mcp.name",
+    "description": "Help of the --name param of the MCP commands",
+    "other": "the name of the MCP server"
+  },
+  {
+    "id": "cli.help.param.mcp.command",
+    "description": "Help of the --command param of mcp add",
+    "other": "the local command that starts the server, for a stdio server"
+  },
+  {
+    "id": "cli.help.param.mcp.args",
+    "description": "Help of the --args param of mcp add",
+    "other": "the arguments of the command, as a JSON array of strings"
+  },
+  {
+    "id": "cli.help.param.mcp.url",
+    "description": "Help of the --url param of mcp add",
+    "other": "the URL of a remote server"
+  },
+  {
+    "id": "cli.help.param.mcp.transport",
+    "description": "Help of the --transport param of mcp add",
+    "other": "the transport: stdio, http or sse; by default stdio with a command and http with a URL"
+  },
+  {
+    "id": "cli.help.param.mcp.env",
+    "description": "Help of the --env param of mcp add",
+    "other": "the environment variables of the server, as a JSON object of strings; write-only, never shown back"
+  },
+  {
+    "id": "cli.help.param.mcp.from",
+    "description": "Help of the --from param of mcp import",
+    "other": "the config file to import, as an absolute path"
+  },
+  {
+    "id": "cli.mcp.added",
+    "description": "Confirmation of mcp add, Name is the server name",
+    "other": "registered MCP server {{.Name}}"
+  },
+  {
+    "id": "cli.mcp.removed",
+    "description": "Confirmation of mcp remove, Name is the server name",
+    "other": "removed MCP server {{.Name}}"
+  },
+  {
+    "id": "cli.mcp.restarted",
+    "description": "Result of mcp restart, Name is the server name, Status is its new state",
+    "other": "{{.Name}}: {{.Status}}"
+  },
+  {
+    "id": "cli.mcp.imported",
+    "description": "Result of mcp import, Count is the number of servers, From is the file read",
+    "other": "imported {{.Count}} MCP servers from {{.From}}"
+  },
+  {
+    "id": "cli.mcp.list.none",
+    "description": "Output of mcp list when the registry is empty",
+    "other": "no MCP server registered"
+  },
+  {
+    "id": "cli.mcp.list.line",
+    "description": "One server of mcp list, Name Transport Status",
+    "other": "{{.Name}} ({{.Transport}}): {{.Status}}"
+  },
+  {
+    "id": "cli.mcp.list.env",
+    "description": "Line of mcp list naming the environment variables of a server, Names is their comma-separated names",
+    "other": "  environment variables: {{.Names}}"
+  },
+  {
+    "id": "cli.mcp.list.cause",
+    "description": "Line of mcp list giving why the last probe of a server failed, Reason is the cause",
+    "other": "  failed: {{.Reason}}"
+  },
+  {
+    "id": "cli.mcp.list.journal",
+    "description": "Line of mcp list giving the last journal lines of a server, Stderr is that output with its secrets masked",
+    "other": "  journal: {{.Stderr}}"
+  },
+  {
+    "id": "cli.mcp.status.pending",
+    "description": "State of an MCP server not probed yet",
+    "other": "to connect"
+  },
+  {
+    "id": "cli.mcp.status.connected",
+    "description": "State of an MCP server whose last probe connected",
+    "other": "connected"
+  },
+  {
+    "id": "cli.mcp.status.failed",
+    "description": "State of an MCP server whose last probe failed",
+    "other": "failed"
+  },
+  {
+    "id": "cli.mcp.error.exists",
+    "description": "Refusal of mcp add on a name already registered, Name is the name",
+    "other": "an MCP server named {{.Name}} is already registered"
+  },
+  {
+    "id": "cli.mcp.error.unknown",
+    "description": "Refusal of an MCP command on a name not registered, Name is the name",
+    "other": "no MCP server named {{.Name}}"
+  },
+  {
+    "id": "cli.mcp.error.no_name",
+    "description": "Refusal of an MCP command without a server name",
+    "other": "name the MCP server"
+  },
+  {
+    "id": "cli.mcp.error.target",
+    "description": "Refusal of mcp add with both or neither of a command and a URL",
+    "other": "an MCP server needs either a command or a URL, not both"
+  },
+  {
+    "id": "cli.mcp.error.transport",
+    "description": "Refusal of a transport the registry does not support, Transport is the transport given",
+    "other": "transport {{.Transport}} is not supported, use stdio, http or sse"
+  },
+  {
+    "id": "cli.mcp.error.args",
+    "description": "Refusal of --args that is not a JSON array of strings",
+    "other": "--args wants a JSON array of strings"
+  },
+  {
+    "id": "cli.mcp.error.env",
+    "description": "Refusal of --env that is not a JSON object of strings; the value is never echoed",
+    "other": "--env wants a JSON object of strings; its values are not shown"
+  },
+  {
+    "id": "cli.mcp.error.import_read",
+    "description": "Refusal of mcp import on a file that cannot be read, From is the path",
+    "other": "cannot read {{.From}}"
+  },
+  {
+    "id": "cli.mcp.error.import_parse",
+    "description": "Refusal of mcp import on a file that is not an MCP config, From is the path",
+    "other": "{{.From}} is not a valid MCP config"
   }
 ]

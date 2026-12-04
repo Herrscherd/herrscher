@@ -140,7 +140,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOwner:
 		return definition{allowAll: true, plugins: true}, true
 	case RoleOperator:
-		return definition{allowAll: true, deny: []string{roleFamily, "device approve", vaultFamily}, plugins: true}, true
+		return definition{allowAll: true, deny: []string{roleFamily, "device approve", vaultFamily, "mcp add", "mcp remove", "mcp restart", "mcp import"}, plugins: true}, true
 	case RoleObserver:
 		return definition{allow: observerVerbs()}, true
 	case RoleApprover:
@@ -169,6 +169,7 @@ func definitionOf(role Role) (definition, bool) {
 				sessionCreate,
 				"session close", "session archive", "session resume", "session interrupt",
 				"session switch", "session set-budget",
+				"mcp add", "mcp remove", "mcp restart", "mcp import",
 			},
 			plugins: true,
 		}, true
@@ -200,7 +201,7 @@ func neverForSessions() []string {
 }
 
 func stewardAsks() []string {
-	return []string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset"}
+	return []string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset", "mcp add", "mcp remove", "mcp restart", "mcp import"}
 }
 
 func isNeverForSessions(verb string, class ConnectorClass) bool {

@@ -1,0 +1,182 @@
+package state
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+func writeRawState(t *testing.T, body map[string]any) string {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func localOnly() []Person {
+	return []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
+}
+
+func TestAnEmptyStateGetsTheLocalPersonWithoutAsking(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "missing.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.SnapshotPeople(); !reflect.DeepEqual(got, localOnly()) {
+		t.Fatalf("an empty state holds %+v, want only the local person", got)
+	}
+}
+
+func TestAnExistingStateWithoutPeopleGetsTheLocalPersonOnceWithItsSessions(t *testing.T) {
+	path := writeRawState(t, map[string]any{
+		"format":   CurrentFormat,
+		"sessions": []map[string]any{{"name": "alpha", "channelID": "c1"}, {"name": "beta", "agent": "coder", "channelID": "c2"}},
+	})
+	st, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.SnapshotPeople(); !reflect.DeepEqual(got, localOnly()) {
+		t.Fatalf("migrated people = %+v, want only the local person", got)
+	}
+	for _, name := range []string{"alpha", "beta"} {
+		if got := st.PersonOfSession(name); got != LocalPersonID {
+			t.Fatalf("session %s belongs to %q after the migration, want local", name, got)
+		}
+	}
+	reloaded, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reloaded.SnapshotPeople(); !reflect.DeepEqual(got, localOnly()) {
+		t.Fatalf("second load holds %+v, the migration must run once", got)
+	}
+	if got := reloaded.PersonOfSession("beta"); got != LocalPersonID {
+		t.Fatalf("second load gives beta %q, want local", got)
+	}
+}
+
+func TestAStateThatAlreadyHasPeopleKeepsThem(t *testing.T) {
+	path := writeRawState(t, map[string]any{
+		"format":   CurrentFormat,
+		"people":   []map[string]any{{"id": "sam", "identities": []string{"discord:1"}}},
+		"sessions": []map[string]any{{"name": "alpha", "person": "sam", "channelID": "c1"}},
+	})
+	st, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.SnapshotPeople(); len(got) != 1 || got[0].ID != "sam" {
+		t.Fatalf("people = %+v, want sam alone", got)
+	}
+	if got := st.PersonOfSession("alpha"); got != "sam" {
+		t.Fatalf("alpha belongs to %q, want sam", got)
+	}
+}
+
+func TestARoleNameThisBuildNoLongerDefinesRefusesTheState(t *testing.T) {
+	for _, retired := range []string{"observer", "approver"} {
+		path := writeRawState(t, map[string]any{
+			"format": CurrentFormat,
+			"roles":  map[string]any{"chat:1": map[string]any{"role": retired}},
+		})
+		_, err := LoadState(path)
+		var unknown *UnknownRoleError
+		if !errors.As(err, &unknown) {
+			t.Fatalf("a state holding %q gave %v, want an UnknownRoleError", retired, err)
+		}
+		if unknown.Role != retired || unknown.Principal != "chat:1" {
+			t.Fatalf("the error names %+v, want chat:1 holding %q", unknown, retired)
+		}
+		if _, err := ReadState(path); !errors.As(err, &unknown) {
+			t.Fatalf("ReadState of a state holding %q gave %v, want an UnknownRoleError", retired, err)
+		}
+	}
+}
+
+func TestAStateWithCurrentRolesLoads(t *testing.T) {
+	path := writeRawState(t, map[string]any{
+		"format": CurrentFormat,
+		"roles": map[string]any{
+			"chat:1": map[string]any{"role": "owner"},
+			"chat:2": map[string]any{"role": "member"},
+			"chat:3": map[string]any{"role": "viewer"},
+			"chat:4": map[string]any{"role": "operator"},
+		},
+	})
+	if _, err := LoadState(path); err != nil {
+		t.Fatalf("a state of the new roles was refused: %v", err)
+	}
+}
+
+func TestAnIdentityBelongsToOnePerson(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"discord:1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddPerson(Person{ID: "alex", Identities: []string{"discord:1"}}); !errors.Is(err, ErrIdentityLinked) {
+		t.Fatalf("adding alex with sam's identity gave %v, want ErrIdentityLinked", err)
+	}
+	if err := st.AddPerson(Person{ID: "alex"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkIdentities("alex", []string{"discord:1"}); !errors.Is(err, ErrIdentityLinked) {
+		t.Fatalf("linking sam's identity to alex gave %v, want ErrIdentityLinked", err)
+	}
+	if owner, linked := st.PersonOf("discord:1"); !linked || owner != "sam" {
+		t.Fatalf("discord:1 belongs to %q, want sam", owner)
+	}
+	if err := st.AddPerson(Person{ID: "sam"}); !errors.Is(err, ErrPersonExists) {
+		t.Fatalf("a second sam gave %v, want ErrPersonExists", err)
+	}
+	if _, err := st.LinkIdentities("nobody", []string{"discord:2"}); !errors.Is(err, ErrUnknownPerson) {
+		t.Fatalf("linking to an unknown person gave %v, want ErrUnknownPerson", err)
+	}
+}
+
+func TestLinkingTheSameIdentityTwiceKeepsOneCopy(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddPerson(Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := st.LinkIdentities("sam", []string{"telegram:5521"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	person, _ := st.FindPerson("sam")
+	if !reflect.DeepEqual(person.Identities, []string{"telegram:5521"}) {
+		t.Fatalf("sam holds %v, want one copy of telegram:5521", person.Identities)
+	}
+}
+
+func TestASessionWithoutAPersonBelongsToTheLocalPerson(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(Session{Name: "alpha", ChannelID: "c1"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.PersonOfSession("alpha"); got != LocalPersonID {
+		t.Fatalf("alpha belongs to %q, want local", got)
+	}
+	if got := st.PersonOfSession("missing"); got != "" {
+		t.Fatalf("an unknown session belongs to %q, want nobody", got)
+	}
+}

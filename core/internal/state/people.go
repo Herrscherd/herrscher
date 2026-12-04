@@ -1,0 +1,158 @@
+package state
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+)
+
+// LocalPersonID is the person who runs this machine, created on the first start.
+const LocalPersonID = "local"
+
+var (
+	// ErrPersonExists reports an add of a person identifier that is already registered.
+	ErrPersonExists = errors.New("the person is already registered")
+	// ErrUnknownPerson reports a link to a person that is not registered.
+	ErrUnknownPerson = errors.New("no such person")
+	// ErrIdentityLinked reports an identity that another person already holds.
+	ErrIdentityLinked = errors.New("the identity is already linked to a person")
+)
+
+// Person is someone the daemon acts for: sessions, approvals and identities belong to a person.
+type Person struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name,omitempty"`
+	Identities []string `json:"identities,omitempty"`
+}
+
+// UnknownRoleError reports a state file that gives a principal a role this build does not define.
+type UnknownRoleError struct {
+	Path      string
+	Principal string
+	Role      string
+}
+
+// Error names the principal and the role the state file gave it.
+func (e *UnknownRoleError) Error() string {
+	return fmt.Sprintf("state file %s gives %q the role %q, which this build does not define", e.Path, e.Principal, e.Role)
+}
+
+// SnapshotPeople returns a copy of the registered people.
+func (s *State) SnapshotPeople() []Person {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Person, len(s.People))
+	for idx := range s.People {
+		out[idx] = s.People[idx]
+		out[idx].Identities = slices.Clone(s.People[idx].Identities)
+	}
+	return out
+}
+
+// FindPerson returns the person named id.
+func (s *State) FindPerson(id string) (Person, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if idx := s.personIndexLocked(id); idx >= 0 {
+		return s.People[idx], true
+	}
+	return Person{}, false
+}
+
+// PersonOf returns the person holding identity, if one does.
+func (s *State) PersonOf(identity string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.personOfLocked(identity)
+}
+
+// PersonOfSession returns the person a session belongs to, or empty when there is no such session.
+func (s *State) PersonOfSession(name string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if idx, ok := s.sessionIndexLocked(name); ok {
+		return s.Sessions[idx].Person
+	}
+	return ""
+}
+
+// AddPerson registers a person whose identities no other person holds.
+func (s *State) AddPerson(person Person) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.personIndexLocked(person.ID) >= 0 {
+		return fmt.Errorf("%w: %q", ErrPersonExists, person.ID)
+	}
+	for _, identity := range person.Identities {
+		if owner, linked := s.personOfLocked(identity); linked {
+			return fmt.Errorf("%w: %q belongs to %q", ErrIdentityLinked, identity, owner)
+		}
+	}
+	s.People = append(s.People, person)
+	return s.saveLocked()
+}
+
+// LinkIdentities adds identities to the person named id, skipping those it already holds.
+func (s *State) LinkIdentities(id string, identities []string) (Person, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := s.personIndexLocked(id)
+	if idx < 0 {
+		return Person{}, fmt.Errorf("%w: %q", ErrUnknownPerson, id)
+	}
+	for _, identity := range identities {
+		if owner, linked := s.personOfLocked(identity); linked && owner != id {
+			return Person{}, fmt.Errorf("%w: %q belongs to %q", ErrIdentityLinked, identity, owner)
+		}
+	}
+	for _, identity := range identities {
+		if !slices.Contains(s.People[idx].Identities, identity) {
+			s.People[idx].Identities = append(s.People[idx].Identities, identity)
+		}
+	}
+	return s.People[idx], s.saveLocked()
+}
+
+func (s *State) personIndexLocked(id string) int {
+	for idx := range s.People {
+		if s.People[idx].ID == id {
+			return idx
+		}
+	}
+	return -1
+}
+
+func (s *State) personOfLocked(identity string) (string, bool) {
+	for idx := range s.People {
+		if slices.Contains(s.People[idx].Identities, identity) {
+			return s.People[idx].ID, true
+		}
+	}
+	return "", false
+}
+
+func (s *State) ensurePeopleLocked() bool {
+	dirty := false
+	if len(s.People) == 0 {
+		s.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
+		dirty = true
+	}
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Person == "" {
+			s.Sessions[idx].Person = LocalPersonID
+			dirty = true
+		}
+	}
+	return dirty
+}
+
+func (s *State) checkRolesLocked(path string) error {
+	for principal, assignment := range s.Roles {
+		if !authz.Known(assignment.Role) {
+			return &UnknownRoleError{Path: path, Principal: principal, Role: assignment.Role}
+		}
+	}
+	return nil
+}

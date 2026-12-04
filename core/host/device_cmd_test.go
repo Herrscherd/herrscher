@@ -45,7 +45,7 @@ func deviceRegistryListening(t *testing.T, listening func() (bool, error)) (*cli
 
 func TestDevicePairWarnsWhenNoDeviceListenerIsConfigured(t *testing.T) {
 	reg, _ := deviceRegistryListening(t, func() (bool, error) { return false, nil })
-	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
+	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "viewer")
 	if err != nil {
 		t.Fatalf("device pair: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestDevicePairWarnsWhenNoDeviceListenerIsConfigured(t *testing.T) {
 
 func TestDevicePairDoesNotWarnWhenADeviceListenerIsConfigured(t *testing.T) {
 	reg, _ := deviceRegistryListening(t, func() (bool, error) { return true, nil })
-	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "observer")
+	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "viewer")
 	if err != nil {
 		t.Fatalf("device pair: %v", err)
 	}
@@ -132,7 +132,7 @@ func wrongFingerprintLike(fingerprint string) string {
 	return "A" + fingerprint[1:]
 }
 
-func TestPairPrintsACodeThatGrantsApproverByDefault(t *testing.T) {
+func TestPairPrintsACodeThatGrantsOperatorByDefault(t *testing.T) {
 	reg, _ := deviceRegistry(t)
 	out, err := dispatchDevice(t, reg, "device", "pair")
 	if err != nil {
@@ -141,8 +141,8 @@ func TestPairPrintsACodeThatGrantsApproverByDefault(t *testing.T) {
 	if pairingCodePattern.FindString(out) == "" {
 		t.Fatalf("pair printed no code: %q", out)
 	}
-	if !strings.Contains(out, "approver") {
-		t.Fatalf("pair must say the default role is approver: %q", out)
+	if !strings.Contains(out, "operator") {
+		t.Fatalf("pair must say the default role is operator: %q", out)
 	}
 }
 
@@ -163,7 +163,7 @@ func TestPairRefusesARoleThatIsNotGrantable(t *testing.T) {
 
 func TestApproveWithoutAFingerprintOnlyShowsTheRequestAndSignsNothing(t *testing.T) {
 	reg, st := deviceRegistry(t)
-	code := pairCode(t, reg, "device", "pair", "--name", "telephone", "--role", "observer")
+	code := pairCode(t, reg, "device", "pair", "--name", "telephone", "--role", "viewer")
 	fingerprint := redeemWith(t, st, code)
 	out, err := dispatchDevice(t, reg, "device", "approve", code)
 	if err != nil {
@@ -198,14 +198,14 @@ func TestAWrongFingerprintSignsNothingAndCountsAsAnAttempt(t *testing.T) {
 
 func TestTheFullPairingGrantsTheRoleAndShowsTheDevice(t *testing.T) {
 	reg, st := deviceRegistry(t)
-	code := pairCode(t, reg, "device", "pair", "--name", "telephone", "--role", "observer")
+	code := pairCode(t, reg, "device", "pair", "--name", "telephone", "--role", "viewer")
 	fingerprint := redeemWith(t, st, code)
 
 	out, err := dispatchDevice(t, reg, "device", "approve", code, "--fingerprint", fingerprint)
 	if err != nil {
 		t.Fatalf("device approve: %v", err)
 	}
-	if !strings.Contains(out, "observer") || !strings.Contains(out, "telephone") {
+	if !strings.Contains(out, "viewer") || !strings.Contains(out, "telephone") {
 		t.Fatalf("approve must name the device and its role: %q", out)
 	}
 	registry := st.DeviceRegistry()
@@ -213,8 +213,8 @@ func TestTheFullPairingGrantsTheRoleAndShowsTheDevice(t *testing.T) {
 		t.Fatalf("approve registered %d devices, want 1", len(registry.Devices))
 	}
 	device := registry.Devices[0]
-	if got := st.RoleNames()[device.ID.Principal().ID]; got != "observer" {
-		t.Fatalf("the device holds %q, want observer", got)
+	if got := st.RoleNames()[device.ID.Principal().ID]; got != "viewer" {
+		t.Fatalf("the device holds %q, want viewer", got)
 	}
 
 	list, err := dispatchDevice(t, reg, "device", "list")
@@ -254,7 +254,7 @@ func TestTheFirstDeviceGrantWarnsAboutTheCliffAndTheApprovingAccount(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "observer") || !strings.Contains(out, "approved this device") {
+	if !strings.Contains(out, "viewer") || !strings.Contains(out, "approved this device") {
 		t.Fatalf("the first grant must warn that gateways without a role and the approving account lose their rights: %q", out)
 	}
 }

@@ -127,6 +127,12 @@ const (
 	HostErrReadSoul             = "cli.host.err.read_soul"
 	HostErrAccountOfAgent       = "cli.host.err.account_of_agent"
 	HostAgentListHeader         = "cli.host.agent.list_header"
+	HostPersonAdded             = "cli.host.person.added"
+	HostFaultIdentityUnlinked   = "cli.host.fault.identity_unlinked"
+	HostFaultPersonIDMissing    = "cli.host.fault.person_id_missing"
+	HostFaultPersonIDInvalid    = "cli.host.fault.person_id_invalid"
+	HostFaultPersonIdentityBad  = "cli.host.fault.person_identity_invalid"
+	HostPersonLinked            = "cli.host.person.linked"
 )
 
 func hostKeys() map[Key][]string {
@@ -186,6 +192,12 @@ func hostKeys() map[Key][]string {
 		HostModelsDiscovered:        {ParamCount},
 		HostModelsDiscoveryKept:     {ParamErr},
 		HostRoleNone:                nil,
+		HostPersonAdded:             {ParamID},
+		HostFaultIdentityUnlinked:   nil,
+		HostFaultPersonIDMissing:    nil,
+		HostFaultPersonIDInvalid:    nil,
+		HostFaultPersonIdentityBad:  nil,
+		HostPersonLinked:            {ParamID, ParamIdentities},
 		HostRoleFirstGrant:          nil,
 		HostRoleGrantable:           {ParamRoles},
 		HostRoleAgentNote:           nil,

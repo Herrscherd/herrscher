@@ -156,6 +156,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	if role == authz.RoleNone {
 		return admission{}, h.refuseWithoutRoles(principal, args)
 	}
+	if unlinked := h.unlinkedIdentity(principal); unlinked != "" {
+		return admission{}, h.localized(errIdentityUnlinked)
+	}
 	path, input, ok := h.reg.Resolve(args)
 	if !ok {
 		return admission{}, nil
@@ -169,6 +172,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Contributed: h.isContributedCommand(args),
 		Connector:   h.verbClass(path),
 		Subject:     h.subjectOf(principal, path, input),
+		Person:      personOf(h.st, principal),
 	}
 	if principal.Session != "" {
 		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
@@ -280,9 +284,6 @@ func (h *hub) roleNames() map[string]string {
 }
 
 func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {
-	if principal.Session == "" {
-		return authz.Subject{}
-	}
 	arg, ok := sessionArgs()[strings.Join(path, " ")]
 	if !ok {
 		return authz.Subject{}
@@ -294,7 +295,38 @@ func (h *hub) subjectOf(principal authz.Principal, path []string, input contract
 	if name == "" {
 		return authz.Subject{}
 	}
-	return authz.Subject{Session: name, InSubtree: h.inSubtree(principal.Session, name)}
+	subject := authz.Subject{Session: name}
+	if h.st != nil {
+		subject.Person = h.st.PersonOfSession(name)
+	}
+	if principal.Session != "" {
+		subject.InSubtree = h.inSubtree(principal.Session, name)
+	}
+	return subject
+}
+
+func (h *hub) unlinkedIdentity(principal authz.Principal) string {
+	if h.st == nil || principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal {
+		return ""
+	}
+	if strings.HasPrefix(principal.ID, authz.DevicePrefix) {
+		return ""
+	}
+	if _, linked := h.st.PersonOf(principal.ID); linked {
+		return ""
+	}
+	return principal.ID
+}
+
+func personOf(store *state.State, principal authz.Principal) string {
+	if store == nil || principal.ID == authz.LocalPrincipal {
+		return ""
+	}
+	if principal.Session != "" {
+		return store.PersonOfSession(principal.Session)
+	}
+	person, _ := store.PersonOf(principal.ID)
+	return person
 }
 
 func (h *hub) inSubtree(caller, target string) bool {

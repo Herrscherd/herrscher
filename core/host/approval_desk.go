@@ -37,13 +37,20 @@ func newApprovalDesk(messages *hostMessages, lang languageSource, warn io.Writer
 }
 
 func (d *approvalDesk) decideWithin(ctx context.Context, bound time.Duration, session string, req approval.Request) (approval.Decision, string) {
+	req = d.addressed(session, req)
 	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
 	pol, mode := sessionPolicy(d.messages, d.lang, d.warn, d.store, d.agents, session)
 	return askApproval(bounded, d.approvals, d.sessions, session, req, pol, mode, d.store.ApprovalWait(), bound)
 }
 
+func (d *approvalDesk) addressed(session string, req approval.Request) approval.Request {
+	req.Person = d.store.PersonOfSession(session)
+	return req
+}
+
 func (d *approvalDesk) decideVerb(ctx context.Context, session string, req approval.Request) (approval.Decision, string) {
+	req = d.addressed(session, req)
 	bound := hookDeskBound()
 	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()

@@ -1,0 +1,146 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+var (
+	errPersonIDMissing   = errors.New("herrscher: name the person, for example `herrscher person add sam`")
+	errPersonIDInvalid   = errors.New("herrscher: a person identifier has no space and no colon, for example sam")
+	errPersonIdentityBad = errors.New("herrscher: an identity is local, or a kind and an id, such as discord:189234")
+	errIdentityUnlinked  = errors.New("herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`")
+)
+
+func addPersonCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
+	return addVerbs(reg, personAddVerb(messages, cliMessages, lang, store), personLinkVerb(messages, cliMessages, lang, store), personListVerb(cliMessages, lang, store))
+}
+
+func personAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+	return contracts.New("person", "add").
+		Help(clitext.CmdHelpPersonAdd).
+		ValueParam("id", clitext.CmdParamPersonID, false).
+		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(addPerson(cliMessages, lang(), store, messages, in))
+		})
+}
+
+func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, in contracts.Input) (string, error) {
+	id, err := personIDOperand(in)
+	if err != nil {
+		return "", err
+	}
+	if err := store.AddPerson(state.Person{ID: id, Name: id, Identities: nil}); err != nil {
+		return "", personStoreError(messages, err, id)
+	}
+	return replyText(cliMessages, lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: id}), nil
+}
+
+func personLinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+	return contracts.New("person", "link").
+		Help(clitext.CmdHelpPersonLink).
+		ValueParam("id", clitext.CmdParamPersonID, false).
+		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(linkPerson(cliMessages, lang(), store, messages, in))
+		})
+}
+
+func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, in contracts.Input) (string, error) {
+	id, err := personIDOperand(in)
+	if err != nil {
+		return "", err
+	}
+	identities := linkOperands(in)
+	if len(identities) == 0 {
+		return "", errPersonIdentityBad
+	}
+	for _, identity := range identities {
+		if !validIdentity(identity) {
+			return "", errPersonIdentityBad
+		}
+	}
+	for _, identity := range identities {
+		if owner, linked := store.PersonOf(identity); linked && owner != id {
+			return "", wrapHost(messages, state.ErrIdentityLinked, "person.identity_linked", map[string]any{nameParam: identity})
+		}
+	}
+	person, err := store.LinkIdentities(id, identities)
+	if err != nil {
+		return "", personStoreError(messages, err, id)
+	}
+	return replyText(cliMessages, lang).Text(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, ", ")}), nil
+}
+
+func personListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+	return contracts.New("person", "list").
+		Help(clitext.CmdHelpPersonList).
+		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(listPeople(cliMessages, lang(), store, in.JSON))
+		})
+}
+
+func listPeople(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
+	people := store.SnapshotPeople()
+	if asJSON {
+		body, err := json.Marshal(people)
+		return string(body), err
+	}
+	var body strings.Builder
+	for _, person := range people {
+		row := replyText(cliMessages, lang).Text(clitext.HostPersonRow, clitext.Params{clitext.ParamID: person.ID, clitext.ParamName: person.Name, clitext.ParamIdentities: strings.Join(person.Identities, ", ")})
+		body.WriteString(row + "\n")
+	}
+	return strings.TrimRight(body.String(), "\n"), nil
+}
+
+func personIDOperand(in contracts.Input) (string, error) {
+	id := strings.TrimSpace(firstOf(in.Get("id"), in.Rest))
+	if id == "" {
+		return "", errPersonIDMissing
+	}
+	if strings.ContainsAny(id, " \t\n:") {
+		return "", errPersonIDInvalid
+	}
+	return id, nil
+}
+
+func linkOperands(in contracts.Input) []string {
+	var out []string
+	rest := in.Rest
+	if strings.TrimSpace(in.Get("id")) == "" && len(rest) > 0 {
+		rest = rest[1:]
+	}
+	for _, identity := range rest {
+		if trimmed := strings.TrimSpace(identity); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}
+
+func validIdentity(identity string) bool {
+	if identity == authz.LocalPrincipal {
+		return true
+	}
+	kind, id, found := strings.Cut(identity, ":")
+	return found && kind != "" && id != "" && !strings.ContainsAny(identity, " \t\n")
+}
+
+func personStoreError(messages *hostMessages, err error, id string) error {
+	switch {
+	case errors.Is(err, state.ErrPersonExists):
+		return wrapHost(messages, err, "person.exists", map[string]any{nameParam: id})
+	case errors.Is(err, state.ErrUnknownPerson):
+		return wrapHost(messages, err, "person.unknown", map[string]any{nameParam: id})
+	}
+	return err
+}

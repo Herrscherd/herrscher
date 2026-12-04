@@ -14,6 +14,7 @@ import (
 	orchestrator "github.com/Herrscherd/herrscher-orchestrator"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) error {
@@ -273,11 +274,11 @@ func limitOf(raw string, fallback int) int {
 	return fallback
 }
 
-func whoamiVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func whoamiVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("whoami").
 		Help(clitext.CmdHelpIdentity).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(WhoamiOut(ctx, cliMessages, lang(), in.JSON))
+			return cli.Data(whoamiDaemonOut(ctx, cliMessages, lang(), in.JSON, store))
 		})
 }
 

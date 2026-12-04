@@ -104,7 +104,7 @@ func (v deviceVerbs) pair(ctx context.Context, lang i18n.Language, input contrac
 	name := strings.TrimSpace(input.Get("name"))
 	role := strings.TrimSpace(input.Get("role"))
 	if role == "" {
-		role = string(authz.RoleOperator)
+		role = string(authz.RoleViewer)
 	}
 	listening, err := v.listening()
 	if err != nil {

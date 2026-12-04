@@ -132,7 +132,7 @@ func wrongFingerprintLike(fingerprint string) string {
 	return "A" + fingerprint[1:]
 }
 
-func TestPairPrintsACodeThatGrantsOperatorByDefault(t *testing.T) {
+func TestPairPrintsACodeThatGrantsViewerByDefault(t *testing.T) {
 	reg, _ := deviceRegistry(t)
 	out, err := dispatchDevice(t, reg, "device", "pair")
 	if err != nil {
@@ -141,8 +141,8 @@ func TestPairPrintsACodeThatGrantsOperatorByDefault(t *testing.T) {
 	if pairingCodePattern.FindString(out) == "" {
 		t.Fatalf("pair printed no code: %q", out)
 	}
-	if !strings.Contains(out, "operator") {
-		t.Fatalf("pair must say the default role is operator: %q", out)
+	if !strings.Contains(out, "viewer") {
+		t.Fatalf("pair must say the default role is viewer: %q", out)
 	}
 }
 

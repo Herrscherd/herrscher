@@ -7685,7 +7685,7 @@
   {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
-    "other": "ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut operator par défaut"
+    "other": "ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut viewer par défaut"
   },
   {
     "id": "cli.help.cmd.device.approve",
@@ -7715,7 +7715,7 @@
   {
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
-    "other": "le rôle accordé à l'appareil une fois approuvé, parmi les rôles accordables ; operator par défaut"
+    "other": "le rôle accordé à l'appareil une fois approuvé, parmi les rôles accordables ; viewer par défaut"
   },
   {
     "id": "cli.help.param.device.approve.code",
@@ -8333,6 +8333,11 @@
     "id": "cli.host.fault.identity_unlinked",
     "description": "Erreur d'une commande de l'hôte : l'identité n'a aucune personne",
     "other": "herrscher : cette identité n'est liée à aucune personne, elle n'agit donc pour personne ; liez-la avec `herrscher person link <personne> <identité>`"
+  },
+  {
+    "id": "cli.host.fault.person_operator",
+    "description": "Erreur d'une commande de l'hôte : un verbe person lancé par une identité de passerelle sans rôle",
+    "other": "herrscher : les verbes person sont réservés au propriétaire ou à l'opérateur ; tant qu'aucun rôle n'est accordé, seul le propriétaire local les lance"
   },
   {
     "id": "cli.host.fault.person_id_missing",

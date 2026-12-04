@@ -20,7 +20,9 @@ the organisations, of which there are none yet.
 | `person link <id> <identity>...` | Links identities to a person. An identity belongs to one person only. | `owner`, `operator` |
 | `person list` | Lists the people and their identities. | `owner`, `operator` |
 
-A session never runs these verbs, even one granted `steward`.
+A session never runs these verbs, even one granted `steward`. Until a role is
+granted, only the local owner runs them: a gateway identity that holds no role
+is refused them.
 
 ## Who a session belongs to
 
@@ -42,7 +44,7 @@ Each identity holds a role through `role grant`, as before. The roles are:
 | `owner` | Everything, role grants included. |
 | `operator` | Everything except role grants. It answers approvals, and it runs the `person` verbs. |
 | `member` | What a `viewer` runs, plus what a session runs (send, seed, handoff, pull requests, issues, memory). It never answers an approval, configures the daemon or runs a `person` or `device` verb. |
-| `viewer` | Reads only. A gateway account with no role is a `viewer` once any role is granted. |
+| `viewer` | Reads only. A linked identity with no role of its own is a `viewer` once any role is granted. |
 
 `agent` (a session's own command socket) and `steward` (a session the operator
 trusts to configure the daemon) are unchanged.
@@ -52,25 +54,28 @@ because answering an approval is a right of `operator`. A state file that still
 grants an old name refuses to load, and the error names the principal and the
 role. Grant the new name with `role grant`.
 
-The device pairing default changed with the rename: a paired device without a
-`--role` is an `operator`, the role that answers approvals, where it used to be
-an `approver`.
+A paired device without a `--role` is a `viewer`: least privilege by default.
+Grant more on purpose with `device pair --role operator` (or another role).
 
 ## Unlinked identities
 
-Once any role is granted, a chat identity that no person holds is refused, and
-the refusal gives the remedy:
+A chat identity that no person holds is refused every verb, even while no role
+is granted, and the refusal gives the remedy:
 
     herrscher person link <person> <identity>
 
-While no role is granted at all, gateways keep the rules they had, so an install
-that configured nothing does not change on upgrade.
+A device that no person holds is refused as well, once a role is granted. Until
+then a device keeps the rules it had. Only the local shell, the `local` identity,
+runs without a link and without a role.
 
 ## Approvals
 
 An approval request records the person of the session that asks for it. The
 question still reaches the operator in that session's channel. Routing it to the
-person's own identities is not done yet.
+person's own identities is not done yet: the gateway contract has no way to
+address a person's direct conversation. Who may answer does not depend on the
+person: an answer runs only for `owner` and `operator`, as before, and a member
+of another person is refused.
 
 ## Not in this page
 

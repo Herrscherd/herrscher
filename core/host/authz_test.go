@@ -154,15 +154,6 @@ func TestASubtreeWalkTerminatesOnACycle(t *testing.T) {
 	}
 }
 
-func TestAnEmptyRoleTableLeavesGatewaysExactlyAsTheyWere(t *testing.T) {
-	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"host", "rm"})
-	ctx := contracts.WithPrincipal(context.Background(), "chat:1234")
-	if _, err := h.authorize(ctx, []string{"host", "rm"}); err != nil {
-		t.Fatalf("an install that configured nothing must not change: %v", err)
-	}
-}
-
 func TestTheFirstGrantMakesEveryOtherAccountAnViewer(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "owner"})
 	h := authzHub(t, st, []string{"host", "rm"})
@@ -307,15 +298,15 @@ func TestAGatewayCannotClaimTheIdentityOfAPairedDevice(t *testing.T) {
 	}
 }
 
-func TestDeviceVerbsNeedARoleTableForGatewaysButNotTheLocalOperator(t *testing.T) {
+func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsDeviceVerbs(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := authzHub(t, st, []string{"device", "list"}, []string{"session", "list"})
 	gateway := contracts.WithPrincipal(context.Background(), "chat:1")
 	if _, err := h.authorize(gateway, []string{"device", "list"}); err == nil {
 		t.Fatal("with no role table a gateway account must not run a device verb")
 	}
-	if _, err := h.authorize(gateway, []string{"session", "list"}); err != nil {
-		t.Fatalf("with no role table a gateway keeps the old behaviour on other verbs: %v", err)
+	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, errIdentityUnlinked) {
+		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want errIdentityUnlinked", err)
 	}
 	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"device", "list"}); err != nil {
 		t.Fatalf("the local operator must run a device verb with no role table: %v", err)

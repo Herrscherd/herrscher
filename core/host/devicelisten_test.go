@@ -147,6 +147,9 @@ func (r deviceRig) pairAndApprove(role string) (DeviceCredentials, devices.Pairi
 		if outcome.err != nil {
 			r.t.Fatalf("PairDevice: %v", outcome.err)
 		}
+		if _, err := r.st.LinkIdentities(state.LocalPersonID, []string{r.deviceID().Principal().ID}); err != nil {
+			r.t.Fatalf("link the device to the local person: %v", err)
+		}
 		return outcome.creds, parsed
 	case <-time.After(deviceTestTimeout):
 		r.t.Fatal("the device did not receive its certificate after the approval")

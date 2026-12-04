@@ -698,9 +698,11 @@ Not covered. These are the limits of this model:
   A device with no assignment is a `viewer`, even in an empty table.
 - **No role table.** While nothing holds a role, the device verbs and the role
   verbs are refused to every principal except the local operator, with a message
-  that points to `role grant` from the local shell. A gateway account keeps the
-  verbs it always had, except that it cannot leave a standing answer or answer a
-  request about devices or roles (see below).
+  that points to `role grant` from the local shell. A gateway account that no
+  person holds is refused every verb, with the remedy `person link` (see
+  [People](people.md)); a linked one keeps the verbs it always had, except that
+  it cannot leave a standing answer or answer a request about devices or roles
+  (see below).
 - **Who runs what.** `device pair`, `device list`, `device deny` and `device
   revoke` run for `owner`, `operator` and `local`. `device approve` runs for
   `owner` and `local` only. An `operator` may open a window with

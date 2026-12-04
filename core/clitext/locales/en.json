@@ -7685,7 +7685,7 @@
   {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
-    "other": "open a pairing window and print its one-time code; the role defaults to operator"
+    "other": "open a pairing window and print its one-time code; the role defaults to viewer"
   },
   {
     "id": "cli.help.cmd.device.approve",
@@ -7715,7 +7715,7 @@
   {
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
-    "other": "the role the device is granted once approved, one of the grantable roles; operator by default"
+    "other": "the role the device is granted once approved, one of the grantable roles; viewer by default"
   },
   {
     "id": "cli.help.param.device.approve.code",
@@ -8333,6 +8333,11 @@
     "id": "cli.host.fault.identity_unlinked",
     "description": "Error of a host command: the identity holds no person",
     "other": "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`"
+  },
+  {
+    "id": "cli.host.fault.person_operator",
+    "description": "Error of a host command: a person verb run by a gateway identity that holds no role",
+    "other": "herrscher: the person verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them"
   },
   {
     "id": "cli.host.fault.person_id_missing",

@@ -152,12 +152,12 @@ const (
 
 func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	principal := principalOf(ctx)
+	if unlinked := h.unlinkedIdentity(principal); unlinked != "" {
+		return admission{}, h.localized(errIdentityUnlinked)
+	}
 	role := authz.RoleOf(principal, h.roleNames())
 	if role == authz.RoleNone {
 		return admission{}, h.refuseWithoutRoles(principal, args)
-	}
-	if unlinked := h.unlinkedIdentity(principal); unlinked != "" {
-		return admission{}, h.localized(errIdentityUnlinked)
 	}
 	path, input, ok := h.reg.Resolve(args)
 	if !ok {
@@ -309,10 +309,10 @@ func (h *hub) unlinkedIdentity(principal authz.Principal) string {
 	if h.st == nil || principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal {
 		return ""
 	}
-	if strings.HasPrefix(principal.ID, authz.DevicePrefix) {
+	if _, linked := h.st.PersonOf(principal.ID); linked {
 		return ""
 	}
-	if _, linked := h.st.PersonOf(principal.ID); linked {
+	if strings.HasPrefix(principal.ID, authz.DevicePrefix) && !authz.HoldsHumanAssignment(h.roleNames()) {
 		return ""
 	}
 	return principal.ID
@@ -372,6 +372,8 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 		return h.localized(errDeviceNeedsRoles)
 	case "role":
 		return h.localized(errRoleNeedsLocal)
+	case nsPerson:
+		return h.localized(errPersonNeedsOperator)
 	}
 	return h.refuseUnsafeAnswer(principal, authz.RoleNone, path, input)
 }

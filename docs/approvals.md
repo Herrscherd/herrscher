@@ -269,8 +269,8 @@ runs a registered agent and answers to a policy the way its lead does.
 
 That much applies from the upgrade, with nothing to configure.
 
-For humans, nothing changes while nobody holds a role. Each gateway keeps its own
-rules and herrscher decides nothing. `role grant <principal> <owner|operator|member|viewer>`
+For humans, herrscher decides nothing while nobody holds a role, except that a
+chat identity no person holds runs no verb ([People](people.md)). `role grant <principal> <owner|operator|member|viewer>`
 hands the decision to the core, and says so plainly the first time, because from
 then on every gateway account without a role is `viewer`. `role list`,
 `role show` and `role revoke` are the rest of the surface. A session principal

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -16,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 type wireEvent = protocol.EventFrame
@@ -25,6 +27,7 @@ func marshalSessionEvent(session string, event contracts.Event) ([]byte, error) 
 }
 
 func marshalWireEvent(stamped wireEvent) ([]byte, error) {
+	stamped.Protocol = protocol.Version
 	payload, err := json.Marshal(stamped)
 	if err != nil {
 		return nil, err
@@ -130,7 +133,8 @@ func (s *eventSocket) catchUp(sub *subscriber, upTo uint64) (cursorOutcome, bool
 	case cursorAbsent, cursorSilent:
 		return outcome, true
 	case cursorUnreadable:
-		return outcome, sub.write(wireEvent{Event: contracts.Event{T: eventwire.EventGap, Value: eventwire.GapDropped}})
+		sub.write(wireEvent{Event: contracts.Event{T: protocol.EventError, Value: string(protocol.ErrorMalformedCursor)}})
+		return outcome, false
 	case cursorGiven:
 		return outcome, s.replay(sub, cursor, upTo)
 	}
@@ -251,9 +255,13 @@ func (s *eventSocket) Publish(session string, event contracts.Event) {
 	if s == nil {
 		return
 	}
+	wire, ok := forWire(event)
+	if !ok {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	stamped := s.journal.record(session, event)
+	stamped := s.journal.record(session, wire)
 	if len(s.subs) == 0 {
 		return
 	}
@@ -272,6 +280,19 @@ func (s *eventSocket) Publish(session string, event contracts.Event) {
 			sub.dropped.Store(true)
 		}
 	}
+}
+
+func forWire(event contracts.Event) (contracts.Event, bool) {
+	if event.T != outbox.EventFiles {
+		return event, true
+	}
+	value, err := outbox.WireValue(event.Value)
+	if err != nil {
+		slog.Warn("outbound files not published, frame unreadable", "err", err)
+		return event, false
+	}
+	event.Value = value
+	return event, true
 }
 
 func (s *eventSocket) closeAll() {

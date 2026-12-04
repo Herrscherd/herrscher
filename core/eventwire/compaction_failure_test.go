@@ -2,10 +2,10 @@ package eventwire
 
 import (
 	"fmt"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func TestCompactionFailureWireFormatIsFrozen(t *testing.T) {
@@ -17,17 +17,17 @@ func TestCompactionFailureWireFormatIsFrozen(t *testing.T) {
 	}{
 		{
 			name:    "trigger alone",
-			failure: CompactionFailure{Trigger: "manual"},
+			failure: CompactionFailure{Trigger: contracts.TriggerManual},
 			want:    `{"trigger":"manual"}`,
 		},
 		{
 			name:    "trigger with a reason",
-			failure: CompactionFailure{Trigger: "manual", Reason: CompactReasonBridgeGone},
+			failure: CompactionFailure{Trigger: contracts.TriggerManual, Reason: CompactReasonBridgeGone},
 			want:    `{"trigger":"manual","reason":"bridge_gone"}`,
 		},
 		{
 			name:    "trigger with a notice carrying an argument",
-			failure: CompactionFailure{Trigger: "automatic", Notice: &withArg},
+			failure: CompactionFailure{Trigger: contracts.TriggerAutomatic, Notice: &withArg},
 			want:    fmt.Sprintf(`{"trigger":"automatic","notice":{"code":%d,"args":[{"name":"Reason","kind":%d,"value":"bridge closed"}]}}`, uint16(contracts.CodeCompactUnavailable), uint8(contracts.ArgText)),
 		},
 	}

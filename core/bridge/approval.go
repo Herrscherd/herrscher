@@ -81,7 +81,7 @@ func (c *approvalChannel) unregister(requestID string) {
 }
 
 func (c *approvalChannel) deliver(event contracts.Event) bool {
-	if event.T != eventwire.EventApprovalAnswer {
+	if event.T != eventwire.ApprovalAnswerMessage {
 		return false
 	}
 	var answer contracts.ApprovalAnswer

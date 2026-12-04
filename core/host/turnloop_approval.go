@@ -95,7 +95,7 @@ func answerPublisher(sessions *sessionTable, session, approvalID string) func(ou
 		return func(string) {}
 	}
 	return func(outcome string) {
-		driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswer, Value: approvalID, Text: outcome}})
+		driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswered, Value: approvalID, Text: outcome}})
 	}
 }
 

@@ -11,15 +11,16 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 // Event types of the history wire.
 const (
-	EventRead    = "history_read"
-	EventHistory = "history"
-	EventPrune   = "history_prune"
-	EventPruned  = "history_pruned"
-	EventError   = "history_error"
+	EventRead    = protocol.EventHistoryRead
+	EventHistory = protocol.EventHistory
+	EventPrune   = protocol.EventHistoryPrune
+	EventPruned  = protocol.EventHistoryPruned
+	EventError   = protocol.EventHistoryError
 )
 
 // ChunkLimit is the most bytes of encoded history one history frame carries, so

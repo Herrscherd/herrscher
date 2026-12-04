@@ -25,6 +25,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -352,25 +353,15 @@ func (t *Terminal) React(context.Context, contracts.Conversation, contracts.Mess
 	return nil
 }
 
-type menuOption struct {
-	Label string `json:"label"`
-	Value string `json:"value"`
-}
-
-type menuPayload struct {
-	Prompt  string       `json:"prompt"`
-	Options []menuOption `json:"options"`
-}
-
 // Menu sends a prompt with its choices to the conversation as a menu the TUI
 // draws, and mirrors the choices in the text of the message.
 func (t *Terminal) Menu(_ context.Context, conv contracts.Conversation, _ contracts.MessageID, prompt string, opts []contracts.Choice) error {
 	var text strings.Builder
 	text.WriteString(prompt)
-	payload := menuPayload{Prompt: prompt}
+	payload := protocol.MenuPayload{Prompt: prompt}
 	for _, option := range opts {
 		text.WriteString("\n  • " + option.Value + ": " + option.Label)
-		payload.Options = append(payload.Options, menuOption{Label: option.Label, Value: option.Value})
+		payload.Options = append(payload.Options, protocol.MenuOption{Label: option.Label, Value: option.Value})
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

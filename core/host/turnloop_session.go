@@ -168,7 +168,7 @@ func writeBridgeAnswer(conn *control.Conn, answer contracts.ApprovalAnswer) {
 		slog.Warn("approval answer cannot be encoded", "err", err)
 		return
 	}
-	if err := conn.Write(contracts.Event{T: eventwire.EventApprovalAnswer, Value: string(payload)}); err != nil {
+	if err := conn.Write(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: string(payload)}); err != nil {
 		slog.Debug("approval answer not delivered", "err", err)
 	}
 }

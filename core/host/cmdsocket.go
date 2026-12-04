@@ -85,7 +85,7 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 }
 
 func commandFailure(resp cmdResponse) error {
-	plain := commandSocketError{Message: *resp.Err, Code: resp.Code, output: resp.Output}
+	plain := commandSocketError{Message: *resp.Err, output: resp.Output}
 	if resp.Notice == "" {
 		return &plain
 	}

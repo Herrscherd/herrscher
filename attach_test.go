@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -130,7 +131,7 @@ func (d *fakeDaemon) handleCommand(c net.Conn) {
 	default:
 	}
 	out, rerr := d.reply(req.Argv)
-	resp := make(map[string]string)
+	resp := map[string]any{"protocol": protocol.Version}
 	if rerr != nil {
 		resp["err"] = rerr.Error()
 	} else {
@@ -151,7 +152,7 @@ func (d *fakeDaemon) publish(t *testing.T, session string, e contracts.Event) {
 			t.Fatal("the frontend never connected to the events socket")
 		}
 	}
-	b := mustMarshal(host.DaemonEvent{Session: session, Event: e})
+	b := mustMarshal(protocol.EventFrame{Protocol: protocol.Version, Session: session, Event: e})
 	if _, err := d.events.Write(append(b, '\n')); err != nil {
 		t.Fatal(err)
 	}
@@ -353,5 +354,23 @@ func TestUnansweredSessionListIsNotRequestedTwiceInAGivenSecond(t *testing.T) {
 
 	if asked != 1 {
 		t.Fatalf("the daemon was asked %d times within one cache window, want 1", asked)
+	}
+}
+
+func TestAttachedPumpShowsTheProtocolRefusalAndStops(t *testing.T) {
+	events := make(chan tui.RoutedEvent, 2)
+	daemon := newAttachedDaemonState(testMessages(), host.NewMessages(), i18n.English, nil, events)
+	daemon.channelOf[""] = "channel"
+	stream := make(chan host.DaemonEvent, 2)
+	stream <- host.DaemonEvent{Err: errors.New("events socket refused")}
+	stream <- host.DaemonEvent{Event: contracts.Event{T: eventwire.EventChunk, Text: "late"}}
+	close(stream)
+	daemon.pump(stream)
+	got := <-events
+	if got.Event.T != eventwire.EventNotice || got.Event.Text != "events socket refused" {
+		t.Fatalf("refusal shown as %+v", got.Event)
+	}
+	if _, more := <-events; more {
+		t.Fatal("events after the refusal were shown")
 	}
 }

@@ -56,7 +56,7 @@ func readBridgeAnswers(t *testing.T, bridgeSide *control.Conn) <-chan contracts.
 	go func() {
 		logCleanup(bridgeSide.Scan(func(event contracts.Event) error {
 			var answer contracts.ApprovalAnswer
-			if event.T == eventwire.EventApprovalAnswer && json.Unmarshal([]byte(event.Value), &answer) == nil {
+			if event.T == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
 				answers <- answer
 			}
 			return nil

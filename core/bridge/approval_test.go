@@ -57,7 +57,7 @@ func operatorAllows(t *testing.T, sent <-chan contracts.Event, approvals *approv
 			t.Errorf("answer: %v", err)
 			return
 		}
-		approvals.deliver(contracts.Event{T: eventwire.EventApprovalAnswer, Value: string(payload)})
+		approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: string(payload)})
 	}
 }
 
@@ -136,7 +136,7 @@ func TestApprovalChannelRefusesWhenTheTurnEndsBeforeTheAnswer(t *testing.T) {
 
 func TestApprovalChannelIgnoresAnswersNobodyAwaits(t *testing.T) {
 	approvals := newTestChannel(func(contracts.Event) error { return nil })
-	if !approvals.deliver(contracts.Event{T: eventwire.EventApprovalAnswer, Value: `{"ID":"nobody","Decision":"allow"}`}) {
+	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: `{"ID":"nobody","Decision":"allow"}`}) {
 		t.Fatal("an approval answer was not recognised as one")
 	}
 	if approvals.deliver(contracts.Event{T: eventwire.EventChunk, Text: "chunk"}) {
@@ -170,7 +170,7 @@ func TestApprovalChannelRefusesARequestWhoseIDIsAlreadyWaiting(t *testing.T) {
 	if len(sent) != 0 {
 		t.Fatal("the duplicate request was sent to the hub as well")
 	}
-	if !approvals.deliver(contracts.Event{T: eventwire.EventApprovalAnswer, Value: `{"ID":"req-4","Decision":"allow"}`}) {
+	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: `{"ID":"req-4","Decision":"allow"}`}) {
 		t.Fatal("the answer was not recognised")
 	}
 	if answer := <-first; !answer.Allowed() {

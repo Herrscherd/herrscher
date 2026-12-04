@@ -28,7 +28,7 @@ const (
 	EventApprovalRisk      = protocol.EventApprovalRisk
 	EventApprovalSubject   = protocol.EventApprovalSubject
 	EventApprovalAsk       = protocol.EventApprovalAsk
-	EventApprovalAnswer    = protocol.EventApprovalAnswer
+	EventApprovalAnswered  = protocol.EventApprovalAnswered
 	EventCompactNow        = protocol.EventCompactNow
 	EventCompactionStarted = protocol.EventCompactionStarted
 	EventCompactionDone    = protocol.EventCompactionDone
@@ -36,6 +36,9 @@ const (
 	EventGap               = protocol.EventGap
 	EventCaughtUp          = protocol.EventCaughtUp
 )
+
+// ApprovalAnswerMessage is the T of the hub message that carries a contracts.ApprovalAnswer, as JSON, from the daemon to the bridge that asked. It never reaches the events socket.
+const ApprovalAnswerMessage = "approval_answer"
 
 // Values of a gap, caught_up or closed event on the events socket.
 const (

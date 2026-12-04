@@ -1,14 +1,13 @@
 package tui
 
 import (
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"testing"
-
-	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func compactionFailureValue(t *testing.T, failure eventwire.CompactionFailure) string {
@@ -37,7 +36,7 @@ func TestCompactionFailureRendersANoticeCodeInTheClientLanguage(t *testing.T) {
 			m.localize(lang)
 			notice := contracts.Notice{Code: contracts.CodeResumeLost}
 
-			m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: "manual", Notice: &notice})})
+			m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Notice: &notice})})
 
 			want, err := contracts.NewRenderer().Render(lang, notice)
 			if err != nil || want == "" {
@@ -65,7 +64,7 @@ func TestCompactionFailureRendersAReasonInTheClientLanguage(t *testing.T) {
 			m, tb := failedCompactionTab(t)
 			m.localize(tc.lang)
 
-			m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: "manual", Reason: eventwire.CompactReasonBridgeGone})})
+			m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Reason: eventwire.CompactReasonBridgeGone})})
 
 			last := tb.entries[len(tb.entries)-1]
 			if last.role != roleError || last.text != tc.want {
@@ -82,11 +81,11 @@ func TestCompactionFailureWithAnUnknownCodeOrReasonShowsTheGenericLine(t *testin
 		lang    i18n.Language
 		want    string
 	}{
-		{"unknown code in english", eventwire.CompactionFailure{Trigger: "manual", Notice: &contracts.Notice{Code: 65535}}, i18n.English, "compaction failed"},
-		{"unknown code in french", eventwire.CompactionFailure{Trigger: "manual", Notice: &contracts.Notice{Code: 65535}}, i18n.French, "échec de la compaction"},
-		{"unknown reason in english", eventwire.CompactionFailure{Trigger: "manual", Reason: "from_a_newer_host"}, i18n.English, "compaction failed"},
-		{"unknown reason in french", eventwire.CompactionFailure{Trigger: "manual", Reason: "from_a_newer_host"}, i18n.French, "échec de la compaction"},
-		{"unclassified failure", eventwire.CompactionFailure{Trigger: "manual", Reason: eventwire.CompactReasonUnknown}, i18n.English, "compaction failed"},
+		{"unknown code in english", eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Notice: &contracts.Notice{Code: 65535}}, i18n.English, "compaction failed"},
+		{"unknown code in french", eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Notice: &contracts.Notice{Code: 65535}}, i18n.French, "échec de la compaction"},
+		{"unknown reason in english", eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Reason: "from_a_newer_host"}, i18n.English, "compaction failed"},
+		{"unknown reason in french", eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Reason: "from_a_newer_host"}, i18n.French, "échec de la compaction"},
+		{"unclassified failure", eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Reason: eventwire.CompactReasonUnknown}, i18n.English, "compaction failed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

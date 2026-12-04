@@ -1,13 +1,12 @@
 package tui
 
 import (
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -26,7 +25,7 @@ func TestRelayedCompactionNoticeRendersTheCodeInTheClientLanguage(t *testing.T) 
 			m, tb := failedCompactionTab(t)
 			m.localize(lang)
 			notice := contracts.Notice{Code: contracts.CodeCompacted}
-			value := compactionDoneValue(t, eventwire.CompactionDone{Trigger: "manual", Notice: &notice})
+			value := compactionDoneValue(t, eventwire.CompactionDone{Trigger: contracts.TriggerManual, Notice: &notice})
 
 			m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionDone, Value: value, Tokens: 90_000})
 
@@ -48,7 +47,7 @@ func TestRelayedCompactionNoticeDuringANewTurnLeavesTheTurnAlone(t *testing.T) {
 	tb.ctxTokens = 120_000
 	tb.ctxMeasured = true
 	notice := contracts.Notice{Code: contracts.CodeCompacted}
-	value := compactionDoneValue(t, eventwire.CompactionDone{Trigger: "automatic", Notice: &notice})
+	value := compactionDoneValue(t, eventwire.CompactionDone{Trigger: contracts.TriggerAutomatic, Notice: &notice})
 
 	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionDone, Value: value, Tokens: 90_000})
 
@@ -67,7 +66,7 @@ func TestRelayedCompactionFailureDuringANewTurnLeavesTheTurnAlone(t *testing.T) 
 	tb.ctxTokens = 120_000
 	tb.ctxMeasured = true
 	notice := contracts.Notice{Code: contracts.CodeCompactUnavailable, Args: []contracts.Arg{contracts.Text("Reason", "the bridge closed")}}
-	value := compactionFailureValue(t, eventwire.CompactionFailure{Trigger: "automatic", Notice: &notice})
+	value := compactionFailureValue(t, eventwire.CompactionFailure{Trigger: contracts.TriggerAutomatic, Notice: &notice})
 
 	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: value})
 
@@ -84,7 +83,7 @@ func TestRelayedCompactionNoticeKeepsItsArguments(t *testing.T) {
 	m, tb := failedCompactionTab(t)
 	m.localize(i18n.English)
 	notice := contracts.Notice{Code: contracts.CodeCompactUnavailable, Args: []contracts.Arg{contracts.Text("Reason", "the bridge closed")}}
-	value := compactionFailureValue(t, eventwire.CompactionFailure{Trigger: "manual", Notice: &notice})
+	value := compactionFailureValue(t, eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Notice: &notice})
 
 	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: value})
 

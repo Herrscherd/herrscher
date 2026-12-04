@@ -3858,6 +3858,11 @@
     "other": "command socket: daemon speaks another protocol version"
   },
   {
+    "id": "cli.host.fault.event_protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch, events socket)",
+    "other": "events socket: daemon speaks another protocol version"
+  },
+  {
     "id": "cli.host.fault.command_socket_empty",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket empty)",
     "other": "command socket: empty response"

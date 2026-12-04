@@ -8,15 +8,16 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 // Event types and the NoCompactor code of the compaction wire.
 const (
-	EventRequest  = "compact"
-	EventProgress = "compact_progress"
-	EventResult   = "compact_result"
-	EventError    = "compact_error"
-	NoCompactor   = "no_compactor"
+	EventRequest  = protocol.EventCompact
+	EventProgress = protocol.EventCompactProgress
+	EventResult   = protocol.EventCompactResult
+	EventError    = protocol.EventCompactError
+	NoCompactor   = protocol.CompactErrorNoCompactor
 )
 
 var errNoCompactorText = errors.New("backend implements no compaction")

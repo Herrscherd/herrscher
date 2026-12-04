@@ -3,10 +3,10 @@ package eventwire
 import (
 	"errors"
 	"fmt"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func TestCompactionDoneWireFormatIsFrozen(t *testing.T) {
@@ -18,12 +18,12 @@ func TestCompactionDoneWireFormatIsFrozen(t *testing.T) {
 	}{
 		{
 			name: "no relayed notice",
-			done: CompactionDone{Trigger: "manual"},
+			done: CompactionDone{Trigger: contracts.TriggerManual},
 			want: `{"trigger":"manual"}`,
 		},
 		{
 			name: "relayed notice with an argument",
-			done: CompactionDone{Trigger: "automatic", Notice: &withArg},
+			done: CompactionDone{Trigger: contracts.TriggerAutomatic, Notice: &withArg},
 			want: fmt.Sprintf(`{"trigger":"automatic","notice":{"code":%d,"args":[{"name":"Reason","kind":%d,"value":"bridge closed"}]}}`, uint16(contracts.CodeCompactUnavailable), uint8(contracts.ArgText)),
 		},
 	}

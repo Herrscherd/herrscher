@@ -83,7 +83,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending.ID || answer.Text != approval.Allow.String() || answer.Session != "s1" {
+	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Allow.String() || answer.Session != "s1" {
 		t.Fatalf("answer event = %+v, want allow on s1", answer)
 	}
 }
@@ -105,7 +105,7 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 
 	events := readStreamedEvents(t, client, 3)
 	answer := events[len(events)-1]
-	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending.ID || answer.Text != approvalExpired {
+	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approvalExpired {
 		t.Fatalf("last event = %+v, want the expiry of %s", answer, pending.ID)
 	}
 }
@@ -187,7 +187,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	awaitAsk(t, out)
 
 	answer := readStreamedEvents(t, client, 3)[2]
-	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending.ID || answer.Text != approvalEnded {
+	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approvalEnded {
 		t.Fatalf("answer event = %+v, want the session end of %s", answer, pending.ID)
 	}
 	if left := pendingApprovals(approvals); len(left) != 0 {
@@ -254,7 +254,7 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 			last = event
 		}
 	}
-	if last.T != eventwire.EventApprovalAnswer || last.Text != approval.Deny.String() {
+	if last.T != eventwire.EventApprovalAnswered || last.Text != approval.Deny.String() {
 		t.Fatalf("a late subscriber must see the approval closed last, got %+v", last)
 	}
 }
@@ -283,7 +283,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending.ID || answer.Text != approval.Deny.String() || answer.Session != "seed" {
+	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Deny.String() || answer.Session != "seed" {
 		t.Fatalf("answer event = %+v, want deny on seed", answer)
 	}
 }
@@ -312,7 +312,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending.ID || answer.Text != approval.Deny.String() {
+	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Deny.String() {
 		t.Fatalf("answer event = %+v, want the closed approval %s to reach the stream", answer, pending.ID)
 	}
 }

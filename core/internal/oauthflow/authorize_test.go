@@ -26,7 +26,9 @@ func assertNotListening(t *testing.T, redirect string) {
 	addr := strings.TrimPrefix(strings.TrimSuffix(redirect, callbackPath), "http://")
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
 	if err == nil {
-		_ = conn.Close()
+		if closeErr := conn.Close(); closeErr != nil {
+			t.Errorf("the probe connection could not be closed: %v", closeErr)
+		}
 		t.Fatalf("the loopback %s still listens after the sign in ended", addr)
 	}
 }

@@ -73,26 +73,26 @@ func (p *fakeProvider) token(writer http.ResponseWriter, request *http.Request) 
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if request.PostForm.Get("client_id") != clientID || request.PostForm.Get("client_secret") != clientSecret {
-		writeStatus(writer, http.StatusUnauthorized, "invalid_client")
+		p.writeStatus(writer, http.StatusUnauthorized, "invalid_client")
 		return
 	}
 	switch request.PostForm.Get("grant_type") {
 	case "authorization_code":
 		p.exchanges++
 		if request.PostForm.Get("code") != goodCode || !p.verified(request.PostForm.Get("code_verifier")) {
-			writeStatus(writer, http.StatusBadRequest, "invalid_grant")
+			p.writeStatus(writer, http.StatusBadRequest, "invalid_grant")
 			return
 		}
-		writeTokens(writer, fmt.Sprintf("AT-%d", p.exchanges), goodRefresh)
+		p.writeTokens(writer, fmt.Sprintf("AT-%d", p.exchanges), goodRefresh)
 	case "refresh_token":
 		p.refreshes++
 		if p.refuse || request.PostForm.Get("refresh_token") != goodRefresh {
-			writeStatus(writer, http.StatusBadRequest, "invalid_grant")
+			p.writeStatus(writer, http.StatusBadRequest, "invalid_grant")
 			return
 		}
-		writeTokens(writer, fmt.Sprintf("AT-refreshed-%d", p.refreshes), "")
+		p.writeTokens(writer, fmt.Sprintf("AT-refreshed-%d", p.refreshes), "")
 	default:
-		writeStatus(writer, http.StatusBadRequest, "unsupported_grant_type")
+		p.writeStatus(writer, http.StatusBadRequest, "unsupported_grant_type")
 	}
 }
 
@@ -110,12 +110,7 @@ func (p *fakeProvider) browser(link string, query url.Values) {
 			p.t.Errorf("authorization URL: %v", err)
 			return
 		}
-		p.mu.Lock()
-		p.challenge = authURL.Query().Get("code_challenge")
-		if p.forged != "" {
-			p.challenge = p.forged
-		}
-		p.mu.Unlock()
+		p.recordChallenge(authURL)
 		redirect := authURL.Query().Get("redirect_uri")
 		if !strings.HasPrefix(redirect, "http://127.0.0.1:") {
 			p.t.Errorf("redirect %q is not on the loopback", redirect)
@@ -123,34 +118,62 @@ func (p *fakeProvider) browser(link string, query url.Values) {
 		if query.Get("state") == "" {
 			query.Set("state", authURL.Query().Get("state"))
 		}
-		response, err := http.Get(redirect + "?" + query.Encode())
-		if err != nil {
-			return
-		}
-		_, _ = io.Copy(io.Discard, response.Body)
-		_ = response.Body.Close()
+		p.visit(redirect + "?" + query.Encode())
 	}()
 }
 
-func (p *fakeProvider) counts() (exchanges, refreshes int) {
+func (p *fakeProvider) recordChallenge(authURL *url.URL) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.challenge = authURL.Query().Get("code_challenge")
+	if p.forged != "" {
+		p.challenge = p.forged
+	}
+}
+
+func (p *fakeProvider) visit(target string) {
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, target, http.NoBody)
+	if err != nil {
+		p.t.Errorf("the redirect request could not be built: %v", err)
+		return
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return
+	}
+	if _, err := io.Copy(io.Discard, response.Body); err != nil {
+		p.t.Errorf("the redirect answer could not be read: %v", err)
+	}
+	if err := response.Body.Close(); err != nil {
+		p.t.Errorf("the redirect answer could not be closed: %v", err)
+	}
+}
+
+func (p *fakeProvider) counts() (int, int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.exchanges, p.refreshes
 }
 
-func writeTokens(writer http.ResponseWriter, access, refresh string) {
+func (p *fakeProvider) writeTokens(writer http.ResponseWriter, access, refresh string) {
 	writer.Header().Set("Content-Type", "application/json")
 	body := fmt.Sprintf(`{"access_token":%q,"expires_in":3600`, access)
 	if refresh != "" {
 		body += fmt.Sprintf(`,"refresh_token":%q`, refresh)
 	}
-	_, _ = io.WriteString(writer, body+"}")
+	p.reply(writer, body+"}")
 }
 
-func writeStatus(writer http.ResponseWriter, status int, code string) {
+func (p *fakeProvider) writeStatus(writer http.ResponseWriter, status int, code string) {
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(status)
-	_, _ = io.WriteString(writer, fmt.Sprintf(`{"error":%q}`, code))
+	p.reply(writer, fmt.Sprintf(`{"error":%q}`, code))
+}
+
+func (p *fakeProvider) reply(writer http.ResponseWriter, body string) {
+	if _, err := io.WriteString(writer, body); err != nil {
+		p.t.Errorf("the provider could not answer: %v", err)
+	}
 }
 
 type memoryStore struct {
@@ -178,5 +201,12 @@ func (s *memoryStore) Save(_ context.Context, slot string, tokens Tokens) error 
 	defer s.mu.Unlock()
 	s.saves++
 	s.slots[slot] = tokens
+	return nil
+}
+
+func (s *memoryStore) Forget(_ context.Context, slot string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.slots, slot)
 	return nil
 }

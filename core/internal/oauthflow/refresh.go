@@ -14,6 +14,7 @@ import (
 type Store interface {
 	Load(ctx context.Context, slot string) (Tokens, error)
 	Save(ctx context.Context, slot string, tokens Tokens) error
+	Forget(ctx context.Context, slot string) error
 }
 
 // Refresher hands out the access token of an instance and refreshes it with

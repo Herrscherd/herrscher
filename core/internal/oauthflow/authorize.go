@@ -43,7 +43,7 @@ func Authorize(ctx context.Context, req Request) (Tokens, error) {
 	if req.Link == nil {
 		return Tokens{}, ErrNoLink
 	}
-	pk, err := newPKCE()
+	proof, err := newPKCE()
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -51,18 +51,18 @@ func Authorize(ctx context.Context, req Request) (Tokens, error) {
 	if err != nil {
 		return Tokens{}, err
 	}
-	code, err := awaitCode(ctx, req, pk, state)
+	code, err := awaitCode(ctx, req, proof, state)
 	if err != nil {
 		return Tokens{}, err
 	}
 	form := url.Values{}
 	form.Set("grant_type", "authorization_code")
 	form.Set("code", code)
-	form.Set("code_verifier", pk.verifier)
+	form.Set("code_verifier", proof.verifier)
 	return exchange(ctx, clientOf(req.Client), req.Endpoint, form, ErrProviderRefused)
 }
 
-func awaitCode(ctx context.Context, req Request, pk pkce, state string) (code string, err error) {
+func awaitCode(ctx context.Context, req Request, proof pkce, state string) (string, error) {
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", errors.Join(ErrLoopbackBusy, err)
@@ -76,15 +76,17 @@ func awaitCode(ctx context.Context, req Request, pk pkce, state string) (code st
 			offer(answers, answer{err: errors.Join(ErrLoopbackBusy, serveErr)})
 		}
 	}()
-	defer func() {
-		closeErr := server.Close()
-		<-served
-		if closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
-			err = errors.Join(err, closeErr)
-		}
-	}()
+	code, err := waitForCode(ctx, req, proof, state, listener.Addr().String(), answers)
+	closeErr := server.Close()
+	<-served
+	if closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+		err = errors.Join(err, closeErr)
+	}
+	return code, err
+}
 
-	authURL, err := authorizeURL(req.Endpoint, "http://"+listener.Addr().String()+callbackPath, state, pk.challenge())
+func waitForCode(ctx context.Context, req Request, proof pkce, state, addr string, answers <-chan answer) (string, error) {
+	authURL, err := authorizeURL(req.Endpoint, "http://"+addr+callbackPath, state, proof.challenge())
 	if err != nil {
 		return "", err
 	}
@@ -177,7 +179,7 @@ func exchange(ctx context.Context, client *http.Client, endpoint contracts.OAuth
 	return postToken(ctx, client, endpoint.TokenURL, form, refused)
 }
 
-func postToken(ctx context.Context, client *http.Client, tokenURL string, form url.Values, refused error) (tokens Tokens, err error) {
+func postToken(ctx context.Context, client *http.Client, tokenURL string, form url.Values, refused error) (Tokens, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
 	if err != nil {
 		return Tokens{}, err
@@ -188,9 +190,11 @@ func postToken(ctx context.Context, client *http.Client, tokenURL string, form u
 	if err != nil {
 		return Tokens{}, err
 	}
-	defer func() {
-		err = errors.Join(err, response.Body.Close())
-	}()
+	tokens, err := readTokens(response, refused)
+	return tokens, errors.Join(err, response.Body.Close())
+}
+
+func readTokens(response *http.Response, refused error) (Tokens, error) {
 	if response.StatusCode != http.StatusOK {
 		return Tokens{}, fmt.Errorf("%w: status %d", refused, response.StatusCode)
 	}
@@ -201,7 +205,7 @@ func postToken(ctx context.Context, client *http.Client, tokenURL string, form u
 	if reply.AccessToken == "" {
 		return Tokens{}, ErrNoAccessToken
 	}
-	tokens = Tokens{AccessToken: reply.AccessToken, RefreshToken: reply.RefreshToken}
+	tokens := Tokens{AccessToken: reply.AccessToken, RefreshToken: reply.RefreshToken}
 	if reply.ExpiresIn > 0 {
 		tokens.Expiry = time.Now().Add(time.Duration(reply.ExpiresIn) * time.Second)
 	}

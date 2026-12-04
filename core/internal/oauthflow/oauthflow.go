@@ -8,12 +8,9 @@ import (
 
 const (
 	// DefaultWait bounds how long a sign in waits for the operator to finish it in the browser.
-	DefaultWait = 10 * time.Minute
-	// refreshSkew is how early before its expiry an access token is refreshed.
-	refreshSkew = 60 * time.Second
-	// maxAnswerBytes bounds what the host reads back from a provider's token endpoint.
+	DefaultWait    = 10 * time.Minute
+	refreshSkew    = 60 * time.Second
 	maxAnswerBytes = 64 << 10
-	// requestTimeout bounds one call to a provider's token endpoint.
 	requestTimeout = 30 * time.Second
 )
 

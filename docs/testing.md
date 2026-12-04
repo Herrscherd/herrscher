@@ -202,9 +202,29 @@ an ssh host when two environment variables are set:
 
 The write-failure tests of `core/forgecreds` skip on Windows and as root, where file and directory modes are not enforced. `core/internal/atomicfile` has no test that the old content survives a failed rename over a regular file on Linux: without an injection seam that rename cannot be made to fail, and none exists.
 
-## Duration of the race suite
+## How check.sh runs
 
-Under `-race`, `core/host` took 805 to 965 seconds on green master runs of the book job, and 1172 seconds in a local run, against the 20-minute package limit. The full `go test -race ./...` therefore runs with a 30-minute limit, so that the slowest package keeps a margin instead of failing on an unrelated change.
+`scripts/check.sh` installs golangci-lint, then starts every step at once and waits for all of them: the e2e
+scenarios, the race tests, the four golangci-lint passes, the source rules (`go mod tidy -diff`, `go mod verify`,
+`tools/commentcheck`, `tools/i18ncheck`, the dash check), the regeneration from scratch, the worktree skip check, the
+cross builds and govulncheck. Each step writes its own log. At the end the script prints the log of every failed step
+and one duration line per step. A full run takes about four minutes on a 32-core machine.
+
+The race tests run only on the packages a change can reach. The script lists the files changed since the merge base
+with `origin/master` (`HERRSCHER_CHECK_BASE` names another base), plus the untracked files, and maps each file to the
+package of its directory or of the nearest parent that holds Go files. It keeps those packages, every package whose
+dependencies include one of them, and every package whose tests import such a package. Four packages always run,
+because their tests read the whole repository or build the binary: `internal/productionlayout`, `tools/i18ncheck`,
+`tools/commentcheck` and `tools/membench`. A change to `go.mod`, `go.sum`, `scripts/` or `.golangci.yml`, a missing
+merge base, or `HERRSCHER_CHECK_FULL=1` runs every package. The other steps always cover the whole module.
+
+The slowest packages (`core/host`, `plugins/terminal/tui`, `core/internal/manager`, `manage` and the root package)
+are compiled once with `-race` and their tests are split into batches that a pool of workers takes in turn, each batch
+in its own process under the memory cap. A test that depends on another test of the same package running first in the
+same process fails there, as it already does under `-shuffle=on`.
+
+Under `-race`, `core/host` took 805 to 1172 seconds in a single process, against the 20-minute package limit. Every
+race process therefore keeps a 30-minute limit.
 
 ## Lint exclusions
 

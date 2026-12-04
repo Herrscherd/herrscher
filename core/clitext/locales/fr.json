@@ -3678,6 +3678,11 @@
     "other": "l'annonce sur le réseau local n'a pas pu démarrer"
   },
   {
+    "id": "cli.host.fault.nats_needs_tls_url",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats needs tls url)",
+    "other": "le serveur NATS exige TLS : écris son URL avec tls://"
+  },
+  {
     "id": "cli.host.fault.announce_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
     "other": "le daemon s'arrête et n'annonce plus rien"

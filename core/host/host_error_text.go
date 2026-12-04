@@ -65,6 +65,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errAnnounceNoDirect, "cli.host.fault.announce_no_direct"},
 		{errAnnounceNoAddress, "cli.host.fault.announce_no_address"},
 		{errAnnounceStart, "cli.host.fault.announce_start"},
+		{ErrNATSNeedsTLSURL, "cli.host.fault.nats_needs_tls_url"},
 		{errAnnounceStopped, "cli.host.fault.announce_stopped"},
 		{errRiskUnreadable, "cli.host.fault.risk_unreadable"},
 		{errWhatInvalid, "cli.host.fault.what_invalid"},

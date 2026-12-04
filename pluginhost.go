@@ -158,7 +158,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 		return regErr
 	}
 
-	conn, err := nats.Connect(*natsURL)
+	conn, err := host.ConnectNATS(*natsURL)
 	if err != nil {
 		return err
 	}

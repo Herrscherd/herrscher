@@ -53,6 +53,7 @@ const (
 	HostFaultOAuthState           = "cli.host.fault.oauth_state"
 	HostFaultOAuthLoopback        = "cli.host.fault.oauth_loopback"
 	HostFaultOAuthBusy            = "cli.host.fault.oauth_busy"
+	HostFaultOAuthUnavailable     = "cli.host.fault.oauth_unavailable"
 )
 
 const (
@@ -133,6 +134,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthState:                        nil,
 		HostFaultOAuthLoopback:                     nil,
 		HostFaultOAuthBusy:                         nil,
+		HostFaultOAuthUnavailable:                  nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

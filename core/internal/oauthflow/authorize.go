@@ -223,15 +223,21 @@ func postToken(ctx context.Context, client *http.Client, tokenURL string, form u
 	request.Header.Set("Accept", "application/json")
 	response, err := client.Do(request)
 	if err != nil {
-		return Tokens{}, err
+		return Tokens{}, fmt.Errorf("%w: %w", ErrProviderUnavailable, err)
 	}
 	tokens, err := readTokens(response, refused)
 	return tokens, errors.Join(err, response.Body.Close())
 }
 
+type tokenError struct {
+	Code string `json:"error"`
+}
+
+var refusalCodes = []string{"invalid_grant", "invalid_client", "unauthorized_client"}
+
 func readTokens(response *http.Response, refused error) (Tokens, error) {
 	if response.StatusCode != http.StatusOK {
-		return Tokens{}, fmt.Errorf("%w: status %d", refused, response.StatusCode)
+		return Tokens{}, refusalOf(response, refused)
 	}
 	var reply tokenAnswer
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswerBytes)).Decode(&reply); err != nil {
@@ -245,6 +251,25 @@ func readTokens(response *http.Response, refused error) (Tokens, error) {
 		tokens.Expiry = time.Now().Add(time.Duration(reply.ExpiresIn) * time.Second)
 	}
 	return tokens, nil
+}
+
+func refusalOf(response *http.Response, refused error) error {
+	if isRefusalStatus(response.StatusCode) && refusedCode(response.Body) {
+		return fmt.Errorf("%w: status %d", refused, response.StatusCode)
+	}
+	return fmt.Errorf("%w: status %d", ErrProviderUnavailable, response.StatusCode)
+}
+
+func isRefusalStatus(status int) bool {
+	return status == http.StatusBadRequest || status == http.StatusUnauthorized
+}
+
+func refusedCode(body io.Reader) bool {
+	var reply tokenError
+	if err := json.NewDecoder(io.LimitReader(body, maxAnswerBytes)).Decode(&reply); err != nil {
+		return false
+	}
+	return slices.Contains(refusalCodes, reply.Code)
 }
 
 func clientOf(client *http.Client) *http.Client {

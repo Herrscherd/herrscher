@@ -19,6 +19,8 @@ var (
 	ErrStateMismatch = errors.New("the sign in answer carries no state of this sign in")
 	// ErrProviderRefused reports a provider that refused the sign in or its token exchange, without saying why to the operator's log.
 	ErrProviderRefused = errors.New("the provider refused the sign in")
+	// ErrProviderUnavailable reports a token request the provider could not answer as a refusal: the tokens stay held, and the request can be tried again.
+	ErrProviderUnavailable = errors.New("the provider could not answer the token request: try again later")
 	// ErrFlowLate reports a sign in the operator did not finish before its deadline.
 	ErrFlowLate = errors.New("the operator did not finish the sign in before the deadline")
 	// ErrFlowBusy reports a sign in of the same family while another waits for the operator.

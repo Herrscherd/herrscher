@@ -8260,6 +8260,11 @@
     "other": "another sign in of this family is waiting for the operator"
   },
   {
+    "id": "cli.host.fault.oauth_unavailable",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the provider could not answer the token request: try again later"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "open this link in a browser to sign in, then come back here: {{.Link}}"

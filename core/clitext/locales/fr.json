@@ -8260,6 +8260,11 @@
     "other": "une autre connexion de cette famille est en attente : réessaie quand elle sera terminée"
   },
   {
+    "id": "cli.host.fault.oauth_unavailable",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le fournisseur n'a pas pu répondre à la demande de jetons : réessaie plus tard"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "ouvre ce lien dans un navigateur pour te connecter, puis reviens ici : {{.Link}}"

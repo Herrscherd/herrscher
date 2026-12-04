@@ -3,6 +3,7 @@ package oauthflow
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
@@ -143,5 +144,73 @@ func TestRefusedRefreshDropsTheTokensOfThatInstanceUntilItSignsInAgain(t *testin
 	}
 	if _, refreshes := provider.counts(); refreshes != 1 {
 		t.Fatalf("refresh calls = %d, want one: the refused instance is not asked again", refreshes)
+	}
+}
+
+func TestTransientRefreshFailureKeepsTheTokens(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"service unavailable", http.StatusServiceUnavailable, `{"error":"temporarily_unavailable"}`},
+		{"rate limited", http.StatusTooManyRequests, `{"error":"slow_down"}`},
+		{"server error with an unreadable body", http.StatusInternalServerError, `<html>oops</html>`},
+		{"bad request with another code", http.StatusBadRequest, `{"error":"unsupported_grant_type"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := newFakeProvider(t)
+			provider.failing = true
+			provider.status = tc.status
+			provider.body = tc.body
+			store := newMemoryStore()
+			store.slots["drive.one"] = staleTokens(goodRefresh)
+
+			_, err := NewRefresher(provider.endpoint(), store, nil).Access(context.Background(), "drive.one")
+			if !errors.Is(err, ErrProviderUnavailable) {
+				t.Fatalf("Access = %v, want ErrProviderUnavailable", err)
+			}
+			if errors.Is(err, ErrReconnect) {
+				t.Fatalf("Access = %v: a transient failure asks to sign in again", err)
+			}
+			held, ok := store.slots["drive.one"]
+			if !ok || held.RefreshToken != goodRefresh {
+				t.Fatalf("the tokens after a transient failure = %v, want the refresh token kept", held)
+			}
+			if store.saves != 0 {
+				t.Fatalf("%d saves after a transient failure, want none", store.saves)
+			}
+		})
+	}
+}
+
+func TestRefusalCodesOfTheRFCDropTheTokensOfThatInstance(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		code   string
+	}{
+		{"invalid grant", http.StatusBadRequest, "invalid_grant"},
+		{"invalid client", http.StatusUnauthorized, "invalid_client"},
+		{"unauthorized client", http.StatusBadRequest, "unauthorized_client"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := newFakeProvider(t)
+			provider.failing = true
+			provider.status = tc.status
+			provider.body = `{"error":"` + tc.code + `"}`
+			store := newMemoryStore()
+			store.slots["drive.one"] = staleTokens(goodRefresh)
+
+			_, err := NewRefresher(provider.endpoint(), store, nil).Access(context.Background(), "drive.one")
+			if !errors.Is(err, ErrReconnect) {
+				t.Fatalf("Access = %v, want ErrReconnect", err)
+			}
+			if _, held := store.slots["drive.one"]; held {
+				t.Fatal("the tokens of the refused instance are still held")
+			}
+		})
 	}
 }

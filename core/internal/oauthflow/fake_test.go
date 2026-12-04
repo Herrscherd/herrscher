@@ -32,6 +32,9 @@ type fakeProvider struct {
 	exchanges int
 	refreshes int
 	refuse    bool
+	failing   bool
+	status    int
+	body      string
 	wg        sync.WaitGroup
 }
 
@@ -74,6 +77,10 @@ func (p *fakeProvider) token(writer http.ResponseWriter, request *http.Request) 
 	defer p.mu.Unlock()
 	if request.PostForm.Get("client_id") != clientID || request.PostForm.Get("client_secret") != clientSecret {
 		p.writeStatus(writer, http.StatusUnauthorized, "invalid_client")
+		return
+	}
+	if p.failing {
+		p.writeRaw(writer, p.status, p.body)
 		return
 	}
 	switch request.PostForm.Get("grant_type") {
@@ -172,6 +179,12 @@ func (p *fakeProvider) writeTokens(writer http.ResponseWriter, access, refresh s
 		body += fmt.Sprintf(`,"refresh_token":%q`, refresh)
 	}
 	p.reply(writer, body+"}")
+}
+
+func (p *fakeProvider) writeRaw(writer http.ResponseWriter, status int, body string) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+	p.reply(writer, body)
 }
 
 func (p *fakeProvider) writeStatus(writer http.ResponseWriter, status int, code string) {

@@ -7738,6 +7738,11 @@
     "other": "en attente d'approbation : {{.Name}} comme `{{.Role}}`. Vérifiez que l'appareil affiche l'empreinte {{.Fingerprint}}, puis approuvez avec `device approve <code> --fingerprint {{.Fingerprint}}`. Rien n'est encore signé."
   },
   {
+    "id": "cli.host.device.first_grant",
+    "description": "Reply or error of a device command: first grant",
+    "other": "c'est le premier rôle : désormais chaque compte passerelle sans rôle est `viewer`, et c'est aussi le cas du compte qui a approuvé cet appareil s'il n'a pas de rôle. Nommez les autres avec `role grant` avant qu'ils ne le découvrent."
+  },
+  {
     "id": "cli.host.device.announced",
     "description": "Reply of a device command: the daemon announces itself on the local network while the window is open",
     "other": "annonce sur le réseau local active tant que ce code est valable : seule la présence et l'empreinte du démon sont annoncées"
@@ -7761,11 +7766,6 @@
     "id": "cli.host.device.no_listener",
     "description": "Reply of a device command: no device listener is configured",
     "other": "aucune écoute des appareils n'est configurée : l'appareil ne pourra joindre ce démon qu'après que `deviceListen` dans config.json aura nommé un hôte et un port"
-  },
-  {
-    "id": "cli.host.device.first_grant",
-    "description": "Reply or error of a device command: first grant",
-    "other": "c'est le premier rôle : désormais chaque compte passerelle sans rôle est `viewer`, et c'est aussi le cas du compte qui a approuvé cet appareil s'il n'a pas de rôle. Nommez les autres avec `role grant` avant qu'ils ne le découvrent."
   },
   {
     "id": "cli.host.fault.device_random_source",

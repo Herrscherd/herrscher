@@ -15,9 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zalando/go-keyring"
+
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/vault"
-	"github.com/zalando/go-keyring"
 )
 
 func grantCount(proxy *Proxy) int {
@@ -182,7 +183,7 @@ func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Set("anthropic-main", "api_key", secret); err != nil {
+	if err = store.Set("anthropic-main", "api_key", secret); err != nil {
 		t.Fatal(err)
 	}
 	upstream := &stubUpstream{respond: func(key string) (int, string) {

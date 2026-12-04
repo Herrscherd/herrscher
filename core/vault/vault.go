@@ -2,6 +2,7 @@
 package vault
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -18,16 +19,20 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/internal/filelock"
 )
 
+// FormatVersion is the vault file format this daemon writes and reads. The other constants name the files of the vault directory and their modes.
 const (
 	FormatVersion = 1
 	fileName      = "vault.json"
 	backupSuffix  = ".bak"
 	keyFileName   = "vault.key"
 	keyStaging    = "vault.key.new"
+	lockFileName  = "vault.lock"
 	keyBytes      = 32
 	fileMode      = 0o600
+	dirMode       = 0o700
 )
 
 var (
@@ -35,6 +40,8 @@ var (
 	ErrUnknownVersion = errors.New("vault format version is not supported")
 	// ErrKeyAbsent reports a vault whose key is missing from the keyring and the key file, so nothing in it can be read.
 	ErrKeyAbsent = errors.New("vault key is missing from the system keyring and the key file")
+	// ErrKeyringTimeout reports a system keyring that did not answer in time, so the key file is used instead.
+	ErrKeyringTimeout = errors.New("the system keyring did not answer in time")
 	// ErrKeyFileOpen reports a key file readable or writable by anyone but its owner.
 	ErrKeyFileOpen = errors.New("vault key file is readable by others than its owner, chmod 600 it")
 	// ErrKeyNotRegular reports a key file that is a link, pipe or device rather than a regular file.
@@ -63,6 +70,27 @@ type entry struct {
 	Ciphertext []byte    `json:"ciphertext"`
 }
 
+// KeyHome says where the vault key lives: in the system keyring under Account, or in the key file at Path. Fallback holds why the keyring was not used, when it failed rather than being empty.
+type KeyHome struct {
+	Keyring  bool
+	Account  string
+	Path     string
+	Fallback error
+}
+
+// KeyAbsentError reports a vault key missing from the place it was expected in, and carries that place so the owner knows where to restore it.
+type KeyAbsentError struct {
+	Home KeyHome
+}
+
+func (e KeyAbsentError) Error() string {
+	return ErrKeyAbsent.Error()
+}
+
+func (e KeyAbsentError) Unwrap() error {
+	return ErrKeyAbsent
+}
+
 // Info describes one entry without its value.
 type Info struct {
 	Name      string
@@ -86,19 +114,36 @@ func DefaultDir() string {
 
 // Open reads the vault in dir; it returns ErrKeyAbsent when the key is in neither the keyring nor the key file.
 func Open(dir string) (*Vault, error) {
-	return openVault(dir, false)
+	return openVault(dir, false, osRing())
 }
 
 // OpenForWrite opens the vault in dir and creates its key when the vault holds no entry yet; it refuses to make a new key for a vault that has entries.
 func OpenForWrite(dir string) (*Vault, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, fmt.Errorf("create vault directory: %w", err)
 	}
-	return openVault(dir, true)
+	return openVault(dir, true, osRing())
 }
 
-func openVault(dir string, create bool) (*Vault, error) {
-	keys, err := newKeyStore(dir)
+// Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry.
+func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error) error {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return fmt.Errorf("create vault directory: %w", err)
+	}
+	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
+	if err != nil {
+		return fmt.Errorf("lock vault: %w", err)
+	}
+	defer release()
+	opened, err := openVault(dir, create, osRing())
+	if err != nil {
+		return err
+	}
+	return edit(opened)
+}
+
+func openVault(dir string, create bool, ring secretRing) (*Vault, error) {
+	keys, err := newKeyStore(dir, ring)
 	if err != nil {
 		return nil, err
 	}
@@ -132,17 +177,28 @@ func createKey(keys keyStore) ([]byte, KeyHome, error) {
 }
 
 func resolveKey(keys keyStore, stored file) ([]byte, KeyHome, error) {
-	key, home, err := keys.current().load()
-	if err == nil && opensAll(key, stored) {
-		return key, home, nil
+	current, currentErr := keys.current().candidates()
+	staged := keys.pending().usable()
+	for index := range staged {
+		staged[index].staged = true
 	}
-	if pending, _, pendingErr := keys.pending().load(); pendingErr == nil && opensAll(pending, stored) {
-		return promote(keys, pending)
+	all := slices.Concat(current, staged)
+	if len(all) == 0 {
+		return nil, KeyHome{}, currentErr
 	}
-	if err != nil {
-		return nil, KeyHome{}, err
+	best, opened := all[0], -1
+	for _, candidate := range all {
+		if count := openedCount(candidate.key, stored); count > opened {
+			best, opened = candidate, count
+		}
 	}
-	return key, home, nil
+	if len(stored.Entries) > 0 && opened == 0 {
+		return nil, KeyHome{}, fmt.Errorf("the vault key opens none of the %d entries: %w", len(stored.Entries), ErrLocked)
+	}
+	if best.staged && opened == len(stored.Entries) {
+		return promote(keys, best.key)
+	}
+	return best.key, best.home, nil
 }
 
 func promote(keys keyStore, key []byte) ([]byte, KeyHome, error) {
@@ -156,13 +212,18 @@ func promote(keys keyStore, key []byte) ([]byte, KeyHome, error) {
 	return key, home, nil
 }
 
-func opensAll(key []byte, stored file) bool {
+func openedCount(key []byte, stored file) int {
+	opened := 0
 	for name, sealed := range stored.Entries {
-		if _, err := openEntry(key, name, sealed); err != nil {
-			return false
+		if _, err := openEntry(key, name, sealed); err == nil {
+			opened++
 		}
 	}
-	return true
+	return opened
+}
+
+func opensAll(key []byte, stored file) bool {
+	return openedCount(key, stored) == len(stored.Entries)
 }
 
 // Set encrypts value under name, replacing any earlier entry; the name, the kind and the write time are authenticated with the value.
@@ -230,6 +291,10 @@ func (v *Vault) Rotate() error {
 	if err != nil {
 		return err
 	}
+	return v.swapKey(fresh, next)
+}
+
+func (v *Vault) swapKey(fresh []byte, next file) error {
 	if err := v.backup(); err != nil {
 		return err
 	}
@@ -310,7 +375,7 @@ func checkName(name string) error {
 func readFile(path string) (file, error) {
 	data, err := os.ReadFile(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
-		return file{Version: FormatVersion, Entries: map[string]entry{}}, nil
+		return file{Version: FormatVersion, Entries: make(map[string]entry)}, nil
 	}
 	if err != nil {
 		return file{}, fmt.Errorf("read vault: %w", err)
@@ -323,7 +388,7 @@ func readFile(path string) (file, error) {
 		return file{}, fmt.Errorf("version %d: %w", stored.Version, ErrUnknownVersion)
 	}
 	if stored.Entries == nil {
-		stored.Entries = map[string]entry{}
+		stored.Entries = make(map[string]entry)
 	}
 	return stored, nil
 }
@@ -342,7 +407,7 @@ func sealEntry(key []byte, name string, sealed *entry, plain []byte) error {
 		return err
 	}
 	nonce := make([]byte, aead.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
+	if _, err = rand.Read(nonce); err != nil {
 		return fmt.Errorf("generate nonce: %w", err)
 	}
 	associated, err := associatedData(name, *sealed)

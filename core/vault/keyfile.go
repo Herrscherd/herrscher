@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
+	"os"
 )
 
 func readKey(path string) ([]byte, error) {
@@ -15,7 +17,7 @@ func readKey(path string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open vault key: %w", err)
 	}
-	defer file.Close()
+	defer closeKeyFile(file)
 	info, err := file.Stat()
 	if err != nil {
 		return nil, fmt.Errorf("stat vault key: %w", err)
@@ -34,4 +36,10 @@ func readKey(path string) ([]byte, error) {
 		return nil, ErrKeyLength
 	}
 	return data, nil
+}
+
+func closeKeyFile(file *os.File) {
+	if err := file.Close(); err != nil {
+		slog.Warn("close vault key file", "err", err)
+	}
 }

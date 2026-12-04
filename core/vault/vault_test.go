@@ -2,12 +2,16 @@ package vault
 
 import (
 	"bytes"
+	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -100,12 +104,8 @@ func TestSwappedCiphertextFailsBecauseNameIsAuthenticated(t *testing.T) {
 	if err := v.writeFile(swapped); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := reopened.Value("first"); !errors.Is(err, ErrLocked) {
-		t.Fatalf("Value of a swapped entry: %v, want ErrLocked", err)
+	if _, err := Open(dir); !errors.Is(err, ErrLocked) {
+		t.Fatalf("Open of swapped entries: %v, want ErrLocked", err)
 	}
 }
 
@@ -245,13 +245,13 @@ func TestKeyLivesInTheKeyringWhenItAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set("forge", "token", sentinel); err != nil {
+	if err = v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	if !v.Home().Keyring {
 		t.Fatalf("Home = %+v, want the keyring", v.Home())
 	}
-	if _, err := os.Stat(filepath.Join(dir, keyFileName)); !errors.Is(err, os.ErrNotExist) {
+	if _, err = os.Stat(filepath.Join(dir, keyFileName)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("key file written beside a working keyring: %v", err)
 	}
 	stored, err := keyring.Get(keyringService, v.Home().Account)
@@ -289,20 +289,20 @@ func TestMissingKeyOfAVaultWithEntriesIsNeverRegenerated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set("first", "token", "value-one-123456"); err != nil {
+	if err = v.Set("first", "token", "value-one-123456"); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set("second", "token", "value-two-123456"); err != nil {
+	if err = v.Set("second", "token", "value-two-123456"); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.ReadFile(filepath.Join(dir, fileName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := keyring.Delete(keyringService, v.Home().Account); err != nil {
+	if err = keyring.Delete(keyringService, v.Home().Account); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenForWrite(dir); !errors.Is(err, ErrKeyAbsent) {
+	if _, err = OpenForWrite(dir); !errors.Is(err, ErrKeyAbsent) {
 		t.Fatalf("OpenForWrite without its key: %v, want ErrKeyAbsent", err)
 	}
 	after, err := os.ReadFile(filepath.Join(dir, fileName))
@@ -353,32 +353,42 @@ func TestInterruptedRotationStillOpensEveryEntry(t *testing.T) {
 			if err := v.Set("forge", "token", sentinel); err != nil {
 				t.Fatal(err)
 			}
-			fresh, err := newKey()
-			if err != nil {
-				t.Fatal(err)
-			}
-			next, err := v.resealed(fresh)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := v.keys.pending().store(fresh); err != nil {
-				t.Fatal(err)
-			}
-			if err := v.writeFile(next); err != nil {
-				t.Fatal(err)
-			}
-			reopened, err := Open(dir)
-			if err != nil {
-				t.Fatalf("Open after a rotation stopped before the key swap: %v", err)
-			}
-			got, err := reopened.Value("forge")
-			if err != nil || got != sentinel {
-				t.Fatalf("Value after interrupted rotation = %q, %v", got, err)
-			}
-			if _, _, err := v.keys.pending().load(); !errors.Is(err, ErrKeyAbsent) {
-				t.Fatalf("pending key not finalized: %v", err)
-			}
+			stageRotationWithoutSwap(t, v)
+			checkRotationStillOpens(t, dir, v)
 		})
+	}
+}
+
+func stageRotationWithoutSwap(t *testing.T, v *Vault) {
+	t.Helper()
+	fresh, err := newKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := v.resealed(fresh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.keys.pending().store(fresh); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.writeFile(next); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkRotationStillOpens(t *testing.T, dir string, v *Vault) {
+	t.Helper()
+	reopened, err := Open(dir)
+	if err != nil {
+		t.Fatalf("Open after a rotation stopped before the key swap: %v", err)
+	}
+	got, err := reopened.Value("forge")
+	if err != nil || got != sentinel {
+		t.Fatalf("Value after interrupted rotation = %q, %v", got, err)
+	}
+	if _, err := v.keys.pending().candidates(); !errors.Is(err, ErrKeyAbsent) {
+		t.Fatalf("pending key not finalized: %v", err)
 	}
 }
 
@@ -445,13 +455,263 @@ func TestTypeAndUpdateTimeAreAuthenticated(t *testing.T) {
 			if err := v.writeFile(tampered); err != nil {
 				t.Fatal(err)
 			}
-			reopened, err := Open(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := reopened.Value("forge"); !errors.Is(err, ErrLocked) {
-				t.Fatalf("Value after editing %s: %v, want ErrLocked", name, err)
+			if _, err := Open(dir); !errors.Is(err, ErrLocked) {
+				t.Fatalf("Open after editing %s: %v, want ErrLocked", name, err)
 			}
 		})
+	}
+}
+
+type stubbornRing struct {
+	stallGet bool
+	stallSet bool
+	release  chan struct{}
+	sets     atomic.Int32
+	deletes  atomic.Int32
+}
+
+func (r *stubbornRing) Get(_, _ string) (string, error) {
+	if r.stallGet {
+		<-r.release
+	}
+	return "", keyring.ErrNotFound
+}
+
+func (r *stubbornRing) Set(_, _, _ string) error {
+	r.sets.Add(1)
+	if r.stallSet {
+		<-r.release
+	}
+	return nil
+}
+
+func (r *stubbornRing) Delete(_, _ string) error {
+	r.deletes.Add(1)
+	return keyring.ErrNotFound
+}
+
+func silentRing(t *testing.T, ring *stubbornRing) secretRing {
+	t.Helper()
+	ring.release = make(chan struct{})
+	t.Cleanup(func() { close(ring.release) })
+	return boundedRing{inner: ring, wait: 20 * time.Millisecond}
+}
+
+func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
+	ring := &stubbornRing{stallGet: true}
+	dir := t.TempDir()
+	v, err := openVault(dir, true, silentRing(t, ring))
+	if err != nil {
+		t.Fatalf("OpenForWrite with a silent keyring: %v", err)
+	}
+	if v.Home().Keyring || !errors.Is(v.Home().Fallback, ErrKeyringTimeout) {
+		t.Fatalf("Home = %+v, want the key file with a keyring timeout as its reason", v.Home())
+	}
+	if _, err := os.Stat(filepath.Join(dir, keyFileName)); err != nil {
+		t.Fatalf("no key file written on the timeout fallback: %v", err)
+	}
+	if got := ring.sets.Load(); got != 0 {
+		t.Fatalf("keyring Set attempted %d times after its Get timed out in the same operation", got)
+	}
+	if err := v.Set("forge", "token", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := v.Value("forge"); err != nil || got != sentinel {
+		t.Fatalf("Value through the key file = %q, %v", got, err)
+	}
+}
+
+func TestSetThatTimesOutWritesNothingMoreToTheKeyring(t *testing.T) {
+	ring := &stubbornRing{stallSet: true}
+	dir := t.TempDir()
+	v, err := openVault(dir, true, silentRing(t, ring))
+	if err != nil {
+		t.Fatalf("OpenForWrite with a Set that never returns: %v", err)
+	}
+	if !errors.Is(v.Home().Fallback, ErrKeyringTimeout) {
+		t.Fatalf("Home = %+v, want the keyring timeout as the fallback reason", v.Home())
+	}
+	if got := ring.deletes.Load(); got != 0 {
+		t.Fatalf("keyring Delete attempted %d times after a Set timed out in the same operation", got)
+	}
+	if err = v.Set("forge", "token", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(dir)
+	if err != nil {
+		t.Fatalf("Open after a timed out Set: %v", err)
+	}
+	if got, err := reopened.Value("forge"); err != nil || got != sentinel {
+		t.Fatalf("Value after a timed out Set = %q, %v", got, err)
+	}
+}
+
+func TestStaleKeyringKeyDoesNotWinOverTheKeyFile(t *testing.T) {
+	keyringUp(t)
+	dir := t.TempDir()
+	v, err := OpenForWrite(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = v.Set("forge", "token", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	right, err := newKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = keyring.Set(keyringService, v.Home().Account, base64.StdEncoding.EncodeToString(right)); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, keyFileName), v.key, fileMode); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(dir)
+	if err != nil {
+		t.Fatalf("Open with a stale keyring key beside the right key file: %v", err)
+	}
+	if got, err := reopened.Value("forge"); err != nil || got != sentinel {
+		t.Fatalf("Value = %q, %v", got, err)
+	}
+}
+
+func TestAbsentKeyNamesTheKeyringAccountItWasExpectedIn(t *testing.T) {
+	keyringUp(t)
+	dir := t.TempDir()
+	v, err := OpenForWrite(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = v.Set("forge", "token", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	account := v.Home().Account
+	if err = keyring.Delete(keyringService, account); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Open(dir)
+	var absent KeyAbsentError
+	if !errors.Is(err, ErrKeyAbsent) || !errors.As(err, &absent) {
+		t.Fatalf("Open without the keyring key: %v, want a KeyAbsentError", err)
+	}
+	if !absent.Home.Keyring || absent.Home.Account != account {
+		t.Fatalf("expected home = %+v, want the keyring account %s", absent.Home, account)
+	}
+}
+
+func TestAbsentKeyNamesTheKeyFileItWasExpectedIn(t *testing.T) {
+	keyringDown(t)
+	dir := t.TempDir()
+	v, err := OpenForWrite(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = v.Set("forge", "token", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Remove(filepath.Join(dir, keyFileName)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Open(dir)
+	var absent KeyAbsentError
+	if !errors.Is(err, ErrKeyAbsent) || !errors.As(err, &absent) {
+		t.Fatalf("Open without the key file: %v, want a KeyAbsentError", err)
+	}
+	if absent.Home.Keyring || absent.Home.Path != filepath.Join(dir, keyFileName) {
+		t.Fatalf("expected home = %+v, want the key file beside the vault", absent.Home)
+	}
+}
+
+func TestSymlinkedStateDirectoryKeepsItsKeyAccount(t *testing.T) {
+	actual := t.TempDir()
+	link := filepath.Join(t.TempDir(), "state-link")
+	if err := os.Symlink(actual, link); err != nil {
+		t.Skipf("symbolic links are not available here: %v", err)
+	}
+	ring := osRing()
+	direct, err := newKeyStore(actual, ring)
+	if err != nil {
+		t.Fatal(err)
+	}
+	through, err := newKeyStore(link, ring)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if through.account != direct.account {
+		t.Fatalf("account through a symlink = %s, want %s", through.account, direct.account)
+	}
+	missing, err := newKeyStore(filepath.Join(link, "not-yet"), ring)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later, err := newKeyStore(filepath.Join(actual, "not-yet"), ring)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missing.account != later.account {
+		t.Fatalf("account of a directory not yet created = %s, want %s", missing.account, later.account)
+	}
+}
+
+func TestParallelSetAndRotateLoseNoEntry(t *testing.T) {
+	keyringUp(t)
+	dir := t.TempDir()
+	if err := Edit(context.Background(), dir, true, func(v *Vault) error {
+		return v.Set("seed", "token", sentinel)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const writes = 8
+	var group sync.WaitGroup
+	errs := make(chan error, 2*writes)
+	group.Add(2)
+	go setEntries(&group, errs, dir, writes)
+	go rotateRepeatedly(&group, errs, dir, writes)
+	group.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("parallel write: %v", err)
+		}
+	}
+	checkEveryEntryOpens(t, dir, writes)
+}
+
+func setEntries(group *sync.WaitGroup, errs chan<- error, dir string, writes int) {
+	defer group.Done()
+	for index := range writes {
+		name := fmt.Sprintf("entry-%d", index)
+		errs <- Edit(context.Background(), dir, true, func(v *Vault) error {
+			return v.Set(name, "token", fmt.Sprintf("value-%d-123456", index))
+		})
+	}
+}
+
+func rotateRepeatedly(group *sync.WaitGroup, errs chan<- error, dir string, writes int) {
+	defer group.Done()
+	for range writes {
+		errs <- Edit(context.Background(), dir, false, func(v *Vault) error {
+			return v.Rotate()
+		})
+	}
+}
+
+func checkEveryEntryOpens(t *testing.T, dir string, writes int) {
+	t.Helper()
+	reopened, err := Open(dir)
+	if err != nil {
+		t.Fatalf("Open after parallel writes: %v", err)
+	}
+	if got := len(reopened.List()); got != writes+1 {
+		t.Fatalf("entries after parallel writes = %d, want %d", got, writes+1)
+	}
+	for index := range writes {
+		name := fmt.Sprintf("entry-%d", index)
+		if got, err := reopened.Value(name); err != nil || got != fmt.Sprintf("value-%d-123456", index) {
+			t.Fatalf("Value(%s) = %q, %v", name, got, err)
+		}
+	}
+	if got, err := reopened.Value("seed"); err != nil || got != sentinel {
+		t.Fatalf("Value(seed) = %q, %v", got, err)
 	}
 }

@@ -8265,6 +8265,11 @@
     "other": "ouvre ce lien dans un navigateur pour te connecter, puis reviens ici : {{.Link}}"
   },
   {
+    "id": "cli.connector.oauth_note",
+    "description": "Note affichée avec le lien d'une connexion OAuth, qui dit où revient la redirection",
+    "other": "ouvre-le dans un navigateur sur la machine du démon, ou transfère sur la machine où tu l'ouvres le port de bouclage de la redirection."
+  },
+  {
     "id": "cli.host.fault.connector_add_setting",
     "description": "Error of a connector verb shown to the operator",
     "other": "add demande chaque réglage qui n'est pas un secret et que son type exige"

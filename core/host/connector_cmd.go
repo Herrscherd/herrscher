@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net/http"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -20,7 +21,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -94,9 +97,14 @@ func acceptedConnectors(declared []*contracts.Connector, statePath string, reser
 	return accepted
 }
 
+var oauthServices = func() (oauthflow.Store, *http.Client) {
+	return oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil
+}
+
 func connectorService(partDir string, store *state.State, connector *contracts.Connector) connectors.Service {
 	catalog := connectors.Open(connectors.DirOf(partDir, connector.Family()), connector.Family())
-	service := connectors.NewService(catalog, connector).Protecting(agent.ControlPaths())
+	tokens, client := oauthServices()
+	service := connectors.NewService(catalog, connector).WithTokenStore(tokens).WithOAuthClient(client).Protecting(agent.ControlPaths())
 	if store == nil {
 		return service
 	}
@@ -386,10 +394,21 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 		}
 	}
 	result, err := v.service.Run(ctx, caller, request)
+	if errors.Is(err, oauthflow.ErrReconnect) {
+		v.tellReconnect(ctx, caller.Session, request.Target)
+	}
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	return v.render(ctx, spec, request, result, input.JSON)
+}
+
+func (v *connectorVerbs) tellReconnect(ctx context.Context, session, instance string) {
+	kind := ""
+	if found, err := v.service.Catalog().Find(instance); err == nil {
+		kind = found.Kind
+	}
+	v.notices.tellOperator(context.WithoutCancel(ctx), session, noticeConnectorReconnect, map[string]any{noticeParamFamily: v.family, noticeParamInstance: instance, noticeParamKind: kind})
 }
 
 func firstScopedPath(spec contracts.OperationSpec, result connectors.Result) string {

@@ -1181,6 +1181,11 @@
     "other": "herrscher : la connexion du {{.Family}} {{.Instance}} est finie, mais le message qui t'en portait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main."
   },
   {
+    "id": "selftools.connector_reconnect",
+    "description": "Notice : le fournisseur a refusé de renouveler l'accès d'une instance, qu'il faut donc reconnecter",
+    "other": "herrscher : le fournisseur a refusé de renouveler l'accès du {{.Family}} {{.Instance}}, il faut donc le reconnecter. Lance `herrscher {{.Family}} remove {{.Instance}}`, puis `herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}}` dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées."
+  },
+  {
     "id": "selftools.connector_add_requested",
     "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
     "other": "herrscher : la session te demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}. Il faut un secret que toi seul tapes, alors lance ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```"

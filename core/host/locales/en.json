@@ -1181,6 +1181,11 @@
     "other": "herrscher: the sign in for the {{.Family}} {{.Instance}} has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand."
   },
   {
+    "id": "selftools.connector_reconnect",
+    "description": "Notice: the provider refused to renew the access of an instance, which must be signed in again",
+    "other": "herrscher: the provider refused to renew the access of the {{.Family}} {{.Instance}}, so it must be signed in again. Run `herrscher {{.Family}} remove {{.Instance}}`, then `herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}}` in a terminal on the daemon's machine. The other instances are not affected."
+  },
+  {
     "id": "selftools.connector_add_requested",
     "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
     "other": "herrscher: the session asks you to connect {{.Kind}} as the {{.Family}} {{.Instance}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```"

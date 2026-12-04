@@ -336,6 +336,12 @@ linters:
       - path: ^core/host/webhookkey\.go$
         linters: [gochecknoglobals]
         text: "capturedWebhook"
+      - path: ^core/vault/keystore\.go$
+        linters: [gochecknoglobals]
+        text: "^osGate is a global"
+      - path: ^core/vault/vault\.go$
+        linters: [gochecknoglobals]
+        text: "^lockWait is a global"
       - path: ^core/host/webhookkey\.go$
         linters: [gosec]
         text: "^G101:"

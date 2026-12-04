@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -19,6 +20,15 @@ func TestValidateKeysAcceptsAWellFormedPool(t *testing.T) {
 	}}
 	if err := ValidateKeys(keys); err != nil {
 		t.Fatalf("ValidateKeys: %v", err)
+	}
+}
+
+func TestValidateKeysAcceptsAVaultEntryName(t *testing.T) {
+	keys := &KeysConfig{Providers: map[string]ProviderKeys{
+		ProviderAnthropic: {Sources: []KeySource{{Name: "main", Vault: "anthropic-main"}}},
+	}}
+	if err := ValidateKeys(keys); err != nil {
+		t.Fatalf("ValidateKeys with a vault entry: %v", err)
 	}
 }
 
@@ -68,6 +78,18 @@ func TestValidateKeysRejections(t *testing.T) {
 		"negative cooldown": {
 			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {CooldownSeconds: -1, Sources: []KeySource{{Name: "k", KeyEnv: "A"}}}}},
 			want: ErrKeysCooldown,
+		},
+		"vault entry name with a path": {
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Vault: "../escape"}}}}},
+			want: ErrKeysVaultName,
+		},
+		"vault entry name too long": {
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Vault: strings.Repeat("a", 65)}}}}},
+			want: ErrKeysVaultName,
+		},
+		"vault beside an env origin": {
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", KeyEnv: "A", Vault: "anthropic-main"}}}}},
+			want: ErrKeysSource,
 		},
 	}
 	for name, tc := range cases {

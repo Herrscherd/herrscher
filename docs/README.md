@@ -25,3 +25,4 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Self tools](self-tools.md) | The MCP server a session uses to read and configure its own daemon, and what it may change. |
 | [Drives](drives.md) | Google Drive, Dropbox, OneDrive, Proton Drive, S3 and R2 folders, the access of each agent, each write asked, the journal. |
 | [Environment variables](env.md) | Every variable the binary reads, its default, and who reads it. |
+| [Secrets](secrets.md) | Where the secrets live, the `vault` verbs, the key file, and how to back up the vault and its key apart. |

@@ -712,3 +712,24 @@ func TestAnIdentityLinkedToAlexCannotActForSam(t *testing.T) {
 		t.Fatalf("the local operator, acting for everyone, was refused: %s", why)
 	}
 }
+
+func TestOnlyOwnerAndOperatorRunAnOAuthSignIn(t *testing.T) {
+	cases := []struct {
+		role      Role
+		principal Principal
+		runs      bool
+	}{
+		{RoleOwner, Principal{ID: LocalPrincipal}, true},
+		{RoleOperator, Principal{ID: "chat:1"}, true},
+		{RoleSteward, SessionPrincipal("s1"), false},
+		{RoleMember, Principal{ID: "device:1"}, false},
+		{RoleViewer, Principal{ID: "device:2"}, false},
+		{RoleAgent, SessionPrincipal("s1"), false},
+	}
+	for _, tc := range cases {
+		req := Request{Principal: tc.principal, Path: []string{"oauthdrive", "add"}, Connector: ConnectorAsk}
+		if runs, why := Decide(req, tc.role); runs != tc.runs {
+			t.Errorf("%s runs an oauth sign in = %v, want %v: %s", tc.role, runs, tc.runs, why)
+		}
+	}
+}

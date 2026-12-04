@@ -233,13 +233,13 @@ func pinnedClient(client *http.Client, hosts allowedHosts) (*http.Client, error)
 	return &pinned, nil
 }
 
-func baseTransport(rt http.RoundTripper) (*http.Transport, error) {
-	if rt == nil {
-		rt = http.DefaultTransport
+func baseTransport(roundTripper http.RoundTripper) (*http.Transport, error) {
+	if roundTripper == nil {
+		roundTripper = http.DefaultTransport
 	}
-	transport, ok := rt.(*http.Transport)
+	transport, ok := roundTripper.(*http.Transport)
 	if !ok {
-		return nil, fmt.Errorf("%w: %T", errUnpinnableTransport, rt)
+		return nil, fmt.Errorf("%w: %T", errUnpinnableTransport, roundTripper)
 	}
 	return transport, nil
 }

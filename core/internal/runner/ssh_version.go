@@ -49,7 +49,7 @@ func (r sshRelease) atLeast(major, minor int) bool {
 // SSH value and scan of that process. A nil SSHVersion reads the banner on each use.
 type SSHVersion struct {
 	mu      sync.Mutex
-	read    func() (sshRelease, error)
+	read    func(context.Context) (sshRelease, error)
 	release sshRelease
 	known   bool
 }
@@ -59,16 +59,16 @@ func NewSSHVersion() *SSHVersion {
 	return &SSHVersion{read: readSSHRelease}
 }
 
-func (v *SSHVersion) current() (sshRelease, error) {
+func (v *SSHVersion) current(ctx context.Context) (sshRelease, error) {
 	if v == nil {
-		return readSSHRelease()
+		return readSSHRelease(ctx)
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.known {
 		return v.release, nil
 	}
-	release, err := v.read()
+	release, err := v.read(ctx)
 	if err != nil {
 		return sshRelease{}, err
 	}
@@ -76,16 +76,16 @@ func (v *SSHVersion) current() (sshRelease, error) {
 	return v.release, nil
 }
 
-func (v *SSHVersion) knownHostsCommandOff() []string {
-	release, err := v.current()
+func (v *SSHVersion) knownHostsCommandOff(ctx context.Context) []string {
+	release, err := v.current(ctx)
 	if err != nil || !release.atLeast(knownHostsCommandMajor, knownHostsCommandMinor) {
 		return nil
 	}
 	return []string{"-o", "KnownHostsCommand=none"}
 }
 
-func (v *SSHVersion) algorithmOptions() ([]string, error) {
-	kex, err := v.kexAlgorithms()
+func (v *SSHVersion) algorithmOptions(ctx context.Context) ([]string, error) {
+	kex, err := v.kexAlgorithms(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -96,8 +96,8 @@ func (v *SSHVersion) algorithmOptions() ([]string, error) {
 	}, nil
 }
 
-func (v *SSHVersion) kexAlgorithms() (string, error) {
-	release, err := v.current()
+func (v *SSHVersion) kexAlgorithms(ctx context.Context) (string, error) {
+	release, err := v.current(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -111,8 +111,8 @@ func (v *SSHVersion) kexAlgorithms() (string, error) {
 	}
 }
 
-func readSSHRelease() (sshRelease, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), sshVersionTimeout)
+func readSSHRelease(ctx context.Context) (sshRelease, error) {
+	ctx, cancel := context.WithTimeout(ctx, sshVersionTimeout)
 	defer cancel()
 	banner, err := exec.CommandContext(ctx, "ssh", "-V").CombinedOutput()
 	if err != nil {

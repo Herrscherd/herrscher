@@ -8,11 +8,6 @@ import (
 	"net/http"
 )
 
-var (
-	herrscherCurves  = []tls.CurveID{tls.X25519MLKEM768}
-	thirdPartyCurves = []tls.CurveID{tls.X25519MLKEM768, tls.X25519}
-)
-
 // Herrscher returns the TLS settings for a listener or client that talks to a herrscher: TLS 1.3 only, with the hybrid
 // post-quantum key exchange as the only accepted curve.
 func Herrscher() *tls.Config {
@@ -27,12 +22,12 @@ func ThirdParty() *tls.Config {
 
 // EnforceHerrscher returns a copy of cfg, trust and identity settings kept, with the herrscher policy applied.
 func EnforceHerrscher(cfg *tls.Config) *tls.Config {
-	return enforce(cfg, herrscherCurves)
+	return enforce(cfg, herrscherCurves())
 }
 
 // EnforceThirdParty returns a copy of cfg, trust and identity settings kept, with the third-party policy applied.
 func EnforceThirdParty(cfg *tls.Config) *tls.Config {
-	return enforce(cfg, thirdPartyCurves)
+	return enforce(cfg, thirdPartyCurves())
 }
 
 // ThirdPartyTransport returns a copy of the default HTTP transport whose TLS settings follow the third-party policy.
@@ -44,6 +39,14 @@ func ThirdPartyTransport() *http.Transport {
 	transport = transport.Clone()
 	transport.TLSClientConfig = EnforceThirdParty(transport.TLSClientConfig)
 	return transport
+}
+
+func herrscherCurves() []tls.CurveID {
+	return []tls.CurveID{tls.X25519MLKEM768}
+}
+
+func thirdPartyCurves() []tls.CurveID {
+	return []tls.CurveID{tls.X25519MLKEM768, tls.X25519}
 }
 
 func enforce(cfg *tls.Config, curves []tls.CurveID) *tls.Config {

@@ -1,13 +1,14 @@
 package runner
 
 import (
+	"context"
 	"errors"
 	"sync/atomic"
 	"testing"
 )
 
 func fixedVersion(major, minor int) *SSHVersion {
-	return &SSHVersion{read: func() (sshRelease, error) {
+	return &SSHVersion{read: func(context.Context) (sshRelease, error) {
 		return sshRelease{major: major, minor: minor}, nil
 	}}
 }
@@ -41,15 +42,15 @@ func TestSSHBannerWithoutAnOpenSSHVersionIsUnreadable(t *testing.T) {
 
 func TestSSHVersionMemoReadsTheBannerOnce(t *testing.T) {
 	var reads atomic.Int32
-	version := &SSHVersion{read: func() (sshRelease, error) {
+	version := &SSHVersion{read: func(context.Context) (sshRelease, error) {
 		reads.Add(1)
 		return sshRelease{major: 10, minor: 6}, nil
 	}}
 	for range 3 {
-		if got := version.knownHostsCommandOff(); len(got) != 2 {
+		if got := version.knownHostsCommandOff(t.Context()); len(got) != 2 {
 			t.Fatalf("a supported ssh must switch the KnownHostsCommand off, got %v", got)
 		}
-		if _, err := version.algorithmOptions(); err != nil {
+		if _, err := version.algorithmOptions(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -60,19 +61,19 @@ func TestSSHVersionMemoReadsTheBannerOnce(t *testing.T) {
 
 func TestAFailedSSHVersionReadIsTriedAgain(t *testing.T) {
 	var reads atomic.Int32
-	version := &SSHVersion{read: func() (sshRelease, error) {
+	version := &SSHVersion{read: func(context.Context) (sshRelease, error) {
 		if reads.Add(1) == 1 {
 			return sshRelease{}, ErrSSHVersionUnknown
 		}
 		return sshRelease{major: 9, minor: 9}, nil
 	}}
-	if _, err := version.algorithmOptions(); !errors.Is(err, ErrSSHVersionUnknown) {
+	if _, err := version.algorithmOptions(t.Context()); !errors.Is(err, ErrSSHVersionUnknown) {
 		t.Fatalf("the first read must fail with ErrSSHVersionUnknown, got %v", err)
 	}
-	if _, err := version.algorithmOptions(); err != nil {
+	if _, err := version.algorithmOptions(t.Context()); err != nil {
 		t.Fatalf("a second read after a transient failure must succeed, got %v", err)
 	}
-	if got := version.knownHostsCommandOff(); len(got) != 2 {
+	if got := version.knownHostsCommandOff(t.Context()); len(got) != 2 {
 		t.Fatalf("the recovered ssh must switch the KnownHostsCommand off, got %v", got)
 	}
 	if reads.Load() != 2 {
@@ -96,7 +97,7 @@ func TestKexAlgorithmsFollowTheOpenSSHRelease(t *testing.T) {
 		{8, 5, legacy},
 	}
 	for _, tc := range cases {
-		got, err := fixedVersion(tc.major, tc.minor).kexAlgorithms()
+		got, err := fixedVersion(tc.major, tc.minor).kexAlgorithms(t.Context())
 		if err != nil || got != tc.want {
 			t.Errorf("OpenSSH %d.%d: kex = %q, %v; want %q", tc.major, tc.minor, got, err, tc.want)
 		}
@@ -104,7 +105,7 @@ func TestKexAlgorithmsFollowTheOpenSSHRelease(t *testing.T) {
 }
 
 func TestSSHBelowEightFiveIsRefusedWithATypedError(t *testing.T) {
-	if _, err := fixedVersion(8, 4).algorithmOptions(); !errors.Is(err, ErrSSHTooOld) {
+	if _, err := fixedVersion(8, 4).algorithmOptions(t.Context()); !errors.Is(err, ErrSSHTooOld) {
 		t.Fatalf("OpenSSH 8.4 must be refused with ErrSSHTooOld, got %v", err)
 	}
 }
@@ -117,8 +118,8 @@ func TestTheWindowsBannerReadsItsOpenSSHRelease(t *testing.T) {
 }
 
 func TestAnUnreadableSSHVersionIsRefused(t *testing.T) {
-	version := &SSHVersion{read: func() (sshRelease, error) { return sshRelease{}, ErrSSHVersionUnknown }}
-	if _, err := version.algorithmOptions(); !errors.Is(err, ErrSSHVersionUnknown) {
+	version := &SSHVersion{read: func(context.Context) (sshRelease, error) { return sshRelease{}, ErrSSHVersionUnknown }}
+	if _, err := version.algorithmOptions(t.Context()); !errors.Is(err, ErrSSHVersionUnknown) {
 		t.Fatalf("an ssh without a version must be refused, got %v", err)
 	}
 }

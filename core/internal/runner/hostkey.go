@@ -93,7 +93,7 @@ func ScanHostKey(ctx context.Context, target string, version *SSHVersion) (HostK
 	}
 	defer removeScratch(dir)
 	learned := filepath.Join(dir, "known_hosts")
-	args, err := scanArgs(learned, version)
+	args, err := scanArgs(ctx, learned, version)
 	if err != nil {
 		return HostKey{}, err
 	}
@@ -120,8 +120,8 @@ func scanFailure(stderr string, runErr error) error {
 	return fmt.Errorf("%w: %s", ErrHostKeyUnreadable, failureText(stderr, runErr))
 }
 
-func scanArgs(learned string, version *SSHVersion) ([]string, error) {
-	algorithms, err := version.algorithmOptions()
+func scanArgs(ctx context.Context, learned string, version *SSHVersion) ([]string, error) {
+	algorithms, err := version.algorithmOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func scanArgs(learned string, version *SSHVersion) ([]string, error) {
 		"-o", "ControlPath=none",
 	}
 	args = append(args, algorithms...)
-	return append(args, version.knownHostsCommandOff()...), nil
+	return append(args, version.knownHostsCommandOff(ctx)...), nil
 }
 
 // CheckHostKeyStrength refuses an RSA host key shorter than 3072 bits. Other key types pass unchanged.

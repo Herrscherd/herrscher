@@ -71,15 +71,15 @@ func (s SSH) OwnConnection() SSH {
 	return s
 }
 
-func (s SSH) options() ([]string, error) {
-	algorithms, err := s.Version.algorithmOptions()
+func (s SSH) options(ctx context.Context) ([]string, error) {
+	algorithms, err := s.Version.algorithmOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
 	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
 	opts = append(opts, noAgentOrX11()...)
 	opts = append(opts, algorithms...)
-	opts = append(opts, s.hostKeyPolicy()...)
+	opts = append(opts, s.hostKeyPolicy(ctx)...)
 	return append(opts, s.multiplex()...), nil
 }
 
@@ -89,8 +89,8 @@ func noAgentOrX11() []string {
 	return []string{"-o", "ForwardAgent=no", "-o", "ForwardX11=no"}
 }
 
-func (s SSH) hostKeyPolicy() []string {
-	policy := s.Version.knownHostsCommandOff()
+func (s SSH) hostKeyPolicy(ctx context.Context) []string {
+	policy := s.Version.knownHostsCommandOff(ctx)
 	if s.KnownHosts == "" {
 		return policy
 	}
@@ -114,7 +114,7 @@ func (s SSH) multiplex() []string {
 
 // Command builds the SSH command that runs argv in dir, bound to ctx.
 func (s SSH) Command(ctx context.Context, dir string, argv ...string) *exec.Cmd {
-	args, err := s.options()
+	args, err := s.options(ctx)
 	if err != nil {
 		return refused(ctx, err)
 	}
@@ -153,7 +153,7 @@ func (s SSH) ClearForwards(ctx context.Context) *exec.Cmd {
 		argv = append(argv, f.Remote)
 	}
 	bare := SSH{Target: s.Target, ControlPath: s.ControlPath, KnownHosts: s.KnownHosts, Version: s.Version}
-	args, err := bare.options()
+	args, err := bare.options(ctx)
 	if err != nil {
 		return refused(ctx, err)
 	}
@@ -165,13 +165,13 @@ const clearSocketsScript = `for f; do if [ -e "$f" ]; then printf '%s\n' "$f"; f
 // Copy puts a local file at dst on the target, over the same multiplexed
 // connection the commands use.
 func (s SSH) Copy(ctx context.Context, src, dst string) *exec.Cmd {
-	algorithms, err := s.Version.algorithmOptions()
+	algorithms, err := s.Version.algorithmOptions(ctx)
 	if err != nil {
 		return refused(ctx, err)
 	}
 	args := append([]string{"-o", batchModeOption}, noAgentOrX11()...)
 	args = append(args, algorithms...)
-	args = append(args, s.hostKeyPolicy()...)
+	args = append(args, s.hostKeyPolicy(ctx)...)
 	args = append(args, s.multiplex()...)
 	return s.command(ctx, "scp", append(args, "--", src, s.Target+":"+dst)...)
 }

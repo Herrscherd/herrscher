@@ -71,7 +71,7 @@ func TestClearForwardsCarriesTheAlgorithmOptions(t *testing.T) {
 }
 
 func TestScanArgsCarryTheAlgorithmOptions(t *testing.T) {
-	args, err := scanArgs("/tmp/learned", fixedVersion(10, 6))
+	args, err := scanArgs(t.Context(), "/tmp/learned", fixedVersion(10, 6))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestScanArgsCarryTheAlgorithmOptions(t *testing.T) {
 }
 
 func TestScanArgsRefuseAnOldOpenSSH(t *testing.T) {
-	if _, err := scanArgs("/tmp/learned", fixedVersion(8, 4)); !errors.Is(err, ErrSSHTooOld) {
+	if _, err := scanArgs(t.Context(), "/tmp/learned", fixedVersion(8, 4)); !errors.Is(err, ErrSSHTooOld) {
 		t.Fatalf("scan error = %v, want ErrSSHTooOld", err)
 	}
 }

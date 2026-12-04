@@ -36,16 +36,17 @@ type exportedVault struct {
 	Entries []exportedEntry `json:"entries"`
 }
 
-func inProcessForward(t *testing.T) func(context.Context, []string) (string, error) {
+func inProcessForward(t *testing.T) func(context.Context, []string) (string, bool, error) {
 	t.Helper()
-	return func(ctx context.Context, argv []string) (string, error) {
+	return func(ctx context.Context, argv []string) (string, bool, error) {
 		recipient := ""
 		for index := 0; index+1 < len(argv); index++ {
 			if argv[index] == "--"+paramVaultTo {
 				recipient = argv[index+1]
 			}
 		}
-		return runExportVerb(ctx, recipient)
+		reply, err := runExportVerb(ctx, recipient)
+		return reply, true, err
 	}
 }
 
@@ -67,7 +68,7 @@ func runExportVerb(ctx context.Context, recipient string) (string, error) {
 	return "", errors.New("no vault export verb")
 }
 
-func exportOutFile(t *testing.T, forward func(context.Context, []string) (string, error), recipient, out string) (string, bool, error) {
+func exportOutFile(t *testing.T, forward func(context.Context, []string) (string, bool, error), recipient, out string) (string, bool, error) {
 	t.Helper()
 	return ExportVaultFile(t.Context(), clitext.NewMessages(), i18n.English, forward, []string{verbExport, "--to", recipient, "--out", out})
 }
@@ -154,9 +155,9 @@ func TestVaultExportRefusesAClassicRecipientBeforeTheFile(t *testing.T) {
 	if err := os.WriteFile(out, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	asked := func(context.Context, []string) (string, error) {
+	asked := func(context.Context, []string) (string, bool, error) {
 		t.Fatal("the daemon was asked for an export the client refused")
-		return "", nil
+		return "", false, nil
 	}
 	_, handled, err := exportOutFile(t, asked, classicRecipient, out)
 	if !handled || !errors.Is(err, vault.ErrNotPostQuantum) {
@@ -174,9 +175,9 @@ func TestVaultExportRefusesAnExistingFileBeforeAskingTheDaemon(t *testing.T) {
 	if err := os.WriteFile(out, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	asked := func(context.Context, []string) (string, error) {
+	asked := func(context.Context, []string) (string, bool, error) {
 		t.Fatal("the daemon was asked for an export over an existing file")
-		return "", nil
+		return "", false, nil
 	}
 	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
@@ -221,6 +222,22 @@ func TestCreateExportFileNeverOverwrites(t *testing.T) {
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "keep" {
 		t.Fatalf("createExportFile changed the existing file: %q, %v", data, err)
+	}
+}
+
+func TestVaultExportWithoutADaemonWritesNothing(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "backup.age")
+	absent := func(context.Context, []string) (string, bool, error) { return "", false, nil }
+	reply, handled, err := exportOutFile(t, absent, identity.Recipient().String(), out)
+	if handled || err != nil || reply != "" {
+		t.Fatalf("export without a daemon: (%q, %v, %v), want not handled, no reply and no error", reply, handled, err)
+	}
+	if _, statErr := os.Lstat(out); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("export without a daemon left %s behind: %v", out, statErr)
 	}
 }
 

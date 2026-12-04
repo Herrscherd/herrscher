@@ -23,8 +23,8 @@ type exportFileRequest struct {
 	out       string
 }
 
-// ExportVaultFile writes to the file named by --out on this machine the armored export the daemon answers for args, after refusing an existing path before the daemon is asked. handled is false when args name no --out file, and the caller forwards them unchanged.
-func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, error), args []string) (string, bool, error) {
+// ExportVaultFile writes to the file named by --out on this machine the armored export the daemon answers for args, after refusing an existing path before the daemon is asked. handled is false when args name no --out file, or when no daemon answers, and the caller forwards them unchanged.
+func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), args []string) (string, bool, error) {
 	request, ok := parseExportFileArgs(args)
 	if !ok {
 		return "", false, nil
@@ -39,7 +39,10 @@ func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	if existErr := refuseExistingExport(path); existErr != nil {
 		return "", true, existErr
 	}
-	armored, forwardErr := forward(ctx, []string{nsVault, verbExport, "--" + paramVaultTo, request.recipient})
+	armored, answered, forwardErr := forward(ctx, []string{nsVault, verbExport, "--" + paramVaultTo, request.recipient})
+	if !answered {
+		return "", false, nil
+	}
 	if forwardErr != nil {
 		return "", true, forwardErr
 	}

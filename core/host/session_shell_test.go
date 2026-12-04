@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -101,5 +102,67 @@ func TestSessionShellReturnsWhenABackgroundChildHoldsOutput(t *testing.T) {
 	}
 	if !strings.Contains(out, "lance") {
 		t.Fatalf("output %q must keep the text of the command", out)
+	}
+}
+
+func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T) {
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	for _, person := range []string{"sam", "alex"} {
+		if err := st.AddPerson(state.Person{ID: person}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Dir: dir, Person: "sam"}); err != nil {
+		t.Fatalf("AddSession: %v", err)
+	}
+	if err := st.SetSessionApprovals("s1", "ask"); err != nil {
+		t.Fatalf("SetSessionApprovals: %v", err)
+	}
+	if _, err := st.LinkIdentities("alex", []string{"chat:1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetRole("chat:1", "operator", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkIdentities("sam", []string{"chat:2"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetRole("chat:2", "operator", ""); err != nil {
+		t.Fatal(err)
+	}
+	approvals := newApprovalTable(io.Discard)
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	h := authzHub(t, st, []string{"approve", "allow"}, []string{"approve", "deny"})
+	h.approvals = approvals
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, runErr := runSessionShell(ctx, newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "touch "+filepath.Join(dir, "x"))
+		done <- runErr
+	}()
+	pending := onlyPending(t, approvals)
+
+	alex := contracts.WithPrincipal(ctx, "chat:1")
+	if _, err := h.authorize(alex, []string{"approve", "allow", pending.ID}); err == nil {
+		t.Fatal("an operator linked to alex answered a shell approval of the session of sam")
+	}
+	sam := contracts.WithPrincipal(ctx, "chat:2")
+	if _, err := h.authorize(sam, []string{"approve", "allow", pending.ID}); err != nil {
+		t.Fatalf("an operator linked to sam was refused the shell approval of her session: %v", err)
+	}
+	if !settleApproval(approvals, pending.ID, approvalAnswer{scope: scopeOnce}) {
+		t.Fatal("the approval of sam's session was no longer waiting")
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("runSessionShell after the approval: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, "x")); statErr != nil {
+		t.Fatalf("the approved command did not run: %v", statErr)
 	}
 }

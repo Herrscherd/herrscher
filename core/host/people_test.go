@@ -250,8 +250,7 @@ func TestTheApprovalIsAddressedToTheSessionsPerson(t *testing.T) {
 	if err := st.AddSession(state.Session{Name: "revue", Person: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	desk := &approvalDesk{store: st}
-	if got := desk.addressed("revue", approval.Request{Tool: "Bash", Subject: "ls"}); got.Person != "sam" || got.Tool != "Bash" {
+	if got := addressedTo(st, "revue", approval.Request{Tool: "Bash", Subject: "ls"}); got.Person != "sam" || got.Tool != "Bash" {
 		t.Fatalf("the request for revue is addressed to %q, want sam", got.Person)
 	}
 }

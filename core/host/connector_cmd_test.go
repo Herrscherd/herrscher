@@ -91,9 +91,9 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	layout := isolatedRuntimeDir(t)
-	listener, err := openSocket(ctx, newHostMessages(), layout, socket)
-	if err != nil {
-		t.Fatalf("open command socket: %v", err)
+	listener, listenErr := openSocket(ctx, newHostMessages(), layout, socket)
+	if listenErr != nil {
+		t.Fatalf("open command socket: %v", listenErr)
 	}
 	served := acceptCommands(ctx, listener, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, time.Second, func(time.Duration) {})
 	return driveRig{

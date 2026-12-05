@@ -2,13 +2,16 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 
+	"filippo.io/age"
 	"golang.org/x/term"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -21,9 +24,13 @@ import (
 const (
 	nsVault          = "vault"
 	paramVaultType   = "type"
+	paramVaultTo     = "to"
+	paramVaultOut    = "out"
 	defaultVaultType = "secret"
 	maxSecretBytes   = 64 << 10
+	maxExportBytes   = 4 << 20
 	ctrlC            = 0x03
+	exportFileMode   = fs.FileMode(0o600)
 )
 
 type secretSource struct {
@@ -41,6 +48,7 @@ func vaultVerbs(cliMessages *clitext.Messages, lang languageSource, secrets secr
 		vaultRemoveVerb(cliMessages, lang),
 		vaultRotateVerb(cliMessages, lang),
 		vaultListVerb(cliMessages, lang),
+		vaultExportVerb(cliMessages, lang),
 	}
 }
 
@@ -104,6 +112,44 @@ func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) contracts
 				return renderVaultList(cliMessages, lang(), opened.Home(), opened.List())
 			}))
 		})
+}
+
+func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+	return contracts.New(nsVault, "export").
+		Help(clitext.CmdHelpVaultExport).
+		Param(paramVaultTo, clitext.CmdParamVaultTo, true).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			recipient, err := vault.ParseExportRecipient(input.Get(paramVaultTo))
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
+				return exportArmored(opened, recipient, maxExportBytes)
+			}))
+		})
+}
+
+type exportBuffer struct {
+	buf   bytes.Buffer
+	limit int
+}
+
+func (b *exportBuffer) Write(chunk []byte) (int, error) {
+	if b.buf.Len()+len(chunk) > b.limit {
+		return 0, vault.ErrExportTooLarge
+	}
+	return b.buf.Write(chunk)
+}
+
+func exportArmored(opened *vault.Vault, recipient age.Recipient, limit int) (string, error) {
+	armored := &exportBuffer{limit: limit}
+	if err := opened.Export(armored, recipient); err != nil {
+		if errors.Is(err, vault.ErrExportTooLarge) {
+			return "", vault.ErrExportTooLarge
+		}
+		return "", err
+	}
+	return armored.buf.String(), nil
 }
 
 func editVault(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, create bool, run func(*vault.Vault) (string, error)) (string, error) {

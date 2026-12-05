@@ -1,3 +1,9 @@
+c2sp.org/CCTV/age v0.0.0-20260829155415-4448f2097b2d h1:Blprhc2SbChNZtWcU+BLTM4YdoqYAS9V7cJgOwJKyAs=
+c2sp.org/CCTV/age v0.0.0-20260829155415-4448f2097b2d/go.mod h1:SrHC2C7r5GkDk8R+NFVzYy/sdj0Ypg9htaPXQq5Cqeo=
+filippo.io/age v1.4.0 h1:1WiolPTPrUqRHJEnqIBkUs31omwmDJTLFwVln7MHorI=
+filippo.io/age v1.4.0/go.mod h1:TH/Yr2sSRhCKbaH4XPxpUV0Us8Gv6txYUpiZQWz8Evk=
+filippo.io/hpke v0.4.0 h1:p575VVQ6ted4pL+it6M00V/f2qTZITO0zgmdKCkd5+A=
+filippo.io/hpke v0.4.0/go.mod h1:EmAN849/P3qdeK+PCMkDpDm83vRHM5cDipBJ8xbQLVY=
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/Herrscherd/dctl v1.11.0 h1:OZn0IGyGZ0EfvwSz/NhasJylO3NlWCHJxyDrHh3hmnU=
@@ -8,16 +14,6 @@ github.com/Herrscherd/herrscher-claude-backend v0.21.0 h1:AiEFd2jPSMHB0mHnxR3sd8
 github.com/Herrscherd/herrscher-claude-backend v0.21.0/go.mod h1:pjkMn4foyHTFnsT778Jj2O+QzlyYp6v/xjpYpT6c3BI=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1 h1:CXjcyrszo6GLXghloZtKVFnsTeP3ApEPLYNlFELuPFU=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1/go.mod h1:0IvBvmT4gcy6dYZ9q6B1QVe7laYOGb23oIHWkXwYxlw=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261204133752-43293b069c0f h1:FKOdETqj2wEF2DxFwdDBjRQfaVz+0GuUaPCLmLcpL0w=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261204133752-43293b069c0f/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261204174331-56aa03525c11 h1:iL1JEqX+lqXjIt9O+2eRclLsotxaxHaipvbmxvLRYPg=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261204174331-56aa03525c11/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261204200645-48add7132a67 h1:pf63UHSPSMM8tvuEwyoqfwg7x0SbfX+Z2TvTOkyViEM=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261204200645-48add7132a67/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261204234751-a1d080417dab h1:hMnNCPl3Jm/SC5yXoGq6pM3Dkcw1Thn4SJzmTUmTjPk=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261204234751-a1d080417dab/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205020156-e7bfae2159cd h1:cMfx1b5bKSr5qaVjtGZlbTY3GCrC8naeneoVNlQ5Itk=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205020156-e7bfae2159cd/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
 github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205022637-25bb032eeb69 h1:DTHNWAr3tODtogolg29O8LbTgo6qsCo8uF+Y4QIb+GU=
 github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205022637-25bb032eeb69/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1 h1:fqC1tx8exlLSTw8itgQ061KGQOkNRB2/ALOlC7VgvLo=
@@ -181,8 +177,8 @@ github.com/rivo/uniseg v0.1.0/go.mod h1:J6wj4VEh+S6ZtnVlnTBMWIodfgj8LQOQFoIToxlJ
 github.com/rivo/uniseg v0.2.0/go.mod h1:J6wj4VEh+S6ZtnVlnTBMWIodfgj8LQOQFoIToxlJtxc=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
 github.com/rivo/uniseg v0.4.7/go.mod h1:FN3SvrM+Zdj16jyLfmOkMNblXMcoc8DfTHruCPUcx88=
-github.com/rogpeppe/go-internal v1.14.1 h1:UQB4HGPB6osV0SQTLymcB4TgvyWu6ZyliaW0tI/otEQ=
-github.com/rogpeppe/go-internal v1.14.1/go.mod h1:MaRKkUm5W0goXpeCfT7UZI6fk/L7L7so1lCWt35ZSgc=
+github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWbZV6S5g=
+github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 h1:1EYB5IzjZawrrnELUi78f9fPu57HuXjmddZPjrls/28=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3/go.mod h1:JXeL+ps8p7/KNMjDQk3TCwPpBy0wYklyWTfbkIzdIFU=
 github.com/stretchr/objx v0.5.2 h1:xuMeJ0Sdp5ZMRXx/aWO6RZxdr3beISkG5/G/aIRr3pY=

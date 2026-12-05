@@ -8370,6 +8370,16 @@
     "other": "à quoi sert le secret, par exemple api_key ou token ; secret par défaut"
   },
   {
+    "id": "cli.help.cmd.vault.export",
+    "description": "Aide de la commande vault export",
+    "other": "écrire chaque entrée, valeurs comprises, chiffrée pour un destinataire post-quantique ; --out écrit un fichier au lieu de la sortie standard"
+  },
+  {
+    "id": "cli.help.param.vault.to",
+    "description": "Aide du paramètre to de vault export",
+    "other": "le destinataire post-quantique, une clé age1pq1 produite par age-keygen -pq"
+  },
+  {
     "id": "cli.host.vault.set",
     "description": "Réponse de vault set : Name est l'entrée",
     "other": "{{.Name}} enregistré dans le coffre. Le daemon lit les clés à son prochain démarrage : `herrscher service restart`."
@@ -8383,6 +8393,11 @@
     "id": "cli.host.vault.rotate",
     "description": "Réponse de vault rotate",
     "other": "clé du coffre renouvelée : chaque entrée est rechiffrée avec la nouvelle clé"
+  },
+  {
+    "id": "cli.host.vault.export",
+    "description": "Réponse de vault export --out : Path est le fichier écrit",
+    "other": "{{.Path}} écrit, chiffré pour le destinataire post-quantique : déchiffrer avec `age -d`, et garder l'identité hors de cette machine"
   },
   {
     "id": "cli.host.vault.list_empty",
@@ -8523,6 +8538,31 @@
     "id": "cli.host.fault.vault_write_in_progress",
     "description": "Erreur du coffre : écriture en cours",
     "other": "une écriture du coffre tient le verrou, réessayez quand elle sera finie"
+  },
+  {
+    "id": "cli.host.fault.vault_not_post_quantum",
+    "description": "Erreur du coffre : destinataire non post-quantique",
+    "other": "destinataire d'export non post-quantique : en créer un avec age-keygen -pq, sa clé commence par age1pq1"
+  },
+  {
+    "id": "cli.host.fault.vault_bad_recipient",
+    "description": "Erreur du coffre : destinataire post-quantique mal formé",
+    "other": "le destinataire d'export n'est pas une clé age post-quantique valide"
+  },
+  {
+    "id": "cli.host.fault.vault_export_too_large",
+    "description": "Erreur du coffre : export au-delà d'une réponse",
+    "other": "l'export du coffre est trop gros pour une seule réponse"
+  },
+  {
+    "id": "cli.host.fault.vault_export_write",
+    "description": "Erreur du coffre : export non écrit",
+    "other": "l'export du coffre n'a pas pu être chiffré ou écrit"
+  },
+  {
+    "id": "cli.host.fault.vault_export_exists",
+    "description": "Erreur du coffre : fichier d'export existant",
+    "other": "le fichier d'export existe déjà, en choisir un autre"
   },
   {
     "id": "cli.host.person.added",

@@ -8360,6 +8360,16 @@
     "other": "what the secret is for, such as api_key or token; secret by default"
   },
   {
+    "id": "cli.help.cmd.vault.export",
+    "description": "Help of the command vault export",
+    "other": "write every entry, values included, encrypted to a post-quantum recipient; --out writes a file instead of standard output"
+  },
+  {
+    "id": "cli.help.param.vault.to",
+    "description": "Help of the parameter to of vault export",
+    "other": "the post-quantum recipient, an age1pq1 key made by age-keygen -pq"
+  },
+  {
     "id": "cli.host.vault.set",
     "description": "Reply of vault set: Name is the entry",
     "other": "{{.Name}} stored in the vault. The daemon reads keys at its next start: `herrscher service restart`."
@@ -8373,6 +8383,11 @@
     "id": "cli.host.vault.rotate",
     "description": "Reply of vault rotate",
     "other": "vault key rotated: every entry is re-encrypted under the new key"
+  },
+  {
+    "id": "cli.host.vault.export",
+    "description": "Reply of vault export --out: Path is the file written",
+    "other": "{{.Path}} written, encrypted to the post-quantum recipient: decrypt it with `age -d`, and keep the identity off this machine"
   },
   {
     "id": "cli.host.vault.list_empty",
@@ -8513,6 +8528,31 @@
     "id": "cli.host.fault.vault_write_in_progress",
     "description": "Vault error: write in progress",
     "other": "a vault write holds the lock, try again once it finishes"
+  },
+  {
+    "id": "cli.host.fault.vault_not_post_quantum",
+    "description": "Vault error: recipient is not post-quantum",
+    "other": "export recipient must be a post-quantum key starting with age1pq1: create one with age-keygen -pq"
+  },
+  {
+    "id": "cli.host.fault.vault_bad_recipient",
+    "description": "Vault error: malformed post-quantum recipient",
+    "other": "export recipient is not a valid post-quantum age key"
+  },
+  {
+    "id": "cli.host.fault.vault_export_too_large",
+    "description": "Vault error: export exceeds one reply",
+    "other": "vault export is too large for one reply"
+  },
+  {
+    "id": "cli.host.fault.vault_export_write",
+    "description": "Vault error: export could not be written",
+    "other": "vault export could not be written"
+  },
+  {
+    "id": "cli.host.fault.vault_export_exists",
+    "description": "Vault error: export file exists",
+    "other": "export file already exists, choose another name"
   },
   {
     "id": "cli.host.person.added",

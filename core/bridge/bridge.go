@@ -8,10 +8,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"log/slog"
 	"os"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"

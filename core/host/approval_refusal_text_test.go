@@ -222,7 +222,7 @@ func runHookOverSocket(ctx context.Context, path string, asker contracts.Approva
 }
 
 func runHookOnServedSocket(ctx context.Context, path string) hookRun {
-	if err := waitForSocket(path); err != nil {
+	if err := waitForSocket(ctx, path); err != nil {
 		return hookRun{err: err}
 	}
 	var out, errOut bytes.Buffer
@@ -231,9 +231,9 @@ func runHookOnServedSocket(ctx context.Context, path string) hookRun {
 	return hookRun{out: out.String(), errOut: errOut.String(), err: err}
 }
 
-func waitForSocket(path string) error {
+func waitForSocket(ctx context.Context, path string) error {
 	for range 500 {
-		if conn, err := (&net.Dialer{}).DialContext(context.Background(), "unix", path); err == nil {
+		if conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path); err == nil {
 			return conn.Close()
 		}
 		time.Sleep(time.Millisecond)

@@ -290,7 +290,12 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	runningHub.connectors = deps.connectors
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, gws)
+	deps.connectors.withdrawLeft(withdrawCtx, gws, func(family string) {
+		sessions := store.SnapshotSessions()
+		for index := range sessions {
+			deps.notices.send(sessions[index].Name, noticeLedgerUnreadable, map[string]any{noticeParamFamily: family})
+		}
+	})
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds

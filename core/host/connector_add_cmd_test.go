@@ -4,6 +4,7 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,15 +15,18 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	telegram "github.com/Herrscherd/herrscher-telegram-gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -308,7 +312,9 @@ func TestAStartWithdrawsTheLinksAStoppedDaemonLeft(t *testing.T) {
 	gateway := &operatorGateway{}
 	refusing := &refusingOperatorGateway{operatorGateway: gateway, stuck: contracts.MessageID(stuck.Message)}
 
-	ledger.withdrawLeft(t.Context(), []Deps{{Gateway: contracts.Degrade(refusing)}})
+	if err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: contracts.Degrade(refusing)}}); err != nil {
+		t.Fatalf("withdrawLeft: %v", err)
+	}
 
 	_, withdrawn := gateway.operatorPosts()
 	if !slices.Contains(withdrawn, contracts.MessageID(left.Message)) {
@@ -342,8 +348,13 @@ func TestACorruptLedgerIsSetAsideAndTheNextLinkIsStillNoted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reserved := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "c1"}})
-	ledger.settle(reserved, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9", token: newRecordToken()}})
+	reserved, err := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "c1"}})
+	if err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	if settleErr := ledger.settle(reserved, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9", token: newRecordToken()}}); settleErr != nil {
+		t.Fatalf("settle: %v", settleErr)
+	}
 
 	records, err := ledger.load()
 	if err != nil || len(records) != 1 || records[0].Gateway != "chat" || records[0].Conversation != "c1" || records[0].Message != "private-9" {
@@ -597,5 +608,132 @@ func TestASessionsAddNeedsTheSettingsItsKindRequires(t *testing.T) {
 	rig.refusedWithoutAQuestion(t, "drive", "add", "pd", "--kind", "typed")
 	if notices := rig.events.all(); len(notices) != 0 {
 		t.Fatalf("an add missing a required setting was announced: %q", notices)
+	}
+}
+
+func TestASignInIsRefusedBeforeAskingWhileTheLedgerHoldsATokenlessEntry(t *testing.T) {
+	rig := newDriveAddRig(t)
+	ledger := newOperatorPostLedger(rig.catalog.Dir())
+	raw := []byte(`[{"gateway":"chat","conversation":"c1","message":"private-5"}]`)
+	if err := os.MkdirAll(filepath.Dir(ledger.path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ledger.path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
+	var call driveCall
+	select {
+	case call = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the refused sign in did not return")
+	}
+	if call.err == nil {
+		t.Fatalf("a sign in started while the ledger holds an entry without a token: %q", call.out)
+	}
+	if !strings.Contains(call.err.Error(), "holds an entry without a token") {
+		t.Fatalf("the refusal = %v, want the ledger refusal", call.err)
+	}
+	if received := rig.gateway.received(); len(received) != 0 {
+		t.Fatalf("the operator was asked before the ledger was checked: %q", received)
+	}
+	if got, err := os.ReadFile(ledger.path); err != nil || !bytes.Equal(got, raw) {
+		t.Fatalf("the ledger after the refusal = %q, %v, want it kept as it was", got, err)
+	}
+}
+
+func writeTokenlessLedger(t *testing.T, ledger *operatorPostLedger) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(ledger.path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ledger.path, []byte(`[{"gateway":"chat","conversation":"c1","message":"private-5"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestASignInRefusesALedgerThatBrokeAfterTheRequest(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, _ := newOAuthAddRig(t, provider)
+	ledger := newOperatorPostLedger(rig.catalog.Dir())
+
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	onlyPending(t, rig.approvals)
+	writeTokenlessLedger(t, ledger)
+	rig.allowOnly(t, oauthAddSubject)
+
+	var call driveCall
+	select {
+	case call = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the sign in refused after the approval did not return")
+	}
+	if call.err == nil || !strings.Contains(call.err.Error(), "holds an entry without a token") {
+		t.Fatalf("the sign in after the approval = %v, want the ledger refusal", call.err)
+	}
+	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
+		t.Fatalf("a link was sent through a ledger that broke before the approval: %q", private)
+	}
+}
+
+func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, _ := newOAuthAddRig(t, provider)
+	writeTokenlessLedger(t, newOperatorPostLedger(rig.catalog.Dir()))
+
+	var reported []string
+	rig.hub.connectors.withdrawLeft(t.Context(), nil, func(family string) {
+		reported = append(reported, family)
+	})
+	if !slices.Equal(reported, []string{"drive"}) {
+		t.Fatalf("the startup reported %v, want the drive family once", reported)
+	}
+}
+
+func TestTheStartupNoticesReadInEnglishAndFrench(t *testing.T) {
+	messages := newHostMessages()
+	params := map[string]any{noticeParamFamily: "drive"}
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		unreadable := messages.text(lang, noticeLedgerUnreadable, params)
+		if !strings.Contains(unreadable, "drive") || strings.Contains(unreadable, "operator-posts") || strings.Contains(unreadable, "selftools.") {
+			t.Fatalf("%v ledger notice = %q, want the family and no path or key", lang, unreadable)
+		}
+		if linked := messages.text(lang, noticeLinkUnrecorded, nil); strings.Contains(linked, "selftools.") || linked == "" {
+			t.Fatalf("%v link notice = %q, want its text", lang, linked)
+		}
+	}
+}
+
+func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, _ := newOAuthAddRig(t, provider)
+	verbs := rig.hub.connectors.families["drive"]
+	var failWrites atomic.Bool
+	verbs.ledger.write = func(path string, raw []byte, mode os.FileMode) error {
+		if failWrites.Load() {
+			return errors.New("the disk is full")
+		}
+		return atomicfile.Write(path, raw, mode)
+	}
+	rig.gateway.beforeSend = func() { failWrites.Store(true) }
+
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	rig.allowOnly(t, oauthAddSubject)
+	waitFor(t, "the link to reach the operator", func() bool {
+		private, _ := rig.gateway.operatorPosts()
+		return len(private) > 0
+	})
+	private, _ := rig.gateway.operatorPosts()
+	browse(t, provider.server.Client(), provider.linkIn(private[0]))
+	call := <-done
+	if call.err != nil {
+		t.Fatalf("the sign in failed: %v", call.err)
+	}
+	if _, withdrawn := rig.gateway.operatorPosts(); len(withdrawn) != 1 {
+		t.Fatalf("withdrawn = %v, want the link withdrawn when its sign in ends", withdrawn)
+	}
+	if !strings.Contains(strings.Join(rig.events.all(), "\n"), "could not be written") {
+		t.Fatalf("the operator was not told that the link could not be recorded: %q", rig.events.all())
 	}
 }

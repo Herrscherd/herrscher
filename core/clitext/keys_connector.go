@@ -63,6 +63,8 @@ const (
 	HostFaultOAuthNeedsSignIn     = "cli.host.fault.oauth_needs_sign_in"
 	HostFaultOAuthTokensBusy      = "cli.host.fault.oauth_tokens_busy"
 	HostFaultRemoveAgain          = "cli.host.fault.remove_again"
+	HostFaultLedgerWithoutToken   = "cli.host.fault.ledger_without_token"
+	HostFaultLinkUnrecorded       = "cli.host.fault.link_unrecorded"
 )
 
 const (
@@ -153,6 +155,8 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthNeedsSignIn:                  nil,
 		HostFaultOAuthTokensBusy:                   nil,
 		HostFaultRemoveAgain:                       nil,
+		HostFaultLedgerWithoutToken:                nil,
+		HostFaultLinkUnrecorded:                    nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

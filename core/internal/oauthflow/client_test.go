@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -85,5 +86,8 @@ func TestOAuthClientOffersOnlyThePolicyCurves(t *testing.T) {
 			t.Fatalf("close: %v", closeErr)
 		}
 		t.Fatal("the OAuth client negotiated a curve outside the third-party policy")
+	}
+	if !strings.Contains(err.Error(), "remote error: tls: handshake failure") {
+		t.Fatalf("the refusal is %v, want the handshake failure of a server with no common curve", err)
 	}
 }

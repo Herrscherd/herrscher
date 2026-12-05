@@ -62,9 +62,10 @@ func TestAuthorizeWaitsForTheRightStateAfterAForeignCallback(t *testing.T) {
 	var redirect string
 	tokens, err := Authorize(context.Background(), Request{
 		Endpoint: provider.endpoint(),
+		Wait:     5 * time.Second,
 		Link: func(link string) {
 			redirect = listenedAt(t, link)
-			provider.answerAt(link, redirect, url.Values{"code": {goodCode}, "state": {"WRONG"}})
+			provider.answerAt(link, redirect, url.Values{"error": {"access_denied"}, "state": {"WRONG"}})
 			provider.browser(link, url.Values{"code": {goodCode}})
 		},
 	})
@@ -78,6 +79,33 @@ func TestAuthorizeWaitsForTheRightStateAfterAForeignCallback(t *testing.T) {
 		t.Fatalf("%d exchanges, want one: the foreign callback is never exchanged", exchanges)
 	}
 	assertNotListening(t, redirect)
+}
+
+func TestAuthorizeNeverOffersACallbackWithoutAState(t *testing.T) {
+	for name, query := range map[string]url.Values{
+		"without a state":     {"code": {goodCode}},
+		"with an empty state": {"code": {goodCode}, "state": {""}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := newFakeProvider(t)
+			var redirect string
+			_, err := Authorize(context.Background(), Request{
+				Endpoint: provider.endpoint(),
+				Wait:     300 * time.Millisecond,
+				Link: func(link string) {
+					redirect = listenedAt(t, link)
+					provider.answerAt(link, redirect, query)
+				},
+			})
+			if !errors.Is(err, ErrFlowLate) {
+				t.Fatalf("Authorize error = %v, want ErrFlowLate: a callback without the state is not an answer", err)
+			}
+			if exchanges, _ := provider.counts(); exchanges != 0 {
+				t.Fatalf("%d exchanges for a callback without the state, want none", exchanges)
+			}
+			assertNotListening(t, redirect)
+		})
+	}
 }
 
 func TestAuthorizeReportsTheProviderRefusal(t *testing.T) {

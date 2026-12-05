@@ -254,14 +254,20 @@ func readTokens(response *http.Response, refused error) (Tokens, error) {
 }
 
 func refusalOf(response *http.Response, refused error) error {
-	if isRefusalStatus(response.StatusCode) && refusedCode(response.Body) {
+	if isRefusal(response.StatusCode, response.Body) {
 		return fmt.Errorf("%w: status %d", refused, response.StatusCode)
 	}
 	return fmt.Errorf("%w: status %d", ErrProviderUnavailable, response.StatusCode)
 }
 
-func isRefusalStatus(status int) bool {
-	return status == http.StatusBadRequest || status == http.StatusUnauthorized
+func isRefusal(status int, body io.Reader) bool {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return true
+	case http.StatusBadRequest:
+		return refusedCode(body)
+	}
+	return false
 }
 
 func refusedCode(body io.Reader) bool {

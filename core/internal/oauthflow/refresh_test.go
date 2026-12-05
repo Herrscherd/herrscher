@@ -157,6 +157,7 @@ func TestTransientRefreshFailureKeepsTheTokens(t *testing.T) {
 		{"rate limited", http.StatusTooManyRequests, `{"error":"slow_down"}`},
 		{"server error with an unreadable body", http.StatusInternalServerError, `<html>oops</html>`},
 		{"bad request with another code", http.StatusBadRequest, `{"error":"unsupported_grant_type"}`},
+		{"bad request with an unreadable body", http.StatusBadRequest, `<html>oops</html>`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -185,22 +186,25 @@ func TestTransientRefreshFailureKeepsTheTokens(t *testing.T) {
 	}
 }
 
-func TestRefusalCodesOfTheRFCDropTheTokensOfThatInstance(t *testing.T) {
+func TestRefusalsDropTheTokensOfThatInstanceAndAskToSignInAgain(t *testing.T) {
 	cases := []struct {
 		name   string
 		status int
-		code   string
+		body   string
 	}{
-		{"invalid grant", http.StatusBadRequest, "invalid_grant"},
-		{"invalid client", http.StatusUnauthorized, "invalid_client"},
-		{"unauthorized client", http.StatusBadRequest, "unauthorized_client"},
+		{"invalid grant", http.StatusBadRequest, `{"error":"invalid_grant"}`},
+		{"invalid client", http.StatusUnauthorized, `{"error":"invalid_client"}`},
+		{"unauthorized client", http.StatusBadRequest, `{"error":"unauthorized_client"}`},
+		{"unauthorized without a body", http.StatusUnauthorized, ""},
+		{"forbidden without a JSON body", http.StatusForbidden, "<html>forbidden</html>"},
+		{"forbidden with an unknown code", http.StatusForbidden, `{"error":"access_denied"}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			provider := newFakeProvider(t)
 			provider.failing = true
 			provider.status = tc.status
-			provider.body = `{"error":"` + tc.code + `"}`
+			provider.body = tc.body
 			store := newMemoryStore()
 			store.slots["drive.one"] = staleTokens(goodRefresh)
 

@@ -200,11 +200,13 @@ func (f *Fake) Synced() []string {
 	return slices.Clone(f.synced)
 }
 
+const syncStartedBuffer = 8
+
 // HoldSync makes every daemon sync of the fake announce its start on the returned channel, then wait until its context ends.
 func (f *Fake) HoldSync() <-chan struct{} {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.syncStarted = make(chan struct{}, 8)
+	f.syncStarted = make(chan struct{}, syncStartedBuffer)
 	return f.syncStarted
 }
 

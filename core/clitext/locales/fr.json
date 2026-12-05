@@ -8290,6 +8290,11 @@
     "other": "une autre connexion attend déjà l'opérateur : réessaie quand elle sera finie"
   },
   {
+    "id": "cli.host.fault.connector_sync_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "une synchro de ce connecteur tourne encore : réessaie quand elle sera finie"
+  },
+  {
     "id": "cli.host.fault.connector_sign_in_late",
     "description": "Error of a connector verb shown to the operator",
     "other": "l'opérateur ne s'est pas connecté avant l'échéance, rien n'a été branché"

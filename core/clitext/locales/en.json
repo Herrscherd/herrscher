@@ -8290,6 +8290,11 @@
     "other": "another sign in is waiting for the operator: try again once it ends"
   },
   {
+    "id": "cli.host.fault.connector_sync_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "another sync of this connector is still running: wait for it to end, then try again"
+  },
+  {
     "id": "cli.host.fault.connector_sign_in_late",
     "description": "Error of a connector verb shown to the operator",
     "other": "the operator did not sign in before the deadline, so nothing was connected"

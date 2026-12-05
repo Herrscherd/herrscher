@@ -3,29 +3,58 @@ package connectors
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
+
+// SyncBusyError reports a wait for the sync of an instance that ended before
+// the sync did, so the caller gave up without touching the instance.
+type SyncBusyError struct {
+	Name  string
+	Cause error
+}
+
+func (e *SyncBusyError) Error() string {
+	return "the sync of " + strconv.Quote(e.Name) + " is still running: " + e.Cause.Error()
+}
+
+func (e *SyncBusyError) Unwrap() error { return e.Cause }
+
+func (e *SyncBusyError) MessageKey() string { return clitext.HostFaultConnectorSyncBusy }
+
+func (e *SyncBusyError) MessageParams() map[string]any { return nil }
 
 type syncGates struct {
 	mu    sync.Mutex
-	locks map[string]*sync.Mutex
+	slots map[string]chan struct{}
 }
 
 func newSyncGates() *syncGates {
-	return &syncGates{locks: make(map[string]*sync.Mutex)}
+	return &syncGates{slots: make(map[string]chan struct{})}
 }
 
-func (g *syncGates) hold(name string) func() {
-	g.mu.Lock()
-	lock, held := g.locks[name]
-	if !held {
-		lock = &sync.Mutex{}
-		g.locks[name] = lock
+func (g *syncGates) hold(ctx context.Context, name string) (func(), error) {
+	slot := g.slot(name)
+	select {
+	case slot <- struct{}{}:
+		return func() { <-slot }, nil
+	case <-ctx.Done():
+		return nil, &SyncBusyError{Name: name, Cause: ctx.Err()}
 	}
-	g.mu.Unlock()
-	lock.Lock()
-	return lock.Unlock
+}
+
+func (g *syncGates) slot(name string) chan struct{} {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	slot, held := g.slots[name]
+	if !held {
+		slot = make(chan struct{}, 1)
+		g.slots[name] = slot
+	}
+	return slot
 }
 
 // RunSyncs calls the connector's Sync on every instance of the catalogue, once
@@ -68,7 +97,10 @@ func (s Service) syncRound(ctx context.Context, warn func(string, error)) {
 }
 
 func (s Service) syncInstance(ctx context.Context, name string) error {
-	release := s.gates.hold(name)
+	release, err := s.gates.hold(ctx, name)
+	if err != nil {
+		return err
+	}
 	defer release()
 	instance, err := s.catalog.Find(name)
 	if _, missing := errors.AsType[*NotFoundError](err); missing {

@@ -234,3 +234,37 @@ func TestRemoveWaitsForTheSyncOfItsInstanceInFlight(t *testing.T) {
 		t.Fatal("a sync of gdrive ran after its Remove returned")
 	}
 }
+
+func TestRemoveGivesUpItsWaitWhenItsContextEnds(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var first atomic.Bool
+	service := syncService(t, func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+		if first.CompareAndSwap(false, true) {
+			entered <- struct{}{}
+			<-release
+		}
+		return nil
+	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, nil)
+	receive(t, entered)
+	removeCtx, cancelRemove := context.WithCancel(t.Context())
+	removeDone := make(chan error, 1)
+	go func() { removeDone <- service.Remove(removeCtx, "gdrive") }()
+	cancelRemove()
+	err := receive(t, removeDone)
+	busy, ok := errors.AsType[*SyncBusyError](err)
+	if !ok {
+		t.Fatalf("Remove = %v, want a *SyncBusyError while the sync still holds its instance", err)
+	}
+	if busy.Name != "gdrive" || !errors.Is(err, context.Canceled) {
+		t.Fatalf("Remove = %v, want the busy instance gdrive and the cancellation", err)
+	}
+	if _, err := service.catalog.Find("gdrive"); err != nil {
+		t.Fatalf("the instance was removed although its Remove gave up: %v", err)
+	}
+	close(release)
+	stop()
+	waitStopped(t, done)
+}

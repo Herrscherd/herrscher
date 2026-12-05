@@ -109,11 +109,14 @@ func (s Service) Remove(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
+	release, err := s.gates.hold(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if err := s.forgetTokens(ctx, instance); err != nil {
 		return err
 	}
-	release := s.gates.hold(name)
-	defer release()
 	if err := s.connector.Forget(ctx, config); err != nil {
 		return errors.Join(ErrRemoveAgain, err)
 	}

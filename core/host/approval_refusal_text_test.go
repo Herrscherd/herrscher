@@ -233,7 +233,7 @@ func runHookOnServedSocket(ctx context.Context, path string) hookRun {
 
 func waitForSocket(path string) error {
 	for range 500 {
-		if conn, err := net.Dial("unix", path); err == nil {
+		if conn, err := (&net.Dialer{}).DialContext(context.Background(), "unix", path); err == nil {
 			return conn.Close()
 		}
 		time.Sleep(time.Millisecond)

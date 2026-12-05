@@ -38,7 +38,8 @@ func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 	root := t.TempDir()
 	writeDemoSkill(t, root, "DEMO BODY\n")
 	eng := skills.NewEngine([]string{filepath.Join(root, ".claude", "skills")})
-	aff := affordances{log: testLogger(),
+	aff := affordances{
+		log:           testLogger(),
 		roster:        stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}},
 		caps:          "  session: list",
 		user:          identity.Identity{Name: "Jane Doe"},

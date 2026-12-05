@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"time"
@@ -117,16 +116,16 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, newBackend BackendFac
 	return RunUntilClosedIn(ctx, log, cwd, nil, nil, newBackend, orch, channel, input, out)
 }
 
-func orDiscard(log *slog.Logger) *slog.Logger {
+func orStderr(log *slog.Logger) *slog.Logger {
 	if log == nil {
-		return obs.NewLogger(io.Discard, slog.LevelDebug)
+		return obs.Stderr(false).With("component", "bridge")
 	}
 	return log
 }
 
 // RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory.
 func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
-	log = orDiscard(log)
+	log = orStderr(log)
 	resp, err := newBackend(channel)
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)

@@ -30,7 +30,7 @@ func DelegationRole(parent string) string {
 	return RoleWorker
 }
 
-// MCPSelection is the set of MCP servers a session keeps for its role. Kept and Dropped name the servers of the registry on each side of the profile, sorted by name. Servers are the servers kept for the role. Applied is false when no profile matches the role, and then every server is kept.
+// MCPSelection is the set of MCP servers a session keeps for its role.
 type MCPSelection struct {
 	Role    string
 	Applied bool
@@ -83,9 +83,7 @@ func (e *EmptyProfileServerError) Error() string {
 	return fmt.Sprintf("%s: role %q names a server with an empty name", mcpProfilesFile, e.Role)
 }
 
-// SelectMCP returns the servers of the daemon's MCP registry that a session of the given role keeps, enabled ones only. Without a
-// profile for the role, or with an empty role, every enabled server is kept. The role must be assignable, and the mcp-profiles.json
-// of the agent, when it exists, must be valid for every role.
+// SelectMCP returns the servers of the daemon's MCP registry that a session of the given role keeps, enabled ones only.
 func (a Agent) SelectMCP(role string) (MCPSelection, error) {
 	if role != "" && !slices.Contains(AssignableRoles(), role) {
 		return MCPSelection{}, &UnassignableRoleError{Role: role}

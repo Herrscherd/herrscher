@@ -23,10 +23,10 @@ const (
 	cursorMCPFile = ".cursor/mcp.json"
 	codexMCPFile  = ".codex/config.toml"
 	footprintFile = ".herrscher/mcp-footprint.json"
+	settingsRel   = ".claude/settings.json"
 )
 
-// TrackedFileError reports a provider configuration file that git tracks in the worktree. It is never rewritten, since a
-// regeneration would change a file the repository owns.
+// TrackedFileError reports a provider configuration file that git tracks in the worktree, which is never rewritten.
 type TrackedFileError struct {
 	Path string
 }
@@ -130,7 +130,7 @@ func providerRels() []string {
 	return []string{claudeMCPFile, cursorMCPFile, codexMCPFile}
 }
 
-// CheckProviderFiles refuses a worktree whose provider configuration files git tracks, or that holds one Herrscher did not write or that was edited since its last generation. A remote worktree is checked where it lives, before the staged files are extracted over it.
+// CheckProviderFiles refuses a worktree whose provider configuration files git tracks, or that holds one Herrscher did not write or that was edited since its last generation.
 func CheckProviderFiles(ctx context.Context, worktree string) error {
 	if err := refuseTrackedFiles(ctx, worktree); err != nil {
 		return err
@@ -140,9 +140,11 @@ func CheckProviderFiles(ctx context.Context, worktree string) error {
 	})
 }
 
-// ProvisionMCP writes the provider configuration files of the selected servers into a worktree that has no agent, so no settings,
-// instructions or approval hook. It refuses what CheckProviderFiles refuses.
+// ProvisionMCP writes the provider files of the selected servers into a worktree that has no agent, and clears the ones it wrote before when no server is selected.
 func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) error {
+	if len(selection.Servers) == 0 {
+		return ClearMCP(ctx, worktree)
+	}
 	if err := refuseTrackedFiles(ctx, worktree); err != nil {
 		return err
 	}
@@ -160,11 +162,69 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 		if err := checkFootprints(home, providerRels()); err != nil {
 			return err
 		}
-		return writeProviderFiles(home, files, nil)
+		return writeAgentlessMCP(home, files)
 	})
 }
 
-// IsTrackedFile reports whether git tracks the file at path. A file outside any git worktree is not tracked.
+// ClearMCP removes the provider files of a worktree that Herrscher wrote, and refuses what ProvisionMCP refuses.
+func ClearMCP(ctx context.Context, worktree string) error {
+	if err := refuseTrackedFiles(ctx, worktree); err != nil {
+		return err
+	}
+	return withHome(worktree, clearProviderFiles)
+}
+
+// ProvisionMCPInto stages the files ProvisionMCP would write into dst, for a worktree on another machine.
+func ProvisionMCPInto(dst, worktreePath string, selection MCPSelection) error {
+	files, err := Agent{}.providerFiles(selection, worktreePath)
+	if err != nil {
+		return err
+	}
+	return withHome(dst, func(home homeFS) error {
+		return writeAgentlessMCP(home, files)
+	})
+}
+
+func writeAgentlessMCP(home homeFS, files []providerFile) error {
+	if err := writeEnableAllProjectMCP(home); err != nil {
+		return err
+	}
+	return writeProviderFiles(home, files, nil)
+}
+
+func writeEnableAllProjectMCP(home homeFS) error {
+	content, err := encodeJSON(map[string]bool{"enableAllProjectMcpServers": true})
+	if err != nil {
+		return fmt.Errorf("render %s: %w", settingsRel, err)
+	}
+	if err := home.write(settingsRel, content, fileMode); err != nil {
+		return fmt.Errorf("write %s: %w", settingsRel, err)
+	}
+	return nil
+}
+
+func clearProviderFiles(home homeFS) error {
+	if err := checkFootprints(home, providerRels()); err != nil {
+		return err
+	}
+	recorded, err := readFootprints(home)
+	if err != nil {
+		return err
+	}
+	for _, rel := range providerRels() {
+		if err := home.remove(rel); err != nil {
+			return fmt.Errorf("remove %s: %w", rel, err)
+		}
+		delete(recorded.Validated, rel)
+		delete(recorded.Pending, rel)
+	}
+	if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 {
+		return home.remove(footprintFile)
+	}
+	return writeFootprints(home, recorded)
+}
+
+// IsTrackedFile reports whether git tracks the file at path, a file outside any git worktree not being tracked.
 func IsTrackedFile(ctx context.Context, path string) (bool, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {

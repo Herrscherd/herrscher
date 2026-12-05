@@ -18,8 +18,7 @@ const transportURL = "url"
 
 var mcpNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`)
 
-// MCPServer is one server of the daemon's MCP registry as a provider configuration needs it. Env holds the values resolved from the
-// vault, and Disabled marks a server the registry keeps off every provider.
+// MCPServer is one server of the daemon's MCP registry as a provider configuration needs it.
 type MCPServer struct {
 	Name     string
 	Type     string
@@ -66,7 +65,7 @@ func (e *InvalidMCPEnvKeyError) Error() string {
 	return fmt.Sprintf("environment variable %q of MCP server %q is not valid: %s", e.Key, e.Server, e.Reason)
 }
 
-// MissingMCPEnvError reports an environment variable of a registered MCP server whose value the vault no longer holds. The server stays registered and fails closed until it is removed or added again.
+// MissingMCPEnvError reports an environment variable of a registered MCP server whose value the vault no longer holds.
 type MissingMCPEnvError struct {
 	Server string
 	Key    string
@@ -91,8 +90,7 @@ func (e *UnsupportedMCPTransportError) Unwrap() error {
 	return ErrUnsupportedMCPTransport
 }
 
-// ValidMCPName reports whether name is a server name the registry accepts: it stays valid as a vault entry name once the server
-// and an environment variable are joined into one.
+// ValidMCPName reports whether name is a server name the registry accepts.
 func ValidMCPName(name string) bool {
 	return mcpNamePattern.MatchString(name)
 }
@@ -139,8 +137,7 @@ type mcpServerEntry struct {
 	Env     map[string]string `json:"env,omitempty"`
 }
 
-// ParseMCPServers reads the servers of an mcp.json document sorted by name. It refuses an empty server name, a name or an
-// environment variable name the registry cannot keep, and a server that runs as a local process without a command.
+// ParseMCPServers reads the servers of an mcp.json document sorted by name, refusing those the registry cannot keep.
 func ParseMCPServers(raw []byte) ([]MCPServer, error) {
 	var document mcpDocument
 	if err := json.Unmarshal(raw, &document); err != nil {

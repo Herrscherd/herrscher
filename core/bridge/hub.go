@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -367,7 +368,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	prompt := contracts.Prompt{Content: event.Text, Context: injected.String(), Author: event.Who, Attachments: event.Attachments, Language: lang, Outbox: turn.dir}
 	var usage turnUsage
 	var streamed []string
-	var calls toolCallGuard
+	calls := toolCallGuard{log: currentLogger()}
 	defer calls.report()
 	onEvent := func(event contracts.BackendEvent) {
 		event = calls.receive(event)
@@ -464,6 +465,7 @@ var errToolCallNameTooLong = errors.New("bridge: a tool call's id or tool is lon
 type toolCallGuard struct {
 	refused    int
 	firstError error
+	log        *slog.Logger
 }
 
 func validateToolCall(event contracts.BackendEvent) error {
@@ -498,7 +500,7 @@ func (g *toolCallGuard) report() {
 	if g.refused == 0 {
 		return
 	}
-	currentLogger().Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
+	g.log.Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
 }
 
 func relayBackendEvent(sink contracts.EventSink, usage *turnUsage, event contracts.BackendEvent) {

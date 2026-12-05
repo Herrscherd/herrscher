@@ -57,34 +57,39 @@ func TestDispatchLiveCommandRefusesADaemonOfAnotherProtocolVersion(t *testing.T)
 	}
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {
-			layout := testRuntime(t)
-			path := CommandSocketPathIn(layout, fmt.Sprintf("protocol-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
-			ln, err := listenCommandSocket(t.Context(), newHostMessages(), layout, path)
-			if err != nil {
-				t.Fatalf("listenCommandSocket: %v", err)
-			}
-			t.Cleanup(func() {
-				logCleanup(ln.Close())
-				logCleanup(os.Remove(path))
-			})
-			go func() {
-				conn, acceptErr := ln.Accept()
-				if acceptErr != nil {
-					return
-				}
-				defer func() { logCleanup(conn.Close()) }()
-				if _, readErr := bufio.NewReader(conn).ReadBytes('\n'); readErr != nil {
-					return
-				}
-				logCleanup(writeLine(conn, answer))
-			}()
-
+			path := daemonAnsweringOnce(t, answer)
 			out, handled, err := dispatchLiveCommand(context.Background(), newHostMessages(), isolatedRuntimeDir(t), path, []string{"session", "list"})
 			if !handled || !errors.Is(err, errProtocolMismatch) || out != "" {
 				t.Fatalf("dispatchLiveCommand against %s = output %q, handled %v, err %v; want no output and errProtocolMismatch", name, out, handled, err)
 			}
 		})
 	}
+}
+
+func daemonAnsweringOnce(t *testing.T, answer string) string {
+	t.Helper()
+	layout := testRuntime(t)
+	path := CommandSocketPathIn(layout, fmt.Sprintf("protocol-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
+	ln, err := listenCommandSocket(t.Context(), newHostMessages(), layout, path)
+	if err != nil {
+		t.Fatalf("listenCommandSocket: %v", err)
+	}
+	t.Cleanup(func() {
+		logCleanup(ln.Close())
+		logCleanup(os.Remove(path))
+	})
+	go func() {
+		conn, acceptErr := ln.Accept()
+		if acceptErr != nil {
+			return
+		}
+		defer func() { logCleanup(conn.Close()) }()
+		if _, readErr := bufio.NewReader(conn).ReadBytes('\n'); readErr != nil {
+			return
+		}
+		logCleanup(writeLine(conn, answer))
+	}()
+	return path
 }
 
 func writeLine(conn net.Conn, line string) error {

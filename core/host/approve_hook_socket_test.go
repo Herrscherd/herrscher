@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
@@ -61,14 +60,10 @@ func listenApprovals(t *testing.T, asker contracts.ApprovalAsker) string {
 			t.Errorf("serve: %v", err)
 		}
 	})
-	for range 500 {
-		if _, err := os.Stat(path); err == nil {
-			return path
-		}
-		time.Sleep(time.Millisecond)
+	if err := waitForSocket(path); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("approval socket %s never appeared", path)
-	return ""
+	return path
 }
 
 func forbidDaemon(t *testing.T) hookAsker {

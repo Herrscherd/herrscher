@@ -1186,6 +1186,21 @@
     "other": "herrscher: the sign in for the {{.Family}} {{.Instance}} has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand."
   },
   {
+    "id": "selftools.connector_reconnect",
+    "description": "Notice: the provider refused to renew the access of an instance, which must be signed in again",
+    "other": "herrscher: the provider refused to renew the access of the {{.Family}} {{.Instance}}, so it must be signed in again. Run `herrscher {{.Family}} remove {{.Instance}}`, then `herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}}` in a terminal on the daemon's machine. The other instances are not affected."
+  },
+  {
+    "id": "selftools.link_unrecorded",
+    "description": "Notice: the sign in link was sent to the operator but its ledger entry could not be written",
+    "other": "herrscher: the sign in link was sent to the operator, but its entry in the ledger of posts could not be written. It is withdrawn when this sign in ends, but not after a restart: check its conversation by hand if the sign in fails."
+  },
+  {
+    "id": "selftools.ledger_unreadable",
+    "description": "Notice: the ledger of posts for the operator of a connector is unreadable",
+    "other": "herrscher: the ledger of posts for the operator of the {{.Family}} connector is unreadable, so its sign in is refused until it is checked. Nothing was repaired: check its conversations, then remove only the entry without a token."
+  },
+  {
     "id": "selftools.connector_add_requested",
     "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
     "other": "herrscher: the session asks you to connect {{.Kind}} as the {{.Family}} {{.Instance}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```"

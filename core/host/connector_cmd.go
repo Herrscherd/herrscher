@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -79,9 +80,6 @@ func acceptedConnectors(declared []*contracts.Connector, statePath string, reser
 			err = contracts.ValidateFamily(connector.Family(), reserved, families)
 		}
 		if err == nil {
-			err = refuseUnhostedSignIn(connector)
-		}
-		if err == nil {
 			err = connectors.CheckFamilyFiles(connector.Family())
 		}
 		if err == nil {
@@ -95,28 +93,6 @@ func acceptedConnectors(declared []*contracts.Connector, statePath string, reser
 		families = append(families, connector.Family())
 	}
 	return accepted
-}
-
-var errOAuthUnhosted = errors.New("this herrscher does not run the browser sign in of an oauth kind yet")
-
-type unhostedKindError struct {
-	Kind string
-}
-
-func (e *unhostedKindError) Error() string {
-	return "kind " + e.Kind + ": " + errOAuthUnhosted.Error()
-}
-
-func (e *unhostedKindError) Unwrap() error { return errOAuthUnhosted }
-
-func refuseUnhostedSignIn(connector *contracts.Connector) error {
-	kinds := connector.Kinds()
-	for index := range kinds {
-		if kinds[index].SignIn == contracts.SignInOAuth {
-			return &unhostedKindError{Kind: kinds[index].Name}
-		}
-	}
-	return nil
 }
 
 func connectorService(partDir string, store *state.State, connector *contracts.Connector) connectors.Service {
@@ -411,10 +387,21 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 		}
 	}
 	result, err := v.service.Run(ctx, caller, request)
+	if errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrUnnamedRefusal) {
+		v.tellReconnect(ctx, caller.Session, request.Target)
+	}
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	return v.render(ctx, spec, request, result, input.JSON)
+}
+
+func (v *connectorVerbs) tellReconnect(ctx context.Context, session, instance string) {
+	kind := ""
+	if found, err := v.service.Catalog().Find(instance); err == nil {
+		kind = found.Kind
+	}
+	v.notices.tellOperator(context.WithoutCancel(ctx), session, noticeConnectorReconnect, map[string]any{noticeParamFamily: v.family, noticeParamInstance: instance, noticeParamKind: kind})
 }
 
 func firstScopedPath(spec contracts.OperationSpec, result connectors.Result) string {
@@ -459,7 +446,7 @@ func localOf(spec contracts.OperationSpec, request connectors.Request, role cont
 }
 
 func (v *connectorVerbs) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	visible, err := v.service.Visible(v.caller(ctx))
+	visible, err := v.service.Visible(ctx, v.caller(ctx))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -471,18 +458,25 @@ func (v *connectorVerbs) list(ctx context.Context, input contracts.Input) (contr
 	}
 	lines := make([]string, 0, len(visible))
 	for _, listed := range visible {
-		lines = append(lines, listingLine(listed))
+		lines = append(lines, v.listingLine(ctx, listed))
 	}
 	return contracts.DataResult(strings.Join(lines, "\n")), nil
 }
 
-func listingLine(listed connectors.Listing) string {
+func (v *connectorVerbs) listingLine(ctx context.Context, listed connectors.Listing) string {
 	var access strings.Builder
 	access.WriteString(listed.Default.String())
 	for _, agent := range slices.Sorted(maps.Keys(listed.Agents)) {
 		access.WriteString(", " + agent + ": " + listed.Agents[agent].String())
 	}
-	return fmt.Sprintf("%s  %s  %s  %s", listed.Name, listed.Kind, listed.FolderList(), access.String())
+	line := fmt.Sprintf("%s  %s  %s  %s", listed.Name, listed.Kind, listed.FolderList(), access.String())
+	if listed.NeedsReconnect {
+		line += "  " + v.text(ctx, clitext.HostConnectorNeedsReconnect, nil)
+	}
+	if listed.TokensUnreadable {
+		line += "  " + v.text(ctx, clitext.HostConnectorTokensUnreadable, nil)
+	}
+	return line
 }
 
 func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contracts.Result, error) {

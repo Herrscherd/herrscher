@@ -193,7 +193,7 @@ whole section, or one entry of `contextLimits`, `keys.providers` or
 `issueTriggers`), the value as written between quotes, why it was refused and
 what it reads instead; no request repeats it. A value under `keys` is shown with
 every string masked as `…`, and a refused base URL is not quoted in the reason,
-since a `key_cmd` or a base URL can carry a secret.
+since a base URL can carry a secret.
 A wrongly typed value is named in JSON words, such as `contextDelta.enabled holds
 string where the daemon reads boolean`. `HERRSCHER_CONTEXT_DELTA` and
 `HERRSCHER_STABLE_PREFIX` holding neither on nor off are read as off the same way,

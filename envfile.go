@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -12,10 +13,14 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-func loadEnvFile(messages *clitext.Messages, path string, lang i18n.Language) error {
+func loadEnvFile(ctx context.Context, messages *clitext.Messages, path string, lang i18n.Language) error {
 	defer hideGatewayKeys()
+	if err := loadVaultEnv(ctx, messages, lang); err != nil {
+		return err
+	}
 	file, err := os.Open(filepath.Clean(path))
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -26,6 +31,22 @@ func loadEnvFile(messages *clitext.Messages, path string, lang i18n.Language) er
 	return errors.Join(scanEnvFile(messages, file, lang), file.Close())
 }
 
+func loadVaultEnv(ctx context.Context, messages *clitext.Messages, lang i18n.Language) error {
+	vars, err := vault.EnvVars(ctx, vault.DefaultDir())
+	if err != nil {
+		return renderError(messages, lang, err, clitext.EnvVaultRead, clitext.Params{clitext.ParamErr: err.Error()})
+	}
+	for key, value := range vars {
+		if _, set := os.LookupEnv(key); set {
+			continue
+		}
+		if err := os.Setenv(key, value); err != nil {
+			return renderError(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
+		}
+	}
+	return nil
+}
+
 func scanEnvFile(messages *clitext.Messages, r io.Reader, lang i18n.Language) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, envLineInitial), envLineLimit)
@@ -34,10 +55,14 @@ func scanEnvFile(messages *clitext.Messages, r io.Reader, lang i18n.Language) er
 		if !ok {
 			continue
 		}
+		value := unquoteEnv(val)
+		if value != "" && vault.IsSecretEnvValue(key, value) {
+			continue
+		}
 		if _, set := os.LookupEnv(key); set {
 			continue
 		}
-		if err := os.Setenv(key, unquoteEnv(val)); err != nil {
+		if err := os.Setenv(key, value); err != nil {
 			return renderError(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
 		}
 	}

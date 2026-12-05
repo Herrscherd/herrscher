@@ -56,7 +56,7 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 	if err := st.AddSession(state.Session{Name: "s1", Agent: "karamon", Worktree: worktree}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), connector.Family()), connector.Family())
+	catalog := connectors.Open(partDir, connector.Family())
 	if err := catalog.Add(t.Context(), drive, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
@@ -463,7 +463,7 @@ func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 			t.Fatal(addErr)
 		}
 	}
-	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), "drive"), "drive")
+	catalog := connectors.Open(partDir, "drive")
 	worker, _ := st.FindSession("worker")
 	for session, incarnation := range map[string]string{"worker": worker.Incarnation, "ghost": "inc_ghost"} {
 		entry := connectors.Entry{Time: time.Now(), Incarnation: incarnation, Session: session, Instance: "gdrive", Path: "from-" + session, Op: connectors.Op("read"), Outcome: connectors.OutcomeDone}
@@ -571,7 +571,7 @@ func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
 func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
 	fake := connectorstest.New(t, "drive")
 	partDir := t.TempDir()
-	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), "drive"), "drive")
+	catalog := connectors.Open(partDir, "drive")
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked}, nil, ""); err != nil {
 		t.Fatal(err)
 	}

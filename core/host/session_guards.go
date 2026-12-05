@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -60,7 +61,7 @@ func (h *hub) guardSessionCall(ctx context.Context, session string, path []strin
 	}
 	switch strings.Join(path, " ") {
 	case verbEnvSet, verbEnvUnset:
-		if isSecretEnvKey(input.Get(paramKey)) {
+		if vault.IsSecretEnv(input.Get(paramKey)) {
 			return &accessDeniedError{Reason: errSecretSession.Error()}
 		}
 	case verbSetBudget:

@@ -3,7 +3,6 @@ package connectors
 import (
 	"context"
 	"encoding/json"
-	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -20,7 +19,7 @@ const (
 func fakeService(t *testing.T, instances ...Instance) (*connectorstest.Fake, Service) {
 	t.Helper()
 	fake := connectorstest.New(t, testFamily)
-	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	catalog := Open(t.TempDir(), testFamily)
 	for _, instance := range instances {
 		var secrets map[string]string
 		if instance.Kind == connectorstest.KindKeyed {

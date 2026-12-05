@@ -142,7 +142,7 @@ func TestHeldRenewalIsDroppedWhenAnotherProcessSavedANewerPair(t *testing.T) {
 	if err != nil || held.Secret() != "ghu_fresh" {
 		t.Fatalf("Token with the write refused = %v, %v; want the renewed token kept in memory", held.Secret(), err)
 	}
-	stored, _, err := first.creds.store.Get(mustHost(t, "github.com"))
+	stored, _, err := first.creds.store.Get(t.Context(), mustHost(t, "github.com"))
 	if err != nil || stored.RefreshToken != "ghr_old" {
 		t.Fatalf("file after the refused write = %+v, %v; want the old pair", stored, err)
 	}

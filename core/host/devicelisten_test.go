@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zalando/go-keyring"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -76,6 +78,8 @@ func newDeviceFixture(t *testing.T) deviceFixture {
 
 func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 	t.Helper()
+	keyring.MockInit()
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -370,11 +374,8 @@ func TestAViewerCannotWriteASecretNorReadItBack(t *testing.T) {
 		t.Fatalf("a viewer wrote a secret: %+v", resp)
 	}
 	resp := deviceCommand(t, creds, rig.addr, "env", "get", "GATEWAY_BOT_TOKEN")
-	if resp.Err != nil {
-		t.Fatalf("env get: %v", *resp.Err)
-	}
-	if strings.Contains(okText(resp), "s3cret") {
-		t.Fatalf("env get returned the secret: %q", okText(resp))
+	if strings.Contains(okText(resp), "s3cret") || (resp.Err != nil && strings.Contains(*resp.Err, "s3cret")) {
+		t.Fatalf("env get returned the secret: %+v", resp)
 	}
 }
 

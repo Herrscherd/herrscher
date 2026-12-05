@@ -185,11 +185,6 @@
     "other": "herrscher: could not mark the process as non-dumpable, so other processes of this user may read its environment and memory: {{.Err}} (continuing)"
   },
   {
-    "id": "cli.env.continuing",
-    "description": "Warning when the env file named by default cannot be read",
-    "other": "herrscher: {{.Err}} (continuing)"
-  },
-  {
     "id": "cli.env.open_failed",
     "description": "Error when an explicitly named env file cannot be opened",
     "other": "open env file: {{.Err}}"
@@ -744,6 +739,11 @@
     "description": "Warning: sessions will resume under a new default account of their vendor, with the way to keep them elsewhere (Count selects the plural form)",
     "one": "attention: 1 session {{.Vendor}} will resume under this default: {{.Sessions}}. To keep it on another account, use herrscher session set-account <session> <profile> (or fresh for a new conversation).",
     "other": "attention: {{.Count}} sessions {{.Vendor}} will resume under this default: {{.Sessions}}. To keep them on another account, use herrscher session set-account <session> <profile> (or fresh for a new conversation)."
+  },
+  {
+    "id": "cli.env.vault_read",
+    "description": "Error: the vault could not be read to load its environment variables",
+    "other": "read the vault: {{.Err}}"
   },
   {
     "id": "cli.env.read_failed",
@@ -6083,13 +6083,8 @@
   },
   {
     "id": "cli.connect.store_corrupt",
-    "description": "Error: the forge connections file cannot be read, with its path",
-    "other": "The forge connections file {{.Path}} cannot be read. Run herrscher connect logout to remove it, then connect again."
-  },
-  {
-    "id": "cli.connect.status.insecure",
-    "description": "Warning: the forge connections file can be read by other users, with its path",
-    "other": "warning: {{.Path}} can be read by other users of this machine. Connect again to rewrite it with owner-only access."
+    "description": "Error: the forge connections in the vault cannot be read, with its path",
+    "other": "The forge connections in the vault {{.Path}} cannot be read. Run herrscher connect logout for the unreadable host, then connect again."
   },
   {
     "id": "cli.connect.status.access_expired",
@@ -7000,6 +6995,16 @@
     "id": "cli.help.param.env.value",
     "description": "Help of the parameter value of env set",
     "other": "the value, on one line"
+  },
+  {
+    "id": "cli.host.env.secret_set",
+    "description": "Reply of env set for a secret, which goes to the vault",
+    "other": "{{.Key}} set in the vault. The daemon reads it at its next start: `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.env.secret_unset",
+    "description": "Reply of env unset for a secret, which leaves the vault",
+    "other": "{{.Key}} removed from the vault."
   },
   {
     "id": "cli.host.env.set",
@@ -8983,5 +8988,10 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Error of a host command: an identity is malformed",
     "other": "herrscher: an identity is local, or a kind and an id, such as chat:189234"
+  },
+  {
+    "id": "cli.env.continuing",
+    "description": "Warning when the env file named by default cannot be read",
+    "other": "herrscher: {{.Err}} (continuing)"
   }
 ]

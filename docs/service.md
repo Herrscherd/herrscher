@@ -33,15 +33,15 @@ It also scaffolds these (**never clobbering existing files**):
 
 | File | Purpose |
 |------|---------|
-| `~/.config/herrscher/herrscher.env` | The `0600` secrets file the service sources: `DISCORD_BOT_TOKEN=`, `DISCORD_USER_ID=`. |
+| `~/.config/herrscher/herrscher.env` | The `0600` settings file the service sources: `DISCORD_USER_ID=`, `HERRSCHER_OWNER_ID=`. Secrets such as `DISCORD_BOT_TOKEN` are not written here: `herrscher env set` stores them in the vault. |
 | `~/.config/herrscher/config.json` | The config template (see [Configuration](env.md)). |
 
-Because the token lives only in `herrscher.env` (which the service sources at runtime) and never in the unit, the unit file is safe to inspect and commit patterns around.
+The token lives only in the vault, which the service reads at start, and never in the unit or in `herrscher.env`, so the unit file is safe to inspect.
 
 ## Fill the token and start
 
 ```bash
-$EDITOR ~/.config/herrscher/herrscher.env      # set DISCORD_BOT_TOKEN
+./herrscher env set DISCORD_BOT_TOKEN           # stored in the vault, never printed
 ./herrscher service restart
 ./herrscher service status
 ```
@@ -75,7 +75,7 @@ This is the host-side update. To refresh the **plugin** modules instead, use `he
 ./herrscher service uninstall        # disable + remove the unit (leaves your config/secrets)
 ```
 
-Uninstall disables and removes the unit but **leaves your `config.json` and `herrscher.env`** in place, so a later reinstall picks up where you left off.
+Uninstall disables and removes the unit but **leaves your `config.json`, `herrscher.env` and the vault** in place, so a later reinstall picks up where you left off.
 
 ## See also
 

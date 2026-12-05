@@ -13,11 +13,13 @@ herrscher connect github --host ghe.example.com
 
 The command starts the device flow of the herrscher GitHub App. It prints a
 verification URL and a one-time code. Open the URL, enter the code, and approve.
-Herrscher then saves the access token and the refresh token in
-`forge-connections.json` in the state directory (`HERRSCHER_STATE_DIR`, by
-default `~/.config/herrscher`). The file is readable by its owner only (mode
-`0600`). Tokens are never printed, never passed on the command line and never
-written to a log.
+Herrscher then saves the access token and the refresh token in the vault of the
+state directory (`HERRSCHER_STATE_DIR`, by default `~/.config/herrscher`), as an
+entry of type `forge` named by a digest of the host. The vault holds only
+ciphertext on disk. Tokens are never printed, never passed on the command line
+and never written to a log. A plaintext `forge-connections.json` left by an
+earlier version makes the daemon refuse to start until it is deleted; then run
+`herrscher connect` again. See [Secrets](secrets.md).
 
 The access token expires after eight hours. Herrscher renews it with the refresh
 token five minutes before it expires, and saves the new access token together
@@ -52,19 +54,18 @@ in that directory:
 - A process that needs a token while another process renews the same host waits
   for that renewal, then uses the token it saved. The refresh token is spent
   once.
-- Each change to `forge-connections.json` runs under a short lock that is held
-  only while the file is read, changed and written. No lock is held during a
-  network call.
+- Each change to the saved connections runs under the vault lock
+  (`vault.lock`), held only while the vault is read, changed and written. No
+  lock is held during a network call.
 - A renewal never overwrites a pair saved meanwhile, and never brings back a
   connection that was logged out while it was running.
 
 The lock files stay in the state directory. Herrscher never deletes them:
 removing a lock file that another process may hold would let two processes in
-at once. The shared lock is `.forge-connections.json.lock`, and each host
-whose token has been renewed leaves an empty
-`.forge-connections.json.<sha256>.renew.lock` there. When no herrscher process
-is running, you can delete these empty files by hand; herrscher creates them
-again when it needs them.
+at once. The vault lock is `vault.lock`, and each host whose token has been
+renewed leaves an empty `.forge.<sha256>.renew.lock` there. When no herrscher
+process is running, you can delete these empty renewal files by hand; herrscher
+creates them again when it needs them.
 
 ## Check the connection
 

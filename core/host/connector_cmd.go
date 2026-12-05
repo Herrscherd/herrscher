@@ -48,12 +48,6 @@ var (
 	errConnectorLocalForbidden = errors.New("only a session or the operator's own terminal reads into or writes from a local file")
 )
 
-// ConnectorDir is the directory that holds the instances of family for the
-// daemon whose state lives at statePath.
-func ConnectorDir(statePath, family string) string {
-	return connectors.DirOf(filepath.Dir(statePath), family)
-}
-
 // Connectors returns the connectors of the plugins compiled in that the host
 // accepts: each passes its declaration check, and its family is a connector
 // word, none of the families in reserved, and none of an earlier connector. A
@@ -120,7 +114,7 @@ func refuseUnhostedSignIn(connector *contracts.Connector) error {
 }
 
 func connectorService(partDir string, store *state.State, connector *contracts.Connector) connectors.Service {
-	catalog := connectors.Open(connectors.DirOf(partDir, connector.Family()), connector.Family())
+	catalog := connectors.Open(partDir, connector.Family())
 	service := connectors.NewService(catalog, connector).Protecting(agent.ControlPaths())
 	if store == nil {
 		return service

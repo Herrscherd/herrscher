@@ -42,7 +42,7 @@ waits.
 
 The OAuth tokens and the Proton sessions live in `drives/rclone.conf`. An S3 or R2 drive never enters
 it: its settings are kept with the drive in `drives/drives.json`, its secret in
-`drives/secrets.json` (0600), and both reach rclone as `RCLONE_CONFIG_<NAME>_*`
+the vault as `connector.drive.<name>`, and both reach rclone as `RCLONE_CONFIG_<NAME>_*`
 variables in the environment of each run, which only your account can read.
 The secret is written before the drive and forgotten after it, so a failure in
 between leaves at most a secret no drive names, which is ignored and replaced by

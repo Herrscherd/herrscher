@@ -330,11 +330,15 @@ func (d *Document) Write(path string) (string, error) {
 	backup := ""
 	if d.comments {
 		backup = path + backupSuffix
+		info, statErr := os.Stat(path)
+		if statErr != nil {
+			return "", fmt.Errorf("read %s: %w", path, statErr)
+		}
 		previous, readErr := os.ReadFile(filepath.Clean(path))
 		if readErr != nil {
 			return "", fmt.Errorf("read %s: %w", path, readErr)
 		}
-		if err := os.WriteFile(backup, previous, documentMode); err != nil {
+		if err := atomicfile.Write(backup, previous, info.Mode().Perm()); err != nil {
 			return "", fmt.Errorf("write %s: %w", backup, err)
 		}
 	}

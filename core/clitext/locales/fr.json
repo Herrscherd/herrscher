@@ -185,11 +185,6 @@
     "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
   },
   {
-    "id": "cli.env.continuing",
-    "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
-    "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
-  },
-  {
     "id": "cli.env.open_failed",
     "description": "Erreur quand un fichier d'environnement nommé explicitement ne s'ouvre pas",
     "other": "ouverture du fichier d'environnement : {{.Err}}"
@@ -744,6 +739,11 @@
     "description": "Avertissement : des sessions vont reprendre sous un nouveau compte par défaut de leur fournisseur, avec la manière de les garder ailleurs (Count choisit la forme plurielle)",
     "one": "attention : 1 session {{.Vendor}} va reprendre sous ce défaut : {{.Sessions}}. Pour la garder sur un autre compte, utilise herrscher session set-account <session> <profil> (ou fresh pour une nouvelle conversation).",
     "other": "attention : {{.Count}} sessions {{.Vendor}} vont reprendre sous ce défaut : {{.Sessions}}. Pour les garder sur un autre compte, utilise herrscher session set-account <session> <profil> (ou fresh pour une nouvelle conversation)."
+  },
+  {
+    "id": "cli.env.vault_read",
+    "description": "Erreur : le coffre n'a pas pu être lu pour charger ses variables d'environnement",
+    "other": "lecture du coffre : {{.Err}}"
   },
   {
     "id": "cli.env.read_failed",
@@ -6083,13 +6083,8 @@
   },
   {
     "id": "cli.connect.store_corrupt",
-    "description": "Erreur : le fichier des connexions du forge est illisible, avec son chemin",
-    "other": "Le fichier des connexions du forge {{.Path}} est illisible. Lance herrscher connect logout pour le supprimer, puis reconnecte-toi."
-  },
-  {
-    "id": "cli.connect.status.insecure",
-    "description": "Avertissement : le fichier des connexions du forge est lisible par d'autres utilisateurs, avec son chemin",
-    "other": "avertissement : {{.Path}} est lisible par d'autres utilisateurs de cette machine. Reconnecte-toi pour le réécrire en accès réservé au propriétaire."
+    "description": "Erreur : les connexions aux forges dans le coffre ne peuvent pas être lues, avec son chemin",
+    "other": "Les connexions aux forges dans le coffre {{.Path}} ne peuvent pas être lues. Lance herrscher connect logout pour l'hôte illisible, puis reconnecte-toi."
   },
   {
     "id": "cli.connect.status.access_expired",
@@ -7000,6 +6995,16 @@
     "id": "cli.help.param.env.value",
     "description": "Help of the parameter value of env set",
     "other": "la valeur, sur une ligne"
+  },
+  {
+    "id": "cli.host.env.secret_set",
+    "description": "Réponse de env set pour un secret, qui va dans le coffre",
+    "other": "{{.Key}} enregistré dans le coffre. Le daemon le lit à son prochain démarrage : `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.env.secret_unset",
+    "description": "Réponse de env unset pour un secret, qui quitte le coffre",
+    "other": "{{.Key}} retiré du coffre."
   },
   {
     "id": "cli.host.env.set",
@@ -8983,5 +8988,10 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Erreur d'une commande de l'hôte : une identité est mal formée",
     "other": "herrscher : une identité est local, ou un type et un identifiant, comme chat:189234"
+  },
+  {
+    "id": "cli.env.continuing",
+    "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
+    "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
   }
 ]

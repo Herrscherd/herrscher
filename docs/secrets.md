@@ -19,7 +19,38 @@ The key goes to the system keyring when one answers: Secret Service on Linux, th
 
 The daemon reads the keyring and the key file, and uses the key that opens the entries. A key left stale by an interrupted write, in either place, therefore never wins over the key that opens the vault. After a keyring write times out, the same operation writes nothing more to the keyring, so the next start finds the key that opens the vault wherever it is.
 
-The vault holds the secret values. `config.json` keeps only names: a key source with `"vault": "<name>"` names the entry the key proxy reads at start.
+The vault holds every secret the daemon keeps. Each entry has a type that says what it is:
+
+| Type | Entry name | What it holds | Written by |
+|------|------------|---------------|------------|
+| `api_key` (or any type you choose) | the name you give, such as `anthropic-main` | a provider key, read by the key proxy | `herrscher vault set` |
+| `forge` | `forge.` and a digest of the forge host | the token of one forge host, with its refresh token and expiry, as JSON | `herrscher connect` |
+| `env` | `env.` and the variable name, such as `env.DISCORD_BOT_TOKEN` | a secret variable of the daemon, put in its environment at start | `herrscher env set` |
+
+`config.json` keeps only names: a key source with `"vault": "<name>"` names the entry the key proxy reads at start. A key value written in `config.json` is not read: the source needs a `vault` entry, and a source without one is left out with the usual warning. Store the key with `vault set` and name it.
+
+`herrscher env set` writes a secret variable into the vault, and a plain setting into `herrscher.env`. A variable is a secret when its name holds `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `CREDENTIAL`, `AUTH`, `HEADERS`, `DSN`, `PAT`, `PASS` or `URL`: such a name is always a secret. Otherwise the timezone and locale names `TZ`, `LANG`, `LC_ALL`, `LC_CTYPE`, `LC_COLLATE`, `LC_MESSAGES`, `LC_MONETARY`, `LC_NUMERIC` and `LC_TIME`, and the names ending in `_ID` or `_CMD`, are not secrets; a name ending in `_BASE_URL` is not one either, unless its value carries a password (`user:password@` before the host) or a secret in its query string: a parameter named `token`, `access_token`, `api_key`, `apikey`, `key`, `secret`, `password`, `sig` or `signature`, in any letter case, with a value. A settings file that holds such a value is refused, and the refusal never shows the value. Names ending in `_CMD` are not classified at all: a command that holds a secret, such as `curl -u user:pass`, is not refused, so put that secret in the vault with `herrscher env set`, never in a command. A name under none of the prefixes `HERRSCHER_`, `MEMORY_`, `AGENT_`, `JEV_`, `OBSIDIAN_`, `OTEL_` and without a suffix such as `_MODEL` or `_DIR` is a secret too. Its value never prints: `env get` shows `(set, hidden)`.
+
+The secret of a connector instance is a vault entry named `connector.<family>.<name>`, with the type `connector`, written by `herrscher <family> add` and forgotten by its removal.
+
+## What is not in the vault
+
+These stay in plain text files of the state directory, outside the vault. Nothing moves them there:
+
+- the OAuth tokens and the Proton sessions of the drives, in `drives/rclone.conf` (0600), which the drive plugin reads and rewrites itself;
+- the account profiles of the vendor tools (the Claude Code configuration directory, the Codex home, the Grok home), where each tool writes its own login. The daemon writes no secret into them, and it does not read them.
+
+Copying the state directory copies these files with it. They are not in the vault, and nothing here moves them there.
+
+## Backup copies
+
+| File | Written by | Holds | Mode |
+|------|------------|-------|------|
+| `vault.json.bak` | `vault rotate`, before it changes anything | the vault, encrypted under the old key | 0600 |
+| `vault.key.bak` | `vault rotate`, when the key is in the key file | the old vault key | 0600 |
+| `config.json.bak` | `config set`, when `config.json` has comments | the previous `config.json`, as it was, written atomically | the mode of `config.json` |
+
+`config.json` holds no key value: a key lives in the vault and its source names the entry. So the backup holds only what a person wrote by hand in `config.json`, and it has the same permissions as `config.json`.
 
 ## Writing the vault
 
@@ -47,6 +78,8 @@ Only the owner role may run `vault` verbs, export included. Operators, members, 
 
 The key proxy reads its keys when the daemon starts, so restart the daemon after a value changes: `herrscher service restart`.
 
+`herrscher env set NAME VALUE` writes a secret variable into the vault, and `herrscher env unset NAME` removes it. The daemon loads the vault's variables into its environment at each start, before the settings file. `herrscher connect` writes the forge token of the host into the vault, and `herrscher connect logout` removes it.
+
 ## Key
 
 The key is 32 random bytes. It is not derived from a password, so there is no passphrase to remember, and nothing else protects it: whoever holds the key and the vault file can read every secret.
@@ -68,7 +101,13 @@ The `<id>` is the account that `vault list` prints after the key location. When 
 
 A vault file without its key yields nothing. A key without the vault file is useless. Restoring needs both: put the key back in the keyring (`printf %s "$KEY_BASE64" | secret-tool store --label herrscher service herrscher username vault-<id>` on Linux) or copy `vault.key` into the state directory, then copy `vault.json` back, before the daemon starts.
 
-Moving the daemon to another machine means copying the state directory and restoring the key on the new machine, which is the same step.
+Moving the daemon to another machine means copying the state directory and restoring the key on the new machine. The state directory is `vault.json`, `config.json` and the rest of the directory, and copying it is enough when the key is in `vault.key`. When the key is in the keyring, take it out first:
+
+1. Linux: `secret-tool lookup service herrscher username vault-<id>` prints the key in base64. On the new machine, `printf %s "$KEY_BASE64" | secret-tool store --label herrscher service herrscher username vault-<id>` stores it under the account that `vault list` prints there.
+2. macOS: `security find-generic-password -s herrscher -a vault-<id> -w` prints the key in base64. This repository gives no command that stores it on the other side without putting the key on a command line, so the key is entered in Keychain Access.
+3. Windows: this repository gives no command that reads the Credential Manager entry `herrscher:vault-<id>`. Export its password from the Credential Manager, in base64, by the means that system offers.
+
+Then copy the state directory, start the daemon, and run `herrscher vault list` to check that the key is found under the account it expects.
 
 ## Export
 
@@ -105,6 +144,8 @@ The `.bak` copies open only with the key they were written under. Back up the ke
 
 `vault.json` carries a format version. The daemon refuses a version it does not know. Each entry is encrypted with AES-256-GCM under the vault key, with a fresh random nonce on every write. The entry name, its type and its last write are authenticated with the value: a ciphertext copied under another name, or an entry whose type or time was edited, does not open.
 
-## Not in the vault yet
+## Where the daemon reads secrets from
 
-Forge tokens, account profiles, `herrscher.env` tokens and the drive credential files are still stored where they were. Their migration into the vault is a later step.
+The daemon reads secrets only from the vault. Nothing is migrated from an earlier version, and no earlier location is looked for. `forge-connections.json`, a connector family's `secrets.json`, a key value in `config.json` and a secret line in `herrscher.env` are not read. A secret line in `herrscher.env` is skipped, so it is not applied to the environment. A key source in `config.json` that has no vault entry is left out, with the usual warning about an ignored value. To give the daemon a secret, store it with the commands above.
+
+Account profiles are not kept in the vault. An account profile is the directory a vendor's own tool uses as its home (the Claude Code configuration directory, the Codex home, the Grok home): the tool writes its login there, and herrscher keeps no secret in it. That directory stays where it is, as described above.

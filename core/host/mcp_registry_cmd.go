@@ -734,6 +734,9 @@ func (r mcpRegistry) importParseFailure(err error, from string) error {
 	if errors.As(err, &keyErr) {
 		return r.envFailure(err)
 	}
+	if key, params, ok := manager.PayloadProblem(err); ok {
+		return r.fail(err, key, params)
+	}
 	return r.fail(err, clitext.MCPErrImportParse, clitext.Params{clitext.ParamFrom: from})
 }
 

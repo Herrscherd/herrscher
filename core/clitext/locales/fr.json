@@ -3573,6 +3573,21 @@
     "other": "le fichier de profils MCP de l'agent « {{.Agent}} » nomme le rôle « {{.Role}} », qui n'est pas assignable (rôles acceptés : {{.Accepted}})"
   },
   {
+    "id": "cli.host.err.payload_syntax",
+    "description": "Erreur d'une commande d'hôte, le JSON qu'elle lit est mal formé, indique seulement l'octet où l'analyse a échoué",
+    "other": "JSON invalide à l'octet {{.Offset}}"
+  },
+  {
+    "id": "cli.host.err.payload_type",
+    "description": "Erreur d'une commande d'hôte, une valeur du JSON lu n'a pas le bon type, indique seulement l'octet",
+    "other": "valeur JSON d'un mauvais type à l'octet {{.Offset}}"
+  },
+  {
+    "id": "cli.host.err.payload_other",
+    "description": "Erreur d'une commande d'hôte, le JSON lu ne peut pas être décodé pour une autre raison",
+    "other": "JSON invalide"
+  },
+  {
     "id": "cli.host.err.mcp_profile_null",
     "description": "Réponse d'une commande d'hôte, le profil MCP d'un rôle est null au lieu d'une liste de noms de serveurs",
     "other": "le fichier de profils MCP de l'agent « {{.Agent}} » donne au rôle « {{.Role}} » une entrée null, une liste de noms de serveurs est attendue"

@@ -351,7 +351,7 @@ func editArray(object map[string]json.RawMessage, key string, edit func([]json.R
 	}
 	var list []json.RawMessage
 	if err := json.Unmarshal(raw, &list); err != nil {
-		return fmt.Errorf("parse %s: %w", key, err)
+		return fmt.Errorf("parse %s: %w", key, RedactJSONError(err))
 	}
 	list = edit(list)
 	if len(list) == 0 {
@@ -550,7 +550,7 @@ func ApplyStagedAgent(ctx context.Context, worktree string, payload []byte) erro
 	var servers []string
 	if raw, present := document[managedServersKey]; present {
 		if err := json.Unmarshal(raw, &servers); err != nil {
-			return fmt.Errorf("parse %s: %w", managedServersKey, err)
+			return fmt.Errorf("parse %s: %w", managedServersKey, RedactJSONError(err))
 		}
 		delete(document, managedServersKey)
 	}

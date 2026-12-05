@@ -119,6 +119,9 @@ const (
 	HostErrMCPProfileRole       = "cli.host.err.mcp_profile_role"
 	HostErrMCPProfileNull       = "cli.host.err.mcp_profile_null"
 	HostErrMCPProfileEmpty      = "cli.host.err.mcp_profile_empty"
+	HostErrPayloadSyntax        = "cli.host.err.payload_syntax"
+	HostErrPayloadType          = "cli.host.err.payload_type"
+	HostErrPayloadOther         = "cli.host.err.payload_other"
 	HostErrMCPRole              = "cli.host.err.mcp_role"
 	HostErrMaterializeSymlink   = "cli.host.err.materialize_symlink"
 	HostErrMCPTracked           = "cli.host.err.mcp_tracked"
@@ -275,6 +278,9 @@ func hostKeys() map[Key][]string {
 		HostErrMCPProfileRole:       {ParamAgent, ParamRole, ParamAccepted},
 		HostErrMCPProfileNull:       {ParamAgent, ParamRole},
 		HostErrMCPProfileEmpty:      {ParamAgent, ParamRole},
+		HostErrPayloadSyntax:        {ParamOffset},
+		HostErrPayloadType:          {ParamOffset},
+		HostErrPayloadOther:         nil,
 		HostErrMaterializeSymlink:   {ParamPath},
 		HostErrMCPTracked:           {ParamPath},
 		HostErrMCPHandEdited:        {ParamPath},

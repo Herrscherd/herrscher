@@ -130,6 +130,7 @@ const (
 	ParamKey        = "Key"
 	ParamName       = "Name"
 	ParamKind       = "Kind"
+	ParamOffset     = "Offset"
 	ParamPath       = "Path"
 	ParamLang       = "Lang"
 	ParamMessage    = "Message"

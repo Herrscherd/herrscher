@@ -377,7 +377,7 @@ func TestRedactCommandStaysFastOnChainedAssignments(t *testing.T) {
 
 func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
 	small := escapedJSONCommand(500)
-	large := escapedJSONCommand(4000)
+	large := escapedJSONCommand(8000)
 	for _, line := range []string{small, large} {
 		if got := RedactCommand(line); got != line {
 			t.Fatalf("an escaped JSON body without secret changed: %q", got)
@@ -385,7 +385,7 @@ func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
 	}
 	smallTime := bestRedactTime(small)
 	largeTime := bestRedactTime(large)
-	if largeTime > 16*smallTime {
+	if largeTime > 32*smallTime {
 		t.Fatalf("RedactCommand took %v on %d bytes against %v on %d: quadratic growth on escaped JSON", largeTime, len(large), smallTime, len(small))
 	}
 }

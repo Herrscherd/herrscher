@@ -48,9 +48,9 @@ Copying the state directory copies these files with it. They are not in the vaul
 |------|------------|-------|------|
 | `vault.json.bak` | `vault rotate`, before it changes anything | the vault, encrypted under the old key | 0600 |
 | `vault.key.bak` | `vault rotate`, when the key is in the key file | the old vault key | 0600 |
-| `config.json.bak` | `config set`, when `config.json` has comments | the previous `config.json`, as it was, with any key field still in it | 0600 |
+| `config.json.bak` | `config set`, when `config.json` has comments | the previous `config.json`, as it was, written atomically | the mode of `config.json` |
 
-Delete `config.json.bak` once the new `config.json` is checked: it is a copy of the file as it was before the edit, so a key still written in that file is in the copy too.
+`config.json` holds no key value: a key lives in the vault and its source names the entry. So the backup holds only what a person wrote by hand in `config.json`, and it has the same permissions as `config.json`.
 
 ## Writing the vault
 

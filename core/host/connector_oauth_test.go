@@ -313,7 +313,7 @@ func TestTheListMarksAnInstanceToReconnectOnlyAfterARealRefusal(t *testing.T) {
 	if strings.Contains(before, "reconnect") {
 		t.Fatalf("list marks an instance before any refusal: %q", before)
 	}
-	if _, err := rig.dispatch(t, "drive", "ls", "revoked"); err == nil {
+	if _, err = rig.dispatch(t, "drive", "ls", "revoked"); err == nil {
 		t.Fatal("ls of the refused instance succeeded")
 	}
 	after, err := rig.dispatch(t, "drive", "list")

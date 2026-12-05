@@ -182,11 +182,12 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 		out <- askResult{decision: decision, reason: reason}
 	}()
 	pending := onlyPending(t, approvals)
+	readStreamedEvents(t, client, 2)
 	sessions.unregister("s1", driver)
 	cancel()
 	awaitAsk(t, out)
 
-	answer := readStreamedEvents(t, client, 3)[2]
+	answer := readStreamedEvents(t, client, 1)[0]
 	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approvalEnded {
 		t.Fatalf("answer event = %+v, want the session end of %s", answer, pending.ID)
 	}

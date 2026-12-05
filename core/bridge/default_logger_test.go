@@ -16,15 +16,27 @@ type failingCloseBackend struct{ plainBackend }
 
 func (failingCloseBackend) Close() error { return errors.New("close refused") }
 
+type capturedStderr struct {
+	data []byte
+	err  error
+}
+
 func TestRunUntilClosedInWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
 	t.Setenv(obs.EnvLevel, "")
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer reader.Close()
 	original := os.Stderr
 	os.Stderr = writer
 	defer func() { os.Stderr = original }()
+
+	captured := make(chan capturedStderr, 1)
+	go func() {
+		data, readErr := io.ReadAll(reader)
+		captured <- capturedStderr{data: data, err: readErr}
+	}()
 
 	input := make(chan contracts.Event)
 	close(input)
@@ -35,14 +47,14 @@ func TestRunUntilClosedInWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	logged, readErr := io.ReadAll(reader)
+	stderr := <-captured
 	if runErr != nil {
 		t.Fatal(runErr)
 	}
-	if readErr != nil {
-		t.Fatal(readErr)
+	if stderr.err != nil {
+		t.Fatal(stderr.err)
 	}
-	if !strings.Contains(string(logged), "close failed") || !strings.Contains(string(logged), "close refused") {
-		t.Fatalf("the close warning did not reach stderr, got %q", logged)
+	if !strings.Contains(string(stderr.data), "close failed") || !strings.Contains(string(stderr.data), "close refused") {
+		t.Fatalf("the close warning did not reach stderr, got %q", stderr.data)
 	}
 }

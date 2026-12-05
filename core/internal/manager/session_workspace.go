@@ -62,7 +62,12 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 		}
 		return placement{wt: worktrees, repo: repo, project: project, space: space, mcp: selection}, nil
 	}
-	return placement{wt: worktrees, repo: repo, project: project, space: space}, nil
+	selection, err := h.provisionSessionMCP(ctx, req, space)
+	if err != nil {
+		h.rollbackWorkspace(ctx, worktrees, repo, req.name, space)
+		return placement{}, err
+	}
+	return placement{wt: worktrees, repo: repo, project: project, space: space, mcp: selection}, nil
 }
 
 func (h *Handler) rollbackPlacement(ctx context.Context, place placement, name string) {
@@ -169,7 +174,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		req.runtime.cmd = agentSpec.Cmd
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
-	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir())
+	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir(), mcpregistry.Scope{Agent: agentName, Parent: req.options.parent})
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
 		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)
@@ -182,6 +187,37 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	return selection, nil
+}
+
+func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, space workspace) (agent.MCPSelection, error) {
+	if space.path == "" {
+		return agent.MCPSelection{}, nil
+	}
+	scope := mcpregistry.Scope{Parent: req.options.parent}
+	role := agent.DelegationRole(req.options.parent)
+	if req.hostName != "" {
+		h.log.Warn("mcp servers not written for a session without agent on a remote host", "session", req.name, "host", req.hostName)
+		return agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)}.SelectMCP(role)
+	}
+	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)}.SelectMCP(role)
+	if err != nil {
+		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
+	}
+	if len(selection.Servers) == 0 {
+		return selection, nil
+	}
+	h.logMCPSelection(req.name, selection)
+	if err := agent.ProvisionMCP(ctx, space.path, selection); err != nil {
+		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
+	}
+	return selection, nil
+}
+
+func (h *Handler) provisionSessionFailure(session string, err error) error {
+	if key, params, ok := MaterializeProblem(err, ""); ok {
+		return h.keyed(key, params, err)
+	}
+	return h.keyed(clitext.HostErrProvisionSession, clitext.Params{clitext.ParamSession: session, clitext.ParamErr: err.Error()}, err)
 }
 
 func (h *Handler) provisionFailure(agentName string, err error) error {

@@ -132,6 +132,9 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if err := st.AddMCPServers([]state.MCPServer{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: state.MCPPending}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.SetMCPAgentUse("roblox", "neublox", true); err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)

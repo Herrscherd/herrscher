@@ -2,10 +2,12 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -109,7 +111,7 @@ func editConfig(cliMessages *clitext.Messages, lang languageSource, path, rawKey
 	}
 	backup, err := doc.Write(path)
 	if err != nil {
-		return "", err
+		return "", refuseLiteralKeyWrite(cliMessages, lang(), path, err)
 	}
 	text := replyText(cliMessages, lang())
 	out := text.Text(done, clitext.Params{clitext.ParamKey: key, clitext.ParamPath: path})
@@ -117,4 +119,31 @@ func editConfig(cliMessages *clitext.Messages, lang languageSource, path, rawKey
 		out += "\n" + text.Text(clitext.HostConfigBackup, clitext.Params{clitext.ParamPath: backup})
 	}
 	return out, nil
+}
+
+type literalKeyWriteError struct {
+	text  string
+	cause error
+}
+
+func (e literalKeyWriteError) Error() string {
+	return e.text
+}
+
+func (e literalKeyWriteError) Unwrap() error {
+	return e.cause
+}
+
+func refuseLiteralKeyWrite(cliMessages *clitext.Messages, lang i18n.Language, path string, err error) error {
+	literal, isLiteral := errors.AsType[config.LiteralKeyError](err)
+	if !isLiteral {
+		return err
+	}
+	text := replyText(cliMessages, lang).Text(clitext.ConfigLiteralKey, clitext.Params{
+		clitext.ParamProvider: literal.Provider,
+		clitext.ParamName:     literal.Source,
+		clitext.ParamPath:     path,
+		clitext.ParamCommand:  "herrscher vault set " + literal.Source,
+	})
+	return literalKeyWriteError{text: text, cause: err}
 }

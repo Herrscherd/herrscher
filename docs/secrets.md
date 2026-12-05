@@ -48,9 +48,9 @@ Copying the state directory copies these files with it. They are not in the vaul
 |------|------------|-------|------|
 | `vault.json.bak` | `vault rotate`, before it changes anything | the vault, encrypted under the old key | 0600 |
 | `vault.key.bak` | `vault rotate`, when the key is in the key file | the old vault key | 0600 |
-| `config.json.bak` | `config set`, when `config.json` has comments | the previous `config.json`, as it was, written atomically | the mode of `config.json` |
+| `config.json.bak` | `config set`, when `config.json` has comments | the previous `config.json`, which holds no key value (see below) | the mode of `config.json` |
 
-`config.json` holds no key value: a key lives in the vault and its source names the entry. So the backup holds only what a person wrote by hand in `config.json`, and it has the same permissions as `config.json`.
+`config set` and `config unset` refuse to write while `config.json` still holds a key value in a key source (a `key`, `key_env`, `key_file` or `key_cmd` field). The refusal names the provider, the key, the file and the command `herrscher vault set <name>`, and writes nothing. Store the key in the vault, name the entry with `vault`, delete the field by hand, then run `config set` again. So no backup, and no other file herrscher writes, ever holds a key value. The backup has the same permissions as `config.json`, and it is replaced atomically, so a hard link to the backup path is not written through.
 
 ## Writing the vault
 

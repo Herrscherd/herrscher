@@ -39,6 +39,9 @@ func newSyncGates() *syncGates {
 }
 
 func (g *syncGates) hold(ctx context.Context, name string) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, &SyncBusyError{Name: name, Cause: err}
+	}
 	slot := g.slot(name)
 	select {
 	case slot <- struct{}{}:

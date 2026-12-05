@@ -268,3 +268,20 @@ func TestRemoveGivesUpItsWaitWhenItsContextEnds(t *testing.T) {
 	stop()
 	waitStopped(t, done)
 }
+
+func TestRemoveRefusesAtOnceWhenItsContextIsAlreadyEnded(t *testing.T) {
+	for attempt := range 200 {
+		ctx, end := context.WithCancel(t.Context())
+		end()
+		service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+			return nil
+		}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+		err := service.Remove(ctx, "gdrive")
+		if _, busy := errors.AsType[*SyncBusyError](err); !busy {
+			t.Fatalf("attempt %d: Remove = %v, want a *SyncBusyError when its context already ended and no sync runs", attempt, err)
+		}
+		if _, err := service.catalog.Find("gdrive"); err != nil {
+			t.Fatalf("attempt %d: the instance was removed although its context had ended: %v", attempt, err)
+		}
+	}
+}

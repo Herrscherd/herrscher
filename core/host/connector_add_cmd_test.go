@@ -342,7 +342,9 @@ func TestACorruptLedgerIsSetAsideAndTheNextLinkIsStillNoted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ledger.add([]operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9"}})
+	pending := []operatorPostRecord{{Gateway: "chat", Conversation: "c1"}}
+	ledger.reserve(pending)
+	ledger.settle(pending, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9"}})
 
 	records, err := ledger.load()
 	if err != nil || len(records) != 1 || records[0] != (operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-9"}) {

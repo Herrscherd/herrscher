@@ -41,11 +41,25 @@ func newOperatorPostLedger(dir string) *operatorPostLedger {
 	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile)}
 }
 
-func (l *operatorPostLedger) add(posts []operatorPost) {
-	if l == nil || len(posts) == 0 {
+func (l *operatorPostLedger) reserve(pending []operatorPostRecord) {
+	if l == nil || len(pending) == 0 {
 		return
 	}
 	l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		return append(records, pending...)
+	})
+}
+
+func (l *operatorPostLedger) settle(pending []operatorPostRecord, posts []operatorPost) {
+	if l == nil {
+		return
+	}
+	l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		for _, mark := range pending {
+			if index := slices.Index(records, mark); index >= 0 {
+				records = slices.Delete(records, index, index+1)
+			}
+		}
 		for _, post := range posts {
 			records = append(records, recordOf(post))
 		}
@@ -139,13 +153,18 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 		slog.Warn("the posts for the operator left by the previous run were not read", "path", l.path, "err", err)
 		return
 	}
-	var withdrawn []operatorPostRecord
+	var settled []operatorPostRecord
 	for _, record := range records {
+		if record.Message == "" {
+			slog.Warn("a post for the operator left by the previous run has no recorded message: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation)
+			settled = append(settled, record)
+			continue
+		}
 		if withdrawLeftPost(ctx, gateways, record) {
-			withdrawn = append(withdrawn, record)
+			settled = append(settled, record)
 		}
 	}
-	l.forgetRecords(withdrawn)
+	l.forgetRecords(settled)
 }
 
 func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {

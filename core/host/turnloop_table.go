@@ -168,14 +168,25 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 	if driver == nil {
 		return func(context.Context) bool { return true }, false
 	}
-	posts := driver.postForOperator(ctx, text)
-	ledger.add(posts)
+	targets := driver.operatorTargets()
+	pending := pendingRecordsOf(targets)
+	ledger.reserve(pending)
+	posts := driver.postForOperator(ctx, text, targets)
+	ledger.settle(pending, posts)
 	withdraw := func(withdrawCtx context.Context) bool {
 		withdrawn := driver.withdrawForOperator(withdrawCtx, posts)
 		ledger.forget(withdrawn)
 		return len(withdrawn) == len(posts)
 	}
 	return withdraw, len(posts) > 0
+}
+
+func pendingRecordsOf(targets []operatorTarget) []operatorPostRecord {
+	pending := make([]operatorPostRecord, 0, len(targets))
+	for _, target := range targets {
+		pending = append(pending, operatorPostRecord{Gateway: target.conv.Gateway, Conversation: target.conv.ID})
+	}
+	return pending
 }
 
 func (t *sessionTable) tellGateways(ctx context.Context, session, text string) {

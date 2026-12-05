@@ -106,6 +106,7 @@ type operatorGateway struct {
 	private       []string
 	withdrawn     []contracts.MessageID
 	withdrawFails int
+	beforeSend    func()
 }
 
 type plainGateway struct {
@@ -115,6 +116,9 @@ type plainGateway struct {
 }
 
 func (g *operatorGateway) PostForOperator(_ context.Context, conv contracts.Conversation, text string) (contracts.MessageID, error) {
+	if g.beforeSend != nil {
+		g.beforeSend()
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.private = append(g.private, conv.Gateway+": "+text)

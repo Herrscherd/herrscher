@@ -154,14 +154,14 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 
 	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
-	waitFor(t, "the link to reach the operator", func() bool {
-		private, _ := rig.gateway.operatorPosts()
-		return len(private) > 0
+	waitFor(t, "the link to be noted with its message", func() bool {
+		raw, err := os.ReadFile(ledger)
+		return err == nil && strings.Contains(string(raw), "private-1")
 	})
-	if raw, err := os.ReadFile(ledger); err != nil || !strings.Contains(string(raw), "private-1") {
-		t.Fatalf("ledger while the sign in waits = %q, %v, want the link post noted", raw, err)
-	}
 	private, _ := rig.gateway.operatorPosts()
+	if len(private) != 1 {
+		t.Fatalf("operator posts before the browser answers = %q, want the link once", private)
+	}
 	browse(t, provider.server.Client(), provider.linkIn(private[0]))
 	call := <-done
 	if call.err != nil {
@@ -393,5 +393,38 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	}
 	if !strings.Contains(listed, "reconnect") {
 		t.Fatalf("list does not mark the unnamed refusal to reconnect: %q", listed)
+	}
+}
+
+func TestTheLinkIsNotedBeforeItIsSentToTheOperator(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, _ := newOAuthAddRig(t, provider)
+	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
+	noted := make(chan string, 1)
+	rig.gateway.beforeSend = func() {
+		raw, err := os.ReadFile(ledger)
+		if err != nil && !os.IsNotExist(err) {
+			t.Errorf("the ledger could not be read before the send: %v", err)
+		}
+		select {
+		case noted <- string(raw):
+		default:
+		}
+	}
+
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	rig.allowOnly(t, oauthAddSubject)
+	before := <-noted
+	if !strings.Contains(before, `"conversation"`) || !strings.Contains(before, `"message":""`) {
+		t.Fatalf("the ledger when the link is sent = %q, want the conversation noted before the send", before)
+	}
+	waitFor(t, "the link to be noted with its message", func() bool {
+		raw, err := os.ReadFile(ledger)
+		return err == nil && strings.Contains(string(raw), "private-1")
+	})
+	private, _ := rig.gateway.operatorPosts()
+	browse(t, provider.server.Client(), provider.linkIn(private[0]))
+	if call := <-done; call.err != nil {
+		t.Fatalf("the oauth add failed: %v", call.err)
 	}
 }

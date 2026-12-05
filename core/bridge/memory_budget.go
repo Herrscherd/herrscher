@@ -122,7 +122,7 @@ func memoryContext(ctx context.Context, orch contracts.Orchestrator, message str
 	if targeted, ok := orch.(contracts.MessageContext); ok && recallTokens > 0 {
 		recall := targeted.ContextFor(ctx, message, recallTokens)
 		if recall == "" {
-			logger.Info("no memory recalled for the message within the budget", "budget", recallTokens)
+			currentLogger().Info("no memory recalled for the message within the budget", "budget", recallTokens)
 			return ""
 		}
 		return fitRecall(recall, recallTokens, lang)
@@ -139,7 +139,7 @@ func fitRecall(recall string, recallTokens int, lang i18n.Language) string {
 	if tokens <= recallTokens {
 		return recall
 	}
-	logger.Warn("memory recall is over the budget and is cut", "budget", recallTokens, "tokens", tokens)
+	currentLogger().Warn("memory recall is over the budget and is cut", "budget", recallTokens, "tokens", tokens)
 	return capRecall(recall, recallTokens, lang)
 }
 

@@ -6,19 +6,42 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
-func captureLog(t *testing.T) *bytes.Buffer {
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) Len() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Len()
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func captureLog(t *testing.T) *syncBuffer {
 	t.Helper()
-	var buf bytes.Buffer
-	prev := logger
-	logger = obs.NewLogger(&buf, slog.LevelDebug)
-	t.Cleanup(func() { logger = prev })
-	return &buf
+	buf := &syncBuffer{}
+	prev := swapLogger(obs.NewLogger(buf, slog.LevelDebug))
+	t.Cleanup(func() { swapLogger(prev) })
+	return buf
 }
 
 func TestEveryDroppedAttachmentIsLogged(t *testing.T) {

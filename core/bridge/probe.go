@@ -18,7 +18,7 @@ func contextSizes(aff affordances, lang i18n.Language) []contracts.InjectedPart 
 	}
 	eng, err := aff.skillState()
 	if err != nil && !errors.Is(err, errSkillsOff) {
-		logger.Warn("context probe sized without the skills", "err", err)
+		currentLogger().Warn("context probe sized without the skills", "err", err)
 	}
 	return composeTurnContext("", eng, aff, "", lang).sizes()
 }

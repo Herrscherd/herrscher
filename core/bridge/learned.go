@@ -32,12 +32,12 @@ func ProjectLearnedSkills(ctx context.Context, orch contracts.Orchestrator, cwd 
 		return
 	}
 	if linked := skills.LinkedLearnedDir(cwd); linked != "" {
-		logger.Warn("learned skills not projected: a directory of the projection is a symbolic link", "path", linked)
+		currentLogger().Warn("learned skills not projected: a directory of the projection is a symbolic link", "path", linked)
 		return
 	}
 	nodes, err := src.LearnedSkills(ctx)
 	if err != nil {
-		logger.Warn("learned skills unavailable; this session runs on the skills already on disk", "err", err)
+		currentLogger().Warn("learned skills unavailable; this session runs on the skills already on disk", "err", err)
 		return
 	}
 	removeLegacyProjection(cwd)
@@ -47,7 +47,7 @@ func ProjectLearnedSkills(ctx context.Context, orch contracts.Orchestrator, cwd 
 	}
 	root := learnedRoot(cwd)
 	if err := os.MkdirAll(root, dirShared); err != nil {
-		logger.Warn("cannot create the learned-skill root", "root", root, "err", err)
+		currentLogger().Warn("cannot create the learned-skill root", "root", root, "err", err)
 		return
 	}
 	kept := make(map[string]bool, len(nodes))
@@ -58,7 +58,7 @@ func ProjectLearnedSkills(ctx context.Context, orch contracts.Orchestrator, cwd 
 		}
 		dir := filepath.Join(root, name)
 		if err := writeSkillFile(dir, body); err != nil {
-			logger.Warn("cannot write a learned skill", "dir", dir, "err", err)
+			currentLogger().Warn("cannot write a learned skill", "dir", dir, "err", err)
 			continue
 		}
 		kept[name] = true
@@ -83,7 +83,7 @@ func writeSkillFile(dir, body string) error {
 func removeLegacyProjection(cwd string) {
 	legacy := skills.LegacyLearnedRoot(cwd)
 	if err := os.RemoveAll(legacy); err != nil {
-		logger.Warn("cannot remove the learned skills projected under the former root", "root", legacy, "err", err)
+		currentLogger().Warn("cannot remove the learned skills projected under the former root", "root", legacy, "err", err)
 	}
 }
 
@@ -98,7 +98,7 @@ func pruneProjection(cwd string, kept map[string]bool) {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(root, entry.Name())); err != nil {
-			logger.Warn("cannot remove a learned skill that is no longer active", "name", entry.Name(), "err", err)
+			currentLogger().Warn("cannot remove a learned skill that is no longer active", "name", entry.Name(), "err", err)
 		}
 	}
 }

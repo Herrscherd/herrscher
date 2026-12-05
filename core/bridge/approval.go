@@ -106,12 +106,12 @@ func (c *approvalChannel) deliver(event contracts.Event) bool {
 	}
 	var envelope answerEnvelope
 	if err := json.Unmarshal([]byte(event.Value), &envelope); err != nil {
-		logger.Warn("approval answer from the daemon is unreadable", "err", err)
+		currentLogger().Warn("approval answer from the daemon is unreadable", "err", err)
 		return true
 	}
 	reply, readable := readAnswerReply(event.Value, envelope)
 	if !readable {
-		logger.Warn("approval answer from the daemon is unreadable", "id", envelope.ID)
+		currentLogger().Warn("approval answer from the daemon is unreadable", "id", envelope.ID)
 		return true
 	}
 	c.mu.Lock()

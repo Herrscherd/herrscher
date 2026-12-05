@@ -167,7 +167,7 @@ func (s *skillSession) currentBudget() (skills.Budget, error) {
 func (s *skillSession) unreadable(err error) error {
 	if msg := err.Error(); msg != s.warned {
 		s.warned = msg
-		logger.Warn("config unreadable; skills disabled", "err", err)
+		currentLogger().Warn("config unreadable; skills disabled", "err", err)
 	}
 	return &skillConfigUnreadableError{err: err}
 }

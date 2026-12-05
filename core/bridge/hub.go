@@ -164,7 +164,7 @@ func reportControlScan(err error) error {
 	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, io.EOF) {
 		return nil
 	}
-	logger.Warn("hub control socket read failed", "err", err)
+	currentLogger().Warn("hub control socket read failed", "err", err)
 	return fmt.Errorf("hub control socket: %w", err)
 }
 
@@ -256,10 +256,10 @@ func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink con
 
 func logTurnFailure(ctx context.Context, err error) {
 	if ctx.Err() != nil {
-		logger.Info("backend turn ended by hub shutdown", "err", err)
+		currentLogger().Info("backend turn ended by hub shutdown", "err", err)
 		return
 	}
-	logger.Warn("backend turn failed", "err", err)
+	currentLogger().Warn("backend turn failed", "err", err)
 }
 
 type turnUsage struct {
@@ -411,12 +411,12 @@ func observeTurn(ctx context.Context, orch contracts.Orchestrator, prompt *contr
 		return
 	}
 	if err := orch.Observe(ctx, *prompt, reply); err != nil {
-		logger.Warn("memory observe failed; this turn was not recorded to memory", "err", err)
+		currentLogger().Warn("memory observe failed; this turn was not recorded to memory", "err", err)
 	}
 }
 
 func refuseBudget(sink contracts.EventSink, event contracts.Event, refusal error, aff affordances, lang i18n.Language) error {
-	logger.Warn("turn refused: a budget cannot be used", "err", refusal)
+	currentLogger().Warn("turn refused: a budget cannot be used", "err", refusal)
 	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{T: eventwire.EventReply, Text: budgetRefusalText(refusal, aff.skillMessages, lang), Done: true, Outcome: contracts.TurnFailed})
 	return nil
 }
@@ -498,7 +498,7 @@ func (g *toolCallGuard) report() {
 	if g.refused == 0 {
 		return
 	}
-	logger.Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
+	currentLogger().Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
 }
 
 func relayBackendEvent(sink contracts.EventSink, usage *turnUsage, event contracts.BackendEvent) {

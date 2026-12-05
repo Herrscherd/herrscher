@@ -31,13 +31,13 @@ func loadBridgeCatalog() (*i18n.Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return i18n.NewCatalog(logger, sub)
+	return i18n.NewCatalog(currentLogger(), sub)
 }
 
 func (m *bridgeMessages) render(lang i18n.Language, key string, params map[string]any) string {
 	catalog, err := m.catalog()
 	if err != nil {
-		logger.Error("bridge message catalog unavailable", "key", key, "err", err)
+		currentLogger().Error("bridge message catalog unavailable", "key", key, "err", err)
 		return key
 	}
 	if lang != i18n.English && lang != i18n.French {
@@ -45,11 +45,11 @@ func (m *bridgeMessages) render(lang i18n.Language, key string, params map[strin
 	}
 	text, err := catalog.Message(lang, key, params)
 	if err != nil && lang != i18n.English {
-		logger.Error("bridge message does not render, using english", "key", key, "lang", lang.String(), "err", err)
+		currentLogger().Error("bridge message does not render, using english", "key", key, "lang", lang.String(), "err", err)
 		text, err = catalog.Message(i18n.English, key, params)
 	}
 	if err != nil {
-		logger.Error("bridge message does not render in english", "key", key, "err", err)
+		currentLogger().Error("bridge message does not render in english", "key", key, "err", err)
 		return key
 	}
 	return text

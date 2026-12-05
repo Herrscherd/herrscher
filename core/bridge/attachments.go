@@ -83,7 +83,7 @@ func ResolveAttachments(ctx context.Context, client *http.Client, msg contracts.
 	}
 	pinned, err := pinnedClient(client, hosts)
 	if err != nil {
-		logger.Error("attachments refused: the HTTP client's transport cannot carry the CDN allowlist", "err", err)
+		currentLogger().Error("attachments refused: the HTTP client's transport cannot carry the CDN allowlist", "err", err)
 		return nil
 	}
 	client = pinned
@@ -97,7 +97,7 @@ func ResolveAttachments(ctx context.Context, client *http.Client, msg contracts.
 			continue
 		}
 		if count == maxAttachmentsPerMessage {
-			logger.Warn("attachments past the per-message cap were skipped",
+			currentLogger().Warn("attachments past the per-message cap were skipped",
 				"cap", maxAttachmentsPerMessage, "first_skipped", att.Filename)
 			break
 		}
@@ -125,12 +125,12 @@ func ResolveAttachments(ctx context.Context, client *http.Client, msg contracts.
 
 func attachmentAdmissible(att contracts.Attachment) bool {
 	if !contracts.ModelReadable(att) {
-		logger.Warn("attachment skipped: not a type the model can be handed",
+		currentLogger().Warn("attachment skipped: not a type the model can be handed",
 			"file", att.Filename, "type", att.ContentType)
 		return false
 	}
 	if att.Size > 0 && att.Size > maxAttachmentBytes {
-		logger.Warn("attachment skipped: bigger than the cap",
+		currentLogger().Warn("attachment skipped: bigger than the cap",
 			"file", att.Filename, "bytes", att.Size, "cap", maxAttachmentBytes)
 		return false
 	}
@@ -140,7 +140,7 @@ func attachmentAdmissible(att contracts.Attachment) bool {
 func localSlot(att contracts.Attachment) string {
 	path, err := localAttachmentPath(att)
 	if err != nil {
-		logger.Warn("attachment skipped", "file", att.Filename, "err", err)
+		currentLogger().Warn("attachment skipped", "file", att.Filename, "err", err)
 		return ""
 	}
 	return path
@@ -148,7 +148,7 @@ func localSlot(att contracts.Attachment) string {
 
 func stagingReady(dir string) bool {
 	if err := os.MkdirAll(dir, dirPrivate); err != nil {
-		logger.Warn("no attachment can be staged for this turn", "dir", dir, "err", err)
+		currentLogger().Warn("no attachment can be staged for this turn", "dir", dir, "err", err)
 		return false
 	}
 	return true
@@ -157,7 +157,7 @@ func stagingReady(dir string) bool {
 func fetchSlot(ctx context.Context, client *http.Client, att contracts.Attachment, msgID string, i int, dir string, hosts map[string]bool) string {
 	path, err := fetchOne(ctx, client, att, msgID, i, dir, hosts)
 	if err != nil {
-		logger.Warn("attachment skipped", "file", att.Filename, "err", err)
+		currentLogger().Warn("attachment skipped", "file", att.Filename, "err", err)
 		return ""
 	}
 	return path
@@ -340,7 +340,7 @@ func fetchOne(ctx context.Context, client *http.Client, att contracts.Attachment
 
 func discardPartial(dest string, err error) (string, error) {
 	if rmErr := os.Remove(dest); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
-		logger.Warn("could not remove a partial attachment download", "path", dest, "err", rmErr)
+		currentLogger().Warn("could not remove a partial attachment download", "path", dest, "err", rmErr)
 	}
 	return "", err
 }

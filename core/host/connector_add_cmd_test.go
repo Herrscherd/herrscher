@@ -14,7 +14,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -747,6 +749,81 @@ func TestASessionNoticeStaysOnTheEventStreamAndNeverReachesAGateway(t *testing.T
 	}
 	if received := rig.gateway.plainGateway.received(); len(received) != 0 {
 		t.Fatalf("a gateway conversation received a host notice: %q", received)
+	}
+	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
+		t.Fatalf("the operator channel received a host notice that never went through it: %q", private)
+	}
+}
+
+type recordingGateway struct {
+	plainGateway
+
+	calls []string
+	mu    sync.Mutex
+}
+
+func (g *recordingGateway) record(call string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.calls = append(g.calls, call)
+}
+
+func (g *recordingGateway) Post(_ context.Context, conv contracts.Conversation, text string) (contracts.MessageID, error) {
+	g.record(conv.ID + ": post " + text)
+	return "", nil
+}
+
+func (g *recordingGateway) Reply(_ context.Context, conv contracts.Conversation, _ contracts.MessageID, text string) (contracts.MessageID, error) {
+	g.record(conv.ID + ": reply " + text)
+	return "", nil
+}
+
+func (g *recordingGateway) React(_ context.Context, conv contracts.Conversation, _ contracts.MessageID, emoji string) error {
+	g.record(conv.ID + ": react " + emoji)
+	return nil
+}
+
+func (g *recordingGateway) Menu(_ context.Context, conv contracts.Conversation, _ contracts.MessageID, text string, _ []contracts.Choice) error {
+	g.record(conv.ID + ": menu " + text)
+	return nil
+}
+
+func (g *recordingGateway) EmitTo(conv contracts.Conversation, event contracts.Event) {
+	g.record(conv.ID + ": emit " + event.Text)
+}
+
+func (g *recordingGateway) received() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.calls)
+}
+
+func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, _ := newOAuthAddRig(t, provider)
+	var watchers []*recordingGateway
+	for index := range 2 {
+		name := "watch" + strconv.Itoa(index)
+		watcher := &recordingGateway{}
+		watchers = append(watchers, watcher)
+		rig.sessions.register(name, newSessionDriver(newHostMessages(), clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: contracts.Degrade(watcher)}}, nil, nil, io.Discard))
+	}
+	notices := rig.hub.connectors.families["drive"].notices
+	sessions := []string{"s1", "watch0", "watch1"}
+	for _, name := range sessions {
+		notices.send(name, noticeLedgerUnreadable, map[string]any{noticeParamFamily: "drive"})
+		notices.send(name, noticeLinkUnrecorded, nil)
+	}
+	if got := len(rig.events.all()); got != 2*len(sessions) {
+		t.Fatalf("the event stream carried %d notices, want %d: the notices did not go through hub.announce", got, 2*len(sessions))
+	}
+	for index, watcher := range watchers {
+		if received := watcher.received(); len(received) != 0 {
+			t.Fatalf("gateway conversation watch%d received a host notice: %q", index, received)
+		}
+	}
+	if received := rig.gateway.plainGateway.received(); len(received) != 0 {
+		t.Fatalf("the rig gateway received a host notice: %q", received)
 	}
 	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
 		t.Fatalf("the operator channel received a host notice that never went through it: %q", private)

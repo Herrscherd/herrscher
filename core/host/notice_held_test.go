@@ -59,3 +59,21 @@ func TestTheRemovalAdviceNamesWhatRemovingTheFileForgets(t *testing.T) {
 		}
 	}
 }
+
+func TestASessionRegisteredWhileTheNoticeIsHeldReceivesIt(t *testing.T) {
+	notices := &noticeSlot{}
+	var delivered []string
+	notices.bind(func(session, _ string, _ map[string]any) {
+		delivered = append(delivered, session)
+	})
+	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table.onRegister = notices.deliverHeld
+	sessions := func() []string {
+		table.register("late", newSessionDriver(newHostMessages(), clitext.NewMessages(), "late", nil, nil, nil, nil))
+		return nil
+	}
+	unreadableLedgerNotice(notices, sessions)("drive")
+	if !slices.Equal(delivered, []string{"late"}) {
+		t.Fatalf("delivered to %v, want the notice to reach the session that registered during the read", delivered)
+	}
+}

@@ -10,7 +10,7 @@ import (
 func TestSendBlockedByADeafServerReportsTheDeadlineAsTimeout(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
-	session, err := start(ctx, fakeServer(fakeModeDeaf), t.TempDir())
+	session, err := start(ctx, fakeServer(fakeModeDeaf), t.TempDir(), settings{})
 	if err != nil {
 		t.Fatal(err)
 	}

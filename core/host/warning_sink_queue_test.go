@@ -256,6 +256,17 @@ func TestLateWriteKeepsTheBytesItWasGiven(t *testing.T) {
 	}
 }
 
+const queuedWriteGuard = 30 * time.Second
+
+func awaitQueued(t *testing.T, await warningAwait) {
+	t.Helper()
+	budget, stop := budgetAfter(queuedWriteGuard)
+	defer stop()
+	if err := await(budget); err != nil {
+		t.Fatalf("queued write returned %v, want it written", err)
+	}
+}
+
 func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
 	writer := &summaryRefusingWriter{}
 	messages := newHostMessages()
@@ -263,12 +274,8 @@ func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("write returned %v, want errWarningAbandoned", err)
 	}
-	if _, err := sink.Write([]byte("first\n")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sink.Write([]byte("second\n")); err != nil {
-		t.Fatal(err)
-	}
+	awaitQueued(t, sink.Enqueue([]byte("first\n")))
+	awaitQueued(t, sink.Enqueue([]byte("second\n")))
 	want := "first\n" + englishLostLine(messages)(1) + "\nsecond\n"
 	if got := writer.out.String(); got != want {
 		t.Fatalf("output = %q, want %q: a refused summary is written again before the next warning", got, want)

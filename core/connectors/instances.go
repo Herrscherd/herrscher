@@ -101,7 +101,7 @@ func (s Service) forgetKept(ctx context.Context, instance Instance) error {
 
 const removeFinishTimeout = 30 * time.Second
 
-// ForgetStalledError reports a connector whose forget of an instance did not return within the bound of its removal, so the instance stays listed.
+// ForgetStalledError reports a connector whose forget of an instance returned an error after the bound of its removal, so the instance stays listed.
 type ForgetStalledError struct {
 	Name  string
 	Cause error

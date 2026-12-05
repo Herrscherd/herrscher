@@ -356,7 +356,7 @@ func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
 	}
 }
 
-func TestRemoveGivesUpAForgetThatIgnoresItsBoundAndAsksToRemoveAgain(t *testing.T) {
+func TestRemoveGivesUpAForgetThatFailsAtItsBoundAndAsksToRemoveAgain(t *testing.T) {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	var calls atomic.Int32

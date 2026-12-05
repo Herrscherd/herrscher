@@ -148,7 +148,7 @@ transcript or an event. `herrscher <family> remove` deletes the tokens of the
 instance. The kind declares no revocation endpoint, so herrscher does not call
 the provider to revoke them.
 
-`remove` calls the connector's `Forget` once no sync of the instance runs and its tokens are gone. `Forget` must honour the context it is given: herrscher bounds the removal to 30 seconds from that call, and a `Forget` that ignores its context holds the removal until it returns, since herrscher never leaves it running in a goroutine it abandons. Past the bound, `remove` fails with an error that names the connector and asks to run `remove` again: the instance stays listed, and the second `remove` finishes the job.
+`remove` calls the connector's `Forget` once no sync of the instance runs and its tokens are gone. `Forget` must honour the context it is given: herrscher bounds the removal to 30 seconds from that call, and a `Forget` that ignores its context holds the removal until it returns, since herrscher never leaves it running in a goroutine it abandons. When `Forget` returns an error after the bound, `remove` fails with an error that names the instance and asks to run `remove` again: the instance stays listed, and the second `remove` finishes the job. A `Forget` that returns nil lets the removal go on, with no such error.
 
 ## Languages
 

@@ -17,7 +17,7 @@ require (
 	github.com/Herrscherd/herrscher-grok-backend v0.1.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
-	github.com/Herrscherd/herrscher-mail v0.0.0-20261205224106-34aabb75dd6c
+	github.com/Herrscherd/herrscher-mail v0.0.0-20261205230648-1931462e7747
 	github.com/Herrscherd/herrscher-obsidian-memory v0.7.0
 	github.com/Herrscherd/herrscher-orchestrator v0.7.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1

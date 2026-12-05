@@ -35,11 +35,11 @@ type BackendRequest struct {
 	resolver remoteBackendResolver
 }
 
-func (req BackendRequest) remoteResolver(messages *hostMessages) remoteBackendResolver {
+func (req BackendRequest) remoteResolver(messages *hostMessages) (remoteBackendResolver, error) {
 	if req.resolver != nil {
-		return req.resolver
+		return req.resolver, nil
 	}
-	return newResolver(messages, nil, os.Getenv("HERRSCHER_NATS"))
+	return newResolverWithTLS(messages, nil, os.Getenv("HERRSCHER_NATS"), RemoteTLSFromEnv())
 }
 
 type remoteBackendResolver interface {
@@ -79,7 +79,11 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 		route.lease()()
 		return nil, noRelease, err
 	}
-	backend, fromRemote, err := req.remoteResolver(messages).Backend(ctx, plugins, desired)
+	remote, err := req.remoteResolver(messages)
+	if err != nil {
+		return failWith(err)
+	}
+	backend, fromRemote, err := remote.Backend(ctx, plugins, desired)
 	if err != nil {
 		return failWith(err)
 	}

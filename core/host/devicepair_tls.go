@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 func renewalTLSConfig(pin devices.AuthorityPin, host string, certificate tls.Certificate) *tls.Config {
@@ -14,12 +15,11 @@ func renewalTLSConfig(pin devices.AuthorityPin, host string, certificate tls.Cer
 }
 
 func pairingTLSConfig(pin devices.AuthorityPin, host string) *tls.Config {
-	return &tls.Config{
-		InsecureSkipVerify: true,
-		MinVersion:         tls.VersionTLS13,
-		VerifyConnection: func(state tls.ConnectionState) error {
-			_, err := devices.VerifyDaemon(pin, host, state.PeerCertificates, time.Now())
-			return err
-		},
+	config := tlspolicy.Herrscher()
+	config.InsecureSkipVerify = true
+	config.VerifyConnection = func(state tls.ConnectionState) error {
+		_, err := devices.VerifyDaemon(pin, host, state.PeerCertificates, time.Now())
+		return err
 	}
+	return config
 }

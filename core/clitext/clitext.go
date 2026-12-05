@@ -148,6 +148,7 @@ const (
 	ParamArch       = "Arch"
 	ParamOutput     = "Output"
 	ParamSessions   = "Sessions"
+	ParamSettings   = "Settings"
 	ParamUsage      = "Usage"
 	ParamEnvFile    = "EnvFile"
 	ParamStart      = "Start"

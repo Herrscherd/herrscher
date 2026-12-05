@@ -5,8 +5,6 @@ import (
 	"net"
 	"sync"
 
-	"github.com/nats-io/nats.go"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
 )
@@ -83,7 +81,7 @@ func awaitEntries(ctx context.Context, messages *hostMessages, category contract
 }
 
 func (r *Resolver) watchAnnouncements() (*remoteWatch, func(), error) {
-	conn, err := nats.Connect(r.natsURL())
+	conn, err := ConnectNATS(r.natsURL())
 	if err != nil {
 		return nil, nil, err
 	}

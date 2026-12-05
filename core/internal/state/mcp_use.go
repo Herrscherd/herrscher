@@ -1,0 +1,184 @@
+package state
+
+import (
+	"fmt"
+	"slices"
+)
+
+const maxMCPParentDepth = 64
+
+type mcpUseSnapshot struct {
+	agents   map[string][]string
+	defaults []string
+	cuts     [][]string
+}
+
+func (s *State) snapshotMCPUse() mcpUseSnapshot {
+	cuts := make([][]string, len(s.Sessions))
+	for idx := range s.Sessions {
+		cuts[idx] = slices.Clone(s.Sessions[idx].MCPOff)
+	}
+	return mcpUseSnapshot{
+		agents:   cloneAgentUse(s.MCPAgentUse),
+		defaults: slices.Clone(s.MCPDefaultUse),
+		cuts:     cuts,
+	}
+}
+
+func (s *State) restoreMCPUse(previous mcpUseSnapshot) {
+	s.MCPAgentUse = previous.agents
+	s.MCPDefaultUse = previous.defaults
+	for idx := range previous.cuts {
+		if idx < len(s.Sessions) {
+			s.Sessions[idx].MCPOff = previous.cuts[idx]
+		}
+	}
+}
+
+func cloneAgentUse(uses map[string][]string) map[string][]string {
+	if uses == nil {
+		return nil
+	}
+	cloned := make(map[string][]string, len(uses))
+	for agentName := range uses {
+		cloned[agentName] = slices.Clone(uses[agentName])
+	}
+	return cloned
+}
+
+func (s *State) pruneMCPUse(name string) {
+	for agentName := range s.MCPAgentUse {
+		s.MCPAgentUse[agentName] = withoutName(s.MCPAgentUse[agentName], name)
+	}
+	s.MCPDefaultUse = withoutName(s.MCPDefaultUse, name)
+	for idx := range s.Sessions {
+		s.Sessions[idx].MCPOff = withoutName(s.Sessions[idx].MCPOff, name)
+	}
+}
+
+func withoutName(names []string, name string) []string {
+	return slices.DeleteFunc(slices.Clone(names), func(listed string) bool { return listed == name })
+}
+
+func withName(names []string, name string) []string {
+	if slices.Contains(names, name) {
+		return slices.Clone(names)
+	}
+	return append(slices.Clone(names), name)
+}
+
+func (s *State) registeredLocked(name string) bool {
+	return slices.ContainsFunc(s.MCPServers, func(server MCPServer) bool { return server.Name == name })
+}
+
+// SetMCPAgentUse adds server to the set of agent agentName, or removes it. Once an agent has had a server set, its set exists even when
+// empty, and an agent with a set never inherits a parent's servers.
+func (s *State) SetMCPAgentUse(agentName, server string, use bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.registeredLocked(server) {
+		return fmt.Errorf("%w: %q", ErrUnknownMCPServer, server)
+	}
+	previous := s.snapshotMCPUse()
+	if s.MCPAgentUse == nil {
+		s.MCPAgentUse = make(map[string][]string)
+	}
+	current := s.MCPAgentUse[agentName]
+	if current == nil {
+		current = []string{}
+	}
+	if use {
+		s.MCPAgentUse[agentName] = withName(current, server)
+	} else {
+		s.MCPAgentUse[agentName] = withoutName(current, server)
+	}
+	if err := s.saveLocked(); err != nil {
+		s.restoreMCPUse(previous)
+		return err
+	}
+	return nil
+}
+
+// SetMCPDefaultUse adds server to the default set, which every session without an agent uses, or removes it.
+func (s *State) SetMCPDefaultUse(server string, use bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.registeredLocked(server) {
+		return fmt.Errorf("%w: %q", ErrUnknownMCPServer, server)
+	}
+	previous := s.snapshotMCPUse()
+	if use {
+		s.MCPDefaultUse = withName(s.MCPDefaultUse, server)
+	} else {
+		s.MCPDefaultUse = withoutName(s.MCPDefaultUse, server)
+	}
+	if err := s.saveLocked(); err != nil {
+		s.restoreMCPUse(previous)
+		return err
+	}
+	return nil
+}
+
+// SetSessionMCPCut cuts server for the session named session, or lets it back in. The agent's set is left as it is.
+func (s *State) SetSessionMCPCut(session, server string, cut bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.registeredLocked(server) {
+		return fmt.Errorf("%w: %q", ErrUnknownMCPServer, server)
+	}
+	idx, found := s.sessionIndexLocked(session)
+	if !found {
+		return fmt.Errorf("%w: %q", errNoSession, session)
+	}
+	previous := s.snapshotMCPUse()
+	if cut {
+		s.Sessions[idx].MCPOff = withName(s.Sessions[idx].MCPOff, server)
+	} else {
+		s.Sessions[idx].MCPOff = withoutName(s.Sessions[idx].MCPOff, server)
+	}
+	if err := s.saveLocked(); err != nil {
+		s.restoreMCPUse(previous)
+		return err
+	}
+	return nil
+}
+
+// MCPUseSnapshot returns the agents' sets and the default set, for listing.
+func (s *State) MCPUseSnapshot() (map[string][]string, []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return cloneAgentUse(s.MCPAgentUse), slices.Clone(s.MCPDefaultUse)
+}
+
+// ActiveMCPNames returns the names of the registered servers a session keeps, before the global switch is applied. The session is
+// the one named session, empty for a session not yet stored, parent names the session that spawned it. A session of an agent with
+// its own set keeps that set; a session without one inherits its parent's, and a session with neither keeps the default set when it
+// has no agent, nothing otherwise. The session's own cut is taken out last.
+func (s *State) ActiveMCPNames(agentName, parent, session string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var cut []string
+	if idx, found := s.sessionIndexLocked(session); found {
+		cut = s.Sessions[idx].MCPOff
+	}
+	return s.activeLocked(agentName, parent, cut, 0)
+}
+
+func (s *State) activeLocked(agentName, parent string, cut []string, depth int) []string {
+	names := s.inheritedLocked(agentName, parent, depth)
+	return slices.DeleteFunc(slices.Clone(names), func(name string) bool { return slices.Contains(cut, name) })
+}
+
+func (s *State) inheritedLocked(agentName, parent string, depth int) []string {
+	if declared, ok := s.MCPAgentUse[agentName]; agentName != "" && ok {
+		return declared
+	}
+	idx, found := s.sessionIndexLocked(parent)
+	if found && depth < maxMCPParentDepth {
+		return s.activeLocked(s.Sessions[idx].Agent, s.Sessions[idx].Parent, s.Sessions[idx].MCPOff, depth+1)
+	}
+	if agentName == "" {
+		return s.MCPDefaultUse
+	}
+	return nil
+}

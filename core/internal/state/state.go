@@ -132,7 +132,8 @@ type Session struct {
 	// Parent names the lead session that delegated this one (result-back P3).
 	// Empty = no parent. The coordinator reads it to find the delivery target
 	// of this session's completion report (Report).
-	Parent string `json:"parent,omitempty"`
+	Parent string   `json:"parent,omitempty"`
+	MCPOff []string `json:"mcpOff,omitempty"`
 
 	// Budget caps (0 = uncapped), persisted from contracts.CreateSession.
 	CostCap        float64 `json:"cost_cap,omitempty"`
@@ -186,9 +187,11 @@ type State struct {
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic
 	// write. See hosts.go for the accessors.
-	Hosts      []Host      `json:"hosts,omitempty"`
-	MCPServers []MCPServer `json:"mcpServers,omitempty"`
-	People     []Person    `json:"people,omitempty"`
+	Hosts         []Host              `json:"hosts,omitempty"`
+	MCPServers    []MCPServer         `json:"mcpServers,omitempty"`
+	MCPAgentUse   map[string][]string `json:"mcpAgentUse,omitempty"`
+	MCPDefaultUse []string            `json:"mcpDefaultUse,omitempty"`
+	People        []Person            `json:"people,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in

@@ -73,26 +73,34 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	h.runtime = isolatedRuntimeDir(t)
 	h.contributedKinds = contributedKinds([]contracts.Cmd{slow})
 
+	defer close(release)
 	go func() { _, dispatchErr := h.Dispatch(ctx, []string{"plug", "read"}); logCleanup(dispatchErr) }()
-	<-entered
+	select {
+	case <-entered:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the plugin verb never started")
+	}
 
-	done := make(chan string, 1)
+	type listing struct {
+		out string
+		err error
+	}
+	done := make(chan listing, 1)
 	go func() {
 		out, err := cli.Plain(h.Dispatch(ctx, []string{"session", "list"}))
-		if err != nil {
-			t.Errorf("session list: %v", err)
-		}
-		done <- out
+		done <- listing{out: out, err: err}
 	}()
 	select {
-	case out := <-done:
-		if out != "quick" {
-			t.Fatalf("session list = %q", out)
+	case got := <-done:
+		if got.err != nil {
+			t.Fatalf("session list: %v", got.err)
 		}
-	case <-time.After(2 * time.Second):
+		if got.out != "quick" {
+			t.Fatalf("session list = %q", got.out)
+		}
+	case <-time.After(30 * time.Second):
 		t.Fatal("a built-in blocked behind an in-flight plugin verb")
 	}
-	close(release)
 }
 
 func TestSessionSeedRegisteredRequiresNameAndTask(t *testing.T) {

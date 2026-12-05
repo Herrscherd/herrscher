@@ -84,7 +84,15 @@ timed() {
 
 max_jobs=${HERRSCHER_CHECK_JOBS:-5}
 
+declared_names=()
+declared_specs=()
+
 start_job() {
+	declared_names+=("$1")
+	declared_specs+=("$(printf '%q ' "$@")")
+}
+
+launch_job() {
 	local name=$1
 	shift
 	while [ "$(jobs -rp | wc -l)" -ge "$max_jobs" ]; do
@@ -93,6 +101,17 @@ start_job() {
 	timed "$name" "$@" > "$job_logs/$name.log" 2>&1 &
 	job_names+=("$name")
 	job_pids+=("$!")
+}
+
+launch_declared_jobs() {
+	local index name
+	for index in "${!declared_names[@]}"; do
+		name=${declared_names[$index]}
+		if [ -n "${HERRSCHER_CHECK_ONLY:-}" ] && [[ ",$HERRSCHER_CHECK_ONLY," != *",$name,"* ]]; then
+			continue
+		fi
+		eval "launch_job ${declared_specs[$index]}"
+	done
 }
 
 wait_jobs() {
@@ -253,7 +272,7 @@ selected_packages() {
 		cut -d'|' -f1 <<<"$every_package"
 		return
 	fi
-	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || grep -qE "$full_run_triggers" <<<"$changed"; then
+	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || [ -z "$changed" ] || grep -qE "$full_run_triggers" <<<"$changed"; then
 		cut -d'|' -f1 <<<"$every_package"
 		return
 	fi
@@ -347,22 +366,74 @@ cross_builds() {
 golangci_lint=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 govulncheck=golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
-GOBIN=$lint_tools capped go install "$golangci_lint"
+check_only_names() {
+	local name job known requested
+	if [ -z "${HERRSCHER_CHECK_ONLY+x}" ]; then
+		return 0
+	fi
+	if [ -z "$HERRSCHER_CHECK_ONLY" ]; then
+		echo "HERRSCHER_CHECK_ONLY is set but names no job: the group would run nothing" >&2
+		return 1
+	fi
+	IFS=, read -r -a requested <<<"$HERRSCHER_CHECK_ONLY"
+	for name in "${requested[@]}"; do
+		known=
+		for job in "${declared_names[@]}"; do
+			if [ "$name" = "$job" ]; then
+				known=1
+			fi
+		done
+		if [ -z "$known" ]; then
+			echo "HERRSCHER_CHECK_ONLY names '$name', which is no job of check.sh. The jobs are: ${declared_names[*]}" >&2
+			return 1
+		fi
+	done
+}
+
+check_only_started() {
+	local name started_name started requested
+	if [ -z "${HERRSCHER_CHECK_ONLY+x}" ]; then
+		return 0
+	fi
+	IFS=, read -r -a requested <<<"$HERRSCHER_CHECK_ONLY"
+	for name in "${requested[@]}"; do
+		started=
+		for started_name in "${job_names[@]}"; do
+			if [ "$name" = "$started_name" ]; then
+				started=1
+			fi
+		done
+		if [ -z "$started" ]; then
+			echo "HERRSCHER_CHECK_ONLY requested job '$name', which check.sh did not start on this runner" >&2
+			return 1
+		fi
+	done
+}
+
+race_shard() {
+	local entry=$1 shard_path
+	shard_path=$(go list "${entry%:*}")
+	if grep -qxF "$shard_path" "$job_logs/selected-packages"; then
+		race_tests_in_shards "${entry%:*}" "${entry##*:}"
+	else
+		echo "no package of $shard_path touched by the change"
+	fi
+}
+
+write_selected_packages() {
+	local selected
+	selected=$(selected_packages)
+	sort -u <<<"$selected" > "$job_logs/selected-packages"
+	echo "race tests on $(wc -l < "$job_logs/selected-packages") of $(go list ./... | wc -l) packages"
+}
 
 if [ "$(uname -s)" = Linux ]; then
 	start_job e2e e2e_scenarios
 else
 	echo "skipping the e2e scenarios: they run on Linux only" >&2
 fi
-selected=$(selected_packages)
-sort -u <<<"$selected" > "$job_logs/selected-packages"
-echo "race tests on $(wc -l < "$job_logs/selected-packages") of $(go list ./... | wc -l) packages"
 for entry in "${test_shards[@]}"; do
-	shard_path=$(go list "${entry%:*}")
-	if ! grep -qxF "$shard_path" "$job_logs/selected-packages"; then
-		continue
-	fi
-	start_job "race-$(package_label "${entry%:*}")" race_tests_in_shards "${entry%:*}" "${entry##*:}"
+	start_job "race-$(package_label "${entry%:*}")" race_shard "$entry"
 done
 start_job race-others race_tests_unsharded
 start_job lint-fmt capped "$lint_tools/golangci-lint" fmt --diff
@@ -374,6 +445,18 @@ start_job regenerate regenerated_from_scratch
 start_job worktree-skip runs_without_skip '^TestOutsideAnyRepositoryTellsAFolderOfNoRepositoryFromAFolderOfOne$' ./core/internal/worktree/
 start_job cross-builds cross_builds
 start_job govulncheck capped go run "$govulncheck" ./...
+
+if [ -n "${HERRSCHER_CHECK_LIST:-}" ]; then
+	printf '%s\n' "${declared_names[@]}"
+	exit 0
+fi
+check_only_names || exit 1
+
+GOBIN=$lint_tools capped go install "$golangci_lint"
+
+write_selected_packages
+launch_declared_jobs
+check_only_started || exit 1
 status=0
 wait_jobs || status=$?
 memory_peak_file="/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.peak"

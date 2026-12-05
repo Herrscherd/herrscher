@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func TestAFrenchTurnReachesTheClaudeBackendInFrench(t *testing.T) {
@@ -29,7 +30,7 @@ func TestAFrenchTurnReachesTheClaudeBackendInFrench(t *testing.T) {
 	close(input)
 	out := make(chan contracts.Event, 8)
 	newBackend := func(string) (contracts.Backend, error) { return backend, nil }
-	if err = bridge.RunUntilClosed(context.Background(), newBackend, nil, "channel", input, out); err != nil {
+	if err = bridge.RunUntilClosed(context.Background(), host.Logger(false), newBackend, nil, "channel", input, out); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(recorded)

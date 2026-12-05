@@ -301,15 +301,18 @@ func (b seedBackend) Respond(context.Context, contracts.Prompt, func(contracts.B
 func (seedBackend) Close() error { return nil }
 
 type consolidateSpy struct {
-	err    error
-	called bool
-	ctxErr error
+	err         error
+	called      bool
+	ctxErr      error
+	deadline    time.Time
+	hasDeadline bool
 }
 
 func (c *consolidateSpy) Context(context.Context) string                          { return "" }
 func (c *consolidateSpy) Observe(context.Context, contracts.Prompt, string) error { return nil }
 func (c *consolidateSpy) Consolidate(ctx context.Context) error {
 	c.called, c.ctxErr = true, ctx.Err()
+	c.deadline, c.hasDeadline = ctx.Deadline()
 	return c.err
 }
 func (c *consolidateSpy) Close() error { return nil }
@@ -365,9 +368,10 @@ func TestASeedConsolidatesOnItsOwnBudget(t *testing.T) {
 	}
 
 	sess := state.Session{Name: "solo", ChannelID: "channel"}
+	const turn = 10 * time.Second
 	spy := &consolidateSpy{}
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy,
-		oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, timeout: 50 * time.Millisecond}); err != nil {
+		oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, timeout: turn}); err != nil {
 		t.Fatalf("runOneShotSeedWithIDRuntime: %v", err)
 	}
 	if !spy.called {
@@ -375,6 +379,9 @@ func TestASeedConsolidatesOnItsOwnBudget(t *testing.T) {
 	}
 	if spy.ctxErr != nil {
 		t.Fatalf("consolidation ran on the turn's spent budget: %v", spy.ctxErr)
+	}
+	if !spy.hasDeadline || time.Until(spy.deadline) <= turn {
+		t.Fatalf("consolidation budget = %v left (deadline set %v), want more than the turn's %v", time.Until(spy.deadline), spy.hasDeadline, turn)
 	}
 }
 

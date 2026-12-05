@@ -8,8 +8,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -86,6 +89,7 @@ type Options struct {
 	ApprovalWait     time.Duration
 	SkillsBudget     BudgetReader
 	MemoryBudget     MemoryBudgetReader
+	Log              *slog.Logger
 }
 
 // Run is the bridge entry point: a pure backend runner. It requires a hub socket
@@ -104,25 +108,33 @@ func Run(ctx context.Context, newBackend BackendFactory, orch contracts.Orchestr
 }
 
 // RunUntilClosed serves compaction requests, history reads and prunes, and input turns until input closes or ctx ends.
-func RunUntilClosed(ctx context.Context, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+func RunUntilClosed(ctx context.Context, log *slog.Logger, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		cwd = "."
 	}
-	return RunUntilClosedIn(ctx, cwd, nil, nil, newBackend, orch, channel, input, out)
+	return RunUntilClosedIn(ctx, log, cwd, nil, nil, newBackend, orch, channel, input, out)
+}
+
+func orStderr(log *slog.Logger) *slog.Logger {
+	if log == nil {
+		return obs.Stderr(false).With("component", "bridge")
+	}
+	return log
 }
 
 // RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory.
-func RunUntilClosedIn(ctx context.Context, dir string, budget BudgetReader, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+	log = orStderr(log)
 	resp, err := newBackend(channel)
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)
 	}
-	defer closeAndWarn(resp)
+	defer closeAndWarn(log, resp)
 
 	var lang i18n.Language
-	skill := newSkillSession(resp, dir, budget)
-	aff := affordances{skillSess: skill, skillMessages: skill.messages, memoryBudget: recall, lastTurn: &turnSizes{}}
+	skill := newSkillSession(log, resp, dir, budget)
+	aff := affordances{log: log, skillSess: skill, skillMessages: skill.messages, memoryBudget: recall, lastTurn: &turnSizes{}}
 	for {
 		select {
 		case event, open := <-input:

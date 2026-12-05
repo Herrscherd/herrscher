@@ -172,9 +172,7 @@ func TestWarningSinkCountsAnOversizedEntryAsLost(t *testing.T) {
 	if got := droppedWarnings(sink); got != 1 {
 		t.Fatalf("dropped %d entries for one oversized warning, want 1", got)
 	}
-	if _, err := sink.Write([]byte("after\n")); err != nil {
-		t.Fatal(err)
-	}
+	awaitQueued(t, sink.Enqueue([]byte("after\n")))
 	if want := englishLostLine(messages)(1) + "\nafter\n"; out.String() != want {
 		t.Fatalf("output = %q, want the summary of the lost warning then the next one %q", out.String(), want)
 	}
@@ -256,6 +254,22 @@ func TestLateWriteKeepsTheBytesItWasGiven(t *testing.T) {
 	}
 }
 
+const queuedWriteGuard = 30 * time.Second
+
+func awaitQueued(t *testing.T, await warningAwait) {
+	t.Helper()
+	if err := awaitWritten(t, await); err != nil {
+		t.Fatalf("queued write returned %v, want it written", err)
+	}
+}
+
+func awaitWritten(t *testing.T, await warningAwait) error {
+	t.Helper()
+	budget, stop := budgetAfter(queuedWriteGuard)
+	defer stop()
+	return await(budget)
+}
+
 func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
 	writer := &summaryRefusingWriter{}
 	messages := newHostMessages()
@@ -263,12 +277,8 @@ func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("write returned %v, want errWarningAbandoned", err)
 	}
-	if _, err := sink.Write([]byte("first\n")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sink.Write([]byte("second\n")); err != nil {
-		t.Fatal(err)
-	}
+	awaitQueued(t, sink.Enqueue([]byte("first\n")))
+	awaitQueued(t, sink.Enqueue([]byte("second\n")))
 	want := "first\n" + englishLostLine(messages)(1) + "\nsecond\n"
 	if got := writer.out.String(); got != want {
 		t.Fatalf("output = %q, want %q: a refused summary is written again before the next warning", got, want)
@@ -278,13 +288,11 @@ func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
 func TestQueuedWriterErrorIsCountedLostBeforeTheNextWrite(t *testing.T) {
 	writer := &refusingEntryWriter{marker: "REFUSED"}
 	messages := newHostMessages()
-	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
-	if _, err := sink.Write([]byte("REFUSED\n")); !errors.Is(err, errEntryRefused) {
+	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger(), withIdleWait(queuedWriteGuard))
+	if err := awaitWritten(t, sink.Enqueue([]byte("REFUSED\n"))); !errors.Is(err, errEntryRefused) {
 		t.Fatalf("the refused queued warning returned %v, want the writer's error", err)
 	}
-	if _, err := sink.Write([]byte("after\n")); err != nil {
-		t.Fatalf("the write after the refused one returned %v, want nil", err)
-	}
+	awaitQueued(t, sink.Enqueue([]byte("after\n")))
 	sink.Close()
 	if want := englishLostLine(messages)(1) + "\nafter\n"; writer.out.String() != want {
 		t.Fatalf("output = %q, want %q: the refused queued warning must be counted lost and announced before the next write", writer.out.String(), want)

@@ -6,19 +6,40 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
-func captureLog(t *testing.T) *bytes.Buffer {
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) Len() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Len()
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func captureLog(t *testing.T) (*slog.Logger, *syncBuffer) {
 	t.Helper()
-	var buf bytes.Buffer
-	prev := logger
-	logger = obs.NewLogger(&buf, slog.LevelDebug)
-	t.Cleanup(func() { logger = prev })
-	return &buf
+	buf := &syncBuffer{}
+	return obs.NewLogger(buf, slog.LevelDebug), buf
 }
 
 func TestEveryDroppedAttachmentIsLogged(t *testing.T) {
@@ -53,10 +74,10 @@ func TestEveryDroppedAttachmentIsLogged(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			buf := captureLog(t)
+			log, buf := captureLog(t)
 			hosts := map[string]bool{"cdn.example.test": true}
 			m := contracts.Message{ID: "1", Attachments: []contracts.Attachment{tc.att}}
-			if paths := ResolveAttachments(context.Background(), http.DefaultClient, m, "drops", hosts); len(paths) != 0 {
+			if paths := ResolveAttachments(context.Background(), log, http.DefaultClient, m, "drops", hosts); len(paths) != 0 {
 				t.Fatalf("want nothing resolved, got %v", paths)
 			}
 			if !strings.Contains(buf.String(), tc.want) {
@@ -67,14 +88,14 @@ func TestEveryDroppedAttachmentIsLogged(t *testing.T) {
 }
 
 func TestPassingTheCapIsLogged(t *testing.T) {
-	buf := captureLog(t)
+	log, buf := captureLog(t)
 	m := contracts.Message{ID: "1"}
 	for range maxAttachmentsPerMessage + 1 {
 		m.Attachments = append(m.Attachments, contracts.Attachment{
 			Filename: "shot.png", URL: "https://evil.test/shot.png", ContentType: "image/png",
 		})
 	}
-	ResolveAttachments(context.Background(), http.DefaultClient, m, "cap", make(map[string]bool))
+	ResolveAttachments(context.Background(), log, http.DefaultClient, m, "cap", make(map[string]bool))
 	if !strings.Contains(buf.String(), "per-message cap") {
 		t.Fatalf("log = %q, want the cap named", buf.String())
 	}

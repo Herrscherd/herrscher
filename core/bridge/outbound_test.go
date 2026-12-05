@@ -70,7 +70,7 @@ func outboundFrames(events []contracts.Event) ([]outbox.Frame, error) {
 func runOutboundTurn(t *testing.T, backend contracts.Backend, root string) *recordSink {
 	t.Helper()
 	sink := &recordSink{}
-	aff := affordances{outbox: outboundSettings{root: root, session: "chan", maxBytes: outboundTestMaxBytes}}
+	aff := affordances{log: testLogger(), outbox: outboundSettings{root: root, session: "chan", maxBytes: outboundTestMaxBytes}}
 	if err := runOneTurn(context.Background(), sink, backend, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, aff, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}

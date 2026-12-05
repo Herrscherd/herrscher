@@ -34,7 +34,7 @@ func TestSkillMenuNoticeIsLocalized(t *testing.T) {
 		{lang: i18n.French, want: []string{"Compétences masquées de cette liste : 3", "/work/.claude/skills, /home/.claude/skills"}},
 	}
 	for _, tc := range cases {
-		got := newSkillNotices(tc.lang, newBridgeMessages()).MenuMore(3, []string{"/work/.claude/skills", "/home/.claude/skills"})
+		got := newSkillNotices(tc.lang, newBridgeMessages(testLogger())).MenuMore(3, []string{"/work/.claude/skills", "/home/.claude/skills"})
 		for _, want := range tc.want {
 			if !strings.Contains(got, want) {
 				t.Fatalf("%s menu notice must contain %q, got %q", tc.lang, want, got)
@@ -53,7 +53,7 @@ func TestSkillMenuNoticeIsSingularWhenOneSkillIsHidden(t *testing.T) {
 		{lang: i18n.French, want: "Compétence masquée de cette liste : 1. Chaque compétence est un dossier contenant un fichier SKILL.md, et la masquée se trouve dans ces dossiers : /work/.claude/skills, /home/.claude/skills."},
 	}
 	for _, tc := range cases {
-		got := newSkillNotices(tc.lang, newBridgeMessages()).MenuMore(1, dirs)
+		got := newSkillNotices(tc.lang, newBridgeMessages(testLogger())).MenuMore(1, dirs)
 		if got != tc.want {
 			t.Fatalf("%s menu notice for one hidden skill: got %q, want %q", tc.lang, got, tc.want)
 		}
@@ -69,7 +69,7 @@ func TestSkillExpansionCutIsLocalized(t *testing.T) {
 		{lang: i18n.French, want: "La compétence pdf-fill est coupée"},
 	}
 	for _, tc := range cases {
-		got := newSkillNotices(tc.lang, newBridgeMessages()).ExpansionCut("pdf-fill", "/skills/pdf-fill/SKILL.md")
+		got := newSkillNotices(tc.lang, newBridgeMessages(testLogger())).ExpansionCut("pdf-fill", "/skills/pdf-fill/SKILL.md")
 		if !strings.Contains(got, tc.want) || !strings.Contains(got, "/skills/pdf-fill/SKILL.md") {
 			t.Fatalf("%s expansion notice must name the skill and its file, got %q", tc.lang, got)
 		}
@@ -115,11 +115,11 @@ func TestAgentSkillBudgetMalformedIsALocalizedError(t *testing.T) {
 	if _, ok := errors.AsType[*agent.BudgetError](err); !ok {
 		t.Fatalf("the error must be the typed skills budget error, got %T", err)
 	}
-	english := skillBudgetText(err, newBridgeMessages(), i18n.English)
+	english := skillBudgetText(err, newBridgeMessages(testLogger()), i18n.English)
 	if !strings.Contains(english, "The skills budget of agent alpha cannot be read") {
 		t.Fatalf("english error must name the agent, got %q", english)
 	}
-	french := skillBudgetText(err, newBridgeMessages(), i18n.French)
+	french := skillBudgetText(err, newBridgeMessages(testLogger()), i18n.French)
 	if !strings.Contains(french, "Le budget des compétences de l'agent alpha est illisible") {
 		t.Fatalf("french error must name the agent, got %q", french)
 	}
@@ -129,7 +129,7 @@ func TestSkillMenuAboveItsFloorIsAccepted(t *testing.T) {
 	isolateBridgeConfig(t, `{}`)
 	workspace := t.TempDir()
 	writeDemoSkill(t, workspace, "DEMO BODY\n")
-	eng, err := newSkillSession(plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: 100_000})).resolve()
+	eng, err := newSkillSession(testLogger(), plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: 100_000})).resolve()
 	if err != nil || eng == nil {
 		t.Fatalf("a menu budget above its floor must build the engine, got %v, %v", eng, err)
 	}
@@ -149,7 +149,7 @@ func TestSkillMenuNoticeIsSingularWhenExactlyOneSkillIsHidden(t *testing.T) {
 		writeTestSkill(t, root, "alpha", "first skill", "BODY\n")
 		writeTestSkill(t, root, "beta", strings.Repeat("a long description of the second skill ", 12), "BODY\n")
 		eng := skills.NewEngine([]string{root})
-		notes := newSkillNotices(tc.lang, newBridgeMessages())
+		notes := newSkillNotices(tc.lang, newBridgeMessages(testLogger()))
 
 		floor := eng.MenuFloor(notes)
 		var menu string
@@ -205,7 +205,7 @@ func refusedBudgetReply(t *testing.T, root string, lang i18n.Language) string {
 		t.Fatal("a skills-budget that cannot be read must be refused")
 	}
 	sink := &recordSink{}
-	if err := refuseBudget(sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, budgetErr, affordances{skillMessages: newBridgeMessages()}, lang); err != nil {
+	if err := refuseBudget(testLogger(), sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, budgetErr, affordances{log: testLogger(), skillMessages: newBridgeMessages(testLogger())}, lang); err != nil {
 		t.Fatalf("refuseBudget: %v", err)
 	}
 	return replyText(t, sink)

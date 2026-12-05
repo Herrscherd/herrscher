@@ -303,8 +303,9 @@ func runOneShotBridge(ctx context.Context, cancel context.CancelFunc, sess state
 		ctx = contracts.WithApprovalAsker(ctx, runtime.desk.askerFor(seedConsumer, sess.Name))
 	}
 	dir := seedRunDir(sess)
-	bridge.ProjectLearnedSkills(ctx, orch, dir)
-	err := bridge.RunUntilClosedIn(ctx, dir, bridge.AgentBudgetReader(DefaultAgentsRoot(), sess.Agent), bridge.AgentMemoryBudgetReader(DefaultAgentsRoot(), sess.Agent), func(string) (contracts.Backend, error) {
+	bridgeLog := Logger(false).With("component", "bridge")
+	bridge.ProjectLearnedSkills(ctx, bridgeLog, orch, dir)
+	err := bridge.RunUntilClosedIn(ctx, bridgeLog, dir, bridge.AgentBudgetReader(DefaultAgentsRoot(), sess.Agent), bridge.AgentMemoryBudgetReader(bridgeLog, DefaultAgentsRoot(), sess.Agent), func(string) (contracts.Backend, error) {
 		return runtime.backendFactory()(ctx, sess)
 	}, orch, sess.ChannelID, toBridge, fromBridge)
 	bridgeErr <- err

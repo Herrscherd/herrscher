@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"time"
@@ -101,9 +102,6 @@ func Run(ctx context.Context, newBackend BackendFactory, orch contracts.Orchestr
 	if opts.ApprovalWait <= 0 {
 		return errNoApprovalWait
 	}
-	if opts.Log == nil {
-		opts.Log = obs.Stderr(false).With("component", "bridge")
-	}
 	if starter, ok := orch.(interface{ Start(context.Context) }); ok {
 		starter.Start(ctx)
 	}
@@ -119,8 +117,16 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, newBackend BackendFac
 	return RunUntilClosedIn(ctx, log, cwd, nil, nil, newBackend, orch, channel, input, out)
 }
 
+func orDiscard(log *slog.Logger) *slog.Logger {
+	if log == nil {
+		return obs.NewLogger(io.Discard, slog.LevelDebug)
+	}
+	return log
+}
+
 // RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory.
 func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+	log = orDiscard(log)
 	resp, err := newBackend(channel)
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)

@@ -105,6 +105,7 @@ func dialHub(ctx context.Context, path string) (*control.Conn, error) {
 }
 
 func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Orchestrator, opts Options) error {
+	opts.Log = orDiscard(opts.Log)
 	ctx, endHub := context.WithCancel(parent)
 	defer endHub()
 	backend, err := newBackend(opts.Channel)

@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-// MaterializeProblem maps an error of a JSON payload, of the MCP profiles or of the materialized files to the operator message that names it, with the parameters it renders with. The boolean is false for any other error.
+// MaterializeProblem maps an error of a JSON payload, of the MCP profiles or of the materialized files to the operator message that names it, with the parameters it renders with.
 func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
 	if key, params, ok := PayloadProblem(err); ok {
 		return key, params, true
@@ -20,7 +20,7 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 	return fileProblem(err)
 }
 
-// PayloadProblem maps a JSON payload that failed to decode to the operator message of its category, with the byte offset it broke at. The boolean is false for any other error.
+// PayloadProblem maps a JSON payload that failed to decode to the operator message of its category, with the byte offset it broke at.
 func PayloadProblem(err error) (clitext.Key, clitext.Params, bool) {
 	payloadErr, ok := errors.AsType[*agent.PayloadDecodeError](err)
 	if !ok {
@@ -31,6 +31,8 @@ func PayloadProblem(err error) (clitext.Key, clitext.Params, bool) {
 		return clitext.HostErrPayloadSyntax, clitext.Params{clitext.ParamOffset: payloadErr.Offset}, true
 	case agent.PayloadType:
 		return clitext.HostErrPayloadType, clitext.Params{clitext.ParamOffset: payloadErr.Offset}, true
+	case agent.PayloadRead:
+		return clitext.HostErrPayloadRead, nil, true
 	case agent.PayloadOther:
 		return clitext.HostErrPayloadOther, nil, true
 	default:

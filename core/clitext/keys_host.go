@@ -122,6 +122,7 @@ const (
 	HostErrPayloadSyntax        = "cli.host.err.payload_syntax"
 	HostErrPayloadType          = "cli.host.err.payload_type"
 	HostErrPayloadOther         = "cli.host.err.payload_other"
+	HostErrPayloadRead          = "cli.host.err.payload_read"
 	HostErrMCPRole              = "cli.host.err.mcp_role"
 	HostErrMaterializeSymlink   = "cli.host.err.materialize_symlink"
 	HostErrMCPTracked           = "cli.host.err.mcp_tracked"
@@ -281,6 +282,7 @@ func hostKeys() map[Key][]string {
 		HostErrPayloadSyntax:        {ParamOffset},
 		HostErrPayloadType:          {ParamOffset},
 		HostErrPayloadOther:         nil,
+		HostErrPayloadRead:          nil,
 		HostErrMaterializeSymlink:   {ParamPath},
 		HostErrMCPTracked:           {ParamPath},
 		HostErrMCPHandEdited:        {ParamPath},

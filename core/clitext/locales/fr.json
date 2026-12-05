@@ -3588,6 +3588,11 @@
     "other": "JSON invalide"
   },
   {
+    "id": "cli.host.err.payload_read",
+    "description": "Erreur d'une commande d'hôte, le JSON lu ne peut pas être lu depuis son entrée ; ne nomme rien du contenu",
+    "other": "impossible de lire le JSON reçu"
+  },
+  {
     "id": "cli.host.err.mcp_profile_null",
     "description": "Réponse d'une commande d'hôte, le profil MCP d'un rôle est null au lieu d'une liste de noms de serveurs",
     "other": "le fichier de profils MCP de l'agent « {{.Agent}} » donne au rôle « {{.Role}} » une entrée null, une liste de noms de serveurs est attendue"

@@ -3588,6 +3588,11 @@
     "other": "invalid JSON"
   },
   {
+    "id": "cli.host.err.payload_read",
+    "description": "Error of a host command, the JSON payload it reads cannot be read from its input; names nothing from the payload",
+    "other": "cannot read the JSON payload"
+  },
+  {
     "id": "cli.host.err.mcp_profile_null",
     "description": "Reply of a host command, the MCP profile of a role is null instead of a list of server names",
     "other": "the MCP profile file of agent \"{{.Agent}}\" gives role \"{{.Role}}\" a null entry, want a list of server names"

@@ -234,7 +234,7 @@ func (r mcpRegistry) recordFromInput(name string, input contracts.Input) (state.
 	}
 	env, err := parseMCPEnv(name, input.Get(paramMCPEnv))
 	if _, syntax := errors.AsType[*mcpEnvSyntaxError](err); syntax {
-		return state.MCPServer{}, nil, r.fail(err, clitext.MCPErrEnv, nil)
+		return state.MCPServer{}, nil, r.envPayloadFailure(err)
 	}
 	if err != nil {
 		return state.MCPServer{}, nil, r.envFailure(err)
@@ -260,6 +260,12 @@ func (r mcpRegistry) checkEnvValues(server string, env map[string]string) error 
 		}
 	}
 	return nil
+}
+
+func (r mcpRegistry) envPayloadFailure(err error) error {
+	redacted := agent.RedactJSONError(err)
+	key, params, _ := manager.PayloadProblem(redacted)
+	return r.fail(redacted, key, params)
 }
 
 func (r mcpRegistry) envFailure(err error) error {

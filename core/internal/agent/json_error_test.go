@@ -25,10 +25,16 @@ func TestRedactJSONErrorKeepsTheTypeOffsetButNotTheQuotedLiteral(t *testing.T) {
 	assertPayloadRedacted(t, RedactJSONError(err), PayloadType, "98765432")
 }
 
-func TestRedactJSONErrorKeepsNoTextOfAnyOtherDecodeError(t *testing.T) {
+func TestRedactJSONErrorKeepsNoTextOfAFailedRead(t *testing.T) {
 	var servers []MCPServer
 	err := json.NewDecoder(failingReader{}).Decode(&servers)
-	assertPayloadRedacted(t, RedactJSONError(err), PayloadOther, "TOKEN_SECRET")
+	assertPayloadRedacted(t, RedactJSONError(err), PayloadRead, "TOKEN_SECRET")
+}
+
+func TestRedactJSONErrorKeepsAnEmptyInputOutOfTheReadCategory(t *testing.T) {
+	var servers []MCPServer
+	err := json.NewDecoder(strings.NewReader("")).Decode(&servers)
+	assertPayloadRedacted(t, RedactJSONError(err), PayloadOther)
 }
 
 func TestRedactJSONErrorLeavesNilAndAlreadyRedactedErrorsAlone(t *testing.T) {

@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
+	"io"
+	"os"
 	"strings"
 	"testing"
 
@@ -52,11 +56,39 @@ func TestRunPluginHostLocalizesHalfTLSInFrench(t *testing.T) {
 func TestPluginHostReadsTheNATSURLFromTheEnvironmentByDefault(t *testing.T) {
 	const url = "tls://operator:hunter2@nats.example:4222"
 	t.Setenv("HERRSCHER_NATS", url)
-	if got := pluginHostDefaultNATSURL(); got != url {
-		t.Fatalf("pluginHostDefaultNATSURL() = %q, want %q", got, url)
+	if got := pluginHostNATSURL(""); got != url {
+		t.Fatalf("pluginHostNATSURL(\"\") = %q, want %q", got, url)
+	}
+	if got := pluginHostNATSURL("tls://other:4222"); got != "tls://other:4222" {
+		t.Fatalf("pluginHostNATSURL with --nats = %q, want the flag", got)
 	}
 	t.Setenv("HERRSCHER_NATS", "")
-	if got := pluginHostDefaultNATSURL(); got != nats.DefaultURL {
-		t.Fatalf("pluginHostDefaultNATSURL() without HERRSCHER_NATS = %q, want %q", got, nats.DefaultURL)
+	if got := pluginHostNATSURL(""); got != nats.DefaultURL {
+		t.Fatalf("pluginHostNATSURL without HERRSCHER_NATS = %q, want %q", got, nats.DefaultURL)
+	}
+}
+
+func TestPluginHostHelpNeverShowsTheNATSURL(t *testing.T) {
+	t.Setenv("HERRSCHER_NATS", "tls://operator:hunter2@nats.example:4222")
+	var out strings.Builder
+	stderr := os.Stderr
+	read, write, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stderr = write
+	helpErr := runPluginHost(context.Background(), testMessages(), host.NewMessages(), []string{"-h"})
+	os.Stderr = stderr
+	if !errors.Is(helpErr, flag.ErrHelp) {
+		t.Fatalf("plugin-host -h err = %v, want flag.ErrHelp", helpErr)
+	}
+	if err := write.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(&out, read); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "hunter2") {
+		t.Fatalf("plugin-host help shows the NATS password:\n%s", out.String())
 	}
 }

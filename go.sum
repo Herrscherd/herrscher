@@ -18,6 +18,8 @@ github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205042856-bf2f9eb45b90 
 github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205042856-bf2f9eb45b90/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
 github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205152848-bbc00034f3ab h1:xzm7GlBm2IonGack8maewjhQzwjgc0vwNanN6YK/CCc=
 github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205152848-bbc00034f3ab/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
+github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205164151-6e75e1084d31 h1:YMoQzG5jGnxDuk9UVAvMsc10r9JZ+8QsgNAsMalj1rg=
+github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205164151-6e75e1084d31/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1 h1:fqC1tx8exlLSTw8itgQ061KGQOkNRB2/ALOlC7VgvLo=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1/go.mod h1:1m9C+FvTefElzgQHZ3ZZiTh/KkzUwoBV2Yc3SMWzEIQ=
 github.com/Herrscherd/herrscher-discord-gateway v0.35.0 h1:jeQPWR66Q6XD9BkTaGqIT5d5DtR6/cBKQ9N/SiPUmZw=
@@ -34,6 +36,8 @@ github.com/Herrscherd/herrscher-mail v0.0.0-20261205153654-d13c204bb879 h1:0HJgZ
 github.com/Herrscherd/herrscher-mail v0.0.0-20261205153654-d13c204bb879/go.mod h1:TLmsMo4lIZtt6U8Ln8H0BBoJwIHXlUjUQrsUvy0+XHY=
 github.com/Herrscherd/herrscher-mail v0.0.0-20261205161440-a5ee6019c225 h1:WXlVUvCGffWgsV8Cce92IjUwLVptmtdATNST1pXreQg=
 github.com/Herrscherd/herrscher-mail v0.0.0-20261205161440-a5ee6019c225/go.mod h1:TLmsMo4lIZtt6U8Ln8H0BBoJwIHXlUjUQrsUvy0+XHY=
+github.com/Herrscherd/herrscher-mail v0.0.0-20261205173557-6a234770ae50 h1:CCIohya3rEb+StVJXUeaxzcquc7haOxihn+yTRwiKO0=
+github.com/Herrscherd/herrscher-mail v0.0.0-20261205173557-6a234770ae50/go.mod h1:1C2BwJo5lIjzMuQSaveJnutQhc2Sq0rx8DyqaOlUBlA=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0 h1:8RdBQtVrHS50p0bpdTO3wKxRhjVr1ZgjGT+leS8cIKQ=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0/go.mod h1:CwI0Smu1SAy+JEVFyE0tRk/ZUkf+NG8/j5djp+5o/Ao=
 github.com/Herrscherd/herrscher-orchestrator v0.7.0 h1:3SxmfYbYXareieLOs44xzHBLZoXVOh9BxdW8rSsP/f8=

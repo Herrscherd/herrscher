@@ -3598,6 +3598,11 @@
     "other": "provision agent \"{{.Agent}}\": {{.Err}}"
   },
   {
+    "id": "cli.host.err.provision_session",
+    "description": "Reply of a host command, the MCP servers of a session without agent could not be written",
+    "other": "provision the MCP servers of session \"{{.Session}}\": {{.Err}}"
+  },
+  {
     "id": "cli.host.err.create_channel",
     "description": "Reply of a host command, err create channel",
     "other": "create channel: {{.Err}}"
@@ -8595,6 +8600,21 @@
     "other": "import a file git tracks, once you have read it"
   },
   {
+    "id": "cli.help.param.mcp.agent",
+    "description": "Help of the --agent flag of mcp enable and mcp disable",
+    "other": "limit the change to one agent's set of servers"
+  },
+  {
+    "id": "cli.help.param.mcp.session",
+    "description": "Help of the --session flag of mcp enable and mcp disable",
+    "other": "cut or restore the server for that session only"
+  },
+  {
+    "id": "cli.help.param.mcp.default",
+    "description": "Help of the --default flag of mcp enable and mcp disable",
+    "other": "change the set used by sessions without agent"
+  },
+  {
     "id": "cli.help.param.mcp.from",
     "description": "Help of the --from param of mcp import",
     "other": "the config file to import, as an absolute path"
@@ -8723,6 +8743,66 @@
     "id": "cli.mcp.disabled",
     "description": "Reply of mcp disable",
     "other": "MCP server {{.Name}} is disabled"
+  },
+  {
+    "id": "cli.mcp.enabled.agent",
+    "description": "Reply of mcp enable --agent",
+    "other": "MCP server {{.Name}} is enabled for agent {{.Agent}}"
+  },
+  {
+    "id": "cli.mcp.disabled.agent",
+    "description": "Reply of mcp disable --agent",
+    "other": "MCP server {{.Name}} is removed from agent {{.Agent}}"
+  },
+  {
+    "id": "cli.mcp.enabled.session",
+    "description": "Reply of mcp enable --session, the session's cut is lifted",
+    "other": "MCP server {{.Name}} is back on for session {{.Session}}"
+  },
+  {
+    "id": "cli.mcp.disabled.session",
+    "description": "Reply of mcp disable --session, the server is cut for that session only",
+    "other": "MCP server {{.Name}} is cut for session {{.Session}}"
+  },
+  {
+    "id": "cli.mcp.enabled.default",
+    "description": "Reply of mcp enable --default",
+    "other": "MCP server {{.Name}} is enabled for sessions without agent"
+  },
+  {
+    "id": "cli.mcp.disabled.default",
+    "description": "Reply of mcp disable --default",
+    "other": "MCP server {{.Name}} is removed from the default set of sessions without agent"
+  },
+  {
+    "id": "cli.mcp.error.scope",
+    "description": "Refusal of mcp enable or disable naming more than one of --agent, --session and --default",
+    "other": "choose one scope: --agent, --session or --default"
+  },
+  {
+    "id": "cli.mcp.error.refresh",
+    "description": "Failure of mcp enable or disable --session when the session could not be regenerated with the new servers",
+    "other": "session {{.Session}} could not be regenerated with the new MCP servers"
+  },
+  {
+    "id": "cli.mcp.list.weight",
+    "description": "Weight line of mcp list for a measured server",
+    "other": "  weight: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.mcp.list.weight_none",
+    "description": "Weight line of mcp list for a server never measured",
+    "other": "  weight: not measured yet (mcp restart measures it)"
+  },
+  {
+    "id": "cli.mcp.list.agents",
+    "description": "Line of mcp list naming the agents whose set keeps the server",
+    "other": "  agents: {{.Agents}}"
+  },
+  {
+    "id": "cli.mcp.list.default",
+    "description": "Line of mcp list when the server is in the default set of sessions without agent",
+    "other": "  default: sessions without agent"
   },
   {
     "id": "cli.mcp.status.disabled",

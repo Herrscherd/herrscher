@@ -221,6 +221,7 @@ const (
 	ParamWhere      = "Where"
 	ParamCadence    = "Cadence"
 	ParamAgent      = "Agent"
+	ParamAgents     = "Agents"
 	ParamChannels   = "Channels"
 )
 

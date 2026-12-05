@@ -114,6 +114,7 @@ const (
 	HostErrWorkspaceTaken       = "cli.host.err.workspace_taken"
 	HostErrWorkspaceShared      = "cli.host.err.workspace_shared"
 	HostErrProvisionAgent       = "cli.host.err.provision_agent"
+	HostErrProvisionSession     = "cli.host.err.provision_session"
 	HostErrMCPProfileServer     = "cli.host.err.mcp_profile_server"
 	HostErrMCPProfileRole       = "cli.host.err.mcp_profile_role"
 	HostErrMCPProfileNull       = "cli.host.err.mcp_profile_null"
@@ -265,6 +266,7 @@ func hostKeys() map[Key][]string {
 		HostErrWorkspaceTaken:       {ParamName, ParamOwner, ParamPath},
 		HostErrWorkspaceShared:      {ParamName, ParamOwner, ParamPath, ParamFrom, ParamFile},
 		HostErrProvisionAgent:       {ParamAgent, ParamErr},
+		HostErrProvisionSession:     {ParamSession, ParamErr},
 		HostErrMCPProfileServer:     {ParamAgent, ParamRole, ParamServer},
 		HostErrMCPProfileRole:       {ParamAgent, ParamRole, ParamAccepted},
 		HostErrMCPProfileNull:       {ParamAgent, ParamRole},

@@ -134,8 +134,10 @@ the refresh token out. A provider that refuses a refresh with a code the RFC nam
 `invalid_client` or `unauthorized_client`) drops the tokens of that instance: `list` then marks it to reconnect,
 until it is removed and added again, and the operator is told so. A refusal that names no such code (a 401, a 403, or a
 400 with another body, such as a gateway page) keeps the tokens, marks the instance to reconnect in the same way, and
-warns the operator once. The host does not ask the provider again for a marked instance, so an unclear refusal never
-retries forever and never erases a token by itself. Any other failure (a 5xx, a 429, an unreadable answer or a network
+warns the operator once. If that one notice was not received, `list` still shows the mark, because the mark lives in the
+vault entry and survives a restart. The host does not ask the provider again for a marked instance, so an unclear
+refusal never retries forever and never erases a token by itself. `remove` waits for a refresh of that instance that is
+in flight, so the tokens it drops are not written back. Any other failure (a 5xx, a 429, an unreadable answer or a network
 error) keeps the tokens and fails the call as transient. The other instances keep working.
 A session that runs `add` for
 such a kind asks the operator first, as for any kind. Once the operator allows

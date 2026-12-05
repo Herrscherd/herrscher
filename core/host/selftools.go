@@ -31,11 +31,11 @@ type selfToolsProvision func(ctx context.Context, worktree string) error
 
 type selfToolsDrift struct {
 	mu      sync.Mutex
-	present func(session string, critical func()) bool
+	present func(incarnation string, critical func(name string)) bool
 	entries map[string][]string
 }
 
-func newSelfToolsDrift(present func(session string, critical func()) bool) *selfToolsDrift {
+func newSelfToolsDrift(present func(incarnation string, critical func(name string)) bool) *selfToolsDrift {
 	return &selfToolsDrift{present: present, entries: make(map[string][]string)}
 }
 
@@ -46,10 +46,17 @@ func bindSelfToolsDrift(store *state.State) *selfToolsDrift {
 	return drift
 }
 
-func (d *selfToolsDrift) recordIfPresent(session string, paths []string) bool {
-	return d.present(session, func() {
-		d.record(session, paths)
+func (d *selfToolsDrift) recordIfPresent(incarnation string, paths []string) (string, bool) {
+	var name string
+	recorded := d.present(incarnation, func(current string) {
+		name = current
+		d.record(current, paths)
 	})
+	return name, recorded
+}
+
+func (d *selfToolsDrift) clearIfPresent(incarnation string) {
+	d.present(incarnation, d.clear)
 }
 
 func (d *selfToolsDrift) record(session string, paths []string) {
@@ -111,13 +118,13 @@ func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *se
 		edited := handEditedPaths(err)
 		switch {
 		case len(edited) > 0:
-			if drift.recordIfPresent(sess.Name, edited) {
+			if name, recorded := drift.recordIfPresent(sess.Incarnation, edited); recorded {
 				for _, path := range edited {
-					warn(sess.Name, path)
+					warn(name, path)
 				}
 			}
 		case err == nil:
-			drift.clear(sess.Name)
+			drift.clearIfPresent(sess.Incarnation)
 		}
 		if err != nil {
 			log.Warn("self tools not fully materialized", "session", sess.Name, "err", err)

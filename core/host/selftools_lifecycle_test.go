@@ -35,7 +35,7 @@ func TestTheSelfToolsEntryLeavesWithItsSessionAndNeverComesBack(t *testing.T) {
 }
 
 func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
-	drift := newSelfToolsDrift(alwaysPresent)
+	drift := newSelfToolsDrift(presentAsS1())
 	var failure error
 	var warnings int
 	prepare := selfToolsPreparer(func(context.Context, string) error {
@@ -57,7 +57,7 @@ func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
 }
 
 func TestTheSelfToolsPreparerWarnsOfEveryFileOfAJoinedError(t *testing.T) {
-	drift := newSelfToolsDrift(alwaysPresent)
+	drift := newSelfToolsDrift(presentAsS1())
 	var warned []string
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		return errors.Join(
@@ -90,7 +90,7 @@ func TestTheSelfToolsPreparerWarnsOfTheHandEditsOfTheRealProvisionJoin(t *testin
 			t.Fatal(err)
 		}
 	}
-	drift := newSelfToolsDrift(alwaysPresent)
+	drift := newSelfToolsDrift(presentAsS1())
 	var warned []string
 	prepare := selfToolsPreparer(provision, slog.New(slog.DiscardHandler), drift, func(_, path string) {
 		warned = append(warned, path)

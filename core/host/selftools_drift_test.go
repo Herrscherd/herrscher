@@ -20,7 +20,7 @@ import (
 )
 
 func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
-	drift := newSelfToolsDrift(alwaysPresent)
+	drift := newSelfToolsDrift(presentAsS1())
 	var warned []string
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		return fmt.Errorf("write .mcp.json: %w", &agent.HandEditedError{Path: ".mcp.json"})
@@ -37,7 +37,7 @@ func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
 }
 
 func TestTheSelfToolsWarningClearsOnceTheFileIsRestored(t *testing.T) {
-	drift := newSelfToolsDrift(alwaysPresent)
+	drift := newSelfToolsDrift(presentAsS1())
 	edited := true
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		if edited {
@@ -74,7 +74,7 @@ func TestTheHandEditedWarningNamesTheFileAndHowToRestoreIt(t *testing.T) {
 }
 
 func TestTheHealthFactsListTheMissingEntryAndTheProbeIsDegraded(t *testing.T) {
-	drift := newSelfToolsDrift(alwaysPresent)
+	drift := newSelfToolsDrift(presentAsS1())
 	drift.record("s1", []string{".mcp.json"})
 	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), config.Config{}, func(string) string { return "" }, drift)()
 	if len(facts.Missing) != 1 || facts.Missing[0] != "s1: .mcp.json" {
@@ -90,7 +90,9 @@ func TestTheHealthFactsListTheMissingEntryAndTheProbeIsDegraded(t *testing.T) {
 	}
 }
 
-func alwaysPresent(_ string, critical func()) bool {
-	critical()
-	return true
+func presentAsS1() func(string, func(string)) bool {
+	return func(_ string, critical func(string)) bool {
+		critical("s1")
+		return true
+	}
 }

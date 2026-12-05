@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
@@ -25,6 +26,7 @@ type oauthTokens struct {
 	client     *http.Client
 	gate       *oauthflow.Gate
 	refreshers map[string]*oauthflow.Refresher
+	unreadable sync.Map
 }
 
 func newOAuthTokens(connector *contracts.Connector, store oauthflow.Store, client *http.Client) *oauthTokens {
@@ -113,14 +115,17 @@ func (s Service) tokenState(ctx context.Context, instance *Instance) (bool, bool
 	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
 		return false, false
 	}
-	_, err := s.oauth.store.Load(ctx, s.tokenSlot(instance.Name))
+	tokens, err := s.oauth.store.Load(ctx, s.tokenSlot(instance.Name))
 	switch {
 	case err == nil:
-		return false, false
+		s.oauth.unreadable.Delete(instance.Name)
+		return tokens.NeedsSignIn, false
 	case errors.Is(err, oauthflow.ErrNoTokens):
 		return true, false
 	}
-	slog.Warn("oauth tokens unreadable", "instance", instance.Name, "err", err)
+	if _, warned := s.oauth.unreadable.LoadOrStore(instance.Name, true); !warned {
+		slog.Warn("oauth tokens unreadable", "instance", instance.Name, "err", err)
+	}
 	return false, true
 }
 

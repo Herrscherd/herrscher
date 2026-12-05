@@ -1,14 +1,17 @@
 package connectors
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -70,6 +73,7 @@ type fakeOAuthProvider struct {
 	server        *httptest.Server
 	denied        bool
 	refuseRefresh bool
+	refuseUnnamed bool
 }
 
 func newFakeOAuthProvider(t *testing.T) *fakeOAuthProvider {
@@ -120,6 +124,13 @@ func (p *fakeOAuthProvider) token(writer http.ResponseWriter, request *http.Requ
 		}
 		p.writeOAuthTokens(writer, oauthAccess, oauthRefresh)
 	case "refresh_token":
+		if p.refuseUnnamed {
+			writer.WriteHeader(http.StatusForbidden)
+			if _, err := fmt.Fprint(writer, "<html>blocked by the gateway</html>"); err != nil {
+				p.t.Errorf("the provider could not answer: %v", err)
+			}
+			return
+		}
 		if p.refuseRefresh || request.PostForm.Get("refresh_token") != oauthRefresh {
 			writer.Header().Set("Content-Type", "application/json")
 			writer.WriteHeader(http.StatusBadRequest)
@@ -496,5 +507,59 @@ func TestAnUnreadableTokenStoreFailsOnlyItsOwnInstanceInTheList(t *testing.T) {
 	}
 	if seen["fine"].TokensUnreadable || seen["fine"].NeedsReconnect {
 		t.Fatalf("fine = %+v, want no mark", seen["fine"])
+	}
+}
+
+func TestAnUnnamedRefusalMarksTheInstanceInTheListAndKeepsItsTokens(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	provider.refuseUnnamed = true
+	_, service, store := oauthService(t, provider)
+	stale := oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour)}
+	if err := service.Catalog().Add(t.Context(), oauthInstance("gated"), nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	if err := store.Save(t.Context(), service.tokenSlot("gated"), stale); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	if _, err := service.build(t.Context(), oauthInstance("gated")); !errors.Is(err, oauthflow.ErrUnnamedRefusal) {
+		t.Fatalf("build under an unnamed refusal = %v, want ErrUnnamedRefusal", err)
+	}
+	held, err := store.Load(t.Context(), service.tokenSlot("gated"))
+	if err != nil || held.RefreshToken != oauthRefresh || !held.NeedsSignIn {
+		t.Fatalf("the vault after an unnamed refusal = %v, %v, want the refresh token kept and marked", held, err)
+	}
+	listed, err := service.Visible(t.Context(), Caller{})
+	if err != nil {
+		t.Fatalf("Visible: %v", err)
+	}
+	if len(listed) != 1 || !listed[0].NeedsReconnect {
+		t.Fatalf("Visible = %+v, want the instance marked to reconnect", listed)
+	}
+}
+
+func TestAnUnreadableTokenStoreIsLoggedOncePerInstance(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	provider := newFakeOAuthProvider(t)
+	fake := connectorstest.New(t, testFamily)
+	fake.UseOAuth(provider.endpoint())
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	service := NewService(catalog, fake.Connector()).WithOAuthClient(provider.server.Client())
+	service = service.WithTokenStore(unreadableSlot{memoryTokens: newMemoryTokens(), slot: service.tokenSlot("broken")})
+	if err := catalog.Add(t.Context(), oauthInstance("broken"), nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+
+	for range 3 {
+		if _, err := service.Visible(t.Context(), Caller{}); err != nil {
+			t.Fatalf("Visible: %v", err)
+		}
+	}
+	if count := strings.Count(logged.String(), "oauth tokens unreadable"); count != 1 {
+		t.Fatalf("the unreadable store was logged %d times for one instance, want once", count)
 	}
 }

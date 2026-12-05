@@ -32,6 +32,8 @@ github.com/Herrscherd/herrscher-llm-extractor v0.4.0 h1:9FfGVgLDKoyHKX1Ffz26PwMq
 github.com/Herrscherd/herrscher-llm-extractor v0.4.0/go.mod h1:Rw8kJrn/g3m2ZjRw8kevinI1Q2u0N9JVOQn9AOjApwA=
 github.com/Herrscherd/herrscher-mail v0.0.0-20261205153654-d13c204bb879 h1:0HJgZsjgd7DviN2oyKUxiTZ/NaAY7tgyfVf63cUZcuM=
 github.com/Herrscherd/herrscher-mail v0.0.0-20261205153654-d13c204bb879/go.mod h1:TLmsMo4lIZtt6U8Ln8H0BBoJwIHXlUjUQrsUvy0+XHY=
+github.com/Herrscherd/herrscher-mail v0.0.0-20261205161440-a5ee6019c225 h1:WXlVUvCGffWgsV8Cce92IjUwLVptmtdATNST1pXreQg=
+github.com/Herrscherd/herrscher-mail v0.0.0-20261205161440-a5ee6019c225/go.mod h1:TLmsMo4lIZtt6U8Ln8H0BBoJwIHXlUjUQrsUvy0+XHY=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0 h1:8RdBQtVrHS50p0bpdTO3wKxRhjVr1ZgjGT+leS8cIKQ=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0/go.mod h1:CwI0Smu1SAy+JEVFyE0tRk/ZUkf+NG8/j5djp+5o/Ao=
 github.com/Herrscherd/herrscher-orchestrator v0.7.0 h1:3SxmfYbYXareieLOs44xzHBLZoXVOh9BxdW8rSsP/f8=

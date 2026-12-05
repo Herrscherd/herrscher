@@ -56,7 +56,7 @@ require (
 require (
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/Herrscherd/dctl v1.11.0 // indirect
-	github.com/Herrscherd/herrscher-mail v0.0.0-20261205153654-d13c204bb879 // indirect
+	github.com/Herrscherd/herrscher-mail v0.0.0-20261205161440-a5ee6019c225 // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.9.0 // indirect

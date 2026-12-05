@@ -79,7 +79,8 @@ plaintext URL off this machine would send them in clear, and the NATS client wou
 own TLS 1.2 settings when the server asks for it. That upgrade still happens for a local server that asks for TLS
 behind a `nats://` URL, so such a server is reached with a TLS 1.2 floor; give it a `tls://` URL to get the
 third-party policy. A host is matched as written: `localhost`, with or without a final dot, or an IP address Go
-parses as loopback, so a short form such as `127.1` is refused like any other host. An empty or unreadable entry is
+parses as loopback and that carries no final dot, so a short form such as `127.1` or a dotted `127.0.0.1.`, which
+the resolver would look up as a name, is refused like any other host. An empty or unreadable entry is
 refused with its own message, which never repeats the URL. The client also ignores the servers a cluster announces, so a
 reconnection only goes to the servers of the URL.
 

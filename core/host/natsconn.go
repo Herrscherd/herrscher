@@ -69,8 +69,7 @@ func natsURLIsSecure(server string) (bool, error) {
 }
 
 func natsHostIsThisMachine(host string) bool {
-	host = strings.TrimSuffix(host, ".")
-	if strings.EqualFold(host, "localhost") {
+	if strings.EqualFold(strings.TrimSuffix(host, "."), "localhost") {
 		return true
 	}
 	ip := net.ParseIP(host)

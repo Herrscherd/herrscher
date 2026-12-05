@@ -43,6 +43,7 @@ func TestConnectNATSRefusesAPlaintextURLOffThisMachine(t *testing.T) {
 		"ws://nats.example:8080",
 		"nats://localhost.example:4222",
 		"nats://127.1:4222",
+		"nats://127.0.0.1.:4222",
 		"tls://nats.example:4222, nats://192.0.2.1:4222",
 	} {
 		if _, err := ConnectNATS(urls); !errors.Is(err, ErrNATSNeedsTLSURL) {

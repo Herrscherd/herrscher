@@ -407,6 +407,27 @@ func TestWatchNewDirectoryDoesNotTraverseALinkInsideANewDirectory(t *testing.T) 
 	}
 }
 
+func TestWaitReadableReportsAClosedDescriptorAsAViolation(t *testing.T) {
+	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC | syscall.IN_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Close(fd); err != nil {
+		t.Fatal(err)
+	}
+	ready := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
+	o := &stagingObserver{fd: fd}
+	if o.waitReadable(ready) {
+		t.Fatalf("a closed descriptor was reported readable, revents %#x", ready[0].Revents)
+	}
+	if ready[0].Revents&unix.POLLNVAL == 0 {
+		t.Fatalf("the closed descriptor did not report POLLNVAL, revents %#x", ready[0].Revents)
+	}
+	if len(o.violations) != 1 || !strings.Contains(o.violations[0], "reported revents") {
+		t.Fatalf("the failure was not reported as a violation: %v", o.violations)
+	}
+}
+
 func TestDescriptorFailureReportsErrorAndHangupRevents(t *testing.T) {
 	for _, revents := range []int16{0, unix.POLLIN} {
 		if err := descriptorFailure(revents); err != nil {

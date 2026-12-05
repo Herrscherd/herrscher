@@ -86,13 +86,13 @@ func TestTheSelfToolsPreparerSkipsASessionWithoutAWorktree(t *testing.T) {
 	prepare := selfToolsPreparer(func(_ context.Context, worktree string) error {
 		provisioned = append(provisioned, worktree)
 		return nil
-	}, slog.New(slog.DiscardHandler), newSelfToolsDrift(), func(string, string) {})
+	}, slog.New(slog.DiscardHandler), newSelfToolsDrift(alwaysPresent), func(string, string) {})
 	prepare(t.Context(), state.Session{Name: "shared", Dir: "/repo"})
 	prepare(t.Context(), state.Session{Name: "isolated", Worktree: "/wt/isolated"})
 	if len(provisioned) != 1 || provisioned[0] != "/wt/isolated" {
 		t.Fatalf("provisioned = %q, want the isolated worktree alone", provisioned)
 	}
-	selfToolsPreparer(nil, slog.New(slog.DiscardHandler), newSelfToolsDrift(), func(string, string) {})(t.Context(), state.Session{Worktree: "/wt/x"})
+	selfToolsPreparer(nil, slog.New(slog.DiscardHandler), newSelfToolsDrift(alwaysPresent), func(string, string) {})(t.Context(), state.Session{Worktree: "/wt/x"})
 }
 
 func TestTheHealthProbeReadsTheToolsTheServerListed(t *testing.T) {

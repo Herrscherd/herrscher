@@ -443,6 +443,23 @@ func (s *State) OnSessionRenamed(observe func(oldName, newName string)) {
 	s.sessionRenamed = append(s.sessionRenamed, observe)
 }
 
+// WhileSessionPresent runs critical under the state lock when a session named
+// name is in memory, and reports whether it did. Work done in critical is
+// therefore ordered against RemoveSession and RenameSession: it either lands
+// before the session leaves, and the observers then clean it up, or it finds
+// the session gone and does nothing. critical must not call back into the State.
+func (s *State) WhileSessionPresent(name string, critical func()) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Name == name {
+			critical()
+			return true
+		}
+	}
+	return false
+}
+
 // RenameSession moves a session to a new name, keeping its ID and Incarnation:
 // it is the same persisted object under another label, not a new session. It
 // errors when the old name is unknown or the new one is taken, so a rename can

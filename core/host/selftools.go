@@ -31,18 +31,25 @@ type selfToolsProvision func(ctx context.Context, worktree string) error
 
 type selfToolsDrift struct {
 	mu      sync.Mutex
+	present func(session string, critical func()) bool
 	entries map[string][]string
 }
 
-func newSelfToolsDrift() *selfToolsDrift {
-	return &selfToolsDrift{entries: make(map[string][]string)}
+func newSelfToolsDrift(present func(session string, critical func()) bool) *selfToolsDrift {
+	return &selfToolsDrift{present: present, entries: make(map[string][]string)}
 }
 
 func bindSelfToolsDrift(store *state.State) *selfToolsDrift {
-	drift := newSelfToolsDrift()
+	drift := newSelfToolsDrift(store.WhileSessionPresent)
 	store.OnSessionRemoved(drift.clear)
 	store.OnSessionRenamed(drift.rename)
 	return drift
+}
+
+func (d *selfToolsDrift) recordIfPresent(session string, paths []string) bool {
+	return d.present(session, func() {
+		d.record(session, paths)
+	})
 }
 
 func (d *selfToolsDrift) record(session string, paths []string) {
@@ -104,9 +111,10 @@ func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *se
 		edited := handEditedPaths(err)
 		switch {
 		case len(edited) > 0:
-			drift.record(sess.Name, edited)
-			for _, path := range edited {
-				warn(sess.Name, path)
+			if drift.recordIfPresent(sess.Name, edited) {
+				for _, path := range edited {
+					warn(sess.Name, path)
+				}
 			}
 		case err == nil:
 			drift.clear(sess.Name)

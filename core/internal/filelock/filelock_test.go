@@ -80,3 +80,52 @@ func TestTryAcquireAndRemoveRemovesTheFileOnRelease(t *testing.T) {
 	}
 	again()
 }
+
+func TestAStaleHandleOfARemovedLockFileDoesNotHoldTheName(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "name.reserve")
+	stale, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	releaseFirst, held, err := TryAcquireAndRemove(path)
+	if err != nil || !held {
+		t.Fatalf("first TryAcquireAndRemove = %v, %v, want the lock", held, err)
+	}
+	releaseFirst()
+	releaseSecond, held, err := TryAcquireAndRemove(path)
+	if err != nil || !held {
+		t.Fatalf("second TryAcquireAndRemove = %v, %v, want the lock on a new file", held, err)
+	}
+	defer releaseSecond()
+
+	release, state, err := attemptLock(stale, path)
+	if err != nil {
+		t.Fatalf("attemptLock of the stale handle: %v", err)
+	}
+	if release != nil || state != lockStale {
+		t.Fatalf("the stale handle returned state %v, want lockStale: it must not hold the name", state)
+	}
+	if _, again, err := TryAcquireAndRemove(path); err != nil || again {
+		t.Fatalf("TryAcquireAndRemove while the second holder keeps the name = %v, %v, want busy", again, err)
+	}
+}
+
+func TestAStatErrorOtherThanMissingIsReturned(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a path under a regular file reports its error differently on Windows")
+	}
+	dir := t.TempDir()
+	base := filepath.Join(dir, "plain")
+	file, err := Open(base)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer closeFile(file)
+	current, err := isPath(file, filepath.Join(base, "child"))
+	if err == nil {
+		t.Fatalf("isPath under a regular file = %v, nil error: the failure must be returned, not retried", current)
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("isPath error = %v, want a failure other than a missing file", err)
+	}
+}

@@ -53,33 +53,68 @@ func TryAcquireAndRemove(path string) (func(), bool, error) {
 		if err != nil {
 			return nil, false, err
 		}
-		locked, lockErr := TryLock(file)
-		if lockErr != nil || !locked {
-			closeFile(file)
-			return nil, false, lockErr
+		release, state, err := attemptLock(file, path)
+		if err != nil {
+			return nil, false, err
 		}
-		if isPath(file, path) {
-			return func() {
-				if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
-					slog.Warn("remove lock file", "err", removeErr)
-				}
-				closeFile(file)
-			}, true, nil
+		switch state {
+		case lockHeld:
+			return release, true, nil
+		case lockBusy:
+			return nil, false, nil
+		case lockStale:
 		}
-		closeFile(file)
 	}
 }
 
-func isPath(file *os.File, path string) bool {
+type lockState int
+
+const (
+	lockHeld lockState = iota
+	lockBusy
+	lockStale
+)
+
+func attemptLock(file *os.File, path string) (func(), lockState, error) {
+	locked, err := TryLock(file)
+	if err != nil {
+		closeFile(file)
+		return nil, lockBusy, err
+	}
+	if !locked {
+		closeFile(file)
+		return nil, lockBusy, nil
+	}
+	current, err := isPath(file, path)
+	if err != nil {
+		closeFile(file)
+		return nil, lockBusy, err
+	}
+	if !current {
+		closeFile(file)
+		return nil, lockStale, nil
+	}
+	return func() {
+		if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+			slog.Warn("remove lock file", "err", removeErr)
+		}
+		closeFile(file)
+	}, lockHeld, nil
+}
+
+func isPath(file *os.File, path string) (bool, error) {
 	opened, err := file.Stat()
 	if err != nil {
-		return false
+		return false, err
 	}
 	current, err := os.Stat(path)
-	if err != nil {
-		return false
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
 	}
-	return os.SameFile(opened, current)
+	if err != nil {
+		return false, err
+	}
+	return os.SameFile(opened, current), nil
 }
 
 func acquire(ctx context.Context, path string, try func(*os.File) (bool, error)) (func(), error) {

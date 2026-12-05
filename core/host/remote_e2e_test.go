@@ -194,6 +194,7 @@ func assertE2EMaterialized(ctx context.Context, t *testing.T, layout RuntimeLayo
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.MCPSource = func() ([]agent.MCPServer, error) { return nil, nil }
 	if materializeErr := p.Materialize(ctx, "e2e", a, path, true); materializeErr != nil {
 		t.Fatalf("materialize on the host: %v", materializeErr)
 	}

@@ -14,10 +14,6 @@ github.com/Herrscherd/herrscher-claude-backend v0.21.0 h1:AiEFd2jPSMHB0mHnxR3sd8
 github.com/Herrscherd/herrscher-claude-backend v0.21.0/go.mod h1:pjkMn4foyHTFnsT778Jj2O+QzlyYp6v/xjpYpT6c3BI=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1 h1:CXjcyrszo6GLXghloZtKVFnsTeP3ApEPLYNlFELuPFU=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1/go.mod h1:0IvBvmT4gcy6dYZ9q6B1QVe7laYOGb23oIHWkXwYxlw=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205042856-bf2f9eb45b90 h1:N0uz182TqTJt4IKRXF9JDKH/jDlphcvwe6KB0XCk47g=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205042856-bf2f9eb45b90/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205152848-bbc00034f3ab h1:xzm7GlBm2IonGack8maewjhQzwjgc0vwNanN6YK/CCc=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205152848-bbc00034f3ab/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
 github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205164151-6e75e1084d31 h1:YMoQzG5jGnxDuk9UVAvMsc10r9JZ+8QsgNAsMalj1rg=
 github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205164151-6e75e1084d31/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1 h1:fqC1tx8exlLSTw8itgQ061KGQOkNRB2/ALOlC7VgvLo=
@@ -32,10 +28,6 @@ github.com/Herrscherd/herrscher-jev-compactor v0.4.0 h1:5DP7rwTmsr5B5tWA32nM0xot
 github.com/Herrscherd/herrscher-jev-compactor v0.4.0/go.mod h1:kewNRT2DquVELoa2EwaxvUHVP5xhPXwaVNOKa1/uI6M=
 github.com/Herrscherd/herrscher-llm-extractor v0.4.0 h1:9FfGVgLDKoyHKX1Ffz26PwMqrD12RPtL5XbYNaB+Zpg=
 github.com/Herrscherd/herrscher-llm-extractor v0.4.0/go.mod h1:Rw8kJrn/g3m2ZjRw8kevinI1Q2u0N9JVOQn9AOjApwA=
-github.com/Herrscherd/herrscher-mail v0.0.0-20261205153654-d13c204bb879 h1:0HJgZsjgd7DviN2oyKUxiTZ/NaAY7tgyfVf63cUZcuM=
-github.com/Herrscherd/herrscher-mail v0.0.0-20261205153654-d13c204bb879/go.mod h1:TLmsMo4lIZtt6U8Ln8H0BBoJwIHXlUjUQrsUvy0+XHY=
-github.com/Herrscherd/herrscher-mail v0.0.0-20261205161440-a5ee6019c225 h1:WXlVUvCGffWgsV8Cce92IjUwLVptmtdATNST1pXreQg=
-github.com/Herrscherd/herrscher-mail v0.0.0-20261205161440-a5ee6019c225/go.mod h1:TLmsMo4lIZtt6U8Ln8H0BBoJwIHXlUjUQrsUvy0+XHY=
 github.com/Herrscherd/herrscher-mail v0.0.0-20261205173557-6a234770ae50 h1:CCIohya3rEb+StVJXUeaxzcquc7haOxihn+yTRwiKO0=
 github.com/Herrscherd/herrscher-mail v0.0.0-20261205173557-6a234770ae50/go.mod h1:1C2BwJo5lIjzMuQSaveJnutQhc2Sq0rx8DyqaOlUBlA=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0 h1:8RdBQtVrHS50p0bpdTO3wKxRhjVr1ZgjGT+leS8cIKQ=

@@ -17,6 +17,7 @@ require (
 	github.com/Herrscherd/herrscher-grok-backend v0.1.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
+	github.com/Herrscherd/herrscher-mail v0.0.0-20261205173557-6a234770ae50
 	github.com/Herrscherd/herrscher-obsidian-memory v0.7.0
 	github.com/Herrscherd/herrscher-orchestrator v0.7.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
@@ -56,7 +57,6 @@ require (
 require (
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/Herrscherd/dctl v1.11.0 // indirect
-	github.com/Herrscherd/herrscher-mail v0.0.0-20261205173557-6a234770ae50 // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.9.0 // indirect

@@ -170,7 +170,7 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 				t.Fatalf("write request: %v", err)
 			}
 			answer := awaitBridgeAnswer(t, answers)
-			if answer.ID != tc.id || answer.Allowed() || answer.Reason != "approval.protocol_mismatch" {
+			if answer.ID != tc.id || answer.Allowed() || answer.Refusal != contracts.RefusalInvalid {
 				t.Fatalf("answer %+v, want %s refused with the reason that the protocol version differs", answer, tc.id)
 			}
 			if answer.Protocol != protocol.Version {

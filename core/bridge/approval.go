@@ -15,8 +15,7 @@ import (
 
 const waitParam = "Wait"
 
-// ProtocolMismatchReason is the reason the daemon writes on the answer to an approval request of another protocol version, and the message key the bridge renders for it.
-const ProtocolMismatchReason = "approval.protocol_mismatch"
+const protocolMismatchKey = "approval.protocol_mismatch"
 
 var errAnswerProtocolMismatch = errors.New("approval answer speaks another protocol version")
 
@@ -74,7 +73,7 @@ func (c *approvalChannel) ask(ctx context.Context, lang i18n.Language, req contr
 	select {
 	case reply := <-answers:
 		if errors.Is(reply.err, errAnswerProtocolMismatch) {
-			return c.refusal(lang, req, c.messages.render(lang, ProtocolMismatchReason, nil))
+			return c.refusal(lang, req, c.messages.render(lang, protocolMismatchKey, nil))
 		}
 		return reply.answer
 	case <-ctx.Done():
@@ -133,7 +132,7 @@ func readAnswerReply(value string, envelope answerEnvelope) (approvalReply, bool
 	if err := json.Unmarshal([]byte(value), &answer); err != nil {
 		return approvalReply{}, false
 	}
-	if answer.Reason == ProtocolMismatchReason {
+	if answer.Refusal == contracts.RefusalInvalid {
 		return approvalReply{err: errAnswerProtocolMismatch}, true
 	}
 	return approvalReply{answer: answer}, true

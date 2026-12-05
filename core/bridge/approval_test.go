@@ -250,9 +250,9 @@ func TestApprovalChannelNeverReadsAnAnswerOfAnotherProtocolAsADecision(t *testin
 	}
 }
 
-func TestApprovalChannelRefusesWithTheProtocolMismatchWhenTheDaemonNamesIt(t *testing.T) {
-	got := askAgainstAnswer(t, `{"ID":"req-5","Decision":"deny","Reason":"approval.protocol_mismatch","protocol":1}`)
-	if got.Allowed() || got.Reason == ProtocolMismatchReason || !strings.Contains(got.Reason, "another protocol version") {
+func TestApprovalChannelRefusesWithTheProtocolMismatchWhenTheDaemonRefusesInvalid(t *testing.T) {
+	got := askAgainstAnswer(t, `{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":1}`)
+	if got.Allowed() || !strings.Contains(got.Reason, "another protocol version") {
 		t.Fatalf("answer %+v, want the daemon's protocol mismatch rendered as a typed refusal", got)
 	}
 }

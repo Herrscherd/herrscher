@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -159,7 +158,7 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 	}
 	if req.Protocol != protocol.Version {
 		slog.Warn("approval request from the bridge is refused", "protocol", req.Protocol, "want", protocol.Version)
-		writeBridgeAnswer(conn, contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionDeny, Reason: bridge.ProtocolMismatchReason})
+		writeBridgeAnswer(conn, contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionDeny, Refusal: contracts.RefusalInvalid})
 		return
 	}
 	if approvals.asker == nil {

@@ -29,9 +29,18 @@ The vault holds every secret the daemon keeps. Each entry has a type that says w
 
 `config.json` keeps only names: a key source with `"vault": "<name>"` names the entry the key proxy reads at start. A key value written in `config.json`, or the retired `key_env`, `key_file` and `key_cmd` sources, are refused with a typed error: store the key with `vault set` and name it.
 
-`herrscher env set` writes a secret variable into the vault, and a plain setting into `herrscher.env`. A variable is a secret when its name holds `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `CREDENTIAL`, `AUTH`, `HEADERS`, `DSN`, `URL`, `PAT` or `PASS`, or when it is not under one of the prefixes `HERRSCHER_`, `MEMORY_`, `AGENT_`, `JEV_`, `OBSIDIAN_`, `OTEL_` or a suffix such as `_MODEL` or `_DIR`. These names are never secrets by their name: `TZ`, `LANG`, the names under `LC_`, and the names ending in `_ID`, `_CMD` or `_BASE_URL`. A `_BASE_URL` whose value carries credentials, a user and a password before an `@`, is a secret all the same, and a settings file that holds one is refused. Its value never prints: `env get` shows `(set, hidden)`.
+`herrscher env set` writes a secret variable into the vault, and a plain setting into `herrscher.env`. A variable is a secret when its name holds `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `CREDENTIAL`, `AUTH`, `HEADERS`, `DSN`, `PAT`, `PASS` or `URL`: such a name is always a secret. Otherwise the timezone and locale names `TZ`, `LANG`, `LC_ALL`, `LC_CTYPE`, `LC_COLLATE`, `LC_MESSAGES`, `LC_MONETARY`, `LC_NUMERIC` and `LC_TIME`, and the names ending in `_ID` or `_CMD`, are not secrets; a name ending in `_BASE_URL` is not one either, unless its value carries a password (`user:password@` before the host), and a settings file that holds such a value is refused. A name under none of the prefixes `HERRSCHER_`, `MEMORY_`, `AGENT_`, `JEV_`, `OBSIDIAN_`, `OTEL_` and without a suffix such as `_MODEL` or `_DIR` is a secret too. Its value never prints: `env get` shows `(set, hidden)`.
 
-The secret of a connector instance is a vault entry named `connector.<family>.<name>`, with the type `connector`, written by `herrscher <family> add` and forgotten by its removal. The OAuth tokens and the Proton sessions of the drives stay in `drives/rclone.conf`, which the plugin keeps itself: that file is not a secret of the daemon's catalogue and is not in the vault yet.
+The secret of a connector instance is a vault entry named `connector.<family>.<name>`, with the type `connector`, written by `herrscher <family> add` and forgotten by its removal.
+
+## What is not in the vault
+
+This version keeps these in plain text files of the state directory, outside the vault, and does not migrate them:
+
+- the OAuth tokens and the Proton sessions of the drives, in `drives/rclone.conf` (0600), which the drive plugin reads and rewrites itself;
+- the account profiles of the vendor tools (the Claude Code configuration directory, the Codex home, the Grok home), where each tool writes its own login. The daemon writes no secret into them, and it does not read them.
+
+Copying the state directory copies these files with it. They are not in the vault, and nothing here moves them there.
 
 ## Writing the vault
 
@@ -107,14 +116,14 @@ The `.bak` copies open only with the key they were written under. Back up the ke
 
 ## Where the secrets were before
 
-Earlier versions kept some secrets in plain text files of the state directory. Nothing is migrated from them: the daemon does not read them, and it refuses to start while one is still there, with an error that names the file or the variable and says what to do. Delete the file (or the line), then store the secret again with the command that now writes it:
+Earlier versions kept some secrets in plain text files of the state directory. Nothing is migrated from them: the daemon does not read them, and it refuses to start while one is still there, with an error that names the file or the variable and says what to do. A state directory from an earlier version therefore needs each of these secrets stored again, with the command that now writes it:
 
 | Earlier plain text | Now | Refused at start with |
 |--------------------|-----|-----------------------|
 | `forge-connections.json`, the forge tokens | the `forge.<digest>` entries, written by `herrscher connect` | `cli.connect.legacy_file`: delete the file, then run `herrscher connect` |
 | `herrscher.env` lines whose name is a secret, such as `DISCORD_BOT_TOKEN=` with a value | the `env.<NAME>` entries, written by `herrscher env set` | `cli.env.legacy_secret`: delete the line, then run `herrscher env set <NAME>` |
 | a key value in `config.json`, or `key_env`, `key_file`, `key_cmd` in a key source | the vault entry named by `vault`, written by `herrscher vault set` | `cli.config.legacy_key`: names the provider, the key and the `herrscher vault set <entry>` command to run |
-| `secrets.json` of a connector family, such as `drives/secrets.json` | the `connector.<family>.<name>` entries, written by `herrscher <family> add` | `cli.connector.legacy_secrets`: delete the file, then add the connector again |
+| `secrets.json` of a connector family, such as `drives/secrets.json` | the `connector.<family>.<name>` entries, written by `herrscher <family> add` | `cli.connector.legacy_file`: delete the file, remove each instance with `herrscher <family> remove <name>`, then add it again with `herrscher <family> add <name> --kind <kind>` |
 | `herrscher.env` lines whose value is a secret, read at start by the implicit `.env` or `HERRSCHER_ENV_FILE` as well as by `--env-file` | the `env.<NAME>` entries, written by `herrscher env set` | `cli.env.legacy_secret`: the whole file is read and checked before one line is applied |
 
-Account profiles are not secrets of the daemon. An account profile is the directory a vendor's own tool uses as its home (the Claude Code configuration directory, the Codex home, the Grok home): the tool writes its login there, and herrscher keeps no secret in it. That directory stays where it is.
+Account profiles are not kept in the vault. An account profile is the directory a vendor's own tool uses as its home (the Claude Code configuration directory, the Codex home, the Grok home): the tool writes its login there, and herrscher keeps no secret in it. That directory stays where it is, as described above.

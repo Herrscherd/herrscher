@@ -19,6 +19,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+
+	"github.com/zalando/go-keyring"
 )
 
 const (
@@ -561,5 +563,68 @@ func TestAnUnreadableTokenStoreIsLoggedOncePerInstance(t *testing.T) {
 	}
 	if count := strings.Count(logged.String(), "oauth tokens unreadable"); count != 1 {
 		t.Fatalf("the unreadable store was logged %d times for one instance, want once", count)
+	}
+}
+
+func TestTheNeedsSignInFlagReadsBackFromTheVaultInList(t *testing.T) {
+	keyring.MockInitWithError(errors.New("no secret service in this test"))
+	provider := newFakeOAuthProvider(t)
+	provider.refuseUnnamed = true
+	fake := connectorstest.New(t, testFamily)
+	fake.UseOAuth(provider.endpoint())
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	vaultDir := t.TempDir()
+	if err := catalog.Add(t.Context(), oauthInstance("gated"), nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	stale := oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour)}
+	if err := (oauthflow.VaultStore{Dir: vaultDir}).Save(t.Context(), NewService(catalog, fake.Connector()).tokenSlot("gated"), stale); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	first := NewService(catalog, fake.Connector()).WithTokenStore(oauthflow.VaultStore{Dir: vaultDir}).WithOAuthClient(provider.server.Client())
+	if _, err := first.build(t.Context(), oauthInstance("gated")); !errors.Is(err, oauthflow.ErrUnnamedRefusal) {
+		t.Fatalf("build under an unnamed refusal = %v, want ErrUnnamedRefusal", err)
+	}
+
+	reopened := NewService(catalog, fake.Connector()).WithTokenStore(oauthflow.VaultStore{Dir: vaultDir}).WithOAuthClient(provider.server.Client())
+	listed, err := reopened.Visible(t.Context(), Caller{})
+	if err != nil {
+		t.Fatalf("Visible after a reopen: %v", err)
+	}
+	if len(listed) != 1 || !listed[0].NeedsReconnect {
+		t.Fatalf("Visible after a reopen = %+v, want the instance marked to reconnect", listed)
+	}
+	if _, err := reopened.build(t.Context(), oauthInstance("gated")); !errors.Is(err, oauthflow.ErrNeedsSignIn) {
+		t.Fatalf("build after a reopen = %v, want ErrNeedsSignIn", err)
+	}
+}
+
+func TestRemoveThenAddClearsTheNeedsSignInFlag(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, store := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service)
+	flagged := oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour), NeedsSignIn: true}
+	if err := store.Save(t.Context(), service.tokenSlot(testInstance), flagged); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if listed, err := service.Visible(t.Context(), Caller{}); err != nil || len(listed) != 1 || !listed[0].NeedsReconnect {
+		t.Fatalf("Visible of a flagged instance = %+v, %v, want the mark", listed, err)
+	}
+
+	if err := service.Remove(t.Context(), testInstance); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	connectOAuthInstance(t, provider, service)
+
+	listed, err := service.Visible(t.Context(), Caller{})
+	if err != nil {
+		t.Fatalf("Visible after add: %v", err)
+	}
+	if len(listed) != 1 || listed[0].NeedsReconnect {
+		t.Fatalf("Visible after remove and add = %+v, want no mark", listed)
+	}
+	held, err := store.Load(t.Context(), service.tokenSlot(testInstance))
+	if err != nil || held.NeedsSignIn {
+		t.Fatalf("the tokens after remove and add = %v, %v, want the flag cleared", held, err)
 	}
 }

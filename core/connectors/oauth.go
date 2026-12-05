@@ -88,7 +88,7 @@ func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(
 		return err
 	}
 	if err := s.Add(ctx, instance, nil); err != nil {
-		return errors.Join(err, s.oauth.store.Forget(context.WithoutCancel(ctx), slot))
+		return errors.Join(err, s.forgetSlot(context.WithoutCancel(ctx), instance.Kind, slot))
 	}
 	return nil
 }
@@ -133,7 +133,14 @@ func (s Service) forgetTokens(ctx context.Context, instance Instance) error {
 	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
 		return nil
 	}
-	return s.oauth.store.Forget(ctx, s.tokenSlot(instance.Name))
+	return s.forgetSlot(ctx, instance.Kind, s.tokenSlot(instance.Name))
+}
+
+func (s Service) forgetSlot(ctx context.Context, kind, slot string) error {
+	if refresher, oauth := s.oauth.refreshers[kind]; oauth {
+		return refresher.Forget(ctx, slot)
+	}
+	return s.oauth.store.Forget(ctx, slot)
 }
 
 type oauthSecrets struct {

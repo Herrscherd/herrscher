@@ -261,13 +261,28 @@ func TestRevokeAndForgetGivesUpOnAProviderThatNeverAnswers(t *testing.T) {
 	refresher := NewRefresher(store, trustingOAuthClient(t, server))
 	refresher.revokeLimit = 50 * time.Millisecond
 
+	started := time.Now()
 	outcome, err := refresher.RevokeAndForget(t.Context(), slot, revocationEndpoint(server.URL+"/revoke"))
 	if err != nil || outcome != RevocationNotConfirmed {
 		t.Fatalf("RevokeAndForget against a silent provider = %v, outcome %v, want the revocation not confirmed", err, outcome)
 	}
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Fatalf("RevokeAndForget waited %v for a silent provider, want it to give up at its revocation limit", elapsed)
+	}
 	if _, err := store.Load(t.Context(), slot); !errors.Is(err, ErrNoTokens) {
 		t.Fatalf("after the revocation timed out the store still holds the tokens: %v", err)
 	}
+}
+
+type cancelRefusingStore struct {
+	*memoryStore
+}
+
+func (s cancelRefusingStore) Forget(ctx context.Context, slot string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.memoryStore.Forget(ctx, slot)
 }
 
 func TestRevokeAndForgetErasesTheTokensWhenItsCallIsCancelledDuringTheRevocation(t *testing.T) {
@@ -280,7 +295,7 @@ func TestRevokeAndForgetErasesTheTokensWhenItsCallIsCancelledDuringTheRevocation
 	}))
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { close(release) })
-	store := newMemoryStore()
+	store := cancelRefusingStore{newMemoryStore()}
 	slot := "oauth.family.cancelled"
 	if err := store.Save(t.Context(), slot, Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh}); err != nil {
 		t.Fatalf("Save: %v", err)

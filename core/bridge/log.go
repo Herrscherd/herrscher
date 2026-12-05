@@ -7,16 +7,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
-var activeLogger atomic.Pointer[slog.Logger]
+var logger = newSwappableLogger(obs.Stderr(false).With("component", "bridge"))
 
-func init() {
-	activeLogger.Store(obs.Stderr(false).With("component", "bridge"))
+func newSwappableLogger(initial *slog.Logger) *atomic.Pointer[slog.Logger] {
+	var ref atomic.Pointer[slog.Logger]
+	ref.Store(initial)
+	return &ref
 }
 
 func currentLogger() *slog.Logger {
-	return activeLogger.Load()
+	return logger.Load()
 }
 
 func swapLogger(next *slog.Logger) *slog.Logger {
-	return activeLogger.Swap(next)
+	return logger.Swap(next)
 }

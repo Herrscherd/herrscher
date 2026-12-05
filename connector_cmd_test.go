@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
@@ -26,36 +29,67 @@ func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
 	if len(runs) != 1 || runs[0].Linked() || runs[0].Secrets["secret"].Reveal() != "hunter2" || runs[0].Secrets["code"].Reveal() != "246810" || runs[0].Config.Settings.Get("username") != "alice" {
 		t.Fatalf("sign ins = %+v, want one terminal sign in with the password, the code and the username", runs)
 	}
-	dir := host.ConnectorDir(host.DefaultStatePath(), "drive")
-	instance, findErr := connectors.Open(dir, "drive").Find("pd")
+	partDir := filepath.Dir(host.DefaultStatePath())
+	instance, findErr := connectors.Open(partDir, "drive").Find("pd")
 	if findErr != nil || instance.Kind != connectorstest.KindTyped || instance.Settings["username"] != "alice" {
 		t.Fatalf("Find(pd) = %+v, %v, want the typed instance with its username", instance, findErr)
 	}
-	if _, statErr := os.Stat(filepath.Join(dir, "secrets.json")); statErr == nil {
-		t.Fatal("a sign in only secret was stored")
+	if _, valueErr := vaultValue(t, partDir, "connector.drive.pd"); !errors.Is(valueErr, vault.ErrNotFound) {
+		t.Fatalf("a sign in only secret was stored: %v", valueErr)
 	}
-	catalogue, err := os.ReadFile(filepath.Join(dir, "drives.json"))
+	catalogue, err := os.ReadFile(filepath.Join(connectors.DirOf(partDir, "drive"), "drives.json"))
 	if err != nil || strings.Contains(string(catalogue), "hunter2") || strings.Contains(string(catalogue), "246810") {
 		t.Fatalf("drives.json = %q, %v, want neither the password nor the code", catalogue, err)
 	}
 }
 
 func TestAKeySecretIsReadFromTheVariableTheOperatorNames(t *testing.T) {
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	stateDir := t.TempDir()
+	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
 	t.Setenv("BUCKET_SECRET", "s3cr3t")
 	fake := connectorstest.New(t, "drive")
 
 	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"bucket", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET"}); err != nil {
 		t.Fatalf("drive add: %v", err)
 	}
-	raw, err := os.ReadFile(filepath.Join(host.ConnectorDir(host.DefaultStatePath(), "drive"), "secrets.json"))
-	if err != nil || string(raw) != `{"bucket":"s3cr3t"}` {
-		t.Fatalf("secrets.json = %q, %v, want the secret under the instance", raw, err)
+	value, err := vaultValue(t, stateDir, "connector.drive.bucket")
+	if err != nil || value != `"s3cr3t"` {
+		t.Fatalf("vault entry = %q, %v, want the secret under the instance", value, err)
 	}
+	assertNoFileHolds(t, stateDir, "s3cr3t")
 	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"other", "--kind", "keyed", "--region", "eu", "--secret-env", "UNSET_SECRET"}); err == nil {
 		t.Fatal("an add whose variable holds nothing succeeded")
 	}
 	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"spaced", "--kind", "keyed", "--region", "e u", "--secret-env", "BUCKET_SECRET"}); err == nil {
 		t.Fatal("an add with a setting holding a space succeeded")
+	}
+}
+
+func vaultValue(t *testing.T, dir, name string) (string, error) {
+	t.Helper()
+	opened, err := vault.Open(t.Context(), dir)
+	if err != nil {
+		t.Fatalf("open vault: %v", err)
+	}
+	return opened.Value(name)
+}
+
+func assertNoFileHolds(t *testing.T, dir, secret string) {
+	t.Helper()
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() {
+			return walkErr
+		}
+		raw, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		if strings.Contains(string(raw), secret) {
+			t.Errorf("%s holds the secret in clear", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk %s: %v", dir, err)
 	}
 }

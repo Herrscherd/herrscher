@@ -185,11 +185,6 @@
     "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
   },
   {
-    "id": "cli.env.continuing",
-    "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
-    "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
-  },
-  {
     "id": "cli.env.open_failed",
     "description": "Erreur quand un fichier d'environnement nommé explicitement ne s'ouvre pas",
     "other": "ouverture du fichier d'environnement : {{.Err}}"
@@ -754,6 +749,16 @@
     "id": "cli.env.legacy_secret",
     "description": "Erreur : une variable secrète est encore dans le fichier d'environnement, avec son chemin",
     "other": "{{.Key}} est un secret dans {{.Path}}, que le daemon refuse de lire. Supprime cette ligne, puis enregistre la valeur avec `herrscher env set {{.Key}}`."
+  },
+  {
+    "id": "cli.config.legacy_key",
+    "description": "Erreur : une source de clé de config.json contient une valeur de clé ou une origine retirée, avec son fournisseur, le nom de la clé et la commande qui la range",
+    "other": "La clé {{.Name}} du fournisseur {{.Provider}} est encore écrite dans config.json, et le daemon refuse de démarrer avec. Lance `{{.Command}}` et saisis la clé, puis indique le nom de l'entrée avec \"vault\" dans config.json et supprime le champ \"key\", \"key_env\", \"key_file\" ou \"key_cmd\"."
+  },
+  {
+    "id": "cli.connector.legacy_file",
+    "description": "Erreur : un fichier de secrets de connecteur en clair d'une version antérieure est encore dans le dossier d'état, avec son chemin, la famille et la commande qui ajoute de nouveau le connecteur",
+    "other": "Le fichier de secrets de connecteur en clair {{.Path}} est encore dans le dossier d'état, et le daemon refuse de le lire. Supprime-le, puis ajoute de nouveau le connecteur {{.Family}} avec `herrscher {{.Family}} add <nom> --kind <genre>` pour ranger son secret dans le coffre."
   },
   {
     "id": "cli.env.read_failed",

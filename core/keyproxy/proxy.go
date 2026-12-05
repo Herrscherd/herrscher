@@ -126,8 +126,8 @@ func Load(ctx context.Context, keys *config.KeysConfig, loader Loader) (Loaded, 
 	return Loaded{providers: providers}, nil
 }
 
-// Check validates every provider and reads every static key source, env or file,
-// without running any key_cmd; it returns ErrDisabled when the proxy is off.
+// Check validates every provider and reads every key source from the vault; it
+// returns ErrDisabled when the proxy is off.
 func Check(ctx context.Context, keys *config.KeysConfig, loader Loader) error {
 	if !keys.ProxyEnabled() {
 		return ErrDisabled
@@ -144,11 +144,8 @@ func checkProvider(ctx context.Context, name string, provider config.ProviderKey
 	if _, _, err := providerDefaults(name, provider.BaseURL); err != nil {
 		return err
 	}
-	for _, source := range provider.Sources {
-		if len(source.KeyCmd) > 0 {
-			continue
-		}
-		if _, err := loader.Load(ctx, source); err != nil {
+	for index := range provider.Sources {
+		if _, err := loader.Load(ctx, provider.Sources[index]); err != nil {
 			return err
 		}
 	}
@@ -216,8 +213,8 @@ func loadProvider(ctx context.Context, name string, provider config.ProviderKeys
 		return Route{}, err
 	}
 	secrets := make([]Secret, 0, len(provider.Sources))
-	for _, source := range provider.Sources {
-		secret, err := loader.Load(ctx, source)
+	for index := range provider.Sources {
+		secret, err := loader.Load(ctx, provider.Sources[index])
 		if err != nil {
 			return Route{}, err
 		}

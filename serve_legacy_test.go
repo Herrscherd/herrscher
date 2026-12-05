@@ -1,0 +1,92 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/language"
+)
+
+func TestServeRefusesAKeyWrittenInConfigInBothLanguages(t *testing.T) {
+	cases := map[string]i18n.Language{"en": i18n.English, "fr": i18n.French}
+	for name, lang := range cases {
+		t.Run(name, func(t *testing.T) {
+			cfg := config.Config{Keys: &config.KeysConfig{Providers: map[string]config.ProviderKeys{
+				config.ProviderAnthropic: {Sources: []config.KeySource{{Name: "main", Literal: json.RawMessage(`"sk-live-value"`)}}},
+			}}}
+			err := serveLegacyStart(t, cfg, lang, t.TempDir())
+			requireFragments(t, name, errText(t, err), []string{"anthropic", "herrscher vault set main"})
+			if strings.Contains(err.Error(), "sk-live-value") {
+				t.Fatalf("refusal shows the key: %v", err)
+			}
+		})
+	}
+}
+
+func TestServeRefusesAKeySourceWithRetiredOrigin(t *testing.T) {
+	cfg := config.Config{Keys: &config.KeysConfig{Providers: map[string]config.ProviderKeys{
+		config.ProviderOpenAI: {Sources: []config.KeySource{{Name: "oa", Vault: "openai-main", KeyCmd: json.RawMessage(`["pass","show","oa"]`)}}},
+	}}}
+	err := serveLegacyStart(t, cfg, i18n.English, t.TempDir())
+	requireFragments(t, "en", errText(t, err), []string{"openai", "herrscher vault set openai-main"})
+}
+
+func TestServeRefusesALegacyConnectorSecretsFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "drives"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legacy := filepath.Join(dir, "drives", "secrets.json")
+	if err := os.WriteFile(legacy, []byte(`{"r2":"legacy-secret"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := serveLegacyStart(t, config.Config{}, i18n.English, dir)
+	requireFragments(t, "en", errText(t, err), []string{legacy, "herrscher drive add <name> --kind <kind>"})
+}
+
+func TestServeReturnsAnUnreadableStateDirectoryAsItIs(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a directory without the execute bit")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+	err := serveLegacyStart(t, config.Config{}, i18n.English, dir)
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("serveWith = %v, want the permission error as it is", err)
+	}
+	if strings.Contains(err.Error(), "still in the state directory") {
+		t.Fatalf("error %q is the refusal of a legacy file, which the unreadable directory is not", err)
+	}
+}
+
+func serveLegacyStart(t *testing.T, cfg config.Config, lang i18n.Language, dir string) error {
+	t.Helper()
+	langs := language.Languages{Operator: lang, Default: lang, Client: lang}
+	args := []string{"-state", filepath.Join(dir, "state.json")}
+	return serveWith(context.Background(), testRuntime(t), clitext.NewMessages(), host.NewMessages(), args, nil, cfg, langs)
+}
+
+func errText(t *testing.T, err error) string {
+	t.Helper()
+	if err == nil {
+		t.Fatal("serveWith started, want a refusal")
+	}
+	return err.Error()
+}

@@ -62,13 +62,14 @@ func (e *UnknownVersionError) Error() string {
 // daemon: the catalogue <family>s.json, the secrets, the journal, and the
 // files the connector keeps itself.
 type Catalog struct {
-	dir    string
-	family string
+	dir      string
+	vaultDir string
+	family   string
 }
 
-// Open names the catalogue of family kept in dir. Nothing is read or created until it is used.
-func Open(dir, family string) Catalog {
-	return Catalog{dir: dir, family: family}
+// Open names the catalogue of family kept beside the state of a daemon in partDir, whose secrets live in the vault of partDir. Nothing is read or created until it is used.
+func Open(partDir, family string) Catalog {
+	return Catalog{dir: DirOf(partDir, family), vaultDir: partDir, family: family}
 }
 
 // DirOf is the directory of the catalogue of family beside the state of a daemon kept in partDir: <family>s.
@@ -155,7 +156,7 @@ func (c Catalog) Add(ctx context.Context, instance Instance, secrets map[string]
 			return nil, &ExistsError{Family: c.family}
 		}
 		if len(secrets) > 0 {
-			if err := c.storeSecrets(instance.Name, secrets, sole); err != nil {
+			if err := c.storeSecrets(ctx, instance.Name, secrets, sole); err != nil {
 				return nil, err
 			}
 		}
@@ -188,7 +189,7 @@ func (c Catalog) Remove(ctx context.Context, name string) error {
 			return nil, &NotFoundError{Family: c.family, Name: name}
 		}
 		return slices.Delete(all, index, index+1), nil
-	}, func() error { return c.forgetSecrets(name) })
+	}, func() error { return c.forgetSecret(ctx, name) })
 }
 
 func ensureDir(path string) error {

@@ -128,6 +128,7 @@ const (
 	ParamStage      = "Stage"
 	ParamDetail     = "Detail"
 	ParamKey        = "Key"
+	ParamProvider   = "Provider"
 	ParamName       = "Name"
 	ParamKind       = "Kind"
 	ParamPath       = "Path"

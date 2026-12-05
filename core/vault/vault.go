@@ -525,13 +525,30 @@ func clearEnvSuffixes() []string {
 	return []string{"_MODEL", "_STREAM", "_DIR", "_KIND", "_EFFORT", "_VERBOSITY", "_CONTEXT_MESSAGES", "_TIDY_PINGS", "_MESSAGE_DELETES"}
 }
 
-// IsSecretEnv reports whether the environment variable key is a secret, which the vault holds rather than the settings file. A name marked as a secret always is one; otherwise only a name with a clear prefix or suffix is shown in clear.
+const baseURLSuffix = "_BASE_URL"
+
+// IsSecretEnv reports whether the environment variable key is a secret by its name, which the vault holds rather than the settings file. A name marked as a secret always is one; locale and timezone names, names ending in _ID, _CMD or _BASE_URL are not, and otherwise only a name with a clear prefix or suffix is shown in clear.
 func IsSecretEnv(key string) bool {
 	upper := strings.ToUpper(key)
+	if isPlainEnvName(upper) {
+		return false
+	}
 	if containsAny(upper, secretEnvMarkers()) {
 		return true
 	}
 	return !hasAnyPrefix(upper, clearEnvPrefixes()) && !hasAnySuffix(upper, clearEnvSuffixes())
+}
+
+// IsSecretEnvValue reports whether the environment variable key, set to value, is a secret: its name is one, or it is a base URL that carries credentials, a user and password before an @.
+func IsSecretEnvValue(key, value string) bool {
+	if IsSecretEnv(key) {
+		return true
+	}
+	return strings.HasSuffix(strings.ToUpper(key), baseURLSuffix) && strings.Contains(value, "@")
+}
+
+func isPlainEnvName(upper string) bool {
+	return upper == "TZ" || upper == "LANG" || strings.HasPrefix(upper, "LC_") || strings.HasSuffix(upper, "_ID") || strings.HasSuffix(upper, "_CMD") || strings.HasSuffix(upper, baseURLSuffix)
 }
 
 func containsAny(text string, markers []string) bool {

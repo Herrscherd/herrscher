@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -83,14 +84,36 @@ type ProviderKeys struct {
 	Sources         []KeySource `json:"sources"`
 }
 
-// KeySource says where one key is read from: the vault entry named by Vault. Literal and the retired origins are read only to refuse them.
+// KeySource says where one key is read from: the vault entry named by Vault. The legacy fields hold whatever config.json writes under them, of any JSON type, so that a legacy source is refused whatever its value.
 type KeySource struct {
-	Name    string   `json:"name"`
-	Vault   string   `json:"vault,omitempty"`
-	Literal string   `json:"key,omitempty"`
-	KeyEnv  string   `json:"key_env,omitempty"`
-	KeyFile string   `json:"key_file,omitempty"`
-	KeyCmd  []string `json:"key_cmd,omitempty"`
+	Name    string          `json:"name"`
+	Vault   string          `json:"vault,omitempty"`
+	Literal json.RawMessage `json:"key,omitempty"`
+	KeyEnv  json.RawMessage `json:"key_env,omitempty"`
+	KeyFile json.RawMessage `json:"key_file,omitempty"`
+	KeyCmd  json.RawMessage `json:"key_cmd,omitempty"`
+}
+
+func written(raw json.RawMessage) bool {
+	return len(raw) > 0 && string(raw) != "null"
+}
+
+// LegacyKeySourceError reports a key source of config.json that still holds a key value or a retired origin: Entry is the vault entry to store the key under, Reason the sentinel it wraps.
+type LegacyKeySourceError struct {
+	Provider string
+	Source   string
+	Entry    string
+	Reason   error
+}
+
+// Error names the provider, the key source and the vault entry to store the key under.
+func (e LegacyKeySourceError) Error() string {
+	return fmt.Sprintf("keys.providers.%s, key %q: %v", e.Provider, e.Source, e.Reason)
+}
+
+// Unwrap returns the reason, so a caller matches its sentinel.
+func (e LegacyKeySourceError) Unwrap() error {
+	return e.Reason
 }
 
 // ProxyEnabled reports whether the local proxy runs.
@@ -108,6 +131,9 @@ func ValidateKeys(keys *KeysConfig) error {
 	}
 	for _, provider := range sortedProviders(keys.Providers) {
 		if err := validateProvider(provider, keys.Providers[provider]); err != nil {
+			if _, legacy := errors.AsType[LegacyKeySourceError](err); legacy {
+				return err
+			}
 			return fmt.Errorf("keys.providers.%s: %w", provider, err)
 		}
 	}
@@ -121,10 +147,12 @@ func repairKeys(cfg *Config) []IgnoredValue {
 	var ignored []IgnoredValue
 	for _, provider := range sortedProviders(cfg.Keys.Providers) {
 		pool := cfg.Keys.Providers[provider]
-		if err := validateProvider(provider, pool); err != nil {
-			ignored = append(ignored, IgnoredValue{Key: keysKey + ".providers." + provider, Value: maskedValue(pool), Reason: err, Fallback: FallbackUnset})
-			delete(cfg.Keys.Providers, provider)
+		err := validateProvider(provider, pool)
+		if err == nil || errors.Is(err, ErrKeysPlaintext) || errors.Is(err, ErrKeysSourceRemoved) {
+			continue
 		}
+		ignored = append(ignored, IgnoredValue{Key: keysKey + ".providers." + provider, Value: maskedValue(pool), Reason: err, Fallback: FallbackUnset})
+		delete(cfg.Keys.Providers, provider)
 	}
 	return ignored
 }
@@ -139,6 +167,9 @@ func sortedProviders(providers map[string]ProviderKeys) []string {
 }
 
 func validateProvider(provider string, pool ProviderKeys) error {
+	if err := validateLegacySources(provider, pool.Sources); err != nil {
+		return err
+	}
 	if provider != ProviderAnthropic && provider != ProviderOpenAI && provider != ProviderXAI {
 		return fmt.Errorf("%q: %w", provider, ErrKeysProvider)
 	}
@@ -158,6 +189,29 @@ func validateProvider(provider string, pool ProviderKeys) error {
 		return ErrKeysNoSource
 	}
 	return validateSources(pool.Sources)
+}
+
+func validateLegacySources(provider string, sources []KeySource) error {
+	for index := range sources {
+		if err := legacySourceError(provider, sources[index]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func legacySourceError(provider string, source KeySource) error {
+	reason := ErrKeysSourceRemoved
+	if written(source.Literal) {
+		reason = ErrKeysPlaintext
+	} else if !written(source.KeyEnv) && !written(source.KeyFile) && !written(source.KeyCmd) {
+		return nil
+	}
+	entry := source.Vault
+	if entry == "" {
+		entry = source.Name
+	}
+	return LegacyKeySourceError{Provider: provider, Source: source.Name, Entry: entry, Reason: reason}
 }
 
 func validateBaseURL(raw string) error {
@@ -189,25 +243,20 @@ func validateStatuses(statuses []int) error {
 
 func validateSources(sources []KeySource) error {
 	seen := make(map[string]bool, len(sources))
-	for _, source := range sources {
+	for index := range sources {
+		source := sources[index]
 		if strings.TrimSpace(source.Name) == "" || seen[source.Name] {
 			return fmt.Errorf("%q: %w", source.Name, ErrKeysSourceName)
 		}
 		seen[source.Name] = true
-		if err := validateSourceOrigin(source); err != nil {
+		if err := validateSourceVault(source); err != nil {
 			return fmt.Errorf("key %q: %w", source.Name, err)
 		}
 	}
 	return nil
 }
 
-func validateSourceOrigin(source KeySource) error {
-	if source.Literal != "" {
-		return ErrKeysPlaintext
-	}
-	if source.KeyEnv != "" || source.KeyFile != "" || len(source.KeyCmd) > 0 {
-		return ErrKeysSourceRemoved
-	}
+func validateSourceVault(source KeySource) error {
 	if source.Vault == "" {
 		return ErrKeysSource
 	}

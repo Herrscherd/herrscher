@@ -6,12 +6,13 @@ const (
 	ErrorLine                   = "cli.error.line"
 	CommandUnknown              = "cli.command.unknown"
 	WhoamiUnknownArgument       = "cli.whoami.unknown_argument"
-	EnvContinuing               = "cli.env.continuing"
 	EnvOpenFailed               = "cli.env.open_failed"
 	EnvSetFailed                = "cli.env.set_failed"
 	EnvReadFailed               = "cli.env.read_failed"
 	EnvVaultRead                = "cli.env.vault_read"
 	EnvLegacyLine               = "cli.env.legacy_secret"
+	ConfigLegacyKey             = "cli.config.legacy_key"
+	ConnectorLegacyFile         = "cli.connector.legacy_file"
 	ProcessNotHardened          = "cli.process.not_hardened"
 	TransportAnnounceKeyUnset   = "cli.transport.announce_key_unset"
 	TransportAnnounceKeyInvalid = "cli.transport.announce_key_invalid"
@@ -32,12 +33,13 @@ func cliKeys() map[Key][]string {
 		ErrorLine:                   {ParamMessage},
 		CommandUnknown:              {ParamName},
 		WhoamiUnknownArgument:       {ParamArg},
-		EnvContinuing:               {ParamErr},
 		EnvOpenFailed:               {ParamErr},
 		EnvSetFailed:                {ParamKey, ParamErr},
 		EnvReadFailed:               {ParamErr},
 		EnvVaultRead:                {ParamErr},
 		EnvLegacyLine:               {ParamKey, ParamPath},
+		ConfigLegacyKey:             {ParamProvider, ParamName, ParamCommand},
+		ConnectorLegacyFile:         {ParamPath, ParamFamily},
 		ProcessNotHardened:          {ParamErr},
 		TransportAnnounceKeyUnset:   nil,
 		TransportAnnounceKeyInvalid: {ParamErr},

@@ -46,7 +46,7 @@ func TestEachRefusedValueIsReadAsTheSideThatGrantsLess(t *testing.T) {
 		{"compactAt out of range", `{"compactAt": 150}`, compactAtKey, "150", FallbackUnset, func(c Config) bool { return c.CompactAt == nil }},
 		{"compactStack listing a stage twice", `{"compactStack": ["backend", "backend"]}`, compactStackKey, `["backend","backend"]`, FallbackUnset, func(c Config) bool { return c.CompactStack == nil }},
 		{"contextLimits with a zero size", `{"contextLimits": {"codex": 0, "claude": 5}}`, "contextLimits.codex", "0", FallbackUnset, func(c Config) bool { return len(c.ContextLimits) == 1 && c.ContextLimits["claude"] == 5 }},
-		{"keys with a refused provider", `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "openai": {"strategy": "random", "sources": [{"name": "o", "key_cmd": ["pass", "show", "o"]}]}}}}`, "keys.providers.openai", `{"sources":[{"key_cmd":["…","…","…"],"name":"…"}],"strategy":"…"}`, FallbackUnset, func(c Config) bool {
+		{"keys with a refused provider", `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "openai": {"strategy": "random", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`, "keys.providers.openai", `{"sources":[{"name":"…","vault":"…"}],"strategy":"…"}`, FallbackUnset, func(c Config) bool {
 			_, openai := c.Keys.Providers[ProviderOpenAI]
 			_, anthropic := c.Keys.Providers[ProviderAnthropic]
 			return anthropic && !openai && c.Keys.ProxyEnabled()
@@ -274,8 +274,6 @@ func TestNoValueUnderKeysShowsAStringItHolds(t *testing.T) {
 		body   string
 		secret string
 	}{
-		"key_cmd as a string":                  {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": "vault read -field=token secret/anthropic"}]}}}}`, "vault"},
-		"a wrongly typed key_cmd item":         {`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "key_cmd": ["vault", "read", 7, "secret/anthropic"]}]}}}}`, "secret/anthropic"},
 		"a base URL with userinfo":             {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://user:hunter2@x.example", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "hunter2"},
 		"a base URL with a token in its query": {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/p?api_key=sk-SECRET", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "sk-SECRET"},
 		"a base URL with a token in its path":  {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/sk-PATHSECRET/v1", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "sk-PATHSECRET"},

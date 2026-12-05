@@ -46,14 +46,14 @@ func useEnvState(t *testing.T) (string, string) {
 
 func TestEnvSetOfASecretGoesToTheVault(t *testing.T) {
 	_, envFile := useEnvState(t)
-	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "DISCORD_BOT_TOKEN", paramValue: envSecretValue}); err != nil {
+	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "GATEWAY_BOT_TOKEN", paramValue: envSecretValue}); err != nil {
 		t.Fatalf("env set of a secret: %v", err)
 	}
 	opened, err := vault.Open(t.Context(), vault.DefaultDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := opened.Value(vault.EnvName("DISCORD_BOT_TOKEN"))
+	got, err := opened.Value(vault.EnvName("GATEWAY_BOT_TOKEN"))
 	if err != nil || got != envSecretValue {
 		t.Fatalf("vault holds %q, %v; want the secret", got, err)
 	}
@@ -79,14 +79,14 @@ func TestEnvSetOfASettingStaysInTheFile(t *testing.T) {
 
 func TestEnvGetShowsASecretHidden(t *testing.T) {
 	_, envFile := useEnvState(t)
-	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "DISCORD_BOT_TOKEN", paramValue: envSecretValue}); err != nil {
+	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "GATEWAY_BOT_TOKEN", paramValue: envSecretValue}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "DISCORD_BOT_TOKEN"})
+	got, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "GATEWAY_BOT_TOKEN"})
 	if err != nil {
 		t.Fatalf("env get of a secret: %v", err)
 	}
-	if got != "DISCORD_BOT_TOKEN="+hiddenEnvValue {
+	if got != "GATEWAY_BOT_TOKEN="+hiddenEnvValue {
 		t.Fatalf("env get = %q, want the secret hidden", got)
 	}
 	all, err := runEnvVerb(t, envFile, "get", nil)
@@ -97,20 +97,20 @@ func TestEnvGetShowsASecretHidden(t *testing.T) {
 
 func TestEnvUnsetRemovesTheVaultSecret(t *testing.T) {
 	_, envFile := useEnvState(t)
-	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "DISCORD_BOT_TOKEN", paramValue: envSecretValue}); err != nil {
+	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "GATEWAY_BOT_TOKEN", paramValue: envSecretValue}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runEnvVerb(t, envFile, "unset", map[string]string{paramKey: "DISCORD_BOT_TOKEN"}); err != nil {
+	if _, err := runEnvVerb(t, envFile, "unset", map[string]string{paramKey: "GATEWAY_BOT_TOKEN"}); err != nil {
 		t.Fatalf("env unset of a secret: %v", err)
 	}
 	opened, err := vault.Open(t.Context(), vault.DefaultDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := opened.Value(vault.EnvName("DISCORD_BOT_TOKEN")); !errors.Is(err, vault.ErrNotFound) {
+	if _, err := opened.Value(vault.EnvName("GATEWAY_BOT_TOKEN")); !errors.Is(err, vault.ErrNotFound) {
 		t.Fatalf("Value after unset = %v, want vault.ErrNotFound", err)
 	}
-	if _, err := runEnvVerb(t, envFile, "unset", map[string]string{paramKey: "DISCORD_BOT_TOKEN"}); !errors.Is(err, errEnvNoSuchKey) {
+	if _, err := runEnvVerb(t, envFile, "unset", map[string]string{paramKey: "GATEWAY_BOT_TOKEN"}); !errors.Is(err, errEnvNoSuchKey) {
 		t.Fatalf("second env unset = %v, want errEnvNoSuchKey", err)
 	}
 }
@@ -118,7 +118,7 @@ func TestEnvUnsetRemovesTheVaultSecret(t *testing.T) {
 func TestNoPlaintextSecretIsWrittenToTheStateDirectory(t *testing.T) {
 	stateDir, envFile := useEnvState(t)
 	for _, args := range []map[string]string{
-		{paramKey: "DISCORD_BOT_TOKEN", paramValue: envSecretValue},
+		{paramKey: "GATEWAY_BOT_TOKEN", paramValue: envSecretValue},
 		{paramKey: "HERRSCHER_WEBHOOK_SECRET", paramValue: envSecretValue + "-webhook"},
 	} {
 		if _, err := runEnvVerb(t, envFile, "set", args); err != nil {

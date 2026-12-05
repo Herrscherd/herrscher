@@ -89,6 +89,22 @@ const (
 	MCPErrEnvValueNewline = "cli.mcp.error.env_value_newline"
 	MCPErrEnvValueNUL     = "cli.mcp.error.env_value_nul"
 	CmdParamMCPTrust      = "cli.help.param.mcp.trust_tracked"
+	CmdParamMCPAgent      = "cli.help.param.mcp.agent"
+	CmdParamMCPSession    = "cli.help.param.mcp.session"
+	CmdParamMCPDefault    = "cli.help.param.mcp.default"
+	MCPEnabledAgent       = "cli.mcp.enabled.agent"
+	MCPDisabledAgent      = "cli.mcp.disabled.agent"
+	MCPEnabledSession     = "cli.mcp.enabled.session"
+	MCPDisabledSession    = "cli.mcp.disabled.session"
+	MCPEnabledDefault     = "cli.mcp.enabled.default"
+	MCPDisabledDefault    = "cli.mcp.disabled.default"
+	MCPErrScope           = "cli.mcp.error.scope"
+	MCPErrRefresh         = "cli.mcp.error.refresh"
+	MCPErrRollback        = "cli.mcp.error.rollback"
+	MCPListWeight         = "cli.mcp.list.weight"
+	MCPListWeightNone     = "cli.mcp.list.weight_none"
+	MCPListAgents         = "cli.mcp.list.agents"
+	MCPListDefault        = "cli.mcp.list.default"
 )
 
 func mcpKeys() map[Key][]string {
@@ -179,5 +195,21 @@ func mcpKeys() map[Key][]string {
 		MCPErrEnvValueNewline:     {ParamServer, ParamKey},
 		MCPErrEnvValueNUL:         {ParamServer, ParamKey},
 		CmdParamMCPTrust:          nil,
+		CmdParamMCPAgent:          nil,
+		CmdParamMCPSession:        nil,
+		CmdParamMCPDefault:        nil,
+		MCPEnabledAgent:           {ParamName, ParamAgent},
+		MCPDisabledAgent:          {ParamName, ParamAgent},
+		MCPEnabledSession:         {ParamName, ParamSession},
+		MCPDisabledSession:        {ParamName, ParamSession},
+		MCPEnabledDefault:         {ParamName},
+		MCPDisabledDefault:        {ParamName},
+		MCPErrScope:               nil,
+		MCPErrRefresh:             {ParamSession},
+		MCPErrRollback:            {ParamCause, ParamRollback},
+		MCPListWeight:             {ParamTools, ParamBytes, ParamTokens},
+		MCPListWeightNone:         nil,
+		MCPListAgents:             {ParamAgents},
+		MCPListDefault:            nil,
 	}
 }

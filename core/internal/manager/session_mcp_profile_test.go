@@ -35,6 +35,11 @@ func profiledStore(t *testing.T, st *state.State, profiles string) *agent.Store 
 	}); err != nil {
 		t.Fatal(err)
 	}
+	for _, server := range []string{"alpha", "beta"} {
+		if err := st.SetMCPAgentUse("roblox", server, true); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if profiles != "" {
 		if err := os.WriteFile(filepath.Join(created.Home, "mcp-profiles.json"), []byte(profiles), 0o600); err != nil {
 			t.Fatal(err)

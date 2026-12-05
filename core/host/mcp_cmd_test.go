@@ -48,6 +48,15 @@ func weightRegistry(t *testing.T, records ...state.MCPServer) *state.State {
 	return store
 }
 
+func useFor(t *testing.T, store *state.State, agentName string, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		if err := store.SetMCPAgentUse(agentName, name, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestHostFakeMCP(t *testing.T) {
 	if os.Getenv(hostFakeMCPEnv) == "" {
 		t.Skip("helper server of the mcp weight deep test, started only as a child process")
@@ -113,6 +122,7 @@ func TestMCPWeightWithoutDeepDescribesEachServerWithoutStartingIt(t *testing.T) 
 		state.MCPServer{Name: "local", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: state.MCPPending},
 		state.MCPServer{Name: "remote", Transport: transportHTTP, URL: "https://example.invalid/mcp", Status: state.MCPPending},
 	)
+	useFor(t, store, "described", "local", "remote")
 	agents := singleAgent{name: "described", home: t.TempDir()}
 	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "described", asJSON: true})
 	if err != nil {
@@ -138,6 +148,7 @@ func TestMCPWeightDeepMeasuresTheServer(t *testing.T) {
 	if err := mcpregistry.Store(t.Context(), vault.DefaultDir(), "fake", map[string]string{hostFakeMCPEnv: "1"}); err != nil {
 		t.Fatal(err)
 	}
+	useFor(t, store, "deep", "fake")
 	agents := singleAgent{name: "deep", home: t.TempDir()}
 	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "deep", deep: true, asJSON: true})
 	if err != nil {

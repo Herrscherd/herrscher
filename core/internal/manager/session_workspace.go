@@ -62,7 +62,12 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 		}
 		return placement{wt: worktrees, repo: repo, project: project, space: space, mcp: selection}, nil
 	}
-	return placement{wt: worktrees, repo: repo, project: project, space: space}, nil
+	selection, err := h.provisionSessionMCP(ctx, req, space)
+	if err != nil {
+		h.rollbackWorkspace(ctx, worktrees, repo, req.name, space)
+		return placement{}, err
+	}
+	return placement{wt: worktrees, repo: repo, project: project, space: space, mcp: selection}, nil
 }
 
 func (h *Handler) rollbackPlacement(ctx context.Context, place placement, name string) {
@@ -140,6 +145,11 @@ func (h *Handler) folderHolder(name string, place worktree.Placement) (state.Ses
 }
 
 func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktrees Worktrees, repo string, space *workspace) (agent.MCPSelection, error) {
+	ctx, leave, enterErr := h.enterMCP(ctx)
+	if enterErr != nil {
+		return agent.MCPSelection{}, enterErr
+	}
+	defer leave()
 	agentName := req.runtime.agent
 	if req.shared {
 		return agent.MCPSelection{}, &SharedAgentError{Agent: agentName}
@@ -159,7 +169,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	}
 	agentSpec, found := h.agents.Get(agentName)
 	if !found {
-		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)
+		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, &UnknownAgentError{Name: agentName}
 	}
 	if req.runtime.vendor == "" {
@@ -169,19 +179,57 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		req.runtime.cmd = agentSpec.Cmd
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
-	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir())
+	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir(), mcpregistry.Scope{Agent: agentName, Parent: req.options.parent})
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
-		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)
+		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	h.logMCPSelection(req.name, selection)
 	agentSpec.MCPNotice = h.mcpDropNotice(h.noticeLanguage(req.lang), selection)
 	if err := h.materializeOn(ctx, req.hostName, agentSpec, space.path, req.mode != approval.ModeBypass.String()); err != nil {
-		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)
+		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	return selection, nil
+}
+
+func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, space workspace) (agent.MCPSelection, error) {
+	ctx, leave, enterErr := h.enterMCP(ctx)
+	if enterErr != nil {
+		return agent.MCPSelection{}, enterErr
+	}
+	defer leave()
+	if space.path == "" {
+		return agent.MCPSelection{}, nil
+	}
+	scope := mcpregistry.Scope{Parent: req.options.parent}
+	role := agent.DelegationRole(req.options.parent)
+	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)}.SelectMCP(role)
+	if err != nil {
+		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
+	}
+	if len(selection.Servers) == 0 {
+		return selection, nil
+	}
+	h.logMCPSelection(req.name, selection)
+	if err := h.materializeMCPOn(ctx, req.hostName, space.path, selection); err != nil {
+		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
+	}
+	return selection, nil
+}
+
+func (h *Handler) rollbackProvision(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) {
+	rollback, cancel := mcpRollbackContext(ctx)
+	defer cancel()
+	h.rollbackWorkspace(rollback, worktrees, repo, name, space)
+}
+
+func (h *Handler) provisionSessionFailure(session string, err error) error {
+	if key, params, ok := MaterializeProblem(err, ""); ok {
+		return h.keyed(key, params, err)
+	}
+	return h.keyed(clitext.HostErrProvisionSession, clitext.Params{clitext.ParamSession: session, clitext.ParamErr: err.Error()}, err)
 }
 
 func (h *Handler) provisionFailure(agentName string, err error) error {

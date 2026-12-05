@@ -3573,6 +3573,26 @@
     "other": "the MCP profile file of agent \"{{.Agent}}\" names role \"{{.Role}}\", which is not assignable (accepted roles: {{.Accepted}})"
   },
   {
+    "id": "cli.host.err.payload_syntax",
+    "description": "Error of a host command, the JSON payload it reads is not well formed; names only the byte offset where the parse broke",
+    "other": "invalid JSON at byte {{.Offset}}"
+  },
+  {
+    "id": "cli.host.err.payload_type",
+    "description": "Error of a host command, a value of the JSON payload has the wrong type; names only the byte offset",
+    "other": "JSON value of the wrong type at byte {{.Offset}}"
+  },
+  {
+    "id": "cli.host.err.payload_other",
+    "description": "Error of a host command, the JSON payload it reads cannot be decoded for another reason",
+    "other": "invalid JSON"
+  },
+  {
+    "id": "cli.host.err.payload_read",
+    "description": "Error of a host command, the JSON payload it reads cannot be read from its input; names nothing from the payload",
+    "other": "cannot read the JSON payload"
+  },
+  {
     "id": "cli.host.err.mcp_profile_null",
     "description": "Reply of a host command, the MCP profile of a role is null instead of a list of server names",
     "other": "the MCP profile file of agent \"{{.Agent}}\" gives role \"{{.Role}}\" a null entry, want a list of server names"
@@ -3596,6 +3616,11 @@
     "id": "cli.host.err.provision_agent",
     "description": "Reply of a host command, err provision agent",
     "other": "provision agent \"{{.Agent}}\": {{.Err}}"
+  },
+  {
+    "id": "cli.host.err.provision_session",
+    "description": "Reply of a host command, the MCP servers of a session without agent could not be written",
+    "other": "provision the MCP servers of session \"{{.Session}}\": {{.Err}}"
   },
   {
     "id": "cli.host.err.create_channel",
@@ -8705,6 +8730,21 @@
     "other": "import a file git tracks, once you have read it"
   },
   {
+    "id": "cli.help.param.mcp.agent",
+    "description": "Help of the --agent flag of mcp enable and mcp disable",
+    "other": "limit the change to one agent's set of servers"
+  },
+  {
+    "id": "cli.help.param.mcp.session",
+    "description": "Help of the --session flag of mcp enable and mcp disable",
+    "other": "cut or restore the server for that session only"
+  },
+  {
+    "id": "cli.help.param.mcp.default",
+    "description": "Help of the --default flag of mcp enable and mcp disable",
+    "other": "change the set used by sessions without agent"
+  },
+  {
     "id": "cli.help.param.mcp.from",
     "description": "Help of the --from param of mcp import",
     "other": "the config file to import, as an absolute path"
@@ -8833,6 +8873,71 @@
     "id": "cli.mcp.disabled",
     "description": "Reply of mcp disable",
     "other": "MCP server {{.Name}} is disabled"
+  },
+  {
+    "id": "cli.mcp.enabled.agent",
+    "description": "Reply of mcp enable --agent",
+    "other": "MCP server {{.Name}} is enabled for agent {{.Agent}}"
+  },
+  {
+    "id": "cli.mcp.disabled.agent",
+    "description": "Reply of mcp disable --agent",
+    "other": "MCP server {{.Name}} is removed from agent {{.Agent}}"
+  },
+  {
+    "id": "cli.mcp.enabled.session",
+    "description": "Reply of mcp enable --session, the session's cut is lifted",
+    "other": "MCP server {{.Name}} is back on for session {{.Session}}"
+  },
+  {
+    "id": "cli.mcp.disabled.session",
+    "description": "Reply of mcp disable --session, the server is cut for that session only",
+    "other": "MCP server {{.Name}} is cut for session {{.Session}}"
+  },
+  {
+    "id": "cli.mcp.enabled.default",
+    "description": "Reply of mcp enable --default",
+    "other": "MCP server {{.Name}} is enabled for sessions without agent"
+  },
+  {
+    "id": "cli.mcp.disabled.default",
+    "description": "Reply of mcp disable --default",
+    "other": "MCP server {{.Name}} is removed from the default set of sessions without agent"
+  },
+  {
+    "id": "cli.mcp.error.scope",
+    "description": "Refusal of mcp enable or disable naming more than one of --agent, --session and --default",
+    "other": "choose one scope: --agent, --session or --default"
+  },
+  {
+    "id": "cli.mcp.error.refresh",
+    "description": "Failure of mcp enable or disable --session when the session could not be regenerated with the new servers",
+    "other": "session {{.Session}} could not be regenerated with the new MCP servers"
+  },
+  {
+    "id": "cli.mcp.error.rollback",
+    "description": "Failure of mcp enable or disable --session when the previous MCP set could not be put back after a failed regeneration, so the change stays half applied",
+    "other": "the previous MCP set could not be put back, so the change stays half applied. Cause: {{.Cause}}. Putting it back failed too: {{.Rollback}}. To go on, fix the cause, then for each session reported at the next start, turn off and on again a server it keeps, which regenerates its files"
+  },
+  {
+    "id": "cli.mcp.list.weight",
+    "description": "Weight line of mcp list for a measured server",
+    "other": "  weight: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.mcp.list.weight_none",
+    "description": "Weight line of mcp list for a server never measured",
+    "other": "  weight: not measured yet (mcp restart measures it)"
+  },
+  {
+    "id": "cli.mcp.list.agents",
+    "description": "Line of mcp list naming the agents whose set keeps the server",
+    "other": "  agents: {{.Agents}}"
+  },
+  {
+    "id": "cli.mcp.list.default",
+    "description": "Line of mcp list when the server is in the default set of sessions without agent",
+    "other": "  default: sessions without agent"
   },
   {
     "id": "cli.mcp.status.disabled",
@@ -9093,5 +9198,30 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Error of a host command: an identity is malformed",
     "other": "herrscher: an identity is local, or a kind and an id, such as chat:189234"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_format",
+    "description": "Reply of a host command, the Claude settings file is not a JSON object so Herrscher does not merge its approval into it",
+    "other": "{{.Path}} is not a JSON object, Herrscher refuses to merge the MCP approval into it: fix or remove this file, then start the session again"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_key",
+    "description": "Reply of a host command, the Claude settings file already sets a key Herrscher manages without Herrscher, which is not overwritten",
+    "other": "{{.Path}} already sets {{.Key}} without Herrscher, refusing to overwrite it: remove that key, then start the session again"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_drift",
+    "description": "Reply of a host command, a setting Herrscher wrote was edited by hand since, so the MCP change is cancelled and the previous servers are put back",
+    "other": "{{.Path}} changed {{.Key}} since Herrscher wrote it: the change was cancelled and the previous MCP servers were put back. To go on, put back the value Herrscher wrote or remove that key by hand, then run the command again"
+  },
+  {
+    "id": "cli.host.err.mcp_busy",
+    "description": "Reply of a host command, another MCP change still holds the slot until the operation deadline",
+    "other": "another MCP change is still running: wait for it to finish, then run the command again"
+  },
+  {
+    "id": "cli.host.warn.mcp_pending",
+    "description": "Warning at startup, a session's MCP change was interrupted before its files were regenerated, so those files may not match the saved servers",
+    "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
   }
 ]

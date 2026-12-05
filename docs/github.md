@@ -17,9 +17,10 @@ Herrscher then saves the access token and the refresh token in the vault of the
 state directory (`HERRSCHER_STATE_DIR`, by default `~/.config/herrscher`), as an
 entry of type `forge` named by a digest of the host. The vault holds only
 ciphertext on disk. Tokens are never printed, never passed on the command line
-and never written to a log. A plaintext `forge-connections.json` left by an
-earlier version makes the daemon refuse to start until it is deleted; then run
-`herrscher connect` again. See [Secrets](secrets.md).
+and never written to a log. Herrscher reads the saved tokens from the vault only:
+a `forge-connections.json` left in plaintext by an earlier version is not read,
+and nothing is migrated from it. Run `herrscher connect` to save the connection
+again. See [Secrets](secrets.md).
 
 The access token expires after eight hours. Herrscher renews it with the refresh
 token five minutes before it expires, and saves the new access token together
@@ -105,23 +106,17 @@ sources as forge operations do.
 
 ## Warnings
 
-Herrscher prints these warnings. Each one names the file or the host, never a
+Herrscher logs these warnings. Each one names the host and the error, never a
 token.
 
-- **The connections file is readable by other users.** Status warns with its
-  path. Connect again to rewrite the file with owner-only access.
-- **The connections file cannot be read.** Status names its path and says to run
-  `herrscher connect logout`, which removes it, then connect again.
-- **The renewed connection could not be saved.** The renewed token is kept in
-  memory and used by this process. GitHub has already replaced the refresh token
-  that the file still holds, so when this process stops before the file is saved
-  again, the saved connection is refused at the next start and you run
-  `herrscher connect github` again. Herrscher warns once while saves keep
-  failing, and again only after a save has succeeded and a later one fails.
-- **The connections file cannot be read, but a renewed token is held in
-  memory.** The token kept in memory is used while it is still valid, and
-  herrscher tries to save it again at each use. Once it has expired, forge
-  operations fail with the read error.
+- **refresh the saved forge token.** A renewal failed while the saved token is
+  still valid. The saved token is used until it expires.
+- **forge renewal not finished, using the renewed token kept in memory.** The
+  renewed token could not be saved to the vault. It is kept in memory and used by
+  this process; when this process stops before the vault is written, the saved
+  connection is refused at the next start, and you run `herrscher connect` again.
+- **mark forge token refused.** The mark that a token was refused could not be
+  saved to the vault. The token is tried again at the next use.
 
 ## Log out
 
@@ -130,10 +125,9 @@ herrscher connect logout
 herrscher connect logout --host ghe.example.com
 ```
 
-This removes the saved tokens of the host from the file. It does not revoke
+This removes the saved tokens of the host from the vault. It does not revoke
 them on GitHub: the grant of the herrscher App stays active until you revoke it.
-Logout prints the page where you revoke it, and status prints the same link. If
-the file of saved connections cannot be read, logout removes the whole file.
+Logout prints the page where you revoke it, and status prints the same link.
 
 ## Without the GitHub App
 
@@ -638,8 +632,8 @@ isolation of the agents from the user that runs herrscher.
   until then.
 - **The device code expired or was denied.** Run `herrscher connect github`
   again and approve within the time the code gives.
-- **The saved connections file cannot be read.** Status names its path and
-  says to run `herrscher connect logout`, which removes it, then connect again.
+- **The saved connection cannot be read from the vault.** Run `herrscher connect`
+  to save the connection again.
 - **The forge does not accept the App's credentials.** The client settings of
   the App are wrong on that forge, so its renewals fail. This is not a refused
   token: the saved connection is not marked refused, and no other source takes

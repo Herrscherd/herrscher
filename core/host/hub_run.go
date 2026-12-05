@@ -288,6 +288,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		runningHub.announce(session, key, params)
 	})
 	runningHub.connectors = deps.connectors
+	go deps.connectors.runSyncs(ctx, log)
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, gws, func(family string) {

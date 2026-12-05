@@ -75,8 +75,8 @@ func TestRefreshMCPApprovesExactlyTheGeneratedServersOfAnAgentlessSession(t *tes
 
 func TestRefreshMCPOfAnUnknownSessionFails(t *testing.T) {
 	h, _ := refreshHandler(t)
-	if err := h.RefreshMCP(t.Context(), "ghost"); !errors.Is(err, errNoSuchSession) {
-		t.Fatalf("RefreshMCP = %v, want errNoSuchSession", err)
+	if _, ok := errors.AsType[*SessionNotFoundError](h.RefreshMCP(t.Context(), "ghost")); !ok {
+		t.Fatal("RefreshMCP of an unknown session must report SessionNotFoundError")
 	}
 }
 

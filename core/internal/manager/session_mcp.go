@@ -13,8 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-var errNoSuchSession = errors.New("no such session")
-
 // MCPRefreshError reports a session whose provider files could not be written again after a change of the MCP sets.
 type MCPRefreshError struct {
 	Session string
@@ -39,7 +37,7 @@ func (h *Handler) RefreshMCP(ctx context.Context, name string) error {
 func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	sess, found := h.st.FindSession(name)
 	if !found {
-		return fmt.Errorf("refresh the MCP servers: %w: %q", errNoSuchSession, name)
+		return &SessionNotFoundError{Name: name}
 	}
 	if sess.Worktree == "" {
 		return nil

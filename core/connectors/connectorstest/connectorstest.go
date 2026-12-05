@@ -67,6 +67,7 @@ type Fake struct {
 	syncFailure  error
 	synced       []string
 	syncStarted  chan struct{}
+	syncRelease  chan struct{}
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -211,7 +212,18 @@ func (f *Fake) HoldSync() <-chan struct{} {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.syncStarted = make(chan struct{}, syncStartedBuffer)
+	f.syncRelease = nil
 	return f.syncStarted
+}
+
+// HoldSyncIgnoringContext is [Fake.HoldSync] for a sync that does not watch its context: each daemon sync returns only once the returned release func is called.
+func (f *Fake) HoldSyncIgnoringContext() (<-chan struct{}, func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.syncStarted = make(chan struct{}, syncStartedBuffer)
+	release := make(chan struct{})
+	f.syncRelease = release
+	return f.syncStarted, sync.OnceFunc(func() { close(release) })
 }
 
 func (f *Fake) sync(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) error {
@@ -227,10 +239,15 @@ func (f *Fake) sync(ctx context.Context, config contracts.ConnectorConfig, secre
 	f.mu.Lock()
 	f.synced = append(f.synced, config.Instance.String())
 	started := f.syncStarted
+	release := f.syncRelease
 	failure := f.syncFailure
 	f.mu.Unlock()
 	if started != nil {
 		started <- struct{}{}
+		if release != nil {
+			<-release
+			return nil
+		}
 		<-ctx.Done()
 		return ctx.Err()
 	}

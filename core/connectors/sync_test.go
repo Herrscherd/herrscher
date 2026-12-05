@@ -134,17 +134,54 @@ func TestRemoveInterruptsTheSyncInFlightAndNothingSyncsAfterIt(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- service.SyncAll(t.Context()) }()
 	<-started
-	if err := service.Remove(t.Context(), testInstance); err != nil {
-		t.Fatalf("Remove: %v", err)
+	removed := make(chan error, 1)
+	go func() { removed <- service.Remove(t.Context(), testInstance) }()
+	select {
+	case err := <-removed:
+		if err != nil {
+			t.Fatalf("Remove: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Remove waited for the sync in flight instead of interrupting it: Remove still blocked 5s after its call")
 	}
-	if err := <-done; err != nil {
-		t.Fatalf("SyncAll interrupted by Remove = %v, want no failure reported", err)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("SyncAll interrupted by Remove = %v, want no failure reported", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Remove did not interrupt the sync in flight: SyncAll still runs 5s after Remove returned")
 	}
 	if err := service.SyncAll(t.Context()); err != nil {
 		t.Fatalf("SyncAll after Remove: %v", err)
 	}
 	if synced := fake.Synced(); len(synced) != 1 {
 		t.Fatalf("synced %v, want only the sync Remove interrupted", synced)
+	}
+}
+
+func TestASyncThatIgnoresItsContextHoldsRunSyncPastItsCancel(t *testing.T) {
+	fake, service := syncService(t, time.Hour, Instance{Name: testInstance, Kind: connectorstest.KindPlain})
+	started, release := fake.HoldSyncIgnoringContext()
+	t.Cleanup(release)
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		service.RunSync(ctx, func(err error) { t.Errorf("RunSync reported %v after its cancel", err) })
+	}()
+	<-started
+	cancel()
+	select {
+	case <-stopped:
+		t.Fatal("RunSync returned while its sync ignored the cancel, want it held until the sync returns")
+	case <-time.After(200 * time.Millisecond):
+	}
+	release()
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("RunSync did not return once its sync returned")
 	}
 }
 

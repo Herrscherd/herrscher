@@ -17,8 +17,8 @@ jobs:
     needs: book-quality
     runs-on: ubuntu-latest
     steps:
-      - name: Fail when a quality group failed or was cancelled
-        if: contains(needs.book-quality.result, 'failure') || contains(needs.book-quality.result, 'cancelled')
+      - name: Fail unless every quality group succeeded
+        if: needs.book-quality.result != 'success'
         run: exit 1
   book-quality:
     name: book (${{ matrix.group }})
@@ -56,6 +56,8 @@ jobs:
         env:
           HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
         run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
+      - name: Every check.sh job sits in exactly one group, and a misspelled name fails
+        run: scripts/check_only_test.sh
       - name: Quality chain of the go-book
         env:
           HERRSCHER_CHECK_ONLY: ${{ matrix.jobs }}

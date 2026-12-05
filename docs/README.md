@@ -24,6 +24,8 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Budgets](budgets.md) | Spend and token caps for sessions, and how a paused session resumes. |
 | [Memory bench](memory-bench.md) | Measuring the memory settings against each other, under a hard spend ceiling. |
 | [Self tools](self-tools.md) | The MCP server a session uses to read and configure its own daemon, and what it may change. |
+| [MCP servers](mcp.md) | The daemon's registry of MCP servers: adding, listing, restarting, importing, and keeping their secrets write-only. |
 | [Drives](drives.md) | Google Drive, Dropbox, OneDrive, Proton Drive, S3 and R2 folders, the access of each agent, each write asked, the journal. |
+| [Client protocol](protocol.md) | The sockets, framing, replay, error codes and version a client that is not written in Go speaks, and where the schema lives. |
 | [Environment variables](env.md) | Every variable the binary reads, its default, and who reads it. |
 | [Secrets](secrets.md) | Where the secrets live, the `vault` verbs, the key file, and how to back up the vault and its key apart. |

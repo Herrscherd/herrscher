@@ -941,6 +941,11 @@
     "other": "herrscher: the approval socket answered another request, so this tool call is refused"
   },
   {
+    "id": "hook.approval_protocol_mismatch",
+    "description": "The approval hook refuses a tool call because the approval socket speaks another protocol version",
+    "other": "herrscher: the approval socket speaks another protocol version, so this tool call is refused"
+  },
+  {
     "id": "hook.approval_answer_invalid",
     "description": "The approval hook refuses a tool call because the approval socket sent a decision it does not know",
     "other": "herrscher: the approval socket sent an unknown decision, so this tool call is refused"
@@ -1325,6 +1330,11 @@
     "id": "warn.env_ignored",
     "description": "Warning at startup: a switch in the daemon's environment holds neither on nor off. Name is the variable, Value the value quoted, Reason the accepted values and Fallback what the daemon reads instead",
     "other": "herrscher: {{.Name}} is {{.Value}}, which the daemon does not accept ({{.Reason}}), so it reads it as {{.Fallback}}."
+  },
+  {
+    "id": "warn.self_tools_hand_edited",
+    "description": "Warning when a session starts: a provider file Herrscher owns was edited by hand, so the herrscher MCP server is not declared in it and the file is left as it is. Name is the session, Path the file",
+    "other": "herrscher: {{.Name}}: {{.Path}} was edited by hand, so the herrscher MCP server is not declared in it. Herrscher does not rewrite this file at launch and leaves it as it is. To get the servers of the registry back, delete {{.Path}}, then delete the session and create it again: Herrscher writes the file again from the registry, and the hand edits in it are lost."
   },
   {
     "id": "warn.context_delta_file_ignored",

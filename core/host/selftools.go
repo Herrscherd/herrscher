@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -26,13 +29,111 @@ const EnvSelfTools = "HERRSCHER_SELF_TOOLS"
 
 type selfToolsProvision func(ctx context.Context, worktree string) error
 
-func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger) func(context.Context, state.Session) {
+type selfToolsDrift struct {
+	mu      sync.Mutex
+	present func(incarnation string, critical func(name string)) bool
+	entries map[string][]string
+}
+
+func newSelfToolsDrift(present func(incarnation string, critical func(name string)) bool) *selfToolsDrift {
+	return &selfToolsDrift{present: present, entries: make(map[string][]string)}
+}
+
+func bindSelfToolsDrift(store *state.State) *selfToolsDrift {
+	drift := newSelfToolsDrift(store.WhileSessionPresent)
+	store.OnSessionRemoved(drift.clear)
+	store.OnSessionRenamed(drift.rename)
+	return drift
+}
+
+func (d *selfToolsDrift) recordIfPresent(incarnation string, paths []string) (string, bool) {
+	var name string
+	recorded := d.present(incarnation, func(current string) {
+		name = current
+		d.record(current, paths)
+	})
+	return name, recorded
+}
+
+func (d *selfToolsDrift) currentName(incarnation, launchedAs string) string {
+	name := launchedAs
+	d.present(incarnation, func(current string) { name = current })
+	return name
+}
+
+func (d *selfToolsDrift) clearIfPresent(incarnation string) {
+	d.present(incarnation, d.clear)
+}
+
+func (d *selfToolsDrift) record(session string, paths []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.entries[session] = paths
+}
+
+func (d *selfToolsDrift) clear(session string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	delete(d.entries, session)
+}
+
+func (d *selfToolsDrift) rename(oldName, newName string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	paths, known := d.entries[oldName]
+	if !known {
+		return
+	}
+	delete(d.entries, oldName)
+	d.entries[newName] = paths
+}
+
+func (d *selfToolsDrift) missing() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []string
+	for _, session := range slices.Sorted(maps.Keys(d.entries)) {
+		for _, path := range d.entries[session] {
+			out = append(out, session+": "+path)
+		}
+	}
+	return out
+}
+
+func handEditedPaths(err error) []string {
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		var paths []string
+		for _, inner := range joined.Unwrap() {
+			paths = append(paths, handEditedPaths(inner)...)
+		}
+		return paths
+	}
+	hand, ok := errors.AsType[*agent.HandEditedError](err)
+	if !ok {
+		return nil
+	}
+	return []string{hand.Path}
+}
+
+func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *selfToolsDrift, warn func(session, path string)) func(context.Context, state.Session) {
 	return func(ctx context.Context, sess state.Session) {
 		if provision == nil || sess.Worktree == "" {
 			return
 		}
-		if err := provision(ctx, sess.Worktree); err != nil {
-			log.Warn("self tools not fully materialized", "session", sess.Name, "err", err)
+		err := provision(ctx, sess.Worktree)
+		edited := handEditedPaths(err)
+		switch {
+		case len(edited) > 0:
+			if name, recorded := drift.recordIfPresent(sess.Incarnation, edited); recorded {
+				for _, path := range edited {
+					warn(name, path)
+				}
+			}
+		case err == nil:
+			drift.clearIfPresent(sess.Incarnation)
+		}
+		if err != nil {
+			log.Warn("self tools not fully materialized", "session", drift.currentName(sess.Incarnation, sess.Name), "err", err)
 		}
 	}
 }
@@ -57,14 +158,14 @@ const SelfToolsCallWait = agent.SelfToolsCallWait
 // SessionCommandSocketVar names the variable that carries a session's own command socket, the only one the self tools may dial.
 const SessionCommandSocketVar = control.CommandSocketVar
 
-func measuredSelfTools(reg *cli.Registry, configured config.Config, getenv func(string) string) func() health.SelfTools {
+func measuredSelfTools(reg *cli.Registry, configured config.Config, getenv func(string) string, drift *selfToolsDrift) func() health.SelfTools {
 	return func() health.SelfTools {
 		asked := getenv(EnvSelfToolsExpose)
 		if strings.TrimSpace(asked) == "" {
 			asked = configured.SelfToolsExpose()
 		}
 		exposure, err := selftools.ParseExposure(asked)
-		facts := resolvePluginWrites(getenv, configured).healthFacts(health.SelfTools{Enabled: selfToolsProvisioner(getenv, configured) != nil, Exposure: exposureName(exposure, err)})
+		facts := resolvePluginWrites(getenv, configured).healthFacts(health.SelfTools{Enabled: selfToolsProvisioner(getenv, configured) != nil, Exposure: exposureName(exposure, err), Missing: drift.missing()})
 		specs, specsErr := reg.Specs(i18n.English)
 		if specsErr != nil {
 			slog.Warn("self tools: command help texts not fully rendered", "err", specsErr)

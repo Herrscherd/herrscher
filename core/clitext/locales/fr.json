@@ -2909,8 +2909,8 @@
   },
   {
     "id": "cli.help.param.agent.create.mcp",
-    "description": "Help of the --mcp param of the command agent create",
-    "other": "ligne de commande du serveur MCP en stdio, ex. 'neublox serve --project' suivie du marqueur du worktree entre doubles accolades"
+    "description": "Help of the --mcp param, retired, of the command agent create",
+    "other": "retiré, enregistrer le serveur avec mcp add"
   },
   {
     "id": "cli.help.param.agent.create.backend",
@@ -3564,8 +3564,8 @@
   },
   {
     "id": "cli.host.err.mcp_profile_server",
-    "description": "Réponse d'une commande d'hôte, le profil MCP d'un rôle nomme un serveur que mcp.json ne déclare pas",
-    "other": "le profil MCP du rôle « {{.Role}} » de l'agent « {{.Agent}} » nomme le serveur « {{.Server}} », que son mcp.json ne déclare pas"
+    "description": "Réponse d'une commande d'hôte, le profil MCP d'un rôle nomme un serveur que le registre MCP ne déclare pas",
+    "other": "le profil MCP du rôle « {{.Role}} » de l'agent « {{.Agent}} » nomme le serveur « {{.Server}} », que le registre MCP ne déclare pas"
   },
   {
     "id": "cli.host.err.mcp_profile_role",
@@ -3861,6 +3861,16 @@
     "id": "cli.host.fault.memory_forget_unsupported",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (memory forget unsupported)",
     "other": "le backend mémoire ne gère pas forget"
+  },
+  {
+    "id": "cli.host.fault.protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
+    "other": "socket de commande : le daemon parle une autre version du protocole"
+  },
+  {
+    "id": "cli.host.fault.event_protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch, events socket)",
+    "other": "socket d'événements : le daemon parle une autre version du protocole"
   },
   {
     "id": "cli.host.fault.command_socket_empty",
@@ -8365,6 +8375,11 @@
     "other": " ; écritures des plugins : {{.Mode}}"
   },
   {
+    "id": "cli.health.facts.self_tools_missing",
+    "description": "Fin de la ligne des outils propres de la santé : l'entrée herrscher manque dans un fichier fournisseur qu'une session a modifié à la main, Value liste la session et le fichier de chacun",
+    "other": " ; entrée herrscher absente, fichier modifié à la main : {{.Value}}"
+  },
+  {
     "id": "cli.health.facts.self_tools_plugin_writes_unknown",
     "description": "End of the self tools line of health when the plugin writes setting holds a value that is none of allow and ask: the treatment in force, the value and where it was read",
     "other": " ; écritures des plugins : {{.Mode}}, car {{.Value}} dans {{.Name}} n'est ni allow ni ask"
@@ -8500,11 +8515,6 @@
     "other": "aucun trousseau système n'a répondu, la clé est donc passée dans le fichier de clé"
   },
   {
-    "id": "cli.host.vault.keyring_unreadable",
-    "description": "Ligne de raison d'une réponse de coffre : le trousseau système contient une clé illisible, le fichier de clé la porte",
-    "other": "le trousseau système contient une clé illisible, la clé est donc passée dans le fichier de clé"
-  },
-  {
     "id": "cli.host.vault.key_absent",
     "description": "Échec d'un verbe vault quand la clé du coffre est absente du trousseau système et du fichier de clé ; Place dit où elle était attendue",
     "other": "la clé du coffre est absente du trousseau système et du fichier de clé : la restaurer depuis la sauvegarde, le daemon ne crée jamais de clé pour un coffre qui contient des entrées ; elle était attendue {{.Place}}"
@@ -8593,6 +8603,341 @@
     "id": "cli.host.fault.vault_nothing_to_rotate",
     "description": "Erreur du coffre : nothing to rotate",
     "other": "le coffre ne contient aucune entrée, il n'y a rien à faire pour la rotation"
+  },
+  {
+    "id": "cli.help.cmd.mcp.add",
+    "description": "Help of the command mcp add",
+    "other": "enregistrer un serveur MCP dans le registre du daemon"
+  },
+  {
+    "id": "cli.help.cmd.mcp.list",
+    "description": "Help of the command mcp list",
+    "other": "lister les serveurs MCP enregistrés avec leur état ; les variables d'environnement ne sont citées que par leur nom"
+  },
+  {
+    "id": "cli.help.cmd.mcp.remove",
+    "description": "Help of the command mcp remove",
+    "other": "retirer un serveur MCP du registre"
+  },
+  {
+    "id": "cli.help.cmd.mcp.restart",
+    "description": "Help of the command mcp restart",
+    "other": "relancer un serveur MCP pour le sonder, et noter son état et la dernière ligne de son journal"
+  },
+  {
+    "id": "cli.help.cmd.mcp.import",
+    "description": "Help of the command mcp import",
+    "other": "importer les serveurs MCP d'un fichier de configuration Claude, Codex ou Cursor"
+  },
+  {
+    "id": "cli.help.param.mcp.name",
+    "description": "Help of the --name param of the MCP commands",
+    "other": "le nom du serveur MCP"
+  },
+  {
+    "id": "cli.help.param.mcp.command",
+    "description": "Help of the --command param of mcp add",
+    "other": "la commande locale qui lance le serveur, pour un serveur stdio"
+  },
+  {
+    "id": "cli.help.param.mcp.args",
+    "description": "Help of the --args param of mcp add",
+    "other": "les arguments de la commande, sous forme de tableau JSON de chaînes"
+  },
+  {
+    "id": "cli.help.param.mcp.url",
+    "description": "Help of the --url param of mcp add",
+    "other": "l'URL d'un serveur distant"
+  },
+  {
+    "id": "cli.help.param.mcp.transport",
+    "description": "Help of the --transport param of mcp add",
+    "other": "le transport : stdio, http ou sse ; par défaut stdio avec une commande, http avec une URL"
+  },
+  {
+    "id": "cli.help.param.mcp.env",
+    "description": "Help of the --env param of mcp add",
+    "other": "les variables d'environnement du serveur, sous forme d'objet JSON de chaînes ; écriture seule, jamais réaffichées"
+  },
+  {
+    "id": "cli.help.param.mcp.trust_tracked",
+    "description": "Aide du drapeau --trust-tracked de mcp import",
+    "other": "importer un fichier suivi par git, une fois celui-ci relu"
+  },
+  {
+    "id": "cli.help.param.mcp.from",
+    "description": "Help of the --from param of mcp import",
+    "other": "le fichier de configuration à importer, en chemin absolu"
+  },
+  {
+    "id": "cli.mcp.added",
+    "description": "Confirmation of mcp add, Name is the server name",
+    "other": "serveur MCP {{.Name}} enregistré"
+  },
+  {
+    "id": "cli.mcp.removed",
+    "description": "Confirmation of mcp remove, Name is the server name",
+    "other": "serveur MCP {{.Name}} retiré"
+  },
+  {
+    "id": "cli.mcp.restarted",
+    "description": "Result of mcp restart, Name is the server name, Status is its new state",
+    "other": "{{.Name}} : {{.Status}}"
+  },
+  {
+    "id": "cli.mcp.imported",
+    "description": "Result of mcp import, Count is the number of servers, From is the file read",
+    "other": "{{.Count}} serveurs MCP importés depuis {{.From}}"
+  },
+  {
+    "id": "cli.mcp.list.none",
+    "description": "Output of mcp list when the registry is empty",
+    "other": "aucun serveur MCP enregistré"
+  },
+  {
+    "id": "cli.mcp.list.line",
+    "description": "One server of mcp list, Name Transport Status",
+    "other": "{{.Name}} ({{.Transport}}) : {{.Status}}"
+  },
+  {
+    "id": "cli.mcp.list.env",
+    "description": "Line of mcp list naming the environment variables of a server, Names is their comma-separated names",
+    "other": "  variables d'environnement : {{.Names}}"
+  },
+  {
+    "id": "cli.mcp.list.cause",
+    "description": "Line of mcp list giving why the last probe of a server failed, Reason is the cause",
+    "other": "  échec : {{.Reason}}"
+  },
+  {
+    "id": "cli.mcp.list.journal",
+    "description": "Line of mcp list giving the last journal lines of a server, Stderr is that output with its secrets masked",
+    "other": "  journal : {{.Stderr}}"
+  },
+  {
+    "id": "cli.mcp.status.pending",
+    "description": "State of an MCP server not probed yet",
+    "other": "à connecter"
+  },
+  {
+    "id": "cli.mcp.status.connected",
+    "description": "State of an MCP server whose last probe connected",
+    "other": "connecté"
+  },
+  {
+    "id": "cli.mcp.status.failed",
+    "description": "State of an MCP server whose last probe failed",
+    "other": "en échec"
+  },
+  {
+    "id": "cli.mcp.error.exists",
+    "description": "Refusal of mcp add on a name already registered, Name is the name",
+    "other": "un serveur MCP nommé {{.Name}} est déjà enregistré"
+  },
+  {
+    "id": "cli.mcp.error.unknown",
+    "description": "Refusal of an MCP command on a name not registered, Name is the name",
+    "other": "aucun serveur MCP nommé {{.Name}}"
+  },
+  {
+    "id": "cli.mcp.error.no_name",
+    "description": "Refusal of an MCP command without a server name",
+    "other": "nommer le serveur MCP"
+  },
+  {
+    "id": "cli.mcp.error.target",
+    "description": "Refusal of mcp add with both or neither of a command and a URL",
+    "other": "un serveur MCP a besoin d'une commande ou d'une URL, pas des deux"
+  },
+  {
+    "id": "cli.mcp.error.transport",
+    "description": "Refusal of a transport the registry does not support, Transport is the transport given",
+    "other": "le transport {{.Transport}} n'est pas pris en charge, utiliser stdio, http ou sse"
+  },
+  {
+    "id": "cli.mcp.error.args",
+    "description": "Refusal of --args that is not a JSON array of strings",
+    "other": "--args attend un tableau JSON de chaînes"
+  },
+  {
+    "id": "cli.mcp.error.env",
+    "description": "Refusal of --env that is not a JSON object of strings; the value is never echoed",
+    "other": "--env attend un objet JSON de chaînes ; ses valeurs ne sont pas affichées"
+  },
+  {
+    "id": "cli.mcp.error.import_read",
+    "description": "Refusal of mcp import on a file that cannot be read, From is the path",
+    "other": "impossible de lire {{.From}}"
+  },
+  {
+    "id": "cli.mcp.error.import_parse",
+    "description": "Refusal of mcp import on a file that is not an MCP config, From is the path",
+    "other": "{{.From}} n'est pas une configuration MCP valide"
+  },
+  {
+    "id": "cli.help.cmd.mcp.enable",
+    "description": "Help of the command mcp enable",
+    "other": "réactiver un serveur MCP du registre pour les fournisseurs"
+  },
+  {
+    "id": "cli.help.cmd.mcp.disable",
+    "description": "Help of the command mcp disable",
+    "other": "retirer un serveur MCP du registre de toutes les configurations de fournisseur"
+  },
+  {
+    "id": "cli.mcp.enabled",
+    "description": "Reply of mcp enable",
+    "other": "le serveur MCP {{.Name}} est activé"
+  },
+  {
+    "id": "cli.mcp.disabled",
+    "description": "Reply of mcp disable",
+    "other": "le serveur MCP {{.Name}} est désactivé"
+  },
+  {
+    "id": "cli.mcp.status.disabled",
+    "description": "Status of an MCP server turned off",
+    "other": "désactivé"
+  },
+  {
+    "id": "cli.mcp.list.target",
+    "description": "Line of mcp list giving the command and arguments, or the URL, of a server",
+    "other": "cible : {{.Target}}"
+  },
+  {
+    "id": "cli.mcp.list.origin_imported",
+    "description": "Line of mcp list giving the file a server was imported from",
+    "other": "importé de {{.From}}"
+  },
+  {
+    "id": "cli.mcp.list.origin_added",
+    "description": "Line of mcp list for a server added with mcp add",
+    "other": "ajouté"
+  },
+  {
+    "id": "cli.mcp.error.name",
+    "description": "Refusal of a server name the registry cannot keep",
+    "other": "le nom de serveur {{.Name}} n'est pas valide : 1 à 32 lettres, chiffres, tirets ou tirets bas, le premier étant une lettre ou un chiffre"
+  },
+  {
+    "id": "cli.mcp.error.env_empty",
+    "description": "Refusal of an empty environment variable name",
+    "other": "une variable d'environnement du serveur MCP {{.Server}} a un nom vide"
+  },
+  {
+    "id": "cli.mcp.error.env_equals",
+    "description": "Refusal of an environment variable name holding an equal sign",
+    "other": "la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient '=', interdit dans un nom"
+  },
+  {
+    "id": "cli.mcp.error.env_nul",
+    "description": "Refusal of an environment variable name holding a NUL",
+    "other": "une variable d'environnement du serveur MCP {{.Server}} contient un caractère NUL"
+  },
+  {
+    "id": "cli.mcp.error.env_newline",
+    "description": "Refusal of an environment variable name holding a line break",
+    "other": "la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient un saut de ligne"
+  },
+  {
+    "id": "cli.mcp.error.env_vault",
+    "description": "Refusal of an environment variable name the vault cannot keep under the server name",
+    "other": "la variable d'environnement {{.Key}} du serveur MCP {{.Server}} ne donne pas un nom d'entrée de coffre valide, utiliser lettres, chiffres, point, tiret ou tiret bas, 64 caractères au plus une fois jointe au nom du serveur"
+  },
+  {
+    "id": "cli.mcp.error.env_short",
+    "description": "Refusal of an environment value shorter than four characters",
+    "other": "la valeur de {{.Key}} pour le serveur MCP {{.Server}} fait moins de 4 caractères : le registre refuse un secret aussi court"
+  },
+  {
+    "id": "cli.mcp.error.vault",
+    "description": "Refusal when the vault cannot store the environment of a server",
+    "other": "le coffre n'a pas pu garder l'environnement du serveur MCP"
+  },
+  {
+    "id": "cli.mcp.error.forget",
+    "description": "Refus quand mcp remove ne peut pas effacer les entrées du coffre d'un serveur déjà retiré du registre",
+    "other": "le serveur MCP {{.Name}} est déjà retiré du registre : relancer mcp remove {{.Name}} pour effacer ses entrées du coffre"
+  },
+  {
+    "id": "cli.mcp.error.disabled",
+    "description": "Refusal of mcp restart on a disabled server",
+    "other": "le serveur MCP {{.Name}} est désactivé : l'activer d'abord"
+  },
+  {
+    "id": "cli.mcp.error.import_not_file",
+    "description": "Refusal of mcp import on a path that is not a regular file",
+    "other": "{{.From}} n'est pas un fichier régulier"
+  },
+  {
+    "id": "cli.mcp.error.import_link",
+    "description": "Refus de mcp import sur un lien symbolique",
+    "other": "{{.From}} est un lien symbolique : mcp import ne lit qu'un fichier régulier"
+  },
+  {
+    "id": "cli.mcp.error.import_tracked",
+    "description": "Refus de mcp import sur un fichier suivi par git, sans --trust-tracked",
+    "other": "{{.From}} est suivi par git : il peut porter une commande lancée au prochain démarrage. Relis-le, puis relance mcp import avec --trust-tracked"
+  },
+  {
+    "id": "cli.mcp.error.env_missing",
+    "description": "Refus d'un serveur MCP enregistré dont l'entrée du coffre a disparu",
+    "other": "le coffre n'a pas de valeur pour la variable {{.Key}} du serveur MCP {{.Server}} : lance « mcp remove {{.Server}} » ou ajoute-le de nouveau"
+  },
+  {
+    "id": "cli.mcp.error.env_value_newline",
+    "description": "Refus d'une valeur de variable d'environnement contenant un saut de ligne",
+    "other": "la valeur de la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient un saut de ligne"
+  },
+  {
+    "id": "cli.mcp.error.env_value_nul",
+    "description": "Refus d'une valeur de variable d'environnement contenant un octet NUL",
+    "other": "la valeur de la variable d'environnement {{.Key}} du serveur MCP {{.Server}} contient un octet NUL"
+  },
+  {
+    "id": "cli.mcp.error.import_too_large",
+    "description": "Refusal of mcp import on a file over the size limit",
+    "other": "{{.From}} dépasse 1 Mio"
+  },
+  {
+    "id": "cli.host.err.mcp_tracked",
+    "description": "Reply of a host command, a provider configuration file tracked by git is never regenerated",
+    "other": "fichier suivi refusé : {{.Path}} est suivi par git. Le retirer de l'index avec git rm --cached, puis relancer la session"
+  },
+  {
+    "id": "cli.host.err.mcp_foreign",
+    "description": "Réponse d'une commande de l'hôte, un fichier de configuration du fournisseur qui existe sans empreinte de Herrscher n'est pas écrasé",
+    "other": "{{.Path}} existe et n'a pas été écrit par Herrscher ; retire-le ou renomme-le, puis relance la session"
+  },
+  {
+    "id": "cli.host.err.mcp_footprint",
+    "description": "Réponse d'une commande de l'hôte, le fichier d'empreintes des fichiers de configuration du fournisseur est dans un format incompatible et n'est pas migré",
+    "other": "{{.Path}} est dans un format d'empreintes que cette version de Herrscher ne lit pas : retire ce fichier, puis relance la session. Herrscher ne le migre pas"
+  },
+  {
+    "id": "cli.host.err.mcp_hand_edited",
+    "description": "Reply of a host command, a provider configuration file edited by hand is not overwritten",
+    "other": "{{.Path}} a été modifié à la main depuis la dernière génération, écrasement refusé. Le supprimer, puis relancer la session"
+  },
+  {
+    "id": "cli.host.err.file_in_use",
+    "description": "Réponse d'une commande de l'hôte, un fichier de configuration du fournisseur ouvert par un autre programme ne peut pas être remplacé",
+    "other": "{{.Path}} est ouvert dans un autre programme, il ne peut pas être remplacé : ferme le fournisseur qui le tient, puis relance la session"
+  },
+  {
+    "id": "cli.host.err.mcp_transport",
+    "description": "Reply of a host command, a provider cannot run the transport of an MCP server",
+    "other": "le serveur MCP {{.Server}} utilise le transport {{.Transport}}, que {{.Provider}} ne prend pas en charge"
+  },
+  {
+    "id": "cli.host.err.agent_mcp_removed",
+    "description": "Reply of agent create given the removed --mcp parameter",
+    "other": "agent create ne prend plus --mcp : enregistrer le serveur avec mcp add, le registre est la seule source des serveurs MCP"
+  },
+  {
+    "id": "cli.host.vault.keyring_unreadable",
+    "description": "Ligne de raison d'une réponse de coffre : le trousseau système contient une clé illisible, le fichier de clé la porte",
+    "other": "le trousseau système contient une clé illisible, la clé est donc passée dans le fichier de clé"
   },
   {
     "id": "cli.host.fault.vault_write_in_progress",

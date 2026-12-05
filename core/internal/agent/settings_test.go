@@ -36,7 +36,7 @@ func settingsMap(t *testing.T, b []byte) map[string]any {
 }
 
 func TestInjectApprovalHook(t *testing.T) {
-	base, err := buildSettings("neublox")
+	base, err := buildSettings()
 	if err != nil {
 		t.Fatalf("buildSettings: %v", err)
 	}
@@ -140,13 +140,12 @@ func TestInjectApprovalHookQuotesTheBinaryPath(t *testing.T) {
 
 func writeHomeFiles(t *testing.T, home string) {
 	t.Helper()
-	settings, err := buildSettings("")
+	settings, err := buildSettings()
 	if err != nil {
 		t.Fatalf("buildSettings: %v", err)
 	}
 	for name, data := range map[string][]byte{
 		soulFile:     []byte("You are a test agent working in {{WORKTREE}}.\n"),
-		mcpFile:      []byte(`{"mcpServers":{}}`),
 		settingsFile: settings,
 	} {
 		if err := os.WriteFile(filepath.Join(home, name), data, 0o644); err != nil {
@@ -159,7 +158,7 @@ func TestMaterializeIntoAsCarriesTheFarSideBinary(t *testing.T) {
 	home := t.TempDir()
 	writeHomeFiles(t, home)
 	dst := t.TempDir()
-	a := Agent{Name: "a", Home: home}
+	a := Agent{Name: "a", Home: home, MCPSource: sourceOf()}
 	if err := a.MaterializeIntoAs(dst, "/far/worktree", "/far/bin/herrscher"); err != nil {
 		t.Fatalf("MaterializeIntoAs: %v", err)
 	}
@@ -183,7 +182,7 @@ func TestMaterializeIntoAsWithoutBinaryWritesNoHook(t *testing.T) {
 	home := t.TempDir()
 	writeHomeFiles(t, home)
 	dst := t.TempDir()
-	a := Agent{Name: "a", Home: home}
+	a := Agent{Name: "a", Home: home, MCPSource: sourceOf()}
 	if err := a.MaterializeIntoAs(dst, "/far/worktree", ""); err != nil {
 		t.Fatalf("MaterializeIntoAs: %v", err)
 	}
@@ -311,7 +310,7 @@ func TestMaterializeWritesTheGrokHookFailingClosedWithTheClaudeCommand(t *testin
 	home := t.TempDir()
 	writeHomeFiles(t, home)
 	dst := t.TempDir()
-	if err := (Agent{Name: "a", Home: home}).MaterializeIntoAs(dst, "/far/worktree", "/far/bin/herrscher"); err != nil {
+	if err := (Agent{Name: "a", Home: home, MCPSource: sourceOf()}).MaterializeIntoAs(dst, "/far/worktree", "/far/bin/herrscher"); err != nil {
 		t.Fatalf("MaterializeIntoAs: %v", err)
 	}
 	command, handler := grokHookCommand(t, dst)
@@ -336,7 +335,7 @@ func TestMaterializeWritesTheRTKFlagInTheGrokHookOnlyWhenTheSwitchIsOn(t *testin
 			home := t.TempDir()
 			writeHomeFiles(t, home)
 			dst := t.TempDir()
-			agent := Agent{Name: "a", Home: home, RTK: tc.rtk}
+			agent := Agent{Name: "a", Home: home, RTK: tc.rtk, MCPSource: sourceOf()}
 			if err := agent.MaterializeIntoAs(dst, "/far/worktree", "/far/bin/herrscher"); err != nil {
 				t.Fatalf("MaterializeIntoAs: %v", err)
 			}
@@ -361,7 +360,7 @@ func TestMaterializeWithoutBinaryWritesNoGrokHook(t *testing.T) {
 	home := t.TempDir()
 	writeHomeFiles(t, home)
 	dst := t.TempDir()
-	if err := (Agent{Name: "a", Home: home}).MaterializeIntoAs(dst, "/far/worktree", ""); err != nil {
+	if err := (Agent{Name: "a", Home: home, MCPSource: sourceOf()}).MaterializeIntoAs(dst, "/far/worktree", ""); err != nil {
 		t.Fatalf("MaterializeIntoAs: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dst, ".grok")); !os.IsNotExist(err) {

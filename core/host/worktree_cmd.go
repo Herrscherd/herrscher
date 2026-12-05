@@ -132,6 +132,9 @@ func materializeWorktree(ctx context.Context, messages *Messages, cliMessages *c
 	if worktreePath == "" {
 		return errWorktreeMaterializeRequired
 	}
+	if err := agent.CheckProviderFiles(ctx, worktreePath); err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
+	}
 	if err := extractTar(messages.owner, src, worktreePath); err != nil {
 		return messages.Localize(cliMessages, lang, err)
 	}

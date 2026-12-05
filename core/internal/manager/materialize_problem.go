@@ -30,6 +30,27 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 	if linkErr, ok := errors.AsType[*agent.SymlinkedFileError](err); ok {
 		return clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: linkErr.Path}, true
 	}
+	if trackedErr, ok := errors.AsType[*agent.TrackedFileError](err); ok {
+		return clitext.HostErrMCPTracked, clitext.Params{clitext.ParamPath: trackedErr.Path}, true
+	}
+	if handErr, ok := errors.AsType[*agent.HandEditedError](err); ok {
+		return clitext.HostErrMCPHandEdited, clitext.Params{clitext.ParamPath: handErr.Path}, true
+	}
+	if foreignErr, ok := errors.AsType[*agent.ForeignFileError](err); ok {
+		return clitext.HostErrMCPForeign, clitext.Params{clitext.ParamPath: foreignErr.Path}, true
+	}
+	if footprintErr, ok := errors.AsType[*agent.FootprintFormatError](err); ok {
+		return clitext.HostErrMCPFootprint, clitext.Params{clitext.ParamPath: footprintErr.Path}, true
+	}
+	if inUseErr, ok := errors.AsType[*agent.FileInUseError](err); ok {
+		return clitext.HostErrFileInUse, clitext.Params{clitext.ParamPath: inUseErr.Path}, true
+	}
+	if missingErr, ok := errors.AsType[*agent.MissingMCPEnvError](err); ok {
+		return clitext.MCPErrEnvMissing, clitext.Params{clitext.ParamServer: missingErr.Server, clitext.ParamKey: missingErr.Key}, true
+	}
+	if transportErr, ok := errors.AsType[*agent.UnsupportedMCPTransportError](err); ok {
+		return clitext.HostErrMCPTransport, clitext.Params{clitext.ParamServer: transportErr.Server, clitext.ParamTransport: transportErr.Transport, clitext.ParamProvider: transportErr.Provider}, true
+	}
 	return "", nil, false
 }
 

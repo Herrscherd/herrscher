@@ -1,10 +1,12 @@
 package eventwire
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func TestCompactionDoneWireFormatIsFrozen(t *testing.T) {
@@ -16,18 +18,18 @@ func TestCompactionDoneWireFormatIsFrozen(t *testing.T) {
 	}{
 		{
 			name: "no relayed notice",
-			done: CompactionDone{Trigger: "manual"},
+			done: CompactionDone{Trigger: contracts.TriggerManual},
 			want: `{"trigger":"manual"}`,
 		},
 		{
 			name: "relayed notice with an argument",
-			done: CompactionDone{Trigger: "automatic", Notice: &withArg},
+			done: CompactionDone{Trigger: contracts.TriggerAutomatic, Notice: &withArg},
 			want: fmt.Sprintf(`{"trigger":"automatic","notice":{"code":%d,"args":[{"name":"Reason","kind":%d,"value":"bridge closed"}]}}`, uint16(contracts.CodeCompactUnavailable), uint8(contracts.ArgText)),
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := tc.done.Encode()
+			got, err := protocol.EncodeCompactionDone(tc.done)
 			if err != nil {
 				t.Fatalf("Encode() = %v", err)
 			}
@@ -38,12 +40,11 @@ func TestCompactionDoneWireFormatIsFrozen(t *testing.T) {
 	}
 }
 
-func TestDecodeCompactionDoneReadsAnOlderHostsBareTrigger(t *testing.T) {
-	done, err := DecodeCompactionDone("automatic")
-	if err != nil {
-		t.Fatalf("DecodeCompactionDone(bare trigger) = %v, want no error", err)
-	}
-	if done.Trigger != "automatic" || done.Notice != nil {
-		t.Fatalf("DecodeCompactionDone(bare trigger) = %+v, want the trigger and no notice", done)
+func TestDecodeCompactionDoneRefusesAnOlderHostsBareTrigger(t *testing.T) {
+	for _, value := range []string{"automatic", "", "  manual \n"} {
+		_, err := DecodeCompactionDone(value)
+		if !errors.Is(err, ErrNotPayload) {
+			t.Fatalf("DecodeCompactionDone(%q) = %v, want ErrNotPayload", value, err)
+		}
 	}
 }

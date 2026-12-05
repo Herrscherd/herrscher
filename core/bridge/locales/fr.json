@@ -15,6 +15,11 @@
     "other": "personne n'a répondu dans {{.Wait}}"
   },
   {
+    "id": "approval.refused_invalid",
+    "description": "Un appel d'outil est refusé parce que le démon a refusé l'approbation comme invalide : la demande ou sa réponse était malformée, ou parle une autre version du protocole, si bien que la réponse n'est pas lue comme une décision",
+    "other": "le démon a refusé la demande comme malformée, ou comme parlant une autre version du protocole"
+  },
+  {
     "id": "delegation.roles_unreadable",
     "description": "Le fichier worker-models d'un agent ne se lit pas, donc ses rôles de worker ne sont pas proposés, Name est l'agent, Detail la cause",
     "other": "les rôles de worker de {{.Name}} sont indisponibles, une délégation vers eux est refusée : {{.Detail}}"

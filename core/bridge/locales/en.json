@@ -15,6 +15,11 @@
     "other": "nobody answered within {{.Wait}}"
   },
   {
+    "id": "approval.refused_invalid",
+    "description": "A tool call is refused because the daemon refused the approval as invalid: the request or its answer was malformed, or speaks another protocol version, so the answer is not read as a decision",
+    "other": "the daemon refused the request as malformed, or as speaking another protocol version"
+  },
+  {
     "id": "delegation.roles_unreadable",
     "description": "The worker-models file of an agent cannot be read, so its worker roles are not offered, Name is the agent, Detail the cause",
     "other": "worker roles of {{.Name}} are unavailable, so a delegation to them is refused: {{.Detail}}"

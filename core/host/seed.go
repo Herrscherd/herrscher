@@ -262,7 +262,7 @@ func attachOneShotTaps(driver *sessionDriver, sess state.Session, runtime oneSho
 	}
 	if runtime.publish != nil {
 		driver.emitTap = func(event contracts.Event) {
-			if event.T == eventwire.EventApprovalAnswer {
+			if event.T == eventwire.EventApprovalAnswered {
 				runtime.publish(sess.Name, event)
 				return
 			}

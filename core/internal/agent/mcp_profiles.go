@@ -14,8 +14,6 @@ import (
 
 const mcpProfilesFile = "mcp-profiles.json"
 
-const mcpServersKey = "mcpServers"
-
 // RoleWorker is the delegation role of a session a lead spawned. It is the only role known when a session is provisioned: a lead is recognised later, once its workers report.
 const RoleWorker = "worker"
 
@@ -32,25 +30,27 @@ func DelegationRole(parent string) string {
 	return RoleWorker
 }
 
-// MCPSelection is the set of MCP servers a session keeps for its role. Document is the mcp.json the session receives, Kept and Dropped name the servers of the agent's mcp.json on each side of the profile, sorted by name. Servers are the parsed servers of Document when a profile applies. Applied is false when no profile matches the role, and then every server is kept.
+// MCPSelection is the set of MCP servers a session keeps for its role. Kept and Dropped name the servers of the registry on each side of the profile, sorted by name. Servers are the servers kept for the role. Applied is false when no profile matches the role, and then every server is kept.
 type MCPSelection struct {
-	Role     string
-	Applied  bool
-	Kept     []string
-	Dropped  []string
-	Document []byte
-	Servers  []MCPServer
+	Role    string
+	Applied bool
+	Kept    []string
+	Dropped []string
+	Servers []MCPServer
 }
 
-// UnknownProfileServerError reports a profile that names a server the agent's mcp.json does not declare.
+// UnknownProfileServerError reports a profile that names a server the MCP registry does not declare.
 type UnknownProfileServerError struct {
 	Role   string
 	Server string
 }
 
 func (e *UnknownProfileServerError) Error() string {
-	return fmt.Sprintf("%s: role %q names MCP server %q, which mcp.json does not declare", mcpProfilesFile, e.Role, e.Server)
+	return fmt.Sprintf("%s: role %q names MCP server %q, which the MCP registry does not declare", mcpProfilesFile, e.Role, e.Server)
 }
+
+// ErrMCPSourceMissing reports an agent provisioned without the MCP registry it reads its servers from, a wiring fault rather than an empty registry.
+var ErrMCPSourceMissing = errors.New("the agent has no MCP registry source")
 
 // UnassignableRoleError reports a role the provisioning never assigns. InProfile tells whether the role is a key of mcp-profiles.json, the file being wrong, or the role asked for by a caller such as mcp weight.
 type UnassignableRoleError struct {
@@ -83,7 +83,9 @@ func (e *EmptyProfileServerError) Error() string {
 	return fmt.Sprintf("%s: role %q names a server with an empty name", mcpProfilesFile, e.Role)
 }
 
-// SelectMCP returns the servers of the agent's mcp.json that a session of the given role keeps. Without a profile for the role, or with an empty role, every server is kept and the document is the mcp.json unchanged. The role must be assignable, and the mcp-profiles.json of the agent, when it exists, must be valid for every role.
+// SelectMCP returns the servers of the daemon's MCP registry that a session of the given role keeps, enabled ones only. Without a
+// profile for the role, or with an empty role, every enabled server is kept. The role must be assignable, and the mcp-profiles.json
+// of the agent, when it exists, must be valid for every role.
 func (a Agent) SelectMCP(role string) (MCPSelection, error) {
 	if role != "" && !slices.Contains(AssignableRoles(), role) {
 		return MCPSelection{}, &UnassignableRoleError{Role: role}
@@ -92,15 +94,29 @@ func (a Agent) SelectMCP(role string) (MCPSelection, error) {
 	if err != nil {
 		return MCPSelection{}, err
 	}
-	raw, err := os.ReadFile(filepath.Join(a.Home, mcpFile))
+	declared, err := a.registeredServers()
 	if err != nil {
-		return MCPSelection{}, fmt.Errorf("read %s: %w", mcpFile, err)
+		return MCPSelection{}, err
 	}
 	keep, applied := profiles[role]
 	if role == "" || !applied {
-		return MCPSelection{Role: role, Document: raw}, nil
+		return selectionOf(role, false, enabledServers(declared), nil), nil
 	}
-	return filterMCP(raw, role, keep)
+	return filterMCP(role, declared, keep)
+}
+
+func (a Agent) registeredServers() ([]MCPServer, error) {
+	if a.MCPSource == nil {
+		return nil, ErrMCPSourceMissing
+	}
+	servers, err := a.MCPSource()
+	if err != nil {
+		return nil, fmt.Errorf("read the MCP registry: %w", err)
+	}
+	slices.SortFunc(servers, func(left, right MCPServer) int {
+		return strings.Compare(left.Name, right.Name)
+	})
+	return servers, nil
 }
 
 func (a Agent) readMCPProfiles() (map[string][]string, error) {
@@ -133,49 +149,49 @@ func isBlankServerName(name string) bool {
 	return strings.TrimSpace(name) == ""
 }
 
-func filterMCP(raw []byte, role string, keep []string) (MCPSelection, error) {
-	var document map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &document); err != nil {
-		return MCPSelection{}, fmt.Errorf("parse mcp.json: %w", err)
-	}
-	if document == nil {
-		document = make(map[string]json.RawMessage)
-	}
-	declared := make(map[string]json.RawMessage)
-	if servers, ok := document[mcpServersKey]; ok {
-		if err := json.Unmarshal(servers, &declared); err != nil {
-			return MCPSelection{}, fmt.Errorf("parse mcp.json: %w", err)
-		}
+func filterMCP(role string, declared []MCPServer, keep []string) (MCPSelection, error) {
+	known := make(map[string]bool, len(declared))
+	for idx := range declared {
+		known[declared[idx].Name] = true
 	}
 	for _, name := range keep {
-		if _, ok := declared[name]; !ok {
+		if !known[name] {
 			return MCPSelection{}, &UnknownProfileServerError{Role: role, Server: name}
 		}
 	}
-	selection := MCPSelection{Role: role, Applied: true}
-	kept := make(map[string]json.RawMessage, len(keep))
-	for _, name := range slices.Sorted(maps.Keys(declared)) {
-		if slices.Contains(keep, name) {
-			kept[name] = declared[name]
-			selection.Kept = append(selection.Kept, name)
+	enabled := enabledServers(declared)
+	var wanted []MCPServer
+	for idx := range enabled {
+		if slices.Contains(keep, enabled[idx].Name) {
+			wanted = append(wanted, enabled[idx])
+		}
+	}
+	return selectionOf(role, true, enabled, wanted), nil
+}
+
+func enabledServers(declared []MCPServer) []MCPServer {
+	var enabled []MCPServer
+	for idx := range declared {
+		if !declared[idx].Disabled {
+			enabled = append(enabled, declared[idx])
+		}
+	}
+	return enabled
+}
+
+func selectionOf(role string, applied bool, enabled, kept []MCPServer) MCPSelection {
+	if !applied {
+		kept = enabled
+	}
+	selection := MCPSelection{Role: role, Applied: applied, Servers: kept}
+	for idx := range enabled {
+		if slices.ContainsFunc(kept, func(server MCPServer) bool { return server.Name == enabled[idx].Name }) {
+			selection.Kept = append(selection.Kept, enabled[idx].Name)
 			continue
 		}
-		selection.Dropped = append(selection.Dropped, name)
+		selection.Dropped = append(selection.Dropped, enabled[idx].Name)
 	}
-	servers, err := encodeJSON(kept)
-	if err != nil {
-		return MCPSelection{}, fmt.Errorf("render mcp.json for role %q: %w", role, err)
-	}
-	document[mcpServersKey] = servers
-	selection.Document, err = encodeJSON(document)
-	if err != nil {
-		return MCPSelection{}, fmt.Errorf("render mcp.json for role %q: %w", role, err)
-	}
-	selection.Servers, err = ParseMCPServers(selection.Document)
-	if err != nil {
-		return MCPSelection{}, err
-	}
-	return selection, nil
+	return selection
 }
 
 func encodeJSON(value any) ([]byte, error) {

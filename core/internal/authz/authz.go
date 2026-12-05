@@ -146,7 +146,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOwner:
 		return definition{allowAll: true, plugins: true}, true
 	case RoleOperator:
-		return definition{allowAll: true, deny: []string{roleFamily, "device approve", vaultFamily}, plugins: true}, true
+		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), plugins: true}, true
 	case RoleMember:
 		return definition{allow: append(viewerVerbs(), agentVerbs()...), deny: agentDenies()}, true
 	case RoleViewer:
@@ -177,7 +177,7 @@ func agentVerbs() []string {
 }
 
 func agentDenies() []string {
-	return []string{
+	return append([]string{
 		approveAllow, approveDeny, "approve rule", "approve mode",
 		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, vaultFamily,
 		"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
@@ -186,7 +186,7 @@ func agentDenies() []string {
 		sessionCreate,
 		"session close", "session archive", "session resume", "session interrupt",
 		"session switch", "session set-budget",
-	}
+	}, mcpWrites()...)
 }
 
 func viewerVerbs() []string {
@@ -206,11 +206,24 @@ func viewerVerbs() []string {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, personFamily, approveAllow, approveDeny, vaultFamily}
+	return append([]string{roleFamily, deviceFamily, personFamily, approveAllow, approveDeny, vaultFamily}, mcpWrites()...)
+}
+
+const (
+	mcpAdd     = "mcp add"
+	mcpRemove  = "mcp remove"
+	mcpRestart = "mcp restart"
+	mcpImport  = "mcp import"
+	mcpEnable  = "mcp enable"
+	mcpDisable = "mcp disable"
+)
+
+func mcpWrites() []string {
+	return []string{mcpAdd, mcpRemove, mcpRestart, mcpImport, mcpEnable, mcpDisable}
 }
 
 func stewardAsks() []string {
-	return []string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset"}
+	return append([]string{"approve rule", "approve mode", sessionCreate, "config set", "config unset", "env set", "env unset"}, mcpWrites()...)
 }
 
 func isNeverForSessions(verb string, class ConnectorClass) bool {

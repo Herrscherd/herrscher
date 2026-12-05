@@ -15,23 +15,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const sessionProfileMCP = `{"mcpServers": {"alpha": {"command": "alpha-bin"}, "beta": {"command": "beta-bin"}}}`
-
 func profiledSessionHandler(t *testing.T, profiles string) (*Handler, *fakeWT) {
 	t.Helper()
-	h, _, _, wt, _, _ := newTestHandler(t, "")
-	h.agents = profiledStore(t, profiles)
+	h, _, _, wt, _, st := newTestHandler(t, "")
+	h.agents = profiledStore(t, st, profiles)
 	return h, wt
 }
 
-func profiledStore(t *testing.T, profiles string) *agent.Store {
+func profiledStore(t *testing.T, st *state.State, profiles string) *agent.Store {
 	t.Helper()
 	store := agent.NewStore(t.TempDir())
-	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", MCP: "unused"})
+	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(created.Home, "mcp.json"), []byte(sessionProfileMCP), 0o600); err != nil {
+	if err := st.AddMCPServers([]state.MCPServer{
+		{Name: "alpha", Transport: agent.TransportStdio, Command: "alpha-bin", Status: state.MCPPending},
+		{Name: "beta", Transport: agent.TransportStdio, Command: "beta-bin", Status: state.MCPPending},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if profiles != "" {
@@ -48,7 +49,7 @@ func TestSessionCreateWorkerBannerNamesTheProfile(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	h.agents = profiledStore(t, `{"worker": ["alpha"]}`)
+	h.agents = profiledStore(t, st, `{"worker": ["alpha"]}`)
 	st.Sessions = []state.Session{{Name: "lead-session"}}
 	if _, err := h.sessionCreateRun(t.Context(), args("name", "child", "parent", "lead-session", "agent", "roblox")); err != nil {
 		t.Fatalf("create failed: %v", err)
@@ -126,8 +127,8 @@ func TestProvisionUnknownProfileServerRollsBackWithLocalizedError(t *testing.T) 
 		lang i18n.Language
 		want string
 	}{
-		{name: "english", lang: i18n.English, want: `names server "ghost", which its mcp.json does not declare`},
-		{name: "french", lang: i18n.French, want: `nomme le serveur « ghost », que son mcp.json ne déclare pas`},
+		{name: "english", lang: i18n.English, want: `names server "ghost", which the MCP registry does not declare`},
+		{name: "french", lang: i18n.French, want: `nomme le serveur « ghost », que le registre MCP ne déclare pas`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

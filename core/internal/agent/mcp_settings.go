@@ -55,6 +55,16 @@ func (e *SettingsKeyError) Error() string {
 	return fmt.Sprintf("%s already sets %s to a value Herrscher did not write, refusing to overwrite it", e.Path, e.Key)
 }
 
+// SettingsDriftError reports settings Herrscher wrote that were edited by hand since, which a clear keeps as they are.
+type SettingsDriftError struct {
+	Path string
+	Keys []string
+}
+
+func (e *SettingsDriftError) Error() string {
+	return fmt.Sprintf("%s changed %s since Herrscher wrote it, kept as it is", e.Path, strings.Join(e.Keys, ", "))
+}
+
 func sortedServerNames(servers []MCPServer) []string {
 	names := make([]string, 0, len(servers))
 	for idx := range servers {
@@ -137,7 +147,8 @@ func writeSettingsPlan(home homeFS, recorded *footprints, servers []string, temp
 	if err != nil {
 		return err
 	}
-	if err := undoSettings(document, prev); err != nil {
+	before := maps.Clone(document)
+	if _, err := undoSettings(document, prev); err != nil {
 		return err
 	}
 	next := settingsFootprint{Created: !existed || prev.Created}
@@ -150,38 +161,60 @@ func writeSettingsPlan(home homeFS, recorded *footprints, servers []string, temp
 	if err := mergeObject(document, template, nil, &next); err != nil {
 		return err
 	}
-	if err := writeSettingsObject(home, document); err != nil {
+	if err := writeSettingsIfChanged(home, existed, before, document); err != nil {
 		return err
 	}
 	recorded.Settings = &next
 	return writeFootprints(home, *recorded)
 }
 
-func clearManagedServers(home homeFS, recorded *footprints) error {
-	if recorded.Settings == nil {
+func writeSettingsIfChanged(home homeFS, existed bool, before, after map[string]json.RawMessage) error {
+	if existed && sameDocument(before, after) {
 		return nil
+	}
+	return writeSettingsObject(home, after)
+}
+
+func sameDocument(left, right map[string]json.RawMessage) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for key, value := range left {
+		other, present := right[key]
+		if !present || !sameJSON(value, other) {
+			return false
+		}
+	}
+	return true
+}
+
+func clearManagedServers(home homeFS, recorded *footprints) ([]string, error) {
+	if recorded.Settings == nil {
+		return nil, nil
 	}
 	prev := *recorded.Settings
 	document, existed, err := readSettingsObject(home)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := undoSettings(document, prev); err != nil {
-		return err
+	before := maps.Clone(document)
+	drifted, err := undoSettings(document, prev)
+	if err != nil {
+		return nil, err
 	}
 	switch {
 	case !existed:
 	case len(document) == 0 && prev.Created:
 		if err := home.remove(settingsRel); err != nil {
-			return fmt.Errorf("remove %s: %w", settingsRel, err)
+			return nil, fmt.Errorf("remove %s: %w", settingsRel, err)
 		}
 	default:
-		if err := writeSettingsObject(home, document); err != nil {
-			return err
+		if err := writeSettingsIfChanged(home, existed, before, document); err != nil {
+			return nil, err
 		}
 	}
 	recorded.Settings = nil
-	return nil
+	return drifted, nil
 }
 
 func setManagedServers(document map[string]json.RawMessage, servers []string) error {
@@ -199,19 +232,24 @@ func setManagedServers(document map[string]json.RawMessage, servers []string) er
 	return nil
 }
 
-func undoSettings(document map[string]json.RawMessage, prev settingsFootprint) error {
+func undoSettings(document map[string]json.RawMessage, prev settingsFootprint) ([]string, error) {
 	if err := undoServers(document, prev.Servers); err != nil {
-		return err
+		return nil, err
 	}
+	var drifted []string
 	for _, owned := range prev.Owned {
-		if err := removeOwned(document, owned.Path, owned.Value); err != nil {
-			return err
+		kept, err := removeOwned(document, owned.Path, owned.Value)
+		if err != nil {
+			return nil, err
+		}
+		if kept {
+			drifted = append(drifted, strings.Join(owned.Path, "."))
 		}
 	}
 	if err := removeAllow(document, prev.Allow); err != nil {
-		return err
+		return nil, err
 	}
-	return removeGroups(document, prev.Groups)
+	return drifted, removeGroups(document, prev.Groups)
 }
 
 func undoServers(document map[string]json.RawMessage, servers []string) error {
@@ -229,20 +267,25 @@ func undoServers(document map[string]json.RawMessage, servers []string) error {
 	return nil
 }
 
-func removeOwned(object map[string]json.RawMessage, path []string, value json.RawMessage) error {
+func removeOwned(object map[string]json.RawMessage, path []string, value json.RawMessage) (bool, error) {
 	raw, present := object[path[0]]
 	if !present {
-		return nil
+		return false, nil
 	}
 	if len(path) == 1 {
-		if sameJSON(raw, value) {
-			delete(object, path[0])
+		if !sameJSON(raw, value) {
+			return true, nil
 		}
-		return nil
+		delete(object, path[0])
+		return false, nil
 	}
-	return editObject(object, path[0], func(nested map[string]json.RawMessage) error {
-		return removeOwned(nested, path[1:], value)
+	var kept bool
+	err := editObject(object, path[0], func(nested map[string]json.RawMessage) error {
+		var err error
+		kept, err = removeOwned(nested, path[1:], value)
+		return err
 	})
+	return kept, err
 }
 
 func removeAllow(document map[string]json.RawMessage, allow []string) error {
@@ -467,10 +510,9 @@ func mergeEvent(hooks map[string]json.RawMessage, event string, groups []json.Ra
 	return nil
 }
 
-// StagedAgent is what a staged agent materialization hands to the worktree it is shipped to: the settings it produced, which hold the approved servers, and the provider file hashes it recorded.
+// StagedAgent is the settings document a staged agent carries to the host it applies on.
 type StagedAgent struct {
-	Settings  json.RawMessage   `json:"settings"`
-	Validated map[string]string `json:"validated"`
+	Settings json.RawMessage `json:"settings"`
 }
 
 // StagedAgentFiles lists the files a staged agent materialization keeps out of its archive, since ApplyStagedAgent applies them to the worktree.
@@ -478,7 +520,7 @@ func StagedAgentFiles() []string {
 	return []string{settingsRel, footprintFile}
 }
 
-// StagedAgentPayload reads the settings and provider file hashes of a staged agent materialization, for ApplyStagedAgent on the worktree it is shipped to.
+// StagedAgentPayload reads the settings of a staged agent materialization, for ApplyStagedAgent on the worktree it is shipped to.
 func StagedAgentPayload(stage string) ([]byte, error) {
 	var payload StagedAgent
 	err := withHome(stage, func(home homeFS) error {
@@ -487,11 +529,6 @@ func StagedAgentPayload(stage string) ([]byte, error) {
 			return fmt.Errorf("read %s: %w", settingsRel, err)
 		}
 		payload.Settings = raw
-		recorded, err := readFootprints(home)
-		if err != nil {
-			return err
-		}
-		payload.Validated = recorded.Validated
 		return nil
 	})
 	if err != nil {
@@ -527,9 +564,6 @@ func ApplyStagedAgent(ctx context.Context, worktree string, payload []byte) erro
 		recorded, err := readFootprints(home)
 		if err != nil {
 			return err
-		}
-		for rel, hash := range staged.Validated {
-			recorded.Validated[rel] = hash
 		}
 		return writeSettingsPlan(home, &recorded, servers, document)
 	})

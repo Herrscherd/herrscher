@@ -9073,5 +9073,10 @@
     "id": "cli.host.err.mcp_settings_key",
     "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude définit déjà une clé qu'Herrscher gère sans Herrscher, cette clé n'est pas écrasée",
     "other": "{{.Path}} définit déjà {{.Key}} sans Herrscher, refus de l'écraser : retire cette clé, puis relance la session"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_drift",
+    "description": "Réponse d'une commande de l'hôte, un réglage qu'Herrscher a écrit a été modifié à la main depuis, le retrait des serveurs MCP le garde",
+    "other": "{{.Path}} a modifié {{.Key}} depuis qu'Herrscher l'a écrit : gardé tel quel, les serveurs MCP ont été retirés autour"
   }
 ]

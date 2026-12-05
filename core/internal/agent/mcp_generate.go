@@ -140,6 +140,32 @@ func CheckProviderFiles(ctx context.Context, worktree string) error {
 	})
 }
 
+// RecordProviderFiles records the hashes of the provider files a worktree holds once their archive is extracted, so the footprint names only files that were written.
+func RecordProviderFiles(worktree string) error {
+	return withHome(worktree, func(home homeFS) error {
+		recorded, err := readFootprints(home)
+		if err != nil {
+			return err
+		}
+		for _, rel := range providerRels() {
+			content, err := home.read(rel)
+			if errors.Is(err, fs.ErrNotExist) {
+				delete(recorded.Validated, rel)
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("read %s: %w", rel, err)
+			}
+			recorded.Validated[rel] = footprintOf(content)
+			delete(recorded.Pending, rel)
+		}
+		if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 && recorded.Settings == nil {
+			return home.remove(footprintFile)
+		}
+		return writeFootprints(home, recorded)
+	})
+}
+
 // ProvisionMCP writes the provider files of the selected servers into a worktree that has no agent, and clears the ones it wrote before when no server is selected.
 func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) error {
 	if len(selection.Servers) == 0 {
@@ -189,7 +215,8 @@ func clearProviderFiles(home homeFS) error {
 	if err != nil {
 		return err
 	}
-	if err := clearManagedServers(home, &recorded); err != nil {
+	drifted, err := clearManagedServers(home, &recorded)
+	if err != nil {
 		return err
 	}
 	for _, rel := range providerRels() {
@@ -200,9 +227,16 @@ func clearProviderFiles(home homeFS) error {
 		delete(recorded.Pending, rel)
 	}
 	if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 && recorded.Settings == nil {
-		return home.remove(footprintFile)
+		if err := home.remove(footprintFile); err != nil {
+			return err
+		}
+	} else if err := writeFootprints(home, recorded); err != nil {
+		return err
 	}
-	return writeFootprints(home, recorded)
+	if len(drifted) > 0 {
+		return &SettingsDriftError{Path: settingsRel, Keys: drifted}
+	}
+	return nil
 }
 
 // IsTrackedFile reports whether git tracks the file at path, a file outside any git worktree not being tracked.

@@ -59,6 +59,9 @@ func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	if keyErr, ok := errors.AsType[*agent.SettingsKeyError](err); ok {
 		return clitext.HostErrMCPSettingsKey, clitext.Params{clitext.ParamPath: keyErr.Path, clitext.ParamKey: keyErr.Key}, true
 	}
+	if driftErr, ok := errors.AsType[*agent.SettingsDriftError](err); ok {
+		return clitext.HostErrMCPSettingsDrift, clitext.Params{clitext.ParamPath: driftErr.Path, clitext.ParamKey: strings.Join(driftErr.Keys, ", ")}, true
+	}
 	if inUseErr, ok := errors.AsType[*agent.FileInUseError](err); ok {
 		return clitext.HostErrFileInUse, clitext.Params{clitext.ParamPath: inUseErr.Path}, true
 	}

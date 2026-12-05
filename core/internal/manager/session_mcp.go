@@ -31,6 +31,8 @@ func (e *MCPRefreshError) Unwrap() error {
 func (h *Handler) RefreshMCP(ctx context.Context, name string) error {
 	h.mcpMu.Lock()
 	defer h.mcpMu.Unlock()
+	ctx, cancel := h.mcpOperationContext(ctx)
+	defer cancel()
 	return h.refreshMCPLocked(ctx, name)
 }
 
@@ -68,15 +70,15 @@ func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath s
 	if hostName == "" || h.hs == nil {
 		return agent.ProvisionMCP(ctx, worktreePath, selection)
 	}
-	bounded, cancel := context.WithTimeout(ctx, remoteStageTimeout)
-	defer cancel()
-	return h.hs.MaterializeMCP(bounded, hostName, selection, worktreePath)
+	return h.hs.MaterializeMCP(ctx, hostName, selection, worktreePath)
 }
 
 // ChangeMCPUse applies change to the MCP sets, regenerates every session whose kept servers it changes, and puts the sets back exactly as they were when a regeneration fails.
 func (h *Handler) ChangeMCPUse(ctx context.Context, change func() error) error {
 	h.mcpMu.Lock()
 	defer h.mcpMu.Unlock()
+	ctx, cancel := h.mcpOperationContext(ctx)
+	defer cancel()
 	previous := h.st.CaptureMCPUse()
 	before := h.keptMCP()
 	if err := change(); err != nil {
@@ -87,10 +89,12 @@ func (h *Handler) ChangeMCPUse(ctx context.Context, change func() error) error {
 	if err == nil {
 		return nil
 	}
+	rollback, cancelRollback := mcpRollbackContext(ctx)
+	defer cancelRollback()
 	if restoreErr := h.st.RestoreMCPUse(previous); restoreErr != nil {
 		return errors.Join(err, restoreErr)
 	}
-	return errors.Join(err, h.refreshAll(ctx, changed))
+	return errors.Join(err, h.refreshAll(rollback, changed))
 }
 
 func (h *Handler) keptMCP() map[string][]string {

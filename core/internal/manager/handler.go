@@ -53,6 +53,7 @@ type Handler struct {
 	onLanguage      func(i18n.Language)
 	writes          WriteTracker
 	mcpMu           sync.Mutex
+	mcpBudget       time.Duration
 }
 
 // SetHosts wires the placement resolver. Without it every session is local,
@@ -77,7 +78,22 @@ func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 	return worktrees, workspaceRoot, nil
 }
 
-const remoteStageTimeout = 2 * time.Minute
+const (
+	mcpOperationTimeout = 2 * time.Minute
+	mcpRollbackTimeout  = 2 * time.Minute
+)
+
+func (h *Handler) mcpOperationContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	budget := h.mcpBudget
+	if budget == 0 {
+		budget = mcpOperationTimeout
+	}
+	return context.WithTimeout(ctx, budget)
+}
+
+func mcpRollbackContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), mcpRollbackTimeout)
+}
 
 func (h *Handler) materializeOn(ctx context.Context, hostName string, profile agent.Agent, worktreePath string, hook bool) error {
 	if hostName == "" || h.hs == nil {
@@ -87,9 +103,7 @@ func (h *Handler) materializeOn(ctx context.Context, hostName string, profile ag
 		}
 		return profile.MaterializeAs(ctx, worktreePath, bin)
 	}
-	bounded, cancel := context.WithTimeout(ctx, remoteStageTimeout)
-	defer cancel()
-	return h.hs.Materialize(bounded, hostName, profile, worktreePath, hook)
+	return h.hs.Materialize(ctx, hostName, profile, worktreePath, hook)
 }
 
 // SetLanguage wires the operator language the messages of the session verbs

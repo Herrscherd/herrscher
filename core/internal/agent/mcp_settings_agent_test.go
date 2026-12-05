@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func trackSettingsFile(t *testing.T, wt string) {
@@ -106,6 +107,80 @@ func TestAgentClearRemovesWhatTheGenerationAddedAndKeepsTheRest(t *testing.T) {
 	}
 	if deny := compactJSON(t, permissions["deny"]); deny != `["Bash(rm:*)"]` {
 		t.Fatalf("permissions.deny after the clear = %s, want the operator's deny", deny)
+	}
+}
+
+func TestAgentClearKeepsAManagedValueEditedByHandAndSaysSo(t *testing.T) {
+	a := profiledAgent(t, "")
+	wt := t.TempDir()
+	writeSettingsFile(t, wt, operatorSettings)
+	if err := a.MaterializeAs(t.Context(), wt, "/bin/herrscher"); err != nil {
+		t.Fatal(err)
+	}
+	editDefaultMode(t, wt, "plan")
+	err := ClearMCP(t.Context(), wt)
+	drift, ok := errors.AsType[*SettingsDriftError](err)
+	if !ok {
+		t.Fatalf("ClearMCP = %v, want a SettingsDriftError", err)
+	}
+	if len(drift.Keys) != 1 || drift.Keys[0] != "permissions.defaultMode" {
+		t.Fatalf("drifted keys = %v, want permissions.defaultMode", drift.Keys)
+	}
+	permissions, ok := decodeObject(agentSettingsDocument(t, wt)[keyPermissions])
+	if !ok {
+		t.Fatal("permissions vanished on the clear")
+	}
+	if mode := compactJSON(t, permissions["defaultMode"]); mode != `"plan"` {
+		t.Fatalf("defaultMode after the clear = %s, want the hand edit kept", mode)
+	}
+	if deny := compactJSON(t, permissions["deny"]); deny != `["Bash(rm:*)"]` {
+		t.Fatalf("permissions.deny after the clear = %s, want the operator's deny", deny)
+	}
+}
+
+func TestAgentGenerationDoesNotRewriteAnUnchangedSettingsFile(t *testing.T) {
+	a := profiledAgent(t, "")
+	wt := t.TempDir()
+	writeSettingsFile(t, wt, operatorSettings)
+	if err := a.MaterializeAs(t.Context(), wt, "/bin/herrscher"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(wt, ".claude", "settings.json")
+	past := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(path, past, past); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.MaterializeAs(t.Context(), wt, "/bin/herrscher"); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.ModTime().Equal(past) {
+		t.Fatalf("the unchanged settings file was rewritten (mtime %s)", info.ModTime())
+	}
+}
+
+func editDefaultMode(t *testing.T, wt, mode string) {
+	t.Helper()
+	document := agentSettingsDocument(t, wt)
+	permissions, ok := decodeObject(document[keyPermissions])
+	if !ok {
+		t.Fatal("no permissions object to edit")
+	}
+	permissions["defaultMode"] = json.RawMessage(`"` + mode + `"`)
+	encoded, err := json.Marshal(permissions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document[keyPermissions] = encoded
+	out, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, ".claude", "settings.json"), out, 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 

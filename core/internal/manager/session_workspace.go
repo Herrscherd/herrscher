@@ -147,6 +147,8 @@ func (h *Handler) folderHolder(name string, place worktree.Placement) (state.Ses
 func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktrees Worktrees, repo string, space *workspace) (agent.MCPSelection, error) {
 	h.mcpMu.Lock()
 	defer h.mcpMu.Unlock()
+	ctx, cancel := h.mcpOperationContext(ctx)
+	defer cancel()
 	agentName := req.runtime.agent
 	if req.shared {
 		return agent.MCPSelection{}, &SharedAgentError{Agent: agentName}
@@ -166,7 +168,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	}
 	agentSpec, found := h.agents.Get(agentName)
 	if !found {
-		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)
+		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, &UnknownAgentError{Name: agentName}
 	}
 	if req.runtime.vendor == "" {
@@ -179,13 +181,13 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir(), mcpregistry.Scope{Agent: agentName, Parent: req.options.parent})
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
-		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)
+		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	h.logMCPSelection(req.name, selection)
 	agentSpec.MCPNotice = h.mcpDropNotice(h.noticeLanguage(req.lang), selection)
 	if err := h.materializeOn(ctx, req.hostName, agentSpec, space.path, req.mode != approval.ModeBypass.String()); err != nil {
-		h.rollbackWorkspace(ctx, worktrees, repo, req.name, *space)
+		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	return selection, nil
@@ -194,6 +196,8 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, space workspace) (agent.MCPSelection, error) {
 	h.mcpMu.Lock()
 	defer h.mcpMu.Unlock()
+	ctx, cancel := h.mcpOperationContext(ctx)
+	defer cancel()
 	if space.path == "" {
 		return agent.MCPSelection{}, nil
 	}
@@ -211,6 +215,12 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
 	return selection, nil
+}
+
+func (h *Handler) rollbackProvision(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) {
+	rollback, cancel := mcpRollbackContext(ctx)
+	defer cancel()
+	h.rollbackWorkspace(rollback, worktrees, repo, name, space)
 }
 
 func (h *Handler) provisionSessionFailure(session string, err error) error {

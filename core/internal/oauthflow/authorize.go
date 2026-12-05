@@ -3,7 +3,6 @@ package oauthflow
 import (
 	"context"
 	"crypto/subtle"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 const (
@@ -285,10 +285,7 @@ func clientOf(client *http.Client) *http.Client {
 		return client
 	}
 	return &http.Client{
-		Timeout: requestTimeout,
-		Transport: &http.Transport{
-			Proxy:           http.ProxyFromEnvironment,
-			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13},
-		},
+		Timeout:   requestTimeout,
+		Transport: tlspolicy.ThirdPartyTransport(),
 	}
 }

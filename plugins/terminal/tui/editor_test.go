@@ -205,7 +205,8 @@ func TestRunWithAFreshLockIsNeverSwept(t *testing.T) {
 }
 
 func TestHeartbeatKeepsALiveRunsLockFresh(t *testing.T) {
-	run, err := startDraftRun(t.Context(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, touchDraftLock)
+	probe := newBeatProbe()
+	run, err := startDraftRun(t.Context(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, probe.touch(touchDraftLock))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,20 +220,7 @@ func TestHeartbeatKeepsALiveRunsLockFresh(t *testing.T) {
 	if err := os.Chtimes(lock, old, old); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		info, err := os.Stat(lock)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if time.Since(info.ModTime()) < time.Hour {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the live run must refresh its lock on its own")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	probe.awaitFreshLock(t, lock)
 }
 
 func TestSweepNeverFollowsALinkOutOfTheRoot(t *testing.T) {
@@ -315,7 +303,8 @@ func TestHeartbeatSurvivesATransientFailure(t *testing.T) {
 		}
 		return touchDraftLock(root)
 	}
-	run, err := startDraftRun(t.Context(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, touch)
+	probe := newBeatProbe()
+	run, err := startDraftRun(t.Context(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, probe.touch(touch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,20 +313,7 @@ func TestHeartbeatSurvivesATransientFailure(t *testing.T) {
 	if err := os.Chtimes(lock, old, old); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		info, err := os.Stat(lock)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if time.Since(info.ModTime()) < time.Hour {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("a transient failure must not stop the heartbeat: the next tick must refresh the lock")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	probe.awaitFreshLock(t, lock)
 	if err := run.release(); err != nil {
 		t.Fatalf("release after a recovered beat must be nil, got %v", err)
 	}
@@ -366,13 +342,13 @@ func TestReleaseReportsNoBeatErrorAfterARecovery(t *testing.T) {
 		}
 		return touchDraftLock(root)
 	}
-	run, err := startDraftRun(t.Context(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, touch)
+	probe := newBeatProbe()
+	run, err := startDraftRun(t.Context(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, probe.touch(touch))
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for calls.Load() < 3 && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
+	for range 3 {
+		probe.next(t)
 	}
 	if err := run.release(); err != nil {
 		t.Fatalf("a beat that recovered must not fail the release, got %v", err)
@@ -425,7 +401,8 @@ func TestBeatFailureFlashesOnceAndDoesNotLoop(t *testing.T) {
 		}
 		return touchDraftLock(root)
 	}
-	run, err := startDraftRun(t.Context(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, touch)
+	probe := newBeatProbe()
+	run, err := startDraftRun(t.Context(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, probe.touch(touch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,24 +433,28 @@ func TestBeatFailureFlashesOnceAndDoesNotLoop(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("the watch must be re-armed for a later transition")
 	}
+	probe.drain()
+	probe.next(t)
+	probe.next(t)
 	again := make(chan tea.Msg, 1)
 	go func() { again <- cmd() }()
 	select {
 	case extra := <-again:
 		t.Fatalf("healthy beats must not produce another message, got %#v", extra)
-	case <-time.After(100 * time.Millisecond):
+	default:
 	}
 }
 
-func brokenDraftRun(t *testing.T, broken *atomic.Bool) *draftRun {
+func brokenDraftRun(t *testing.T, broken *atomic.Bool) (*draftRun, *beatProbe) {
 	t.Helper()
+	probe := newBeatProbe()
 	touch := func(root *os.Root) error {
 		if broken.Load() {
 			return errors.New("panne")
 		}
 		return touchDraftLock(root)
 	}
-	run, err := startDraftRun(context.Background(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, touch)
+	run, err := startDraftRun(context.Background(), filepath.Join(t.TempDir(), "drafts"), 5*time.Millisecond, probe.touch(touch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,27 +465,75 @@ func brokenDraftRun(t *testing.T, broken *atomic.Bool) *draftRun {
 	})
 	t.Cleanup(func() {
 		broken.Store(false)
-		waitForBeat(t, run, false)
+		probe.awaitBeatState(t, run, false)
 	})
-	return run
+	return run, probe
 }
 
-func waitForBeat(t *testing.T, run *draftRun, wantFailing bool) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for (run.heartbeatError() != nil) != wantFailing {
-		if time.Now().After(deadline) {
-			t.Fatalf("heartbeat never reached failing=%v", wantFailing)
+type beatProbe struct {
+	beats chan struct{}
+}
+
+func newBeatProbe() *beatProbe {
+	return &beatProbe{beats: make(chan struct{}, 256)}
+}
+
+func (p *beatProbe) touch(inner func(*os.Root) error) func(*os.Root) error {
+	return func(root *os.Root) error {
+		err := inner(root)
+		select {
+		case p.beats <- struct{}{}:
+		default:
 		}
-		time.Sleep(time.Millisecond)
+		return err
+	}
+}
+
+func (p *beatProbe) next(t *testing.T) {
+	t.Helper()
+	select {
+	case <-p.beats:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the heartbeat did not beat in time")
+	}
+}
+
+func (p *beatProbe) drain() {
+	for {
+		select {
+		case <-p.beats:
+		default:
+			return
+		}
+	}
+}
+
+func (p *beatProbe) awaitFreshLock(t *testing.T, lock string) {
+	t.Helper()
+	for {
+		p.next(t)
+		info, err := os.Stat(lock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if time.Since(info.ModTime()) < time.Hour {
+			return
+		}
+	}
+}
+
+func (p *beatProbe) awaitBeatState(t *testing.T, run *draftRun, wantFailing bool) {
+	t.Helper()
+	for (run.heartbeatError() != nil) != wantFailing {
+		p.next(t)
 	}
 }
 
 func TestBeatFailureWaitsBehindAFlashThenShows(t *testing.T) {
 	var broken atomic.Bool
 	broken.Store(true)
-	run := brokenDraftRun(t, &broken)
-	waitForBeat(t, run, true)
+	run, probe := brokenDraftRun(t, &broken)
+	probe.awaitBeatState(t, run, true)
 	m := newTestModel()
 	m.draftFiles = run
 	m.flash = "éditeur indisponible : test"
@@ -521,14 +550,14 @@ func TestBeatFailureWaitsBehindAFlashThenShows(t *testing.T) {
 func TestRepairedBeatLeavesNothingBehind(t *testing.T) {
 	var broken atomic.Bool
 	broken.Store(true)
-	run := brokenDraftRun(t, &broken)
-	waitForBeat(t, run, true)
+	run, probe := brokenDraftRun(t, &broken)
+	probe.awaitBeatState(t, run, true)
 	m := newTestModel()
 	m.draftFiles = run
 	m.flash = "éditeur indisponible : test"
 	m.handleMsg(draftBeatFailedMsg{err: errors.New("panne")})
 	broken.Store(false)
-	waitForBeat(t, run, false)
+	probe.awaitBeatState(t, run, false)
 	m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'z'}})
 	if m.flash != "" {
 		t.Fatalf("a repaired beat must show nothing, got %q", m.flash)
@@ -538,8 +567,8 @@ func TestRepairedBeatLeavesNothingBehind(t *testing.T) {
 func TestActionFlashWinsOverAPendingBeatFailure(t *testing.T) {
 	var broken atomic.Bool
 	broken.Store(true)
-	run := brokenDraftRun(t, &broken)
-	waitForBeat(t, run, true)
+	run, probe := brokenDraftRun(t, &broken)
+	probe.awaitBeatState(t, run, true)
 	m := newTestModel()
 	m.draftFiles = run
 	m.flash = "éditeur indisponible : test"

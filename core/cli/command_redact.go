@@ -118,7 +118,7 @@ func redactCommand(line string, depth int) string {
 	if !found {
 		return RedactedValue
 	}
-	named := namedMasker{}
+	named := make(namedMasker)
 	text, quoted := hideQuoted(line, marks)
 	raw := func(value string) string { return restoreQuoted(value, quoted, marks, unchangedQuote) }
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
@@ -530,11 +530,10 @@ func (masker namedMasker) mask(text string, pattern *regexp.Regexp, nesting int)
 	return shown
 }
 
-var secretNameHints = []string{"pass", "key", "auth", "bearer", "cookie", "token", "secret", "credential", "pwd"}
-
 func mayNameSecret(text string) bool {
 	lower := strings.ToLower(text)
-	return slices.ContainsFunc(secretNameHints, func(hint string) bool {
+	hints := []string{"pass", "key", "auth", "bearer", "cookie", "token", "secret", "credential", "pwd"}
+	return slices.ContainsFunc(hints, func(hint string) bool {
 		return strings.Contains(lower, hint)
 	})
 }

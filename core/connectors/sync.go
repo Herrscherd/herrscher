@@ -56,6 +56,20 @@ func (s Service) syncInstance(ctx context.Context, listed Instance) error {
 	return err
 }
 
+// SyncStopError reports an instance whose daemon sync was still running when the daemon stopped.
+type SyncStopError struct {
+	Instance string
+}
+
+func (e *SyncStopError) Error() string {
+	return fmt.Sprintf("sync of instance %s still running after the daemon stopped", e.Instance)
+}
+
+// SyncingInstances names the instances whose daemon sync is running now.
+func (s Service) SyncingInstances() []string {
+	return s.gates.armed()
+}
+
 // RunSync syncs the catalogue at start and then at the connector's period until ctx ends, passing each failure to report, and returns at once when the connector declares no sync.
 func (s Service) RunSync(ctx context.Context, report func(error)) {
 	period := s.connector.SyncEvery()

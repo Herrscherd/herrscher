@@ -65,6 +65,7 @@ const (
 	HostFaultRemoveAgain          = "cli.host.fault.remove_again"
 	HostFaultLedgerWithoutToken   = "cli.host.fault.ledger_without_token"
 	HostFaultLinkUnrecorded       = "cli.host.fault.link_unrecorded"
+	MailErrorUnavailable          = "mail.error.unavailable"
 )
 
 const (
@@ -157,6 +158,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultRemoveAgain:                       nil,
 		HostFaultLedgerWithoutToken:                nil,
 		HostFaultLinkUnrecorded:                    nil,
+		MailErrorUnavailable:                       nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

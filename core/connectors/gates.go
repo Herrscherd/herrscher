@@ -2,6 +2,7 @@ package connectors
 
 import (
 	"context"
+	"slices"
 	"sync"
 )
 
@@ -41,6 +42,25 @@ func (k *gate) disarm() {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.cancel = nil
+}
+
+func (g *gates) armed() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var names []string
+	for name, entry := range g.byName {
+		if entry.isArmed() {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+func (k *gate) isArmed() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.cancel != nil
 }
 
 func (k *gate) interrupt() {

@@ -1,0 +1,48 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+)
+
+func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
+	fake := connectorstest.New(t, "drive")
+	fake.DeclareSync(time.Hour)
+	partDir := t.TempDir()
+	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), "drive"), "drive")
+	if err := catalog.Add(t.Context(), connectors.Instance{Name: "drive1", Kind: connectorstest.KindPlain}, nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	started, release := fake.HoldSyncIgnoringContext()
+	t.Cleanup(release)
+	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, []*contracts.Connector{fake.Connector()})
+	ctx, cancel := context.WithCancel(t.Context())
+	syncStopped := make(chan struct{})
+	go func() {
+		defer close(syncStopped)
+		hosted.runSync(ctx, func(string, error) {})
+	}()
+	<-started
+	cancel()
+
+	stuck := make(chan []error, 1)
+	go func() { stuck <- awaitSyncStop(syncStopped, 200*time.Millisecond, hosted) }()
+	select {
+	case errs := <-stuck:
+		var stopErr *connectors.SyncStopError
+		if len(errs) != 1 || !errors.As(errs[0], &stopErr) || stopErr.Instance != "drive1" {
+			t.Fatalf("stuck syncs = %v, want one SyncStopError naming drive1", errs)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stop waited past its bound for a sync that ignores its context")
+	}
+}

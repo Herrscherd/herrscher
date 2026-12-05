@@ -352,7 +352,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	<-prWatchStopped
 	<-resumesStopped
-	<-syncStopped
+	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {
+		log.Error("connector sync still running at shutdown, shutdown goes on", "err", err)
+	}
 	<-announceStopped
 	return errors.Join(stopErr, webhookFailure(ctx))
 }

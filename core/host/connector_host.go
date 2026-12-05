@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -136,6 +137,32 @@ func (c *connectorHost) runSync(ctx context.Context, report func(family string, 
 		}()
 	}
 	running.Wait()
+}
+
+const syncStopWait = 30 * time.Second
+
+func awaitSyncStop(syncStopped <-chan struct{}, wait time.Duration, hosted *connectorHost) []error {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-syncStopped:
+		return nil
+	case <-timer.C:
+		return hosted.stuckSyncs()
+	}
+}
+
+func (c *connectorHost) stuckSyncs() []error {
+	if c == nil {
+		return nil
+	}
+	var stuck []error
+	for _, family := range slices.Sorted(maps.Keys(c.families)) {
+		for _, instance := range c.families[family].service.SyncingInstances() {
+			stuck = append(stuck, &connectors.SyncStopError{Instance: instance})
+		}
+	}
+	return stuck
 }
 
 func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps, unreadable func(family string)) {

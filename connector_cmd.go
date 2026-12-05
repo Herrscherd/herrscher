@@ -251,6 +251,9 @@ func runConnectorAdd(ctx context.Context, messages *clitext.Messages, connector 
 }
 
 func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, request connectorAdd, instance connectors.Instance) error {
+	if request.kind.SignIn == contracts.SignInOAuth {
+		return connectOAuth(ctx, messages, lang, service, instance)
+	}
 	secrets, err := askSecrets(messages, lang, request)
 	if err != nil {
 		return err
@@ -269,6 +272,21 @@ func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.
 		return err
 	}
 	return service.Add(ctx, instance, stored)
+}
+
+func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, instance connectors.Instance) error {
+	translator := messages.For(lang)
+	var showErr error
+	show := func(link string) {
+		showErr = writeText(os.Stderr, translator, clitext.ConnectorOAuthLink, clitext.Params{clitext.ParamLink: link})
+		openBrowser(ctx, link)
+	}
+	pages := connectors.OAuthPages{Success: translator.Text(clitext.ConnectorOAuthPageSuccess, nil), Failure: translator.Text(clitext.ConnectorOAuthPageFailure, nil)}
+	err := service.ConnectOAuth(ctx, instance, show, pages)
+	if key, known := host.OAuthSignInKey(err); known {
+		return renderError(messages, lang, err, key, nil)
+	}
+	return errors.Join(err, showErr)
 }
 
 func askSecrets(messages *clitext.Messages, lang i18n.Language, request connectorAdd) (map[string]contracts.ConnectorSecret, error) {

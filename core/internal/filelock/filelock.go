@@ -6,6 +6,7 @@ package filelock
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"time"
@@ -38,6 +39,82 @@ func Acquire(ctx context.Context, path string) (func(), error) {
 // first.
 func AcquireShared(ctx context.Context, path string) (func(), error) {
 	return acquire(ctx, path, TryLockShared)
+}
+
+// TryAcquireAndRemove takes the exclusive lock of path without waiting. It
+// returns the function that removes the file and then releases the lock, and
+// true, or false when another holder has the lock. A holder that opened the
+// file before another one removed it finds the path gone or replaced, and
+// opens it again, so two holders never share a removed file. On Windows an
+// open file cannot be removed: the removal then fails and the file stays.
+func TryAcquireAndRemove(path string) (func(), bool, error) {
+	for {
+		file, err := Open(path)
+		if err != nil {
+			return nil, false, err
+		}
+		release, state, err := attemptLock(file, path)
+		if err != nil {
+			return nil, false, err
+		}
+		switch state {
+		case lockHeld:
+			return release, true, nil
+		case lockBusy:
+			return nil, false, nil
+		case lockStale:
+		}
+	}
+}
+
+type lockState int
+
+const (
+	lockHeld lockState = iota
+	lockBusy
+	lockStale
+)
+
+func attemptLock(file *os.File, path string) (func(), lockState, error) {
+	locked, err := TryLock(file)
+	if err != nil {
+		closeFile(file)
+		return nil, lockBusy, err
+	}
+	if !locked {
+		closeFile(file)
+		return nil, lockBusy, nil
+	}
+	current, err := isPath(file, path)
+	if err != nil {
+		closeFile(file)
+		return nil, lockBusy, err
+	}
+	if !current {
+		closeFile(file)
+		return nil, lockStale, nil
+	}
+	return func() {
+		if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+			slog.Warn("remove lock file", "err", removeErr)
+		}
+		closeFile(file)
+	}, lockHeld, nil
+}
+
+func isPath(file *os.File, path string) (bool, error) {
+	opened, err := file.Stat()
+	if err != nil {
+		return false, err
+	}
+	current, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return os.SameFile(opened, current), nil
 }
 
 func acquire(ctx context.Context, path string, try func(*os.File) (bool, error)) (func(), error) {

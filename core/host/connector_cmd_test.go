@@ -103,9 +103,11 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 type operatorGateway struct {
 	plainGateway
 
-	private       []string
-	withdrawn     []contracts.MessageID
-	withdrawFails int
+	private        []string
+	withdrawn      []contracts.MessageID
+	withdrawFails  int
+	beforeSend     func()
+	beforeWithdraw func()
 }
 
 type plainGateway struct {
@@ -115,6 +117,9 @@ type plainGateway struct {
 }
 
 func (g *operatorGateway) PostForOperator(_ context.Context, conv contracts.Conversation, text string) (contracts.MessageID, error) {
+	if g.beforeSend != nil {
+		g.beforeSend()
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.private = append(g.private, conv.Gateway+": "+text)
@@ -122,6 +127,9 @@ func (g *operatorGateway) PostForOperator(_ context.Context, conv contracts.Conv
 }
 
 func (g *operatorGateway) WithdrawForOperator(_ context.Context, _ contracts.Conversation, msg contracts.MessageID) error {
+	if g.beforeWithdraw != nil {
+		g.beforeWithdraw()
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.withdrawn = append(g.withdrawn, msg)

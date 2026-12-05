@@ -122,12 +122,14 @@ func (c *connectorHost) isAdd(args []string) bool {
 	return hosted && verb == verbAdd
 }
 
-func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps) {
+func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps, unreadable func(family string)) {
 	if c == nil {
 		return
 	}
 	for _, verbs := range c.families {
-		verbs.ledger.withdrawLeft(ctx, gateways)
+		if err := verbs.ledger.withdrawLeft(ctx, gateways); err != nil && unreadable != nil {
+			unreadable(verbs.family)
+		}
 	}
 }
 

@@ -65,6 +65,16 @@ func (r driveRig) allowOnly(t *testing.T, subject string) {
 	}
 }
 
+func (r driveRig) settleServer(t *testing.T) {
+	t.Helper()
+	r.stopServing()
+	select {
+	case <-r.served.released:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the command socket still runs a handler after it was stopped")
+	}
+}
+
 func waitFor(t *testing.T, what string, ready func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -407,6 +417,7 @@ func TestACancelledSignInLeavesNothingBehind(t *testing.T) {
 		entries := rig.journal(t)
 		return len(entries) == 1 && entries[0].Op == connectors.OpAdd && entries[0].Outcome == connectors.OutcomeFailed
 	})
+	rig.settleServer(t)
 	rig.noDrive(t, "box")
 }
 

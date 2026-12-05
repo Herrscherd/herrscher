@@ -792,6 +792,15 @@ func (g *recordingGateway) EmitTo(conv contracts.Conversation, event contracts.E
 	g.record(conv.ID + ": emit " + event.Text)
 }
 
+func (g *recordingGateway) Notify(_ context.Context, conv contracts.Conversation, _ i18n.Language, _ contracts.Notice) (contracts.MessageID, error) {
+	g.record(conv.ID + ": notify")
+	return "", nil
+}
+
+func (g *recordingGateway) Emit(event contracts.Event) {
+	g.record("emit " + event.Text)
+}
+
 func (g *recordingGateway) received() []string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -806,7 +815,7 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		name := "watch" + strconv.Itoa(index)
 		watcher := &recordingGateway{}
 		watchers = append(watchers, watcher)
-		rig.sessions.register(name, newSessionDriver(newHostMessages(), clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: contracts.Degrade(watcher)}}, nil, nil, io.Discard))
+		rig.sessions.register(name, newSessionDriver(newHostMessages(), clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: watcher}}, nil, nil, io.Discard))
 	}
 	notices := rig.hub.connectors.families["drive"].notices
 	sessions := []string{"s1", "watch0", "watch1"}

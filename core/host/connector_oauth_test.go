@@ -30,6 +30,7 @@ const oauthAddSubject = "drive add box --kind oauth --agents read"
 type oauthProvider struct {
 	server        *httptest.Server
 	refuseRefresh atomic.Bool
+	refreshStatus atomic.Int32
 }
 
 func newOAuthProvider(t *testing.T) *oauthProvider {
@@ -41,6 +42,10 @@ func newOAuthProvider(t *testing.T) *oauthProvider {
 		http.Redirect(writer, request, target, http.StatusFound)
 	})
 	mux.HandleFunc("/token", func(writer http.ResponseWriter, request *http.Request) {
+		if request.PostFormValue("grant_type") == "refresh_token" && provider.refreshStatus.Load() != 0 {
+			http.Error(writer, `{"error":"temporarily_unavailable"}`, int(provider.refreshStatus.Load()))
+			return
+		}
 		if request.PostFormValue("grant_type") == "refresh_token" && provider.refuseRefresh.Load() {
 			http.Error(writer, `{"error":"invalid_grant"}`, http.StatusBadRequest)
 			return
@@ -286,5 +291,74 @@ func TestARefusedRefreshAsksToSignInAgainAndKeepsTheOtherInstances(t *testing.T)
 	}
 	if held := tokens.slots[connectorTokenSlot("fine")]; held.AccessToken != "AT-live" {
 		t.Fatalf("the other instance's tokens changed: %v", held)
+	}
+}
+
+func TestTheListMarksAnInstanceToReconnectOnlyAfterARealRefusal(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, tokens := newOAuthAddRig(t, provider)
+	for _, name := range []string{"revoked", "fine"} {
+		if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: name, Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
+			t.Fatalf("Add(%s): %v", name, err)
+		}
+	}
+	tokens.slots[connectorTokenSlot("revoked")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-old"}
+	tokens.slots[connectorTokenSlot("fine")] = oauthflow.Tokens{AccessToken: "AT-live", RefreshToken: "RT-live", Expiry: time.Now().Add(time.Hour)}
+	provider.refuseRefresh.Store(true)
+
+	before, err := rig.dispatch(t, "drive", "list")
+	if err != nil {
+		t.Fatalf("list before the refusal: %v", err)
+	}
+	if strings.Contains(before, "reconnect") {
+		t.Fatalf("list marks an instance before any refusal: %q", before)
+	}
+	if _, err := rig.dispatch(t, "drive", "ls", "revoked"); err == nil {
+		t.Fatal("ls of the refused instance succeeded")
+	}
+	after, err := rig.dispatch(t, "drive", "list")
+	if err != nil {
+		t.Fatalf("list after the refusal: %v", err)
+	}
+	marked := make(map[string]bool)
+	for _, line := range strings.Split(after, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 {
+			marked[fields[0]] = strings.Contains(line, "reconnect")
+		}
+	}
+	if !marked["revoked"] {
+		t.Fatalf("list after the refusal = %q, want revoked marked to reconnect", after)
+	}
+	if marked["fine"] {
+		t.Fatalf("list after the refusal = %q, the healthy instance is marked to reconnect", after)
+	}
+}
+
+func TestATransientRefreshFailureKeepsTheTokensAndTellsNobody(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, tokens := newOAuthAddRig(t, provider)
+	if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: "flaky", Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	rig.fake.Put(t, "flaky", "notes.md", "kept")
+	tokens.slots[connectorTokenSlot("flaky")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-kept"}
+	provider.refreshStatus.Store(http.StatusServiceUnavailable)
+
+	if _, err := rig.dispatch(t, "drive", "ls", "flaky"); err == nil {
+		t.Fatal("ls during a provider outage succeeded")
+	}
+	if held := tokens.slots[connectorTokenSlot("flaky")]; held.RefreshToken != "RT-kept" {
+		t.Fatalf("the tokens after a transient failure = %v, want them kept", held)
+	}
+	if received := strings.Join(rig.gateway.received(), "\n"); strings.Contains(received, "drive remove flaky") {
+		t.Fatalf("the operator was told to sign in again after a transient failure: %q", received)
+	}
+	listed, err := rig.dispatch(t, "drive", "list")
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if strings.Contains(listed, "reconnect") {
+		t.Fatalf("list marks an instance whose tokens are kept: %q", listed)
 	}
 }

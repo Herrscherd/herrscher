@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os/exec"
 	"path/filepath"
@@ -234,6 +235,9 @@ func readFootprints(home homeFS) (footprints, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&recorded); err != nil {
+		return footprints{}, &FootprintFormatError{Path: footprintFile}
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
 		return footprints{}, &FootprintFormatError{Path: footprintFile}
 	}
 	if recorded.Validated == nil {

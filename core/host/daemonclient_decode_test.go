@@ -2,13 +2,15 @@ package host
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func TestDecodeDaemonEventReadsSessionAndSeqApartFromTheEvent(t *testing.T) {
-	event, err := decodeDaemonEvent([]byte(`{"protocol":1,"session":"api","seq":7,"t":"chunk","text":"hi"}`))
+	event, err := decodeDaemonEvent([]byte(fmt.Sprintf(`{"protocol":%d,"session":"api","seq":7,"t":"chunk","text":"hi"}`, protocol.Version)))
 	if err != nil {
 		t.Fatalf("decodeDaemonEvent: %v", err)
 	}
@@ -18,7 +20,7 @@ func TestDecodeDaemonEventReadsSessionAndSeqApartFromTheEvent(t *testing.T) {
 }
 
 func TestDecodeDaemonEventRefusesAWrongJSONTypeOfAnEventField(t *testing.T) {
-	_, err := decodeDaemonEvent([]byte(`{"protocol":1,"session":"api","seq":7,"t":"chunk","tokens":"12"}`))
+	_, err := decodeDaemonEvent([]byte(fmt.Sprintf(`{"protocol":%d,"session":"api","seq":7,"t":"chunk","tokens":"12"}`, protocol.Version)))
 	if !errors.Is(err, contracts.ErrInvalidEvent) {
 		t.Fatalf("err = %v, want contracts.ErrInvalidEvent", err)
 	}

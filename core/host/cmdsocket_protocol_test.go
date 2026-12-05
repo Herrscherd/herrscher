@@ -51,31 +51,39 @@ func TestCommandResponsesCarryTheProtocolVersionAndAStableCode(t *testing.T) {
 }
 
 func TestDispatchLiveCommandRefusesADaemonOfAnotherProtocolVersion(t *testing.T) {
-	layout := testRuntime(t)
-	path := CommandSocketPathIn(layout, fmt.Sprintf("protocol-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
-	ln, err := listenCommandSocket(t.Context(), newHostMessages(), layout, path)
-	if err != nil {
-		t.Fatalf("listenCommandSocket: %v", err)
+	answers := map[string]string{
+		"without a version":                            `{"ok":"from an older daemon"}`,
+		"version 1 session list without ContextWindow": `{"protocol":1,"ok":"[{\"Name\":\"lead\",\"ContextTokens\":4200}]"}`,
 	}
-	t.Cleanup(func() {
-		logCleanup(ln.Close())
-		logCleanup(os.Remove(path))
-	})
-	go func() {
-		conn, acceptErr := ln.Accept()
-		if acceptErr != nil {
-			return
-		}
-		defer func() { logCleanup(conn.Close()) }()
-		if _, readErr := bufio.NewReader(conn).ReadBytes('\n'); readErr != nil {
-			return
-		}
-		logCleanup(writeLine(conn, `{"ok":"from an older daemon"}`))
-	}()
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			layout := testRuntime(t)
+			path := CommandSocketPathIn(layout, fmt.Sprintf("protocol-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
+			ln, err := listenCommandSocket(t.Context(), newHostMessages(), layout, path)
+			if err != nil {
+				t.Fatalf("listenCommandSocket: %v", err)
+			}
+			t.Cleanup(func() {
+				logCleanup(ln.Close())
+				logCleanup(os.Remove(path))
+			})
+			go func() {
+				conn, acceptErr := ln.Accept()
+				if acceptErr != nil {
+					return
+				}
+				defer func() { logCleanup(conn.Close()) }()
+				if _, readErr := bufio.NewReader(conn).ReadBytes('\n'); readErr != nil {
+					return
+				}
+				logCleanup(writeLine(conn, answer))
+			}()
 
-	_, handled, err := dispatchLiveCommand(context.Background(), newHostMessages(), isolatedRuntimeDir(t), path, []string{"session", "list"})
-	if !handled || !errors.Is(err, errProtocolMismatch) {
-		t.Fatalf("dispatchLiveCommand against an unversioned daemon = handled %v, err %v; want errProtocolMismatch", handled, err)
+			out, handled, err := dispatchLiveCommand(context.Background(), newHostMessages(), isolatedRuntimeDir(t), path, []string{"session", "list"})
+			if !handled || !errors.Is(err, errProtocolMismatch) || out != "" {
+				t.Fatalf("dispatchLiveCommand against %s = output %q, handled %v, err %v; want no output and errProtocolMismatch", name, out, handled, err)
+			}
+		})
 	}
 }
 

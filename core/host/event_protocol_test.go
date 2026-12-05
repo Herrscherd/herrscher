@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"slices"
 	"strings"
@@ -48,7 +49,7 @@ func TestDaemonEventsDecodeTheVersionTheDaemonWrites(t *testing.T) {
 
 func TestDaemonEventsRefuseAnotherProtocolVersion(t *testing.T) {
 	cases := map[string]string{
-		"newer version": `{"protocol":2,"session":"s1","t":"chunk"}`,
+		"newer version": fmt.Sprintf(`{"protocol":%d,"session":"s1","t":"chunk"}`, protocol.Version+1),
 		"no version":    `{"session":"s1","t":"chunk"}`,
 		"version zero":  `{"protocol":0,"session":"s1","t":"chunk"}`,
 	}

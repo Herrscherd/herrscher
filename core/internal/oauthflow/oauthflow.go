@@ -31,6 +31,10 @@ var (
 	ErrNoAccessToken = errors.New("the provider answered no access token")
 	// ErrReconnect reports an instance whose refresh the provider refused: the operator signs in again, and the other instances are unaffected.
 	ErrReconnect = errors.New("the provider refused the refresh of this instance: sign in again")
+	// ErrUnnamedRefusal reports a refresh the provider refused without a code it names: the tokens are kept and the instance is marked to sign in again.
+	ErrUnnamedRefusal = errors.New("the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept")
+	// ErrNeedsSignIn reports an instance marked to sign in again, whose refresh the host no longer asks the provider for.
+	ErrNeedsSignIn = errors.New("this instance is marked to sign in again: remove it, then add it again")
 	// ErrNoTokens reports an instance the host holds no token for.
 	ErrNoTokens = errors.New("the host holds no token for this instance: sign in again")
 )
@@ -41,6 +45,7 @@ type Tokens struct {
 	AccessToken  string    `json:"access_token"`
 	RefreshToken string    `json:"refresh_token"`
 	Expiry       time.Time `json:"expiry"`
+	NeedsSignIn  bool      `json:"needs_sign_in,omitempty"`
 }
 
 // String hides the tokens, so that a log or a message printing them shows none.

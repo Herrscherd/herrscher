@@ -15,6 +15,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+const testWait = 5 * time.Second
+
 func listenedAt(t *testing.T, link string) string {
 	t.Helper()
 	authURL, err := url.Parse(link)
@@ -42,6 +44,7 @@ func TestAuthorizeExchangesTheCodeWithPKCE(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
 	tokens, err := Authorize(context.Background(), Request{
+		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
 			redirect = listenedAt(t, link)
@@ -111,6 +114,7 @@ func TestAuthorizeNeverOffersACallbackWithoutAState(t *testing.T) {
 func TestAuthorizeReportsTheProviderRefusal(t *testing.T) {
 	provider := newFakeProvider(t)
 	_, err := Authorize(context.Background(), Request{
+		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
 			provider.browser(link, url.Values{"error": {"access_denied"}})
@@ -124,6 +128,7 @@ func TestAuthorizeReportsTheProviderRefusal(t *testing.T) {
 func TestAuthorizeRefusesAnExchangeWithAWrongVerifier(t *testing.T) {
 	provider := newFakeProvider(t)
 	_, err := Authorize(context.Background(), Request{
+		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
 			provider.forged = "not-the-challenge-of-this-sign-in"
@@ -178,6 +183,7 @@ func TestAuthorizeNeedsALinkToShow(t *testing.T) {
 func TestAuthorizeNeverPrintsTheTokens(t *testing.T) {
 	provider := newFakeProvider(t)
 	tokens, err := Authorize(context.Background(), Request{
+		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
 			provider.browser(link, url.Values{"code": {goodCode}})
@@ -195,6 +201,7 @@ func TestAuthorizeAcceptsTheLoopbackByItsName(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
 	tokens, err := Authorize(context.Background(), Request{
+		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
 			redirect = listenedAt(t, link)
@@ -215,6 +222,7 @@ func TestAuthorizeRefusesACallbackThatIsNotTheLoopback(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
 	tokens, err := Authorize(context.Background(), Request{
+		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
 			redirect = listenedAt(t, link)
@@ -240,11 +248,13 @@ func TestAGateAdmitsOneSignInAtATime(t *testing.T) {
 	gate := new(Gate)
 	var redirect string
 	_, err := Authorize(context.Background(), Request{
+		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Gate:     gate,
 		Link: func(link string) {
 			redirect = listenedAt(t, link)
 			_, second := Authorize(context.Background(), Request{
+				Wait:     testWait,
 				Endpoint: provider.endpoint(),
 				Gate:     gate,
 				Link: func(string) {

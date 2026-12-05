@@ -156,8 +156,6 @@ func TestTransientRefreshFailureKeepsTheTokens(t *testing.T) {
 		{"service unavailable", http.StatusServiceUnavailable, `{"error":"temporarily_unavailable"}`},
 		{"rate limited", http.StatusTooManyRequests, `{"error":"slow_down"}`},
 		{"server error with an unreadable body", http.StatusInternalServerError, `<html>oops</html>`},
-		{"bad request with another code", http.StatusBadRequest, `{"error":"unsupported_grant_type"}`},
-		{"bad request with an unreadable body", http.StatusBadRequest, `<html>oops</html>`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -186,7 +184,7 @@ func TestTransientRefreshFailureKeepsTheTokens(t *testing.T) {
 	}
 }
 
-func TestRefusalsDropTheTokensOfThatInstanceAndAskToSignInAgain(t *testing.T) {
+func TestRefusalsNamingTheirReasonDropTheTokensOfThatInstance(t *testing.T) {
 	cases := []struct {
 		name   string
 		status int
@@ -195,9 +193,6 @@ func TestRefusalsDropTheTokensOfThatInstanceAndAskToSignInAgain(t *testing.T) {
 		{"invalid grant", http.StatusBadRequest, `{"error":"invalid_grant"}`},
 		{"invalid client", http.StatusUnauthorized, `{"error":"invalid_client"}`},
 		{"unauthorized client", http.StatusBadRequest, `{"error":"unauthorized_client"}`},
-		{"unauthorized without a body", http.StatusUnauthorized, ""},
-		{"forbidden without a JSON body", http.StatusForbidden, "<html>forbidden</html>"},
-		{"forbidden with an unknown code", http.StatusForbidden, `{"error":"access_denied"}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -216,5 +211,51 @@ func TestRefusalsDropTheTokensOfThatInstanceAndAskToSignInAgain(t *testing.T) {
 				t.Fatal("the tokens of the refused instance are still held")
 			}
 		})
+	}
+}
+
+func TestUnnamedRefusalsKeepTheTokensAndMarkTheInstanceOnce(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"unauthorized without a body", http.StatusUnauthorized, ""},
+		{"forbidden without a JSON body", http.StatusForbidden, "<html>forbidden</html>"},
+		{"forbidden with a code the RFC does not name", http.StatusForbidden, `{"error":"access_denied"}`},
+		{"bad request with another code", http.StatusBadRequest, `{"error":"unsupported_grant_type"}`},
+		{"bad request with an unreadable body", http.StatusBadRequest, `<html>oops</html>`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := newFakeProvider(t)
+			provider.failing = true
+			provider.status = tc.status
+			provider.body = tc.body
+			store := newMemoryStore()
+			store.slots["drive.one"] = staleTokens(goodRefresh)
+			checkUnnamedRefusalMarksOnce(t, provider, store, NewRefresher(provider.endpoint(), store, nil))
+		})
+	}
+}
+
+func checkUnnamedRefusalMarksOnce(t *testing.T, provider *fakeProvider, store *memoryStore, refresher *Refresher) {
+	t.Helper()
+	_, err := refresher.Access(context.Background(), "drive.one")
+	if !errors.Is(err, ErrUnnamedRefusal) {
+		t.Fatalf("first Access = %v, want ErrUnnamedRefusal", err)
+	}
+	if errors.Is(err, ErrReconnect) {
+		t.Fatal("an unnamed refusal asks to erase the tokens")
+	}
+	held, ok := store.slots["drive.one"]
+	if !ok || held.RefreshToken != goodRefresh || !held.NeedsSignIn {
+		t.Fatalf("the tokens after an unnamed refusal = %v, want them kept and marked to sign in again", held)
+	}
+	if _, err := refresher.Access(context.Background(), "drive.one"); !errors.Is(err, ErrNeedsSignIn) {
+		t.Fatalf("second Access = %v, want ErrNeedsSignIn", err)
+	}
+	if _, refreshes := provider.counts(); refreshes != 1 {
+		t.Fatalf("%d refresh calls, want one: a marked instance is not asked again", refreshes)
 	}
 }

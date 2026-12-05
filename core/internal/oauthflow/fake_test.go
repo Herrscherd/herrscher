@@ -80,6 +80,9 @@ func (p *fakeProvider) token(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	if p.failing {
+		if request.PostForm.Get("grant_type") == "refresh_token" {
+			p.refreshes++
+		}
 		p.writeRaw(writer, p.status, p.body)
 		return
 	}

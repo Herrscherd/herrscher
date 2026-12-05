@@ -37,9 +37,12 @@ func NewRefresher(endpoint contracts.OAuthEndpoint, store Store, client *http.Cl
 }
 
 // Access returns a valid access token for slot, refreshing it first when it is
-// stale. A refresh the provider refuses drops the tokens of that slot, so that
-// it stays out until the operator signs in again, and returns ErrReconnect; the
-// other slots are untouched.
+// stale. A refusal that names its reason (invalid_grant, invalid_client or
+// unauthorized_client) drops the tokens of that slot and returns ErrReconnect.
+// A refusal that names no reason keeps the tokens, marks the slot to sign in
+// again and returns ErrUnnamedRefusal once; a marked slot returns
+// ErrNeedsSignIn without asking the provider again. Other failures keep the
+// tokens. The other slots are untouched.
 func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 	lock := r.lockOf(slot)
 	lock.Lock()
@@ -47,6 +50,9 @@ func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 	tokens, err := r.store.Load(ctx, slot)
 	if err != nil {
 		return "", err
+	}
+	if tokens.NeedsSignIn {
+		return "", ErrNeedsSignIn
 	}
 	if tokens.Fresh(time.Now()) {
 		return tokens.AccessToken, nil
@@ -57,9 +63,12 @@ func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", tokens.RefreshToken)
-	refreshed, err := exchange(ctx, clientOf(r.client), r.endpoint, form, ErrReconnect)
+	refreshed, err := exchange(ctx, clientOf(r.client), r.endpoint, form, ErrReconnect, ErrUnnamedRefusal)
 	if errors.Is(err, ErrReconnect) {
 		return "", r.reconnect(ctx, slot)
+	}
+	if errors.Is(err, ErrUnnamedRefusal) {
+		return "", r.markNeedsSignIn(ctx, slot, tokens, err)
 	}
 	if err != nil {
 		return "", err
@@ -71,6 +80,14 @@ func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 		return "", err
 	}
 	return refreshed.AccessToken, nil
+}
+
+func (r *Refresher) markNeedsSignIn(ctx context.Context, slot string, tokens Tokens, cause error) error {
+	tokens.NeedsSignIn = true
+	if err := r.store.Save(context.WithoutCancel(ctx), slot, tokens); err != nil {
+		return errors.Join(cause, err)
+	}
+	return cause
 }
 
 func (r *Refresher) reconnect(ctx context.Context, slot string) error {

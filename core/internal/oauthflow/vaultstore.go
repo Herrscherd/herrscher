@@ -12,9 +12,10 @@ import (
 const entryKind = "oauth_token"
 
 type storedTokens struct {
-	Access  string    `json:"access"`
-	Refresh string    `json:"refresh"`
-	Expiry  time.Time `json:"expiry"`
+	Access      string    `json:"access"`
+	Refresh     string    `json:"refresh"`
+	Expiry      time.Time `json:"expiry"`
+	NeedsSignIn bool      `json:"needs_sign_in,omitempty"`
 }
 
 // VaultStore keeps the tokens of each instance as one entry of the vault in dir,
@@ -36,7 +37,7 @@ func (s VaultStore) Load(ctx context.Context, slot string) (Tokens, error) {
 		if err := json.Unmarshal([]byte(value), &stored); err != nil {
 			return err
 		}
-		tokens = Tokens{AccessToken: stored.Access, RefreshToken: stored.Refresh, Expiry: stored.Expiry}
+		tokens = Tokens{AccessToken: stored.Access, RefreshToken: stored.Refresh, Expiry: stored.Expiry, NeedsSignIn: stored.NeedsSignIn}
 		return nil
 	})
 	if errors.Is(err, vault.ErrNotFound) {
@@ -47,7 +48,7 @@ func (s VaultStore) Load(ctx context.Context, slot string) (Tokens, error) {
 
 // Save writes the tokens of slot, creating the vault on the first write.
 func (s VaultStore) Save(ctx context.Context, slot string, tokens Tokens) error {
-	raw, err := json.Marshal(storedTokens{Access: tokens.AccessToken, Refresh: tokens.RefreshToken, Expiry: tokens.Expiry})
+	raw, err := json.Marshal(storedTokens{Access: tokens.AccessToken, Refresh: tokens.RefreshToken, Expiry: tokens.Expiry, NeedsSignIn: tokens.NeedsSignIn})
 	if err != nil {
 		return err
 	}

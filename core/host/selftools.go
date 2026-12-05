@@ -31,12 +31,17 @@ type selfToolsProvision func(ctx context.Context, worktree string) error
 
 type selfToolsDrift struct {
 	mu      sync.Mutex
-	live    func(session string) bool
 	entries map[string][]string
 }
 
-func newSelfToolsDrift(live func(session string) bool) *selfToolsDrift {
-	return &selfToolsDrift{live: live, entries: make(map[string][]string)}
+func newSelfToolsDrift() *selfToolsDrift {
+	return &selfToolsDrift{entries: make(map[string][]string)}
+}
+
+func bindSelfToolsDrift(store *state.State) *selfToolsDrift {
+	drift := newSelfToolsDrift()
+	store.OnSessionRemoved(drift.clear)
+	return drift
 }
 
 func (d *selfToolsDrift) record(session string, paths []string) {
@@ -54,11 +59,6 @@ func (d *selfToolsDrift) clear(session string) {
 func (d *selfToolsDrift) missing() []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for session := range d.entries {
-		if !d.live(session) {
-			delete(d.entries, session)
-		}
-	}
 	var out []string
 	for _, session := range slices.Sorted(maps.Keys(d.entries)) {
 		for _, path := range d.entries[session] {

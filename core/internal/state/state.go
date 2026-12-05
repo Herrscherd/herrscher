@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -158,6 +159,7 @@ type State struct {
 	openingPR    map[string]bool                                        `json:"-"`
 	Format       int                                                    `json:"format"`
 	hostSlots    map[string]int                                         `json:"-"`
+	sessionGone  []func(name string)                                    `json:"-"`
 	Home         HomeRef                                                `json:"home"`
 	Workspace    string                                                 `json:"workspace,omitempty"`
 	Source       string                                                 `json:"source,omitempty"`
@@ -403,8 +405,17 @@ func (s *State) addSessionLocked(sess Session) error {
 	return s.saveLocked()
 }
 
-// RemoveSession drops the session named name and persists.
+// RemoveSession drops the session named name and persists. The functions registered with
+// OnSessionRemoved run once it is dropped, whether or not the save succeeded.
 func (s *State) RemoveSession(name string) error {
+	gone, err := s.dropSession(name)
+	for idx := range gone {
+		gone[idx](name)
+	}
+	return err
+}
+
+func (s *State) dropSession(name string) ([]func(name string), error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.Sessions[:0]
@@ -414,7 +425,14 @@ func (s *State) RemoveSession(name string) error {
 		}
 	}
 	s.Sessions = out
-	return s.saveLocked()
+	return slices.Clone(s.sessionGone), s.saveLocked()
+}
+
+// OnSessionRemoved registers fn to run with the name of each session RemoveSession drops.
+func (s *State) OnSessionRemoved(observer func(name string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionGone = append(s.sessionGone, observer)
 }
 
 // RenameSession moves a session to a new name, keeping its ID and Incarnation:

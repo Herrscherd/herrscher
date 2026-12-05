@@ -13,20 +13,29 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func alwaysLive(string) bool { return true }
-
-func TestTheSelfToolsEntryOfADeletedSessionLeavesTheHealth(t *testing.T) {
-	live := true
-	drift := newSelfToolsDrift(func(string) bool { return live })
+func TestTheSelfToolsEntryLeavesWithItsSessionAndNeverComesBack(t *testing.T) {
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+		t.Fatal(err)
+	}
+	drift := bindSelfToolsDrift(store)
 	drift.record("s1", []string{".mcp.json"})
-	live = false
+	if err := store.RemoveSession("s1"); err != nil {
+		t.Fatal(err)
+	}
 	if missing := drift.missing(); len(missing) != 0 {
 		t.Fatalf("missing herrscher entries of a deleted session = %q, want none", missing)
+	}
+	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if missing := drift.missing(); len(missing) != 0 {
+		t.Fatalf("a session recreated under the same name inherits the entry: %q", missing)
 	}
 }
 
 func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
-	drift := newSelfToolsDrift(alwaysLive)
+	drift := newSelfToolsDrift()
 	var failure error
 	var warnings int
 	prepare := selfToolsPreparer(func(context.Context, string) error {
@@ -48,7 +57,7 @@ func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
 }
 
 func TestTheSelfToolsPreparerWarnsOfEveryFileOfAJoinedError(t *testing.T) {
-	drift := newSelfToolsDrift(alwaysLive)
+	drift := newSelfToolsDrift()
 	var warned []string
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		return errors.Join(
@@ -81,7 +90,7 @@ func TestTheSelfToolsPreparerWarnsOfTheHandEditsOfTheRealProvisionJoin(t *testin
 			t.Fatal(err)
 		}
 	}
-	drift := newSelfToolsDrift(alwaysLive)
+	drift := newSelfToolsDrift()
 	var warned []string
 	prepare := selfToolsPreparer(provision, slog.New(slog.DiscardHandler), drift, func(_, path string) {
 		warned = append(warned, path)

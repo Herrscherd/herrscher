@@ -118,12 +118,13 @@ func redactCommand(line string, depth int) string {
 	if !found {
 		return RedactedValue
 	}
+	named := namedMasker{}
 	text, quoted := hideQuoted(line, marks)
 	raw := func(value string) string { return restoreQuoted(value, quoted, marks, unchangedQuote) }
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
 	text = maskValues(text, authorizationHeader, headerValueGroup, always)
 	text = maskValues(text, apiKeyHeader, headerValueGroup, always)
-	text = maskNamedValues(text, optionEquals, 0)
+	text = named.mask(text, optionEquals, 0)
 	text = maskValues(text, optionSpaced, valueGroup, func(groups []string) bool {
 		return !isEmptyQuote(raw(groups[valueGroup])) && namedSecret(groups)
 	})
@@ -152,7 +153,7 @@ func redactCommand(line string, depth int) string {
 			return hideHeaderValue(raw(groups[valueGroup]))
 		})
 	})
-	text = maskNamedValues(text, envAssignment, 0)
+	text = named.mask(text, envAssignment, 0)
 	text = redactKnownTokens(text)
 	return restoreQuoted(text, quoted, marks, func(raw string) string {
 		return redactQuoted(raw, depth)
@@ -498,8 +499,20 @@ func hasUserinfo(raw string) bool {
 	return found && strings.Contains(authority, "@")
 }
 
-func maskNamedValues(text string, pattern *regexp.Regexp, nesting int) string {
-	return replaceValues(text, pattern, valueGroup, func(groups []string) (string, bool) {
+type namedCall struct {
+	text    string
+	pattern *regexp.Regexp
+	nesting int
+}
+
+type namedMasker map[namedCall]string
+
+func (masker namedMasker) mask(text string, pattern *regexp.Regexp, nesting int) string {
+	call := namedCall{text: text, pattern: pattern, nesting: nesting}
+	if shown, found := masker[call]; found {
+		return shown
+	}
+	shown := replaceValues(text, pattern, valueGroup, func(groups []string) (string, bool) {
 		if namedSecret(groups) {
 			return RedactedValue, true
 		}
@@ -507,8 +520,22 @@ func maskNamedValues(text string, pattern *regexp.Regexp, nesting int) string {
 			return "", false
 		}
 		value := groups[valueGroup]
-		nested := maskNamedValues(maskNamedValues(value, optionEquals, nesting+1), envAssignment, nesting+1)
+		if !mayNameSecret(value) {
+			return "", false
+		}
+		nested := masker.mask(masker.mask(value, optionEquals, nesting+1), envAssignment, nesting+1)
 		return nested, nested != value
+	})
+	masker[call] = shown
+	return shown
+}
+
+var secretNameHints = []string{"pass", "key", "auth", "bearer", "cookie", "token", "secret", "credential", "pwd"}
+
+func mayNameSecret(text string) bool {
+	lower := strings.ToLower(text)
+	return slices.ContainsFunc(secretNameHints, func(hint string) bool {
+		return strings.Contains(lower, hint)
 	})
 }
 

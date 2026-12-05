@@ -366,10 +366,41 @@ func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
 	}
 }
 
+func TestRedactCommandKeepsItsOutputOnTrapInputs(t *testing.T) {
+	tests := []struct {
+		name, line, want string
+	}{
+		{"header in double quotes", `curl -H "Authorization: Bearer abc" https://x.example`, `curl -H "Authorization: Bearer …" https://x.example`},
+		{"chained assignments in a value", `tool --token=a=--token=b=c`, `tool --token=…`},
+		{"assignments then a secret", `export A=1 B=2 TOKEN=sekret; run`, `export A=1 B=2 TOKEN=…; run`},
+		{"escaped JSON keeps its body", `curl -d "{\"password\":\"hunter2\"}" https://x.example`, `curl -d "{\"password\":\"hunter2\"}" https://x.example`},
+		{"mysql password with a space in quotes", `mysql -p'hun ter' db`, `mysql -p… db`},
+		{"option after a chained command", `echo "x" && tool --api-key=abc123 --keep yes`, `echo "x" && tool --api-key=… --keep yes`},
+		{"flag without value at the end", `x --token`, `x --token`},
+		{"curl user at the end of the line", `curl -u user:pass https://x.example`, `curl -u user:… https://x.example`},
+		{"option value at the end of the line", `tool --token=abc`, `tool --token=…`},
+		{"known token at the end of the line", `echo ghp_abcdefghijklmnop1234`, `echo …`},
+		{"secret after chained pairs", `--a=B=--a=B=--a=B=--token=SECRET`, `--a=B=--a=B=--a=B=--token=…`},
+		{"escaped JSON then a token", `curl -d "{\"k\":\"v\"}, {\"k\":\"v\"}, {\"k\":\"v\"}, {\"token\":\"s3\"}" https://x.example`, `curl -d "{\"k\":\"v\"}, {\"k\":\"v\"}, {\"k\":\"v\"}, {\"token\":\"s3\"}" https://x.example`},
+		{"credentials in a URL and a password", `git clone "https://user:tok@h.example/r.git" && tool --password "a b"`, `git clone "https://h.example/r.git" && tool --password …`},
+		{"quoted option with a space", `tool "--token=a b" c`, `tool "--token=…" c`},
+		{"quote glued to the value", `tool --token=a"b c"d e`, `tool --token=… e`},
+		{"variable in double quotes", `ssh host "echo \$TOKEN"`, `ssh host "echo \$TOKEN"`},
+		{"long chain of token assignments", "--token=x" + strings.Repeat("=--token=y", 40), `--token=…`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := RedactCommand(test.line); got != test.want {
+				t.Fatalf("RedactCommand(%q) = %q, want %q", test.line, got, test.want)
+			}
+		})
+	}
+}
+
 func TestRedactCommandStaysLinearOnChainedAssignments(t *testing.T) {
 	small := chainedAssignmentsCommand(300)
-	large := chainedAssignmentsCommand(4800)
-	assertLinearRedaction(t, small, large, "chained assignments", 40)
+	large := chainedAssignmentsCommand(16000)
+	assertLinearRedaction(t, small, large, "chained assignments")
 }
 
 func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
@@ -380,14 +411,17 @@ func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
 			t.Fatalf("an escaped JSON body without secret changed: %q", got)
 		}
 	}
-	assertLinearRedaction(t, small, large, "escaped JSON", 32)
+	assertLinearRedaction(t, small, large, "escaped JSON")
 }
 
-func assertLinearRedaction(t *testing.T, small, large, shape string, maxRatio int64) {
+const linearSlack = 2
+
+func assertLinearRedaction(t *testing.T, small, large, shape string) {
 	t.Helper()
 	smallTime := bestRedactTime(small)
 	largeTime := bestRedactTime(large)
-	if largeTime > time.Duration(maxRatio)*smallTime {
+	sizeRatio := float64(len(large)) / float64(len(small))
+	if float64(largeTime) > linearSlack*sizeRatio*float64(smallTime) {
 		t.Fatalf("RedactCommand took %v on %d bytes against %v on %d of %s: super-linear growth", largeTime, len(large), smallTime, len(small), shape)
 	}
 }

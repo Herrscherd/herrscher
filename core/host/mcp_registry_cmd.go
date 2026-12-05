@@ -40,6 +40,7 @@ const (
 	paramMCPEnv     = "env"
 	paramMCPFrom    = "from"
 	paramMCPTrust   = "trust-tracked"
+	paramMCPDefault = "default"
 	mcpRedacted     = "***"
 	mcpMinSecret    = 4
 	mcpImportLimit  = 1 << 20
@@ -62,16 +63,22 @@ func (e *mcpTransportError) Error() string {
 
 type mcpProbe func(context.Context, agent.MCPServer) mcpweight.Result
 
+type mcpRefresher interface {
+	RefreshMCP(ctx context.Context, name string) error
+}
+
 type mcpRegistry struct {
 	cliMessages *clitext.Messages
 	lang        languageSource
 	store       *state.State
 	probe       mcpProbe
+	agents      agentLookup
+	refresher   mcpRefresher
 	dir         string
 }
 
-func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe) []contracts.Cmd {
-	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, dir: vault.DefaultDir()}
+func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher) []contracts.Cmd {
+	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, dir: vault.DefaultDir()}
 	return []contracts.Cmd{
 		registry.addVerb(),
 		registry.listVerb(),
@@ -138,8 +145,11 @@ func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) contracts.Cmd 
 	return contracts.New(nsMCP, verb).
 		Help(help).
 		ValueParam(paramName, clitext.CmdParamMCPName, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(r.toggle(input, disabled))
+		ValueParam(paramAgent, clitext.CmdParamMCPAgent, false).
+		ValueParam(paramSession, clitext.CmdParamMCPSession, false).
+		Param(paramMCPDefault, clitext.CmdParamMCPDefault, false).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(r.toggle(ctx, input, disabled))
 		})
 }
 
@@ -302,6 +312,7 @@ func (r mcpRegistry) list() string {
 	if len(servers) == 0 {
 		return text.Text(clitext.MCPListNone, nil)
 	}
+	agentUses, defaults := r.store.MCPUseSnapshot()
 	var body strings.Builder
 	for idx := range servers {
 		server := servers[idx]
@@ -312,6 +323,13 @@ func (r mcpRegistry) list() string {
 		}) + "\n")
 		_, _ = body.WriteString(text.Text(clitext.MCPListTarget, clitext.Params{clitext.ParamTarget: mcpTargetOf(server)}) + "\n")
 		_, _ = body.WriteString(r.originLine(text, server.Origin) + "\n")
+		_, _ = body.WriteString(r.weightLine(text, server) + "\n")
+		if agents := agentsUsing(agentUses, server.Name); len(agents) > 0 {
+			_, _ = body.WriteString(text.Text(clitext.MCPListAgents, clitext.Params{clitext.ParamAgents: strings.Join(agents, ", ")}) + "\n")
+		}
+		if slices.Contains(defaults, server.Name) {
+			_, _ = body.WriteString(text.Text(clitext.MCPListDefault, nil) + "\n")
+		}
 		if len(server.EnvKeys) > 0 {
 			_, _ = body.WriteString(text.Text(clitext.MCPListEnv, clitext.Params{clitext.ParamNames: strings.Join(server.EnvKeys, ", ")}) + "\n")
 		}
@@ -323,6 +341,27 @@ func (r mcpRegistry) list() string {
 		}
 	}
 	return strings.TrimSuffix(body.String(), "\n")
+}
+
+func (r mcpRegistry) weightLine(text *clitext.Translator, server state.MCPServer) string {
+	if server.Weight == nil {
+		return text.Text(clitext.MCPListWeightNone, nil)
+	}
+	return text.Text(clitext.MCPListWeight, clitext.Params{
+		clitext.ParamTools:  server.Weight.Tools,
+		clitext.ParamBytes:  server.Weight.Bytes,
+		clitext.ParamTokens: server.Weight.Tokens,
+	})
+}
+
+func agentsUsing(agentUses map[string][]string, server string) []string {
+	var agents []string
+	for _, agentName := range slices.Sorted(maps.Keys(agentUses)) {
+		if slices.Contains(agentUses[agentName], server) {
+			agents = append(agents, agentName)
+		}
+	}
+	return agents
 }
 
 func mcpTargetOf(server state.MCPServer) string {
@@ -403,27 +442,126 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 	return r.text().Text(clitext.MCPRestarted, clitext.Params{clitext.ParamName: name, clitext.ParamStatus: r.statusText(updated.Status)}), nil
 }
 
-func (r mcpRegistry) toggle(input contracts.Input, disabled bool) (string, error) {
+type mcpScope struct {
+	agent    string
+	session  string
+	defaults bool
+}
+
+func (s mcpScope) chosen() int {
+	count := 0
+	for _, set := range []bool{s.agent != "", s.session != "", s.defaults} {
+		if set {
+			count++
+		}
+	}
+	return count
+}
+
+func (r mcpRegistry) toggle(ctx context.Context, input contracts.Input, disabled bool) (string, error) {
 	name := mcpNameOf(input)
 	if name == "" {
 		return "", r.fail(nil, clitext.MCPErrNoName, nil)
 	}
-	if _, err := r.store.SetMCPDisabled(name, disabled); err != nil {
-		if errors.Is(err, state.ErrUnknownMCPServer) {
-			return "", r.unknown(name)
-		}
+	scope := mcpScope{agent: strings.TrimSpace(input.Get(paramAgent)), session: strings.TrimSpace(input.Get(paramSession)), defaults: input.Bool(paramMCPDefault)}
+	if scope.chosen() > 1 {
+		return "", r.fail(nil, clitext.MCPErrScope, nil)
+	}
+	if err := r.apply(ctx, scope, name, disabled); err != nil {
 		return "", err
 	}
-	if disabled {
-		return r.text().Text(clitext.MCPDisabled, clitext.Params{clitext.ParamName: name}), nil
+	return r.toggled(scope, name, disabled), nil
+}
+
+func (r mcpRegistry) apply(ctx context.Context, scope mcpScope, name string, disabled bool) error {
+	switch {
+	case scope.agent != "":
+		return r.useByAgent(scope.agent, name, disabled)
+	case scope.session != "":
+		return r.cutBySession(ctx, scope.session, name, disabled)
+	case scope.defaults:
+		return r.useByDefault(name, disabled)
 	}
-	return r.text().Text(clitext.MCPEnabled, clitext.Params{clitext.ParamName: name}), nil
+	if _, err := r.store.SetMCPDisabled(name, disabled); err != nil {
+		return r.toggleFailure(err, name)
+	}
+	return nil
+}
+
+func (r mcpRegistry) useByAgent(agentName, name string, disabled bool) error {
+	if _, ok := r.agents.Get(agentName); !ok {
+		return &UnknownError{Kind: kindAgent, Name: agentName}
+	}
+	if err := r.store.SetMCPAgentUse(agentName, name, !disabled); err != nil {
+		return r.toggleFailure(err, name)
+	}
+	return nil
+}
+
+func (r mcpRegistry) useByDefault(name string, disabled bool) error {
+	if err := r.store.SetMCPDefaultUse(name, !disabled); err != nil {
+		return r.toggleFailure(err, name)
+	}
+	return nil
+}
+
+func (r mcpRegistry) cutBySession(ctx context.Context, session, name string, disabled bool) error {
+	if !r.sessionKnown(session) {
+		return &NotFoundError{Kind: kindSession, Name: session}
+	}
+	if err := r.store.SetSessionMCPCut(session, name, disabled); err != nil {
+		return r.toggleFailure(err, name)
+	}
+	if err := r.refresher.RefreshMCP(ctx, session); err != nil {
+		refreshErr := r.fail(err, clitext.MCPErrRefresh, clitext.Params{clitext.ParamSession: session})
+		return errors.Join(refreshErr, r.store.SetSessionMCPCut(session, name, !disabled))
+	}
+	return nil
+}
+
+func (r mcpRegistry) sessionKnown(session string) bool {
+	sessions := r.store.SnapshotSessions()
+	for idx := range sessions {
+		if sessions[idx].Name == session {
+			return true
+		}
+	}
+	return false
+}
+
+func (r mcpRegistry) toggleFailure(err error, name string) error {
+	if errors.Is(err, state.ErrUnknownMCPServer) {
+		return r.unknown(name)
+	}
+	return err
+}
+
+func (r mcpRegistry) toggled(scope mcpScope, name string, disabled bool) string {
+	text := r.text()
+	switch {
+	case scope.agent != "" && disabled:
+		return text.Text(clitext.MCPDisabledAgent, clitext.Params{clitext.ParamName: name, clitext.ParamAgent: scope.agent})
+	case scope.agent != "":
+		return text.Text(clitext.MCPEnabledAgent, clitext.Params{clitext.ParamName: name, clitext.ParamAgent: scope.agent})
+	case scope.session != "" && disabled:
+		return text.Text(clitext.MCPDisabledSession, clitext.Params{clitext.ParamName: name, clitext.ParamSession: scope.session})
+	case scope.session != "":
+		return text.Text(clitext.MCPEnabledSession, clitext.Params{clitext.ParamName: name, clitext.ParamSession: scope.session})
+	case scope.defaults && disabled:
+		return text.Text(clitext.MCPDisabledDefault, clitext.Params{clitext.ParamName: name})
+	case scope.defaults:
+		return text.Text(clitext.MCPEnabledDefault, clitext.Params{clitext.ParamName: name})
+	case disabled:
+		return text.Text(clitext.MCPDisabled, clitext.Params{clitext.ParamName: name})
+	}
+	return text.Text(clitext.MCPEnabled, clitext.Params{clitext.ParamName: name})
 }
 
 func recordProbe(stored *state.MCPServer, result mcpweight.Result, env map[string]string) {
 	stored.Cause, stored.Journal = "", ""
 	if result.Measured {
 		stored.Status = state.MCPConnected
+		stored.Weight = &state.MCPWeight{Tools: result.Tools, Bytes: result.Bytes, Tokens: result.Tokens}
 		return
 	}
 	stored.Status = state.MCPFailed

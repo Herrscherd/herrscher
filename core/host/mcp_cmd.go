@@ -56,7 +56,7 @@ func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	if !ok {
 		return "", &UnknownError{Kind: kindAgent, Name: req.agent}
 	}
-	found.MCPSource = mcpregistry.Source(ctx, store, vault.DefaultDir())
+	found.MCPSource = mcpregistry.Source(ctx, store, vault.DefaultDir(), mcpregistry.Scope{Agent: req.agent})
 	servers, selection, err := weightServers(found, req.role)
 	if err != nil {
 		return "", localizedMCPProfileError(cliMessages, lang, req.agent, err)

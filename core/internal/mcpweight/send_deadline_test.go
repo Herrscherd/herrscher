@@ -14,7 +14,11 @@ func TestSendBlockedByADeafServerReportsTheDeadlineAsTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = session.stop() })
+	t.Cleanup(func() {
+		if stopErr := session.stop(); stopErr != nil {
+			t.Logf("stop after the deadline: %v", stopErr)
+		}
+	})
 	err = session.send(ctx, request{JSONRPC: rpcVersion, Method: "payload", Params: strings.Repeat("a", 4<<20)})
 	if got := causeOf(err); got != CauseTimeout {
 		t.Fatalf("send() cause = %q (%v), want timeout, not a dead server", got, err)

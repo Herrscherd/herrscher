@@ -317,19 +317,22 @@ func TestRemoveReportsTheBusySyncWhenItsContextIsAlreadyEnded(t *testing.T) {
 	waitStopped(t, done)
 }
 
-func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
-	forgotten := make(chan struct{}, 1)
-	connector := contracts.NewConnector[struct{}](testFamily, []contracts.ConnectorKind{{Name: connectorstest.KindKeyed}}, nil).WithHooks(contracts.ConnectorHooks{
-		Forget: func(context.Context, contracts.ConnectorConfig) error {
-			forgotten <- struct{}{}
-			return nil
-		},
-	})
+func forgetService(t *testing.T, forget func(context.Context, contracts.ConnectorConfig) error) (Service, Catalog) {
+	t.Helper()
+	connector := contracts.NewConnector[struct{}](testFamily, []contracts.ConnectorKind{{Name: connectorstest.KindKeyed}}, nil).WithHooks(contracts.ConnectorHooks{Forget: forget})
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	service := NewService(catalog, connector)
+	return NewService(catalog, connector), catalog
+}
+
+func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
+	forgotten := make(chan struct{}, 1)
+	service, catalog := forgetService(t, func(context.Context, contracts.ConnectorConfig) error {
+		forgotten <- struct{}{}
+		return nil
+	})
 	unlock, err := catalog.hold(t.Context())
 	if err != nil {
 		t.Fatalf("lock the catalogue: %v", err)
@@ -350,5 +353,47 @@ func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
 	}
 	if _, err := catalog.Find("gdrive"); err == nil {
 		t.Fatal("the instance is still listed after its removal finished")
+	}
+}
+
+func TestRemoveGivesUpAForgetThatIgnoresItsBoundAndAsksToRemoveAgain(t *testing.T) {
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	var calls atomic.Int32
+	service, catalog := forgetService(t, func(ctx context.Context, _ contracts.ConnectorConfig) error {
+		if calls.Add(1) > 1 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-release:
+			return nil
+		}
+	})
+	service.forgetBound = 50 * time.Millisecond
+	removeDone := make(chan error, 1)
+	go func() { removeDone <- service.Remove(t.Context(), "gdrive") }()
+	var err error
+	select {
+	case err = <-removeDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Remove did not return: its forget holds it past the bound of the removal")
+	}
+	stalled, ok := errors.AsType[*ForgetStalledError](err)
+	if !ok || stalled.Name != "gdrive" {
+		t.Fatalf("Remove = %v, want a *ForgetStalledError naming gdrive", err)
+	}
+	if !errors.Is(err, ErrRemoveAgain) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Remove = %v, want it to ask to remove again and to carry the deadline", err)
+	}
+	if _, err := catalog.Find("gdrive"); err != nil {
+		t.Fatalf("the instance left the catalogue although its forget did not finish: %v", err)
+	}
+	if err := service.Remove(t.Context(), "gdrive"); err != nil {
+		t.Fatalf("running remove again: %v", err)
+	}
+	if _, err := catalog.Find("gdrive"); err == nil {
+		t.Fatal("the instance is still listed after the second remove")
 	}
 }

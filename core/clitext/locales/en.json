@@ -8290,6 +8290,11 @@
     "other": "another sign in is waiting for the operator: try again once it ends"
   },
   {
+    "id": "cli.host.fault.connector_forget_stalled",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the connector did not finish removing this instance: run remove again to finish"
+  },
+  {
     "id": "cli.host.fault.connector_sync_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "another sync of this connector is still running: wait for it to end, then try again"

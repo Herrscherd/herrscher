@@ -106,18 +106,19 @@ func (c Caller) isOperator() bool { return c.Session == "" }
 // Service runs the operations of one connector on its catalogue, checking
 // access and journaling each one.
 type Service struct {
-	catalog   Catalog
-	connector *contracts.Connector
-	protected []string
-	directory Directory
-	usage     *usageCache
-	oauth     *oauthTokens
-	gates     *syncGates
+	catalog     Catalog
+	connector   *contracts.Connector
+	protected   []string
+	directory   Directory
+	usage       *usageCache
+	oauth       *oauthTokens
+	gates       *syncGates
+	forgetBound time.Duration
 }
 
 // NewService binds a catalogue to the connector whose operations it runs.
 func NewService(catalog Catalog, connector *contracts.Connector) Service {
-	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newSyncGates()}
+	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newSyncGates(), forgetBound: removeFinishTimeout}
 }
 
 // Protecting is the service with names, first path segments of a worktree,

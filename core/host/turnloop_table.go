@@ -17,6 +17,7 @@ var errLinkUnrecorded = errors.New("the link was sent to the operator but its le
 
 type sessionTable struct {
 	mu          sync.Mutex
+	onRegister  func(name string)
 	m           map[string]*sessionDriver
 	watchers    map[string]*sessionDriver
 	messages    *hostMessages
@@ -67,7 +68,11 @@ func (t *sessionTable) oneShotPersists() *persistWrites {
 func (t *sessionTable) register(name string, driver *sessionDriver) {
 	t.mu.Lock()
 	t.m[name] = driver
+	onRegister := t.onRegister
 	t.mu.Unlock()
+	if onRegister != nil {
+		onRegister(name)
+	}
 }
 
 func (t *sessionTable) unregister(name string, driver *sessionDriver) {

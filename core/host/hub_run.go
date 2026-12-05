@@ -287,15 +287,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	deps.notices.bind(func(session, key string, params map[string]any) {
 		runningHub.announce(session, key, params)
 	})
+	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, gws, func(family string) {
-		sessions := store.SnapshotSessions()
-		for index := range sessions {
-			deps.notices.send(sessions[index].Name, noticeLedgerUnreadable, map[string]any{noticeParamFamily: family})
-		}
-	})
+	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, store))
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds
@@ -351,4 +347,18 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	<-resumesStopped
 	<-announceStopped
 	return errors.Join(stopErr, webhookFailure(ctx))
+}
+
+func unreadableLedgerNotice(notices *noticeSlot, store *state.State) func(family string) {
+	return func(family string) {
+		params := map[string]any{noticeParamFamily: family}
+		sessions := store.SnapshotSessions()
+		if len(sessions) == 0 {
+			notices.hold(noticeLedgerUnreadable, params)
+			return
+		}
+		for index := range sessions {
+			notices.send(sessions[index].Name, noticeLedgerUnreadable, params)
+		}
+	}
 }

@@ -210,6 +210,12 @@ type noticeSlot struct {
 	mu       sync.Mutex
 	notify   noticeFunc
 	operator operatorChannel
+	held     []heldNotice
+}
+
+type heldNotice struct {
+	key    string
+	params map[string]any
 }
 
 func (s *noticeSlot) bind(notify noticeFunc) {
@@ -226,6 +232,26 @@ func (s *noticeSlot) bindOperator(channel operatorChannel) {
 
 func (s *noticeSlot) send(session, key string, params map[string]any) bool {
 	return s.deliver(func() noticeFunc { return s.notify }, session, key, params)
+}
+
+func (s *noticeSlot) hold(key string, params map[string]any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.held = append(s.held, heldNotice{key: key, params: params})
+}
+
+func (s *noticeSlot) deliverHeld(session string) {
+	s.mu.Lock()
+	if len(s.held) == 0 || s.notify == nil {
+		s.mu.Unlock()
+		return
+	}
+	pending := s.held
+	s.held = nil
+	s.mu.Unlock()
+	for _, notice := range pending {
+		s.send(session, notice.key, notice.params)
+	}
 }
 
 func (s *noticeSlot) operatorFor() operatorChannel {

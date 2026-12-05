@@ -737,3 +737,18 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 		t.Fatalf("the operator was not told that the link could not be recorded: %q", rig.events.all())
 	}
 }
+
+func TestASessionNoticeStaysOnTheEventStreamAndNeverReachesAGateway(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, _ := newOAuthAddRig(t, provider)
+	rig.hub.connectors.families["drive"].notices.send("s1", noticeLedgerUnreadable, map[string]any{noticeParamFamily: "drive"})
+	if !strings.Contains(strings.Join(rig.events.all(), "\n"), "unreadable") {
+		t.Fatalf("the event stream does not carry the notice: %q", rig.events.all())
+	}
+	if received := rig.gateway.plainGateway.received(); len(received) != 0 {
+		t.Fatalf("a gateway conversation received a host notice: %q", received)
+	}
+	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
+		t.Fatalf("the operator channel received a host notice that never went through it: %q", private)
+	}
+}

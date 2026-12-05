@@ -8330,6 +8330,16 @@
     "other": "une autre connexion de ce nom est en cours : réessaie quand elle sera terminée"
   },
   {
+    "id": "cli.host.fault.oauth_unnamed",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le fournisseur a refusé le rafraîchissement sans en nommer la raison : l'instance est marquée à reconnecter, ses jetons sont gardés"
+  },
+  {
+    "id": "cli.host.fault.oauth_needs_sign_in",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "cette instance est marquée à reconnecter : supprime-la, puis ajoute-la de nouveau"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "ouvre ce lien dans un navigateur pour te connecter, puis reviens ici : {{.Link}}"

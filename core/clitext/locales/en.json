@@ -8330,6 +8330,16 @@
     "other": "another sign in of this name is in progress: try again once it ends"
   },
   {
+    "id": "cli.host.fault.oauth_unnamed",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept"
+  },
+  {
+    "id": "cli.host.fault.oauth_needs_sign_in",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "this instance is marked to sign in again: remove it, then add it again"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "open this link in a browser to sign in, then come back here: {{.Link}}"

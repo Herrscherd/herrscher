@@ -387,7 +387,7 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 		}
 	}
 	result, err := v.service.Run(ctx, caller, request)
-	if errors.Is(err, oauthflow.ErrReconnect) {
+	if errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrUnnamedRefusal) {
 		v.tellReconnect(ctx, caller.Session, request.Target)
 	}
 	if err != nil {

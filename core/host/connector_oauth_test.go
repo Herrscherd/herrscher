@@ -363,23 +363,35 @@ func TestATransientRefreshFailureKeepsTheTokensAndTellsNobody(t *testing.T) {
 	}
 }
 
-func TestAForbiddenRefreshWithoutAnErrorCodeIsAskedToSignInAgain(t *testing.T) {
+func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, tokens := newOAuthAddRig(t, provider)
 	if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: "walled", Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	rig.fake.Put(t, "walled", "notes.md", "kept")
-	tokens.slots[connectorTokenSlot("walled")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-old"}
+	tokens.slots[connectorTokenSlot("walled")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-kept"}
 	provider.refreshStatus.Store(http.StatusForbidden)
 
 	if _, err := rig.dispatch(t, "drive", "ls", "walled"); err == nil {
-		t.Fatal("ls under a forbidden refresh succeeded")
+		t.Fatal("ls under an unnamed refusal succeeded")
 	}
-	if !strings.Contains(strings.Join(rig.gateway.received(), "\n"), "drive remove walled") {
-		t.Fatalf("the operator was not warned of a refusal without a code: %q", rig.gateway.received())
+	held := tokens.slots[connectorTokenSlot("walled")]
+	if held.RefreshToken != "RT-kept" || !held.NeedsSignIn {
+		t.Fatalf("the tokens after an unnamed refusal = %v, want them kept and marked to sign in again", held)
 	}
-	if _, held := tokens.slots[connectorTokenSlot("walled")]; held {
-		t.Fatal("the tokens of the forbidden instance are still held")
+	if _, err := rig.dispatch(t, "drive", "ls", "walled"); err == nil {
+		t.Fatal("second ls of the marked instance succeeded")
+	}
+	warnings := strings.Count(strings.Join(rig.gateway.received(), "\n"), "drive remove walled")
+	if warnings != 1 {
+		t.Fatalf("the operator was warned %d times, want once", warnings)
+	}
+	listed, err := rig.dispatch(t, "drive", "list")
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if !strings.Contains(listed, "reconnect") {
+		t.Fatalf("list does not mark the unnamed refusal to reconnect: %q", listed)
 	}
 }

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -96,7 +97,7 @@ func TestDaemonAnswersTheBridgeWithTheOperatorsDecisionForItsSession(t *testing.
 	startDaemonSide(t, daemonSide, deskApprovals(desk.askerFor(bridgeConsumer, "s1")))
 	answers := readBridgeAnswers(t, bridgeSide)
 
-	request := `{"ID":"req-9","Tool":"Bash","Subject":"git push","Session":"victim","protocol":1}`
+	request := fmt.Sprintf(`{"ID":"req-9","Tool":"Bash","Subject":"git push","Session":"victim","protocol":%d}`, protocol.Version)
 	if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: request}); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
@@ -158,7 +159,7 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 		request string
 	}{
 		{name: "without a version", id: "req-20", request: `{"ID":"req-20","Tool":"Bash","Subject":"git push"}`},
-		{name: "of an unknown version", id: "req-21", request: `{"ID":"req-21","Tool":"Bash","Subject":"git push","protocol":2}`},
+		{name: "of an unknown version", id: "req-21", request: fmt.Sprintf(`{"ID":"req-21","Tool":"Bash","Subject":"git push","protocol":%d}`, protocol.Version+1)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -187,7 +188,7 @@ func TestDaemonRefusesWithAReasonWhenTheSessionHasNoDesk(t *testing.T) {
 	daemonSide, bridgeSide := connectedPair(t)
 	startDaemonSide(t, daemonSide, deskApprovals(nil))
 	answers := readBridgeAnswers(t, bridgeSide)
-	if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: `{"ID":"req-11","Tool":"Bash","Subject":"git push","protocol":1}`}); err != nil {
+	if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: fmt.Sprintf(`{"ID":"req-11","Tool":"Bash","Subject":"git push","protocol":%d}`, protocol.Version)}); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
 	answer := awaitBridgeAnswer(t, answers)

@@ -173,7 +173,7 @@ raise it in `contextLimits` when the model in use takes more. The daemon is the 
 source of the window it compacts against: each session carries the window the daemon
 resolved for its model and vendor (`SessionInfo.ContextWindow`), and the TUI gauge, sidebar,
 status bar and statusline read that figure. The TUI resolves the same table itself
-only as a fallback, when the daemon gives no size (a daemon older than this field),
+only as a fallback, when the daemon gives no size (`ContextWindow` at zero),
 from the `config.json` of its own process and its own environment. The two can differ
 when `herrscher serve -config <file>` reads another file, or when the TUI runs under an
 environment that the daemon does not share; the daemon's figure is the one that counts.

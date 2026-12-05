@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -190,7 +191,7 @@ func TestApprovalChannelRefusesARequestWhoseIDIsAlreadyWaiting(t *testing.T) {
 	if len(sent) != 0 {
 		t.Fatal("the duplicate request was sent to the hub as well")
 	}
-	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: `{"ID":"req-4","Decision":"allow","protocol":1}`}) {
+	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: fmt.Sprintf(`{"ID":"req-4","Decision":"allow","protocol":%d}`, protocol.Version)}) {
 		t.Fatal("the answer was not recognised")
 	}
 	if answer := <-first; !answer.Allowed() {
@@ -242,7 +243,7 @@ func askAgainstAnswerIn(t *testing.T, lang i18n.Language, answer string) contrac
 
 func TestApprovalChannelNeverReadsAnAnswerOfAnotherProtocolAsADecision(t *testing.T) {
 	answers := map[string]string{
-		"of another version": `{"ID":"req-5","Decision":"allow","protocol":2}`,
+		"of another version": fmt.Sprintf(`{"ID":"req-5","Decision":"allow","protocol":%d}`, protocol.Version+1),
 		"without a version":  `{"ID":"req-5","Decision":"allow"}`,
 	}
 	for name, answer := range answers {
@@ -256,14 +257,14 @@ func TestApprovalChannelNeverReadsAnAnswerOfAnotherProtocolAsADecision(t *testin
 }
 
 func TestApprovalChannelRefusesWithTheInvalidTextWhenTheDaemonRefusesInvalid(t *testing.T) {
-	got := askAgainstAnswer(t, `{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":1}`)
+	got := askAgainstAnswer(t, fmt.Sprintf(`{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":%d}`, protocol.Version))
 	if got.Allowed() || !strings.Contains(got.Reason, "malformed") || !strings.Contains(got.Reason, "another protocol version") {
 		t.Fatalf("answer %+v, want a refusal whose text covers a malformed request and another protocol version", got)
 	}
 }
 
 func TestApprovalChannelRefusesInFrenchWithTheInvalidText(t *testing.T) {
-	got := askAgainstAnswerIn(t, i18n.French, `{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":1}`)
+	got := askAgainstAnswerIn(t, i18n.French, fmt.Sprintf(`{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":%d}`, protocol.Version))
 	if got.Allowed() || !strings.Contains(got.Reason, "malformée") || !strings.Contains(got.Reason, "autre version du protocole") {
 		t.Fatalf("answer %+v, want a french refusal whose text covers a malformed request and another protocol version", got)
 	}

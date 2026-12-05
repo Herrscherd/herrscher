@@ -82,9 +82,14 @@ timed() {
 	echo "$name took $((SECONDS - started)) s"
 }
 
+max_jobs=${HERRSCHER_CHECK_JOBS:-5}
+
 start_job() {
 	local name=$1
 	shift
+	while [ "$(jobs -rp | wc -l)" -ge "$max_jobs" ]; do
+		wait -n || true
+	done
 	timed "$name" "$@" > "$job_logs/$name.log" 2>&1 &
 	job_names+=("$name")
 	job_pids+=("$!")

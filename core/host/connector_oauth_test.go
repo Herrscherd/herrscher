@@ -17,6 +17,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -56,7 +57,7 @@ func newOAuthProvider(t *testing.T) *oauthProvider {
 			t.Errorf("the token answer could not be written: %v", err)
 		}
 	})
-	mux.HandleFunc("/revoke", func(writer http.ResponseWriter, request *http.Request) {
+	mux.HandleFunc("/revoke", func(writer http.ResponseWriter, _ *http.Request) {
 		if provider.refuseRevoke.Load() {
 			writer.WriteHeader(http.StatusBadRequest)
 			return
@@ -419,6 +420,27 @@ func removeOAuthInstance(t *testing.T, rig driveRig, name string) (string, error
 	return call.out, call.err
 }
 
+func removalReplies(t *testing.T, instance string) (plain, unconfirmed []string) {
+	t.Helper()
+	messages := clitext.NewMessages()
+	params := clitext.Params{clitext.ParamInstance: instance}
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		text := replyText(messages, lang)
+		plain = append(plain, text.Text(clitext.HostConnectorRemoved, params))
+		unconfirmed = append(unconfirmed, text.Text(clitext.HostConnectorRemovedUnconfirmed, params))
+	}
+	return plain, unconfirmed
+}
+
+func containsAny(text string, candidates []string) bool {
+	for _, candidate := range candidates {
+		if strings.Contains(text, candidate) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestRemovingAnOAuthInstanceWarnsWhenTheProviderDoesNotConfirmTheRevocation(t *testing.T) {
 	provider := newOAuthProvider(t)
 	provider.refuseRevoke.Store(true)
@@ -430,7 +452,7 @@ func TestRemovingAnOAuthInstanceWarnsWhenTheProviderDoesNotConfirmTheRevocation(
 	if err != nil {
 		t.Fatalf("drive remove box = %v, want the instance removed", err)
 	}
-	if !strings.Contains(out, "box est débranché") || !strings.Contains(out, "n'a pas confirmé la révocation de ses jetons") {
+	if _, unconfirmed := removalReplies(t, "box"); !containsAny(out, unconfirmed) {
 		t.Fatalf("drive remove box answered %q, want the warning that the provider did not confirm the revocation", out)
 	}
 	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
@@ -448,7 +470,7 @@ func TestRemovingAnOAuthInstanceReportsAConfirmedRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("drive remove box = %v, want the instance removed", err)
 	}
-	if !strings.Contains(out, "box est débranché") || strings.Contains(out, "n'a pas confirmé") {
+	if plain, unconfirmed := removalReplies(t, "box"); !containsAny(out, plain) || containsAny(out, unconfirmed) {
 		t.Fatalf("drive remove box answered %q, want the plain disconnection without a warning", out)
 	}
 	if _, held := tokens.slots[connectorTokenSlot("box")]; held {

@@ -1,0 +1,33 @@
+package host
+
+import (
+	"context"
+	"log/slog"
+	"path/filepath"
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestALaunchThatFindsAHandEditAfterTheRemovalLeavesNoEntry(t *testing.T) {
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+		t.Fatal(err)
+	}
+	drift := bindSelfToolsDrift(store)
+	if err := store.RemoveSession("s1"); err != nil {
+		t.Fatal(err)
+	}
+	var warned int
+	prepare := selfToolsPreparer(func(context.Context, string) error {
+		return &agent.HandEditedError{Path: ".mcp.json"}
+	}, slog.New(slog.DiscardHandler), drift, func(string, string) { warned++ })
+	prepare(t.Context(), state.Session{Name: "s1", Worktree: "/wt/s1"})
+	if missing := drift.missing(); len(missing) != 0 {
+		t.Fatalf("missing herrscher entries of a session removed during its launch = %q, want none", missing)
+	}
+	if warned != 0 {
+		t.Fatalf("operator warnings for a session removed during its launch = %d, want none", warned)
+	}
+}

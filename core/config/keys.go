@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -42,7 +43,7 @@ var (
 	// ErrKeysStatus reports a failover status outside 400 to 599.
 	ErrKeysStatus = errors.New("failover status outside 400 to 599")
 	// ErrKeysSource reports a key source with no origin, or with more than one.
-	ErrKeysSource = errors.New("a key needs exactly one of key_env, key_file or key_cmd")
+	ErrKeysSource = errors.New("a key needs exactly one of key_env, key_file, key_cmd or vault")
 	// ErrKeysSourceName reports a key name that is empty or listed twice in one provider.
 	ErrKeysSourceName = errors.New("a key name is empty or listed twice")
 	// ErrKeysCommand reports a key_cmd with no program to run.
@@ -53,7 +54,16 @@ var (
 	ErrKeysCooldown = errors.New("cooldownSeconds and maxBodyBytes must not be negative")
 	// ErrKeysNoSource reports a provider with no key to send requests with.
 	ErrKeysNoSource = errors.New("a provider needs at least one key source")
+	// ErrKeysVaultName reports a vault entry name that is empty or longer than 64 characters, starts with a character other than a letter or digit, or holds a character outside letters, digits, dot, dash and underscore.
+	ErrKeysVaultName = errors.New("vault entry name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore")
 )
+
+var vaultNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// ValidVaultName reports whether name is an entry name the vault accepts.
+func ValidVaultName(name string) bool {
+	return vaultNamePattern.MatchString(name)
+}
 
 // KeysConfig is the keys section of config.json: the key pools the local proxy rotates across.
 type KeysConfig struct {
@@ -77,6 +87,7 @@ type KeySource struct {
 	KeyEnv  string   `json:"key_env,omitempty"`
 	KeyFile string   `json:"key_file,omitempty"`
 	KeyCmd  []string `json:"key_cmd,omitempty"`
+	Vault   string   `json:"vault,omitempty"`
 }
 
 // ProxyEnabled reports whether the local proxy runs.
@@ -200,6 +211,12 @@ func validateSourceOrigin(source KeySource) error {
 		if strings.TrimSpace(source.KeyCmd[0]) == "" {
 			return ErrKeysCommand
 		}
+	}
+	if source.Vault != "" {
+		if !ValidVaultName(source.Vault) {
+			return ErrKeysVaultName
+		}
+		origins++
 	}
 	if origins != 1 {
 		return ErrKeysSource

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 const devicePairRetry = 2 * time.Second
@@ -87,11 +88,10 @@ func exchangePairing(ctx context.Context, addr, host string, pin devices.Authori
 }
 
 func deviceClientTLS(credentials DeviceCredentials) *tls.Config {
-	return &tls.Config{
-		Certificates: []tls.Certificate{credentials.Certificate},
-		RootCAs:      credentials.Authority,
-		MinVersion:   tls.VersionTLS13,
-	}
+	config := tlspolicy.Herrscher()
+	config.Certificates = []tls.Certificate{credentials.Certificate}
+	config.RootCAs = credentials.Authority
+	return config
 }
 
 // RenewDevice asks the daemon at addr, which carries pin, for a new client certificate over the device's current one, for

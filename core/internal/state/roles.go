@@ -29,7 +29,7 @@ func (s *State) RoleNames() map[string]string {
 
 // SetRole assigns a role to a principal and persists. It reports whether the
 // table was empty before, because that first assignment is a cliff: from then
-// on every gateway account without a role is an observer. The caller validates
+// on every gateway account without a role is a viewer. The caller validates
 // the role name first; this stores text it was told is valid, like
 // AddApprovalRule.
 func (s *State) SetRole(principal, role, label string) (bool, error) {

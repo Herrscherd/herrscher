@@ -18,7 +18,7 @@ func fakeSSHRunningLocally(t *testing.T) {
 		t.Skip("the fake ssh is a shell script")
 	}
 	dir := t.TempDir()
-	body := "#!/bin/sh\nfor last; do :; done\nexec sh -c \"$last\"\n"
+	body := "#!/bin/sh\nif [ \"$1\" = -V ]; then echo 'OpenSSH_9.9p1' >&2; exit 0; fi\nfor last; do :; done\nexec sh -c \"$last\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}

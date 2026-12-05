@@ -33,6 +33,11 @@ const (
 	CmdHelpModelsRefresh                  = "cli.help.cmd.models.refresh"
 	CmdHelpRoleGrant                      = "cli.help.cmd.role.grant"
 	CmdHelpRoleList                       = "cli.help.cmd.role.list"
+	CmdHelpPersonAdd                      = "cli.help.cmd.person.add"
+	CmdHelpPersonLink                     = "cli.help.cmd.person.link"
+	CmdHelpPersonList                     = "cli.help.cmd.person.list"
+	CmdParamPersonID                      = "cli.help.param.person.id"
+	CmdParamPersonIdentity                = "cli.help.param.person.identity"
 	CmdHelpRoleRevoke                     = "cli.help.cmd.role.revoke"
 	CmdHelpRoleShow                       = "cli.help.cmd.role.show"
 	CmdHelpScheduleAdd                    = "cli.help.cmd.schedule.add"
@@ -287,6 +292,11 @@ func helpKeys() map[Key][]string {
 		CmdHelpModelsRefresh:                  nil,
 		CmdHelpRoleGrant:                      nil,
 		CmdHelpRoleList:                       nil,
+		CmdHelpPersonAdd:                      nil,
+		CmdHelpPersonLink:                     nil,
+		CmdHelpPersonList:                     nil,
+		CmdParamPersonID:                      nil,
+		CmdParamPersonIdentity:                nil,
 		CmdHelpRoleRevoke:                     nil,
 		CmdHelpRoleShow:                       nil,
 		CmdHelpScheduleAdd:                    nil,

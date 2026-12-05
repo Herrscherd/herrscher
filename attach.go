@@ -76,6 +76,10 @@ func newAttachedDaemon(ctx context.Context, layout host.RuntimeLayout, messages 
 func (a *attachedDaemon) pump(stream <-chan host.DaemonEvent) {
 	defer close(a.events)
 	for event := range stream {
+		if event.Err != nil {
+			a.refuse(event)
+			return
+		}
 		if isHiddenFromTUI(event) {
 			continue
 		}
@@ -85,6 +89,15 @@ func (a *attachedDaemon) pump(stream <-chan host.DaemonEvent) {
 		case <-a.done:
 			return
 		}
+	}
+}
+
+func (a *attachedDaemon) refuse(event host.DaemonEvent) {
+	conv := contracts.Conversation{Gateway: kindTerminal, ID: a.channelFor(event.Session)}
+	text := a.hostMessages.Localize(a.messages, a.lang, event.Err).Error()
+	select {
+	case a.events <- tui.RoutedEvent{Conv: conv, Event: contracts.Event{T: eventwire.EventNotice, Text: text}}:
+	case <-a.done:
 	}
 }
 

@@ -30,13 +30,15 @@ func (h *Handler) agentCreateRun(_ context.Context, input contracts.Input) (cont
 		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64)"}
 	}
 	soul, _ := input.Lookup("soul")
-	mcp, _ := input.Lookup("mcp")
+	if mcp, _ := input.Lookup("mcp"); strings.TrimSpace(mcp) != "" {
+		return contracts.Result{}, h.localized(ErrAgentMCPRemoved, clitext.HostErrAgentMCPRemoved)
+	}
 	backend, _ := input.Lookup("backend")
 	cmd, _ := input.Lookup("cmd")
 	host, _ := input.Lookup("host")
 	tagsRaw, _ := input.Lookup("tags")
 	tags := strings.Fields(strings.ReplaceAll(tagsRaw, ",", " "))
-	created, err := h.agents.Create(agent.CreateSpec{Name: name, Soul: soul, MCP: mcp, Backend: backend, Cmd: cmd, Host: strings.TrimSpace(host), Tags: tags})
+	created, err := h.agents.Create(agent.CreateSpec{Name: name, Soul: soul, Backend: backend, Cmd: cmd, Host: strings.TrimSpace(host), Tags: tags})
 	if err != nil {
 		return contracts.Result{}, err
 	}

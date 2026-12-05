@@ -17,9 +17,16 @@ need() {
 	command -v "$1" >/dev/null 2>&1 || fail "$1 is required"
 }
 
-need curl
 need tar
 need uname
+
+releases=${HERRSCHER_RELEASES_URL:-}
+if [ -n "$releases" ]; then
+	need curl
+else
+	need gh
+	gh auth status >/dev/null 2>&1 || fail "gh is not signed in: run gh auth login with an account that can read $repo"
+fi
 
 case $(uname -s) in
 Linux) os=linux ;;
@@ -35,9 +42,9 @@ esac
 
 tag=${HERRSCHER_VERSION:-}
 if [ -z "$tag" ]; then
-	latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest") ||
+	[ -z "$releases" ] || fail "HERRSCHER_RELEASES_URL needs HERRSCHER_VERSION"
+	tag=$(gh release view -R "$repo" --json tagName -q .tagName) ||
 		fail "could not reach the latest release of $repo: set HERRSCHER_VERSION to a tag"
-	tag=${latest##*/}
 fi
 case $tag in
 v[0-9]*) ;;
@@ -53,12 +60,19 @@ else
 fi
 
 name="herrscher_${tag}_${os}_${arch}"
-base="https://github.com/$repo/releases/download/$tag"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-curl -fsSL -o "$work/$name.tar.gz" "$base/$name.tar.gz" || fail "no archive $name.tar.gz in $tag"
-curl -fsSL -o "$work/checksums.txt" "$base/checksums.txt" || fail "no checksums.txt in $tag"
+fetch() {
+	if [ -n "$releases" ]; then
+		curl -fsSL -o "$work/$1" "$releases/download/$tag/$1"
+	else
+		gh release download "$tag" -R "$repo" -D "$work" -p "$1"
+	fi
+}
+
+fetch "$name.tar.gz" || fail "no archive $name.tar.gz in $tag"
+fetch checksums.txt || fail "no checksums.txt in $tag"
 
 expected=$(awk -v file="$name.tar.gz" '$2 == file { print $1 }' "$work/checksums.txt")
 [ -n "$expected" ] || fail "checksums.txt has no line for $name.tar.gz"

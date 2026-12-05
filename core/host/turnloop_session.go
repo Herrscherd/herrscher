@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -155,6 +156,11 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 		}
 		return
 	}
+	if req.Protocol != protocol.Version {
+		slog.Warn("approval request from the bridge is refused", "protocol", req.Protocol, "want", protocol.Version)
+		writeBridgeAnswer(conn, contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionDeny, Refusal: contracts.RefusalInvalid})
+		return
+	}
 	if approvals.asker == nil {
 		writeBridgeAnswer(conn, approvals.refusal(req.ID, hostApprovalNoDesk, nil))
 		return
@@ -163,12 +169,13 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 }
 
 func writeBridgeAnswer(conn *control.Conn, answer contracts.ApprovalAnswer) {
+	answer.Protocol = protocol.Version
 	payload, err := json.Marshal(answer)
 	if err != nil {
 		slog.Warn("approval answer cannot be encoded", "err", err)
 		return
 	}
-	if err := conn.Write(contracts.Event{T: eventwire.EventApprovalAnswer, Value: string(payload)}); err != nil {
+	if err := conn.Write(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: string(payload)}); err != nil {
 		slog.Debug("approval answer not delivered", "err", err)
 	}
 }

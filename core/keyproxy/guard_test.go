@@ -1,17 +1,24 @@
 package keyproxy
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/zalando/go-keyring"
+
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func grantCount(proxy *Proxy) int {
@@ -166,5 +173,60 @@ func waitForReleasedBudget(t *testing.T, proxy *Proxy) {
 			t.Fatalf("budget still holds %d bytes after the requests ended", used)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
+	const secret = "sk-vault-sentinel-4c1e9b7d-never-print"
+	keyring.MockInit()
+	store, err := vault.OpenForWrite(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Set("anthropic-main", "api_key", secret); err != nil {
+		t.Fatal(err)
+	}
+	upstream := &stubUpstream{respond: func(key string) (int, string) {
+		if key == secret {
+			return http.StatusTooManyRequests, "limited"
+		}
+		return http.StatusOK, "answer"
+	}}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	loader := Loader{Vault: store.Value}
+	keys := &config.KeysConfig{Providers: map[string]config.ProviderKeys{config.ProviderAnthropic: {
+		BaseURL: server.URL,
+		Sources: []config.KeySource{{Name: "main", Vault: "anthropic-main"}},
+	}}}
+	proxy, err := Open(t.Context(), keys, loader, log)
+	if err != nil {
+		t.Fatalf("Open with a vault source: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := proxy.Close(context.Background()); closeErr != nil {
+			t.Errorf("close key proxy: %v", closeErr)
+		}
+	})
+	grant := grantFor(t, proxy)
+	status, body := post(t, grant, `{}`)
+	if status != http.StatusTooManyRequests {
+		t.Fatalf("status %d, want the relayed 429", status)
+	}
+	missing := Loader{Vault: store.Value}
+	_, missingErr := missing.Load(t.Context(), config.KeySource{Name: "gone", Vault: "absent"})
+	outputs := []string{
+		body,
+		logs.String(),
+		fmt.Sprintf("%+v %#v", proxy.Pools(time.Now()), proxy.Pools(time.Now())),
+		fmt.Sprintf("%v %#v", missingErr, missingErr),
+		fmt.Sprintf("%+v %#v", store.List(), store.List()),
+	}
+	for index, output := range outputs {
+		if strings.Contains(output, secret) {
+			t.Fatalf("output %d holds the vault secret: %s", index, output)
+		}
 	}
 }

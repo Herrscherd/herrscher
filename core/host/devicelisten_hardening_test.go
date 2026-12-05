@@ -24,7 +24,7 @@ const deviceSecretValue = "s3cret"
 
 func TestDevicePairShowsTheDaemonFingerprintThatPinsIt(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	out, err := dispatchDevice(t, rig.reg, "device", "pair", "--role", "observer")
+	out, err := dispatchDevice(t, rig.reg, "device", "pair", "--role", "viewer")
 	if err != nil {
 		t.Fatalf("device pair: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestDevicePairShowsTheDaemonFingerprintThatPinsIt(t *testing.T) {
 
 func TestPairingRefusesADaemonWhoseAuthorityIsNotPinned(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	_, parsed := rig.openWindow("observer")
+	_, parsed := rig.openWindow("viewer")
 	impostor := listenerCertificate(t, t.TempDir(), "127.0.0.1")
 	received := make(chan int64, 1)
 	addr := fakeDaemon(t, impostor, func(conn *tls.Conn) {
@@ -54,7 +54,7 @@ func TestPairingRefusesADaemonWhoseAuthorityIsNotPinned(t *testing.T) {
 
 func TestPairingRefusesACertificateNotSignedByThePinnedAuthority(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	_, parsed := rig.openWindow("observer")
+	_, parsed := rig.openWindow("viewer")
 	pinned, daemonCertificate, err := (&devices.AuthorityGate{}).LoadListener(t.Context(), rig.st.PrivateDir(), time.Now(), rand.Reader, true, []string{"127.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestPairingRefusesACertificateNotSignedByThePinnedAuthority(t *testing.T) {
 
 func TestTheConfiguredHostEntersTheServerCertificateSAN(t *testing.T) {
 	rig := newDeviceRigAt(t, "127.0.0.2:0", time.Now, deviceWireTimeout)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
 		t.Fatalf("a device verifying the configured host: %v", *resp.Err)
 	}
@@ -95,7 +95,7 @@ func TestTheServerCertificateCoversANonLoopbackInterfaceAddress(t *testing.T) {
 		t.Skip("no non-loopback IPv4 address on this machine")
 	}
 	rig := newDeviceRigAt(t, net.JoinHostPort(host, "0"), time.Now, deviceWireTimeout)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
 		t.Fatalf("a device verifying the interface address %s: %v", host, *resp.Err)
 	}
@@ -202,7 +202,7 @@ func TestTheListenerRefusesAConnectionBeyondThePreAuthCap(t *testing.T) {
 
 func TestAPartialCommandLineDoesNotStopTheListener(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	conn, err := (&tls.Dialer{Config: deviceClientTLS(creds)}).DialContext(t.Context(), "tcp", rig.addr)
 	if err != nil {
 		t.Fatal(err)
@@ -218,7 +218,7 @@ func TestAPartialCommandLineDoesNotStopTheListener(t *testing.T) {
 
 func TestARevokedDeviceIsCutWhileItsCommandConnectionIsOpen(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelCommand)
 	if err != nil {
 		t.Fatalf("DialDevice command: %v", err)
@@ -282,7 +282,7 @@ func TestTLS12IsRefused(t *testing.T) {
 
 func TestARevokedDeviceEventSubscriberIsReleased(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelEvents)
 	if err != nil {
 		t.Fatalf("DialDevice events: %v", err)
@@ -295,7 +295,7 @@ func TestARevokedDeviceEventSubscriberIsReleased(t *testing.T) {
 
 func TestAHungUpDeviceChannelReleasesItsGoroutines(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	baseline := runtime.NumGoroutine()
 	for range 3 {
 		conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelEvents)
@@ -311,7 +311,7 @@ func TestAHungUpDeviceChannelReleasesItsGoroutines(t *testing.T) {
 
 func TestACommandClientThatHangsUpReleasesItsGoroutines(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("observer")
+	creds, _ := rig.pairAndApprove("viewer")
 	baseline := runtime.NumGoroutine()
 	for range 3 {
 		conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelCommand)

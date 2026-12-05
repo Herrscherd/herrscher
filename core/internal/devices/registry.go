@@ -318,6 +318,16 @@ func (r *Registry) Revoke(now time.Time, deviceID DeviceID) error {
 	return nil
 }
 
+// Enrolled reports whether a device that is not revoked is paired, which keeps the authority that signed it in place.
+func (r *Registry) Enrolled() bool {
+	for idx := range r.Devices {
+		if !r.Devices[idx].Revoked {
+			return true
+		}
+	}
+	return false
+}
+
 // Purge removes the devices whose retention is over and returns their identifiers, so their roles can go too.
 func (r *Registry) Purge(now time.Time) []DeviceID {
 	r.dropExpiredWindow(now)
@@ -458,6 +468,10 @@ func acceptsSignature(algorithm x509.SignatureAlgorithm) bool {
 	return algorithm == x509.ECDSAWithSHA256 || algorithm == x509.ECDSAWithSHA384
 }
 
+func acceptsCurve(curve elliptic.Curve) bool {
+	return curve == elliptic.P256() || curve == elliptic.P384()
+}
+
 func checkRequest(csr *x509.CertificateRequest) error {
 	if csr == nil {
 		return ErrBadRequest
@@ -469,7 +483,7 @@ func checkRequest(csr *x509.CertificateRequest) error {
 		return fmt.Errorf("%w: %w", ErrBadRequest, err)
 	}
 	key, isECDSA := csr.PublicKey.(*ecdsa.PublicKey)
-	if !isECDSA || key.Curve != elliptic.P256() {
+	if !isECDSA || !acceptsCurve(key.Curve) {
 		return ErrUnsupportedKey
 	}
 	return nil

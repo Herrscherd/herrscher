@@ -41,7 +41,7 @@ var ErrTooManyAttempts = errors.New("too many wrong pairing codes: the window is
 // ErrBadRequest reports a certificate request whose signature does not check out.
 var ErrBadRequest = errors.New("the certificate request is not valid")
 
-// ErrUnsupportedKey reports a device key that is not ECDSA on P-256.
+// ErrUnsupportedKey reports a device key that is not ECDSA on an accepted curve.
 var ErrUnsupportedKey = errors.New("the device key must be an ECDSA P-256 key")
 
 // ErrUnknownDevice reports a certificate naming a device the registry does not hold.
@@ -67,6 +67,9 @@ var ErrAuthorityExpired = errors.New("the device authority certificate has expir
 
 // ErrAuthorityFiles reports a device authority whose files are missing, partial or unreadable.
 var ErrAuthorityFiles = errors.New("the device authority files are missing or unreadable")
+
+// ErrAuthorityCurve reports a device authority whose key is not ECDSA P-384, which must be generated again.
+var ErrAuthorityCurve = errors.New("the device authority key is not ECDSA P-384: revoke each paired device, then restart the daemon")
 
 // ErrRandomSource reports that the operating system's random source failed.
 var ErrRandomSource = errors.New("the operating system's random source failed")

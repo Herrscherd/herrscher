@@ -2,9 +2,6 @@ package mcpweight
 
 import (
 	"context"
-	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -147,55 +144,6 @@ func TestDescribeNamesWhyAServerIsNotStarted(t *testing.T) {
 	sse := Describe(agent.MCPServer{Name: "stream", Type: "sse"})
 	if sse.Cause != CauseNotStdio || sse.Transport != "sse" {
 		t.Fatalf("Describe(sse) = %+v, want a server not stdio", sse)
-	}
-}
-
-func TestReadServersSortsByNameAndReadsTransport(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "mcp.json")
-	body := `{"mcpServers":{"zeta":{"type":"http","url":"https://example.invalid"},"alpha":{"command":"srv","args":["--root","{{WORKTREE}}"],"env":{"TOKEN_NAME":"x"}}}}`
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	servers, err := ReadServers(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	names := make([]string, 0, len(servers))
-	for _, server := range servers {
-		names = append(names, server.Name+":"+server.Transport())
-	}
-	if want := []string{"alpha:stdio", "zeta:http"}; !slices.Equal(names, want) {
-		t.Fatalf("servers = %v, want %v", names, want)
-	}
-	if servers[0].Args[1] != worktreePlaceholder {
-		t.Errorf("args = %v, the worktree token must reach the measurement unchanged", servers[0].Args)
-	}
-}
-
-func TestReadServersOfAMissingFileIsEmpty(t *testing.T) {
-	servers, err := ReadServers(filepath.Join(t.TempDir(), "mcp.json"))
-	if err != nil || servers != nil {
-		t.Fatalf("ReadServers = %v, %v, want nothing and no error", servers, err)
-	}
-}
-
-func TestReadServersRefusesMalformedFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "mcp.json")
-	if err := os.WriteFile(path, []byte(`{"mcpServers":`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ReadServers(path); err == nil || !strings.Contains(err.Error(), "parse mcp.json") {
-		t.Fatalf("ReadServers error = %v, want a parse error", err)
-	}
-}
-
-func TestReadServersRefusesStdioWithoutCommand(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "mcp.json")
-	if err := os.WriteFile(path, []byte(`{"mcpServers":{"broken":{"type":"stdio"}}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ReadServers(path); !errors.Is(err, agent.ErrMissingMCPCommand) {
-		t.Fatalf("ReadServers error = %v, want ErrMissingMCPCommand", err)
 	}
 }
 

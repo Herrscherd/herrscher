@@ -120,6 +120,13 @@ const (
 	HostErrMCPProfileEmpty      = "cli.host.err.mcp_profile_empty"
 	HostErrMCPRole              = "cli.host.err.mcp_role"
 	HostErrMaterializeSymlink   = "cli.host.err.materialize_symlink"
+	HostErrMCPTracked           = "cli.host.err.mcp_tracked"
+	HostErrMCPHandEdited        = "cli.host.err.mcp_hand_edited"
+	HostErrMCPForeign           = "cli.host.err.mcp_foreign"
+	HostErrMCPFootprint         = "cli.host.err.mcp_footprint"
+	HostErrFileInUse            = "cli.host.err.file_in_use"
+	HostErrMCPTransport         = "cli.host.err.mcp_transport"
+	HostErrAgentMCPRemoved      = "cli.host.err.agent_mcp_removed"
 	HostErrCreateChannel        = "cli.host.err.create_channel"
 	HostErrCreateForumPost      = "cli.host.err.create_forum_post"
 	HostErrPersist              = "cli.host.err.persist"
@@ -127,6 +134,14 @@ const (
 	HostErrReadSoul             = "cli.host.err.read_soul"
 	HostErrAccountOfAgent       = "cli.host.err.account_of_agent"
 	HostAgentListHeader         = "cli.host.agent.list_header"
+	HostPersonAdded             = "cli.host.person.added"
+	HostFaultIdentityUnlinked   = "cli.host.fault.identity_unlinked"
+	HostFaultPersonIDMissing    = "cli.host.fault.person_id_missing"
+	HostFaultPersonOperator     = "cli.host.fault.person_operator"
+	HostFaultApprovalPerson     = "cli.host.fault.approval_person"
+	HostFaultPersonIDInvalid    = "cli.host.fault.person_id_invalid"
+	HostFaultPersonIdentityBad  = "cli.host.fault.person_identity_invalid"
+	HostPersonLinked            = "cli.host.person.linked"
 )
 
 func hostKeys() map[Key][]string {
@@ -186,6 +201,14 @@ func hostKeys() map[Key][]string {
 		HostModelsDiscovered:        {ParamCount},
 		HostModelsDiscoveryKept:     {ParamErr},
 		HostRoleNone:                nil,
+		HostPersonAdded:             {ParamID},
+		HostFaultIdentityUnlinked:   nil,
+		HostFaultPersonIDMissing:    nil,
+		HostFaultPersonOperator:     nil,
+		HostFaultApprovalPerson:     {ParamPerson},
+		HostFaultPersonIDInvalid:    nil,
+		HostFaultPersonIdentityBad:  nil,
+		HostPersonLinked:            {ParamID, ParamIdentities},
 		HostRoleFirstGrant:          nil,
 		HostRoleGrantable:           {ParamRoles},
 		HostRoleAgentNote:           nil,
@@ -247,6 +270,13 @@ func hostKeys() map[Key][]string {
 		HostErrMCPProfileNull:       {ParamAgent, ParamRole},
 		HostErrMCPProfileEmpty:      {ParamAgent, ParamRole},
 		HostErrMaterializeSymlink:   {ParamPath},
+		HostErrMCPTracked:           {ParamPath},
+		HostErrMCPHandEdited:        {ParamPath},
+		HostErrMCPForeign:           {ParamPath},
+		HostErrMCPFootprint:         {ParamPath},
+		HostErrFileInUse:            {ParamPath},
+		HostErrMCPTransport:         {ParamServer, ParamTransport, ParamProvider},
+		HostErrAgentMCPRemoved:      nil,
 		HostErrMCPRole:              {ParamRole, ParamAccepted},
 		HostErrCreateChannel:        {ParamErr},
 		HostErrCreateForumPost:      {ParamErr},

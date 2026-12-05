@@ -46,8 +46,14 @@ const (
 
 // Authority is the daemon's own certificate authority.
 type Authority struct {
-	caCert *x509.Certificate
-	caKey  *ecdsa.PrivateKey
+	caCert              *x509.Certificate
+	caKey               *ecdsa.PrivateKey
+	replacedLegacyCurve bool
+}
+
+// ReplacedLegacyCurve reports whether loading this authority replaced a P-256 one, which no device was paired with.
+func (a *Authority) ReplacedLegacyCurve() bool {
+	return a.replacedLegacyCurve
 }
 
 // AuthorityGate serialises the creation and loading of the authority across the goroutines of one process, so
@@ -166,14 +172,14 @@ const (
 )
 
 func loadOrCreateAuthority(dir string, now time.Time, rnd io.Reader, enrolled bool) (*Authority, error) {
-	caCert, caKey, err := loadOrCreateAuthorityCertificate(dir, now, rnd, enrolled)
+	caCert, caKey, replaced, err := loadOrCreateAuthorityCertificate(dir, now, rnd, enrolled)
 	if err != nil {
 		return nil, err
 	}
 	if now.After(caCert.NotAfter) {
 		return nil, ErrAuthorityExpired
 	}
-	return &Authority{caCert: caCert, caKey: caKey}, nil
+	return &Authority{caCert: caCert, caKey: caKey, replacedLegacyCurve: replaced}, nil
 }
 
 // SignClient certifies the key of a device's request for the identifier deviceID, for thirty days from now.
@@ -255,22 +261,34 @@ func (a *Authority) AuthorityCertificate() *x509.Certificate {
 	return a.caCert
 }
 
-func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, enrolled bool) (*x509.Certificate, *ecdsa.PrivateKey, error) {
+func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, enrolled bool) (*x509.Certificate, *ecdsa.PrivateKey, bool, error) {
 	certPath := filepath.Join(dir, authorityCertFile)
 	keyPath := filepath.Join(dir, authorityKeyFile)
 	state, err := pairStateOf(certPath, keyPath)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, false, err
 	}
 	switch {
 	case state == pairComplete:
-		return readPair(certPath, keyPath)
+		pairCert, pairKey, readErr := readPair(certPath, keyPath)
+		if readErr != nil {
+			return nil, nil, false, readErr
+		}
+		if pairKey.Curve == elliptic.P384() {
+			return pairCert, pairKey, false, nil
+		}
+		if enrolled {
+			return nil, nil, false, fmt.Errorf("%w: %s", ErrAuthorityCurve, pairKey.Curve.Params().Name)
+		}
+		cert, key, createErr := createAuthorityCertificate(now, rnd, certPath, keyPath)
+		return cert, key, true, createErr
 	case state == pairAbsent && enrolled:
-		return nil, nil, ErrAuthorityMissing
+		return nil, nil, false, ErrAuthorityMissing
 	case state == pairPartial && enrolled:
-		return nil, nil, ErrAuthorityFiles
+		return nil, nil, false, ErrAuthorityFiles
 	}
-	return createAuthorityCertificate(now, rnd, certPath, keyPath)
+	cert, key, err := createAuthorityCertificate(now, rnd, certPath, keyPath)
+	return cert, key, false, err
 }
 
 func loadOrIssueServerCertificate(dir string, authority *Authority, hosts []string, now time.Time, rnd io.Reader) (tls.Certificate, error) {
@@ -340,7 +358,7 @@ func readPair(certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, e
 }
 
 func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rnd)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rnd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrRandomSource, err)
 	}
@@ -356,6 +374,7 @@ func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath 
 		IsCA:                  true,
 		BasicConstraintsValid: true,
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		SignatureAlgorithm:    x509.ECDSAWithSHA384,
 	}
 	der, err := x509.CreateCertificate(rnd, template, template, &key.PublicKey, key)
 	if err != nil {
@@ -381,7 +400,7 @@ func namesAll(server *x509.Certificate, hosts []string) bool {
 }
 
 func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, hosts []string, now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rnd)
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rnd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrRandomSource, err)
 	}

@@ -69,10 +69,12 @@ If you later swap the gateway for another platform, the token requirement follow
 
 ## Clone the repository
 
-A fresh clone builds on its own. The committed `go.mod` points at **published, tagged modules** from `github.com/Herrscherd`, so the module proxy resolves the plugins with nothing checked out beside the repo: there are no `replace` directives.
+A fresh clone builds on its own. The committed `go.mod` points at **tagged modules** from `github.com/Herrscherd`, with no `replace` directives and nothing checked out beside the repo. Those repositories are private, so Go must skip the public proxy and checksum database for them, and git must reach them with your credentials:
 
 ```bash
-git clone https://github.com/Herrscherd/herrscher.git
+go env -w GOPRIVATE=github.com/Herrscherd/*
+git config --global url."git@github.com:".insteadOf https://github.com/
+git clone git@github.com:Herrscherd/herrscher.git
 ```
 
 For cross-repo development against local checkouts, use a `go.work` workspace rather than editing `go.mod`; see Layout & wiring.

@@ -137,7 +137,8 @@ func commandOutcomeOf(err error) otelexport.CommandOutcome {
 
 func isRoleRefusal(err error) bool {
 	_, denied := errors.AsType[*accessDeniedError](err)
-	return denied || errors.Is(err, errDeviceNeedsRoles) || errors.Is(err, errRoleNeedsLocal) || errors.Is(err, errScopedAnswerRole)
+	_, notAddressed := errors.AsType[*approvalPersonError](err)
+	return denied || notAddressed || errors.Is(err, errDeviceNeedsRoles) || errors.Is(err, errRoleNeedsLocal) || errors.Is(err, errScopedAnswerRole)
 }
 
 func roleLabel(role authz.Role) string {

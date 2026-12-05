@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,7 +81,7 @@ func TestAgentCreateAndList(t *testing.T) {
 		t.Fatalf("empty list: out=%q err=%v", out, err)
 	}
 
-	if _, err = h.agentCreateRun(context.Background(), args("name", "Roblox Dev", "soul", "PERSONA", "mcp", "neublox serve --project {{WORKTREE}}", "backend", "codex", "cmd", "codex --model gpt-5.6")); err != nil {
+	if _, err = h.agentCreateRun(context.Background(), args("name", "Roblox Dev", "soul", "PERSONA", "backend", "codex", "cmd", "codex --model gpt-5.6")); err != nil {
 		t.Fatal(err)
 	}
 	if a, ok := h.agents.Get("roblox-dev"); !ok || a.Backend != "codex" || a.Cmd != "codex --model gpt-5.6" {
@@ -90,6 +91,17 @@ func TestAgentCreateAndList(t *testing.T) {
 	out, err = cli.Plain(h.agentListRun(context.Background(), args()))
 	if err != nil || !strings.Contains(out, "roblox-dev") {
 		t.Fatalf("list should mention agent: out=%q err=%v", out, err)
+	}
+}
+
+func TestAgentCreateRefusesTheRemovedMCPParameter(t *testing.T) {
+	h, _, _, _, _, _ := newTestHandler(t, "")
+	_, err := h.agentCreateRun(context.Background(), args("name", "roblox", "mcp", "neublox serve"))
+	if !errors.Is(err, ErrAgentMCPRemoved) {
+		t.Fatalf("agent create --mcp = %v, want ErrAgentMCPRemoved", err)
+	}
+	if _, ok := h.agents.Get("roblox"); ok {
+		t.Fatal("a refused agent create must not create the agent")
 	}
 }
 
@@ -114,7 +126,10 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", MCP: "neublox serve --project {{WORKTREE}}", Backend: "codex"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "codex"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddMCPServers([]state.MCPServer{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: state.MCPPending}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -137,7 +152,7 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read settings.json: %v", err)
 	}
-	if !strings.Contains(string(settings), "enableAllProjectMcpServers") || !strings.Contains(string(settings), "mcp__neublox__*") {
+	if !strings.Contains(string(settings), "enableAllProjectMcpServers") {
 		t.Fatalf("settings.json wrong:\n%s", settings)
 	}
 

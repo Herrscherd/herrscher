@@ -49,7 +49,7 @@ func requestFor(t *testing.T, curve elliptic.Curve) (*x509.CertificateRequest, *
 
 func openWindow(t *testing.T, registry *devices.Registry, now time.Time) devices.PairingCode {
 	t.Helper()
-	code, err := registry.OpenWindow(now, "phone", authz.RoleApprover, rand.Reader)
+	code, err := registry.OpenWindow(now, "phone", authz.RoleOperator, rand.Reader)
 	if err != nil {
 		t.Fatalf("open window: %v", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -84,8 +85,31 @@ func TestSettleStopsAStillRunningProcessWithSIGINTBeforeAnySIGKILL(t *testing.T)
 
 func ignoringINT(t *testing.T, instance string) *exec.Cmd {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "bash", "-c", `trap "" INT; echo ready; exec -a "$0 sleep" sleep 60`, instanceToken(instance))
-	return startReady(t, cmd)
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", `trap "" INT; exec -a "$0 sleep" sleep 60`, instanceToken(instance))
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	awaitExecuted(t, cmd.Process.Pid, "sleep")
+	awaitListed(t, cmd.Process.Pid, instance)
+	return cmd
+}
+
+func awaitExecuted(t *testing.T, pid int, program string) {
+	t.Helper()
+	deadline := time.Now().Add(listedWait)
+	for {
+		comm, err := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(pid), "comm"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.TrimSpace(string(comm)) == program {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("process %d never became %s within %s", pid, program, listedWait)
+		}
+		time.Sleep(listedPoll)
+	}
 }
 
 func stoppedBy(t *testing.T, cmd *exec.Cmd) syscall.Signal {

@@ -828,7 +828,7 @@
   {
     "id": "warn.role_undefined",
     "description": "A principal holds a role name herrscher does not define",
-    "other": "herrscher serve: {{.Name}} holds role \"{{.Role}}\", which herrscher does not define; treating it as `observer`"
+    "other": "herrscher serve: {{.Name}} holds role \"{{.Role}}\", which herrscher does not define; treating it as `viewer`"
   },
   {
     "id": "warn.ssh_multiplexing_disabled",
@@ -939,6 +939,11 @@
     "id": "hook.approval_answer_mismatch",
     "description": "The approval hook refuses a tool call because the approval socket answered for another request",
     "other": "herrscher: the approval socket answered another request, so this tool call is refused"
+  },
+  {
+    "id": "hook.approval_protocol_mismatch",
+    "description": "The approval hook refuses a tool call because the approval socket speaks another protocol version",
+    "other": "herrscher: the approval socket speaks another protocol version, so this tool call is refused"
   },
   {
     "id": "hook.approval_answer_invalid",
@@ -1322,6 +1327,11 @@
     "other": "herrscher: {{.Name}} is {{.Value}}, which the daemon does not accept ({{.Reason}}), so it reads it as {{.Fallback}}."
   },
   {
+    "id": "warn.self_tools_hand_edited",
+    "description": "Warning when a session starts: a provider file Herrscher owns was edited by hand, so the herrscher MCP server is not declared in it and the file is left as it is. Name is the session, Path the file",
+    "other": "herrscher: {{.Name}}: {{.Path}} was edited by hand, so the herrscher MCP server is not declared in it. Herrscher does not rewrite this file at launch and leaves it as it is. To get the servers of the registry back, delete {{.Path}}, then delete the session and create it again: Herrscher writes the file again from the registry, and the hand edits in it are lost."
+  },
+  {
     "id": "warn.context_delta_file_ignored",
     "description": "Warning as a session starts: the agent's context-delta file holds neither on nor off. Name is the agent, Path the file and Value the value quoted",
     "other": "agent {{.Name}}: the context-delta file {{.Path}} holds {{.Value}}, neither on nor off, so the session reads it as off."
@@ -1330,5 +1340,20 @@
     "id": "warn.stable_prefix_file_ignored",
     "description": "Warning as a session starts: the agent's stable-prefix file holds neither on nor off. Name is the agent, Path the file and Value the value quoted",
     "other": "agent {{.Name}}: the stable-prefix file {{.Path}} holds {{.Value}}, neither on nor off, so the session reads it as off."
+  },
+  {
+    "id": "person.exists",
+    "description": "person add refuses an identifier already in use; Name is that identifier",
+    "other": "herrscher: a person named {{.Name}} already exists"
+  },
+  {
+    "id": "person.unknown",
+    "description": "person link names a person the daemon does not know; Name is that identifier",
+    "other": "herrscher: no person named {{.Name}}; add one with `herrscher person add {{.Name}}`"
+  },
+  {
+    "id": "person.identity_linked",
+    "description": "A person refuses an identity another person already holds; Name is that identity",
+    "other": "herrscher: {{.Name}} is already linked to another person"
   }
 ]

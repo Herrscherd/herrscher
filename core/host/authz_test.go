@@ -57,6 +57,12 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 		if _, err := st.SetRole(principal, role, ""); err != nil {
 			t.Fatal(err)
 		}
+		if strings.HasPrefix(principal, authz.SessionPrefix) || strings.HasPrefix(principal, authz.DevicePrefix) {
+			continue
+		}
+		if err := st.AddPerson(state.Person{ID: "person-" + principal, Identities: []string{principal}}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return st
 }
@@ -148,16 +154,7 @@ func TestASubtreeWalkTerminatesOnACycle(t *testing.T) {
 	}
 }
 
-func TestAnEmptyRoleTableLeavesGatewaysExactlyAsTheyWere(t *testing.T) {
-	st := authzState(t, nil, nil)
-	h := authzHub(t, st, []string{"host", "rm"})
-	ctx := contracts.WithPrincipal(context.Background(), "chat:1234")
-	if _, err := h.authorize(ctx, []string{"host", "rm"}); err != nil {
-		t.Fatalf("an install that configured nothing must not change: %v", err)
-	}
-}
-
-func TestTheFirstGrantMakesEveryOtherAccountAnObserver(t *testing.T) {
+func TestTheFirstGrantMakesEveryOtherAccountAViewer(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "owner"})
 	h := authzHub(t, st, []string{"host", "rm"})
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"host", "rm"}); err != nil {
@@ -165,7 +162,7 @@ func TestTheFirstGrantMakesEveryOtherAccountAnObserver(t *testing.T) {
 	}
 	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), []string{"host", "rm"})
 	if err == nil {
-		t.Fatal("an unnamed account must be an observer once the table holds anything")
+		t.Fatal("an unnamed account must be a viewer once the table holds anything")
 	}
 }
 
@@ -301,15 +298,15 @@ func TestAGatewayCannotClaimTheIdentityOfAPairedDevice(t *testing.T) {
 	}
 }
 
-func TestDeviceVerbsNeedARoleTableForGatewaysButNotTheLocalOperator(t *testing.T) {
+func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsDeviceVerbs(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := authzHub(t, st, []string{"device", "list"}, []string{"session", "list"})
 	gateway := contracts.WithPrincipal(context.Background(), "chat:1")
 	if _, err := h.authorize(gateway, []string{"device", "list"}); err == nil {
 		t.Fatal("with no role table a gateway account must not run a device verb")
 	}
-	if _, err := h.authorize(gateway, []string{"session", "list"}); err != nil {
-		t.Fatalf("with no role table a gateway keeps the old behaviour on other verbs: %v", err)
+	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, errIdentityUnlinked) {
+		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want errIdentityUnlinked", err)
 	}
 	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"device", "list"}); err != nil {
 		t.Fatalf("the local operator must run a device verb with no role table: %v", err)
@@ -328,10 +325,10 @@ func answerHub(t *testing.T, roles map[string]string, pending map[string]approva
 }
 
 func TestOnlyOwnerAndOperatorLeaveAStandingAnswer(t *testing.T) {
-	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "approver"}, nil)
+	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member"}, nil)
 	args := []string{"approve", "allow", "abc", "--session", "revue"}
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), args); err == nil {
-		t.Fatal("an approver must not leave a standing answer with --session")
+		t.Fatal("a member must not leave a standing answer with --session")
 	}
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err != nil {
 		t.Fatalf("an operator may leave a standing answer: %v", err)
@@ -344,19 +341,16 @@ func TestOnlyOwnerAndOperatorLeaveAStandingAnswer(t *testing.T) {
 	}
 }
 
-func TestAnApproverAnswersOnceButNotAStandingAnswerWithAlways(t *testing.T) {
-	h := answerHub(t, map[string]string{"chat:3": "approver"}, nil)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), []string{"approve", "allow", "abc"}); err != nil {
-		t.Fatalf("an approver answers a request once: %v", err)
-	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), []string{"approve", "allow", "abc", "--session", "revue"}); err == nil {
-		t.Fatal("an approver must not turn an answer into a standing rule")
+func TestAMemberAnswersNoApproval(t *testing.T) {
+	h := answerHub(t, map[string]string{"chat:3": "member"}, nil)
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), []string{"approve", "allow", "abc"}); err == nil {
+		t.Fatal("a member must not answer an approval")
 	}
 }
 
 func TestOnlyTheOwnerAnswersARequestAboutDevicesOrRoles(t *testing.T) {
 	pending := map[string]approval.Request{"abc": {Tool: "Bash", Subject: "herrscher role grant --principal chat:9 --role owner"}}
-	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "approver"}, pending)
+	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "operator"}, pending)
 	for _, claim := range []string{"chat:2", "chat:3"} {
 		ctx := contracts.WithPrincipal(context.Background(), claim)
 		if _, err := h.authorize(ctx, []string{"approve", "deny", "abc"}); err == nil {

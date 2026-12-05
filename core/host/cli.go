@@ -44,6 +44,12 @@ type schedulerSlot struct {
 	sched scheduleRunner
 }
 
+func applyUserBudget(agents *agent.Store) {
+	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
+		agents.SetUserBudget(n)
+	}
+}
+
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
 	options = withOperatorLanguage(options)
 	partDir := filepath.Dir(options.StatePath)
@@ -53,9 +59,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	updater := serviceUpdater{cfg: upCfg, st: hostState, messages: sessions.cliMessages, lang: options.languageSource()}
 	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer()
-	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
-		agents.SetUserBudget(n)
-	}
+	applyUserBudget(agents)
 	models := options.modelDiscovery(sessions.messages)
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
@@ -81,7 +85,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return nil, hostDeps{}, err
 	}
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) })
-	if err := addVerbs(reg, sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer)); err != nil {
+	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, probeMCPServer)...)
+	if err := addVerbs(reg, moveVerbs...); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
@@ -105,7 +110,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
+	if err := addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
+		return nil, hostDeps{}, err
+	}
+	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
 		return nil, hostDeps{}, err
 	}
 	hosted, hostErr := addPluginAndConnectorVerbs(sessions, reg, extra, options, hostState, partDir, notices)
@@ -131,6 +139,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkSecret([]string{nsEnv, "set"}, paramValue)
 	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
 	reg.MarkSecret([]string{nsAgent, verbCreate}, "mcp")
+	reg.MarkSecret([]string{nsMCP, verbMCPAdd}, paramMCPEnv)
 	reg.MarkCredentialURL([]string{nsSession, verbCreate}, "clone")
 	reg.MarkCommand([]string{nsAgent, verbCreate}, paramCommand)
 	reg.MarkCommand([]string{nsSession, verbCreate}, paramCommand)

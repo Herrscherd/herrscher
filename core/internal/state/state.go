@@ -57,6 +57,7 @@ type Session struct {
 	Dir      string `json:"dir,omitempty"`
 	Project  string `json:"project,omitempty"`
 	Agent    string `json:"agent,omitempty"`
+	Person   string `json:"person,omitempty"`
 	Account  string `json:"account,omitempty"`
 	// Host names the place this session's process runs, as registered by
 	// `host add`. Empty means this machine, which is every session written
@@ -151,16 +152,18 @@ func (s Session) BoundGateways() []string {
 
 // State is the daemon's persisted configuration. All access is mutex-guarded.
 type State struct {
-	mu           sync.Mutex                                             `json:"-"`
-	path         string                                                 `json:"-"`
-	write        func(name string, data []byte, perm os.FileMode) error `json:"-"`
-	openingPR    map[string]bool                                        `json:"-"`
-	Format       int                                                    `json:"format"`
-	hostSlots    map[string]int                                         `json:"-"`
-	Home         HomeRef                                                `json:"home"`
-	Workspace    string                                                 `json:"workspace,omitempty"`
-	Source       string                                                 `json:"source,omitempty"`
-	OperatorLang string                                                 `json:"operator_lang,omitempty"`
+	mu             sync.Mutex                                             `json:"-"`
+	path           string                                                 `json:"-"`
+	write          func(name string, data []byte, perm os.FileMode) error `json:"-"`
+	openingPR      map[string]bool                                        `json:"-"`
+	Format         int                                                    `json:"format"`
+	hostSlots      map[string]int                                         `json:"-"`
+	sessionGone    []func(name string)                                    `json:"-"`
+	sessionRenamed []func(oldName, newName string)                        `json:"-"`
+	Home           HomeRef                                                `json:"home"`
+	Workspace      string                                                 `json:"workspace,omitempty"`
+	Source         string                                                 `json:"source,omitempty"`
+	OperatorLang   string                                                 `json:"operator_lang,omitempty"`
 	// Approvals is the daemon-wide rule set, stored rendered ("ask Bash(git
 	// push*)") rather than structured: it is what the operator typed, it reads
 	// back out of the file, and parsing is already the check that runs before a
@@ -183,7 +186,9 @@ type State struct {
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic
 	// write. See hosts.go for the accessors.
-	Hosts []Host `json:"hosts,omitempty"`
+	Hosts      []Host      `json:"hosts,omitempty"`
+	MCPServers []MCPServer `json:"mcpServers,omitempty"`
+	People     []Person    `json:"people,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in
@@ -263,6 +268,7 @@ func readState(path string) (*State, bool, error) {
 	fresh := NewState(path)
 	buf, err := os.ReadFile(filepath.Clean(path))
 	if os.IsNotExist(err) {
+		fresh.ensurePeopleLocked()
 		return fresh, false, nil
 	}
 	if err != nil {
@@ -274,8 +280,12 @@ func readState(path string) (*State, bool, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, false, err
 	}
+	if err := fresh.checkRolesLocked(path); err != nil {
+		return nil, false, err
+	}
 	backfilled := fresh.ensureSessionIncarnationsLocked()
-	return fresh, backfilled, nil
+	migrated := fresh.ensurePeopleLocked()
+	return fresh, backfilled || migrated, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {
@@ -388,11 +398,17 @@ func (s *State) addSessionLocked(sess Session) error {
 		sess.ID = newSessionID(sess.Name, seen)
 	}
 	sess.Incarnation = ""
+	if sess.Person == "" {
+		sess.Person = LocalPersonID
+	}
 	s.Sessions = append(s.Sessions, sess)
 	return s.saveLocked()
 }
 
-// RemoveSession drops the session named name and persists.
+// RemoveSession drops the session named name from memory, then persists. The
+// observers registered with OnSessionRemoved are told while the state lock is
+// held, so no session of the same name can be added between the drop and the
+// notice. A failed save returns its error, but the session stays dropped.
 func (s *State) RemoveSession(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -403,7 +419,51 @@ func (s *State) RemoveSession(name string) error {
 		}
 	}
 	s.Sessions = out
+	for _, observe := range s.sessionGone {
+		observe(name)
+	}
 	return s.saveLocked()
+}
+
+// OnSessionRemoved registers observe to run with the name of each session
+// RemoveSession drops. It runs under the state lock, so it must not call back
+// into the State.
+func (s *State) OnSessionRemoved(observe func(name string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionGone = append(s.sessionGone, observe)
+}
+
+// OnSessionRenamed registers observe to run with the old and the new name of
+// each session RenameSession renames. Like OnSessionRemoved, it runs under the
+// state lock and must not call back into the State.
+func (s *State) OnSessionRenamed(observe func(oldName, newName string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionRenamed = append(s.sessionRenamed, observe)
+}
+
+// WhileSessionPresent runs critical under the state lock when the session with
+// the given incarnation is in memory, and reports whether it did. The
+// incarnation is the identity of one persisted session: it survives a rename,
+// and a session created again under the same name gets a new one. critical
+// receives the session's current name. Work done in critical is therefore
+// ordered against RemoveSession and RenameSession: it either lands before the
+// session leaves, and the observers then clean it up, or it finds the session
+// gone and does nothing. critical must not call back into the State.
+func (s *State) WhileSessionPresent(incarnation string, critical func(name string)) bool {
+	if incarnation == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Incarnation == incarnation {
+			critical(s.Sessions[idx].Name)
+			return true
+		}
+	}
+	return false
 }
 
 // RenameSession moves a session to a new name, keeping its ID and Incarnation:
@@ -437,6 +497,9 @@ func (s *State) RenameSession(oldName, newName string) error {
 		if s.Schedules[idx].Session == oldName {
 			s.Schedules[idx].Session = newName
 		}
+	}
+	for _, observe := range s.sessionRenamed {
+		observe(oldName, newName)
 	}
 	return s.saveLocked()
 }

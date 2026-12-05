@@ -1,3 +1,4 @@
+// Package mcpweight measures how many tokens an agent's MCP tool definitions cost, by starting each stdio server of the MCP registry and asking it for its tools.
 package mcpweight
 
 import (
@@ -25,6 +26,9 @@ const DefaultBudget = 40 * time.Second
 // ReplyMargin is the room kept between the budget and the caller's deadline, for the servers still stopping and for the report to be written.
 const ReplyMargin = 10 * time.Second
 
+// StderrTailBytes is how much of a server's stderr a Result keeps, the last bytes the server wrote. The result is raw: a caller masks what it must hide, then cuts it, before showing it.
+const StderrTailBytes = 16 << 10
+
 // Concurrency caps how many servers are measured at the same time.
 const Concurrency = 4
 
@@ -35,7 +39,6 @@ const (
 	maxMessageBytes     = 4 << 20
 	maxDefinitionBytes  = 16 << 20
 	initialBuffer       = 64 << 10
-	stderrTailBytes     = 1 << 10
 	stopWaitDelay       = 2 * time.Second
 	rpcVersion          = "2.0"
 	protocolVersion     = "2025-06-18"
@@ -76,7 +79,7 @@ var (
 	errBudgetExceeded      = errors.New("the measure budget of all the servers is spent")
 )
 
-// Result is the weight of one server's tool definitions, or the reason it has none. Cause is set when the server was not measured, and also when it was measured but did not stop cleanly, in which case Measured stays true. Detail is the Go error text, a machine field for --json only, and Stderr is the tail of the server's own stderr, which is data from a third party.
+// Result is the weight of one server's tool definitions, or the reason it has none. Cause is set when the server was not measured, and also when it was measured but did not stop cleanly, in which case Measured stays true. Detail is the Go error text, a machine field for --json only, and Stderr is the raw tail of the server's own stderr, up to StderrTailBytes, which is data from a third party: the caller masks and cuts it before it is shown.
 type Result struct {
 	Name      string `json:"name"`
 	Transport string `json:"transport"`
@@ -111,13 +114,49 @@ func Describe(server agent.MCPServer) Result {
 	return result
 }
 
+// Option changes how one server is measured.
+type Option func(*settings)
+
+type settings struct {
+	inherit    []string
+	restricted bool
+}
+
+// InheritOnly starts the server with the named variables of the daemon's environment only, plus the variables the server declares.
+func InheritOnly(names ...string) Option {
+	return func(cfg *settings) {
+		cfg.inherit, cfg.restricted = names, true
+	}
+}
+
+func settingsOf(opts []Option) settings {
+	var cfg settings
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	return cfg
+}
+
+func (cfg settings) base() []string {
+	if !cfg.restricted {
+		return os.Environ()
+	}
+	var env []string
+	for _, name := range cfg.inherit {
+		if value, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+value)
+		}
+	}
+	return env
+}
+
 // Measure starts a stdio server in a scratch directory, lists its tools across every page and reports their count and size. Any other transport is reported as not measured, and a failure is reported with its cause, never dropped.
-func Measure(ctx context.Context, server agent.MCPServer, timeout time.Duration) Result {
+func Measure(ctx context.Context, server agent.MCPServer, timeout time.Duration, opts ...Option) Result {
 	if !server.Stdio() {
 		return Describe(server)
 	}
 	result := Result{Name: server.Name, Transport: server.Transport()}
-	outcome := serve(ctx, server, timeout)
+	outcome := serve(ctx, server, timeout, settingsOf(opts))
 	if outcome.err != nil {
 		result.Cause = causeOf(outcome.err)
 		result.Detail = outcome.err.Error()
@@ -208,7 +247,7 @@ type outcome struct {
 	stop   error
 }
 
-func serve(ctx context.Context, server agent.MCPServer, timeout time.Duration) outcome {
+func serve(ctx context.Context, server agent.MCPServer, timeout time.Duration, cfg settings) outcome {
 	dir, err := os.MkdirTemp("", scratchPattern)
 	if err != nil {
 		return outcome{err: fail(CauseStart, err)}
@@ -216,7 +255,7 @@ func serve(ctx context.Context, server agent.MCPServer, timeout time.Duration) o
 	defer removeScratch(dir)
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	session, err := start(runCtx, server, dir)
+	session, err := start(runCtx, server, dir, cfg)
 	if err != nil {
 		return outcome{err: startFailure(runCtx, err)}
 	}
@@ -243,8 +282,8 @@ func substitute(value, dir string) string {
 	return strings.ReplaceAll(value, worktreePlaceholder, dir)
 }
 
-func environment(extra map[string]string, dir string) []string {
-	env := os.Environ()
+func environment(base []string, extra map[string]string, dir string) []string {
+	env := append([]string(nil), base...)
 	for _, name := range slices.Sorted(maps.Keys(extra)) {
 		env = append(env, name+"="+substitute(extra[name], dir))
 	}

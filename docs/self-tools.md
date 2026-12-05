@@ -94,8 +94,8 @@ The daemon decides each call under the role of the session, as it decides the
   `memory record`, a verb run after an approval or as steward, ...) is posted
   to the session's gateways as a notice, cut at 240 characters, and so is a
   question the operator refused. Reads stay silent: a verb declared read only
-  (`contracts.New(...).Reads()`), and among the daemon's own verbs what an
-  `observer` runs, a verb whose last word names a read (`list`, `show`, `get`,
+  (`contracts.New(...).Reads()`), and among the daemon's own verbs what a
+  `viewer` runs, a verb whose last word names a read (`list`, `show`, `get`,
   `get-mode`, `status`, `checks`, `comments`, ...), and `approve rules`, which
   only lists the rules of the session that asks, or of the session it names
   (the operator, naming none, lists the global rules). A plugin's verb is
@@ -136,7 +136,7 @@ steward's subtree; and `config set|unset` and `env set|unset`, which decide who
 commands the daemon (the owner, the gateway allow lists) and where the API keys
 go (`keys.*`). It stays inside its subtree. It is the one role a session
 can be granted, and granting it to a session does not turn the humans of the
-gateways into observers, as the first human grant does.
+gateways into viewers, as the first human grant does.
 
 ## The configuration and settings files
 

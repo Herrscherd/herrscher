@@ -28,6 +28,7 @@ type MCPServer struct {
 	Args     []string
 	Env      map[string]string
 	Disabled bool
+	Unused   bool
 }
 
 // MCPSource returns the servers of the daemon's MCP registry, each with its environment values resolved.

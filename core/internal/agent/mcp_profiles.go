@@ -120,6 +120,9 @@ func (a Agent) registeredServers() ([]MCPServer, error) {
 }
 
 func (a Agent) readMCPProfiles() (map[string][]string, error) {
+	if a.Home == "" {
+		return make(map[string][]string), nil
+	}
 	raw, err := os.ReadFile(filepath.Join(a.Home, mcpProfilesFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return make(map[string][]string), nil
@@ -172,7 +175,7 @@ func filterMCP(role string, declared []MCPServer, keep []string) (MCPSelection, 
 func enabledServers(declared []MCPServer) []MCPServer {
 	var enabled []MCPServer
 	for idx := range declared {
-		if !declared[idx].Disabled {
+		if !declared[idx].Disabled && !declared[idx].Unused {
 			enabled = append(enabled, declared[idx])
 		}
 	}

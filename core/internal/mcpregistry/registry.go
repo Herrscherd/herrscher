@@ -61,25 +61,36 @@ func Resolve(ctx context.Context, record state.MCPServer, dir string) (agent.MCP
 	}, nil
 }
 
-// Servers returns every server of the registry, sorted by name, with its environment values read from the vault in dir.
-func Servers(ctx context.Context, store *state.State, dir string) ([]agent.MCPServer, error) {
+// Scope says which servers a session keeps: the set of its agent, inherited from parent when the agent has none, and the cut of the
+// session itself. Every field may be empty.
+type Scope struct {
+	Agent   string
+	Parent  string
+	Session string
+}
+
+// Servers returns every server of the registry, sorted by name, with its environment values read from the vault in dir. A server
+// the scope does not keep is marked Unused.
+func Servers(ctx context.Context, store *state.State, dir string, scope Scope) ([]agent.MCPServer, error) {
 	records := store.SnapshotMCPServers()
+	kept := store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
 	servers := make([]agent.MCPServer, 0, len(records))
 	for idx := range records {
 		server, err := Resolve(ctx, records[idx], dir)
 		if err != nil {
 			return nil, err
 		}
+		server.Unused = !slices.Contains(kept, server.Name)
 		servers = append(servers, server)
 	}
 	return servers, nil
 }
 
-// Source returns the registry of store as the MCP source of an agent, reading the values from the vault in dir each time it is
-// called.
-func Source(ctx context.Context, store *state.State, dir string) agent.MCPSource {
+// Source returns the registry of store as the MCP source of a session with the given scope, reading the values from the vault in dir
+// each time it is called.
+func Source(ctx context.Context, store *state.State, dir string, scope Scope) agent.MCPSource {
 	return func() ([]agent.MCPServer, error) {
-		return Servers(ctx, store, dir)
+		return Servers(ctx, store, dir, scope)
 	}
 }
 

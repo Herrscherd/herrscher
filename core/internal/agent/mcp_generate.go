@@ -140,6 +140,30 @@ func CheckProviderFiles(ctx context.Context, worktree string) error {
 	})
 }
 
+// ProvisionMCP writes the provider configuration files of the selected servers into a worktree that has no agent, so no settings,
+// instructions or approval hook. It refuses what CheckProviderFiles refuses.
+func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) error {
+	if err := refuseTrackedFiles(ctx, worktree); err != nil {
+		return err
+	}
+	if err := EnsureGitExcludes(ctx, worktree); err != nil {
+		return err
+	}
+	return withHome(worktree, func(home homeFS) error {
+		files, err := Agent{}.providerFiles(selection, worktree)
+		if err != nil {
+			return err
+		}
+		if err := home.sweepScratch(); err != nil {
+			return err
+		}
+		if err := checkFootprints(home, providerRels()); err != nil {
+			return err
+		}
+		return writeProviderFiles(home, files, nil)
+	})
+}
+
 // IsTrackedFile reports whether git tracks the file at path. A file outside any git worktree is not tracked.
 func IsTrackedFile(ctx context.Context, path string) (bool, error) {
 	abs, err := filepath.Abs(path)

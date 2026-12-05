@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -181,4 +182,19 @@ func readFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+func TestProvisionMCPWritesTheProviderFilesOfAnAgentlessWorktree(t *testing.T) {
+	wt := t.TempDir()
+	selection := MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}
+	if err := ProvisionMCP(t.Context(), wt, selection); err != nil {
+		t.Fatal(err)
+	}
+	document, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := serverNames(t, document); !slices.Equal(got, []string{"alpha"}) {
+		t.Fatalf(".mcp.json serves %v, want only alpha", got)
+	}
 }

@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -246,14 +247,19 @@ func (p hostPlacer) MaterializeMCP(ctx context.Context, name string, selection a
 	if err != nil {
 		return err
 	}
-	if len(selection.Servers) == 0 {
-		return rem.ClearMCP(ctx, worktreePath)
-	}
-	payload, err := stageMCPTar(p.messages, selection, worktreePath)
+	payload, err := mcpServersPayload(selection)
 	if err != nil {
 		return err
 	}
-	return rem.Materialize(ctx, worktreePath, payload)
+	return rem.ProvisionMCP(ctx, worktreePath, payload)
+}
+
+func mcpServersPayload(selection agent.MCPSelection) (io.Reader, error) {
+	servers, err := json.Marshal(selection.Servers)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.NewReader(servers), nil
 }
 
 func binIf(hook bool, bin string) string {

@@ -28,22 +28,6 @@ func stageAgentTar(messages *hostMessages, sessionAgent agent.Agent, remoteWorkt
 	return &buf, nil
 }
 
-func stageMCPTar(messages *hostMessages, selection agent.MCPSelection, remoteWorktree string) (io.Reader, error) {
-	stage, err := os.MkdirTemp("", "herrscher-mcp-")
-	if err != nil {
-		return nil, wrapHost(messages, err, "remote.stage_mcp", nil)
-	}
-	defer func() { logCleanup(os.RemoveAll(stage)) }()
-	if err := agent.ProvisionMCPInto(stage, remoteWorktree, selection); err != nil {
-		return nil, wrapHost(messages, err, "remote.stage_mcp", nil)
-	}
-	var buf bytes.Buffer
-	if err := tarDir(stage, &buf); err != nil {
-		return nil, wrapHost(messages, err, "remote.pack_mcp", nil)
-	}
-	return &buf, nil
-}
-
 func tarDir(root string, writer io.Writer) error {
 	stage, err := os.OpenRoot(root)
 	if err != nil {

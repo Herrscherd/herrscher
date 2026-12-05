@@ -137,9 +137,10 @@ func (r *Remote) Materialize(ctx context.Context, worktreePath string, payload i
 	return r.materialize(ctx, []string{"--worktree", worktreePath}, payload)
 }
 
-// ClearMCP removes the provider files Herrscher wrote into a remote worktree.
-func (r *Remote) ClearMCP(ctx context.Context, worktreePath string) error {
-	return r.materialize(ctx, []string{"--worktree", worktreePath, "--clear-mcp"}, nil)
+// ProvisionMCP regenerates the provider files of the MCP servers a remote worktree
+// has, from the JSON list of servers the payload carries. An empty list clears them.
+func (r *Remote) ProvisionMCP(ctx context.Context, worktreePath string, payload io.Reader) error {
+	return r.materialize(ctx, []string{"--worktree", worktreePath, "--mcp"}, payload)
 }
 
 func (r *Remote) materialize(ctx context.Context, flags []string, payload io.Reader) error {

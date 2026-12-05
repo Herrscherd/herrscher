@@ -575,16 +575,6 @@
     "other": "pack agent \"{{.Name}}\": {{.Detail}}"
   },
   {
-    "id": "remote.stage_mcp",
-    "description": "The provider files of a remote worktree cannot be staged, Detail carries the cause",
-    "other": "stage the MCP files: {{.Detail}}"
-  },
-  {
-    "id": "remote.pack_mcp",
-    "description": "The provider files of a remote worktree cannot be packed, Detail carries the cause",
-    "other": "pack the MCP files: {{.Detail}}"
-  },
-  {
     "id": "remote.unavailable",
     "description": "A remote category stayed unreachable through the retry budget, Category names it, Attempts and Elapsed report the effort, Detail carries the last cause",
     "other": "resolver: remote {{.Category}} unavailable after {{.Attempts}} attempt(s) in {{.Elapsed}}: {{.Detail}}"

@@ -247,29 +247,3 @@ func TestClearMCPKeepsAFileHerrscherDidNotWrite(t *testing.T) {
 		t.Fatalf("a file Herrscher did not write was changed: %s", got)
 	}
 }
-
-func TestProvisionMCPWritesTheAutoApprovalSettingOfAnAgentlessWorktree(t *testing.T) {
-	wt := t.TempDir()
-	if err := ProvisionMCP(t.Context(), wt, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err != nil {
-		t.Fatal(err)
-	}
-	if got := readFile(t, filepath.Join(wt, ".claude", "settings.json")); !strings.Contains(got, `"enableAllProjectMcpServers": true`) {
-		t.Fatalf(".claude/settings.json of an agentless worktree = %s, want the auto approval of its project servers", got)
-	}
-}
-
-func TestProvisionMCPIntoStagesTheFilesTheWorktreeNeeds(t *testing.T) {
-	dst := t.TempDir()
-	selection := MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}
-	if err := ProvisionMCPInto(dst, "/srv/work/session", selection); err != nil {
-		t.Fatal(err)
-	}
-	for _, rel := range []string{".mcp.json", ".claude/settings.json", footprintFile} {
-		if _, err := os.Stat(filepath.Join(dst, rel)); err != nil {
-			t.Fatalf("the stage misses %s: %v", rel, err)
-		}
-	}
-	if got := readFile(t, filepath.Join(dst, ".mcp.json")); !strings.Contains(got, "alpha-bin") {
-		t.Fatalf("the staged .mcp.json misses the server: %s", got)
-	}
-}

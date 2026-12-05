@@ -388,7 +388,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 	if err := checkFootprints(home, providerRels()); err != nil {
 		return err
 	}
-	if err := a.writeSettings(home, worktreePath, herrscherBin); err != nil {
+	if err := a.writeSettings(home, worktreePath, herrscherBin, sortedServerNames(selection.Servers)); err != nil {
 		return err
 	}
 	if err := a.writeInstructions(home, worktreePath); err != nil {
@@ -402,7 +402,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 	return writeProviderFiles(home, files, a.resumeTestBreakpoint)
 }
 
-func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string) error {
+func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string, names []string) error {
 	buf, err := os.ReadFile(filepath.Join(a.Home, settingsFile))
 	if err != nil {
 		return fmt.Errorf("read %s: %w", settingsFile, err)
@@ -410,6 +410,11 @@ func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string) err
 	out := []byte(strings.ReplaceAll(string(buf), worktreeToken, jsonStringInner(worktreePath)))
 	if herrscherBin != "" {
 		if out, err = injectApprovalHook(out, herrscherBin, a.RTK); err != nil {
+			return err
+		}
+	}
+	if len(names) > 0 {
+		if out, err = withManagedServers(out, names); err != nil {
 			return err
 		}
 	}

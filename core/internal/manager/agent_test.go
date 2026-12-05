@@ -155,8 +155,8 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read settings.json: %v", err)
 	}
-	if !strings.Contains(string(settings), "enableAllProjectMcpServers") {
-		t.Fatalf("settings.json wrong:\n%s", settings)
+	if strings.Contains(string(settings), "enableAllProjectMcpServers") {
+		t.Fatalf("settings.json approves every project server:\n%s", settings)
 	}
 
 	claude, err := os.ReadFile(filepath.Join(worktreeDir, ".claude", "CLAUDE.md"))

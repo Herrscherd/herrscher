@@ -65,7 +65,7 @@ func (e *mcpTransportError) Error() string {
 type mcpProbe func(context.Context, agent.MCPServer) mcpweight.Result
 
 type mcpRefresher interface {
-	ChangeMCPUse(ctx context.Context, change, revert func() error) error
+	ChangeMCPUse(ctx context.Context, change func() error) error
 }
 
 type mcpRegistry struct {
@@ -514,7 +514,7 @@ func (r mcpRegistry) cutBySession(ctx context.Context, session, name string, dis
 }
 
 func (r mcpRegistry) changeUse(ctx context.Context, name string, disabled bool, set func(off bool) error) error {
-	err := r.refresher.ChangeMCPUse(ctx, func() error { return set(disabled) }, func() error { return set(!disabled) })
+	err := r.refresher.ChangeMCPUse(ctx, func() error { return set(disabled) })
 	if refresh, ok := errors.AsType[*manager.MCPRefreshError](err); ok {
 		return r.fail(refresh.Err, clitext.MCPErrRefresh, clitext.Params{clitext.ParamSession: refresh.Session})
 	}

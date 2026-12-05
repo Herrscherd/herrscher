@@ -67,7 +67,7 @@ type worktreeFlags struct {
 	op           string
 	token        string
 	manifest     string
-	clearMCP     bool
+	mcp          bool
 }
 
 func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
@@ -81,7 +81,7 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 	step := flags.String("op", "", "session move step (move only)")
 	token := flags.String("token", "", "conversation token of the session (move only)")
 	manifest := flags.String("manifest", "", "captured manifest as JSON (move apply only)")
-	clearMCP := flags.Bool("clear-mcp", false, "clear the provider files Herrscher wrote (materialize only)")
+	mcp := flags.Bool("mcp", false, "regenerate the provider files of the MCP servers read as JSON on stdin (materialize only)")
 	if err := flags.Parse(rest); err != nil {
 		return worktreeFlags{}, err
 	}
@@ -96,7 +96,7 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 		op:           *step,
 		token:        *token,
 		manifest:     *manifest,
-		clearMCP:     *clearMCP,
+		mcp:          *mcp,
 	}, nil
 }
 
@@ -110,8 +110,8 @@ func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMess
 	case worktreeSubRemove:
 		return removeWorktree(ctx, worktrees, file)
 	case "materialize":
-		if file.clearMCP {
-			return clearWorktreeMCP(ctx, cliMessages, clitext.ClientLanguage(), file.worktreePath)
+		if file.mcp {
+			return provisionWorktreeMCP(ctx, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
 		}
 		return materializeWorktree(ctx, hostMessages, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
 	default:
@@ -150,14 +150,18 @@ func materializeWorktree(ctx context.Context, messages *Messages, cliMessages *c
 	return emitJSON(map[string]bool{"materialized": true})
 }
 
-func clearWorktreeMCP(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, worktreePath string) error {
+func provisionWorktreeMCP(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, worktreePath string, src io.Reader) error {
 	if worktreePath == "" {
 		return errWorktreeMaterializeRequired
 	}
-	if err := agent.ClearMCP(ctx, worktreePath); err != nil {
+	var servers []agent.MCPServer
+	if err := json.NewDecoder(src).Decode(&servers); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)
 	}
-	return emitJSON(map[string]bool{"cleared": true})
+	if err := agent.ProvisionMCP(ctx, worktreePath, agent.MCPSelection{Servers: servers}); err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
+	}
+	return emitJSON(map[string]bool{"provisioned": true})
 }
 
 func emitJSON(v any) error {

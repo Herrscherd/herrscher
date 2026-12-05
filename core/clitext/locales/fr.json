@@ -9063,5 +9063,15 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Erreur d'une commande de l'hôte : une identité est mal formée",
     "other": "herrscher : une identité est local, ou un type et un identifiant, comme chat:189234"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_format",
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude n'est pas un objet JSON, Herrscher n'y fusionne donc pas l'approbation",
+    "other": "{{.Path}} n'est pas un objet JSON, Herrscher refuse d'y fusionner l'approbation des serveurs MCP : corrige ou retire ce fichier, puis relance la session"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_key",
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude définit déjà enabledMcpjsonServers sans Herrscher, cette clé n'est pas écrasée",
+    "other": "{{.Path}} définit déjà enabledMcpjsonServers sans Herrscher, refus de l'écraser : retire cette clé, puis relance la session"
   }
 ]

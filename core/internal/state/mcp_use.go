@@ -7,32 +7,48 @@ import (
 
 const maxMCPParentDepth = 64
 
-type mcpUseSnapshot struct {
+// MCPUseCapture is the state of the MCP sets at one moment, agents without a declared set included, to be put back exactly.
+type MCPUseCapture struct {
 	agents   map[string][]string
 	defaults []string
-	cuts     [][]string
+	cuts     map[string][]string
 }
 
-func (s *State) snapshotMCPUse() mcpUseSnapshot {
-	cuts := make([][]string, len(s.Sessions))
+func (s *State) snapshotMCPUse() MCPUseCapture {
+	cuts := make(map[string][]string, len(s.Sessions))
 	for idx := range s.Sessions {
-		cuts[idx] = slices.Clone(s.Sessions[idx].MCPOff)
+		cuts[s.Sessions[idx].Name] = slices.Clone(s.Sessions[idx].MCPOff)
 	}
-	return mcpUseSnapshot{
+	return MCPUseCapture{
 		agents:   cloneAgentUse(s.MCPAgentUse),
 		defaults: slices.Clone(s.MCPDefaultUse),
 		cuts:     cuts,
 	}
 }
 
-func (s *State) restoreMCPUse(previous mcpUseSnapshot) {
-	s.MCPAgentUse = previous.agents
-	s.MCPDefaultUse = previous.defaults
-	for idx := range previous.cuts {
-		if idx < len(s.Sessions) {
-			s.Sessions[idx].MCPOff = previous.cuts[idx]
+func (s *State) restoreMCPUse(previous MCPUseCapture) {
+	s.MCPAgentUse = cloneAgentUse(previous.agents)
+	s.MCPDefaultUse = slices.Clone(previous.defaults)
+	for idx := range s.Sessions {
+		if cut, found := previous.cuts[s.Sessions[idx].Name]; found {
+			s.Sessions[idx].MCPOff = slices.Clone(cut)
 		}
 	}
+}
+
+// CaptureMCPUse returns the MCP sets as they are now, for RestoreMCPUse.
+func (s *State) CaptureMCPUse() MCPUseCapture {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.snapshotMCPUse()
+}
+
+// RestoreMCPUse puts the MCP sets of previous back as they were captured, then saves them.
+func (s *State) RestoreMCPUse(previous MCPUseCapture) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.restoreMCPUse(previous)
+	return s.saveLocked()
 }
 
 func cloneAgentUse(uses map[string][]string) map[string][]string {

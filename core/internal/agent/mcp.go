@@ -20,14 +20,14 @@ var mcpNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`)
 
 // MCPServer is one server of the daemon's MCP registry as a provider configuration needs it.
 type MCPServer struct {
-	Name     string
-	Type     string
-	URL      string
-	Command  string
-	Args     []string
-	Env      map[string]string
-	Disabled bool
-	Unused   bool
+	Name     string            `json:"name"`
+	Type     string            `json:"type,omitempty"`
+	URL      string            `json:"url,omitempty"`
+	Command  string            `json:"command,omitempty"`
+	Args     []string          `json:"args,omitempty"`
+	Env      map[string]string `json:"env,omitempty"`
+	Disabled bool              `json:"disabled,omitempty"`
+	Unused   bool              `json:"unused,omitempty"`
 }
 
 // MCPSource returns the servers of the daemon's MCP registry, each with its environment values resolved.

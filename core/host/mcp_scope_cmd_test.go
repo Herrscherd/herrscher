@@ -20,9 +20,11 @@ type fakeRefresher struct {
 	session string
 	calls   int
 	err     error
+	store   *state.State
 }
 
-func (f *fakeRefresher) ChangeMCPUse(_ context.Context, change, revert func() error) error {
+func (f *fakeRefresher) ChangeMCPUse(_ context.Context, change func() error) error {
+	previous := f.store.CaptureMCPUse()
 	if err := change(); err != nil {
 		return err
 	}
@@ -30,7 +32,7 @@ func (f *fakeRefresher) ChangeMCPUse(_ context.Context, change, revert func() er
 	if f.err == nil {
 		return nil
 	}
-	if err := revert(); err != nil {
+	if err := f.store.RestoreMCPUse(previous); err != nil {
 		return err
 	}
 	return &manager.MCPRefreshError{Session: f.session, Err: f.err}
@@ -39,10 +41,13 @@ func (f *fakeRefresher) ChangeMCPUse(_ context.Context, change, revert func() er
 func scopeRegistry(t *testing.T, probe mcpProbe, refresher mcpRefresher) (map[string]contracts.Cmd, *state.State) {
 	t.Helper()
 	useVaultState(t)
+	store := state.NewState(t.TempDir() + "/state.json")
 	if refresher == nil {
 		refresher = &fakeRefresher{}
 	}
-	store := state.NewState(t.TempDir() + "/state.json")
+	if fake, ok := refresher.(*fakeRefresher); ok {
+		fake.store = store
+	}
 	agents := singleAgent{name: "builder", home: t.TempDir()}
 	cmds := make(map[string]contracts.Cmd)
 	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, agents, refresher) {

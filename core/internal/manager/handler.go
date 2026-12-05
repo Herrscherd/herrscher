@@ -51,6 +51,7 @@ type Handler struct {
 	defaultLang     i18n.Language
 	onLanguage      func(i18n.Language)
 	writes          WriteTracker
+	mcpMu           sync.Mutex
 }
 
 // SetHosts wires the placement resolver. Without it every session is local,

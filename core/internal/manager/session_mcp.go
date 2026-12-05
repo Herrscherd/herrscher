@@ -31,6 +31,12 @@ func (e *MCPRefreshError) Unwrap() error {
 
 // RefreshMCP writes again the provider files of the session named name from the MCP registry, under the scope the session has now.
 func (h *Handler) RefreshMCP(ctx context.Context, name string) error {
+	h.mcpMu.Lock()
+	defer h.mcpMu.Unlock()
+	return h.refreshMCPLocked(ctx, name)
+}
+
+func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	sess, found := h.st.FindSession(name)
 	if !found {
 		return fmt.Errorf("refresh the MCP servers: %w: %q", errNoSuchSession, name)
@@ -67,8 +73,11 @@ func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath s
 	return h.hs.MaterializeMCP(ctx, hostName, selection, worktreePath)
 }
 
-// ChangeMCPUse applies change to the MCP sets, regenerates every session whose kept servers it changes, and applies revert again when a regeneration fails.
-func (h *Handler) ChangeMCPUse(ctx context.Context, change, revert func() error) error {
+// ChangeMCPUse applies change to the MCP sets, regenerates every session whose kept servers it changes, and puts the sets back exactly as they were when a regeneration fails.
+func (h *Handler) ChangeMCPUse(ctx context.Context, change func() error) error {
+	h.mcpMu.Lock()
+	defer h.mcpMu.Unlock()
+	previous := h.st.CaptureMCPUse()
 	before := h.keptMCP()
 	if err := change(); err != nil {
 		return err
@@ -78,8 +87,8 @@ func (h *Handler) ChangeMCPUse(ctx context.Context, change, revert func() error)
 	if err == nil {
 		return nil
 	}
-	if revertErr := revert(); revertErr != nil {
-		return errors.Join(err, revertErr)
+	if restoreErr := h.st.RestoreMCPUse(previous); restoreErr != nil {
+		return errors.Join(err, restoreErr)
 	}
 	return errors.Join(err, h.refreshAll(ctx, changed))
 }
@@ -109,7 +118,7 @@ func changedMCPSessions(before, after map[string][]string) []string {
 func (h *Handler) refreshAll(ctx context.Context, sessions []string) error {
 	var errs []error
 	for _, name := range sessions {
-		if err := h.RefreshMCP(ctx, name); err != nil {
+		if err := h.refreshMCPLocked(ctx, name); err != nil {
 			errs = append(errs, &MCPRefreshError{Session: name, Err: err})
 		}
 	}

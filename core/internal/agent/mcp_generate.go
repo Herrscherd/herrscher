@@ -156,13 +156,20 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 		if err != nil {
 			return err
 		}
-		if err := home.sweepScratch(); err != nil {
+		if scratchErr := home.sweepScratch(); scratchErr != nil {
+			return scratchErr
+		}
+		if footprintErr := checkFootprints(home, providerRels()); footprintErr != nil {
+			return footprintErr
+		}
+		recorded, err := readFootprints(home)
+		if err != nil {
 			return err
 		}
-		if err := checkFootprints(home, providerRels()); err != nil {
+		if err := writeManagedServers(home, recorded, sortedServerNames(selection.Servers)); err != nil {
 			return err
 		}
-		return writeAgentlessMCP(home, files)
+		return writeProviderFiles(home, files, nil)
 	})
 }
 
@@ -174,41 +181,15 @@ func ClearMCP(ctx context.Context, worktree string) error {
 	return withHome(worktree, clearProviderFiles)
 }
 
-// ProvisionMCPInto stages the files ProvisionMCP would write into dst, for a worktree on another machine.
-func ProvisionMCPInto(dst, worktreePath string, selection MCPSelection) error {
-	files, err := Agent{}.providerFiles(selection, worktreePath)
-	if err != nil {
-		return err
-	}
-	return withHome(dst, func(home homeFS) error {
-		return writeAgentlessMCP(home, files)
-	})
-}
-
-func writeAgentlessMCP(home homeFS, files []providerFile) error {
-	if err := writeEnableAllProjectMCP(home); err != nil {
-		return err
-	}
-	return writeProviderFiles(home, files, nil)
-}
-
-func writeEnableAllProjectMCP(home homeFS) error {
-	content, err := encodeJSON(map[string]bool{"enableAllProjectMcpServers": true})
-	if err != nil {
-		return fmt.Errorf("render %s: %w", settingsRel, err)
-	}
-	if err := home.write(settingsRel, content, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", settingsRel, err)
-	}
-	return nil
-}
-
 func clearProviderFiles(home homeFS) error {
 	if err := checkFootprints(home, providerRels()); err != nil {
 		return err
 	}
 	recorded, err := readFootprints(home)
 	if err != nil {
+		return err
+	}
+	if err := clearManagedServers(home, &recorded); err != nil {
 		return err
 	}
 	for _, rel := range providerRels() {
@@ -218,7 +199,7 @@ func clearProviderFiles(home homeFS) error {
 		delete(recorded.Validated, rel)
 		delete(recorded.Pending, rel)
 	}
-	if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 {
+	if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 && recorded.Settings == nil {
 		return home.remove(footprintFile)
 	}
 	return writeFootprints(home, recorded)
@@ -268,8 +249,9 @@ func refuseTrackedFiles(ctx context.Context, worktree string) error {
 }
 
 type footprints struct {
-	Validated map[string]string `json:"validated"`
-	Pending   map[string]string `json:"pending"`
+	Validated map[string]string  `json:"validated"`
+	Pending   map[string]string  `json:"pending"`
+	Settings  *settingsFootprint `json:"settings,omitempty"`
 }
 
 func newFootprints() footprints {

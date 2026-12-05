@@ -9063,5 +9063,15 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Error of a host command: an identity is malformed",
     "other": "herrscher: an identity is local, or a kind and an id, such as chat:189234"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_format",
+    "description": "Reply of a host command, the Claude settings file is not a JSON object so Herrscher does not merge its approval into it",
+    "other": "{{.Path}} is not a JSON object, Herrscher refuses to merge the MCP approval into it: fix or remove this file, then start the session again"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_key",
+    "description": "Reply of a host command, the Claude settings file already sets enabledMcpjsonServers without Herrscher, which is not overwritten",
+    "other": "{{.Path}} already sets enabledMcpjsonServers without Herrscher, refusing to overwrite it: remove that key, then start the session again"
   }
 ]

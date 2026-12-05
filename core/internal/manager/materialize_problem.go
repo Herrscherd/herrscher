@@ -11,6 +11,13 @@ import (
 
 // MaterializeProblem maps an error of the MCP profiles or of the materialized files to the operator message that names it, with the parameters it renders with. The boolean is false for any other error.
 func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
+	if key, params, ok := profileProblem(err, agentName); ok {
+		return key, params, true
+	}
+	return fileProblem(err)
+}
+
+func profileProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
 	if profileErr, ok := errors.AsType[*agent.UnknownProfileServerError](err); ok {
 		return clitext.HostErrMCPProfileServer, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: profileErr.Role, clitext.ParamServer: profileErr.Server}, true
 	}
@@ -27,6 +34,10 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 	if emptyErr, ok := errors.AsType[*agent.EmptyProfileServerError](err); ok {
 		return clitext.HostErrMCPProfileEmpty, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: emptyErr.Role}, true
 	}
+	return "", nil, false
+}
+
+func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	if linkErr, ok := errors.AsType[*agent.SymlinkedFileError](err); ok {
 		return clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: linkErr.Path}, true
 	}
@@ -41,6 +52,12 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 	}
 	if footprintErr, ok := errors.AsType[*agent.FootprintFormatError](err); ok {
 		return clitext.HostErrMCPFootprint, clitext.Params{clitext.ParamPath: footprintErr.Path}, true
+	}
+	if formatErr, ok := errors.AsType[*agent.SettingsFormatError](err); ok {
+		return clitext.HostErrMCPSettingsFormat, clitext.Params{clitext.ParamPath: formatErr.Path}, true
+	}
+	if keyErr, ok := errors.AsType[*agent.SettingsKeyError](err); ok {
+		return clitext.HostErrMCPSettingsKey, clitext.Params{clitext.ParamPath: keyErr.Path}, true
 	}
 	if inUseErr, ok := errors.AsType[*agent.FileInUseError](err); ok {
 		return clitext.HostErrFileInUse, clitext.Params{clitext.ParamPath: inUseErr.Path}, true

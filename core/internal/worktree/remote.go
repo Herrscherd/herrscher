@@ -130,17 +130,24 @@ func (r *Remote) BranchAt(ctx context.Context, path string) (string, error) {
 	return strings.TrimSpace(stdout.String()), nil
 }
 
+const worktreeFlag = "--worktree"
+
+// ApplyAgent merges the settings and provider file hashes of a staged agent into a remote worktree, refusing what a local materialization refuses, and it runs before Materialize.
+func (r *Remote) ApplyAgent(ctx context.Context, worktreePath string, payload io.Reader) error {
+	return r.materialize(ctx, []string{worktreeFlag, worktreePath, "--agent"}, payload)
+}
+
 // Materialize ships an agent's provisioning files into a remote worktree. The
 // payload is a tar stream, which the verb on the far side extracts before
 // adding the git excludes that materialization owns.
 func (r *Remote) Materialize(ctx context.Context, worktreePath string, payload io.Reader) error {
-	return r.materialize(ctx, []string{"--worktree", worktreePath}, payload)
+	return r.materialize(ctx, []string{worktreeFlag, worktreePath}, payload)
 }
 
 // ProvisionMCP regenerates the provider files of the MCP servers a remote worktree
 // has, from the JSON list of servers the payload carries. An empty list clears them.
 func (r *Remote) ProvisionMCP(ctx context.Context, worktreePath string, payload io.Reader) error {
-	return r.materialize(ctx, []string{"--worktree", worktreePath, "--mcp"}, payload)
+	return r.materialize(ctx, []string{worktreeFlag, worktreePath, "--mcp"}, payload)
 }
 
 func (r *Remote) materialize(ctx context.Context, flags []string, payload io.Reader) error {

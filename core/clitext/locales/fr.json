@@ -9071,7 +9071,7 @@
   },
   {
     "id": "cli.host.err.mcp_settings_key",
-    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude définit déjà enabledMcpjsonServers sans Herrscher, cette clé n'est pas écrasée",
-    "other": "{{.Path}} définit déjà enabledMcpjsonServers sans Herrscher, refus de l'écraser : retire cette clé, puis relance la session"
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude définit déjà une clé qu'Herrscher gère sans Herrscher, cette clé n'est pas écrasée",
+    "other": "{{.Path}} définit déjà {{.Key}} sans Herrscher, refus de l'écraser : retire cette clé, puis relance la session"
   }
 ]

@@ -9071,7 +9071,7 @@
   },
   {
     "id": "cli.host.err.mcp_settings_key",
-    "description": "Reply of a host command, the Claude settings file already sets enabledMcpjsonServers without Herrscher, which is not overwritten",
-    "other": "{{.Path}} already sets enabledMcpjsonServers without Herrscher, refusing to overwrite it: remove that key, then start the session again"
+    "description": "Reply of a host command, the Claude settings file already sets a key Herrscher manages without Herrscher, which is not overwritten",
+    "other": "{{.Path}} already sets {{.Key}} without Herrscher, refusing to overwrite it: remove that key, then start the session again"
   }
 ]

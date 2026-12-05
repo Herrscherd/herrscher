@@ -279,7 +279,7 @@ func hostKeys() map[Key][]string {
 		HostErrMCPForeign:           {ParamPath},
 		HostErrMCPFootprint:         {ParamPath},
 		HostErrMCPSettingsFormat:    {ParamPath},
-		HostErrMCPSettingsKey:       {ParamPath},
+		HostErrMCPSettingsKey:       {ParamPath, ParamKey},
 		HostErrFileInUse:            {ParamPath},
 		HostErrMCPTransport:         {ParamServer, ParamTransport, ParamProvider},
 		HostErrAgentMCPRemoved:      nil,

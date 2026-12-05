@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -76,6 +77,8 @@ func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 	return worktrees, workspaceRoot, nil
 }
 
+const remoteStageTimeout = 2 * time.Minute
+
 func (h *Handler) materializeOn(ctx context.Context, hostName string, profile agent.Agent, worktreePath string, hook bool) error {
 	if hostName == "" || h.hs == nil {
 		bin := ""
@@ -84,7 +87,9 @@ func (h *Handler) materializeOn(ctx context.Context, hostName string, profile ag
 		}
 		return profile.MaterializeAs(ctx, worktreePath, bin)
 	}
-	return h.hs.Materialize(ctx, hostName, profile, worktreePath, hook)
+	bounded, cancel := context.WithTimeout(ctx, remoteStageTimeout)
+	defer cancel()
+	return h.hs.Materialize(bounded, hostName, profile, worktreePath, hook)
 }
 
 // SetLanguage wires the operator language the messages of the session verbs

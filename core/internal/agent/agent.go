@@ -413,14 +413,16 @@ func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string, nam
 			return err
 		}
 	}
-	if len(names) > 0 {
-		if out, err = withManagedServers(out, names); err != nil {
-			return err
-		}
+	template, err := decodeSettingsObject(out)
+	if err != nil {
+		return err
 	}
-	rel := filepath.Join(".claude", "settings.json")
-	if err := home.write(rel, out, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", rel, err)
+	recorded, err := readFootprints(home)
+	if err != nil {
+		return err
+	}
+	if err := writeSettingsPlan(home, &recorded, names, template); err != nil {
+		return err
 	}
 	return nil
 }

@@ -232,8 +232,11 @@ func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent
 	if err != nil {
 		return err
 	}
-	payload, err := stageAgentTar(p.messages, assigned, worktreePath, binIf(hook, host.Bin))
+	payload, settings, err := stageAgentTar(p.messages, assigned, worktreePath, binIf(hook, host.Bin))
 	if err != nil {
+		return err
+	}
+	if err := rem.ApplyAgent(ctx, worktreePath, bytes.NewReader(settings)); err != nil {
 		return err
 	}
 	return rem.Materialize(ctx, worktreePath, payload)

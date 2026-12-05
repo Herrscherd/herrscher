@@ -68,7 +68,9 @@ func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath s
 	if hostName == "" || h.hs == nil {
 		return agent.ProvisionMCP(ctx, worktreePath, selection)
 	}
-	return h.hs.MaterializeMCP(ctx, hostName, selection, worktreePath)
+	bounded, cancel := context.WithTimeout(ctx, remoteStageTimeout)
+	defer cancel()
+	return h.hs.MaterializeMCP(bounded, hostName, selection, worktreePath)
 }
 
 // ChangeMCPUse applies change to the MCP sets, regenerates every session whose kept servers it changes, and puts the sets back exactly as they were when a regeneration fails.

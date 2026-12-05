@@ -166,7 +166,7 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 		if err != nil {
 			return err
 		}
-		if err := writeManagedServers(home, recorded, sortedServerNames(selection.Servers)); err != nil {
+		if err := writeSettingsPlan(home, &recorded, sortedServerNames(selection.Servers), nil); err != nil {
 			return err
 		}
 		return writeProviderFiles(home, files, nil)

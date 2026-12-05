@@ -4,19 +4,32 @@ import "testing"
 
 func TestIsSecretEnvClassifiesTheNameOfAVariable(t *testing.T) {
 	cases := map[string]bool{
-		"TZ":                 false,
-		"LANG":               false,
-		"LC_ALL":             false,
-		"LC_TIME":            false,
-		"DISCORD_BOT_ID":     false,
-		"CLAUDE_CODE_CMD":    false,
-		"ANTHROPIC_BASE_URL": false,
-		"DISCORD_BOT_TOKEN":  true,
-		"ANTHROPIC_API_KEY":  true,
-		"DATABASE_URL":       true,
-		"HERRSCHER_PORT":     false,
-		"SOMETHING_UNMARKED": true,
-		"MEMORY_LIMIT":       false,
+		"TZ":                     false,
+		"LANG":                   false,
+		"LC_ALL":                 false,
+		"LC_CTYPE":               false,
+		"LC_COLLATE":             false,
+		"LC_MESSAGES":            false,
+		"LC_MONETARY":            false,
+		"LC_NUMERIC":             false,
+		"LC_TIME":                false,
+		"LC_API_TOKEN":           true,
+		"LC_SECRET":              true,
+		"DISCORD_BOT_TOKEN_ID":   true,
+		"PASSWORD_ID":            true,
+		"TELEGRAM_BOT_TOKEN_CMD": true,
+		"GIT_CREDENTIAL_CMD":     true,
+		"DISCORD_USER_ID":        false,
+		"HERRSCHER_OWNER_ID":     false,
+		"CLAUDE_CODE_CMD":        false,
+		"ANTHROPIC_BASE_URL":     false,
+		"ANTHROPIC_API_KEY":      true,
+		"DISCORD_BOT_TOKEN":      true,
+		"DATABASE_URL":           true,
+		"API_KEY_BASE_URL":       true,
+		"HERRSCHER_PORT":         false,
+		"MEMORY_LIMIT":           false,
+		"SOMETHING_UNMARKED":     true,
 	}
 	for name, want := range cases {
 		if got := IsSecretEnv(name); got != want {
@@ -25,7 +38,7 @@ func TestIsSecretEnvClassifiesTheNameOfAVariable(t *testing.T) {
 	}
 }
 
-func TestIsSecretEnvValueRefusesABaseURLThatCarriesCredentials(t *testing.T) {
+func TestIsSecretEnvValueRefusesOnlyABaseURLWithAPassword(t *testing.T) {
 	cases := map[string]struct {
 		key   string
 		value string
@@ -33,7 +46,10 @@ func TestIsSecretEnvValueRefusesABaseURLThatCarriesCredentials(t *testing.T) {
 	}{
 		"base URL without credentials":      {"ANTHROPIC_BASE_URL", "https://api.example.com/v1", false},
 		"base URL with a user and password": {"ANTHROPIC_BASE_URL", "https://user:hunter2@api.example.com", true},
-		"base URL with a user only":         {"ANTHROPIC_BASE_URL", "https://user@api.example.com", true},
+		"base URL with a user only":         {"ANTHROPIC_BASE_URL", "https://user@api.example.com", false},
+		"base URL with an empty password":   {"ANTHROPIC_BASE_URL", "https://user:@api.example.com", false},
+		"base URL without scheme":           {"ANTHROPIC_BASE_URL", "user:pass@api.example.com", true},
+		"at sign in the path only":          {"ANTHROPIC_BASE_URL", "https://api.example.com/v1@x", false},
 		"locale value":                      {"LANG", "fr_FR.UTF-8", false},
 		"secret name with a plain value":    {"DISCORD_BOT_TOKEN", "abc", true},
 	}

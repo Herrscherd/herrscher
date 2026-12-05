@@ -64,3 +64,39 @@ func unsetOnCleanup(t *testing.T, names ...string) {
 		})
 	}
 }
+
+func TestLoadEnvFileAcceptsAnEmptySecretLineWhateverItsQuotes(t *testing.T) {
+	for _, line := range []string{"DISCORD_BOT_TOKEN=", `DISCORD_BOT_TOKEN=""`, "DISCORD_BOT_TOKEN=''"} {
+		t.Run(line, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "herrscher.env")
+			if err := os.WriteFile(path, []byte(line+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			unsetOnCleanup(t, "DISCORD_BOT_TOKEN")
+			if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); err != nil {
+				t.Fatalf("loadEnvFile(%s) = %v, want no refusal for an empty value", line, err)
+			}
+		})
+	}
+}
+
+func TestLoadEnvFileRefusesAQuotedSecretValue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "herrscher.env")
+	if err := os.WriteFile(path, []byte(`DISCORD_BOT_TOKEN="abc"`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); !errors.Is(err, errLegacyEnvSecret) {
+		t.Fatalf("loadEnvFile = %v, want errLegacyEnvSecret for a quoted value", err)
+	}
+}
+
+func TestLoadEnvFileAcceptsABaseURLWithoutPassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "herrscher.env")
+	if err := os.WriteFile(path, []byte("ANTHROPIC_BASE_URL=https://user@api.example.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	unsetOnCleanup(t, "ANTHROPIC_BASE_URL")
+	if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); err != nil {
+		t.Fatalf("loadEnvFile = %v, want a base URL without password accepted", err)
+	}
+}

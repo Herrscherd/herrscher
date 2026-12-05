@@ -60,7 +60,8 @@ func scanEnvFile(messages *clitext.Messages, r io.Reader, path string, lang i18n
 		return err
 	}
 	for _, line := range lines {
-		if vault.IsSecretEnvValue(line.key, unquoteEnv(line.val)) && line.val != "" {
+		value := unquoteEnv(line.val)
+		if value != "" && vault.IsSecretEnvValue(line.key, value) {
 			return renderError(messages, lang, errLegacyEnvSecret, clitext.EnvLegacyLine, clitext.Params{clitext.ParamKey: line.key, clitext.ParamPath: path})
 		}
 	}

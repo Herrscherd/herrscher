@@ -253,7 +253,7 @@ selected_packages() {
 		cut -d'|' -f1 <<<"$every_package"
 		return
 	fi
-	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || grep -qE "$full_run_triggers" <<<"$changed"; then
+	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || [ -z "$changed" ] || grep -qE "$full_run_triggers" <<<"$changed"; then
 		cut -d'|' -f1 <<<"$every_package"
 		return
 	fi

@@ -138,12 +138,14 @@ func (c *connectorHost) runSync(ctx context.Context, report func(family string, 
 	running.Wait()
 }
 
-func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps) {
+func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps, unreadable func(family string)) {
 	if c == nil {
 		return
 	}
 	for _, verbs := range c.families {
-		verbs.ledger.withdrawLeft(ctx, gateways)
+		if err := verbs.ledger.withdrawLeft(ctx, gateways); err != nil && unreadable != nil {
+			unreadable(verbs.family)
+		}
 	}
 }
 

@@ -51,7 +51,7 @@ func TestVaultStoreKeepsTheNeedsSignInFlagAcrossAReopen(t *testing.T) {
 	}
 
 	provider := newFakeProvider(t)
-	if _, err := NewRefresher(provider.endpoint(), reopened, nil).Access(context.Background(), "drive.one"); !errors.Is(err, ErrNeedsSignIn) {
+	if _, err := NewRefresher(reopened, nil).AccessFor(context.Background(), "drive.one", provider.endpoint()); !errors.Is(err, ErrNeedsSignIn) {
 		t.Fatalf("Access of a marked instance after a reopen = %v, want ErrNeedsSignIn", err)
 	}
 	if _, refreshes := provider.counts(); refreshes != 0 {

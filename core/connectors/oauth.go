@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -27,6 +28,9 @@ type OAuthPages struct {
 // ErrRemoveAgain reports a remove whose tokens were already dropped when the connector failed to forget its own files: running remove again finishes it.
 var ErrRemoveAgain = errors.New("the tokens of this instance are already dropped: run remove again to finish")
 
+// ErrClientIDMissing reports a browser sign in or a token refresh of an instance whose client ID setting is empty: the operator fills it in.
+var ErrClientIDMissing = errors.New("the client ID of this instance is missing: fill in its client_id setting")
+
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
 var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
 
@@ -43,7 +47,7 @@ func newOAuthTokens(connector *contracts.Connector, store oauthflow.Store, clien
 	refreshers := make(map[string]*oauthflow.Refresher)
 	for index := range kinds {
 		if kinds[index].SignIn == contracts.SignInOAuth {
-			refreshers[kinds[index].Name] = oauthflow.NewRefresher(kinds[index].OAuth, store, client)
+			refreshers[kinds[index].Name] = oauthflow.NewRefresher(store, client)
 		}
 	}
 	return &oauthTokens{store: store, client: client, gate: new(oauthflow.Gate), refreshers: refreshers}
@@ -72,11 +76,14 @@ func (s Service) WithOAuthClient(client *http.Client) Service {
 // vault before the instance is recorded, so an instance never exists without
 // its tokens.
 func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(string), pages OAuthPages) error {
-	kind := s.kindOf(instance.Kind)
-	if kind.SignIn != contracts.SignInOAuth {
+	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
 		return ErrNotOAuthKind
 	}
-	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: kind.OAuth, Pages: oauthflow.Pages{Success: pages.Success, Failure: pages.Failure}, Link: link, Client: s.oauth.client, Gate: s.oauth.gate})
+	endpoint, err := s.endpointOf(instance)
+	if err != nil {
+		return err
+	}
+	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: endpoint, Pages: oauthflow.Pages{Success: pages.Success, Failure: pages.Failure}, Link: link, Client: s.oauth.client, Gate: s.oauth.gate})
 	if err != nil {
 		return err
 	}
@@ -100,6 +107,20 @@ func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(
 		return errors.Join(err, s.forgetSlot(context.WithoutCancel(ctx), instance.Kind, slot))
 	}
 	return nil
+}
+
+func (s Service) endpointOf(instance Instance) (contracts.OAuthEndpoint, error) {
+	endpoint := s.kindOf(instance.Kind).OAuth
+	if endpoint.ClientIDSetting == "" {
+		return endpoint, nil
+	}
+	clientID := strings.TrimSpace(instance.Settings[endpoint.ClientIDSetting])
+	if clientID == "" {
+		return contracts.OAuthEndpoint{}, ErrClientIDMissing
+	}
+	endpoint.ClientID = clientID
+	endpoint.ClientIDSetting = ""
+	return endpoint, nil
 }
 
 func (s Service) reservePath(name contracts.ConnectorName) string {
@@ -156,13 +177,14 @@ type oauthSecrets struct {
 	inner     contracts.ConnectorSecrets
 	refresher *oauthflow.Refresher
 	slot      string
+	endpoint  contracts.OAuthEndpoint
 }
 
 func (s oauthSecrets) Secret(ctx context.Context, key string) (contracts.ConnectorSecret, error) {
 	if key != contracts.ConnectorAccessToken {
 		return s.inner.Secret(ctx, key)
 	}
-	access, err := s.refresher.Access(ctx, s.slot)
+	access, err := s.refresher.AccessFor(ctx, s.slot, s.endpoint)
 	if err != nil {
 		return contracts.ConnectorSecret{}, err
 	}

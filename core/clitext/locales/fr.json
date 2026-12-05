@@ -8340,6 +8340,11 @@
     "other": "une autre connexion de ce nom est en cours : réessaie quand elle sera terminée"
   },
   {
+    "id": "cli.host.fault.oauth_client_id",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "l'identifiant client de cette instance manque : renseigne son réglage client_id avec l'identifiant client OAuth délivré par le service, puis reconnecte-la"
+  },
+  {
     "id": "cli.host.fault.oauth_unnamed",
     "description": "Error of a connector verb shown to the operator",
     "other": "le fournisseur a refusé le rafraîchissement sans en nommer la raison : l'instance est marquée à reconnecter, ses jetons sont gardés"
@@ -8358,6 +8363,16 @@
     "id": "cli.host.fault.remove_again",
     "description": "Text shown to the operator",
     "other": "les jetons de cette instance sont déjà effacés : relance remove pour finir"
+  },
+  {
+    "id": "cli.host.fault.ledger_without_token",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le registre des messages pour l'opérateur contient une entrée sans jeton : vérifie ses conversations, puis supprime seulement cette entrée. Supprimer tout le fichier oublie aussi les liens de connexion encore en attente de retrait"
+  },
+  {
+    "id": "cli.host.fault.link_unrecorded",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le lien a été envoyé à l'opérateur mais son entrée au registre n'a pas pu être écrite"
   },
   {
     "id": "cli.connector.oauth_link",

@@ -43,6 +43,8 @@ type hostErrorKey struct {
 
 func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
+		{errLedgerEntryWithoutToken, clitext.HostFaultLedgerWithoutToken},
+		{errLinkUnrecorded, clitext.HostFaultLinkUnrecorded},
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
 		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},
@@ -263,6 +265,7 @@ func oauthErrorKeys() []hostErrorKey {
 		{oauthflow.ErrTokensBusy, clitext.HostFaultOAuthTokensBusy},
 		{connectors.ErrRemoveAgain, clitext.HostFaultRemoveAgain},
 		{connectors.ErrSignInNameBusy, clitext.HostFaultOAuthNameBusy},
+		{connectors.ErrClientIDMissing, clitext.HostFaultOAuthClientID},
 	}
 }
 

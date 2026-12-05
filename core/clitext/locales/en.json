@@ -8340,6 +8340,11 @@
     "other": "another sign in of this name is in progress: try again once it ends"
   },
   {
+    "id": "cli.host.fault.oauth_client_id",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the client ID of this instance is missing: fill in its client_id setting with the OAuth client ID issued by the service, then connect again"
+  },
+  {
     "id": "cli.host.fault.oauth_unnamed",
     "description": "Error of a connector verb shown to the operator",
     "other": "the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept"
@@ -8358,6 +8363,16 @@
     "id": "cli.host.fault.remove_again",
     "description": "Text shown to the operator",
     "other": "the tokens of this instance are already dropped: run remove again to finish"
+  },
+  {
+    "id": "cli.host.fault.ledger_without_token",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn"
+  },
+  {
+    "id": "cli.host.fault.link_unrecorded",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the link was sent to the operator but its ledger entry could not be written"
   },
   {
     "id": "cli.connector.oauth_link",

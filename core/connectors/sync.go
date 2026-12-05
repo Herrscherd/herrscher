@@ -41,11 +41,15 @@ func (s Service) syncInstance(ctx context.Context, listed Instance) error {
 	if err != nil {
 		return err
 	}
+	secrets, err := s.secretsOf(instance)
+	if err != nil {
+		return err
+	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	gate.arm(cancel)
 	defer gate.disarm()
-	err = s.connector.Sync(runCtx, config, s.secretsOf(instance))
+	err = s.connector.Sync(runCtx, config, secrets)
 	if runCtx.Err() != nil && ctx.Err() == nil {
 		return nil
 	}

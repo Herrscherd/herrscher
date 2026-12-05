@@ -30,14 +30,20 @@ func TestAReservationMadeDuringAStartupWithdrawalSurvivesIt(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() {
-		ledger.withdrawLeft(context.Background(), []Deps{{Gateway: gateway}})
+		if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+			t.Errorf("withdrawLeft: %v", err)
+		}
 		close(done)
 	}()
 	<-entered
 
 	reserved := make(chan []operatorPostRecord, 1)
 	go func() {
-		reserved <- ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "room"}})
+		mark, err := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "room"}})
+		if err != nil {
+			t.Errorf("reserve: %v", err)
+		}
+		reserved <- mark
 	}()
 	var mark []operatorPostRecord
 	select {

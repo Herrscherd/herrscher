@@ -141,7 +141,11 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 		{Name: KindPlain, Help: "fake.kind.plain"},
 	}
 	if endpoint := f.oauthEndpoint(); endpoint.AuthURL != "" {
-		kinds = append(kinds, contracts.ConnectorKind{Name: KindOAuth, Help: "fake.kind.oauth", SignIn: contracts.SignInOAuth, OAuth: endpoint})
+		kind := contracts.ConnectorKind{Name: KindOAuth, Help: "fake.kind.oauth", SignIn: contracts.SignInOAuth, OAuth: endpoint}
+		if endpoint.ClientIDSetting != "" {
+			kind.Settings = []contracts.ConnectorSetting{{Key: endpoint.ClientIDSetting, Help: "fake.setting.client_id", Required: true}}
+		}
+		kinds = append(kinds, kind)
 	}
 	return kinds
 }

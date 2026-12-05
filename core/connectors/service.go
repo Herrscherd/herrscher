@@ -444,15 +444,23 @@ func (s Service) build(ctx context.Context, instance Instance) (*contracts.Conne
 	if err != nil {
 		return nil, err
 	}
-	return s.connector.Build(ctx, config, s.secretsOf(instance))
+	secrets, err := s.secretsOf(instance)
+	if err != nil {
+		return nil, err
+	}
+	return s.connector.Build(ctx, config, secrets)
 }
 
-func (s Service) secretsOf(instance Instance) contracts.ConnectorSecrets {
+func (s Service) secretsOf(instance Instance) (contracts.ConnectorSecrets, error) {
 	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
 	if refresher, oauth := s.oauth.refreshers[instance.Kind]; oauth {
-		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name)}
+		endpoint, err := s.endpointOf(instance)
+		if err != nil {
+			return nil, err
+		}
+		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}
 	}
-	return secrets
+	return secrets, nil
 }
 
 func (s Service) runCall(ctx context.Context, caller Caller, admitted admission, request Request, result Result) (Result, error) {

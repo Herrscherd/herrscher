@@ -96,8 +96,10 @@ func (s Service) forgetKept(ctx context.Context, instance Instance) error {
 	return s.connector.Forget(context.WithoutCancel(ctx), config)
 }
 
-// Remove disconnects an instance: the connector forgets what it keeps of it
-// first, then the catalogue drops it and its secrets.
+// Remove disconnects an instance: its tokens are dropped first, so that a
+// refresh cancelled while it waits leaves the instance untouched, then the
+// connector forgets what it keeps of it, and the catalogue drops it and its
+// secrets.
 func (s Service) Remove(ctx context.Context, name string) error {
 	instance, err := s.catalog.Find(name)
 	if err != nil {
@@ -107,8 +109,11 @@ func (s Service) Remove(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.connector.Forget(ctx, config); err != nil {
+	if err := s.forgetTokens(ctx, instance); err != nil {
 		return err
+	}
+	if err := s.connector.Forget(ctx, config); err != nil {
+		return errors.Join(ErrRemoveAgain, err)
 	}
 	return s.catalog.Remove(ctx, name)
 }

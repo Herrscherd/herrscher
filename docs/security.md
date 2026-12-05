@@ -71,6 +71,11 @@ third-party services (the key proxy to the model providers, the attachment and p
 the setup probes, the NATS client and the OTLP exporter) take the third-party policy, which keeps `X25519` as a fallback
 for servers that do not speak ML-KEM yet.
 
+A third-party server that speaks neither `X25519MLKEM768` nor `X25519` is refused at the handshake, with the TLS
+`handshake failure` alert. P-256 is not offered by either policy, so a server that only accepts P-256 cannot be
+reached by these clients until it speaks one of the two curves. Dropping P-256 is a deliberate choice of the policy, not an
+accident of the defaults.
+
 The NATS server is third-party software, so its client takes the third-party policy when the URL asks for TLS
 (`tls://` or `wss://`): TLS 1.3 only, with `X25519` kept next to `X25519MLKEM768` because a NATS server does not
 always speak ML-KEM yet. A plaintext `nats://` or `ws://` URL is accepted only for `localhost` or a loopback address,

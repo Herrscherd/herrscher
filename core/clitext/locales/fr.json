@@ -8114,6 +8114,16 @@
     "other": "Aucun {{.Family}}. L'opérateur en branche un avec `herrscher {{.Family}} add <nom> --kind <type>`."
   },
   {
+    "id": "cli.host.connector.needs_reconnect",
+    "description": "Marker of a connector instance whose sign in must be done again, shown in list",
+    "other": "à reconnecter"
+  },
+  {
+    "id": "cli.host.connector.tokens_unreadable",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "jetons illisibles, réessaie plus tard"
+  },
+  {
     "id": "cli.host.connector.copied",
     "description": "Reply of an operation that copied a stream to a local file",
     "other": "{{.Bytes}} octets de {{.Instance}}:{{.Path}} copiés dans {{.To}}."
@@ -8295,9 +8305,99 @@
     "other": "aucune passerelle de la session ne sait poster un message qu'aucune session ne lit, le lien de connexion n'a donc nulle part où aller sans risque : branche l'instance depuis un terminal avec `herrscher <famille> add`"
   },
   {
-    "id": "cli.host.fault.connector_oauth_unhosted",
+    "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
-    "other": "ce herrscher ne mène pas encore la connexion par navigateur d'un type oauth"
+    "other": "le fournisseur a refusé de renouveler l'accès de cette instance, elle doit donc être reconnectée : retire-la, puis rajoute-la"
+  },
+  {
+    "id": "cli.host.fault.oauth_no_tokens",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "l'hôte ne détient aucun jeton pour cette instance : reconnecte-la"
+  },
+  {
+    "id": "cli.host.fault.oauth_late",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "la connexion n'a pas été terminée avant sa limite, rien n'a donc été branché"
+  },
+  {
+    "id": "cli.host.fault.oauth_refused",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le fournisseur a refusé la connexion"
+  },
+  {
+    "id": "cli.host.fault.oauth_loopback",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "l'adresse de bouclage de la connexion n'a pas pu être écoutée"
+  },
+  {
+    "id": "cli.host.fault.oauth_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "une autre connexion de cette famille est en attente : réessaie quand elle sera terminée"
+  },
+  {
+    "id": "cli.host.fault.oauth_unavailable",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le fournisseur n'a pas pu répondre à la demande de jetons : réessaie plus tard"
+  },
+  {
+    "id": "cli.host.fault.oauth_name_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "une autre connexion de ce nom est en cours : réessaie quand elle sera terminée"
+  },
+  {
+    "id": "cli.host.fault.oauth_client_id",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "l'identifiant client de cette instance manque : renseigne son réglage client_id avec l'identifiant client OAuth délivré par le service, puis reconnecte-la"
+  },
+  {
+    "id": "cli.host.fault.oauth_unnamed",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le fournisseur a refusé le rafraîchissement sans en nommer la raison : l'instance est marquée à reconnecter, ses jetons sont gardés"
+  },
+  {
+    "id": "cli.host.fault.oauth_needs_sign_in",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "cette instance est marquée à reconnecter : supprime-la, puis ajoute-la de nouveau"
+  },
+  {
+    "id": "cli.host.fault.oauth_tokens_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "les jetons de cette instance sont en cours de rafraîchissement : réessaie quand ce sera fini"
+  },
+  {
+    "id": "cli.host.fault.remove_again",
+    "description": "Text shown to the operator",
+    "other": "les jetons de cette instance sont déjà effacés : relance remove pour finir"
+  },
+  {
+    "id": "cli.host.fault.ledger_without_token",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le registre des messages pour l'opérateur contient une entrée sans jeton : vérifie ses conversations, puis supprime seulement cette entrée. Supprimer tout le fichier oublie aussi les liens de connexion encore en attente de retrait"
+  },
+  {
+    "id": "cli.host.fault.link_unrecorded",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le lien a été envoyé à l'opérateur mais son entrée au registre n'a pas pu être écrite"
+  },
+  {
+    "id": "cli.connector.oauth_link",
+    "description": "Reply of herrscher <family> add",
+    "other": "ouvre ce lien dans un navigateur pour te connecter, puis reviens ici : {{.Link}}"
+  },
+  {
+    "id": "cli.connector.oauth_note",
+    "description": "Note affichée avec le lien d'une connexion OAuth, qui dit où revient la redirection",
+    "other": "ouvre-le dans un navigateur sur la machine du démon, ou transfère sur la machine où tu l'ouvres le port de bouclage de la redirection."
+  },
+  {
+    "id": "cli.connector.oauth_page_success",
+    "description": "Text shown to the operator",
+    "other": "Connexion terminée. Tu peux fermer cette page."
+  },
+  {
+    "id": "cli.connector.oauth_page_failure",
+    "description": "Text shown to the operator",
+    "other": "Connexion échouée. Regarde la sortie de herrscher pour la raison."
   },
   {
     "id": "cli.host.fault.connector_add_setting",

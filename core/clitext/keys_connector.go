@@ -22,6 +22,8 @@ const (
 	CmdParamConnectorFolders      = "cli.help.param.connector.folders"
 	CmdParamConnectorAgents       = "cli.help.param.connector.agents"
 	HostConnectorNone             = "cli.host.connector.none"
+	HostConnectorNeedsReconnect   = "cli.host.connector.needs_reconnect"
+	HostConnectorTokensUnreadable = "cli.host.connector.tokens_unreadable"
 	HostConnectorCopied           = "cli.host.connector.copied"
 	HostConnectorWrote            = "cli.host.connector.wrote"
 	HostConnectorDone             = "cli.host.connector.done"
@@ -44,11 +46,32 @@ const (
 	HealthConnectorFacts          = "cli.health.facts.connector"
 	HealthConnectorNoTool         = "cli.health.facts.connector_no_tool"
 	HealthConnectorCount          = "cli.health.facts.connector_count"
+	ConnectorOAuthLink            = "cli.connector.oauth_link"
+	ConnectorOAuthNote            = "cli.connector.oauth_note"
+	ConnectorOAuthPageSuccess     = "cli.connector.oauth_page_success"
+	ConnectorOAuthPageFailure     = "cli.connector.oauth_page_failure"
+	HostFaultOAuthReconnect       = "cli.host.fault.oauth_reconnect"
+	HostFaultOAuthNoTokens        = "cli.host.fault.oauth_no_tokens"
+	HostFaultOAuthLate            = "cli.host.fault.oauth_late"
+	HostFaultOAuthRefused         = "cli.host.fault.oauth_refused"
+	HostFaultOAuthLoopback        = "cli.host.fault.oauth_loopback"
+	HostFaultOAuthBusy            = "cli.host.fault.oauth_busy"
+	HostFaultOAuthUnavailable     = "cli.host.fault.oauth_unavailable"
+	HostFaultOAuthNameBusy        = "cli.host.fault.oauth_name_busy"
+	HostFaultOAuthClientID        = "cli.host.fault.oauth_client_id"
+	HostFaultOAuthUnnamed         = "cli.host.fault.oauth_unnamed"
+	HostFaultOAuthNeedsSignIn     = "cli.host.fault.oauth_needs_sign_in"
+	HostFaultOAuthTokensBusy      = "cli.host.fault.oauth_tokens_busy"
+	HostFaultRemoveAgain          = "cli.host.fault.remove_again"
+	HostFaultLedgerWithoutToken   = "cli.host.fault.ledger_without_token"
+	HostFaultLinkUnrecorded       = "cli.host.fault.link_unrecorded"
 )
 
 const (
 	// ParamInstance is the parameter that carries the name of a connector instance.
 	ParamInstance = "Instance"
+	// ParamLink is the parameter that carries the authorization link of an OAuth sign in.
+	ParamLink = "Link"
 	// ParamFamily is the parameter that carries the family of a connector.
 	ParamFamily = "Family"
 	// ParamOperation is the parameter that carries the name of an operation of a connector.
@@ -78,6 +101,8 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorFolders:                   nil,
 		CmdParamConnectorAgents:                    nil,
 		HostConnectorNone:                          {ParamFamily},
+		HostConnectorNeedsReconnect:                nil,
+		HostConnectorTokensUnreadable:              nil,
 		HostConnectorCopied:                        {ParamBytes, ParamInstance, ParamPath, ParamTo},
 		HostConnectorWrote:                         {ParamBytes, ParamInstance, ParamPath},
 		HostConnectorDone:                          {ParamFamily, ParamOperation, ParamInstance},
@@ -94,6 +119,10 @@ func connectorKeys() map[Key][]string {
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},
 		ConnectorSecretMissing:                     {ParamName},
+		ConnectorOAuthLink:                         {ParamLink},
+		ConnectorOAuthNote:                         nil,
+		ConnectorOAuthPageSuccess:                  nil,
+		ConnectorOAuthPageFailure:                  nil,
 		ConnectorSettingMissing:                    {ParamKind, ParamFamily, ParamName},
 		ConnectorSettingValue:                      {ParamName},
 		ConnectorPrompt:                            {ParamHelp},
@@ -113,7 +142,21 @@ func connectorKeys() map[Key][]string {
 		"cli.host.fault.connector_sign_in_busy":    nil,
 		"cli.host.fault.connector_sign_in_late":    nil,
 		"cli.host.fault.connector_sign_in_nowhere": nil,
-		"cli.host.fault.connector_oauth_unhosted":  nil,
+		HostFaultOAuthReconnect:                    nil,
+		HostFaultOAuthNoTokens:                     nil,
+		HostFaultOAuthLate:                         nil,
+		HostFaultOAuthRefused:                      nil,
+		HostFaultOAuthLoopback:                     nil,
+		HostFaultOAuthBusy:                         nil,
+		HostFaultOAuthUnavailable:                  nil,
+		HostFaultOAuthNameBusy:                     nil,
+		HostFaultOAuthClientID:                     nil,
+		HostFaultOAuthUnnamed:                      nil,
+		HostFaultOAuthNeedsSignIn:                  nil,
+		HostFaultOAuthTokensBusy:                   nil,
+		HostFaultRemoveAgain:                       nil,
+		HostFaultLedgerWithoutToken:                nil,
+		HostFaultLinkUnrecorded:                    nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

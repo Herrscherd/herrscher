@@ -132,9 +132,9 @@ func (h *hub) announceSelfCall(session, key, subject, detail string) {
 func (h *hub) operatorChannel() operatorChannel {
 	return operatorChannel{
 		reaches: func(session string) bool { return h.sessions != nil && h.sessions.reachesOperator(session) },
-		post: func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool) {
+		post: func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
 			if h.sessions == nil {
-				return func(context.Context) bool { return true }, false
+				return func(context.Context) bool { return true }, false, nil
 			}
 			text := h.messages.text(h.sessionLanguageSource(session)(), key, params)
 			return h.sessions.postToOperator(ctx, session, text, ledger)

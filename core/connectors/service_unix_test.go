@@ -3,6 +3,7 @@
 package connectors
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -84,7 +85,7 @@ func TestAnAgentWithoutAccessIsRefusedAndTheRefusalJournaled(t *testing.T) {
 	if denied, ok := errors.AsType[*AccessDeniedError](err); !ok || denied.Held != AccessNone || denied.Need != AccessRead {
 		t.Fatalf("err = %v, want an AccessDeniedError for read", err)
 	}
-	if visible, err := r.service.Visible(r.agent); err != nil || len(visible) != 0 {
+	if visible, err := r.service.Visible(context.Background(), r.agent); err != nil || len(visible) != 0 {
 		t.Fatalf("Visible = %+v, %v, want no drive for an agent with no access", visible, err)
 	}
 	if entries := r.journal(t); len(entries) != 1 || entries[0].Outcome != OutcomeRefused {

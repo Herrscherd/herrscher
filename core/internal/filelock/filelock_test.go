@@ -51,3 +51,35 @@ func TestAcquireCreatesTheLockFileOwnerOnly(t *testing.T) {
 		t.Fatalf("lock file mode = %o, want 600", mode)
 	}
 }
+
+func TestTryAcquireAndRemoveIsBusyWhileHeld(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "name.reserve")
+	release, held, err := TryAcquireAndRemove(path)
+	if err != nil || !held {
+		t.Fatalf("first TryAcquireAndRemove = %v, %v, want the lock", held, err)
+	}
+	defer release()
+	if _, again, err := TryAcquireAndRemove(path); err != nil || again {
+		t.Fatalf("second TryAcquireAndRemove = %v, %v, want busy while the first holds it", again, err)
+	}
+}
+
+func TestAStatErrorOtherThanMissingIsReturned(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a path under a regular file reports its error differently on Windows")
+	}
+	dir := t.TempDir()
+	base := filepath.Join(dir, "plain")
+	file, err := Open(base)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer closeFile(file)
+	current, err := isPath(file, filepath.Join(base, "child"))
+	if err == nil {
+		t.Fatalf("isPath under a regular file = %v, nil error: the failure must be returned, not retried", current)
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("isPath error = %v, want a failure other than a missing file", err)
+	}
+}

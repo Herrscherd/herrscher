@@ -159,11 +159,21 @@ func (s Service) tokenState(ctx context.Context, instance *Instance) (bool, bool
 	return false, true
 }
 
-func (s Service) forgetTokens(ctx context.Context, instance Instance) error {
-	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
-		return nil
+func (s Service) forgetTokens(ctx context.Context, instance Instance) (bool, error) {
+	kind := s.kindOf(instance.Kind)
+	if kind.SignIn != contracts.SignInOAuth {
+		return false, nil
 	}
-	return s.forgetSlot(ctx, instance.Kind, s.tokenSlot(instance.Name))
+	slot := s.tokenSlot(instance.Name)
+	refresher, oauth := s.oauth.refreshers[instance.Kind]
+	if !oauth || kind.OAuth.RevocationURL == "" {
+		return false, s.forgetSlot(ctx, instance.Kind, slot)
+	}
+	endpoint, err := s.endpointOf(instance)
+	if err != nil {
+		return true, refresher.Forget(ctx, slot)
+	}
+	return refresher.RevokeAndForget(ctx, slot, endpoint)
 }
 
 func (s Service) forgetSlot(ctx context.Context, kind, slot string) error {

@@ -96,26 +96,29 @@ func (s Service) forgetKept(ctx context.Context, instance Instance) error {
 	return s.connector.Forget(context.WithoutCancel(ctx), config)
 }
 
-// Remove disconnects an instance: its tokens are dropped first, so that a
-// refresh cancelled while it waits leaves the instance untouched, then the
-// connector forgets what it keeps of it, and the catalogue drops it and its
-// secrets.
-func (s Service) Remove(ctx context.Context, name string) error {
+// Remove disconnects an instance: its tokens are revoked at the provider when
+// its kind names a revocation endpoint, then dropped first, so that a refresh
+// cancelled while it waits leaves the instance untouched. The connector then
+// forgets what it keeps of it, and the catalogue drops it and its secrets. The
+// instance is removed even when the provider does not confirm the revocation,
+// which unconfirmed reports; a failure returned as err takes precedence over it.
+func (s Service) Remove(ctx context.Context, name string) (unconfirmed bool, err error) {
 	instance, err := s.catalog.Find(name)
 	if err != nil {
-		return err
+		return false, err
 	}
 	config, err := instance.config(s.catalog.dir)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if err := s.forgetTokens(ctx, instance); err != nil {
-		return err
+	unconfirmed, err = s.forgetTokens(ctx, instance)
+	if err != nil {
+		return unconfirmed, err
 	}
 	if err := s.connector.Forget(ctx, config); err != nil {
-		return errors.Join(ErrRemoveAgain, err)
+		return unconfirmed, errors.Join(ErrRemoveAgain, err)
 	}
-	return s.catalog.Remove(ctx, name)
+	return unconfirmed, s.catalog.Remove(ctx, name)
 }
 
 // SignIn runs the interactive sign in of instance's kind, with run filled

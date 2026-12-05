@@ -96,6 +96,28 @@ func (r *Refresher) Forget(ctx context.Context, slot string) error {
 	return r.store.Forget(ctx, slot)
 }
 
+// RevokeAndForget revokes the tokens of slot at the provider of endpoint, then drops them, under the same wait as Forget. A revocation the provider does not confirm never keeps the tokens: unconfirmed reports it, and err reports only a failure to drop them.
+func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (bool, error) {
+	release, err := r.lockSlot(ctx, slot)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+	unconfirmed := r.revoke(ctx, slot, endpoint) != nil
+	return unconfirmed, r.store.Forget(ctx, slot)
+}
+
+func (r *Refresher) revoke(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) error {
+	tokens, err := r.store.Load(ctx, slot)
+	if errors.Is(err, ErrNoTokens) {
+		return nil
+	}
+	if err != nil {
+		return ErrRevocationNotConfirmed
+	}
+	return Revoke(ctx, r.client, endpoint, tokens)
+}
+
 func (r *Refresher) markNeedsSignIn(ctx context.Context, slot string, tokens Tokens, cause error) error {
 	tokens.NeedsSignIn = true
 	if err := r.store.Save(context.WithoutCancel(ctx), slot, tokens); err != nil {

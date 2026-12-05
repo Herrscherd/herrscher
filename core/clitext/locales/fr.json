@@ -8144,6 +8144,11 @@
     "other": "{{.Instance}} est débranché, et son jeton ou sa clé est oublié."
   },
   {
+    "id": "cli.host.connector.removed_unconfirmed",
+    "description": "Reply of the remove verb when the provider did not confirm the revocation of the tokens",
+    "other": "{{.Instance}} est débranché, et son jeton ou sa clé est oublié, mais le fournisseur n'a pas confirmé la révocation de ses jetons : révoquez-les dans votre compte chez le fournisseur."
+  },
+  {
     "id": "cli.host.connector.add_requested",
     "description": "Reply of the add verb for a kind whose secret the operator types",
     "other": "L'opérateur a reçu la demande de brancher {{.Instance}} ({{.Kind}}) depuis un terminal, car il faut un secret qu'aucune session ne voit. Rien n'est enregistré avant qu'il le fasse."

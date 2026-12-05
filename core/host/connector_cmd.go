@@ -639,10 +639,15 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if err := v.service.Remove(ctx, instance); err != nil {
+	unconfirmed, err := v.service.Remove(ctx, instance)
+	if err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.DataResult(v.text(ctx, clitext.HostConnectorRemoved, clitext.Params{clitext.ParamInstance: instance})), nil
+	var key clitext.Key = clitext.HostConnectorRemoved
+	if unconfirmed {
+		key = clitext.HostConnectorRemovedUnconfirmed
+	}
+	return contracts.DataResult(v.text(ctx, key, clitext.Params{clitext.ParamInstance: instance})), nil
 }
 
 func (v *connectorVerbs) guard(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {

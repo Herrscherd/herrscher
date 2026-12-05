@@ -8144,6 +8144,11 @@
     "other": "{{.Instance}} is disconnected, and its token or key is gone."
   },
   {
+    "id": "cli.host.connector.removed_unconfirmed",
+    "description": "Reply of the remove verb when the provider did not confirm the revocation of the tokens",
+    "other": "{{.Instance}} is disconnected, and its token or key is gone, but the provider did not confirm the revocation of its tokens: revoke them in your account with the provider."
+  },
+  {
     "id": "cli.host.connector.add_requested",
     "description": "Reply of the add verb for a kind whose secret the operator types",
     "other": "The operator was asked to connect {{.Instance}} ({{.Kind}}) from a terminal, since it needs a secret no session sees. Nothing is recorded until they do."

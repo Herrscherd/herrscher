@@ -76,6 +76,12 @@ func TestPluginHostHelpNeverShowsTheNATSURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		os.Stderr = stderr
+		if err := read.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	os.Stderr = write
 	helpErr := runPluginHost(context.Background(), testMessages(), host.NewMessages(), []string{"-h"})
 	os.Stderr = stderr

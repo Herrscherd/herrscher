@@ -127,7 +127,7 @@ func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *se
 			drift.clearIfPresent(sess.Incarnation)
 		}
 		if err != nil {
-			log.Warn("self tools not fully materialized", "session", sess.Name, "err", err)
+			log.Warn("self tools not fully materialized", "session", sess.Name, "incarnation", sess.Incarnation, "err", err)
 		}
 	}
 }

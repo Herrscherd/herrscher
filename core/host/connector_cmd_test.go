@@ -90,7 +90,12 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 	socket := filepath.Join(t.TempDir(), "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	served := serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
+	layout := isolatedRuntimeDir(t)
+	listener, err := openSocket(ctx, newHostMessages(), layout, socket)
+	if err != nil {
+		t.Fatalf("open command socket: %v", err)
+	}
+	served := acceptCommands(ctx, listener, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, time.Second, func(time.Duration) {})
 	return driveRig{
 		escalationRig: escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, events: events},
 		catalog:       catalog,

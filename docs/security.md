@@ -80,7 +80,9 @@ own TLS 1.2 settings when the server asks for it. That upgrade still happens for
 behind a `nats://` URL, so such a server is reached with a TLS 1.2 floor; give it a `tls://` URL to get the
 third-party policy. A host is matched as written: `localhost`, with or without a final dot, or an IP address Go
 parses as loopback and that carries no final dot, so a short form such as `127.1` or a dotted `127.0.0.1.`, which
-the resolver would look up as a name, is refused like any other host. An empty or unreadable entry is
+the resolver would look up as a name, is refused like any other host. `localhost` is trusted by its name and its resolved
+address is not checked: RFC 6761 reserves it for loopback, and a machine whose hosts file points it elsewhere has
+already lost that guarantee. An empty or unreadable entry is
 refused with its own message, which never repeats the URL. The client also ignores the servers a cluster announces, so a
 reconnection only goes to the servers of the URL.
 

@@ -103,7 +103,7 @@ func (o *stagingObserver) watchExisting(p string, d fs.DirEntry, walkErr error) 
 }
 
 func (o *stagingObserver) addWatch(abs, rel string) error {
-	wd, err := syscall.InotifyAddWatch(o.fd, abs, stagingMask)
+	wd, err := syscall.InotifyAddWatch(o.fd, abs, stagingMask|syscall.IN_DONT_FOLLOW)
 	if err != nil {
 		return err
 	}
@@ -121,25 +121,41 @@ func (o *stagingObserver) run() {
 			return
 		default:
 		}
-		if _, err := unix.Poll(ready, observerPollMs); err != nil && !errors.Is(err, syscall.EINTR) {
-			o.violations = append(o.violations, fmt.Sprintf("poll the inotify descriptor: %v", err))
+		if !o.waitReadable(ready) {
 			return
 		}
 		if ready[0].Revents&unix.POLLIN == 0 {
 			continue
 		}
-		n, err := syscall.Read(o.fd, buf)
-		if errors.Is(err, syscall.EAGAIN) {
-			continue
-		}
-		if err != nil {
-			o.violations = append(o.violations, fmt.Sprintf("read the inotify descriptor: %v", err))
-			return
-		}
-		if o.consume(buf[:n]) {
+		if o.drain(buf) {
 			return
 		}
 	}
+}
+
+func (o *stagingObserver) waitReadable(ready []unix.PollFd) bool {
+	_, err := unix.Poll(ready, observerPollMs)
+	if err != nil && !errors.Is(err, syscall.EINTR) {
+		o.violations = append(o.violations, fmt.Sprintf("poll the inotify descriptor: %v", err))
+		return false
+	}
+	if err := descriptorFailure(ready[0].Revents); err != nil {
+		o.violations = append(o.violations, err.Error())
+		return false
+	}
+	return true
+}
+
+func (o *stagingObserver) drain(buf []byte) bool {
+	n, err := syscall.Read(o.fd, buf)
+	if errors.Is(err, syscall.EAGAIN) {
+		return false
+	}
+	if err != nil {
+		o.violations = append(o.violations, fmt.Sprintf("read the inotify descriptor: %v", err))
+		return true
+	}
+	return o.consume(buf[:n])
 }
 
 func (o *stagingObserver) consume(buf []byte) bool {
@@ -190,7 +206,19 @@ func (o *stagingObserver) watchNewDirectory(rel string, mask uint32) {
 	if mask&syscall.IN_ISDIR == 0 || mask&(syscall.IN_CREATE|syscall.IN_MOVED_TO) == 0 {
 		return
 	}
-	err := o.addWatch(filepath.Join(o.root, rel), rel)
+	abs := filepath.Join(o.root, rel)
+	info, err := os.Lstat(abs)
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		o.violations = append(o.violations, fmt.Sprintf("inspect the new directory %s: %v", rel, err))
+		return
+	}
+	if !info.IsDir() {
+		return
+	}
+	err = o.addWatch(abs, rel)
 	if errors.Is(err, syscall.ENOENT) {
 		return
 	}
@@ -229,6 +257,13 @@ func existingEntryMask(entry fs.DirEntry) uint32 {
 	default:
 		return syscall.IN_CREATE
 	}
+}
+
+func descriptorFailure(revents int16) error {
+	if revents&(unix.POLLERR|unix.POLLHUP|unix.POLLNVAL) == 0 {
+		return nil
+	}
+	return fmt.Errorf("the inotify descriptor reported revents %#x", revents)
 }
 
 func (o *stagingObserver) finish(t *testing.T) []string {
@@ -294,5 +329,93 @@ func TestWatchNewDirectoryIgnoresADirectoryRemovedBeforeItsWatch(t *testing.T) {
 	}
 	if len(o.dirs) != 0 {
 		t.Fatalf("a removed directory was watched: %v", o.dirs)
+	}
+}
+
+func linkedOutside(t *testing.T) (string, string) {
+	t.Helper()
+	base := t.TempDir()
+	root := filepath.Join(base, "home")
+	outside := filepath.Join(base, "outside")
+	for _, dir := range []string{root, outside} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(outside, "secret"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return root, outside
+}
+
+func TestAddWatchNeverFollowsASymlink(t *testing.T) {
+	root, outside := linkedOutside(t)
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	o := newUnitObserver(t, root)
+	if err := o.addWatch(link, "link"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "written"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 4096)
+	n, err := syscall.Read(o.fd, buf)
+	if err == nil {
+		t.Fatalf("the watch followed the link into the outside directory: %d bytes of events", n)
+	}
+	if !errors.Is(err, syscall.EAGAIN) {
+		t.Fatal(err)
+	}
+}
+
+func TestWatchNewDirectoryIgnoresALinkStandingWhereADirectoryWasCreated(t *testing.T) {
+	root, outside := linkedOutside(t)
+	if err := os.Symlink(outside, filepath.Join(root, "made")); err != nil {
+		t.Fatal(err)
+	}
+	o := newUnitObserver(t, root)
+	o.watchNewDirectory("made", syscall.IN_CREATE|syscall.IN_ISDIR)
+	if len(o.dirs) != 0 {
+		t.Fatalf("a link was watched: %v", o.dirs)
+	}
+	if len(o.violations) != 0 {
+		t.Fatalf("a link was judged inside the watched tree: %v", o.violations)
+	}
+}
+
+func TestWatchNewDirectoryDoesNotTraverseALinkInsideANewDirectory(t *testing.T) {
+	root, outside := linkedOutside(t)
+	if err := os.Mkdir(filepath.Join(root, "made"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "made", "link")); err != nil {
+		t.Fatal(err)
+	}
+	o := newUnitObserver(t, root)
+	o.watchNewDirectory("made", syscall.IN_CREATE|syscall.IN_ISDIR)
+	if !slices.ContainsFunc(o.violations, func(v string) bool { return strings.Contains(v, "made/link") }) {
+		t.Fatalf("a link inside a new directory was not judged: %v", o.violations)
+	}
+	if slices.ContainsFunc(o.violations, func(v string) bool { return strings.Contains(v, "secret") }) {
+		t.Fatalf("the observer read the directory behind a link: %v", o.violations)
+	}
+	if len(o.dirs) != 1 {
+		t.Fatalf("the observer watched something other than the new directory: %v", o.dirs)
+	}
+}
+
+func TestDescriptorFailureReportsErrorAndHangupRevents(t *testing.T) {
+	for _, revents := range []int16{0, unix.POLLIN} {
+		if err := descriptorFailure(revents); err != nil {
+			t.Fatalf("revents %#x is not a failure: %v", revents, err)
+		}
+	}
+	for _, revents := range []int16{unix.POLLERR, unix.POLLHUP, unix.POLLNVAL, unix.POLLIN | unix.POLLHUP} {
+		if err := descriptorFailure(revents); err == nil {
+			t.Fatalf("revents %#x was not reported", revents)
+		}
 	}
 }

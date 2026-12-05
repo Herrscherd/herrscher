@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -233,8 +233,8 @@ func runHookOnServedSocket(ctx context.Context, path string) hookRun {
 
 func waitForSocket(path string) error {
 	for range 500 {
-		if _, err := os.Stat(path); err == nil {
-			return nil
+		if conn, err := net.Dial("unix", path); err == nil {
+			return conn.Close()
 		}
 		time.Sleep(time.Millisecond)
 	}

@@ -55,6 +55,12 @@ func (d *selfToolsDrift) recordIfPresent(incarnation string, paths []string) (st
 	return name, recorded
 }
 
+func (d *selfToolsDrift) currentName(incarnation, launchedAs string) string {
+	name := launchedAs
+	d.present(incarnation, func(current string) { name = current })
+	return name
+}
+
 func (d *selfToolsDrift) clearIfPresent(incarnation string) {
 	d.present(incarnation, d.clear)
 }
@@ -127,7 +133,7 @@ func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *se
 			drift.clearIfPresent(sess.Incarnation)
 		}
 		if err != nil {
-			log.Warn("self tools not fully materialized", "session", sess.Name, "incarnation", sess.Incarnation, "err", err)
+			log.Warn("self tools not fully materialized", "session", drift.currentName(sess.Incarnation, sess.Name), "err", err)
 		}
 	}
 }

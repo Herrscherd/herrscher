@@ -1,9 +1,12 @@
 package host
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -35,5 +38,27 @@ func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testin
 	}
 	if missing := drift.missing(); len(missing) != 1 || missing[0] != "s2: .mcp.json" {
 		t.Fatalf("missing herrscher entries for a session renamed during its launch = %q, want s2: .mcp.json", missing)
+	}
+}
+
+func TestAFailedLaunchLogsTheSessionUnderTheNameItHasNow(t *testing.T) {
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+		t.Fatal(err)
+	}
+	sess, found := store.FindSession("s1")
+	if !found {
+		t.Fatal("s1 is not in memory after it was added")
+	}
+	var logged bytes.Buffer
+	prepare := selfToolsPreparer(func(context.Context, string) error {
+		if err := store.RenameSession("s1", "s2"); err != nil {
+			return err
+		}
+		return errors.New("provision refused")
+	}, slog.New(slog.NewTextHandler(&logged, nil)), bindSelfToolsDrift(store), func(string, string) {})
+	prepare(t.Context(), sess)
+	if line := logged.String(); !strings.Contains(line, "session=s2") || strings.Contains(line, "session=s1") {
+		t.Fatalf("log line of a launch whose session was renamed meanwhile = %q, want session=s2", line)
 	}
 }

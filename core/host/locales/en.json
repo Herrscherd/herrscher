@@ -941,6 +941,11 @@
     "other": "herrscher: the approval socket answered another request, so this tool call is refused"
   },
   {
+    "id": "hook.approval_protocol_mismatch",
+    "description": "The approval hook refuses a tool call because the approval socket speaks another protocol version",
+    "other": "herrscher: the approval socket speaks another protocol version, so this tool call is refused"
+  },
+  {
     "id": "hook.approval_answer_invalid",
     "description": "The approval hook refuses a tool call because the approval socket sent a decision it does not know",
     "other": "herrscher: the approval socket sent an unknown decision, so this tool call is refused"

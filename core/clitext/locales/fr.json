@@ -3863,6 +3863,16 @@
     "other": "le backend mémoire ne gère pas forget"
   },
   {
+    "id": "cli.host.fault.protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
+    "other": "socket de commande : le daemon parle une autre version du protocole"
+  },
+  {
+    "id": "cli.host.fault.event_protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch, events socket)",
+    "other": "socket d'événements : le daemon parle une autre version du protocole"
+  },
+  {
     "id": "cli.host.fault.command_socket_empty",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket empty)",
     "other": "socket de commande : réponse vide"

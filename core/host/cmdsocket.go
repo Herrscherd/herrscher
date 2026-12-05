@@ -7,10 +7,13 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
 	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -32,18 +35,9 @@ type malformedAuditor interface {
 	auditMalformed(context.Context)
 }
 
-type cmdRequest struct {
-	Argv  []string `json:"argv"`
-	Token string   `json:"token,omitempty"`
-	Lang  string   `json:"lang,omitempty"`
-}
+type cmdRequest = protocol.CommandRequest
 
-type cmdResponse struct {
-	Ok     *string `json:"ok,omitempty"`
-	Err    *string `json:"err,omitempty"`
-	Notice string  `json:"notice,omitempty"`
-	Output string  `json:"output,omitempty"`
-}
+type cmdResponse = protocol.CommandResponse
 
 func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, argv []string) (string, bool, error) {
 	if path == "" {
@@ -78,6 +72,9 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	var resp cmdResponse
 	if err := json.Unmarshal(line, &resp); err != nil {
 		return "", true, wrapHost(messages, err, "command.socket_decode", nil)
+	}
+	if resp.Protocol != protocol.Version {
+		return "", true, errProtocolMismatch
 	}
 	if resp.Err != nil {
 		return "", true, commandFailure(resp)
@@ -273,14 +270,15 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 	logCleanup(conn.SetReadDeadline(time.Now().Add(readTimeout)))
 	reader := bufio.NewReader(conn)
 	line, err := reader.ReadBytes('\n')
-	var resp cmdResponse
+	resp := cmdResponse{Protocol: protocol.Version}
 	var req cmdRequest
 	switch {
-	case len(line) == 0 && err != nil:
+	case len(line) == 0 && err != nil && !errors.Is(err, os.ErrDeadlineExceeded):
 		return
 	case json.Unmarshal(line, &req) != nil || len(req.Argv) == 0:
 		msg := "command socket: malformed request"
 		resp.Err = &msg
+		resp.Code = protocol.ErrorMalformedRequest
 		auditMalformedRequest(ctx, disp)
 	default:
 		callCtx, stopWatching := watchHangUp(ctx, conn, reader, disp)
@@ -289,16 +287,32 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 		if derr != nil {
 			msg := derr.Error()
 			resp.Err = &msg
+			resp.Code = protocol.ErrorCommandFailed
 			resp.Notice = encodedNotice(derr)
 			resp.Output = cli.PartialOutputOf(derr)
 		} else {
 			resp.Ok = &out
 		}
 	}
-	payload, marshalErr := json.Marshal(resp)
-	logCleanup(marshalErr)
+	payload := encodeCommandResponse(resp)
 	logCleanup(conn.SetWriteDeadline(time.Now().Add(readTimeout)))
 	logWriteFailure(conn.Write(append(payload, '\n')))
+}
+
+func encodeCommandResponse(resp cmdResponse) []byte {
+	payload, err := json.Marshal(resp)
+	if err == nil {
+		return payload
+	}
+	logCleanup(err)
+	return encodeCommandFailure()
+}
+
+func encodeCommandFailure() []byte {
+	msg := "command socket: response could not be encoded"
+	payload, err := json.Marshal(cmdResponse{Protocol: protocol.Version, Err: &msg, Code: protocol.ErrorCommandFailed})
+	logCleanup(err)
+	return payload
 }
 
 func auditMalformedRequest(ctx context.Context, disp dispatcher) {

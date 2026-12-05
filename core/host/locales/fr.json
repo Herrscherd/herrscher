@@ -941,6 +941,11 @@
     "other": "herrscher : la socket d'approbation a répondu pour une autre requête, cet appel d'outil est donc refusé"
   },
   {
+    "id": "hook.approval_protocol_mismatch",
+    "description": "Le hook d'approbation refuse un appel d'outil parce que la socket d'approbation parle une autre version du protocole",
+    "other": "herrscher : la socket d'approbation parle une autre version du protocole, cet appel d'outil est donc refusé"
+  },
+  {
     "id": "hook.approval_answer_invalid",
     "description": "Le hook d'approbation refuse un appel d'outil parce que la socket d'approbation a envoyé une décision inconnue",
     "other": "herrscher : la socket d'approbation a envoyé une décision inconnue, cet appel d'outil est donc refusé"

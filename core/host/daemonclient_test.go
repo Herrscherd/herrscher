@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net"
 	"path/filepath"
@@ -52,9 +51,9 @@ func serveDaemonEventLines(ln net.Listener) {
 }
 
 func writeDaemonEventLine(w io.Writer, e DaemonEvent) {
-	b, marshalErr := json.Marshal(e)
+	line, marshalErr := marshalWireEvent(wireEvent{Event: e.Event, Session: e.Session, Seq: e.Seq})
 	logCleanup(marshalErr)
-	logWriteFailure(w.Write(append(b, '\n')))
+	logWriteFailure(w.Write(line))
 }
 
 func collectDaemonEvents(ctx context.Context, t *testing.T, stream <-chan DaemonEvent, n int) []DaemonEvent {

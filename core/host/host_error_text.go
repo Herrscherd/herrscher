@@ -106,6 +106,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errMemoryLocateUnsupported, "cli.host.fault.memory_locate_unsupported"},
 		{errMemoryForgetUnsupported, "cli.host.fault.memory_forget_unsupported"},
 		{errCommandSocketEmpty, "cli.host.fault.command_socket_empty"},
+		{errProtocolMismatch, "cli.host.fault.protocol_mismatch"},
+		{errEventProtocolMismatch, "cli.host.fault.event_protocol_mismatch"},
 		{errDaemonRequired, "cli.host.fault.daemon_required"},
 		{ErrStateLockBusy, "cli.host.fault.state_lock_busy"},
 		{errNoGatewayPlugin, "cli.host.fault.no_gateway_plugin"},

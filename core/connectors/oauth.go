@@ -19,7 +19,10 @@ const reserveSuffix = ".reserve"
 var ErrSignInNameBusy = errors.New("another sign in of this name is in progress: try again once it ends")
 
 // OAuthPages are the texts of the page the browser gets after the provider redirects to the host.
-type OAuthPages = oauthflow.Pages
+type OAuthPages struct {
+	Success string
+	Failure string
+}
 
 // ErrRemoveAgain reports a remove whose tokens were already dropped when the connector failed to forget its own files: running remove again finishes it.
 var ErrRemoveAgain = errors.New("the tokens of this instance are already dropped: run remove again to finish")
@@ -73,7 +76,7 @@ func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(
 	if kind.SignIn != contracts.SignInOAuth {
 		return ErrNotOAuthKind
 	}
-	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: kind.OAuth, Pages: pages, Link: link, Client: s.oauth.client, Gate: s.oauth.gate})
+	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: kind.OAuth, Pages: oauthflow.Pages{Success: pages.Success, Failure: pages.Failure}, Link: link, Client: s.oauth.client, Gate: s.oauth.gate})
 	if err != nil {
 		return err
 	}

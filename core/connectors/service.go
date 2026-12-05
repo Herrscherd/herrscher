@@ -440,14 +440,14 @@ func (s Service) scopesAnswer(admitted admission, result Result) (Result, error)
 }
 
 func (s Service) build(ctx context.Context, instance Instance) (*contracts.ConnectorInstance, error) {
-	config, secrets, err := s.inputsOf(ctx, instance)
+	config, secrets, err := s.inputsOf(instance)
 	if err != nil {
 		return nil, err
 	}
 	return s.connector.Build(ctx, config, secrets)
 }
 
-func (s Service) inputsOf(ctx context.Context, instance Instance) (contracts.ConnectorConfig, contracts.ConnectorSecrets, error) {
+func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contracts.ConnectorSecrets, error) {
 	config, err := instance.config(s.catalog.dir)
 	if err != nil {
 		return contracts.ConnectorConfig{}, nil, err

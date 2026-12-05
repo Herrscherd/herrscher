@@ -369,10 +369,10 @@ func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
 }
 
 // SetSync gives the fake connector a sync run by sync every period, before Connector declares it.
-func (f *Fake) SetSync(every time.Duration, sync func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error) {
+func (f *Fake) SetSync(every time.Duration, run func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.syncEvery, f.syncFn = every, sync
+	f.syncEvery, f.syncFn = every, run
 }
 
 func (f *Fake) syncPeriod() time.Duration {

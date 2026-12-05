@@ -51,12 +51,6 @@ func receive[T any](t *testing.T, values <-chan T) T {
 	return zero
 }
 
-func receiveUntil(t *testing.T, values <-chan string, want string) {
-	t.Helper()
-	for receive(t, values) != want {
-	}
-}
-
 func waitStopped(t *testing.T, done <-chan struct{}) {
 	t.Helper()
 	select {
@@ -84,7 +78,7 @@ func TestEveryInstanceIsSyncedAtStartAndEachPeriod(t *testing.T) {
 	}, instancesGdriveAndBackup()...)
 	ctx, stop := context.WithCancel(t.Context())
 	done := runSyncsAsync(ctx, service, nil)
-	seen := map[string]int{}
+	seen := make(map[string]int)
 	for seen["gdrive"] < 2 || seen["backup"] < 2 {
 		seen[receive(t, calls)]++
 	}

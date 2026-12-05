@@ -77,7 +77,7 @@ func (s Service) syncInstance(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	config, secrets, err := s.inputsOf(ctx, instance)
+	config, secrets, err := s.inputsOf(instance)
 	if err != nil {
 		return err
 	}

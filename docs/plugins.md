@@ -130,12 +130,14 @@ closes on success, failure, deadline and
 cancellation. The tokens go to the vault, as the entry `oauth.<family>.<instance>`
 (see [Secrets](secrets.md)). The plugin reads only its access token, under
 `ConnectorAccessToken`: the host refreshes it before it expires and never hands
-the refresh token out. A provider that refuses a refresh drops the tokens of that instance: a 401 or a
-403, or a 400 whose JSON body names `invalid_grant`, `invalid_client` or
-`unauthorized_client`. `list` then marks the instance to reconnect, until it is
-removed and added again, the operator is told so, and the other instances keep
-working. Any other failure (a 5xx, a 429, another 400, an unreadable 400 answer or
-a network error) keeps the tokens and fails the call as transient. A session that runs `add` for
+the refresh token out. A provider that refuses a refresh with a code the RFC names (a 400 or a 401 whose JSON body says `invalid_grant`,
+`invalid_client` or `unauthorized_client`) drops the tokens of that instance: `list` then marks it to reconnect,
+until it is removed and added again, and the operator is told so. A refusal that names no such code (a 401, a 403, or a
+400 with another body, such as a gateway page) keeps the tokens, marks the instance to reconnect in the same way, and
+warns the operator once. The host does not ask the provider again for a marked instance, so an unclear refusal never
+retries forever and never erases a token by itself. Any other failure (a 5xx, a 429, an unreadable answer or a network
+error) keeps the tokens and fails the call as transient. The other instances keep working.
+A session that runs `add` for
 such a kind asks the operator first, as for any kind. Once the operator allows
 it, the daemon runs the sign in, and the link goes to the operator alone, through
 the private channel of the session's gateways, never into a turn, a history, a

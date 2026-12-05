@@ -112,12 +112,21 @@ func awaitCode(ctx context.Context, req Request, proof pkce, state string) (stri
 		}
 	}()
 	code, err := waitForCode(ctx, req, proof, state, listener.Addr().String(), answers)
-	closeErr := server.Close()
+	closeErr := shutdownAfterAnswer(ctx, server)
 	<-served
 	if closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
 		err = errors.Join(err, closeErr)
 	}
 	return code, err
+}
+
+func shutdownAfterAnswer(parent context.Context, server *http.Server) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), answerDrain)
+	defer cancel()
+	if err := server.Shutdown(ctx); err != nil {
+		return server.Close()
+	}
+	return nil
 }
 
 func waitForCode(ctx context.Context, req Request, proof pkce, state, addr string, answers <-chan answer) (string, error) {
@@ -241,7 +250,7 @@ func readTokens(response *http.Response, refused, unnamed error) (Tokens, error)
 	}
 	var reply tokenAnswer
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswerBytes)).Decode(&reply); err != nil {
-		return Tokens{}, errors.Join(ErrNoAccessToken, err)
+		return Tokens{}, ErrNoAccessToken
 	}
 	if reply.AccessToken == "" {
 		return Tokens{}, ErrNoAccessToken

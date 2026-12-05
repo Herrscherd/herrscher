@@ -12,6 +12,7 @@ const (
 	refreshSkew    = 60 * time.Second
 	maxAnswerBytes = 64 << 10
 	requestTimeout = 30 * time.Second
+	answerDrain    = 2 * time.Second
 )
 
 var (

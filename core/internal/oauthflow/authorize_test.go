@@ -335,3 +335,48 @@ func TestTheAuthorizationLinkCarriesNoSecretAndNoVerifier(t *testing.T) {
 		t.Fatalf("the link carries a secret or the verifier: %s", link)
 	}
 }
+
+func statusFromBrowser(target string) int {
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, target, http.NoBody)
+	if err != nil {
+		return -1
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return -1
+	}
+	status := response.StatusCode
+	if err := response.Body.Close(); err != nil {
+		return -1
+	}
+	return status
+}
+
+func TestAuthorizeAnswersTheBrowserBeforeItsListenerCloses(t *testing.T) {
+	for range 40 {
+		provider := newFakeProvider(t)
+		statuses := make(chan int, 1)
+		_, err := Authorize(context.Background(), Request{
+			Endpoint: provider.endpoint(),
+			Wait:     testWait,
+			Link: func(link string) {
+				authURL, parseErr := url.Parse(link)
+				if parseErr != nil {
+					t.Errorf("authorization URL: %v", parseErr)
+					return
+				}
+				provider.recordChallenge(authURL)
+				callback := listenedAt(t, link) + "?" + url.Values{"code": {goodCode}, "state": {authURL.Query().Get("state")}}.Encode()
+				go func() {
+					statuses <- statusFromBrowser(callback)
+				}()
+			},
+		})
+		if err != nil {
+			t.Fatalf("Authorize: %v", err)
+		}
+		if status := <-statuses; status != http.StatusOK {
+			t.Fatalf("the browser got status %d for the callback, want 200 before the listener closed", status)
+		}
+	}
+}

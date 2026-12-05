@@ -35,6 +35,8 @@ type fakeProvider struct {
 	failing   bool
 	status    int
 	body      string
+	gate      chan struct{}
+	entered   chan struct{}
 	wg        sync.WaitGroup
 }
 
@@ -73,6 +75,10 @@ func (p *fakeProvider) serve(writer http.ResponseWriter, request *http.Request) 
 }
 
 func (p *fakeProvider) token(writer http.ResponseWriter, request *http.Request) {
+	if p.gate != nil && request.PostForm.Get("grant_type") == "refresh_token" {
+		p.entered <- struct{}{}
+		<-p.gate
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if request.PostForm.Get("client_id") != clientID || request.PostForm.Get("client_secret") != clientSecret {

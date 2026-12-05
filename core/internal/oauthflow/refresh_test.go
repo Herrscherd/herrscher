@@ -259,3 +259,76 @@ func checkUnnamedRefusalMarksOnce(t *testing.T, provider *fakeProvider, store *m
 		t.Fatalf("%d refresh calls, want one: a marked instance is not asked again", refreshes)
 	}
 }
+
+func TestRemoveWaitsForARefreshInFlightAndLeavesNoTokens(t *testing.T) {
+	cases := []struct {
+		name    string
+		failing bool
+		status  int
+		body    string
+		want    error
+	}{
+		{"refresh that succeeds", false, 0, "", nil},
+		{"unnamed refusal", true, http.StatusForbidden, "<html>blocked</html>", ErrUnnamedRefusal},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider := newFakeProvider(t)
+			provider.gate = make(chan struct{})
+			provider.entered = make(chan struct{}, 1)
+			release := sync.OnceFunc(func() { close(provider.gate) })
+			t.Cleanup(release)
+			provider.failing = tc.failing
+			provider.status = tc.status
+			provider.body = tc.body
+			store := newMemoryStore()
+			store.slots["drive.one"] = staleTokens(goodRefresh)
+			refresher := NewRefresher(provider.endpoint(), store, nil)
+			ctx := context.Background()
+
+			accessed := make(chan error, 1)
+			go func() {
+				_, err := refresher.Access(ctx, "drive.one")
+				accessed <- err
+			}()
+			<-provider.entered
+			forgotten := make(chan error, 1)
+			go func() {
+				forgotten <- refresher.Forget(ctx, "drive.one")
+			}()
+			select {
+			case err := <-forgotten:
+				t.Fatalf("Forget returned %v while the refresh was in flight: it did not wait for it", err)
+			case <-time.After(200 * time.Millisecond):
+			}
+
+			release()
+			if err := <-accessed; !errors.Is(err, tc.want) && (tc.want != nil || err != nil) {
+				t.Fatalf("Access = %v, want %v", err, tc.want)
+			}
+			if err := <-forgotten; err != nil {
+				t.Fatalf("Forget: %v", err)
+			}
+			if _, held := store.slots["drive.one"]; held {
+				t.Fatal("tokens of the removed instance held after the refresh ended")
+			}
+		})
+	}
+}
+
+func TestAnUnreadableAnswerNamesNoByteOfItsBody(t *testing.T) {
+	provider := newFakeProvider(t)
+	provider.failing = true
+	provider.status = http.StatusOK
+	provider.body = `SECRET-PROVIDER-BYTES`
+	store := newMemoryStore()
+	store.slots["drive.one"] = staleTokens(goodRefresh)
+
+	_, err := NewRefresher(provider.endpoint(), store, nil).Access(context.Background(), "drive.one")
+	if !errors.Is(err, ErrNoAccessToken) {
+		t.Fatalf("Access = %v, want ErrNoAccessToken", err)
+	}
+	if text := err.Error(); strings.Contains(text, "SECRET") || strings.Contains(text, "invalid character") {
+		t.Fatalf("the error names the provider's answer: %q", text)
+	}
+}

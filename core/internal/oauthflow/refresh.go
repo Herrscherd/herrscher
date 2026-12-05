@@ -82,6 +82,16 @@ func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 	return refreshed.AccessToken, nil
 }
 
+// Forget drops the tokens of slot. It waits for a refresh of that slot in
+// flight to end, so that the refresh never writes the slot back after it was
+// dropped.
+func (r *Refresher) Forget(ctx context.Context, slot string) error {
+	lock := r.lockOf(slot)
+	lock.Lock()
+	defer lock.Unlock()
+	return r.store.Forget(ctx, slot)
+}
+
 func (r *Refresher) markNeedsSignIn(ctx context.Context, slot string, tokens Tokens, cause error) error {
 	tokens.NeedsSignIn = true
 	if err := r.store.Save(context.WithoutCancel(ctx), slot, tokens); err != nil {

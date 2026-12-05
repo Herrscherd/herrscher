@@ -8104,6 +8104,11 @@
     "other": "to reconnect"
   },
   {
+    "id": "cli.host.connector.tokens_unreadable",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "tokens unreadable, try again later"
+  },
+  {
     "id": "cli.host.connector.copied",
     "description": "Reply of an operation that copied a stream to a local file",
     "other": "{{.Bytes}} bytes of {{.Instance}}:{{.Path}} copied to {{.To}}."
@@ -8318,6 +8323,11 @@
     "id": "cli.host.fault.oauth_unavailable",
     "description": "Error of a connector verb shown to the operator",
     "other": "the provider could not answer the token request: try again later"
+  },
+  {
+    "id": "cli.host.fault.oauth_name_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "another sign in of this name is in progress: try again once it ends"
   },
   {
     "id": "cli.connector.oauth_link",

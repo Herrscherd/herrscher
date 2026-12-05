@@ -473,6 +473,9 @@ func (v *connectorVerbs) listingLine(ctx context.Context, listed connectors.List
 	if listed.NeedsReconnect {
 		line += "  " + v.text(ctx, clitext.HostConnectorNeedsReconnect, nil)
 	}
+	if listed.TokensUnreadable {
+		line += "  " + v.text(ctx, clitext.HostConnectorTokensUnreadable, nil)
+	}
 	return line
 }
 

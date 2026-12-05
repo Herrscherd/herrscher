@@ -7,8 +7,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
+const shortRootBase = "/tmp"
+
 func makeShortRoot() (string, error) {
-	return os.MkdirTemp(os.TempDir(), "hs-rt-")
+	base := os.TempDir()
+	if info, err := os.Stat(shortRootBase); err == nil && info.IsDir() {
+		base = shortRootBase
+	}
+	return os.MkdirTemp(base, "hs-rt-")
 }
 
 func isolatedRuntimeDir(t *testing.T) runtimedir.Layout {

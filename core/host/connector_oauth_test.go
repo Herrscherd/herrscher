@@ -362,3 +362,24 @@ func TestATransientRefreshFailureKeepsTheTokensAndTellsNobody(t *testing.T) {
 		t.Fatalf("list marks an instance whose tokens are kept: %q", listed)
 	}
 }
+
+func TestAForbiddenRefreshWithoutAnErrorCodeIsAskedToSignInAgain(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, tokens := newOAuthAddRig(t, provider)
+	if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: "walled", Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	rig.fake.Put(t, "walled", "notes.md", "kept")
+	tokens.slots[connectorTokenSlot("walled")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-old"}
+	provider.refreshStatus.Store(http.StatusForbidden)
+
+	if _, err := rig.dispatch(t, "drive", "ls", "walled"); err == nil {
+		t.Fatal("ls under a forbidden refresh succeeded")
+	}
+	if !strings.Contains(strings.Join(rig.gateway.received(), "\n"), "drive remove walled") {
+		t.Fatalf("the operator was not warned of a refusal without a code: %q", rig.gateway.received())
+	}
+	if _, held := tokens.slots[connectorTokenSlot("walled")]; held {
+		t.Fatal("the tokens of the forbidden instance are still held")
+	}
+}

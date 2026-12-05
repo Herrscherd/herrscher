@@ -8104,6 +8104,11 @@
     "other": "à reconnecter"
   },
   {
+    "id": "cli.host.connector.tokens_unreadable",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "jetons illisibles, réessaie plus tard"
+  },
+  {
     "id": "cli.host.connector.copied",
     "description": "Reply of an operation that copied a stream to a local file",
     "other": "{{.Bytes}} octets de {{.Instance}}:{{.Path}} copiés dans {{.To}}."
@@ -8318,6 +8323,11 @@
     "id": "cli.host.fault.oauth_unavailable",
     "description": "Error of a connector verb shown to the operator",
     "other": "le fournisseur n'a pas pu répondre à la demande de jetons : réessaie plus tard"
+  },
+  {
+    "id": "cli.host.fault.oauth_name_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "une autre connexion de ce nom est en cours : réessaie quand elle sera terminée"
   },
   {
     "id": "cli.connector.oauth_link",

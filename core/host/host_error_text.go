@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -255,6 +256,7 @@ func oauthErrorKeys() []hostErrorKey {
 		{oauthflow.ErrProviderUnavailable, clitext.HostFaultOAuthUnavailable},
 		{oauthflow.ErrLoopbackBusy, clitext.HostFaultOAuthLoopback},
 		{oauthflow.ErrFlowBusy, clitext.HostFaultOAuthBusy},
+		{connectors.ErrSignInNameBusy, clitext.HostFaultOAuthNameBusy},
 	}
 }
 

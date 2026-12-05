@@ -23,6 +23,7 @@ const (
 	CmdParamConnectorAgents       = "cli.help.param.connector.agents"
 	HostConnectorNone             = "cli.host.connector.none"
 	HostConnectorNeedsReconnect   = "cli.host.connector.needs_reconnect"
+	HostConnectorTokensUnreadable = "cli.host.connector.tokens_unreadable"
 	HostConnectorCopied           = "cli.host.connector.copied"
 	HostConnectorWrote            = "cli.host.connector.wrote"
 	HostConnectorDone             = "cli.host.connector.done"
@@ -54,6 +55,7 @@ const (
 	HostFaultOAuthLoopback        = "cli.host.fault.oauth_loopback"
 	HostFaultOAuthBusy            = "cli.host.fault.oauth_busy"
 	HostFaultOAuthUnavailable     = "cli.host.fault.oauth_unavailable"
+	HostFaultOAuthNameBusy        = "cli.host.fault.oauth_name_busy"
 )
 
 const (
@@ -91,6 +93,7 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorAgents:                    nil,
 		HostConnectorNone:                          {ParamFamily},
 		HostConnectorNeedsReconnect:                nil,
+		HostConnectorTokensUnreadable:              nil,
 		HostConnectorCopied:                        {ParamBytes, ParamInstance, ParamPath, ParamTo},
 		HostConnectorWrote:                         {ParamBytes, ParamInstance, ParamPath},
 		HostConnectorDone:                          {ParamFamily, ParamOperation, ParamInstance},
@@ -135,6 +138,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthLoopback:                     nil,
 		HostFaultOAuthBusy:                         nil,
 		HostFaultOAuthUnavailable:                  nil,
+		HostFaultOAuthNameBusy:                     nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

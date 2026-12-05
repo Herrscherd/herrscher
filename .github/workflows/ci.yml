@@ -29,8 +29,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: race-core-host
-            jobs: race-core-host
+          - group: race-core-host-1
+            jobs: race-core-host-1
+          - group: race-core-host-2
+            jobs: race-core-host-2
+          - group: race-core-host-3
+            jobs: race-core-host-3
           - group: race-plugins-terminal-tui
             jobs: race-plugins-terminal-tui
           - group: race-manage-root-internal-manager

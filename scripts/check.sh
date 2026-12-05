@@ -190,7 +190,8 @@ runs_without_skip() {
 	fi
 }
 
-test_shards=(./core/host/:12 ./plugins/terminal/tui/:6 ./core/internal/manager/:3 ./manage/:3 ./:3)
+test_shards=(./plugins/terminal/tui/:6 ./core/internal/manager/:3 ./manage/:3 ./:3)
+hash_shards=(./core/host/:12:3)
 
 race_batch() {
 	local dir=$1 binary=$2 pattern=$3 log
@@ -201,12 +202,28 @@ race_batch() {
 	fi
 }
 
+names_in_part() {
+	local part=$1 parts=$2 name
+	while IFS= read -r name; do
+		if [ $(( $(printf '%s' "$name" | cksum | cut -d' ' -f1) % parts )) -eq $(( part - 1 )) ]; then
+			printf '%s\n' "$name"
+		fi
+	done
+}
+
 race_tests_in_shards() {
-	local pkg=$1 workers=$2 dir binary names batch_size
+	local pkg=$1 workers=$2 part=${3:-} parts=${4:-} dir binary names batch_size
 	dir=$(go list -f '{{.Dir}}' "$pkg")
 	binary="$job_logs/$(package_label "$pkg").test"
 	capped go test -race -c -o "$binary" "$pkg"
 	names=$(cd "$dir" && "$binary" -test.list '^(Test|Example|Fuzz)' | grep -E '^(Test|Example|Fuzz)')
+	if [ -n "$parts" ]; then
+		names=$(names_in_part "$part" "$parts" <<<"$names")
+	fi
+	if [ -z "$names" ]; then
+		echo "no test of $pkg in this part"
+		return 0
+	fi
 	batch_size=$(( ($(wc -l <<<"$names") + workers * 8 - 1) / (workers * 8) ))
 	export -f capped race_batch
 	shuf <<<"$names" | xargs -d '\n' -n "$batch_size" | tr ' ' '|' |
@@ -300,8 +317,8 @@ selected_packages() {
 
 race_tests_unsharded() {
 	local entry sharded=() sharded_paths unsharded_list grep_status=0 unsharded=()
-	for entry in "${test_shards[@]}"; do
-		sharded+=("${entry%:*}")
+	for entry in "${test_shards[@]}" "${hash_shards[@]}"; do
+		sharded+=("${entry%%:*}")
 	done
 	sharded_paths=$(go list "${sharded[@]}")
 	unsharded_list=$(grep -vxF "$sharded_paths" "$job_logs/selected-packages") || grep_status=$?
@@ -412,10 +429,10 @@ check_only_started() {
 }
 
 race_shard() {
-	local entry=$1 shard_path
-	shard_path=$(go list "${entry%:*}")
+	local pkg=$1 workers=$2 part=${3:-} parts=${4:-} shard_path
+	shard_path=$(go list "$pkg")
 	if grep -qxF "$shard_path" "$job_logs/selected-packages"; then
-		race_tests_in_shards "${entry%:*}" "${entry##*:}"
+		race_tests_in_shards "$pkg" "$workers" "$part" "$parts"
 	else
 		echo "no package of $shard_path touched by the change"
 	fi
@@ -434,7 +451,16 @@ else
 	echo "skipping the e2e scenarios: they run on Linux only" >&2
 fi
 for entry in "${test_shards[@]}"; do
-	start_job "race-$(package_label "${entry%:*}")" race_shard "$entry"
+	start_job "race-$(package_label "${entry%:*}")" race_shard "${entry%:*}" "${entry##*:}"
+done
+for entry in "${hash_shards[@]}"; do
+	pkg=${entry%%:*}
+	workers=${entry#*:}
+	workers=${workers%%:*}
+	parts=${entry##*:}
+	for ((part = 1; part <= parts; part++)); do
+		start_job "race-$(package_label "$pkg")-$part" race_shard "$pkg" "$workers" "$part" "$parts"
+	done
 done
 start_job race-others race_tests_unsharded
 start_job lint-fmt capped "$golangci_bin_dir/golangci-lint" fmt --diff

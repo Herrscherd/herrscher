@@ -206,7 +206,7 @@ func (v deviceVerbs) sign(ctx context.Context, lang i18n.Language, code devices.
 	now := v.clock()
 	enrolment, first, err := v.store.EnrollDevice(now, func(registry *devices.Registry) (devices.Enrolment, error) {
 		sign := func(csr *x509.CertificateRequest, deviceID devices.DeviceID, signedAt, validUntil time.Time) (*x509.Certificate, error) {
-			authority, authorityErr := v.gate.LoadOrCreate(ctx, v.store.PrivateDir(), signedAt, rand.Reader, len(registry.Devices) > 0)
+			authority, authorityErr := v.gate.LoadOrCreate(ctx, v.store.PrivateDir(), signedAt, rand.Reader, registry.Enrolled())
 			if authorityErr != nil {
 				return nil, authorityErr
 			}

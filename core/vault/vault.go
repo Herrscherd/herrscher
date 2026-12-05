@@ -553,12 +553,34 @@ func IsSecretEnv(key string) bool {
 	return !hasAnyPrefix(upper, clearEnvPrefixes()) && !hasAnySuffix(upper, clearEnvSuffixes())
 }
 
-// IsSecretEnvValue reports whether the environment variable key, set to value, is a secret: its name is one, or it is a base URL whose value carries a password, user:password@ before the host.
+// IsSecretEnvValue reports whether the environment variable key, set to value, is a secret: its name is one, or it is a base URL whose value carries a password, user:password@ before the host, or a secret in its query string.
 func IsSecretEnvValue(key, value string) bool {
 	if IsSecretEnv(key) {
 		return true
 	}
-	return strings.HasSuffix(strings.ToUpper(key), baseURLSuffix) && carriesPassword(value)
+	if !strings.HasSuffix(strings.ToUpper(key), baseURLSuffix) {
+		return false
+	}
+	return carriesPassword(value) || carriesSecretQuery(value)
+}
+
+func secretQueryParams() []string {
+	return []string{"token", "access_token", "api_key", "apikey", "key", "secret", "password", "sig", "signature"}
+}
+
+func carriesSecretQuery(value string) bool {
+	_, query, hasQuery := strings.Cut(value, "?")
+	if !hasQuery {
+		return false
+	}
+	query, _, _ = strings.Cut(query, "#")
+	for _, pair := range strings.Split(query, "&") {
+		name, parameter, hasValue := strings.Cut(pair, "=")
+		if hasValue && parameter != "" && slices.Contains(secretQueryParams(), strings.ToLower(name)) {
+			return true
+		}
+	}
+	return false
 }
 
 func carriesPassword(value string) bool {

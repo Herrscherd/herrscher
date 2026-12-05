@@ -167,31 +167,6 @@ func TestCorruptRecordIsRefusedWithoutEchoingItsContent(t *testing.T) {
 	}
 }
 
-func TestLegacyPlaintextFileIsRefusedAndNeverRead(t *testing.T) {
-	dir := t.TempDir()
-	legacy := filepath.Join(dir, legacyFileName)
-	if err := os.WriteFile(legacy, []byte(`{"hosts": {"github.com": {"access_token": "ghu_OLD"}}}`), 0o600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-	err := CheckLegacy(dir)
-	if !errors.Is(err, ErrLegacyFile) {
-		t.Fatalf("CheckLegacy with a plaintext file = %v, want ErrLegacyFile", err)
-	}
-	legacyErr, _ := errors.AsType[LegacyFileError](err)
-	if legacyErr.Path != legacy {
-		t.Fatalf("LegacyFileError names %q, want %q", legacyErr.Path, legacy)
-	}
-	if _, found, getErr := NewStore(dir).Get(t.Context(), mustHost(t, "github.com")); getErr != nil || found {
-		t.Fatalf("the plaintext file was migrated: found %v, err %v", found, getErr)
-	}
-}
-
-func TestCheckLegacyAcceptsAStateDirectoryWithoutTheFile(t *testing.T) {
-	if err := CheckLegacy(t.TempDir()); err != nil {
-		t.Fatalf("CheckLegacy on a clean directory = %v", err)
-	}
-}
-
 func TestRecordExpiryFollowsTheRefreshTokenWhenThereIsOne(t *testing.T) {
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	withRefresh := Record{

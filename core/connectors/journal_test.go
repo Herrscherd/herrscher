@@ -375,35 +375,6 @@ func TestAKeySecretStaysOutOfTheCatalogueAndReachesThePluginAlone(t *testing.T) 
 	}
 }
 
-func TestAConnectorSecretsFileOfAnEarlierVersionIsRefusedAtStart(t *testing.T) {
-	_, service := fakeService(t)
-	dir := service.Catalog().Dir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, secretsFile), []byte(`{"r2":"legacy-secret"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	err := CheckLegacySecrets(service.Catalog().vaultDir)
-	if !errors.Is(err, ErrLegacySecrets) {
-		t.Fatalf("CheckLegacySecrets = %v, want ErrLegacySecrets", err)
-	}
-	legacy, isLegacy := errors.AsType[LegacySecretsError](err)
-	if !isLegacy || legacy.Path != filepath.Join(dir, secretsFile) || legacy.Family != testFamily {
-		t.Fatalf("LegacySecretsError = %+v, %v, want the file of the family", legacy, isLegacy)
-	}
-}
-
-func TestAStateWithoutConnectorSecretsFileStartsAndNamesNoFile(t *testing.T) {
-	_, service := fakeService(t)
-	if err := CheckLegacySecrets(service.Catalog().vaultDir); err != nil {
-		t.Fatalf("CheckLegacySecrets = %v, want nil", err)
-	}
-	if err := CheckLegacySecrets(filepath.Join(t.TempDir(), "absent")); err != nil {
-		t.Fatalf("CheckLegacySecrets on an absent state = %v, want nil", err)
-	}
-}
-
 func assertNoPlaintextUnder(t *testing.T, dir, secret string) {
 	t.Helper()
 	found := 0

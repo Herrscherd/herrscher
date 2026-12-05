@@ -746,21 +746,6 @@
     "other": "read the vault: {{.Err}}"
   },
   {
-    "id": "cli.env.legacy_secret",
-    "description": "Error: a secret variable is still in the env file, with its path",
-    "other": "{{.Key}} is a secret in {{.Path}}, which the daemon refuses to read. Delete that line, then store the value with `herrscher env set {{.Key}}`."
-  },
-  {
-    "id": "cli.config.legacy_key",
-    "description": "Error: a key source of config.json holds a key value or a retired origin, with its provider, its key name and the command that stores the key",
-    "other": "The key {{.Name}} of the provider {{.Provider}} is still written in {{.Path}}, and the daemon refuses to start with it. Run `{{.Command}}` and type the key, then name the entry with \"vault\" in {{.Path}} and delete the \"key\", \"key_env\", \"key_file\" or \"key_cmd\" field."
-  },
-  {
-    "id": "cli.connector.legacy_file",
-    "description": "Error: a plaintext connector secrets file from an earlier version is still in the state directory, with its path, the family and the command that adds the connector again",
-    "other": "The plaintext connector secrets file {{.Path}} is still in the state directory, and the daemon refuses to read it. Delete it, remove each {{.Family}} instance with `herrscher {{.Family}} remove <name>`, then add it again with `herrscher {{.Family}} add <name> --kind <kind>` to store its secret in the vault."
-  },
-  {
     "id": "cli.env.read_failed",
     "description": "Error: the env file was opened but could not be read to the end",
     "other": "read env file: {{.Err}}"
@@ -6082,11 +6067,6 @@
     "other": "The forge connections in the vault {{.Path}} cannot be read. Run herrscher connect logout for the unreadable host, then connect again."
   },
   {
-    "id": "cli.connect.legacy_file",
-    "description": "Error: a plaintext forge connections file from an earlier version is still in the state directory, with its path",
-    "other": "The plaintext forge connections file {{.Path}} is still in the state directory, and the daemon refuses to read it. Delete it, then run herrscher connect again to store the token in the vault."
-  },
-  {
     "id": "cli.connect.status.access_expired",
     "description": "Status value: the saved connection ran out and cannot be renewed",
     "other": "expired, run herrscher connect github again"
@@ -8568,5 +8548,10 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Error of a host command: an identity is malformed",
     "other": "herrscher: an identity is local, or a kind and an id, such as chat:189234"
+  },
+  {
+    "id": "cli.env.continuing",
+    "description": "Warning when the env file named by default cannot be read",
+    "other": "herrscher: {{.Err}} (continuing)"
   }
 ]

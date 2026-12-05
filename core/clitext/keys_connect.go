@@ -22,7 +22,6 @@ const (
 	ConnectLogoutNothing  = "cli.connect.logout_nothing"
 	ConnectLogoutRevoke   = "cli.connect.logout_revoke"
 	ConnectStoreCorrupt   = "cli.connect.store_corrupt"
-	ConnectLegacyFile     = "cli.connect.legacy_file"
 	ConnectAccessExpired  = "cli.connect.status.access_expired"
 	ConnectAccessRenews   = "cli.connect.status.access_renews"
 	ConnectRenewSoon      = "cli.connect.status.renew_soon"
@@ -54,7 +53,6 @@ func connectKeys() map[Key][]string {
 		ConnectLogoutNothing:  {ParamHost},
 		ConnectLogoutRevoke:   {ParamURL},
 		ConnectStoreCorrupt:   {ParamPath},
-		ConnectLegacyFile:     {ParamPath},
 		ConnectAccessExpired:  nil,
 		ConnectAccessRenews:   {ParamTime},
 		ConnectRenewSoon:      {ParamTime},

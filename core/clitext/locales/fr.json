@@ -746,21 +746,6 @@
     "other": "lecture du coffre : {{.Err}}"
   },
   {
-    "id": "cli.env.legacy_secret",
-    "description": "Erreur : une variable secrète est encore dans le fichier d'environnement, avec son chemin",
-    "other": "{{.Key}} est un secret dans {{.Path}}, que le daemon refuse de lire. Supprime cette ligne, puis enregistre la valeur avec `herrscher env set {{.Key}}`."
-  },
-  {
-    "id": "cli.config.legacy_key",
-    "description": "Erreur : une source de clé de config.json contient une valeur de clé ou une origine retirée, avec son fournisseur, le nom de la clé et la commande qui la range",
-    "other": "La clé {{.Name}} du fournisseur {{.Provider}} est encore écrite dans {{.Path}}, et le daemon refuse de démarrer avec. Lance `{{.Command}}` et saisis la clé, puis indique le nom de l'entrée avec \"vault\" dans {{.Path}} et supprime le champ \"key\", \"key_env\", \"key_file\" ou \"key_cmd\"."
-  },
-  {
-    "id": "cli.connector.legacy_file",
-    "description": "Erreur : un fichier de secrets de connecteur en clair d'une version antérieure est encore dans le dossier d'état, avec son chemin, la famille et la commande qui ajoute de nouveau le connecteur",
-    "other": "Le fichier de secrets de connecteur en clair {{.Path}} est encore dans le dossier d'état, et le daemon refuse de le lire. Supprime-le, retire chaque instance {{.Family}} avec `herrscher {{.Family}} remove <nom>`, puis ajoute-la de nouveau avec `herrscher {{.Family}} add <nom> --kind <genre>` pour ranger son secret dans le coffre."
-  },
-  {
     "id": "cli.env.read_failed",
     "description": "Erreur : le fichier d'environnement a été ouvert mais n'a pas pu être lu jusqu'au bout",
     "other": "lecture du fichier d'environnement : {{.Err}}"
@@ -6082,11 +6067,6 @@
     "other": "Les connexions aux forges dans le coffre {{.Path}} ne peuvent pas être lues. Lance herrscher connect logout pour l'hôte illisible, puis reconnecte-toi."
   },
   {
-    "id": "cli.connect.legacy_file",
-    "description": "Erreur : un fichier de connexions aux forges en clair d'une version antérieure est encore dans le répertoire d'état, avec son chemin",
-    "other": "Le fichier de connexions aux forges en clair {{.Path}} est encore dans le répertoire d'état, et le daemon refuse de le lire. Supprime-le, puis relance herrscher connect pour enregistrer le jeton dans le coffre."
-  },
-  {
     "id": "cli.connect.status.access_expired",
     "description": "Valeur de statut : la connexion enregistrée est échue et ne peut plus être renouvelée",
     "other": "expirée, relance herrscher connect github"
@@ -8568,5 +8548,10 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Erreur d'une commande de l'hôte : une identité est mal formée",
     "other": "herrscher : une identité est local, ou un type et un identifiant, comme chat:189234"
+  },
+  {
+    "id": "cli.env.continuing",
+    "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
+    "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
   }
 ]

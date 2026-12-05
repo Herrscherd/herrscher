@@ -22,7 +22,6 @@ import (
 )
 
 const (
-	legacyFileName   = "forge-connections.json"
 	entryPrefix      = "forge."
 	entryKind        = "forge"
 	entryDigestBytes = 12
@@ -30,36 +29,8 @@ const (
 	renewWindow      = 14 * 24 * time.Hour
 )
 
-var (
-	// ErrStoreCorrupt reports a saved forge connection in the vault that does not decode.
-	ErrStoreCorrupt = errors.New("saved forge connection is not valid")
-	// ErrLegacyFile reports a plaintext forge connections file of an earlier version, which the daemon refuses to read.
-	ErrLegacyFile = errors.New("plaintext forge connections file from an earlier version is still in the state directory")
-)
-
-// LegacyFileError names the plaintext forge connections file that a start refuses to read.
-type LegacyFileError struct {
-	Path string
-}
-
-func (e LegacyFileError) Error() string {
-	return ErrLegacyFile.Error() + ": " + e.Path
-}
-
-func (e LegacyFileError) Unwrap() error {
-	return ErrLegacyFile
-}
-
-// CheckLegacy refuses a state directory that still holds the plaintext forge connections file of an earlier version, with LegacyFileError. Nothing is read from it, moved or deleted.
-func CheckLegacy(dir string) error {
-	path := filepath.Join(dir, legacyFileName)
-	if _, err := os.Lstat(path); err == nil {
-		return LegacyFileError{Path: path}
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("inspect forge connections file: %w", err)
-	}
-	return nil
-}
+// ErrStoreCorrupt reports a saved forge connection in the vault that does not decode.
+var ErrStoreCorrupt = errors.New("saved forge connection is not valid")
 
 // Record is what herrscher connect stores for one forge host. The tokens are
 // secrets: a Record is never printed, logged or put in an error.

@@ -16,8 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-var errLegacyEnvSecret = errors.New("a secret is still written in the env file, which the daemon refuses to read")
-
 func loadEnvFile(ctx context.Context, messages *clitext.Messages, path string, lang i18n.Language) error {
 	defer hideGatewayKeys()
 	if err := loadVaultEnv(ctx, messages, lang); err != nil {
@@ -30,7 +28,7 @@ func loadEnvFile(ctx context.Context, messages *clitext.Messages, path string, l
 		}
 		return renderError(messages, lang, err, clitext.EnvOpenFailed, clitext.Params{clitext.ParamErr: err.Error()})
 	}
-	return errors.Join(scanEnvFile(messages, file, path, lang), file.Close())
+	return errors.Join(scanEnvFile(messages, file, lang), file.Close())
 }
 
 func loadVaultEnv(ctx context.Context, messages *clitext.Messages, lang i18n.Language) error {
@@ -49,47 +47,29 @@ func loadVaultEnv(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 	return nil
 }
 
-type envLine struct {
-	key string
-	val string
-}
-
-func scanEnvFile(messages *clitext.Messages, r io.Reader, path string, lang i18n.Language) error {
-	lines, err := readEnvLines(messages, r, lang)
-	if err != nil {
-		return err
-	}
-	for _, line := range lines {
-		value := unquoteEnv(line.val)
-		if value != "" && vault.IsSecretEnvValue(line.key, value) {
-			return renderError(messages, lang, errLegacyEnvSecret, clitext.EnvLegacyLine, clitext.Params{clitext.ParamKey: line.key, clitext.ParamPath: path})
-		}
-	}
-	for _, line := range lines {
-		if _, set := os.LookupEnv(line.key); set {
-			continue
-		}
-		if err := os.Setenv(line.key, unquoteEnv(line.val)); err != nil {
-			return renderError(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: line.key, clitext.ParamErr: err.Error()})
-		}
-	}
-	return nil
-}
-
-func readEnvLines(messages *clitext.Messages, reader io.Reader, lang i18n.Language) ([]envLine, error) {
-	var lines []envLine
-	scanner := bufio.NewScanner(reader)
+func scanEnvFile(messages *clitext.Messages, r io.Reader, lang i18n.Language) error {
+	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, envLineInitial), envLineLimit)
 	for scanner.Scan() {
 		key, val, ok := parseEnvLine(scanner.Text())
-		if ok {
-			lines = append(lines, envLine{key: key, val: val})
+		if !ok {
+			continue
+		}
+		value := unquoteEnv(val)
+		if value != "" && vault.IsSecretEnvValue(key, value) {
+			continue
+		}
+		if _, set := os.LookupEnv(key); set {
+			continue
+		}
+		if err := os.Setenv(key, value); err != nil {
+			return renderError(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, renderError(messages, lang, err, clitext.EnvReadFailed, clitext.Params{clitext.ParamErr: err.Error()})
+		return renderError(messages, lang, err, clitext.EnvReadFailed, clitext.Params{clitext.ParamErr: err.Error()})
 	}
-	return lines, nil
+	return nil
 }
 
 func parseEnvLine(raw string) (string, string, bool) {

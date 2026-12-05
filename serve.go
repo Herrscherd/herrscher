@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -107,9 +106,6 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		if loadErr := loadEnvFile(ctx, messages, *parsed.envFile, langs.Operator); loadErr != nil {
 			return loadErr
 		}
-	}
-	if refusal := checkStateRefusals(messages, langs.Operator, *parsed.state, *parsed.config, cfg); refusal != nil {
-		return refusal
 	}
 	models := host.ModelDiscoveryFor(hostMessages, *parsed.state)
 	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
@@ -653,40 +649,4 @@ func splitFlagArg(arg string) (flagArg, bool) {
 	}
 	name, value, inline := strings.Cut(trimmed, "=")
 	return flagArg{name: name, value: value, inline: inline}, true
-}
-
-func checkStateRefusals(messages *clitext.Messages, lang i18n.Language, statePath, configPath string, cfg config.Config) error {
-	stateDir := filepath.Dir(statePath)
-	if legacyErr := forgecreds.CheckLegacy(stateDir); legacyErr != nil {
-		legacy, isLegacy := errors.AsType[forgecreds.LegacyFileError](legacyErr)
-		if !isLegacy {
-			return legacyErr
-		}
-		return renderError(messages, lang, legacyErr, clitext.ConnectLegacyFile, clitext.Params{clitext.ParamPath: legacy.Path})
-	}
-	if secretsErr := connectors.CheckLegacySecrets(stateDir); secretsErr != nil {
-		legacy, isLegacy := errors.AsType[connectors.LegacySecretsError](secretsErr)
-		if !isLegacy {
-			return secretsErr
-		}
-		return renderError(messages, lang, secretsErr, clitext.ConnectorLegacyFile, clitext.Params{clitext.ParamPath: legacy.Path, clitext.ParamFamily: legacy.Family})
-	}
-	return checkLegacyKeys(messages, lang, configPath, cfg.Keys)
-}
-
-func checkLegacyKeys(messages *clitext.Messages, lang i18n.Language, configPath string, keys *config.KeysConfig) error {
-	keysErr := config.ValidateKeys(keys)
-	if keysErr == nil {
-		return nil
-	}
-	legacy, isLegacy := errors.AsType[config.LegacyKeySourceError](keysErr)
-	if !isLegacy {
-		return keysErr
-	}
-	return renderError(messages, lang, keysErr, clitext.ConfigLegacyKey, clitext.Params{
-		clitext.ParamProvider: legacy.Provider,
-		clitext.ParamName:     legacy.Source,
-		clitext.ParamPath:     configPath,
-		clitext.ParamCommand:  "herrscher vault set " + legacy.Entry,
-	})
 }

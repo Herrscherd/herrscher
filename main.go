@@ -112,9 +112,9 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 }
 
 func loadHostEnv(messages *clitext.Messages) error {
-	envPath := os.Getenv("HERRSCHER_ENV_FILE")
+	envPath, explicit := os.Getenv("HERRSCHER_ENV_FILE"), true
 	if envPath == "" {
-		envPath = ".env"
+		envPath, explicit = ".env", false
 	}
 	if abs, err := filepath.Abs(envPath); err == nil {
 		envPath = abs
@@ -123,7 +123,13 @@ func loadHostEnv(messages *clitext.Messages) error {
 		return err
 	}
 	lang := clitext.ClientLanguage()
-	return loadEnvFile(context.Background(), messages, envPath, lang)
+	if err := loadEnvFile(context.Background(), messages, envPath, lang); err != nil {
+		if explicit {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: err.Error()})))
+	}
+	return nil
 }
 
 func runWithoutCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) error {

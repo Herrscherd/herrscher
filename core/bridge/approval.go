@@ -15,9 +15,9 @@ import (
 
 const waitParam = "Wait"
 
-const protocolMismatchKey = "approval.protocol_mismatch"
+const refusedInvalidKey = "approval.refused_invalid"
 
-var errAnswerProtocolMismatch = errors.New("approval answer speaks another protocol version")
+var errAnswerInvalid = errors.New("approval answer was refused as invalid")
 
 type answerEnvelope struct {
 	ID       string `json:"ID"`
@@ -72,8 +72,8 @@ func (c *approvalChannel) ask(ctx context.Context, lang i18n.Language, req contr
 	}
 	select {
 	case reply := <-answers:
-		if errors.Is(reply.err, errAnswerProtocolMismatch) {
-			return c.refusal(lang, req, c.messages.render(lang, protocolMismatchKey, nil))
+		if errors.Is(reply.err, errAnswerInvalid) {
+			return c.refusal(lang, req, c.messages.render(lang, refusedInvalidKey, nil))
 		}
 		return reply.answer
 	case <-ctx.Done():
@@ -126,14 +126,14 @@ func (c *approvalChannel) deliver(event contracts.Event) bool {
 
 func readAnswerReply(value string, envelope answerEnvelope) (approvalReply, bool) {
 	if envelope.Protocol != protocol.Version {
-		return approvalReply{err: errAnswerProtocolMismatch}, true
+		return approvalReply{err: errAnswerInvalid}, true
 	}
 	var answer contracts.ApprovalAnswer
 	if err := json.Unmarshal([]byte(value), &answer); err != nil {
 		return approvalReply{}, false
 	}
 	if answer.Refusal == contracts.RefusalInvalid {
-		return approvalReply{err: errAnswerProtocolMismatch}, true
+		return approvalReply{err: errAnswerInvalid}, true
 	}
 	return approvalReply{answer: answer}, true
 }

@@ -221,6 +221,11 @@ func TestApprovalChannelKeepsTwoConcurrentRequestsApart(t *testing.T) {
 
 func askAgainstAnswer(t *testing.T, answer string) contracts.ApprovalAnswer {
 	t.Helper()
+	return askAgainstAnswerIn(t, i18n.English, answer)
+}
+
+func askAgainstAnswerIn(t *testing.T, lang i18n.Language, answer string) contracts.ApprovalAnswer {
+	t.Helper()
 	sent := make(chan contracts.Event, 1)
 	approvals := newTestChannel(func(event contracts.Event) error {
 		sent <- event
@@ -228,7 +233,7 @@ func askAgainstAnswer(t *testing.T, answer string) contracts.ApprovalAnswer {
 	})
 	result := make(chan contracts.ApprovalAnswer, 1)
 	go func() {
-		result <- approvals.asker(i18n.English)(context.Background(), contracts.ApprovalRequest{ID: "req-5", Tool: "Bash", Subject: "git push"})
+		result <- approvals.asker(lang)(context.Background(), contracts.ApprovalRequest{ID: "req-5", Tool: "Bash", Subject: "git push"})
 	}()
 	<-sent
 	approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: answer})
@@ -250,9 +255,16 @@ func TestApprovalChannelNeverReadsAnAnswerOfAnotherProtocolAsADecision(t *testin
 	}
 }
 
-func TestApprovalChannelRefusesWithTheProtocolMismatchWhenTheDaemonRefusesInvalid(t *testing.T) {
+func TestApprovalChannelRefusesWithTheInvalidTextWhenTheDaemonRefusesInvalid(t *testing.T) {
 	got := askAgainstAnswer(t, `{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":1}`)
-	if got.Allowed() || !strings.Contains(got.Reason, "another protocol version") {
-		t.Fatalf("answer %+v, want the daemon's protocol mismatch rendered as a typed refusal", got)
+	if got.Allowed() || !strings.Contains(got.Reason, "malformed") || !strings.Contains(got.Reason, "another protocol version") {
+		t.Fatalf("answer %+v, want a refusal whose text covers a malformed request and another protocol version", got)
+	}
+}
+
+func TestApprovalChannelRefusesInFrenchWithTheInvalidText(t *testing.T) {
+	got := askAgainstAnswerIn(t, i18n.French, `{"ID":"req-5","Decision":"deny","Refusal":"invalid","protocol":1}`)
+	if got.Allowed() || !strings.Contains(got.Reason, "malformée") || !strings.Contains(got.Reason, "autre version du protocole") {
+		t.Fatalf("answer %+v, want a french refusal whose text covers a malformed request and another protocol version", got)
 	}
 }

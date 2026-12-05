@@ -15,9 +15,9 @@
     "other": "personne n'a répondu dans {{.Wait}}"
   },
   {
-    "id": "approval.protocol_mismatch",
-    "description": "Un appel d'outil est refusé parce que le démon a répondu dans une autre version du protocole, ou sans version, si bien que la réponse n'est pas lue comme une décision",
-    "other": "le démon a répondu dans une autre version du protocole, ou sans version"
+    "id": "approval.refused_invalid",
+    "description": "Un appel d'outil est refusé parce que le démon a refusé l'approbation comme invalide : la demande ou sa réponse était malformée, ou parle une autre version du protocole, si bien que la réponse n'est pas lue comme une décision",
+    "other": "le démon a refusé la demande comme malformée, ou comme parlant une autre version du protocole"
   },
   {
     "id": "delegation.roles_unreadable",

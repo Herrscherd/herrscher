@@ -15,9 +15,9 @@
     "other": "nobody answered within {{.Wait}}"
   },
   {
-    "id": "approval.protocol_mismatch",
-    "description": "A tool call is refused because the daemon answered in another protocol version, or in none, so the answer is not read as a decision",
-    "other": "the daemon answered in another protocol version, or in none"
+    "id": "approval.refused_invalid",
+    "description": "A tool call is refused because the daemon refused the approval as invalid: the request or its answer was malformed, or speaks another protocol version, so the answer is not read as a decision",
+    "other": "the daemon refused the request as malformed, or as speaking another protocol version"
   },
   {
     "id": "delegation.roles_unreadable",

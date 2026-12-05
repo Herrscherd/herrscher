@@ -4,15 +4,32 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export GOWORK=off
 
+if [ -z "${CI:-}" ] && [ -z "${HERRSCHER_CHECK_SCOPED:-}" ]; then
+	exec systemd-run --user --scope -q -p MemoryMax="${HERRSCHER_CHECK_MEMORY:-16G}" -p MemorySwapMax=0 \
+		env HERRSCHER_CHECK_SCOPED=1 bash "$(pwd)/scripts/check.sh" "$@"
+fi
+
+if [ -z "${CI:-}" ]; then
+	check_lock=${HERRSCHER_CHECK_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/herrscher-check.lock}
+	exec {check_lock_fd}>>"$check_lock"
+	if ! flock -n "$check_lock_fd"; then
+		echo "waiting for $check_lock, held by another run" >&2
+		if ! flock -w "${HERRSCHER_CHECK_LOCK_WAIT:-3600}" "$check_lock_fd"; then
+			echo "$check_lock is still held after ${HERRSCHER_CHECK_LOCK_WAIT:-3600} s, giving up" >&2
+			exit 1
+		fi
+	fi
+fi
+
 capped() {
-	if [ -n "${CI:-}" ]; then
+	if [ -n "${CI:-}" ] || [ -n "${HERRSCHER_CHECK_SCOPED:-}" ]; then
 		"$@"
 	else
 		systemd-run --user --scope -p MemoryMax=6G -q "$@"
 	fi
 }
 
-e2e_budget_ms=120000
+e2e_budget_ms=240000
 e2e_cgroup_env=(PATH HOME GOPATH GOCACHE GOMODCACHE GOFLAGS GOWORK CGO_ENABLED GOTOOLCHAIN)
 
 e2e_capped() {
@@ -35,7 +52,62 @@ e2e_cgroup_control() {
 
 regenerated_copy=$(mktemp -d)
 lint_tools=$(mktemp -d)
-trap 'rm -rf "$regenerated_copy" "$lint_tools"' EXIT
+job_logs=$(mktemp -d)
+
+stop_process_tree() {
+	local child
+	for child in $(pgrep -P "$1"); do
+		stop_process_tree "$child"
+	done
+	kill "$1" 2>/dev/null || true
+}
+
+stop_running_jobs() {
+	local pid
+	for pid in $(jobs -p); do
+		stop_process_tree "$pid"
+	done
+}
+
+trap 'stop_running_jobs; rm -rf "$regenerated_copy" "$lint_tools" "$job_logs"' EXIT
+trap 'exit 130' INT TERM
+
+job_names=()
+job_pids=()
+
+timed() {
+	local name=$1 started=$SECONDS
+	shift
+	"$@"
+	echo "$name took $((SECONDS - started)) s"
+}
+
+start_job() {
+	local name=$1
+	shift
+	timed "$name" "$@" > "$job_logs/$name.log" 2>&1 &
+	job_names+=("$name")
+	job_pids+=("$!")
+}
+
+wait_jobs() {
+	local index name status=0 failed=()
+	for index in "${!job_pids[@]}"; do
+		name=${job_names[$index]}
+		if ! wait "${job_pids[$index]}"; then
+			failed+=("$name")
+			status=1
+		fi
+	done
+	for name in "${failed[@]}"; do
+		echo "=== $name failed" >&2
+		cat "$job_logs/$name.log" >&2
+	done
+	for name in "${job_names[@]}"; do
+		tail -n 1 "$job_logs/$name.log"
+	done
+	return "$status"
+}
 
 regenerated_from_scratch() {
 	cp -a . "$regenerated_copy"
@@ -93,10 +165,134 @@ runs_without_skip() {
 	fi
 }
 
-golangci_lint=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-govulncheck=golang.org/x/vuln/cmd/govulncheck@v1.10.0
+test_shards=(./core/host/:12 ./plugins/terminal/tui/:6 ./core/internal/manager/:3 ./manage/:3 ./:3)
 
-if [ "$(uname -s)" = Linux ]; then
+race_batch() {
+	local dir=$1 binary=$2 pattern=$3 log
+	log=$(mktemp "$binary.XXXXXX.log")
+	if ! (cd "$dir" && capped "$binary" -test.paniconexit0 -test.shuffle=on -test.timeout=30m -test.run "^($pattern)\$") > "$log" 2>&1; then
+		cat "$log"
+		return 1
+	fi
+}
+
+race_tests_in_shards() {
+	local pkg=$1 workers=$2 dir binary names batch_size
+	dir=$(go list -f '{{.Dir}}' "$pkg")
+	binary="$job_logs/$(package_label "$pkg").test"
+	capped go test -race -c -o "$binary" "$pkg"
+	names=$(cd "$dir" && "$binary" -test.list '^(Test|Example|Fuzz)' | grep -E '^(Test|Example|Fuzz)')
+	batch_size=$(( ($(wc -l <<<"$names") + workers * 8 - 1) / (workers * 8) ))
+	export -f capped race_batch
+	shuf <<<"$names" | xargs -d '\n' -n "$batch_size" | tr ' ' '|' |
+		xargs -d '\n' -P "$workers" -n 1 bash -c 'race_batch "$@"' race_batch "$dir" "$binary"
+}
+
+whole_repository_readers=(./internal/productionlayout/ ./tools/i18ncheck/ ./tools/commentcheck/ ./tools/membench/)
+full_run_triggers='^(go\.mod|go\.sum|scripts/|\.golangci\.yml$)'
+files_read_by_tests=(docs/terminal-ui.md:./plugins/terminal/tui/ plugins.go:./manage/ core/:./core/)
+
+changed_files() {
+	local base
+	base=$(git merge-base HEAD "${HERRSCHER_CHECK_BASE:-origin/master}") || return 1
+	git diff --name-only --no-renames "$base" || return 1
+	git ls-files --others --exclude-standard || return 1
+}
+
+package_of_each_file() {
+	local root module
+	root=$(pwd -P) || return 1
+	module=$(go list -m) || return 1
+	go list -f '{{.Dir}} {{.ImportPath}}' ./... > "$job_logs/package-dirs" || return 1
+	awk -v root="$root" -v module="$module" '
+		NR != FNR && $0 == "" { next }
+		NR == FNR {
+			dir = $1
+			if (dir == root) dir = "."
+			else if (index(dir, root "/") == 1) dir = substr(dir, length(root) + 2)
+			packages[dir] = $2
+			next
+		}
+		{
+			dir = $0
+			while (1) {
+				if (index(dir, "/") == 0) { dir = "."; break }
+				sub("/[^/]*$", "", dir)
+				if (dir in packages) break
+			}
+			print (dir in packages) ? packages[dir] : module
+		}' "$job_logs/package-dirs" -
+}
+
+packages_reading_changed_files() {
+	local entry file
+	while IFS= read -r file; do
+		for entry in "${files_read_by_tests[@]}"; do
+			case $file in
+			"${entry%%:*}"*) go list "${entry#*:}" || return 1 ;;
+			esac
+		done
+	done
+}
+
+touched_packages() {
+	package_of_each_file <<<"$1" || return 1
+	packages_reading_changed_files <<<"$1" || return 1
+}
+
+selected_packages() {
+	local changed touched every_package
+	every_package=$(go list -f '{{.ImportPath}}|{{join .Deps " "}}|{{join .TestImports " "}} {{join .XTestImports " "}}' ./...) || return 1
+	if ! changed=$(changed_files); then
+		echo "no merge base with ${HERRSCHER_CHECK_BASE:-origin/master}, running every package" >&2
+		cut -d'|' -f1 <<<"$every_package"
+		return
+	fi
+	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || grep -qE "$full_run_triggers" <<<"$changed"; then
+		cut -d'|' -f1 <<<"$every_package"
+		return
+	fi
+	touched=$(touched_packages "$changed") || return 1
+	go list "${whole_repository_readers[@]}" || return 1
+	awk -F'|' -v changed="$touched" '
+		BEGIN { split(changed, list, "\n"); for (i in list) touched[list[i]] = 1 }
+		{
+			path[NR] = $1; tests[NR] = $3
+			reached = ($1 in touched)
+			split($2, deps, " ")
+			for (i in deps) if (deps[i] in touched) reached = 1
+			if (reached) affected[$1] = 1
+		}
+		END {
+			for (n = 1; n <= NR; n++) {
+				hit = (path[n] in affected)
+				split(tests[n], imports, " ")
+				for (i in imports) if (imports[i] in affected) hit = 1
+				if (hit) print path[n]
+			}
+		}' <<<"$every_package"
+}
+
+race_tests_unsharded() {
+	local entry sharded=() sharded_paths unsharded_list grep_status=0 unsharded=()
+	for entry in "${test_shards[@]}"; do
+		sharded+=("${entry%:*}")
+	done
+	sharded_paths=$(go list "${sharded[@]}")
+	unsharded_list=$(grep -vxF "$sharded_paths" "$job_logs/selected-packages") || grep_status=$?
+	if [ "$grep_status" -gt 1 ]; then
+		return "$grep_status"
+	fi
+	if [ -z "$unsharded_list" ]; then
+		echo "no other package touched by the change"
+		return
+	fi
+	mapfile -t unsharded <<<"$unsharded_list"
+	capped go test -race -shuffle=on -timeout 30m "${unsharded[@]}"
+}
+
+e2e_scenarios() {
+	local host_only membench_only started_ms elapsed_ms
 	host_only=$(e2e_only_tests ./core/host/)
 	membench_only=$(e2e_only_tests ./tools/membench/)
 	e2e_only_tests ./e2e/... > /dev/null
@@ -113,26 +309,70 @@ if [ "$(uname -s)" = Linux ]; then
 	elapsed_ms=$(( $(date +%s%3N) - started_ms ))
 	if [ "$elapsed_ms" -gt "$e2e_budget_ms" ]; then
 		echo "the e2e suite took ${elapsed_ms} ms, over the ${e2e_budget_ms} ms budget" >&2
-		exit 1
+		return 1
 	fi
+}
+
+source_rules() {
+	go mod tidy -diff
+	go mod verify
+	go run ./tools/commentcheck .
+	go run ./tools/i18ncheck .
+	no_dash_punctuation
+}
+
+lint_windows() {
+	GOOS=windows capped "$lint_tools/golangci-lint" run --allow-parallel-runners ./...
+}
+
+package_label() {
+	local label
+	label=$(tr -s '/.' '--' <<<"$1")
+	label=${label#-}
+	label=${label%-}
+	echo "${label:-root}"
+}
+
+cross_builds() {
+	CGO_ENABLED=0 capped go build -p 8 ./...
+	CGO_ENABLED=0 GOOS=windows capped go vet -p 8 ./...
+	CGO_ENABLED=0 GOOS=darwin capped go build -p 8 ./...
+}
+
+golangci_lint=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+govulncheck=golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
+GOBIN=$lint_tools capped go install "$golangci_lint"
+
+if [ "$(uname -s)" = Linux ]; then
+	start_job e2e e2e_scenarios
 else
 	echo "skipping the e2e scenarios: they run on Linux only" >&2
 fi
-
-GOBIN=$lint_tools capped go install "$golangci_lint"
-go mod tidy -diff
-go mod verify
-capped go run "$golangci_lint" fmt --diff
-capped go run "$golangci_lint" run --build-tags e2e ./...
-capped go run "$golangci_lint" run ./...
-GOOS=windows capped "$lint_tools/golangci-lint" run ./...
-go run ./tools/commentcheck .
-go run ./tools/i18ncheck .
-regenerated_from_scratch
-no_dash_punctuation
-capped go test -race -shuffle=on -timeout 30m ./...
-runs_without_skip '^TestOutsideAnyRepositoryTellsAFolderOfNoRepositoryFromAFolderOfOne$' ./core/internal/worktree/
-CGO_ENABLED=0 capped go build ./...
-CGO_ENABLED=0 GOOS=windows capped go vet ./...
-CGO_ENABLED=0 GOOS=darwin capped go build ./...
-capped go run "$govulncheck" ./...
+selected=$(selected_packages)
+sort -u <<<"$selected" > "$job_logs/selected-packages"
+echo "race tests on $(wc -l < "$job_logs/selected-packages") of $(go list ./... | wc -l) packages"
+for entry in "${test_shards[@]}"; do
+	shard_path=$(go list "${entry%:*}")
+	if ! grep -qxF "$shard_path" "$job_logs/selected-packages"; then
+		continue
+	fi
+	start_job "race-$(package_label "${entry%:*}")" race_tests_in_shards "${entry%:*}" "${entry##*:}"
+done
+start_job race-others race_tests_unsharded
+start_job lint-fmt capped "$lint_tools/golangci-lint" fmt --diff
+start_job lint-e2e capped "$lint_tools/golangci-lint" run --allow-parallel-runners --build-tags e2e ./...
+start_job lint capped "$lint_tools/golangci-lint" run --allow-parallel-runners ./...
+start_job lint-windows lint_windows
+start_job source-rules source_rules
+start_job regenerate regenerated_from_scratch
+start_job worktree-skip runs_without_skip '^TestOutsideAnyRepositoryTellsAFolderOfNoRepositoryFromAFolderOfOne$' ./core/internal/worktree/
+start_job cross-builds cross_builds
+start_job govulncheck capped go run "$govulncheck" ./...
+status=0
+wait_jobs || status=$?
+memory_peak_file="/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.peak"
+if [ -n "${HERRSCHER_CHECK_SCOPED:-}" ] && [ -r "$memory_peak_file" ]; then
+	echo "memory peak $(( $(cat "$memory_peak_file") / 1048576 )) MiB"
+fi
+exit "$status"

@@ -20,7 +20,16 @@ import (
 
 func privateSocketPath(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "sock")
+	root, err := makeShortRoot()
+	if err != nil {
+		t.Fatalf("makeShortRoot: %v", err)
+	}
+	t.Cleanup(func() {
+		if removeErr := os.RemoveAll(root); removeErr != nil {
+			t.Error(removeErr)
+		}
+	})
+	dir := filepath.Join(root, "sock")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatalf("Mkdir: %v", err)
 	}

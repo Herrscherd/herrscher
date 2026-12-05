@@ -3,12 +3,15 @@ package oauthflow
 import (
 	"context"
 	"errors"
+	"html"
+	"io"
 	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -458,17 +461,136 @@ func TestACancelledSignInDoesNotWaitForAStrayConnection(t *testing.T) {
 func TestTheCallbackAnswerIsFlushedAndCompleteWhenTheHandlerReturns(t *testing.T) {
 	const host = "127.0.0.1:9"
 	answers := make(chan answer, 1)
-	handler := callbackHandler("state-of-this-sign-in", []string{host}, answers)
+	handler := callbackHandler("state-of-this-sign-in", []string{host}, answers, Pages{Success: "signed in", Failure: "not signed in"})
 	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+host+callbackPath+"?"+url.Values{"code": {goodCode}, "state": {"state-of-this-sign-in"}}.Encode(), http.NoBody)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if !recorder.Flushed {
-		t.Fatal("the callback answer was not flushed when its handler returned: the listener may close before the browser gets it")
+		t.Fatal("the callback page was not flushed when its handler returned: the listener may close before the browser gets it")
 	}
-	if recorder.Code != http.StatusOK || recorder.Header().Get("Content-Length") != "0" {
-		t.Fatalf("callback answer = status %d, Content-Length %q, want a complete 200", recorder.Code, recorder.Header().Get("Content-Length"))
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Content-Length") != strconv.Itoa(recorder.Body.Len()) {
+		t.Fatalf("callback page = status %d, Content-Length %q for %d bytes, want a complete 200", recorder.Code, recorder.Header().Get("Content-Length"), recorder.Body.Len())
+	}
+	if !strings.Contains(recorder.Body.String(), "signed in") {
+		t.Fatalf("callback page = %q, want the success text", recorder.Body.String())
 	}
 	if got := <-answers; got.err != nil || got.code != goodCode {
 		t.Fatalf("the answer offered = %+v, want the code", got)
 	}
+}
+
+type unwritableBrowser struct {
+	*httptest.ResponseRecorder
+}
+
+func (unwritableBrowser) Write([]byte) (int, error) {
+	return 0, errors.New("the browser closed the connection")
+}
+
+func (unwritableBrowser) FlushError() error {
+	return errors.New("the browser closed the connection")
+}
+
+func TestAnAnswerIsOfferedEvenWhenTheBrowserCannotBeWritten(t *testing.T) {
+	const host = "127.0.0.1:9"
+	answers := make(chan answer, 1)
+	handler := callbackHandler("state-of-this-sign-in", []string{host}, answers, Pages{Success: "signed in", Failure: "not signed in"})
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+host+callbackPath+"?"+url.Values{"code": {goodCode}, "state": {"state-of-this-sign-in"}}.Encode(), http.NoBody)
+	handler.ServeHTTP(unwritableBrowser{httptest.NewRecorder()}, request)
+	if got := <-answers; got.err != nil || got.code != goodCode {
+		t.Fatalf("the answer = %+v, want the code: a page the browser cannot take must not fail the sign in", got)
+	}
+}
+
+func TestAnAnswerSurvivesABrokenConnectionAfterTheCode(t *testing.T) {
+	provider := newFakeProvider(t)
+	tokens, err := Authorize(context.Background(), Request{
+		Endpoint: provider.endpoint(),
+		Wait:     testWait,
+		Link: func(link string) {
+			redirect := listenedAt(t, link)
+			authURL, parseErr := url.Parse(link)
+			if parseErr != nil {
+				t.Errorf("authorization URL: %v", parseErr)
+				return
+			}
+			provider.recordChallenge(authURL)
+			addr := strings.TrimSuffix(strings.TrimPrefix(redirect, "http://"), callbackPath)
+			conn, dialErr := (&net.Dialer{}).DialContext(context.Background(), "tcp", addr)
+			if dialErr != nil {
+				t.Errorf("dial: %v", dialErr)
+				return
+			}
+			request := "GET " + callbackPath + "?" + url.Values{"code": {goodCode}, "state": {authURL.Query().Get("state")}}.Encode() + " HTTP/1.1\r\nHost: " + addr + "\r\nConnection: close\r\n\r\n"
+			if _, writeErr := io.WriteString(conn, request); writeErr != nil {
+				t.Errorf("write: %v", writeErr)
+			}
+			if linger, ok := conn.(*net.TCPConn); ok {
+				if lingerErr := linger.SetLinger(0); lingerErr != nil {
+					t.Errorf("SetLinger: %v", lingerErr)
+				}
+			}
+			if closeErr := conn.Close(); closeErr != nil {
+				t.Errorf("close: %v", closeErr)
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("Authorize after a broken connection that carried the code: %v", err)
+	}
+	if tokens.AccessToken != "AT-1" {
+		t.Fatalf("tokens = %v, want the access token of the exchange", tokens)
+	}
+}
+
+func TestTheBrowserReadsTheEscapedTextOfThePage(t *testing.T) {
+	provider := newFakeProvider(t)
+	pages := Pages{Success: `ok <b>"x"</b>`, Failure: "failed"}
+	var page string
+	var contentType string
+	_, err := Authorize(context.Background(), Request{
+		Endpoint: provider.endpoint(),
+		Pages:    pages,
+		Wait:     testWait,
+		Link: func(link string) {
+			redirect := listenedAt(t, link)
+			authURL, parseErr := url.Parse(link)
+			if parseErr != nil {
+				t.Errorf("authorization URL: %v", parseErr)
+				return
+			}
+			provider.recordChallenge(authURL)
+			callback := redirect + "?" + url.Values{"code": {goodCode}, "state": {authURL.Query().Get("state")}}.Encode()
+			page, contentType = pageFromBrowser(callback)
+		},
+	})
+	if err != nil {
+		t.Fatalf("Authorize: %v", err)
+	}
+	if contentType != "text/html; charset=utf-8" {
+		t.Fatalf("Content-Type = %q, want text/html", contentType)
+	}
+	if want := html.EscapeString(pages.Success); !strings.Contains(page, want) {
+		t.Fatalf("page = %q, want the escaped success text %q", page, want)
+	}
+	if strings.Contains(page, "<b>") || strings.Contains(page, "<script") {
+		t.Fatalf("page = %q, the text must not be written as markup", page)
+	}
+}
+
+func pageFromBrowser(target string) (string, string) {
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, target, http.NoBody)
+	if err != nil {
+		return "", ""
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return "", ""
+	}
+	body, readErr := io.ReadAll(response.Body)
+	closeErr := response.Body.Close()
+	if readErr != nil || closeErr != nil {
+		return "", ""
+	}
+	return string(body), response.Header.Get("Content-Type")
 }

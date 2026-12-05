@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +50,7 @@ func (g *Gate) Enter() (func(), error) {
 // in at a time.
 type Request struct {
 	Endpoint contracts.OAuthEndpoint
+	Pages    Pages
 	Link     func(link string)
 	Wait     time.Duration
 	Client   *http.Client
@@ -54,8 +58,9 @@ type Request struct {
 }
 
 type answer struct {
-	code string
-	err  error
+	code      string
+	err       error
+	delivered chan struct{}
 }
 
 // Authorize runs the sign in: it listens on a loopback port the system picks,
@@ -103,7 +108,7 @@ func awaitCode(ctx context.Context, req Request, proof pkce, state string) (stri
 		return "", errors.Join(ErrLoopbackBusy, listener.Close(), err)
 	}
 	hosts := []string{net.JoinHostPort(loopbackIP, port), net.JoinHostPort(loopbackName, port)}
-	server := &http.Server{Handler: callbackHandler(state, hosts, answers), ReadHeaderTimeout: requestTimeout}
+	server := &http.Server{Handler: callbackHandler(state, hosts, answers, req.Pages), ReadHeaderTimeout: requestTimeout}
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
@@ -111,19 +116,35 @@ func awaitCode(ctx context.Context, req Request, proof pkce, state string) (stri
 			offer(answers, answer{err: errors.Join(ErrLoopbackBusy, serveErr)})
 		}
 	}()
-	code, err := waitForCode(ctx, req, proof, state, listener.Addr().String(), answers)
+	got, waitErr := waitForCode(ctx, req, proof, state, listener.Addr().String(), answers)
+	settleAnswer(ctx, got)
 	closeErr := server.Close()
 	<-served
+	err = errors.Join(waitErr, got.err)
 	if closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
 		err = errors.Join(err, closeErr)
 	}
-	return code, err
+	return got.code, err
 }
 
-func waitForCode(ctx context.Context, req Request, proof pkce, state, addr string, answers <-chan answer) (string, error) {
+func settleAnswer(ctx context.Context, got answer) {
+	if got.delivered == nil {
+		return
+	}
+	timer := time.NewTimer(answerDrain)
+	defer timer.Stop()
+	select {
+	case <-got.delivered:
+	case <-timer.C:
+		slog.Warn("the sign in page was not written before the listener closed")
+	case <-ctx.Done():
+	}
+}
+
+func waitForCode(ctx context.Context, req Request, proof pkce, state, addr string, answers <-chan answer) (answer, error) {
 	authURL, err := authorizeURL(req.Endpoint, "http://"+addr+callbackPath, state, proof.challenge())
 	if err != nil {
-		return "", err
+		return answer{}, err
 	}
 	req.Link(authURL)
 
@@ -135,15 +156,15 @@ func waitForCode(ctx context.Context, req Request, proof pkce, state, addr strin
 	defer timer.Stop()
 	select {
 	case got := <-answers:
-		return got.code, got.err
+		return got, nil
 	case <-timer.C:
-		return "", ErrFlowLate
+		return answer{}, ErrFlowLate
 	case <-ctx.Done():
-		return "", context.Cause(ctx)
+		return answer{}, context.Cause(ctx)
 	}
 }
 
-func callbackHandler(state string, hosts []string, answers chan<- answer) http.Handler {
+func callbackHandler(state string, hosts []string, answers chan<- answer, pages Pages) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet || request.URL.Path != callbackPath || !slices.Contains(hosts, request.Host) {
 			http.NotFound(writer, request)
@@ -151,21 +172,33 @@ func callbackHandler(state string, hosts []string, answers chan<- answer) http.H
 		}
 		query := request.URL.Query()
 		if subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(state)) != 1 {
-			writer.WriteHeader(http.StatusBadRequest)
+			writePage(writer, http.StatusBadRequest, pages.Failure)
 			return
 		}
 		got := answerOf(query)
-		status := http.StatusOK
-		if got.err != nil {
-			status = http.StatusBadRequest
-		}
-		writer.Header().Set("Content-Length", "0")
-		writer.WriteHeader(status)
-		if flushErr := http.NewResponseController(writer).Flush(); flushErr != nil {
-			got.err = errors.Join(got.err, flushErr)
-		}
+		got.delivered = make(chan struct{})
 		offer(answers, got)
+		if got.err != nil {
+			writePage(writer, http.StatusBadRequest, pages.Failure)
+		} else {
+			writePage(writer, http.StatusOK, pages.Success)
+		}
+		close(got.delivered)
 	})
+}
+
+func writePage(writer http.ResponseWriter, status int, text string) {
+	body := "<!doctype html><meta charset=\"utf-8\"><p>" + html.EscapeString(text) + "</p>"
+	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+	writer.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	writer.WriteHeader(status)
+	if _, err := io.WriteString(writer, body); err != nil {
+		slog.Warn("the sign in page did not reach the browser", "err", err)
+		return
+	}
+	if err := http.NewResponseController(writer).Flush(); err != nil {
+		slog.Warn("the sign in page could not be flushed to the browser", "err", err)
+	}
 }
 
 func answerOf(query url.Values) answer {

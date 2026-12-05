@@ -12,7 +12,14 @@ const (
 	refreshSkew    = 60 * time.Second
 	maxAnswerBytes = 64 << 10
 	requestTimeout = 30 * time.Second
+	answerDrain    = 2 * time.Second
 )
+
+// Pages are the texts of the page the browser gets after the provider's redirect.
+type Pages struct {
+	Success string
+	Failure string
+}
 
 var (
 	// ErrProviderRefused reports a provider that refused the sign in or its token exchange, without saying why to the operator's log.

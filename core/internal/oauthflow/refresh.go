@@ -112,6 +112,9 @@ func (r *Refresher) reconnect(ctx context.Context, slot string) error {
 }
 
 func (r *Refresher) lockSlot(ctx context.Context, slot string) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, errors.Join(ErrTokensBusy, err)
+	}
 	lock := r.slotOf(slot)
 	select {
 	case lock <- struct{}{}:

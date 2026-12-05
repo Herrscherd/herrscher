@@ -371,3 +371,20 @@ func TestACancelledRemoveDoesNotWaitForARefreshInFlight(t *testing.T) {
 		t.Fatalf("Access = %v", err)
 	}
 }
+
+func TestACancelledContextNeverTakesTheSlot(t *testing.T) {
+	provider := newFakeProvider(t)
+	store := newMemoryStore()
+	refresher := NewRefresher(provider.endpoint(), store, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for range 200 {
+		store.slots["drive.one"] = freshTokens()
+		if err := refresher.Forget(ctx, "drive.one"); !errors.Is(err, ErrTokensBusy) {
+			t.Fatalf("Forget with a cancelled context = %v, want ErrTokensBusy", err)
+		}
+		if _, held := store.slots["drive.one"]; !held {
+			t.Fatal("a cancelled remove dropped the tokens")
+		}
+	}
+}

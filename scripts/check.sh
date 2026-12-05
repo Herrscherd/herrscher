@@ -87,6 +87,9 @@ max_jobs=${HERRSCHER_CHECK_JOBS:-5}
 start_job() {
 	local name=$1
 	shift
+	if [ -n "${HERRSCHER_CHECK_ONLY:-}" ] && [[ ",$HERRSCHER_CHECK_ONLY," != *",$name,"* ]]; then
+		return
+	fi
 	while [ "$(jobs -rp | wc -l)" -ge "$max_jobs" ]; do
 		wait -n || true
 	done
@@ -253,7 +256,7 @@ selected_packages() {
 		cut -d'|' -f1 <<<"$every_package"
 		return
 	fi
-	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || grep -qE "$full_run_triggers" <<<"$changed"; then
+	if [ -n "${HERRSCHER_CHECK_FULL:-}" ] || [ -z "$changed" ] || grep -qE "$full_run_triggers" <<<"$changed"; then
 		cut -d'|' -f1 <<<"$every_package"
 		return
 	fi

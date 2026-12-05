@@ -40,7 +40,7 @@ func TestProjectionRoundTripsThroughDiscover(t *testing.T) {
 		learnedNode("agents/a/skills/retry-http", "wait out a 429 before retrying", "Read Retry-After, sleep, retry once."),
 	}}
 
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
 	found := skills.Discover([]string{learnedRoot(cwd)})
 	if len(found) != 1 {
@@ -66,12 +66,12 @@ func TestProjectionIsStableAcrossRuns(t *testing.T) {
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/x", "t", "b")}}
 	path := filepath.Join(learnedRoot(cwd), "x", "SKILL.md")
 
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 	first, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 	second, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -84,13 +84,13 @@ func TestProjectionIsStableAcrossRuns(t *testing.T) {
 func TestProjectionRemovesWhatIsNoLongerProjected(t *testing.T) {
 	cwd := t.TempDir()
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/gone", "t", "b")}}
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 	if len(skills.Discover([]string{learnedRoot(cwd)})) != 1 {
 		t.Fatal("setup: the skill was not projected")
 	}
 
 	orch.nodes = nil
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
 	if got := skills.Discover([]string{learnedRoot(cwd)}); len(got) != 0 {
 		t.Errorf("an archived skill still lives on disk: %v", got)
@@ -109,9 +109,9 @@ func TestProjectionTouchesNothingOutsideItsOwnRoot(t *testing.T) {
 	}
 
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/learned", "t", "b")}}
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 	orch.nodes = nil
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
 	if _, err := os.Stat(filepath.Join(handWritten, "SKILL.md")); err != nil {
 		t.Fatalf("the projection destroyed a hand-written skill: %v", err)
@@ -120,8 +120,8 @@ func TestProjectionTouchesNothingOutsideItsOwnRoot(t *testing.T) {
 
 func TestProjectionIsSilentWithoutTheCapability(t *testing.T) {
 	cwd := t.TempDir()
-	ProjectLearnedSkills(context.Background(), plainOrch{}, cwd)
-	ProjectLearnedSkills(context.Background(), nil, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), plainOrch{}, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), nil, cwd)
 	if _, err := os.Stat(learnedRoot(cwd)); !os.IsNotExist(err) {
 		t.Errorf("an orchestrator without the capability still made a root: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestProjectionIsSilentWithoutTheCapability(t *testing.T) {
 
 func TestProjectionSurvivesAnUnreachableVault(t *testing.T) {
 	cwd := t.TempDir()
-	ProjectLearnedSkills(context.Background(), &learnedOrch{err: errors.New("vault unreachable")}, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), &learnedOrch{err: errors.New("vault unreachable")}, cwd)
 	if _, err := os.Stat(learnedRoot(cwd)); !os.IsNotExist(err) {
 		t.Errorf("wrote a root despite the error: %v", err)
 	}
@@ -236,7 +236,7 @@ func TestProjectionRemovesTheFormerRoot(t *testing.T) {
 	}
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
 
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
 	if _, err := os.Stat(skills.LegacyLearnedRoot(cwd)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("former root still present (%v), so a stale copy of the skill outlives its node", err)
@@ -261,7 +261,7 @@ func TestProjectionRefusesALinkedHome(t *testing.T) {
 	}
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
 
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
 	if _, err := os.Stat(kept); err != nil {
 		t.Fatalf("a file outside the worktree was removed through a linked .herrscher: %v", err)
@@ -282,7 +282,7 @@ func TestProjectionRefusesALinkedSkillDirectory(t *testing.T) {
 	}
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
 
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
 	if _, err := os.Stat(filepath.Join(outside, "SKILL.md")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the skill was written outside the worktree through a linked skill directory (%v)", err)
@@ -304,7 +304,7 @@ func TestProjectionReplacesALinkedSkillFileWithoutWritingItsTarget(t *testing.T)
 	}
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
 
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
 	if got, err := os.ReadFile(victim); err != nil || string(got) != "precious\n" {
 		t.Fatalf("the target of a linked SKILL.md was overwritten: %q, %v", got, err)
@@ -325,7 +325,7 @@ func TestProjectionKeepsTheFormerRootWhenTheVaultFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ProjectLearnedSkills(context.Background(), &learnedOrch{err: errors.New("vault down")}, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), &learnedOrch{err: errors.New("vault down")}, cwd)
 
 	if _, err := os.Stat(legacy); err != nil {
 		t.Fatalf("the former projection was removed while nothing replaced it: %v", err)
@@ -337,13 +337,13 @@ func TestRunUntilClosedInListsTheSkillsOfItsDirectory(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Chdir(t.TempDir())
 	dir := t.TempDir()
-	ProjectLearnedSkills(context.Background(), &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/brask-release", "release the Brask repository", "Run make tag, then make ship ZONE=4.")}}, dir)
+	ProjectLearnedSkills(context.Background(), testLogger(), &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/brask-release", "release the Brask repository", "Run make tag, then make ship ZONE=4.")}}, dir)
 	in := make(chan contracts.Event, 1)
 	in <- contracts.Event{T: eventwire.EventInput, Text: "release it"}
 	close(in)
 	be := &captureBackend{reply: "ok"}
 
-	if err := RunUntilClosedIn(context.Background(), dir, nil, nil, func(string) (contracts.Backend, error) { return be, nil }, nil, "channel", in, make(chan contracts.Event, 8)); err != nil {
+	if err := RunUntilClosedIn(context.Background(), testLogger(), dir, nil, nil, func(string) (contracts.Backend, error) { return be, nil }, nil, "channel", in, make(chan contracts.Event, 8)); err != nil {
 		t.Fatalf("RunUntilClosedIn: %v", err)
 	}
 	if len(be.contexts) != 1 || !strings.Contains(be.contexts[0], "brask-release") {

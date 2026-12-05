@@ -19,7 +19,7 @@ func blockPartsOf(turn turnContext) []contracts.ContextPart {
 }
 
 func TestStablePrefixOffKeepsMemoryBeforeTheStableBlocks(t *testing.T) {
-	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
+	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}}
 	got := blockPartsOf(composeTurnContext("MEM", nil, aff, "", i18n.English))
 	want := []contracts.ContextPart{contracts.ContextMemory, contracts.ContextSkills, contracts.ContextDelegation, contracts.ContextCapabilities, contracts.ContextIdentity}
 	if !slices.Equal(got, want) {
@@ -28,7 +28,7 @@ func TestStablePrefixOffKeepsMemoryBeforeTheStableBlocks(t *testing.T) {
 }
 
 func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
-	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
+	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
 	turn := composeTurnContext("MEM", nil, aff, "", i18n.English)
 	got := blockPartsOf(turn)
 	want := []contracts.ContextPart{contracts.ContextDelegation, contracts.ContextCapabilities, contracts.ContextIdentity, contracts.ContextSkills, contracts.ContextMemory}
@@ -42,7 +42,7 @@ func TestStablePrefixOnPutsTheStableBlocksBeforeMemory(t *testing.T) {
 }
 
 func TestStablePrefixKeepsTheBytesBeforeMemoryIdenticalAcrossMemoryChanges(t *testing.T) {
-	aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
+	aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
 	first := composeTurnContext("MEM ONE", nil, aff, "", i18n.English).String()
 	second := composeTurnContext("MEM TWO", nil, aff, "", i18n.English).String()
 	prefix := capabilitiesBlock(aff.caps) + blockSeparator + identityBlock(aff.user) + blockSeparator
@@ -75,7 +75,7 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			backend := &noHistoryBackend{}
-			aff := affordances{caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: tc.stable, ledger: newContextLedger(true)}
+			aff := affordances{log: testLogger(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: tc.stable, ledger: newContextLedger(true)}
 			runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
 			if len(backend.prompts) != 1 {
 				t.Fatalf("backend received %d prompts, want 1", len(backend.prompts))
@@ -89,9 +89,9 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 
 func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *testing.T) {
 	roster := stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}}
-	aff := affordances{roster: roster, caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
+	aff := affordances{log: testLogger(), roster: roster, caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
 	prefixOf := func(a affordances) string {
-		return delegationBlock(a.roster, i18n.English) + blockSeparator + capabilitiesBlock(a.caps) + blockSeparator + identityBlock(a.user) + blockSeparator
+		return delegationBlock(testLogger(), a.roster, i18n.English) + blockSeparator + capabilitiesBlock(a.caps) + blockSeparator + identityBlock(a.user) + blockSeparator
 	}
 	backend := &noHistoryBackend{}
 	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")

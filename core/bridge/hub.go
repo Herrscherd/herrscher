@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -110,16 +111,16 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)
 	}
-	defer closeAndWarn(backend)
+	defer closeAndWarn(opts.Log, backend)
 
 	conn, err := dialHub(ctx, opts.HubSocket)
 	if err != nil {
 		return err
 	}
-	defer closeAndWarn(conn)
+	defer closeAndWarn(opts.Log, conn)
 
 	ctrl := &turnController{}
-	approvals := newApprovalChannel(conn.Write, opts.ApprovalWait)
+	approvals := newApprovalChannel(opts.Log, conn.Write, opts.ApprovalWait)
 	events := make(chan contracts.Event)
 	scanErr := make(chan error, 1)
 	go func() {
@@ -146,29 +147,30 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	if err != nil {
 		return fmt.Errorf("working directory: %w", err)
 	}
-	ProjectLearnedSkills(ctx, orch, cwd)
+	ProjectLearnedSkills(ctx, opts.Log, orch, cwd)
 	var pin *scopePin
 	if opts.Scope != nil && !opts.ProjectPinned {
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
 	}
-	skill := newSkillSession(backend, cwd, opts.SkillsBudget)
+	skill := newSkillSession(opts.Log, backend, cwd, opts.SkillsBudget)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, skillMessages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
+		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, skillMessages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
-	return reportControlScan(<-scanErr)
+	return reportControlScan(opts.Log, <-scanErr)
 }
 
-func reportControlScan(err error) error {
+func reportControlScan(log *slog.Logger, err error) error {
 	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, io.EOF) {
 		return nil
 	}
-	logger.Warn("hub control socket read failed", "err", err)
+	log.Warn("hub control socket read failed", "err", err)
 	return fmt.Errorf("hub control socket: %w", err)
 }
 
 type affordances struct {
+	log           *slog.Logger
 	roster        contracts.RosterProvider
 	caps          string
 	selfTools     int
@@ -225,8 +227,8 @@ func (p *scopePin) settle(ctx context.Context, prompt string) string {
 	return chosen
 }
 
-func runHubTurns(ctx context.Context, in <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend) {
-	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, affordances{}, nil)
+func runHubTurns(ctx context.Context, log *slog.Logger, in <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend) {
+	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, affordances{log: log}, nil)
 }
 
 func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, ctrl *turnController, aff affordances, pin *scopePin) {
@@ -247,19 +249,19 @@ func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink con
 				runPick(ctx, sink, backend, event.Value, event.TurnID)
 			default:
 				if err := router.route(ctx, event, lang); err != nil {
-					logTurnFailure(ctx, err)
+					logTurnFailure(ctx, aff.log, err)
 				}
 			}
 		}
 	}
 }
 
-func logTurnFailure(ctx context.Context, err error) {
+func logTurnFailure(ctx context.Context, log *slog.Logger, err error) {
 	if ctx.Err() != nil {
-		logger.Info("backend turn ended by hub shutdown", "err", err)
+		log.Info("backend turn ended by hub shutdown", "err", err)
 		return
 	}
-	logger.Warn("backend turn failed", "err", err)
+	log.Warn("backend turn failed", "err", err)
 }
 
 type turnUsage struct {
@@ -348,7 +350,7 @@ func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skil
 func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin, lang i18n.Language) error {
 	recallTokens, recallErr := aff.recallBudget()
 	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
-		return refuseBudget(sink, event, refusal, aff, lang)
+		return refuseBudget(aff.log, sink, event, refusal, aff, lang)
 	}
 	turnCtx, endTurn := ctrl.begin(ctx)
 	defer endTurn()
@@ -358,8 +360,8 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	sink = turnEventSink{EventSink: sink, identity: event}
 	settledProject := pin.settle(turnCtx, event.Text)
-	memCtx := memoryContext(turnCtx, orch, event.Text, recallTokens, lang)
-	turn := beginTurnOutbox(backend, aff.outbox)
+	memCtx := memoryContext(turnCtx, aff.log, orch, event.Text, recallTokens, lang)
+	turn := beginTurnOutbox(aff.log, backend, aff.outbox)
 	defer turn.discard()
 	composed := composeTurnContext(memCtx, eng, aff, event.Text, lang)
 	aff.lastTurn.remember(composed.sizes())
@@ -367,7 +369,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	prompt := contracts.Prompt{Content: event.Text, Context: injected.String(), Author: event.Who, Attachments: event.Attachments, Language: lang, Outbox: turn.dir}
 	var usage turnUsage
 	var streamed []string
-	var calls toolCallGuard
+	calls := toolCallGuard{log: aff.log}
 	defer calls.report()
 	onEvent := func(event contracts.BackendEvent) {
 		event = calls.receive(event)
@@ -400,23 +402,23 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 		}
 	}
 	turn.emitFiles(ctx, sink)
-	out = withSkillNotice(finishTurnReply(ctx, orch, eng, strings.TrimSpace(out)), aff.skillErr, lang)
+	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out)), aff.skillErr, lang)
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizes(), Resume: resumeToken(backend), Project: settledProject})
-	observeTurn(ctx, orch, &prompt, out)
+	observeTurn(ctx, aff.log, orch, &prompt, out)
 	return failure
 }
 
-func observeTurn(ctx context.Context, orch contracts.Orchestrator, prompt *contracts.Prompt, reply string) {
+func observeTurn(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, prompt *contracts.Prompt, reply string) {
 	if orch == nil {
 		return
 	}
 	if err := orch.Observe(ctx, *prompt, reply); err != nil {
-		logger.Warn("memory observe failed; this turn was not recorded to memory", "err", err)
+		log.Warn("memory observe failed; this turn was not recorded to memory", "err", err)
 	}
 }
 
-func refuseBudget(sink contracts.EventSink, event contracts.Event, refusal error, aff affordances, lang i18n.Language) error {
-	logger.Warn("turn refused: a budget cannot be used", "err", refusal)
+func refuseBudget(log *slog.Logger, sink contracts.EventSink, event contracts.Event, refusal error, aff affordances, lang i18n.Language) error {
+	log.Warn("turn refused: a budget cannot be used", "err", refusal)
 	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{T: eventwire.EventReply, Text: budgetRefusalText(refusal, aff.skillMessages, lang), Done: true, Outcome: contracts.TurnFailed})
 	return nil
 }
@@ -464,6 +466,7 @@ var errToolCallNameTooLong = errors.New("bridge: a tool call's id or tool is lon
 type toolCallGuard struct {
 	refused    int
 	firstError error
+	log        *slog.Logger
 }
 
 func validateToolCall(event contracts.BackendEvent) error {
@@ -498,7 +501,7 @@ func (g *toolCallGuard) report() {
 	if g.refused == 0 {
 		return
 	}
-	logger.Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
+	g.log.Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
 }
 
 func relayBackendEvent(sink contracts.EventSink, usage *turnUsage, event contracts.BackendEvent) {

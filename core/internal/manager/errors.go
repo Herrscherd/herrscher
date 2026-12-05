@@ -27,6 +27,8 @@ var (
 	ErrMissingChannel = clitext.SentinelError("missing channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = clitext.SentinelError("missing name")
+	// ErrAgentMCPRemoved is returned when agent create is given the --mcp parameter, which the MCP registry replaced.
+	ErrAgentMCPRemoved = clitext.SentinelError("agent create no longer takes --mcp")
 	// ErrMissingPath is returned when a command omits the path it operates on.
 	ErrMissingPath = clitext.SentinelError("missing path")
 	// ErrMissingSoul is returned when an agent is created without a soul.

@@ -1,5 +1,5 @@
 // Package agent models a durable companion agent: a persistent home directory
-// holding the agent's persona (SOUL.md), its MCP server declaration (mcp.json),
+// holding the agent's persona (SOUL.md), its MCP profiles (mcp-profiles.json),
 // and its Claude settings (settings.json). The agent is materialized into a
 // disposable session worktree by Agent.Materialize, which copies those files
 // into the worktree as the files Claude Code auto-reads when its cwd is the
@@ -25,7 +25,6 @@ import (
 const (
 	soulFile         = "SOUL.md"
 	userFile         = "USER.md"
-	mcpFile          = "mcp.json"
 	settingsFile     = "settings.json"
 	tagsFile         = "TAGS"
 	backendFile      = "backend"
@@ -280,12 +279,14 @@ type Agent struct {
 	Account string
 	RTK     bool
 	// Role is the delegation role of the session being provisioned, RoleWorker for a session a lead spawned and empty otherwise. It selects the MCP servers the session keeps, see SelectMCP.
-	Role              string
-	ContextDelta      Switch
-	ContextDeltaValue string
-	StablePrefix      Switch
-	StablePrefixValue string
-	MCPNotice         string
+	Role                 string
+	ContextDelta         Switch
+	ContextDeltaValue    string
+	StablePrefix         Switch
+	StablePrefixValue    string
+	MCPNotice            string
+	MCPSource            MCPSource
+	resumeTestBreakpoint func(rel string) error
 }
 
 // Switch is a per-agent on or off setting read from a file under the agent's home. SwitchInherit leaves the daemon's default in force, SwitchOn and SwitchOff override it, and SwitchUnknown is a file holding another value, which the session reads as off with a warning.
@@ -302,7 +303,7 @@ const (
 // Materialize provisions the agent into a session worktree by writing the files
 // Claude Code and Codex read from its working directory:
 //
-//	<worktree>/.mcp.json             (from <home>/mcp.json, cut to the role's servers by <home>/mcp-profiles.json)
+//	<worktree>/.mcp.json             (from the MCP registry, cut to the role's servers by <home>/mcp-profiles.json)
 //	<worktree>/.claude/settings.json (from <home>/settings.json)
 //	<worktree>/.claude/CLAUDE.md     (from <home>/SOUL.md, the layered persona)
 //	<worktree>/AGENTS.md             (from <home>/SOUL.md)
@@ -333,6 +334,9 @@ func (a Agent) Materialize(ctx context.Context, worktree string) error {
 func (a Agent) MaterializeAs(ctx context.Context, worktree, herrscherBin string) error {
 	selection, err := a.SelectMCP(a.Role)
 	if err != nil {
+		return err
+	}
+	if err := refuseTrackedFiles(ctx, worktree); err != nil {
 		return err
 	}
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
@@ -374,7 +378,17 @@ func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selec
 }
 
 func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection) error {
-	if err := a.copyTemplates(home, worktreePath, herrscherBin, selection.Document); err != nil {
+	files, err := a.providerFiles(selection, worktreePath)
+	if err != nil {
+		return err
+	}
+	if err := home.sweepScratch(); err != nil {
+		return err
+	}
+	if err := checkFootprints(home, providerRels()); err != nil {
+		return err
+	}
+	if err := a.writeSettings(home, worktreePath, herrscherBin); err != nil {
 		return err
 	}
 	if err := a.writeInstructions(home, worktreePath); err != nil {
@@ -385,15 +399,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 			return err
 		}
 	}
-	return a.writeCodexConfig(home, worktreePath, selection.Document)
-}
-
-func (a Agent) copyTemplates(home homeFS, worktreePath, herrscherBin string, mcp []byte) error {
-	mcpOut := []byte(strings.ReplaceAll(string(mcp), worktreeToken, jsonStringInner(worktreePath)))
-	if err := writeOwnerOnly(home, ".mcp.json", mcpOut); err != nil {
-		return err
-	}
-	return a.writeSettings(home, worktreePath, herrscherBin)
+	return writeProviderFiles(home, files, a.resumeTestBreakpoint)
 }
 
 func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string) error {
@@ -447,21 +453,9 @@ func (a Agent) writeInstructions(home homeFS, worktreePath string) error {
 	return nil
 }
 
-func (a Agent) writeCodexConfig(home homeFS, worktreePath string, mcp []byte) error {
-	servers, err := parseCodexMCPServers(mcp)
-	if err != nil {
-		return err
-	}
-	codexConfig := renderCodexMCP(servers, worktreePath)
-	return writeOwnerOnly(home, filepath.Join(".codex", "config.toml"), codexConfig)
-}
-
 func writeOwnerOnly(home homeFS, rel string, content []byte) error {
 	if err := home.write(rel, content, ownerFileMode); err != nil {
 		return fmt.Errorf("write %s: %w", filepath.Base(rel), err)
-	}
-	if err := home.restrict(rel, ownerFileMode); err != nil {
-		return fmt.Errorf("restrict %s: %w", filepath.Base(rel), err)
 	}
 	return nil
 }
@@ -481,9 +475,7 @@ func (e *SymlinkedFileError) Error() string {
 // Exported because on a remote host it runs where the repository is, from the
 // worktree verb, rather than beside the file writes.
 func EnsureGitExcludes(ctx context.Context, worktree string) error {
-	inside, err := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--is-inside-work-tree").Output()
-	isWorkTree := err == nil && strings.TrimSpace(string(inside)) == "true"
-	if !isWorkTree {
+	if !isWorkTree(ctx, worktree) {
 		return nil
 	}
 	out, err := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--git-path", "info/exclude").Output()
@@ -527,7 +519,7 @@ func EnsureGitExcludes(ctx context.Context, worktree string) error {
 	return nil
 }
 
-// MCPConfigPath is the mcp.json of the agent, the file the MCP tool weight command reads.
-func (a Agent) MCPConfigPath() string {
-	return filepath.Join(a.Home, mcpFile)
+func isWorkTree(ctx context.Context, worktree string) bool {
+	inside, err := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--is-inside-work-tree").Output()
+	return err == nil && strings.TrimSpace(string(inside)) == "true"
 }

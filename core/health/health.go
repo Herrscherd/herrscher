@@ -96,6 +96,7 @@ type SelfTools struct {
 	Exposure            string
 	Tools               int
 	SchemaBytes         int
+	Missing             []string
 }
 
 // TurnBytes is what the declarations add to each turn of a session: their size when sessions get the server, nothing otherwise.

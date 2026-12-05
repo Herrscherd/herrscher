@@ -134,6 +134,11 @@ func notASessionArgs() map[string]bool {
 		"schedule run name":     true,
 		"schedule pause name":   true,
 		"schedule resume name":  true,
+		"mcp add name":          true,
+		"mcp remove name":       true,
+		"mcp restart name":      true,
+		"mcp enable name":       true,
+		"mcp disable name":      true,
 		"vault set name":        true,
 		"vault rm name":         true,
 	}

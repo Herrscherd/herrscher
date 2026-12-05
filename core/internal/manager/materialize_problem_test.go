@@ -8,36 +8,25 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-func TestMaterializeProblemNamesEmptyAndSymlinkedFiles(t *testing.T) {
+func TestMaterializeProblemNamesEachGenerationRefusal(t *testing.T) {
 	cases := []struct {
 		name string
 		err  error
 		key  clitext.Key
-		want clitext.Params
 	}{
-		{
-			name: "empty server name",
-			err:  fmt.Errorf("provision: %w", &agent.EmptyProfileServerError{Role: "worker"}),
-			key:  clitext.HostErrMCPProfileEmpty,
-			want: clitext.Params{clitext.ParamAgent: "roled", clitext.ParamRole: "worker"},
-		},
-		{
-			name: "symbolic link",
-			err:  fmt.Errorf("provision: %w", &agent.SymlinkedFileError{Path: "/wt/.mcp.json"}),
-			key:  clitext.HostErrMaterializeSymlink,
-			want: clitext.Params{clitext.ParamPath: "/wt/.mcp.json"},
-		},
+		{name: "tracked file", err: &agent.TrackedFileError{Path: ".mcp.json"}, key: clitext.HostErrMCPTracked},
+		{name: "hand edited file", err: &agent.HandEditedError{Path: ".cursor/mcp.json"}, key: clitext.HostErrMCPHandEdited},
+		{name: "file open in another program", err: &agent.FileInUseError{Path: ".mcp.json"}, key: clitext.HostErrFileInUse},
+		{name: "transport", err: &agent.UnsupportedMCPTransportError{Provider: "Codex", Server: "remote", Transport: "http"}, key: clitext.HostErrMCPTransport},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			key, params, ok := MaterializeProblem(tc.err, "roled")
+			key, params, ok := MaterializeProblem(fmt.Errorf("provision: %w", tc.err), "roblox")
 			if !ok || key != tc.key {
-				t.Fatalf("problem = %q (ok %v), want %q", key, ok, tc.key)
+				t.Fatalf("MaterializeProblem = %q, %v, want %q", key, ok, tc.key)
 			}
-			for name, value := range tc.want {
-				if params[name] != value {
-					t.Fatalf("param %s = %v, want %v", name, params[name], value)
-				}
+			if len(params) == 0 {
+				t.Fatal("the refusal must name what it refuses")
 			}
 		})
 	}

@@ -103,11 +103,15 @@ func selfToolsProbes(inputs healthInputs) []health.Probe {
 		return nil
 	}
 	facts := inputs.selfTools()
+	state := contracts.HealthOK
+	if len(facts.Missing) > 0 {
+		state = contracts.HealthDegraded
+	}
 	return []health.Probe{{
 		Check: health.Check{Group: health.GroupCore, Name: health.ServiceSelfTools, Facts: health.Facts{SelfTools: &facts}},
 		Run: func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Facts) {
 			if !deep || !facts.Enabled || inputs.selfToolsAnswer == nil || principalOf(ctx).Session != "" {
-				return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{SelfTools: &facts}
+				return contracts.ProbeReport{State: state}, health.Facts{SelfTools: &facts}
 			}
 			answered, err := inputs.selfToolsAnswer(ctx, inputs.daemon.Socket)
 			if err != nil {
@@ -116,7 +120,7 @@ func selfToolsProbes(inputs healthInputs) []health.Probe {
 			}
 			measured := facts
 			measured.Tools = answered
-			return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{SelfTools: &measured}
+			return contracts.ProbeReport{State: state}, health.Facts{SelfTools: &measured}
 		},
 	}}
 }

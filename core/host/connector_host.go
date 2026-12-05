@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -120,6 +121,21 @@ func (c *connectorHost) isAdd(args []string) bool {
 	}
 	verb, hosted := verbs.hostVerb(path)
 	return hosted && verb == verbAdd
+}
+
+func (c *connectorHost) runSync(ctx context.Context, report func(family string, err error)) {
+	if c == nil {
+		return
+	}
+	var running sync.WaitGroup
+	for family, verbs := range c.families {
+		running.Add(1)
+		go func() {
+			defer running.Done()
+			verbs.service.RunSync(ctx, func(err error) { report(family, err) })
+		}()
+	}
+	running.Wait()
 }
 
 func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps) {

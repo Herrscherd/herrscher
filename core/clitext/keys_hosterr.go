@@ -29,6 +29,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.vault_key_length":              nil,
 		"cli.host.fault.vault_key_encoding":            nil,
 		"cli.host.fault.nats_needs_tls_url":            nil,
+		"cli.host.fault.nats_url_names_no_server":      nil,
 		"cli.host.fault.vault_locked":                  nil,
 		"cli.host.fault.vault_empty_secret":            nil,
 		"cli.host.fault.vault_not_found":               nil,

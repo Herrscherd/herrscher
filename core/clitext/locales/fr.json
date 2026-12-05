@@ -3683,6 +3683,11 @@
     "other": "un serveur NATS hors de cette machine demande une URL tls:// ou wss:// : nats:// et ws:// ne sont acceptées que pour localhost ou une adresse de bouclage"
   },
   {
+    "id": "cli.host.fault.nats_url_names_no_server",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats url names no server)",
+    "other": "une URL NATS ne nomme aucun serveur ou ne peut pas être lue : donnez chaque serveur, séparé par des virgules, sous la forme hôte:port ou d'une URL"
+  },
+  {
     "id": "cli.host.fault.announce_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
     "other": "le daemon s'arrête et n'annonce plus rien"

@@ -14,6 +14,9 @@ import (
 // ErrNATSNeedsTLSURL reports a plaintext NATS URL that points off this machine.
 var ErrNATSNeedsTLSURL = errors.New("a NATS server off this machine needs a tls:// or wss:// URL: nats:// and ws:// are accepted only for localhost or a loopback address")
 
+// ErrNATSURLNamesNoServer reports a NATS URL list with an empty or unreadable entry.
+var ErrNATSURLNamesNoServer = errors.New("a NATS URL names no server or cannot be read: give each server, separated by commas, as host:port or as a URL")
+
 // ConnectNATS dials the NATS servers listed in urls. A tls:// or wss:// server is reached under the third-party TLS
 // policy, a plaintext URL is refused unless it points at this machine, and servers announced by the cluster are ignored.
 func ConnectNATS(urls string) (*nats.Conn, error) {
@@ -52,8 +55,8 @@ func natsURLIsSecure(server string) (bool, error) {
 		server = "nats://" + server
 	}
 	parsed, err := url.Parse(server)
-	if err != nil {
-		return false, err
+	if err != nil || parsed.Hostname() == "" {
+		return false, ErrNATSURLNamesNoServer
 	}
 	switch strings.ToLower(parsed.Scheme) {
 	case "tls", "wss":
@@ -66,6 +69,7 @@ func natsURLIsSecure(server string) (bool, error) {
 }
 
 func natsHostIsThisMachine(host string) bool {
+	host = strings.TrimSuffix(host, ".")
 	if strings.EqualFold(host, "localhost") {
 		return true
 	}

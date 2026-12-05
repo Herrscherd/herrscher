@@ -76,7 +76,11 @@ The NATS server is third-party software, so its client takes the third-party pol
 always speak ML-KEM yet. A plaintext `nats://` or `ws://` URL is accepted only for `localhost` or a loopback address,
 and any other host is refused before a connection is opened. The CONNECT line carries the credentials of the URL, so a
 plaintext URL off this machine would send them in clear, and the NATS client would upgrade such a URL to TLS with its
-own TLS 1.2 settings when the server asks for it. The client also ignores the servers a cluster announces, so a
+own TLS 1.2 settings when the server asks for it. That upgrade still happens for a local server that asks for TLS
+behind a `nats://` URL, so such a server is reached with a TLS 1.2 floor; give it a `tls://` URL to get the
+third-party policy. A host is matched as written: `localhost`, with or without a final dot, or an IP address Go
+parses as loopback, so a short form such as `127.1` is refused like any other host. An empty or unreadable entry is
+refused with its own message, which never repeats the URL. The client also ignores the servers a cluster announces, so a
 reconnection only goes to the servers of the URL.
 
 The OTLP exporter is the one client that may run in plaintext, and only on purpose. The gRPC exporter goes in

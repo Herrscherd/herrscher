@@ -19,6 +19,8 @@ func TestNATSURLsAsksForTLSOnlyForATLSScheme(t *testing.T) {
 		"nats://127.0.0.1:4222":                       false,
 		"127.0.0.1:4222":                              false,
 		"localhost:4222":                              false,
+		"localhost.:4222":                             false,
+		"LOCALHOST:4222":                              false,
 		"nats://[::1]:4222":                           false,
 		"ws://127.0.0.1:8080":                         false,
 		"tls://nats.example:4222":                     true,
@@ -40,10 +42,30 @@ func TestConnectNATSRefusesAPlaintextURLOffThisMachine(t *testing.T) {
 		"192.0.2.1:4222",
 		"ws://nats.example:8080",
 		"nats://localhost.example:4222",
+		"nats://127.1:4222",
 		"tls://nats.example:4222, nats://192.0.2.1:4222",
 	} {
 		if _, err := ConnectNATS(urls); !errors.Is(err, ErrNATSNeedsTLSURL) {
 			t.Errorf("ConnectNATS(%q) err = %v, want ErrNATSNeedsTLSURL", urls, err)
+		}
+	}
+}
+
+func TestConnectNATSRefusesAnEntryThatNamesNoServer(t *testing.T) {
+	for _, urls := range []string{
+		"",
+		"nats://",
+		"nats://:4222",
+		"nats://127.0.0.1:4222,",
+		"nats://127.0.0.1:4222, ,tls://b.example:4222",
+		"nats://user:pa%zzss@127.0.0.1:4222",
+	} {
+		_, err := ConnectNATS(urls)
+		if !errors.Is(err, ErrNATSURLNamesNoServer) {
+			t.Errorf("ConnectNATS(%q) err = %v, want ErrNATSURLNamesNoServer", urls, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "pa%zzss") {
+			t.Errorf("ConnectNATS(%q) err = %v, the password reached the error text", urls, err)
 		}
 	}
 }

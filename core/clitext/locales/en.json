@@ -3683,6 +3683,11 @@
     "other": "a NATS server off this machine needs a tls:// or wss:// URL: nats:// and ws:// are accepted only for localhost or a loopback address"
   },
   {
+    "id": "cli.host.fault.nats_url_names_no_server",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats url names no server)",
+    "other": "a NATS URL names no server or cannot be read: give each server, separated by commas, as host:port or as a URL"
+  },
+  {
     "id": "cli.host.fault.announce_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
     "other": "the daemon is stopping and announces nothing more"

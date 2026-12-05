@@ -332,3 +332,42 @@ func TestAnUnreadableAnswerNamesNoByteOfItsBody(t *testing.T) {
 		t.Fatalf("the error names the provider's answer: %q", text)
 	}
 }
+
+func TestACancelledRemoveDoesNotWaitForARefreshInFlight(t *testing.T) {
+	provider := newFakeProvider(t)
+	provider.gate = make(chan struct{})
+	provider.entered = make(chan struct{}, 1)
+	release := sync.OnceFunc(func() { close(provider.gate) })
+	t.Cleanup(release)
+	store := newMemoryStore()
+	store.slots["drive.one"] = staleTokens(goodRefresh)
+	refresher := NewRefresher(provider.endpoint(), store, nil)
+
+	accessed := make(chan error, 1)
+	go func() {
+		_, err := refresher.Access(context.Background(), "drive.one")
+		accessed <- err
+	}()
+	<-provider.entered
+	ctx, cancel := context.WithCancel(context.Background())
+	forgotten := make(chan error, 1)
+	go func() {
+		forgotten <- refresher.Forget(ctx, "drive.one")
+	}()
+	cancel()
+	select {
+	case err := <-forgotten:
+		if !errors.Is(err, ErrTokensBusy) || !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancelled Forget = %v, want ErrTokensBusy and context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a cancelled remove kept waiting for the refresh in flight")
+	}
+	if _, held := store.slots["drive.one"]; !held {
+		t.Fatal("a cancelled remove dropped the tokens")
+	}
+	release()
+	if err := <-accessed; err != nil {
+		t.Fatalf("Access = %v", err)
+	}
+}

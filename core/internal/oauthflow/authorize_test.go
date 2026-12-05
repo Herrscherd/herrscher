@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
@@ -353,7 +354,7 @@ func statusFromBrowser(target string) int {
 }
 
 func TestAuthorizeAnswersTheBrowserBeforeItsListenerCloses(t *testing.T) {
-	for range 40 {
+	for range 300 {
 		provider := newFakeProvider(t)
 		statuses := make(chan int, 1)
 		_, err := Authorize(context.Background(), Request{
@@ -378,5 +379,96 @@ func TestAuthorizeAnswersTheBrowserBeforeItsListenerCloses(t *testing.T) {
 		if status := <-statuses; status != http.StatusOK {
 			t.Fatalf("the browser got status %d for the callback, want 200 before the listener closed", status)
 		}
+	}
+}
+
+func strayConnection(t *testing.T, redirect string) {
+	t.Helper()
+	addr := strings.TrimSuffix(strings.TrimPrefix(redirect, "http://"), callbackPath)
+	conn, err := (&net.Dialer{}).DialContext(context.Background(), "tcp", addr)
+	if err != nil {
+		t.Fatalf("stray connection: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := conn.Close(); closeErr != nil {
+			t.Errorf("close of the stray connection: %v", closeErr)
+		}
+	})
+}
+
+func TestAStrayConnectionDoesNotDelayTheAnswer(t *testing.T) {
+	provider := newFakeProvider(t)
+	type reply struct {
+		status int
+		at     time.Time
+	}
+	replies := make(chan reply, 1)
+	_, err := Authorize(context.Background(), Request{
+		Endpoint: provider.endpoint(),
+		Wait:     testWait,
+		Link: func(link string) {
+			redirect := listenedAt(t, link)
+			strayConnection(t, redirect)
+			authURL, parseErr := url.Parse(link)
+			if parseErr != nil {
+				t.Errorf("authorization URL: %v", parseErr)
+				return
+			}
+			provider.recordChallenge(authURL)
+			callback := redirect + "?" + url.Values{"code": {goodCode}, "state": {authURL.Query().Get("state")}}.Encode()
+			go func() {
+				replies <- reply{status: statusFromBrowser(callback), at: time.Now()}
+			}()
+		},
+	})
+	returned := time.Now()
+	if err != nil {
+		t.Fatalf("Authorize: %v", err)
+	}
+	got := <-replies
+	if got.status != http.StatusOK {
+		t.Fatalf("the browser got status %d, want 200", got.status)
+	}
+	if lag := returned.Sub(got.at); lag > 100*time.Millisecond {
+		t.Fatalf("Authorize returned %v after the browser's answer: a stray connection delays the sign in", lag)
+	}
+}
+
+func TestACancelledSignInDoesNotWaitForAStrayConnection(t *testing.T) {
+	provider := newFakeProvider(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := time.Now()
+	_, err := Authorize(ctx, Request{
+		Endpoint: provider.endpoint(),
+		Wait:     testWait,
+		Link: func(link string) {
+			strayConnection(t, listenedAt(t, link))
+			cancel()
+		},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Authorize = %v, want context.Canceled", err)
+	}
+	if elapsed := time.Since(started); elapsed > 500*time.Millisecond {
+		t.Fatalf("a cancelled sign in returned after %v: it waited for a stray connection", elapsed)
+	}
+}
+
+func TestTheCallbackAnswerIsFlushedAndCompleteWhenTheHandlerReturns(t *testing.T) {
+	const host = "127.0.0.1:9"
+	answers := make(chan answer, 1)
+	handler := callbackHandler("state-of-this-sign-in", []string{host}, answers)
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+host+callbackPath+"?"+url.Values{"code": {goodCode}, "state": {"state-of-this-sign-in"}}.Encode(), http.NoBody)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if !recorder.Flushed {
+		t.Fatal("the callback answer was not flushed when its handler returned: the listener may close before the browser gets it")
+	}
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Content-Length") != "0" {
+		t.Fatalf("callback answer = status %d, Content-Length %q, want a complete 200", recorder.Code, recorder.Header().Get("Content-Length"))
+	}
+	if got := <-answers; got.err != nil || got.code != goodCode {
+		t.Fatalf("the answer offered = %+v, want the code", got)
 	}
 }

@@ -112,21 +112,12 @@ func awaitCode(ctx context.Context, req Request, proof pkce, state string) (stri
 		}
 	}()
 	code, err := waitForCode(ctx, req, proof, state, listener.Addr().String(), answers)
-	closeErr := shutdownAfterAnswer(ctx, server)
+	closeErr := server.Close()
 	<-served
 	if closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
 		err = errors.Join(err, closeErr)
 	}
 	return code, err
-}
-
-func shutdownAfterAnswer(parent context.Context, server *http.Server) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), answerDrain)
-	defer cancel()
-	if err := server.Shutdown(ctx); err != nil {
-		return server.Close()
-	}
-	return nil
 }
 
 func waitForCode(ctx context.Context, req Request, proof pkce, state, addr string, answers <-chan answer) (string, error) {
@@ -164,12 +155,16 @@ func callbackHandler(state string, hosts []string, answers chan<- answer) http.H
 			return
 		}
 		got := answerOf(query)
-		offer(answers, got)
+		status := http.StatusOK
 		if got.err != nil {
-			writer.WriteHeader(http.StatusBadRequest)
-			return
+			status = http.StatusBadRequest
 		}
-		writer.WriteHeader(http.StatusOK)
+		writer.Header().Set("Content-Length", "0")
+		writer.WriteHeader(status)
+		if flushErr := http.NewResponseController(writer).Flush(); flushErr != nil {
+			got.err = errors.Join(got.err, flushErr)
+		}
+		offer(answers, got)
 	})
 }
 

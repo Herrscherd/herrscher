@@ -12,7 +12,6 @@ const (
 	refreshSkew    = 60 * time.Second
 	maxAnswerBytes = 64 << 10
 	requestTimeout = 30 * time.Second
-	answerDrain    = 2 * time.Second
 )
 
 var (
@@ -36,6 +35,8 @@ var (
 	ErrUnnamedRefusal = errors.New("the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept")
 	// ErrNeedsSignIn reports an instance marked to sign in again, whose refresh the host no longer asks the provider for.
 	ErrNeedsSignIn = errors.New("this instance is marked to sign in again: remove it, then add it again")
+	// ErrTokensBusy reports a remove or a refresh that gave up waiting for a refresh of the same instance in flight: nothing was written.
+	ErrTokensBusy = errors.New("the tokens of this instance are being refreshed: try again once the refresh ends")
 	// ErrNoTokens reports an instance the host holds no token for.
 	ErrNoTokens = errors.New("the host holds no token for this instance: sign in again")
 )

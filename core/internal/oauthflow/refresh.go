@@ -27,13 +27,13 @@ type Refresher struct {
 	store    Store
 	client   *http.Client
 	mu       sync.Mutex
-	slots    map[string]*sync.Mutex
+	slots    map[string]chan struct{}
 }
 
 // NewRefresher returns the refresher of the sign in endpoint, keeping its
 // tokens in store. A nil client is the default client of the sign in.
 func NewRefresher(endpoint contracts.OAuthEndpoint, store Store, client *http.Client) *Refresher {
-	return &Refresher{endpoint: endpoint, store: store, client: client, slots: make(map[string]*sync.Mutex)}
+	return &Refresher{endpoint: endpoint, store: store, client: client, slots: make(map[string]chan struct{})}
 }
 
 // Access returns a valid access token for slot, refreshing it first when it is
@@ -44,9 +44,11 @@ func NewRefresher(endpoint contracts.OAuthEndpoint, store Store, client *http.Cl
 // ErrNeedsSignIn without asking the provider again. Other failures keep the
 // tokens. The other slots are untouched.
 func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
-	lock := r.lockOf(slot)
-	lock.Lock()
-	defer lock.Unlock()
+	release, err := r.lockSlot(ctx, slot)
+	if err != nil {
+		return "", err
+	}
+	defer release()
 	tokens, err := r.store.Load(ctx, slot)
 	if err != nil {
 		return "", err
@@ -86,9 +88,11 @@ func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 // flight to end, so that the refresh never writes the slot back after it was
 // dropped.
 func (r *Refresher) Forget(ctx context.Context, slot string) error {
-	lock := r.lockOf(slot)
-	lock.Lock()
-	defer lock.Unlock()
+	release, err := r.lockSlot(ctx, slot)
+	if err != nil {
+		return err
+	}
+	defer release()
 	return r.store.Forget(ctx, slot)
 }
 
@@ -107,12 +111,22 @@ func (r *Refresher) reconnect(ctx context.Context, slot string) error {
 	return ErrReconnect
 }
 
-func (r *Refresher) lockOf(slot string) *sync.Mutex {
+func (r *Refresher) lockSlot(ctx context.Context, slot string) (func(), error) {
+	lock := r.slotOf(slot)
+	select {
+	case lock <- struct{}{}:
+		return func() { <-lock }, nil
+	case <-ctx.Done():
+		return nil, errors.Join(ErrTokensBusy, ctx.Err())
+	}
+}
+
+func (r *Refresher) slotOf(slot string) chan struct{} {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	lock, held := r.slots[slot]
 	if !held {
-		lock = new(sync.Mutex)
+		lock = make(chan struct{}, 1)
 		r.slots[slot] = lock
 	}
 	return lock

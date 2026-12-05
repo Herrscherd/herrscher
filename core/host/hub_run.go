@@ -245,7 +245,10 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}
 	kinds := contributedKinds(options.ContributedCommands)
 	specs := renderedSpecs(reg, options.Language, log)
-	drift := newSelfToolsDrift()
+	drift := newSelfToolsDrift(func(name string) bool {
+		_, live := store.FindSession(name)
+		return live
+	})
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
 	measured := selfTools()
 	verbClass := verbClasses(deps.connectors, settings.pluginWrites.policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)

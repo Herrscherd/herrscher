@@ -20,7 +20,7 @@ import (
 )
 
 func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
-	drift := newSelfToolsDrift()
+	drift := newSelfToolsDrift(alwaysLive)
 	var warned []string
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		return fmt.Errorf("write .mcp.json: %w", &agent.HandEditedError{Path: ".mcp.json"})
@@ -37,7 +37,7 @@ func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
 }
 
 func TestTheSelfToolsWarningClearsOnceTheFileIsRestored(t *testing.T) {
-	drift := newSelfToolsDrift()
+	drift := newSelfToolsDrift(alwaysLive)
 	edited := true
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		if edited {
@@ -59,8 +59,8 @@ func TestTheHandEditedWarningNamesTheFileAndHowToRestoreIt(t *testing.T) {
 		lang i18n.Language
 		want []string
 	}{
-		{i18n.English, []string{"s1: .mcp.json was edited by hand", "delete .mcp.json and start the session again"}},
-		{i18n.French, []string{"s1 : .mcp.json a été modifié à la main", "supprime .mcp.json puis relance la session"}},
+		{i18n.English, []string{"s1: .mcp.json was edited by hand", "delete .mcp.json, then delete the session and create it again", "the hand edits in it are lost"}},
+		{i18n.French, []string{"s1 : .mcp.json a été modifié à la main", "supprime .mcp.json, puis supprime la session et crée-la à nouveau", "les modifications faites à la main sont perdues"}},
 	}
 	for _, tc := range cases {
 		var out bytes.Buffer
@@ -74,7 +74,7 @@ func TestTheHandEditedWarningNamesTheFileAndHowToRestoreIt(t *testing.T) {
 }
 
 func TestTheHealthFactsListTheMissingEntryAndTheProbeIsDegraded(t *testing.T) {
-	drift := newSelfToolsDrift()
+	drift := newSelfToolsDrift(alwaysLive)
 	drift.record("s1", []string{".mcp.json"})
 	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), config.Config{}, func(string) string { return "" }, drift)()
 	if len(facts.Missing) != 1 || facts.Missing[0] != "s1: .mcp.json" {

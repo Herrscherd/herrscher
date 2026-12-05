@@ -31,26 +31,34 @@ type selfToolsProvision func(ctx context.Context, worktree string) error
 
 type selfToolsDrift struct {
 	mu      sync.Mutex
+	live    func(session string) bool
 	entries map[string][]string
 }
 
-func newSelfToolsDrift() *selfToolsDrift {
-	return &selfToolsDrift{entries: make(map[string][]string)}
+func newSelfToolsDrift(live func(session string) bool) *selfToolsDrift {
+	return &selfToolsDrift{live: live, entries: make(map[string][]string)}
 }
 
 func (d *selfToolsDrift) record(session string, paths []string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if len(paths) == 0 {
-		delete(d.entries, session)
-		return
-	}
 	d.entries[session] = paths
+}
+
+func (d *selfToolsDrift) clear(session string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	delete(d.entries, session)
 }
 
 func (d *selfToolsDrift) missing() []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	for session := range d.entries {
+		if !d.live(session) {
+			delete(d.entries, session)
+		}
+	}
 	var out []string
 	for _, session := range slices.Sorted(maps.Keys(d.entries)) {
 		for _, path := range d.entries[session] {
@@ -82,9 +90,14 @@ func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *se
 		}
 		err := provision(ctx, sess.Worktree)
 		edited := handEditedPaths(err)
-		drift.record(sess.Name, edited)
-		for _, path := range edited {
-			warn(sess.Name, path)
+		switch {
+		case len(edited) > 0:
+			drift.record(sess.Name, edited)
+			for _, path := range edited {
+				warn(sess.Name, path)
+			}
+		case err == nil:
+			drift.clear(sess.Name)
 		}
 		if err != nil {
 			log.Warn("self tools not fully materialized", "session", sess.Name, "err", err)

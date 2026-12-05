@@ -67,6 +67,7 @@ type worktreeFlags struct {
 	op           string
 	token        string
 	manifest     string
+	clearMCP     bool
 }
 
 func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
@@ -80,6 +81,7 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 	step := flags.String("op", "", "session move step (move only)")
 	token := flags.String("token", "", "conversation token of the session (move only)")
 	manifest := flags.String("manifest", "", "captured manifest as JSON (move apply only)")
+	clearMCP := flags.Bool("clear-mcp", false, "clear the provider files Herrscher wrote (materialize only)")
 	if err := flags.Parse(rest); err != nil {
 		return worktreeFlags{}, err
 	}
@@ -94,6 +96,7 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 		op:           *step,
 		token:        *token,
 		manifest:     *manifest,
+		clearMCP:     *clearMCP,
 	}, nil
 }
 
@@ -107,6 +110,9 @@ func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMess
 	case worktreeSubRemove:
 		return removeWorktree(ctx, worktrees, file)
 	case "materialize":
+		if file.clearMCP {
+			return clearWorktreeMCP(ctx, cliMessages, clitext.ClientLanguage(), file.worktreePath)
+		}
 		return materializeWorktree(ctx, hostMessages, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
 	default:
 		return &unknownWorktreeSubcommandError{Sub: file.sub}
@@ -142,6 +148,16 @@ func materializeWorktree(ctx context.Context, messages *Messages, cliMessages *c
 		return err
 	}
 	return emitJSON(map[string]bool{"materialized": true})
+}
+
+func clearWorktreeMCP(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, worktreePath string) error {
+	if worktreePath == "" {
+		return errWorktreeMaterializeRequired
+	}
+	if err := agent.ClearMCP(ctx, worktreePath); err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
+	}
+	return emitJSON(map[string]bool{"cleared": true})
 }
 
 func emitJSON(v any) error {

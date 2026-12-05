@@ -54,6 +54,8 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{"remote.no_remote", map[string]any{"Category": "gpu", "Detail": "boom"}, "résolveur : aucun distant gpu n'a annoncé son adresse : boom", "resolver: no remote gpu announced: boom"},
 			{"remote.unavailable", map[string]any{"Attempts": 3, "Category": "gpu", "Detail": "boom", "Elapsed": "2s"}, "résolveur : ressource distante gpu indisponible après 3 tentative(s) en 2s : boom", "resolver: remote gpu unavailable after 3 attempt(s) in 2s: boom"},
 			{"remote.stage_agent", map[string]any{"Name": "scripter", "Detail": "boom"}, `préparation de l'agent "scripter" impossible : boom`, `stage agent "scripter": boom`},
+			{"remote.stage_mcp", map[string]any{"Detail": "boom"}, "préparation des fichiers MCP impossible : boom", "stage the MCP files: boom"},
+			{"remote.pack_mcp", map[string]any{"Detail": "boom"}, "empaquetage des fichiers MCP impossible : boom", "pack the MCP files: boom"},
 			{"remote.extract_archive", map[string]any{"Path": "/w", "Detail": "boom"}, "décompression de l'archive de l'agent dans /w impossible : boom", "cannot unpack the agent archive into /w: boom"},
 			{"remote.extract_member", map[string]any{"Member": "a.txt", "Detail": "boom"}, "extraction de a.txt impossible : boom", "cannot extract a.txt: boom"},
 			{"remote.unsafe_member", map[string]any{"Member": "../x", "Root": "/w"}, "élément d'archive refusé : ../x sortirait de /w", "refusing archive member ../x: it lands outside /w"},

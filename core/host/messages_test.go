@@ -161,6 +161,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"provision.smoke":                        {"Detail", "Host"},
 		"remote.stage_agent":                     {"Detail", "Name"},
 		"remote.pack_agent":                      {"Detail", "Name"},
+		"remote.stage_mcp":                       {"Detail"},
+		"remote.pack_mcp":                        {"Detail"},
 		"remote.no_remote":                       {"Category", "Detail"},
 		"remote.unavailable":                     {"Attempts", "Category", "Detail", "Elapsed"},
 		"remote.extract_archive":                 {"Detail", "Path"},

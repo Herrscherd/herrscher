@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -64,7 +65,7 @@ func (e *mcpTransportError) Error() string {
 type mcpProbe func(context.Context, agent.MCPServer) mcpweight.Result
 
 type mcpRefresher interface {
-	RefreshMCP(ctx context.Context, name string) error
+	ChangeMCPUse(ctx context.Context, change, revert func() error) error
 }
 
 type mcpRegistry struct {
@@ -476,11 +477,11 @@ func (r mcpRegistry) toggle(ctx context.Context, input contracts.Input, disabled
 func (r mcpRegistry) apply(ctx context.Context, scope mcpScope, name string, disabled bool) error {
 	switch {
 	case scope.agent != "":
-		return r.useByAgent(scope.agent, name, disabled)
+		return r.useByAgent(ctx, scope.agent, name, disabled)
 	case scope.session != "":
 		return r.cutBySession(ctx, scope.session, name, disabled)
 	case scope.defaults:
-		return r.useByDefault(name, disabled)
+		return r.useByDefault(ctx, name, disabled)
 	}
 	if _, err := r.store.SetMCPDisabled(name, disabled); err != nil {
 		return r.toggleFailure(err, name)
@@ -488,35 +489,36 @@ func (r mcpRegistry) apply(ctx context.Context, scope mcpScope, name string, dis
 	return nil
 }
 
-func (r mcpRegistry) useByAgent(agentName, name string, disabled bool) error {
+func (r mcpRegistry) useByAgent(ctx context.Context, agentName, name string, disabled bool) error {
 	if _, ok := r.agents.Get(agentName); !ok {
 		return &UnknownError{Kind: kindAgent, Name: agentName}
 	}
-	if err := r.store.SetMCPAgentUse(agentName, name, !disabled); err != nil {
-		return r.toggleFailure(err, name)
-	}
-	return nil
+	return r.changeUse(ctx, name, disabled, func(off bool) error {
+		return r.store.SetMCPAgentUse(agentName, name, !off)
+	})
 }
 
-func (r mcpRegistry) useByDefault(name string, disabled bool) error {
-	if err := r.store.SetMCPDefaultUse(name, !disabled); err != nil {
-		return r.toggleFailure(err, name)
-	}
-	return nil
+func (r mcpRegistry) useByDefault(ctx context.Context, name string, disabled bool) error {
+	return r.changeUse(ctx, name, disabled, func(off bool) error {
+		return r.store.SetMCPDefaultUse(name, !off)
+	})
 }
 
 func (r mcpRegistry) cutBySession(ctx context.Context, session, name string, disabled bool) error {
 	if !r.sessionKnown(session) {
 		return &NotFoundError{Kind: kindSession, Name: session}
 	}
-	if err := r.store.SetSessionMCPCut(session, name, disabled); err != nil {
-		return r.toggleFailure(err, name)
+	return r.changeUse(ctx, name, disabled, func(off bool) error {
+		return r.store.SetSessionMCPCut(session, name, off)
+	})
+}
+
+func (r mcpRegistry) changeUse(ctx context.Context, name string, disabled bool, set func(off bool) error) error {
+	err := r.refresher.ChangeMCPUse(ctx, func() error { return set(disabled) }, func() error { return set(!disabled) })
+	if refresh, ok := errors.AsType[*manager.MCPRefreshError](err); ok {
+		return r.fail(refresh.Err, clitext.MCPErrRefresh, clitext.Params{clitext.ParamSession: refresh.Session})
 	}
-	if err := r.refresher.RefreshMCP(ctx, session); err != nil {
-		refreshErr := r.fail(err, clitext.MCPErrRefresh, clitext.Params{clitext.ParamSession: session})
-		return errors.Join(refreshErr, r.store.SetSessionMCPCut(session, name, !disabled))
-	}
-	return nil
+	return r.toggleFailure(err, name)
 }
 
 func (r mcpRegistry) sessionKnown(session string) bool {

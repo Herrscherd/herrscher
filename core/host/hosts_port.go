@@ -238,6 +238,24 @@ func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent
 	return rem.Materialize(ctx, worktreePath, payload)
 }
 
+func (p hostPlacer) MaterializeMCP(ctx context.Context, name string, selection agent.MCPSelection, worktreePath string) error {
+	if name == "" {
+		return agent.ProvisionMCP(ctx, worktreePath, selection)
+	}
+	_, rem, err := p.resolve(name)
+	if err != nil {
+		return err
+	}
+	if len(selection.Servers) == 0 {
+		return rem.ClearMCP(ctx, worktreePath)
+	}
+	payload, err := stageMCPTar(p.messages, selection, worktreePath)
+	if err != nil {
+		return err
+	}
+	return rem.Materialize(ctx, worktreePath, payload)
+}
+
 func binIf(hook bool, bin string) string {
 	if !hook {
 		return ""

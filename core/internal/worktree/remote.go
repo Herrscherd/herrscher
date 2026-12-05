@@ -134,7 +134,16 @@ func (r *Remote) BranchAt(ctx context.Context, path string) (string, error) {
 // payload is a tar stream, which the verb on the far side extracts before
 // adding the git excludes that materialization owns.
 func (r *Remote) Materialize(ctx context.Context, worktreePath string, payload io.Reader) error {
-	cmd := r.run.Command(ctx, "", r.bin, "worktree", "materialize", "--worktree", worktreePath)
+	return r.materialize(ctx, []string{"--worktree", worktreePath}, payload)
+}
+
+// ClearMCP removes the provider files Herrscher wrote into a remote worktree.
+func (r *Remote) ClearMCP(ctx context.Context, worktreePath string) error {
+	return r.materialize(ctx, []string{"--worktree", worktreePath, "--clear-mcp"}, nil)
+}
+
+func (r *Remote) materialize(ctx context.Context, flags []string, payload io.Reader) error {
+	cmd := r.run.Command(ctx, "", append([]string{r.bin, "worktree", "materialize"}, flags...)...)
 	cmd.Stdin = payload
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

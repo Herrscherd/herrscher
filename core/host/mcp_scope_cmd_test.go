@@ -11,23 +11,37 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type fakeRefresher struct {
-	calls []string
-	err   error
+	session string
+	calls   int
+	err     error
 }
 
-func (f *fakeRefresher) RefreshMCP(_ context.Context, name string) error {
-	f.calls = append(f.calls, name)
-	return f.err
+func (f *fakeRefresher) ChangeMCPUse(_ context.Context, change, revert func() error) error {
+	if err := change(); err != nil {
+		return err
+	}
+	f.calls++
+	if f.err == nil {
+		return nil
+	}
+	if err := revert(); err != nil {
+		return err
+	}
+	return &manager.MCPRefreshError{Session: f.session, Err: f.err}
 }
 
 func scopeRegistry(t *testing.T, probe mcpProbe, refresher mcpRefresher) (map[string]contracts.Cmd, *state.State) {
 	t.Helper()
 	useVaultState(t)
+	if refresher == nil {
+		refresher = &fakeRefresher{}
+	}
 	store := state.NewState(t.TempDir() + "/state.json")
 	agents := singleAgent{name: "builder", home: t.TempDir()}
 	cmds := make(map[string]contracts.Cmd)
@@ -97,6 +111,43 @@ func TestMCPUseNamingTwoScopesIsRefusedAndChangesNothing(t *testing.T) {
 	}
 }
 
+func TestMCPEnableForAgentRegeneratesTheLiveSessions(t *testing.T) {
+	refresher := &fakeRefresher{}
+	cmds, _ := scopeRegistry(t, fakeProbe("", false), refresher)
+	registerScopeDocs(t, cmds)
+	if _, err := runMCP(t, cmds, verbMCPEnable, map[string]string{paramName: "docs", paramAgent: "builder"}); err != nil {
+		t.Fatal(err)
+	}
+	if refresher.calls != 1 {
+		t.Fatalf("regenerations = %d, want the sessions of the agent regenerated once", refresher.calls)
+	}
+}
+
+func TestMCPEnableForAgentFailsWhenARegenerationFails(t *testing.T) {
+	refresher := &fakeRefresher{session: "s1", err: errors.New("regeneration refused")}
+	cmds, store := scopeRegistry(t, fakeProbe("", false), refresher)
+	registerScopeDocs(t, cmds)
+	if _, err := runMCP(t, cmds, verbMCPEnable, map[string]string{paramName: "docs", paramAgent: "builder"}); err == nil {
+		t.Fatal("an agent set whose regeneration fails must report the failure")
+	}
+	agentUses, _ := store.MCPUseSnapshot()
+	if slices.Contains(agentUses["builder"], "docs") {
+		t.Fatalf("agent sets = %v, want the change reverted", agentUses)
+	}
+}
+
+func TestMCPEnableDefaultRegeneratesTheLiveSessions(t *testing.T) {
+	refresher := &fakeRefresher{}
+	cmds, _ := scopeRegistry(t, fakeProbe("", false), refresher)
+	registerScopeDocs(t, cmds)
+	if _, err := runMCP(t, cmds, verbMCPEnable, map[string]string{paramName: "docs", paramMCPDefault: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	if refresher.calls != 1 {
+		t.Fatalf("regenerations = %d, want the default set change regenerated once", refresher.calls)
+	}
+}
+
 func TestMCPEnableDefaultAddsTheServerToTheDefaultSet(t *testing.T) {
 	cmds, store := scopeRegistry(t, fakeProbe("", false), nil)
 	registerScopeDocs(t, cmds)
@@ -123,13 +174,13 @@ func TestMCPDisableForSessionCutsTheServerAndRegeneratesTheSession(t *testing.T)
 	if !slices.Contains(sess.MCPOff, "docs") {
 		t.Fatalf("session cuts = %v, want docs cut", sess.MCPOff)
 	}
-	if !slices.Equal(refresher.calls, []string{"s1"}) {
-		t.Fatalf("refresh calls = %v, want one regeneration of s1", refresher.calls)
+	if refresher.calls != 1 {
+		t.Fatalf("regenerations = %d, want one regeneration of s1", refresher.calls)
 	}
 }
 
 func TestMCPSessionCutIsRevertedWhenRegenerationFails(t *testing.T) {
-	refresher := &fakeRefresher{err: errors.New("regeneration refused")}
+	refresher := &fakeRefresher{session: "s1", err: errors.New("regeneration refused")}
 	cmds, store := scopeRegistry(t, fakeProbe("", false), refresher)
 	registerScopeDocs(t, cmds)
 	if err := store.AddSession(state.Session{Name: "s1"}); err != nil {
@@ -151,8 +202,8 @@ func TestMCPSessionUseOfAnUnknownSessionIsRefused(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPDisable, map[string]string{paramName: "docs", paramSession: "ghost"}); err == nil {
 		t.Fatal("cut for an unknown session must fail")
 	}
-	if len(refresher.calls) != 0 {
-		t.Fatalf("refresh calls = %v, want none for an unknown session", refresher.calls)
+	if refresher.calls != 0 {
+		t.Fatalf("regenerations = %d, want none for an unknown session", refresher.calls)
 	}
 }
 

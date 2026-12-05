@@ -1,6 +1,7 @@
 package oauthflow
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -66,7 +68,7 @@ func TestRevokeSendsTheRefreshTokenWithItsHintAndTheClientID(t *testing.T) {
 	server, probe := answeringRevocation(t, http.StatusOK, "")
 	endpoint := revocationEndpoint(server.URL + "/revoke")
 
-	if err := Revoke(t.Context(), trustingOAuthClient(t, server), endpoint, Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh}); err != nil {
+	if err := revoke(t.Context(), trustingOAuthClient(t, server), endpoint, Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh}, revokeTimeout); err != nil {
 		t.Fatalf("Revoke = %v, want nil on a 200", err)
 	}
 	forms, methods := probe.received()
@@ -91,7 +93,7 @@ func TestRevokeFallsBackToTheAccessTokenWithoutRefreshToken(t *testing.T) {
 	server, probe := answeringRevocation(t, http.StatusOK, "")
 	endpoint := revocationEndpoint(server.URL + "/revoke")
 
-	if err := Revoke(t.Context(), trustingOAuthClient(t, server), endpoint, Tokens{AccessToken: revokeAccess}); err != nil {
+	if err := revoke(t.Context(), trustingOAuthClient(t, server), endpoint, Tokens{AccessToken: revokeAccess}, revokeTimeout); err != nil {
 		t.Fatalf("Revoke = %v, want nil on a 200", err)
 	}
 	forms, _ := probe.received()
@@ -113,7 +115,7 @@ func TestRevokeSendsNothingWithoutAnHTTPSEndpointWithAHost(t *testing.T) {
 		{"https without host", "https:///revoke"},
 	}
 	for _, tc := range cases {
-		err := Revoke(t.Context(), trustingOAuthClient(t, secure), revocationEndpoint(tc.url), Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh})
+		err := revoke(t.Context(), trustingOAuthClient(t, secure), revocationEndpoint(tc.url), Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh}, revokeTimeout)
 		if !errors.Is(err, ErrRevocationURL) {
 			t.Fatalf("%s: Revoke = %v, want ErrRevocationURL", tc.name, err)
 		}
@@ -126,7 +128,7 @@ func TestRevokeSendsNothingWithoutAnHTTPSEndpointWithAHost(t *testing.T) {
 func TestRevokeSendsNothingWhenTheTokensHoldNoToken(t *testing.T) {
 	server, probe := answeringRevocation(t, http.StatusOK, "")
 
-	if err := Revoke(t.Context(), trustingOAuthClient(t, server), revocationEndpoint(server.URL+"/revoke"), Tokens{}); err != nil {
+	if err := revoke(t.Context(), trustingOAuthClient(t, server), revocationEndpoint(server.URL+"/revoke"), Tokens{}, revokeTimeout); err != nil {
 		t.Fatalf("Revoke of empty tokens = %v, want nil", err)
 	}
 	if forms, _ := probe.received(); len(forms) != 0 {
@@ -137,7 +139,7 @@ func TestRevokeSendsNothingWhenTheTokensHoldNoToken(t *testing.T) {
 func TestRevokeReportsAProviderThatDoesNotConfirm(t *testing.T) {
 	for _, status := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
 		server, _ := answeringRevocation(t, status, "")
-		err := Revoke(t.Context(), trustingOAuthClient(t, server), revocationEndpoint(server.URL+"/revoke"), Tokens{RefreshToken: revokeRefresh})
+		err := revoke(t.Context(), trustingOAuthClient(t, server), revocationEndpoint(server.URL+"/revoke"), Tokens{RefreshToken: revokeRefresh}, revokeTimeout)
 		if !errors.Is(err, ErrRevocationNotConfirmed) {
 			t.Fatalf("Revoke on a %d = %v, want ErrRevocationNotConfirmed", status, err)
 		}
@@ -156,7 +158,7 @@ func TestRevokeDoesNotFollowARedirect(t *testing.T) {
 	t.Cleanup(redirecting.Close)
 	endpoint := revocationEndpoint(redirecting.URL + "/revoke")
 
-	err := Revoke(t.Context(), trustingOAuthClient(t, redirecting), endpoint, Tokens{RefreshToken: revokeRefresh})
+	err := revoke(t.Context(), trustingOAuthClient(t, redirecting), endpoint, Tokens{RefreshToken: revokeRefresh}, revokeTimeout)
 	if !errors.Is(err, ErrRevocationNotConfirmed) {
 		t.Fatalf("Revoke through a redirect = %v, want ErrRevocationNotConfirmed", err)
 	}
@@ -179,7 +181,7 @@ func TestRevokeNeverPutsTheTokenInItsError(t *testing.T) {
 		{"unreachable provider", trustingOAuthClient(t, echoing), goneURL},
 	}
 	for _, tc := range cases {
-		err := Revoke(t.Context(), tc.client, revocationEndpoint(tc.endpoint), Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh})
+		err := revoke(t.Context(), tc.client, revocationEndpoint(tc.endpoint), Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh}, revokeTimeout)
 		if !errors.Is(err, ErrRevocationNotConfirmed) {
 			t.Fatalf("%s: Revoke = %v, want ErrRevocationNotConfirmed", tc.name, err)
 		}
@@ -198,9 +200,9 @@ func TestRevokeAndForgetDropsTheTokensWhenTheProviderConfirms(t *testing.T) {
 	}
 	refresher := NewRefresher(store, trustingOAuthClient(t, server))
 
-	unconfirmed, err := refresher.RevokeAndForget(t.Context(), slot, revocationEndpoint(server.URL+"/revoke"))
-	if err != nil || unconfirmed {
-		t.Fatalf("RevokeAndForget = %v, unconfirmed %v, want neither", err, unconfirmed)
+	outcome, err := refresher.RevokeAndForget(t.Context(), slot, revocationEndpoint(server.URL+"/revoke"))
+	if err != nil || outcome != RevocationConfirmed {
+		t.Fatalf("RevokeAndForget = %v, outcome %v, want a confirmed revocation", err, outcome)
 	}
 	if forms, _ := probe.received(); len(forms) != 1 {
 		t.Fatalf("the provider received %d revocations, want 1", len(forms))
@@ -219,9 +221,9 @@ func TestRevokeAndForgetDropsTheTokensWhenTheProviderDoesNotConfirm(t *testing.T
 	}
 	refresher := NewRefresher(store, trustingOAuthClient(t, server))
 
-	unconfirmed, err := refresher.RevokeAndForget(t.Context(), slot, revocationEndpoint(server.URL+"/revoke"))
-	if err != nil || !unconfirmed {
-		t.Fatalf("RevokeAndForget = %v, unconfirmed %v, want the tokens dropped and the revocation unconfirmed", err, unconfirmed)
+	outcome, err := refresher.RevokeAndForget(t.Context(), slot, revocationEndpoint(server.URL+"/revoke"))
+	if err != nil || outcome != RevocationNotConfirmed {
+		t.Fatalf("RevokeAndForget = %v, outcome %v, want the tokens dropped and the revocation not confirmed", err, outcome)
 	}
 	if _, err := store.Load(t.Context(), slot); !errors.Is(err, ErrNoTokens) {
 		t.Fatalf("after a refused revocation the store still holds the tokens: %v", err)
@@ -232,11 +234,64 @@ func TestRevokeAndForgetSendsNothingForAnInstanceWithNoTokens(t *testing.T) {
 	server, probe := answeringRevocation(t, http.StatusOK, "")
 	refresher := NewRefresher(newMemoryStore(), trustingOAuthClient(t, server))
 
-	unconfirmed, err := refresher.RevokeAndForget(t.Context(), "oauth.family.none", revocationEndpoint(server.URL+"/revoke"))
-	if err != nil || unconfirmed {
-		t.Fatalf("RevokeAndForget without tokens = %v, unconfirmed %v, want neither", err, unconfirmed)
+	outcome, err := refresher.RevokeAndForget(t.Context(), "oauth.family.none", revocationEndpoint(server.URL+"/revoke"))
+	if err != nil || outcome != RevocationConfirmed {
+		t.Fatalf("RevokeAndForget without tokens = %v, outcome %v, want a confirmed revocation of nothing", err, outcome)
 	}
 	if forms, _ := probe.received(); len(forms) != 0 {
 		t.Fatalf("the provider received %d revocations for an instance with no tokens, want none", len(forms))
+	}
+}
+
+func TestRevokeAndForgetGivesUpOnAProviderThatNeverAnswers(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		select {
+		case <-request.Context().Done():
+		case <-release:
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+	store := newMemoryStore()
+	slot := "oauth.family.silent"
+	if err := store.Save(t.Context(), slot, Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	refresher := NewRefresher(store, trustingOAuthClient(t, server))
+	refresher.revokeLimit = 50 * time.Millisecond
+
+	outcome, err := refresher.RevokeAndForget(t.Context(), slot, revocationEndpoint(server.URL+"/revoke"))
+	if err != nil || outcome != RevocationNotConfirmed {
+		t.Fatalf("RevokeAndForget against a silent provider = %v, outcome %v, want the revocation not confirmed", err, outcome)
+	}
+	if _, err := store.Load(t.Context(), slot); !errors.Is(err, ErrNoTokens) {
+		t.Fatalf("after the revocation timed out the store still holds the tokens: %v", err)
+	}
+}
+
+func TestRevokeAndForgetErasesTheTokensWhenItsCallIsCancelledDuringTheRevocation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	release := make(chan struct{})
+	server := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		cancel()
+		<-release
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+	store := newMemoryStore()
+	slot := "oauth.family.cancelled"
+	if err := store.Save(t.Context(), slot, Tokens{AccessToken: revokeAccess, RefreshToken: revokeRefresh}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	refresher := NewRefresher(store, trustingOAuthClient(t, server))
+
+	outcome, err := refresher.RevokeAndForget(ctx, slot, revocationEndpoint(server.URL+"/revoke"))
+	if err != nil || outcome != RevocationNotConfirmed {
+		t.Fatalf("RevokeAndForget cancelled during the revocation = %v, outcome %v, want the revocation not confirmed and no error", err, outcome)
+	}
+	if _, err := store.Load(t.Context(), slot); !errors.Is(err, ErrNoTokens) {
+		t.Fatalf("after a cancelled revocation the store still holds the tokens: %v", err)
 	}
 }

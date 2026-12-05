@@ -639,12 +639,12 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	unconfirmed, err := v.service.Remove(ctx, instance)
+	outcome, err := v.service.Remove(ctx, instance)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	var key clitext.Key = clitext.HostConnectorRemoved
-	if unconfirmed {
+	if outcome == connectors.RevocationNotConfirmed {
 		key = clitext.HostConnectorRemovedUnconfirmed
 	}
 	return contracts.DataResult(v.text(ctx, key, clitext.Params{clitext.ParamInstance: instance})), nil

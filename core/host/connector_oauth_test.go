@@ -30,6 +30,7 @@ const oauthAddSubject = "drive add box --kind oauth --agents read"
 type oauthProvider struct {
 	server        *httptest.Server
 	refuseRefresh atomic.Bool
+	refuseRevoke  atomic.Bool
 	refreshStatus atomic.Int32
 }
 
@@ -55,13 +56,20 @@ func newOAuthProvider(t *testing.T) *oauthProvider {
 			t.Errorf("the token answer could not be written: %v", err)
 		}
 	})
+	mux.HandleFunc("/revoke", func(writer http.ResponseWriter, request *http.Request) {
+		if provider.refuseRevoke.Load() {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		writer.WriteHeader(http.StatusOK)
+	})
 	provider.server = httptest.NewTLSServer(mux)
 	t.Cleanup(provider.server.Close)
 	return provider
 }
 
 func (p *oauthProvider) endpoint() contracts.OAuthEndpoint {
-	return contracts.OAuthEndpoint{AuthURL: p.server.URL + "/authorize", TokenURL: p.server.URL + "/token", ClientID: "client-test"}
+	return contracts.OAuthEndpoint{AuthURL: p.server.URL + "/authorize", TokenURL: p.server.URL + "/token", RevocationURL: p.server.URL + "/revoke", ClientID: "client-test"}
 }
 
 func (p *oauthProvider) linkIn(text string) string {
@@ -393,6 +401,58 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	}
 	if !strings.Contains(listed, "reconnect") {
 		t.Fatalf("list does not mark the unnamed refusal to reconnect: %q", listed)
+	}
+}
+
+func addOAuthInstance(t *testing.T, rig driveRig, name string) {
+	t.Helper()
+	if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: name, Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
+		t.Fatalf("Add(%s): %v", name, err)
+	}
+}
+
+func removeOAuthInstance(t *testing.T, rig driveRig, name string) (string, error) {
+	t.Helper()
+	done := rig.callAsync(t.Context(), t, "drive", "remove", name)
+	rig.allowOnly(t, "drive remove "+name)
+	call := <-done
+	return call.out, call.err
+}
+
+func TestRemovingAnOAuthInstanceWarnsWhenTheProviderDoesNotConfirmTheRevocation(t *testing.T) {
+	provider := newOAuthProvider(t)
+	provider.refuseRevoke.Store(true)
+	rig, tokens := newOAuthAddRig(t, provider)
+	addOAuthInstance(t, rig, "box")
+	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+
+	out, err := removeOAuthInstance(t, rig, "box")
+	if err != nil {
+		t.Fatalf("drive remove box = %v, want the instance removed", err)
+	}
+	if !strings.Contains(out, "box est débranché") || !strings.Contains(out, "n'a pas confirmé la révocation de ses jetons") {
+		t.Fatalf("drive remove box answered %q, want the warning that the provider did not confirm the revocation", out)
+	}
+	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
+		t.Fatal("the tokens of the removed instance are still held")
+	}
+}
+
+func TestRemovingAnOAuthInstanceReportsAConfirmedRevocation(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, tokens := newOAuthAddRig(t, provider)
+	addOAuthInstance(t, rig, "box")
+	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+
+	out, err := removeOAuthInstance(t, rig, "box")
+	if err != nil {
+		t.Fatalf("drive remove box = %v, want the instance removed", err)
+	}
+	if !strings.Contains(out, "box est débranché") || strings.Contains(out, "n'a pas confirmé") {
+		t.Fatalf("drive remove box answered %q, want the plain disconnection without a warning", out)
+	}
+	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
+		t.Fatal("the tokens of the removed instance are still held")
 	}
 }
 

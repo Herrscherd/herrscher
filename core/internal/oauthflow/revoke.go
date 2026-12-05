@@ -3,10 +3,10 @@ package oauthflow
 import (
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -18,8 +18,17 @@ var (
 	ErrRevocationURL = errors.New("the revocation endpoint is not an https URL with a host")
 )
 
-// Revoke asks the provider of endpoint to revoke the refresh token of tokens, or its access token when it holds no refresh token, as RFC 7009 describes it, and returns nil only when the provider answers 200.
-func Revoke(ctx context.Context, client *http.Client, endpoint contracts.OAuthEndpoint, tokens Tokens) error {
+// Revocation tells whether the provider confirmed the revocation of the tokens of an instance.
+type Revocation int
+
+const (
+	// RevocationConfirmed reports a revocation the provider confirmed, or nothing to revoke.
+	RevocationConfirmed Revocation = iota
+	// RevocationNotConfirmed reports a revocation the provider refused or could not be asked.
+	RevocationNotConfirmed
+)
+
+func revoke(ctx context.Context, client *http.Client, endpoint contracts.OAuthEndpoint, tokens Tokens, limit time.Duration) error {
 	if !revocableURL(endpoint.RevocationURL) {
 		return ErrRevocationURL
 	}
@@ -27,7 +36,7 @@ func Revoke(ctx context.Context, client *http.Client, endpoint contracts.OAuthEn
 	if token == "" {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, revokeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	form := url.Values{}
 	form.Set("token", token)
@@ -42,9 +51,8 @@ func Revoke(ctx context.Context, client *http.Client, endpoint contracts.OAuthEn
 	if err != nil {
 		return ErrRevocationNotConfirmed
 	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, maxAnswerBytes))
+	closeErr := response.Body.Close()
+	if response.StatusCode != http.StatusOK || closeErr != nil {
 		return ErrRevocationNotConfirmed
 	}
 	return nil

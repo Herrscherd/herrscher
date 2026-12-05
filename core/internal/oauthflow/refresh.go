@@ -23,16 +23,17 @@ type Store interface {
 // callers that find the token stale produce one exchange; slots never wait on
 // each other.
 type Refresher struct {
-	store  Store
-	client *http.Client
-	mu     sync.Mutex
-	slots  map[string]chan struct{}
+	store       Store
+	client      *http.Client
+	revokeLimit time.Duration
+	mu          sync.Mutex
+	slots       map[string]chan struct{}
 }
 
 // NewRefresher returns a refresher keeping its tokens in store. A nil client
 // is the default client of the sign in.
 func NewRefresher(store Store, client *http.Client) *Refresher {
-	return &Refresher{store: store, client: client, slots: make(map[string]chan struct{})}
+	return &Refresher{store: store, client: client, revokeLimit: revokeTimeout, slots: make(map[string]chan struct{})}
 }
 
 // AccessFor returns a valid access token for slot, refreshing it first when it
@@ -96,18 +97,21 @@ func (r *Refresher) Forget(ctx context.Context, slot string) error {
 	return r.store.Forget(ctx, slot)
 }
 
-// RevokeAndForget revokes the tokens of slot at the provider of endpoint, then drops them, under the same wait as Forget. A revocation the provider does not confirm never keeps the tokens: unconfirmed reports it, and err reports only a failure to drop them.
-func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (bool, error) {
+// RevokeAndForget revokes the tokens of slot at the provider of endpoint, then drops them under the same wait as Forget, holding the slot lock for up to the revocation limit so that AccessFor of the same slot waits that long; a revocation the provider does not confirm never keeps the tokens, and the returned Revocation reports it while the error reports only a failure to drop them.
+func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (Revocation, error) {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {
-		return false, err
+		return RevocationNotConfirmed, err
 	}
 	defer release()
-	unconfirmed := r.revoke(ctx, slot, endpoint) != nil
-	return unconfirmed, r.store.Forget(ctx, slot)
+	outcome := RevocationConfirmed
+	if r.revokeStored(ctx, slot, endpoint) != nil {
+		outcome = RevocationNotConfirmed
+	}
+	return outcome, r.store.Forget(context.WithoutCancel(ctx), slot)
 }
 
-func (r *Refresher) revoke(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) error {
+func (r *Refresher) revokeStored(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) error {
 	tokens, err := r.store.Load(ctx, slot)
 	if errors.Is(err, ErrNoTokens) {
 		return nil
@@ -115,7 +119,7 @@ func (r *Refresher) revoke(ctx context.Context, slot string, endpoint contracts.
 	if err != nil {
 		return ErrRevocationNotConfirmed
 	}
-	return Revoke(ctx, r.client, endpoint, tokens)
+	return revoke(ctx, r.client, endpoint, tokens, r.revokeLimit)
 }
 
 func (r *Refresher) markNeedsSignIn(ctx context.Context, slot string, tokens Tokens, cause error) error {

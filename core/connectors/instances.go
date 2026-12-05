@@ -96,30 +96,37 @@ func (s Service) forgetKept(ctx context.Context, instance Instance) error {
 	return s.connector.Forget(context.WithoutCancel(ctx), config)
 }
 
-// Remove disconnects an instance: its tokens are revoked at the provider when
-// its kind names a revocation endpoint, then dropped first, so that a refresh
-// cancelled while it waits leaves the instance untouched. The connector then
-// forgets what it keeps of it, and the catalogue drops it and its secrets. The
-// instance is removed even when the provider does not confirm the revocation,
-// which unconfirmed reports; a failure returned as err takes precedence over it.
-func (s Service) Remove(ctx context.Context, name string) (unconfirmed bool, err error) {
+// Remove disconnects an instance by revoking its tokens at the provider, dropping them even when the provider does not confirm the revocation (the outcome says which), then removing what the connector keeps and the instance itself; an error leaves the instance where the failure stopped the removal.
+func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, error) {
 	instance, err := s.catalog.Find(name)
 	if err != nil {
-		return false, err
+		return RevocationNotRequired, err
 	}
 	config, err := instance.config(s.catalog.dir)
 	if err != nil {
-		return false, err
+		return RevocationNotRequired, err
 	}
-	unconfirmed, err = s.forgetTokens(ctx, instance)
+	outcome, err := s.forgetTokens(ctx, instance)
 	if err != nil {
-		return unconfirmed, err
+		return outcome, err
 	}
 	if err := s.connector.Forget(ctx, config); err != nil {
-		return unconfirmed, errors.Join(ErrRemoveAgain, err)
+		return outcome, errors.Join(ErrRemoveAgain, err)
 	}
-	return unconfirmed, s.catalog.Remove(ctx, name)
+	return outcome, s.catalog.Remove(ctx, name)
 }
+
+// RevocationOutcome tells what the provider did about the tokens of a removed instance.
+type RevocationOutcome int
+
+const (
+	// RevocationNotRequired reports an instance whose kind names no revocation endpoint, so that no provider was asked.
+	RevocationNotRequired RevocationOutcome = iota
+	// RevocationConfirmed reports a revocation the provider confirmed, or an instance that held no token to revoke.
+	RevocationConfirmed
+	// RevocationNotConfirmed reports a revocation the provider refused or could not be asked: the tokens are dropped and the operator revokes them in the provider's account.
+	RevocationNotConfirmed
+)
 
 // SignIn runs the interactive sign in of instance's kind, with run filled
 // with the instance's configuration and a claim that refuses a name taken

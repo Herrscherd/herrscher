@@ -282,12 +282,12 @@ func TestRemoveRevokesTheTokensWithTheInstance(t *testing.T) {
 	_, service, store := oauthService(t, provider)
 	connectOAuthInstance(t, provider, service)
 
-	unconfirmed, err := service.Remove(t.Context(), testInstance)
+	outcome, err := service.Remove(t.Context(), testInstance)
 	if err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	if unconfirmed {
-		t.Fatal("Remove reported an unconfirmed revocation although the provider confirmed it")
+	if outcome != RevocationConfirmed {
+		t.Fatalf("Remove outcome = %v, want a confirmed revocation", outcome)
 	}
 	revocations := provider.revoked()
 	if len(revocations) != 1 || revocations[0].Get("token") != oauthRefresh || revocations[0].Get("token_type_hint") != "refresh_token" || revocations[0].Get("client_id") != oauthClient {
@@ -307,12 +307,12 @@ func TestRemoveDropsTheTokensAndWarnsWhenTheProviderDoesNotConfirmTheRevocation(
 	_, service, store := oauthService(t, provider)
 	connectOAuthInstance(t, provider, service)
 
-	unconfirmed, err := service.Remove(t.Context(), testInstance)
+	outcome, err := service.Remove(t.Context(), testInstance)
 	if err != nil {
 		t.Fatalf("Remove with a refused revocation = %v, want the instance removed", err)
 	}
-	if !unconfirmed {
-		t.Fatal("Remove did not report the revocation the provider refused")
+	if outcome != RevocationNotConfirmed {
+		t.Fatalf("Remove outcome = %v, want the refused revocation reported", outcome)
 	}
 	if _, err := store.Load(t.Context(), service.tokenSlot(testInstance)); !errors.Is(err, oauthflow.ErrNoTokens) {
 		t.Fatalf("after a refused revocation the vault still holds the tokens: %v", err)
@@ -329,15 +329,43 @@ func TestRemoveSendsNothingWhenTheKindNamesNoRevocationEndpoint(t *testing.T) {
 	_, service, store := oauthServiceWith(t, provider, endpoint)
 	connectOAuthInstance(t, provider, service)
 
-	unconfirmed, err := service.Remove(t.Context(), testInstance)
-	if err != nil || unconfirmed {
-		t.Fatalf("Remove without a revocation endpoint = %v, unconfirmed %v, want neither", err, unconfirmed)
+	outcome, err := service.Remove(t.Context(), testInstance)
+	if err != nil || outcome != RevocationNotRequired {
+		t.Fatalf("Remove without a revocation endpoint = %v, outcome %v, want no revocation asked", err, outcome)
 	}
 	if got := provider.revoked(); len(got) != 0 {
 		t.Fatalf("a kind with no revocation endpoint was sent %d revocations", len(got))
 	}
 	if _, err := store.Load(t.Context(), service.tokenSlot(testInstance)); !errors.Is(err, oauthflow.ErrNoTokens) {
 		t.Fatalf("after Remove the vault still holds the tokens: %v", err)
+	}
+}
+
+func TestRemoveWithoutTheClientIDDropsTheTokensAndReportsNoRevocation(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, store := oauthServiceWith(t, provider, clientIDSettingEndpoint(provider))
+	if err := service.Catalog().Add(t.Context(), oauthInstance(testInstance), nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	if err := store.Save(t.Context(), service.tokenSlot(testInstance), oauthflow.Tokens{RefreshToken: oauthRefresh}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	outcome, err := service.Remove(t.Context(), testInstance)
+	if err != nil {
+		t.Fatalf("Remove without the client ID = %v, want the instance removed", err)
+	}
+	if outcome != RevocationNotConfirmed {
+		t.Fatalf("Remove outcome = %v, want the revocation reported as not confirmed", outcome)
+	}
+	if got := provider.revoked(); len(got) != 0 {
+		t.Fatalf("a revocation was sent without the client ID: %d", len(got))
+	}
+	if _, err := store.Load(t.Context(), service.tokenSlot(testInstance)); !errors.Is(err, oauthflow.ErrNoTokens) {
+		t.Fatalf("after Remove the vault still holds the tokens: %v", err)
+	}
+	if _, err := service.Catalog().Find(testInstance); err == nil {
+		t.Fatal("Remove left the instance in the catalogue")
 	}
 }
 

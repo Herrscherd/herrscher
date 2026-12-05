@@ -145,7 +145,7 @@ such a kind asks the operator first, as for any kind. Once the operator allows
 it, the daemon runs the sign in, and the link goes to the operator alone, through
 the private channel of the session's gateways, never into a turn, a history, a
 transcript or an event. `herrscher <family> remove` deletes the tokens of the
-instance. When the kind declares a `RevocationURL` on its OAuth endpoint (RFC 7009), herrscher first asks the provider to revoke the refresh token, or the access token when the instance holds no refresh token. That request is a form POST with `token`, `token_type_hint` and `client_id`, it must reach an https URL with a host, it follows no redirect, and it waits at most 10 seconds. The tokens are erased and the instance removed in every case: when the provider does not confirm the revocation, the operator is told to revoke the tokens in the provider's account. A kind that declares no `RevocationURL` gets no call to the provider.
+instance. When the kind declares a `RevocationURL` on its OAuth endpoint (RFC 7009), herrscher first asks the provider to revoke the refresh token, or the access token when the instance holds no refresh token. That request is a form POST with `token`, `token_type_hint` and `client_id`, it must reach an https URL with a host, it follows no redirect, and it waits at most 10 seconds. The tokens are erased and the instance removed when the provider confirms the revocation or refuses it; a refusal, a timeout or a failed request still erases the tokens, and the operator is then told to revoke them in the provider's account. When the tokens cannot be erased, the removal fails with an error and the instance stays in place. A kind that declares no `RevocationURL` gets no call to the provider.
 
 ## Languages
 

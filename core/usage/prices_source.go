@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 // PricesURL is the LiteLLM price list the cost of the transcripts is computed from.
@@ -111,7 +112,9 @@ func (s *PriceSource) download(ctx context.Context) ([]byte, error) {
 	}
 	client := s.Client
 	if client == nil {
-		client = http.DefaultClient
+		transport := tlspolicy.ThirdPartyTransport()
+		defer transport.CloseIdleConnections()
+		client = &http.Client{Transport: transport}
 	}
 	response, err := client.Do(request)
 	if err != nil {

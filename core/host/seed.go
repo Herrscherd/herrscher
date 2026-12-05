@@ -110,7 +110,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, st *state.State, name, tas
 	}
 	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess)
 	if err != nil {
-		return "", err
+		return "", localizeHostError(runtime.messages, runtime.cliMessages, runtime.languageOf(sess)(), err)
 	}
 	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, mem)
 }

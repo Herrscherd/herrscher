@@ -53,8 +53,8 @@ confirmed, the key is written to a known_hosts file that only herrscher reads
 for this host, under the state directory. Every connection to the host uses it
 with `StrictHostKeyChecking=yes`, and the user's own known_hosts is not consulted.
 A `KnownHostsCommand` in `~/.ssh/config` is switched off for these connections
-too (`-o KnownHostsCommand=none`, OpenSSH 8.5 and later). An older ssh cannot be
-told to ignore it, so herrscher logs a warning once and connects anyway. The scan
+too (`-o KnownHostsCommand=none`, OpenSSH 8.5 and later). An ssh older than
+OpenSSH 8.5 is refused outright, see [Security baseline](security.md). The scan
 that learns a key does not log in: it runs with `PreferredAuthentications=none`
 and reads the key during the key exchange, so a server that refuses the login
 still gives its key.
@@ -412,7 +412,10 @@ channels, so a client cannot pose as the agent asking.
 ## Plugins on another machine
 
 A plugin category can run in a plugin-host on another machine. Name the category
-in `HERRSCHER_REMOTE` and point `HERRSCHER_NATS` at the shared NATS server. Two
+in `HERRSCHER_REMOTE` and point `HERRSCHER_NATS` at the shared NATS server. A
+server on another machine takes a `tls://` or `wss://` URL: a plaintext
+`nats://` URL is accepted only for `localhost` or a loopback address (see
+[security](security.md#outbound-connections)). Two
 settings guard it:
 
 - `HERRSCHER_ANNOUNCE_KEY` authenticates the announcements a plugin-host publishes.
@@ -750,27 +753,35 @@ Not covered. These are the limits of this model:
   before its window opens, so the fingerprint that command prints is the one the
   device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is
   the curve of the internal CA and of the server certificate, for post-quantum
-  margin. An authority created earlier as P-256 keeps loading and signing
-  unchanged. The device key in the signing request is ECDSA P-256 or P-384, the
-  two curves accepted for devices: a device whose hardware keystore signs only
-  with P-256, as the Secure Enclave and the platform keystores of phones do today,
-  keeps pairing with P-256, and a keystore that offers P-384 can pair with it. The
-  key never leaves the device in either case. Any other curve is refused. Its
-  files live in a `devices` subdirectory of the state directory, created with mode
-  0700 (POSIX modes; on Windows the ACL inherited from the parent directory
-  applies, and herrscher sets no ACL of its own). Creating the authority takes an
-  exclusive lock file, `devices/authority.lock`, so a one-off command run while
-  the daemon is up cannot write a key and a certificate that do not match. The
-  state directory's own mode is left as it is. Each key file has mode 0600 and is
-  written through a fresh exclusive temporary file, then renamed, and the
-  directory is synced. A temporary file left by an interrupted write is removed
-  under the lock at the next load. The key is written before the certificate. A
-  partial pair is rebuilt when no device has been enrolled under it. Once devices
-  are paired, a partial or absent authority is refused with a message and nothing
-  is rebuilt, since replacing it would unpair the devices already signed. The
-  server certificate signed by the authority is not a CA. A device pins the
-  authority at pairing, so a server certificate reissued under the same authority
-  needs no new pin.
+  margin. An authority created earlier as P-256 with no paired device is
+  replaced by a P-384 one at the next start, and the log says that the old
+  authority was replaced. An authority on P-256 with a paired device is refused
+  with an error that gives the order to follow: revoke each paired device with
+  `herrscher device revoke`, then restart the daemon, which replaces the
+  authority once no device is paired, and pair the devices again. Deleting the
+  authority files while a device is still paired does not help, since the next
+  start would refuse the missing authority. The device key in the signing
+  request is ECDSA P-256 or P-384, the two curves accepted for devices. A device
+  whose hardware keystore signs only with P-256, as the Secure Enclave and the
+  platform keystores of phones do today, keeps pairing with P-256, and a
+  keystore that offers P-384 can pair with it. The key never leaves the device
+  in either case. Any other curve is refused. Its files live in a `devices`
+  subdirectory of the state directory, created with mode 0700 (POSIX modes; on
+  Windows the ACL inherited from the parent directory applies, and herrscher
+  sets no ACL of its own). Creating the authority takes an exclusive lock file,
+  `devices/authority.lock`, so a one-off command run while the daemon is up
+  cannot write a key and a certificate that do not match. The state directory's
+  own mode is left as it is. Each key file has mode 0600 and is written through
+  a fresh exclusive temporary file, then renamed, and the directory is synced. A
+  temporary file left by an interrupted write is removed under the lock at the
+  next load. The key is written before the certificate. A partial pair is
+  rebuilt when no device has been enrolled under it. Once a device that is not
+  revoked is paired, a partial or absent authority is refused with a message and
+  nothing is rebuilt, since replacing it would unpair the devices already
+  signed. A revoked device no longer holds the authority in place. The server
+  certificate signed by the authority is not a CA. A device pins the authority
+  at pairing, so a server certificate reissued under the same authority needs no
+  new pin.
 - **Keys are not exposed by the commands, and that is all.** No command prints a
   key, and no log line carries one. This holds against the commands, not against
   a process of the same user: such a process can read the authority's key file,
@@ -1176,7 +1187,8 @@ listening without TLS.
 
 The connection, in order:
 
-- The TLS handshake requires TLS 1.3. The daemon presents its server certificate,
+- The TLS handshake requires TLS 1.3, and the only key exchange the daemon accepts is
+  `X25519MLKEM768`: a client that offers only `X25519` is refused. The daemon presents its server certificate,
   signed by the device authority and valid for one year, followed by the authority
   certificate. The server certificate names the configured host (as an IP address or a
   DNS name) and the loopback addresses, and with the tailnet route the tailnet addresses

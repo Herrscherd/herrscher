@@ -3678,6 +3678,16 @@
     "other": "the local network announcement could not start"
   },
   {
+    "id": "cli.host.fault.nats_needs_tls_url",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats needs tls url)",
+    "other": "a NATS server off this machine needs a tls:// or wss:// URL: nats:// and ws:// are accepted only for localhost or a loopback address"
+  },
+  {
+    "id": "cli.host.fault.nats_url_names_no_server",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats url names no server)",
+    "other": "a NATS URL names no server or cannot be read: give each server, separated by commas, as host:port or as a URL"
+  },
+  {
     "id": "cli.host.fault.announce_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
     "other": "the daemon is stopping and announces nothing more"
@@ -6617,6 +6627,11 @@
     "other": "worktree: --instance {{.Value}} is not a valid instance id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash), and an empty one would build the paths and branches of a daemon without an instance id; the daemon driving this host is older than this herrscher, so upgrade it, then try again"
   },
   {
+    "id": "cli.authority.replaced",
+    "description": "Notice of the device authority start, a P-256 authority with no paired device was replaced by P-384",
+    "other": "herrscher: the device authority was on ECDSA P-256 with no device paired to it, so it was replaced by a new ECDSA P-384 authority: the old P-256 authority no longer exists"
+  },
+  {
     "id": "cli.instance.generated",
     "description": "Instance id generated for a fresh state",
     "other": "herrscher: no instance or owner setting (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, \"instance\" or \"owner\" in config.json), instance id {{.Value}} generated and written into the state"
@@ -7256,6 +7271,46 @@
     "id": "cli.host.fault.key_unreadable",
     "description": "Reply of a host command, no host key could be read from the target",
     "other": "the ssh host key could not be read"
+  },
+  {
+    "id": "cli.host.fault.ssh_too_old",
+    "description": "Reply of a host command, the installed ssh has no post-quantum key exchange",
+    "other": "OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates: install it, or put that ssh first on the PATH"
+  },
+  {
+    "id": "cli.host.fault.ssh_version_unknown",
+    "description": "Reply of a host command, the installed ssh prints no OpenSSH version",
+    "other": "the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange: install OpenSSH 8.5 or newer, or put that ssh first on the PATH"
+  },
+  {
+    "id": "cli.host.fault.rsa_key_short",
+    "description": "Reply of a host command, the host RSA key is shorter than the minimum",
+    "other": "the host RSA key is shorter than 3072 bits and is refused"
+  },
+  {
+    "id": "cli.host.fault.host_key_type",
+    "description": "Reply of a host command, the host offers no key type herrscher accepts",
+    "other": "the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
+  },
+  {
+    "id": "cli.host.fault.pinned_ecdsa",
+    "description": "Reply of a host command, the host is pinned with an ECDSA key that herrscher no longer accepts",
+    "other": "the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
+  },
+  {
+    "id": "cli.host.fault.tls_partial",
+    "description": "Error of a remote plugin connection, the TLS settings are only partly set: cli.host.fault.tls_partial",
+    "other": "TLS is half-configured: {{.Settings}} missing, set the CA, the certificate and the key together, or none of them for plaintext on loopback"
+  },
+  {
+    "id": "cli.host.fault.tls_ca_file",
+    "description": "Error of a remote plugin connection, the CA file holds no usable certificate: cli.host.fault.tls_ca_file",
+    "other": "the CA file {{.File}} holds no usable certificate"
+  },
+  {
+    "id": "cli.host.fault.authority_curve",
+    "description": "Error of a device command, the device authority is not on P-384",
+    "other": "the device authority is not on ECDSA P-384: revoke each paired device with `herrscher device revoke`, then restart the daemon"
   },
   {
     "id": "cli.host.fault.key_pin_missing",

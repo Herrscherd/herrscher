@@ -3678,6 +3678,16 @@
     "other": "l'annonce sur le réseau local n'a pas pu démarrer"
   },
   {
+    "id": "cli.host.fault.nats_needs_tls_url",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats needs tls url)",
+    "other": "un serveur NATS hors de cette machine demande une URL tls:// ou wss:// : nats:// et ws:// ne sont acceptées que pour localhost ou une adresse de bouclage"
+  },
+  {
+    "id": "cli.host.fault.nats_url_names_no_server",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats url names no server)",
+    "other": "une URL NATS ne nomme aucun serveur ou ne peut pas être lue : donnez chaque serveur, séparé par des virgules, sous la forme hôte:port ou d'une URL"
+  },
+  {
     "id": "cli.host.fault.announce_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
     "other": "le daemon s'arrête et n'annonce plus rien"
@@ -6617,6 +6627,11 @@
     "other": "worktree : --instance {{.Value}} n'est pas un id d'instance valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête), et un id vide bâtirait les chemins et branches d'un daemon sans id d'instance ; le daemon qui pilote cet hôte est plus ancien que ce herrscher, donc mets-le à jour, puis réessaie"
   },
   {
+    "id": "cli.authority.replaced",
+    "description": "Avis du démarrage de l'autorité des appareils, une autorité P-256 sans appareil appairé a été remplacée par une P-384",
+    "other": "herrscher : l'autorité des appareils était en ECDSA P-256 sans aucun appareil appairé : elle a été remplacée par une nouvelle autorité ECDSA P-384, l'ancienne autorité P-256 n'existe plus"
+  },
+  {
     "id": "cli.instance.generated",
     "description": "Id d'instance généré pour un état neuf",
     "other": "herrscher : aucun réglage d'instance ou de propriétaire (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, « instance » ou « owner » dans config.json), id d'instance {{.Value}} généré et écrit dans l'état"
@@ -7256,6 +7271,46 @@
     "id": "cli.host.fault.key_unreadable",
     "description": "Reply of a host command, no host key could be read from the target",
     "other": "la clé d'hôte ssh n'a pas pu être lue sur l'hôte"
+  },
+  {
+    "id": "cli.host.fault.ssh_too_old",
+    "description": "Reply of a host command, the installed ssh has no post-quantum key exchange",
+    "other": "OpenSSH 8.5 ou plus récent est requis pour l'échange de clés post-quantique que herrscher négocie : installez-le, ou placez ce ssh en tête du PATH"
+  },
+  {
+    "id": "cli.host.fault.ssh_version_unknown",
+    "description": "Reply of a host command, the installed ssh prints no OpenSSH version",
+    "other": "le binaire ssh installé n'annonce pas de version OpenSSH : herrscher ne peut pas choisir son échange de clés : installez OpenSSH 8.5 ou plus récent, ou placez ce ssh en tête du PATH"
+  },
+  {
+    "id": "cli.host.fault.rsa_key_short",
+    "description": "Reply of a host command, the host RSA key is shorter than the minimum",
+    "other": "la clé RSA de l'hôte fait moins de 3072 bits et est refusée"
+  },
+  {
+    "id": "cli.host.fault.host_key_type",
+    "description": "Reply of a host command, the host offers no key type herrscher accepts",
+    "other": "l'hôte n'offre ni clé d'hôte ed25519 ni clé RSA d'au moins 3072 bits : ajoutez-lui une clé ed25519, puis réapprenez-le avec `herrscher host trust`, en donnant le nom de l'hôte et l'empreinte qu'il affiche"
+  },
+  {
+    "id": "cli.host.fault.pinned_ecdsa",
+    "description": "Reply of a host command, the host is pinned with an ECDSA key that herrscher no longer accepts",
+    "other": "l'hôte est épinglé avec une clé d'hôte ECDSA, que herrscher n'accepte plus : ajoutez à l'hôte une clé ed25519, puis réapprenez-le avec `herrscher host trust`, en donnant le nom de l'hôte et l'empreinte qu'il affiche"
+  },
+  {
+    "id": "cli.host.fault.tls_partial",
+    "description": "Erreur de connexion à un plugin distant, les réglages TLS ne sont renseignés qu'en partie : cli.host.fault.tls_partial",
+    "other": "TLS est configuré à moitié : {{.Settings}} manque ; renseignez ensemble l'autorité (CA), le certificat et la clé, ou aucun des trois pour un loopback en clair"
+  },
+  {
+    "id": "cli.host.fault.tls_ca_file",
+    "description": "Erreur de connexion à un plugin distant, le fichier de CA ne contient aucun certificat utilisable : cli.host.fault.tls_ca_file",
+    "other": "le fichier de CA {{.File}} ne contient aucun certificat utilisable"
+  },
+  {
+    "id": "cli.host.fault.authority_curve",
+    "description": "Error of a device command, the device authority is not on P-384",
+    "other": "l'autorité des appareils n'est pas en ECDSA P-384 : révoquez chaque appareil appairé avec `herrscher device revoke`, puis redémarrez le daemon"
   },
   {
     "id": "cli.host.fault.key_pin_missing",

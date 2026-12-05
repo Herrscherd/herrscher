@@ -35,7 +35,7 @@ The secret of a connector instance is a vault entry named `connector.<family>.<n
 
 ## What is not in the vault
 
-This version keeps these in plain text files of the state directory, outside the vault, and does not migrate them:
+These stay in plain text files of the state directory, outside the vault. Nothing moves them there:
 
 - the OAuth tokens and the Proton sessions of the drives, in `drives/rclone.conf` (0600), which the drive plugin reads and rewrites itself;
 - the account profiles of the vendor tools (the Claude Code configuration directory, the Codex home, the Grok home), where each tool writes its own login. The daemon writes no secret into them, and it does not read them.
@@ -116,7 +116,7 @@ The `.bak` copies open only with the key they were written under. Back up the ke
 
 ## Where the secrets were before
 
-Earlier versions kept some secrets in plain text files of the state directory. Nothing is migrated from them: the daemon does not read them, and it refuses to start while one is still there, with an error that names the file or the variable and says what to do. A state directory from an earlier version therefore needs each of these secrets stored again, with the command that now writes it:
+Earlier versions kept some secrets in plain text files of the state directory. herrscher has no users in production, so there is no migration: the daemon refuses to start while one of these files is still there, with an error that names the file or the variable and the command to run. The daemon does not open the old secret files: it only checks that they exist (the connector files are listed, not read). It reads the settings files `herrscher.env` and `config.json` to find the refused line or key, and it never moves or deletes any of them. Delete the file (or the line) yourself, then store the secret again with the command that now writes it:
 
 | Earlier plain text | Now | Refused at start with |
 |--------------------|-----|-----------------------|

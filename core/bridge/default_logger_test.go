@@ -27,7 +27,6 @@ func TestRunUntilClosedInWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reader.Close()
 	original := os.Stderr
 	os.Stderr = writer
 	defer func() { os.Stderr = original }()
@@ -48,6 +47,9 @@ func TestRunUntilClosedInWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
 		t.Fatal(err)
 	}
 	stderr := <-captured
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if runErr != nil {
 		t.Fatal(runErr)
 	}

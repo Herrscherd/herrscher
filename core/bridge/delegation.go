@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -32,7 +33,7 @@ type rosterSnapshot interface {
 	AgentsAndUnreadableWorkerRoles(lang i18n.Language) ([]contracts.AgentInfo, map[string]string)
 }
 
-func delegationBlock(roster contracts.RosterProvider, lang i18n.Language) string {
+func delegationBlock(log *slog.Logger, roster contracts.RosterProvider, lang i18n.Language) string {
 	if roster == nil {
 		return ""
 	}
@@ -52,15 +53,15 @@ func delegationBlock(roster contracts.RosterProvider, lang i18n.Language) string
 	for _, info := range agents {
 		out.WriteString(delegationLine(info, roles[info.Name]))
 		if cause, broken := unreadable[info.Name]; broken {
-			out.WriteString(unreadableRolesLine(info.Name, cause, lang))
+			out.WriteString(unreadableRolesLine(log, info.Name, cause, lang))
 		}
 	}
 	out.WriteString("</delegation>")
 	return out.String()
 }
 
-func unreadableRolesLine(agent, cause string, lang i18n.Language) string {
-	text := newBridgeMessages().render(lang, "delegation.roles_unreadable", map[string]any{"Name": agent, detailParam: cause})
+func unreadableRolesLine(log *slog.Logger, agent, cause string, lang i18n.Language) string {
+	text := newBridgeMessages(log).render(lang, "delegation.roles_unreadable", map[string]any{"Name": agent, detailParam: cause})
 	return "    " + text + "\n"
 }
 

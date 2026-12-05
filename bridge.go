@@ -113,6 +113,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	contextDelta, stablePrefix := agentSwitches(hostMessages, log, rosterRoot, *agent)
 	opts := bridge.Options{
 		Channel:          *channel,
+		Log:              log,
 		HubSocket:        *hubSocket,
 		Roster:           host.NewRoster(rosterRoot),
 		Capabilities:     os.Getenv(host.EnvCapabilities),
@@ -125,7 +126,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		OutboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
 		ApprovalWait:     host.BridgeApprovalWait(),
 		SkillsBudget:     bridge.AgentBudgetReader(rosterRoot, *agent),
-		MemoryBudget:     bridge.AgentMemoryBudgetReader(rosterRoot, *agent),
+		MemoryBudget:     bridge.AgentMemoryBudgetReader(log, rosterRoot, *agent),
 	}
 	if mem != nil {
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}

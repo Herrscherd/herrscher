@@ -1,9 +1,12 @@
 package bridge
 
-import "io"
+import (
+	"io"
+	"log/slog"
+)
 
-func closeAndWarn(c io.Closer) {
+func closeAndWarn(log *slog.Logger, c io.Closer) {
 	if err := c.Close(); err != nil {
-		currentLogger().Warn("close failed", "err", err)
+		log.Warn("close failed", "err", err)
 	}
 }

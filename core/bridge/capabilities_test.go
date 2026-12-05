@@ -21,7 +21,7 @@ func TestCapabilitiesBlockNamesTheDaemonAndItsVerbs(t *testing.T) {
 func TestTurnPromptCarriesTheCapabilities(t *testing.T) {
 	resp := &captureBackend{reply: "ok"}
 	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, nil,
-		affordances{caps: "  session: close, list"}, nil, 0); err != nil {
+		affordances{log: testLogger(), caps: "  session: close, list"}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	if !strings.Contains(resp.contexts[0], "<capabilities>") || !strings.Contains(resp.contexts[0], "session: close, list") {

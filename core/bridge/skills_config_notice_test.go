@@ -27,7 +27,7 @@ func isolateBridgeConfig(t *testing.T, body string) {
 func TestSkillSessionKeepsItsSkillsBesideAContextDeltaReadAsOff(t *testing.T) {
 	for _, body := range []string{`{"contextDelta": {"enabled": true}}`, `{"contextDelta": {"enabled": "yes"}}`} {
 		isolateBridgeConfig(t, body)
-		eng, err := newSkillSession(plainBackend{}, t.TempDir(), nil).resolve()
+		eng, err := newSkillSession(testLogger(), plainBackend{}, t.TempDir(), nil).resolve()
 		if err != nil || eng == nil {
 			t.Fatalf("%s: engine nil=%v, err = %v, want an engine and no error", body, eng == nil, err)
 		}
@@ -46,12 +46,12 @@ func TestAnUnreadableConfigIsAnnouncedInTheReplyWithoutItsPath(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			isolateBridgeConfig(t, `{not json`)
-			_, skillErr := newSkillSession(plainBackend{}, t.TempDir(), nil).resolve()
+			_, skillErr := newSkillSession(testLogger(), plainBackend{}, t.TempDir(), nil).resolve()
 			if !errors.Is(skillErr, errSkillsOff) {
 				t.Fatalf("err = %v, want skills off", skillErr)
 			}
 			sink := &recordSink{}
-			if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{skillErr: skillErr}, nil, tc.lang); err != nil {
+			if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), skillErr: skillErr}, nil, tc.lang); err != nil {
 				t.Fatalf("runOneTurn: %v", err)
 			}
 			reply := replyText(t, sink)
@@ -67,7 +67,7 @@ func TestAnUnreadableConfigIsAnnouncedInTheReplyWithoutItsPath(t *testing.T) {
 
 func TestTurnReplyWithoutAConfigErrorIsUnchanged(t *testing.T) {
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{}, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, i18n.English); err != nil {
 		t.Fatalf("runOneTurn: %v", err)
 	}
 	if reply := replyText(t, sink); reply != "done" {
@@ -131,7 +131,7 @@ func TestUnreadableConfigNoticeClearsOnceTheConfigIsFixed(t *testing.T) {
 			in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
 			close(in)
 			sink := &recordSink{}
-			runHubTurnsCtl(context.Background(), in, sink, backend, nil, &turnController{}, sessionAffordances(newSkillSession(backend, t.TempDir(), nil)), nil)
+			runHubTurnsCtl(context.Background(), in, sink, backend, nil, &turnController{}, sessionAffordances(newSkillSession(testLogger(), backend, t.TempDir(), nil)), nil)
 			replies := replyTexts(sink)
 			if len(replies) != 2 {
 				t.Fatalf("replies = %q, want two", replies)

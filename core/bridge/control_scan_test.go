@@ -21,7 +21,7 @@ func TestReportControlScan(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := reportControlScan(tc.in)
+			got := reportControlScan(testLogger(), tc.in)
 			if tc.wantErr == nil {
 				if got != nil {
 					t.Fatalf("want nil, got %v", got)

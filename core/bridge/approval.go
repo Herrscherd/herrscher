@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -31,14 +32,15 @@ type approvalReply struct {
 
 type approvalChannel struct {
 	send     func(contracts.Event) error
+	log      *slog.Logger
 	messages *bridgeMessages
 	wait     time.Duration
 	mu       sync.Mutex
 	waiting  map[string]chan approvalReply
 }
 
-func newApprovalChannel(send func(contracts.Event) error, wait time.Duration) *approvalChannel {
-	return &approvalChannel{send: send, messages: newBridgeMessages(), wait: wait, waiting: make(map[string]chan approvalReply)}
+func newApprovalChannel(log *slog.Logger, send func(contracts.Event) error, wait time.Duration) *approvalChannel {
+	return &approvalChannel{send: send, log: log, messages: newBridgeMessages(log), wait: wait, waiting: make(map[string]chan approvalReply)}
 }
 
 func (c *approvalChannel) attach(ctx context.Context, lang i18n.Language) context.Context {
@@ -106,12 +108,12 @@ func (c *approvalChannel) deliver(event contracts.Event) bool {
 	}
 	var envelope answerEnvelope
 	if err := json.Unmarshal([]byte(event.Value), &envelope); err != nil {
-		currentLogger().Warn("approval answer from the daemon is unreadable", "err", err)
+		c.log.Warn("approval answer from the daemon is unreadable", "err", err)
 		return true
 	}
 	reply, readable := readAnswerReply(event.Value, envelope)
 	if !readable {
-		currentLogger().Warn("approval answer from the daemon is unreadable", "id", envelope.ID)
+		c.log.Warn("approval answer from the daemon is unreadable", "id", envelope.ID)
 		return true
 	}
 	c.mu.Lock()

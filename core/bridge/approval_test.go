@@ -66,7 +66,7 @@ func operatorAllows(t *testing.T, sent <-chan contracts.Event, approvals *approv
 const testApprovalWait = time.Minute
 
 func newTestChannel(send func(contracts.Event) error) *approvalChannel {
-	return newApprovalChannel(send, testApprovalWait)
+	return newApprovalChannel(testLogger(), send, testApprovalWait)
 }
 
 func newChannelUnderOperator(t *testing.T) *approvalChannel {
@@ -85,7 +85,7 @@ func TestTurnCompactAndTurnEachReceiveTheBridgeAsker(t *testing.T) {
 	approvals := newChannelUnderOperator(t)
 	records := make(chan askRecord, 3)
 	backend := askingBackend{records: records}
-	aff := affordances{approvals: approvals}
+	aff := affordances{log: testLogger(), approvals: approvals}
 	sink := &recordSink{}
 	input := contracts.Event{T: eventwire.EventInput, Text: "une question"}
 
@@ -166,7 +166,7 @@ func TestApprovalChannelIgnoresAnswersNobodyAwaits(t *testing.T) {
 }
 
 func TestApprovalChannelRefusesOnceTheHookWaitIsOver(t *testing.T) {
-	approvals := newApprovalChannel(func(contracts.Event) error { return nil }, 10*time.Millisecond)
+	approvals := newApprovalChannel(testLogger(), func(contracts.Event) error { return nil }, 10*time.Millisecond)
 	answer := approvals.asker(i18n.English)(context.Background(), contracts.ApprovalRequest{ID: "req-3", Tool: "Bash", Subject: "git push"})
 	if answer.ID != "req-3" || answer.Allowed() || !strings.Contains(answer.Reason, "10ms") {
 		t.Fatalf("answer %+v, want a denial naming the 10ms wait once nobody answered", answer)

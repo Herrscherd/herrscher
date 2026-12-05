@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -118,13 +119,14 @@ type skillSession struct {
 	backend  contracts.Backend
 	dir      string
 	budget   BudgetReader
+	log      *slog.Logger
 	messages *bridgeMessages
 	engine   *skills.Engine
 	warned   string
 }
 
-func newSkillSession(backend contracts.Backend, dir string, budget BudgetReader) *skillSession {
-	return &skillSession{backend: backend, dir: dir, budget: budget, messages: newBridgeMessages()}
+func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader) *skillSession {
+	return &skillSession{backend: backend, dir: dir, budget: budget, log: log, messages: newBridgeMessages(log)}
 }
 
 func (s *skillSession) resolve() (*skills.Engine, error) {
@@ -167,7 +169,7 @@ func (s *skillSession) currentBudget() (skills.Budget, error) {
 func (s *skillSession) unreadable(err error) error {
 	if msg := err.Error(); msg != s.warned {
 		s.warned = msg
-		currentLogger().Warn("config unreadable; skills disabled", "err", err)
+		s.log.Warn("config unreadable; skills disabled", "err", err)
 	}
 	return &skillConfigUnreadableError{err: err}
 }
@@ -184,15 +186,15 @@ func (e *skillConfigUnreadableError) Unwrap() []error {
 	return []error{errSkillsOff, e.err}
 }
 
-func skillConfigNotice(err error, lang i18n.Language) (string, bool) {
+func skillConfigNotice(log *slog.Logger, err error, lang i18n.Language) (string, bool) {
 	if _, ok := errors.AsType[*skillConfigUnreadableError](err); !ok {
 		return "", false
 	}
-	return newBridgeMessages().render(lang, "skills.config_unreadable", nil), true
+	return newBridgeMessages(log).render(lang, "skills.config_unreadable", nil), true
 }
 
-func withSkillNotice(out string, err error, lang i18n.Language) string {
-	notice, ok := skillConfigNotice(err, lang)
+func withSkillNotice(log *slog.Logger, out string, err error, lang i18n.Language) string {
+	notice, ok := skillConfigNotice(log, err, lang)
 	if !ok {
 		return out
 	}

@@ -8785,6 +8785,11 @@
     "other": "session {{.Session}} could not be regenerated with the new MCP servers"
   },
   {
+    "id": "cli.mcp.error.rollback",
+    "description": "Failure of mcp enable or disable --session when the previous MCP set could not be put back after a failed regeneration, so the change stays half applied",
+    "other": "the previous MCP set could not be put back, so the change stays half applied. Cause: {{.Cause}}. Putting it back failed too: {{.Rollback}}. To go on, fix the cause, then for each session reported at the next start, turn off and on again a server it keeps, which regenerates its files"
+  },
+  {
     "id": "cli.mcp.list.weight",
     "description": "Weight line of mcp list for a measured server",
     "other": "  weight: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"

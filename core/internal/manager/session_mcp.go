@@ -27,6 +27,20 @@ func (e *MCPRefreshError) Unwrap() error {
 	return e.Err
 }
 
+// MCPRollbackError reports a failed change whose previous MCP set could not be put back.
+type MCPRollbackError struct {
+	Cause    error
+	Rollback error
+}
+
+func (e *MCPRollbackError) Error() string {
+	return fmt.Sprintf("the previous MCP set could not be put back: %v; putting it back failed too: %v", e.Cause, e.Rollback)
+}
+
+func (e *MCPRollbackError) Unwrap() []error {
+	return []error{e.Cause, e.Rollback}
+}
+
 // RefreshMCP writes again the provider files of the session named name from the MCP registry, under the scope the session has now.
 func (h *Handler) RefreshMCP(ctx context.Context, name string) error {
 	ctx, leave, enterErr := h.enterMCP(ctx)
@@ -97,10 +111,10 @@ func (h *Handler) ChangeMCPUse(ctx context.Context, change func() error) error {
 	rollback, cancelRollback := mcpRollbackContext(ctx)
 	defer cancelRollback()
 	if restoreErr := h.st.RestoreMCPUse(previous); restoreErr != nil {
-		return errors.Join(err, restoreErr)
+		return &MCPRollbackError{Cause: err, Rollback: restoreErr}
 	}
 	if rollbackErr := h.refreshAll(rollback, changed); rollbackErr != nil {
-		return errors.Join(err, rollbackErr)
+		return &MCPRollbackError{Cause: err, Rollback: rollbackErr}
 	}
 	return errors.Join(err, h.st.ClearMCPPending())
 }

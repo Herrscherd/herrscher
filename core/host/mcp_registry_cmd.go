@@ -515,6 +515,9 @@ func (r mcpRegistry) cutBySession(ctx context.Context, session, name string, dis
 
 func (r mcpRegistry) changeUse(ctx context.Context, name string, disabled bool, set func(off bool) error) error {
 	err := r.refresher.ChangeMCPUse(ctx, func() error { return set(disabled) })
+	if rollback, ok := errors.AsType[*manager.MCPRollbackError](err); ok {
+		return r.rollbackFailure(rollback)
+	}
 	if refresh, ok := errors.AsType[*manager.MCPRefreshError](err); ok {
 		return r.refreshFailure(refresh)
 	}
@@ -523,20 +526,51 @@ func (r mcpRegistry) changeUse(ctx context.Context, name string, disabled bool, 
 
 func (r mcpRegistry) refreshFailure(refresh *manager.MCPRefreshError) error {
 	lang := i18n.Resolve(r.lang())
+	return localizedHostError{text: r.refreshText(lang, refresh), cause: refresh}
+}
+
+func (r mcpRegistry) refreshText(lang i18n.Language, refresh *manager.MCPRefreshError) string {
 	params := clitext.Params{clitext.ParamSession: refresh.Session}
 	header, err := r.cliMessages.Text(lang, clitext.MCPErrRefresh, params)
 	if err != nil {
-		return err
+		return refresh.Error()
 	}
-	key, causeParams, ok := manager.MaterializeProblem(refresh.Err, "")
-	if !ok {
-		return r.fail(refresh.Err, clitext.MCPErrRefresh, params)
+	return header + ": " + r.problemText(lang, refresh.Err)
+}
+
+func (r mcpRegistry) rollbackFailure(rollback *manager.MCPRollbackError) error {
+	lang := i18n.Resolve(r.lang())
+	params := clitext.Params{
+		clitext.ParamCause:    r.problemText(lang, rollback.Cause),
+		clitext.ParamRollback: r.problemText(lang, rollback.Rollback),
 	}
-	cause, err := r.cliMessages.Text(lang, key, causeParams)
+	text, err := r.cliMessages.Text(lang, clitext.MCPErrRollback, params)
 	if err != nil {
-		return r.fail(refresh.Err, clitext.MCPErrRefresh, params)
+		return rollback
 	}
-	return localizedHostError{text: header + ": " + cause, cause: refresh.Err}
+	return localizedHostError{text: text, cause: rollback}
+}
+
+func (r mcpRegistry) problemText(lang i18n.Language, err error) string {
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		parts := make([]string, 0, len(joined.Unwrap()))
+		for _, inner := range joined.Unwrap() {
+			parts = append(parts, r.problemText(lang, inner))
+		}
+		return strings.Join(parts, "; ")
+	}
+	if refresh, ok := errors.AsType[*manager.MCPRefreshError](err); ok {
+		return r.refreshText(lang, refresh)
+	}
+	key, params, ok := manager.MaterializeProblem(err, "")
+	if !ok {
+		return err.Error()
+	}
+	text, textErr := r.cliMessages.Text(lang, key, params)
+	if textErr != nil {
+		return err.Error()
+	}
+	return text
 }
 
 func (r mcpRegistry) sessionKnown(session string) bool {

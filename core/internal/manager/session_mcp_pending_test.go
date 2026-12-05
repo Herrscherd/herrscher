@@ -70,23 +70,57 @@ func TestChangeMCPUseKeepsTheRecordWhenTheRollbackFails(t *testing.T) {
 	}
 }
 
+func TestChangeMCPUseReportsARollbackThatCouldNotPutTheSetBack(t *testing.T) {
+	h, st := refreshHandler(t)
+	h.SetHosts(alwaysFailMCPHosts{&fakeHosts{name: "far"}})
+	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", true) })
+	rollback, ok := errors.AsType[*MCPRollbackError](err)
+	if !ok {
+		t.Fatalf("ChangeMCPUse = %v, want an MCPRollbackError when the rollback fails", err)
+	}
+	if rollback.Cause == nil || rollback.Rollback == nil {
+		t.Fatalf("MCPRollbackError = %+v, want both the cause and the rollback failure", rollback)
+	}
+	if _, ok := errors.AsType[*MCPRefreshError](rollback.Cause); !ok {
+		t.Fatalf("cause = %v, want the refresh failure that started the rollback", rollback.Cause)
+	}
+}
+
 func TestMCPOperationGivesUpAtItsDeadlineWhileAnotherHoldsTheSlot(t *testing.T) {
 	h, _ := refreshHandler(t)
 	h.mcpBudget = 50 * time.Millisecond
-	h.mcpSemaphore() <- struct{}{}
+	slot := h.mcpSemaphore()
+	slot <- struct{}{}
+	release := time.AfterFunc(3*time.Second, func() { <-slot })
+	defer release.Stop()
 	called := false
-	start := time.Now()
-	err := h.ChangeMCPUse(t.Context(), func() error {
-		called = true
-		return nil
-	})
-	if !errors.Is(err, ErrMCPBusy) {
-		t.Fatalf("ChangeMCPUse = %v, want ErrMCPBusy", err)
+	type outcome struct {
+		err     error
+		elapsed time.Duration
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		start := time.Now()
+		err := h.ChangeMCPUse(t.Context(), func() error {
+			called = true
+			return nil
+		})
+		done <- outcome{err: err, elapsed: time.Since(start)}
+	}()
+	var got outcome
+	select {
+	case got = <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("ChangeMCPUse did not return: the wait for the slot ignored its 50ms budget")
+	}
+	if !errors.Is(got.err, ErrMCPBusy) {
+		t.Fatalf("ChangeMCPUse = %v, want ErrMCPBusy", got.err)
+	}
+	if got.elapsed >= time.Second {
+		t.Fatalf("the wait for the slot lasted %s, want it under 1s with a 50ms budget", got.elapsed)
 	}
 	if called {
 		t.Fatal("the change ran while another MCP operation held the slot")
-	}
-	if elapsed := time.Since(start); elapsed > 5*time.Second {
-		t.Fatalf("the wait for the slot lasted %s, want it bounded by the 50ms budget", elapsed)
 	}
 }

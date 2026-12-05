@@ -8785,6 +8785,11 @@
     "other": "la session {{.Session}} n'a pas pu être régénérée avec les serveurs MCP"
   },
   {
+    "id": "cli.mcp.error.rollback",
+    "description": "Échec de mcp enable ou disable --session quand le précédent ensemble MCP n'a pas pu être réinstallé après une régénération échouée, le changement reste donc partiellement appliqué",
+    "other": "le précédent ensemble de serveurs MCP n'a pas pu être réinstallé : le changement reste partiellement appliqué. Cause : {{.Cause}}. La réinstallation a aussi échoué : {{.Rollback}}. Pour continuer, corrige la cause, puis pour chaque session signalée au démarrage suivant, désactive puis réactive un serveur qu'elle garde, ce qui régénère ses fichiers"
+  },
+  {
     "id": "cli.mcp.list.weight",
     "description": "Weight line of mcp list for a measured server",
     "other": "  poids : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"

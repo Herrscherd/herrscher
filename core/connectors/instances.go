@@ -109,6 +109,10 @@ func (s Service) Remove(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
+	gate := s.gates.of(name)
+	gate.interrupt()
+	gate.turn.Lock()
+	defer gate.turn.Unlock()
 	if err := s.forgetTokens(ctx, instance); err != nil {
 		return err
 	}

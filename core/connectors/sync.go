@@ -25,17 +25,34 @@ func (s Service) SyncAll(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-func (s Service) syncInstance(ctx context.Context, instance Instance) error {
+func (s Service) syncInstance(ctx context.Context, listed Instance) error {
+	gate := s.gates.of(listed.Name)
+	gate.turn.Lock()
+	defer gate.turn.Unlock()
+	instance, err := s.catalog.Find(listed.Name)
+	var missing *NotFoundError
+	if errors.As(err, &missing) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
 	config, err := instance.config(s.catalog.dir)
 	if err != nil {
 		return err
 	}
-	secrets := instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
-	return s.connector.Sync(ctx, config, secrets)
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	gate.arm(cancel)
+	defer gate.disarm()
+	err = s.connector.Sync(runCtx, config, s.secretsOf(instance))
+	if runCtx.Err() != nil && ctx.Err() == nil {
+		return nil
+	}
+	return err
 }
 
-// RunSync syncs the catalogue once at start and then at the connector's period, until ctx ends,
-// passing each failure to report. It returns at once when the connector declares no sync.
+// RunSync syncs the catalogue at start and then at the connector's period until ctx ends, passing each failure to report, and returns at once when the connector declares no sync.
 func (s Service) RunSync(ctx context.Context, report func(error)) {
 	period := s.connector.SyncEvery()
 	if period <= 0 {

@@ -66,6 +66,7 @@ type Fake struct {
 	syncEvery    time.Duration
 	syncFailure  error
 	synced       []string
+	syncStarted  chan struct{}
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -199,11 +200,35 @@ func (f *Fake) Synced() []string {
 	return slices.Clone(f.synced)
 }
 
-func (f *Fake) sync(_ context.Context, config contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+// HoldSync makes every daemon sync of the fake announce its start on the returned channel, then wait until its context ends.
+func (f *Fake) HoldSync() <-chan struct{} {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.syncStarted = make(chan struct{}, 8)
+	return f.syncStarted
+}
+
+func (f *Fake) sync(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) error {
+	if config.Kind == KindOAuth {
+		access, err := secrets.Secret(ctx, contracts.ConnectorAccessToken)
+		if err != nil {
+			return err
+		}
+		f.mu.Lock()
+		f.lent = append(f.lent, access.Reveal())
+		f.mu.Unlock()
+	}
+	f.mu.Lock()
 	f.synced = append(f.synced, config.Instance.String())
-	return f.syncFailure
+	started := f.syncStarted
+	failure := f.syncFailure
+	f.mu.Unlock()
+	if started != nil {
+		started <- struct{}{}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return failure
 }
 
 func (f *Fake) record(operation string, call contracts.OperationCall) {

@@ -178,8 +178,16 @@ func browseTo(t *testing.T, provider *fakeOAuthProvider, wait *sync.WaitGroup) f
 
 func oauthService(t *testing.T, provider *fakeOAuthProvider) (*connectorstest.Fake, Service, *memoryTokens) {
 	t.Helper()
+	return oauthServiceSyncing(t, provider, 0)
+}
+
+func oauthServiceSyncing(t *testing.T, provider *fakeOAuthProvider, period time.Duration) (*connectorstest.Fake, Service, *memoryTokens) {
+	t.Helper()
 	fake := connectorstest.New(t, testFamily)
 	fake.UseOAuth(provider.endpoint())
+	if period > 0 {
+		fake.DeclareSync(period)
+	}
 	store := newMemoryTokens()
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	service := NewService(catalog, fake.Connector()).WithTokenStore(store).WithOAuthClient(provider.server.Client())

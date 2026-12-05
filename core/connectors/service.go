@@ -112,11 +112,12 @@ type Service struct {
 	directory Directory
 	usage     *usageCache
 	oauth     *oauthTokens
+	gates     *gates
 }
 
 // NewService binds a catalogue to the connector whose operations it runs.
 func NewService(catalog Catalog, connector *contracts.Connector) Service {
-	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil)}
+	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newGates()}
 }
 
 // Protecting is the service with names, first path segments of a worktree,
@@ -443,11 +444,15 @@ func (s Service) build(ctx context.Context, instance Instance) (*contracts.Conne
 	if err != nil {
 		return nil, err
 	}
+	return s.connector.Build(ctx, config, s.secretsOf(instance))
+}
+
+func (s Service) secretsOf(instance Instance) contracts.ConnectorSecrets {
 	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
 	if refresher, oauth := s.oauth.refreshers[instance.Kind]; oauth {
 		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name)}
 	}
-	return s.connector.Build(ctx, config, secrets)
+	return secrets
 }
 
 func (s Service) runCall(ctx context.Context, caller Caller, admitted admission, request Request, result Result) (Result, error) {

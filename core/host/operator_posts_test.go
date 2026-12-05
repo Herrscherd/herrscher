@@ -28,9 +28,8 @@ func TestAPendingRecordLeftByAStopIsDroppedAtRestart(t *testing.T) {
 func TestSettleReplacesTheReservedRecordWithThePostedMessage(t *testing.T) {
 	dir := t.TempDir()
 	ledger := newOperatorPostLedger(dir)
-	pending := []operatorPostRecord{{Gateway: "chat", Conversation: "room-1"}}
-	ledger.reserve(pending)
-	ledger.settle(pending, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "room-1"}, id: "msg-9"}})
+	reserved := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "room-1"}})
+	ledger.settle(reserved, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "room-1"}, id: "msg-9", token: newRecordToken()}})
 
 	records, err := ledger.load()
 	if err != nil || len(records) != 1 || records[0].Message != "msg-9" {

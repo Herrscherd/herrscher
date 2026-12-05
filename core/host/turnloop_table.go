@@ -169,10 +169,9 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		return func(context.Context) bool { return true }, false
 	}
 	targets := driver.operatorTargets()
-	pending := pendingRecordsOf(targets)
-	ledger.reserve(pending)
+	reserved := ledger.reserve(pendingRecordsOf(targets))
 	posts := driver.postForOperator(ctx, text, targets)
-	ledger.settle(pending, posts)
+	ledger.settle(reserved, posts)
 	withdraw := func(withdrawCtx context.Context) bool {
 		withdrawn := driver.withdrawForOperator(withdrawCtx, posts)
 		ledger.forget(withdrawn)

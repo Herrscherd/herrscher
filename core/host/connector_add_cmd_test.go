@@ -300,8 +300,8 @@ func TestALinkWithdrawnOnTheRetryNeedsNoNotice(t *testing.T) {
 func TestAStartWithdrawsTheLinksAStoppedDaemonLeft(t *testing.T) {
 	partDir := t.TempDir()
 	ledger := newOperatorPostLedger(partDir)
-	left := operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-7"}
-	stuck := operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-8"}
+	left := operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-7", Token: "t-left"}
+	stuck := operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-8", Token: "t-stuck"}
 	if err := ledger.save([]operatorPostRecord{left, stuck}); err != nil {
 		t.Fatal(err)
 	}
@@ -342,12 +342,11 @@ func TestACorruptLedgerIsSetAsideAndTheNextLinkIsStillNoted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pending := []operatorPostRecord{{Gateway: "chat", Conversation: "c1"}}
-	ledger.reserve(pending)
-	ledger.settle(pending, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9"}})
+	reserved := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "c1"}})
+	ledger.settle(reserved, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9", token: newRecordToken()}})
 
 	records, err := ledger.load()
-	if err != nil || len(records) != 1 || records[0] != (operatorPostRecord{Gateway: "chat", Conversation: "c1", Message: "private-9"}) {
+	if err != nil || len(records) != 1 || records[0].Gateway != "chat" || records[0].Conversation != "c1" || records[0].Message != "private-9" {
 		t.Fatalf("ledger = %+v, %v, want a fresh ledger holding the new link", records, err)
 	}
 	aside, err := os.Stat(ledger.path + ".corrupt")
@@ -480,7 +479,7 @@ func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
 	}
 	waitFor(t, "the link in the ledger", func() bool {
 		records, err := ledger.load()
-		return err == nil && len(records) == 1 && records[0] == operatorPostRecord{Gateway: "chat", Conversation: "", Message: "private-1"}
+		return err == nil && len(records) == 1 && records[0].Gateway == "chat" && records[0].Conversation == "" && records[0].Message == "private-1"
 	})
 
 	release()

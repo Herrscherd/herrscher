@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -25,10 +26,15 @@ type operatorPostRecord struct {
 	Gateway      string `json:"gateway"`
 	Conversation string `json:"conversation"`
 	Message      string `json:"message"`
+	Token        string `json:"token"`
+}
+
+func newRecordToken() string {
+	return rand.Text()
 }
 
 func recordOf(post operatorPost) operatorPostRecord {
-	return operatorPostRecord{Gateway: post.conv.Gateway, Conversation: post.conv.ID, Message: string(post.id)}
+	return operatorPostRecord{Gateway: post.conv.Gateway, Conversation: post.conv.ID, Message: string(post.id), Token: post.token}
 }
 
 type operatorPostLedger struct {
@@ -41,24 +47,28 @@ func newOperatorPostLedger(dir string) *operatorPostLedger {
 	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile)}
 }
 
-func (l *operatorPostLedger) reserve(pending []operatorPostRecord) {
-	if l == nil || len(pending) == 0 {
-		return
+func (l *operatorPostLedger) reserve(pending []operatorPostRecord) []operatorPostRecord {
+	reserved := make([]operatorPostRecord, 0, len(pending))
+	for _, mark := range pending {
+		mark.Token = newRecordToken()
+		reserved = append(reserved, mark)
+	}
+	if l == nil || len(reserved) == 0 {
+		return reserved
 	}
 	l.change(func(records []operatorPostRecord) []operatorPostRecord {
-		return append(records, pending...)
+		return append(records, reserved...)
 	})
+	return reserved
 }
 
-func (l *operatorPostLedger) settle(pending []operatorPostRecord, posts []operatorPost) {
+func (l *operatorPostLedger) settle(reserved []operatorPostRecord, posts []operatorPost) {
 	if l == nil {
 		return
 	}
 	l.change(func(records []operatorPostRecord) []operatorPostRecord {
-		for _, mark := range pending {
-			if index := slices.Index(records, mark); index >= 0 {
-				records = slices.Delete(records, index, index+1)
-			}
+		for _, mark := range reserved {
+			records = slices.DeleteFunc(records, func(record operatorPostRecord) bool { return record.Token == mark.Token })
 		}
 		for _, post := range posts {
 			records = append(records, recordOf(post))
@@ -71,16 +81,20 @@ func (l *operatorPostLedger) forget(posts []operatorPost) {
 	if l == nil || len(posts) == 0 {
 		return
 	}
-	gone := make([]operatorPostRecord, 0, len(posts))
+	tokens := make([]string, 0, len(posts))
 	for _, post := range posts {
-		gone = append(gone, recordOf(post))
+		tokens = append(tokens, post.token)
 	}
-	l.forgetRecords(gone)
+	l.forgetTokens(tokens)
 }
 
-func (l *operatorPostLedger) forgetRecords(gone []operatorPostRecord) {
+func (l *operatorPostLedger) forgetTokens(tokens []string) {
+	tokens = slices.DeleteFunc(tokens, func(token string) bool { return token == "" })
+	if len(tokens) == 0 {
+		return
+	}
 	l.change(func(records []operatorPostRecord) []operatorPostRecord {
-		return slices.DeleteFunc(records, func(record operatorPostRecord) bool { return slices.Contains(gone, record) })
+		return slices.DeleteFunc(records, func(record operatorPostRecord) bool { return slices.Contains(tokens, record.Token) })
 	})
 }
 
@@ -153,18 +167,18 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 		slog.Warn("the posts for the operator left by the previous run were not read", "path", l.path, "err", err)
 		return
 	}
-	var settled []operatorPostRecord
+	var settled []string
 	for _, record := range records {
 		if record.Message == "" {
 			slog.Warn("a post for the operator left by the previous run has no recorded message: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation)
-			settled = append(settled, record)
+			settled = append(settled, record.Token)
 			continue
 		}
 		if withdrawLeftPost(ctx, gateways, record) {
-			settled = append(settled, record)
+			settled = append(settled, record.Token)
 		}
 	}
-	l.forgetRecords(settled)
+	l.forgetTokens(settled)
 }
 
 func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {

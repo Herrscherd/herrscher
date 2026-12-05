@@ -70,8 +70,8 @@ func assertSettingsWritten(t *testing.T, wt string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(settings), "enableAllProjectMcpServers") {
-		t.Fatalf("settings missing:\n%s", settings)
+	if strings.Contains(string(settings), "enableAllProjectMcpServers") {
+		t.Fatalf("settings approve every project server:\n%s", settings)
 	}
 }
 

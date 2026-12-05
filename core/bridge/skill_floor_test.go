@@ -56,8 +56,8 @@ func TestMenuFloorIsCheckedAgainstTheBudgetOfEveryTurn(t *testing.T) {
 			isolateBridgeConfig(t, fmt.Sprintf(`{"language":%q}`, tc.language))
 			workspace := t.TempDir()
 			writeDemoSkill(t, workspace, "DEMO BODY\n")
-			floor := menuFloorFor(skills.NewEngine(skills.Roots(workspace, nil)), newBridgeMessages())
-			session := newSkillSession(plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: floor}, skills.Budget{Menu: 1}))
+			floor := menuFloorFor(skills.NewEngine(skills.Roots(workspace, nil)), newBridgeMessages(testLogger()))
+			session := newSkillSession(testLogger(), plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: floor}, skills.Budget{Menu: 1}))
 
 			in := make(chan contracts.Event, 3)
 			in <- contracts.Event{T: eventwire.EventLanguage, Value: tc.language}
@@ -79,5 +79,5 @@ func TestMenuFloorIsCheckedAgainstTheBudgetOfEveryTurn(t *testing.T) {
 }
 
 func sessionAffordances(session *skillSession) affordances {
-	return affordances{skillSess: session, skillMessages: session.messages}
+	return affordances{log: testLogger(), skillSess: session, skillMessages: session.messages}
 }

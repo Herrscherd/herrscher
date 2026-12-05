@@ -17,6 +17,7 @@ const (
 	fakeModeEnv    = "HERRSCHER_MCPWEIGHT_FAKE_MODE"
 	fakePIDFileEnv = "HERRSCHER_MCPWEIGHT_PIDFILE"
 	fakeModeGrand  = "grandchild"
+	fakeModeDeaf   = "deaf"
 	bulkyPageSize  = 3 << 20
 	pageOneTools   = `[{"name":"alpha","description":"first tool","inputSchema":{"type":"object"}},{"name":"beta","description":"second tool","inputSchema":{"type":"object","properties":{"q":{"type":"string"}}}}]`
 	pageTwoTools   = `[{"name":"gamma","description":"third tool","inputSchema":{"type":"object"}}]`
@@ -40,7 +41,7 @@ func TestFakeServer(_ *testing.T) {
 	switch mode {
 	case "":
 		return
-	case fakeModeGrand:
+	case fakeModeGrand, fakeModeDeaf:
 		time.Sleep(time.Hour)
 	}
 	serveFake(mode)

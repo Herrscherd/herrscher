@@ -1,15 +1,17 @@
 package bridge
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestRefusedToolCallsOfATurnAreLoggedOnce(t *testing.T) {
-	buf := captureLog(t)
-	var guard toolCallGuard
+	buf := &syncBuffer{}
+	guard := toolCallGuard{log: obs.NewLogger(buf, slog.LevelDebug)}
 	refused := contracts.BackendEvent{Kind: backendKindText, Detail: "hello", ToolCall: startedCall()}
 	for range 3 {
 		guard.receive(refused)
@@ -25,8 +27,8 @@ func TestRefusedToolCallsOfATurnAreLoggedOnce(t *testing.T) {
 }
 
 func TestTurnWithoutRefusedToolCallsLogsNothing(t *testing.T) {
-	buf := captureLog(t)
-	var guard toolCallGuard
+	buf := &syncBuffer{}
+	guard := toolCallGuard{log: obs.NewLogger(buf, slog.LevelDebug)}
 	guard.receive(contracts.BackendEvent{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: startedCall()})
 	guard.report()
 	if buf.Len() != 0 {

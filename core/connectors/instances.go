@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func (s Service) kindOf(name string) contracts.ConnectorKind {
@@ -96,10 +99,34 @@ func (s Service) forgetKept(ctx context.Context, instance Instance) error {
 	return s.connector.Forget(context.WithoutCancel(ctx), config)
 }
 
+const removeFinishTimeout = 30 * time.Second
+
+// ForgetStalledError reports a connector whose forget of an instance returned an error after the bound of its removal, so the instance stays listed.
+type ForgetStalledError struct {
+	Name  string
+	Cause error
+}
+
+func (e *ForgetStalledError) Error() string {
+	return "the connector did not finish forgetting " + strconv.Quote(e.Name) + ": " + e.Cause.Error()
+}
+
+func (e *ForgetStalledError) Unwrap() error { return e.Cause }
+
+// MessageKey names the catalogue text of the error for the operator.
+func (e *ForgetStalledError) MessageKey() string { return clitext.HostFaultConnectorForgetStalled }
+
+// MessageParams gives no parameter: the catalogue text names no value.
+func (e *ForgetStalledError) MessageParams() map[string]any { return nil }
+
 // Remove disconnects an instance: its tokens are dropped first, so that a
-// refresh cancelled while it waits leaves the instance untouched, then the
-// connector forgets what it keeps of it, and the catalogue drops it and its
-// secrets.
+// refresh cancelled while it waits leaves the instance untouched, then, once
+// no sync of it is running, the connector forgets what it keeps of it, and the
+// catalogue drops it and its secrets. From the first forget on, the removal
+// runs to its end whatever the caller's context does, within the bound of the
+// removal (thirty seconds in production), so the connector's Forget must
+// honour the context it is given: one that ignores it holds the removal until
+// it returns.
 func (s Service) Remove(ctx context.Context, name string) error {
 	instance, err := s.catalog.Find(name)
 	if err != nil {
@@ -109,13 +136,26 @@ func (s Service) Remove(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
+	release, err := s.gates.hold(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if err := s.forgetTokens(ctx, instance); err != nil {
 		return err
 	}
-	if err := s.connector.Forget(ctx, config); err != nil {
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.forgetBound)
+	defer cancel()
+	if err := s.connector.Forget(finish, config); err != nil {
+		if finish.Err() != nil {
+			return errors.Join(ErrRemoveAgain, &ForgetStalledError{Name: name, Cause: err})
+		}
 		return errors.Join(ErrRemoveAgain, err)
 	}
-	return s.catalog.Remove(ctx, name)
+	if err := s.catalog.Remove(finish, name); err != nil {
+		return errors.Join(ErrRemoveAgain, err)
+	}
+	return nil
 }
 
 // SignIn runs the interactive sign in of instance's kind, with run filled

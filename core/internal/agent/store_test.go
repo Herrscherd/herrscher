@@ -73,8 +73,8 @@ func TestStoreCreateSeedsFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(settings), `"enableAllProjectMcpServers": true`) {
-		t.Fatalf("settings missing enable flag:\n%s", settings)
+	if strings.Contains(string(settings), "enableAllProjectMcpServers") {
+		t.Fatalf("a new agent approves every project server:\n%s", settings)
 	}
 }
 

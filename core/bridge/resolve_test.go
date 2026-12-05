@@ -36,7 +36,7 @@ func TestResolveAttachmentsFilePassthrough(t *testing.T) {
 			{Filename: "paste-0.png", URL: "file://" + img, ContentType: "image/png"},
 		},
 	}
-	got := ResolveAttachments(context.Background(), nil, m, "sess", nil)
+	got := ResolveAttachments(context.Background(), testLogger(), nil, m, "sess", nil)
 	if len(got) != 1 || got[0] != img {
 		t.Fatalf("file:// image must pass through by path, got %v", got)
 	}
@@ -49,7 +49,7 @@ func TestResolveAttachmentsSkipsMissingFile(t *testing.T) {
 			{Filename: "gone.png", URL: "file:///nonexistent/gone.png", ContentType: "image/png"},
 		},
 	}
-	if got := ResolveAttachments(context.Background(), nil, m, "sess", nil); len(got) != 0 {
+	if got := ResolveAttachments(context.Background(), testLogger(), nil, m, "sess", nil); len(got) != 0 {
 		t.Fatalf("missing file must be skipped, got %v", got)
 	}
 }
@@ -60,7 +60,7 @@ func TestResolveAttachmentsSkipsUnsupportedFile(t *testing.T) {
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "bundle.zip", URL: "file://" + zip}},
 	}
-	if got := ResolveAttachments(context.Background(), nil, m, "sess", nil); len(got) != 0 {
+	if got := ResolveAttachments(context.Background(), testLogger(), nil, m, "sess", nil); len(got) != 0 {
 		t.Fatalf("unsupported file must be skipped, got %v", got)
 	}
 }
@@ -71,7 +71,7 @@ func TestResolveAttachmentsPassesThroughStagedDocument(t *testing.T) {
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "spec.pdf", URL: "file://" + doc, ContentType: "application/pdf"}},
 	}
-	got := ResolveAttachments(context.Background(), nil, m, "sess", nil)
+	got := ResolveAttachments(context.Background(), testLogger(), nil, m, "sess", nil)
 	if len(got) != 1 || got[0] != doc {
 		t.Fatalf("staged pdf must pass through by path, got %v", got)
 	}
@@ -86,7 +86,7 @@ func TestResolveAttachmentsRejectsUnstagedFile(t *testing.T) {
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "secret.png", URL: "file://" + img, ContentType: "image/png"}},
 	}
-	if got := ResolveAttachments(context.Background(), nil, m, "sess", nil); len(got) != 0 {
+	if got := ResolveAttachments(context.Background(), testLogger(), nil, m, "sess", nil); len(got) != 0 {
 		t.Fatalf("unstaged file must be refused, got %v", got)
 	}
 }
@@ -104,7 +104,7 @@ func TestResolveAttachmentsRejectsSymlinkOutOfStaging(t *testing.T) {
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "link.png", URL: "file://" + link, ContentType: "image/png"}},
 	}
-	if got := ResolveAttachments(context.Background(), nil, m, "sess", nil); len(got) != 0 {
+	if got := ResolveAttachments(context.Background(), testLogger(), nil, m, "sess", nil); len(got) != 0 {
 		t.Fatalf("symlink out of the staging tree must be refused, got %v", got)
 	}
 }
@@ -114,7 +114,7 @@ func TestResolveAttachmentsRejectsHostedFileURL(t *testing.T) {
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "passwd", URL: "file://evil/etc/passwd", ContentType: "image/png"}},
 	}
-	if got := ResolveAttachments(context.Background(), nil, m, "sess", nil); len(got) != 0 {
+	if got := ResolveAttachments(context.Background(), testLogger(), nil, m, "sess", nil); len(got) != 0 {
 		t.Fatalf("hosted file url must be rejected, got %v", got)
 	}
 }
@@ -134,7 +134,7 @@ func TestResolveAttachmentsMixed(t *testing.T) {
 		},
 	}
 	hosts := map[string]bool(hostsFor(t, srv))
-	got := ResolveAttachments(context.Background(), srv.Client(), m, "sess", hosts)
+	got := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, "sess", hosts)
 	if len(got) != 2 {
 		t.Fatalf("want 2 resolved paths, got %d: %v", len(got), got)
 	}
@@ -155,7 +155,7 @@ func TestResolveAttachmentsOffAllowlistCDNSkipped(t *testing.T) {
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "x.png", URL: srv.URL + "/x.png", ContentType: "image/png"}},
 	}
-	if got := ResolveAttachments(context.Background(), srv.Client(), m, "sess", nil); len(got) != 0 {
+	if got := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, "sess", nil); len(got) != 0 {
 		t.Fatalf("off-allowlist CDN image must be skipped, got %v", got)
 	}
 }

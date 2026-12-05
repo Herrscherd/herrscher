@@ -217,7 +217,7 @@
   {
     "id": "cli.plugin_host.flag.nats",
     "description": "Help of the --nats flag of plugin-host",
-    "other": "NATS server URL"
+    "other": "NATS server URL, HERRSCHER_NATS by default: keep a URL that carries credentials in HERRSCHER_NATS, since the command line is readable by other processes"
   },
   {
     "id": "cli.plugin_host.flag.instance",

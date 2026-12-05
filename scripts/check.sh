@@ -52,6 +52,7 @@ e2e_cgroup_control() {
 
 regenerated_copy=$(mktemp -d)
 lint_tools=$(mktemp -d)
+golangci_bin_dir=${HERRSCHER_LINT_CACHE:-$lint_tools}
 job_logs=$(mktemp -d)
 
 stop_process_tree() {
@@ -346,7 +347,7 @@ source_rules() {
 }
 
 lint_windows() {
-	GOOS=windows capped "$lint_tools/golangci-lint" run --allow-parallel-runners ./...
+	GOOS=windows capped "$golangci_bin_dir/golangci-lint" run --allow-parallel-runners ./...
 }
 
 package_label() {
@@ -436,9 +437,9 @@ for entry in "${test_shards[@]}"; do
 	start_job "race-$(package_label "${entry%:*}")" race_shard "$entry"
 done
 start_job race-others race_tests_unsharded
-start_job lint-fmt capped "$lint_tools/golangci-lint" fmt --diff
-start_job lint-e2e capped "$lint_tools/golangci-lint" run --allow-parallel-runners --build-tags e2e ./...
-start_job lint capped "$lint_tools/golangci-lint" run --allow-parallel-runners ./...
+start_job lint-fmt capped "$golangci_bin_dir/golangci-lint" fmt --diff
+start_job lint-e2e capped "$golangci_bin_dir/golangci-lint" run --allow-parallel-runners --build-tags e2e ./...
+start_job lint capped "$golangci_bin_dir/golangci-lint" run --allow-parallel-runners ./...
 start_job lint-windows lint_windows
 start_job source-rules source_rules
 start_job regenerate regenerated_from_scratch
@@ -452,7 +453,10 @@ if [ -n "${HERRSCHER_CHECK_LIST:-}" ]; then
 fi
 check_only_names || exit 1
 
-GOBIN=$lint_tools capped go install "$golangci_lint"
+if [ ! -x "$golangci_bin_dir/golangci-lint" ]; then
+	mkdir -p "$golangci_bin_dir"
+	GOBIN=$golangci_bin_dir capped go install "$golangci_lint"
+fi
 
 write_selected_packages
 launch_declared_jobs

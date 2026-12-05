@@ -23,6 +23,8 @@ jobs:
   book-quality:
     name: book (${{ matrix.group }})
     runs-on: ubuntu-latest
+    env:
+      HERRSCHER_LINT_CACHE: ${{ runner.temp }}/golangci-lint-bin
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +58,13 @@ jobs:
         env:
           HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
         run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
+      - name: Restore the golangci-lint binary and analysis cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.HERRSCHER_LINT_CACHE }}
+            ~/.cache/golangci-lint
+          key: golangci-lint-${{ runner.os }}-v2.15.0-${{ hashFiles('go.sum') }}
       - name: Every check.sh job sits in exactly one group, and a misspelled name fails
         run: scripts/check_only_test.sh
       - name: Quality chain of the go-book

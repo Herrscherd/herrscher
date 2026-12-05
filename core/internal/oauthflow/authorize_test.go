@@ -594,3 +594,22 @@ func pageFromBrowser(target string) (string, string) {
 	}
 	return string(body), response.Header.Get("Content-Type")
 }
+
+func TestTheCallbackPageCarriesTheHardeningHeaders(t *testing.T) {
+	const host = "127.0.0.1:9"
+	handler := callbackHandler("state-of-this-sign-in", []string{host}, make(chan answer, 1), Pages{Success: "signed in", Failure: "not signed in"})
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+host+callbackPath+"?"+url.Values{"code": {goodCode}, "state": {"state-of-this-sign-in"}}.Encode(), http.NoBody)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	want := map[string]string{
+		"Cache-Control":           "no-store",
+		"Content-Security-Policy": "default-src 'none'",
+		"Referrer-Policy":         "no-referrer",
+		"X-Content-Type-Options":  "nosniff",
+	}
+	for name, value := range want {
+		if got := recorder.Header().Get(name); got != value {
+			t.Fatalf("%s = %q, want %q", name, got, value)
+		}
+	}
+}

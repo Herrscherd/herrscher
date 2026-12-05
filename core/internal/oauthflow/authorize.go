@@ -189,8 +189,13 @@ func callbackHandler(state string, hosts []string, answers chan<- answer, pages 
 
 func writePage(writer http.ResponseWriter, status int, text string) {
 	body := "<!doctype html><meta charset=\"utf-8\"><p>" + html.EscapeString(text) + "</p>"
-	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-	writer.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	header := writer.Header()
+	header.Set("Content-Type", "text/html; charset=utf-8")
+	header.Set("Content-Length", strconv.Itoa(len(body)))
+	header.Set("Cache-Control", "no-store")
+	header.Set("Content-Security-Policy", "default-src 'none'")
+	header.Set("Referrer-Policy", "no-referrer")
+	header.Set("X-Content-Type-Options", "nosniff")
 	writer.WriteHeader(status)
 	if _, err := io.WriteString(writer, body); err != nil {
 		slog.Warn("the sign in page did not reach the browser", "err", err)

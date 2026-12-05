@@ -2,6 +2,8 @@ package host
 
 import (
 	"bytes"
+	"context"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,7 +11,29 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
+
+func TestBuildRegistryWarnsOfAnInterruptedMCPChange(t *testing.T) {
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	path := filepath.Join(t.TempDir(), "state.json")
+	st := state.NewState(path)
+	if err := st.MarkMCPPending([]string{"alpha"}); err != nil {
+		t.Fatal(err)
+	}
+	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	var warn bytes.Buffer
+	_, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: path, DefaultCmd: "claude", Language: i18n.English, Warnings: &warn}, st, sup, "", nil, approvalTab, sessionTab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(warn.String(), "session alpha may not match its MCP servers") {
+		t.Fatalf("buildRegistry did not warn of the interrupted MCP change: %q", warn.String())
+	}
+}
 
 func TestInterruptedMCPChangeWarnsAtStartupInBothLanguages(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")

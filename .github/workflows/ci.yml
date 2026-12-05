@@ -23,8 +23,6 @@ jobs:
   book-quality:
     name: book (${{ matrix.group }})
     runs-on: ubuntu-latest
-    env:
-      HERRSCHER_LINT_CACHE: ${{ runner.temp }}/golangci-lint-bin
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +64,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
-            ${{ env.HERRSCHER_LINT_CACHE }}
+            ${{ runner.temp }}/golangci-lint-bin
             ~/.cache/golangci-lint
           key: golangci-lint-${{ runner.os }}-v2.15.0-${{ hashFiles('go.sum') }}
       - name: Every check.sh job sits in exactly one group, and a misspelled name fails
@@ -74,6 +72,7 @@ jobs:
       - name: Quality chain of the go-book
         env:
           HERRSCHER_CHECK_ONLY: ${{ matrix.jobs }}
+          HERRSCHER_LINT_CACHE: ${{ runner.temp }}/golangci-lint-bin
         run: scripts/check.sh
   release-dry-run:
     runs-on: ubuntu-latest

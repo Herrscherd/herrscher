@@ -64,7 +64,7 @@ func installSSHStandIn(t *testing.T, layout runtimedir.Layout, bin string) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	script := "#!/bin/sh\nexec '" + binary + "' \"$@\"\n"
+	script := "#!/bin/sh\nif [ \"$1\" = \"-V\" ]; then echo OpenSSH_10.6p2 >&2; exit 0; fi\nexec '" + binary + "' \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ func TestAFailedCodeIsSavedAndStillCountedAfterAReload(t *testing.T) {
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
 	var code devices.PairingCode
 	if err = st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
-		opened, openErr := registry.OpenWindow(now, "phone", authz.RoleApprover, rand.Reader)
+		opened, openErr := registry.OpenWindow(now, "phone", authz.RoleOperator, rand.Reader)
 		code = opened
 		return openErr
 	}); err != nil {
@@ -59,7 +59,7 @@ func TestTheDeviceRegistryIsReadBackFromTheStateFile(t *testing.T) {
 	}
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
 	if err = st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
-		_, openErr := registry.OpenWindow(now, "phone", authz.RoleObserver, rand.Reader)
+		_, openErr := registry.OpenWindow(now, "phone", authz.RoleViewer, rand.Reader)
 		return openErr
 	}); err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func TestTheDeviceRegistryIsReadBackFromTheStateFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	pairing := reloaded.DeviceRegistry().Pairing
-	if pairing == nil || pairing.Name != "phone" || pairing.Role != authz.RoleObserver {
+	if pairing == nil || pairing.Name != "phone" || pairing.Role != authz.RoleViewer {
 		t.Fatalf("pairing window after reload = %+v", pairing)
 	}
 	if reloaded.PrivateDir() != filepath.Dir(path) {
@@ -90,7 +90,7 @@ func TestEnrollingADeviceGrantsItsRoleInTheSameSave(t *testing.T) {
 	enrolled, first, err := st.EnrollDevice(time.Now(), func(registry *devices.Registry) (devices.Enrolment, error) {
 		device := devices.Device{ID: id, Name: "phone", LastSeen: time.Now()}
 		registry.Devices = append(registry.Devices, device)
-		return devices.Enrolment{Device: device, Role: authz.RoleApprover}, nil
+		return devices.Enrolment{Device: device, Role: authz.RoleOperator}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -102,8 +102,8 @@ func TestEnrollingADeviceGrantsItsRoleInTheSameSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reloaded.RoleNames()[id.Principal().ID]; got != "approver" {
-		t.Fatalf("the device holds %q after reload, want approver", got)
+	if got := reloaded.RoleNames()[id.Principal().ID]; got != "operator" {
+		t.Fatalf("the device holds %q after reload, want operator", got)
 	}
 	if len(reloaded.DeviceRegistry().Devices) != 1 {
 		t.Fatal("the device must be persisted with its role")
@@ -139,7 +139,7 @@ func TestAFailedSaveRestoresTheRegistryInMemory(t *testing.T) {
 	st.write = func(string, []byte, os.FileMode) error { return errors.New("disk full") }
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
 	err = st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
-		_, openErr := registry.OpenWindow(now, "phone", authz.RoleApprover, rand.Reader)
+		_, openErr := registry.OpenWindow(now, "phone", authz.RoleOperator, rand.Reader)
 		return openErr
 	})
 	if err == nil {
@@ -163,7 +163,7 @@ func TestAFailedEnrollmentSaveRestoresTheDeviceAndItsRole(t *testing.T) {
 	_, _, err = st.EnrollDevice(time.Now(), func(registry *devices.Registry) (devices.Enrolment, error) {
 		device := devices.Device{ID: id, LastSeen: time.Now()}
 		registry.Devices = append(registry.Devices, device)
-		return devices.Enrolment{Device: device, Role: authz.RoleApprover}, nil
+		return devices.Enrolment{Device: device, Role: authz.RoleOperator}, nil
 	})
 	if err == nil {
 		t.Fatal("a failed save must be reported")
@@ -189,7 +189,7 @@ func TestADeviceWhoseRetentionIsOverIsPurgedWithItsRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.mu.Lock()
-	st.Roles = map[string]RoleAssignment{id.Principal().ID: {Role: "observer"}}
+	st.Roles = map[string]RoleAssignment{id.Principal().ID: {Role: "viewer"}}
 	st.mu.Unlock()
 	if err := st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
 		registry.Devices[0].LastSeen = time.Now().Add(-61 * 24 * time.Hour)

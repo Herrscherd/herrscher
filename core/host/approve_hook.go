@@ -46,6 +46,7 @@ const (
 	hookForeignPeer          = "hook.approval_foreign_peer"
 	hookRequestTooLarge      = "hook.approval_request_too_large"
 	hookApprovalUnreadable   = "hook.approval_answer_unreadable"
+	hookProtocolMismatch     = "hook.approval_protocol_mismatch"
 )
 
 const (
@@ -206,6 +207,8 @@ func approvalSocketFailureKey(err error) string {
 		return hookRequestTooLarge
 	case errors.Is(err, approvalsock.ErrUnreadableAnswer):
 		return hookApprovalUnreadable
+	case errors.Is(err, approvalsock.ErrProtocolMismatch):
+		return hookProtocolMismatch
 	}
 	return hookApprovalSocketFailed
 }

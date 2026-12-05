@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GOPRIVATE: github.com/Herrscherd/*
+
 jobs:
   book:
     runs-on: ubuntu-latest
@@ -17,6 +20,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Reach the private Herrscherd modules
+        shell: bash
+        env:
+          HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
+        run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: Quality chain of the go-book
         run: scripts/check.sh
   release-dry-run:
@@ -29,6 +37,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Reach the private Herrscherd modules
+        shell: bash
+        env:
+          HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
+        run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: Build every release archive from a throwaway tag
         run: |
           git tag --points-at HEAD | xargs -r git tag -d
@@ -48,9 +61,7 @@ jobs:
           done
           mkdir -p releases/download/v0.0.0-dryrun
           cp herrscher_* checksums.txt releases/download/v0.0.0-dryrun/
-          sed 's#https://github.com/$repo/releases#http://127.0.0.1:8765/releases#' "$GITHUB_WORKSPACE/scripts/install.sh" > install-local.sh
-          test "$(grep -c 127.0.0.1:8765 install-local.sh)" -eq 2
-          HERRSCHER_VERSION=v0.0.0-dryrun HERRSCHER_INSTALL_DIR="$RUNNER_TEMP/bin" sh install-local.sh
+          HERRSCHER_RELEASES_URL=http://127.0.0.1:8765/releases HERRSCHER_VERSION=v0.0.0-dryrun HERRSCHER_INSTALL_DIR="$RUNNER_TEMP/bin" sh "$GITHUB_WORKSPACE/scripts/install.sh"
           "$RUNNER_TEMP/bin/herrscher" version | grep -F 0.0.0-dryrun
   e2e-ssh:
     runs-on: ubuntu-latest
@@ -60,6 +71,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Reach the private Herrscherd modules
+        shell: bash
+        env:
+          HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
+        run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: Open an sshd to the runner
         run: |
           sudo apt-get update -qq
@@ -89,6 +105,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Reach the private Herrscherd modules
+        shell: bash
+        env:
+          HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
+        run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: Lock tests on Windows (LockFileEx)
         run: go test -v -count=1 -run '^(TestLock|TestReleasedLock|TestStateLock|TestCacheLock)' ./core/host/
       - name: File lock package on Windows (LockFileEx, reparse points)
@@ -115,6 +136,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Reach the private Herrscherd modules
+        shell: bash
+        env:
+          HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
+        run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: File lock package under WebAssembly (no lock, ErrUnsupportedPlatform)
         run: |
           export PATH="$(go env GOROOT)/lib/wasm:$PATH"

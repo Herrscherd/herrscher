@@ -24,6 +24,8 @@ var (
 	errMemoryLocateUnsupported     = errors.New("memory backend does not support locate")
 	errMemoryForgetUnsupported     = errors.New("memory backend does not support forget")
 	errCommandSocketEmpty          = errors.New("command socket: empty response")
+	errProtocolMismatch            = errors.New("command socket: daemon speaks another protocol version")
+	errEventProtocolMismatch       = errors.New("events socket: daemon speaks another protocol version")
 	errDaemonRequired              = errors.New("this command needs the running herrscher daemon, and none answered on the command socket")
 	errNoGatewayPlugin             = errors.New("no gateway plugin registered")
 	errGatewayFactoryEmpty         = errors.New("factory returned no gateway")
@@ -121,6 +123,14 @@ var (
 	errHumanAnswerRole  = errors.New("a request about herrscher's devices or roles is answered by the owner only")
 	errRoleNeedsLocal   = errors.New("the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
 )
+
+type approvalPersonError struct {
+	person string
+}
+
+func (e *approvalPersonError) Error() string {
+	return "this approval is addressed to " + e.person + "; only an owner, or an operator or device linked to " + e.person + ", may answer it"
+}
 
 type accessDeniedError struct {
 	Reason string

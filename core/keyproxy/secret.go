@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -33,6 +34,8 @@ var (
 	ErrKeyEmpty = errors.New("key source yields an empty key")
 	// ErrKeyCommand reports a key_cmd that failed; its output is never included.
 	ErrKeyCommand = errors.New("key command failed")
+	// ErrKeyVault reports a key that names a vault entry while no vault is open.
+	ErrKeyVault = errors.New("key names a vault entry, but no vault is open")
 )
 
 // Secret is one API key, named by its source in the config. Its value never prints.
@@ -69,6 +72,7 @@ type Loader struct {
 	OpenFile func(string) (*os.File, error)
 	Run      func(ctx context.Context, argv []string) ([]byte, error)
 	Home     func() (string, error)
+	Vault    func(name string) (string, error)
 }
 
 // OSLoader returns the loader that reads the real environment, files and commands.
@@ -79,7 +83,16 @@ func OSLoader() Loader {
 		OpenFile: openKeyFile,
 		Run:      runKeyCommand,
 		Home:     os.UserHomeDir,
+		Vault:    readVaultEntry,
 	}
+}
+
+func readVaultEntry(name string) (string, error) {
+	opened, err := vault.Open(vault.DefaultDir())
+	if err != nil {
+		return "", err
+	}
+	return opened.Value(name)
 }
 
 func runKeyCommand(ctx context.Context, argv []string) ([]byte, error) {
@@ -129,6 +142,8 @@ func (l Loader) value(ctx context.Context, source config.KeySource) (string, err
 		return l.fromFile(source.KeyFile)
 	case len(source.KeyCmd) > 0:
 		return l.fromCommand(ctx, source.KeyCmd)
+	case source.Vault != "":
+		return l.fromVault(source.Vault)
 	}
 	return "", config.ErrKeysSource
 }
@@ -209,6 +224,13 @@ func (l Loader) expandHome(path string) (string, error) {
 		return "", fmt.Errorf("resolve home for key file: %w", err)
 	}
 	return filepath.Join(home, rest), nil
+}
+
+func (l Loader) fromVault(name string) (string, error) {
+	if l.Vault == nil {
+		return "", ErrKeyVault
+	}
+	return l.Vault(name)
 }
 
 func (l Loader) fromCommand(ctx context.Context, argv []string) (string, error) {

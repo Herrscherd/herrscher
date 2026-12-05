@@ -90,7 +90,7 @@ and the rest is dropped. Within that bound they are stored verbatim: the `detail
 the backend reported, and it is written as it is to the session's local transcript, a file
 created with mode `0600` and read back by `session history`. `session watch` shows the same
 values from the events the daemon keeps in memory. Both verbs need the same right, the
-`observer` role or above, the one that already lets a user read the turns. A `detail` can
+`viewer` role or above, the one that already lets a user read the turns. A `detail` can
 carry sensitive arguments, such as a path, a command or a query, so grant that role only to
 people who may read the session's content.
 
@@ -625,6 +625,7 @@ have no row in this table.
 | `core/internal/mcpweight/config.go` | gosec G304 | `ReadServers` reads the `mcp.json` at the path the agent home defines. |
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |
 | `core/internal/agent/budget.go` | gosec G703 | `budgetDirectoryAbsent` stats the agent home, whose path is built from the agent name. `validateName` checks the name first. `readBudgetFile` reads `skills-budget` and `memory-budget` through `filepath.Clean`, so G304 needs no exclusion, and G204 does not apply. Only G703 is excluded for this file, and only here. |
+| `core/host/hosts_port.go` | gosec G702 | `originOf` runs `git remote get-url origin`, a fixed command with fixed arguments. Only `cmd.Dir` varies: it is the project directory that `checkProject` validated. No shell is involved and nothing the caller sends reaches the argument list. Only G702 is excluded for this file. |
 | `core/internal/agent/agent.go`, `store.go`, `selftools.go` | gosec G204, G304, G703 | These files read and write files under the agent home and the worktree, and under constant file names. The agent home is `<store root>/<name>`, and the store checks the name with `validateName` on each lookup, such as `Get` and `SkillsBudget`. |
 | `core/internal/rtk/rtk.go`, `core/internal/rtk/condense.go`, `core/internal/rtk/rules.go` | gosec G204, G304 | `rtk.go` runs the rtk binary that `exec.LookPath` finds, with the fixed `pipe -f <filter>` arguments and no shell, and reads the Claude settings and the version output. `condense.go` runs the argv of the agent's command, after its allowlist check, with no shell, and reads the complete output that it has just written. `rules.go` reads the Claude settings files at the paths `SettingsPaths` gives: the operator's `~/.claude/settings.json` and the session project's `.claude/` files. |
 

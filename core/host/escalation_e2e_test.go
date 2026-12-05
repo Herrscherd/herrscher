@@ -82,6 +82,9 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	})); err != nil {
 		t.Fatal(err)
 	}
+	if err := addVerbs(reg, sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), approvalTab, sessionTab)); err != nil {
+		t.Fatal(err)
+	}
 	if err := addVerbs(reg, configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock())...); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +94,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	}
 	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	socket := filepath.Join(t.TempDir(), "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
@@ -160,6 +163,37 @@ func TestAnsweringAnApprovalIsRefusedWithoutAQuestion(t *testing.T) {
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
 		t.Fatalf("pending = %+v, want no question: a session cannot ask to answer its own", pending)
+	}
+}
+
+func TestASessionPickIsRefusedBeforeEscalation(t *testing.T) {
+	cases := []struct {
+		name    string
+		request approval.Request
+	}{
+		{name: "a request about herrscher's roles", request: approval.Request{Tool: "Bash", Subject: "herrscher role grant --principal chat:9 --role owner"}},
+		{name: "a request addressed to another person", request: approval.Request{Tool: "Bash", Subject: "git push", Person: "person-chat:2"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newEscalationRig(t)
+			go askApproval(t.Context(), rig.approvals, rig.sessions, "s2", tc.request,
+				approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "*"}}, approval.ModeAsk, time.Minute, 0)
+			asked := onlyPending(t, rig.approvals)
+
+			done := rig.dispatchAsync(t, []string{nsSession, "pick", "--name", "s1", "--value", approvalPickPrefix + asked.ID + ":allow"})
+			select {
+			case err := <-done:
+				if err == nil {
+					t.Fatal("a session picked an answer it may not give")
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("the pick went to the operator as an escalation instead of being refused first")
+			}
+			if pending := pendingApprovals(rig.approvals); len(pending) != 1 || pending[0].ID != asked.ID {
+				t.Fatalf("pending = %+v, want only the original question: the refused pick must not ask the operator", pending)
+			}
+		})
 	}
 }
 

@@ -61,7 +61,7 @@ func openTestWindow(t *testing.T, st *state.State, now time.Time) devices.Pairin
 	t.Helper()
 	var code devices.PairingCode
 	err := st.UpdateDevices(now, func(registry *devices.Registry) error {
-		opened, openErr := registry.OpenWindow(now, "laptop", authz.RoleApprover, rand.Reader)
+		opened, openErr := registry.OpenWindow(now, "laptop", authz.RoleOperator, rand.Reader)
 		code = opened
 		return openErr
 	})
@@ -317,7 +317,7 @@ func TestTheConfiguredSettingDecidesWhetherTheDaemonAnnounces(t *testing.T) {
 
 func TestTheAnnouncementStopsWhenTheCertificateIsHandedOver(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	code, parsed := rig.openWindow("observer")
+	code, parsed := rig.openWindow("viewer")
 	now := time.Now()
 	starter := &fakeStarter{}
 	announcer := newDNSSDAnnouncer(rig.st, true, directAnnouncement(rig.listener), starter.start)

@@ -217,7 +217,7 @@
   {
     "id": "cli.plugin_host.flag.nats",
     "description": "Help of the --nats flag of plugin-host",
-    "other": "NATS server URL"
+    "other": "NATS server URL, HERRSCHER_NATS by default: keep a URL that carries credentials in HERRSCHER_NATS, since the command line is readable by other processes"
   },
   {
     "id": "cli.plugin_host.flag.instance",
@@ -3265,7 +3265,7 @@
   {
     "id": "cli.host.role.first_grant",
     "description": "Reply of a host command, role first grant",
-    "other": "this is the first role: from now on every gateway account without one is `observer`. Name the others with `role grant` before they find out."
+    "other": "this is the first role: from now on every gateway account without one is `viewer`. Name the others with `role grant` before they find out."
   },
   {
     "id": "cli.host.role.grantable",
@@ -3290,7 +3290,7 @@
   {
     "id": "cli.host.role.revoked",
     "description": "Reply of a host command, role revoked",
-    "other": "{{.Principal}} holds no role, so it is an `observer`"
+    "other": "{{.Principal}} holds no role, so it is an `viewer`"
   },
   {
     "id": "cli.host.role.holds",
@@ -3678,6 +3678,16 @@
     "other": "the local network announcement could not start"
   },
   {
+    "id": "cli.host.fault.nats_needs_tls_url",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats needs tls url)",
+    "other": "a NATS server off this machine needs a tls:// or wss:// URL: nats:// and ws:// are accepted only for localhost or a loopback address"
+  },
+  {
+    "id": "cli.host.fault.nats_url_names_no_server",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats url names no server)",
+    "other": "a NATS URL names no server or cannot be read: give each server, separated by commas, as host:port or as a URL"
+  },
+  {
     "id": "cli.host.fault.announce_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
     "other": "the daemon is stopping and announces nothing more"
@@ -3851,6 +3861,16 @@
     "id": "cli.host.fault.memory_forget_unsupported",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (memory forget unsupported)",
     "other": "memory backend does not support forget"
+  },
+  {
+    "id": "cli.host.fault.protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
+    "other": "command socket: daemon speaks another protocol version"
+  },
+  {
+    "id": "cli.host.fault.event_protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch, events socket)",
+    "other": "events socket: daemon speaks another protocol version"
   },
   {
     "id": "cli.host.fault.command_socket_empty",
@@ -6617,6 +6637,11 @@
     "other": "worktree: --instance {{.Value}} is not a valid instance id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash), and an empty one would build the paths and branches of a daemon without an instance id; the daemon driving this host is older than this herrscher, so upgrade it, then try again"
   },
   {
+    "id": "cli.authority.replaced",
+    "description": "Notice of the device authority start, a P-256 authority with no paired device was replaced by P-384",
+    "other": "herrscher: the device authority was on ECDSA P-256 with no device paired to it, so it was replaced by a new ECDSA P-384 authority: the old P-256 authority no longer exists"
+  },
+  {
     "id": "cli.instance.generated",
     "description": "Instance id generated for a fresh state",
     "other": "herrscher: no instance or owner setting (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, \"instance\" or \"owner\" in config.json), instance id {{.Value}} generated and written into the state"
@@ -7258,6 +7283,46 @@
     "other": "the ssh host key could not be read"
   },
   {
+    "id": "cli.host.fault.ssh_too_old",
+    "description": "Reply of a host command, the installed ssh has no post-quantum key exchange",
+    "other": "OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates: install it, or put that ssh first on the PATH"
+  },
+  {
+    "id": "cli.host.fault.ssh_version_unknown",
+    "description": "Reply of a host command, the installed ssh prints no OpenSSH version",
+    "other": "the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange: install OpenSSH 8.5 or newer, or put that ssh first on the PATH"
+  },
+  {
+    "id": "cli.host.fault.rsa_key_short",
+    "description": "Reply of a host command, the host RSA key is shorter than the minimum",
+    "other": "the host RSA key is shorter than 3072 bits and is refused"
+  },
+  {
+    "id": "cli.host.fault.host_key_type",
+    "description": "Reply of a host command, the host offers no key type herrscher accepts",
+    "other": "the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
+  },
+  {
+    "id": "cli.host.fault.pinned_ecdsa",
+    "description": "Reply of a host command, the host is pinned with an ECDSA key that herrscher no longer accepts",
+    "other": "the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
+  },
+  {
+    "id": "cli.host.fault.tls_partial",
+    "description": "Error of a remote plugin connection, the TLS settings are only partly set: cli.host.fault.tls_partial",
+    "other": "TLS is half-configured: {{.Settings}} missing, set the CA, the certificate and the key together, or none of them for plaintext on loopback"
+  },
+  {
+    "id": "cli.host.fault.tls_ca_file",
+    "description": "Error of a remote plugin connection, the CA file holds no usable certificate: cli.host.fault.tls_ca_file",
+    "other": "the CA file {{.File}} holds no usable certificate"
+  },
+  {
+    "id": "cli.host.fault.authority_curve",
+    "description": "Error of a device command, the device authority is not on P-384",
+    "other": "the device authority is not on ECDSA P-384: revoke each paired device with `herrscher device revoke`, then restart the daemon"
+  },
+  {
     "id": "cli.host.fault.key_pin_missing",
     "description": "Reply of a host command, a pinned host without its known_hosts file",
     "other": "the host has a pinned key but its known_hosts file is missing: run `host trust` again"
@@ -7685,7 +7750,7 @@
   {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
-    "other": "open a pairing window and print its one-time code; the role defaults to approver"
+    "other": "open a pairing window and print its one-time code; the role defaults to viewer"
   },
   {
     "id": "cli.help.cmd.device.approve",
@@ -7715,7 +7780,7 @@
   {
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
-    "other": "the role the device is granted once approved, one of the grantable roles; approver by default"
+    "other": "the role the device is granted once approved, one of the grantable roles; viewer by default"
   },
   {
     "id": "cli.help.param.device.approve.code",
@@ -7740,7 +7805,7 @@
   {
     "id": "cli.host.device.first_grant",
     "description": "Reply or error of a device command: first grant",
-    "other": "this is the first role: from now on every gateway account without one is `observer`, and so is the account that approved this device if it holds no role. Name the others with `role grant` before they find out."
+    "other": "this is the first role: from now on every gateway account without one is `viewer`, and so is the account that approved this device if it holds no role. Name the others with `role grant` before they find out."
   },
   {
     "id": "cli.host.device.announced",
@@ -8273,5 +8338,315 @@
     "id": "cli.setup.config_unreadable",
     "description": "Setup check state of a config.json the daemon cannot read and will not start with: Detail is the parse error",
     "other": "unreadable, the daemon will not start: {{.Detail}}"
+  },
+  {
+    "id": "cli.help.cmd.vault.set",
+    "description": "Help of the command vault set",
+    "other": "store a secret read from stdin, never from the command line; it is write-only and never printed back"
+  },
+  {
+    "id": "cli.help.cmd.vault.rm",
+    "description": "Help of the command vault rm",
+    "other": "delete one entry from the vault"
+  },
+  {
+    "id": "cli.help.cmd.vault.rotate",
+    "description": "Help of the command vault rotate",
+    "other": "generate a new vault key and re-encrypt every entry under it"
+  },
+  {
+    "id": "cli.help.cmd.vault.list",
+    "description": "Help of the command vault list",
+    "other": "list the vault entries with their type and last write, never their values"
+  },
+  {
+    "id": "cli.help.param.vault.name",
+    "description": "Help of the parameter name of vault",
+    "other": "the entry name, such as anthropic-main"
+  },
+  {
+    "id": "cli.help.param.vault.type",
+    "description": "Help of the parameter type of vault set",
+    "other": "what the secret is for, such as api_key or token; secret by default"
+  },
+  {
+    "id": "cli.help.cmd.vault.export",
+    "description": "Help of the command vault export",
+    "other": "write every entry, values included, encrypted to a post-quantum recipient; --out writes a file instead of standard output"
+  },
+  {
+    "id": "cli.help.param.vault.to",
+    "description": "Help of the parameter to of vault export",
+    "other": "the post-quantum recipient, an age1pq1 key made by age-keygen -pq"
+  },
+  {
+    "id": "cli.host.vault.set",
+    "description": "Reply of vault set: Name is the entry",
+    "other": "{{.Name}} stored in the vault. The daemon reads keys at its next start: `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rm",
+    "description": "Reply of vault rm: Name is the entry",
+    "other": "{{.Name}} removed from the vault. The daemon reads keys at its next start: `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rotate",
+    "description": "Reply of vault rotate",
+    "other": "vault key rotated: every entry is re-encrypted under the new key"
+  },
+  {
+    "id": "cli.host.vault.export",
+    "description": "Reply of vault export --out: Path is the file written",
+    "other": "{{.Path}} written, encrypted to the post-quantum recipient: decrypt it with `age -d`, and keep the identity off this machine"
+  },
+  {
+    "id": "cli.host.vault.list_empty",
+    "description": "Reply of vault list when the vault holds no entry",
+    "other": "the vault holds no entry"
+  },
+  {
+    "id": "cli.host.vault.list_row",
+    "description": "One line of vault list: Name, Type and Updated (last write)",
+    "other": "{{.Name}}  {{.Type}}  {{.Updated}}"
+  },
+  {
+    "id": "cli.host.vault.key_keyring",
+    "description": "Reply of vault set and rotate: where the vault key lives when the system keyring holds it; Account is the keyring account",
+    "other": "the vault key is in the system keyring, account {{.Account}}: back it up with your keyring tool, vault.json alone opens nothing"
+  },
+  {
+    "id": "cli.host.vault.key_file",
+    "description": "Reply of vault set and rotate: where the vault key lives when the key file holds it; Path is the key file",
+    "other": "the vault key is in the key file {{.Path}}: back it up apart from vault.json"
+  },
+  {
+    "id": "cli.host.vault.key_expect_keyring",
+    "description": "Place of a missing vault key in the system keyring; Account is the keyring account",
+    "other": "in the system keyring under account {{.Account}}"
+  },
+  {
+    "id": "cli.host.vault.key_expect_file",
+    "description": "Place of a missing vault key in the key file; Path is the key file",
+    "other": "in the key file {{.Path}}"
+  },
+  {
+    "id": "cli.host.vault.keyring_timeout",
+    "description": "Reason line of a vault reply: the system keyring did not answer in time, so the key file holds the key",
+    "other": "the system keyring did not answer in time, so the key went to the key file instead; it stays out until the stalled call answers, and if that call never answers, until the daemon restarts"
+  },
+  {
+    "id": "cli.host.vault.keyring_unavailable",
+    "description": "Reason line of a vault reply: no system keyring answered, so the key file holds the key",
+    "other": "no system keyring answered, so the key went to the key file instead"
+  },
+  {
+    "id": "cli.host.vault.keyring_unreadable",
+    "description": "Reason line of a vault reply: the system keyring holds a key that cannot be read, so the key file holds the key",
+    "other": "the system keyring holds an unreadable key, so the key went to the key file instead"
+  },
+  {
+    "id": "cli.host.vault.key_absent",
+    "description": "Failure of a vault verb when the vault key is in neither the keyring nor the key file; Place says where it was expected",
+    "other": "the vault key is missing from the system keyring and the key file: restore the key from your backup, the daemon never makes a new key for a vault that holds entries; it was expected {{.Place}}"
+  },
+  {
+    "id": "cli.host.vault.value_prompt",
+    "description": "Prompt of vault set when a person types the secret on a terminal, written without a newline",
+    "other": "secret value (typed hidden): "
+  },
+  {
+    "id": "cli.host.vault.value_too_large",
+    "description": "Failure of vault set when the secret read from stdin is larger than 64 KiB",
+    "other": "the secret value is larger than 64 KiB"
+  },
+  {
+    "id": "cli.host.vault.value_read",
+    "description": "Failure of vault set when standard input or the terminal cannot yield the secret",
+    "other": "the secret could not be read"
+  },
+  {
+    "id": "cli.host.fault.keys_vault_name",
+    "description": "Erreur de configuration : nom d'entrée de coffre invalide",
+    "other": "vault entry name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore"
+  },
+  {
+    "id": "cli.host.fault.key_vault",
+    "description": "Erreur de clé : la clé désigne une entrée de coffre sans coffre ouvert",
+    "other": "key names a vault entry, but no vault is open"
+  },
+  {
+    "id": "cli.host.fault.vault_unknown_version",
+    "description": "Vault error: unknown version",
+    "other": "vault format version is not supported"
+  },
+  {
+    "id": "cli.host.fault.vault_key_absent",
+    "description": "Vault error: key absent",
+    "other": "vault key is missing from the system keyring and the key file"
+  },
+  {
+    "id": "cli.host.fault.vault_keyring_timeout",
+    "description": "Vault error: keyring timeout",
+    "other": "the system keyring did not answer in time"
+  },
+  {
+    "id": "cli.host.fault.vault_key_file_open",
+    "description": "Vault error: key file open",
+    "other": "vault key file is readable by others than its owner, chmod 600 it"
+  },
+  {
+    "id": "cli.host.fault.vault_key_not_regular",
+    "description": "Vault error: key not regular",
+    "other": "vault key file must be a regular file, not a link, pipe or device"
+  },
+  {
+    "id": "cli.host.fault.vault_key_length",
+    "description": "Vault error: key length",
+    "other": "vault key does not hold a whole key"
+  },
+  {
+    "id": "cli.host.fault.vault_key_encoding",
+    "description": "Vault error: key encoding",
+    "other": "vault key in system keyring is not base64"
+  },
+  {
+    "id": "cli.host.fault.vault_locked",
+    "description": "Vault error: locked",
+    "other": "vault entry cannot be opened with the vault key"
+  },
+  {
+    "id": "cli.host.fault.vault_empty_secret",
+    "description": "Vault error: empty secret",
+    "other": "secret value is empty"
+  },
+  {
+    "id": "cli.host.fault.vault_not_found",
+    "description": "Vault error: not found",
+    "other": "no secret under this name"
+  },
+  {
+    "id": "cli.host.fault.vault_bad_name",
+    "description": "Vault error: bad name",
+    "other": "secret name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore"
+  },
+  {
+    "id": "cli.host.fault.vault_nothing_to_rotate",
+    "description": "Vault error: nothing to rotate",
+    "other": "vault holds no entry, so there is nothing to rotate"
+  },
+  {
+    "id": "cli.host.fault.vault_write_in_progress",
+    "description": "Vault error: write in progress",
+    "other": "a vault write holds the lock, try again once it finishes"
+  },
+  {
+    "id": "cli.host.fault.vault_not_post_quantum",
+    "description": "Vault error: recipient is not post-quantum",
+    "other": "export recipient must be a post-quantum key starting with age1pq1: create one with age-keygen -pq"
+  },
+  {
+    "id": "cli.host.fault.vault_bad_recipient",
+    "description": "Vault error: malformed post-quantum recipient",
+    "other": "export recipient is not a valid post-quantum age key"
+  },
+  {
+    "id": "cli.host.fault.vault_export_too_large",
+    "description": "Vault error: export exceeds one reply",
+    "other": "vault export is too large for one reply"
+  },
+  {
+    "id": "cli.host.fault.vault_export_write",
+    "description": "Vault error: export could not be written",
+    "other": "vault export could not be written"
+  },
+  {
+    "id": "cli.host.fault.vault_export_exists",
+    "description": "Vault error: export file exists",
+    "other": "export file already exists, choose another name"
+  },
+  {
+    "id": "cli.host.person.added",
+    "description": "Reply of a host command, a person was added",
+    "other": "person {{.ID}} added"
+  },
+  {
+    "id": "cli.host.person.linked",
+    "description": "Reply of a host command, identities were linked to a person",
+    "other": "{{.ID}} now holds {{.Identities}}"
+  },
+  {
+    "id": "cli.host.person.row",
+    "description": "One row of the person listing: identifier, name and linked identities",
+    "other": "{{.ID}}  {{.Name}}  {{.Identities}}"
+  },
+  {
+    "id": "cli.whoami.person",
+    "description": "Line of whoami naming the person the caller acts for",
+    "other": "person {{.ID}}, named {{.Name}}"
+  },
+  {
+    "id": "cli.whoami.role",
+    "description": "Line of whoami naming the role the caller holds on the daemon",
+    "other": "role {{.Role}} on the daemon"
+  },
+  {
+    "id": "cli.whoami.orgs",
+    "description": "Line of whoami naming organisations, none exist before the organisations feature",
+    "other": "organisations: none yet"
+  },
+  {
+    "id": "cli.help.cmd.person.add",
+    "description": "Help of the person add command",
+    "other": "add a person, a second human the daemon names"
+  },
+  {
+    "id": "cli.help.cmd.person.link",
+    "description": "Help of the person link command",
+    "other": "link identities to a person, so the sessions and approvals of those identities are that person's"
+  },
+  {
+    "id": "cli.help.cmd.person.list",
+    "description": "Help of the person list command",
+    "other": "list the people the daemon knows and the identities each holds"
+  },
+  {
+    "id": "cli.help.param.person.id",
+    "description": "Help of the person identifier parameter",
+    "other": "the person's identifier, without spaces, such as sam"
+  },
+  {
+    "id": "cli.help.param.person.identity",
+    "description": "Help of the identity parameters",
+    "other": "an identity such as chat:189234, chat:5521, device:laptop-7f2c or local"
+  },
+  {
+    "id": "cli.host.fault.identity_unlinked",
+    "description": "Error of a host command: the identity holds no person",
+    "other": "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`"
+  },
+  {
+    "id": "cli.host.fault.person_operator",
+    "description": "Error of a host command: a person verb run by a gateway identity that holds no role",
+    "other": "herrscher: the person verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them"
+  },
+  {
+    "id": "cli.host.fault.approval_person",
+    "description": "Error of a host command: an answer to an approval addressed to a person, given by an identity or a device linked to another person, or by none",
+    "other": "herrscher: this approval is addressed to {{.Person}}; only an owner, or an operator or device linked to {{.Person}}, may answer it"
+  },
+  {
+    "id": "cli.host.fault.person_id_missing",
+    "description": "Error of a host command: person add or link named no person",
+    "other": "herrscher: name the person, for example `herrscher person add sam`"
+  },
+  {
+    "id": "cli.host.fault.person_id_invalid",
+    "description": "Error of a host command: the person identifier is not valid",
+    "other": "herrscher: a person identifier has no space and no colon, for example sam"
+  },
+  {
+    "id": "cli.host.fault.person_identity_invalid",
+    "description": "Error of a host command: an identity is malformed",
+    "other": "herrscher: an identity is local, or a kind and an id, such as chat:189234"
   }
 ]

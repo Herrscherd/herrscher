@@ -23,7 +23,7 @@ func TestAutomaticCompactionFailureDuringTurnKeepsBusyUntilDone(t *testing.T) {
 	m, tb := compactionTurnTab(t)
 	m.renderInto(tb, contracts.Event{T: eventwire.EventChunk, Text: "bonjour"})
 	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionStarted, Value: "automatic", Tokens: 184_000})
-	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: "automatic", Reason: eventwire.CompactReasonBridgeGone})})
+	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: eventwire.CompactReasonBridgeGone})})
 	if !tb.busy {
 		t.Fatal("a failed automatic compaction during a turn must not release the turn's busy state")
 	}
@@ -37,7 +37,7 @@ func TestAutomaticCompactionSuccessDuringTurnKeepsBusyUntilDone(t *testing.T) {
 	m, tb := compactionTurnTab(t)
 	m.renderInto(tb, contracts.Event{T: eventwire.EventChunk, Text: "bonjour"})
 	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionStarted, Value: "automatic", Tokens: 184_000})
-	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionDone, Value: compactionDoneValue(t, eventwire.CompactionDone{Trigger: "automatic"}), Tokens: 90_000})
+	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionDone, Value: compactionDoneValue(t, eventwire.CompactionDone{Trigger: contracts.TriggerAutomatic}), Tokens: 90_000})
 	if !tb.busy {
 		t.Fatal("a successful automatic compaction during a turn must not release the turn's busy state")
 	}
@@ -51,7 +51,7 @@ func TestSubmitDuringAutomaticCompactionTakesBusyFromIt(t *testing.T) {
 	m, tb := compactionTurnTab(t)
 	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionStarted, Value: "automatic", Tokens: 184_000})
 	m.submitTo("c", "question pendant la compaction", nil)
-	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionDone, Value: compactionDoneValue(t, eventwire.CompactionDone{Trigger: "automatic"}), Tokens: 90_000})
+	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionDone, Value: compactionDoneValue(t, eventwire.CompactionDone{Trigger: contracts.TriggerAutomatic}), Tokens: 90_000})
 	if !tb.busy {
 		t.Fatal("a compaction Done must not release a turn submitted during the compaction")
 	}
@@ -66,7 +66,7 @@ func TestSubmitDuringManualCompactionTakesBusyFromIt(t *testing.T) {
 	m.compactCmd()
 	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionStarted, Value: "manual", Tokens: 90_000})
 	m.submitTo("c", "question pendant la compaction manuelle", nil)
-	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionDone, Value: compactionDoneValue(t, eventwire.CompactionDone{Trigger: "manual"}), Tokens: 60_000})
+	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionDone, Value: compactionDoneValue(t, eventwire.CompactionDone{Trigger: contracts.TriggerManual}), Tokens: 60_000})
 	if !tb.busy {
 		t.Fatal("a manual compaction Done must not release a turn submitted during the compaction")
 	}
@@ -82,7 +82,7 @@ func TestIdleAutomaticCompactionFailureReleasesBusy(t *testing.T) {
 	if !tb.busy {
 		t.Fatal("a started automatic compaction on an idle tab must mark it busy")
 	}
-	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: "automatic", Reason: eventwire.CompactReasonBridgeGone})})
+	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: eventwire.CompactReasonBridgeGone})})
 	if tb.busy {
 		t.Fatal("a failed automatic compaction that opened busy must release it")
 	}
@@ -93,7 +93,7 @@ func TestManualCompactionFailureKeepsOwnershipAfterItsStartedEvent(t *testing.T)
 	tb.busy = true
 	tb.compaction = compaction{active: true, ownsBusy: true}
 	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionStarted, Value: "manual", Tokens: 90_000})
-	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: "manual", Reason: eventwire.CompactReasonBridgeGone})})
+	m.renderInto(tb, contracts.Event{T: eventwire.EventCompactionFailed, Value: compactionFailureValue(t, eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Reason: eventwire.CompactReasonBridgeGone})})
 	if tb.busy {
 		t.Fatal("a failed manual compaction must release the busy state it opened")
 	}

@@ -31,11 +31,12 @@ const (
 	// RoleOperator runs everything except role, so a delegate cannot elevate
 	// itself. That is the difference between delegating and abdicating.
 	RoleOperator Role = "operator"
-	// RoleObserver runs only what reads.
-	RoleObserver Role = "observer"
-	// RoleApprover runs what reads, and answers an approval: it lists the
-	// pending requests and allows or denies them, nothing else.
-	RoleApprover Role = "approver"
+	// RoleMember is a human who works sessions: it runs what viewer runs and
+	// what a session runs, and never configures the daemon or answers an
+	// approval.
+	RoleMember Role = "member"
+	// RoleViewer runs only what reads.
+	RoleViewer Role = "viewer"
 	// RoleAgent is what a connection on a session's command socket holds.
 	RoleAgent Role = "agent"
 	// RoleSteward is a session the operator trusts to configure the daemon: it runs everything an operator does except role and answering approvals.
@@ -45,7 +46,11 @@ const (
 const (
 	roleFamily    = "role *"
 	deviceFamily  = "device *"
+	vaultFamily   = "vault *"
+	personFamily  = "person *"
 	sessionCreate = "session create"
+	approveAllow  = "approve allow"
+	approveDeny   = "approve deny"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -91,6 +96,7 @@ func Reserved(id string) bool {
 type Subject struct {
 	Session   string
 	InSubtree bool
+	Person    string
 }
 
 // ConnectorClass is how a verb of a connector family is gated, derived by the
@@ -125,6 +131,7 @@ type Request struct {
 	Contributed bool
 	Connector   ConnectorClass
 	Subject     Subject
+	Person      string
 }
 
 type definition struct {
@@ -139,38 +146,13 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOwner:
 		return definition{allowAll: true, plugins: true}, true
 	case RoleOperator:
-		return definition{allowAll: true, deny: []string{roleFamily, "device approve"}, plugins: true}, true
-	case RoleObserver:
-		return definition{allow: observerVerbs()}, true
-	case RoleApprover:
-		return definition{allow: append(observerVerbs(), "approve allow", "approve deny")}, true
+		return definition{allowAll: true, deny: []string{roleFamily, "device approve", vaultFamily}, plugins: true}, true
+	case RoleMember:
+		return definition{allow: append(viewerVerbs(), agentVerbs()...), deny: agentDenies()}, true
+	case RoleViewer:
+		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
-		return definition{
-			allow: []string{
-				"commands", "whoami",
-				"session send", "session seed", "session handoff",
-				"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
-				"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
-				"session issue open", "session issue comment",
-				"agent list", "agent show",
-				"models list",
-				"memory search", "memory locate", "memory record", "memory unlink", "memory restore",
-				"approve ask", "approve list", "approve rules",
-				"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
-				"config get", "session issue list", "session issue show",
-			},
-			deny: []string{
-				"approve allow", "approve deny", "approve rule", "approve mode",
-				"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily,
-				"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
-				"service *", "set *", "plugin add", "plugin rm",
-				"skill approve", "memory forget",
-				sessionCreate,
-				"session close", "session archive", "session resume", "session interrupt",
-				"session switch", "session set-budget",
-			},
-			plugins: true,
-		}, true
+		return definition{allow: agentVerbs(), deny: agentDenies(), plugins: true}, true
 	case RoleSteward:
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	case RoleNone:
@@ -178,7 +160,36 @@ func definitionOf(role Role) (definition, bool) {
 	return definition{}, false
 }
 
-func observerVerbs() []string {
+func agentVerbs() []string {
+	return []string{
+		"commands", "whoami",
+		"session send", "session seed", "session handoff",
+		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
+		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
+		"session issue open", "session issue comment",
+		"agent list", "agent show",
+		"models list",
+		"memory search", "memory locate", "memory record", "memory unlink", "memory restore",
+		"approve ask", "approve list", "approve rules",
+		"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
+		"config get", "session issue list", "session issue show",
+	}
+}
+
+func agentDenies() []string {
+	return []string{
+		approveAllow, approveDeny, "approve rule", "approve mode",
+		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, vaultFamily,
+		"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
+		"service *", "set *", "plugin add", "plugin rm",
+		"skill approve", "memory forget",
+		sessionCreate,
+		"session close", "session archive", "session resume", "session interrupt",
+		"session switch", "session set-budget",
+	}
+}
+
+func viewerVerbs() []string {
 	return []string{
 		"commands", "whoami", "routes",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
@@ -195,7 +206,7 @@ func observerVerbs() []string {
 }
 
 func neverForSessions() []string {
-	return []string{roleFamily, deviceFamily, "approve allow", "approve deny"}
+	return []string{roleFamily, deviceFamily, personFamily, approveAllow, approveDeny, vaultFamily}
 }
 
 func stewardAsks() []string {
@@ -244,6 +255,11 @@ func Decide(req Request, role Role) (bool, string) {
 			"herrscher: %#q names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.",
 			verb, req.Subject.Session, req.Principal.Session)
 	}
+	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person {
+		return false, fmt.Sprintf(
+			"herrscher: %#q names session %q, which belongs to %q, and %s acts for %q.",
+			verb, req.Subject.Session, req.Subject.Person, req.Principal.ID, req.Person)
+	}
 	return true, ""
 }
 
@@ -278,7 +294,7 @@ func connectorPermits(role Role, class ConnectorClass) bool {
 	switch role {
 	case RoleOwner, RoleOperator:
 		return true
-	case RoleObserver, RoleApprover, RoleAgent, RoleSteward:
+	case RoleViewer, RoleMember, RoleAgent, RoleSteward:
 		return class == ConnectorRead
 	case RoleNone:
 	}
@@ -297,7 +313,7 @@ func refusal(req Request, role Role, verb string) string {
 	if role == RoleAgent || role == RoleSteward {
 		return sessionRefusal(verb, req.Connector)
 	}
-	for _, candidate := range []Role{RoleObserver, RoleApprover, RoleOperator, RoleOwner} {
+	for _, candidate := range []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner} {
 		if permits(candidate, verb, req.Contributed, req.Connector) {
 			return fmt.Sprintf("herrscher: %#q needs the %#q role, and %s has %#q",
 				verb, candidate, req.Principal.ID, role)
@@ -335,7 +351,7 @@ func match(pattern, verb string) bool {
 //
 // Three rules carry the defaults. local is always owner. A session is agent,
 // or steward when the table grants it that. A gateway principal takes its
-// assignment, or observer when the table holds a human grant, or no role when
+// assignment, or viewer when the table holds a human grant, or no role when
 // it holds none. That last one is what makes an upgrade a no-op for humans, and
 // the first human grant a cliff: the verb that writes it says so.
 func RoleOf(principal Principal, assignments map[string]string) Role {
@@ -352,7 +368,7 @@ func RoleOf(principal Principal, assignments map[string]string) Role {
 		if name, ok := assignments[principal.ID]; ok && Grantable(name) {
 			return Role(name)
 		}
-		return RoleObserver
+		return RoleViewer
 	}
 	if !HoldsHumanAssignment(assignments) {
 		return RoleNone
@@ -360,10 +376,10 @@ func RoleOf(principal Principal, assignments map[string]string) Role {
 	if name, ok := assignments[principal.ID]; ok && Grantable(name) {
 		return Role(name)
 	}
-	return RoleObserver
+	return RoleViewer
 }
 
-// HoldsHumanAssignment reports whether the table grants a role to anyone but a session, which is what turns every other human into an observer.
+// HoldsHumanAssignment reports whether the table grants a role to anyone but a session, which is what turns every other human into a viewer.
 func HoldsHumanAssignment(assignments map[string]string) bool {
 	for principal := range assignments {
 		if !strings.HasPrefix(principal, SessionPrefix) {
@@ -388,7 +404,7 @@ func GrantableToSession(name string) bool {
 // table by hand would be claiming a human is a session.
 func Grantable(name string) bool {
 	switch Role(name) {
-	case RoleOwner, RoleOperator, RoleObserver, RoleApprover:
+	case RoleOwner, RoleOperator, RoleMember, RoleViewer:
 		return true
 	case RoleNone, RoleAgent, RoleSteward:
 	}
@@ -397,14 +413,14 @@ func Grantable(name string) bool {
 
 // GrantableRoles lists them, sorted, for a message that has to name the choice.
 func GrantableRoles() []string {
-	out := []string{string(RoleOwner), string(RoleOperator), string(RoleObserver), string(RoleApprover)}
+	out := []string{string(RoleOwner), string(RoleOperator), string(RoleMember), string(RoleViewer)}
 	sort.Strings(out)
 	return out
 }
 
 // Known reports whether name is a role this package defines at all, grantable
 // or not. The daemon calls it when it reads the table, and says once what it
-// found: a name nobody defines falls back to observer, and falling back in
+// found: a name nobody defines falls back to viewer, and falling back in
 // silence is how a typo becomes a permission nobody can explain.
 func Known(name string) bool {
 	_, ok := definitionOf(Role(name))
@@ -440,7 +456,7 @@ func readWords() []string {
 }
 
 // Writes reports whether a verb changes something, which is what the daemon announces when a session runs it.
-// A verb that declared itself read only is a read. Among the daemon's own verbs, so is what an observer runs and a verb whose
+// A verb that declared itself read only is a read. Among the daemon's own verbs, so is what a viewer runs and a verb whose
 // last word names a read; a plugin's verb is a read only when it declared it. approve ask and env request say so on their own.
 // A connector verb is declared read only exactly when its class is a read.
 func Writes(path []string, contributed, declaredRead bool) bool {
@@ -455,7 +471,7 @@ func Writes(path []string, contributed, declaredRead bool) bool {
 	if slices.Contains(readWords(), last) {
 		return false
 	}
-	return !permits(RoleObserver, verb, contributed, NotConnector)
+	return !permits(RoleViewer, verb, contributed, NotConnector)
 }
 
 // AgentRuns reports whether a plain session runs the verb without asking, which is what tells a read from a configuration change.

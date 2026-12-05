@@ -217,7 +217,7 @@
   {
     "id": "cli.plugin_host.flag.nats",
     "description": "Aide de l'option --nats de plugin-host",
-    "other": "URL du serveur NATS"
+    "other": "URL du serveur NATS, HERRSCHER_NATS par défaut : gardez une URL qui porte des identifiants dans HERRSCHER_NATS, car la ligne de commande est lisible par les autres processus"
   },
   {
     "id": "cli.plugin_host.flag.instance",
@@ -3265,7 +3265,7 @@
   {
     "id": "cli.host.role.first_grant",
     "description": "Reply of a host command, role first grant",
-    "other": "c'est le premier rôle : désormais, tout compte de passerelle sans rôle est `observer`. Nommez les autres avec `role grant` avant qu'ils ne s'en aperçoivent."
+    "other": "c'est le premier rôle : désormais, tout compte de passerelle sans rôle est `viewer`. Nommez les autres avec `role grant` avant qu'ils ne s'en aperçoivent."
   },
   {
     "id": "cli.host.role.grantable",
@@ -3290,7 +3290,7 @@
   {
     "id": "cli.host.role.revoked",
     "description": "Reply of a host command, role revoked",
-    "other": "{{.Principal}} n'a aucun rôle, il est donc `observer`"
+    "other": "{{.Principal}} n'a aucun rôle, il est donc `viewer`"
   },
   {
     "id": "cli.host.role.holds",
@@ -3678,6 +3678,16 @@
     "other": "l'annonce sur le réseau local n'a pas pu démarrer"
   },
   {
+    "id": "cli.host.fault.nats_needs_tls_url",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats needs tls url)",
+    "other": "un serveur NATS hors de cette machine demande une URL tls:// ou wss:// : nats:// et ws:// ne sont acceptées que pour localhost ou une adresse de bouclage"
+  },
+  {
+    "id": "cli.host.fault.nats_url_names_no_server",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats url names no server)",
+    "other": "une URL NATS ne nomme aucun serveur ou ne peut pas être lue : donnez chaque serveur, séparé par des virgules, sous la forme hôte:port ou d'une URL"
+  },
+  {
     "id": "cli.host.fault.announce_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
     "other": "le daemon s'arrête et n'annonce plus rien"
@@ -3851,6 +3861,16 @@
     "id": "cli.host.fault.memory_forget_unsupported",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (memory forget unsupported)",
     "other": "le backend mémoire ne gère pas forget"
+  },
+  {
+    "id": "cli.host.fault.protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
+    "other": "socket de commande : le daemon parle une autre version du protocole"
+  },
+  {
+    "id": "cli.host.fault.event_protocol_mismatch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch, events socket)",
+    "other": "socket d'événements : le daemon parle une autre version du protocole"
   },
   {
     "id": "cli.host.fault.command_socket_empty",
@@ -6617,6 +6637,11 @@
     "other": "worktree : --instance {{.Value}} n'est pas un id d'instance valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête), et un id vide bâtirait les chemins et branches d'un daemon sans id d'instance ; le daemon qui pilote cet hôte est plus ancien que ce herrscher, donc mets-le à jour, puis réessaie"
   },
   {
+    "id": "cli.authority.replaced",
+    "description": "Avis du démarrage de l'autorité des appareils, une autorité P-256 sans appareil appairé a été remplacée par une P-384",
+    "other": "herrscher : l'autorité des appareils était en ECDSA P-256 sans aucun appareil appairé : elle a été remplacée par une nouvelle autorité ECDSA P-384, l'ancienne autorité P-256 n'existe plus"
+  },
+  {
     "id": "cli.instance.generated",
     "description": "Id d'instance généré pour un état neuf",
     "other": "herrscher : aucun réglage d'instance ou de propriétaire (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, « instance » ou « owner » dans config.json), id d'instance {{.Value}} généré et écrit dans l'état"
@@ -7258,6 +7283,46 @@
     "other": "la clé d'hôte ssh n'a pas pu être lue sur l'hôte"
   },
   {
+    "id": "cli.host.fault.ssh_too_old",
+    "description": "Reply of a host command, the installed ssh has no post-quantum key exchange",
+    "other": "OpenSSH 8.5 ou plus récent est requis pour l'échange de clés post-quantique que herrscher négocie : installez-le, ou placez ce ssh en tête du PATH"
+  },
+  {
+    "id": "cli.host.fault.ssh_version_unknown",
+    "description": "Reply of a host command, the installed ssh prints no OpenSSH version",
+    "other": "le binaire ssh installé n'annonce pas de version OpenSSH : herrscher ne peut pas choisir son échange de clés : installez OpenSSH 8.5 ou plus récent, ou placez ce ssh en tête du PATH"
+  },
+  {
+    "id": "cli.host.fault.rsa_key_short",
+    "description": "Reply of a host command, the host RSA key is shorter than the minimum",
+    "other": "la clé RSA de l'hôte fait moins de 3072 bits et est refusée"
+  },
+  {
+    "id": "cli.host.fault.host_key_type",
+    "description": "Reply of a host command, the host offers no key type herrscher accepts",
+    "other": "l'hôte n'offre ni clé d'hôte ed25519 ni clé RSA d'au moins 3072 bits : ajoutez-lui une clé ed25519, puis réapprenez-le avec `herrscher host trust`, en donnant le nom de l'hôte et l'empreinte qu'il affiche"
+  },
+  {
+    "id": "cli.host.fault.pinned_ecdsa",
+    "description": "Reply of a host command, the host is pinned with an ECDSA key that herrscher no longer accepts",
+    "other": "l'hôte est épinglé avec une clé d'hôte ECDSA, que herrscher n'accepte plus : ajoutez à l'hôte une clé ed25519, puis réapprenez-le avec `herrscher host trust`, en donnant le nom de l'hôte et l'empreinte qu'il affiche"
+  },
+  {
+    "id": "cli.host.fault.tls_partial",
+    "description": "Erreur de connexion à un plugin distant, les réglages TLS ne sont renseignés qu'en partie : cli.host.fault.tls_partial",
+    "other": "TLS est configuré à moitié : {{.Settings}} manque ; renseignez ensemble l'autorité (CA), le certificat et la clé, ou aucun des trois pour un loopback en clair"
+  },
+  {
+    "id": "cli.host.fault.tls_ca_file",
+    "description": "Erreur de connexion à un plugin distant, le fichier de CA ne contient aucun certificat utilisable : cli.host.fault.tls_ca_file",
+    "other": "le fichier de CA {{.File}} ne contient aucun certificat utilisable"
+  },
+  {
+    "id": "cli.host.fault.authority_curve",
+    "description": "Error of a device command, the device authority is not on P-384",
+    "other": "l'autorité des appareils n'est pas en ECDSA P-384 : révoquez chaque appareil appairé avec `herrscher device revoke`, puis redémarrez le daemon"
+  },
+  {
     "id": "cli.host.fault.key_pin_missing",
     "description": "Reply of a host command, a pinned host without its known_hosts file",
     "other": "l'hôte a une clé épinglée mais son fichier known_hosts manque : relancez `host trust`"
@@ -7685,7 +7750,7 @@
   {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
-    "other": "ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut approver par défaut"
+    "other": "ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut viewer par défaut"
   },
   {
     "id": "cli.help.cmd.device.approve",
@@ -7715,7 +7780,7 @@
   {
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
-    "other": "le rôle accordé à l'appareil une fois approuvé, parmi les rôles accordables ; approver par défaut"
+    "other": "le rôle accordé à l'appareil une fois approuvé, parmi les rôles accordables ; viewer par défaut"
   },
   {
     "id": "cli.help.param.device.approve.code",
@@ -7736,6 +7801,11 @@
     "id": "cli.host.device.preview",
     "description": "Reply or error of a device command: preview",
     "other": "en attente d'approbation : {{.Name}} comme `{{.Role}}`. Vérifiez que l'appareil affiche l'empreinte {{.Fingerprint}}, puis approuvez avec `device approve <code> --fingerprint {{.Fingerprint}}`. Rien n'est encore signé."
+  },
+  {
+    "id": "cli.host.device.first_grant",
+    "description": "Reply or error of a device command: first grant",
+    "other": "c'est le premier rôle : désormais chaque compte passerelle sans rôle est `viewer`, et c'est aussi le cas du compte qui a approuvé cet appareil s'il n'a pas de rôle. Nommez les autres avec `role grant` avant qu'ils ne le découvrent."
   },
   {
     "id": "cli.host.device.announced",
@@ -7761,11 +7831,6 @@
     "id": "cli.host.device.no_listener",
     "description": "Reply of a device command: no device listener is configured",
     "other": "aucune écoute des appareils n'est configurée : l'appareil ne pourra joindre ce démon qu'après que `deviceListen` dans config.json aura nommé un hôte et un port"
-  },
-  {
-    "id": "cli.host.device.first_grant",
-    "description": "Reply or error of a device command: first grant",
-    "other": "c'est le premier rôle : désormais chaque compte passerelle sans rôle est `observer`, et c'est aussi le cas du compte qui a approuvé cet appareil s'il n'a pas de rôle. Nommez les autres avec `role grant` avant qu'ils ne le découvrent."
   },
   {
     "id": "cli.host.fault.device_random_source",
@@ -8273,5 +8338,315 @@
     "id": "cli.setup.config_unreadable",
     "description": "Setup check state of a config.json the daemon cannot read and will not start with: Detail is the parse error",
     "other": "illisible, le daemon ne démarrera pas : {{.Detail}}"
+  },
+  {
+    "id": "cli.help.cmd.vault.set",
+    "description": "Aide de la commande vault set",
+    "other": "enregistrer un secret lu sur stdin, jamais sur la ligne de commande ; il est en écriture seule et jamais réaffiché"
+  },
+  {
+    "id": "cli.help.cmd.vault.rm",
+    "description": "Aide de la commande vault rm",
+    "other": "supprimer une entrée du coffre"
+  },
+  {
+    "id": "cli.help.cmd.vault.rotate",
+    "description": "Aide de la commande vault rotate",
+    "other": "générer une nouvelle clé de coffre et rechiffrer chaque entrée avec elle"
+  },
+  {
+    "id": "cli.help.cmd.vault.list",
+    "description": "Aide de la commande vault list",
+    "other": "lister les entrées du coffre avec leur type et leur dernière écriture, jamais leurs valeurs"
+  },
+  {
+    "id": "cli.help.param.vault.name",
+    "description": "Aide du paramètre name de vault",
+    "other": "le nom de l'entrée, par exemple anthropic-main"
+  },
+  {
+    "id": "cli.help.param.vault.type",
+    "description": "Aide du paramètre type de vault set",
+    "other": "à quoi sert le secret, par exemple api_key ou token ; secret par défaut"
+  },
+  {
+    "id": "cli.help.cmd.vault.export",
+    "description": "Aide de la commande vault export",
+    "other": "écrire chaque entrée, valeurs comprises, chiffrée pour un destinataire post-quantique ; --out écrit un fichier au lieu de la sortie standard"
+  },
+  {
+    "id": "cli.help.param.vault.to",
+    "description": "Aide du paramètre to de vault export",
+    "other": "le destinataire post-quantique, une clé age1pq1 produite par age-keygen -pq"
+  },
+  {
+    "id": "cli.host.vault.set",
+    "description": "Réponse de vault set : Name est l'entrée",
+    "other": "{{.Name}} enregistré dans le coffre. Le daemon lit les clés à son prochain démarrage : `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rm",
+    "description": "Réponse de vault rm : Name est l'entrée",
+    "other": "{{.Name}} retiré du coffre. Le daemon lit les clés à son prochain démarrage : `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.vault.rotate",
+    "description": "Réponse de vault rotate",
+    "other": "clé du coffre renouvelée : chaque entrée est rechiffrée avec la nouvelle clé"
+  },
+  {
+    "id": "cli.host.vault.export",
+    "description": "Réponse de vault export --out : Path est le fichier écrit",
+    "other": "{{.Path}} écrit, chiffré pour le destinataire post-quantique : déchiffrer avec `age -d`, et garder l'identité hors de cette machine"
+  },
+  {
+    "id": "cli.host.vault.list_empty",
+    "description": "Réponse de vault list quand le coffre est vide",
+    "other": "le coffre ne contient aucune entrée"
+  },
+  {
+    "id": "cli.host.vault.list_row",
+    "description": "Une ligne de vault list : Name, Type et Updated (dernière écriture)",
+    "other": "{{.Name}}  {{.Type}}  {{.Updated}}"
+  },
+  {
+    "id": "cli.host.vault.key_keyring",
+    "description": "Réponse de vault set et rotate : où vit la clé du coffre quand le trousseau système la détient ; Account est le compte du trousseau",
+    "other": "la clé du coffre est dans le trousseau système, compte {{.Account}} : la sauvegarder avec l'outil du trousseau, vault.json seul ne déchiffre rien"
+  },
+  {
+    "id": "cli.host.vault.key_file",
+    "description": "Réponse de vault set, rotate et list : où vit la clé du coffre quand le fichier de clé la détient ; Path est le fichier de clé",
+    "other": "la clé du coffre est dans le fichier {{.Path}} : la sauvegarder à part de vault.json"
+  },
+  {
+    "id": "cli.host.vault.key_expect_keyring",
+    "description": "Place d'une clé de coffre absente du trousseau système ; Account est le compte du trousseau",
+    "other": "dans le trousseau système, compte {{.Account}}"
+  },
+  {
+    "id": "cli.host.vault.key_expect_file",
+    "description": "Place d'une clé de coffre absente du fichier de clé ; Path est le fichier de clé",
+    "other": "dans le fichier de clé {{.Path}}"
+  },
+  {
+    "id": "cli.host.vault.keyring_timeout",
+    "description": "Ligne de raison d'une réponse de coffre : le trousseau système n'a pas répondu, la clé est dans le fichier de clé",
+    "other": "le trousseau système n'a pas répondu à temps, la clé est donc passée dans le fichier de clé ; il reste écarté tant que l'appel bloqué n'a pas répondu, et si l'appel ne revient jamais, jusqu'au redémarrage du daemon"
+  },
+  {
+    "id": "cli.host.vault.keyring_unavailable",
+    "description": "Ligne de raison d'une réponse de coffre : aucun trousseau système n'a répondu, la clé est dans le fichier de clé",
+    "other": "aucun trousseau système n'a répondu, la clé est donc passée dans le fichier de clé"
+  },
+  {
+    "id": "cli.host.vault.keyring_unreadable",
+    "description": "Ligne de raison d'une réponse de coffre : le trousseau système contient une clé illisible, le fichier de clé la porte",
+    "other": "le trousseau système contient une clé illisible, la clé est donc passée dans le fichier de clé"
+  },
+  {
+    "id": "cli.host.vault.key_absent",
+    "description": "Échec d'un verbe vault quand la clé du coffre est absente du trousseau système et du fichier de clé ; Place dit où elle était attendue",
+    "other": "la clé du coffre est absente du trousseau système et du fichier de clé : la restaurer depuis la sauvegarde, le daemon ne crée jamais de clé pour un coffre qui contient des entrées ; elle était attendue {{.Place}}"
+  },
+  {
+    "id": "cli.host.vault.value_prompt",
+    "description": "Invite de vault set quand la personne tape le secret sur un terminal, écrite sans retour à la ligne",
+    "other": "valeur du secret (saisie masquée) : "
+  },
+  {
+    "id": "cli.host.vault.value_too_large",
+    "description": "Échec de vault set quand le secret lu sur stdin dépasse 64 Kio",
+    "other": "la valeur du secret dépasse 64 Kio"
+  },
+  {
+    "id": "cli.host.vault.value_read",
+    "description": "Échec de vault set quand l'entrée standard ou le terminal ne fournit pas le secret",
+    "other": "le secret n'a pas pu être lu"
+  },
+  {
+    "id": "cli.host.fault.keys_vault_name",
+    "description": "Erreur de configuration : nom d'entrée de coffre invalide",
+    "other": "le nom d'entrée du coffre fait 1 à 64 caractères : le premier est une lettre ou un chiffre, les suivants sont des lettres, chiffres, points, tirets ou tirets bas"
+  },
+  {
+    "id": "cli.host.fault.key_vault",
+    "description": "Erreur de clé : la clé désigne une entrée de coffre sans coffre ouvert",
+    "other": "la clé désigne une entrée du coffre, mais aucun coffre n'est ouvert"
+  },
+  {
+    "id": "cli.host.fault.vault_unknown_version",
+    "description": "Erreur du coffre : unknown version",
+    "other": "la version de format du coffre n'est pas prise en charge"
+  },
+  {
+    "id": "cli.host.fault.vault_key_absent",
+    "description": "Erreur du coffre : key absent",
+    "other": "la clé du coffre est absente du trousseau système et du fichier de clé"
+  },
+  {
+    "id": "cli.host.fault.vault_keyring_timeout",
+    "description": "Erreur du coffre : keyring timeout",
+    "other": "le trousseau système n'a pas répondu à temps"
+  },
+  {
+    "id": "cli.host.fault.vault_key_file_open",
+    "description": "Erreur du coffre : key file open",
+    "other": "le fichier de clé du coffre est lisible par d'autres que son propriétaire, le passer en chmod 600"
+  },
+  {
+    "id": "cli.host.fault.vault_key_not_regular",
+    "description": "Erreur du coffre : key not regular",
+    "other": "le fichier de clé du coffre doit être un fichier ordinaire, ni lien, ni tube, ni périphérique"
+  },
+  {
+    "id": "cli.host.fault.vault_key_length",
+    "description": "Erreur du coffre : key length",
+    "other": "la clé du coffre ne contient pas une clé entière"
+  },
+  {
+    "id": "cli.host.fault.vault_key_encoding",
+    "description": "Erreur du coffre : key encoding",
+    "other": "la clé du coffre dans le trousseau système n'est pas en base64"
+  },
+  {
+    "id": "cli.host.fault.vault_locked",
+    "description": "Erreur du coffre : locked",
+    "other": "l'entrée du coffre ne s'ouvre pas avec la clé du coffre"
+  },
+  {
+    "id": "cli.host.fault.vault_empty_secret",
+    "description": "Erreur du coffre : empty secret",
+    "other": "la valeur du secret est vide"
+  },
+  {
+    "id": "cli.host.fault.vault_not_found",
+    "description": "Erreur du coffre : not found",
+    "other": "aucun secret sous ce nom"
+  },
+  {
+    "id": "cli.host.fault.vault_bad_name",
+    "description": "Erreur du coffre : bad name",
+    "other": "le nom du secret fait 1 à 64 caractères : le premier est une lettre ou un chiffre, les suivants sont des lettres, chiffres, points, tirets ou tirets bas"
+  },
+  {
+    "id": "cli.host.fault.vault_nothing_to_rotate",
+    "description": "Erreur du coffre : nothing to rotate",
+    "other": "le coffre ne contient aucune entrée, il n'y a rien à faire pour la rotation"
+  },
+  {
+    "id": "cli.host.fault.vault_write_in_progress",
+    "description": "Erreur du coffre : écriture en cours",
+    "other": "une écriture du coffre tient le verrou, réessayez quand elle sera finie"
+  },
+  {
+    "id": "cli.host.fault.vault_not_post_quantum",
+    "description": "Erreur du coffre : destinataire non post-quantique",
+    "other": "destinataire d'export non post-quantique : en créer un avec age-keygen -pq, sa clé commence par age1pq1"
+  },
+  {
+    "id": "cli.host.fault.vault_bad_recipient",
+    "description": "Erreur du coffre : destinataire post-quantique mal formé",
+    "other": "le destinataire d'export n'est pas une clé age post-quantique valide"
+  },
+  {
+    "id": "cli.host.fault.vault_export_too_large",
+    "description": "Erreur du coffre : export au-delà d'une réponse",
+    "other": "l'export du coffre est trop gros pour une seule réponse"
+  },
+  {
+    "id": "cli.host.fault.vault_export_write",
+    "description": "Erreur du coffre : export non écrit",
+    "other": "l'export du coffre n'a pas pu être chiffré ou écrit"
+  },
+  {
+    "id": "cli.host.fault.vault_export_exists",
+    "description": "Erreur du coffre : fichier d'export existant",
+    "other": "le fichier d'export existe déjà, en choisir un autre"
+  },
+  {
+    "id": "cli.host.person.added",
+    "description": "Réponse d'une commande de l'hôte, une personne a été ajoutée",
+    "other": "personne {{.ID}} ajoutée"
+  },
+  {
+    "id": "cli.host.person.linked",
+    "description": "Réponse d'une commande de l'hôte, des identités ont été liées à une personne",
+    "other": "{{.ID}} détient désormais {{.Identities}}"
+  },
+  {
+    "id": "cli.host.person.row",
+    "description": "Une ligne de la liste des personnes : identifiant, nom et identités liées",
+    "other": "{{.ID}}  {{.Name}}  {{.Identities}}"
+  },
+  {
+    "id": "cli.whoami.person",
+    "description": "Ligne de whoami qui nomme la personne pour qui agit l'appelant",
+    "other": "personne {{.ID}}, nommée {{.Name}}"
+  },
+  {
+    "id": "cli.whoami.role",
+    "description": "Ligne de whoami qui nomme le rôle que l'appelant tient sur le démon",
+    "other": "rôle {{.Role}} sur le démon"
+  },
+  {
+    "id": "cli.whoami.orgs",
+    "description": "Ligne de whoami qui nomme les organisations, aucune n'existe avant la fonctionnalité des organisations",
+    "other": "organisations : aucune pour l'instant"
+  },
+  {
+    "id": "cli.help.cmd.person.add",
+    "description": "Aide de la commande person add",
+    "other": "ajoute une personne, un second humain que le démon nomme"
+  },
+  {
+    "id": "cli.help.cmd.person.link",
+    "description": "Aide de la commande person link",
+    "other": "lie des identités à une personne, leurs sessions et approbations deviennent celles de cette personne"
+  },
+  {
+    "id": "cli.help.cmd.person.list",
+    "description": "Aide de la commande person list",
+    "other": "liste les personnes connues du démon et les identités de chacune"
+  },
+  {
+    "id": "cli.help.param.person.id",
+    "description": "Aide du paramètre identifiant de personne",
+    "other": "l'identifiant de la personne, sans espace, par exemple sam"
+  },
+  {
+    "id": "cli.help.param.person.identity",
+    "description": "Aide des paramètres identité",
+    "other": "une identité comme chat:189234, chat:5521, device:laptop-7f2c ou local"
+  },
+  {
+    "id": "cli.host.fault.identity_unlinked",
+    "description": "Erreur d'une commande de l'hôte : l'identité n'a aucune personne",
+    "other": "herrscher : cette identité n'est liée à aucune personne, elle n'agit donc pour personne ; liez-la avec `herrscher person link <personne> <identité>`"
+  },
+  {
+    "id": "cli.host.fault.person_operator",
+    "description": "Erreur d'une commande de l'hôte : un verbe person lancé par une identité de passerelle sans rôle",
+    "other": "herrscher : les verbes person sont réservés au propriétaire ou à l'opérateur ; tant qu'aucun rôle n'est accordé, seul le propriétaire local les lance"
+  },
+  {
+    "id": "cli.host.fault.approval_person",
+    "description": "Erreur d'une commande de l'hôte : une réponse à une approbation adressée à une personne, donnée par une identité ou un appareil lié à une autre personne, ou par aucune",
+    "other": "herrscher : cette approbation est adressée à {{.Person}} ; seul un propriétaire, ou un opérateur ou un appareil lié à {{.Person}}, peut y répondre"
+  },
+  {
+    "id": "cli.host.fault.person_id_missing",
+    "description": "Erreur d'une commande de l'hôte : person add ou link ne nomme aucune personne",
+    "other": "herrscher : nommez la personne, par exemple `herrscher person add sam`"
+  },
+  {
+    "id": "cli.host.fault.person_id_invalid",
+    "description": "Erreur d'une commande de l'hôte : l'identifiant de personne n'est pas valide",
+    "other": "herrscher : un identifiant de personne n'a ni espace ni deux-points, par exemple sam"
+  },
+  {
+    "id": "cli.host.fault.person_identity_invalid",
+    "description": "Erreur d'une commande de l'hôte : une identité est mal formée",
+    "other": "herrscher : une identité est local, ou un type et un identifiant, comme chat:189234"
   }
 ]

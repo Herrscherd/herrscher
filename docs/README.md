@@ -7,7 +7,9 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Install and run](install.md) | Building, the first session, starting work, sockets, the service. |
 | [Sessions](sessions.md) | What a session gives you: durable state, memory, learning, skills, delegation. |
 | [Remote sessions](remote.md) | Sessions that run on another machine, the trust model, plugins there. |
+| [Security baseline](security.md) | The cryptographic choices herrscher enforces, what depends on OpenSSH, and the limits. |
 | [Approvals](approvals.md) | Tool calls under policy, who may change approvals, the daemon that knows its callers. |
+| [People](people.md) | Who the daemon acts for: the local person, linked identities, the roles of owner, operator, member and viewer. |
 | [Observability](observability.md) | Following a session, health, usage, model routing. |
 | [Context placement](context-placement.md) | Where each backend puts the injected context, the stable prefix and its switch. |
 | [Context tokens](context.md) | What goes into a turn's context, how to measure it, and each switch that reduces it. |
@@ -23,4 +25,6 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Memory bench](memory-bench.md) | Measuring the memory settings against each other, under a hard spend ceiling. |
 | [Self tools](self-tools.md) | The MCP server a session uses to read and configure its own daemon, and what it may change. |
 | [Drives](drives.md) | Google Drive, Dropbox, OneDrive, Proton Drive, S3 and R2 folders, the access of each agent, each write asked, the journal. |
+| [Client protocol](protocol.md) | The sockets, framing, replay, error codes and version a client that is not written in Go speaks, and where the schema lives. |
 | [Environment variables](env.md) | Every variable the binary reads, its default, and who reads it. |
+| [Secrets](secrets.md) | Where the secrets live, the `vault` verbs, the key file, and how to back up the vault and its key apart. |

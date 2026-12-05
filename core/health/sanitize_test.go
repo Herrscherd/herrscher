@@ -121,7 +121,7 @@ func TestTableEscapesAnEscapeHeldByAnUnknownKindArgument(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal(code) error = %v", err)
 	}
-	wire := fmt.Sprintf(`{"Code":%s,"Args":[{"name":"Reason","kind":99,"value":"\u001b[31mboom"}]}`, code)
+	wire := fmt.Sprintf(`{"code":%s,"args":[{"name":"Reason","kind":99,"value":"\u001b[31mboom"}]}`, code)
 	var detail contracts.Notice
 	if err := json.Unmarshal([]byte(wire), &detail); err != nil {
 		t.Fatalf("json.Unmarshal(notice) error = %v", err)

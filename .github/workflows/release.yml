@@ -7,6 +7,9 @@ on:
 permissions:
   contents: write
 
+env:
+  GOPRIVATE: github.com/Herrscherd/*
+
 jobs:
   binaries:
     runs-on: ubuntu-latest
@@ -19,6 +22,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Reach the private Herrscherd modules
+        shell: bash
+        env:
+          HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
+        run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: Build every platform
         env:
           TAG: ${{ github.event.release.tag_name }}

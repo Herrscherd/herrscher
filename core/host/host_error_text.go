@@ -7,8 +7,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -18,7 +20,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 type localizedHostError struct {
@@ -37,6 +41,26 @@ type hostErrorKey struct {
 
 func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
+		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
+		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
+		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},
+		{vault.ErrKeyAbsent, "cli.host.fault.vault_key_absent"},
+		{vault.ErrKeyringTimeout, "cli.host.fault.vault_keyring_timeout"},
+		{vault.ErrKeyFileOpen, "cli.host.fault.vault_key_file_open"},
+		{vault.ErrKeyNotRegular, "cli.host.fault.vault_key_not_regular"},
+		{vault.ErrKeyLength, "cli.host.fault.vault_key_length"},
+		{vault.ErrKeyEncoding, "cli.host.fault.vault_key_encoding"},
+		{vault.ErrLocked, "cli.host.fault.vault_locked"},
+		{vault.ErrEmptySecret, "cli.host.fault.vault_empty_secret"},
+		{vault.ErrNotFound, "cli.host.fault.vault_not_found"},
+		{vault.ErrBadName, "cli.host.fault.vault_bad_name"},
+		{vault.ErrNothingToRotate, "cli.host.fault.vault_nothing_to_rotate"},
+		{vault.ErrWriteInProgress, "cli.host.fault.vault_write_in_progress"},
+		{vault.ErrNotPostQuantum, "cli.host.fault.vault_not_post_quantum"},
+		{vault.ErrBadRecipient, "cli.host.fault.vault_bad_recipient"},
+		{vault.ErrExportTooLarge, "cli.host.fault.vault_export_too_large"},
+		{vault.ErrExportWrite, "cli.host.fault.vault_export_write"},
+		{vault.ErrExportExists, "cli.host.fault.vault_export_exists"},
 		{errConversationAccount, "cli.host.fault.conversation_account"},
 		{errConversationFork, "cli.host.fault.conversation_fork"},
 		{errConversationRestore, "cli.host.fault.conversation_restore"},
@@ -46,6 +70,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errAnnounceNoDirect, "cli.host.fault.announce_no_direct"},
 		{errAnnounceNoAddress, "cli.host.fault.announce_no_address"},
 		{errAnnounceStart, "cli.host.fault.announce_start"},
+		{ErrNATSNeedsTLSURL, "cli.host.fault.nats_needs_tls_url"},
+		{ErrNATSURLNamesNoServer, "cli.host.fault.nats_url_names_no_server"},
 		{errAnnounceStopped, "cli.host.fault.announce_stopped"},
 		{errRiskUnreadable, "cli.host.fault.risk_unreadable"},
 		{errWhatInvalid, "cli.host.fault.what_invalid"},
@@ -80,6 +106,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errMemoryLocateUnsupported, "cli.host.fault.memory_locate_unsupported"},
 		{errMemoryForgetUnsupported, "cli.host.fault.memory_forget_unsupported"},
 		{errCommandSocketEmpty, "cli.host.fault.command_socket_empty"},
+		{errProtocolMismatch, "cli.host.fault.protocol_mismatch"},
+		{errEventProtocolMismatch, "cli.host.fault.event_protocol_mismatch"},
 		{errDaemonRequired, "cli.host.fault.daemon_required"},
 		{ErrStateLockBusy, "cli.host.fault.state_lock_busy"},
 		{errNoGatewayPlugin, "cli.host.fault.no_gateway_plugin"},
@@ -155,6 +183,11 @@ func hostErrorKeys() []hostErrorKey {
 		{errScopedAnswerRole, clitext.FaultScopedAnswerRole},
 		{errHumanAnswerRole, clitext.FaultHumanAnswerRole},
 		{errRoleNeedsLocal, clitext.FaultRoleNeedsLocal},
+		{errIdentityUnlinked, clitext.HostFaultIdentityUnlinked},
+		{errPersonNeedsOperator, clitext.HostFaultPersonOperator},
+		{errPersonIDMissing, clitext.HostFaultPersonIDMissing},
+		{errPersonIDInvalid, clitext.HostFaultPersonIDInvalid},
+		{errPersonIdentityBad, clitext.HostFaultPersonIdentityBad},
 		{errEnvKey, "cli.host.fault.env_key"},
 		{errEnvValue, "cli.host.fault.env_value"},
 		{errEnvNoFile, "cli.host.fault.env_no_file"},
@@ -207,6 +240,11 @@ func hostErrorKeys() []hostErrorKey {
 		{runner.ErrBinaryChanged, clitext.HostFaultBinaryChanged},
 		{runner.ErrDigestUnreadable, clitext.HostFaultDigestUnread},
 		{runner.ErrKnownHostsPath, clitext.HostFaultKnownHostsPath},
+		{runner.ErrSSHTooOld, clitext.HostFaultSSHTooOld},
+		{runner.ErrSSHVersionUnknown, clitext.HostFaultSSHNoVersion},
+		{runner.ErrRSAKeyTooShort, clitext.HostFaultRSAKeyShort},
+		{runner.ErrHostKeyTypeUnsupported, clitext.HostFaultHostKeyType},
+		{runner.ErrPinnedHostKeyECDSA, clitext.HostFaultPinnedECDSA},
 	}
 }
 
@@ -218,6 +256,9 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	if stateText, ok := stateFormatText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: stateText, cause: err}
 	}
+	if personText, ok := approvalPersonText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: personText, cause: err}
+	}
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}
 	}
@@ -228,7 +269,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 	text := errorTextIn(messages, resolved, err)
 	isLocal := isLocalized(err)
 	translated := false
-	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase} {
+	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase, tlsHalfConfiguredPhrase, tlsCAFilePhrase} {
 		if phrase, original, ok := phraseOf(cliMessages, resolved, err); ok {
 			text = strings.Replace(text, original, phrase, 1)
 			translated = true
@@ -263,6 +304,30 @@ func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error)
 		return "", "", false
 	}
 	return phrase, linkErr.Error(), true
+}
+
+func tlsHalfConfiguredPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+	half, found := errors.AsType[*transport.TLSHalfConfiguredError](err)
+	if !found {
+		return "", "", false
+	}
+	phrase, textErr := cliMessages.Text(lang, clitext.HostFaultTLSPartial, clitext.Params{clitext.ParamSettings: strings.Join(half.Missing, ", ")})
+	if textErr != nil {
+		return "", "", false
+	}
+	return phrase, half.Error(), true
+}
+
+func tlsCAFilePhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+	caErr, found := errors.AsType[*transport.CAFileError](err)
+	if !found {
+		return "", "", false
+	}
+	phrase, textErr := cliMessages.Text(lang, clitext.HostFaultTLSCAFile, clitext.Params{clitext.ParamFile: caErr.File})
+	if textErr != nil {
+		return "", "", false
+	}
+	return phrase, caErr.Error(), true
 }
 
 func tailscaleTimeoutPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
@@ -311,6 +376,7 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrUnsupportedKey, clitext.DeviceFaultUnsupportedKey},
 		{devices.ErrUnknownDevice, clitext.DeviceFaultUnknown},
 		{devices.ErrAuthorityFiles, clitext.DeviceFaultAuthority},
+		{devices.ErrAuthorityCurve, clitext.HostFaultAuthorityCurve},
 		{devices.ErrAuthorityExpired, clitext.DeviceFaultAuthority},
 		{devices.ErrUnspecifiedHost, clitext.DeviceFaultUnspecifiedHost},
 		{devices.ErrRandomSource, clitext.DeviceFaultRandom},

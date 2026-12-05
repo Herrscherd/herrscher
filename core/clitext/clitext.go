@@ -37,7 +37,7 @@ var (
 )
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), mcpKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), mcpKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), vaultKeys())
 }
 
 func loadCatalog() (*i18n.Catalog, error) {
@@ -137,6 +137,7 @@ const (
 	ParamArg        = "Arg"
 	ParamCategory   = "Category"
 	ParamOwner      = "Owner"
+	ParamPerson     = "Person"
 	ParamFailure    = "Failure"
 	ParamWait       = "Wait"
 	ParamModel      = "Model"
@@ -147,6 +148,7 @@ const (
 	ParamArch       = "Arch"
 	ParamOutput     = "Output"
 	ParamSessions   = "Sessions"
+	ParamSettings   = "Settings"
 	ParamUsage      = "Usage"
 	ParamEnvFile    = "EnvFile"
 	ParamStart      = "Start"

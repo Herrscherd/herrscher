@@ -23,7 +23,10 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 
 func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Session) (contracts.Orchestrator, contracts.Memory, error) {
 	memProject, memAgent := sess.MemoryRoots()
-	resolver := newResolver(messages, nil, os.Getenv("HERRSCHER_NATS"))
+	resolver, err := newResolverWithTLS(messages, nil, os.Getenv("HERRSCHER_NATS"), RemoteTLSFromEnv())
+	if err != nil {
+		return nil, nil, err
+	}
 	mem, _, err := resolver.Memory(ctx, contracts.Default.Memories(), os.Getenv)
 	if err != nil {
 		return nil, nil, err

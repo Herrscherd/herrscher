@@ -248,7 +248,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 		t.Fatalf("the second one-shot event = %+v, want the subject", subject)
 	}
 	answer := awaitOneShotEvent(t, events)
-	if answer.T != eventwire.EventApprovalAnswer || answer.Value != pending[0].ID || answer.Text != approval.Allow.String() {
+	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending[0].ID || answer.Text != approval.Allow.String() {
 		t.Fatalf("the last one-shot event = %+v, want allow for %s", answer, pending[0].ID)
 	}
 }

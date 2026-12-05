@@ -350,3 +350,35 @@ func TestAnInstanceWhoseRefusedTokensAreGoneIsListedToReconnect(t *testing.T) {
 		t.Fatal("the healthy instance is listed to reconnect")
 	}
 }
+
+func TestASecondConnectionToTheSameNameLeavesTheFirstTokensAlone(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, store := oauthService(t, provider)
+	first := oauthflow.Tokens{AccessToken: "first", RefreshToken: "first-refresh", Expiry: time.Now().Add(time.Hour)}
+	if err := store.Save(t.Context(), service.tokenSlot(testInstance), first); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	name, err := contracts.ParseConnectorName(testInstance)
+	if err != nil {
+		t.Fatalf("ParseConnectorName: %v", err)
+	}
+	release, err := service.reserveName(name)
+	if err != nil {
+		t.Fatalf("reserveName: %v", err)
+	}
+	defer release()
+	var browser sync.WaitGroup
+	t.Cleanup(browser.Wait)
+
+	err = service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser))
+	if _, busy := errors.AsType[*ExistsError](err); !busy {
+		t.Fatalf("second ConnectOAuth = %v, want ExistsError while the name is taken", err)
+	}
+	held, err := store.Load(t.Context(), service.tokenSlot(testInstance))
+	if err != nil || held.AccessToken != "first" || held.RefreshToken != "first-refresh" {
+		t.Fatalf("the tokens of the first connection = %v, %v, want them untouched", held, err)
+	}
+	if _, findErr := service.Catalog().Find(testInstance); findErr == nil {
+		t.Fatal("the refused second connection recorded an instance")
+	}
+}

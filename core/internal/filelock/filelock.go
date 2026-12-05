@@ -40,6 +40,22 @@ func AcquireShared(ctx context.Context, path string) (func(), error) {
 	return acquire(ctx, path, TryLockShared)
 }
 
+// TryAcquire takes the exclusive lock of path without waiting. It returns the
+// function that releases it and true, or false when another holder has the
+// lock.
+func TryAcquire(path string) (func(), bool, error) {
+	file, err := Open(path)
+	if err != nil {
+		return nil, false, err
+	}
+	locked, lockErr := TryLock(file)
+	if lockErr != nil || !locked {
+		closeFile(file)
+		return nil, false, lockErr
+	}
+	return func() { closeFile(file) }, true, nil
+}
+
 func acquire(ctx context.Context, path string, try func(*os.File) (bool, error)) (func(), error) {
 	file, err := Open(path)
 	if err != nil {

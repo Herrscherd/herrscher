@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path/filepath"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
+
+const reserveSuffix = ".reserve"
 
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
 var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
@@ -65,6 +69,11 @@ func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(
 	if err != nil {
 		return err
 	}
+	release, err := s.reserveName(name)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if err := s.Free(ctx, name); err != nil {
 		return err
 	}
@@ -76,6 +85,20 @@ func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(
 		return errors.Join(err, s.oauth.store.Forget(context.WithoutCancel(ctx), slot))
 	}
 	return nil
+}
+
+func (s Service) reserveName(name contracts.ConnectorName) (func(), error) {
+	if err := s.catalog.Ensure(); err != nil {
+		return nil, err
+	}
+	release, reserved, err := filelock.TryAcquire(filepath.Join(s.catalog.dir, s.catalog.family+"."+name.String()+reserveSuffix))
+	if err != nil {
+		return nil, err
+	}
+	if !reserved {
+		return nil, &ExistsError{Family: s.catalog.family}
+	}
+	return release, nil
 }
 
 func (s Service) needsReconnect(ctx context.Context, instance *Instance) (bool, error) {

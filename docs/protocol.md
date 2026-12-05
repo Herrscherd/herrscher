@@ -72,7 +72,9 @@ The `ok` field of a command answer is text for every verb. For `session list --j
 
 ## Version
 
-The version is the integer `protocol` of the wire, the same in every message the daemon writes: each `CommandResponse` and each `EventFrame` carries it. The current version is `1`. A client reads it from the first line it receives and refuses a daemon whose version it does not know, instead of decoding the rest.
+The version is the integer `protocol` of the wire, the same in every message the daemon writes: each `CommandResponse` and each `EventFrame` carries it. The current version is `2`. A client reads it from the first line it receives and refuses a daemon whose version it does not know, instead of decoding the rest.
+
+The version also guards the fields a daemon may not have written. `SessionInfo` carries `ContextWindow` (the size of the model's context, zero when the daemon gives none) and `PullRequest` (omitted when the session has no pull request). The Go decoder does not require the `ContextWindow` key: a message without it decodes to zero. A client never has to tell a missing field from an old daemon, because it refuses a daemon whose `protocol` is not the version it speaks before it reads `ok`, so a version 1 session list is refused whole and never shown with a zero context window.
 
 The events socket carries the version on every event frame instead of on a greeting line. A greeting would be one more line every subscriber must read before its first event, and it would be checked once per connection. A frame carries the version the daemon wrote it with, so every line is checked before its payload is read. A frame without `protocol`, or with another value, is refused by the Go client with a typed error that names the events socket, and the subscription ends.
 

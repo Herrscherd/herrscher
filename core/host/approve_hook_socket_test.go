@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -16,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/echotest"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func privateSocketPath(t *testing.T) string {
@@ -136,7 +138,7 @@ func TestHookRefusesAnAnswerThatNamesAnotherRequest(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	t.Cleanup(func() { closeRead(listener) })
-	go answerWith(listener, `{"ID":"someone-else","Decision":"allow","protocol":1}`)
+	go answerWith(listener, fmt.Sprintf(`{"ID":"someone-else","Decision":"allow","protocol":%d}`, protocol.Version))
 	t.Setenv(approvalsock.EnvApprovalSocket, path)
 	var out, errOut bytes.Buffer
 	mustRunHook(context.Background(), t, strings.NewReader(bashPayload), &out, &errOut, testTarget, forbidDaemon(t))
@@ -155,7 +157,7 @@ func TestHookRefusesAnAnswerOfAnotherProtocolVersion(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	t.Cleanup(func() { closeRead(listener) })
-	go answerWith(listener, `{"ID":"any","Decision":"allow","protocol":2}`)
+	go answerWith(listener, fmt.Sprintf(`{"ID":"any","Decision":"allow","protocol":%d}`, protocol.Version+1))
 	t.Setenv(approvalsock.EnvApprovalSocket, path)
 	var out, errOut bytes.Buffer
 	mustRunHook(context.Background(), t, strings.NewReader(bashPayload), &out, &errOut, testTarget, forbidDaemon(t))

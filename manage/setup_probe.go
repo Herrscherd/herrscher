@@ -17,6 +17,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
 const (
@@ -130,7 +131,7 @@ func liveProber() setupProber {
 	return setupProber{
 		run:          execRunner,
 		lookPath:     exec.LookPath,
-		client:       &http.Client{Timeout: probeTimeout},
+		client:       host.ThirdPartyHTTPClient(probeTimeout),
 		discordURL:   discordAPI,
 		telegramURL:  telegramAPI,
 		anthropicURL: anthropicAPI,

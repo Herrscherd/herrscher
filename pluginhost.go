@@ -122,9 +122,9 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 		return renderError(messages, lang, errUnsupportedCategory, clitext.PluginHostUnsupported, clitext.Params{clitext.ParamCategory: strconv.Quote(*category)})
 	}
 
-	tlsCfg := tlsConfigFromEnv()
+	tlsCfg := host.RemoteTLSFromEnv()
 	if err := tlsCfg.Validate(); err != nil {
-		return renderError(messages, lang, err, clitext.PluginHostFailed, clitext.Params{clitext.ParamErr: err.Error()})
+		return renderError(messages, lang, err, clitext.PluginHostFailed, clitext.Params{clitext.ParamErr: hostMessages.Localize(messages, lang, err).Error()})
 	}
 
 	host.CaptureAnnounceKey()
@@ -158,7 +158,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 		return regErr
 	}
 
-	conn, err := nats.Connect(*natsURL)
+	conn, err := host.ConnectNATS(*natsURL)
 	if err != nil {
 		return err
 	}

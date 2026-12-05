@@ -7,6 +7,7 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Install and run](install.md) | Building, the first session, starting work, sockets, the service. |
 | [Sessions](sessions.md) | What a session gives you: durable state, memory, learning, skills, delegation. |
 | [Remote sessions](remote.md) | Sessions that run on another machine, the trust model, plugins there. |
+| [Security baseline](security.md) | The cryptographic choices herrscher enforces, what depends on OpenSSH, and the limits. |
 | [Approvals](approvals.md) | Tool calls under policy, who may change approvals, the daemon that knows its callers. |
 | [People](people.md) | Who the daemon acts for: the local person, linked identities, the roles of owner, operator, member and viewer. |
 | [Observability](observability.md) | Following a session, health, usage, model routing. |

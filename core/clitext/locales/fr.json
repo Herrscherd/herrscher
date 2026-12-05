@@ -8342,7 +8342,7 @@
   {
     "id": "cli.host.fault.oauth_client_id",
     "description": "Error of a connector verb shown to the operator",
-    "other": "l'identifiant client de cette instance manque : renseigne son réglage client_id avec l'identifiant de ton client OAuth Google Cloud, puis reconnecte-la"
+    "other": "l'identifiant client de cette instance manque : renseigne son réglage client_id avec l'identifiant client OAuth délivré par le service, puis reconnecte-la"
   },
   {
     "id": "cli.host.fault.oauth_unnamed",

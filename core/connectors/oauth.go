@@ -47,7 +47,7 @@ func newOAuthTokens(connector *contracts.Connector, store oauthflow.Store, clien
 	refreshers := make(map[string]*oauthflow.Refresher)
 	for index := range kinds {
 		if kinds[index].SignIn == contracts.SignInOAuth {
-			refreshers[kinds[index].Name] = oauthflow.NewRefresher(kinds[index].OAuth, store, client)
+			refreshers[kinds[index].Name] = oauthflow.NewRefresher(store, client)
 		}
 	}
 	return &oauthTokens{store: store, client: client, gate: new(oauthflow.Gate), refreshers: refreshers}

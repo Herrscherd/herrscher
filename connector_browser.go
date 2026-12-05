@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"os/exec"
@@ -9,12 +10,12 @@ import (
 
 var errLinkNotHTTPS = errors.New("the sign in link is not an https address with a host")
 
-func openBrowser(raw string) {
+func openBrowser(ctx context.Context, raw string) {
 	link, err := httpsLink(raw)
 	if err != nil {
 		return
 	}
-	command := browserCommand(runtime.GOOS, link)
+	command := browserCommand(context.WithoutCancel(ctx), runtime.GOOS, link)
 	if command == nil {
 		return
 	}
@@ -37,14 +38,14 @@ func httpsLink(raw string) (*url.URL, error) {
 	return link, nil
 }
 
-func browserCommand(goos string, link *url.URL) *exec.Cmd {
+func browserCommand(ctx context.Context, goos string, link *url.URL) *exec.Cmd {
 	switch goos {
 	case "darwin":
-		return exec.Command("open", link.String())
+		return exec.CommandContext(ctx, "open", link.String())
 	case "windows":
-		return exec.Command("rundll32", "url.dll,FileProtocolHandler", link.String())
+		return exec.CommandContext(ctx, "rundll32", "url.dll,FileProtocolHandler", link.String())
 	case "linux", "freebsd", "netbsd", "openbsd":
-		return exec.Command("xdg-open", link.String())
+		return exec.CommandContext(ctx, "xdg-open", link.String())
 	}
 	return nil
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"testing"
 )
@@ -20,7 +21,7 @@ func TestTheBrowserOpensTheLinkWithTheSystemsOwnOpener(t *testing.T) {
 		{"windows", []string{"rundll32", "url.dll,FileProtocolHandler", raw}},
 	}
 	for _, tc := range cases {
-		command := browserCommand(tc.goos, link)
+		command := browserCommand(context.Background(), tc.goos, link)
 		if command == nil || !slices.Equal(command.Args, tc.args) {
 			t.Errorf("browserCommand(%s) = %v, want %q", tc.goos, command, tc.args)
 		}
@@ -32,7 +33,7 @@ func TestAnUnknownSystemOpensNothingAndSaysNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("httpsLink: %v", err)
 	}
-	if browserCommand("plan9", link) != nil {
+	if browserCommand(context.Background(), "plan9", link) != nil {
 		t.Fatal("browserCommand on plan9 found an opener")
 	}
 }

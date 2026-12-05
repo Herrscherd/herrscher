@@ -279,7 +279,7 @@ func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 	var showErr error
 	show := func(link string) {
 		showErr = writeText(os.Stderr, translator, clitext.ConnectorOAuthLink, clitext.Params{clitext.ParamLink: link})
-		openBrowser(link)
+		openBrowser(ctx, link)
 	}
 	err := service.ConnectOAuth(ctx, instance, show)
 	if key, known := host.OAuthSignInKey(err); known {

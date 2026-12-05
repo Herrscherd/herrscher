@@ -5,17 +5,19 @@ package agent
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -23,6 +25,7 @@ const (
 	stagingScratch  = ".herrscher/tmp"
 	stagingMask     = syscall.IN_CREATE | syscall.IN_DELETE | syscall.IN_MOVED_FROM | syscall.IN_MOVED_TO | syscall.IN_CLOSE_WRITE | syscall.IN_MODIFY | syscall.IN_ATTRIB
 	observerTimeout = 10 * time.Second
+	observerPollMs  = 10
 )
 
 type stagingObserver struct {
@@ -42,7 +45,7 @@ type inotifyEvent struct {
 	name string
 }
 
-func TestStageAgentNeverTouchesAPathOutsideTheTemplateEvenTransiently(t *testing.T) {
+func TestStageAgentWritesNothingOutsideTheTemplateInWatchedDirectories(t *testing.T) {
 	a := profiledAgent(t, "")
 	dst := t.TempDir()
 	observer := startStagingObserver(t, dst)
@@ -111,15 +114,22 @@ func (o *stagingObserver) addWatch(abs, rel string) error {
 func (o *stagingObserver) run() {
 	defer close(o.exited)
 	buf := make([]byte, 64*1024)
+	ready := []unix.PollFd{{Fd: int32(o.fd), Events: unix.POLLIN}}
 	for {
 		select {
 		case <-o.stop:
 			return
 		default:
 		}
+		if _, err := unix.Poll(ready, observerPollMs); err != nil && !errors.Is(err, syscall.EINTR) {
+			o.violations = append(o.violations, fmt.Sprintf("poll the inotify descriptor: %v", err))
+			return
+		}
+		if ready[0].Revents&unix.POLLIN == 0 {
+			continue
+		}
 		n, err := syscall.Read(o.fd, buf)
-		if err == syscall.EAGAIN {
-			runtime.Gosched()
+		if errors.Is(err, syscall.EAGAIN) {
 			continue
 		}
 		if err != nil {
@@ -180,8 +190,44 @@ func (o *stagingObserver) watchNewDirectory(rel string, mask uint32) {
 	if mask&syscall.IN_ISDIR == 0 || mask&(syscall.IN_CREATE|syscall.IN_MOVED_TO) == 0 {
 		return
 	}
-	if err := o.addWatch(filepath.Join(o.root, rel), rel); err != nil {
+	err := o.addWatch(filepath.Join(o.root, rel), rel)
+	if errors.Is(err, syscall.ENOENT) {
+		return
+	}
+	if err != nil {
 		o.violations = append(o.violations, fmt.Sprintf("watch the new directory %s: %v", rel, err))
+		return
+	}
+	o.judgeExisting(rel)
+}
+
+func (o *stagingObserver) judgeExisting(rel string) {
+	entries, err := os.ReadDir(filepath.Join(o.root, rel))
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		o.violations = append(o.violations, fmt.Sprintf("list the new directory %s: %v", rel, err))
+		return
+	}
+	for _, entry := range entries {
+		child := path.Join(rel, entry.Name())
+		mask := existingEntryMask(entry)
+		o.watchNewDirectory(child, mask)
+		if !stagingEventAllowed(child, mask) {
+			o.violations = append(o.violations, fmt.Sprintf("StageAgent left %q in a directory it created, a path the template never writes that way", child))
+		}
+	}
+}
+
+func existingEntryMask(entry fs.DirEntry) uint32 {
+	switch {
+	case entry.IsDir():
+		return syscall.IN_CREATE | syscall.IN_ISDIR
+	case entry.Type().IsRegular():
+		return syscall.IN_MOVED_TO
+	default:
+		return syscall.IN_CREATE
 	}
 }
 
@@ -206,4 +252,47 @@ func stagingEventAllowed(rel string, mask uint32) bool {
 		return mask&syscall.IN_CREATE != 0 && slices.Contains(stagedTemplateDirs(), rel)
 	}
 	return mask&syscall.IN_MOVED_TO != 0 && slices.Contains(stagedTemplateFiles(), rel)
+}
+
+func newUnitObserver(t *testing.T, root string) *stagingObserver {
+	t.Helper()
+	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC | syscall.IN_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := syscall.Close(fd); err != nil {
+			t.Errorf("close inotify descriptor: %v", err)
+		}
+	})
+	return &stagingObserver{root: root, fd: fd, dirs: make(map[int32]string)}
+}
+
+func TestWatchNewDirectoryJudgesWhatAlreadyStandsInIt(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "made", "deeper"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "made", "deeper", "leak"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o := newUnitObserver(t, root)
+	o.watchNewDirectory("made", syscall.IN_CREATE|syscall.IN_ISDIR)
+	if !slices.ContainsFunc(o.violations, func(v string) bool { return strings.Contains(v, "made/deeper/leak") }) {
+		t.Fatalf("a file written before its directory was watched was not judged: %v", o.violations)
+	}
+	if len(o.dirs) != 2 {
+		t.Fatalf("the nested directory was not watched: %v", o.dirs)
+	}
+}
+
+func TestWatchNewDirectoryIgnoresADirectoryRemovedBeforeItsWatch(t *testing.T) {
+	o := newUnitObserver(t, t.TempDir())
+	o.watchNewDirectory("vanished", syscall.IN_CREATE|syscall.IN_ISDIR)
+	if len(o.violations) != 0 {
+		t.Fatalf("a directory removed before its watch was reported: %v", o.violations)
+	}
+	if len(o.dirs) != 0 {
+		t.Fatalf("a removed directory was watched: %v", o.dirs)
+	}
 }

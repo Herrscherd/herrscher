@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -26,12 +29,64 @@ const EnvSelfTools = "HERRSCHER_SELF_TOOLS"
 
 type selfToolsProvision func(ctx context.Context, worktree string) error
 
-func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger) func(context.Context, state.Session) {
+type selfToolsDrift struct {
+	mu      sync.Mutex
+	entries map[string][]string
+}
+
+func newSelfToolsDrift() *selfToolsDrift {
+	return &selfToolsDrift{entries: make(map[string][]string)}
+}
+
+func (d *selfToolsDrift) record(session string, paths []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(paths) == 0 {
+		delete(d.entries, session)
+		return
+	}
+	d.entries[session] = paths
+}
+
+func (d *selfToolsDrift) missing() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []string
+	for _, session := range slices.Sorted(maps.Keys(d.entries)) {
+		for _, path := range d.entries[session] {
+			out = append(out, session+": "+path)
+		}
+	}
+	return out
+}
+
+func handEditedPaths(err error) []string {
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		var paths []string
+		for _, inner := range joined.Unwrap() {
+			paths = append(paths, handEditedPaths(inner)...)
+		}
+		return paths
+	}
+	hand, ok := errors.AsType[*agent.HandEditedError](err)
+	if !ok {
+		return nil
+	}
+	return []string{hand.Path}
+}
+
+func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *selfToolsDrift, warn func(session, path string)) func(context.Context, state.Session) {
 	return func(ctx context.Context, sess state.Session) {
 		if provision == nil || sess.Worktree == "" {
 			return
 		}
-		if err := provision(ctx, sess.Worktree); err != nil {
+		err := provision(ctx, sess.Worktree)
+		edited := handEditedPaths(err)
+		drift.record(sess.Name, edited)
+		for _, path := range edited {
+			warn(sess.Name, path)
+		}
+		if err != nil {
 			log.Warn("self tools not fully materialized", "session", sess.Name, "err", err)
 		}
 	}
@@ -57,14 +112,14 @@ const SelfToolsCallWait = agent.SelfToolsCallWait
 // SessionCommandSocketVar names the variable that carries a session's own command socket, the only one the self tools may dial.
 const SessionCommandSocketVar = control.CommandSocketVar
 
-func measuredSelfTools(reg *cli.Registry, configured config.Config, getenv func(string) string) func() health.SelfTools {
+func measuredSelfTools(reg *cli.Registry, configured config.Config, getenv func(string) string, drift *selfToolsDrift) func() health.SelfTools {
 	return func() health.SelfTools {
 		asked := getenv(EnvSelfToolsExpose)
 		if strings.TrimSpace(asked) == "" {
 			asked = configured.SelfToolsExpose()
 		}
 		exposure, err := selftools.ParseExposure(asked)
-		facts := resolvePluginWrites(getenv, configured).healthFacts(health.SelfTools{Enabled: selfToolsProvisioner(getenv, configured) != nil, Exposure: exposureName(exposure, err)})
+		facts := resolvePluginWrites(getenv, configured).healthFacts(health.SelfTools{Enabled: selfToolsProvisioner(getenv, configured) != nil, Exposure: exposureName(exposure, err), Missing: drift.missing()})
 		specs, specsErr := reg.Specs(i18n.English)
 		if specsErr != nil {
 			slog.Warn("self tools: command help texts not fully rendered", "err", specsErr)

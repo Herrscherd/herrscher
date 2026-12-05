@@ -8240,6 +8240,11 @@
     "other": " ; écritures des plugins : {{.Mode}}"
   },
   {
+    "id": "cli.health.facts.self_tools_missing",
+    "description": "Fin de la ligne des outils propres de la santé : l'entrée herrscher manque dans un fichier fournisseur qu'une session a modifié à la main, Value liste la session et le fichier de chacun",
+    "other": " ; entrée herrscher absente, fichier modifié à la main : {{.Value}}"
+  },
+  {
     "id": "cli.health.facts.self_tools_plugin_writes_unknown",
     "description": "End of the self tools line of health when the plugin writes setting holds a value that is none of allow and ask: the treatment in force, the value and where it was read",
     "other": " ; écritures des plugins : {{.Mode}}, car {{.Value}} dans {{.Name}} n'est ni allow ni ask"

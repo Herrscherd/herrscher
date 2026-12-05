@@ -150,7 +150,7 @@ func startSettingsWithPluginWrites(t *testing.T, configured string) (hubSettings
 
 func TestHealthShowsThePluginWritesTypoAndTheAskInForce(t *testing.T) {
 	configured := config.Config{Approvals: &config.ApprovalsConfig{PluginWrites: "alow"}}
-	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), configured, func(string) string { return "" })()
+	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), configured, func(string) string { return "" }, newSelfToolsDrift())()
 	if facts.PluginWrites != pluginWritesAskName || facts.PluginWritesUnknown != "alow" || facts.PluginWritesFrom != config.PluginWritesKey {
 		t.Fatalf("self tools facts = %+v, want ask in force for alow in %s", facts, config.PluginWritesKey)
 	}

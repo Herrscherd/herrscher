@@ -261,6 +261,9 @@ func selfToolsFacts(self *SelfTools, text *renderer) string {
 			clitext.ParamSize:  self.SchemaBytes,
 		})
 	}
+	if len(self.Missing) > 0 {
+		line += text.key(clitext.HealthSelfToolsMissing, clitext.Params{clitext.ParamValue: strings.Join(self.Missing, ", ")})
+	}
 	switch {
 	case self.PluginWritesUnknown != "":
 		return line + text.key(clitext.HealthSelfToolsPluginWritesUnknown, clitext.Params{clitext.ParamMode: self.PluginWrites, clitext.ParamValue: strconv.Quote(self.PluginWritesUnknown), clitext.ParamName: self.PluginWritesFrom})

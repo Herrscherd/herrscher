@@ -1322,6 +1322,11 @@
     "other": "herrscher: {{.Name}} is {{.Value}}, which the daemon does not accept ({{.Reason}}), so it reads it as {{.Fallback}}."
   },
   {
+    "id": "warn.self_tools_hand_edited",
+    "description": "Warning when a session starts: a provider file Herrscher owns was edited by hand, so the herrscher MCP server is not declared in it and the file is left as it is. Name is the session, Path the file",
+    "other": "herrscher: {{.Name}}: {{.Path}} was edited by hand, so the herrscher MCP server is not declared in it. Herrscher leaves the file as it is. To restore it, delete {{.Path}} and start the session again, so Herrscher writes it again."
+  },
+  {
     "id": "warn.context_delta_file_ignored",
     "description": "Warning as a session starts: the agent's context-delta file holds neither on nor off. Name is the agent, Path the file and Value the value quoted",
     "other": "agent {{.Name}}: the context-delta file {{.Path}} holds {{.Value}}, neither on nor off, so the session reads it as off."

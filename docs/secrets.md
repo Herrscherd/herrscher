@@ -27,9 +27,9 @@ The vault holds every secret the daemon keeps. Each entry has a type that says w
 | `forge` | `forge.` and a digest of the forge host | the token of one forge host, with its refresh token and expiry, as JSON | `herrscher connect` |
 | `env` | `env.` and the variable name, such as `env.DISCORD_BOT_TOKEN` | a secret variable of the daemon, put in its environment at start | `herrscher env set` |
 
-`config.json` keeps only names: a key source with `"vault": "<name>"` names the entry the key proxy reads at start. A key value written in `config.json`, or the retired `key_env`, `key_file` and `key_cmd` sources, are refused with a typed error: store the key with `vault set` and name it.
+`config.json` keeps only names: a key source with `"vault": "<name>"` names the entry the key proxy reads at start. A key value written in `config.json` is not read: the source needs a `vault` entry, and a source without one is left out with the usual warning. Store the key with `vault set` and name it.
 
-`herrscher env set` writes a secret variable into the vault, and a plain setting into `herrscher.env`. A variable is a secret when its name holds `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `CREDENTIAL`, `AUTH`, `HEADERS`, `DSN`, `PAT`, `PASS` or `URL`: such a name is always a secret. Otherwise the timezone and locale names `TZ`, `LANG`, `LC_ALL`, `LC_CTYPE`, `LC_COLLATE`, `LC_MESSAGES`, `LC_MONETARY`, `LC_NUMERIC` and `LC_TIME`, and the names ending in `_ID` or `_CMD`, are not secrets; a name ending in `_BASE_URL` is not one either, unless its value carries a password (`user:password@` before the host), and a settings file that holds such a value is refused. A name under none of the prefixes `HERRSCHER_`, `MEMORY_`, `AGENT_`, `JEV_`, `OBSIDIAN_`, `OTEL_` and without a suffix such as `_MODEL` or `_DIR` is a secret too. Its value never prints: `env get` shows `(set, hidden)`.
+`herrscher env set` writes a secret variable into the vault, and a plain setting into `herrscher.env`. A variable is a secret when its name holds `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`, `CREDENTIAL`, `AUTH`, `HEADERS`, `DSN`, `PAT`, `PASS` or `URL`: such a name is always a secret. Otherwise the timezone and locale names `TZ`, `LANG`, `LC_ALL`, `LC_CTYPE`, `LC_COLLATE`, `LC_MESSAGES`, `LC_MONETARY`, `LC_NUMERIC` and `LC_TIME`, and the names ending in `_ID` or `_CMD`, are not secrets; a name ending in `_BASE_URL` is not one either, unless its value carries a password (`user:password@` before the host) or a secret in its query string: a parameter named `token`, `access_token`, `api_key`, `apikey`, `key`, `secret`, `password`, `sig` or `signature`, in any letter case, with a value. A settings file that holds such a value is refused, and the refusal never shows the value. Names ending in `_CMD` are not classified at all: a command that holds a secret, such as `curl -u user:pass`, is not refused, so put that secret in the vault with `herrscher env set`, never in a command. A name under none of the prefixes `HERRSCHER_`, `MEMORY_`, `AGENT_`, `JEV_`, `OBSIDIAN_`, `OTEL_` and without a suffix such as `_MODEL` or `_DIR` is a secret too. Its value never prints: `env get` shows `(set, hidden)`.
 
 The secret of a connector instance is a vault entry named `connector.<family>.<name>`, with the type `connector`, written by `herrscher <family> add` and forgotten by its removal.
 
@@ -41,6 +41,16 @@ These stay in plain text files of the state directory, outside the vault. Nothin
 - the account profiles of the vendor tools (the Claude Code configuration directory, the Codex home, the Grok home), where each tool writes its own login. The daemon writes no secret into them, and it does not read them.
 
 Copying the state directory copies these files with it. They are not in the vault, and nothing here moves them there.
+
+## Backup copies
+
+| File | Written by | Holds | Mode |
+|------|------------|-------|------|
+| `vault.json.bak` | `vault rotate`, before it changes anything | the vault, encrypted under the old key | 0600 |
+| `vault.key.bak` | `vault rotate`, when the key is in the key file | the old vault key | 0600 |
+| `config.json.bak` | `config set`, when `config.json` has comments | the previous `config.json`, as it was, with any key field still in it | 0600 |
+
+Delete `config.json.bak` once the new `config.json` is checked: it is a copy of the file as it was before the edit, so a key still written in that file is in the copy too.
 
 ## Writing the vault
 
@@ -114,16 +124,8 @@ The `.bak` copies open only with the key they were written under. Back up the ke
 
 `vault.json` carries a format version. The daemon refuses a version it does not know. Each entry is encrypted with AES-256-GCM under the vault key, with a fresh random nonce on every write. The entry name, its type and its last write are authenticated with the value: a ciphertext copied under another name, or an entry whose type or time was edited, does not open.
 
-## Where the secrets were before
+## Where the daemon reads secrets from
 
-Earlier versions kept some secrets in plain text files of the state directory. herrscher has no users in production, so there is no migration: the daemon refuses to start while one of these files is still there, with an error that names the file or the variable and the command to run. The daemon does not open the old secret files: it only checks that they exist (the connector files are listed, not read). It reads the settings files `herrscher.env` and `config.json` to find the refused line or key, and it never moves or deletes any of them. Delete the file (or the line) yourself, then store the secret again with the command that now writes it:
-
-| Earlier plain text | Now | Refused at start with |
-|--------------------|-----|-----------------------|
-| `forge-connections.json`, the forge tokens | the `forge.<digest>` entries, written by `herrscher connect` | `cli.connect.legacy_file`: delete the file, then run `herrscher connect` |
-| `herrscher.env` lines whose name is a secret, such as `DISCORD_BOT_TOKEN=` with a value | the `env.<NAME>` entries, written by `herrscher env set` | `cli.env.legacy_secret`: delete the line, then run `herrscher env set <NAME>` |
-| a key value in `config.json`, or `key_env`, `key_file`, `key_cmd` in a key source | the vault entry named by `vault`, written by `herrscher vault set` | `cli.config.legacy_key`: names the provider, the key and the `herrscher vault set <entry>` command to run |
-| `secrets.json` of a connector family, such as `drives/secrets.json` | the `connector.<family>.<name>` entries, written by `herrscher <family> add` | `cli.connector.legacy_file`: delete the file, remove each instance with `herrscher <family> remove <name>`, then add it again with `herrscher <family> add <name> --kind <kind>` |
-| `herrscher.env` lines whose value is a secret, read at start by the implicit `.env` or `HERRSCHER_ENV_FILE` as well as by `--env-file` | the `env.<NAME>` entries, written by `herrscher env set` | `cli.env.legacy_secret`: the whole file is read and checked before one line is applied |
+The daemon reads secrets only from the vault. Nothing is migrated from an earlier version, and no earlier location is looked for. `forge-connections.json`, a connector family's `secrets.json`, a key value in `config.json` and a secret line in `herrscher.env` are not read. A secret line in `herrscher.env` is skipped, so it is not applied to the environment. A key source in `config.json` that has no vault entry is left out, with the usual warning about an ignored value. To give the daemon a secret, store it with the commands above.
 
 Account profiles are not kept in the vault. An account profile is the directory a vendor's own tool uses as its home (the Claude Code configuration directory, the Codex home, the Grok home): the tool writes its login there, and herrscher keeps no secret in it. That directory stays where it is, as described above.

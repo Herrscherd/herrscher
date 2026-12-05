@@ -277,11 +277,78 @@ func TestRemoveRefusesAtOnceWhenItsContextIsAlreadyEnded(t *testing.T) {
 			return nil
 		}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
 		err := service.Remove(ctx, "gdrive")
-		if _, busy := errors.AsType[*SyncBusyError](err); !busy {
-			t.Fatalf("attempt %d: Remove = %v, want a *SyncBusyError when its context already ended and no sync runs", attempt, err)
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("attempt %d: Remove = %v, want the cancellation when its context already ended and no sync runs", attempt, err)
+		}
+		if _, busy := errors.AsType[*SyncBusyError](err); busy {
+			t.Fatalf("attempt %d: Remove = %v, want no busy sync reported when none runs", attempt, err)
 		}
 		if _, err := service.catalog.Find("gdrive"); err != nil {
 			t.Fatalf("attempt %d: the instance was removed although its context had ended: %v", attempt, err)
 		}
+	}
+}
+
+func TestRemoveReportsTheBusySyncWhenItsContextIsAlreadyEnded(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var first atomic.Bool
+	service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+		if first.CompareAndSwap(false, true) {
+			entered <- struct{}{}
+			<-release
+		}
+		return nil
+	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, nil)
+	receive(t, entered)
+	ended, end := context.WithCancel(t.Context())
+	end()
+	err := service.Remove(ended, "gdrive")
+	if _, busy := errors.AsType[*SyncBusyError](err); !busy {
+		t.Fatalf("Remove = %v, want a *SyncBusyError when its context ended while a sync of it runs", err)
+	}
+	if _, err := service.catalog.Find("gdrive"); err != nil {
+		t.Fatalf("the instance was removed although its context had ended: %v", err)
+	}
+	close(release)
+	stop()
+	waitStopped(t, done)
+}
+
+func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
+	forgotten := make(chan struct{}, 1)
+	connector := contracts.NewConnector[struct{}](testFamily, []contracts.ConnectorKind{{Name: connectorstest.KindKeyed}}, nil).WithHooks(contracts.ConnectorHooks{
+		Forget: func(context.Context, contracts.ConnectorConfig) error {
+			forgotten <- struct{}{}
+			return nil
+		},
+	})
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	service := NewService(catalog, connector)
+	unlock, err := catalog.hold(t.Context())
+	if err != nil {
+		t.Fatalf("lock the catalogue: %v", err)
+	}
+	removeCtx, cancelRemove := context.WithCancel(t.Context())
+	removeDone := make(chan error, 1)
+	go func() { removeDone <- service.Remove(removeCtx, "gdrive") }()
+	receive(t, forgotten)
+	cancelRemove()
+	select {
+	case err := <-removeDone:
+		t.Fatalf("Remove returned %v while the catalogue was still locked after its forget started", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	unlock()
+	if err := receive(t, removeDone); err != nil {
+		t.Fatalf("Remove = %v, want it to finish once the catalogue is free", err)
+	}
+	if _, err := catalog.Find("gdrive"); err == nil {
+		t.Fatal("the instance is still listed after its removal finished")
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -96,10 +97,13 @@ func (s Service) forgetKept(ctx context.Context, instance Instance) error {
 	return s.connector.Forget(context.WithoutCancel(ctx), config)
 }
 
+const removeFinishTimeout = 30 * time.Second
+
 // Remove disconnects an instance: its tokens are dropped first, so that a
 // refresh cancelled while it waits leaves the instance untouched, then, once
 // no sync of it is running, the connector forgets what it keeps of it, and the
-// catalogue drops it and its secrets.
+// catalogue drops it and its secrets. From the first forget on, the removal
+// runs to its end whatever ctx does, within removeFinishTimeout.
 func (s Service) Remove(ctx context.Context, name string) error {
 	instance, err := s.catalog.Find(name)
 	if err != nil {
@@ -117,10 +121,15 @@ func (s Service) Remove(ctx context.Context, name string) error {
 	if err := s.forgetTokens(ctx, instance); err != nil {
 		return err
 	}
-	if err := s.connector.Forget(ctx, config); err != nil {
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeFinishTimeout)
+	defer cancel()
+	if err := s.connector.Forget(finish, config); err != nil {
 		return errors.Join(ErrRemoveAgain, err)
 	}
-	return s.catalog.Remove(ctx, name)
+	if err := s.catalog.Remove(finish, name); err != nil {
+		return errors.Join(ErrRemoveAgain, err)
+	}
+	return nil
 }
 
 // SignIn runs the interactive sign in of instance's kind, with run filled

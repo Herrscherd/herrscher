@@ -39,16 +39,22 @@ func newSyncGates() *syncGates {
 }
 
 func (g *syncGates) hold(ctx context.Context, name string) (func(), error) {
-	if err := ctx.Err(); err != nil {
-		return nil, &SyncBusyError{Name: name, Cause: err}
-	}
 	slot := g.slot(name)
-	select {
-	case slot <- struct{}{}:
-		return func() { <-slot }, nil
-	case <-ctx.Done():
-		return nil, &SyncBusyError{Name: name, Cause: ctx.Err()}
+	if ctx.Err() == nil {
+		select {
+		case slot <- struct{}{}:
+			return func() { <-slot }, nil
+		case <-ctx.Done():
+		}
 	}
+	return nil, refusal(slot, name, ctx.Err())
+}
+
+func refusal(slot chan struct{}, name string, cause error) error {
+	if len(slot) == 0 {
+		return cause
+	}
+	return &SyncBusyError{Name: name, Cause: cause}
 }
 
 func (g *syncGates) slot(name string) chan struct{} {

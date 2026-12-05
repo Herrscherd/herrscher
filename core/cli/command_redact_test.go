@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -375,12 +376,30 @@ func TestRedactCommandStaysFastOnChainedAssignments(t *testing.T) {
 }
 
 func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
-	line := `curl -d "` + strings.Repeat(`{\"k\":\"v\"}, `, 1000) + `" https://x.example`
-	start := time.Now()
-	if got := RedactCommand(line); got != line {
-		t.Fatalf("an escaped JSON body without secret changed: %q", got)
+	small := escapedJSONCommand(500)
+	large := escapedJSONCommand(2000)
+	for _, line := range []string{small, large} {
+		if got := RedactCommand(line); got != line {
+			t.Fatalf("an escaped JSON body without secret changed: %q", got)
+		}
 	}
-	if elapsed := time.Since(start); elapsed > time.Second {
-		t.Fatalf("RedactCommand took %v on %d bytes", elapsed, len(line))
+	smallTime := bestRedactTime(small)
+	largeTime := bestRedactTime(large)
+	if largeTime > 10*smallTime {
+		t.Fatalf("RedactCommand took %v on %d bytes against %v on %d: quadratic growth on escaped JSON", largeTime, len(large), smallTime, len(small))
 	}
+}
+
+func escapedJSONCommand(entries int) string {
+	return `curl -d "` + strings.Repeat(`{\"k\":\"v\"}, `, entries) + `" https://x.example`
+}
+
+func bestRedactTime(line string) time.Duration {
+	best := time.Duration(math.MaxInt64)
+	for range 5 {
+		start := time.Now()
+		RedactCommand(line)
+		best = min(best, time.Since(start))
+	}
+	return best
 }

@@ -391,9 +391,28 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 		v.tellReconnect(ctx, caller.Session, request.Target)
 	}
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, v.localizedFailure(ctx, err)
 	}
 	return v.render(ctx, spec, request, result, input.JSON)
+}
+
+type messageKeyed interface {
+	MessageKey() string
+	MessageParams() map[string]any
+}
+
+func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error {
+	var keyed messageKeyed
+	if !errors.As(err, &keyed) {
+		return err
+	}
+	lang := i18n.Resolve(v.language(ctx))
+	key := clitext.Key(keyed.MessageKey())
+	params := clitext.Params(keyed.MessageParams())
+	if _, textErr := v.messages.Text(lang, key, params); textErr != nil {
+		return err
+	}
+	return v.messages.Failure(lang, err, key, params)
 }
 
 func (v *connectorVerbs) tellReconnect(ctx context.Context, session, instance string) {

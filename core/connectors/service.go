@@ -445,7 +445,11 @@ func (s Service) build(ctx context.Context, instance Instance) (*contracts.Conne
 	}
 	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
 	if refresher, oauth := s.oauth.refreshers[instance.Kind]; oauth {
-		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name)}
+		endpoint, err := s.endpointOf(instance)
+		if err != nil {
+			return nil, err
+		}
+		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}
 	}
 	return s.connector.Build(ctx, config, secrets)
 }

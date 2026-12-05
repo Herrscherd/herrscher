@@ -41,6 +41,7 @@ func newSelfToolsDrift() *selfToolsDrift {
 func bindSelfToolsDrift(store *state.State) *selfToolsDrift {
 	drift := newSelfToolsDrift()
 	store.OnSessionRemoved(drift.clear)
+	store.OnSessionRenamed(drift.rename)
 	return drift
 }
 
@@ -54,6 +55,17 @@ func (d *selfToolsDrift) clear(session string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	delete(d.entries, session)
+}
+
+func (d *selfToolsDrift) rename(oldName, newName string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	paths, known := d.entries[oldName]
+	if !known {
+		return
+	}
+	delete(d.entries, oldName)
+	d.entries[newName] = paths
 }
 
 func (d *selfToolsDrift) missing() []string {

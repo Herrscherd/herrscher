@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sync"
 	"time"
 
@@ -153,17 +152,18 @@ func (s Session) BoundGateways() []string {
 
 // State is the daemon's persisted configuration. All access is mutex-guarded.
 type State struct {
-	mu           sync.Mutex                                             `json:"-"`
-	path         string                                                 `json:"-"`
-	write        func(name string, data []byte, perm os.FileMode) error `json:"-"`
-	openingPR    map[string]bool                                        `json:"-"`
-	Format       int                                                    `json:"format"`
-	hostSlots    map[string]int                                         `json:"-"`
-	sessionGone  []func(name string)                                    `json:"-"`
-	Home         HomeRef                                                `json:"home"`
-	Workspace    string                                                 `json:"workspace,omitempty"`
-	Source       string                                                 `json:"source,omitempty"`
-	OperatorLang string                                                 `json:"operator_lang,omitempty"`
+	mu             sync.Mutex                                             `json:"-"`
+	path           string                                                 `json:"-"`
+	write          func(name string, data []byte, perm os.FileMode) error `json:"-"`
+	openingPR      map[string]bool                                        `json:"-"`
+	Format         int                                                    `json:"format"`
+	hostSlots      map[string]int                                         `json:"-"`
+	sessionGone    []func(name string)                                    `json:"-"`
+	sessionRenamed []func(oldName, newName string)                        `json:"-"`
+	Home           HomeRef                                                `json:"home"`
+	Workspace      string                                                 `json:"workspace,omitempty"`
+	Source         string                                                 `json:"source,omitempty"`
+	OperatorLang   string                                                 `json:"operator_lang,omitempty"`
 	// Approvals is the daemon-wide rule set, stored rendered ("ask Bash(git
 	// push*)") rather than structured: it is what the operator typed, it reads
 	// back out of the file, and parsing is already the check that runs before a
@@ -405,17 +405,11 @@ func (s *State) addSessionLocked(sess Session) error {
 	return s.saveLocked()
 }
 
-// RemoveSession drops the session named name and persists. The functions registered with
-// OnSessionRemoved run once it is dropped, whether or not the save succeeded.
+// RemoveSession drops the session named name from memory, then persists. The
+// observers registered with OnSessionRemoved are told while the state lock is
+// held, so no session of the same name can be added between the drop and the
+// notice. A failed save returns its error, but the session stays dropped.
 func (s *State) RemoveSession(name string) error {
-	gone, err := s.dropSession(name)
-	for idx := range gone {
-		gone[idx](name)
-	}
-	return err
-}
-
-func (s *State) dropSession(name string) ([]func(name string), error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.Sessions[:0]
@@ -425,14 +419,28 @@ func (s *State) dropSession(name string) ([]func(name string), error) {
 		}
 	}
 	s.Sessions = out
-	return slices.Clone(s.sessionGone), s.saveLocked()
+	for _, observe := range s.sessionGone {
+		observe(name)
+	}
+	return s.saveLocked()
 }
 
-// OnSessionRemoved registers fn to run with the name of each session RemoveSession drops.
-func (s *State) OnSessionRemoved(observer func(name string)) {
+// OnSessionRemoved registers observe to run with the name of each session
+// RemoveSession drops. It runs under the state lock, so it must not call back
+// into the State.
+func (s *State) OnSessionRemoved(observe func(name string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.sessionGone = append(s.sessionGone, observer)
+	s.sessionGone = append(s.sessionGone, observe)
+}
+
+// OnSessionRenamed registers observe to run with the old and the new name of
+// each session RenameSession renames. Like OnSessionRemoved, it runs under the
+// state lock and must not call back into the State.
+func (s *State) OnSessionRenamed(observe func(oldName, newName string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionRenamed = append(s.sessionRenamed, observe)
 }
 
 // RenameSession moves a session to a new name, keeping its ID and Incarnation:
@@ -466,6 +474,9 @@ func (s *State) RenameSession(oldName, newName string) error {
 		if s.Schedules[idx].Session == oldName {
 			s.Schedules[idx].Session = newName
 		}
+	}
+	for _, observe := range s.sessionRenamed {
+		observe(oldName, newName)
 	}
 	return s.saveLocked()
 }

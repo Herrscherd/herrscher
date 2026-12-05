@@ -249,6 +249,11 @@ func (v *connectorVerbs) guardAdd(ctx context.Context, session string, input con
 	if caller := connectorCallerOf(v.store, authz.SessionPrincipal(session)); caller.Incarnation == "" {
 		return connectors.ErrNoIncarnation
 	}
+	if interactiveSignIn(request.kind) {
+		if err := v.ledger.verify(); err != nil {
+			return err
+		}
+	}
 	if interactiveSignIn(request.kind) && !v.notices.reachesOperator(session) {
 		return errConnectorSignInNowhere
 	}
@@ -308,6 +313,9 @@ func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, r
 		return contracts.Result{}, errConnectorSignInBusy
 	}
 	defer v.signIns.Unlock()
+	if err := v.ledger.verify(); err != nil {
+		return contracts.Result{}, err
+	}
 	if !v.notices.reachesOperator(caller.Session) {
 		return contracts.Result{}, errConnectorSignInNowhere
 	}

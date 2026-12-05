@@ -4,6 +4,7 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -342,8 +343,13 @@ func TestACorruptLedgerIsSetAsideAndTheNextLinkIsStillNoted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reserved := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "c1"}})
-	ledger.settle(reserved, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9", token: newRecordToken()}})
+	reserved, err := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "c1"}})
+	if err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	if settleErr := ledger.settle(reserved, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "c1"}, id: "private-9", token: newRecordToken()}}); settleErr != nil {
+		t.Fatalf("settle: %v", settleErr)
+	}
 
 	records, err := ledger.load()
 	if err != nil || len(records) != 1 || records[0].Gateway != "chat" || records[0].Conversation != "c1" || records[0].Message != "private-9" {
@@ -597,5 +603,37 @@ func TestASessionsAddNeedsTheSettingsItsKindRequires(t *testing.T) {
 	rig.refusedWithoutAQuestion(t, "drive", "add", "pd", "--kind", "typed")
 	if notices := rig.events.all(); len(notices) != 0 {
 		t.Fatalf("an add missing a required setting was announced: %q", notices)
+	}
+}
+
+func TestASignInIsRefusedBeforeAskingWhileTheLedgerHoldsATokenlessEntry(t *testing.T) {
+	rig := newDriveAddRig(t)
+	ledger := newOperatorPostLedger(rig.catalog.Dir())
+	raw := []byte(`[{"gateway":"chat","conversation":"c1","message":"private-5"}]`)
+	if err := os.MkdirAll(filepath.Dir(ledger.path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ledger.path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
+	var call driveCall
+	select {
+	case call = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the refused sign in did not return")
+	}
+	if call.err == nil {
+		t.Fatalf("a sign in started while the ledger holds an entry without a token: %q", call.out)
+	}
+	if !strings.Contains(call.err.Error(), "holds an entry without a token") {
+		t.Fatalf("the refusal = %v, want the ledger refusal", call.err)
+	}
+	if received := rig.gateway.received(); len(received) != 0 {
+		t.Fatalf("the operator was asked before the ledger was checked: %q", received)
+	}
+	if got, err := os.ReadFile(ledger.path); err != nil || !bytes.Equal(got, raw) {
+		t.Fatalf("the ledger after the refusal = %q, %v, want it kept as it was", got, err)
 	}
 }

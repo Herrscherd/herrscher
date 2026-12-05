@@ -43,6 +43,7 @@ type hostErrorKey struct {
 
 func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
+		{errLedgerEntryWithoutToken, clitext.HostFaultLedgerWithoutToken},
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
 		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},

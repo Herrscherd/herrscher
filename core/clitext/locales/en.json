@@ -8360,6 +8360,11 @@
     "other": "the tokens of this instance are already dropped: run remove again to finish"
   },
   {
+    "id": "cli.host.fault.ledger_without_token",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove the file"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "open this link in a browser to sign in, then come back here: {{.Link}}"

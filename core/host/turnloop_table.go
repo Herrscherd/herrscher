@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -169,12 +170,20 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		return func(context.Context) bool { return true }, false
 	}
 	targets := driver.operatorTargets()
-	reserved := ledger.reserve(pendingRecordsOf(targets))
+	reserved, err := ledger.reserve(pendingRecordsOf(targets))
+	if err != nil {
+		slog.Warn("the link for the operator was not posted: its ledger refused the reservation", "err", err)
+		return func(context.Context) bool { return true }, false
+	}
 	posts := driver.postForOperator(ctx, text, targets)
-	ledger.settle(reserved, posts)
+	if err := ledger.settle(reserved, posts); err != nil {
+		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
+	}
 	withdraw := func(withdrawCtx context.Context) bool {
 		withdrawn := driver.withdrawForOperator(withdrawCtx, posts)
-		ledger.forget(withdrawn)
+		if err := ledger.forget(withdrawn); err != nil {
+			slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
+		}
 		return len(withdrawn) == len(posts)
 	}
 	return withdraw, len(posts) > 0

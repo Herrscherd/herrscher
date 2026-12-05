@@ -342,7 +342,9 @@ func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance
 func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, instance connectors.Instance) error {
 	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
 		note := v.pluginText(v.notices.languageOf(session))(clitext.ConnectorOAuthNote, nil)
-		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) })
+		text := v.pluginText(v.notices.languageOf(session))
+		pages := connectors.OAuthPages{Success: text(clitext.ConnectorOAuthPageSuccess, nil), Failure: text(clitext.ConnectorOAuthPageFailure, nil)}
+		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages)
 	})
 }
 

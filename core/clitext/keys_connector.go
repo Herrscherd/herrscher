@@ -48,6 +48,8 @@ const (
 	HealthConnectorCount          = "cli.health.facts.connector_count"
 	ConnectorOAuthLink            = "cli.connector.oauth_link"
 	ConnectorOAuthNote            = "cli.connector.oauth_note"
+	ConnectorOAuthPageSuccess     = "cli.connector.oauth_page_success"
+	ConnectorOAuthPageFailure     = "cli.connector.oauth_page_failure"
 	HostFaultOAuthReconnect       = "cli.host.fault.oauth_reconnect"
 	HostFaultOAuthNoTokens        = "cli.host.fault.oauth_no_tokens"
 	HostFaultOAuthLate            = "cli.host.fault.oauth_late"
@@ -59,6 +61,7 @@ const (
 	HostFaultOAuthUnnamed         = "cli.host.fault.oauth_unnamed"
 	HostFaultOAuthNeedsSignIn     = "cli.host.fault.oauth_needs_sign_in"
 	HostFaultOAuthTokensBusy      = "cli.host.fault.oauth_tokens_busy"
+	HostFaultRemoveAgain          = "cli.host.fault.remove_again"
 )
 
 const (
@@ -115,6 +118,8 @@ func connectorKeys() map[Key][]string {
 		ConnectorSecretMissing:                     {ParamName},
 		ConnectorOAuthLink:                         {ParamLink},
 		ConnectorOAuthNote:                         nil,
+		ConnectorOAuthPageSuccess:                  nil,
+		ConnectorOAuthPageFailure:                  nil,
 		ConnectorSettingMissing:                    {ParamKind, ParamFamily, ParamName},
 		ConnectorSettingValue:                      {ParamName},
 		ConnectorPrompt:                            {ParamHelp},
@@ -145,6 +150,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthUnnamed:                      nil,
 		HostFaultOAuthNeedsSignIn:                  nil,
 		HostFaultOAuthTokensBusy:                   nil,
+		HostFaultRemoveAgain:                       nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

@@ -23,6 +23,7 @@ func TestEveryOAuthSignInFailureHasItsOwnCatalogKey(t *testing.T) {
 		{oauthflow.ErrFlowBusy, clitext.HostFaultOAuthBusy},
 		{connectors.ErrSignInNameBusy, clitext.HostFaultOAuthNameBusy},
 		{oauthflow.ErrTokensBusy, clitext.HostFaultOAuthTokensBusy},
+		{connectors.ErrRemoveAgain, clitext.HostFaultRemoveAgain},
 	}
 	seen := make(map[clitext.Key]bool)
 	for _, tc := range cases {

@@ -8355,6 +8355,11 @@
     "other": "les jetons de cette instance sont en cours de rafraîchissement : réessaie quand ce sera fini"
   },
   {
+    "id": "cli.host.fault.remove_again",
+    "description": "Text shown to the operator",
+    "other": "les jetons de cette instance sont déjà effacés : relance remove pour finir"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "ouvre ce lien dans un navigateur pour te connecter, puis reviens ici : {{.Link}}"
@@ -8363,6 +8368,16 @@
     "id": "cli.connector.oauth_note",
     "description": "Note affichée avec le lien d'une connexion OAuth, qui dit où revient la redirection",
     "other": "ouvre-le dans un navigateur sur la machine du démon, ou transfère sur la machine où tu l'ouvres le port de bouclage de la redirection."
+  },
+  {
+    "id": "cli.connector.oauth_page_success",
+    "description": "Text shown to the operator",
+    "other": "Connexion terminée. Tu peux fermer cette page."
+  },
+  {
+    "id": "cli.connector.oauth_page_failure",
+    "description": "Text shown to the operator",
+    "other": "Connexion échouée. Regarde la sortie de herrscher pour la raison."
   },
   {
     "id": "cli.host.fault.connector_add_setting",

@@ -281,7 +281,8 @@ func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 		showErr = writeText(os.Stderr, translator, clitext.ConnectorOAuthLink, clitext.Params{clitext.ParamLink: link})
 		openBrowser(ctx, link)
 	}
-	err := service.ConnectOAuth(ctx, instance, show)
+	pages := connectors.OAuthPages{Success: translator.Text(clitext.ConnectorOAuthPageSuccess, nil), Failure: translator.Text(clitext.ConnectorOAuthPageFailure, nil)}
+	err := service.ConnectOAuth(ctx, instance, show, pages)
 	if key, known := host.OAuthSignInKey(err); known {
 		return renderError(messages, lang, err, key, nil)
 	}

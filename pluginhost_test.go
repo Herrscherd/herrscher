@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nats-io/nats.go"
+
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -44,5 +46,17 @@ func TestRunPluginHostLocalizesHalfTLSInFrench(t *testing.T) {
 	err := runPluginHost(context.Background(), testMessages(), host.NewMessages(), []string{"--category", "memory"})
 	if err == nil || !strings.HasPrefix(err.Error(), "plugin-host") || !strings.Contains(err.Error(), "configuré à moitié") || strings.Contains(err.Error(), "half-configured") {
 		t.Fatalf("want the French partial TLS error, got %v", err)
+	}
+}
+
+func TestPluginHostReadsTheNATSURLFromTheEnvironmentByDefault(t *testing.T) {
+	const url = "tls://operator:hunter2@nats.example:4222"
+	t.Setenv("HERRSCHER_NATS", url)
+	if got := pluginHostDefaultNATSURL(); got != url {
+		t.Fatalf("pluginHostDefaultNATSURL() = %q, want %q", got, url)
+	}
+	t.Setenv("HERRSCHER_NATS", "")
+	if got := pluginHostDefaultNATSURL(); got != nats.DefaultURL {
+		t.Fatalf("pluginHostDefaultNATSURL() without HERRSCHER_NATS = %q, want %q", got, nats.DefaultURL)
 	}
 }

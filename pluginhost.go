@@ -105,12 +105,19 @@ func announceEvery(ctx context.Context, conn *nats.Conn, ann transport.Announcem
 	}
 }
 
+func pluginHostDefaultNATSURL() string {
+	if url := os.Getenv("HERRSCHER_NATS"); url != "" {
+		return url
+	}
+	return nats.DefaultURL
+}
+
 func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
 	translator := messages.For(lang)
 	flags := flag.NewFlagSet("plugin-host", flag.ContinueOnError)
 	category := flags.String("category", "", translator.Text(clitext.PluginHostFlagCategory, nil))
-	natsURL := flags.String("nats", nats.DefaultURL, translator.Text(clitext.PluginHostFlagNATS, nil))
+	natsURL := flags.String("nats", pluginHostDefaultNATSURL(), translator.Text(clitext.PluginHostFlagNATS, nil))
 	instanceID := flags.String("instance", "", translator.Text(clitext.PluginHostFlagInstance, nil))
 	if err := translator.Err(); err != nil {
 		return err

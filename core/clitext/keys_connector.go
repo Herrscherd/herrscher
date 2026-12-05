@@ -58,6 +58,7 @@ const (
 	HostFaultOAuthNameBusy        = "cli.host.fault.oauth_name_busy"
 	HostFaultOAuthUnnamed         = "cli.host.fault.oauth_unnamed"
 	HostFaultOAuthNeedsSignIn     = "cli.host.fault.oauth_needs_sign_in"
+	HostFaultOAuthTokensBusy      = "cli.host.fault.oauth_tokens_busy"
 )
 
 const (
@@ -143,6 +144,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthNameBusy:                     nil,
 		HostFaultOAuthUnnamed:                      nil,
 		HostFaultOAuthNeedsSignIn:                  nil,
+		HostFaultOAuthTokensBusy:                   nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

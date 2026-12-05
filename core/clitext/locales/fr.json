@@ -8340,6 +8340,11 @@
     "other": "cette instance est marquée à reconnecter : supprime-la, puis ajoute-la de nouveau"
   },
   {
+    "id": "cli.host.fault.oauth_tokens_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "les jetons de cette instance sont en cours de rafraîchissement : réessaie quand ce sera fini"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "ouvre ce lien dans un navigateur pour te connecter, puis reviens ici : {{.Link}}"

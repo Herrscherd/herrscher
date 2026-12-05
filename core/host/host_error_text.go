@@ -258,6 +258,7 @@ func oauthErrorKeys() []hostErrorKey {
 		{oauthflow.ErrNeedsSignIn, clitext.HostFaultOAuthNeedsSignIn},
 		{oauthflow.ErrLoopbackBusy, clitext.HostFaultOAuthLoopback},
 		{oauthflow.ErrFlowBusy, clitext.HostFaultOAuthBusy},
+		{oauthflow.ErrTokensBusy, clitext.HostFaultOAuthTokensBusy},
 		{connectors.ErrSignInNameBusy, clitext.HostFaultOAuthNameBusy},
 	}
 }

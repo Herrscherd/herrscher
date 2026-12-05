@@ -8340,6 +8340,11 @@
     "other": "this instance is marked to sign in again: remove it, then add it again"
   },
   {
+    "id": "cli.host.fault.oauth_tokens_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "open this link in a browser to sign in, then come back here: {{.Link}}"

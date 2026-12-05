@@ -179,31 +179,27 @@ func writeProviderJSON(home homeFS, rel string, doc map[string]any) error {
 }
 
 func writeSelfToolsFile(home homeFS, rel string, content []byte) error {
-	existed, err := fileExists(home, rel)
-	if err != nil {
-		return err
-	}
 	recorded, err := readFootprints(home)
 	if err != nil {
 		return err
 	}
+	current, err := home.read(rel)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return writeFootprinted(home, rel, content, nil)
+	case err != nil:
+		return fmt.Errorf("read %s: %w", rel, err)
+	}
 	_, validated := recorded.Validated[rel]
 	_, pending := recorded.Pending[rel]
-	if existed && !validated && !pending {
+	if !validated && !pending {
 		return writeOwnerOnly(home, rel, content)
 	}
-	return writeFootprinted(home, rel, content, nil)
-}
-
-func fileExists(home homeFS, rel string) (bool, error) {
-	_, err := home.read(rel)
-	switch {
-	case err == nil:
-		return true, nil
-	case errors.Is(err, fs.ErrNotExist):
-		return false, nil
+	hash := footprintOf(current)
+	if recorded.Validated[rel] == hash || recorded.pendingMatches(rel, hash) {
+		return writeFootprinted(home, rel, content, nil)
 	}
-	return false, fmt.Errorf("read %s: %w", rel, err)
+	return &HandEditedError{Path: rel}
 }
 
 func writeJSONDoc(home homeFS, rel string, doc map[string]any) error {

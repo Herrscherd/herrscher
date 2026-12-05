@@ -1324,7 +1324,7 @@
   {
     "id": "warn.self_tools_hand_edited",
     "description": "Warning when a session starts: a provider file Herrscher owns was edited by hand, so the herrscher MCP server is not declared in it and the file is left as it is. Name is the session, Path the file",
-    "other": "herrscher: {{.Name}}: {{.Path}} was edited by hand, so the herrscher MCP server is not declared in it. Herrscher leaves the file as it is. To restore it, delete {{.Path}} and start the session again, so Herrscher writes it again."
+    "other": "herrscher: {{.Name}}: {{.Path}} was edited by hand, so the herrscher MCP server is not declared in it. Herrscher does not rewrite this file at launch and leaves it as it is. To get the servers of the registry back, delete {{.Path}}, then delete the session and create it again: Herrscher writes the file again from the registry, and the hand edits in it are lost."
   },
   {
     "id": "warn.context_delta_file_ignored",

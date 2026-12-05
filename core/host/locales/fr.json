@@ -1324,7 +1324,7 @@
   {
     "id": "warn.self_tools_hand_edited",
     "description": "Avertissement au lancement d'une session : un fichier fournisseur que Herrscher possède a été modifié à la main, l'entrée du serveur MCP herrscher n'y est donc pas déclarée et le fichier reste en l'état. Name est la session, Path le fichier",
-    "other": "herrscher : {{.Name}} : {{.Path}} a été modifié à la main, l'entrée du serveur MCP herrscher n'y figure donc pas. Herrscher laisse le fichier en l'état. Pour le rétablir, supprime {{.Path}} puis relance la session, pour que Herrscher le réécrive."
+    "other": "herrscher : {{.Name}} : {{.Path}} a été modifié à la main, l'entrée du serveur MCP herrscher n'y figure donc pas. Herrscher ne réécrit pas ce fichier au lancement et le laisse en l'état. Pour retrouver les serveurs du registre, supprime {{.Path}}, puis supprime la session et crée-la à nouveau : Herrscher réécrit le fichier depuis le registre, et les modifications faites à la main sont perdues."
   },
   {
     "id": "warn.context_delta_file_ignored",

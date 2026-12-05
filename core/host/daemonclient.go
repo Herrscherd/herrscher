@@ -15,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
@@ -30,20 +31,25 @@ type DaemonEvent struct {
 
 	Session string `json:"session"`
 	Seq     uint64 `json:"seq,omitempty"`
+	Err     error  `json:"-"`
 }
 
 type daemonEnvelope struct {
-	Session string `json:"session"`
-	Seq     uint64 `json:"seq,omitempty"`
+	Protocol int    `json:"protocol"`
+	Session  string `json:"session"`
+	Seq      uint64 `json:"seq,omitempty"`
 }
 
 func decodeDaemonEvent(line []byte) (DaemonEvent, error) {
-	event, err := contracts.DecodeEvent(line)
-	if err != nil {
-		return DaemonEvent{}, err
-	}
 	var envelope daemonEnvelope
 	if err := json.Unmarshal(line, &envelope); err != nil {
+		return DaemonEvent{}, err
+	}
+	if envelope.Protocol != protocol.Version {
+		return DaemonEvent{}, errEventProtocolMismatch
+	}
+	event, err := contracts.DecodeEvent(line)
+	if err != nil {
 		return DaemonEvent{}, err
 	}
 	return DaemonEvent{Event: event, Session: envelope.Session, Seq: envelope.Seq}, nil
@@ -228,6 +234,10 @@ func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.
 		scanner.Buffer(make([]byte, 0, daemonLineBufferInitial), daemonLineBufferMax)
 		for scanner.Scan() {
 			event, err := decodeDaemonEvent(scanner.Bytes())
+			if errors.Is(err, errEventProtocolMismatch) {
+				refuseDaemonEvents(ctx, out, errEventProtocolMismatch)
+				return
+			}
 			if err != nil {
 				continue
 			}
@@ -239,6 +249,13 @@ func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.
 		}
 	}()
 	return out, nil
+}
+
+func refuseDaemonEvents(ctx context.Context, out chan<- DaemonEvent, refusal error) {
+	select {
+	case out <- DaemonEvent{Err: refusal}:
+	case <-ctx.Done():
+	}
 }
 
 func sendCursor(conn net.Conn, cursor []byte) error {

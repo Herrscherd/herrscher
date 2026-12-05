@@ -8,7 +8,7 @@ import (
 )
 
 func TestDecodeDaemonEventReadsSessionAndSeqApartFromTheEvent(t *testing.T) {
-	event, err := decodeDaemonEvent([]byte(`{"session":"api","seq":7,"t":"chunk","text":"hi"}`))
+	event, err := decodeDaemonEvent([]byte(`{"protocol":1,"session":"api","seq":7,"t":"chunk","text":"hi"}`))
 	if err != nil {
 		t.Fatalf("decodeDaemonEvent: %v", err)
 	}
@@ -18,7 +18,7 @@ func TestDecodeDaemonEventReadsSessionAndSeqApartFromTheEvent(t *testing.T) {
 }
 
 func TestDecodeDaemonEventRefusesAWrongJSONTypeOfAnEventField(t *testing.T) {
-	_, err := decodeDaemonEvent([]byte(`{"session":"api","seq":7,"t":"chunk","tokens":"12"}`))
+	_, err := decodeDaemonEvent([]byte(`{"protocol":1,"session":"api","seq":7,"t":"chunk","tokens":"12"}`))
 	if !errors.Is(err, contracts.ErrInvalidEvent) {
 		t.Fatalf("err = %v, want contracts.ErrInvalidEvent", err)
 	}

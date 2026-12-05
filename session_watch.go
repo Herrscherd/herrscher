@@ -154,6 +154,9 @@ func (f *sessionFollow) attach(ctx context.Context, subscribe eventSubscriber) (
 			if !open {
 				return stepClosed, f.view.lost(f.seen)
 			}
+			if event.Err != nil {
+				return stepClosed, event.Err
+			}
 			step, err := f.take(&event)
 			if err != nil || step != stepContinue {
 				return step, err

@@ -6,12 +6,15 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
@@ -129,7 +132,7 @@ func TestCommandSocketRestrictedToOwner(t *testing.T) {
 	}
 }
 
-func TestCommandSocketClosesSilentConnection(t *testing.T) {
+func TestCommandSocketAnswersSilentConnectionWithMalformedRequestThenCloses(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -141,9 +144,19 @@ func TestCommandSocketClosesSilentConnection(t *testing.T) {
 	}
 	defer closeRead(c)
 	logCleanup(c.SetReadDeadline(time.Now().Add(2 * time.Second)))
-	buf := make([]byte, 1)
-	if _, err := c.Read(buf); err == nil {
-		t.Fatal("expected the server to close the silent connection, got data")
+	line, err := bufio.NewReader(c).ReadBytes('\n')
+	if err != nil {
+		t.Fatalf("read the answer to a silent connection: %v", err)
+	}
+	var resp cmdResponse
+	if err := json.Unmarshal(line, &resp); err != nil {
+		t.Fatalf("decode answer %q: %v", line, err)
+	}
+	if resp.Code != protocol.ErrorMalformedRequest {
+		t.Fatalf("silent connection answered %+v, want code %q", resp, protocol.ErrorMalformedRequest)
+	}
+	if rest, err := io.ReadAll(c); err != nil || len(rest) != 0 {
+		t.Fatalf("connection stayed open after the answer: %q, %v", rest, err)
 	}
 }
 

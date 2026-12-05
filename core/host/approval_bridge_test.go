@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -56,7 +57,7 @@ func readBridgeAnswers(t *testing.T, bridgeSide *control.Conn) <-chan contracts.
 	go func() {
 		logCleanup(bridgeSide.Scan(func(event contracts.Event) error {
 			var answer contracts.ApprovalAnswer
-			if event.T == eventwire.EventApprovalAnswer && json.Unmarshal([]byte(event.Value), &answer) == nil {
+			if event.T == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
 				answers <- answer
 			}
 			return nil
@@ -95,7 +96,7 @@ func TestDaemonAnswersTheBridgeWithTheOperatorsDecisionForItsSession(t *testing.
 	startDaemonSide(t, daemonSide, deskApprovals(desk.askerFor(bridgeConsumer, "s1")))
 	answers := readBridgeAnswers(t, bridgeSide)
 
-	request := `{"ID":"req-9","Tool":"Bash","Subject":"git push","Session":"victim"}`
+	request := `{"ID":"req-9","Tool":"Bash","Subject":"git push","Session":"victim","protocol":1}`
 	if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: request}); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
@@ -150,11 +151,43 @@ func TestDaemonRefusesAnUnreadableRequestWithoutEchoingItsNumbers(t *testing.T) 
 	}
 }
 
+func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
+	cases := []struct {
+		name    string
+		id      string
+		request string
+	}{
+		{name: "without a version", id: "req-20", request: `{"ID":"req-20","Tool":"Bash","Subject":"git push"}`},
+		{name: "of an unknown version", id: "req-21", request: `{"ID":"req-21","Tool":"Bash","Subject":"git push","protocol":2}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			desk, approvalTab, _ := newTestDesk(t)
+			daemonSide, bridgeSide := connectedPair(t)
+			startDaemonSide(t, daemonSide, deskApprovals(desk.askerFor(bridgeConsumer, "s1")))
+			answers := readBridgeAnswers(t, bridgeSide)
+			if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: tc.request}); err != nil {
+				t.Fatalf("write request: %v", err)
+			}
+			answer := awaitBridgeAnswer(t, answers)
+			if answer.ID != tc.id || answer.Allowed() || answer.Refusal != contracts.RefusalInvalid {
+				t.Fatalf("answer %+v, want %s refused with the reason that the protocol version differs", answer, tc.id)
+			}
+			if answer.Protocol != protocol.Version {
+				t.Fatalf("answer protocol %d, want %d: the daemon writes its version on every answer to the bridge", answer.Protocol, protocol.Version)
+			}
+			if pending := pendingApprovals(approvalTab); len(pending) != 0 {
+				t.Fatalf("pending %+v, want nothing asked of the operator", pending)
+			}
+		})
+	}
+}
+
 func TestDaemonRefusesWithAReasonWhenTheSessionHasNoDesk(t *testing.T) {
 	daemonSide, bridgeSide := connectedPair(t)
 	startDaemonSide(t, daemonSide, deskApprovals(nil))
 	answers := readBridgeAnswers(t, bridgeSide)
-	if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: `{"ID":"req-11","Tool":"Bash","Subject":"git push"}`}); err != nil {
+	if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: `{"ID":"req-11","Tool":"Bash","Subject":"git push","protocol":1}`}); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
 	answer := awaitBridgeAnswer(t, answers)

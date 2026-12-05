@@ -24,6 +24,8 @@ var (
 	errMemoryLocateUnsupported     = errors.New("memory backend does not support locate")
 	errMemoryForgetUnsupported     = errors.New("memory backend does not support forget")
 	errCommandSocketEmpty          = errors.New("command socket: empty response")
+	errProtocolMismatch            = errors.New("command socket: daemon speaks another protocol version")
+	errEventProtocolMismatch       = errors.New("events socket: daemon speaks another protocol version")
 	errDaemonRequired              = errors.New("this command needs the running herrscher daemon, and none answered on the command socket")
 	errNoGatewayPlugin             = errors.New("no gateway plugin registered")
 	errGatewayFactoryEmpty         = errors.New("factory returned no gateway")

@@ -463,8 +463,9 @@ connection it already holds. Every turn it runs and every compaction it makes se
 asker in the context of that call, so the backend receives one on each `Respond`
 and each `Compact`. The asker sends a hub event `approval_ask` whose value is the
 JSON of the request (`contracts.ApprovalRequest`), and waits for an
-`approval_answer` event whose value is the JSON of the answer
-(`contracts.ApprovalAnswer`), matched by the request's ID. The daemon answers
+`approval_answer` message whose value is the JSON of the answer
+(`contracts.ApprovalAnswer`), matched by the request's ID. That message stays on the
+hub connection; the events socket carries `approval_answered`, whose value is the ID. The daemon answers
 through the approval desk for the session bound to that connection when the bridge
 was opened. The session comes from the connection, never from a field of the
 request, so a bridge cannot ask on behalf of another session. An answer that

@@ -8,18 +8,30 @@ import (
 )
 
 func TestSelfToolsRefuseToOverwriteAHandEditedFileOfHerrscher(t *testing.T) {
-	wt := gitRepo(t)
-	if err := profiledAgent(t, "").Materialize(t.Context(), wt); err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name   string
+		rel    string
+		edited string
+	}{
+		{name: "claude", rel: claudeMCPFile, edited: `{"mcpServers":{"mine":{"command":"mine-bin"}}}`},
+		{name: "cursor", rel: cursorMCPFile, edited: `{"mcpServers":{"mine":{"command":"mine-bin"}}}`},
+		{name: "codex", rel: codexMCPFile, edited: "[mcp_servers.mine]\ncommand = \"mine-bin\"\n"},
 	}
-	edited := `{"mcpServers":{"mine":{"command":"mine-bin"}}}`
-	writeFile(t, filepath.Join(wt, claudeMCPFile), edited)
-	err := MaterializeSelfTools(t.Context(), wt, selfToolsBin)
-	if hand, ok := errors.AsType[*HandEditedError](err); !ok || hand.Path != claudeMCPFile {
-		t.Fatalf("MaterializeSelfTools over a hand-edited %s = %v, want HandEditedError", claudeMCPFile, err)
-	}
-	if raw, readErr := os.ReadFile(filepath.Join(wt, claudeMCPFile)); readErr != nil || string(raw) != edited {
-		t.Fatalf("the hand edit was overwritten by the self tools: %q, %v", raw, readErr)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wt := gitRepo(t)
+			if err := profiledAgent(t, "").Materialize(t.Context(), wt); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(wt, tc.rel), tc.edited)
+			err := MaterializeSelfTools(t.Context(), wt, selfToolsBin)
+			if hand, ok := errors.AsType[*HandEditedError](err); !ok || hand.Path != tc.rel {
+				t.Fatalf("MaterializeSelfTools over a hand-edited %s = %v, want HandEditedError", tc.rel, err)
+			}
+			if raw, readErr := os.ReadFile(filepath.Join(wt, tc.rel)); readErr != nil || string(raw) != tc.edited {
+				t.Fatalf("the hand edit of %s was overwritten by the self tools: %q, %v", tc.rel, raw, readErr)
+			}
+		})
 	}
 }
 

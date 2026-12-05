@@ -326,6 +326,13 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		prWatcher.Run(ctx)
 	}()
 	runningHub.startReconcile(ctx)
+	syncStopped := make(chan struct{})
+	go func() {
+		defer close(syncStopped)
+		deps.connectors.runSync(ctx, func(family string, err error) {
+			log.Warn("connector sync failed", "family", family, "err", err)
+		})
+	}()
 	resumesStopped := make(chan struct{})
 	go func() {
 		defer close(resumesStopped)
@@ -344,6 +351,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	<-prWatchStopped
 	<-resumesStopped
+	<-syncStopped
 	<-announceStopped
 	return errors.Join(stopErr, webhookFailure(ctx))
 }

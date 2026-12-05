@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -62,6 +63,9 @@ type Fake struct {
 	broken       bool
 	forgetBroken bool
 	limit        int
+	syncEvery    time.Duration
+	syncFailure  error
+	synced       []string
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -118,7 +122,7 @@ func (f *Fake) Connector() *contracts.Connector {
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
-	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool})
+	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncEvery})
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
@@ -172,6 +176,34 @@ func (f *Fake) build(ctx context.Context, config contracts.ConnectorConfig, secr
 		f.mu.Unlock()
 	}
 	return &instance{fake: f, dir: filepath.Join(f.root, config.Instance.String())}, nil
+}
+
+// DeclareSync makes the fake declare a daemon sync of its instances every period.
+func (f *Fake) DeclareSync(period time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.syncEvery = period
+}
+
+// FailSync makes every daemon sync of the fake fail with err.
+func (f *Fake) FailSync(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.syncFailure = err
+}
+
+// Synced is the names of the instances the daemon synced, in order.
+func (f *Fake) Synced() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.synced)
+}
+
+func (f *Fake) sync(_ context.Context, config contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.synced = append(f.synced, config.Instance.String())
+	return f.syncFailure
 }
 
 func (f *Fake) record(operation string, call contracts.OperationCall) {

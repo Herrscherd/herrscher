@@ -71,8 +71,7 @@ func (s *State) registeredLocked(name string) bool {
 	return slices.ContainsFunc(s.MCPServers, func(server MCPServer) bool { return server.Name == name })
 }
 
-// SetMCPAgentUse adds server to the set of agent agentName, or removes it. Once an agent has had a server set, its set exists even when
-// empty, and an agent with a set never inherits a parent's servers.
+// SetMCPAgentUse adds server to the set of agent agentName, or removes it.
 func (s *State) SetMCPAgentUse(agentName, server string, use bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -150,10 +149,7 @@ func (s *State) MCPUseSnapshot() (map[string][]string, []string) {
 	return cloneAgentUse(s.MCPAgentUse), slices.Clone(s.MCPDefaultUse)
 }
 
-// ActiveMCPNames returns the names of the registered servers a session keeps, before the global switch is applied. The session is
-// the one named session, empty for a session not yet stored, parent names the session that spawned it. A session of an agent with
-// its own set keeps that set; a session without one inherits its parent's, and a session with neither keeps the default set when it
-// has no agent, nothing otherwise. The session's own cut is taken out last.
+// ActiveMCPNames returns the names of the registered servers a session keeps, before the global switch is applied.
 func (s *State) ActiveMCPNames(agentName, parent, session string) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

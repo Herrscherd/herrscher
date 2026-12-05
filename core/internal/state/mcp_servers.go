@@ -24,9 +24,7 @@ const (
 	MCPDisabled  MCPStatus = "disabled"
 )
 
-// MCPServer is one entry of the daemon's MCP registry. EnvKeys names the environment variables of the server, sorted: their
-// values live in the vault, never in the state. Origin says where the server came from, empty when it was added by hand.
-// Cause and Journal record the last probe that failed.
+// MCPServer is one entry of the daemon's MCP registry.
 type MCPServer struct {
 	Name      string     `json:"name"`
 	Transport string     `json:"transport"`
@@ -127,8 +125,7 @@ func (s *State) UpdateMCPServer(name string, change func(*MCPServer)) (MCPServer
 	return MCPServer{}, fmt.Errorf("%w: %q", ErrUnknownMCPServer, name)
 }
 
-// RemoveMCPServer drops the MCP server named name and reports whether it was there. The server also leaves every agent's set,
-// the default set and every session cut, so a later server under the same name starts from nothing.
+// RemoveMCPServer drops the MCP server named name from the registry and from every set, and reports whether it was there.
 func (s *State) RemoveMCPServer(name string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

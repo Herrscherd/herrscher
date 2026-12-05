@@ -17,8 +17,7 @@ import (
 
 const entryKind = "mcp_env"
 
-// ProbeEnvironment returns the variables of the daemon's environment a probed server inherits. Any other variable of the daemon
-// stays out of its process.
+// ProbeEnvironment returns the variables of the daemon's environment a probed server inherits.
 func ProbeEnvironment() []string {
 	return []string{"PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "USER", "LOGNAME"}
 }
@@ -61,16 +60,14 @@ func Resolve(ctx context.Context, record state.MCPServer, dir string) (agent.MCP
 	}, nil
 }
 
-// Scope says which servers a session keeps: the set of its agent, inherited from parent when the agent has none, and the cut of the
-// session itself. Every field may be empty.
+// Scope says which servers a session keeps: its agent's set, inherited from its parent when the agent has none, then its own cut.
 type Scope struct {
 	Agent   string
 	Parent  string
 	Session string
 }
 
-// Servers returns every server of the registry, sorted by name, with its environment values read from the vault in dir. A server
-// the scope does not keep is marked Unused.
+// Servers returns every server of the registry, sorted by name, with its environment values read from the vault in dir.
 func Servers(ctx context.Context, store *state.State, dir string, scope Scope) ([]agent.MCPServer, error) {
 	records := store.SnapshotMCPServers()
 	kept := store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
@@ -86,8 +83,7 @@ func Servers(ctx context.Context, store *state.State, dir string, scope Scope) (
 	return servers, nil
 }
 
-// Source returns the registry of store as the MCP source of a session with the given scope, reading the values from the vault in dir
-// each time it is called.
+// Source returns the registry of store as the MCP source of a session with the given scope.
 func Source(ctx context.Context, store *state.State, dir string, scope Scope) agent.MCPSource {
 	return func() ([]agent.MCPServer, error) {
 		return Servers(ctx, store, dir, scope)
@@ -109,8 +105,7 @@ func Store(ctx context.Context, dir, server string, env map[string]string) error
 	})
 }
 
-// ForgetServer removes every environment entry of server from the vault in dir and returns how many it removed. It reads the
-// entries the vault holds, so it also reaches a server the registry no longer names.
+// ForgetServer removes every environment entry of server from the vault in dir and returns how many it removed.
 func ForgetServer(ctx context.Context, dir, server string) (int, error) {
 	if !agent.ValidMCPName(server) {
 		return 0, &agent.InvalidMCPNameError{Name: server}
@@ -132,7 +127,7 @@ func ForgetServer(ctx context.Context, dir, server string) (int, error) {
 	return removed, err
 }
 
-// Forget removes the environment entries of server named by keys from the vault in dir. An entry already gone is not an error.
+// Forget removes the environment entries of server named by keys from the vault in dir, ignoring those already gone.
 func Forget(ctx context.Context, dir, server string, keys []string) error {
 	if len(keys) == 0 {
 		return nil

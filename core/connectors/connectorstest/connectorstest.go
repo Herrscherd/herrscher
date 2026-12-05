@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -62,6 +63,8 @@ type Fake struct {
 	broken       bool
 	forgetBroken bool
 	limit        int
+	syncEvery    time.Duration
+	syncFn       func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -118,7 +121,7 @@ func (f *Fake) Connector() *contracts.Connector {
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
-	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool})
+	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod()})
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
@@ -363,6 +366,29 @@ func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
 		return contracts.ConnectorTool{Command: "fake", Remedy: "fake.remedy"}, ErrToolDown
 	}
 	return contracts.ConnectorTool{Command: "fake", Version: Version}, nil
+}
+
+// SetSync gives the fake connector a sync run by sync every period, before Connector declares it.
+func (f *Fake) SetSync(every time.Duration, sync func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.syncEvery, f.syncFn = every, sync
+}
+
+func (f *Fake) syncPeriod() time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.syncEvery
+}
+
+func (f *Fake) sync(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) error {
+	f.mu.Lock()
+	run := f.syncFn
+	f.mu.Unlock()
+	if run == nil {
+		return nil
+	}
+	return run(ctx, config, secrets)
 }
 
 // SetForgetBroken makes the fake connector fail to forget its files while broken is true.

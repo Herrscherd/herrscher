@@ -1,0 +1,58 @@
+package host
+
+import (
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestInterruptedMCPChangeWarnsAtStartupInBothLanguages(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	st := state.NewState(path)
+	if err := st.MarkMCPPending([]string{"alpha"}); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := state.LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		lang i18n.Language
+		want string
+	}{
+		{i18n.English, "session alpha may not match its MCP servers"},
+		{i18n.French, "la session alpha peut ne pas correspondre"},
+	}
+	for _, tc := range cases {
+		var warn bytes.Buffer
+		warnMCPPending(&warn, clitext.NewMessages(), func() i18n.Language { return tc.lang }, reloaded)
+		if !strings.Contains(warn.String(), tc.want) {
+			t.Fatalf("startup warning in %v = %q, want it to contain %q", tc.lang, warn.String(), tc.want)
+		}
+	}
+}
+
+func TestStartupWarnsNothingWhenNoMCPChangeWasInterrupted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	st := state.NewState(path)
+	if err := st.MarkMCPPending([]string{"alpha"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ClearMCPPending(); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := state.LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var warn bytes.Buffer
+	warnMCPPending(&warn, clitext.NewMessages(), func() i18n.Language { return i18n.English }, reloaded)
+	if warn.Len() != 0 {
+		t.Fatalf("a warning was printed without an interrupted change: %q", warn.String())
+	}
+}

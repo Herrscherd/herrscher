@@ -229,8 +229,17 @@ func (o *stagingObserver) watchNewDirectory(rel string, mask uint32) {
 	o.judgeExisting(rel)
 }
 
+func (o *stagingObserver) listInsideRoot(rel string) ([]fs.DirEntry, error) {
+	root, err := os.OpenRoot(o.root)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := fs.ReadDir(root.FS(), rel)
+	return entries, errors.Join(err, root.Close())
+}
+
 func (o *stagingObserver) judgeExisting(rel string) {
-	entries, err := os.ReadDir(filepath.Join(o.root, rel))
+	entries, err := o.listInsideRoot(rel)
 	if errors.Is(err, fs.ErrNotExist) {
 		return
 	}
@@ -404,6 +413,21 @@ func TestWatchNewDirectoryDoesNotTraverseALinkInsideANewDirectory(t *testing.T) 
 	}
 	if len(o.dirs) != 1 {
 		t.Fatalf("the observer watched something other than the new directory: %v", o.dirs)
+	}
+}
+
+func TestJudgeExistingRefusesALinkThatLeavesTheRootAfterItsWatch(t *testing.T) {
+	root, outside := linkedOutside(t)
+	if err := os.Symlink(outside, filepath.Join(root, "made")); err != nil {
+		t.Fatal(err)
+	}
+	o := newUnitObserver(t, root)
+	o.judgeExisting("made")
+	if slices.ContainsFunc(o.violations, func(v string) bool { return strings.Contains(v, "secret") }) {
+		t.Fatalf("the listing followed a link out of the staging root: %v", o.violations)
+	}
+	if len(o.violations) != 1 || !strings.Contains(o.violations[0], "list the new directory made") {
+		t.Fatalf("the link leaving the root was not refused as one violation: %v", o.violations)
 	}
 }
 

@@ -22,7 +22,7 @@ const (
 	operatorPostsDirMode  = 0o700
 )
 
-var errLedgerEntryWithoutToken = errors.New("the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove the file")
+var errLedgerEntryWithoutToken = errors.New("the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn")
 
 type operatorPostRecord struct {
 	Gateway      string `json:"gateway"`
@@ -43,10 +43,11 @@ type operatorPostLedger struct {
 	mu     sync.Mutex
 	path   string
 	warned sync.Once
+	write  func(path string, raw []byte, mode os.FileMode) error
 }
 
 func newOperatorPostLedger(dir string) *operatorPostLedger {
-	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile)}
+	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile), write: atomicfile.Write}
 }
 
 func (l *operatorPostLedger) reserve(pending []operatorPostRecord) ([]operatorPostRecord, error) {
@@ -168,19 +169,19 @@ func (l *operatorPostLedger) save(records []operatorPostRecord) error {
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(l.path, raw, operatorPostsFileMode)
+	return l.write(l.path, raw, operatorPostsFileMode)
 }
 
-func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) {
+func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) error {
 	if l == nil {
-		return
+		return nil
 	}
 	l.mu.Lock()
 	records, err := l.load()
 	l.mu.Unlock()
 	if err != nil {
 		slog.Warn("the posts for the operator left by the previous run were not read", "path", l.path, "err", err)
-		return
+		return err
 	}
 	var settled []string
 	for _, record := range records {
@@ -196,6 +197,7 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 	if err := l.forgetTokens(settled); err != nil {
 		slog.Warn("the posts for the operator left by the previous run were not cleared from the ledger", "path", l.path, "err", err)
 	}
+	return nil
 }
 
 func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {

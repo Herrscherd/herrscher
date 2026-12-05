@@ -8362,7 +8362,12 @@
   {
     "id": "cli.host.fault.ledger_without_token",
     "description": "Error of a connector verb shown to the operator",
-    "other": "le registre des messages pour l'opérateur contient une entrée sans jeton : vérifie ses conversations, puis supprime le fichier"
+    "other": "le registre des messages pour l'opérateur contient une entrée sans jeton : vérifie ses conversations, puis supprime seulement cette entrée. Supprimer tout le fichier oublie aussi les liens de connexion encore en attente de retrait"
+  },
+  {
+    "id": "cli.host.fault.link_unrecorded",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le lien a été envoyé à l'opérateur mais son entrée au registre n'a pas pu être écrite"
   },
   {
     "id": "cli.connector.oauth_link",

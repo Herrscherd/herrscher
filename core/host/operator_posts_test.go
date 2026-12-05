@@ -22,7 +22,9 @@ func TestAPendingRecordLeftByAStopIsDroppedAtRestart(t *testing.T) {
 		t.Fatalf("the reserved conversation is not noted: %v", err)
 	}
 
-	ledger.withdrawLeft(context.Background(), nil)
+	if err := ledger.withdrawLeft(context.Background(), nil); err != nil {
+		t.Fatalf("withdrawLeft: %v", err)
+	}
 
 	if _, err := os.Stat(filepath.Join(dir, connectors.OperatorPostsFile)); !os.IsNotExist(err) {
 		t.Fatalf("the pending record survived the restart: %v", err)
@@ -66,7 +68,9 @@ func TestALedgerWithAnEntryWithoutATokenIsRefusedAndKeptAsItIs(t *testing.T) {
 	if err := ledger.forgetTokens([]string{"t-any"}); !errors.Is(err, errLedgerEntryWithoutToken) {
 		t.Fatalf("forgetTokens = %v, want errLedgerEntryWithoutToken", err)
 	}
-	ledger.withdrawLeft(context.Background(), nil)
+	if err := ledger.withdrawLeft(context.Background(), nil); !errors.Is(err, errLedgerEntryWithoutToken) {
+		t.Fatalf("withdrawLeft = %v, want errLedgerEntryWithoutToken", err)
+	}
 
 	got, err := os.ReadFile(ledger.path)
 	if err != nil || !bytes.Equal(got, raw) {

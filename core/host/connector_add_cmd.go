@@ -28,6 +28,8 @@ const (
 	noticeConnectorAddRequest = "selftools.connector_add_requested"
 	noticeConnectorLinkStays  = "selftools.connector_sign_in_link_stays"
 	noticeConnectorReconnect  = "selftools.connector_reconnect"
+	noticeLinkUnrecorded      = "selftools.link_unrecorded"
+	noticeLedgerUnreadable    = "selftools.ledger_unreadable"
 	noticeParamFamily         = "Family"
 	noticeParamInstance       = "Instance"
 	noticeParamKind           = "Kind"

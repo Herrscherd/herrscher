@@ -201,7 +201,7 @@ type noticeFunc func(session, key string, params map[string]any)
 
 type operatorChannel struct {
 	reaches  func(session string) bool
-	post     func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool)
+	post     func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool, error)
 	tell     func(ctx context.Context, session, key string, params map[string]any)
 	language func(session string) i18n.Language
 }
@@ -247,7 +247,11 @@ func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, pa
 	if channel.post == nil {
 		return func(context.Context) bool { return true }, false
 	}
-	return channel.post(ctx, session, key, params, ledger)
+	withdraw, posted, err := channel.post(ctx, session, key, params, ledger)
+	if errors.Is(err, errLinkUnrecorded) {
+		s.send(session, noticeLinkUnrecorded, nil)
+	}
+	return withdraw, posted
 }
 
 func (s *noticeSlot) languageOf(session string) i18n.Language {

@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 
@@ -11,6 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
+
+var errLinkUnrecorded = errors.New("the link was sent to the operator but its ledger entry could not be written")
 
 type sessionTable struct {
 	mu          sync.Mutex
@@ -164,19 +167,23 @@ func (t *sessionTable) reachesOperator(session string) bool {
 	return driver != nil && driver.postsForOperator()
 }
 
-func (t *sessionTable) postToOperator(ctx context.Context, session, text string, ledger *operatorPostLedger) (func(context.Context) bool, bool) {
+func (t *sessionTable) postToOperator(ctx context.Context, session, text string, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
 	driver := t.lookup(session)
 	if driver == nil {
-		return func(context.Context) bool { return true }, false
+		return func(context.Context) bool { return true }, false, nil
 	}
 	targets := driver.operatorTargets()
 	reserved, err := ledger.reserve(pendingRecordsOf(targets))
 	if err != nil {
 		slog.Warn("the link for the operator was not posted: its ledger refused the reservation", "err", err)
-		return func(context.Context) bool { return true }, false
+		return func(context.Context) bool { return true }, false, nil
 	}
 	posts := driver.postForOperator(ctx, text, targets)
-	if err := ledger.settle(reserved, posts); err != nil {
+	var unrecorded error
+	if err := ledger.settle(reserved, posts); err != nil && len(posts) > 0 {
+		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
+		unrecorded = errLinkUnrecorded
+	} else if err != nil {
 		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
 	}
 	withdraw := func(withdrawCtx context.Context) bool {
@@ -186,7 +193,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		}
 		return len(withdrawn) == len(posts)
 	}
-	return withdraw, len(posts) > 0
+	return withdraw, len(posts) > 0, unrecorded
 }
 
 func pendingRecordsOf(targets []operatorTarget) []operatorPostRecord {

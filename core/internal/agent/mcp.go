@@ -141,7 +141,7 @@ type mcpServerEntry struct {
 func ParseMCPServers(raw []byte) ([]MCPServer, error) {
 	var document mcpDocument
 	if err := json.Unmarshal(raw, &document); err != nil {
-		return nil, fmt.Errorf("parse mcp.json: %w", err)
+		return nil, fmt.Errorf("parse mcp.json: %w", RedactJSONError(err))
 	}
 	servers := make([]MCPServer, 0, len(document.MCPServers))
 	for _, name := range slices.Sorted(maps.Keys(document.MCPServers)) {

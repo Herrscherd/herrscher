@@ -541,7 +541,7 @@ func StagedAgentPayload(stage string) ([]byte, error) {
 func ApplyStagedAgent(ctx context.Context, worktree string, payload []byte) error {
 	var staged StagedAgent
 	if err := json.Unmarshal(payload, &staged); err != nil {
-		return fmt.Errorf("parse staged agent: %w", err)
+		return fmt.Errorf("parse staged agent: %w", RedactJSONError(err))
 	}
 	document, err := decodeSettingsObject(staged.Settings)
 	if err != nil {

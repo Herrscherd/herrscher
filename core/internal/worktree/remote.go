@@ -144,8 +144,7 @@ func (r *Remote) Materialize(ctx context.Context, worktreePath string, payload i
 	return r.materialize(ctx, []string{worktreeFlag, worktreePath}, payload)
 }
 
-// ProvisionMCP regenerates the provider files of the MCP servers a remote worktree
-// has, from the JSON list of servers the payload carries. An empty list clears them.
+// ProvisionMCP regenerates the provider files of the MCP servers a remote worktree has from the JSON list of servers its payload carries, and an empty list clears them.
 func (r *Remote) ProvisionMCP(ctx context.Context, worktreePath string, payload io.Reader) error {
 	return r.materialize(ctx, []string{worktreeFlag, worktreePath, "--mcp"}, payload)
 }

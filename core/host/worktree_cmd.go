@@ -179,7 +179,7 @@ func provisionWorktreeMCP(ctx context.Context, cliMessages *clitext.Messages, la
 	}
 	var servers []agent.MCPServer
 	if err := json.NewDecoder(src).Decode(&servers); err != nil {
-		return localizedMCPProfileError(cliMessages, lang, "", err)
+		return localizedMCPProfileError(cliMessages, lang, "", agent.RedactJSONError(err))
 	}
 	if err := agent.ProvisionMCP(ctx, worktreePath, agent.MCPSelection{Servers: servers}); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)

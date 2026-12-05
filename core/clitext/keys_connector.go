@@ -58,6 +58,7 @@ const (
 	HostFaultOAuthBusy            = "cli.host.fault.oauth_busy"
 	HostFaultOAuthUnavailable     = "cli.host.fault.oauth_unavailable"
 	HostFaultOAuthNameBusy        = "cli.host.fault.oauth_name_busy"
+	HostFaultOAuthClientID        = "cli.host.fault.oauth_client_id"
 	HostFaultOAuthUnnamed         = "cli.host.fault.oauth_unnamed"
 	HostFaultOAuthNeedsSignIn     = "cli.host.fault.oauth_needs_sign_in"
 	HostFaultOAuthTokensBusy      = "cli.host.fault.oauth_tokens_busy"
@@ -149,6 +150,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthBusy:                         nil,
 		HostFaultOAuthUnavailable:                  nil,
 		HostFaultOAuthNameBusy:                     nil,
+		HostFaultOAuthClientID:                     nil,
 		HostFaultOAuthUnnamed:                      nil,
 		HostFaultOAuthNeedsSignIn:                  nil,
 		HostFaultOAuthTokensBusy:                   nil,

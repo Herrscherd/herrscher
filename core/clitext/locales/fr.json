@@ -8340,6 +8340,11 @@
     "other": "une autre connexion de ce nom est en cours : réessaie quand elle sera terminée"
   },
   {
+    "id": "cli.host.fault.oauth_client_id",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "l'identifiant client de cette instance manque : renseigne son réglage client_id avec l'identifiant client OAuth délivré par le service, puis reconnecte-la"
+  },
+  {
     "id": "cli.host.fault.oauth_unnamed",
     "description": "Error of a connector verb shown to the operator",
     "other": "le fournisseur a refusé le rafraîchissement sans en nommer la raison : l'instance est marquée à reconnecter, ses jetons sont gardés"

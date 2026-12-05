@@ -8340,6 +8340,11 @@
     "other": "another sign in of this name is in progress: try again once it ends"
   },
   {
+    "id": "cli.host.fault.oauth_client_id",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the client ID of this instance is missing: fill in its client_id setting with the OAuth client ID issued by the service, then connect again"
+  },
+  {
     "id": "cli.host.fault.oauth_unnamed",
     "description": "Error of a connector verb shown to the operator",
     "other": "the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept"

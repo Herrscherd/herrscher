@@ -265,6 +265,7 @@ func oauthErrorKeys() []hostErrorKey {
 		{oauthflow.ErrTokensBusy, clitext.HostFaultOAuthTokensBusy},
 		{connectors.ErrRemoveAgain, clitext.HostFaultRemoveAgain},
 		{connectors.ErrSignInNameBusy, clitext.HostFaultOAuthNameBusy},
+		{connectors.ErrClientIDMissing, clitext.HostFaultOAuthClientID},
 	}
 }
 

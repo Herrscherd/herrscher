@@ -400,12 +400,24 @@ func escapedJSONCommand(entries int) string {
 	return `curl -d "` + strings.Repeat(`{\"k\":\"v\"}, `, entries) + `" https://x.example`
 }
 
+const minRedactSample = 50 * time.Millisecond
+
 func bestRedactTime(line string) time.Duration {
 	best := time.Duration(math.MaxInt64)
 	for range 5 {
-		start := time.Now()
-		RedactCommand(line)
-		best = min(best, time.Since(start))
+		best = min(best, redactSampleTime(line))
 	}
 	return best
+}
+
+func redactSampleTime(line string) time.Duration {
+	for calls := 1; ; calls *= 2 {
+		start := time.Now()
+		for range calls {
+			RedactCommand(line)
+		}
+		if elapsed := time.Since(start); elapsed >= minRedactSample {
+			return elapsed / time.Duration(calls)
+		}
+	}
 }

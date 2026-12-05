@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -51,7 +52,7 @@ func TestServeRefusesALegacyConnectorSecretsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := serveLegacyStart(t, config.Config{}, i18n.English, dir)
-	requireFragments(t, "en", errText(t, err), []string{legacy, "herrscher drive add <name> --kind <kind>"})
+	requireFragments(t, "en", errText(t, err), []string{legacy, "herrscher drive remove <name>", "herrscher drive add <name> --kind <kind>"})
 }
 
 func TestServeReturnsAnUnreadableStateDirectoryAsItIs(t *testing.T) {
@@ -76,11 +77,37 @@ func TestServeReturnsAnUnreadableStateDirectoryAsItIs(t *testing.T) {
 	}
 }
 
+const refusalDeadline = 5 * time.Second
+
 func serveLegacyStart(t *testing.T, cfg config.Config, lang i18n.Language, dir string) error {
 	t.Helper()
+	isolateHome(t)
 	langs := language.Languages{Operator: lang, Default: lang, Client: lang}
 	args := []string{"-state", filepath.Join(dir, "state.json")}
-	return serveWith(context.Background(), testRuntime(t), clitext.NewMessages(), host.NewMessages(), args, nil, cfg, langs)
+	layout := testRuntime(t)
+	ctx, cancel := context.WithTimeout(context.Background(), refusalDeadline)
+	t.Cleanup(cancel)
+	started := make(chan error, 1)
+	go func() {
+		started <- serveWith(ctx, layout, clitext.NewMessages(), host.NewMessages(), args, nil, cfg, langs)
+	}()
+	select {
+	case err := <-started:
+		return err
+	case <-time.After(refusalDeadline):
+		t.Fatalf("serveWith started instead of refusing the start within %s", refusalDeadline)
+		return nil
+	}
+}
+
+func isolateHome(t *testing.T) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
 }
 
 func errText(t *testing.T, err error) string {

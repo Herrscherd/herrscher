@@ -42,7 +42,7 @@ func TestResolveAttachmentsFetchesSupportedTypes(t *testing.T) {
 			{Filename: "archive.zip", URL: srv.URL + "/archive.zip", ContentType: "application/zip"},
 		},
 	}
-	paths := ResolveAttachments(context.Background(), srv.Client(), m, sess, hostsFor(t, srv))
+	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))
 	if len(paths) != 3 {
 		t.Fatalf("want image+pdf+text and no archive, got %d: %v", len(paths), paths)
 	}
@@ -73,7 +73,7 @@ func TestResolveAttachmentsOrderAndCollision(t *testing.T) {
 			{Filename: "shot.png", URL: srv.URL + "/2"},
 		},
 	}
-	paths := ResolveAttachments(context.Background(), srv.Client(), m, sess, hostsFor(t, srv))
+	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))
 	if len(paths) != 2 {
 		t.Fatalf("same-named images should not collide, got %v", paths)
 	}
@@ -109,7 +109,7 @@ func TestResolveAttachmentsOrderSurvivesASlowFirstFetch(t *testing.T) {
 			{Filename: "c.png", URL: srv.URL + "/3"},
 		},
 	}
-	paths := ResolveAttachments(context.Background(), srv.Client(), m, sess, hostsFor(t, srv))
+	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))
 	if len(paths) != 3 {
 		t.Fatalf("got %d paths, want 3: %v", len(paths), paths)
 	}
@@ -141,7 +141,7 @@ func TestResolveAttachmentsFetchesConcurrently(t *testing.T) {
 	}
 
 	go releaseAfterArrivals(t, arrivals, maxAttachmentsPerMessage, release)
-	paths := ResolveAttachments(context.Background(), srv.Client(), m, sess, hostsFor(t, srv))
+	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))
 	if len(paths) != maxAttachmentsPerMessage {
 		t.Fatalf("got %d paths, want %d", len(paths), maxAttachmentsPerMessage)
 	}
@@ -179,7 +179,7 @@ func TestResolveAttachmentsHTTPError(t *testing.T) {
 			{Filename: "good.png", URL: srv.URL + "/good"},
 		},
 	}
-	paths := ResolveAttachments(context.Background(), srv.Client(), m, sess, hostsFor(t, srv))
+	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))
 	if len(paths) != 1 {
 		t.Fatalf("want 1 surviving path, got %v", paths)
 	}
@@ -193,7 +193,7 @@ func TestResolveAttachmentsRejectsOffAllowlist(t *testing.T) {
 		},
 	}
 	hosts := map[string]bool{"cdn.example.com": true}
-	if paths := ResolveAttachments(context.Background(), http.DefaultClient, m, "off-allowlist", hosts); len(paths) != 0 {
+	if paths := ResolveAttachments(context.Background(), testLogger(), http.DefaultClient, m, "off-allowlist", hosts); len(paths) != 0 {
 		t.Fatalf("off-allowlist url must be rejected, got paths=%v", paths)
 	}
 }
@@ -210,7 +210,7 @@ func TestResolveAttachmentsRejectsRedirectOffAllowlist(t *testing.T) {
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "x.png", URL: cdn.URL + "/x.png"}},
 	}
-	if paths := ResolveAttachments(context.Background(), cdn.Client(), m, sess, hostsFor(t, cdn)); len(paths) != 0 {
+	if paths := ResolveAttachments(context.Background(), testLogger(), cdn.Client(), m, sess, hostsFor(t, cdn)); len(paths) != 0 {
 		t.Fatalf("redirect to off-allowlist host must be rejected, got paths=%v", paths)
 	}
 }
@@ -248,7 +248,7 @@ func TestFetchOneRemovesPartialFileOnCopyError(t *testing.T) {
 		writeOrLog(w, []byte("xx"))
 		if hj, ok := w.(http.Hijacker); ok {
 			if conn, _, err := hj.Hijack(); err == nil {
-				closeAndWarn(conn)
+				closeAndWarn(testLogger(), conn)
 			}
 		}
 	}))
@@ -256,7 +256,7 @@ func TestFetchOneRemovesPartialFileOnCopyError(t *testing.T) {
 
 	dir := t.TempDir()
 	a := contracts.Attachment{Filename: "shot.png", URL: srv.URL + "/shot.png"}
-	if _, err := fetchOne(context.Background(), srv.Client(), a, "1", 0, dir, hostsFor(t, srv)); err == nil {
+	if _, err := fetchOne(context.Background(), testLogger(), srv.Client(), a, "1", 0, dir, hostsFor(t, srv)); err == nil {
 		t.Fatal("want copy error")
 	}
 	entries := mustReadDir(t, dir)
@@ -279,7 +279,7 @@ func TestResolveAttachmentsContextCancelled(t *testing.T) {
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "x.png", URL: srv.URL + "/x.png"}},
 	}
-	if paths := ResolveAttachments(ctx, srv.Client(), m, sess, hostsFor(t, srv)); len(paths) != 0 {
+	if paths := ResolveAttachments(ctx, testLogger(), srv.Client(), m, sess, hostsFor(t, srv)); len(paths) != 0 {
 		t.Fatalf("cancelled ctx should abort the fetch, got paths=%v", paths)
 	}
 }
@@ -298,7 +298,7 @@ func TestFetchOneSkipsOversizedBody(t *testing.T) {
 
 	dir := t.TempDir()
 	a := contracts.Attachment{Filename: "x.png", URL: srv.URL + "/x.png"}
-	p, err := fetchOne(context.Background(), srv.Client(), a, "1", 0, dir, hostsFor(t, srv))
+	p, err := fetchOne(context.Background(), testLogger(), srv.Client(), a, "1", 0, dir, hostsFor(t, srv))
 	if err == nil {
 		t.Fatalf("want error for oversized body, got path %q", p)
 	}
@@ -320,7 +320,7 @@ func TestResolveAttachmentsSkipsDeclaredOversized(t *testing.T) {
 	m := contracts.Message{ID: "1", Attachments: []contracts.Attachment{
 		{Filename: "big.png", URL: srv.URL + "/big.png", Size: maxAttachmentBytes + 1},
 	}}
-	if paths := ResolveAttachments(context.Background(), srv.Client(), m, sess, hostsFor(t, srv)); len(paths) != 0 {
+	if paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv)); len(paths) != 0 {
 		t.Fatalf("want no paths, got %v", paths)
 	}
 	if called {
@@ -341,7 +341,7 @@ func TestResolveAttachmentsCapsCount(t *testing.T) {
 		atts = append(atts, contracts.Attachment{Filename: "x.png", URL: srv.URL + "/x.png"})
 	}
 	m := contracts.Message{ID: "1", Attachments: atts}
-	paths := ResolveAttachments(context.Background(), srv.Client(), m, sess, hostsFor(t, srv))
+	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))
 	if len(paths) != maxAttachmentsPerMessage {
 		t.Fatalf("want %d images (capped), got %d", maxAttachmentsPerMessage, len(paths))
 	}
@@ -352,7 +352,7 @@ func TestResolveAttachmentsNothingToResolveNoDir(t *testing.T) {
 	dir := attachmentDir(sess)
 	defer removeAllOrFail(t, dir)
 	m := contracts.Message{ID: "1", Attachments: []contracts.Attachment{{Filename: "a.zip"}}}
-	if paths := ResolveAttachments(context.Background(), http.DefaultClient, m, sess, nil); len(paths) != 0 {
+	if paths := ResolveAttachments(context.Background(), testLogger(), http.DefaultClient, m, sess, nil); len(paths) != 0 {
 		t.Fatalf("want no paths, got %v", paths)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -371,7 +371,7 @@ func TestResolveAttachmentsTightModes(t *testing.T) {
 	m := contracts.Message{ID: "1", Attachments: []contracts.Attachment{
 		{Filename: "x.png", URL: srv.URL + "/x.png"},
 	}}
-	paths := ResolveAttachments(context.Background(), srv.Client(), m, sess, hostsFor(t, srv))
+	paths := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, sess, hostsFor(t, srv))
 	if len(paths) != 1 {
 		t.Fatalf("want 1 path, got %v", paths)
 	}
@@ -403,12 +403,12 @@ func TestPinnedDialAllowsIPLiteral(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeAndWarn(ln)
+	defer closeAndWarn(testLogger(), ln)
 	c, err := pinnedDial(&net.Dialer{Timeout: 2 * time.Second})(context.Background(), "tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatalf("ip literal must be dialled as given: %v", err)
 	}
-	closeAndWarn(c)
+	closeAndWarn(testLogger(), c)
 }
 
 func TestRoutable(t *testing.T) {

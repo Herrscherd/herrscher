@@ -23,7 +23,7 @@ func TestProjectionSweepsAStaleStagingFileBesideASkill(t *testing.T) {
 	stagingtest.Plant(t, fresh, time.Second)
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Read Retry-After.")}}
 
-	ProjectLearnedSkills(context.Background(), orch, cwd)
+	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
 	stagingtest.Absent(t, stale)
 	stagingtest.Present(t, fresh)

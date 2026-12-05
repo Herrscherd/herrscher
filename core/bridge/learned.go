@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,28 +27,28 @@ type skillUser interface {
 }
 
 // ProjectLearnedSkills writes the active learned skills under the learned root of cwd.
-func ProjectLearnedSkills(ctx context.Context, orch contracts.Orchestrator, cwd string) {
+func ProjectLearnedSkills(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, cwd string) {
 	src, ok := orch.(skillSource)
 	if !ok {
 		return
 	}
 	if linked := skills.LinkedLearnedDir(cwd); linked != "" {
-		logger.Warn("learned skills not projected: a directory of the projection is a symbolic link", "path", linked)
+		log.Warn("learned skills not projected: a directory of the projection is a symbolic link", "path", linked)
 		return
 	}
 	nodes, err := src.LearnedSkills(ctx)
 	if err != nil {
-		logger.Warn("learned skills unavailable; this session runs on the skills already on disk", "err", err)
+		log.Warn("learned skills unavailable; this session runs on the skills already on disk", "err", err)
 		return
 	}
-	removeLegacyProjection(cwd)
+	removeLegacyProjection(log, cwd)
 	if len(nodes) == 0 {
-		pruneProjection(cwd, nil)
+		pruneProjection(log, cwd, nil)
 		return
 	}
 	root := learnedRoot(cwd)
 	if err := os.MkdirAll(root, dirShared); err != nil {
-		logger.Warn("cannot create the learned-skill root", "root", root, "err", err)
+		log.Warn("cannot create the learned-skill root", "root", root, "err", err)
 		return
 	}
 	kept := make(map[string]bool, len(nodes))
@@ -58,12 +59,12 @@ func ProjectLearnedSkills(ctx context.Context, orch contracts.Orchestrator, cwd 
 		}
 		dir := filepath.Join(root, name)
 		if err := writeSkillFile(dir, body); err != nil {
-			logger.Warn("cannot write a learned skill", "dir", dir, "err", err)
+			log.Warn("cannot write a learned skill", "dir", dir, "err", err)
 			continue
 		}
 		kept[name] = true
 	}
-	pruneProjection(cwd, kept)
+	pruneProjection(log, cwd, kept)
 }
 
 var errLinkedSkillDir = errors.New("the skill directory is a symbolic link")
@@ -80,14 +81,14 @@ func writeSkillFile(dir, body string) error {
 	return atomicfile.Write(skillPath, []byte(body), fileSecret)
 }
 
-func removeLegacyProjection(cwd string) {
+func removeLegacyProjection(log *slog.Logger, cwd string) {
 	legacy := skills.LegacyLearnedRoot(cwd)
 	if err := os.RemoveAll(legacy); err != nil {
-		logger.Warn("cannot remove the learned skills projected under the former root", "root", legacy, "err", err)
+		log.Warn("cannot remove the learned skills projected under the former root", "root", legacy, "err", err)
 	}
 }
 
-func pruneProjection(cwd string, kept map[string]bool) {
+func pruneProjection(log *slog.Logger, cwd string, kept map[string]bool) {
 	root := learnedRoot(cwd)
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -98,7 +99,7 @@ func pruneProjection(cwd string, kept map[string]bool) {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(root, entry.Name())); err != nil {
-			logger.Warn("cannot remove a learned skill that is no longer active", "name", entry.Name(), "err", err)
+			log.Warn("cannot remove a learned skill that is no longer active", "name", entry.Name(), "err", err)
 		}
 	}
 }

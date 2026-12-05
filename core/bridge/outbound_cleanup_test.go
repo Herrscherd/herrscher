@@ -51,7 +51,7 @@ func TestTurnOutboxRemovedWhenBackendPanics(t *testing.T) {
 func TestEmitFilesAfterTurnEndDropsTheTurnDir(t *testing.T) {
 	root := t.TempDir()
 	rb := &recordingBackend{}
-	turn := beginTurnOutbox(producingBackend{rb}, outboundSettings{root: root, session: "chan", maxBytes: outboundTestMaxBytes})
+	turn := beginTurnOutbox(testLogger(), producingBackend{rb}, outboundSettings{root: root, session: "chan", maxBytes: outboundTestMaxBytes})
 	dir := turn.dir
 	rb.files = []contracts.OutboundFile{outboundPNG(t, dir, "a.png", 8)}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -82,7 +82,7 @@ func TestBeginTurnOutboxPurgesOnlyItsOwnSession(t *testing.T) {
 		}
 	}
 
-	turn := beginTurnOutbox(producingBackend{&recordingBackend{}}, outboundSettings{root: root, session: "chan", maxBytes: outboundTestMaxBytes})
+	turn := beginTurnOutbox(testLogger(), producingBackend{&recordingBackend{}}, outboundSettings{root: root, session: "chan", maxBytes: outboundTestMaxBytes})
 
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatalf("stale turn directory %q of the session survived the start of a turn: %v", stale, err)

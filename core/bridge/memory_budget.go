@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -16,8 +17,8 @@ import (
 type MemoryBudgetReader func() (int, error)
 
 // AgentMemoryBudgetReader reads the memory recall budget of the named agent on every call, with a notice floor computed once.
-func AgentMemoryBudgetReader(agentsRoot, name string) MemoryBudgetReader {
-	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages())
+func AgentMemoryBudgetReader(log *slog.Logger, agentsRoot, name string) MemoryBudgetReader {
+	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages(log))
 }
 
 func agentMemoryBudgetReader(agentsRoot, name string, messages *bridgeMessages) MemoryBudgetReader {
@@ -28,8 +29,8 @@ func agentMemoryBudgetReader(agentsRoot, name string, messages *bridgeMessages) 
 }
 
 // AgentMemoryBudget returns the memory recall budget stored for the named agent, or zero, which leaves the recall unbounded, when no agent is named.
-func AgentMemoryBudget(agentsRoot, name string) (int, error) {
-	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages())()
+func AgentMemoryBudget(log *slog.Logger, agentsRoot, name string) (int, error) {
+	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages(log))()
 }
 
 func readAgentMemoryBudget(agentsRoot, name string, floor int) (int, error) {
@@ -115,36 +116,36 @@ func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) 
 	return messages.render(lang, key, map[string]any{agentParam: broken.Name, detailParam: budgetCause(broken.Err)})
 }
 
-func memoryContext(ctx context.Context, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) string {
+func memoryContext(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) string {
 	if orch == nil {
 		return ""
 	}
 	if targeted, ok := orch.(contracts.MessageContext); ok && recallTokens > 0 {
 		recall := targeted.ContextFor(ctx, message, recallTokens)
 		if recall == "" {
-			logger.Info("no memory recalled for the message within the budget", "budget", recallTokens)
+			log.Info("no memory recalled for the message within the budget", "budget", recallTokens)
 			return ""
 		}
-		return fitRecall(recall, recallTokens, lang)
+		return fitRecall(log, recall, recallTokens, lang)
 	}
 	recall := orch.Context(ctx)
 	if recallTokens <= 0 {
 		return recall
 	}
-	return fitRecall(recall, recallTokens, lang)
+	return fitRecall(log, recall, recallTokens, lang)
 }
 
-func fitRecall(recall string, recallTokens int, lang i18n.Language) string {
+func fitRecall(log *slog.Logger, recall string, recallTokens int, lang i18n.Language) string {
 	tokens := contextwindow.EstimateTokens(recall)
 	if tokens <= recallTokens {
 		return recall
 	}
-	logger.Warn("memory recall is over the budget and is cut", "budget", recallTokens, "tokens", tokens)
-	return capRecall(recall, recallTokens, lang)
+	log.Warn("memory recall is over the budget and is cut", "budget", recallTokens, "tokens", tokens)
+	return capRecall(log, recall, recallTokens, lang)
 }
 
-func capRecall(recall string, recallTokens int, lang i18n.Language) string {
-	notice := newBridgeMessages().render(lang, "memory.recall.cut", map[string]any{"Tokens": recallTokens})
+func capRecall(log *slog.Logger, recall string, recallTokens int, lang i18n.Language) string {
+	notice := newBridgeMessages(log).render(lang, "memory.recall.cut", map[string]any{"Tokens": recallTokens})
 	if frame, ok := splitMemoryFrame(recall); ok {
 		return cutFramedRecall(frame, recallTokens, notice)
 	}

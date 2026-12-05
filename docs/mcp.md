@@ -10,8 +10,8 @@ herrscher mcp add <name> --url <url> [--transport http|sse]
 herrscher mcp list
 herrscher mcp restart <name>
 herrscher mcp remove <name>
-herrscher mcp enable <name>
-herrscher mcp disable <name>
+herrscher mcp enable <name> [--agent <agent> | --session <session> | --default]
+herrscher mcp disable <name> [--agent <agent> | --session <session> | --default]
 herrscher mcp import --from <file>
 ```
 
@@ -19,8 +19,8 @@ herrscher mcp import --from <file>
 - A server name is 1 to 32 letters, digits, dashes or underscores, the first one a letter or a digit. A name with a dot, a space or a slash is refused, because the name is part of the vault entry names of its variables.
 - An environment variable name is not empty, holds no `=`, no NUL and no line break, and gives a vault entry name the vault accepts once joined to the server name. A value shorter than four characters is refused: it would spoil the journal without protecting anything.
 - `list` shows each server with its state: `to connect`, `connected`, `failed` or `disabled`, then its command and arguments or its URL, then where it came from (`added by hand` or `imported from <file>`). A failed server also shows why its last start failed and the last line of its journal.
-- `restart` starts a stdio server once, the same way `mcp weight --deep` does, and records whether it answered. The started process inherits only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TMPDIR`, `USER` and `LOGNAME` from the daemon, plus the variables the server declares. A URL server cannot be started locally, so its restart records `failed` with the cause `not_stdio`. A disabled server cannot be restarted.
-- `enable` and `disable` switch a server on or off. A disabled server is in no provider configuration, and `list` shows it as disabled.
+- `restart` starts a stdio server once, the same way `mcp weight --deep` does, and records whether it answered. A server it measures keeps its weight (tools, bytes and estimated tokens) in the registry, which `list` shows; the read-only `mcp weight` records nothing. The started process inherits only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TMPDIR`, `USER` and `LOGNAME` from the daemon, plus the variables the server declares. A URL server cannot be started locally, so its restart records `failed` with the cause `not_stdio`. A disabled server cannot be restarted.
+- `enable` and `disable` switch a server on or off for the whole registry. With one of `--agent <agent>`, `--session <session>` or `--default` (at most one), they change only that scope: the set of an agent, the cut of one session, or the set used by sessions without agent. A globally disabled server is in no provider configuration, and `list` shows it as disabled. See [Activation](#activation).
 - `import` reads a Claude Code `.mcp.json` (or `~/.claude.json`), a Cursor `mcp.json`, or a Codex `config.toml` (a file whose name ends in `.toml`), and adds its servers to the registry. The file must be a regular file of at most 1 MiB, so a pipe, a device, a symbolic link or an oversized file is refused before it is read. A name already registered refuses the whole import, and the file is only read, never written.
 - A file git tracks is refused, because a tracked `mcp.json` can name a command that runs at the next start. Read it, then run `mcp import --from <file> --trust-tracked` to accept it. The flag belongs to the owner, like the verb.
 - `import` reads only the top-level `mcpServers` of `~/.claude.json`. The servers declared per project in that file are ignored, without a warning.
@@ -34,6 +34,22 @@ The environment variables of a server are write-only. `mcp add` and `mcp import`
 `--args` is not a secret channel: its arguments are stored in clear in `state.json` and shown by `mcp list`. A secret goes in `--env`, never in `--args`. The registry does not guess which arguments are secret.
 
 `mcp remove` deletes the vault entries of the server. It drops the server from the registry first, then erases every `mcp.<server>.*` entry of the vault, even one the registry no longer names. If the erase fails, the server stays out of the registry and the error asks to run `mcp remove <server>` again; that retry succeeds as soon as it erases an entry, and fails as unknown only when neither the registry nor the vault holds the name. `restart` and the generation of the provider files read the values from the vault at the moment they are used. A registered server whose vault entry is gone fails closed, and so does every agent. The registry resolves all its servers before any provider file is written, so one missing entry blocks the provisioning of all the agents, not only of those that use that server. This is deliberate: a provider never runs with a partial set of servers. The error names the server and the variable, with the remedy `mcp remove <server>`, or adding the server again after the removal.
+
+## Activation
+
+A registered server reaches a session when three things agree: the server is enabled globally, the agent of the session keeps it, and the session does not cut it.
+
+- The set of an agent is the servers it uses. `enable <server> --agent <agent>` adds the server to that set, and `disable --agent` removes it. An agent that has declared a set keeps exactly that set, even an empty one. An agent that never declared a set keeps nothing, so each server must be activated for each agent that uses it.
+- A sub-agent whose own agent declares no set inherits the effective set of its parent session, including the parent's cut. A sub-agent whose agent declares a set uses its own set.
+- `--default` changes the default set, used by every session without an agent. Such a session keeps the default set and nothing else.
+- `disable <server> --session <session>` cuts the server for that session only; the agent's set stays as it is. `enable --session` lifts the cut. The provider files of the session are written again at once. If that write fails, the cut is reverted and the error names the session.
+- `mcp remove` takes the server out of every agent set, out of the default set and out of every session cut.
+
+Changing an agent's set or the default set does not rewrite the provider files of sessions already running: the new set applies to the sessions created afterwards. Only a session cut rewrites the files of a running session.
+
+A session without agent writes provider files only when the default set keeps at least one server. Such a session gets no `enableAllProjectMcpServers` setting, so Claude Code asks for consent before starting each server. On a remote host, a session without agent gets no MCP files at all, and the daemon logs a warning.
+
+`mcp list` shows the weight of each server, the agents whose set holds it on an `agents:` line, and a `default:` line when the default set holds it.
 
 ## Provider configuration
 
@@ -62,8 +78,6 @@ The missing entry is kept in the daemon's memory and shown on the self tools lin
 
 The following belong to the next changes under #406:
 
-- activation per agent and per session, inheritance by sub-agents, and the default set for sessions without an agent;
-- the weight of each server as a registry field;
 - the per-tool rule (Auto, Ask, Never) on the approvals;
 - a consent path for the provider files the repository tracks;
 - OAuth, the local relay, and the connection-required event.

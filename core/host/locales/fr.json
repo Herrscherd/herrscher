@@ -1327,6 +1327,11 @@
     "other": "herrscher : {{.Name}} vaut {{.Value}}, que le daemon n'accepte pas ({{.Reason}}), donc il le lit comme {{.Fallback}}."
   },
   {
+    "id": "warn.self_tools_hand_edited",
+    "description": "Avertissement au lancement d'une session : un fichier fournisseur que Herrscher possède a été modifié à la main, l'entrée du serveur MCP herrscher n'y est donc pas déclarée et le fichier reste en l'état. Name est la session, Path le fichier",
+    "other": "herrscher : {{.Name}} : {{.Path}} a été modifié à la main, l'entrée du serveur MCP herrscher n'y figure donc pas. Herrscher ne réécrit pas ce fichier au lancement et le laisse en l'état. Pour retrouver les serveurs du registre, supprime {{.Path}}, puis supprime la session et crée-la à nouveau : Herrscher réécrit le fichier depuis le registre, et les modifications faites à la main sont perdues."
+  },
+  {
     "id": "warn.context_delta_file_ignored",
     "description": "Warning as a session starts: the agent's context-delta file holds neither on nor off. Name is the agent, Path the file and Value the value quoted",
     "other": "agent {{.Name}} : le fichier context-delta {{.Path}} contient {{.Value}}, ni on ni off, donc la session le lit comme off."

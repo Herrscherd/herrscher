@@ -64,8 +64,8 @@ command = "zeta"
 			wantErr: "missing command",
 		},
 		{
-			name:    "reports an unsupported transport before a later server's missing command",
-			raw:     `{"mcpServers":{"a":{"type":"http"},"b":{"command":""}}}`,
+			name:    "reports an unsupported transport",
+			raw:     `{"mcpServers":{"a":{"type":"http"},"b":{"command":"b-bin"}}}`,
 			wantErr: "unsupported MCP transport",
 		},
 	}
@@ -79,7 +79,10 @@ command = "zeta"
 
 func checkCodexMCPCase(t *testing.T, raw, want, wantErr, worktree string) {
 	t.Helper()
-	servers, err := parseCodexMCPServers([]byte(raw))
+	servers, err := ParseMCPServers([]byte(raw))
+	if err == nil {
+		servers, err = Agent{Backend: backendCodex}.codexServers(servers)
+	}
 	var got []byte
 	if err == nil {
 		got = renderCodexMCP(servers, worktree)

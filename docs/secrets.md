@@ -1,6 +1,6 @@
 # Secrets
 
-The daemon keeps its secrets in one encrypted vault, read only by the key proxy and never printed back by any command.
+The daemon keeps its secrets in one encrypted vault, read by the key proxy and by the MCP registry for the environment of its servers, and never printed back by any command.
 
 ## Where the secrets live
 

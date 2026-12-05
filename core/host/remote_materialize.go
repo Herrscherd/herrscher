@@ -129,13 +129,9 @@ func refuseLinkMember(root *os.Root, name string) error {
 }
 
 func writeTarMember(reader *tar.Reader, hdr *tar.Header, root *os.Root, name string) error {
-	file, err := root.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, hdr.FileInfo().Mode().Perm())
-	if err != nil {
+	var content bytes.Buffer
+	if _, err := io.CopyN(&content, reader, hdr.Size); err != nil {
 		return err
 	}
-	if _, err := io.CopyN(file, reader, hdr.Size); err != nil {
-		logCleanup(file.Close())
-		return err
-	}
-	return file.Close()
+	return agent.WriteFileAt(root, name, content.Bytes(), hdr.FileInfo().Mode().Perm())
 }

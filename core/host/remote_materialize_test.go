@@ -14,10 +14,11 @@ import (
 
 func TestStagedAgentTarCarriesTheFilesAndTheRemotePath(t *testing.T) {
 	store := agent.NewStore(t.TempDir())
-	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}", MCP: "neublox serve"})
+	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.MCPSource = noMCPRegistry()
 	r, err := stageAgentTar(newHostMessages(), a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)

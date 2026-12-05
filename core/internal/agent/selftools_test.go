@@ -197,3 +197,13 @@ func TestASymlinkedClaudeDirectoryIsNeverWrittenThrough(t *testing.T) {
 		t.Fatalf("the cursor declaration was not written beside the refused one: %v", err)
 	}
 }
+
+func TestGenerationAcceptsTheFilesTheSelfToolsWrote(t *testing.T) {
+	wt := gitRepo(t)
+	if err := MaterializeSelfTools(t.Context(), wt, selfToolsBin); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckProviderFiles(t.Context(), wt); err != nil {
+		t.Fatalf("the self tools left a provider file without a footprint: %v", err)
+	}
+}

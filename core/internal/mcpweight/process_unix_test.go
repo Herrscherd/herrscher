@@ -55,7 +55,7 @@ func TestStopReleasesTheOutputOfAServerWhoseGrandchildKeepsIt(t *testing.T) {
 	pidPath := filepath.Join(t.TempDir(), "grandchild.pid")
 	ctx, cancel := context.WithTimeout(t.Context(), DefaultTimeout)
 	defer cancel()
-	session, err := start(ctx, fakeServerWithEnv("escaping", map[string]string{fakePIDFileEnv: pidPath}), t.TempDir())
+	session, err := start(ctx, fakeServerWithEnv("escaping", map[string]string{fakePIDFileEnv: pidPath}), t.TempDir(), settings{})
 	if err != nil {
 		t.Fatal(err)
 	}

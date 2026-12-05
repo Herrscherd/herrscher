@@ -199,7 +199,7 @@ func TestExportArmoredRefusesAVaultPastTheBound(t *testing.T) {
 	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
 		t.Fatal(err)
 	}
-	opened, err := vault.Open(vault.DefaultDir())
+	opened, err := vault.Open(t.Context(), vault.DefaultDir())
 	if err != nil {
 		t.Fatal(err)
 	}

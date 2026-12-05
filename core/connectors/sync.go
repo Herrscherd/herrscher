@@ -23,8 +23,10 @@ func (e *SyncBusyError) Error() string {
 
 func (e *SyncBusyError) Unwrap() error { return e.Cause }
 
+// MessageKey names the catalogue text of the error for the operator.
 func (e *SyncBusyError) MessageKey() string { return clitext.HostFaultConnectorSyncBusy }
 
+// MessageParams gives no parameter: the catalogue text names no value.
 func (e *SyncBusyError) MessageParams() map[string]any { return nil }
 
 type syncGates struct {

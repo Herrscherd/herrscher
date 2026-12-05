@@ -108,7 +108,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 			return loadErr
 		}
 	}
-	if refusal := checkStateRefusals(messages, langs.Operator, *parsed.state, cfg); refusal != nil {
+	if refusal := checkStateRefusals(messages, langs.Operator, *parsed.state, *parsed.config, cfg); refusal != nil {
 		return refusal
 	}
 	models := host.ModelDiscoveryFor(hostMessages, *parsed.state)
@@ -655,7 +655,7 @@ func splitFlagArg(arg string) (flagArg, bool) {
 	return flagArg{name: name, value: value, inline: inline}, true
 }
 
-func checkStateRefusals(messages *clitext.Messages, lang i18n.Language, statePath string, cfg config.Config) error {
+func checkStateRefusals(messages *clitext.Messages, lang i18n.Language, statePath, configPath string, cfg config.Config) error {
 	stateDir := filepath.Dir(statePath)
 	if legacyErr := forgecreds.CheckLegacy(stateDir); legacyErr != nil {
 		legacy, isLegacy := errors.AsType[forgecreds.LegacyFileError](legacyErr)
@@ -671,10 +671,10 @@ func checkStateRefusals(messages *clitext.Messages, lang i18n.Language, statePat
 		}
 		return renderError(messages, lang, secretsErr, clitext.ConnectorLegacyFile, clitext.Params{clitext.ParamPath: legacy.Path, clitext.ParamFamily: legacy.Family})
 	}
-	return checkLegacyKeys(messages, lang, cfg.Keys)
+	return checkLegacyKeys(messages, lang, configPath, cfg.Keys)
 }
 
-func checkLegacyKeys(messages *clitext.Messages, lang i18n.Language, keys *config.KeysConfig) error {
+func checkLegacyKeys(messages *clitext.Messages, lang i18n.Language, configPath string, keys *config.KeysConfig) error {
 	keysErr := config.ValidateKeys(keys)
 	if keysErr == nil {
 		return nil
@@ -686,6 +686,7 @@ func checkLegacyKeys(messages *clitext.Messages, lang i18n.Language, keys *confi
 	return renderError(messages, lang, keysErr, clitext.ConfigLegacyKey, clitext.Params{
 		clitext.ParamProvider: legacy.Provider,
 		clitext.ParamName:     legacy.Source,
+		clitext.ParamPath:     configPath,
 		clitext.ParamCommand:  "herrscher vault set " + legacy.Entry,
 	})
 }

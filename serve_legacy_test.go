@@ -81,9 +81,13 @@ const refusalDeadline = 5 * time.Second
 
 func serveLegacyStart(t *testing.T, cfg config.Config, lang i18n.Language, dir string) error {
 	t.Helper()
+	return refuseStart(t, cfg, lang, []string{"-state", filepath.Join(dir, "state.json")})
+}
+
+func refuseStart(t *testing.T, cfg config.Config, lang i18n.Language, args []string) error {
+	t.Helper()
 	isolateHome(t)
 	langs := language.Languages{Operator: lang, Default: lang, Client: lang}
-	args := []string{"-state", filepath.Join(dir, "state.json")}
 	layout := testRuntime(t)
 	ctx, cancel := context.WithTimeout(context.Background(), refusalDeadline)
 	t.Cleanup(cancel)

@@ -50,7 +50,7 @@ func (e LegacyFileError) Unwrap() error {
 	return ErrLegacyFile
 }
 
-// CheckLegacy refuses a state directory that still holds the plaintext forge connections file of an earlier version, with LegacyFileError. Nothing is read from it or migrated.
+// CheckLegacy refuses a state directory that still holds the plaintext forge connections file of an earlier version, with LegacyFileError. Nothing is read from it, moved or deleted.
 func CheckLegacy(dir string) error {
 	path := filepath.Join(dir, legacyFileName)
 	if _, err := os.Lstat(path); err == nil {

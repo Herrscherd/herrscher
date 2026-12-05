@@ -36,7 +36,7 @@ func (e LegacySecretsError) Unwrap() error {
 	return ErrLegacySecrets
 }
 
-// CheckLegacySecrets refuses a state directory where a family still keeps the plaintext secrets.json of an earlier version, with LegacySecretsError. Nothing is read from it or migrated.
+// CheckLegacySecrets refuses a state directory where a family still keeps the plaintext secrets.json of an earlier version, with LegacySecretsError. Nothing is read from it, moved or deleted.
 func CheckLegacySecrets(partDir string) error {
 	entries, err := os.ReadDir(partDir)
 	if errors.Is(err, fs.ErrNotExist) {

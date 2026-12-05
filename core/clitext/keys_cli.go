@@ -38,7 +38,7 @@ func cliKeys() map[Key][]string {
 		EnvReadFailed:               {ParamErr},
 		EnvVaultRead:                {ParamErr},
 		EnvLegacyLine:               {ParamKey, ParamPath},
-		ConfigLegacyKey:             {ParamProvider, ParamName, ParamCommand},
+		ConfigLegacyKey:             {ParamProvider, ParamName, ParamPath, ParamCommand},
 		ConnectorLegacyFile:         {ParamPath, ParamFamily},
 		ProcessNotHardened:          {ParamErr},
 		TransportAnnounceKeyUnset:   nil,

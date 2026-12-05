@@ -753,7 +753,7 @@
   {
     "id": "cli.config.legacy_key",
     "description": "Error: a key source of config.json holds a key value or a retired origin, with its provider, its key name and the command that stores the key",
-    "other": "The key {{.Name}} of the provider {{.Provider}} is still written in config.json, and the daemon refuses to start with it. Run `{{.Command}}` and type the key, then name the entry with \"vault\" in config.json and delete the \"key\", \"key_env\", \"key_file\" or \"key_cmd\" field."
+    "other": "The key {{.Name}} of the provider {{.Provider}} is still written in {{.Path}}, and the daemon refuses to start with it. Run `{{.Command}}` and type the key, then name the entry with \"vault\" in {{.Path}} and delete the \"key\", \"key_env\", \"key_file\" or \"key_cmd\" field."
   },
   {
     "id": "cli.connector.legacy_file",

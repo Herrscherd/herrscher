@@ -753,7 +753,7 @@
   {
     "id": "cli.config.legacy_key",
     "description": "Erreur : une source de clé de config.json contient une valeur de clé ou une origine retirée, avec son fournisseur, le nom de la clé et la commande qui la range",
-    "other": "La clé {{.Name}} du fournisseur {{.Provider}} est encore écrite dans config.json, et le daemon refuse de démarrer avec. Lance `{{.Command}}` et saisis la clé, puis indique le nom de l'entrée avec \"vault\" dans config.json et supprime le champ \"key\", \"key_env\", \"key_file\" ou \"key_cmd\"."
+    "other": "La clé {{.Name}} du fournisseur {{.Provider}} est encore écrite dans {{.Path}}, et le daemon refuse de démarrer avec. Lance `{{.Command}}` et saisis la clé, puis indique le nom de l'entrée avec \"vault\" dans {{.Path}} et supprime le champ \"key\", \"key_env\", \"key_file\" ou \"key_cmd\"."
   },
   {
     "id": "cli.connector.legacy_file",

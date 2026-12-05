@@ -191,6 +191,7 @@ type State struct {
 	MCPServers    []MCPServer         `json:"mcpServers,omitempty"`
 	MCPAgentUse   map[string][]string `json:"mcpAgentUse,omitempty"`
 	MCPDefaultUse []string            `json:"mcpDefaultUse,omitempty"`
+	MCPPending    []string            `json:"mcpPending,omitempty"`
 	People        []Person            `json:"people,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that

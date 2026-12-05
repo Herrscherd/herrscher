@@ -516,9 +516,27 @@ func (r mcpRegistry) cutBySession(ctx context.Context, session, name string, dis
 func (r mcpRegistry) changeUse(ctx context.Context, name string, disabled bool, set func(off bool) error) error {
 	err := r.refresher.ChangeMCPUse(ctx, func() error { return set(disabled) })
 	if refresh, ok := errors.AsType[*manager.MCPRefreshError](err); ok {
-		return r.fail(refresh.Err, clitext.MCPErrRefresh, clitext.Params{clitext.ParamSession: refresh.Session})
+		return r.refreshFailure(refresh)
 	}
 	return r.toggleFailure(err, name)
+}
+
+func (r mcpRegistry) refreshFailure(refresh *manager.MCPRefreshError) error {
+	lang := i18n.Resolve(r.lang())
+	params := clitext.Params{clitext.ParamSession: refresh.Session}
+	header, err := r.cliMessages.Text(lang, clitext.MCPErrRefresh, params)
+	if err != nil {
+		return err
+	}
+	key, causeParams, ok := manager.MaterializeProblem(refresh.Err, "")
+	if !ok {
+		return r.fail(refresh.Err, clitext.MCPErrRefresh, params)
+	}
+	cause, err := r.cliMessages.Text(lang, key, causeParams)
+	if err != nil {
+		return r.fail(refresh.Err, clitext.MCPErrRefresh, params)
+	}
+	return localizedHostError{text: header + ": " + cause, cause: refresh.Err}
 }
 
 func (r mcpRegistry) sessionKnown(session string) bool {

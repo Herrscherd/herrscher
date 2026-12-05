@@ -65,6 +65,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
 	hdl.SetBotTokens(voices)
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, instID, worktrees, sessions, models)
+	warnMCPPending(options.Warnings, sessions.cliMessages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
 	seedCoord := &coordinatorSlot{}
 	schedSlot := &schedulerSlot{}
@@ -181,6 +182,12 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetGateResolver(GateFor)
 	if sessions != nil {
 		hdl.SetWriteTracker(persistTracker{persists: sessions.persists})
+	}
+}
+
+func warnMCPPending(warn io.Writer, cliMessages *clitext.Messages, lang languageSource, hostState *state.State) {
+	for _, name := range hostState.MCPPendingSessions() {
+		warnCatalog(warn, cliMessages, lang, clitext.HostWarnMCPPending, clitext.Params{clitext.ParamSession: name})
 	}
 }
 

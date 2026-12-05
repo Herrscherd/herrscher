@@ -62,7 +62,7 @@ type SettingsDriftError struct {
 }
 
 func (e *SettingsDriftError) Error() string {
-	return fmt.Sprintf("%s changed %s since Herrscher wrote it, kept as it is", e.Path, strings.Join(e.Keys, ", "))
+	return fmt.Sprintf("%s changed %s since Herrscher wrote it: the change was cancelled and the previous MCP servers were put back, put back the value Herrscher wrote or remove that key by hand, then run the command again", e.Path, strings.Join(e.Keys, ", "))
 }
 
 func sortedServerNames(servers []MCPServer) []string {

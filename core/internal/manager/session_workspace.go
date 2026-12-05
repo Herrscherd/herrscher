@@ -145,10 +145,11 @@ func (h *Handler) folderHolder(name string, place worktree.Placement) (state.Ses
 }
 
 func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktrees Worktrees, repo string, space *workspace) (agent.MCPSelection, error) {
-	h.mcpMu.Lock()
-	defer h.mcpMu.Unlock()
-	ctx, cancel := h.mcpOperationContext(ctx)
-	defer cancel()
+	ctx, leave, enterErr := h.enterMCP(ctx)
+	if enterErr != nil {
+		return agent.MCPSelection{}, enterErr
+	}
+	defer leave()
 	agentName := req.runtime.agent
 	if req.shared {
 		return agent.MCPSelection{}, &SharedAgentError{Agent: agentName}
@@ -194,10 +195,11 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 }
 
 func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, space workspace) (agent.MCPSelection, error) {
-	h.mcpMu.Lock()
-	defer h.mcpMu.Unlock()
-	ctx, cancel := h.mcpOperationContext(ctx)
-	defer cancel()
+	ctx, leave, enterErr := h.enterMCP(ctx)
+	if enterErr != nil {
+		return agent.MCPSelection{}, enterErr
+	}
+	defer leave()
 	if space.path == "" {
 		return agent.MCPSelection{}, nil
 	}

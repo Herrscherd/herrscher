@@ -9076,7 +9076,17 @@
   },
   {
     "id": "cli.host.err.mcp_settings_drift",
-    "description": "Reply of a host command, a setting Herrscher wrote was edited by hand since, so clearing the MCP servers keeps it",
-    "other": "{{.Path}} changed {{.Key}} since Herrscher wrote it: kept as it is, the MCP servers were cleared around it"
+    "description": "Reply of a host command, a setting Herrscher wrote was edited by hand since, so the MCP change is cancelled and the previous servers are put back",
+    "other": "{{.Path}} changed {{.Key}} since Herrscher wrote it: the change was cancelled and the previous MCP servers were put back. To go on, put back the value Herrscher wrote or remove that key by hand, then run the command again"
+  },
+  {
+    "id": "cli.host.err.mcp_busy",
+    "description": "Reply of a host command, another MCP change still holds the slot until the operation deadline",
+    "other": "another MCP change is still running: wait for it to finish, then run the command again"
+  },
+  {
+    "id": "cli.host.warn.mcp_pending",
+    "description": "Warning at startup, a session's MCP change was interrupted before its files were regenerated, so those files may not match the saved servers",
+    "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
   }
 ]

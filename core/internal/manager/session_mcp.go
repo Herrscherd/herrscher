@@ -29,10 +29,11 @@ func (e *MCPRefreshError) Unwrap() error {
 
 // RefreshMCP writes again the provider files of the session named name from the MCP registry, under the scope the session has now.
 func (h *Handler) RefreshMCP(ctx context.Context, name string) error {
-	h.mcpMu.Lock()
-	defer h.mcpMu.Unlock()
-	ctx, cancel := h.mcpOperationContext(ctx)
-	defer cancel()
+	ctx, leave, enterErr := h.enterMCP(ctx)
+	if enterErr != nil {
+		return enterErr
+	}
+	defer leave()
 	return h.refreshMCPLocked(ctx, name)
 }
 
@@ -75,26 +76,45 @@ func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath s
 
 // ChangeMCPUse applies change to the MCP sets, regenerates every session whose kept servers it changes, and puts the sets back exactly as they were when a regeneration fails.
 func (h *Handler) ChangeMCPUse(ctx context.Context, change func() error) error {
-	h.mcpMu.Lock()
-	defer h.mcpMu.Unlock()
-	ctx, cancel := h.mcpOperationContext(ctx)
-	defer cancel()
+	ctx, leave, enterErr := h.enterMCP(ctx)
+	if enterErr != nil {
+		return enterErr
+	}
+	defer leave()
 	previous := h.st.CaptureMCPUse()
 	before := h.keptMCP()
-	if err := change(); err != nil {
+	if err := h.st.MarkMCPPending(h.sessionsWithWorktree()); err != nil {
 		return err
+	}
+	if err := change(); err != nil {
+		return errors.Join(err, h.st.ClearMCPPending())
 	}
 	changed := changedMCPSessions(before, h.keptMCP())
 	err := h.refreshAll(ctx, changed)
 	if err == nil {
-		return nil
+		return h.st.ClearMCPPending()
 	}
 	rollback, cancelRollback := mcpRollbackContext(ctx)
 	defer cancelRollback()
 	if restoreErr := h.st.RestoreMCPUse(previous); restoreErr != nil {
 		return errors.Join(err, restoreErr)
 	}
-	return errors.Join(err, h.refreshAll(rollback, changed))
+	if rollbackErr := h.refreshAll(rollback, changed); rollbackErr != nil {
+		return errors.Join(err, rollbackErr)
+	}
+	return errors.Join(err, h.st.ClearMCPPending())
+}
+
+func (h *Handler) sessionsWithWorktree() []string {
+	var names []string
+	sessions := h.st.SnapshotSessions()
+	for index := range sessions {
+		if sessions[index].Worktree != "" {
+			names = append(names, sessions[index].Name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 func (h *Handler) keptMCP() map[string][]string {

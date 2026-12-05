@@ -52,7 +52,8 @@ type Handler struct {
 	defaultLang     i18n.Language
 	onLanguage      func(i18n.Language)
 	writes          WriteTracker
-	mcpMu           sync.Mutex
+	mcpSlot         chan struct{}
+	mcpSlotOnce     sync.Once
 	mcpBudget       time.Duration
 }
 
@@ -93,6 +94,26 @@ func (h *Handler) mcpOperationContext(ctx context.Context) (context.Context, con
 
 func mcpRollbackContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(ctx), mcpRollbackTimeout)
+}
+
+func (h *Handler) mcpSemaphore() chan struct{} {
+	h.mcpSlotOnce.Do(func() { h.mcpSlot = make(chan struct{}, 1) })
+	return h.mcpSlot
+}
+
+func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error) {
+	ctx, cancel := h.mcpOperationContext(ctx)
+	slot := h.mcpSemaphore()
+	select {
+	case slot <- struct{}{}:
+		return ctx, func() {
+			<-slot
+			cancel()
+		}, nil
+	case <-ctx.Done():
+		cancel()
+		return nil, nil, h.localized(ErrMCPBusy, clitext.HostErrMCPBusy)
+	}
 }
 
 func (h *Handler) materializeOn(ctx context.Context, hostName string, profile agent.Agent, worktreePath string, hook bool) error {

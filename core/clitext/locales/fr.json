@@ -9076,7 +9076,17 @@
   },
   {
     "id": "cli.host.err.mcp_settings_drift",
-    "description": "Réponse d'une commande de l'hôte, un réglage qu'Herrscher a écrit a été modifié à la main depuis, le retrait des serveurs MCP le garde",
-    "other": "{{.Path}} a modifié {{.Key}} depuis qu'Herrscher l'a écrit : gardé tel quel, les serveurs MCP ont été retirés autour"
+    "description": "Réponse d'une commande de l'hôte, un réglage qu'Herrscher a écrit a été modifié à la main depuis, le changement des serveurs MCP est annulé et les précédents réinstallés",
+    "other": "{{.Path}} a modifié {{.Key}} depuis qu'Herrscher l'a écrit : le changement est annulé et les serveurs MCP précédents sont réinstallés. Pour continuer, remets la valeur qu'Herrscher a écrite ou retire cette clé à la main, puis relance la commande"
+  },
+  {
+    "id": "cli.host.err.mcp_busy",
+    "description": "Réponse d'une commande de l'hôte, un autre changement MCP garde l'emplacement jusqu'à l'échéance de l'opération",
+    "other": "un autre changement MCP est encore en cours : attends qu'il se termine, puis relance la commande"
+  },
+  {
+    "id": "cli.host.warn.mcp_pending",
+    "description": "Avertissement au démarrage, un changement MCP de session a été interrompu avant la régénération de ses fichiers, qui peuvent donc ne pas correspondre aux serveurs enregistrés",
+    "other": "la session {{.Session}} peut ne pas correspondre à ses serveurs MCP : un changement a été interrompu avant la régénération de ses fichiers. Désactive puis réactive un serveur que cette session garde pour régénérer ses fichiers"
   }
 ]

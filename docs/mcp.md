@@ -45,9 +45,9 @@ A registered server reaches a session when three things agree: the server is ena
 - `disable <server> --session <session>` cuts the server for that session only; the agent's set stays as it is. `enable --session` lifts the cut. The provider files of the session are written again at once. If that write fails, the cut is reverted and the error names the session.
 - `mcp remove` takes the server out of every agent set, out of the default set and out of every session cut.
 
-Changing an agent's set or the default set does not rewrite the provider files of sessions already running: the new set applies to the sessions created afterwards. Only a session cut rewrites the files of a running session.
+Changing an agent's set or the default set rewrites the provider files of every running session whose kept servers change, the same way a session cut does. If one of those writes fails, the change is reverted, every changed session is written again under the reverted set, and the error names the session that failed.
 
-A session without agent writes provider files only when the default set keeps at least one server. Such a session gets no `enableAllProjectMcpServers` setting, so Claude Code asks for consent before starting each server. On a remote host, a session without agent gets no MCP files at all, and the daemon logs a warning.
+A session without agent gets the same provider files as an agent session, with `enableAllProjectMcpServers: true` in `.claude/settings.json`, but no approval hook and no permissions block. A session created while the default set keeps no server writes nothing, since a new worktree holds no file Herrscher wrote. When a regeneration finds the default set empty, the provider files Herrscher wrote are removed and their footprints with them. On a remote host, the files travel through the `worktree materialize` verb, as for an agent session; with no server kept, `worktree materialize --worktree <path> --clear-mcp` removes the files Herrscher wrote instead. A removal refused for a file edited by hand or never written by Herrscher is reported as the other refusals are, and the file stays.
 
 `mcp list` shows the weight of each server, the agents whose set holds it on an `agents:` line, and a `default:` line when the default set holds it.
 
@@ -72,7 +72,8 @@ The missing entry is kept in the daemon's memory and shown on the self tools lin
 - The values of the environment variables are written into these generated files, because a provider reads them from there. The files stay out of git (excluded, owner-only), and a tracked file is refused before anything is written, so no value reaches a file the repository owns.
 - A remote worktree is checked where it lives, before the staged files are extracted into it: the same refusals apply (tracked file, file edited by hand, file Herrscher never wrote), and when one fires nothing is extracted. Each extracted file goes through the same write as a provider file: it is written to a temporary file under `.herrscher/tmp/` and renamed over its target. A symbolic link planted in the worktree after the check is therefore refused or replaced, and the file it points to is never written through the link. Between the remote check and the extraction, an actor local to the host can still replace a provider file, as on a local session.
 - Claude Code is not given a permission rule for each MCP server: the `mcp__<server>__*` entry is no longer written to `settings.json`, so Claude Code asks for confirmation before each call to an MCP tool.
-- The Claude Code `settings.json` of a session sets `enableAllProjectMcpServers: true`, so Claude Code starts the project's servers without asking. The owner's consent to `add` and `import` is the only check before a server starts: nothing asks again per server.
+- The Claude Code `settings.json` of a session, agent or not, sets `enableAllProjectMcpServers: true`, so Claude Code starts the project's servers without asking. The owner's consent to `add` and `import` is the only check before a server starts: nothing asks again per server.
+- A generation overwrites an existing `.claude/settings.json` with that one key, as an agent session's generation has always done. A removal with no server kept leaves that file in place: the setting does nothing without servers.
 
 ## Not in this release
 

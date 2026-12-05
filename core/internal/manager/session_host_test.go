@@ -20,6 +20,10 @@ type fakeHosts struct {
 	materialized []string
 	hooked       []bool
 	ensured      []string
+	mcpWritten   []string
+	mcpServers   []int
+	mcpAttempts  int
+	mcpFailOnce  error
 }
 
 func (f *fakeHosts) Ready(_ context.Context, name string) (*state.HostSlot, error) {
@@ -52,6 +56,21 @@ func (f *fakeHosts) Workspace(name string) (string, error) {
 		return "", err
 	}
 	return f.workspace, nil
+}
+
+func (f *fakeHosts) MaterializeMCP(_ context.Context, name string, selection agent.MCPSelection, worktreePath string) error {
+	if err := f.check(name); err != nil {
+		return err
+	}
+	f.mcpAttempts++
+	if f.mcpFailOnce != nil {
+		err := f.mcpFailOnce
+		f.mcpFailOnce = nil
+		return err
+	}
+	f.mcpWritten = append(f.mcpWritten, worktreePath)
+	f.mcpServers = append(f.mcpServers, len(selection.Servers))
+	return nil
 }
 
 func (f *fakeHosts) Materialize(_ context.Context, name string, _ agent.Agent, worktreePath string, hook bool) error {

@@ -195,10 +195,6 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 	}
 	scope := mcpregistry.Scope{Parent: req.options.parent}
 	role := agent.DelegationRole(req.options.parent)
-	if req.hostName != "" {
-		h.log.Warn("mcp servers not written for a session without agent on a remote host", "session", req.name, "host", req.hostName)
-		return agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)}.SelectMCP(role)
-	}
 	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)}.SelectMCP(role)
 	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
@@ -207,7 +203,7 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 		return selection, nil
 	}
 	h.logMCPSelection(req.name, selection)
-	if err := agent.ProvisionMCP(ctx, space.path, selection); err != nil {
+	if err := h.materializeMCPOn(ctx, req.hostName, space.path, selection); err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
 	return selection, nil

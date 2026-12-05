@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -14,8 +15,21 @@ import (
 
 var errNoSuchSession = errors.New("no such session")
 
-// RefreshMCP writes again the provider files of the session named name from the MCP registry, under the scope the session has now:
-// after a change of its cut or of its agent's set, the next generation is this one. A session without a worktree has nothing to write.
+// MCPRefreshError reports a session whose provider files could not be written again after a change of the MCP sets.
+type MCPRefreshError struct {
+	Session string
+	Err     error
+}
+
+func (e *MCPRefreshError) Error() string {
+	return fmt.Sprintf("refresh the MCP servers of %q: %v", e.Session, e.Err)
+}
+
+func (e *MCPRefreshError) Unwrap() error {
+	return e.Err
+}
+
+// RefreshMCP writes again the provider files of the session named name from the MCP registry, under the scope the session has now.
 func (h *Handler) RefreshMCP(ctx context.Context, name string) error {
 	sess, found := h.st.FindSession(name)
 	if !found {
@@ -39,13 +53,65 @@ func (h *Handler) RefreshMCP(ctx context.Context, name string) error {
 }
 
 func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, scope mcpregistry.Scope, role string) error {
-	if sess.Host != "" {
-		h.log.Warn("mcp servers not written for a session without agent on a remote host", "session", sess.Name, "host", sess.Host)
-		return nil
-	}
 	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)}.SelectMCP(role)
 	if err != nil {
 		return err
 	}
-	return agent.ProvisionMCP(ctx, sess.Worktree, selection)
+	return h.materializeMCPOn(ctx, sess.Host, sess.Worktree, selection)
+}
+
+func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath string, selection agent.MCPSelection) error {
+	if hostName == "" || h.hs == nil {
+		return agent.ProvisionMCP(ctx, worktreePath, selection)
+	}
+	return h.hs.MaterializeMCP(ctx, hostName, selection, worktreePath)
+}
+
+// ChangeMCPUse applies change to the MCP sets, regenerates every session whose kept servers it changes, and applies revert again when a regeneration fails.
+func (h *Handler) ChangeMCPUse(ctx context.Context, change, revert func() error) error {
+	before := h.keptMCP()
+	if err := change(); err != nil {
+		return err
+	}
+	changed := changedMCPSessions(before, h.keptMCP())
+	err := h.refreshAll(ctx, changed)
+	if err == nil {
+		return nil
+	}
+	if revertErr := revert(); revertErr != nil {
+		return errors.Join(err, revertErr)
+	}
+	return errors.Join(err, h.refreshAll(ctx, changed))
+}
+
+func (h *Handler) keptMCP() map[string][]string {
+	kept := make(map[string][]string)
+	sessions := h.st.SnapshotSessions()
+	for idx := range sessions {
+		names := h.st.ActiveMCPNames(sessions[idx].Agent, sessions[idx].Parent, sessions[idx].Name)
+		slices.Sort(names)
+		kept[sessions[idx].Name] = names
+	}
+	return kept
+}
+
+func changedMCPSessions(before, after map[string][]string) []string {
+	var changed []string
+	for name, names := range after {
+		if !slices.Equal(before[name], names) {
+			changed = append(changed, name)
+		}
+	}
+	slices.Sort(changed)
+	return changed
+}
+
+func (h *Handler) refreshAll(ctx context.Context, sessions []string) error {
+	var errs []error
+	for _, name := range sessions {
+		if err := h.RefreshMCP(ctx, name); err != nil {
+			errs = append(errs, &MCPRefreshError{Session: name, Err: err})
+		}
+	}
+	return errors.Join(errs...)
 }

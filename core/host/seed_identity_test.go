@@ -196,6 +196,7 @@ func assertSeedEventIdentity(t *testing.T, events []contracts.Event, sess state.
 }
 
 func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	reg, sess, events, ctx := identitySeedRegistry(t)
 
 	const shellTurnID = "shell.turn-01"
@@ -222,6 +223,7 @@ func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
 }
 
 func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())

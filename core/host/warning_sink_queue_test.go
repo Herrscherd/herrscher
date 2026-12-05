@@ -172,9 +172,7 @@ func TestWarningSinkCountsAnOversizedEntryAsLost(t *testing.T) {
 	if got := droppedWarnings(sink); got != 1 {
 		t.Fatalf("dropped %d entries for one oversized warning, want 1", got)
 	}
-	if _, err := sink.Write([]byte("after\n")); err != nil {
-		t.Fatal(err)
-	}
+	awaitQueued(t, sink.Enqueue([]byte("after\n")))
 	if want := englishLostLine(messages)(1) + "\nafter\n"; out.String() != want {
 		t.Fatalf("output = %q, want the summary of the lost warning then the next one %q", out.String(), want)
 	}
@@ -260,11 +258,16 @@ const queuedWriteGuard = 30 * time.Second
 
 func awaitQueued(t *testing.T, await warningAwait) {
 	t.Helper()
-	budget, stop := budgetAfter(queuedWriteGuard)
-	defer stop()
-	if err := await(budget); err != nil {
+	if err := awaitWritten(t, await); err != nil {
 		t.Fatalf("queued write returned %v, want it written", err)
 	}
+}
+
+func awaitWritten(t *testing.T, await warningAwait) error {
+	t.Helper()
+	budget, stop := budgetAfter(queuedWriteGuard)
+	defer stop()
+	return await(budget)
 }
 
 func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
@@ -285,13 +288,11 @@ func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
 func TestQueuedWriterErrorIsCountedLostBeforeTheNextWrite(t *testing.T) {
 	writer := &refusingEntryWriter{marker: "REFUSED"}
 	messages := newHostMessages()
-	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
-	if _, err := sink.Write([]byte("REFUSED\n")); !errors.Is(err, errEntryRefused) {
+	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger(), withIdleWait(queuedWriteGuard))
+	if err := awaitWritten(t, sink.Enqueue([]byte("REFUSED\n"))); !errors.Is(err, errEntryRefused) {
 		t.Fatalf("the refused queued warning returned %v, want the writer's error", err)
 	}
-	if _, err := sink.Write([]byte("after\n")); err != nil {
-		t.Fatalf("the write after the refused one returned %v, want nil", err)
-	}
+	awaitQueued(t, sink.Enqueue([]byte("after\n")))
 	sink.Close()
 	if want := englishLostLine(messages)(1) + "\nafter\n"; writer.out.String() != want {
 		t.Fatalf("output = %q, want %q: the refused queued warning must be counted lost and announced before the next write", writer.out.String(), want)

@@ -388,13 +388,11 @@ func TestRefusedSummaryBeforeCloseIsNotLoggedUntilClose(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := &summaryRefusingWriter{}
 	messages := newHostMessages()
-	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
+	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withIdleWait(queuedWriteGuard))
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("oversized write returned %v, want errWarningAbandoned", err)
 	}
-	if _, err := sink.Write([]byte("first\n")); err != nil {
-		t.Fatal(err)
-	}
+	awaitQueued(t, sink.Enqueue([]byte("first\n")))
 	awaitSinkLog(t, sink)
 	if logs.String() != "" {
 		t.Fatalf("a summary refused before Close was logged %q, want nothing: the refusal is not final until Close", logs.String())

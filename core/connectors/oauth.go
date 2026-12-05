@@ -18,6 +18,12 @@ const reserveSuffix = ".reserve"
 // ErrSignInNameBusy reports a sign in of a name that another connection holds now, before it has recorded the instance.
 var ErrSignInNameBusy = errors.New("another sign in of this name is in progress: try again once it ends")
 
+// OAuthPages are the texts of the page the browser gets after the provider redirects to the host.
+type OAuthPages = oauthflow.Pages
+
+// ErrRemoveAgain reports a remove whose tokens were already dropped when the connector failed to forget its own files: running remove again finishes it.
+var ErrRemoveAgain = errors.New("the tokens of this instance are already dropped: run remove again to finish")
+
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
 var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
 
@@ -62,12 +68,12 @@ func (s Service) WithOAuthClient(client *http.Client) Service {
 // the authorization URL the operator opens, and the tokens are kept in the
 // vault before the instance is recorded, so an instance never exists without
 // its tokens.
-func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(string)) error {
+func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(string), pages OAuthPages) error {
 	kind := s.kindOf(instance.Kind)
 	if kind.SignIn != contracts.SignInOAuth {
 		return ErrNotOAuthKind
 	}
-	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: kind.OAuth, Link: link, Client: s.oauth.client, Gate: s.oauth.gate})
+	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{Endpoint: kind.OAuth, Pages: pages, Link: link, Client: s.oauth.client, Gate: s.oauth.gate})
 	if err != nil {
 		return err
 	}

@@ -113,7 +113,7 @@ func (s Service) Remove(ctx context.Context, name string) error {
 		return err
 	}
 	if err := s.connector.Forget(ctx, config); err != nil {
-		return err
+		return errors.Join(ErrRemoveAgain, err)
 	}
 	return s.catalog.Remove(ctx, name)
 }

@@ -48,19 +48,20 @@ var ErrFolder = errors.New("the path is a folder")
 
 // Fake is an installed fake connector.
 type Fake struct {
-	family string
-	root   string
-	mu     sync.Mutex
-	calls  []contracts.OperationCall
-	ops    []string
-	runs   []contracts.SignInRun
-	lent   []string
-	oauth  contracts.OAuthEndpoint
-	hold   chan struct{}
-	held   chan struct{}
-	unsent bool
-	broken bool
-	limit  int
+	family       string
+	root         string
+	mu           sync.Mutex
+	calls        []contracts.OperationCall
+	ops          []string
+	runs         []contracts.SignInRun
+	lent         []string
+	oauth        contracts.OAuthEndpoint
+	hold         chan struct{}
+	held         chan struct{}
+	unsent       bool
+	broken       bool
+	forgetBroken bool
+	limit        int
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -332,6 +333,12 @@ func (f *Fake) holds(_ context.Context, dir string, name contracts.ConnectorName
 }
 
 func (f *Fake) forget(_ context.Context, config contracts.ConnectorConfig) error {
+	f.mu.Lock()
+	broken := f.forgetBroken
+	f.mu.Unlock()
+	if broken {
+		return ErrForgetDown
+	}
 	err := os.Remove(filepath.Join(config.Dir, config.Instance.String()+keptSuffix))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -342,6 +349,9 @@ func (f *Fake) forget(_ context.Context, config contracts.ConnectorConfig) error
 // ErrToolDown reports the command of the fake that does not run.
 var ErrToolDown = errors.New("the fake command does not run")
 
+// ErrForgetDown is the failure the fake connector gives when its forget is broken.
+var ErrForgetDown = errors.New("the fake connector could not forget its files")
+
 func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -349,6 +359,13 @@ func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
 		return contracts.ConnectorTool{Command: "fake", Remedy: "fake.remedy"}, ErrToolDown
 	}
 	return contracts.ConnectorTool{Command: "fake", Version: Version}, nil
+}
+
+// SetForgetBroken makes the fake connector fail to forget its files while broken is true.
+func (f *Fake) SetForgetBroken(broken bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.forgetBroken = broken
 }
 
 // BreakTool makes the command the fake drives fail to run.

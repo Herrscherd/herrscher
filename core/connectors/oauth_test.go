@@ -194,7 +194,7 @@ func connectOAuthInstance(t *testing.T, provider *fakeOAuthProvider, service Ser
 	t.Helper()
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
-	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser)); err != nil {
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), oauthflow.Pages{}); err != nil {
 		t.Fatalf("ConnectOAuth: %v", err)
 	}
 }
@@ -229,7 +229,7 @@ func TestFailedSignInLeavesNoInstanceAndNoTokens(t *testing.T) {
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
 
-	err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser))
+	err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), oauthflow.Pages{})
 	if !errors.Is(err, oauthflow.ErrProviderRefused) {
 		t.Fatalf("ConnectOAuth = %v, want ErrProviderRefused", err)
 	}
@@ -304,7 +304,7 @@ func TestPluginCannotReplaceTheAccessToken(t *testing.T) {
 func TestConnectOAuthRefusesAKindThatRunsNoBrowserSignIn(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	_, service, _ := oauthService(t, provider)
-	err := service.ConnectOAuth(t.Context(), Instance{Name: testInstance, Kind: connectorstest.KindPlain}, func(string) {})
+	err := service.ConnectOAuth(t.Context(), Instance{Name: testInstance, Kind: connectorstest.KindPlain}, func(string) {}, oauthflow.Pages{})
 	if !errors.Is(err, ErrNotOAuthKind) {
 		t.Fatalf("ConnectOAuth = %v, want ErrNotOAuthKind", err)
 	}
@@ -384,7 +384,7 @@ func TestASecondConnectionToTheSameNameSaysItIsInProgressAndLeavesTheFirstTokens
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
 
-	err = service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser))
+	err = service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), oauthflow.Pages{})
 	if !errors.Is(err, ErrSignInNameBusy) {
 		t.Fatalf("second ConnectOAuth = %v, want ErrSignInNameBusy while the name is taken", err)
 	}
@@ -432,7 +432,7 @@ func TestTheReservationFileIsRemovedWhenASignInFails(t *testing.T) {
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
 
-	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser)); !errors.Is(err, oauthflow.ErrProviderRefused) {
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), oauthflow.Pages{}); !errors.Is(err, oauthflow.ErrProviderRefused) {
 		t.Fatalf("ConnectOAuth = %v, want ErrProviderRefused", err)
 	}
 	if reservationExists(t, service) {
@@ -454,7 +454,7 @@ func TestTheFirstHoldersReservationFileSurvivesABusyNameAndIsRemovedAfterIt(t *t
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
 
-	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser)); !errors.Is(err, ErrSignInNameBusy) {
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), oauthflow.Pages{}); !errors.Is(err, ErrSignInNameBusy) {
 		t.Fatalf("ConnectOAuth = %v, want ErrSignInNameBusy", err)
 	}
 	if !reservationExists(t, service) {
@@ -626,5 +626,30 @@ func TestRemoveThenAddClearsTheNeedsSignInFlag(t *testing.T) {
 	held, err := store.Load(t.Context(), service.tokenSlot(testInstance))
 	if err != nil || held.NeedsSignIn {
 		t.Fatalf("the tokens after remove and add = %v, %v, want the flag cleared", held, err)
+	}
+}
+
+func TestAFailedForgetAfterTheTokensAsksToRemoveAgain(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	fake, service, store := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service)
+	fake.SetForgetBroken(true)
+
+	if err := service.Remove(t.Context(), testInstance); !errors.Is(err, ErrRemoveAgain) {
+		t.Fatalf("Remove with a failing connector = %v, want ErrRemoveAgain", err)
+	}
+	if _, err := service.Catalog().Find(testInstance); err != nil {
+		t.Fatalf("the instance left the catalogue before its files were forgotten: %v", err)
+	}
+	if _, err := store.Load(t.Context(), service.tokenSlot(testInstance)); !errors.Is(err, oauthflow.ErrNoTokens) {
+		t.Fatalf("the tokens after the first remove = %v, want them dropped", err)
+	}
+
+	fake.SetForgetBroken(false)
+	if err := service.Remove(t.Context(), testInstance); err != nil {
+		t.Fatalf("running remove again: %v", err)
+	}
+	if _, err := service.Catalog().Find(testInstance); err == nil {
+		t.Fatal("running remove again left the instance in the catalogue")
 	}
 }

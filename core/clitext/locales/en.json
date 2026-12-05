@@ -8109,6 +8109,16 @@
     "other": "No {{.Family}}. The operator connects one with `herrscher {{.Family}} add <name> --kind <kind>`."
   },
   {
+    "id": "cli.host.connector.needs_reconnect",
+    "description": "Marker of a connector instance whose sign in must be done again, shown in list",
+    "other": "to reconnect"
+  },
+  {
+    "id": "cli.host.connector.tokens_unreadable",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "tokens unreadable, try again later"
+  },
+  {
     "id": "cli.host.connector.copied",
     "description": "Reply of an operation that copied a stream to a local file",
     "other": "{{.Bytes}} bytes of {{.Instance}}:{{.Path}} copied to {{.To}}."
@@ -8290,9 +8300,99 @@
     "other": "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`"
   },
   {
-    "id": "cli.host.fault.connector_oauth_unhosted",
+    "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
-    "other": "this herrscher does not run the browser sign in of an oauth kind yet"
+    "other": "the provider refused the refresh of this instance: sign in again"
+  },
+  {
+    "id": "cli.host.fault.oauth_no_tokens",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the host holds no token for this instance: sign in again"
+  },
+  {
+    "id": "cli.host.fault.oauth_late",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the operator did not finish the sign in before the deadline"
+  },
+  {
+    "id": "cli.host.fault.oauth_refused",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the provider refused the sign in"
+  },
+  {
+    "id": "cli.host.fault.oauth_loopback",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the loopback address of the sign in could not be listened on"
+  },
+  {
+    "id": "cli.host.fault.oauth_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "another sign in of this family is waiting for the operator"
+  },
+  {
+    "id": "cli.host.fault.oauth_unavailable",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the provider could not answer the token request: try again later"
+  },
+  {
+    "id": "cli.host.fault.oauth_name_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "another sign in of this name is in progress: try again once it ends"
+  },
+  {
+    "id": "cli.host.fault.oauth_client_id",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the client ID of this instance is missing: fill in its client_id setting with the OAuth client ID issued by the service, then connect again"
+  },
+  {
+    "id": "cli.host.fault.oauth_unnamed",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept"
+  },
+  {
+    "id": "cli.host.fault.oauth_needs_sign_in",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "this instance is marked to sign in again: remove it, then add it again"
+  },
+  {
+    "id": "cli.host.fault.oauth_tokens_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
+  },
+  {
+    "id": "cli.host.fault.remove_again",
+    "description": "Text shown to the operator",
+    "other": "the tokens of this instance are already dropped: run remove again to finish"
+  },
+  {
+    "id": "cli.host.fault.ledger_without_token",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn"
+  },
+  {
+    "id": "cli.host.fault.link_unrecorded",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the link was sent to the operator but its ledger entry could not be written"
+  },
+  {
+    "id": "cli.connector.oauth_link",
+    "description": "Reply of herrscher <family> add",
+    "other": "open this link in a browser to sign in, then come back here: {{.Link}}"
+  },
+  {
+    "id": "cli.connector.oauth_note",
+    "description": "Note shown with the link of an OAuth sign in, which tells where the redirect comes back",
+    "other": "open it in a browser on the daemon's machine, or forward the loopback port of the redirect to the machine you open it on."
+  },
+  {
+    "id": "cli.connector.oauth_page_success",
+    "description": "Text shown to the operator",
+    "other": "Sign in complete. You can close this page."
+  },
+  {
+    "id": "cli.connector.oauth_page_failure",
+    "description": "Text shown to the operator",
+    "other": "Sign in failed. Check herrscher's output for the reason."
   },
   {
     "id": "cli.host.fault.connector_add_setting",

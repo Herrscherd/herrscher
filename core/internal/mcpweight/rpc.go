@@ -196,7 +196,7 @@ func listTools(ctx context.Context, session *session) ([]json.RawMessage, error)
 	}); err != nil {
 		return nil, err
 	}
-	if err := session.send(request{JSONRPC: rpcVersion, Method: methodInitialized}); err != nil {
+	if err := session.send(ctx, request{JSONRPC: rpcVersion, Method: methodInitialized}); err != nil {
 		return nil, err
 	}
 	var tools []json.RawMessage
@@ -238,7 +238,7 @@ func totalBytes(tools []json.RawMessage) int {
 func (s *session) call(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	requestID := s.nextID
 	s.nextID++
-	if err := s.send(request{JSONRPC: rpcVersion, ID: &requestID, Method: method, Params: params}); err != nil {
+	if err := s.send(ctx, request{JSONRPC: rpcVersion, ID: &requestID, Method: method, Params: params}); err != nil {
 		return nil, err
 	}
 	for {
@@ -265,12 +265,15 @@ func answers(rawID json.RawMessage, requestID int) bool {
 	return json.Unmarshal(rawID, &id) == nil && id != nil && *id == requestID
 }
 
-func (s *session) send(message request) error {
+func (s *session) send(ctx context.Context, message request) error {
 	payload, err := json.Marshal(message)
 	if err != nil {
 		return fail(CauseProtocol, err)
 	}
 	if _, err := s.stdin.Write(append(payload, '\n')); err != nil {
+		if ctx.Err() != nil {
+			return contextFailure(ctx)
+		}
 		return fail(CauseExited, err)
 	}
 	return nil

@@ -76,7 +76,7 @@ func runPromptContext(t *testing.T, stable bool) string {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	defer closeAndWarn(ln)
+	defer closeAndWarn(testLogger(), ln)
 	accepted := make(chan net.Conn, 1)
 	go func() {
 		conn, acceptErr := ln.Accept()
@@ -104,7 +104,7 @@ func runPromptContext(t *testing.T, stable bool) string {
 	case <-ctx.Done():
 		t.Fatal("the bridge never dialled the hub socket")
 	}
-	defer closeAndWarn(conn)
+	defer closeAndWarn(testLogger(), conn)
 	go drainUntilClosed(conn)
 	line, err := json.Marshal(contracts.Event{T: eventwire.EventInput, Text: "hello"})
 	if err != nil {

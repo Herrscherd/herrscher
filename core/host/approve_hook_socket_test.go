@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
@@ -22,7 +21,16 @@ import (
 
 func privateSocketPath(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "sock")
+	root, err := makeShortRoot()
+	if err != nil {
+		t.Fatalf("makeShortRoot: %v", err)
+	}
+	t.Cleanup(func() {
+		if removeErr := os.RemoveAll(root); removeErr != nil {
+			t.Error(removeErr)
+		}
+	})
+	dir := filepath.Join(root, "sock")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatalf("Mkdir: %v", err)
 	}
@@ -61,14 +69,10 @@ func listenApprovals(t *testing.T, asker contracts.ApprovalAsker) string {
 			t.Errorf("serve: %v", err)
 		}
 	})
-	for range 500 {
-		if _, err := os.Stat(path); err == nil {
-			return path
-		}
-		time.Sleep(time.Millisecond)
+	if err := waitForSocket(t.Context(), path); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("approval socket %s never appeared", path)
-	return ""
+	return path
 }
 
 func forbidDaemon(t *testing.T) hookAsker {

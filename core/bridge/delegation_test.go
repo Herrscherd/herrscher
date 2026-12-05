@@ -14,7 +14,7 @@ func (s stubRoster) Agents() []contracts.AgentInfo { return s.agents }
 
 func TestDelegationBlockListsAgentsAndMarkers(t *testing.T) {
 	r := stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex", Tags: []string{"refactor", "tests"}}}}
-	got := delegationBlock(r, i18n.English)
+	got := delegationBlock(testLogger(), r, i18n.English)
 	for _, want := range []string{"<delegation>", "⟢ delegate:", "⟢ route:", "codex", "refactor"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("delegation block missing %q in:\n%s", want, got)
@@ -23,13 +23,13 @@ func TestDelegationBlockListsAgentsAndMarkers(t *testing.T) {
 }
 
 func TestDelegationBlockIsEmptyWithoutRoster(t *testing.T) {
-	if got := delegationBlock(nil, i18n.English); got != "" {
+	if got := delegationBlock(testLogger(), nil, i18n.English); got != "" {
 		t.Fatalf("nil roster must write no block, got %q", got)
 	}
 }
 
 func TestDelegationBlockIsEmptyForAnEmptyRoster(t *testing.T) {
-	if got := delegationBlock(stubRoster{}, i18n.English); got != "" {
+	if got := delegationBlock(testLogger(), stubRoster{}, i18n.English); got != "" {
 		t.Fatalf("empty roster must write no block, got %q", got)
 	}
 }
@@ -74,7 +74,7 @@ func TestDelegationBlockWarnsAboutAnAgentWhoseRolesCannotBeRead(t *testing.T) {
 			stubRoster: stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}, {Name: "scout", Backend: "claude"}}},
 			unreadable: map[string]string{"codex": tc.cause},
 		}
-		got := delegationBlock(r, tc.lang)
+		got := delegationBlock(testLogger(), r, tc.lang)
 		if !strings.Contains(got, tc.want) {
 			t.Fatalf("%s block misses the warning under its agent:\nwant %q\nin:\n%s", tc.lang, tc.want, got)
 		}
@@ -86,7 +86,7 @@ func TestDelegationBlockWarnsAboutAnAgentWhoseRolesCannotBeRead(t *testing.T) {
 
 func TestDelegationBlockWithoutUnreadableRolesHasNoWarning(t *testing.T) {
 	r := rolesRoster{stubRoster: stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}}}
-	if got := delegationBlock(r, i18n.English); strings.Contains(got, "unavailable") {
+	if got := delegationBlock(testLogger(), r, i18n.English); strings.Contains(got, "unavailable") {
 		t.Fatalf("block warns about roles nobody failed to read:\n%s", got)
 	}
 }
@@ -99,7 +99,7 @@ func TestDelegationBlockReadsTheRosterOnceForRoles(t *testing.T) {
 			{Name: "scout", Backend: "claude"},
 		}},
 	}
-	got := delegationBlock(r, i18n.English)
+	got := delegationBlock(testLogger(), r, i18n.English)
 	if r.rosterCalls != 1 {
 		t.Fatalf("roster read %d times, want one pass for agents and roles together", r.rosterCalls)
 	}
@@ -110,8 +110,8 @@ func TestDelegationBlockReadsTheRosterOnceForRoles(t *testing.T) {
 
 func TestDelegationBlockWithoutRolesIsUnchanged(t *testing.T) {
 	agents := []contracts.AgentInfo{{Name: "codex", Backend: "codex", Tags: []string{"refactor"}}}
-	plain := delegationBlock(stubRoster{agents: agents}, i18n.English)
-	withUnreadableNothing := delegationBlock(rolesRoster{stubRoster: stubRoster{agents: agents}}, i18n.English)
+	plain := delegationBlock(testLogger(), stubRoster{agents: agents}, i18n.English)
+	withUnreadableNothing := delegationBlock(testLogger(), rolesRoster{stubRoster: stubRoster{agents: agents}}, i18n.English)
 	if plain != withUnreadableNothing {
 		t.Fatalf("an agent without worker roles must not change the block:\nplain:\n%s\nwithout roles:\n%s", plain, withUnreadableNothing)
 	}
@@ -129,7 +129,7 @@ func TestDelegationBlockAnnouncesRolesWithTheirModels(t *testing.T) {
 		{Name: "codex", Backend: "codex", Role: "research", Model: "claude-haiku-5-5"},
 		{Name: "scout", Backend: "claude"},
 	}}
-	got := delegationBlock(r, i18n.English)
+	got := delegationBlock(testLogger(), r, i18n.English)
 	for _, want := range []string{
 		"⟢ delegate: <agent>/<role>",
 		"⟢ fanout: <agent>/<role>",
@@ -152,7 +152,7 @@ func TestDelegationBlockAnnouncesRolesWithTheirModels(t *testing.T) {
 
 func TestDelegationBlockRolesNeedARosterThatExposesThem(t *testing.T) {
 	r := stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}}
-	if got := delegationBlock(r, i18n.English); strings.Contains(got, "<agent>/<role>") {
+	if got := delegationBlock(testLogger(), r, i18n.English); strings.Contains(got, "<agent>/<role>") {
 		t.Fatalf("roster without worker roles announces a role syntax:\n%s", got)
 	}
 }

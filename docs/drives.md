@@ -40,7 +40,9 @@ wait until it ends.
 An S3 or R2 drive never touches the file, so it takes no lock and never
 waits.
 
-The OAuth tokens and the Proton sessions live in `drives/rclone.conf`. An S3 or R2 drive never enters
+The OAuth tokens and the Proton sessions live in `drives/rclone.conf`. The
+drives keep signing in through rclone, so the host's own OAuth flow of
+[plugins](plugins.md) is not used by them yet. An S3 or R2 drive never enters
 it: its settings are kept with the drive in `drives/drives.json`, its secret in
 `drives/secrets.json` (0600), and both reach rclone as `RCLONE_CONFIG_<NAME>_*`
 variables in the environment of each run, which only your account can read.
@@ -55,6 +57,10 @@ approval question or on a gateway.
 `herrscher drive add` runs in your terminal, not in the daemon, so the sign in
 and the secret stay between you and rclone. Typed in a session's shell, it goes
 to the daemon instead and asks you, as [below](#a-session-asks-for-a-drive).
+A connector kind that signs in with OAuth is the host's sign in instead of
+rclone's: the terminal prints its authorization link and opens the browser, and
+a session that asks for it gets the same link privately, after you allow it,
+as [plugins](plugins.md) describes.
 
 ```bash
 herrscher drive add gdrive --kind gdrive --folders Neublox,Karamon --agents read

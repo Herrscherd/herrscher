@@ -11,10 +11,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -41,6 +43,8 @@ type hostErrorKey struct {
 
 func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
+		{errLedgerEntryWithoutToken, clitext.HostFaultLedgerWithoutToken},
+		{errLinkUnrecorded, clitext.HostFaultLinkUnrecorded},
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
 		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},
@@ -138,7 +142,6 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectorSignInBusy, "cli.host.fault.connector_sign_in_busy"},
 		{errConnectorSignInLate, "cli.host.fault.connector_sign_in_late"},
 		{errConnectorSignInNowhere, "cli.host.fault.connector_sign_in_nowhere"},
-		{errOAuthUnhosted, "cli.host.fault.connector_oauth_unhosted"},
 		{errConnectorAddSetting, "cli.host.fault.connector_add_setting"},
 		{errGatewayOnlyNoModel, "cli.host.fault.gateway_only_no_model"},
 		{errFanoutNoTasks, "cli.host.fault.fanout_no_tasks"},
@@ -248,6 +251,34 @@ func hostErrorKeys() []hostErrorKey {
 	}
 }
 
+func oauthErrorKeys() []hostErrorKey {
+	return []hostErrorKey{
+		{oauthflow.ErrReconnect, clitext.HostFaultOAuthReconnect},
+		{oauthflow.ErrNoTokens, clitext.HostFaultOAuthNoTokens},
+		{oauthflow.ErrFlowLate, clitext.HostFaultOAuthLate},
+		{oauthflow.ErrProviderRefused, clitext.HostFaultOAuthRefused},
+		{oauthflow.ErrProviderUnavailable, clitext.HostFaultOAuthUnavailable},
+		{oauthflow.ErrUnnamedRefusal, clitext.HostFaultOAuthUnnamed},
+		{oauthflow.ErrNeedsSignIn, clitext.HostFaultOAuthNeedsSignIn},
+		{oauthflow.ErrLoopbackBusy, clitext.HostFaultOAuthLoopback},
+		{oauthflow.ErrFlowBusy, clitext.HostFaultOAuthBusy},
+		{oauthflow.ErrTokensBusy, clitext.HostFaultOAuthTokensBusy},
+		{connectors.ErrRemoveAgain, clitext.HostFaultRemoveAgain},
+		{connectors.ErrSignInNameBusy, clitext.HostFaultOAuthNameBusy},
+		{connectors.ErrClientIDMissing, clitext.HostFaultOAuthClientID},
+	}
+}
+
+// OAuthSignInKey returns the catalog key of a failure of a browser sign in, and false when err is none of them.
+func OAuthSignInKey(err error) (clitext.Key, bool) {
+	for _, known := range oauthErrorKeys() {
+		if errors.Is(err, known.sentinel) {
+			return clitext.Key(known.key), true
+		}
+	}
+	return "", false
+}
+
 func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, err error) error {
 	if err == nil {
 		return nil
@@ -275,7 +306,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 			translated = true
 		}
 	}
-	for _, table := range [...][]hostErrorKey{hostErrorKeys(), deviceErrorKeys()} {
+	for _, table := range [...][]hostErrorKey{hostErrorKeys(), deviceErrorKeys(), oauthErrorKeys()} {
 		for _, known := range table {
 			if !errors.Is(err, known.sentinel) {
 				continue

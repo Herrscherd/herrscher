@@ -27,6 +27,9 @@ const (
 	noticeConnectorSignIn     = "selftools.connector_sign_in"
 	noticeConnectorAddRequest = "selftools.connector_add_requested"
 	noticeConnectorLinkStays  = "selftools.connector_sign_in_link_stays"
+	noticeConnectorReconnect  = "selftools.connector_reconnect"
+	noticeLinkUnrecorded      = "selftools.link_unrecorded"
+	noticeLedgerUnreadable    = "selftools.ledger_unreadable"
 	noticeParamFamily         = "Family"
 	noticeParamInstance       = "Instance"
 	noticeParamKind           = "Kind"
@@ -248,7 +251,12 @@ func (v *connectorVerbs) guardAdd(ctx context.Context, session string, input con
 	if caller := connectorCallerOf(v.store, authz.SessionPrincipal(session)); caller.Incarnation == "" {
 		return connectors.ErrNoIncarnation
 	}
-	if request.kind.Linked && !v.notices.reachesOperator(session) {
+	if interactiveSignIn(request.kind) {
+		if err := v.ledger.verify(); err != nil {
+			return err
+		}
+	}
+	if interactiveSignIn(request.kind) && !v.notices.reachesOperator(session) {
 		return errConnectorSignInNowhere
 	}
 	return v.service.Free(ctx, request.name)
@@ -270,7 +278,7 @@ func (v *connectorVerbs) add(ctx context.Context, input contracts.Input) (contra
 		return contracts.Result{}, err
 	}
 	switch {
-	case request.kind.Linked:
+	case interactiveSignIn(request.kind):
 		return v.signIn(ctx, caller, request)
 	case request.kind.SignIn == contracts.SignInNone:
 		return v.addPlain(ctx, caller, request)
@@ -298,18 +306,31 @@ func (v *connectorVerbs) askOperatorToAdd(ctx context.Context, caller connectors
 	return contracts.DataResult(v.text(ctx, clitext.HostConnectorAddRequested, clitext.Params{clitext.ParamInstance: request.name.String(), clitext.ParamKind: request.kind.Name})), nil
 }
 
+func interactiveSignIn(kind contracts.ConnectorKind) bool {
+	return kind.Linked || kind.SignIn == contracts.SignInOAuth
+}
+
 func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
 	if !v.signIns.TryLock() {
 		return contracts.Result{}, errConnectorSignInBusy
 	}
 	defer v.signIns.Unlock()
+	if err := v.ledger.verify(); err != nil {
+		return contracts.Result{}, err
+	}
 	if !v.notices.reachesOperator(caller.Session) {
 		return contracts.Result{}, errConnectorSignInNowhere
 	}
 	instance := request.instance()
-	secrets, err := v.runSignIn(ctx, caller.Session, instance)
-	if err == nil {
-		err = v.service.Add(ctx, instance, secrets)
+	var err error
+	if request.kind.SignIn == contracts.SignInOAuth {
+		err = v.runOAuthSignIn(ctx, caller.Session, instance)
+	} else {
+		var secrets map[string]contracts.ConnectorSecret
+		secrets, err = v.runSignIn(ctx, caller.Session, instance)
+		if err == nil {
+			err = v.service.Add(ctx, instance, secrets)
+		}
 	}
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
 		return contracts.Result{}, journalErr
@@ -318,6 +339,26 @@ func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, r
 }
 
 func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) (map[string]contracts.ConnectorSecret, error) {
+	var secrets map[string]contracts.ConnectorSecret
+	err := v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
+		run := contracts.SignInRun{Link: link, Text: v.pluginText(v.notices.languageOf(session))}
+		var err error
+		secrets, err = v.service.SignIn(signInCtx, instance, run)
+		return err
+	})
+	return secrets, err
+}
+
+func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, instance connectors.Instance) error {
+	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
+		note := v.pluginText(v.notices.languageOf(session))(clitext.ConnectorOAuthNote, nil)
+		text := v.pluginText(v.notices.languageOf(session))
+		pages := connectors.OAuthPages{Success: text(clitext.ConnectorOAuthPageSuccess, nil), Failure: text(clitext.ConnectorOAuthPageFailure, nil)}
+		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages)
+	})
+}
+
+func (v *connectorVerbs) runLinked(ctx context.Context, session string, instance connectors.Instance, sign func(signInCtx context.Context, link func(link, note string)) error) error {
 	timed, cancel := context.WithTimeoutCause(ctx, connectorSignInWait, errConnectorSignInLate)
 	defer cancel()
 	signInCtx, abort := context.WithCancelCause(timed)
@@ -335,12 +376,11 @@ func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance
 			return v.notices.postToOperator(signInCtx, session, noticeConnectorSignIn, params, v.ledger)
 		}, func() { abort(errConnectorSignInNowhere) })
 	}
-	run := contracts.SignInRun{Link: onLink, Text: v.pluginText(v.notices.languageOf(session))}
-	secrets, err := v.service.SignIn(signInCtx, instance, run)
+	err := sign(signInCtx, onLink)
 	if cause := context.Cause(signInCtx); err != nil && cause != nil {
 		err = errors.Join(cause, err)
 	}
-	return secrets, err
+	return err
 }
 
 type operatorLinks struct {

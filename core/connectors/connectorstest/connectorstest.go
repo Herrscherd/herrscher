@@ -33,6 +33,8 @@ const (
 	KindTyped = "typed"
 	// KindPlain needs no sign in.
 	KindPlain = "plain"
+	// KindOAuth signs in through a browser sign in the host runs, and the plugin reads only its access token.
+	KindOAuth = "oauth"
 	// Link is the link a linked sign in hands the operator, before the instance name.
 	Link = "https://sign.example/"
 	// Note is what the operator needs to open the link.
@@ -46,18 +48,20 @@ var ErrFolder = errors.New("the path is a folder")
 
 // Fake is an installed fake connector.
 type Fake struct {
-	family string
-	root   string
-	mu     sync.Mutex
-	calls  []contracts.OperationCall
-	ops    []string
-	runs   []contracts.SignInRun
-	lent   []string
-	hold   chan struct{}
-	held   chan struct{}
-	unsent bool
-	broken bool
-	limit  int
+	family       string
+	root         string
+	mu           sync.Mutex
+	calls        []contracts.OperationCall
+	ops          []string
+	runs         []contracts.SignInRun
+	lent         []string
+	oauth        contracts.OAuthEndpoint
+	hold         chan struct{}
+	held         chan struct{}
+	unsent       bool
+	broken       bool
+	forgetBroken bool
+	limit        int
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -67,6 +71,13 @@ type Listed struct {
 
 // Truncated is the line the text of a listing ends with when entries were left out.
 const Truncated = "(more entries were left out)"
+
+// UseOAuth sets the endpoint of the KindOAuth kind, before Connector declares it.
+func (f *Fake) UseOAuth(endpoint contracts.OAuthEndpoint) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.oauth = endpoint
+}
 
 // CapListings makes every listing keep its first limit entries and say it left the others out.
 func (f *Fake) CapListings(limit int) {
@@ -111,7 +122,7 @@ func (f *Fake) Connector() *contracts.Connector {
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
-	return []contracts.ConnectorKind{
+	kinds := []contracts.ConnectorKind{
 		{Name: KindKeyed, Help: "fake.kind.keyed", SignIn: contracts.SignInKeys, Settings: []contracts.ConnectorSetting{
 			{Key: "region", Help: "fake.setting.region"},
 			{Key: "secret", Help: "fake.setting.secret", Required: true, Secret: true},
@@ -124,6 +135,14 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 		}},
 		{Name: KindPlain, Help: "fake.kind.plain"},
 	}
+	if endpoint := f.oauthEndpoint(); endpoint.AuthURL != "" {
+		kind := contracts.ConnectorKind{Name: KindOAuth, Help: "fake.kind.oauth", SignIn: contracts.SignInOAuth, OAuth: endpoint}
+		if endpoint.ClientIDSetting != "" {
+			kind.Settings = []contracts.ConnectorSetting{{Key: endpoint.ClientIDSetting, Help: "fake.setting.client_id", Required: true}}
+		}
+		kinds = append(kinds, kind)
+	}
+	return kinds
 }
 
 type instance struct {
@@ -131,7 +150,22 @@ type instance struct {
 	dir  string
 }
 
+func (f *Fake) oauthEndpoint() contracts.OAuthEndpoint {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.oauth
+}
+
 func (f *Fake) build(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) (*instance, error) {
+	if config.Kind == KindOAuth {
+		access, err := secrets.Secret(ctx, contracts.ConnectorAccessToken)
+		if err != nil {
+			return nil, err
+		}
+		f.mu.Lock()
+		f.lent = append(f.lent, access.Reveal())
+		f.mu.Unlock()
+	}
 	if config.Kind == KindKeyed {
 		secret, err := secrets.Secret(ctx, "secret")
 		if err != nil {
@@ -303,6 +337,12 @@ func (f *Fake) holds(_ context.Context, dir string, name contracts.ConnectorName
 }
 
 func (f *Fake) forget(_ context.Context, config contracts.ConnectorConfig) error {
+	f.mu.Lock()
+	broken := f.forgetBroken
+	f.mu.Unlock()
+	if broken {
+		return ErrForgetDown
+	}
 	err := os.Remove(filepath.Join(config.Dir, config.Instance.String()+keptSuffix))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -313,6 +353,9 @@ func (f *Fake) forget(_ context.Context, config contracts.ConnectorConfig) error
 // ErrToolDown reports the command of the fake that does not run.
 var ErrToolDown = errors.New("the fake command does not run")
 
+// ErrForgetDown is the failure the fake connector gives when its forget is broken.
+var ErrForgetDown = errors.New("the fake connector could not forget its files")
+
 func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -320,6 +363,13 @@ func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
 		return contracts.ConnectorTool{Command: "fake", Remedy: "fake.remedy"}, ErrToolDown
 	}
 	return contracts.ConnectorTool{Command: "fake", Version: Version}, nil
+}
+
+// SetForgetBroken makes the fake connector fail to forget its files while broken is true.
+func (f *Fake) SetForgetBroken(broken bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.forgetBroken = broken
 }
 
 // BreakTool makes the command the fake drives fail to run.
@@ -415,4 +465,55 @@ func (f *Fake) SignIns() []contracts.SignInRun {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.runs)
+}
+
+const (
+	checkAccess     = "checked-access-token"
+	checkRefresh    = "checked-refresh-token"
+	checkRefreshKey = "refresh_token"
+	checkInstance   = "checked"
+)
+
+// CheckOAuth fails tb unless every OAuth kind of connector builds from its
+// access token alone: the plugin's build asks the secrets for
+// [contracts.ConnectorAccessToken] and for nothing else, and the refresh token
+// the host keeps never reaches it.
+func CheckOAuth(tb testing.TB, connector *contracts.Connector) {
+	tb.Helper()
+	name, err := contracts.ParseConnectorName(checkInstance)
+	if err != nil {
+		tb.Fatalf("ParseConnectorName: %v", err)
+	}
+	kinds := connector.Kinds()
+	for index := range kinds {
+		if kinds[index].SignIn != contracts.SignInOAuth {
+			continue
+		}
+		source := &checkedSecrets{values: map[string]string{contracts.ConnectorAccessToken: checkAccess, checkRefreshKey: checkRefresh}}
+		config := contracts.ConnectorConfig{Instance: name, Kind: kinds[index].Name, Dir: tb.TempDir()}
+		if _, err := connector.Build(context.Background(), config, source); err != nil {
+			tb.Fatalf("Build of the OAuth kind %s = %v", kinds[index].Name, err)
+		}
+		if !slices.Equal(source.asked, []string{contracts.ConnectorAccessToken}) {
+			tb.Fatalf("the OAuth kind %s asked for %q, want only %q", kinds[index].Name, source.asked, contracts.ConnectorAccessToken)
+		}
+	}
+}
+
+type checkedSecrets struct {
+	values map[string]string
+	asked  []string
+}
+
+func (s *checkedSecrets) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
+	s.asked = append(s.asked, key)
+	value, held := s.values[key]
+	if !held {
+		return contracts.ConnectorSecret{}, contracts.ErrConnectorSecretMissing
+	}
+	return contracts.NewConnectorSecret(value)
+}
+
+func (s *checkedSecrets) Replace(context.Context, string, contracts.ConnectorSecret) error {
+	return contracts.ErrUndeclaredSecret
 }

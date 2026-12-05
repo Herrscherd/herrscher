@@ -87,6 +87,7 @@ type operatorPost struct {
 	poster contracts.OperatorPoster
 	conv   contracts.Conversation
 	id     contracts.MessageID
+	token  string
 }
 
 func (d *sessionDriver) postsForOperator() bool {
@@ -96,8 +97,13 @@ func (d *sessionDriver) postsForOperator() bool {
 	})
 }
 
-func (d *sessionDriver) postForOperator(ctx context.Context, text string) []operatorPost {
-	var posts []operatorPost
+type operatorTarget struct {
+	poster contracts.OperatorPoster
+	conv   contracts.Conversation
+}
+
+func (d *sessionDriver) operatorTargets() []operatorTarget {
+	var targets []operatorTarget
 	for _, gateway := range d.gateways {
 		if gateway.Gateway == nil {
 			continue
@@ -106,13 +112,20 @@ func (d *sessionDriver) postForOperator(ctx context.Context, text string) []oper
 		if !private {
 			continue
 		}
-		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
-		posted, err := poster.PostForOperator(ctx, conv, text)
+		targets = append(targets, operatorTarget{poster: poster, conv: contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}})
+	}
+	return targets
+}
+
+func (d *sessionDriver) postForOperator(ctx context.Context, text string, targets []operatorTarget) []operatorPost {
+	var posts []operatorPost
+	for _, target := range targets {
+		posted, err := target.poster.PostForOperator(ctx, target.conv, text)
 		if posted != "" {
-			posts = append(posts, operatorPost{poster: poster, conv: conv, id: posted})
+			posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken()})
 		}
 		if err != nil {
-			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", conv.Gateway, "err", err)
+			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", target.conv.Gateway, "err", err)
 		}
 	}
 	return posts

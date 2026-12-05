@@ -254,8 +254,10 @@ func TestAnOversizedHelloIsRefused(t *testing.T) {
 	}
 }
 
+const muteClientWireTimeout = 3 * time.Second
+
 func TestAMuteClientIsCutAfterTheWireTimeout(t *testing.T) {
-	rig := newDeviceRigAt(t, "127.0.0.1:0", time.Now, 300*time.Millisecond)
+	rig := newDeviceRigAt(t, "127.0.0.1:0", time.Now, muteClientWireTimeout)
 	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
 	defer closeRead(conn)
 	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {

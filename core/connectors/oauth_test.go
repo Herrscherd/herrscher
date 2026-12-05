@@ -71,11 +71,13 @@ func (m *memoryTokens) held() int {
 }
 
 type fakeOAuthProvider struct {
-	t             *testing.T
-	server        *httptest.Server
-	denied        bool
-	refuseRefresh bool
-	refuseUnnamed bool
+	t                *testing.T
+	server           *httptest.Server
+	denied           bool
+	refuseRefresh    bool
+	refuseUnnamed    bool
+	refreshClientsMu sync.Mutex
+	refreshClients   []string
 }
 
 func newFakeOAuthProvider(t *testing.T) *fakeOAuthProvider {
@@ -133,6 +135,9 @@ func (p *fakeOAuthProvider) token(writer http.ResponseWriter, request *http.Requ
 			}
 			return
 		}
+		p.refreshClientsMu.Lock()
+		p.refreshClients = append(p.refreshClients, request.PostForm.Get("client_id"))
+		p.refreshClientsMu.Unlock()
 		if p.refuseRefresh || request.PostForm.Get("refresh_token") != oauthRefresh {
 			writer.Header().Set("Content-Type", "application/json")
 			writer.WriteHeader(http.StatusBadRequest)
@@ -178,8 +183,13 @@ func browseTo(t *testing.T, provider *fakeOAuthProvider, wait *sync.WaitGroup) f
 
 func oauthService(t *testing.T, provider *fakeOAuthProvider) (*connectorstest.Fake, Service, *memoryTokens) {
 	t.Helper()
+	return oauthServiceWith(t, provider, provider.endpoint())
+}
+
+func oauthServiceWith(t *testing.T, provider *fakeOAuthProvider, endpoint contracts.OAuthEndpoint) (*connectorstest.Fake, Service, *memoryTokens) {
+	t.Helper()
 	fake := connectorstest.New(t, testFamily)
-	fake.UseOAuth(provider.endpoint())
+	fake.UseOAuth(endpoint)
 	store := newMemoryTokens()
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	service := NewService(catalog, fake.Connector()).WithTokenStore(store).WithOAuthClient(provider.server.Client())
@@ -651,5 +661,145 @@ func TestAFailedForgetAfterTheTokensAsksToRemoveAgain(t *testing.T) {
 	}
 	if _, err := service.Catalog().Find(testInstance); err == nil {
 		t.Fatal("running remove again left the instance in the catalogue")
+	}
+}
+
+const testClientIDSetting = "client_id"
+
+func clientIDSettingEndpoint(provider *fakeOAuthProvider) contracts.OAuthEndpoint {
+	endpoint := provider.endpoint()
+	endpoint.ClientID = ""
+	endpoint.ClientIDSetting = testClientIDSetting
+	return endpoint
+}
+
+func instanceWithClientID(name, clientID string) Instance {
+	return Instance{Name: name, Kind: connectorstest.KindOAuth, Settings: map[string]string{testClientIDSetting: clientID}}
+}
+
+func TestEndpointOfTakesTheClientIDOfTheInstance(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, _ := oauthServiceWith(t, provider, clientIDSettingEndpoint(provider))
+
+	endpoint, err := service.endpointOf(instanceWithClientID(testInstance, "  "+oauthClient+"\n"))
+	if err != nil {
+		t.Fatalf("endpointOf: %v", err)
+	}
+	if endpoint.ClientID != oauthClient || endpoint.ClientIDSetting != "" {
+		t.Fatalf("endpointOf = {ClientID: %q, ClientIDSetting: %q}, want the trimmed client ID and no setting", endpoint.ClientID, endpoint.ClientIDSetting)
+	}
+}
+
+func TestEndpointOfRefusesAnInstanceWithoutItsClientID(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, _ := oauthServiceWith(t, provider, clientIDSettingEndpoint(provider))
+
+	for _, clientID := range []string{"", "   "} {
+		if _, err := service.endpointOf(instanceWithClientID(testInstance, clientID)); !errors.Is(err, ErrClientIDMissing) {
+			t.Fatalf("endpointOf with client ID %q = %v, want ErrClientIDMissing", clientID, err)
+		}
+	}
+	if _, err := service.endpointOf(oauthInstance(testInstance)); !errors.Is(err, ErrClientIDMissing) {
+		t.Fatalf("endpointOf without the setting = %v, want ErrClientIDMissing", err)
+	}
+}
+
+func TestEndpointOfKeepsTheStaticClientIDOfAKind(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, _ := oauthService(t, provider)
+
+	endpoint, err := service.endpointOf(oauthInstance(testInstance))
+	if err != nil {
+		t.Fatalf("endpointOf: %v", err)
+	}
+	if endpoint.ClientID != oauthClient {
+		t.Fatalf("endpointOf.ClientID = %q, want the static %q", endpoint.ClientID, oauthClient)
+	}
+}
+
+func TestConnectOAuthRefusesAMissingClientIDBeforeBrowsing(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, _ := oauthServiceWith(t, provider, clientIDSettingEndpoint(provider))
+	linked := false
+	err := service.ConnectOAuth(t.Context(), instanceWithClientID(testInstance, ""), func(string) { linked = true }, OAuthPages{})
+	if !errors.Is(err, ErrClientIDMissing) {
+		t.Fatalf("ConnectOAuth = %v, want ErrClientIDMissing", err)
+	}
+	if linked {
+		t.Fatal("ConnectOAuth opened a browser link without a client ID")
+	}
+	if _, err := service.Catalog().Find(testInstance); err == nil {
+		t.Fatal("a refused sign in left the instance in the catalogue")
+	}
+}
+
+func TestConnectOAuthSignsInWithTheClientIDOfTheInstance(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, store := oauthServiceWith(t, provider, clientIDSettingEndpoint(provider))
+	var browser sync.WaitGroup
+	t.Cleanup(browser.Wait)
+	open := browseTo(t, provider, &browser)
+	var links []string
+	link := func(target string) {
+		links = append(links, target)
+		open(target)
+	}
+	if err := service.ConnectOAuth(t.Context(), instanceWithClientID(testInstance, oauthClient), link, OAuthPages{}); err != nil {
+		t.Fatalf("ConnectOAuth: %v", err)
+	}
+	if len(links) != 1 {
+		t.Fatalf("ConnectOAuth opened %d links, want 1", len(links))
+	}
+	authorized, err := url.Parse(links[0])
+	if err != nil {
+		t.Fatalf("the link is not a URL: %v", err)
+	}
+	if got := authorized.Query().Get("client_id"); got != oauthClient {
+		t.Fatalf("the authorization link carries client_id %q, want the instance's %q", got, oauthClient)
+	}
+	if store.held() != 1 {
+		t.Fatalf("the sign in kept %d token slots, want 1", store.held())
+	}
+}
+
+func TestRefreshSendsTheClientIDOfTheInstance(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, store := oauthServiceWith(t, provider, clientIDSettingEndpoint(provider))
+	if err := service.Catalog().Add(t.Context(), instanceWithClientID("stale-one", oauthClient), nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	stale := oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour)}
+	if err := store.Save(t.Context(), service.tokenSlot("stale-one"), stale); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	if _, err := service.build(t.Context(), instanceWithClientID("stale-one", oauthClient)); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	provider.refreshClientsMu.Lock()
+	defer provider.refreshClientsMu.Unlock()
+	if len(provider.refreshClients) != 1 || provider.refreshClients[0] != oauthClient {
+		t.Fatalf("the refresh sent client IDs %q, want the instance's %q", provider.refreshClients, oauthClient)
+	}
+}
+
+func TestBuildRefusesAnOAuthInstanceWithoutItsClientID(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, store := oauthServiceWith(t, provider, clientIDSettingEndpoint(provider))
+	if err := service.Catalog().Add(t.Context(), instanceWithClientID("stale-one", oauthClient), nil, ""); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	stale := oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour)}
+	if err := store.Save(t.Context(), service.tokenSlot("stale-one"), stale); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	if _, err := service.build(t.Context(), instanceWithClientID("stale-one", "")); !errors.Is(err, ErrClientIDMissing) {
+		t.Fatalf("build = %v, want ErrClientIDMissing", err)
+	}
+	provider.refreshClientsMu.Lock()
+	defer provider.refreshClientsMu.Unlock()
+	if len(provider.refreshClients) != 0 {
+		t.Fatalf("a refresh went out without a client ID: %q", provider.refreshClients)
 	}
 }

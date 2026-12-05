@@ -22,6 +22,7 @@ func TestEveryOAuthSignInFailureHasItsOwnCatalogKey(t *testing.T) {
 		{oauthflow.ErrLoopbackBusy, clitext.HostFaultOAuthLoopback},
 		{oauthflow.ErrFlowBusy, clitext.HostFaultOAuthBusy},
 		{connectors.ErrSignInNameBusy, clitext.HostFaultOAuthNameBusy},
+		{connectors.ErrClientIDMissing, clitext.HostFaultOAuthClientID},
 		{oauthflow.ErrTokensBusy, clitext.HostFaultOAuthTokensBusy},
 		{connectors.ErrRemoveAgain, clitext.HostFaultRemoveAgain},
 	}

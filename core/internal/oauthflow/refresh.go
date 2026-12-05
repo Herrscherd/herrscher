@@ -44,6 +44,12 @@ func NewRefresher(endpoint contracts.OAuthEndpoint, store Store, client *http.Cl
 // ErrNeedsSignIn without asking the provider again. Other failures keep the
 // tokens. The other slots are untouched.
 func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
+	return r.AccessFor(ctx, slot, r.endpoint)
+}
+
+// AccessFor is Access for an instance whose endpoint is endpoint, such as one
+// whose client ID the operator gave in a setting of the instance.
+func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (string, error) {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {
 		return "", err
@@ -65,7 +71,7 @@ func (r *Refresher) Access(ctx context.Context, slot string) (string, error) {
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", tokens.RefreshToken)
-	refreshed, err := exchange(ctx, clientOf(r.client), r.endpoint, form, ErrReconnect, ErrUnnamedRefusal)
+	refreshed, err := exchange(ctx, clientOf(r.client), endpoint, form, ErrReconnect, ErrUnnamedRefusal)
 	if errors.Is(err, ErrReconnect) {
 		return "", r.reconnect(ctx, slot)
 	}

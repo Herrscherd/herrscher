@@ -758,7 +758,7 @@
   {
     "id": "cli.connector.legacy_file",
     "description": "Error: a plaintext connector secrets file from an earlier version is still in the state directory, with its path, the family and the command that adds the connector again",
-    "other": "The plaintext connector secrets file {{.Path}} is still in the state directory, and the daemon refuses to read it. Delete it, then add the {{.Family}} connector again with `herrscher {{.Family}} add <name> --kind <kind>` to store its secret in the vault."
+    "other": "The plaintext connector secrets file {{.Path}} is still in the state directory, and the daemon refuses to read it. Delete it, remove each {{.Family}} instance with `herrscher {{.Family}} remove <name>`, then add it again with `herrscher {{.Family}} add <name> --kind <kind>` to store its secret in the vault."
   },
   {
     "id": "cli.env.read_failed",

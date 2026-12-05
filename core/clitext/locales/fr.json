@@ -758,7 +758,7 @@
   {
     "id": "cli.connector.legacy_file",
     "description": "Erreur : un fichier de secrets de connecteur en clair d'une version antérieure est encore dans le dossier d'état, avec son chemin, la famille et la commande qui ajoute de nouveau le connecteur",
-    "other": "Le fichier de secrets de connecteur en clair {{.Path}} est encore dans le dossier d'état, et le daemon refuse de le lire. Supprime-le, puis ajoute de nouveau le connecteur {{.Family}} avec `herrscher {{.Family}} add <nom> --kind <genre>` pour ranger son secret dans le coffre."
+    "other": "Le fichier de secrets de connecteur en clair {{.Path}} est encore dans le dossier d'état, et le daemon refuse de le lire. Supprime-le, retire chaque instance {{.Family}} avec `herrscher {{.Family}} remove <nom>`, puis ajoute-la de nouveau avec `herrscher {{.Family}} add <nom> --kind <genre>` pour ranger son secret dans le coffre."
   },
   {
     "id": "cli.env.read_failed",

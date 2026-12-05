@@ -5,6 +5,7 @@ go 1.27.0
 toolchain go1.27.4
 
 require (
+	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.1.1
 	github.com/Herrscherd/herrscher-claude-backend v0.21.0
@@ -36,7 +37,7 @@ require (
 	github.com/nats-io/nats-server/v2 v2.15.3
 	github.com/nats-io/nats.go v1.56.0
 	github.com/rivo/uniseg v0.4.7
-	github.com/rogpeppe/go-internal v1.14.1
+	github.com/rogpeppe/go-internal v1.16.0
 	github.com/zalando/go-keyring v0.2.8
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.48.0
@@ -53,6 +54,7 @@ require (
 )
 
 require (
+	filippo.io/hpke v0.4.0 // indirect
 	github.com/Herrscherd/dctl v1.11.0 // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect

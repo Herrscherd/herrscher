@@ -57,8 +57,28 @@ type Resolver struct {
 }
 
 // NewResolver builds a Resolver for the categories in remote, reaching them over NATS at natsURL.
+// Its remote dials are plaintext and only reach loopback; production code uses NewResolverWithTLS.
 func NewResolver(owner *Messages, remote map[contracts.Category]bool, natsURL string) *Resolver {
 	return newResolver(owner.owner, remote, natsURL)
+}
+
+// NewResolverWithTLS builds a Resolver like NewResolver, with the mTLS settings of tlsCfg applied to every remote
+// dial. An empty tlsCfg keeps plaintext loopback; a partial one fails with *transport.TLSHalfConfiguredError.
+func NewResolverWithTLS(owner *Messages, remote map[contracts.Category]bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
+	return newResolverWithTLS(owner.owner, remote, natsURL, tlsCfg)
+}
+
+func newResolverWithTLS(messages *hostMessages, remote map[contracts.Category]bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
+	resolver := newResolver(messages, remote, natsURL)
+	if !tlsCfg.Enabled() {
+		return resolver, nil
+	}
+	creds, err := remoteCredentials(tlsCfg)
+	if err != nil {
+		return nil, err
+	}
+	resolver.setCredentials(creds)
+	return resolver, nil
 }
 
 func newResolver(messages *hostMessages, remote map[contracts.Category]bool, natsURL string) *Resolver {
@@ -131,10 +151,7 @@ func (r *Resolver) SetMetrics(m *metrics.Registry) {
 	r.metrics = m
 }
 
-// SetCredentials installs the transport credentials the remote dial authenticates
-// with. nil keeps plaintext loopback (the default); an mTLS credential is required
-// to dial a category running on another host.
-func (r *Resolver) SetCredentials(c credentials.TransportCredentials) {
+func (r *Resolver) setCredentials(c credentials.TransportCredentials) {
 	r.creds = c
 }
 

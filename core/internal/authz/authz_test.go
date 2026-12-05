@@ -646,7 +646,7 @@ func TestOnlyOwnerAndOperatorAddOrLinkAPerson(t *testing.T) {
 }
 
 func TestOnlyTheOwnerRunsVaultVerbs(t *testing.T) {
-	paths := [][]string{{"vault"}, {"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}}
+	paths := [][]string{{"vault"}, {"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}, {"vault", "export"}}
 	p := Principal{ID: "chat:1"}
 	for _, role := range []Role{RoleOperator, RoleSteward, RoleMember, RoleViewer, RoleAgent} {
 		for _, path := range paths {
@@ -686,7 +686,7 @@ func TestMCPRegistryWritesAreOwnerOnly(t *testing.T) {
 func TestASessionNeverPutsAVaultVerbToTheOperator(t *testing.T) {
 	session := SessionPrincipal("revue")
 	for _, role := range []Role{RoleAgent, RoleSteward} {
-		for _, path := range [][]string{{"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}} {
+		for _, path := range [][]string{{"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}, {"vault", "export"}} {
 			if Escalable(req(session, path...), role) {
 				t.Fatalf("a %s session may put %v to the operator", role, path)
 			}

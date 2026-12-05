@@ -105,12 +105,22 @@ func announceEvery(ctx context.Context, conn *nats.Conn, ann transport.Announcem
 	}
 }
 
+func pluginHostNATSURL(flagged string) string {
+	if flagged != "" {
+		return flagged
+	}
+	if url := os.Getenv("HERRSCHER_NATS"); url != "" {
+		return url
+	}
+	return nats.DefaultURL
+}
+
 func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
 	translator := messages.For(lang)
 	flags := flag.NewFlagSet("plugin-host", flag.ContinueOnError)
 	category := flags.String("category", "", translator.Text(clitext.PluginHostFlagCategory, nil))
-	natsURL := flags.String("nats", nats.DefaultURL, translator.Text(clitext.PluginHostFlagNATS, nil))
+	natsURL := flags.String("nats", "", translator.Text(clitext.PluginHostFlagNATS, nil))
 	instanceID := flags.String("instance", "", translator.Text(clitext.PluginHostFlagInstance, nil))
 	if err := translator.Err(); err != nil {
 		return err
@@ -122,9 +132,9 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 		return renderError(messages, lang, errUnsupportedCategory, clitext.PluginHostUnsupported, clitext.Params{clitext.ParamCategory: strconv.Quote(*category)})
 	}
 
-	tlsCfg := tlsConfigFromEnv()
+	tlsCfg := host.RemoteTLSFromEnv()
 	if err := tlsCfg.Validate(); err != nil {
-		return renderError(messages, lang, err, clitext.PluginHostFailed, clitext.Params{clitext.ParamErr: err.Error()})
+		return renderError(messages, lang, err, clitext.PluginHostFailed, clitext.Params{clitext.ParamErr: hostMessages.Localize(messages, lang, err).Error()})
 	}
 
 	host.CaptureAnnounceKey()
@@ -158,7 +168,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 		return regErr
 	}
 
-	conn, err := nats.Connect(*natsURL)
+	conn, err := host.ConnectNATS(pluginHostNATSURL(*natsURL))
 	if err != nil {
 		return err
 	}

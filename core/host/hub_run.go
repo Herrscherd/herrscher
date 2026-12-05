@@ -209,7 +209,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return err
 	}
-	devicesListeners, err := listenOnDeviceRoutes(ctx, messages, cfg, store, settings.routes, tailnet)
+	devicesListeners, err := listenOnDeviceRoutes(ctx, messages, announcer, cfg, store, settings.routes, tailnet)
 	if err != nil {
 		return err
 	}

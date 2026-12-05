@@ -26,7 +26,7 @@ func RemoteRuntimeDir(ctx context.Context, transport SSH) (string, error) {
 	bare := SSH{Target: target, ControlPath: transport.ControlPath, KnownHosts: transport.KnownHosts, Version: transport.Version}
 	out, err := bare.Command(ctx, "", "sh", "-c", runtimedir.RemoteDirScript()).Output()
 	if err != nil {
-		return "", fmt.Errorf("host %q: %w: %w", target, ErrRemoteRuntimeDir, commandError(err))
+		return "", fmt.Errorf("host %q: %w: %w", target, ErrRemoteRuntimeDir, bare.commandError(err))
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	dir := lines[len(lines)-1]

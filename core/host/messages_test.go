@@ -215,6 +215,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"warn.session_start":                     {"Detail", "Name"},
 		"warn.session_start_recovered":           {"Name"},
 		"warn.session_checkpoint":                {"Detail", "Name"},
+		"warn.self_tools_hand_edited":            {"Name", "Path"},
 		"warn.session_resume_token":              {"Detail", "Name"},
 		"warn.session_turn_mark_set":             {"Detail", "Name"},
 		"warn.session_turn_mark_clear":           {"Detail", "Name"},

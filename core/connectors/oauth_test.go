@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -176,11 +177,11 @@ func oauthInstance(name string) Instance {
 	return Instance{Name: name, Kind: connectorstest.KindOAuth}
 }
 
-func connectOAuthInstance(t *testing.T, provider *fakeOAuthProvider, service Service, name string) {
+func connectOAuthInstance(t *testing.T, provider *fakeOAuthProvider, service Service) {
 	t.Helper()
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
-	if err := service.ConnectOAuth(t.Context(), oauthInstance(name), browseTo(t, provider, &browser)); err != nil {
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser)); err != nil {
 		t.Fatalf("ConnectOAuth: %v", err)
 	}
 }
@@ -188,7 +189,7 @@ func connectOAuthInstance(t *testing.T, provider *fakeOAuthProvider, service Ser
 func TestConnectOAuthKeepsTheTokensAndHandsThePluginOnlyTheAccessToken(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	fake, service, store := oauthService(t, provider)
-	connectOAuthInstance(t, provider, service, testInstance)
+	connectOAuthInstance(t, provider, service)
 
 	tokens, err := store.Load(t.Context(), service.tokenSlot(testInstance))
 	if err != nil {
@@ -230,7 +231,7 @@ func TestFailedSignInLeavesNoInstanceAndNoTokens(t *testing.T) {
 func TestRemoveRevokesTheTokensWithTheInstance(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	_, service, store := oauthService(t, provider)
-	connectOAuthInstance(t, provider, service, testInstance)
+	connectOAuthInstance(t, provider, service)
 
 	if err := service.Remove(t.Context(), testInstance); err != nil {
 		t.Fatalf("Remove: %v", err)
@@ -275,7 +276,7 @@ func TestRefusedRefreshAsksToReconnectOnlyThatInstance(t *testing.T) {
 func TestPluginCannotReplaceTheAccessToken(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	_, service, _ := oauthService(t, provider)
-	connectOAuthInstance(t, provider, service, testInstance)
+	connectOAuthInstance(t, provider, service)
 
 	secrets := oauthSecrets{inner: instanceSecrets{catalog: service.catalog, name: testInstance}, slot: service.tokenSlot(testInstance)}
 	secret, err := contracts.NewConnectorSecret("replaced")
@@ -351,7 +352,7 @@ func TestAnInstanceWhoseRefusedTokensAreGoneIsListedToReconnect(t *testing.T) {
 	}
 }
 
-func TestASecondConnectionToTheSameNameLeavesTheFirstTokensAlone(t *testing.T) {
+func TestASecondConnectionToTheSameNameSaysItIsInProgressAndLeavesTheFirstTokensAlone(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	_, service, store := oauthService(t, provider)
 	first := oauthflow.Tokens{AccessToken: "first", RefreshToken: "first-refresh", Expiry: time.Now().Add(time.Hour)}
@@ -371,8 +372,11 @@ func TestASecondConnectionToTheSameNameLeavesTheFirstTokensAlone(t *testing.T) {
 	t.Cleanup(browser.Wait)
 
 	err = service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser))
-	if _, busy := errors.AsType[*ExistsError](err); !busy {
-		t.Fatalf("second ConnectOAuth = %v, want ExistsError while the name is taken", err)
+	if !errors.Is(err, ErrSignInNameBusy) {
+		t.Fatalf("second ConnectOAuth = %v, want ErrSignInNameBusy while the name is taken", err)
+	}
+	if _, busy := errors.AsType[*ExistsError](err); busy {
+		t.Fatal("a sign in under way is reported as an instance that already exists")
 	}
 	held, err := store.Load(t.Context(), service.tokenSlot(testInstance))
 	if err != nil || held.AccessToken != "first" || held.RefreshToken != "first-refresh" {
@@ -380,5 +384,117 @@ func TestASecondConnectionToTheSameNameLeavesTheFirstTokensAlone(t *testing.T) {
 	}
 	if _, findErr := service.Catalog().Find(testInstance); findErr == nil {
 		t.Fatal("the refused second connection recorded an instance")
+	}
+}
+
+func reservationExists(t *testing.T, service Service) bool {
+	t.Helper()
+	parsed, err := contracts.ParseConnectorName(testInstance)
+	if err != nil {
+		t.Fatalf("ParseConnectorName: %v", err)
+	}
+	_, statErr := os.Stat(service.reservePath(parsed))
+	if errors.Is(statErr, os.ErrNotExist) {
+		return false
+	}
+	if statErr != nil {
+		t.Fatalf("Stat of the reservation: %v", statErr)
+	}
+	return true
+}
+
+func TestTheReservationFileIsRemovedWhenASignInSucceeds(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, _ := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service)
+	if reservationExists(t, service) {
+		t.Fatal("the reservation file of a finished sign in is still there")
+	}
+}
+
+func TestTheReservationFileIsRemovedWhenASignInFails(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	provider.denied = true
+	_, service, _ := oauthService(t, provider)
+	var browser sync.WaitGroup
+	t.Cleanup(browser.Wait)
+
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser)); !errors.Is(err, oauthflow.ErrProviderRefused) {
+		t.Fatalf("ConnectOAuth = %v, want ErrProviderRefused", err)
+	}
+	if reservationExists(t, service) {
+		t.Fatal("the reservation file of a failed sign in is still there")
+	}
+}
+
+func TestTheFirstHoldersReservationFileSurvivesABusyNameAndIsRemovedAfterIt(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, _ := oauthService(t, provider)
+	name, err := contracts.ParseConnectorName(testInstance)
+	if err != nil {
+		t.Fatalf("ParseConnectorName: %v", err)
+	}
+	release, err := service.reserveName(name)
+	if err != nil {
+		t.Fatalf("reserveName: %v", err)
+	}
+	var browser sync.WaitGroup
+	t.Cleanup(browser.Wait)
+
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser)); !errors.Is(err, ErrSignInNameBusy) {
+		t.Fatalf("ConnectOAuth = %v, want ErrSignInNameBusy", err)
+	}
+	if !reservationExists(t, service) {
+		t.Fatal("the second connection removed the reservation of the first holder")
+	}
+	release()
+	if reservationExists(t, service) {
+		t.Fatal("the reservation file is still there after its holder ended")
+	}
+}
+
+type unreadableSlot struct {
+	*memoryTokens
+
+	slot string
+}
+
+func (u unreadableSlot) Load(ctx context.Context, slot string) (oauthflow.Tokens, error) {
+	if slot == u.slot {
+		return oauthflow.Tokens{}, errors.New("the vault is locked")
+	}
+	return u.memoryTokens.Load(ctx, slot)
+}
+
+func TestAnUnreadableTokenStoreFailsOnlyItsOwnInstanceInTheList(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	fake := connectorstest.New(t, testFamily)
+	fake.UseOAuth(provider.endpoint())
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	store := newMemoryTokens()
+	service := NewService(catalog, fake.Connector()).WithOAuthClient(provider.server.Client())
+	service = service.WithTokenStore(unreadableSlot{memoryTokens: store, slot: service.tokenSlot("broken")})
+	for _, name := range []string{"broken", "fine"} {
+		if err := catalog.Add(t.Context(), oauthInstance(name), nil, ""); err != nil {
+			t.Fatalf("Add(%s): %v", name, err)
+		}
+	}
+	if err := store.Save(t.Context(), service.tokenSlot("fine"), oauthflow.Tokens{AccessToken: "live", RefreshToken: oauthRefresh, Expiry: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	listed, err := service.Visible(t.Context(), Caller{})
+	if err != nil {
+		t.Fatalf("Visible = %v: one unreadable instance must not fail the whole list", err)
+	}
+	seen := make(map[string]Listing)
+	for _, listing := range listed {
+		seen[listing.Name] = listing
+	}
+	if !seen["broken"].TokensUnreadable || seen["broken"].NeedsReconnect {
+		t.Fatalf("broken = %+v, want it marked unreadable and not to reconnect", seen["broken"])
+	}
+	if seen["fine"].TokensUnreadable || seen["fine"].NeedsReconnect {
+		t.Fatalf("fine = %+v, want no mark", seen["fine"])
 	}
 }

@@ -3,6 +3,7 @@ package connectors
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 
@@ -12,6 +13,9 @@ import (
 )
 
 const reserveSuffix = ".reserve"
+
+// ErrSignInNameBusy reports a sign in of a name that another connection holds now, before it has recorded the instance.
+var ErrSignInNameBusy = errors.New("another sign in of this name is in progress: try again once it ends")
 
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
 var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
@@ -87,29 +91,37 @@ func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(
 	return nil
 }
 
+func (s Service) reservePath(name contracts.ConnectorName) string {
+	return filepath.Join(s.catalog.dir, s.catalog.family+"."+name.String()+reserveSuffix)
+}
+
 func (s Service) reserveName(name contracts.ConnectorName) (func(), error) {
 	if err := s.catalog.Ensure(); err != nil {
 		return nil, err
 	}
-	release, reserved, err := filelock.TryAcquire(filepath.Join(s.catalog.dir, s.catalog.family+"."+name.String()+reserveSuffix))
+	release, reserved, err := filelock.TryAcquireAndRemove(s.reservePath(name))
 	if err != nil {
 		return nil, err
 	}
 	if !reserved {
-		return nil, &ExistsError{Family: s.catalog.family}
+		return nil, ErrSignInNameBusy
 	}
 	return release, nil
 }
 
-func (s Service) needsReconnect(ctx context.Context, instance *Instance) (bool, error) {
+func (s Service) tokenState(ctx context.Context, instance *Instance) (bool, bool) {
 	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
-		return false, nil
+		return false, false
 	}
 	_, err := s.oauth.store.Load(ctx, s.tokenSlot(instance.Name))
-	if errors.Is(err, oauthflow.ErrNoTokens) {
-		return true, nil
+	switch {
+	case err == nil:
+		return false, false
+	case errors.Is(err, oauthflow.ErrNoTokens):
+		return true, false
 	}
-	return false, err
+	slog.Warn("oauth tokens unreadable", "instance", instance.Name, "err", err)
+	return false, true
 }
 
 func (s Service) forgetTokens(ctx context.Context, instance Instance) error {

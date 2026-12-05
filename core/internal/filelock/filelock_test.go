@@ -51,3 +51,32 @@ func TestAcquireCreatesTheLockFileOwnerOnly(t *testing.T) {
 		t.Fatalf("lock file mode = %o, want 600", mode)
 	}
 }
+
+func TestTryAcquireAndRemoveIsBusyWhileHeld(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "name.reserve")
+	release, held, err := TryAcquireAndRemove(path)
+	if err != nil || !held {
+		t.Fatalf("first TryAcquireAndRemove = %v, %v, want the lock", held, err)
+	}
+	defer release()
+	if _, again, err := TryAcquireAndRemove(path); err != nil || again {
+		t.Fatalf("second TryAcquireAndRemove = %v, %v, want busy while the first holds it", again, err)
+	}
+}
+
+func TestTryAcquireAndRemoveRemovesTheFileOnRelease(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "name.reserve")
+	release, held, err := TryAcquireAndRemove(path)
+	if err != nil || !held {
+		t.Fatalf("TryAcquireAndRemove = %v, %v, want the lock", held, err)
+	}
+	release()
+	if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("the lock file after release: %v, want it removed", statErr)
+	}
+	again, held, err := TryAcquireAndRemove(path)
+	if err != nil || !held {
+		t.Fatalf("TryAcquireAndRemove after release = %v, %v, want the lock", held, err)
+	}
+	again()
+}

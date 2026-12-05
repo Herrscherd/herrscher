@@ -160,10 +160,7 @@ func (s Service) Visible(ctx context.Context, caller Caller) ([]Listing, error) 
 			}
 			listing.Default = held
 		}
-		listing.NeedsReconnect, err = s.needsReconnect(ctx, instance)
-		if err != nil {
-			return nil, err
-		}
+		listing.NeedsReconnect, listing.TokensUnreadable = s.tokenState(ctx, instance)
 		visible = append(visible, listing)
 	}
 	return visible, nil

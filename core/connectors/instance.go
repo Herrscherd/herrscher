@@ -108,12 +108,13 @@ func ParseFolders(raw string) ([]string, error) {
 // Listing is an instance as the list verb shows it: its kind, its folders and
 // the access of the agents, never a setting.
 type Listing struct {
-	Name           string            `json:"name"`
-	Kind           string            `json:"kind"`
-	Folders        []string          `json:"folders,omitempty"`
-	Default        Access            `json:"default"`
-	Agents         map[string]Access `json:"agents,omitempty"`
-	NeedsReconnect bool              `json:"needs_reconnect,omitempty"`
+	Name             string            `json:"name"`
+	Kind             string            `json:"kind"`
+	Folders          []string          `json:"folders,omitempty"`
+	Default          Access            `json:"default"`
+	Agents           map[string]Access `json:"agents,omitempty"`
+	NeedsReconnect   bool              `json:"needs_reconnect,omitempty"`
+	TokensUnreadable bool              `json:"tokens_unreadable,omitempty"`
 }
 
 // FolderList renders the exposed folders for a listing.

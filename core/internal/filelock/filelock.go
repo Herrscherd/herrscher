@@ -6,6 +6,7 @@ package filelock
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"time"
@@ -40,20 +41,45 @@ func AcquireShared(ctx context.Context, path string) (func(), error) {
 	return acquire(ctx, path, TryLockShared)
 }
 
-// TryAcquire takes the exclusive lock of path without waiting. It returns the
-// function that releases it and true, or false when another holder has the
-// lock.
-func TryAcquire(path string) (func(), bool, error) {
-	file, err := Open(path)
-	if err != nil {
-		return nil, false, err
-	}
-	locked, lockErr := TryLock(file)
-	if lockErr != nil || !locked {
+// TryAcquireAndRemove takes the exclusive lock of path without waiting. It
+// returns the function that removes the file and then releases the lock, and
+// true, or false when another holder has the lock. A holder that opened the
+// file before another one removed it finds the path gone or replaced, and
+// opens it again, so two holders never share a removed file. On Windows an
+// open file cannot be removed: the removal then fails and the file stays.
+func TryAcquireAndRemove(path string) (func(), bool, error) {
+	for {
+		file, err := Open(path)
+		if err != nil {
+			return nil, false, err
+		}
+		locked, lockErr := TryLock(file)
+		if lockErr != nil || !locked {
+			closeFile(file)
+			return nil, false, lockErr
+		}
+		if isPath(file, path) {
+			return func() {
+				if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+					slog.Warn("remove lock file", "err", removeErr)
+				}
+				closeFile(file)
+			}, true, nil
+		}
 		closeFile(file)
-		return nil, false, lockErr
 	}
-	return func() { closeFile(file) }, true, nil
+}
+
+func isPath(file *os.File, path string) bool {
+	opened, err := file.Stat()
+	if err != nil {
+		return false
+	}
+	current, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	return os.SameFile(opened, current)
 }
 
 func acquire(ctx context.Context, path string, try func(*os.File) (bool, error)) (func(), error) {

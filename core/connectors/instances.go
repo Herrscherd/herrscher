@@ -123,9 +123,10 @@ func (e *ForgetStalledError) MessageParams() map[string]any { return nil }
 // refresh cancelled while it waits leaves the instance untouched, then, once
 // no sync of it is running, the connector forgets what it keeps of it, and the
 // catalogue drops it and its secrets. From the first forget on, the removal
-// runs to its end whatever the caller's context does, within removeFinishTimeout,
-// so the connector's Forget must honour the context it is given: one that
-// ignores it holds the removal until it returns.
+// runs to its end whatever the caller's context does, within the bound of the
+// removal (thirty seconds in production), so the connector's Forget must
+// honour the context it is given: one that ignores it holds the removal until
+// it returns.
 func (s Service) Remove(ctx context.Context, name string) error {
 	instance, err := s.catalog.Find(name)
 	if err != nil {

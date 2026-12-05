@@ -53,7 +53,7 @@ func operatorAllows(t *testing.T, sent <-chan contracts.Event, approvals *approv
 			t.Errorf("request %q unreadable: %v", event.Value, err)
 			return
 		}
-		payload, err := json.Marshal(contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionAllow})
+		payload, err := json.Marshal(contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionAllow, Protocol: protocol.Version})
 		if err != nil {
 			t.Errorf("answer: %v", err)
 			return
@@ -190,7 +190,7 @@ func TestApprovalChannelRefusesARequestWhoseIDIsAlreadyWaiting(t *testing.T) {
 	if len(sent) != 0 {
 		t.Fatal("the duplicate request was sent to the hub as well")
 	}
-	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: `{"ID":"req-4","Decision":"allow"}`}) {
+	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: `{"ID":"req-4","Decision":"allow","protocol":1}`}) {
 		t.Fatal("the answer was not recognised")
 	}
 	if answer := <-first; !answer.Allowed() {
@@ -216,5 +216,43 @@ func TestApprovalChannelKeepsTwoConcurrentRequestsApart(t *testing.T) {
 	}
 	if !seen["req-5"] || !seen["req-6"] {
 		t.Fatalf("answers went to %v, want each request answered once", seen)
+	}
+}
+
+func askAgainstAnswer(t *testing.T, answer string) contracts.ApprovalAnswer {
+	t.Helper()
+	sent := make(chan contracts.Event, 1)
+	approvals := newTestChannel(func(event contracts.Event) error {
+		sent <- event
+		return nil
+	})
+	result := make(chan contracts.ApprovalAnswer, 1)
+	go func() {
+		result <- approvals.asker(i18n.English)(context.Background(), contracts.ApprovalRequest{ID: "req-5", Tool: "Bash", Subject: "git push"})
+	}()
+	<-sent
+	approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: answer})
+	return <-result
+}
+
+func TestApprovalChannelNeverReadsAnAnswerOfAnotherProtocolAsADecision(t *testing.T) {
+	answers := map[string]string{
+		"of another version": `{"ID":"req-5","Decision":"allow","protocol":2}`,
+		"without a version":  `{"ID":"req-5","Decision":"allow"}`,
+	}
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			got := askAgainstAnswer(t, answer)
+			if got.Allowed() || !strings.Contains(got.Reason, "another protocol version") {
+				t.Fatalf("answer %+v, want a refusal naming the protocol mismatch: the answer must never be read as a decision", got)
+			}
+		})
+	}
+}
+
+func TestApprovalChannelRefusesWithTheProtocolMismatchWhenTheDaemonNamesIt(t *testing.T) {
+	got := askAgainstAnswer(t, `{"ID":"req-5","Decision":"deny","Reason":"approval.protocol_mismatch","protocol":1}`)
+	if got.Allowed() || got.Reason == ProtocolMismatchReason || !strings.Contains(got.Reason, "another protocol version") {
+		t.Fatalf("answer %+v, want the daemon's protocol mismatch rendered as a typed refusal", got)
 	}
 }

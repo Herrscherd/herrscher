@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 	"time"
 
@@ -14,16 +15,31 @@ import (
 
 const waitParam = "Wait"
 
+// ProtocolMismatchReason is the reason the daemon writes on the answer to an approval request of another protocol version, and the message key the bridge renders for it.
+const ProtocolMismatchReason = "approval.protocol_mismatch"
+
+var errAnswerProtocolMismatch = errors.New("approval answer speaks another protocol version")
+
+type answerEnvelope struct {
+	ID       string `json:"ID"`
+	Protocol int    `json:"protocol"`
+}
+
+type approvalReply struct {
+	answer contracts.ApprovalAnswer
+	err    error
+}
+
 type approvalChannel struct {
 	send     func(contracts.Event) error
 	messages *bridgeMessages
 	wait     time.Duration
 	mu       sync.Mutex
-	waiting  map[string]chan contracts.ApprovalAnswer
+	waiting  map[string]chan approvalReply
 }
 
 func newApprovalChannel(send func(contracts.Event) error, wait time.Duration) *approvalChannel {
-	return &approvalChannel{send: send, messages: newBridgeMessages(), wait: wait, waiting: make(map[string]chan contracts.ApprovalAnswer)}
+	return &approvalChannel{send: send, messages: newBridgeMessages(), wait: wait, waiting: make(map[string]chan approvalReply)}
 }
 
 func (c *approvalChannel) attach(ctx context.Context, lang i18n.Language) context.Context {
@@ -56,8 +72,11 @@ func (c *approvalChannel) ask(ctx context.Context, lang i18n.Language, req contr
 		return c.refusal(lang, req, err.Error())
 	}
 	select {
-	case answer := <-answers:
-		return answer
+	case reply := <-answers:
+		if errors.Is(reply.err, errAnswerProtocolMismatch) {
+			return c.refusal(lang, req, c.messages.render(lang, ProtocolMismatchReason, nil))
+		}
+		return reply.answer
 	case <-ctx.Done():
 		return c.refusal(lang, req, ctx.Err().Error())
 	case <-timer.C:
@@ -65,13 +84,13 @@ func (c *approvalChannel) ask(ctx context.Context, lang i18n.Language, req contr
 	}
 }
 
-func (c *approvalChannel) register(requestID string) (chan contracts.ApprovalAnswer, bool) {
+func (c *approvalChannel) register(requestID string) (chan approvalReply, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, taken := c.waiting[requestID]; taken {
 		return nil, false
 	}
-	answers := make(chan contracts.ApprovalAnswer, 1)
+	answers := make(chan approvalReply, 1)
 	c.waiting[requestID] = answers
 	return answers, true
 }
@@ -86,19 +105,38 @@ func (c *approvalChannel) deliver(event contracts.Event) bool {
 	if event.T != eventwire.ApprovalAnswerMessage {
 		return false
 	}
-	var answer contracts.ApprovalAnswer
-	if err := json.Unmarshal([]byte(event.Value), &answer); err != nil {
+	var envelope answerEnvelope
+	if err := json.Unmarshal([]byte(event.Value), &envelope); err != nil {
 		logger.Warn("approval answer from the daemon is unreadable", "err", err)
 		return true
 	}
+	reply, readable := readAnswerReply(event.Value, envelope)
+	if !readable {
+		logger.Warn("approval answer from the daemon is unreadable", "id", envelope.ID)
+		return true
+	}
 	c.mu.Lock()
-	answers, ok := c.waiting[answer.ID]
-	delete(c.waiting, answer.ID)
+	answers, ok := c.waiting[envelope.ID]
+	delete(c.waiting, envelope.ID)
 	c.mu.Unlock()
 	if ok {
-		answers <- answer
+		answers <- reply
 	}
 	return true
+}
+
+func readAnswerReply(value string, envelope answerEnvelope) (approvalReply, bool) {
+	if envelope.Protocol != protocol.Version {
+		return approvalReply{err: errAnswerProtocolMismatch}, true
+	}
+	var answer contracts.ApprovalAnswer
+	if err := json.Unmarshal([]byte(value), &answer); err != nil {
+		return approvalReply{}, false
+	}
+	if answer.Reason == ProtocolMismatchReason {
+		return approvalReply{err: errAnswerProtocolMismatch}, true
+	}
+	return approvalReply{answer: answer}, true
 }
 
 func (c *approvalChannel) refusal(lang i18n.Language, req contracts.ApprovalRequest, cause string) contracts.ApprovalAnswer {

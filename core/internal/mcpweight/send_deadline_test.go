@@ -16,7 +16,7 @@ func TestSendBlockedByADeafServerReportsTheDeadlineAsTimeout(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if stopErr := session.stop(); stopErr != nil {
-			t.Logf("stop after the deadline: %v", stopErr)
+			t.Errorf("stop after the deadline: %v", stopErr)
 		}
 	})
 	err = session.send(ctx, request{JSONRPC: rpcVersion, Method: "payload", Params: strings.Repeat("a", 4<<20)})

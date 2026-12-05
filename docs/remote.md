@@ -415,7 +415,10 @@ A plugin category can run in a plugin-host on another machine. Name the category
 in `HERRSCHER_REMOTE` and point `HERRSCHER_NATS` at the shared NATS server. A
 server on another machine takes a `tls://` or `wss://` URL: a plaintext
 `nats://` URL is accepted only for `localhost` or a loopback address (see
-[security](security.md#outbound-connections)). Two
+[security](security.md#outbound-connections)). The host hands that URL to the
+plugin-hosts it starts through their environment, never on their command line,
+where another process could read the credentials it carries; `plugin-host` reads
+`HERRSCHER_NATS` itself unless `--nats` names a server. Two
 settings guard it:
 
 - `HERRSCHER_ANNOUNCE_KEY` authenticates the announcements a plugin-host publishes.

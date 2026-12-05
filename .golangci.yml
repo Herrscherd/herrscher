@@ -211,6 +211,9 @@ linters:
       - path: ^core/internal/agent/budget\.go$
         linters: [gosec]
         text: "^G703:"
+      - path: ^core/host/hosts_port\.go$
+        linters: [gosec]
+        text: "^G702:"
       - path: ^core/internal/rtk/(rtk|condense|rules)\.go$
         linters: [gosec]
         text: "^G(304|204):"

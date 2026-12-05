@@ -358,16 +358,18 @@ func startRemotePluginHosts(ctx context.Context, self string, remote map[contrac
 	}
 }
 
+func pluginHostCommand(ctx context.Context, self string, cat contracts.Category) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, self, "plugin-host", "--category", string(cat), "--instance", string(cat)+"-0")
+	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	cmd.Env = append(os.Environ(), AnnounceKeyEnvPairs()...)
+	return cmd
+}
+
 func startRemotePluginHost(ctx context.Context, self string, cat contracts.Category, log *slog.Logger) {
 	go func() {
 		backoff := obs.RestartBackoff()
 		for ctx.Err() == nil {
-			cmd := exec.CommandContext(ctx, self, "plugin-host", "--category", string(cat), "--instance", string(cat)+"-0")
-			if url := os.Getenv("HERRSCHER_NATS"); url != "" {
-				cmd.Args = append(cmd.Args, "--nats", url)
-			}
-			cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-			cmd.Env = append(os.Environ(), AnnounceKeyEnvPairs()...)
+			cmd := pluginHostCommand(ctx, self, cat)
 			start := time.Now()
 			logCleanup(cmd.Run())
 			if ctx.Err() != nil {

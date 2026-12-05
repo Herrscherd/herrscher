@@ -6,11 +6,14 @@ const (
 	CmdHelpVaultRemove          = "cli.help.cmd.vault.rm"
 	CmdHelpVaultRotate          = "cli.help.cmd.vault.rotate"
 	CmdHelpVaultList            = "cli.help.cmd.vault.list"
+	CmdHelpVaultExport          = "cli.help.cmd.vault.export"
+	CmdParamVaultTo             = "cli.help.param.vault.to"
 	CmdParamVaultName           = "cli.help.param.vault.name"
 	CmdParamVaultType           = "cli.help.param.vault.type"
 	HostVaultSet                = "cli.host.vault.set"
 	HostVaultRemove             = "cli.host.vault.rm"
 	HostVaultRotate             = "cli.host.vault.rotate"
+	HostVaultExport             = "cli.host.vault.export"
 	HostVaultListEmpty          = "cli.host.vault.list_empty"
 	HostVaultListRow            = "cli.host.vault.list_row"
 	HostVaultKeyKeyring         = "cli.host.vault.key_keyring"
@@ -37,6 +40,9 @@ func vaultKeys() map[Key][]string {
 		CmdHelpVaultRemove:          nil,
 		CmdHelpVaultRotate:          nil,
 		CmdHelpVaultList:            nil,
+		CmdHelpVaultExport:          nil,
+		CmdParamVaultTo:             nil,
+		HostVaultExport:             {ParamVaultPath},
 		CmdParamVaultName:           nil,
 		CmdParamVaultType:           nil,
 		HostVaultSet:                {ParamName},

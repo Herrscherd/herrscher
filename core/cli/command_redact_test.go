@@ -366,13 +366,10 @@ func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
 	}
 }
 
-func TestRedactCommandStaysFastOnChainedAssignments(t *testing.T) {
-	line := strings.Repeat("--a=B=", 300)
-	start := time.Now()
-	RedactCommand(line)
-	if elapsed := time.Since(start); elapsed > time.Second {
-		t.Fatalf("RedactCommand took %v on %d bytes of chained assignments", elapsed, len(line))
-	}
+func TestRedactCommandStaysLinearOnChainedAssignments(t *testing.T) {
+	small := chainedAssignmentsCommand(300)
+	large := chainedAssignmentsCommand(4800)
+	assertLinearRedaction(t, small, large, "chained assignments", 40)
 }
 
 func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
@@ -383,11 +380,20 @@ func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
 			t.Fatalf("an escaped JSON body without secret changed: %q", got)
 		}
 	}
+	assertLinearRedaction(t, small, large, "escaped JSON", 32)
+}
+
+func assertLinearRedaction(t *testing.T, small, large, shape string, maxRatio int64) {
+	t.Helper()
 	smallTime := bestRedactTime(small)
 	largeTime := bestRedactTime(large)
-	if largeTime > 32*smallTime {
-		t.Fatalf("RedactCommand took %v on %d bytes against %v on %d: quadratic growth on escaped JSON", largeTime, len(large), smallTime, len(small))
+	if largeTime > time.Duration(maxRatio)*smallTime {
+		t.Fatalf("RedactCommand took %v on %d bytes against %v on %d of %s: super-linear growth", largeTime, len(large), smallTime, len(small), shape)
 	}
+}
+
+func chainedAssignmentsCommand(pairs int) string {
+	return strings.Repeat("--a=B=", pairs)
 }
 
 func escapedJSONCommand(entries int) string {

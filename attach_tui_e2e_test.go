@@ -94,22 +94,19 @@ func awaitTurnSettled(t *testing.T, daemon tuiDaemon, session string) {
 
 func quitTUIWindow(t *testing.T, window *teatest.TestModel) {
 	t.Helper()
-	finished := make(chan struct{})
+	stop := make(chan struct{})
+	defer close(stop)
 	go func() {
-		window.WaitFinished(t)
-		close(finished)
-	}()
-	deadline := time.After(tuiScreenWait)
-	for {
-		window.Send(tea.KeyMsg{Type: tea.KeyCtrlD})
-		select {
-		case <-finished:
-			return
-		case <-time.After(100 * time.Millisecond):
-		case <-deadline:
-			t.Fatalf("the window did not quit within %s of Ctrl+D", tuiScreenWait)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(100 * time.Millisecond):
+				window.Send(tea.KeyMsg{Type: tea.KeyCtrlD})
+			}
 		}
-	}
+	}()
+	window.FinalModel(t, teatest.WithFinalTimeout(tuiScreenWait))
 }
 
 type tuiSetup struct {

@@ -1,6 +1,6 @@
 # Secrets
 
-The daemon keeps its secrets in one encrypted vault, read only by the key proxy and never printed back by any command.
+The daemon keeps its secrets in one encrypted vault, read by the key proxy and by the MCP registry for the environment of its servers, and never printed back by any command.
 
 ## Where the secrets live
 
@@ -62,17 +62,19 @@ herrscher vault set anthropic-main
 herrscher vault rm anthropic-main
 herrscher vault list
 herrscher vault rotate
+herrscher vault export --to age1pq1... --out vault-backup.age
 ```
 
 - `vault set` reads the secret from standard input, so it never appears in the command line, the shell history or the process list. On a terminal it prompts with hidden input. The value is one line: it ends at the first line break, from a terminal or from a pipe, so a multi-line value cannot be stored and whatever follows the first line break is not read. A line longer than 64 KiB is refused, and the rest of that line is discarded.
 - `vault set` creates the vault and its key on the first write. It replaces an entry with the same name.
 - `vault set` refuses to create a key for a vault that already holds entries. A vault whose key is missing is restored from a backup, never regenerated.
 - `vault list` prints where the key lives, then the name, the type and the last write of each entry. It never prints a value.
-- `vault set`, `vault rm`, `vault rotate` and `vault list` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave. A command that cannot take the lock within 10 seconds, because a write holds it, gives up with an error that says a write holds the lock. The 10 seconds count only the wait for the lock: once it is taken, the command runs to the end without a time limit.
+- `vault set`, `vault rm`, `vault rotate`, `vault list` and `vault export` hold `vault.lock` in the state directory while they read and write the vault, so two commands never interleave. A command that cannot take the lock within 10 seconds, because a write holds it, gives up with an error that says a write holds the lock. The 10 seconds count only the wait for the lock: once it is taken, the command runs to the end without a time limit.
 - The vault verbs emit no event: `vault set`, `vault rm`, `vault rotate` and `vault list` publish nothing on the event stream, and `TestVaultVerbsNeverPrintTheSecret` enforces it. A new event on these verbs first needs a proof that it never holds the secret.
 - `vault rotate` generates a new vault key and re-encrypts every entry under it. On a vault with no entry it refuses, since there is nothing to re-encrypt. To replace a secret's value, run `vault set` again with the new value.
+- `vault export` is the only verb that writes values out, and only encrypted for the recipient named by `--to`. See [Export](#export).
 
-Only the owner role may run `vault` verbs. Operators, members, viewers, stewards and the agents of sessions cannot read, write or rotate the vault.
+Only the owner role may run `vault` verbs, export included. Operators, members, viewers, stewards and the agents of sessions cannot read, write, rotate or export the vault.
 
 The key proxy reads its keys when the daemon starts, so restart the daemon after a value changes: `herrscher service restart`.
 
@@ -106,6 +108,24 @@ Moving the daemon to another machine means copying the state directory and resto
 3. Windows: this repository gives no command that reads the Credential Manager entry `herrscher:vault-<id>`. Export its password from the Credential Manager, in base64, by the means that system offers.
 
 Then copy the state directory, start the daemon, and run `herrscher vault list` to check that the key is found under the account it expects.
+
+## Export
+
+`vault export` writes every entry, value included, to a file encrypted for one post-quantum recipient. The identity that decrypts it stays outside the daemon's machine:
+
+```
+age-keygen -pq -o identity.txt
+herrscher vault export --to age1pq1... --out vault-backup.age
+age -d -i identity.txt vault-backup.age
+```
+
+- The recipient is a post-quantum hybrid key, which starts with `age1pq1` (ML-KEM-768 with X25519, the `-pq` keys of age 1.3 and later). It may be typed in upper case, as bech32 allows, but a mix of cases is refused. A classic X25519 key (`age1...`) or an SSH key is refused before anything is written, with an error that says to create the key with `age-keygen -pq`.
+- Without `--out`, the armored file goes to standard output. With `--out`, the command writes the file on the machine it runs on, not the daemon, which only returns the armored export: a remote owner gets the file where they run the command. The recipient is checked before anything else, and a path that exists, a symbolic link included, is refused before the daemon is asked. The file is then created with mode 0600 and never overwritten, and removed if its write fails.
+- The armored export is bounded at 4 MiB. A vault whose export is larger is refused with an error before anything is sent, and no file is written.
+- The export holds each entry's name, type, last write and value as versioned JSON (`"version": 1`). It never holds the vault key. The clear text is encrypted as it streams, one entry at a time, and never written to disk.
+- The export is a copy of every secret: whoever holds the identity and the file reads them all. Keep the identity apart from the export, and off the machine that runs the daemon.
+- Go cannot erase the values it holds in memory: the clear values stay there until the garbage collector reclaims them, as they do for the rest of the vault.
+- Importing an export into another daemon is not part of this version: it comes with #397.
 
 ## Rotation
 

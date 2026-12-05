@@ -17,13 +17,6 @@ func renderCodexMCP(servers []MCPServer, worktree string) []byte {
 	return []byte(out.String())
 }
 
-func checkCodexTransport(server MCPServer) error {
-	if server.Type != "" && server.Type != TransportStdio {
-		return fmt.Errorf("%w %q for server %q", ErrUnsupportedMCPTransport, server.Type, server.Name)
-	}
-	return nil
-}
-
 func writeCodexMCPServer(out *strings.Builder, server MCPServer, worktree string) {
 	table := "[mcp_servers." + tomlKey(server.Name) + "]\n"
 	out.WriteString(table)

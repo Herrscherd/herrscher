@@ -120,10 +120,11 @@ func TestWorktreeVerbNeedsASubcommand(t *testing.T) {
 
 func TestWorktreeVerbMaterializesFromStdin(t *testing.T) {
 	store := agent.NewStore(t.TempDir())
-	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}", MCP: "neublox serve"})
+	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.MCPSource = noMCPRegistry()
 	dst := t.TempDir()
 	payload, err := stageAgentTar(newHostMessages(), a, dst, "/far/bin/herrscher")
 	if err != nil {

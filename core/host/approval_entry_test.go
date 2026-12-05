@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -97,6 +98,7 @@ func startSessionEntry(ctx context.Context, desk *approvalDesk, acc *control.Acc
 
 func sendBridgeQuestion(t *testing.T, bridge net.Conn, req contracts.ApprovalRequest) {
 	t.Helper()
+	req.Protocol = protocol.Version
 	payload, err := json.Marshal(req)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +113,7 @@ func scanBridgeAnswers(bridge net.Conn) <-chan contracts.ApprovalAnswer {
 	go func() {
 		logCleanup(control.ScanEvents(bridge, func(event contracts.Event) error {
 			var answer contracts.ApprovalAnswer
-			if event.T == eventwire.EventApprovalAnswer && json.Unmarshal([]byte(event.Value), &answer) == nil {
+			if event.T == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
 				answers <- answer
 			}
 			return nil

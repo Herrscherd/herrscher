@@ -318,6 +318,16 @@ func (r *Registry) Revoke(now time.Time, deviceID DeviceID) error {
 	return nil
 }
 
+// Enrolled reports whether a device that is not revoked is paired, which keeps the authority that signed it in place.
+func (r *Registry) Enrolled() bool {
+	for idx := range r.Devices {
+		if !r.Devices[idx].Revoked {
+			return true
+		}
+	}
+	return false
+}
+
 // Purge removes the devices whose retention is over and returns their identifiers, so their roles can go too.
 func (r *Registry) Purge(now time.Time) []DeviceID {
 	r.dropExpiredWindow(now)

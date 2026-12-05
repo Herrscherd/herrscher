@@ -54,6 +54,7 @@ const (
 	HealthSelfToolsFacts        = "cli.health.facts.self_tools"
 	HealthSelfToolsOff          = "cli.health.facts.self_tools_off"
 	HealthSelfToolsPluginWrites = "cli.health.facts.self_tools_plugin_writes"
+	HealthSelfToolsMissing      = "cli.health.facts.self_tools_missing"
 	CmdParamSessionIssueLimit   = "cli.help.param.session.issue.limit"
 	SessionIssueTruncated       = "cli.session.issue.truncated"
 	SessionIssueBadLimit        = "cli.session.issue.bad_limit"
@@ -147,6 +148,7 @@ func selfToolsKeys() map[Key][]string {
 		HealthSelfToolsFacts:        {ParamMode, ParamCount, ParamSize},
 		HealthSelfToolsOff:          nil,
 		HealthSelfToolsPluginWrites: {ParamMode},
+		HealthSelfToolsMissing:      {ParamValue},
 		CmdParamSessionIssueLimit:   nil,
 		SessionIssueTruncated:       {ParamCount},
 		SessionIssueBadLimit:        {ParamCount},

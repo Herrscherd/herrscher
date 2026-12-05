@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -57,7 +56,7 @@ func TestStoreSetSoul(t *testing.T) {
 
 func TestStoreCreateSeedsFiles(t *testing.T) {
 	s := NewStore(t.TempDir())
-	a, err := s.Create(CreateSpec{Name: "roblox", Soul: "You are Roblox.", MCP: "neublox serve --project {{WORKTREE}}"})
+	a, err := s.Create(CreateSpec{Name: "roblox", Soul: "You are Roblox."})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,37 +69,12 @@ func TestStoreCreateSeedsFiles(t *testing.T) {
 		t.Fatalf("SOUL.md = %q err=%v", soul, err)
 	}
 
-	mcp, err := os.ReadFile(filepath.Join(a.Home, "mcp.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cfg struct {
-		MCPServers map[string]struct {
-			Type    string   `json:"type"`
-			Command string   `json:"command"`
-			Args    []string `json:"args"`
-		} `json:"mcpServers"`
-	}
-	if err = json.Unmarshal(mcp, &cfg); err != nil {
-		t.Fatalf("mcp.json invalid: %v\n%s", err, mcp)
-	}
-	srv, ok := cfg.MCPServers["neublox"]
-	if !ok || srv.Type != "stdio" || srv.Command != "neublox" {
-		t.Fatalf("neublox server wrong: %+v", cfg.MCPServers)
-	}
-	if strings.Join(srv.Args, " ") != "serve --project {{WORKTREE}}" {
-		t.Fatalf("args = %v", srv.Args)
-	}
-
 	settings, err := os.ReadFile(filepath.Join(a.Home, "settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(settings), `"enableAllProjectMcpServers": true`) {
 		t.Fatalf("settings missing enable flag:\n%s", settings)
-	}
-	if !strings.Contains(string(settings), "mcp__neublox__*") {
-		t.Fatalf("settings missing mcp allow:\n%s", settings)
 	}
 }
 
@@ -117,12 +91,8 @@ func TestStoreCreateDefaultSoulAndNoMCP(t *testing.T) {
 	if !strings.Contains(string(soul), "companion") {
 		t.Fatalf("default soul not seeded:\n%s", soul)
 	}
-	mcp, err := os.ReadFile(filepath.Join(a.Home, "mcp.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(mcp), `"mcpServers"`) || strings.Contains(string(mcp), "stdio") {
-		t.Fatalf("expected empty mcpServers, got:\n%s", mcp)
+	if _, statErr := os.Stat(filepath.Join(a.Home, "mcp.json")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("an agent holds no mcp.json, the registry is the only source: %v", statErr)
 	}
 }
 

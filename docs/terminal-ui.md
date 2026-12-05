@@ -173,7 +173,7 @@ raise it in `contextLimits` when the model in use takes more. The daemon is the 
 source of the window it compacts against: each session carries the window the daemon
 resolved for its model and vendor (`SessionInfo.ContextWindow`), and the TUI gauge, sidebar,
 status bar and statusline read that figure. The TUI resolves the same table itself
-only as a fallback, when the daemon gives no size (a daemon older than this field),
+only as a fallback, when the daemon gives no size (`ContextWindow` at zero),
 from the `config.json` of its own process and its own environment. The two can differ
 when `herrscher serve -config <file>` reads another file, or when the TUI runs under an
 environment that the daemon does not share; the daemon's figure is the one that counts.
@@ -463,8 +463,9 @@ connection it already holds. Every turn it runs and every compaction it makes se
 asker in the context of that call, so the backend receives one on each `Respond`
 and each `Compact`. The asker sends a hub event `approval_ask` whose value is the
 JSON of the request (`contracts.ApprovalRequest`), and waits for an
-`approval_answer` event whose value is the JSON of the answer
-(`contracts.ApprovalAnswer`), matched by the request's ID. The daemon answers
+`approval_answer` message whose value is the JSON of the answer
+(`contracts.ApprovalAnswer`), matched by the request's ID. That message stays on the
+hub connection; the events socket carries `approval_answered`, whose value is the ID. The daemon answers
 through the approval desk for the session bound to that connection when the bridge
 was opened. The session comes from the connection, never from a field of the
 request, so a bridge cannot ask on behalf of another session. An answer that

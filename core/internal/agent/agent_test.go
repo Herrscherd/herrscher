@@ -29,10 +29,11 @@ func TestJSONStringInnerEscapes(t *testing.T) {
 
 func TestMaterializeWritesFilesWithSubstitution(t *testing.T) {
 	s := NewStore(t.TempDir())
-	a, err := s.Create(CreateSpec{Name: "roblox", Soul: "PERSONA", MCP: "neublox serve --project {{WORKTREE}}"})
+	a, err := s.Create(CreateSpec{Name: "roblox", Soul: "PERSONA"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.MCPSource = neubloxSource()
 	wt := t.TempDir()
 	if err = a.Materialize(t.Context(), wt); err != nil {
 		t.Fatal(err)
@@ -131,7 +132,8 @@ func TestMaterializeKeepsFreshSessionWorktreeClean(t *testing.T) {
 	}
 
 	store := NewStore(t.TempDir())
-	a, err := store.Create(CreateSpec{Name: "roblox", Soul: "PERSONA", MCP: "neublox serve"})
+	a, err := store.Create(CreateSpec{Name: "roblox", Soul: "PERSONA"})
+	a.MCPSource = neubloxSource()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +185,7 @@ func TestMaterializeWithUserProfile(t *testing.T) {
 	}
 
 	wt := t.TempDir()
-	a := Agent{Name: "alice", Home: home}
+	a := Agent{Name: "alice", Home: home, MCPSource: sourceOf()}
 	if err := a.Materialize(t.Context(), wt); err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +229,7 @@ func TestMaterializeWithoutUserProfileUnchanged(t *testing.T) {
 	}
 
 	wt := t.TempDir()
-	a := Agent{Name: "alice", Home: home}
+	a := Agent{Name: "alice", Home: home, MCPSource: sourceOf()}
 	if err := a.Materialize(t.Context(), wt); err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +251,8 @@ func TestMaterializeWithoutUserProfileUnchanged(t *testing.T) {
 
 func TestMaterializeIntoWritesTheOtherMachinesPath(t *testing.T) {
 	store := NewStore(t.TempDir())
-	a, err := store.Create(CreateSpec{Name: "roblox", Soul: "worktree is {{WORKTREE}}", MCP: "neublox serve --project {{WORKTREE}}"})
+	a, err := store.Create(CreateSpec{Name: "roblox", Soul: "worktree is {{WORKTREE}}"})
+	a.MCPSource = neubloxSource()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,4 +270,8 @@ func TestMaterializeIntoWritesTheOtherMachinesPath(t *testing.T) {
 	if strings.Contains(string(buf), stage) {
 		t.Fatalf("the staging directory leaked into the file: %s", buf)
 	}
+}
+
+func neubloxSource() MCPSource {
+	return sourceOf(MCPServer{Name: "neublox", Type: TransportStdio, Command: "neublox", Args: []string{"serve", "--project", worktreeToken}})
 }

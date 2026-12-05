@@ -21,9 +21,14 @@ import (
 )
 
 const (
-	knownHostFields = 3
-	scratchDirPerm  = 0o700
-	pinnedFilePerm  = 0o600
+	knownHostFields           = 3
+	scratchDirPerm            = 0o700
+	pinnedFilePerm            = 0o600
+	rsaHostKeyType            = "ssh-rsa"
+	minRSAHostKeyBits         = 3072
+	noMatchingHostKeyType     = "no matching host key type found"
+	hostKeyVerificationFailed = "Host key verification failed."
+	ecdsaKeyTypePrefix        = "ecdsa-sha2-"
 )
 
 // ErrHostKeyUnreadable reports that no host key could be learned from the target.
@@ -41,11 +46,22 @@ var ErrDigestCommand = errors.New("the binary digest command failed on the host"
 // ErrLoadUnreadable reports a load average command whose output has no number.
 var ErrLoadUnreadable = errors.New("the load average could not be read")
 
+// ErrRSAKeyTooShort reports an RSA host key shorter than minRSAHostKeyBits.
+var ErrRSAKeyTooShort = errors.New("the host RSA key is shorter than 3072 bits and is refused")
+
+// ErrHostKeyTypeUnsupported reports a host whose sshd offers no key type herrscher accepts: ed25519, or RSA of 3072 bits or more.
+var ErrHostKeyTypeUnsupported = errors.New("the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
+
+// ErrPinnedHostKeyECDSA reports a host pinned with an ECDSA key, which the ssh options herrscher passes no longer accept.
+var ErrPinnedHostKeyECDSA = errors.New("the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
+
 // ErrKnownHostsPath reports a known_hosts path that ssh options cannot carry.
 var ErrKnownHostsPath = errors.New("the known_hosts path cannot be quoted for ssh")
 
-// HostKey is the public key an ssh server presents, kept as the line a known_hosts file holds and as its SHA256 fingerprint.
+// HostKey is the public key an ssh server presents, kept as the line a known_hosts file holds, its key type and its
+// SHA256 fingerprint.
 type HostKey struct {
+	Type        string
 	Line        string
 	Fingerprint string
 }
@@ -61,7 +77,7 @@ func ParseHostKey(line string) (HostKey, error) {
 		return HostKey{}, fmt.Errorf("%w: %w", ErrHostKeyUnreadable, err)
 	}
 	sum := sha256.Sum256(blob)
-	return HostKey{Line: strings.Join(fields[:3], " "), Fingerprint: "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])}, nil
+	return HostKey{Type: fields[1], Line: strings.Join(fields[:3], " "), Fingerprint: "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])}, nil
 }
 
 // ScanHostKey connects to target once and returns the key its server presented. The connection learns the key into a
@@ -77,6 +93,38 @@ func ScanHostKey(ctx context.Context, target string, version *SSHVersion) (HostK
 	}
 	defer removeScratch(dir)
 	learned := filepath.Join(dir, "known_hosts")
+	args, err := scanArgs(ctx, learned, version)
+	if err != nil {
+		return HostKey{}, err
+	}
+	cmd := exec.CommandContext(ctx, "ssh", append(args, "--", target, "true")...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	runErr := cmd.Run()
+	data, readErr := fs.ReadFile(os.DirFS(dir), filepath.Base(learned))
+	if readErr != nil {
+		return HostKey{}, scanFailure(stderr.String(), runErr)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(line) != "" {
+			return ParseHostKey(line)
+		}
+	}
+	return HostKey{}, scanFailure(stderr.String(), runErr)
+}
+
+func scanFailure(stderr string, runErr error) error {
+	if strings.Contains(stderr, noMatchingHostKeyType) {
+		return fmt.Errorf("%w: %s", ErrHostKeyTypeUnsupported, failureText(stderr, runErr))
+	}
+	return fmt.Errorf("%w: %s", ErrHostKeyUnreadable, failureText(stderr, runErr))
+}
+
+func scanArgs(ctx context.Context, learned string, version *SSHVersion) ([]string, error) {
+	algorithms, err := version.algorithmOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
 	args := []string{
 		"-o", batchModeOption,
 		"-o", "ConnectTimeout=10",
@@ -87,26 +135,78 @@ func ScanHostKey(ctx context.Context, target string, version *SSHVersion) (HostK
 		"-o", "ControlMaster=no",
 		"-o", "ControlPath=none",
 	}
-	cmd := exec.CommandContext(ctx, "ssh", append(append(args, version.knownHostsCommandOff()...), "--", target, "true")...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	runErr := cmd.Run()
-	data, readErr := fs.ReadFile(os.DirFS(dir), filepath.Base(learned))
-	if readErr != nil {
-		return HostKey{}, fmt.Errorf("%w: %s", ErrHostKeyUnreadable, failureText(stderr.String(), runErr))
+	args = append(args, algorithms...)
+	return append(args, version.knownHostsCommandOff(ctx)...), nil
+}
+
+// CheckHostKeyStrength refuses an RSA host key shorter than 3072 bits. Other key types pass unchanged.
+func CheckHostKeyStrength(ctx context.Context, key HostKey) error {
+	if key.Type != rsaHostKeyType {
+		return nil
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if strings.TrimSpace(line) != "" {
-			return ParseHostKey(line)
-		}
+	bits, err := rsaKeyBits(ctx, key.Line)
+	if err != nil {
+		return err
 	}
-	return HostKey{}, fmt.Errorf("%w: %s", ErrHostKeyUnreadable, failureText(stderr.String(), runErr))
+	if bits < minRSAHostKeyBits {
+		return fmt.Errorf("%w: %d bits", ErrRSAKeyTooShort, bits)
+	}
+	return nil
+}
+
+func rsaKeyBits(ctx context.Context, line string) (int, error) {
+	dir, err := os.MkdirTemp("", "herrscher-keybits-")
+	if err != nil {
+		return 0, err
+	}
+	defer removeScratch(dir)
+	path := filepath.Join(dir, "host.pub")
+	if writeErr := os.WriteFile(path, []byte(line+"\n"), pinnedFilePerm); writeErr != nil {
+		return 0, writeErr
+	}
+	out, err := exec.CommandContext(ctx, "ssh-keygen", "-lf", path).Output()
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", ErrHostKeyUnreadable, commandError(err))
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) == 0 {
+		return 0, fmt.Errorf("%w: %q", ErrHostKeyUnreadable, out)
+	}
+	bits, err := strconv.Atoi(fields[0])
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", ErrHostKeyUnreadable, err)
+	}
+	return bits, nil
 }
 
 func removeScratch(dir string) {
 	if err := os.RemoveAll(dir); err != nil {
 		slog.Warn("remove scratch directory", "dir", dir, "err", err)
 	}
+}
+
+func (s SSH) commandError(err error) error {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok && strings.Contains(string(exitErr.Stderr), hostKeyVerificationFailed) && s.pinnedWithECDSA() {
+		return fmt.Errorf("host %q: %w: %w", s.Target, ErrPinnedHostKeyECDSA, commandError(err))
+	}
+	return commandError(err)
+}
+
+func (s SSH) pinnedWithECDSA() bool {
+	if s.KnownHosts == "" {
+		return false
+	}
+	data, err := os.ReadFile(s.KnownHosts)
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= knownHostFields && strings.HasPrefix(fields[1], ecdsaKeyTypePrefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func failureText(stderr string, runErr error) string {
@@ -231,9 +331,9 @@ func (s SSH) BinaryDigest(ctx context.Context, bin string) (string, error) {
 	out, err := s.Command(ctx, "", BinaryDigestArgv(bin)...).Output()
 	if err != nil {
 		if IsTransportFailure(err) {
-			return "", fmt.Errorf("host %q: %w", s.Target, commandError(err))
+			return "", fmt.Errorf("host %q: %w", s.Target, s.commandError(err))
 		}
-		return "", fmt.Errorf("%w: host %q: %w", ErrDigestCommand, s.Target, commandError(err))
+		return "", fmt.Errorf("%w: host %q: %w", ErrDigestCommand, s.Target, s.commandError(err))
 	}
 	return ParseDigest(string(out))
 }

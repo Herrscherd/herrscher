@@ -13,24 +13,27 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const profileHostMCP = `{"mcpServers":{"keep":{"command":"/nonexistent/keep"},"drop":{"command":"/nonexistent/drop"}}}`
-
-func profiledWeightHome(t *testing.T, profiles string) string {
+func profiledWeight(t *testing.T, profiles string) (singleAgent, *state.State) {
 	t.Helper()
-	home := writeMCPHome(t, profileHostMCP)
+	store := weightRegistry(t,
+		state.MCPServer{Name: "keep", Transport: transportStdio, Command: "/nonexistent/keep", Status: state.MCPPending},
+		state.MCPServer{Name: "drop", Transport: transportStdio, Command: "/nonexistent/drop", Status: state.MCPPending},
+	)
+	home := t.TempDir()
 	if profiles != "" {
 		if err := os.WriteFile(filepath.Join(home, "mcp-profiles.json"), []byte(profiles), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return home
+	return singleAgent{name: "roled", home: home}, store
 }
 
 func TestMCPWeightRoleDescribesOnlyTheKeptServers(t *testing.T) {
-	agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"worker": ["keep"]}`)}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker", asJSON: true})
+	agents, store := profiledWeight(t, `{"worker": ["keep"]}`)
+	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker", asJSON: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,8 +47,8 @@ func TestMCPWeightRoleDescribesOnlyTheKeptServers(t *testing.T) {
 }
 
 func TestMCPWeightRoleTextReportNamesKeptAndDroppedServers(t *testing.T) {
-	agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"worker": ["keep"]}`)}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker"})
+	agents, store := profiledWeight(t, `{"worker": ["keep"]}`)
+	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +59,8 @@ func TestMCPWeightRoleTextReportNamesKeptAndDroppedServers(t *testing.T) {
 }
 
 func TestMCPWeightRoleWithoutProfileSaysEveryServerIsLoaded(t *testing.T) {
-	agents := singleAgent{name: "roled", home: profiledWeightHome(t, "")}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker"})
+	agents, store := profiledWeight(t, "")
+	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,8 +74,8 @@ func TestMCPWeightRoleWithoutProfileSaysEveryServerIsLoaded(t *testing.T) {
 }
 
 func TestMCPWeightWithoutRoleHasNoProfileNote(t *testing.T) {
-	agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"worker": ["keep"]}`)}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled"})
+	agents, store := profiledWeight(t, `{"worker": ["keep"]}`)
+	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,8 +85,8 @@ func TestMCPWeightWithoutRoleHasNoProfileNote(t *testing.T) {
 }
 
 func TestMCPWeightUnknownProfileServerIsAnError(t *testing.T) {
-	agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"worker": ["ghost"]}`)}
-	_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker"})
+	agents, store := profiledWeight(t, `{"worker": ["ghost"]}`)
+	_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker"})
 	if _, ok := errors.AsType[*agent.UnknownProfileServerError](err); !ok {
 		t.Fatalf("error = %v, want the cause UnknownProfileServerError kept reachable", err)
 	}
@@ -95,13 +98,13 @@ func TestMCPWeightUnknownProfileServerIsLocalized(t *testing.T) {
 		lang i18n.Language
 		want string
 	}{
-		{name: "english", lang: i18n.English, want: `the MCP profile of role "worker" of agent "roled" names server "ghost", which its mcp.json does not declare`},
-		{name: "french", lang: i18n.French, want: `le profil MCP du rôle « worker » de l'agent « roled » nomme le serveur « ghost », que son mcp.json ne déclare pas`},
+		{name: "english", lang: i18n.English, want: `the MCP profile of role "worker" of agent "roled" names server "ghost", which the MCP registry does not declare`},
+		{name: "french", lang: i18n.French, want: `le profil MCP du rôle « worker » de l'agent « roled » nomme le serveur « ghost », que le registre MCP ne déclare pas`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"worker": ["ghost"]}`)}
-			_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), fixedLanguage(tc.lang)(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker"})
+			agents, store := profiledWeight(t, `{"worker": ["ghost"]}`)
+			_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), fixedLanguage(tc.lang)(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker"})
 			if err == nil || err.Error() != tc.want {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
@@ -123,8 +126,8 @@ func TestMCPWeightRoleNotAssignableIsLocalized(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"worker": ["keep"]}`)}
-			_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), fixedLanguage(tc.lang)(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "lead"})
+			agents, store := profiledWeight(t, `{"worker": ["keep"]}`)
+			_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), fixedLanguage(tc.lang)(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "lead"})
 			if err == nil || err.Error() != tc.want {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
@@ -136,16 +139,16 @@ func TestMCPWeightRoleNotAssignableIsLocalized(t *testing.T) {
 }
 
 func TestMCPWeightRoleKeyNotAssignableInProfileIsAnError(t *testing.T) {
-	agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"lead": ["keep"]}`)}
-	_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker"})
+	agents, store := profiledWeight(t, `{"lead": ["keep"]}`)
+	_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker"})
 	if _, ok := errors.AsType[*agent.UnassignableRoleError](err); !ok {
 		t.Fatalf("error = %v, want the profile key refused", err)
 	}
 }
 
 func TestMCPWeightNullProfileEntryIsAnError(t *testing.T) {
-	agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"worker": null}`)}
-	_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker"})
+	agents, store := profiledWeight(t, `{"worker": null}`)
+	_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker"})
 	if _, ok := errors.AsType[*agent.NullProfileEntryError](err); !ok {
 		t.Fatalf("error = %v, want the null entry refused", err)
 	}
@@ -165,8 +168,8 @@ func TestMCPWeightEmptyProfileServerIsLocalized(t *testing.T) {
 	for _, tc := range cases {
 		for _, profiles := range []string{`{"worker": [null]}`, `{"worker": [""]}`, `{"worker": ["  "]}`} {
 			t.Run(tc.name+" "+profiles, func(t *testing.T) {
-				agents := singleAgent{name: "roled", home: profiledWeightHome(t, profiles)}
-				_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), fixedLanguage(tc.lang)(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker"})
+				agents, store := profiledWeight(t, profiles)
+				_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), fixedLanguage(tc.lang)(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker"})
 				if err == nil || err.Error() != tc.want {
 					t.Fatalf("error = %v, want %q", err, tc.want)
 				}
@@ -178,13 +181,14 @@ func TestMCPWeightEmptyProfileServerIsLocalized(t *testing.T) {
 	}
 }
 
-func TestMCPWeightRoleWithoutMCPJSONIsAsWithoutRole(t *testing.T) {
+func TestMCPWeightRoleWithoutRegistryIsAsWithoutRole(t *testing.T) {
 	agents := singleAgent{name: "roled", home: t.TempDir()}
-	withRole, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker", asJSON: true})
+	store := weightRegistry(t)
+	withRole, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker", asJSON: true})
 	if err != nil {
-		t.Fatalf("a role without mcp.json must not fail: %v", err)
+		t.Fatalf("a role with an empty registry must not fail: %v", err)
 	}
-	withoutRole, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", asJSON: true})
+	withoutRole, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", asJSON: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,8 +198,8 @@ func TestMCPWeightRoleWithoutMCPJSONIsAsWithoutRole(t *testing.T) {
 }
 
 func TestMCPWeightDeepWithRoleMeasuresOnlyTheKeptServers(t *testing.T) {
-	agents := singleAgent{name: "roled", home: profiledWeightHome(t, `{"worker": ["keep"]}`)}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), mcpWeightRequest{agent: "roled", role: "worker", deep: true, asJSON: true})
+	agents, store := profiledWeight(t, `{"worker": ["keep"]}`)
+	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, mcpWeightRequest{agent: "roled", role: "worker", deep: true, asJSON: true})
 	if err != nil {
 		t.Fatal(err)
 	}

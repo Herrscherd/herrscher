@@ -202,9 +202,48 @@ an ssh host when two environment variables are set:
 
 The write-failure tests of `core/forgecreds` skip on Windows and as root, where file and directory modes are not enforced. `core/internal/atomicfile` has no test that the old content survives a failed rename over a regular file on Linux: without an injection seam that rename cannot be made to fail, and none exists.
 
-## Duration of the race suite
+## How check.sh runs
 
-Under `-race`, `core/host` took 805 to 965 seconds on green master runs of the book job, and 1172 seconds in a local run, against the 20-minute package limit. The full `go test -race ./...` therefore runs with a 30-minute limit, so that the slowest package keeps a margin instead of failing on an unrelated change.
+`scripts/check.sh` installs golangci-lint, then starts every step at once and waits for all of them: the e2e
+scenarios, the race tests, the four golangci-lint passes, the source rules (`go mod tidy -diff`, `go mod verify`,
+`tools/commentcheck`, `tools/i18ncheck`, the dash check), the regeneration from scratch, the worktree skip check, the
+cross builds and govulncheck. At most five steps run at once (`HERRSCHER_CHECK_JOBS` sets another number): with every
+step started together, the compilers of the lint passes and the cross builds were killed at the cap. Each step writes
+its own log. At the end the script prints the log of every failed step
+and one duration line per step. A full run takes about four minutes on a 32-core machine.
+
+Outside CI the script first moves into a single memory scope, then takes a lock, so two runs never overlap and the
+whole run shares one cap instead of a cap per process. The cap is 16G unless `HERRSCHER_CHECK_MEMORY` sets another
+value. The lock is `$XDG_RUNTIME_DIR/herrscher-check.lock` unless
+`HERRSCHER_CHECK_LOCK` names another file, for example a lock that other heavy Go commands of the machine already
+share. Pass that file through the variable rather than wrapping the script in `flock` on the same file: the script
+would wait for a lock its own caller holds. The default lock only keeps two runs of the script apart: a heavy Go
+command started outside the script still runs beside it unless it takes the same file. When the lock is taken, the
+script says so and waits up to an hour (`HERRSCHER_CHECK_LOCK_WAIT` sets another number of seconds), then gives up with
+an error. The last line prints the memory peak of the run. A step killed by the cap fails with its log. Stopping the
+script, or a failure before the steps finish, stops every step still running and releases the lock.
+
+The e2e scenarios run beside the other steps, so their 240-second budget leaves room for a loaded machine.
+
+The race tests run only on the packages a change can reach. The script lists the files changed since the merge base
+with `origin/master` (`HERRSCHER_CHECK_BASE` names another base), plus the untracked files, and maps each file to the
+package of its directory or of the nearest parent that holds Go files. It keeps those packages, every package whose
+dependencies include one of them, and every package whose tests import such a package. Four packages always run,
+because their tests read the whole repository or build the binary: `internal/productionlayout`, `tools/i18ncheck`,
+`tools/commentcheck` and `tools/membench`. Some tests read files outside their package, so a change to those files
+selects them: `docs/terminal-ui.md` selects `plugins/terminal/tui`, `plugins.go` selects `manage`, and any file under
+`core/` selects the `core` package, whose purity test reads every core directory. A test that starts reading another
+file outside its package adds that file to `files_read_by_tests` in the script. A rename counts as a change to both
+paths. A change to `go.mod`, `go.sum`, `scripts/` or `.golangci.yml`, or `HERRSCHER_CHECK_FULL=1`, runs every
+package. A missing merge base also runs every package and says so. The other steps always cover the whole module.
+
+The slowest packages (`core/host`, `plugins/terminal/tui`, `core/internal/manager`, `manage` and the root package)
+are compiled once with `-race` and their tests are split into batches that a pool of workers takes in turn, each batch
+in its own process under the memory cap. A test that depends on another test of the same package running first in the
+same process fails there, as it already does under `-shuffle=on`.
+
+Under `-race`, `core/host` took 805 to 1172 seconds in a single process, against the 20-minute package limit. Every
+race process therefore keeps a 30-minute limit.
 
 ## Lint exclusions
 

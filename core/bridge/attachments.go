@@ -15,20 +15,23 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 var (
-	errNotFileURL        = errors.New("not a file url")
-	errHostedFileURL     = errors.New("file url must be host-less")
-	errEmptyFilePath     = errors.New("empty file path")
-	errNotRegularFile    = errors.New("not a regular file")
-	errTooLarge          = errors.New("exceeds the size cap")
-	errNotStaged         = errors.New("not staged")
-	errTooManyRedirects  = errors.New("too many redirects")
-	errNoRoutableAddress = errors.New("no routable address")
-	errNotRoutable       = errors.New("not routable")
-	errUnexpectedStatus  = errors.New("unexpected status")
-	errNotAllowedCDN     = errors.New("not an allowed CDN https url")
+	errNotFileURL          = errors.New("not a file url")
+	errHostedFileURL       = errors.New("file url must be host-less")
+	errEmptyFilePath       = errors.New("empty file path")
+	errNotRegularFile      = errors.New("not a regular file")
+	errTooLarge            = errors.New("exceeds the size cap")
+	errNotStaged           = errors.New("not staged")
+	errTooManyRedirects    = errors.New("too many redirects")
+	errNoRoutableAddress   = errors.New("no routable address")
+	errNotRoutable         = errors.New("not routable")
+	errUnexpectedStatus    = errors.New("unexpected status")
+	errNotAllowedCDN       = errors.New("not an allowed CDN https url")
+	errUnpinnableTransport = errors.New("transport is not an *http.Transport, so the CDN pin cannot be applied")
 )
 
 const maxAttachmentBytes = 10 << 20
@@ -78,7 +81,12 @@ func ResolveAttachments(ctx context.Context, client *http.Client, msg contracts.
 	if client == nil {
 		client = http.DefaultClient
 	}
-	client = pinnedClient(client, hosts)
+	pinned, err := pinnedClient(client, hosts)
+	if err != nil {
+		logger.Error("attachments refused: the HTTP client's transport cannot carry the CDN allowlist", "err", err)
+		return nil
+	}
+	client = pinned
 	dir := attachmentDir(session)
 	staged := false
 	var slots [maxAttachmentsPerMessage]string
@@ -209,7 +217,7 @@ func stagedPath(path string) (string, error) {
 	return resolved, nil
 }
 
-func pinnedClient(client *http.Client, hosts allowedHosts) *http.Client {
+func pinnedClient(client *http.Client, hosts allowedHosts) (*http.Client, error) {
 	pinned := *client
 	pinned.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= maxRedirects {
@@ -217,18 +225,23 @@ func pinnedClient(client *http.Client, hosts allowedHosts) *http.Client {
 		}
 		return validateCDNURL(req.URL.String(), hosts)
 	}
-	transport, ok := pinned.Transport.(*http.Transport)
-	if ok || pinned.Transport == nil {
-		if transport == nil {
-			if dt, ok := http.DefaultTransport.(*http.Transport); ok {
-				transport = dt
-			}
-		}
-		if transport != nil {
-			pinned.Transport = pinnedTransport(transport)
-		}
+	base, err := baseTransport(pinned.Transport)
+	if err != nil {
+		return nil, err
 	}
-	return &pinned
+	pinned.Transport = pinnedTransport(base)
+	return &pinned, nil
+}
+
+func baseTransport(roundTripper http.RoundTripper) (*http.Transport, error) {
+	if roundTripper == nil {
+		roundTripper = http.DefaultTransport
+	}
+	transport, ok := roundTripper.(*http.Transport)
+	if !ok {
+		return nil, fmt.Errorf("%w: %T", errUnpinnableTransport, roundTripper)
+	}
+	return transport, nil
 }
 
 var pinnedTransports sync.Map
@@ -240,6 +253,7 @@ func pinnedTransport(src *http.Transport) *http.Transport {
 		}
 	}
 	transport := src.Clone()
+	transport.TLSClientConfig = tlspolicy.EnforceThirdParty(transport.TLSClientConfig)
 	transport.DialContext = pinnedDial(&net.Dialer{Timeout: dialTimeout, KeepAlive: dialKeepAlive})
 	stored, _ := pinnedTransports.LoadOrStore(src, transport)
 	if cached, ok := stored.(*http.Transport); ok {

@@ -29,6 +29,21 @@ func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	return runRegistryVerb(ctx, layout, messages, hostMessages, "approve", args)
 }
 
+func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+	lang := clitext.ClientLanguage()
+	forward := func(ctx context.Context, argv []string) (string, bool, error) {
+		return forwardUnknownVerb(ctx, layout, hostMessages, argv)
+	}
+	reply, handled, err := host.ExportVaultFile(ctx, messages, lang, forward, args)
+	if !handled {
+		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
+	}
+	if err != nil {
+		return hostMessages.Localize(messages, lang, err)
+	}
+	return writeCLIText(os.Stdout, reply)
+}
+
 func runSession(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	if len(args) > 0 && args[0] == watchVerb {
 		return runSessionWatch(ctx, layout, messages, hostMessages, args[1:])

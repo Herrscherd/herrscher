@@ -646,7 +646,7 @@ func TestOnlyOwnerAndOperatorAddOrLinkAPerson(t *testing.T) {
 }
 
 func TestOnlyTheOwnerRunsVaultVerbs(t *testing.T) {
-	paths := [][]string{{"vault"}, {"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}}
+	paths := [][]string{{"vault"}, {"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}, {"vault", "export"}}
 	p := Principal{ID: "chat:1"}
 	for _, role := range []Role{RoleOperator, RoleSteward, RoleMember, RoleViewer, RoleAgent} {
 		for _, path := range paths {
@@ -666,10 +666,27 @@ func TestOnlyTheOwnerRunsVaultVerbs(t *testing.T) {
 	}
 }
 
+func TestMCPRegistryWritesAreOwnerOnly(t *testing.T) {
+	p := Principal{ID: "chat:1"}
+	for _, verb := range []string{"add", "remove", "restart", "import", "enable", "disable"} {
+		for _, role := range []Role{RoleOperator, RoleAgent, RoleSteward} {
+			if ok, _ := Decide(req(p, "mcp", verb), role); ok {
+				t.Fatalf("role %v must not run mcp %s: the registry belongs to the owner", role, verb)
+			}
+		}
+		if ok, why := Decide(req(Principal{ID: LocalPrincipal}, "mcp", verb), RoleOwner); !ok {
+			t.Fatalf("owner must run mcp %s: %s", verb, why)
+		}
+	}
+	if ok, why := Decide(req(p, "mcp", "list"), RoleOperator); !ok {
+		t.Fatalf("operator must still read the registry: %s", why)
+	}
+}
+
 func TestASessionNeverPutsAVaultVerbToTheOperator(t *testing.T) {
 	session := SessionPrincipal("revue")
 	for _, role := range []Role{RoleAgent, RoleSteward} {
-		for _, path := range [][]string{{"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}} {
+		for _, path := range [][]string{{"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}, {"vault", "export"}} {
 			if Escalable(req(session, path...), role) {
 				t.Fatalf("a %s session may put %v to the operator", role, path)
 			}

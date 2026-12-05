@@ -4,21 +4,126 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/config"
 )
 
 // TransportStdio is the transport of an MCP server started as a local process.
 const TransportStdio = "stdio"
 
-// MCPServer is one entry of an agent's mcp.json, validated by ParseMCPServers.
+const transportURL = "url"
+
+var mcpNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`)
+
+// MCPServer is one server of the daemon's MCP registry as a provider configuration needs it. Env holds the values resolved from the
+// vault, and Disabled marks a server the registry keeps off every provider.
 type MCPServer struct {
-	Name    string
-	Type    string
-	URL     string
-	Command string
-	Args    []string
-	Env     map[string]string
+	Name     string
+	Type     string
+	URL      string
+	Command  string
+	Args     []string
+	Env      map[string]string
+	Disabled bool
+}
+
+// MCPSource returns the servers of the daemon's MCP registry, each with its environment values resolved.
+type MCPSource func() ([]MCPServer, error)
+
+// InvalidMCPNameError reports a server name outside the characters a server may carry: letters, digits, dash and underscore, starting with a letter or a digit, at most 32 characters.
+type InvalidMCPNameError struct {
+	Name string
+}
+
+func (e *InvalidMCPNameError) Error() string {
+	return fmt.Sprintf("MCP server name %q is not valid", e.Name)
+}
+
+// InvalidMCPEnvKeyError reports an environment variable name of a server that cannot be kept: empty, holding '=', a NUL or a line break, or giving a vault entry name that is not valid.
+type InvalidMCPEnvKeyError struct {
+	Server string
+	Key    string
+	Reason MCPEnvKeyReason
+}
+
+// MCPEnvKeyReason names why an environment variable name is refused.
+type MCPEnvKeyReason string
+
+// The reasons an environment variable name is refused.
+const (
+	MCPEnvKeyEmpty   MCPEnvKeyReason = "empty"
+	MCPEnvKeyEquals  MCPEnvKeyReason = "equals"
+	MCPEnvKeyNUL     MCPEnvKeyReason = "nul"
+	MCPEnvKeyNewline MCPEnvKeyReason = "newline"
+	MCPEnvKeyVault   MCPEnvKeyReason = "vault"
+)
+
+func (e *InvalidMCPEnvKeyError) Error() string {
+	return fmt.Sprintf("environment variable %q of MCP server %q is not valid: %s", e.Key, e.Server, e.Reason)
+}
+
+// MissingMCPEnvError reports an environment variable of a registered MCP server whose value the vault no longer holds. The server stays registered and fails closed until it is removed or added again.
+type MissingMCPEnvError struct {
+	Server string
+	Key    string
+}
+
+func (e *MissingMCPEnvError) Error() string {
+	return fmt.Sprintf("the vault holds no value for environment variable %q of MCP server %q, remove the server or add it again", e.Key, e.Server)
+}
+
+// UnsupportedMCPTransportError reports a server whose transport the named provider cannot run.
+type UnsupportedMCPTransportError struct {
+	Provider  string
+	Server    string
+	Transport string
+}
+
+func (e *UnsupportedMCPTransportError) Error() string {
+	return fmt.Sprintf("%s: MCP server %q uses transport %q, which %s does not support", ErrUnsupportedMCPTransport, e.Server, e.Transport, e.Provider)
+}
+
+func (e *UnsupportedMCPTransportError) Unwrap() error {
+	return ErrUnsupportedMCPTransport
+}
+
+// ValidMCPName reports whether name is a server name the registry accepts: it stays valid as a vault entry name once the server
+// and an environment variable are joined into one.
+func ValidMCPName(name string) bool {
+	return mcpNamePattern.MatchString(name)
+}
+
+// CheckMCPEnvKey returns the reason key cannot name an environment variable of server, or nil when it can.
+func CheckMCPEnvKey(server, key string) error {
+	reason := envKeyReason(server, key)
+	if reason == "" {
+		return nil
+	}
+	return &InvalidMCPEnvKeyError{Server: server, Key: key, Reason: reason}
+}
+
+func envKeyReason(server, key string) MCPEnvKeyReason {
+	switch {
+	case key == "":
+		return MCPEnvKeyEmpty
+	case strings.Contains(key, "="):
+		return MCPEnvKeyEquals
+	case strings.ContainsRune(key, 0):
+		return MCPEnvKeyNUL
+	case strings.ContainsAny(key, "\r\n"):
+		return MCPEnvKeyNewline
+	case !config.ValidVaultName(VaultNameOfEnv(server, key)):
+		return MCPEnvKeyVault
+	}
+	return ""
+}
+
+// VaultNameOfEnv is the name of the vault entry that holds the value of an environment variable of an MCP server.
+func VaultNameOfEnv(server, key string) string {
+	return "mcp." + server + "." + key
 }
 
 type mcpDocument struct {
@@ -26,35 +131,25 @@ type mcpDocument struct {
 }
 
 type mcpServerEntry struct {
-	Type    string            `json:"type"`
-	URL     string            `json:"url"`
-	Command string            `json:"command"`
-	Args    []string          `json:"args"`
-	Env     map[string]string `json:"env"`
+	Type    string            `json:"type,omitempty"`
+	URL     string            `json:"url,omitempty"`
+	Command string            `json:"command,omitempty"`
+	Args    []string          `json:"args,omitempty"`
+	Env     map[string]string `json:"env,omitempty"`
 }
 
-// ParseMCPServers reads the servers of an mcp.json document sorted by name. It refuses an empty server name, and a server that runs as a local process without a command.
+// ParseMCPServers reads the servers of an mcp.json document sorted by name. It refuses an empty server name, a name or an
+// environment variable name the registry cannot keep, and a server that runs as a local process without a command.
 func ParseMCPServers(raw []byte) ([]MCPServer, error) {
-	return parseMCPServers(raw, allowAnyTransport)
-}
-
-func parseCodexMCPServers(raw []byte) ([]MCPServer, error) {
-	return parseMCPServers(raw, checkCodexTransport)
-}
-
-func parseMCPServers(raw []byte, checkTransport func(MCPServer) error) ([]MCPServer, error) {
-	var config mcpDocument
-	if err := json.Unmarshal(raw, &config); err != nil {
+	var document mcpDocument
+	if err := json.Unmarshal(raw, &document); err != nil {
 		return nil, fmt.Errorf("parse mcp.json: %w", err)
 	}
-	servers := make([]MCPServer, 0, len(config.MCPServers))
-	for _, name := range slices.Sorted(maps.Keys(config.MCPServers)) {
-		entry := config.MCPServers[name]
+	servers := make([]MCPServer, 0, len(document.MCPServers))
+	for _, name := range slices.Sorted(maps.Keys(document.MCPServers)) {
+		entry := document.MCPServers[name]
 		server := MCPServer{Name: name, Type: entry.Type, URL: entry.URL, Command: entry.Command, Args: entry.Args, Env: entry.Env}
 		if err := checkMCPName(server); err != nil {
-			return nil, err
-		}
-		if err := checkTransport(server); err != nil {
 			return nil, err
 		}
 		if err := checkMCPCommand(server); err != nil {
@@ -65,13 +160,17 @@ func parseMCPServers(raw []byte, checkTransport func(MCPServer) error) ([]MCPSer
 	return servers, nil
 }
 
-func allowAnyTransport(MCPServer) error {
-	return nil
-}
-
 func checkMCPName(server MCPServer) error {
 	if strings.TrimSpace(server.Name) == "" {
 		return ErrEmptyMCPServerName
+	}
+	if !ValidMCPName(server.Name) {
+		return &InvalidMCPNameError{Name: server.Name}
+	}
+	for _, key := range slices.Sorted(maps.Keys(server.Env)) {
+		if err := CheckMCPEnvKey(server.Name, key); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -92,7 +191,7 @@ func (s MCPServer) Transport() string {
 	case s.Command != "":
 		return TransportStdio
 	case s.URL != "":
-		return "url"
+		return transportURL
 	}
 	return "unknown"
 }

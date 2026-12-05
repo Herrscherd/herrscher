@@ -235,3 +235,12 @@ func TestFollowSessionPrintsAReplyThatWasNotStreamed(t *testing.T) {
 		t.Fatalf("reply missing (%v):\n%s", err, out)
 	}
 }
+
+func TestFollowSessionStopsWhenTheDaemonSpeaksAnotherProtocol(t *testing.T) {
+	refusal := errors.New("events socket: daemon speaks another protocol version")
+	daemon := &scriptedDaemon{streams: [][]host.DaemonEvent{{watchEvent(1, "a", contracts.Event{T: eventwire.EventChunk, Text: "hi"}), {Err: refusal}}}}
+	_, err := followedFrom(t, false, daemon)
+	if !errors.Is(err, refusal) {
+		t.Fatalf("follow err = %v, want the protocol refusal", err)
+	}
+}

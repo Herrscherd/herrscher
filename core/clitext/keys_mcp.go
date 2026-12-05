@@ -29,6 +29,66 @@ const (
 	ToolWeightCauseTooLarge   = "cli.mcp.weight.cause.too_large"
 	ToolWeightCauseTooMany    = "cli.mcp.weight.cause.too_many_pages"
 	ToolWeightCauseStop       = "cli.mcp.weight.cause.stop"
+
+	CmdHelpMCPAdd         = "cli.help.cmd.mcp.add"
+	CmdHelpMCPList        = "cli.help.cmd.mcp.list"
+	CmdHelpMCPRemove      = "cli.help.cmd.mcp.remove"
+	CmdHelpMCPRestart     = "cli.help.cmd.mcp.restart"
+	CmdHelpMCPImport      = "cli.help.cmd.mcp.import"
+	CmdParamMCPName       = "cli.help.param.mcp.name"
+	CmdParamMCPCommand    = "cli.help.param.mcp.command"
+	CmdParamMCPArgs       = "cli.help.param.mcp.args"
+	CmdParamMCPURL        = "cli.help.param.mcp.url"
+	CmdParamMCPTransport  = "cli.help.param.mcp.transport"
+	CmdParamMCPEnv        = "cli.help.param.mcp.env"
+	CmdParamMCPFrom       = "cli.help.param.mcp.from"
+	MCPAdded              = "cli.mcp.added"
+	MCPRemoved            = "cli.mcp.removed"
+	MCPRestarted          = "cli.mcp.restarted"
+	MCPImported           = "cli.mcp.imported"
+	MCPListNone           = "cli.mcp.list.none"
+	MCPListLine           = "cli.mcp.list.line"
+	MCPListEnv            = "cli.mcp.list.env"
+	MCPListCause          = "cli.mcp.list.cause"
+	MCPListJournal        = "cli.mcp.list.journal"
+	MCPStatusPending      = "cli.mcp.status.pending"
+	MCPStatusConnected    = "cli.mcp.status.connected"
+	MCPStatusFailed       = "cli.mcp.status.failed"
+	MCPErrExists          = "cli.mcp.error.exists"
+	MCPErrUnknown         = "cli.mcp.error.unknown"
+	MCPErrNoName          = "cli.mcp.error.no_name"
+	MCPErrTarget          = "cli.mcp.error.target"
+	MCPErrTransport       = "cli.mcp.error.transport"
+	MCPErrArgs            = "cli.mcp.error.args"
+	MCPErrEnv             = "cli.mcp.error.env"
+	MCPErrImportRead      = "cli.mcp.error.import_read"
+	MCPErrImportParse     = "cli.mcp.error.import_parse"
+	CmdHelpMCPEnable      = "cli.help.cmd.mcp.enable"
+	CmdHelpMCPDisable     = "cli.help.cmd.mcp.disable"
+	MCPEnabled            = "cli.mcp.enabled"
+	MCPDisabled           = "cli.mcp.disabled"
+	MCPStatusDisabled     = "cli.mcp.status.disabled"
+	MCPListTarget         = "cli.mcp.list.target"
+	MCPListOriginImported = "cli.mcp.list.origin_imported"
+	MCPListOriginAdded    = "cli.mcp.list.origin_added"
+	MCPErrName            = "cli.mcp.error.name"
+	MCPErrEnvEmpty        = "cli.mcp.error.env_empty"
+	MCPErrEnvEquals       = "cli.mcp.error.env_equals"
+	MCPErrEnvNUL          = "cli.mcp.error.env_nul"
+	MCPErrEnvNewline      = "cli.mcp.error.env_newline"
+	MCPErrEnvVault        = "cli.mcp.error.env_vault"
+	MCPErrEnvShort        = "cli.mcp.error.env_short"
+	MCPErrVault           = "cli.mcp.error.vault"
+	MCPErrForget          = "cli.mcp.error.forget"
+	MCPErrDisabled        = "cli.mcp.error.disabled"
+	MCPErrImportNotFile   = "cli.mcp.error.import_not_file"
+	MCPErrImportTooLarge  = "cli.mcp.error.import_too_large"
+	MCPErrImportLink      = "cli.mcp.error.import_link"
+	MCPErrImportTracked   = "cli.mcp.error.import_tracked"
+	MCPErrEnvMissing      = "cli.mcp.error.env_missing"
+	MCPErrEnvValueNewline = "cli.mcp.error.env_value_newline"
+	MCPErrEnvValueNUL     = "cli.mcp.error.env_value_nul"
+	CmdParamMCPTrust      = "cli.help.param.mcp.trust_tracked"
 )
 
 func mcpKeys() map[Key][]string {
@@ -60,5 +120,64 @@ func mcpKeys() map[Key][]string {
 		ToolWeightCauseTooLarge:   nil,
 		ToolWeightCauseTooMany:    nil,
 		ToolWeightCauseStop:       nil,
+		CmdHelpMCPAdd:             nil,
+		CmdHelpMCPList:            nil,
+		CmdHelpMCPRemove:          nil,
+		CmdHelpMCPRestart:         nil,
+		CmdHelpMCPImport:          nil,
+		CmdParamMCPName:           nil,
+		CmdParamMCPCommand:        nil,
+		CmdParamMCPArgs:           nil,
+		CmdParamMCPURL:            nil,
+		CmdParamMCPTransport:      nil,
+		CmdParamMCPEnv:            nil,
+		CmdParamMCPFrom:           nil,
+		MCPAdded:                  {ParamName},
+		MCPRemoved:                {ParamName},
+		MCPRestarted:              {ParamName, ParamStatus},
+		MCPImported:               {ParamCount, ParamFrom},
+		MCPListNone:               nil,
+		MCPListLine:               {ParamName, ParamTransport, ParamStatus},
+		MCPListEnv:                {ParamNames},
+		MCPListCause:              {ParamReason},
+		MCPListJournal:            {ParamStderr},
+		MCPStatusPending:          nil,
+		MCPStatusConnected:        nil,
+		MCPStatusFailed:           nil,
+		MCPErrExists:              {ParamName},
+		MCPErrUnknown:             {ParamName},
+		MCPErrNoName:              nil,
+		MCPErrTarget:              nil,
+		MCPErrTransport:           {ParamTransport},
+		MCPErrArgs:                nil,
+		MCPErrEnv:                 nil,
+		MCPErrImportRead:          {ParamFrom},
+		MCPErrImportParse:         {ParamFrom},
+		CmdHelpMCPEnable:          nil,
+		CmdHelpMCPDisable:         nil,
+		MCPEnabled:                {ParamName},
+		MCPDisabled:               {ParamName},
+		MCPStatusDisabled:         nil,
+		MCPListTarget:             {ParamTarget},
+		MCPListOriginImported:     {ParamFrom},
+		MCPListOriginAdded:        nil,
+		MCPErrName:                {ParamName},
+		MCPErrEnvEmpty:            {ParamServer},
+		MCPErrEnvEquals:           {ParamServer, ParamKey},
+		MCPErrEnvNUL:              {ParamServer},
+		MCPErrEnvNewline:          {ParamServer, ParamKey},
+		MCPErrEnvVault:            {ParamServer, ParamKey},
+		MCPErrEnvShort:            {ParamServer, ParamKey},
+		MCPErrVault:               nil,
+		MCPErrForget:              {ParamName},
+		MCPErrDisabled:            {ParamName},
+		MCPErrImportNotFile:       {ParamFrom},
+		MCPErrImportTooLarge:      {ParamFrom},
+		MCPErrImportLink:          {ParamFrom},
+		MCPErrImportTracked:       {ParamFrom},
+		MCPErrEnvMissing:          {ParamServer, ParamKey},
+		MCPErrEnvValueNewline:     {ParamServer, ParamKey},
+		MCPErrEnvValueNUL:         {ParamServer, ParamKey},
+		CmdParamMCPTrust:          nil,
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 // AuthStyle is the header a provider reads its key from.
@@ -185,6 +186,7 @@ func newTransport() *http.Transport {
 		IdleConnTimeout:       idleConnTimeout,
 		MaxIdleConns:          maxIdleConns,
 		ForceAttemptHTTP2:     true,
+		TLSClientConfig:       tlspolicy.ThirdParty(),
 	}
 }
 

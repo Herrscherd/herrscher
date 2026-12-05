@@ -3,8 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"strconv"
 	"strings"
 
@@ -14,7 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -38,7 +39,7 @@ type mcpWeightRequest struct {
 	asJSON bool
 }
 
-func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer) contracts.Cmd {
+func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State) contracts.Cmd {
 	return contracts.New(nsMCP, verbWeight).
 		Help(clitext.CmdHelpToolWeight).
 		ValueParam(paramAgent, clitext.CmdParamToolWeightAgent, true).
@@ -46,15 +47,16 @@ func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents ag
 		ValueParam(paramMCPRole, clitext.CmdParamToolWeightRole, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			req := mcpWeightRequest{agent: in.Get(paramAgent), role: in.Get(paramMCPRole), deep: in.Bool(paramMCPDeep), asJSON: in.JSON}
-			return cli.Data(mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, req))
+			return cli.Data(mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, req))
 		})
 }
 
-func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, req mcpWeightRequest) (string, error) {
+func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, req mcpWeightRequest) (string, error) {
 	found, ok := agents.Get(req.agent)
 	if !ok {
 		return "", &UnknownError{Kind: kindAgent, Name: req.agent}
 	}
+	found.MCPSource = mcpregistry.Source(ctx, store, vault.DefaultDir())
 	servers, selection, err := weightServers(found, req.role)
 	if err != nil {
 		return "", localizedMCPProfileError(cliMessages, lang, req.agent, err)
@@ -68,23 +70,11 @@ func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i1
 }
 
 func weightServers(found agent.Agent, role string) ([]agent.MCPServer, agent.MCPSelection, error) {
-	if role == "" {
-		servers, err := mcpweight.ReadServers(found.MCPConfigPath())
-		return servers, agent.MCPSelection{}, err
-	}
 	selection, err := found.SelectMCP(role)
-	if errors.Is(err, fs.ErrNotExist) {
-		servers, readErr := mcpweight.ReadServers(found.MCPConfigPath())
-		return servers, agent.MCPSelection{}, readErr
-	}
 	if err != nil {
 		return nil, agent.MCPSelection{}, err
 	}
-	if selection.Applied {
-		return selection.Servers, selection, nil
-	}
-	servers, err := agent.ParseMCPServers(selection.Document)
-	return servers, selection, err
+	return selection.Servers, selection, nil
 }
 
 func localizedMCPProfileError(cliMessages *clitext.Messages, lang i18n.Language, agentName string, err error) error {
@@ -112,11 +102,22 @@ func mcpProfileNote(cliMessages *clitext.Messages, lang i18n.Language, selection
 
 func mcpWeigh(ctx context.Context, measurer *mcpweight.Measurer, servers []agent.MCPServer, deep bool) []mcpweight.Result {
 	if deep {
-		return measurer.MeasureAll(ctx, servers, mcpweight.DefaultBudget)
+		return mcpWeighed(measurer.MeasureAll(ctx, servers, mcpweight.DefaultBudget), servers)
 	}
 	results := make([]mcpweight.Result, 0, len(servers))
 	for _, server := range servers {
 		results = append(results, mcpweight.Describe(server))
+	}
+	return mcpWeighed(results, servers)
+}
+
+func mcpWeighed(results []mcpweight.Result, servers []agent.MCPServer) []mcpweight.Result {
+	envs := make(map[string]map[string]string, len(servers))
+	for idx := range servers {
+		envs[servers[idx].Name] = servers[idx].Env
+	}
+	for idx := range results {
+		results[idx].Stderr = stderrTail(results[idx].Stderr, envs[results[idx].Name])
 	}
 	return results
 }

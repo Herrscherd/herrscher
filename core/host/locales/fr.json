@@ -941,6 +941,11 @@
     "other": "herrscher : la socket d'approbation a répondu pour une autre requête, cet appel d'outil est donc refusé"
   },
   {
+    "id": "hook.approval_protocol_mismatch",
+    "description": "Le hook d'approbation refuse un appel d'outil parce que la socket d'approbation parle une autre version du protocole",
+    "other": "herrscher : la socket d'approbation parle une autre version du protocole, cet appel d'outil est donc refusé"
+  },
+  {
     "id": "hook.approval_answer_invalid",
     "description": "Le hook d'approbation refuse un appel d'outil parce que la socket d'approbation a envoyé une décision inconnue",
     "other": "herrscher : la socket d'approbation a envoyé une décision inconnue, cet appel d'outil est donc refusé"
@@ -1320,6 +1325,11 @@
     "id": "warn.env_ignored",
     "description": "Warning at startup: a switch in the daemon's environment holds neither on nor off. Name is the variable, Value the value quoted, Reason the accepted values and Fallback what the daemon reads instead",
     "other": "herrscher : {{.Name}} vaut {{.Value}}, que le daemon n'accepte pas ({{.Reason}}), donc il le lit comme {{.Fallback}}."
+  },
+  {
+    "id": "warn.self_tools_hand_edited",
+    "description": "Avertissement au lancement d'une session : un fichier fournisseur que Herrscher possède a été modifié à la main, l'entrée du serveur MCP herrscher n'y est donc pas déclarée et le fichier reste en l'état. Name est la session, Path le fichier",
+    "other": "herrscher : {{.Name}} : {{.Path}} a été modifié à la main, l'entrée du serveur MCP herrscher n'y figure donc pas. Herrscher ne réécrit pas ce fichier au lancement et le laisse en l'état. Pour retrouver les serveurs du registre, supprime {{.Path}}, puis supprime la session et crée-la à nouveau : Herrscher réécrit le fichier depuis le registre, et les modifications faites à la main sont perdues."
   },
   {
     "id": "warn.context_delta_file_ignored",

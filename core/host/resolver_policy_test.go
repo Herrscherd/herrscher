@@ -52,7 +52,7 @@ func TestPlaintextRemoteAddressesAreRefusedWithoutCredentials(t *testing.T) {
 
 func TestAnyRemoteAddressIsAdmittedOnceCredentialsAreSet(t *testing.T) {
 	r := NewResolver(NewMessages(), nil, "")
-	r.SetCredentials(insecure.NewCredentials())
+	r.setCredentials(insecure.NewCredentials())
 	if !r.addrAllowed("10.0.0.5:4000") {
 		t.Fatal("mTLS credentials authenticate the peer, so a non-loopback address must be admitted")
 	}

@@ -204,6 +204,8 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return runHealth(ctx, layout, messages, hostMessages, args)
 	case usageVerb:
 		return runUsage(ctx, layout, messages, hostMessages, args)
+	case "vault":
+		return runVault(ctx, layout, messages, hostMessages, args)
 	case "whoami":
 		return runWhoami(ctx, messages, args)
 	case connectVerb:

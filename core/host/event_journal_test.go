@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -284,7 +285,7 @@ func TestEventSocketMarksDroppedLines(t *testing.T) {
 	t.Fatal("a subscriber that lost lines must be told")
 }
 
-func TestEventSocketSignalsACursorItCouldNotRead(t *testing.T) {
+func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
 	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
 	defer es.closeAll()
 	server, client := net.Pipe()
@@ -294,8 +295,8 @@ func TestEventSocketSignalsACursorItCouldNotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
-	if event := reader.next(); event.T != eventwire.EventGap || event.Value != eventwire.GapDropped {
-		t.Fatalf("a cursor cut by the deadline must be answered by a dropped gap, got %+v", event)
+	if event := reader.next(); event.T != protocol.EventError || event.Value != string(protocol.ErrorMalformedCursor) {
+		t.Fatalf("a cursor cut by the deadline must be answered by the malformed_cursor error, got %+v", event)
 	}
 }
 

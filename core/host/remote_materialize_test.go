@@ -19,13 +19,53 @@ func TestStagedAgentTarCarriesTheFilesAndTheRemotePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.MCPSource = noMCPRegistry()
-	r, err := stageAgentTar(newHostMessages(), a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
+	r, settings, err := stageAgentTar(newHostMessages(), a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
 	seen := readTarMembers(t, r)
 	assertStagedAgentFiles(t, seen)
 	assertNoUnsafeMembers(t, seen)
+	if !strings.Contains(string(settings), "'/far/bin/herrscher' approve hook") {
+		t.Fatalf("the far side's binary did not reach the settings payload: %q", settings)
+	}
+}
+
+func TestStagedAgentRefusesAManagedKeyTheRemoteFileSetsByHand(t *testing.T) {
+	store := agent.NewStore(t.TempDir())
+	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.MCPSource = noMCPRegistry()
+	wt := t.TempDir()
+	if err = os.MkdirAll(filepath.Join(wt, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const handSet = `{"permissions":{"defaultMode":"plan"}}`
+	settingsPath := filepath.Join(wt, ".claude", "settings.json")
+	if err = os.WriteFile(settingsPath, []byte(handSet), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, settings, err := stageAgentTar(newHostMessages(), a, wt, "/far/bin/herrscher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyErr := agent.ApplyStagedAgent(t.Context(), wt, settings)
+	keyErr, ok := errors.AsType[*agent.SettingsKeyError](applyErr)
+	if !ok {
+		t.Fatalf("ApplyStagedAgent = %v, want a SettingsKeyError", applyErr)
+	}
+	if keyErr.Key != "permissions.defaultMode" {
+		t.Fatalf("refused key = %q, want permissions.defaultMode", keyErr.Key)
+	}
+	raw, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != handSet {
+		t.Fatalf("the refused settings file changed to %s", raw)
+	}
 }
 
 func readTarMembers(t *testing.T, r io.Reader) map[string]string {
@@ -53,16 +93,18 @@ func readTarMembers(t *testing.T, r io.Reader) map[string]string {
 
 func assertStagedAgentFiles(t *testing.T, seen map[string]string) {
 	t.Helper()
-	for _, want := range []string{"AGENTS.md", ".claude/CLAUDE.md", ".mcp.json", ".claude/settings.json", ".codex/config.toml"} {
+	for _, want := range []string{"AGENTS.md", ".claude/CLAUDE.md", ".mcp.json", ".codex/config.toml"} {
 		if _, ok := seen[want]; !ok {
 			t.Errorf("the tar is missing %s (has %v)", want, keysOf(seen))
 		}
 	}
+	for _, kept := range agent.StagedAgentFiles() {
+		if _, ok := seen[kept]; ok {
+			t.Errorf("the tar carries %s, which the settings payload applies instead", kept)
+		}
+	}
 	if !strings.Contains(seen["AGENTS.md"], "/srv/work/proj/.herrscher-sessions/inst/s1") {
 		t.Fatalf("the remote path did not reach the tar: %q", seen["AGENTS.md"])
-	}
-	if !strings.Contains(seen[".claude/settings.json"], "'/far/bin/herrscher' approve hook") {
-		t.Fatalf("the far side's binary did not reach the tar: %q", seen[".claude/settings.json"])
 	}
 }
 

@@ -139,6 +139,8 @@ func notASessionArgs() map[string]bool {
 		"mcp restart name":      true,
 		"mcp enable name":       true,
 		"mcp disable name":      true,
+		"mcp enable session":    true,
+		"mcp disable session":   true,
 		"vault set name":        true,
 		"vault rm name":         true,
 	}

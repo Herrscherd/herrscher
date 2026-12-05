@@ -9,8 +9,36 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-// MaterializeProblem maps an error of the MCP profiles or of the materialized files to the operator message that names it, with the parameters it renders with. The boolean is false for any other error.
+// MaterializeProblem maps an error of a JSON payload, of the MCP profiles or of the materialized files to the operator message that names it, with the parameters it renders with. The boolean is false for any other error.
 func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
+	if key, params, ok := PayloadProblem(err); ok {
+		return key, params, true
+	}
+	if key, params, ok := profileProblem(err, agentName); ok {
+		return key, params, true
+	}
+	return fileProblem(err)
+}
+
+// PayloadProblem maps a JSON payload that failed to decode to the operator message of its category, with the byte offset it broke at. The boolean is false for any other error.
+func PayloadProblem(err error) (clitext.Key, clitext.Params, bool) {
+	payloadErr, ok := errors.AsType[*agent.PayloadDecodeError](err)
+	if !ok {
+		return "", nil, false
+	}
+	switch payloadErr.Category {
+	case agent.PayloadSyntax:
+		return clitext.HostErrPayloadSyntax, clitext.Params{clitext.ParamOffset: payloadErr.Offset}, true
+	case agent.PayloadType:
+		return clitext.HostErrPayloadType, clitext.Params{clitext.ParamOffset: payloadErr.Offset}, true
+	case agent.PayloadOther:
+		return clitext.HostErrPayloadOther, nil, true
+	default:
+		return "", nil, false
+	}
+}
+
+func profileProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
 	if profileErr, ok := errors.AsType[*agent.UnknownProfileServerError](err); ok {
 		return clitext.HostErrMCPProfileServer, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: profileErr.Role, clitext.ParamServer: profileErr.Server}, true
 	}
@@ -27,6 +55,10 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 	if emptyErr, ok := errors.AsType[*agent.EmptyProfileServerError](err); ok {
 		return clitext.HostErrMCPProfileEmpty, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamRole: emptyErr.Role}, true
 	}
+	return "", nil, false
+}
+
+func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	if linkErr, ok := errors.AsType[*agent.SymlinkedFileError](err); ok {
 		return clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: linkErr.Path}, true
 	}
@@ -41,6 +73,15 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 	}
 	if footprintErr, ok := errors.AsType[*agent.FootprintFormatError](err); ok {
 		return clitext.HostErrMCPFootprint, clitext.Params{clitext.ParamPath: footprintErr.Path}, true
+	}
+	if formatErr, ok := errors.AsType[*agent.SettingsFormatError](err); ok {
+		return clitext.HostErrMCPSettingsFormat, clitext.Params{clitext.ParamPath: formatErr.Path}, true
+	}
+	if keyErr, ok := errors.AsType[*agent.SettingsKeyError](err); ok {
+		return clitext.HostErrMCPSettingsKey, clitext.Params{clitext.ParamPath: keyErr.Path, clitext.ParamKey: keyErr.Key}, true
+	}
+	if driftErr, ok := errors.AsType[*agent.SettingsDriftError](err); ok {
+		return clitext.HostErrMCPSettingsDrift, clitext.Params{clitext.ParamPath: driftErr.Path, clitext.ParamKey: strings.Join(driftErr.Keys, ", ")}, true
 	}
 	if inUseErr, ok := errors.AsType[*agent.FileInUseError](err); ok {
 		return clitext.HostErrFileInUse, clitext.Params{clitext.ParamPath: inUseErr.Path}, true

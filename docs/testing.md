@@ -207,12 +207,14 @@ The write-failure tests of `core/forgecreds` skip on Windows and as root, where 
 `scripts/check.sh` installs golangci-lint, then starts every step at once and waits for all of them: the e2e
 scenarios, the race tests, the four golangci-lint passes, the source rules (`go mod tidy -diff`, `go mod verify`,
 `tools/commentcheck`, `tools/i18ncheck`, the dash check), the regeneration from scratch, the worktree skip check, the
-cross builds and govulncheck. Each step writes its own log. At the end the script prints the log of every failed step
+cross builds and govulncheck. At most five steps run at once (`HERRSCHER_CHECK_JOBS` sets another number): with every
+step started together, the compilers of the lint passes and the cross builds were killed at the cap. Each step writes
+its own log. At the end the script prints the log of every failed step
 and one duration line per step. A full run takes about four minutes on a 32-core machine.
 
 Outside CI the script first moves into a single memory scope, then takes a lock, so two runs never overlap and the
 whole run shares one cap instead of a cap per process. The cap is 16G unless `HERRSCHER_CHECK_MEMORY` sets another
-value; a full run peaks at about 9.5G. The lock is `$XDG_RUNTIME_DIR/herrscher-check.lock` unless
+value. The lock is `$XDG_RUNTIME_DIR/herrscher-check.lock` unless
 `HERRSCHER_CHECK_LOCK` names another file, for example a lock that other heavy Go commands of the machine already
 share. Pass that file through the variable rather than wrapping the script in `flock` on the same file: the script
 would wait for a lock its own caller holds. The default lock only keeps two runs of the script apart: a heavy Go

@@ -58,8 +58,8 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 	if got := overruns.Load(); got != 1 {
 		t.Fatalf("the stuck handler was announced %d times, want exactly once", got)
 	}
-	if err := acceptor.Err(); !errors.Is(err, errCommandHandlersOverrun) {
-		t.Fatalf("the release with a stuck handler reports %v, want the named overrun", err)
+	if got := acceptor.Err(); !errors.Is(got, errCommandHandlersOverrun) {
+		t.Fatalf("the release with a stuck handler reports %v, want the named overrun", got)
 	}
 	probe, err := (&net.Dialer{}).DialContext(context.WithoutCancel(ctx), "unix", path)
 	if err == nil {

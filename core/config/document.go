@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -246,53 +245,7 @@ func (d *Document) Validate() error {
 			return RefusedValueError{Value: ignored}
 		}
 	}
-	return literalKeyError(d.root)
-}
-
-func literalKeyError(root map[string]any) error {
-	providers := asObject(asObject(root[keysKey])["providers"])
-	for _, provider := range slices.Sorted(maps.Keys(providers)) {
-		for _, item := range asList(asObject(providers[provider])["sources"]) {
-			source := asObject(item)
-			if field, written := writtenLiteralField(source); written {
-				return LiteralKeyError{Provider: provider, Source: asText(source["name"]), Field: field}
-			}
-		}
-	}
 	return nil
-}
-
-func writtenLiteralField(source map[string]any) (string, bool) {
-	for _, field := range []string{"key", "key_env", "key_file", "key_cmd"} {
-		if _, written := source[field]; written {
-			return field, true
-		}
-	}
-	return "", false
-}
-
-func asObject(value any) map[string]any {
-	object, isObject := value.(map[string]any)
-	if !isObject {
-		return make(map[string]any)
-	}
-	return object
-}
-
-func asText(value any) string {
-	text, isText := value.(string)
-	if !isText {
-		return ""
-	}
-	return text
-}
-
-func asList(value any) []any {
-	list, isList := value.([]any)
-	if !isList {
-		return nil
-	}
-	return list
 }
 
 func (d *Document) touches(ignored string) bool {
@@ -377,15 +330,11 @@ func (d *Document) Write(path string) (string, error) {
 	backup := ""
 	if d.comments {
 		backup = path + backupSuffix
-		info, statErr := os.Stat(path)
-		if statErr != nil {
-			return "", fmt.Errorf("read %s: %w", path, statErr)
-		}
 		previous, readErr := os.ReadFile(filepath.Clean(path))
 		if readErr != nil {
 			return "", fmt.Errorf("read %s: %w", path, readErr)
 		}
-		if err := atomicfile.Write(backup, previous, info.Mode().Perm()); err != nil {
+		if err := os.WriteFile(backup, previous, documentMode); err != nil {
 			return "", fmt.Errorf("write %s: %w", backup, err)
 		}
 	}

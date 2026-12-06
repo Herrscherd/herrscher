@@ -7,7 +7,6 @@ const (
 	CommandUnknown              = "cli.command.unknown"
 	WhoamiUnknownArgument       = "cli.whoami.unknown_argument"
 	EnvContinuing               = "cli.env.continuing"
-	ConfigLiteralKey            = "cli.config.literal_key"
 	EnvOpenFailed               = "cli.env.open_failed"
 	EnvSetFailed                = "cli.env.set_failed"
 	EnvReadFailed               = "cli.env.read_failed"
@@ -33,7 +32,6 @@ func cliKeys() map[Key][]string {
 		CommandUnknown:              {ParamName},
 		WhoamiUnknownArgument:       {ParamArg},
 		EnvContinuing:               {ParamErr},
-		ConfigLiteralKey:            {ParamProvider, ParamName, ParamPath, ParamCommand},
 		EnvOpenFailed:               {ParamErr},
 		EnvSetFailed:                {ParamKey, ParamErr},
 		EnvReadFailed:               {ParamErr},

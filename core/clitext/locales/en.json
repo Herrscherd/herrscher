@@ -9095,11 +9095,6 @@
     "other": "herrscher: {{.Err}} (continuing)"
   },
   {
-    "id": "cli.config.literal_key",
-    "description": "Error: config set is refused while a key source of config.json holds a key value, with its provider, its key name, the file and the command that stores the key",
-    "other": "The key {{.Name}} of the provider {{.Provider}} holds a key value in {{.Path}}, which herrscher never writes back. Run `{{.Command}}`, type the key, name the entry with \"vault\" in {{.Path}}, and delete the \"key\", \"key_env\", \"key_file\" or \"key_cmd\" field. Then run config set again."
-  },
-  {
     "id": "cli.host.err.payload_syntax",
     "description": "Error of a host command, the JSON payload it reads is not well formed; names only the byte offset where the parse broke",
     "other": "invalid JSON at byte {{.Offset}}"

@@ -10,6 +10,7 @@ const (
 	ConnectDeviceExpired  = "cli.connect.device_expired"
 	ConnectDeviceDenied   = "cli.connect.device_denied"
 	ConnectFailed         = "cli.connect.failed"
+	ConnectInsecure       = "cli.connect.status.insecure"
 	ConnectStatusLine     = "cli.connect.status.line"
 	ConnectSourceNone     = "cli.connect.status.source_none"
 	ConnectLoginUnknown   = "cli.connect.status.login_unknown"
@@ -41,6 +42,7 @@ func connectKeys() map[Key][]string {
 		ConnectDeviceExpired:  nil,
 		ConnectDeviceDenied:   nil,
 		ConnectFailed:         {ParamHost, ParamErr},
+		ConnectInsecure:       {ParamPath},
 		ConnectStatusLine:     {ParamHost, ParamSource, ParamLogin, ParamAccess},
 		ConnectSourceNone:     nil,
 		ConnectLoginUnknown:   nil,

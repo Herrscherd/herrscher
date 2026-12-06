@@ -9095,11 +9095,6 @@
     "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
   },
   {
-    "id": "cli.config.literal_key",
-    "description": "Erreur : config set est refusé tant qu'une source de clé de config.json tient une valeur de clé, avec son fournisseur, le nom de la clé, le fichier et la commande qui range la clé",
-    "other": "La clé {{.Name}} du fournisseur {{.Provider}} tient une valeur de clé dans {{.Path}}, que herrscher n'écrit jamais en retour. Lance `{{.Command}}`, saisis la clé, indique le nom de l'entrée avec \"vault\" dans {{.Path}}, et supprime le champ \"key\", \"key_env\", \"key_file\" ou \"key_cmd\". Relance ensuite config set."
-  },
-  {
     "id": "cli.host.err.payload_syntax",
     "description": "Erreur d'une commande d'hôte, le JSON qu'elle lit est mal formé, indique seulement l'octet où l'analyse a échoué",
     "other": "JSON invalide à l'octet {{.Offset}}"

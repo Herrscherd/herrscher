@@ -85,26 +85,6 @@ type KeySource struct {
 	Vault string `json:"vault,omitempty"`
 }
 
-// ErrKeysLiteral reports a key source of config.json that still holds a key value or a retired origin, which herrscher never writes back.
-var ErrKeysLiteral = errors.New("a key value is written in config.json: store it with herrscher vault set, name the entry with vault, and delete the field")
-
-// LiteralKeyError names the key source of config.json that holds a key value or a retired origin: the edit is refused, so no copy of that value is written.
-type LiteralKeyError struct {
-	Provider string
-	Source   string
-	Field    string
-}
-
-// Error names the provider and the key source, never the value.
-func (e LiteralKeyError) Error() string {
-	return fmt.Sprintf("keys.providers.%s, key %q: %v", e.Provider, e.Source, ErrKeysLiteral)
-}
-
-// Unwrap returns ErrKeysLiteral, so a caller matches its sentinel.
-func (e LiteralKeyError) Unwrap() error {
-	return ErrKeysLiteral
-}
-
 // ProxyEnabled reports whether the local proxy runs.
 func (k *KeysConfig) ProxyEnabled() bool {
 	if k == nil || len(k.Providers) == 0 {

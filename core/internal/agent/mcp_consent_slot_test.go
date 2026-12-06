@@ -164,6 +164,32 @@ func TestTrackedQuestionSharesTheAnswerOnlyForTheSameContent(t *testing.T) {
 	}
 }
 
+func settledTrackedQuestion(outcome trackedOutcome, asked, wanted string) *trackedQuestion {
+	done := make(chan struct{})
+	close(done)
+	return &trackedQuestion{done: done, asked: asked, wanted: wanted, outcome: outcome}
+}
+
+func TestSharedAcceptanceIsNotReusedWhenTheFileChangedDuringTheQuestion(t *testing.T) {
+	asked := footprintOf([]byte(`{"committed":true}`))
+	changed := footprintOf([]byte(`{"edited by hand":true}`))
+	wanted := footprintOf([]byte(`{"wanted":true}`))
+	pending := settledTrackedQuestion(outcomeAccepted, asked, wanted)
+	hash, settled, err := waitTrackedQuestion(context.Background(), TrackedGate{}, pending, claudeMCPFile, changed, wanted)
+	if err != nil || settled || hash != "" {
+		t.Fatalf("an acceptance given for another file hash was reused: hash %q, settled %v, err %v", hash, settled, err)
+	}
+}
+
+func TestSharedRefusalIsTakenForAnyContent(t *testing.T) {
+	disk := footprintOf([]byte(`{"committed":true}`))
+	pending := settledTrackedQuestion(outcomeRefused, disk, footprintOf([]byte(`{"first":true}`)))
+	_, settled, err := waitTrackedQuestion(context.Background(), TrackedGate{}, pending, claudeMCPFile, disk, footprintOf([]byte(`{"second":true}`)))
+	if _, ok := errors.AsType[*TrackedFileError](err); !ok || settled {
+		t.Fatalf("a refused question for other content = settled %v, err %v, want a TrackedFileError without a new question", settled, err)
+	}
+}
+
 func TestAbandonedTrackedQuestionDoesNotRefuseTheNextSession(t *testing.T) {
 	wt := t.TempDir()
 	trackProviderFile(t, wt, claudeMCPFile, []byte(`{"committed":true}`))

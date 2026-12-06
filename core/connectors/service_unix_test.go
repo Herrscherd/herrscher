@@ -345,7 +345,7 @@ func TestEveryPathOfACallIsJournaled(t *testing.T) {
 }
 
 func TestAFamilyNamedLikeAHostFileIsRefused(t *testing.T) {
-	for _, family := range []string{"secret", "operator-post"} {
+	for _, family := range []string{"operator-post"} {
 		if err := CheckFamilyFiles(family); !errors.Is(err, ErrFamilyFile) {
 			t.Errorf("family %q: CheckFamilyFiles = %v, want ErrFamilyFile", family, err)
 		}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -30,6 +31,7 @@ const oauthAddSubject = "drive add box --kind oauth --agents read"
 type oauthProvider struct {
 	server        *httptest.Server
 	refuseRefresh atomic.Bool
+	refuseRevoke  atomic.Bool
 	refreshStatus atomic.Int32
 }
 
@@ -55,13 +57,20 @@ func newOAuthProvider(t *testing.T) *oauthProvider {
 			t.Errorf("the token answer could not be written: %v", err)
 		}
 	})
+	mux.HandleFunc("/revoke", func(writer http.ResponseWriter, _ *http.Request) {
+		if provider.refuseRevoke.Load() {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		writer.WriteHeader(http.StatusOK)
+	})
 	provider.server = httptest.NewTLSServer(mux)
 	t.Cleanup(provider.server.Close)
 	return provider
 }
 
 func (p *oauthProvider) endpoint() contracts.OAuthEndpoint {
-	return contracts.OAuthEndpoint{AuthURL: p.server.URL + "/authorize", TokenURL: p.server.URL + "/token", ClientID: "client-test"}
+	return contracts.OAuthEndpoint{AuthURL: p.server.URL + "/authorize", TokenURL: p.server.URL + "/token", RevocationURL: p.server.URL + "/revoke", ClientID: "client-test"}
 }
 
 func (p *oauthProvider) linkIn(text string) string {
@@ -396,6 +405,90 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	}
 }
 
+func addOAuthInstance(t *testing.T, rig driveRig, name string) {
+	t.Helper()
+	if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: name, Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
+		t.Fatalf("Add(%s): %v", name, err)
+	}
+}
+
+func removeOAuthInstance(t *testing.T, rig driveRig) (string, error) {
+	t.Helper()
+	done := rig.callAsync(t.Context(), t, "drive", "remove", "box")
+	rig.allowOnly(t, "drive remove box")
+	call := <-done
+	return call.out, call.err
+}
+
+func revocationFailureReplies(instance string) []string {
+	messages := clitext.NewMessages()
+	params := clitext.Params{clitext.ParamInstance: instance}
+	var texts []string
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		texts = append(texts, replyText(messages, lang).Text(clitext.HostFaultConnectorRevocationUnconfirmed, params))
+	}
+	return texts
+}
+
+func removalReplies(t *testing.T, instance string) ([]string, []string) {
+	t.Helper()
+	messages := clitext.NewMessages()
+	params := clitext.Params{clitext.ParamInstance: instance}
+	var plain, unconfirmed []string
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		text := replyText(messages, lang)
+		plain = append(plain, text.Text(clitext.HostConnectorRemoved, params))
+		unconfirmed = append(unconfirmed, text.Text(clitext.HostConnectorRemovedUnconfirmed, params))
+	}
+	return plain, unconfirmed
+}
+
+func containsAny(text string, candidates []string) bool {
+	for _, candidate := range candidates {
+		if strings.Contains(text, candidate) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestRemovingAnOAuthInstanceWarnsWhenTheProviderDoesNotConfirmTheRevocation(t *testing.T) {
+	provider := newOAuthProvider(t)
+	provider.refuseRevoke.Store(true)
+	rig, tokens := newOAuthAddRig(t, provider)
+	addOAuthInstance(t, rig, "box")
+	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+
+	out, err := removeOAuthInstance(t, rig)
+	if err != nil {
+		t.Fatalf("drive remove box = %v, want the instance removed", err)
+	}
+	if _, unconfirmed := removalReplies(t, "box"); !containsAny(out, unconfirmed) {
+		t.Fatalf("drive remove box answered %q, want the warning that the provider did not confirm the revocation", out)
+	}
+	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
+		t.Fatal("the tokens of the removed instance are still held")
+	}
+}
+
+func TestRemovingAnOAuthInstanceReportsAConfirmedRevocation(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, tokens := newOAuthAddRig(t, provider)
+	addOAuthInstance(t, rig, "box")
+	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+
+	out, err := removeOAuthInstance(t, rig)
+	if err != nil {
+		t.Fatalf("drive remove box = %v, want the instance removed", err)
+	}
+	if plain, unconfirmed := removalReplies(t, "box"); !containsAny(out, plain) || containsAny(out, unconfirmed) {
+		t.Fatalf("drive remove box answered %q, want the plain disconnection without a warning", out)
+	}
+	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
+		t.Fatal("the tokens of the removed instance are still held")
+	}
+}
+
 func TestTheLinkIsNotedBeforeItIsSentToTheOperator(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
@@ -426,5 +519,31 @@ func TestTheLinkIsNotedBeforeItIsSentToTheOperator(t *testing.T) {
 	browse(t, provider.server.Client(), provider.linkIn(private[0]))
 	if call := <-done; call.err != nil {
 		t.Fatalf("the oauth add failed: %v", call.err)
+	}
+}
+
+func TestRemovingAnOAuthInstanceKeepsTheWarningWhenItFailsAndWhenItIsRunAgain(t *testing.T) {
+	provider := newOAuthProvider(t)
+	provider.refuseRevoke.Store(true)
+	rig, tokens := newOAuthAddRig(t, provider)
+	addOAuthInstance(t, rig, "box")
+	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+	rig.fake.SetForgetBroken(true)
+
+	out, err := removeOAuthInstance(t, rig)
+	if err == nil {
+		t.Fatalf("the first drive remove box answered %q, want the failure that asks to run remove again", out)
+	}
+	if !containsAny(err.Error(), revocationFailureReplies("box")) {
+		t.Fatalf("the first drive remove box failed with %q, want the instruction to revoke the tokens at the provider and run remove again", err)
+	}
+
+	rig.fake.SetForgetBroken(false)
+	out, err = removeOAuthInstance(t, rig)
+	if err != nil {
+		t.Fatalf("the second drive remove box = %v, want the instance removed", err)
+	}
+	if _, unconfirmed := removalReplies(t, "box"); !containsAny(out, unconfirmed) {
+		t.Fatalf("the second drive remove box answered %q, want the warning that the provider did not confirm the revocation", out)
 	}
 }

@@ -8154,6 +8154,11 @@
     "other": "{{.Instance}} est débranché, et son jeton ou sa clé est oublié."
   },
   {
+    "id": "cli.host.connector.removed_unconfirmed",
+    "description": "Reply of the remove verb when the provider did not confirm the revocation of the tokens",
+    "other": "{{.Instance}} est débranché, et son jeton ou sa clé est oublié, mais le fournisseur n'a pas confirmé la révocation de ses jetons : révoquez-les dans votre compte chez le fournisseur."
+  },
+  {
     "id": "cli.host.connector.add_requested",
     "description": "Reply of the add verb for a kind whose secret the operator types",
     "other": "L'opérateur a reçu la demande de brancher {{.Instance}} ({{.Kind}}) depuis un terminal, car il faut un secret qu'aucune session ne voit. Rien n'est enregistré avant qu'il le fasse."
@@ -8298,6 +8303,11 @@
     "id": "cli.host.fault.connector_sign_in_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "une autre connexion attend déjà l'opérateur : réessaie quand elle sera finie"
+  },
+  {
+    "id": "cli.host.fault.connector_revocation_unconfirmed",
+    "description": "Error of the remove verb when the removal failed and the provider did not confirm the revocation of the tokens",
+    "other": "les jetons de {{.Instance}} ne sont pas révoqués chez le fournisseur : révoquez-les dans votre compte chez le fournisseur, puis relancez remove pour finir"
   },
   {
     "id": "cli.host.fault.connector_sign_in_late",

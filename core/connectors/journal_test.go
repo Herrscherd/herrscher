@@ -367,7 +367,7 @@ func TestAKeySecretStaysOutOfTheCatalogueAndReachesThePluginAlone(t *testing.T) 
 	if addErr := service.Add(t.Context(), keyedInstance("r2"), secretOf(t, "other")); addErr == nil {
 		t.Fatal("a second instance of the same name was added")
 	}
-	if removeErr := service.Remove(t.Context(), "r2"); removeErr != nil {
+	if _, removeErr := service.Remove(t.Context(), "r2"); removeErr != nil {
 		t.Fatal(removeErr)
 	}
 	if _, held, err := service.Catalog().loadSecret(t.Context(), "r2"); err != nil || held {
@@ -405,7 +405,7 @@ func TestARemovalNeverLeavesAnInstanceWithoutItsSecret(t *testing.T) {
 	if err := os.WriteFile(vault.FilePath(service.Catalog().vaultDir), []byte("not a vault"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.Remove(t.Context(), "s3"); err == nil {
+	if _, err := service.Remove(t.Context(), "s3"); err == nil {
 		t.Fatal("the removal reported no failure to forget the secret")
 	}
 	if _, err := service.Catalog().Find("s3"); err == nil {

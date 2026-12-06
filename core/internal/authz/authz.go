@@ -216,10 +216,11 @@ const (
 	mcpImport  = "mcp import"
 	mcpEnable  = "mcp enable"
 	mcpDisable = "mcp disable"
+	mcpRule    = "mcp rule"
 )
 
 func mcpWrites() []string {
-	return []string{mcpAdd, mcpRemove, mcpRestart, mcpImport, mcpEnable, mcpDisable}
+	return []string{mcpAdd, mcpRemove, mcpRestart, mcpImport, mcpEnable, mcpDisable, mcpRule}
 }
 
 func stewardAsks() []string {

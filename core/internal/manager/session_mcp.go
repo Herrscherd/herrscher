@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -70,7 +69,7 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	}
 	spec.Role = role
 	spec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)
-	return h.materializeOn(ctx, sess.Host, spec, sess.Worktree, sess.Approvals != approval.ModeBypass.String())
+	return h.materializeOn(ctx, sess.Host, spec, sess.Worktree)
 }
 
 func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, scope mcpregistry.Scope, role string) error {

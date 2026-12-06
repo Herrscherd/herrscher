@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 )
 
@@ -12,6 +14,70 @@ var ErrMCPServerExists = errors.New("the MCP server is already registered")
 
 // ErrUnknownMCPServer reports a command on an MCP server that is not registered.
 var ErrUnknownMCPServer = errors.New("no such MCP server")
+
+// ErrInvalidMCPTool reports a tool name that cannot name a tool of an MCP server.
+var ErrInvalidMCPTool = errors.New("invalid MCP tool name")
+
+// ErrInvalidMCPToolRule reports a rule word that is not auto, ask or never.
+var ErrInvalidMCPToolRule = errors.New("invalid MCP tool rule")
+
+// MCPToolRule is what herrscher does with one tool of an MCP server: run it without asking, ask first, or refuse it before it runs.
+type MCPToolRule string
+
+// The rules a tool of an MCP server can carry.
+const (
+	MCPToolAuto  MCPToolRule = "auto"
+	MCPToolAsk   MCPToolRule = "ask"
+	MCPToolNever MCPToolRule = "never"
+)
+
+var mcpToolNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
+
+// ValidMCPToolName reports whether name can name a tool of an MCP server in a rule.
+func ValidMCPToolName(name string) bool {
+	return mcpToolNamePattern.MatchString(name)
+}
+
+// ParseMCPToolRule reads a rule word, auto, ask or never, and reports false for any other.
+func ParseMCPToolRule(word string) (MCPToolRule, bool) {
+	rule := MCPToolRule(word)
+	switch rule {
+	case MCPToolAuto, MCPToolAsk, MCPToolNever:
+		return rule, true
+	}
+	return "", false
+}
+
+// UnknownMCPToolRuleError reports a state file that gives a tool of an MCP server a rule word this build does not define.
+type UnknownMCPToolRuleError struct {
+	Path   string
+	Server string
+	Tool   string
+	Rule   string
+}
+
+// Error names the server, the tool and the rule word the state file gave.
+func (e *UnknownMCPToolRuleError) Error() string {
+	return fmt.Sprintf("state file %s gives tool %q of MCP server %q the rule %q, which this build does not define", e.Path, e.Tool, e.Server, e.Rule)
+}
+
+// Unwrap reports the sentinel for a rule word that is not auto, ask or never.
+func (e *UnknownMCPToolRuleError) Unwrap() error {
+	return ErrInvalidMCPToolRule
+}
+
+func (s *State) checkMCPToolRulesLocked(path string) error {
+	for idx := range s.MCPServers {
+		server := s.MCPServers[idx]
+		for _, tool := range slices.Sorted(maps.Keys(server.ToolRules)) {
+			rule := server.ToolRules[tool]
+			if _, ok := ParseMCPToolRule(string(rule)); !ok {
+				return &UnknownMCPToolRuleError{Path: path, Server: server.Name, Tool: tool, Rule: string(rule)}
+			}
+		}
+	}
+	return nil
+}
 
 // MCPStatus is the state of a registered MCP server as the daemon last saw it.
 type MCPStatus string
@@ -26,24 +92,26 @@ const (
 
 // MCPServer is one entry of the daemon's MCP registry.
 type MCPServer struct {
-	Name      string     `json:"name"`
-	Transport string     `json:"transport"`
-	Command   string     `json:"command,omitempty"`
-	Args      []string   `json:"args,omitempty"`
-	URL       string     `json:"url,omitempty"`
-	EnvKeys   []string   `json:"env_keys,omitempty"`
-	Origin    string     `json:"origin,omitempty"`
-	Status    MCPStatus  `json:"status"`
-	Cause     string     `json:"cause,omitempty"`
-	Journal   string     `json:"journal,omitempty"`
-	Weight    *MCPWeight `json:"weight,omitempty"`
+	Name      string                 `json:"name"`
+	Transport string                 `json:"transport"`
+	Command   string                 `json:"command,omitempty"`
+	Args      []string               `json:"args,omitempty"`
+	URL       string                 `json:"url,omitempty"`
+	EnvKeys   []string               `json:"env_keys,omitempty"`
+	Origin    string                 `json:"origin,omitempty"`
+	Status    MCPStatus              `json:"status"`
+	Cause     string                 `json:"cause,omitempty"`
+	Journal   string                 `json:"journal,omitempty"`
+	Weight    *MCPWeight             `json:"weight,omitempty"`
+	ToolRules map[string]MCPToolRule `json:"tool_rules,omitempty"`
 }
 
 // MCPWeight is the size of the tool definitions of an MCP server, as its last successful start measured them.
 type MCPWeight struct {
-	Tools  int `json:"tools"`
-	Bytes  int `json:"bytes"`
-	Tokens int `json:"tokens"`
+	Tools     int      `json:"tools"`
+	Bytes     int      `json:"bytes"`
+	Tokens    int      `json:"tokens"`
+	ToolNames []string `json:"tool_names,omitempty"`
 }
 
 // SnapshotMCPServers returns a copy of the registered MCP servers, sorted by name.
@@ -91,6 +159,24 @@ func (s *State) AddMCPServers(servers []MCPServer) error {
 		return err
 	}
 	return nil
+}
+
+// SetMCPToolRule sets the rule of one tool of the MCP server name, and saves it.
+func (s *State) SetMCPToolRule(name, tool string, rule MCPToolRule) (MCPServer, error) {
+	if !ValidMCPToolName(tool) {
+		return MCPServer{}, fmt.Errorf("%w: %q", ErrInvalidMCPTool, tool)
+	}
+	if _, ok := ParseMCPToolRule(string(rule)); !ok {
+		return MCPServer{}, fmt.Errorf("%w: %q", ErrInvalidMCPToolRule, rule)
+	}
+	return s.UpdateMCPServer(name, func(server *MCPServer) {
+		rules := maps.Clone(server.ToolRules)
+		if rules == nil {
+			rules = make(map[string]MCPToolRule, 1)
+		}
+		rules[tool] = rule
+		server.ToolRules = rules
+	})
 }
 
 // SetMCPDisabled turns the MCP server named name off or back on, and saves the result.

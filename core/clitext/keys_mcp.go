@@ -105,6 +105,24 @@ const (
 	MCPListWeightNone     = "cli.mcp.list.weight_none"
 	MCPListAgents         = "cli.mcp.list.agents"
 	MCPListDefault        = "cli.mcp.list.default"
+	CmdHelpMCPRule        = "cli.help.cmd.mcp.rule"
+	CmdParamMCPTool       = "cli.help.param.mcp.tool"
+	CmdParamMCPRule       = "cli.help.param.mcp.rule"
+	MCPToolRuleSet        = "cli.mcp.tool_rule.set"
+	MCPToolRuleUndeclared = "cli.mcp.tool_rule.undeclared"
+	MCPToolRuleUnverified = "cli.mcp.tool_rule.unverified"
+	MCPListRulesUnchecked = "cli.mcp.list.rules_unchecked"
+	MCPToolRuleLine       = "cli.mcp.list.tool_rule"
+	MCPRuleAuto           = "cli.mcp.rule.auto"
+	MCPRuleAsk            = "cli.mcp.rule.ask"
+	MCPRuleNever          = "cli.mcp.rule.never"
+	MCPErrNoTool          = "cli.mcp.error.no_tool"
+	MCPErrTool            = "cli.mcp.error.tool"
+	MCPErrToolRule        = "cli.mcp.error.tool_rule"
+	MCPListAgentWeight    = "cli.mcp.list.agent_weight"
+	MCPListDefaultWeight  = "cli.mcp.list.default_weight"
+	MCPListUnmeasured     = "cli.mcp.list.unmeasured"
+	ToolWeightTotal       = "cli.mcp.weight.total"
 )
 
 func mcpKeys() map[Key][]string {
@@ -211,5 +229,23 @@ func mcpKeys() map[Key][]string {
 		MCPListWeightNone:         nil,
 		MCPListAgents:             {ParamAgents},
 		MCPListDefault:            nil,
+		CmdHelpMCPRule:            nil,
+		CmdParamMCPTool:           nil,
+		CmdParamMCPRule:           nil,
+		MCPToolRuleSet:            {ParamName, ParamTool, ParamRule},
+		MCPToolRuleUndeclared:     {ParamName, ParamTool},
+		MCPToolRuleUnverified:     {ParamName, ParamTool},
+		MCPListRulesUnchecked:     nil,
+		MCPToolRuleLine:           {ParamTool, ParamRule},
+		MCPRuleAuto:               nil,
+		MCPRuleAsk:                nil,
+		MCPRuleNever:              nil,
+		MCPErrNoTool:              nil,
+		MCPErrTool:                {ParamTool},
+		MCPErrToolRule:            {ParamRule},
+		MCPListAgentWeight:        {ParamAgent, ParamTools, ParamBytes, ParamTokens},
+		MCPListDefaultWeight:      {ParamTools, ParamBytes, ParamTokens},
+		MCPListUnmeasured:         {ParamCount},
+		ToolWeightTotal:           {ParamTools, ParamBytes, ParamTokens},
 	}
 }

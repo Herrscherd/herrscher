@@ -100,20 +100,18 @@ func TestSessionCreateWarnsOnARemoteSessionWithoutAnAgent(t *testing.T) {
 	}
 }
 
-func TestSessionCreateStaysQuietAndUngatedOnBypass(t *testing.T) {
+func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "tool", "")
-	for _, mode := range []string{"", "bypass"} {
-		out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo"+mode, "approvals", mode)))
-		if err != nil {
-			t.Fatalf("create %q: %v", mode, err)
-		}
-		if strings.Contains(out, "ungated") {
-			t.Fatalf("mode %q warned about nothing, got %q", mode, out)
-		}
-		if _, err := os.Stat(filepath.Join(dir, ".claude")); !os.IsNotExist(err) {
-			t.Fatalf("mode %q materialized a hook, err = %v", mode, err)
-		}
+	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "bypass")))
+	if err != nil {
+		t.Fatalf("create bypass: %v", err)
+	}
+	if strings.Contains(out, "ungated") {
+		t.Fatalf("bypass warned about nothing, got %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".claude")); err != nil {
+		t.Fatalf("bypass must keep the hook so its deny and never rules hold: %v", err)
 	}
 }
 

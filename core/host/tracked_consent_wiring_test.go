@@ -42,10 +42,10 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 		refreshed <- deps.handler.RefreshMCP(ctx, "s1")
 	}()
 	id := awaitPendingLive(t, approvalTab, 1)[0].ID
-	if _, err := cli.Plain(reg.Dispatch(ctx, []string{"approve", "allow", id})); err != nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"approve", "allow", id})); err != nil {
 		t.Fatalf("allow: %v", err)
 	}
-	if err := <-refreshed; err != nil {
+	if err = <-refreshed; err != nil {
 		t.Fatalf("RefreshMCP after the operator allowed the write = %v", err)
 	}
 	written, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))

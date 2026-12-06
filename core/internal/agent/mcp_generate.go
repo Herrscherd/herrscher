@@ -288,7 +288,7 @@ func trackedProviderFiles(ctx context.Context, worktree string) ([]string, error
 	if !inside {
 		return nil, nil
 	}
-	listing := exec.CommandContext(ctx, "git", "ls-files", "--", icasePathspec(claudeMCPFile), icasePathspec(cursorMCPFile), icasePathspec(codexMCPFile))
+	listing := exec.CommandContext(ctx, "git", "ls-files", "--", trackedClaudeSpec, trackedCursorSpec, trackedCodexSpec)
 	listing.Dir = worktree
 	out, err := listing.Output()
 	if err != nil {
@@ -304,9 +304,11 @@ func trackedProviderFiles(ctx context.Context, worktree string) ([]string, error
 	return tracked, nil
 }
 
-func icasePathspec(rel string) string {
-	return ":(icase)" + rel
-}
+const (
+	trackedClaudeSpec = ":(icase)" + claudeMCPFile
+	trackedCursorSpec = ":(icase)" + cursorMCPFile
+	trackedCodexSpec  = ":(icase)" + codexMCPFile
+)
 
 type footprints struct {
 	Validated map[string]string  `json:"validated"`
@@ -329,30 +331,36 @@ func checkFootprints(home homeFS, rels []string, accepted map[string]string) err
 		return err
 	}
 	for _, rel := range rels {
-		current, err := home.read(rel)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
+		if err := checkFootprint(home, rel, recorded, accepted); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("read %s: %w", rel, err)
-		}
-		hash := footprintOf(current)
-		if answered, consented := accepted[rel]; consented {
-			if hash != answered {
-				return &HandEditedError{Path: rel}
-			}
-			continue
-		}
-		footprint, known := recorded.Validated[rel]
-		if known && hash == footprint || recorded.pendingMatches(rel, hash) {
-			continue
-		}
-		if !known {
-			return &ForeignFileError{Path: rel}
-		}
-		return &HandEditedError{Path: rel}
 	}
 	return nil
+}
+
+func checkFootprint(home homeFS, rel string, recorded footprints, accepted map[string]string) error {
+	current, err := home.read(rel)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", rel, err)
+	}
+	hash := footprintOf(current)
+	if answered, consented := accepted[rel]; consented {
+		if hash != answered {
+			return &HandEditedError{Path: rel}
+		}
+		return nil
+	}
+	footprint, known := recorded.Validated[rel]
+	if known && hash == footprint || recorded.pendingMatches(rel, hash) {
+		return nil
+	}
+	if !known {
+		return &ForeignFileError{Path: rel}
+	}
+	return &HandEditedError{Path: rel}
 }
 
 func readFootprints(home homeFS) (footprints, error) {

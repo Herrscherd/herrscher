@@ -43,7 +43,7 @@ func admitTrackedFiles(ctx context.Context, worktree string, selection MCPSelect
 		return nil, err
 	}
 	if len(tracked) == 0 {
-		return nil, nil
+		return map[string]string{}, nil
 	}
 	consent := trackedConsentFrom(ctx)
 	if consent == nil {

@@ -28,13 +28,13 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	wt := trackedWorktree(t, ".mcp.json", `{"mcpServers":{"committed":{"command":"x"}}}`)
-	if err := st.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err = st.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	if err := st.SetMCPDefaultUse("docs", true); err != nil {
+	if err = st.SetMCPDefaultUse("docs", true); err != nil {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Worktree: wt}); err != nil {
+	if err = st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Worktree: wt}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	refreshed := make(chan error, 1)

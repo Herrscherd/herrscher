@@ -13,7 +13,7 @@ func TestASecretAbsentFromTheVaultIsReportedMissing(t *testing.T) {
 	if !errors.Is(err, contracts.ErrConnectorSecretMissing) {
 		t.Fatalf("Secret = %v, want ErrConnectorSecretMissing", err)
 	}
-	if secret.String() != "" {
-		t.Fatalf("Secret returned a value with the error: %q", secret.String())
+	if value := secret.Reveal(); value != "" {
+		t.Fatalf("Secret returned a value with the error: %q", value)
 	}
 }

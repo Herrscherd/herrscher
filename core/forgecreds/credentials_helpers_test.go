@@ -52,7 +52,7 @@ func newTestCredentials(t *testing.T, base string) testSetup {
 func newCredentialsIn(t *testing.T, dir, base string) testSetup {
 	t.Helper()
 	setup := testSetup{env: make(map[string]string), cli: &fakeCLI{}, base: base}
-	creds := New(filepath.Join(dir, storeFileName))
+	creds := New(filepath.Join(dir, "state.json"))
 	creds.flow.wait = func(context.Context, time.Duration) error { return nil }
 	creds.flow.now = fixedNow
 	creds.base = func(contracts.ForgeHost) string { return base }
@@ -75,7 +75,7 @@ func tokenSource(t *testing.T, creds *Credentials, host string) (contracts.Forge
 
 func storedRecord(t *testing.T, creds *Credentials) Record {
 	t.Helper()
-	record, found, err := creds.Store().Get(mustHost(t, "github.com"))
+	record, found, err := creds.Store().Get(t.Context(), mustHost(t, "github.com"))
 	if err != nil || !found {
 		t.Fatalf("Get: found %v, err %v", found, err)
 	}

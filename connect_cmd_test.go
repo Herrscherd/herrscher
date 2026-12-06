@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -100,7 +99,7 @@ func TestLogoutReportsWhetherARecordWasRemoved(t *testing.T) {
 	if first.String() == second.String() {
 		t.Fatalf("logout output does not tell a removed record from none: %q", first.String())
 	}
-	if _, found, err := creds.Store().Get(host); err != nil || found {
+	if _, found, err := creds.Store().Get(t.Context(), host); err != nil || found {
 		t.Fatalf("the record is still saved after logout")
 	}
 }
@@ -128,51 +127,21 @@ func TestParseConnectArgsRefusesBadInput(t *testing.T) {
 	}
 }
 
-func TestStatusWarnsWhenTheFileIsReadableByOtherUsers(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("file modes carry no owner-only meaning on windows")
-	}
-	isolateGitHubEnvironment(t)
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	if err := creds.Store().Put(t.Context(), mustConnectHost(t), forgecreds.Record{AccessToken: "ghu_open"}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	if err := os.Chmod(creds.Store().Path(), 0o644); err != nil {
-		t.Fatalf("Chmod: %v", err)
-	}
-	messages := testMessages()
-	want, err := messages.Text(testLang(), clitext.ConnectInsecure, clitext.Params{clitext.ParamPath: creds.Store().Path()})
-	if err != nil {
-		t.Fatalf("catalog: %v", err)
-	}
-	var out bytes.Buffer
-
-	if err := connectStatus(t.Context(), messages, testLang(), creds, &out); err != nil {
-		t.Fatalf("connectStatus: %v", err)
-	}
-	if !strings.Contains(out.String(), want) {
-		t.Fatalf("status output = %q, want the permission warning %q", out.String(), want)
-	}
-}
-
-func TestStatusNamesACorruptFileWithoutItsContent(t *testing.T) {
+func TestStatusOfAnUnreadableVaultNamesNoSecret(t *testing.T) {
 	isolateGitHubEnvironment(t)
 	const leaked = "ghu_CORRUPT_STATUS_SECRET"
 	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	if err := os.WriteFile(creds.Store().Path(), []byte(`{"hosts": `+leaked), 0o600); err != nil {
+	if err := os.WriteFile(creds.Store().Path(), []byte(`{"version": `+leaked), 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
 	var out bytes.Buffer
 
 	err := connectStatus(t.Context(), testMessages(), testLang(), creds, &out)
 	if err == nil {
-		t.Fatalf("connectStatus on a corrupt file returned no error; output %q", out.String())
-	}
-	if !strings.Contains(err.Error(), creds.Store().Path()) || !strings.Contains(err.Error(), "logout") {
-		t.Fatalf("the error %q does not name the file and the way to clear it", err)
+		t.Fatalf("connectStatus on an unreadable vault returned no error; output %q", out.String())
 	}
 	if strings.Contains(err.Error(), leaked) || strings.Contains(out.String(), leaked) {
-		t.Fatalf("the corrupt content reached the output")
+		t.Fatalf("the unreadable vault content reached the output")
 	}
 }
 
@@ -297,7 +266,7 @@ func TestStatusReportsAMisconfiguredAppInsteadOfTheToken(t *testing.T) {
 	if !strings.Contains(out.String(), want) {
 		t.Fatalf("status output = %q, want the misconfigured app line %q", out.String(), want)
 	}
-	record, _, err := creds.Store().Get(forgeHost)
+	record, _, err := creds.Store().Get(t.Context(), forgeHost)
 	if err != nil {
 		t.Fatalf("read the saved record: %v", err)
 	}

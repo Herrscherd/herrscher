@@ -42,12 +42,10 @@ var (
 	ErrKeysStrategy = errors.New("unknown key strategy")
 	// ErrKeysStatus reports a failover status outside 400 to 599.
 	ErrKeysStatus = errors.New("failover status outside 400 to 599")
-	// ErrKeysSource reports a key source with no origin, or with more than one.
-	ErrKeysSource = errors.New("a key needs exactly one of key_env, key_file, key_cmd or vault")
+	// ErrKeysSource reports a key source that names no vault entry: the vault is the only place a key comes from.
+	ErrKeysSource = errors.New("a key needs a vault entry")
 	// ErrKeysSourceName reports a key name that is empty or listed twice in one provider.
 	ErrKeysSourceName = errors.New("a key name is empty or listed twice")
-	// ErrKeysCommand reports a key_cmd with no program to run.
-	ErrKeysCommand = errors.New("key_cmd names no program")
 	// ErrKeysBaseURL reports a base URL that is not an absolute http or https URL.
 	ErrKeysBaseURL = errors.New("key base URL is not an absolute http or https URL")
 	// ErrKeysCooldown reports a negative cooldown or body cap.
@@ -81,13 +79,10 @@ type ProviderKeys struct {
 	Sources         []KeySource `json:"sources"`
 }
 
-// KeySource says where one key is read from: exactly one of its three origins is set.
+// KeySource says where one key is read from: the vault entry named by Vault.
 type KeySource struct {
-	Name    string   `json:"name"`
-	KeyEnv  string   `json:"key_env,omitempty"`
-	KeyFile string   `json:"key_file,omitempty"`
-	KeyCmd  []string `json:"key_cmd,omitempty"`
-	Vault   string   `json:"vault,omitempty"`
+	Name  string `json:"name"`
+	Vault string `json:"vault,omitempty"`
 }
 
 // ProxyEnabled reports whether the local proxy runs.
@@ -186,40 +181,25 @@ func validateStatuses(statuses []int) error {
 
 func validateSources(sources []KeySource) error {
 	seen := make(map[string]bool, len(sources))
-	for _, source := range sources {
+	for index := range sources {
+		source := sources[index]
 		if strings.TrimSpace(source.Name) == "" || seen[source.Name] {
 			return fmt.Errorf("%q: %w", source.Name, ErrKeysSourceName)
 		}
 		seen[source.Name] = true
-		if err := validateSourceOrigin(source); err != nil {
+		if err := validateSourceVault(source); err != nil {
 			return fmt.Errorf("key %q: %w", source.Name, err)
 		}
 	}
 	return nil
 }
 
-func validateSourceOrigin(source KeySource) error {
-	origins := 0
-	if source.KeyEnv != "" {
-		origins++
-	}
-	if source.KeyFile != "" {
-		origins++
-	}
-	if len(source.KeyCmd) > 0 {
-		origins++
-		if strings.TrimSpace(source.KeyCmd[0]) == "" {
-			return ErrKeysCommand
-		}
-	}
-	if source.Vault != "" {
-		if !ValidVaultName(source.Vault) {
-			return ErrKeysVaultName
-		}
-		origins++
-	}
-	if origins != 1 {
+func validateSourceVault(source KeySource) error {
+	if source.Vault == "" {
 		return ErrKeysSource
+	}
+	if !ValidVaultName(source.Vault) {
+		return ErrKeysVaultName
 	}
 	return nil
 }

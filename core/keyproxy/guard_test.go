@@ -196,7 +196,7 @@ func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 	t.Cleanup(server.Close)
 	var logs bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	loader := Loader{Vault: store.Value}
+	loader := Loader{Vault: func(_ context.Context, name string) (string, error) { return store.Value(name) }}
 	keys := &config.KeysConfig{Providers: map[string]config.ProviderKeys{config.ProviderAnthropic: {
 		BaseURL: server.URL,
 		Sources: []config.KeySource{{Name: "main", Vault: "anthropic-main"}},
@@ -215,7 +215,7 @@ func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 	if status != http.StatusTooManyRequests {
 		t.Fatalf("status %d, want the relayed 429", status)
 	}
-	missing := Loader{Vault: store.Value}
+	missing := Loader{Vault: func(_ context.Context, name string) (string, error) { return store.Value(name) }}
 	_, missingErr := missing.Load(t.Context(), config.KeySource{Name: "gone", Vault: "absent"})
 	outputs := []string{
 		body,

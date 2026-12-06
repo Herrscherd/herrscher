@@ -401,9 +401,9 @@ func Template(cmd, healthAddr string) string {
 	cmdJSON := quoteJSON(cmd)
 	healthJSON := quoteJSON(healthAddr)
 	return `// herrscher config: declarative defaults the daemon reads at startup.
-// Secrets (gateway tokens/channel ids, owner token) are NOT here;
-// keep them in the 0600 env file (herrscher.env). The daemon never rewrites this
-// file, so your comments and edits are safe.
+// Secrets (gateway tokens, owner token, provider keys) are NOT here: store them
+// with herrscher vault set or herrscher env set, and name a provider key by its
+// vault entry. The daemon never rewrites this file, so your comments and edits are safe.
 //
 // Precedence: CLI flag > env var > this file > built-in default.
 // Only full-line // comments are supported (a trailing // in a value is kept).

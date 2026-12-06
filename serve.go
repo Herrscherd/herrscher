@@ -103,7 +103,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		return parseErr
 	}
 	if *parsed.envFile != "" {
-		if loadErr := loadEnvFile(messages, *parsed.envFile, langs.Operator); loadErr != nil {
+		if loadErr := loadEnvFile(ctx, messages, *parsed.envFile, langs.Operator); loadErr != nil {
 			return loadErr
 		}
 	}

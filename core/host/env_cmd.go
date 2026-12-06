@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -36,36 +37,13 @@ var (
 	errEnvValue          = errors.New("a value holds no line break")
 	errEnvNoFile         = errors.New("the daemon was started without a settings file, so there is none to edit")
 	errEnvNoSuchKey      = errors.New("the settings file does not set this variable")
+	errEnvNoSuchSecret   = errors.New("the vault does not hold this secret: env get never shows the value of a secret variable, and a line written by hand in herrscher.env is applied as written")
 	errEnvQuote          = errors.New("a value holding a single quote cannot also hold a double quote, a dollar, a backquote or a backslash")
 	errEnvRequestOutside = errors.New("env request is how a session asks the operator for a secret; from a terminal, run `herrscher env set`")
 	errEnvRequestUnheard = errors.New("the daemon cannot reach the session's gateways yet, so nobody would read the request")
 	errSecretSession     = errors.New("a session never writes a secret or a variable it cannot read back: ask the operator with `env request`")
 	envKeyPattern        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
-
-func isSecretEnvKey(key string) bool {
-	return !envShownInClear(key)
-}
-
-func envShownInClear(key string) bool {
-	upper := strings.ToUpper(key)
-	for _, marker := range []string{"TOKEN", "KEY", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH", "HEADERS", "DSN", "URL", "PAT", "PASS"} {
-		if strings.Contains(upper, marker) {
-			return false
-		}
-	}
-	for _, prefix := range []string{"HERRSCHER_", "MEMORY_", "AGENT_", "JEV_", "OBSIDIAN_", "OTEL_"} {
-		if strings.HasPrefix(upper, prefix) {
-			return true
-		}
-	}
-	for _, suffix := range []string{"_MODEL", "_STREAM", "_DIR", "_KIND", "_EFFORT", "_VERBOSITY", "_CONTEXT_MESSAGES", "_TIDY_PINGS", "_MESSAGE_DELETES"} {
-		if strings.HasSuffix(upper, suffix) {
-			return true
-		}
-	}
-	return false
-}
 
 type envLine struct {
 	raw   string
@@ -172,7 +150,7 @@ func (d *envDocument) render(key string) (string, error) {
 			continue
 		}
 		value := line.value
-		if isSecretEnvKey(line.key) && value != "" {
+		if vault.IsSecretEnv(line.key) && value != "" {
 			value = hiddenEnvValue
 		}
 		out = append(out, line.key+"="+value)
@@ -191,7 +169,7 @@ func checkEnvKey(key string) error {
 }
 
 func refuseSecretFromSession(ctx context.Context, key string) error {
-	if principalOf(ctx).Session != "" && isSecretEnvKey(key) {
+	if principalOf(ctx).Session != "" && vault.IsSecretEnv(key) {
 		return errSecretSession
 	}
 	return nil
@@ -357,7 +335,7 @@ func envGetVerb(path func() string) contracts.Cmd {
 	return contracts.New(nsEnv, "get").
 		Help(clitext.CmdHelpEnvGet).
 		ValueParam(paramKey, clitext.CmdParamEnvKey, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			file := path()
 			if file == "" {
 				return contracts.Result{}, errEnvNoFile
@@ -366,8 +344,33 @@ func envGetVerb(path func() string) contracts.Cmd {
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			return cli.Data(doc.render(strings.TrimSpace(firstOf(input.Get(paramKey), input.Rest))))
+			secrets, err := vault.EnvNames(ctx, vault.DefaultDir())
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			return cli.Data(renderEnv(doc, secrets, strings.TrimSpace(firstOf(input.Get(paramKey), input.Rest))))
 		})
+}
+
+func renderEnv(doc envDocument, secrets []string, key string) (string, error) {
+	if key != "" && vault.IsSecretEnv(key) {
+		if !slices.Contains(secrets, key) {
+			return "", errEnvNoSuchSecret
+		}
+		return key + "=" + hiddenEnvValue, nil
+	}
+	text, err := doc.render(key)
+	if err != nil || key != "" {
+		return text, err
+	}
+	var lines []string
+	if text != "" {
+		lines = append(lines, text)
+	}
+	for _, name := range secrets {
+		lines = append(lines, name+"="+hiddenEnvValue)
+	}
+	return strings.Join(lines, "\n"), nil
 }
 
 func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) contracts.Cmd {
@@ -382,6 +385,17 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 			}
 			if strings.ContainsAny(value, "\r\n") {
 				return contracts.Result{}, errEnvValue
+			}
+			if vault.IsSecretEnv(key) {
+				if err := checkEnvKey(key); err != nil {
+					return contracts.Result{}, err
+				}
+				return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Vault) (string, error) {
+					if err := opened.Set(vault.EnvName(key), vault.EnvKind, value); err != nil {
+						return "", err
+					}
+					return vaultReply(cliMessages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: key}, opened.Home())
+				}))
 			}
 			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvSet, edits, func(doc *envDocument) error {
 				return doc.set(key, value)
@@ -398,6 +412,9 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 			if err := refuseSecretFromSession(ctx, key); err != nil {
 				return contracts.Result{}, err
 			}
+			if vault.IsSecretEnv(key) {
+				return cli.Data(unsetVaultEnv(ctx, cliMessages, lang(), key))
+			}
 			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvUnset, edits, func(doc *envDocument) error {
 				if !doc.unset(key) {
 					return errEnvNoSuchKey
@@ -405,6 +422,18 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 				return nil
 			}))
 		})
+}
+
+func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, key string) (string, error) {
+	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Vault) (string, error) {
+		if err := opened.Remove(vault.EnvName(key)); err != nil {
+			if errors.Is(err, vault.ErrNotFound) {
+				return "", errEnvNoSuchSecret
+			}
+			return "", err
+		}
+		return vaultReply(cliMessages, lang, clitext.HostEnvVaultUnset, clitext.Params{clitext.ParamKey: key}, opened.Home())
+	})
 }
 
 func editEnv(cliMessages *clitext.Messages, lang languageSource, path, key string, done clitext.Key, edits *editLock, edit func(*envDocument) error) (string, error) {

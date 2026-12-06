@@ -185,11 +185,6 @@
     "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
   },
   {
-    "id": "cli.env.continuing",
-    "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
-    "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
-  },
-  {
     "id": "cli.env.open_failed",
     "description": "Erreur quand un fichier d'environnement nommé explicitement ne s'ouvre pas",
     "other": "ouverture du fichier d'environnement : {{.Err}}"
@@ -744,6 +739,11 @@
     "description": "Avertissement : des sessions vont reprendre sous un nouveau compte par défaut de leur fournisseur, avec la manière de les garder ailleurs (Count choisit la forme plurielle)",
     "one": "attention : 1 session {{.Vendor}} va reprendre sous ce défaut : {{.Sessions}}. Pour la garder sur un autre compte, utilise herrscher session set-account <session> <profil> (ou fresh pour une nouvelle conversation).",
     "other": "attention : {{.Count}} sessions {{.Vendor}} vont reprendre sous ce défaut : {{.Sessions}}. Pour les garder sur un autre compte, utilise herrscher session set-account <session> <profil> (ou fresh pour une nouvelle conversation)."
+  },
+  {
+    "id": "cli.env.vault_read",
+    "description": "Erreur : le coffre n'a pas pu être lu pour charger ses variables d'environnement",
+    "other": "lecture du coffre : {{.Err}}"
   },
   {
     "id": "cli.env.read_failed",
@@ -3573,26 +3573,6 @@
     "other": "le fichier de profils MCP de l'agent « {{.Agent}} » nomme le rôle « {{.Role}} », qui n'est pas assignable (rôles acceptés : {{.Accepted}})"
   },
   {
-    "id": "cli.host.err.payload_syntax",
-    "description": "Erreur d'une commande d'hôte, le JSON qu'elle lit est mal formé, indique seulement l'octet où l'analyse a échoué",
-    "other": "JSON invalide à l'octet {{.Offset}}"
-  },
-  {
-    "id": "cli.host.err.payload_type",
-    "description": "Erreur d'une commande d'hôte, une valeur du JSON lu n'a pas le bon type, indique seulement l'octet",
-    "other": "valeur JSON d'un mauvais type à l'octet {{.Offset}}"
-  },
-  {
-    "id": "cli.host.err.payload_other",
-    "description": "Erreur d'une commande d'hôte, le JSON lu ne peut pas être décodé pour une autre raison",
-    "other": "JSON invalide"
-  },
-  {
-    "id": "cli.host.err.payload_read",
-    "description": "Erreur d'une commande d'hôte, le JSON lu ne peut pas être lu depuis son entrée ; ne nomme rien du contenu",
-    "other": "impossible de lire le JSON reçu"
-  },
-  {
     "id": "cli.host.err.mcp_profile_null",
     "description": "Réponse d'une commande d'hôte, le profil MCP d'un rôle est null au lieu d'une liste de noms de serveurs",
     "other": "le fichier de profils MCP de l'agent « {{.Agent}} » donne au rôle « {{.Role}} » une entrée null, une liste de noms de serveurs est attendue"
@@ -3616,11 +3596,6 @@
     "id": "cli.host.err.provision_agent",
     "description": "Reply of a host command, err provision agent",
     "other": "provisionnement de l'agent \"{{.Agent}}\" : {{.Err}}"
-  },
-  {
-    "id": "cli.host.err.provision_session",
-    "description": "Reply of a host command, the MCP servers of a session without agent could not be written",
-    "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\" : {{.Err}}"
   },
   {
     "id": "cli.host.err.create_channel",
@@ -6108,13 +6083,8 @@
   },
   {
     "id": "cli.connect.store_corrupt",
-    "description": "Erreur : le fichier des connexions du forge est illisible, avec son chemin",
-    "other": "Le fichier des connexions du forge {{.Path}} est illisible. Lance herrscher connect logout pour le supprimer, puis reconnecte-toi."
-  },
-  {
-    "id": "cli.connect.status.insecure",
-    "description": "Avertissement : le fichier des connexions du forge est lisible par d'autres utilisateurs, avec son chemin",
-    "other": "avertissement : {{.Path}} est lisible par d'autres utilisateurs de cette machine. Reconnecte-toi pour le réécrire en accès réservé au propriétaire."
+    "description": "Erreur : les connexions aux forges dans le coffre ne peuvent pas être lues, avec son chemin",
+    "other": "Les connexions aux forges dans le coffre {{.Path}} ne peuvent pas être lues. Lance herrscher connect logout pour l'hôte illisible, puis reconnecte-toi."
   },
   {
     "id": "cli.connect.status.access_expired",
@@ -7027,6 +6997,16 @@
     "other": "la valeur, sur une ligne"
   },
   {
+    "id": "cli.host.env.secret_set",
+    "description": "Réponse de env set pour un secret, qui va dans le coffre",
+    "other": "{{.Key}} enregistré dans le coffre. Le daemon le lit à son prochain démarrage : `herrscher service restart`."
+  },
+  {
+    "id": "cli.host.env.secret_unset",
+    "description": "Réponse de env unset pour un secret, qui quitte le coffre",
+    "other": "{{.Key}} retiré du coffre."
+  },
+  {
     "id": "cli.host.env.set",
     "description": "Reply of env set",
     "other": "{{.Key}} réglé dans {{.Path}}. Le démon le lit à son prochain démarrage : `herrscher service restart`."
@@ -7126,6 +7106,11 @@
     "id": "cli.host.fault.env_no_such_key",
     "description": "Error of env: the variable is not in the file",
     "other": "le fichier de réglages ne règle pas cette variable"
+  },
+  {
+    "id": "cli.host.fault.env_no_such_secret",
+    "description": "Error of env: the secret is not in the vault",
+    "other": "le coffre ne contient pas ce secret : env get n'affiche jamais la valeur d'une variable secrète, et une ligne écrite à la main dans herrscher.env est appliquée telle quelle"
   },
   {
     "id": "cli.host.fault.secret_from_session",
@@ -8315,16 +8300,6 @@
     "other": "une autre connexion attend déjà l'opérateur : réessaie quand elle sera finie"
   },
   {
-    "id": "cli.host.fault.connector_forget_stalled",
-    "description": "Error of a connector verb shown to the operator",
-    "other": "le connecteur n'a pas fini de retirer cette instance : relance remove pour finir"
-  },
-  {
-    "id": "cli.host.fault.connector_sync_busy",
-    "description": "Error of a connector verb shown to the operator",
-    "other": "une synchro de ce connecteur tourne encore : réessaie quand elle sera finie"
-  },
-  {
     "id": "cli.host.fault.connector_sign_in_late",
     "description": "Error of a connector verb shown to the operator",
     "other": "l'opérateur ne s'est pas connecté avant l'échéance, rien n'a été branché"
@@ -8730,21 +8705,6 @@
     "other": "importer un fichier suivi par git, une fois celui-ci relu"
   },
   {
-    "id": "cli.help.param.mcp.agent",
-    "description": "Aide du drapeau --agent de mcp enable et mcp disable",
-    "other": "limiter le changement à l'ensemble de serveurs d'un agent"
-  },
-  {
-    "id": "cli.help.param.mcp.session",
-    "description": "Aide du drapeau --session de mcp enable et mcp disable",
-    "other": "couper ou rétablir le serveur pour cette seule session"
-  },
-  {
-    "id": "cli.help.param.mcp.default",
-    "description": "Aide du drapeau --default de mcp enable et mcp disable",
-    "other": "modifier l'ensemble utilisé par les sessions sans agent"
-  },
-  {
     "id": "cli.help.param.mcp.from",
     "description": "Help of the --from param of mcp import",
     "other": "le fichier de configuration à importer, en chemin absolu"
@@ -8873,71 +8833,6 @@
     "id": "cli.mcp.disabled",
     "description": "Reply of mcp disable",
     "other": "le serveur MCP {{.Name}} est désactivé"
-  },
-  {
-    "id": "cli.mcp.enabled.agent",
-    "description": "Reply of mcp enable --agent",
-    "other": "le serveur MCP {{.Name}} est activé pour l'agent {{.Agent}}"
-  },
-  {
-    "id": "cli.mcp.disabled.agent",
-    "description": "Reply of mcp disable --agent",
-    "other": "le serveur MCP {{.Name}} est retiré de l'agent {{.Agent}}"
-  },
-  {
-    "id": "cli.mcp.enabled.session",
-    "description": "Reply of mcp enable --session, the session's cut is lifted",
-    "other": "le serveur MCP {{.Name}} est de nouveau actif pour la session {{.Session}}"
-  },
-  {
-    "id": "cli.mcp.disabled.session",
-    "description": "Reply of mcp disable --session, the server is cut for that session only",
-    "other": "le serveur MCP {{.Name}} est coupé pour la session {{.Session}}"
-  },
-  {
-    "id": "cli.mcp.enabled.default",
-    "description": "Reply of mcp enable --default",
-    "other": "le serveur MCP {{.Name}} est activé pour les sessions sans agent"
-  },
-  {
-    "id": "cli.mcp.disabled.default",
-    "description": "Reply of mcp disable --default",
-    "other": "le serveur MCP {{.Name}} est retiré de l'ensemble par défaut des sessions sans agent"
-  },
-  {
-    "id": "cli.mcp.error.scope",
-    "description": "Refusal of mcp enable or disable naming more than one of --agent, --session and --default",
-    "other": "choisissez une seule portée : --agent, --session ou --default"
-  },
-  {
-    "id": "cli.mcp.error.refresh",
-    "description": "Failure of mcp enable or disable --session when the session could not be regenerated with the new servers",
-    "other": "la session {{.Session}} n'a pas pu être régénérée avec les serveurs MCP"
-  },
-  {
-    "id": "cli.mcp.error.rollback",
-    "description": "Échec de mcp enable ou disable --session quand le précédent ensemble MCP n'a pas pu être réinstallé après une régénération échouée, le changement reste donc partiellement appliqué",
-    "other": "le précédent ensemble de serveurs MCP n'a pas pu être réinstallé : le changement reste partiellement appliqué. Cause : {{.Cause}}. La réinstallation a aussi échoué : {{.Rollback}}. Pour continuer, corrige la cause, puis pour chaque session signalée au démarrage suivant, désactive puis réactive un serveur qu'elle garde, ce qui régénère ses fichiers"
-  },
-  {
-    "id": "cli.mcp.list.weight",
-    "description": "Weight line of mcp list for a measured server",
-    "other": "  poids : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
-  },
-  {
-    "id": "cli.mcp.list.weight_none",
-    "description": "Weight line of mcp list for a server never measured",
-    "other": "  poids : pas encore mesuré (mcp restart le mesure)"
-  },
-  {
-    "id": "cli.mcp.list.agents",
-    "description": "Line of mcp list naming the agents whose set keeps the server",
-    "other": "  agents : {{.Agents}}"
-  },
-  {
-    "id": "cli.mcp.list.default",
-    "description": "Line of mcp list when the server is in the default set of sessions without agent",
-    "other": "  défaut : sessions sans agent"
   },
   {
     "id": "cli.mcp.status.disabled",
@@ -9198,6 +9093,131 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Erreur d'une commande de l'hôte : une identité est mal formée",
     "other": "herrscher : une identité est local, ou un type et un identifiant, comme chat:189234"
+  },
+  {
+    "id": "cli.env.continuing",
+    "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
+    "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
+  },
+  {
+    "id": "cli.host.err.payload_syntax",
+    "description": "Erreur d'une commande d'hôte, le JSON qu'elle lit est mal formé, indique seulement l'octet où l'analyse a échoué",
+    "other": "JSON invalide à l'octet {{.Offset}}"
+  },
+  {
+    "id": "cli.host.err.payload_type",
+    "description": "Erreur d'une commande d'hôte, une valeur du JSON lu n'a pas le bon type, indique seulement l'octet",
+    "other": "valeur JSON d'un mauvais type à l'octet {{.Offset}}"
+  },
+  {
+    "id": "cli.host.err.payload_other",
+    "description": "Erreur d'une commande d'hôte, le JSON lu ne peut pas être décodé pour une autre raison",
+    "other": "JSON invalide"
+  },
+  {
+    "id": "cli.host.err.payload_read",
+    "description": "Erreur d'une commande d'hôte, le JSON lu ne peut pas être lu depuis son entrée ; ne nomme rien du contenu",
+    "other": "impossible de lire le JSON reçu"
+  },
+  {
+    "id": "cli.host.err.provision_session",
+    "description": "Reply of a host command, the MCP servers of a session without agent could not be written",
+    "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\" : {{.Err}}"
+  },
+  {
+    "id": "cli.connect.status.insecure",
+    "description": "Avertissement : le fichier des connexions du forge est lisible par d'autres utilisateurs, avec son chemin",
+    "other": "avertissement : {{.Path}} est lisible par d'autres utilisateurs de cette machine. Reconnecte-toi pour le réécrire en accès réservé au propriétaire."
+  },
+  {
+    "id": "cli.host.fault.connector_forget_stalled",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le connecteur n'a pas fini de retirer cette instance : relance remove pour finir"
+  },
+  {
+    "id": "cli.host.fault.connector_sync_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "une synchro de ce connecteur tourne encore : réessaie quand elle sera finie"
+  },
+  {
+    "id": "cli.help.param.mcp.agent",
+    "description": "Aide du drapeau --agent de mcp enable et mcp disable",
+    "other": "limiter le changement à l'ensemble de serveurs d'un agent"
+  },
+  {
+    "id": "cli.help.param.mcp.session",
+    "description": "Aide du drapeau --session de mcp enable et mcp disable",
+    "other": "couper ou rétablir le serveur pour cette seule session"
+  },
+  {
+    "id": "cli.help.param.mcp.default",
+    "description": "Aide du drapeau --default de mcp enable et mcp disable",
+    "other": "modifier l'ensemble utilisé par les sessions sans agent"
+  },
+  {
+    "id": "cli.mcp.enabled.agent",
+    "description": "Reply of mcp enable --agent",
+    "other": "le serveur MCP {{.Name}} est activé pour l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.mcp.disabled.agent",
+    "description": "Reply of mcp disable --agent",
+    "other": "le serveur MCP {{.Name}} est retiré de l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.mcp.enabled.session",
+    "description": "Reply of mcp enable --session, the session's cut is lifted",
+    "other": "le serveur MCP {{.Name}} est de nouveau actif pour la session {{.Session}}"
+  },
+  {
+    "id": "cli.mcp.disabled.session",
+    "description": "Reply of mcp disable --session, the server is cut for that session only",
+    "other": "le serveur MCP {{.Name}} est coupé pour la session {{.Session}}"
+  },
+  {
+    "id": "cli.mcp.enabled.default",
+    "description": "Reply of mcp enable --default",
+    "other": "le serveur MCP {{.Name}} est activé pour les sessions sans agent"
+  },
+  {
+    "id": "cli.mcp.disabled.default",
+    "description": "Reply of mcp disable --default",
+    "other": "le serveur MCP {{.Name}} est retiré de l'ensemble par défaut des sessions sans agent"
+  },
+  {
+    "id": "cli.mcp.error.scope",
+    "description": "Refusal of mcp enable or disable naming more than one of --agent, --session and --default",
+    "other": "choisissez une seule portée : --agent, --session ou --default"
+  },
+  {
+    "id": "cli.mcp.error.refresh",
+    "description": "Failure of mcp enable or disable --session when the session could not be regenerated with the new servers",
+    "other": "la session {{.Session}} n'a pas pu être régénérée avec les serveurs MCP"
+  },
+  {
+    "id": "cli.mcp.error.rollback",
+    "description": "Échec de mcp enable ou disable --session quand le précédent ensemble MCP n'a pas pu être réinstallé après une régénération échouée, le changement reste donc partiellement appliqué",
+    "other": "le précédent ensemble de serveurs MCP n'a pas pu être réinstallé : le changement reste partiellement appliqué. Cause : {{.Cause}}. La réinstallation a aussi échoué : {{.Rollback}}. Pour continuer, corrige la cause, puis pour chaque session signalée au démarrage suivant, désactive puis réactive un serveur qu'elle garde, ce qui régénère ses fichiers"
+  },
+  {
+    "id": "cli.mcp.list.weight",
+    "description": "Weight line of mcp list for a measured server",
+    "other": "  poids : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
+  },
+  {
+    "id": "cli.mcp.list.weight_none",
+    "description": "Weight line of mcp list for a server never measured",
+    "other": "  poids : pas encore mesuré (mcp restart le mesure)"
+  },
+  {
+    "id": "cli.mcp.list.agents",
+    "description": "Line of mcp list naming the agents whose set keeps the server",
+    "other": "  agents : {{.Agents}}"
+  },
+  {
+    "id": "cli.mcp.list.default",
+    "description": "Line of mcp list when the server is in the default set of sessions without agent",
+    "other": "  défaut : sessions sans agent"
   },
   {
     "id": "cli.host.err.mcp_settings_format",

@@ -66,7 +66,7 @@ jobs:
           path: |
             ${{ runner.temp }}/golangci-lint-bin
             ~/.cache/golangci-lint
-          key: golangci-lint-${{ runner.os }}-v2.15.0-${{ hashFiles('go.sum') }}
+          key: golangci-lint-${{ runner.os }}-${{ hashFiles('scripts/check.sh', 'go.sum') }}
       - name: Every check.sh job sits in exactly one group, and a misspelled name fails
         run: scripts/check_only_test.sh
       - name: Quality chain of the go-book

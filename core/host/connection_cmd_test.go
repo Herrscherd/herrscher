@@ -11,12 +11,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/zalando/go-keyring"
+
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
-	"github.com/zalando/go-keyring"
 )
 
 func connectionTestState(t *testing.T) *state.State {
@@ -251,7 +252,7 @@ func TestAddWithDefaultMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
 	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, input); err != nil {
 		t.Fatal(err)
 	}
-	defaults := map[string]bool{}
+	defaults := make(map[string]bool)
 	for _, row := range connectionRowsOf(t, catalog, st) {
 		defaults[row.ID] = row.Default
 	}

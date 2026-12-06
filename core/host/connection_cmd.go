@@ -136,7 +136,7 @@ func addConnection(messages *hostMessages, cliMessages *clitext.Messages, lang i
 	if name == "" {
 		name = owner
 	}
-	if _, err := contracts.ParseProfileName(name); err != nil {
+	if _, err = contracts.ParseProfileName(name); err != nil {
 		return "", wrapHost(messages, err, "connection.name_invalid", map[string]any{nameParam: name})
 	}
 	connID := connType + ":" + name

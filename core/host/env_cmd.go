@@ -36,7 +36,8 @@ var (
 	errEnvKey            = errors.New("not a variable name: letters, digits and _, not starting with a digit")
 	errEnvValue          = errors.New("a value holds no line break")
 	errEnvNoFile         = errors.New("the daemon was started without a settings file, so there is none to edit")
-	errEnvNoSuchKey      = errors.New("the settings file does not set this variable: a secret name is read from the vault, and a line written by hand in herrscher.env is edited by hand")
+	errEnvNoSuchKey      = errors.New("the settings file does not set this variable")
+	errEnvNoSuchSecret   = errors.New("the settings file does not set this variable: a secret name is read from the vault, and a line written by hand in herrscher.env is edited by hand")
 	errEnvQuote          = errors.New("a value holding a single quote cannot also hold a double quote, a dollar, a backquote or a backslash")
 	errEnvRequestOutside = errors.New("env request is how a session asks the operator for a secret; from a terminal, run `herrscher env set`")
 	errEnvRequestUnheard = errors.New("the daemon cannot reach the session's gateways yet, so nobody would read the request")
@@ -354,7 +355,7 @@ func envGetVerb(path func() string) contracts.Cmd {
 func renderEnv(doc envDocument, secrets []string, key string) (string, error) {
 	if key != "" && vault.IsSecretEnv(key) {
 		if !slices.Contains(secrets, key) {
-			return "", errEnvNoSuchKey
+			return "", errEnvNoSuchSecret
 		}
 		return key + "=" + hiddenEnvValue, nil
 	}
@@ -427,7 +428,7 @@ func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Vault) (string, error) {
 		if err := opened.Remove(vault.EnvName(key)); err != nil {
 			if errors.Is(err, vault.ErrNotFound) {
-				return "", errEnvNoSuchKey
+				return "", errEnvNoSuchSecret
 			}
 			return "", err
 		}

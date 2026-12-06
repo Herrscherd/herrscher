@@ -110,8 +110,8 @@ func TestEnvUnsetRemovesTheVaultSecret(t *testing.T) {
 	if _, err := opened.Value(vault.EnvName("GATEWAY_BOT_TOKEN")); !errors.Is(err, vault.ErrNotFound) {
 		t.Fatalf("Value after unset = %v, want vault.ErrNotFound", err)
 	}
-	if _, err := runEnvVerb(t, envFile, "unset", map[string]string{paramKey: "GATEWAY_BOT_TOKEN"}); !errors.Is(err, errEnvNoSuchKey) {
-		t.Fatalf("second env unset = %v, want errEnvNoSuchKey", err)
+	if _, err := runEnvVerb(t, envFile, "unset", map[string]string{paramKey: "GATEWAY_BOT_TOKEN"}); !errors.Is(err, errEnvNoSuchSecret) {
+		t.Fatalf("second env unset = %v, want errEnvNoSuchSecret", err)
 	}
 }
 

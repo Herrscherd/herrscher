@@ -85,6 +85,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.env_value":                     nil,
 		"cli.host.fault.env_no_file":                   nil,
 		"cli.host.fault.env_no_such_key":               nil,
+		"cli.host.fault.env_no_such_secret":            nil,
 		"cli.host.fault.secret_from_session":           nil,
 		"cli.host.fault.env_request_outside":           nil,
 		"cli.host.fault.env_request_unheard":           nil,

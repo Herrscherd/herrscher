@@ -7105,6 +7105,11 @@
   {
     "id": "cli.host.fault.env_no_such_key",
     "description": "Error of env: the variable is not in the file",
+    "other": "le fichier de réglages ne règle pas cette variable"
+  },
+  {
+    "id": "cli.host.fault.env_no_such_secret",
+    "description": "Error of env: the secret is not in the vault",
     "other": "le fichier de réglages ne règle pas cette variable : un nom de secret se lit dans le coffre, et une ligne écrite à la main dans herrscher.env se modifie à la main"
   },
   {

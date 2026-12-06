@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -26,7 +25,7 @@ func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 		return nil
 	})
 	partDir := t.TempDir()
-	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), "drive"), "drive")
+	catalog := connectors.Open(partDir, "drive")
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "drive1", Kind: connectorstest.KindPlain}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}

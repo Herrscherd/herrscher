@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	claudeOAuthTokenEnv   = "CLAUDE_CODE_OAUTH_TOKEN"
+	claudeOAuthEnv        = "CLAUDE_CODE_OAUTH_TOKEN"
 	claudeTokenVaultKind  = "secret"
-	claudeTokenNamePrefix = "claude-oauth."
+	claudeVaultNamePrefix = "claude-oauth."
 )
 
 type claudeTokens struct {
@@ -31,7 +31,7 @@ func defaultClaudeTokens() claudeTokens {
 
 func claudeTokenVaultName(connID string) string {
 	_, name, _ := strings.Cut(connID, ":")
-	return claudeTokenNamePrefix + name
+	return claudeVaultNamePrefix + name
 }
 
 func (r BackendRequest) claudeTokens() claudeTokens {
@@ -90,7 +90,7 @@ func (t claudeTokens) forget(ctx context.Context, connID string) error {
 }
 
 func claudeTokenEnv(token string) map[string]string {
-	return map[string]string{claudeOAuthTokenEnv: token}
+	return map[string]string{claudeOAuthEnv: token}
 }
 
 func connectionTokenEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, bool, error) {

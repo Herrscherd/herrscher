@@ -118,8 +118,8 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 		t.Fatalf("sessionEnv: %v", err)
 	}
 	defer release()
-	if env[claudeOAuthTokenEnv] != claudeTokenSentinel {
-		t.Fatalf("%s = %q, want the stored token in the session env", claudeOAuthTokenEnv, env[claudeOAuthTokenEnv])
+	if env[claudeOAuthEnv] != claudeTokenSentinel {
+		t.Fatalf("%s = %q, want the stored token in the session env", claudeOAuthEnv, env[claudeOAuthEnv])
 	}
 	if _, ok := env[contracts.EnvClaudeConfigDir]; ok {
 		t.Fatal("a token session must not point at a profile directory")
@@ -138,7 +138,7 @@ func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 		t.Fatalf("sessionEnv: %v", err)
 	}
 	defer release()
-	if _, ok := env[claudeOAuthTokenEnv]; ok {
+	if _, ok := env[claudeOAuthEnv]; ok {
 		t.Fatal("no token is stored: the session must not carry one")
 	}
 	if env[contracts.EnvClaudeConfigDir] == "" {

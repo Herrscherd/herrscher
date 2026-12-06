@@ -236,8 +236,8 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if err != nil {
 		return err
 	}
-	if err := removeConnection(messages, store, catalog, input); err != nil {
-		return err
+	if removeErr := removeConnection(messages, store, catalog, input); removeErr != nil {
+		return removeErr
 	}
 	if !strings.HasPrefix(connID, contracts.VendorClaude+":") {
 		return nil

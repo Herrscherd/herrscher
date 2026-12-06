@@ -20,7 +20,7 @@ type fakeTokenReader struct {
 
 func (f *fakeTokenReader) read(_ context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
 	f.calls++
-	f.token = access.Getenv(claudeOAuthTokenEnv)
+	f.token = access.Getenv(claudeOAuthEnv)
 	return f.limits, f.err
 }
 

@@ -128,7 +128,7 @@ func (v *connectorVerbs) agendaOf(ctx context.Context, spec contracts.OperationS
 }
 
 func (v *connectorVerbs) readAgenda(ctx context.Context, caller connectors.Caller, target string, values map[string]string) ([]agendaEvent, error) {
-	result, err := v.service.Run(ctx, caller, connectors.Request{Operation: calendarEvents, Target: target, Paths: map[string]string{}, Values: values, Local: map[string]string{}})
+	result, err := v.service.Run(ctx, caller, connectors.Request{Operation: calendarEvents, Target: target, Paths: make(map[string]string), Values: values, Local: make(map[string]string)})
 	if err != nil {
 		return nil, v.runFailure(ctx, caller, target, err)
 	}

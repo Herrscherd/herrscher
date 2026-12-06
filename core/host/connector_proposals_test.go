@@ -24,7 +24,6 @@ import (
 
 var (
 	proposalIDPattern = regexp.MustCompile(`[A-Z2-7]{26}`)
-	revueWindow       = []string{"--calendar", "primary", "--title", "Revue", "--from", "2027-03-01T09:00:00+01:00", "--to", "2027-03-01T10:00:00+01:00", "--zone", "Europe/Paris"}
 )
 
 type memoryEvent struct {
@@ -106,7 +105,7 @@ func newCalendarRig(t *testing.T) (driveRig, *memoryCalendar) {
 
 func proposeRevue(t *testing.T, rig driveRig) string {
 	t.Helper()
-	done := rig.dispatchAsync(t, slices.Concat([]string{"calendar", "propose", "work"}, revueWindow))
+	done := rig.dispatchAsync(t, slices.Concat([]string{"calendar", "propose", "work"}, revueWindow()))
 	select {
 	case err := <-done:
 		if err != nil {
@@ -123,13 +122,20 @@ func proposeRevue(t *testing.T, rig driveRig) string {
 	return id
 }
 
+func revueWindow() []string {
+	return []string{"--calendar", "primary", "--title", "Revue", "--from", "2027-03-01T09:00:00+01:00", "--to", "2027-03-01T10:00:00+01:00", "--zone", "Europe/Paris"}
+}
+
 func operatorDispatch(t *testing.T, rig driveRig, argv ...string) (string, error) {
 	t.Helper()
 	res, err := rig.hub.Dispatch(withLocalPrincipal(t.Context()), argv)
 	if err != nil {
 		return "", err
 	}
-	text, _ := res.Data().(string)
+	text, isText := res.Data().(string)
+	if !isText {
+		return "", nil
+	}
 	return text, nil
 }
 
@@ -214,7 +220,7 @@ func TestProposeRefusesASlotTakenInItsOwnCalendarOnly(t *testing.T) {
 	store.occupy(memoryEvent{Calendar: "secondary", ID: "e0", Title: "Autre agenda", Start: utc(7, 30), End: utc(8, 30)})
 	proposeRevue(t, rig)
 	store.occupy(memoryEvent{Calendar: "primary", ID: "e1", Title: "Réunion", Start: utc(7, 30), End: utc(8, 30)})
-	_, err := rig.dispatch(t, slices.Concat([]string{"calendar", "propose", "work"}, revueWindow)...)
+	_, err := rig.dispatch(t, slices.Concat([]string{"calendar", "propose", "work"}, revueWindow())...)
 	if err == nil || !strings.Contains(err.Error(), errConnectorSlotTaken.Error()) {
 		t.Fatalf("propose on a taken slot: %v, want the slot taken conflict", err)
 	}
@@ -296,7 +302,7 @@ func TestAReadOnlyDeviceIsRefusedOnInviteCreateKeepAndIgnore(t *testing.T) {
 	if _, err := rig.hub.Dispatch(ctx, []string{"calendar", "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC"}); err != nil {
 		t.Fatalf("a read-only device cannot read the agenda: %v", err)
 	}
-	if _, err := rig.dispatch(t, slices.Concat([]string{"calendar", "propose", "work"}, revueWindow)...); err != nil {
+	if _, err := rig.dispatch(t, slices.Concat([]string{"calendar", "propose", "work"}, revueWindow())...); err != nil {
 		t.Fatalf("second propose: %v", err)
 	}
 	listed, err := operatorDispatch(t, rig, "calendar", "proposals")
@@ -309,12 +315,12 @@ func TestAReadOnlyDeviceIsRefusedOnInviteCreateKeepAndIgnore(t *testing.T) {
 	}
 	writes := [][]string{
 		{"calendar", "invite", "work", "--calendar", "primary", "--event", "e1", "--emails", "guest@example.com"},
-		slices.Concat([]string{"calendar", "create", "work"}, revueWindow),
+		slices.Concat([]string{"calendar", "create", "work"}, revueWindow()),
 		{"calendar", "keep", id},
 		{"calendar", "ignore", others[0]},
 	}
 	for _, argv := range writes {
-		if _, err := rig.hub.Dispatch(ctx, argv); err == nil {
+		if _, dispatchErr := rig.hub.Dispatch(ctx, argv); dispatchErr == nil {
 			t.Errorf("%v ran for a read-only device, want a refusal", argv)
 		}
 	}

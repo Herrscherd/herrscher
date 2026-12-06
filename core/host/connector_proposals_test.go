@@ -79,6 +79,10 @@ func utc(hour, minute int) time.Time {
 }
 
 func calendarConnector(store *memoryCalendar) *contracts.Connector {
+	return calendarOperations(store).WithCapabilities(contracts.CapabilityPropose, contracts.CapabilityAgenda)
+}
+
+func calendarOperations(store *memoryCalendar) *contracts.Connector {
 	account := contracts.OperationParam{Name: "account", Help: "calendar.param.account", Role: contracts.ParamTarget, Required: true}
 	calendarPath := contracts.OperationParam{Name: "calendar", Help: "calendar.param.calendar", Role: contracts.ParamScopedPath, Required: true}
 	field := func(name string) contracts.OperationParam {
@@ -109,13 +113,13 @@ func calendarConnector(store *memoryCalendar) *contracts.Connector {
 				calendar.invites++
 				return contracts.OperationOutput{}, nil
 			}),
-	).WithCapabilities(contracts.CapabilityPropose, contracts.CapabilityAgenda)
+	)
 }
 
 func newCalendarRig(t *testing.T) (driveRig, *memoryCalendar) {
 	t.Helper()
 	store := &memoryCalendar{}
-	return newConnectorRig(t, calendarConnector(store).WithCapabilities(contracts.CapabilityPropose, contracts.CapabilityAgenda), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite}), store
+	return newConnectorRig(t, calendarConnector(store), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite}), store
 }
 
 func proposeRevue(t *testing.T, rig driveRig) string {
@@ -236,7 +240,7 @@ func TestProposalsAreOperatorOnlyForAgentsAndStewards(t *testing.T) {
 
 func TestAConnectorWithoutTheProposeCapabilityIsNeverProposedTo(t *testing.T) {
 	store := &memoryCalendar{}
-	rig := newConnectorRig(t, calendarConnector(store).WithCapabilities(), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite})
+	rig := newConnectorRig(t, calendarOperations(store), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite})
 	if _, err := rig.dispatch(t, slices.Concat([]string{"calendar", "propose", "work"}, revueWindow())...); err == nil {
 		t.Fatal("propose reached a connector that declares no propose capability")
 	}
@@ -399,7 +403,17 @@ func TestEventsMergeCalendarEventsAndScheduledRunsAsRealEvents(t *testing.T) {
 func TestAnAgentCannotCreateFromASessionButTheOperatorCan(t *testing.T) {
 	rig, store := newCalendarRig(t)
 	createArgs := slices.Concat([]string{"calendar", "create", "work"}, revueWindow())
-	rig.refusedWithoutAQuestion(t, createArgs...)
+	select {
+	case err := <-rig.dispatchAsync(t, createArgs):
+		if err == nil {
+			t.Fatal("a session's create ran, want a refusal")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a session's create waited for an answer: the refusal must come before any question")
+	}
+	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+		t.Fatalf("a session's create asked the operator: %+v", pending)
+	}
 	if created, _ := store.snapshot(); len(created) != 0 {
 		t.Fatalf("a session created %v, want no write", created)
 	}
@@ -408,6 +422,22 @@ func TestAnAgentCannotCreateFromASessionButTheOperatorCan(t *testing.T) {
 	}
 	if created, _ := store.snapshot(); !slices.Equal(created, []string{"Revue"}) {
 		t.Fatalf("operator create wrote %v, want the event Revue", created)
+	}
+}
+
+func TestAClaimedProposalCannotBeClaimedTwice(t *testing.T) {
+	rig, _ := newCalendarRig(t)
+	id := proposeRevue(t, rig)
+	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), rig.store, rig.partDir, &noticeSlot{}, calendarConnector(&memoryCalendar{}))
+	if _, err := verbs.claim(id); err != nil {
+		t.Fatalf("first claim: %v", err)
+	}
+	if _, err := verbs.claim(id); !errors.Is(err, errConnectorProposalBusy) {
+		t.Fatalf("second claim = %v, want the proposal busy while it is being decided", err)
+	}
+	verbs.release(id)
+	if _, err := verbs.claim(id); err != nil {
+		t.Fatalf("claim after release: %v", err)
 	}
 }
 

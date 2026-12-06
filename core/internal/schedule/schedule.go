@@ -166,9 +166,7 @@ func NextWindow(sched Schedule) (time.Time, error) {
 	return Next(sched, anchorAt)
 }
 
-// FirstFrom rend la premiere fenetre qui tombe a `from` ou apres, comptee depuis
-// l'ancre comme NextWindow. Elle se calcule d'un coup, sans avancer fenetre par
-// fenetre depuis l'ancre, si bien que le cout ne depend pas de la distance.
+// FirstFrom rend la premiere fenetre qui tombe a `from` ou apres, comptee depuis l'ancre comme NextWindow.
 func FirstFrom(sched Schedule, from time.Time) (time.Time, error) {
 	if sched.Cron != "" {
 		return Next(sched, from.Add(-time.Nanosecond))

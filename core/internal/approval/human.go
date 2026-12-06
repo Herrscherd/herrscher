@@ -27,10 +27,9 @@ func RequiresHuman(req Request) bool {
 	return hasDecoder(command, tokens) || runsExpandedCommand(command, tokens)
 }
 
-var mcpWriteVerbs = []string{"add", "remove", "restart", "import", "enable", "disable", "rule"}
-
 func administersMCP(letters string) bool {
-	return strings.Contains(letters, "mcp") && slices.ContainsFunc(mcpWriteVerbs, func(verb string) bool {
+	writes := []string{"add", "remove", "restart", "import", "enable", "disable", "rule"}
+	return strings.Contains(letters, "mcp") && slices.ContainsFunc(writes, func(verb string) bool {
 		return strings.Contains(letters, verb)
 	})
 }

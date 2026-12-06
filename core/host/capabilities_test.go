@@ -64,13 +64,13 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		{Path: []string{"approve", "ask"}},
 		{Path: []string{"approve", "rule"}},
 		{Path: []string{"role", "grant"}},
-		{Path: []string{"chat", "channel", "read"}},
-		{Path: []string{"drive", "ls"}},
+		{Path: []string{"github", "read"}},
+		{Path: []string{"drive", "read"}},
 		{Path: []string{"drive", "write"}},
 		{Path: []string{"drive", "grant"}},
-	}, func(family string) bool { return family == "chat" || family == "drive" }, func(path []string) authz.ConnectorClass {
+	}, func(family string) bool { return family == "github" || family == "drive" }, func(path []string) authz.ConnectorClass {
 		switch strings.Join(path, " ") {
-		case "drive ls":
+		case "drive read":
 			return authz.ConnectorRead
 		case "drive write":
 			return authz.ConnectorAsk
@@ -79,7 +79,7 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		}
 		return authz.NotConnector
 	})
-	for _, promised := range []string{"send", "ask", "channel read", "drive: ls"} {
+	for _, promised := range []string{"send", "ask", "github: read", "drive: read"} {
 		if !strings.Contains(pair, promised) {
 			t.Fatalf("block must promise %q: %s", promised, pair)
 		}
@@ -93,17 +93,17 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 
 func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 	specs := []cli.Spec{
-		{Path: []string{"chat", "channel", "read"}},
-		{Path: []string{"chat", "channel", "post"}},
+		{Path: []string{"github", "read"}},
+		{Path: []string{"github", "push"}},
 	}
-	contributed := func(family string) bool { return family == "chat" }
-	readOnly := func(path []string) bool { return strings.Join(path, " ") == "chat channel read" }
+	contributed := func(family string) bool { return family == "github" }
+	readOnly := func(path []string) bool { return strings.Join(path, " ") == "github read" }
 	asked := CapabilityEnvPair(specs, contributed, verbClasses(nil, pluginWritesAsk, contributed, readOnly))
-	if !strings.Contains(asked, "channel read") || strings.Contains(asked, "post") {
-		t.Fatalf("under ask the block = %q, want the read promised and the post left out", asked)
+	if !strings.Contains(asked, "github: read") || strings.Contains(asked, "push") {
+		t.Fatalf("under ask the block = %q, want the read promised and the push left out", asked)
 	}
 	allowed := CapabilityEnvPair(specs, contributed, verbClasses(nil, pluginWritesAllow, contributed, readOnly))
-	if !strings.Contains(allowed, "channel post") {
-		t.Fatalf("under allow the block = %q, want the post promised", allowed)
+	if !strings.Contains(allowed, "github: push") {
+		t.Fatalf("under allow the block = %q, want the push promised", allowed)
 	}
 }

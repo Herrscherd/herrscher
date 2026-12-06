@@ -153,7 +153,7 @@ func TestHumanRefusalNamesTheRoleThatWouldRunIt(t *testing.T) {
 }
 
 func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"chat", "channel", "post"}, Contributed: true}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"chat", "channel", "post"}, Contributed: true, Declared: true}
 	if ok, why := Decide(r, RoleAgent); !ok {
 		t.Fatalf("agent must reach the verbs its capabilities block promises: %s", why)
 	}
@@ -764,5 +764,58 @@ func TestOnlyOwnerAndOperatorRunAnOAuthSignIn(t *testing.T) {
 		if runs, why := Decide(req, tc.role); runs != tc.runs {
 			t.Errorf("%s runs an oauth sign in = %v, want %v: %s", tc.role, runs, tc.runs, why)
 		}
+	}
+}
+
+func TestUndeclaredPluginVerbRunsOnlyForTheOwner(t *testing.T) {
+	r := Request{Principal: Principal{ID: "chat:1"}, Path: []string{"drive", "read"}, Contributed: true}
+	if ok, why := Decide(r, RoleOwner); !ok {
+		t.Fatalf("owner refused an undeclared plugin verb: %s", why)
+	}
+	for _, role := range []Role{RoleOperator, RoleMember, RoleViewer} {
+		if ok, why := Decide(r, role); ok || why == "" {
+			t.Fatalf("%s ran an undeclared plugin verb", role)
+		}
+	}
+}
+
+func TestSessionsDoNotRunAnUndeclaredPluginVerbNorAskForIt(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "read"}, Contributed: true}
+	for _, role := range []Role{RoleAgent, RoleSteward} {
+		if ok, _ := Decide(r, role); ok {
+			t.Fatalf("%s ran an undeclared plugin verb: the plugins pass of the role does not cover it", role)
+		}
+		if Escalable(r, role) {
+			t.Fatalf("%s may put an undeclared plugin verb to the operator", role)
+		}
+	}
+}
+
+func TestDeclaredPluginVerbKeepsTheRoleRule(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "read"}, Contributed: true, Declared: true}
+	if ok, why := Decide(r, RoleAgent); !ok {
+		t.Fatalf("agent refused a declared plugin verb: %s", why)
+	}
+	r.Principal = Principal{ID: "chat:1"}
+	if ok, _ := Decide(r, RoleViewer); ok {
+		t.Fatal("viewer ran a declared contributed verb")
+	}
+}
+
+func TestUndeclaredConnectorVerbIsNotPutToTheOperator(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "write"}, Contributed: true, Connector: ConnectorAsk}
+	for _, role := range []Role{RoleAgent, RoleSteward} {
+		if Escalable(r, role) {
+			t.Fatalf("%s may put an undeclared connector verb to the operator", role)
+		}
+	}
+}
+
+func TestUndeclaredConcernsContributedVerbsOnly(t *testing.T) {
+	if Undeclared(Request{Path: []string{"session", "send"}}, RoleMember) {
+		t.Fatal("an internal verb is not undeclared: its rules stand")
+	}
+	if Undeclared(Request{Contributed: true}, RoleNone) {
+		t.Fatal("role none decides nothing, so nothing is undeclared")
 	}
 }

@@ -180,6 +180,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Principal:   principal,
 		Path:        path,
 		Contributed: h.isContributedCommand(args),
+		Declared:    declaredVerb(path),
 		Connector:   h.verbClass(path),
 		Subject:     h.subjectOf(principal, path, input),
 		Person:      personOf(h.st, principal),
@@ -193,6 +194,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	shown := h.displaySubject(path, input, subject)
 	allowed, why := authz.Decide(req, role)
 	escalable := !allowed && authz.Escalable(req, role) && h.desk != nil
+	if !allowed && authz.Undeclared(req, role) {
+		return admission{}, h.localized(errVerbUndeclared)
+	}
 	if !allowed && !escalable {
 		return admission{}, &accessDeniedError{Reason: why}
 	}
@@ -203,6 +207,11 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		return h.admitted(principal.Session, path, shown, role, req.Contributed, req.Connector)
 	}
 	return h.escalate(ctx, principal.Session, path, subject, shown)
+}
+
+func declaredVerb(path []string) bool {
+	_, ok := contracts.AccessOf(strings.Join(path, " "))
+	return ok
 }
 
 func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool, class authz.ConnectorClass) (admission, error) {

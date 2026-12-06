@@ -130,9 +130,15 @@ type Request struct {
 	Principal   Principal
 	Path        []string
 	Contributed bool
+	Declared    bool
 	Connector   ConnectorClass
 	Subject     Subject
 	Person      string
+}
+
+// Undeclared reports whether a plugin verb carries no declared resource and level, which only the owner may run.
+func Undeclared(req Request, role Role) bool {
+	return req.Contributed && !req.Declared && role != RoleOwner && role != RoleNone
 }
 
 type definition struct {
@@ -250,6 +256,9 @@ func Escalable(req Request, role Role) bool {
 	if req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false
 	}
+	if Undeclared(req, role) {
+		return false
+	}
 	verb := strings.Join(req.Path, " ")
 	return !permits(role, verb, req.Contributed, req.Connector) && !isNeverForSessions(verb, req.Connector)
 }
@@ -262,6 +271,9 @@ func Decide(req Request, role Role) (bool, string) {
 		return true, ""
 	}
 	verb := strings.Join(req.Path, " ")
+	if Undeclared(req, role) {
+		return false, fmt.Sprintf("herrscher: %#q declares no resource or level, so only the owner runs it.", verb)
+	}
 	if !permits(role, verb, req.Contributed, req.Connector) {
 		return false, refusal(req, role, verb)
 	}

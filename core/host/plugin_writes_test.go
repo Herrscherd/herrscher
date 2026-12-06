@@ -32,25 +32,25 @@ func newPluginWritesRig(t *testing.T, policy pluginWrites) (driveRig, *chatVerbs
 	t.Helper()
 	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked})
 	verbs := &chatVerbs{}
-	post := contracts.New("chat", "channel", "post").Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	post := contracts.New("github", "push").Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
 	})
-	read := contracts.New("chat", "channel", "read").Reads().Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	read := contracts.New("github", "read").Reads().Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.reads.Add(1)
 		return contracts.DataResult("read"), nil
 	})
 	if err := addVerbs(rig.hub.reg, post, read); err != nil {
 		t.Fatal(err)
 	}
-	rig.hub.contributedKinds = map[string]bool{"chat": true}
+	rig.hub.contributedKinds = map[string]bool{"github": true}
 	rig.hub.pluginWrites = policy
 	return rig, verbs
 }
 
 func TestUnderAllowAPluginWriteRunsWithoutAQuestion(t *testing.T) {
 	rig, verbs := newPluginWritesRig(t, pluginWritesAllow)
-	if out, err := rig.dispatch(t, "chat", "channel", "post", "--text", "hi"); err != nil || out != "posted" {
+	if out, err := rig.dispatch(t, "github", "push", "--text", "hi"); err != nil || out != "posted" {
 		t.Fatalf("post = %q, %v", out, err)
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 || verbs.posts.Load() != 1 {
@@ -60,7 +60,7 @@ func TestUnderAllowAPluginWriteRunsWithoutAQuestion(t *testing.T) {
 
 func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 	rig, verbs := newPluginWritesRig(t, pluginWritesAsk)
-	if out, err := rig.dispatch(t, "chat", "channel", "read"); err != nil || out != "read" {
+	if out, err := rig.dispatch(t, "github", "read"); err != nil || out != "read" {
 		t.Fatalf("a declared read under ask = %q, %v, want it run at once", out, err)
 	}
 	for _, steward := range []bool{false, true} {
@@ -69,9 +69,9 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		done := rig.dispatchAsync(t, []string{"chat", "channel", "post", "--text", "hi"})
+		done := rig.dispatchAsync(t, []string{"github", "push", "--text", "hi"})
 		pending := onlyPending(t, rig.approvals)
-		if pending.Tool != approval.VerbTool || pending.Subject != "chat channel post --text hi" {
+		if pending.Tool != approval.VerbTool || pending.Subject != "github push --text hi" {
 			t.Fatalf("steward %v: pending = %+v, want the post asked", steward, pending)
 		}
 		answerApproval(rig.approvals, pending.ID, approval.Deny)
@@ -84,12 +84,33 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 	}
 }
 
-func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
-	rig, verbs := newPluginWritesRig(t, pluginWritesAsk)
-	if err := rig.store.AddApprovalRule("allow Herrscher(chat channel post *)"); err != nil {
+func TestAnUndeclaredPluginVerbIsRefusedWithItsReason(t *testing.T) {
+	rig, verbs := newPluginWritesRig(t, pluginWritesAllow)
+	comment := contracts.New("github", "comment").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		verbs.posts.Add(1)
+		return contracts.DataResult("commented"), nil
+	})
+	if err := addVerbs(rig.hub.reg, comment); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := rig.dispatch(t, "chat", "channel", "post", "--text", "hi"); err != nil || out != "posted" {
+	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
+		t.Fatal(err)
+	}
+	err := <-rig.dispatchAsync(t, []string{"github", "comment", "--text", "hi"})
+	if err == nil || !strings.Contains(err.Error(), "this verb declares no resource or level, so only the owner runs it: a plugin verb") {
+		t.Fatalf("undeclared verb error = %v, want the reason it is refused", err)
+	}
+	if verbs.posts.Load() != 0 {
+		t.Fatalf("posts = %d, want the undeclared verb never run", verbs.posts.Load())
+	}
+}
+
+func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
+	rig, verbs := newPluginWritesRig(t, pluginWritesAsk)
+	if err := rig.store.AddApprovalRule("allow Herrscher(github push *)"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := rig.dispatch(t, "github", "push", "--text", "hi"); err != nil || out != "posted" {
 		t.Fatalf("post under a rule = %q, %v", out, err)
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 || verbs.posts.Load() != 1 {

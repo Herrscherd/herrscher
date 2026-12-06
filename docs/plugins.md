@@ -65,6 +65,85 @@ What a plugin hands over is decided at startup rather than at compile time. A
 factory that looks at the machine and finds the tool its playbook describes is
 not installed returns nothing, and the daemon says which plugin declined and why.
 
+## Declaring the resource and the level of a verb
+
+A contributed verb says what it touches through its name. The table in
+`herrscher-contracts` (`AccessOf`) maps each declared verb to the resource it
+reaches and the level it asks for:
+
+| Family   | Verbs                                  | Resource             | Levels                       |
+|----------|----------------------------------------|----------------------|------------------------------|
+| `drive`  | `drive read`, `drive write`            | folder               | read, write                  |
+| `mail`   | `mail read`, `mail draft`, `mail send` | mailbox              | read, draft, send            |
+| `github` | `github read`, `github push`, `github pr open` | repository   | read, push, open a PR        |
+| `claude` | `claude use`                           | connection           | use                          |
+| `identity` | `identity speak`                     | connection           | speak                        |
+| `executor` | `executor run`                       | project              | run                          |
+
+A verb outside this table is undeclared. An undeclared verb of a plugin runs for
+the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
+it, and a session cannot put it to the operator either. The refusal says the verb
+declares no resource or level.
+
+To contribute a verb that the table already declares, name it with the declared
+words. The example below contributes `drive read` and shows the test that pins its
+refusal:
+
+```go
+package drive
+
+import (
+	"context"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+func Commands(read func(context.Context, string) (string, error)) []contracts.Cmd {
+	return []contracts.Cmd{
+		contracts.New("drive", "read").
+			Param("path", "drive.read.path", true).
+			Reads().
+			Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+				body, err := read(ctx, in.Get("path"))
+				if err != nil {
+					return contracts.Result{}, err
+				}
+				return contracts.DataResult(body), nil
+			}),
+	}
+}
+```
+
+```go
+package drive_test
+
+import (
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+func TestDriveReadIsDeclaredAsAFolderRead(t *testing.T) {
+	access, ok := contracts.AccessOf("drive read")
+	if !ok {
+		t.Fatal("drive read is not declared: the table in herrscher-contracts must hold it")
+	}
+	if access.Resource != contracts.ResourceFolder || access.Level != contracts.LevelRead {
+		t.Fatalf("drive read declares %+v, want a folder read", access)
+	}
+}
+
+func TestAVerbOutsideTheTableIsUndeclared(t *testing.T) {
+	if _, ok := contracts.AccessOf("drive delete"); ok {
+		t.Fatal("drive delete must stay undeclared until the table holds it")
+	}
+}
+```
+
+A new verb, one the table does not hold yet, is added to `herrscher-contracts`
+first, with its resource and level, and a test that fails until it is there. Until
+then the daemon refuses it to every role but the owner.
+
 ## Connectors
 
 A connector plugin brings an external capability an agent reads from or acts

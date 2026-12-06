@@ -7908,6 +7908,11 @@
     "other": "une demande sur les appareils ou les rôles de herrscher n'est tranchée que par owner"
   },
   {
+    "id": "cli.host.fault.verb_undeclared",
+    "description": "Error of a host command: FaultVerbUndeclared",
+    "other": "ce verbe ne déclare ni ressource ni niveau, donc seul le propriétaire le lance : un verbe de plugin doit déclarer sa ressource et son niveau dans herrscher-contracts avant qu'un rôle autre que propriétaire puisse le lancer"
+  },
+  {
     "id": "cli.host.fault.role_needs_local",
     "description": "Error of a host command: FaultRoleNeedsLocal",
     "other": "les verbes role demandent une table de rôles : tant qu'elle n'existe pas, seul l'opérateur local les exécute, attribuez donc le premier rôle depuis le shell local avec `role grant`"

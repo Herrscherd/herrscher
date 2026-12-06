@@ -121,6 +121,7 @@ func (e *unknownModeError) Error() string {
 var (
 	errScopedAnswerRole = errors.New("a standing answer, with --always or --session, needs the owner or the operator role")
 	errHumanAnswerRole  = errors.New("a request about herrscher's devices or roles is answered by the owner only")
+	errVerbUndeclared   = errors.New("this verb declares no resource or level, so only the owner runs it: a plugin verb needs its resource and level declared in herrscher-contracts before a role other than owner can run it")
 	errRoleNeedsLocal   = errors.New("the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
 )
 

@@ -186,6 +186,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errScopedAnswerRole, clitext.FaultScopedAnswerRole},
 		{errHumanAnswerRole, clitext.FaultHumanAnswerRole},
 		{errRoleNeedsLocal, clitext.FaultRoleNeedsLocal},
+		{errVerbUndeclared, clitext.FaultVerbUndeclared},
 		{errIdentityUnlinked, clitext.HostFaultIdentityUnlinked},
 		{errPersonNeedsOperator, clitext.HostFaultPersonOperator},
 		{errConnectionNeedsOperator, clitext.HostFaultConnectionOperator},

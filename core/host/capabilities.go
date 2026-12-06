@@ -42,6 +42,7 @@ func agentVerbs(specs []cli.Spec, contributed func(family string) bool, class fu
 			Principal:   authz.SessionPrincipal("any"),
 			Path:        spec.Path,
 			Contributed: isPlugin,
+			Declared:    declaredVerb(spec.Path),
 			Connector:   connector,
 		}, authz.RoleAgent)
 		if ok {

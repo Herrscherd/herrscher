@@ -1,0 +1,125 @@
+# Connections
+
+A connection is an external account the daemon acts through: a Claude
+subscription, a Codex profile, a provider key, a connector login. Each one is
+named `type:name`, such as `claude:max-1`, `codex:work`, `github:perso` or
+`claude:work` when it was declared by hand.
+
+A connection carries no secret. Its secret stays where it was stored (the vault
+for connectors, the account directory for profiles, the configuration for
+provider keys, see [Secrets](secrets.md)), and the connection is the reference a
+session uses to find it. `herrscher connection list` never prints a token, a
+key or a password, in text or in JSON.
+
+## Where connections come from
+
+A connection is either computed or declared.
+
+Computed connections are read each time the list is needed, from the places
+that already hold the accounts:
+
+| Source | Connections | Identifier |
+|--------|-------------|------------|
+| Accounts | One per Claude or Codex profile in the account store | `claude:<profile>`, `codex:<profile>` |
+| Provider keys | One per provider pool of the `keys` configuration that the local proxy serves, for the vendors that pool covers | `provider:anthropic` (type `claude`) |
+| Connectors | One per connector instance of each connector family | `<family>:<instance>`, such as `github:perso` |
+
+A provider key appears under the identifier `provider:<provider>` and the vendor
+type it serves: the `anthropic` pool is the `claude` connection, the `openai`
+pool the `codex` connection, the `xai` pool the `grok` connection. The proxy must
+be enabled, and the pool must be listed under `keys.providers`.
+
+Deleting the account, the pool or the connector removes its connection from the
+list: nothing else needs to be cleaned up.
+
+A declared connection is created with `connection add` for a vendor type
+(`claude`, `codex` or `grok`). It has no account behind it: the daemon keeps the
+connection and its owner, and the secret still comes from the place the vendor
+verb stores it. A declared connection is listed as long as the daemon keeps it.
+
+## Owner, default and marks
+
+Every connection has an owner, a person of the daemon. A computed connection is
+owned by the local person (`local`). A declared connection is owned by the person
+given with `--owner`, and `local` when the flag is absent. An unknown owner is
+refused with `ErrUnknownPerson`.
+
+The daemon keeps these marks per connection in its state:
+
+| Mark | Meaning |
+|------|---------|
+| `owner` | The person who owns the connection. |
+| `declared` | The connection was created with `connection add`, so `remove` may delete it. |
+| `default` | The connection is the default of its owner and its type. An owner has at most one default per type. |
+| `lastUsed` | When a session last resolved the connection. It is written at most once per minute. |
+
+Making a connection the default of its owner and type takes the mark from the
+connection that held it, and other owners keep theirs. A default that no longer
+exists is simply not used: its owner and type then have no default.
+
+A mark whose connection no longer exists is ignored when read. Marks are pruned
+only by a write to the connections, never by a session start: a session that
+resolves a connection leaves every other mark in place, including the default of
+a connector.
+
+## Commands
+
+| Command | What it does | Who runs it |
+|---------|--------------|-------------|
+| `connection list [--json]` | Lists the connections with their identifier, type, owner, default, last use and origin (`computed` or `declared`). | `owner`, `operator` |
+| `connection add <type[:name]> [--owner <person>] [--default]` | Declares a connection of a vendor type for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type. | `owner`, `operator` |
+| `connection remove <type:name>` | Deletes a declared connection, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
+| `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
+
+A computed connection is created by the verb of its source:
+
+- A profile: `herrscher account add`, removed with `herrscher account remove`.
+- A provider key: the `keys.providers` section of the configuration.
+- A connector: its family's add verb, removed with its family's remove verb
+  (`<famille> remove`).
+
+## Errors
+
+- `connection add` for an identifier already listed is refused with
+  `ErrConnectionExists`.
+- `connection add` for an owner no person holds is refused with
+  `ErrUnknownPerson`.
+- `connection add` for a type that is not a vendor (`claude`, `codex`, `grok`) is
+  refused, and so is a name the profile rules reject.
+- `connection remove` on an unknown identifier, and `connection default` on a
+  connection that does not exist or is not listed, are refused with
+  `ErrConnectionUnknown`.
+- `connection remove` on a computed connection is refused with
+  `ErrConnectionManaged`, and the error names the path that removes it:
+  `account remove`, the `keys.providers` section, or the family's remove verb.
+- `connection remove` on a declared connection that a live session is bound to is
+  refused with `ErrConnectionInUse`. The refusal names the session: close it or
+  change its connection, then remove the connection again.
+
+A session never runs these verbs, even one granted `steward`. A gateway identity
+that holds no role is refused them, and so is an agent: no role grant of the
+agent covers the connection verbs, so the allow list refuses it.
+
+## Where a session finds its connection
+
+When a session starts, the daemon resolves its connection and touches its
+`lastUsed` mark:
+
+- A session that was bound to a connection keeps it, even when the default of
+  its type moves. If that connection no longer exists, the session is reported
+  with `ErrConnectionUnknown` instead of silently switching to the default.
+- A session with no bound connection uses the default of its owner and vendor
+  type. When that type has no default, the session runs without a connection.
+- The live set used for the lookup is the full set: computed connections and
+  declared ones together.
+
+While a session is bound to a declared connection, `connection remove` refuses
+that connection with `ErrConnectionInUse`. The remove verb of a connector does
+not check the bindings: removing a connector instance removes its connection from
+the list.
+
+## What the verbs do not do
+
+The `connection` verbs manage the declared connections and the marks. They
+never create or delete a computed connection: adding a profile, a provider pool
+or a connector stays with the verb that owns it.

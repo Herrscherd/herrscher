@@ -14,6 +14,15 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		"herrscher approve rule Bash(git push*)",
 		"cd /srv && herrscher device pair",
 		"herrscher device deny ABCDE-FGHJK",
+		"herrscher vault \\\nset x",
+		"herrscher \\\napprove mode s1 bypass",
+		"herr\\\nscher vault set x",
+		`GIT_EDITOR="herrscher vault set x" git commit --allow-empty`,
+		`env GIT_EDITOR="herrscher vault set x" git commit --allow-empty`,
+		`PAGER="herrscher vault set x" git log`,
+		`PAGER='herrscher device pair' git log`,
+		`git -c alias.x='!herrscher vault set x' x`,
+		`git -c core.pager="herrscher device pair" log`,
 		">f herrscher approve mode s1 bypass",
 		"> f herrscher approve mode s1 bypass",
 		"2>/dev/null herrscher approve mode s1 bypass",
@@ -506,6 +515,17 @@ func TestRequiresHumanLeavesCitedReadsAndFreeTextToTheRules(t *testing.T) {
 	} {
 		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q only cites a read or free text and must stay under the rules", subject)
+		}
+	}
+}
+
+func TestRequiresHumanStopsAnAdministrationAtTheEndOfItsCommand(t *testing.T) {
+	for _, subject := range []string{
+		"herrscher config set x ; cat approvals.yml",
+		"herrscher device list; ls -n vault set x",
+	} {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q ends its herrscher command before the write and must stay under the rules", subject)
 		}
 	}
 }

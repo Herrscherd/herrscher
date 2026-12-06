@@ -48,30 +48,24 @@ func RequiresHuman(req Request) bool {
 
 func administersHerrscher(tokens []string) bool {
 	for idx, token := range tokens {
-		if !isHerrscherWord(token) {
-			continue
-		}
-		args := commandArgs(tokens[idx+1:])
-		for pos := range args {
-			if startsCommand(args, pos) && writesHerrscher(args[pos:]) {
-				return true
-			}
+		if isHerrscherWord(token) && writesHerrscher(commandArgs(tokens[idx+1:])) {
+			return true
 		}
 	}
 	return false
 }
 
 func isHerrscherWord(token string) bool {
-	return matchesHerrscher(token) || isRunningBinary(token)
+	return matchesHerrscher(token) || matchesHerrscher(assignedValue(token)) || isRunningBinary(token)
+}
+
+func assignedValue(token string) string {
+	return strings.TrimPrefix(token[strings.LastIndex(token, "=")+1:], "!")
 }
 
 func matchesHerrscher(token string) bool {
 	matched, err := path.Match(commandName(token), "herrscher")
 	return err == nil && matched
-}
-
-func startsCommand(args []string, pos int) bool {
-	return pos == 0 || strings.HasPrefix(args[pos-1], "-")
 }
 
 func commandArgs(tokens []string) []string {
@@ -231,12 +225,13 @@ func namesHerrscherByGlob(command string) bool {
 }
 
 func tokenize(command string) []string {
+	joined := strings.ReplaceAll(command, "\\\n", "")
 	spaced := strings.NewReplacer(
 		"\n", " ; ",
 		"|", " | ", "&", " & ", ";", " ; ", "(", " ( ", ")", " ) ",
 		"{", " { ", "}", " } ", "<", " < ", ">", " > ", "`", " ` ",
 		`"`, "", "'", "", `\`, "",
-	).Replace(command)
+	).Replace(joined)
 	return strings.Fields(spaced)
 }
 

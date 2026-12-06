@@ -19,11 +19,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zalando/go-keyring"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const deviceTestTimeout = 10 * time.Second
@@ -76,6 +79,8 @@ func newDeviceFixture(t *testing.T) deviceFixture {
 
 func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 	t.Helper()
+	keyring.MockInit()
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -366,15 +371,30 @@ func TestARevokedDeviceIsCutOffWhileItsEventsAreOpen(t *testing.T) {
 func TestAViewerCannotWriteASecretNorReadItBack(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	creds, _ := rig.pairAndApprove("viewer")
-	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "intrus"); resp.Err == nil || !strings.Contains(*resp.Err, "env set") {
-		t.Fatalf("a viewer wrote a secret: %+v", resp)
+	dir := os.Getenv("HERRSCHER_STATE_DIR")
+	resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "intrus")
+	if resp.Err == nil || !strings.Contains(*resp.Err, "needs the `operator` role") || !strings.Contains(*resp.Err, "has `viewer`") {
+		t.Fatalf("a viewer's env set was not refused by the role check: %+v", resp)
 	}
-	resp := deviceCommand(t, creds, rig.addr, "env", "get", "GATEWAY_BOT_TOKEN")
+	opened, err := vault.Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := opened.Value(vault.EnvName("GATEWAY_BOT_TOKEN")); !errors.Is(err, vault.ErrNotFound) {
+		t.Fatalf("the vault changed after a refused write: %q, %v", got, err)
+	}
+	seeded := func(v *vault.Vault) error {
+		return v.Set(vault.EnvName("GATEWAY_BOT_TOKEN"), vault.EnvKind, "s3cret-value")
+	}
+	if err := vault.Edit(t.Context(), dir, true, seeded); err != nil {
+		t.Fatal(err)
+	}
+	resp = deviceCommand(t, creds, rig.addr, "env", "get", "GATEWAY_BOT_TOKEN")
 	if resp.Err != nil {
-		t.Fatalf("env get: %v", *resp.Err)
+		t.Fatalf("a viewer could not read a secret's presence: %v", *resp.Err)
 	}
-	if strings.Contains(okText(resp), "s3cret") {
-		t.Fatalf("env get returned the secret: %q", okText(resp))
+	if got := okText(resp); got != "GATEWAY_BOT_TOKEN="+hiddenEnvValue {
+		t.Fatalf("a viewer's env get = %q, want the hidden placeholder", got)
 	}
 }
 

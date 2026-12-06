@@ -11,7 +11,7 @@ func TestLoadEnvFile(t *testing.T) {
 	path := filepath.Join(dir, "herrscher.env")
 	content := "# a comment\n" +
 		"\n" +
-		"HERRSCHER_TEST_TOKEN=abc.def-ghi\n" +
+		"HERRSCHER_TEST_LABEL=abc.def-ghi\n" +
 		"export HERRSCHER_TEST_EXPORTED=fromfile\n" +
 		"export\tHERRSCHER_TEST_TABEXPORT=tabbed\n" +
 		`HERRSCHER_TEST_QUOTED="a b c"` + "\n" +
@@ -22,7 +22,7 @@ func TestLoadEnvFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, k := range []string{
-		"HERRSCHER_TEST_TOKEN", "HERRSCHER_TEST_EXPORTED", "HERRSCHER_TEST_TABEXPORT", "HERRSCHER_TEST_QUOTED",
+		"HERRSCHER_TEST_LABEL", "HERRSCHER_TEST_EXPORTED", "HERRSCHER_TEST_TABEXPORT", "HERRSCHER_TEST_QUOTED",
 		"HERRSCHER_TEST_EQUALS", "HERRSCHER_TEST_SPACED", "HERRSCHER_TEST_COMMENTED",
 	} {
 		if err := os.Unsetenv(k); err != nil {
@@ -34,11 +34,11 @@ func TestLoadEnvFile(t *testing.T) {
 			}
 		})
 	}
-	if err := loadEnvFile(testMessages(), path, testLang()); err != nil {
+	if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); err != nil {
 		t.Fatal(err)
 	}
 	cases := map[string]string{
-		"HERRSCHER_TEST_TOKEN":     "abc.def-ghi",
+		"HERRSCHER_TEST_LABEL":     "abc.def-ghi",
 		"HERRSCHER_TEST_EXPORTED":  "fromfile",
 		"HERRSCHER_TEST_TABEXPORT": "tabbed",
 		"HERRSCHER_TEST_QUOTED":    "a b c",
@@ -60,7 +60,7 @@ func TestLoadEnvFileRespectsExistingEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HERRSCHER_TEST_PRESET", "fromenv")
-	if err := loadEnvFile(testMessages(), path, testLang()); err != nil {
+	if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); err != nil {
 		t.Fatal(err)
 	}
 	if got := os.Getenv("HERRSCHER_TEST_PRESET"); got != "fromenv" {
@@ -69,7 +69,7 @@ func TestLoadEnvFileRespectsExistingEnv(t *testing.T) {
 }
 
 func TestLoadEnvFileMissingIsOK(t *testing.T) {
-	if err := loadEnvFile(testMessages(), filepath.Join(t.TempDir(), "absent.env"), testLang()); err != nil {
+	if err := loadEnvFile(t.Context(), testMessages(), filepath.Join(t.TempDir(), "absent.env"), testLang()); err != nil {
 		t.Errorf("missing env file should be a no-op, got %v", err)
 	}
 }

@@ -2,6 +2,7 @@ package connectors
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func TestTheJournalKeepsItsGenerationsAndReadsAcrossThem(t *testing.T) {
@@ -355,10 +357,7 @@ func TestAKeySecretStaysOutOfTheCatalogueAndReachesThePluginAlone(t *testing.T) 
 	if err != nil || strings.Contains(string(raw), "s3cr/t") || !strings.Contains(string(raw), `"region": "eu"`) {
 		t.Fatalf("drives.json = %s, %v, want the settings and never the secret", raw, err)
 	}
-	info, err := os.Stat(filepath.Join(service.Catalog().Dir(), secretsFile))
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("secrets file mode = %v, %v, want 0600", info, err)
-	}
+	assertNoPlaintextUnder(t, service.Catalog().vaultDir, "s3cr/t+key=")
 	if _, runErr := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); runErr != nil {
 		t.Fatalf("ls: %v", runErr)
 	}
@@ -371,49 +370,30 @@ func TestAKeySecretStaysOutOfTheCatalogueAndReachesThePluginAlone(t *testing.T) 
 	if _, removeErr := service.Remove(t.Context(), "r2"); removeErr != nil {
 		t.Fatal(removeErr)
 	}
-	stored, err := service.Catalog().loadSecrets()
-	if err != nil || len(stored) != 0 {
-		t.Fatalf("secrets after remove = %v, %v, want none", stored, err)
+	if _, held, err := service.Catalog().loadSecret(t.Context(), "r2"); err != nil || held {
+		t.Fatalf("secret after remove held = %v, %v, want none", held, err)
 	}
 }
 
-func TestTheFilesOfTheDrivesBeforeTheConnectorsStillLoad(t *testing.T) {
-	fake, service := fakeService(t)
-	fake.Put(t, "r2", "a.md", "x")
-	dir := service.Catalog().Dir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	catalogue := `{
-  "version": 1,
-  "drives": [
-    {"name": "box", "kind": "linked", "folders": ["Neublox"], "default": "read", "agents": {"karamon": "write"}},
-    {"name": "r2", "kind": "keyed", "default": "none", "settings": {"type": "s3", "provider": "Cloudflare"}}
-  ]
-}
-`
-	if err := os.WriteFile(filepath.Join(dir, "drives.json"), []byte(catalogue), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, secretsFile), []byte(`{"r2":"legacy-secret"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	all, err := service.Catalog().Load()
-	if err != nil || len(all) != 2 || all[0].AccessOf("karamon") != AccessWrite || all[1].Settings["provider"] != "Cloudflare" {
-		t.Fatalf("Load = %+v, %v, want both drives as written", all, err)
-	}
-	if _, runErr := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); runErr != nil {
-		t.Fatalf("ls: %v", runErr)
-	}
-	if lent := fake.Lent(); !slices.Equal(lent, []string{"legacy-secret"}) {
-		t.Fatalf("the plugin was lent %q, want the secret of the earlier file", lent)
-	}
-	if addErr := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "fresh")); addErr != nil {
-		t.Fatal(addErr)
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, secretsFile))
-	if err != nil || string(raw) != `{"r2":"legacy-secret","s3":"fresh"}` {
-		t.Fatalf("secrets.json = %s, %v, want each secret alone as before", raw, err)
+func assertNoPlaintextUnder(t *testing.T, dir, secret string) {
+	t.Helper()
+	found := 0
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() {
+			return walkErr
+		}
+		raw, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		found++
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("%s holds the secret in clear", path)
+		}
+		return nil
+	})
+	if err != nil || found == 0 {
+		t.Fatalf("walk of %s = %d files, %v, want files to check", dir, found, err)
 	}
 }
 
@@ -422,11 +402,7 @@ func TestARemovalNeverLeavesAnInstanceWithoutItsSecret(t *testing.T) {
 	if err := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "secret")); err != nil {
 		t.Fatal(err)
 	}
-	secrets := filepath.Join(service.Catalog().Dir(), secretsFile)
-	if err := os.Remove(secrets); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(secrets, 0o700); err != nil {
+	if err := os.WriteFile(vault.FilePath(service.Catalog().vaultDir), []byte("not a vault"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Remove(t.Context(), "s3"); err == nil {
@@ -449,7 +425,7 @@ func TestAnOrphanSecretIsReplacedByTheNextAdd(t *testing.T) {
 	if err := service.Catalog().Ensure(); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.Catalog().storeSecrets("s3", map[string]string{"secret": "stale"}, "secret"); err != nil {
+	if err := service.Catalog().storeSecrets(t.Context(), "s3", map[string]string{"secret": "stale"}, "secret"); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "fresh")); err != nil {
@@ -469,7 +445,7 @@ func TestAnAddKeepsOnlyTheSecretsItsKindStores(t *testing.T) {
 	if !errors.Is(err, ErrUndeclaredSecret) {
 		t.Fatalf("Add with a sign in only secret = %v, want ErrUndeclaredSecret", err)
 	}
-	if _, err := os.Stat(filepath.Join(service.Catalog().Dir(), secretsFile)); err == nil {
-		t.Fatal("a secret the kind never stores was written")
+	if _, held, err := service.Catalog().loadSecret(t.Context(), "pd"); err != nil || held {
+		t.Fatalf("a secret the kind never stores was written: held %v, %v", held, err)
 	}
 }

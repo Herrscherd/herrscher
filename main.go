@@ -123,7 +123,7 @@ func loadHostEnv(messages *clitext.Messages) error {
 		return err
 	}
 	lang := clitext.ClientLanguage()
-	if err := loadEnvFile(messages, envPath, lang); err != nil {
+	if err := loadEnvFile(context.Background(), messages, envPath, lang); err != nil {
 		if explicit {
 			return err
 		}

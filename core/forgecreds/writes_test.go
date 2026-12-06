@@ -17,13 +17,15 @@ func requireEnforcedModes(t *testing.T) {
 	}
 }
 
+const vaultLockFile = "vault.lock"
+
 func blockWrites(t *testing.T, store *Store) {
 	t.Helper()
 	requireEnforcedModes(t)
 	if err := store.ensureDir(); err != nil {
 		t.Fatal(err)
 	}
-	for _, lock := range []string{store.lockPath(), store.renewLockPath(mustHost(t, "github.com"))} {
+	for _, lock := range []string{filepath.Join(store.dir, vaultLockFile), store.renewLockPath(mustHost(t, "github.com"))} {
 		file, err := os.OpenFile(filepath.Clean(lock), os.O_CREATE|os.O_RDWR, 0o600)
 		if err != nil {
 			t.Fatalf("create lock %s: %v", lock, err)

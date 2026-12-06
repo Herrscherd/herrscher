@@ -24,7 +24,7 @@ func TestEnvSetSweepsTheStagingFilesOfTheEnvFile(t *testing.T) {
 	stagingtest.Plant(t, fresh, time.Second)
 	set := envSetVerb(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return path }, newEditLock())
 
-	if _, err := set.Run(t.Context(), contracts.Input{Args: map[string]string{paramKey: "B", paramValue: "2"}}); err != nil {
+	if _, err := set.Run(t.Context(), contracts.Input{Args: map[string]string{paramKey: "HERRSCHER_SWEEP_B", paramValue: "2"}}); err != nil {
 		t.Fatalf("env set: %v", err)
 	}
 

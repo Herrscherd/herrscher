@@ -13,11 +13,14 @@ herrscher connect github --host ghe.example.com
 
 The command starts the device flow of the herrscher GitHub App. It prints a
 verification URL and a one-time code. Open the URL, enter the code, and approve.
-Herrscher then saves the access token and the refresh token in
-`forge-connections.json` in the state directory (`HERRSCHER_STATE_DIR`, by
-default `~/.config/herrscher`). The file is readable by its owner only (mode
-`0600`). Tokens are never printed, never passed on the command line and never
-written to a log.
+Herrscher then saves the access token and the refresh token in the vault of the
+state directory (`HERRSCHER_STATE_DIR`, by default `~/.config/herrscher`), as an
+entry of type `forge` named by a digest of the host. The vault holds only
+ciphertext on disk. Tokens are never printed, never passed on the command line
+and never written to a log. Herrscher reads the saved tokens from the vault only:
+a `forge-connections.json` left in plaintext by an earlier version is not read,
+and nothing is migrated from it. Run `herrscher connect` to save the connection
+again. See [Secrets](secrets.md).
 
 The access token expires after eight hours. Herrscher renews it with the refresh
 token five minutes before it expires, and saves the new access token together
@@ -52,19 +55,18 @@ in that directory:
 - A process that needs a token while another process renews the same host waits
   for that renewal, then uses the token it saved. The refresh token is spent
   once.
-- Each change to `forge-connections.json` runs under a short lock that is held
-  only while the file is read, changed and written. No lock is held during a
-  network call.
+- Each change to the saved connections runs under the vault lock
+  (`vault.lock`), held only while the vault is read, changed and written. No
+  lock is held during a network call.
 - A renewal never overwrites a pair saved meanwhile, and never brings back a
   connection that was logged out while it was running.
 
 The lock files stay in the state directory. Herrscher never deletes them:
 removing a lock file that another process may hold would let two processes in
-at once. The shared lock is `.forge-connections.json.lock`, and each host
-whose token has been renewed leaves an empty
-`.forge-connections.json.<sha256>.renew.lock` there. When no herrscher process
-is running, you can delete these empty files by hand; herrscher creates them
-again when it needs them.
+at once. The vault lock is `vault.lock`, and each host whose token has been
+renewed leaves an empty `.forge.<sha256>.renew.lock` there. When no herrscher
+process is running, you can delete these empty renewal files by hand; herrscher
+creates them again when it needs them.
 
 ## Check the connection
 
@@ -104,23 +106,17 @@ sources as forge operations do.
 
 ## Warnings
 
-Herrscher prints these warnings. Each one names the file or the host, never a
+Herrscher logs these warnings. Each one names the host and the error, never a
 token.
 
-- **The connections file is readable by other users.** Status warns with its
-  path. Connect again to rewrite the file with owner-only access.
-- **The connections file cannot be read.** Status names its path and says to run
-  `herrscher connect logout`, which removes it, then connect again.
-- **The renewed connection could not be saved.** The renewed token is kept in
-  memory and used by this process. GitHub has already replaced the refresh token
-  that the file still holds, so when this process stops before the file is saved
-  again, the saved connection is refused at the next start and you run
-  `herrscher connect github` again. Herrscher warns once while saves keep
-  failing, and again only after a save has succeeded and a later one fails.
-- **The connections file cannot be read, but a renewed token is held in
-  memory.** The token kept in memory is used while it is still valid, and
-  herrscher tries to save it again at each use. Once it has expired, forge
-  operations fail with the read error.
+- **refresh the saved forge token.** A renewal failed while the saved token is
+  still valid. The saved token is used until it expires.
+- **forge renewal not finished, using the renewed token kept in memory.** The
+  renewed token could not be saved to the vault. It is kept in memory and used by
+  this process; when this process stops before the vault is written, the saved
+  connection is refused at the next start, and you run `herrscher connect` again.
+- **mark forge token refused.** The mark that a token was refused could not be
+  saved to the vault. The token is tried again at the next use.
 
 ## Log out
 
@@ -129,10 +125,9 @@ herrscher connect logout
 herrscher connect logout --host ghe.example.com
 ```
 
-This removes the saved tokens of the host from the file. It does not revoke
+This removes the saved tokens of the host from the vault. It does not revoke
 them on GitHub: the grant of the herrscher App stays active until you revoke it.
-Logout prints the page where you revoke it, and status prints the same link. If
-the file of saved connections cannot be read, logout removes the whole file.
+Logout prints the page where you revoke it, and status prints the same link.
 
 ## Without the GitHub App
 
@@ -637,8 +632,9 @@ isolation of the agents from the user that runs herrscher.
   until then.
 - **The device code expired or was denied.** Run `herrscher connect github`
   again and approve within the time the code gives.
-- **The saved connections file cannot be read.** Status names its path and
-  says to run `herrscher connect logout`, which removes it, then connect again.
+- **The forge connections in the vault cannot be read.** The message names the
+  vault and says to run `herrscher connect logout` for the unreadable host, then
+  connect again.
 - **The forge does not accept the App's credentials.** The client settings of
   the App are wrong on that forge, so its renewals fail. This is not a refused
   token: the saved connection is not marked refused, and no other source takes

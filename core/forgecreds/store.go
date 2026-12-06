@@ -10,29 +10,27 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
-	storeFileName = "forge-connections.json"
-	storeDirMode  = 0o700
-	storeFileMode = 0o600
-	ownersOnly    = 0o077
-	renewWindow   = 14 * 24 * time.Hour
+	entryPrefix      = "forge."
+	entryKind        = "forge"
+	entryDigestBytes = 12
+	storeDirMode     = 0o700
+	renewWindow      = 14 * 24 * time.Hour
 )
 
-// ErrStoreCorrupt reports a forge connections file that does not parse.
-var ErrStoreCorrupt = errors.New("forge connections file is not valid")
+// ErrStoreCorrupt reports a saved forge connection in the vault that does not decode.
+var ErrStoreCorrupt = errors.New("saved forge connection is not valid")
 
 // Record is what herrscher connect stores for one forge host. The tokens are
 // secrets: a Record is never printed, logged or put in an error.
@@ -61,14 +59,9 @@ func (r Record) RenewSoon(now time.Time) bool {
 	return r.RefreshToken != "" && !r.RefreshExpiresAt.IsZero() && !now.Add(renewWindow).Before(r.RefreshExpiresAt)
 }
 
-type storeFile struct {
-	Hosts map[string]Record `json:"hosts"`
-}
-
-// Store keeps the saved records of every forge host in one file of the host
-// state directory. Writes are atomic and the file is 0600. Each change to the
-// file runs under an exclusive lock shared by every process of that directory,
-// and that lock is held only while the file is read, changed and written.
+// Store keeps the saved record of every forge host in the vault of the host
+// state directory, one entry per host. Each change runs under the vault lock,
+// which is held only while the vault is read, changed and written.
 type Store struct {
 	dir string
 }
@@ -103,23 +96,19 @@ func (t *Tx) Delete(host contracts.ForgeHost) bool {
 	return true
 }
 
-// NewStore keeps the forge connections file in dir.
+// NewStore keeps the saved forge connections in the vault of dir.
 func NewStore(dir string) *Store {
 	return &Store{dir: dir}
 }
 
-// Path returns the file the saved records live in.
+// Path returns the vault file the saved records live in.
 func (s *Store) Path() string {
-	return filepath.Join(s.dir, storeFileName)
-}
-
-func (s *Store) lockPath() string {
-	return filepath.Join(s.dir, "."+storeFileName+".lock")
+	return vault.FilePath(s.dir)
 }
 
 func (s *Store) renewLockPath(host contracts.ForgeHost) string {
 	sum := sha256.Sum256([]byte(host.String()))
-	return filepath.Join(s.dir, "."+storeFileName+"."+hex.EncodeToString(sum[:])+".renew.lock")
+	return filepath.Join(s.dir, "."+entryPrefix+hex.EncodeToString(sum[:])+".renew.lock")
 }
 
 func (s *Store) lockRenewal(ctx context.Context, host contracts.ForgeHost) (func(), error) {
@@ -140,56 +129,66 @@ func (s *Store) ensureDir() error {
 	return nil
 }
 
+type forgeEntry struct {
+	Record
+
+	Host string `json:"host"`
+}
+
+func entryName(host string) string {
+	sum := sha256.Sum256([]byte(host))
+	return entryPrefix + hex.EncodeToString(sum[:entryDigestBytes])
+}
+
 // Get returns the saved record of host and whether there is one.
-func (s *Store) Get(host contracts.ForgeHost) (Record, bool, error) {
-	file, err := s.load()
+func (s *Store) Get(ctx context.Context, host contracts.ForgeHost) (Record, bool, error) {
+	opened, err := vault.Open(ctx, s.dir)
 	if err != nil {
 		return Record{}, false, err
 	}
-	record, found := file.Hosts[host.String()]
-	return record, found, nil
+	entry, found, err := readEntry(opened, entryName(host.String()))
+	if err != nil || !found {
+		return Record{}, false, err
+	}
+	return entry.Record, true, nil
 }
 
 // Hosts lists the forge hosts that have a saved record.
-func (s *Store) Hosts() ([]string, error) {
-	file, err := s.load()
+func (s *Store) Hosts(ctx context.Context) ([]string, error) {
+	opened, err := vault.Open(ctx, s.dir)
 	if err != nil {
 		return nil, err
 	}
-	names := make([]string, 0, len(file.Hosts))
-	for name := range file.Hosts {
+	records, err := readAll(opened)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(records))
+	for name := range records {
 		names = append(names, name)
 	}
 	return names, nil
 }
 
-// Update runs change under the lock of the connections file, on the records as
-// they are at that moment, and saves them when change put or deleted one. The
-// lock is held until change returns, so change must not wait on the network:
-// a renewal takes the lock of its host first and calls Update only to record
-// its result.
+// Update runs change under the vault lock, on the records as they are at that
+// moment, and saves them when change put or deleted one. The lock is held until
+// change returns, so change must not wait on the network: a renewal takes the
+// lock of its host first and calls Update only to record its result.
 func (s *Store) Update(ctx context.Context, change func(*Tx) error) error {
-	if err := s.ensureDir(); err != nil {
-		return err
-	}
-	release, err := filelock.Acquire(ctx, s.lockPath())
-	if err != nil {
-		return fmt.Errorf("lock forge connections: %w", err)
-	}
-	defer release()
-	atomicfile.SweepLogged(s.Path())
-	file, err := s.load()
-	if err != nil {
-		return err
-	}
-	transaction := &Tx{hosts: file.Hosts}
-	if err := change(transaction); err != nil {
-		return err
-	}
-	if !transaction.dirty {
-		return nil
-	}
-	return s.save(file)
+	return vault.Edit(ctx, s.dir, true, func(opened *vault.Vault) error {
+		before, err := readAll(opened)
+		if err != nil {
+			return err
+		}
+		transaction := &Tx{hosts: maps.Clone(before)}
+		if err := change(transaction); err != nil {
+			return err
+		}
+		if !transaction.dirty {
+			return nil
+		}
+		return saveAll(opened, before, transaction.hosts)
+	})
 }
 
 // Put saves the record of host, replacing any earlier one.
@@ -201,8 +200,8 @@ func (s *Store) Put(ctx context.Context, host contracts.ForgeHost, record Record
 }
 
 // Delete removes the saved record of host and reports whether there was one.
-// An unreadable file is removed whole, so that logout always clears it, and is
-// reported as removed.
+// A saved record that does not decode is removed by itself, so that logout
+// always clears it, and is reported as removed.
 func (s *Store) Delete(ctx context.Context, host contracts.ForgeHost) (bool, error) {
 	var removed bool
 	err := s.Update(ctx, func(transaction *Tx) error {
@@ -210,64 +209,69 @@ func (s *Store) Delete(ctx context.Context, host contracts.ForgeHost) (bool, err
 		return nil
 	})
 	if errors.Is(err, ErrStoreCorrupt) {
-		if rmErr := os.Remove(s.Path()); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
-			return false, fmt.Errorf("remove unreadable forge connections: %w", rmErr)
-		}
-		return true, nil
+		return true, s.forget(ctx, host)
 	}
 	return removed, err
 }
 
-// Insecure reports whether the connections file can be read by users other
-// than its owner. Windows file modes do not carry that meaning, so it reports
-// false there. Nothing is repaired: the caller decides what to tell the user.
-func (s *Store) Insecure() (bool, error) {
-	if runtime.GOOS == "windows" {
-		return false, nil
-	}
-	info, err := os.Stat(s.Path())
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("inspect forge connections: %w", err)
-	}
-	insecure := info.Mode().Perm()&ownersOnly != 0
-	if insecure {
-		slog.Warn("forge connections file readable by other users", "path", s.Path())
-	}
-	return insecure, nil
+func (s *Store) forget(ctx context.Context, host contracts.ForgeHost) error {
+	return vault.Edit(ctx, s.dir, false, func(opened *vault.Vault) error {
+		if err := opened.Remove(entryName(host.String())); err != nil && !errors.Is(err, vault.ErrNotFound) {
+			return err
+		}
+		return nil
+	})
 }
 
-func (s *Store) load() (storeFile, error) {
-	file := storeFile{Hosts: make(map[string]Record)}
-	raw, err := os.ReadFile(s.Path())
-	if errors.Is(err, fs.ErrNotExist) {
-		return file, nil
+func readEntry(opened *vault.Vault, name string) (forgeEntry, bool, error) {
+	value, err := opened.Value(name)
+	if errors.Is(err, vault.ErrNotFound) {
+		return forgeEntry{}, false, nil
 	}
 	if err != nil {
-		return file, fmt.Errorf("read forge connections: %w", err)
+		return forgeEntry{}, false, err
 	}
-	if err := json.Unmarshal(raw, &file); err != nil {
-		return storeFile{}, fmt.Errorf("%s: %w", s.Path(), ErrStoreCorrupt)
+	var entry forgeEntry
+	if err := json.Unmarshal([]byte(value), &entry); err != nil {
+		return forgeEntry{}, false, fmt.Errorf("%s: %w", name, ErrStoreCorrupt)
 	}
-	if file.Hosts == nil {
-		file.Hosts = make(map[string]Record)
-	}
-	return file, nil
+	return entry, true, nil
 }
 
-func (s *Store) save(file storeFile) error {
-	raw, err := json.MarshalIndent(file, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode forge connections: %w", err)
+func readAll(opened *vault.Vault) (map[string]Record, error) {
+	records := make(map[string]Record)
+	for _, info := range opened.List() {
+		if info.Type != entryKind {
+			continue
+		}
+		entry, found, err := readEntry(opened, info.Name)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			records[entry.Host] = entry.Record
+		}
 	}
-	return s.writeAtomic(raw)
+	return records, nil
 }
 
-func (s *Store) writeAtomic(data []byte) error {
-	if err := atomicfile.Write(s.Path(), data, storeFileMode); err != nil {
-		return fmt.Errorf("write forge connections: %w", err)
+func saveAll(opened *vault.Vault, before, after map[string]Record) error {
+	for host := range before {
+		if _, kept := after[host]; kept {
+			continue
+		}
+		if err := opened.Remove(entryName(host)); err != nil {
+			return err
+		}
+	}
+	for host, record := range after {
+		data, err := json.Marshal(forgeEntry{Host: host, Record: record})
+		if err != nil {
+			return fmt.Errorf("encode forge connection: %w", err)
+		}
+		if err := opened.Set(entryName(host), entryKind, string(data)); err != nil {
+			return err
+		}
 	}
 	return nil
 }

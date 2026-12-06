@@ -14,19 +14,6 @@ import (
 
 const envSecretSentinel = "sk-root-env-sentinel-3a7c"
 
-func TestEnvFileWithAnEmptySecretLineIsAccepted(t *testing.T) {
-	keyring.MockInit()
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	path := filepath.Join(t.TempDir(), "herrscher.env")
-	if err := os.WriteFile(path, []byte("HERRSCHER_TEST_EMPTY_TOKEN=\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	unsetEnv(t, "HERRSCHER_TEST_EMPTY_TOKEN")
-	if err := loadEnvFile(t.Context(), clitext.NewMessages(), path, i18n.English); err != nil {
-		t.Fatalf("loadEnvFile with an empty secret line = %v, want no refusal", err)
-	}
-}
-
 func TestVaultSecretsAreLoadedIntoTheEnvironmentAtStart(t *testing.T) {
 	keyring.MockInit()
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())

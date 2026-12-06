@@ -14,8 +14,8 @@ github.com/Herrscherd/herrscher-claude-backend v0.21.0 h1:AiEFd2jPSMHB0mHnxR3sd8
 github.com/Herrscherd/herrscher-claude-backend v0.21.0/go.mod h1:pjkMn4foyHTFnsT778Jj2O+QzlyYp6v/xjpYpT6c3BI=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1 h1:CXjcyrszo6GLXghloZtKVFnsTeP3ApEPLYNlFELuPFU=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1/go.mod h1:0IvBvmT4gcy6dYZ9q6B1QVe7laYOGb23oIHWkXwYxlw=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205212233-fe09280ace78 h1:d8PBOlj5nVbVbRXtgEu0nrZV8/3DSf25uusKx4XR5tI=
-github.com/Herrscherd/herrscher-contracts v0.58.1-0.20261205212233-fe09280ace78/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
+github.com/Herrscherd/herrscher-contracts v0.60.0 h1:oOyR+HIeyEnn7IA3OJ/eZqxcuq+bKw8BdANXrBLw0Hw=
+github.com/Herrscherd/herrscher-contracts v0.60.0/go.mod h1:9xVou24S7ZDfgr6bRRzXmd7Du4yJyY3duEoBGIeu2D8=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1 h1:fqC1tx8exlLSTw8itgQ061KGQOkNRB2/ALOlC7VgvLo=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1/go.mod h1:1m9C+FvTefElzgQHZ3ZZiTh/KkzUwoBV2Yc3SMWzEIQ=
 github.com/Herrscherd/herrscher-discord-gateway v0.35.0 h1:jeQPWR66Q6XD9BkTaGqIT5d5DtR6/cBKQ9N/SiPUmZw=
@@ -28,6 +28,8 @@ github.com/Herrscherd/herrscher-jev-compactor v0.4.0 h1:5DP7rwTmsr5B5tWA32nM0xot
 github.com/Herrscherd/herrscher-jev-compactor v0.4.0/go.mod h1:kewNRT2DquVELoa2EwaxvUHVP5xhPXwaVNOKa1/uI6M=
 github.com/Herrscherd/herrscher-llm-extractor v0.4.0 h1:9FfGVgLDKoyHKX1Ffz26PwMqrD12RPtL5XbYNaB+Zpg=
 github.com/Herrscherd/herrscher-llm-extractor v0.4.0/go.mod h1:Rw8kJrn/g3m2ZjRw8kevinI1Q2u0N9JVOQn9AOjApwA=
+github.com/Herrscherd/herrscher-mail v0.0.0-20261206010211-9094bb4e763f h1:3YjUH4nq7ymYmrBRbAFtenzeKBVm51lidNsLgdL7VUI=
+github.com/Herrscherd/herrscher-mail v0.0.0-20261206010211-9094bb4e763f/go.mod h1:0jM2os+egifJx5GYoOsHNAhra83vHu9HSRWPacnIa5U=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0 h1:8RdBQtVrHS50p0bpdTO3wKxRhjVr1ZgjGT+leS8cIKQ=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0/go.mod h1:CwI0Smu1SAy+JEVFyE0tRk/ZUkf+NG8/j5djp+5o/Ao=
 github.com/Herrscherd/herrscher-orchestrator v0.7.0 h1:3SxmfYbYXareieLOs44xzHBLZoXVOh9BxdW8rSsP/f8=

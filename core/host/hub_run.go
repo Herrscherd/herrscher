@@ -289,7 +289,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	})
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
-	go deps.connectors.runSyncs(ctx, log)
+	syncStopped := make(chan struct{})
+	go func() {
+		defer close(syncStopped)
+		deps.connectors.runSyncs(ctx, log)
+	}()
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
@@ -346,6 +350,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	<-prWatchStopped
 	<-resumesStopped
+	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {
+		log.Error("connector sync still running at shutdown, shutdown goes on", "err", err)
+	}
 	<-announceStopped
 	return errors.Join(stopErr, webhookFailure(ctx))
 }

@@ -49,22 +49,24 @@ var ErrFolder = errors.New("the path is a folder")
 
 // Fake is an installed fake connector.
 type Fake struct {
-	family       string
-	root         string
-	mu           sync.Mutex
-	calls        []contracts.OperationCall
-	ops          []string
-	runs         []contracts.SignInRun
-	lent         []string
-	oauth        contracts.OAuthEndpoint
-	hold         chan struct{}
-	held         chan struct{}
-	unsent       bool
-	broken       bool
-	forgetBroken bool
-	limit        int
-	syncEvery    time.Duration
-	syncFn       func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
+	family        string
+	root          string
+	mu            sync.Mutex
+	calls         []contracts.OperationCall
+	ops           []string
+	runs          []contracts.SignInRun
+	lent          []string
+	oauth         contracts.OAuthEndpoint
+	hold          chan struct{}
+	held          chan struct{}
+	unsent        bool
+	broken        bool
+	forgetBroken  bool
+	forgetStarted chan struct{}
+	forgetRelease chan struct{}
+	limit         int
+	syncEvery     time.Duration
+	syncFn        func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -342,7 +344,13 @@ func (f *Fake) holds(_ context.Context, dir string, name contracts.ConnectorName
 func (f *Fake) forget(_ context.Context, config contracts.ConnectorConfig) error {
 	f.mu.Lock()
 	broken := f.forgetBroken
+	started, release := f.forgetStarted, f.forgetRelease
+	f.forgetStarted, f.forgetRelease = nil, nil
 	f.mu.Unlock()
+	if started != nil {
+		close(started)
+		<-release
+	}
 	if broken {
 		return ErrForgetDown
 	}
@@ -434,6 +442,16 @@ func (f *Fake) Hold() (<-chan struct{}, func()) {
 	var once sync.Once
 	hold := f.hold
 	return f.held, func() { once.Do(func() { close(hold) }) }
+}
+
+// HoldForget makes the next forget wait until the returned release runs, whatever its context, and started receives when it waits.
+func (f *Fake) HoldForget() (<-chan struct{}, func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.forgetStarted, f.forgetRelease = make(chan struct{}), make(chan struct{})
+	release := f.forgetRelease
+	var once sync.Once
+	return f.forgetStarted, func() { once.Do(func() { close(release) }) }
 }
 
 // RefuseWrites makes every write fail before anything is sent.

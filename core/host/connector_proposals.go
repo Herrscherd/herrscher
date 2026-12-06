@@ -220,8 +220,8 @@ func (v *connectorVerbs) keep(ctx context.Context, spec contracts.OperationSpec,
 		}
 		return contracts.DataResult(v.text(ctx, clitext.HostConnectorAlreadyKept, clitext.Params{clitext.ParamID: identifier})), nil
 	}
-	if err = v.checkSlot(ctx, caller, request); err != nil {
-		return contracts.Result{}, err
+	if slotErr := v.checkSlot(ctx, caller, request); slotErr != nil {
+		return contracts.Result{}, slotErr
 	}
 	result, err := v.execute(ctx, spec, request, caller, input)
 	if err != nil {

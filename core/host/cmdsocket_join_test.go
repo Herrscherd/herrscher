@@ -5,8 +5,10 @@ import (
 	"errors"
 	"net"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -28,7 +30,8 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 	}
 	var overruns atomic.Int32
 	joinBudget := 200 * time.Millisecond
-	released := acceptCommands(ctx, listener, disp, defaultCommandReadTimeout, joinBudget, func(time.Duration) { overruns.Add(1) }).released
+	acceptor := acceptCommands(ctx, listener, disp, defaultCommandReadTimeout, joinBudget, func(time.Duration) { overruns.Add(1) })
+	released := acceptor.released
 
 	client, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
 	if err != nil {
@@ -90,4 +93,71 @@ func TestCommandSocketClosesIdleConnectionsOnOverrun(t *testing.T) {
 	if netErr, ok := errors.AsType[net.Error](readErr); ok && netErr.Timeout() {
 		t.Fatal("the idle connection stayed open after the join overrun: the handler still waits on it")
 	}
+}
+
+func TestCommandSocketReportsNoOverrunWhenNothingIsRunning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cmd.sock")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idle := dispatcherFunc(func(context.Context, []string) (string, error) { return "unused", nil })
+	var overruns atomic.Int32
+	acceptor := acceptCommands(ctx, listener, idle, defaultCommandReadTimeout, time.Second, func(time.Duration) { overruns.Add(1) })
+	cancel()
+	select {
+	case <-acceptor.released:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the command socket never released with no connection")
+	}
+	if overruns.Load() != 0 {
+		t.Fatal("a clean join announced an overrun")
+	}
+}
+
+func TestCommandHandlersJoinLeavesNoGoroutineBehindWhenAHandlerNeverEnds(t *testing.T) {
+	var handlers commandHandlers
+	handlers.add()
+	t.Cleanup(handlers.done)
+	before := runtime.NumGoroutine()
+	if handlers.joinWithin(10 * time.Millisecond) {
+		t.Fatal("a handler that never ends joined")
+	}
+	waitUntil(t, "the join leaves no goroutine behind", func() bool {
+		return runtime.NumGoroutine() <= before
+	})
+}
+
+func TestCommandHandlersJoinWakesWhenTheHandlerEndsInsideTheBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var handlers commandHandlers
+		handlers.add()
+		budget := 2 * time.Second
+		joined := make(chan bool, 1)
+		started := time.Now()
+		go func() { joined <- handlers.joinWithin(budget) }()
+		synctest.Wait()
+		handlers.done()
+		if !<-joined {
+			t.Fatal("join did not wake when the handler ended inside the budget")
+		}
+		if elapsed := time.Since(started); elapsed >= budget {
+			t.Fatalf("join woke after %v, want before the %v deadline", elapsed, budget)
+		}
+	})
+}
+
+func TestCommandHandlersSecondBusyPeriodJoinWaitsForItsOwnHandler(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var handlers commandHandlers
+		handlers.add()
+		handlers.done()
+		handlers.add()
+		if handlers.joinWithin(50 * time.Millisecond) {
+			t.Fatal("a second busy period joined at once while its handler still runs")
+		}
+		handlers.done()
+	})
 }

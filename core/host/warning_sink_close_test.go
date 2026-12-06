@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -124,11 +126,14 @@ func TestCloseWaitsForAWriteThatFinishesWithinTheBudget(t *testing.T) {
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	_ = sink.Enqueue([]byte("frozen\n"))
 	awaitGatedWrite(t, writer)
+	closed := make(chan struct{})
 	go func() {
-		time.Sleep(10 * time.Millisecond)
-		writer.open()
+		defer close(closed)
+		sink.Close()
 	}()
-	sink.Close()
+	waitUntil(t, "Close to wait on the frozen write", func() bool { return isClosing(sink) })
+	writer.open()
+	awaitBackground(t, closed, "Close did not return once the write finished")
 	awaitSinkLog(t, sink)
 	if lines := notConfirmedLines(logs.String()); len(lines) != 0 {
 		t.Fatalf("Close logged %q, want nothing: the write finished inside the budget, so Close must wait for it", lines)
@@ -187,8 +192,12 @@ func TestQueuedBehindAFrozenWriterIsLostAtCloseAndNeverWritten(t *testing.T) {
 }
 
 func TestInFlightWriteFailingAfterCloseIsAnnouncedAsADelta(t *testing.T) {
-	logs := captureDefaultLog(t)
 	writer := newFirstWriteRefused()
+	logs := captureDefaultLog(t, func(line string) {
+		if strings.Contains(line, "not all confirmed") {
+			writer.unblock()
+		}
+	})
 	t.Cleanup(writer.unblock)
 	messages := newHostMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
@@ -196,7 +205,6 @@ func TestInFlightWriteFailingAfterCloseIsAnnouncedAsADelta(t *testing.T) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
 	}
 	awaitBackground(t, writer.entered, "the warning was never handed to the writer")
-	time.AfterFunc(warningWriteBudget+warningWriteBudget/2, writer.unblock)
 	sink.Close()
 	awaitSinkLog(t, sink)
 	lines := notConfirmedLines(logs.String())
@@ -310,9 +318,13 @@ func TestCloseSaysNothingWhenTheLastWriteIsJoined(t *testing.T) {
 }
 
 func TestConcurrentSecondCloseReturnsOnlyAfterTheBilanIsLogged(t *testing.T) {
+	holdBilan := make(chan struct{})
+	bilanStarted := make(chan struct{})
+	var startOnce sync.Once
 	logs := captureDefaultLog(t, func(line string) {
 		if strings.Contains(line, "not all confirmed") {
-			time.Sleep(warningWriteBudget / 2)
+			startOnce.Do(func() { close(bilanStarted) })
+			<-holdBilan
 		}
 	})
 	writer := newFirstWriteRefused()
@@ -326,13 +338,21 @@ func TestConcurrentSecondCloseReturnsOnlyAfterTheBilanIsLogged(t *testing.T) {
 		sink.Close()
 		close(first)
 	}()
-	waitUntil(t, "the first Close to begin", func() bool { return isClosing(sink) })
-	sink.Close()
+	awaitBackground(t, bilanStarted, "the bilan never started logging")
+	var bilanLoggedBeforeReturn atomic.Bool
+	second := make(chan struct{})
+	go func() {
+		defer close(second)
+		sink.Close()
+		bilanLoggedBeforeReturn.Store(strings.Contains(logs.String(), "not all confirmed"))
+	}()
+	close(holdBilan)
+	awaitBackground(t, second, "the second Close did not return")
+	awaitBackground(t, first, "the first Close did not return")
 	awaitSinkLog(t, sink)
-	if !strings.Contains(logs.String(), "not all confirmed") {
+	if !bilanLoggedBeforeReturn.Load() {
 		t.Fatal("the second Close returned before the bilan was logged: it must wait for the first Close to finish")
 	}
-	awaitBackground(t, first, "the first Close did not return")
 }
 
 const warningCloseGuard = 30 * time.Second
@@ -630,21 +650,21 @@ func TestCloseJoinsTheWriteLaunchedLast(t *testing.T) {
 	awaitBackground(t, gatedLogged, "the gated write never finished logging")
 }
 
-type slowWarnings struct {
-	out lockedBuffer
-}
-
-func (s *slowWarnings) Write(p []byte) (int, error) {
-	time.Sleep(50 * time.Millisecond)
-	return s.out.Write(p)
-}
-
 func TestCloseReturnsOnlyAfterTheLastLaunchedWriteIsOnOutput(t *testing.T) {
-	warnings := &slowWarnings{}
+	warnings := newGatedWarnings("LAST")
+	t.Cleanup(warnings.open)
 	messages := newHostMessages()
 	sink := newTestWarningSink(t, messages, warnings, englishLostLine(messages), discardLogger(), withIdleWait(time.Nanosecond))
 	_ = sink.Enqueue([]byte("LAST\n"))
-	sink.Close()
+	awaitGatedWrite(t, warnings)
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		sink.Close()
+	}()
+	waitUntil(t, "Close to wait on the last write", func() bool { return isClosing(sink) })
+	warnings.open()
+	awaitBackground(t, closed, "Close did not return once the last write finished")
 	if !strings.Contains(warnings.out.String(), "LAST\n") {
 		t.Fatalf("Close returned before the write launched last reached the output: %q", warnings.out.String())
 	}

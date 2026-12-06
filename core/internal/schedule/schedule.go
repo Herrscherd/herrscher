@@ -181,11 +181,11 @@ func FirstFrom(sched Schedule, from time.Time) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	steps := time.Duration(1)
+	steps := int64(1)
 	if elapsed := from.Sub(anchorAt); elapsed > span {
-		steps = (elapsed-1)/span + 1
+		steps = int64((elapsed-1)/span + 1)
 	}
-	return anchorAt.Add(steps * span), nil
+	return anchorAt.Add(time.Duration(int64(span) * steps)), nil
 }
 
 // Window rend la fenetre que la boucle est en train de servir : la plus recente

@@ -9272,6 +9272,9 @@
   {"id": "cli.host.connector.already_kept", "description": "Reply of the keep verb when the event was already on the calendar", "other": "proposal {{.ID}} was already on the calendar: it only leaves the ledger, nothing was written"},
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Error of a connector verb shown to the operator when the proposal is being decided", "other": "the proposal is being decided: try again once it is done"},
   {"id": "cli.host.fault.connector_window_reversed", "description": "Error of a connector verb shown to the operator when the window ends before it starts", "other": "the window ends before it starts: to comes after from"},
+  {"id": "cli.host.fault.connector_proposals_read", "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be read", "other": "the waiting proposals cannot be read from their ledger"},
+  {"id": "cli.host.fault.connector_proposals_write", "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be written", "other": "the waiting proposals cannot be written to their ledger"},
+  {"id": "cli.host.fault.connector_events_read", "description": "Error of a connector verb shown to the operator when the events of the calendar cannot be read", "other": "the events of the calendar cannot be read"},
   {"id": "cli.host.fault.connector_create_from_session", "description": "Refusal shown to a session that runs the create operation of a calendar directly", "other": "a session never creates an event: run calendar propose, and the operator keeps the proposal"},
   {
     "id": "cli.help.cmd.mcp.rule",

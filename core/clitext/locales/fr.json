@@ -9272,6 +9272,9 @@
   {"id": "cli.host.connector.already_kept", "description": "Réponse du verbe keep quand l'événement était déjà dans l'agenda", "other": "la proposition {{.ID}} était déjà dans l'agenda : elle quitte seulement la liste, rien n'a été écrit"},
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la proposition est en cours de décision", "other": "la proposition est en cours de décision : réessayez quand elle sera traitée"},
   {"id": "cli.host.fault.connector_window_reversed", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la fenêtre finit avant de commencer", "other": "la fenêtre finit avant de commencer : to vient après from"},
+  {"id": "cli.host.fault.connector_proposals_read", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être lues", "other": "les propositions en attente ne peuvent pas être lues dans leur registre"},
+  {"id": "cli.host.fault.connector_proposals_write", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être écrites", "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"},
+  {"id": "cli.host.fault.connector_events_read", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les événements du calendrier ne peuvent pas être lus", "other": "les événements du calendrier ne peuvent pas être lus"},
   {"id": "cli.host.fault.connector_create_from_session", "description": "Refus montré à une session qui lance directement l'opération create d'un agenda", "other": "une session ne crée jamais un événement : lancez calendar propose, et l'opérateur garde la proposition"},
   {
     "id": "cli.help.cmd.mcp.rule",

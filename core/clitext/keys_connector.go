@@ -61,6 +61,9 @@ const (
 	HostFaultConnectorSlotTaken             = "cli.host.fault.connector_slot_taken"
 	HostFaultConnectorSlotUnchecked         = "cli.host.fault.connector_slot_unchecked"
 	HostFaultConnectorWindowReversed        = "cli.host.fault.connector_window_reversed"
+	HostFaultConnectorProposalsRead         = "cli.host.fault.connector_proposals_read"
+	HostFaultConnectorProposalsWrite        = "cli.host.fault.connector_proposals_write"
+	HostFaultConnectorEventsRead            = "cli.host.fault.connector_events_read"
 	HostFaultConnectorCreateFromSession     = "cli.host.fault.connector_create_from_session"
 	ConnectorUsage                          = "cli.connector.usage"
 	ConnectorAdded                          = "cli.connector.added"
@@ -168,6 +171,9 @@ func connectorKeys() map[Key][]string {
 		HostFaultConnectorSlotTaken:                nil,
 		HostFaultConnectorSlotUnchecked:            nil,
 		HostFaultConnectorWindowReversed:           nil,
+		HostFaultConnectorProposalsRead:            nil,
+		HostFaultConnectorProposalsWrite:           nil,
+		HostFaultConnectorEventsRead:               nil,
 		HostFaultConnectorCreateFromSession:        nil,
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},

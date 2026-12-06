@@ -695,7 +695,7 @@ func (v *connectorVerbs) guard(ctx context.Context, session string, path []strin
 	return v.service.Admit(ctx, connectorCallerOf(v.store, authz.SessionPrincipal(session)), request)
 }
 
-func printed(text string) string {
+func terminalText(text string) string {
 	return termpaint.Escape(text).String()
 }
 

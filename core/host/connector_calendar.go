@@ -34,6 +34,7 @@ var (
 	errConnectorSlotTaken      = errors.New("the slot is already taken in its calendar")
 	errConnectorSlotUnchecked  = errors.New("the slot cannot be checked: give a from and a to in RFC 3339")
 	errConnectorWindowReversed = errors.New("the window ends before it starts: to comes after from")
+	errConnectorEventsRead     = errors.New("the events of the calendar cannot be read")
 )
 
 type agendaEvent struct {
@@ -174,7 +175,7 @@ func (v *connectorVerbs) readAgenda(ctx context.Context, caller connectors.Calle
 	}
 	var records []calendarEventRecord
 	if err := json.Unmarshal(result.Data, &records); err != nil {
-		return agendaRead{}, fmt.Errorf("read the events of %s: %w", target, err)
+		return agendaRead{}, fmt.Errorf("%w: %w", errConnectorEventsRead, err)
 	}
 	for index := range records {
 		read.events = append(read.events, records[index].agenda())
@@ -196,11 +197,12 @@ func snapshotOf(meta json.RawMessage) *time.Time {
 func (v *connectorVerbs) scheduleAgenda(window calendarSpan) ([]agendaEvent, bool) {
 	var events []agendaEvent
 	capped := false
-	for _, sched := range v.store.SnapshotSchedules() {
-		if sched.Paused {
+	schedules := v.store.SnapshotSchedules()
+	for index := range schedules {
+		if schedules[index].Paused {
 			continue
 		}
-		runs, more := scheduleRuns(sched, window)
+		runs, more := scheduleRuns(schedules[index], window)
 		events = append(events, runs...)
 		capped = capped || more
 	}
@@ -258,7 +260,7 @@ func (v *connectorVerbs) keptAlready(ctx context.Context, caller connectors.Call
 }
 
 func (v *connectorVerbs) agendaText(ctx context.Context, agenda agendaReport, zone *time.Location) string {
-	lines := make([]string, 0, len(agenda.Events)+2)
+	lines := make([]string, 0, len(agenda.Events))
 	if agenda.SnapshotAt != nil {
 		lines = append(lines, v.text(ctx, clitext.HostConnectorAgendaSnapshot, clitext.Params{clitext.ParamStart: agenda.SnapshotAt.In(zone).Format(time.RFC3339)}))
 	}
@@ -281,7 +283,7 @@ func (v *connectorVerbs) agendaText(ctx context.Context, agenda agendaReport, zo
 func (v *connectorVerbs) agendaLine(ctx context.Context, event agendaEvent, zone *time.Location) string {
 	params := clitext.Params{
 		clitext.ParamStart:  event.Start.In(zone).Format(time.RFC3339),
-		clitext.ParamTitle:  printed(event.Title),
+		clitext.ParamTitle:  terminalText(event.Title),
 		clitext.ParamOrigin: v.originText(ctx, event.Origin),
 	}
 	if event.End == nil {

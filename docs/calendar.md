@@ -4,9 +4,12 @@ A session can propose an event for your calendar. Nothing reaches the calendar
 until you keep the proposal, and a session never invites anyone. The calendar
 is the `calendar` family of [connectors](plugins.md#connectors): the
 [herrscher-calendar](https://github.com/Herrscherd/herrscher-calendar) plugin
-declares the operations `calendars`, `events`, `free`, `create` and `invite`
-and owns the calendar API, and herrscher gives them their verbs, their tools,
-the access, the questions, the journal and the proposals described here.
+declares the operations `calendars`, `events`, `free`, `create` and `invite`,
+declares the capabilities `propose` and `agenda`, and owns the calendar API.
+Herrscher gives them their verbs, their tools, the access, the questions, the
+journal and the proposals described here. A connector that declares no
+`propose` capability gets no `propose` verb, whatever its operations, and one
+that declares no `agenda` capability has its `events` read run as any other.
 
 ## What a session may do
 

@@ -109,13 +109,13 @@ func calendarConnector(store *memoryCalendar) *contracts.Connector {
 				calendar.invites++
 				return contracts.OperationOutput{}, nil
 			}),
-	)
+	).WithCapabilities(contracts.CapabilityPropose, contracts.CapabilityAgenda)
 }
 
 func newCalendarRig(t *testing.T) (driveRig, *memoryCalendar) {
 	t.Helper()
 	store := &memoryCalendar{}
-	return newConnectorRig(t, calendarConnector(store), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite}), store
+	return newConnectorRig(t, calendarConnector(store).WithCapabilities(contracts.CapabilityPropose, contracts.CapabilityAgenda), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite}), store
 }
 
 func proposeRevue(t *testing.T, rig driveRig) string {
@@ -219,7 +219,11 @@ func TestIgnoreRemovesAProposalWithoutWritingAndAnAgentMayNotIgnoreIt(t *testing
 
 func TestProposalsAreOperatorOnlyForAgentsAndStewards(t *testing.T) {
 	rig, _ := newCalendarRig(t)
-	proposeRevue(t, rig)
+	id := proposeRevue(t, rig)
+	listed, err := operatorDispatch(t, rig, "calendar", "proposals")
+	if err != nil || !strings.Contains(listed, id) {
+		t.Fatalf("operator calendar proposals = %q, %v, want the proposal %s waiting", listed, err, id)
+	}
 	rig.refusedWithoutAQuestion(t, "calendar", "proposals")
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
 		t.Fatal(err)
@@ -227,6 +231,17 @@ func TestProposalsAreOperatorOnlyForAgentsAndStewards(t *testing.T) {
 	rig.refusedWithoutAQuestion(t, "calendar", "proposals")
 	if tool := calendarTools(t, rig)["calendar proposals"]; tool {
 		t.Fatal("calendar proposals is an agent tool, want operator only")
+	}
+}
+
+func TestAConnectorWithoutTheProposeCapabilityIsNeverProposedTo(t *testing.T) {
+	store := &memoryCalendar{}
+	rig := newConnectorRig(t, calendarConnector(store).WithCapabilities(), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite})
+	if _, err := rig.dispatch(t, slices.Concat([]string{"calendar", "propose", "work"}, revueWindow())...); err == nil {
+		t.Fatal("propose reached a connector that declares no propose capability")
+	}
+	if created, _ := store.snapshot(); len(created) != 0 {
+		t.Fatalf("a connector without the propose capability created %v", created)
 	}
 }
 

@@ -148,6 +148,9 @@ func (l *proposalLedger) save(items []proposal) error {
 }
 
 func (v *connectorVerbs) proposable() (contracts.OperationSpec, bool) {
+	if !v.connector().Declares(contracts.CapabilityPropose) {
+		return contracts.OperationSpec{}, false
+	}
 	spec, ok := v.connector().Operation(createOperation)
 	return spec, ok && spec.Effect == contracts.EffectWrite
 }

@@ -16,8 +16,6 @@ import (
 )
 
 const (
-	calendarFamily         = "calendar"
-	calendarEvents         = "events"
 	paramCalendarPath      = "calendar"
 	paramCalendarTitle     = "title"
 	paramCalendarFrom      = "from"
@@ -165,7 +163,7 @@ func (v *connectorVerbs) agendaOf(ctx context.Context, spec contracts.OperationS
 }
 
 func (v *connectorVerbs) readAgenda(ctx context.Context, caller connectors.Caller, target string, values map[string]string) (agendaRead, error) {
-	result, err := v.service.Run(ctx, caller, connectors.Request{Operation: calendarEvents, Target: target, Paths: make(map[string]string), Values: values, Local: make(map[string]string)})
+	result, err := v.service.Run(ctx, caller, connectors.Request{Operation: contracts.AgendaOperation, Target: target, Paths: make(map[string]string), Values: values, Local: make(map[string]string)})
 	if err != nil {
 		return agendaRead{}, v.runFailure(ctx, caller, target, err)
 	}
@@ -222,7 +220,7 @@ func scheduleRuns(sched schedule.Schedule, window calendarSpan) ([]agendaEvent, 
 }
 
 func (v *connectorVerbs) checkSlot(ctx context.Context, caller connectors.Caller, request connectors.Request) error {
-	if v.family != calendarFamily {
+	if !v.connector().Declares(contracts.CapabilityAgenda) {
 		return nil
 	}
 	window, err := calendarWindow(request.Values)
@@ -241,7 +239,7 @@ func (v *connectorVerbs) checkSlot(ctx context.Context, caller connectors.Caller
 }
 
 func (v *connectorVerbs) keptAlready(ctx context.Context, caller connectors.Caller, request connectors.Request) (bool, error) {
-	if v.family != calendarFamily {
+	if !v.connector().Declares(contracts.CapabilityAgenda) {
 		return false, nil
 	}
 	window, err := calendarWindow(request.Values)

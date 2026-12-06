@@ -388,7 +388,7 @@ func (v *connectorVerbs) pluginText(lang i18n.Language) func(key string, params 
 }
 
 func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {
-	if v.family == calendarFamily && spec.Name == calendarEvents {
+	if v.connector().Declares(contracts.CapabilityAgenda) && spec.Name == contracts.AgendaOperation {
 		return v.agendaOf(ctx, spec, input)
 	}
 	request, err := v.request(spec, input)

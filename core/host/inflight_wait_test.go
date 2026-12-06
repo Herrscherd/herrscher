@@ -92,7 +92,7 @@ func awaitGatedWrite(t *testing.T, warnings *gatedWarnings) {
 	t.Helper()
 	select {
 	case <-warnings.entered:
-	case <-time.After(5 * time.Second):
+	case <-time.After(asyncWaitGuard):
 		t.Fatal("the warning was never written")
 	}
 }

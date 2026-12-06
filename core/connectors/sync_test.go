@@ -168,7 +168,7 @@ func TestNoSyncRunsForAnInstanceAfterItsForget(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	done := runSyncsAsync(ctx, service, nil)
 	receive(t, entered)
-	if err := service.Remove(ctx, "gdrive"); err != nil {
+	if _, err := service.Remove(ctx, "gdrive"); err != nil {
 		t.Fatalf("Remove = %v", err)
 	}
 	mu.Lock()
@@ -213,7 +213,7 @@ func TestRemoveWaitsForTheSyncOfItsInstanceInFlight(t *testing.T) {
 	done := runSyncsAsync(ctx, service, nil)
 	receive(t, entered)
 	removeDone := make(chan error, 1)
-	go func() { removeDone <- service.Remove(ctx, "gdrive") }()
+	go func() { _, err := service.Remove(ctx, "gdrive"); removeDone <- err }()
 	select {
 	case err := <-removeDone:
 		t.Fatalf("Remove returned %v while a sync of its instance was in flight", err)
@@ -251,7 +251,7 @@ func TestRemoveGivesUpItsWaitWhenItsContextEnds(t *testing.T) {
 	receive(t, entered)
 	removeCtx, cancelRemove := context.WithCancel(t.Context())
 	removeDone := make(chan error, 1)
-	go func() { removeDone <- service.Remove(removeCtx, "gdrive") }()
+	go func() { _, err := service.Remove(removeCtx, "gdrive"); removeDone <- err }()
 	cancelRemove()
 	err := receive(t, removeDone)
 	busy, ok := errors.AsType[*SyncBusyError](err)
@@ -276,7 +276,7 @@ func TestRemoveRefusesAtOnceWhenItsContextIsAlreadyEnded(t *testing.T) {
 		service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
 			return nil
 		}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
-		err := service.Remove(ctx, "gdrive")
+		_, err := service.Remove(ctx, "gdrive")
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("attempt %d: Remove = %v, want the cancellation when its context already ended and no sync runs", attempt, err)
 		}
@@ -305,7 +305,7 @@ func TestRemoveReportsTheBusySyncWhenItsContextIsAlreadyEnded(t *testing.T) {
 	receive(t, entered)
 	ended, end := context.WithCancel(t.Context())
 	end()
-	err := service.Remove(ended, "gdrive")
+	_, err := service.Remove(ended, "gdrive")
 	if _, busy := errors.AsType[*SyncBusyError](err); !busy {
 		t.Fatalf("Remove = %v, want a *SyncBusyError when its context ended while a sync of it runs", err)
 	}
@@ -339,7 +339,7 @@ func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
 	}
 	removeCtx, cancelRemove := context.WithCancel(t.Context())
 	removeDone := make(chan error, 1)
-	go func() { removeDone <- service.Remove(removeCtx, "gdrive") }()
+	go func() { _, err := service.Remove(removeCtx, "gdrive"); removeDone <- err }()
 	receive(t, forgotten)
 	cancelRemove()
 	select {
@@ -373,7 +373,7 @@ func TestRemoveGivesUpAForgetThatFailsAtItsBoundAndAsksToRemoveAgain(t *testing.
 	})
 	service.forgetBound = 50 * time.Millisecond
 	removeDone := make(chan error, 1)
-	go func() { removeDone <- service.Remove(t.Context(), "gdrive") }()
+	go func() { _, err := service.Remove(t.Context(), "gdrive"); removeDone <- err }()
 	var err error
 	select {
 	case err = <-removeDone:
@@ -390,7 +390,7 @@ func TestRemoveGivesUpAForgetThatFailsAtItsBoundAndAsksToRemoveAgain(t *testing.
 	if _, err := catalog.Find("gdrive"); err != nil {
 		t.Fatalf("the instance left the catalogue although its forget did not finish: %v", err)
 	}
-	if err := service.Remove(t.Context(), "gdrive"); err != nil {
+	if _, err := service.Remove(t.Context(), "gdrive"); err != nil {
 		t.Fatalf("running remove again: %v", err)
 	}
 	if _, err := catalog.Find("gdrive"); err == nil {

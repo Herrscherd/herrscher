@@ -23,16 +23,17 @@ type Store interface {
 // callers that find the token stale produce one exchange; slots never wait on
 // each other.
 type Refresher struct {
-	store  Store
-	client *http.Client
-	mu     sync.Mutex
-	slots  map[string]chan struct{}
+	store       Store
+	client      *http.Client
+	revokeLimit time.Duration
+	mu          sync.Mutex
+	slots       map[string]chan struct{}
 }
 
 // NewRefresher returns a refresher keeping its tokens in store. A nil client
 // is the default client of the sign in.
 func NewRefresher(store Store, client *http.Client) *Refresher {
-	return &Refresher{store: store, client: client, slots: make(map[string]chan struct{})}
+	return &Refresher{store: store, client: client, revokeLimit: revokeTimeout, slots: make(map[string]chan struct{})}
 }
 
 // AccessFor returns a valid access token for slot, refreshing it first when it
@@ -94,6 +95,32 @@ func (r *Refresher) Forget(ctx context.Context, slot string) error {
 	}
 	defer release()
 	return r.store.Forget(ctx, slot)
+}
+
+// RevokeAndForget revokes the tokens of slot at the provider of endpoint, then drops them.
+func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint, onRevoked func(Revocation) error) (Revocation, error) {
+	release, err := r.lockSlot(ctx, slot)
+	if err != nil {
+		return RevocationNotConfirmed, err
+	}
+	defer release()
+	outcome := RevocationConfirmed
+	if r.revokeStored(ctx, slot, endpoint) != nil {
+		outcome = RevocationNotConfirmed
+	}
+	recordErr := onRevoked(outcome)
+	return outcome, errors.Join(recordErr, r.store.Forget(ctx, slot))
+}
+
+func (r *Refresher) revokeStored(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) error {
+	tokens, err := r.store.Load(ctx, slot)
+	if errors.Is(err, ErrNoTokens) {
+		return nil
+	}
+	if err != nil {
+		return ErrRevocationNotConfirmed
+	}
+	return revoke(ctx, r.client, endpoint, tokens, r.revokeLimit)
 }
 
 func (r *Refresher) markNeedsSignIn(ctx context.Context, slot string, tokens Tokens, cause error) error {

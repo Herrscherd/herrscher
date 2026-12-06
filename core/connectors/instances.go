@@ -138,7 +138,11 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	release, err := s.gates.hold(waiting, name)
 	if err != nil {
 		if !time.Now().Before(deadline) {
-			return RevocationNotRequired, errors.Join(ErrRemoveAgain, &ForgetStalledError{Name: name, Cause: err})
+			outcome := RevocationNotRequired
+			if instance.RevocationUnconfirmed {
+				outcome = RevocationNotConfirmed
+			}
+			return outcome, errors.Join(ErrRemoveAgain, &ForgetStalledError{Name: name, Cause: err})
 		}
 		return RevocationNotRequired, err
 	}

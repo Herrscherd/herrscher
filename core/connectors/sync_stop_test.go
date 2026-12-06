@@ -85,7 +85,7 @@ func startStuckSync(t *testing.T, service Service, entered <-chan struct{}, rele
 	receive(t, entered)
 }
 
-func removeOrFail(t *testing.T, ctx context.Context, service Service) (RevocationOutcome, error) {
+func removeOrFail(ctx context.Context, t *testing.T, service Service) (RevocationOutcome, error) {
 	t.Helper()
 	type result struct {
 		outcome RevocationOutcome
@@ -112,7 +112,7 @@ func TestRemoveGivesUpAtItsBoundWhenASyncIgnoresItsContext(t *testing.T) {
 	service.forgetBound = 100 * time.Millisecond
 	startStuckSync(t, service, entered, release)
 	started := time.Now()
-	_, err := removeOrFail(t, context.Background(), service)
+	_, err := removeOrFail(context.Background(), t, service)
 	if elapsed := time.Since(started); elapsed > 2*time.Second {
 		t.Fatalf("Remove waited %v behind a sync that ignores its context, want it given up at its bound", elapsed)
 	}
@@ -132,7 +132,7 @@ func TestRemoveReturnsTheCancellationOfItsCallerBeforeTheBound(t *testing.T) {
 	startStuckSync(t, service, entered, release)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err := removeOrFail(t, ctx, service)
+	_, err := removeOrFail(ctx, t, service)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Remove = %v, want the caller's cancellation", err)
 	}
@@ -153,7 +153,7 @@ func TestRemoveGivesUpAtItsBoundSayingToRevokeWhenTheWarningIsSet(t *testing.T) 
 		t.Fatalf("Update: %v", err)
 	}
 	startStuckSync(t, service, entered, release)
-	outcome, err := removeOrFail(t, context.Background(), service)
+	outcome, err := removeOrFail(context.Background(), t, service)
 	if outcome != RevocationNotConfirmed {
 		t.Fatalf("Remove outcome = %v, want RevocationNotConfirmed so the warning comes back", outcome)
 	}

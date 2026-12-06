@@ -420,10 +420,11 @@ func removeOAuthInstance(t *testing.T, rig driveRig, name string) (string, error
 	return call.out, call.err
 }
 
-func removalReplies(t *testing.T, instance string) (plain, unconfirmed []string) {
+func removalReplies(t *testing.T, instance string) ([]string, []string) {
 	t.Helper()
 	messages := clitext.NewMessages()
 	params := clitext.Params{clitext.ParamInstance: instance}
+	var plain, unconfirmed []string
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		text := replyText(messages, lang)
 		plain = append(plain, text.Text(clitext.HostConnectorRemoved, params))

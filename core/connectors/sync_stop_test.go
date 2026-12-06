@@ -23,13 +23,19 @@ func stopService(t *testing.T, run syncFunc) (*connectorstest.Fake, Service) {
 func TestSyncingInstancesNamesASyncInFlight(t *testing.T) {
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
-	t.Cleanup(func() { close(release) })
+	syncDone := make(chan error, 1)
 	_, service := stopService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
 		entered <- struct{}{}
 		<-release
 		return nil
 	})
-	go func() { _ = service.syncInstance(t.Context(), "gdrive") }()
+	t.Cleanup(func() {
+		close(release)
+		if err := receive(t, syncDone); err != nil {
+			t.Errorf("syncInstance = %v", err)
+		}
+	})
+	go func() { syncDone <- service.syncInstance(t.Context(), "gdrive") }()
 	receive(t, entered)
 	if got := service.SyncingInstances(); len(got) != 1 || got[0] != "gdrive" {
 		t.Fatalf("SyncingInstances = %v, want [gdrive] while its sync runs", got)

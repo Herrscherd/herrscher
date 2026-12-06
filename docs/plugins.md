@@ -119,7 +119,36 @@ list`, `notes grant`, the journal and the rest. The contract and its checks
 are in herrscher-contracts (`connector.go`, and `connectortest` for the
 plugin's own tests); [herrscher-rclone-drive] is the reference connector, and
 [Drives](drives.md) what it looks like to the operator. A kind that signs in
-with OAuth is refused for now: herrscher does not run that sign in yet.
+with OAuth runs its browser sign in on the host. `herrscher <family> add` run
+from a terminal prints the authorization link and opens it in the browser of
+that terminal's machine when the system has an opener. The redirect comes back
+to a port the system picks, on `127.0.0.1` or `localhost`, so the browser must
+run on the machine that holds the sign in. The sign in uses PKCE and a `state`
+compared in constant time, waits a bounded time, and admits one sign in at a
+time per family in each process (the daemon's and the terminal's). The listener
+closes on success, failure, deadline and
+cancellation. The tokens go to the vault, as the entry `oauth.<family>.<instance>`
+(see [Secrets](secrets.md)). The plugin reads only its access token, under
+`ConnectorAccessToken`: the host refreshes it before it expires and never hands
+the refresh token out. A provider that refuses a refresh with a code the RFC names (a 400 or a 401 whose JSON body says `invalid_grant`,
+`invalid_client` or `unauthorized_client`) drops the tokens of that instance: `list` then marks it to reconnect,
+until it is removed and added again, and the operator is told so. A refusal that names no such code (a 401, a 403, or a
+400 with another body, such as a gateway page) keeps the tokens, marks the instance to reconnect in the same way, and
+warns the operator once. If that one notice was not received, `list` still shows the mark, because the mark lives in the
+vault entry and survives a restart. The host does not ask the provider again for a marked instance, so an unclear
+refusal never retries forever and never erases a token by itself. `remove` waits for a refresh of that instance that is
+in flight, so the tokens it drops are not written back. The operator can cancel that wait: the `remove` then fails
+with a busy error, and it has dropped nothing. Any other failure (a 5xx, a 429, an unreadable answer or a network
+error) keeps the tokens and fails the call as transient. The other instances keep working.
+A session that runs `add` for
+such a kind asks the operator first, as for any kind. Once the operator allows
+it, the daemon runs the sign in, and the link goes to the operator alone, through
+the private channel of the session's gateways, never into a turn, a history, a
+transcript or an event. `herrscher <family> remove` deletes the tokens of the
+instance. The kind declares no revocation endpoint, so herrscher does not call
+the provider to revoke them.
+
+`remove` calls the connector's `Forget` once no sync of the instance runs and its tokens are gone. `Forget` must honour the context it is given: herrscher bounds the removal to 30 seconds from that call, and a `Forget` that ignores its context holds the removal until it returns, since herrscher never leaves it running in a goroutine it abandons. When `Forget` returns an error after the bound, `remove` fails with an error that names the instance and asks to run `remove` again: the instance stays listed, and the second `remove` finishes the job. A `Forget` that returns nil lets the removal go on, with no such error.
 
 ## Languages
 

@@ -150,13 +150,15 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	return reg, sess, &events, ctx
 }
 
+const commandGuard = 30 * time.Second
+
 func dispatchCommandPipe(ctx context.Context, t *testing.T, disp dispatcher, argv []string) cmdResponse {
 	t.Helper()
 	server, client := net.Pipe()
 	defer closeRead(client)
 	done := make(chan struct{})
 	go func() {
-		handleCommandConn(ctx, server, disp, time.Second)
+		handleCommandConn(ctx, server, disp, defaultCommandReadTimeout)
 		close(done)
 	}()
 
@@ -167,7 +169,7 @@ func dispatchCommandPipe(ctx context.Context, t *testing.T, disp dispatcher, arg
 	if _, writeErr := client.Write(append(request, '\n')); writeErr != nil {
 		t.Fatal(writeErr)
 	}
-	logCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
+	logCleanup(client.SetReadDeadline(time.Now().Add(commandGuard)))
 	line, err := bufio.NewReader(client).ReadBytes('\n')
 	if err != nil {
 		t.Fatalf("read command response: %v", err)

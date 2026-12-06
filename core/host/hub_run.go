@@ -287,10 +287,16 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	deps.notices.bind(func(session, key string, params map[string]any) {
 		runningHub.announce(session, key, params)
 	})
+	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
+	syncStopped := make(chan struct{})
+	go func() {
+		defer close(syncStopped)
+		deps.connectors.runSyncs(ctx, log)
+	}()
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, gws)
+	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds
@@ -344,6 +350,25 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	<-prWatchStopped
 	<-resumesStopped
+	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {
+		log.Error("connector sync still running at shutdown, shutdown goes on", "err", err)
+	}
 	<-announceStopped
 	return errors.Join(stopErr, webhookFailure(ctx))
+}
+
+func unreadableLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
+	return func(family string) {
+		notices.hold(noticeLedgerUnreadable, map[string]any{noticeParamFamily: family})
+		notices.deliverHeldTo(sessions())
+	}
+}
+
+func sessionNames(store *state.State) []string {
+	snapshot := store.SnapshotSessions()
+	names := make([]string, 0, len(snapshot))
+	for index := range snapshot {
+		names = append(names, snapshot[index].Name)
+	}
+	return names
 }

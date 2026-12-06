@@ -22,6 +22,7 @@ import (
 	"github.com/charmbracelet/x/exp/teatest"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/plugins/terminal/tui"
 )
@@ -60,13 +61,52 @@ func TestE2EAttachedWindowRereadsHistory(t *testing.T) {
 	first.Type("second question")
 	first.Send(tea.KeyMsg{Type: tea.KeyEnter})
 	awaitTUIScreen(t, first, "answer two")
+	awaitTurnSettled(t, daemon, onlySessionName(t, daemon))
 
-	first.Send(tea.KeyMsg{Type: tea.KeyCtrlD})
-	first.WaitFinished(t, teatest.WithFinalTimeout(tuiScreenWait))
+	quitTUIWindow(t, first)
 	stopFirst()
 
 	reopened, _ := attachTUIWindow(t, daemon)
 	awaitTUIScreen(t, reopened, onlySessionName(t, daemon), "first question", "answer one", "second question", "answer two")
+}
+
+func awaitTurnSettled(t *testing.T, daemon tuiDaemon, session string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), tuiScreenWait)
+	defer cancel()
+	stream, err := host.SubscribeSessionEvents(ctx, host.NewMessages(), daemon.layout, daemon.instance, host.EventCursor{Session: session})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for event := range stream {
+		if event.Err != nil {
+			t.Fatalf("the daemon event stream failed: %v", event.Err)
+		}
+		if event.T == eventwire.EventCaughtUp && event.Value == eventwire.CaughtUpIdle {
+			return
+		}
+		if event.T == eventwire.EventReply && event.Done {
+			return
+		}
+	}
+	t.Fatalf("session %s did not settle within %s", session, tuiScreenWait)
+}
+
+func quitTUIWindow(t *testing.T, window *teatest.TestModel) {
+	t.Helper()
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(100 * time.Millisecond):
+				window.Send(tea.KeyMsg{Type: tea.KeyCtrlD})
+			}
+		}
+	}()
+	window.FinalModel(t, teatest.WithFinalTimeout(tuiScreenWait))
 }
 
 type tuiSetup struct {

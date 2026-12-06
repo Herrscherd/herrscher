@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -365,22 +366,58 @@ func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
 	}
 }
 
-func TestRedactCommandStaysFastOnChainedAssignments(t *testing.T) {
-	line := strings.Repeat("--a=B=", 300)
-	start := time.Now()
-	RedactCommand(line)
-	if elapsed := time.Since(start); elapsed > time.Second {
-		t.Fatalf("RedactCommand took %v on %d bytes of chained assignments", elapsed, len(line))
-	}
+func TestRedactCommandStaysLinearOnChainedAssignments(t *testing.T) {
+	small := chainedAssignmentsCommand(300)
+	large := chainedAssignmentsCommand(4800)
+	assertLinearRedaction(t, small, large, "chained assignments", 40)
 }
 
 func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
-	line := `curl -d "` + strings.Repeat(`{\"k\":\"v\"}, `, 1000) + `" https://x.example`
-	start := time.Now()
-	if got := RedactCommand(line); got != line {
-		t.Fatalf("an escaped JSON body without secret changed: %q", got)
+	small := escapedJSONCommand(500)
+	large := escapedJSONCommand(8000)
+	for _, line := range []string{small, large} {
+		if got := RedactCommand(line); got != line {
+			t.Fatalf("an escaped JSON body without secret changed: %q", got)
+		}
 	}
-	if elapsed := time.Since(start); elapsed > time.Second {
-		t.Fatalf("RedactCommand took %v on %d bytes", elapsed, len(line))
+	assertLinearRedaction(t, small, large, "escaped JSON", 32)
+}
+
+func assertLinearRedaction(t *testing.T, small, large, shape string, maxRatio int64) {
+	t.Helper()
+	smallTime := bestRedactTime(small)
+	largeTime := bestRedactTime(large)
+	if largeTime > time.Duration(maxRatio)*smallTime {
+		t.Fatalf("RedactCommand took %v on %d bytes against %v on %d of %s: super-linear growth", largeTime, len(large), smallTime, len(small), shape)
+	}
+}
+
+func chainedAssignmentsCommand(pairs int) string {
+	return strings.Repeat("--a=B=", pairs)
+}
+
+func escapedJSONCommand(entries int) string {
+	return `curl -d "` + strings.Repeat(`{\"k\":\"v\"}, `, entries) + `" https://x.example`
+}
+
+const minRedactSample = 50 * time.Millisecond
+
+func bestRedactTime(line string) time.Duration {
+	best := time.Duration(math.MaxInt64)
+	for range 5 {
+		best = min(best, redactSampleTime(line))
+	}
+	return best
+}
+
+func redactSampleTime(line string) time.Duration {
+	for calls := 1; ; calls *= 2 {
+		start := time.Now()
+		for range calls {
+			RedactCommand(line)
+		}
+		if elapsed := time.Since(start); elapsed >= minRedactSample {
+			return elapsed / time.Duration(calls)
+		}
 	}
 }

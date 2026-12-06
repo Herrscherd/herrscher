@@ -14,6 +14,8 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -104,16 +106,19 @@ func (c Caller) isOperator() bool { return c.Session == "" }
 // Service runs the operations of one connector on its catalogue, checking
 // access and journaling each one.
 type Service struct {
-	catalog   Catalog
-	connector *contracts.Connector
-	protected []string
-	directory Directory
-	usage     *usageCache
+	catalog     Catalog
+	connector   *contracts.Connector
+	protected   []string
+	directory   Directory
+	usage       *usageCache
+	oauth       *oauthTokens
+	gates       *syncGates
+	forgetBound time.Duration
 }
 
 // NewService binds a catalogue to the connector whose operations it runs.
 func NewService(catalog Catalog, connector *contracts.Connector) Service {
-	return Service{catalog: catalog, connector: connector, usage: newUsageCache()}
+	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newSyncGates(), forgetBound: removeFinishTimeout}
 }
 
 // Protecting is the service with names, first path segments of a worktree,
@@ -139,7 +144,7 @@ func (s Service) Connector() *contracts.Connector { return s.connector }
 
 // Visible lists the instances the caller holds at least read access on. The
 // operator sees every instance and every access, a session its own access alone.
-func (s Service) Visible(caller Caller) ([]Listing, error) {
+func (s Service) Visible(ctx context.Context, caller Caller) ([]Listing, error) {
 	all, err := s.catalog.Load()
 	if err != nil {
 		return nil, err
@@ -147,13 +152,18 @@ func (s Service) Visible(caller Caller) ([]Listing, error) {
 	visible := make([]Listing, 0, len(all))
 	for index := range all {
 		instance := &all[index]
+		listing := Listing{Name: instance.Name, Kind: instance.Kind, Folders: instance.Folders}
 		if caller.isOperator() {
-			visible = append(visible, Listing{Name: instance.Name, Kind: instance.Kind, Folders: instance.Folders, Default: instance.Default, Agents: instance.Agents})
-			continue
+			listing.Default, listing.Agents = instance.Default, instance.Agents
+		} else {
+			held := instance.AccessOf(caller.Agent)
+			if !held.Allows(AccessRead) {
+				continue
+			}
+			listing.Default = held
 		}
-		if held := instance.AccessOf(caller.Agent); held.Allows(AccessRead) {
-			visible = append(visible, Listing{Name: instance.Name, Kind: instance.Kind, Folders: instance.Folders, Default: held})
-		}
+		listing.NeedsReconnect, listing.TokensUnreadable = s.tokenState(ctx, instance)
+		visible = append(visible, listing)
 	}
 	return visible, nil
 }
@@ -431,11 +441,27 @@ func (s Service) scopesAnswer(admitted admission, result Result) (Result, error)
 }
 
 func (s Service) build(ctx context.Context, instance Instance) (*contracts.ConnectorInstance, error) {
-	config, err := instance.config(s.catalog.dir)
+	config, secrets, err := s.inputsOf(instance)
 	if err != nil {
 		return nil, err
 	}
-	return s.connector.Build(ctx, config, instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))})
+	return s.connector.Build(ctx, config, secrets)
+}
+
+func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contracts.ConnectorSecrets, error) {
+	config, err := instance.config(s.catalog.dir)
+	if err != nil {
+		return contracts.ConnectorConfig{}, nil, err
+	}
+	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
+	if refresher, oauth := s.oauth.refreshers[instance.Kind]; oauth {
+		endpoint, err := s.endpointOf(instance)
+		if err != nil {
+			return contracts.ConnectorConfig{}, nil, err
+		}
+		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}
+	}
+	return config, secrets, nil
 }
 
 func (s Service) runCall(ctx context.Context, caller Caller, admitted admission, request Request, result Result) (Result, error) {

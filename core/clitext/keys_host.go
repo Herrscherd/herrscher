@@ -114,16 +114,25 @@ const (
 	HostErrWorkspaceTaken       = "cli.host.err.workspace_taken"
 	HostErrWorkspaceShared      = "cli.host.err.workspace_shared"
 	HostErrProvisionAgent       = "cli.host.err.provision_agent"
+	HostErrProvisionSession     = "cli.host.err.provision_session"
 	HostErrMCPProfileServer     = "cli.host.err.mcp_profile_server"
 	HostErrMCPProfileRole       = "cli.host.err.mcp_profile_role"
 	HostErrMCPProfileNull       = "cli.host.err.mcp_profile_null"
 	HostErrMCPProfileEmpty      = "cli.host.err.mcp_profile_empty"
+	HostErrPayloadSyntax        = "cli.host.err.payload_syntax"
+	HostErrPayloadType          = "cli.host.err.payload_type"
+	HostErrPayloadOther         = "cli.host.err.payload_other"
+	HostErrPayloadRead          = "cli.host.err.payload_read"
 	HostErrMCPRole              = "cli.host.err.mcp_role"
 	HostErrMaterializeSymlink   = "cli.host.err.materialize_symlink"
 	HostErrMCPTracked           = "cli.host.err.mcp_tracked"
 	HostErrMCPHandEdited        = "cli.host.err.mcp_hand_edited"
 	HostErrMCPForeign           = "cli.host.err.mcp_foreign"
 	HostErrMCPFootprint         = "cli.host.err.mcp_footprint"
+	HostErrMCPSettingsFormat    = "cli.host.err.mcp_settings_format"
+	HostErrMCPSettingsKey       = "cli.host.err.mcp_settings_key"
+	HostErrMCPSettingsDrift     = "cli.host.err.mcp_settings_drift"
+	HostErrMCPBusy              = "cli.host.err.mcp_busy"
 	HostErrFileInUse            = "cli.host.err.file_in_use"
 	HostErrMCPTransport         = "cli.host.err.mcp_transport"
 	HostErrAgentMCPRemoved      = "cli.host.err.agent_mcp_removed"
@@ -265,15 +274,24 @@ func hostKeys() map[Key][]string {
 		HostErrWorkspaceTaken:       {ParamName, ParamOwner, ParamPath},
 		HostErrWorkspaceShared:      {ParamName, ParamOwner, ParamPath, ParamFrom, ParamFile},
 		HostErrProvisionAgent:       {ParamAgent, ParamErr},
+		HostErrProvisionSession:     {ParamSession, ParamErr},
 		HostErrMCPProfileServer:     {ParamAgent, ParamRole, ParamServer},
 		HostErrMCPProfileRole:       {ParamAgent, ParamRole, ParamAccepted},
 		HostErrMCPProfileNull:       {ParamAgent, ParamRole},
 		HostErrMCPProfileEmpty:      {ParamAgent, ParamRole},
+		HostErrPayloadSyntax:        {ParamOffset},
+		HostErrPayloadType:          {ParamOffset},
+		HostErrPayloadOther:         nil,
+		HostErrPayloadRead:          nil,
 		HostErrMaterializeSymlink:   {ParamPath},
 		HostErrMCPTracked:           {ParamPath},
 		HostErrMCPHandEdited:        {ParamPath},
 		HostErrMCPForeign:           {ParamPath},
 		HostErrMCPFootprint:         {ParamPath},
+		HostErrMCPSettingsFormat:    {ParamPath},
+		HostErrMCPSettingsKey:       {ParamPath, ParamKey},
+		HostErrMCPSettingsDrift:     {ParamPath, ParamKey},
+		HostErrMCPBusy:              nil,
 		HostErrFileInUse:            {ParamPath},
 		HostErrMCPTransport:         {ParamServer, ParamTransport, ParamProvider},
 		HostErrAgentMCPRemoved:      nil,

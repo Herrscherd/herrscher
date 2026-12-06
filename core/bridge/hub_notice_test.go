@@ -19,7 +19,7 @@ func (noticeBackend) Close() error { return nil }
 
 func TestABackendNoticeReachesTheSinkAsItsCode(t *testing.T) {
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0); err != nil {
 		t.Fatalf("runOneTurn: %v", err)
 	}
 	want := strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)

@@ -201,7 +201,7 @@ type noticeFunc func(session, key string, params map[string]any)
 
 type operatorChannel struct {
 	reaches  func(session string) bool
-	post     func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool)
+	post     func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool, error)
 	tell     func(ctx context.Context, session, key string, params map[string]any)
 	language func(session string) i18n.Language
 }
@@ -210,6 +210,12 @@ type noticeSlot struct {
 	mu       sync.Mutex
 	notify   noticeFunc
 	operator operatorChannel
+	held     []heldNotice
+}
+
+type heldNotice struct {
+	key    string
+	params map[string]any
 }
 
 func (s *noticeSlot) bind(notify noticeFunc) {
@@ -226,6 +232,42 @@ func (s *noticeSlot) bindOperator(channel operatorChannel) {
 
 func (s *noticeSlot) send(session, key string, params map[string]any) bool {
 	return s.deliver(func() noticeFunc { return s.notify }, session, key, params)
+}
+
+func (s *noticeSlot) hold(key string, params map[string]any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.held = append(s.held, heldNotice{key: key, params: params})
+}
+
+func (s *noticeSlot) deliverHeldTo(sessions []string) {
+	s.mu.Lock()
+	if len(s.held) == 0 || s.notify == nil || len(sessions) == 0 {
+		s.mu.Unlock()
+		return
+	}
+	pending := s.held
+	s.held = nil
+	s.mu.Unlock()
+	for _, session := range sessions {
+		for _, notice := range pending {
+			s.send(session, notice.key, notice.params)
+		}
+	}
+}
+
+func (s *noticeSlot) deliverHeld(session string) {
+	s.mu.Lock()
+	if len(s.held) == 0 || s.notify == nil {
+		s.mu.Unlock()
+		return
+	}
+	pending := s.held
+	s.held = nil
+	s.mu.Unlock()
+	for _, notice := range pending {
+		s.send(session, notice.key, notice.params)
+	}
 }
 
 func (s *noticeSlot) operatorFor() operatorChannel {
@@ -247,7 +289,11 @@ func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, pa
 	if channel.post == nil {
 		return func(context.Context) bool { return true }, false
 	}
-	return channel.post(ctx, session, key, params, ledger)
+	withdraw, posted, err := channel.post(ctx, session, key, params, ledger)
+	if errors.Is(err, errLinkUnrecorded) {
+		s.send(session, noticeLinkUnrecorded, nil)
+	}
+	return withdraw, posted
 }
 
 func (s *noticeSlot) languageOf(session string) i18n.Language {

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -122,12 +124,55 @@ func (c *connectorHost) isAdd(args []string) bool {
 	return hosted && verb == verbAdd
 }
 
-func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps) {
+func (c *connectorHost) runSyncs(ctx context.Context, log *slog.Logger) {
+	if c == nil {
+		return
+	}
+	var running sync.WaitGroup
+	for _, verbs := range c.families {
+		running.Go(func() {
+			verbs.service.RunSyncs(ctx, func(instance string, err error) {
+				log.Warn("connector sync failed", "family", verbs.family, "instance", instance, "err", err)
+			})
+		})
+	}
+	running.Wait()
+}
+
+const syncStopWait = 30 * time.Second
+
+func awaitSyncStop(syncStopped <-chan struct{}, wait time.Duration, hosted *connectorHost) []error {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-syncStopped:
+		return nil
+	case <-timer.C:
+		return hosted.stuckSyncs()
+	}
+}
+
+func (c *connectorHost) stuckSyncs() []error {
+	if c == nil {
+		return nil
+	}
+	var stuck []error
+	for _, family := range slices.Sorted(maps.Keys(c.families)) {
+		for _, instance := range c.families[family].service.SyncingInstances() {
+			stuck = append(stuck, &connectors.SyncStopError{Instance: instance})
+		}
+	}
+	return stuck
+}
+
+func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps, unreadable func(family string)) {
 	if c == nil {
 		return
 	}
 	for _, verbs := range c.families {
-		verbs.ledger.withdrawLeft(ctx, gateways)
+		if err := verbs.ledger.withdrawLeft(ctx, gateways); err != nil && unreadable != nil {
+			unreadable(verbs.family)
+		}
 	}
 }
 

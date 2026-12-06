@@ -24,6 +24,9 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if err := st.AddMCPServers([]state.MCPServer{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Status: state.MCPPending}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.SetMCPAgentUse("roblox", "neublox", true); err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)

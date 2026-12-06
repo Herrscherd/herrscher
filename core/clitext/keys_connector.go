@@ -3,52 +3,77 @@ package clitext
 // Keys of the verbs every connector family gets, of `herrscher <family> add`
 // and of the line of a connector family in health.
 const (
-	CmdHelpConnectorList          = "cli.help.cmd.connector.list"
-	CmdHelpConnectorLog           = "cli.help.cmd.connector.log"
-	CmdHelpConnectorGrant         = "cli.help.cmd.connector.grant"
-	CmdHelpConnectorRemove        = "cli.help.cmd.connector.remove"
-	CmdHelpConnectorAdd           = "cli.help.cmd.connector.add"
-	CmdHelpConnectorUsage         = "cli.help.cmd.connector.usage"
-	CmdHelpConnectorPrune         = "cli.help.cmd.connector.prune"
-	CmdParamConnectorPruneSession = "cli.help.param.connector.prune_session"
-	CmdParamConnectorPruneGone    = "cli.help.param.connector.prune_gone"
-	CmdParamConnectorInstance     = "cli.help.param.connector.instance"
-	CmdParamConnectorAgent        = "cli.help.param.connector.agent"
-	CmdParamConnectorAccess       = "cli.help.param.connector.access"
-	CmdParamConnectorSession      = "cli.help.param.connector.session"
-	CmdParamConnectorLimit        = "cli.help.param.connector.limit"
-	CmdParamConnectorNew          = "cli.help.param.connector.new"
-	CmdParamConnectorKind         = "cli.help.param.connector.kind"
-	CmdParamConnectorFolders      = "cli.help.param.connector.folders"
-	CmdParamConnectorAgents       = "cli.help.param.connector.agents"
-	HostConnectorNone             = "cli.host.connector.none"
-	HostConnectorCopied           = "cli.host.connector.copied"
-	HostConnectorWrote            = "cli.host.connector.wrote"
-	HostConnectorDone             = "cli.host.connector.done"
-	HostConnectorGranted          = "cli.host.connector.granted"
-	HostConnectorRemoved          = "cli.host.connector.removed"
-	HostConnectorAddRequested     = "cli.host.connector.add_requested"
-	HostConnectorSignedIn         = "cli.host.connector.signed_in"
-	HostConnectorLogEmpty         = "cli.host.connector.log_empty"
-	HostConnectorLogUnreadable    = "cli.host.connector.log_unreadable"
-	HostConnectorLogSuppressed    = "cli.host.connector.log_suppressed"
-	HostConnectorUsageTree        = "cli.host.connector.usage_tree"
-	HostConnectorUsageTotal       = "cli.host.connector.usage_total"
-	HostConnectorPruned           = "cli.host.connector.pruned"
-	ConnectorUsage                = "cli.connector.usage"
-	ConnectorAdded                = "cli.connector.added"
-	ConnectorSecretMissing        = "cli.connector.secret_missing"
-	ConnectorSettingMissing       = "cli.connector.setting_missing"
-	ConnectorSettingValue         = "cli.connector.setting_value"
-	ConnectorPrompt               = "cli.connector.prompt"
-	HealthConnectorFacts          = "cli.health.facts.connector"
-	HealthConnectorNoTool         = "cli.health.facts.connector_no_tool"
-	HealthConnectorCount          = "cli.health.facts.connector_count"
+	CmdHelpConnectorList            = "cli.help.cmd.connector.list"
+	CmdHelpConnectorLog             = "cli.help.cmd.connector.log"
+	CmdHelpConnectorGrant           = "cli.help.cmd.connector.grant"
+	CmdHelpConnectorRemove          = "cli.help.cmd.connector.remove"
+	CmdHelpConnectorAdd             = "cli.help.cmd.connector.add"
+	CmdHelpConnectorUsage           = "cli.help.cmd.connector.usage"
+	CmdHelpConnectorPrune           = "cli.help.cmd.connector.prune"
+	CmdParamConnectorPruneSession   = "cli.help.param.connector.prune_session"
+	CmdParamConnectorPruneGone      = "cli.help.param.connector.prune_gone"
+	CmdParamConnectorInstance       = "cli.help.param.connector.instance"
+	CmdParamConnectorAgent          = "cli.help.param.connector.agent"
+	CmdParamConnectorAccess         = "cli.help.param.connector.access"
+	CmdParamConnectorSession        = "cli.help.param.connector.session"
+	CmdParamConnectorLimit          = "cli.help.param.connector.limit"
+	CmdParamConnectorNew            = "cli.help.param.connector.new"
+	CmdParamConnectorKind           = "cli.help.param.connector.kind"
+	CmdParamConnectorFolders        = "cli.help.param.connector.folders"
+	CmdParamConnectorAgents         = "cli.help.param.connector.agents"
+	HostConnectorNone               = "cli.host.connector.none"
+	HostConnectorNeedsReconnect     = "cli.host.connector.needs_reconnect"
+	HostConnectorTokensUnreadable   = "cli.host.connector.tokens_unreadable"
+	HostConnectorCopied             = "cli.host.connector.copied"
+	HostConnectorWrote              = "cli.host.connector.wrote"
+	HostConnectorDone               = "cli.host.connector.done"
+	HostConnectorGranted            = "cli.host.connector.granted"
+	HostConnectorRemoved            = "cli.host.connector.removed"
+	HostConnectorAddRequested       = "cli.host.connector.add_requested"
+	HostConnectorSignedIn           = "cli.host.connector.signed_in"
+	HostConnectorLogEmpty           = "cli.host.connector.log_empty"
+	HostConnectorLogUnreadable      = "cli.host.connector.log_unreadable"
+	HostConnectorLogSuppressed      = "cli.host.connector.log_suppressed"
+	HostConnectorUsageTree          = "cli.host.connector.usage_tree"
+	HostConnectorUsageTotal         = "cli.host.connector.usage_total"
+	HostConnectorPruned             = "cli.host.connector.pruned"
+	ConnectorUsage                  = "cli.connector.usage"
+	ConnectorAdded                  = "cli.connector.added"
+	ConnectorSecretMissing          = "cli.connector.secret_missing"
+	ConnectorSettingMissing         = "cli.connector.setting_missing"
+	ConnectorSettingValue           = "cli.connector.setting_value"
+	ConnectorPrompt                 = "cli.connector.prompt"
+	HealthConnectorFacts            = "cli.health.facts.connector"
+	HealthConnectorNoTool           = "cli.health.facts.connector_no_tool"
+	HealthConnectorCount            = "cli.health.facts.connector_count"
+	ConnectorOAuthLink              = "cli.connector.oauth_link"
+	ConnectorOAuthNote              = "cli.connector.oauth_note"
+	ConnectorOAuthPageSuccess       = "cli.connector.oauth_page_success"
+	ConnectorOAuthPageFailure       = "cli.connector.oauth_page_failure"
+	HostFaultOAuthReconnect         = "cli.host.fault.oauth_reconnect"
+	HostFaultOAuthNoTokens          = "cli.host.fault.oauth_no_tokens"
+	HostFaultOAuthLate              = "cli.host.fault.oauth_late"
+	HostFaultOAuthRefused           = "cli.host.fault.oauth_refused"
+	HostFaultOAuthLoopback          = "cli.host.fault.oauth_loopback"
+	HostFaultOAuthBusy              = "cli.host.fault.oauth_busy"
+	HostFaultConnectorForgetStalled = "cli.host.fault.connector_forget_stalled"
+	HostFaultConnectorSyncBusy      = "cli.host.fault.connector_sync_busy"
+	HostFaultOAuthUnavailable       = "cli.host.fault.oauth_unavailable"
+	HostFaultOAuthNameBusy          = "cli.host.fault.oauth_name_busy"
+	HostFaultOAuthClientID          = "cli.host.fault.oauth_client_id"
+	HostFaultOAuthUnnamed           = "cli.host.fault.oauth_unnamed"
+	HostFaultOAuthNeedsSignIn       = "cli.host.fault.oauth_needs_sign_in"
+	HostFaultOAuthTokensBusy        = "cli.host.fault.oauth_tokens_busy"
+	HostFaultRemoveAgain            = "cli.host.fault.remove_again"
+	HostFaultLedgerWithoutToken     = "cli.host.fault.ledger_without_token"
+	HostFaultLinkUnrecorded         = "cli.host.fault.link_unrecorded"
 )
 
 const (
 	// ParamInstance is the parameter that carries the name of a connector instance.
 	ParamInstance = "Instance"
+	// ParamLink is the parameter that carries the authorization link of an OAuth sign in.
+	ParamLink = "Link"
 	// ParamFamily is the parameter that carries the family of a connector.
 	ParamFamily = "Family"
 	// ParamOperation is the parameter that carries the name of an operation of a connector.
@@ -78,6 +103,8 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorFolders:                   nil,
 		CmdParamConnectorAgents:                    nil,
 		HostConnectorNone:                          {ParamFamily},
+		HostConnectorNeedsReconnect:                nil,
+		HostConnectorTokensUnreadable:              nil,
 		HostConnectorCopied:                        {ParamBytes, ParamInstance, ParamPath, ParamTo},
 		HostConnectorWrote:                         {ParamBytes, ParamInstance, ParamPath},
 		HostConnectorDone:                          {ParamFamily, ParamOperation, ParamInstance},
@@ -94,6 +121,10 @@ func connectorKeys() map[Key][]string {
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},
 		ConnectorSecretMissing:                     {ParamName},
+		ConnectorOAuthLink:                         {ParamLink},
+		ConnectorOAuthNote:                         nil,
+		ConnectorOAuthPageSuccess:                  nil,
+		ConnectorOAuthPageFailure:                  nil,
 		ConnectorSettingMissing:                    {ParamKind, ParamFamily, ParamName},
 		ConnectorSettingValue:                      {ParamName},
 		ConnectorPrompt:                            {ParamHelp},
@@ -113,7 +144,23 @@ func connectorKeys() map[Key][]string {
 		"cli.host.fault.connector_sign_in_busy":    nil,
 		"cli.host.fault.connector_sign_in_late":    nil,
 		"cli.host.fault.connector_sign_in_nowhere": nil,
-		"cli.host.fault.connector_oauth_unhosted":  nil,
+		HostFaultOAuthReconnect:                    nil,
+		HostFaultOAuthNoTokens:                     nil,
+		HostFaultOAuthLate:                         nil,
+		HostFaultOAuthRefused:                      nil,
+		HostFaultOAuthLoopback:                     nil,
+		HostFaultOAuthBusy:                         nil,
+		HostFaultConnectorForgetStalled:            nil,
+		HostFaultConnectorSyncBusy:                 nil,
+		HostFaultOAuthUnavailable:                  nil,
+		HostFaultOAuthNameBusy:                     nil,
+		HostFaultOAuthClientID:                     nil,
+		HostFaultOAuthUnnamed:                      nil,
+		HostFaultOAuthNeedsSignIn:                  nil,
+		HostFaultOAuthTokensBusy:                   nil,
+		HostFaultRemoveAgain:                       nil,
+		HostFaultLedgerWithoutToken:                nil,
+		HostFaultLinkUnrecorded:                    nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

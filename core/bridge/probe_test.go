@@ -45,7 +45,7 @@ func partTokens(parts []contracts.InjectedPart, part contracts.ContextPart) int 
 func TestContextProbeReportsTheSizesOfTheTurnThatWasSent(t *testing.T) {
 	backend := &captureBackend{reply: "ok"}
 	sink := &recordSink{}
-	router := turnRouter{sink: sink, backend: backend, orch: stubMemory{recall: "remembered fact"}, aff: affordances{caps: "the verbs", lastTurn: &turnSizes{}}}
+	router := turnRouter{sink: sink, backend: backend, orch: stubMemory{recall: "remembered fact"}, aff: affordances{log: testLogger(), caps: "the verbs", lastTurn: &turnSizes{}}}
 	mustRoute(t, router, contracts.Event{T: eventwire.EventInput, Text: "where is the report"})
 	mustRoute(t, router, probewire.Probe("c4"))
 	answer := sink.events[len(sink.events)-1]
@@ -65,7 +65,7 @@ func TestContextProbeBeforeAnyTurnEstimatesTheHostBlocks(t *testing.T) {
 	reads := 0
 	backend := &captureBackend{reply: "ok"}
 	sink := &recordSink{}
-	router := turnRouter{sink: sink, backend: backend, orch: countingMemory{recall: "remembered fact", reads: &reads}, aff: affordances{caps: "the verbs", lastTurn: &turnSizes{}}}
+	router := turnRouter{sink: sink, backend: backend, orch: countingMemory{recall: "remembered fact", reads: &reads}, aff: affordances{log: testLogger(), caps: "the verbs", lastTurn: &turnSizes{}}}
 	mustRoute(t, router, probewire.Probe("c2"))
 	answer := sink.events[len(sink.events)-1]
 	if answer.T != probewire.EventSizes || answer.Who != "c2" {
@@ -85,7 +85,7 @@ func TestContextProbeBeforeAnyTurnEstimatesTheHostBlocks(t *testing.T) {
 func TestContextProbeLeavesTheRecallForTheNextTurn(t *testing.T) {
 	reads := 0
 	backend := &captureBackend{reply: "ok"}
-	router := turnRouter{sink: &recordSink{}, backend: backend, orch: countingMemory{recall: "remembered fact", reads: &reads}, aff: affordances{lastTurn: &turnSizes{}}}
+	router := turnRouter{sink: &recordSink{}, backend: backend, orch: countingMemory{recall: "remembered fact", reads: &reads}, aff: affordances{log: testLogger(), lastTurn: &turnSizes{}}}
 	mustRoute(t, router, probewire.Probe("c3"))
 	if reads != 0 {
 		t.Fatalf("a probe read the memory %d times, want 0: it would consume the recall of the next turn", reads)
@@ -99,7 +99,7 @@ func TestContextProbeLeavesTheRecallForTheNextTurn(t *testing.T) {
 func TestContextProbeLeavesTheLedgerAlone(t *testing.T) {
 	ledger := newContextLedger(true)
 	before := ledger.generation
-	runContextProbe(&recordSink{}, affordances{ledger: ledger, lastTurn: &turnSizes{}}, i18n.English, probewire.Probe("c1"))
+	runContextProbe(&recordSink{}, affordances{log: testLogger(), ledger: ledger, lastTurn: &turnSizes{}}, i18n.English, probewire.Probe("c1"))
 	if ledger.generation != before || ledger.sent != nil || ledger.reported {
 		t.Fatalf("a probe changed the context ledger: generation %d, sent %v, reported %v", ledger.generation, ledger.sent, ledger.reported)
 	}

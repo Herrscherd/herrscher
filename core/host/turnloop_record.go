@@ -54,7 +54,7 @@ func (d *sessionDriver) resolveAttachments(ctx context.Context, message contract
 	if len(message.Attachments) == 0 {
 		return nil
 	}
-	return bridge.ResolveAttachments(ctx, nil, message, d.name, d.attachHosts)
+	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, d.name, d.attachHosts)
 }
 
 type turnUsage struct {

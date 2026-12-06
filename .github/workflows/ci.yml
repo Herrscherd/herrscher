@@ -13,9 +13,40 @@ env:
 
 jobs:
   book:
+    if: always()
+    needs: book-quality
     runs-on: ubuntu-latest
     steps:
+      - name: Fail unless every quality group succeeded
+        if: needs.book-quality.result != 'success'
+        run: exit 1
+  book-quality:
+    name: book (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: race-core-host
+            jobs: race-core-host
+          - group: race-plugins-terminal-tui
+            jobs: race-plugins-terminal-tui
+          - group: race-manage-root-internal-manager
+            jobs: race-core-internal-manager,race-manage,race-root
+          - group: race-others
+            jobs: race-others
+          - group: lint
+            jobs: lint-fmt,lint-e2e,lint,source-rules,regenerate,worktree-skip
+          - group: lint-windows
+            jobs: lint-windows
+          - group: e2e
+            jobs: e2e
+          - group: build
+            jobs: cross-builds,govulncheck
+    steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -25,7 +56,11 @@ jobs:
         env:
           HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
         run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
+      - name: Every check.sh job sits in exactly one group, and a misspelled name fails
+        run: scripts/check_only_test.sh
       - name: Quality chain of the go-book
+        env:
+          HERRSCHER_CHECK_ONLY: ${{ matrix.jobs }}
         run: scripts/check.sh
   release-dry-run:
     runs-on: ubuntu-latest

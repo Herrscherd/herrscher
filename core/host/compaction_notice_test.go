@@ -40,7 +40,11 @@ func newNoticeGateway() *noticeGateway {
 
 func (g *noticeGateway) Notify(ctx context.Context, conv contracts.Conversation, lang i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
 	if g.entered != nil {
-		g.entered <- struct{}{}
+		select {
+		case g.entered <- struct{}{}:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
 	}
 	if g.release != nil {
 		select {

@@ -25,10 +25,10 @@ func TestDialWaitsForASocketThatIsNotThereYet(t *testing.T) {
 		if err != nil {
 			t.Fatalf("dial must wait for the socket: %v", err)
 		}
-		defer closeAndWarn(conn)
+		defer closeAndWarn(testLogger(), conn)
 		select {
 		case ln := <-listening:
-			defer closeAndWarn(ln)
+			defer closeAndWarn(testLogger(), ln)
 		default:
 			t.Fatal("dial connected before any listener was up on the path")
 		}

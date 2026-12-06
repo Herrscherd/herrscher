@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -21,31 +22,59 @@ const (
 	operatorPostsDirMode  = 0o700
 )
 
+var errLedgerEntryWithoutToken = errors.New("the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn")
+
 type operatorPostRecord struct {
 	Gateway      string `json:"gateway"`
 	Conversation string `json:"conversation"`
 	Message      string `json:"message"`
+	Token        string `json:"token"`
+}
+
+func newRecordToken() string {
+	return rand.Text()
 }
 
 func recordOf(post operatorPost) operatorPostRecord {
-	return operatorPostRecord{Gateway: post.conv.Gateway, Conversation: post.conv.ID, Message: string(post.id)}
+	return operatorPostRecord{Gateway: post.conv.Gateway, Conversation: post.conv.ID, Message: string(post.id), Token: post.token}
 }
 
 type operatorPostLedger struct {
 	mu     sync.Mutex
 	path   string
 	warned sync.Once
+	write  func(path string, raw []byte, mode os.FileMode) error
 }
 
 func newOperatorPostLedger(dir string) *operatorPostLedger {
-	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile)}
+	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile), write: atomicfile.Write}
 }
 
-func (l *operatorPostLedger) add(posts []operatorPost) {
-	if l == nil || len(posts) == 0 {
-		return
+func (l *operatorPostLedger) reserve(pending []operatorPostRecord) ([]operatorPostRecord, error) {
+	reserved := make([]operatorPostRecord, 0, len(pending))
+	for _, mark := range pending {
+		mark.Token = newRecordToken()
+		reserved = append(reserved, mark)
 	}
-	l.change(func(records []operatorPostRecord) []operatorPostRecord {
+	if l == nil || len(reserved) == 0 {
+		return reserved, nil
+	}
+	if err := l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		return append(records, reserved...)
+	}); err != nil {
+		return nil, err
+	}
+	return reserved, nil
+}
+
+func (l *operatorPostLedger) settle(reserved []operatorPostRecord, posts []operatorPost) error {
+	if l == nil {
+		return nil
+	}
+	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		for _, mark := range reserved {
+			records = slices.DeleteFunc(records, func(record operatorPostRecord) bool { return record.Token == mark.Token })
+		}
 		for _, post := range posts {
 			records = append(records, recordOf(post))
 		}
@@ -53,33 +82,45 @@ func (l *operatorPostLedger) add(posts []operatorPost) {
 	})
 }
 
-func (l *operatorPostLedger) forget(posts []operatorPost) {
+func (l *operatorPostLedger) forget(posts []operatorPost) error {
 	if l == nil || len(posts) == 0 {
-		return
+		return nil
 	}
-	gone := make([]operatorPostRecord, 0, len(posts))
+	tokens := make([]string, 0, len(posts))
 	for _, post := range posts {
-		gone = append(gone, recordOf(post))
+		tokens = append(tokens, post.token)
 	}
-	l.forgetRecords(gone)
+	return l.forgetTokens(tokens)
 }
 
-func (l *operatorPostLedger) forgetRecords(gone []operatorPostRecord) {
-	l.change(func(records []operatorPostRecord) []operatorPostRecord {
-		return slices.DeleteFunc(records, func(record operatorPostRecord) bool { return slices.Contains(gone, record) })
+func (l *operatorPostLedger) forgetTokens(tokens []string) error {
+	tokens = slices.DeleteFunc(tokens, func(token string) bool { return token == "" })
+	if len(tokens) == 0 {
+		return nil
+	}
+	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		return slices.DeleteFunc(records, func(record operatorPostRecord) bool { return slices.Contains(tokens, record.Token) })
 	})
 }
 
-func (l *operatorPostLedger) change(edit func([]operatorPostRecord) []operatorPostRecord) {
+func (l *operatorPostLedger) change(edit func([]operatorPostRecord) []operatorPostRecord) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	records, err := l.load()
-	if err == nil {
-		err = l.save(edit(records))
-	}
 	if err != nil {
-		slog.Warn("the ledger of the posts for the operator was not updated", "path", l.path, "err", err)
+		return err
 	}
+	return l.save(edit(records))
+}
+
+func (l *operatorPostLedger) verify() error {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_, err := l.load()
+	return err
 }
 
 func (l *operatorPostLedger) load() ([]operatorPostRecord, error) {
@@ -93,6 +134,9 @@ func (l *operatorPostLedger) load() ([]operatorPostRecord, error) {
 	var records []operatorPostRecord
 	if err := json.Unmarshal(raw, &records); err != nil {
 		return nil, l.setAside(err)
+	}
+	if slices.ContainsFunc(records, func(record operatorPostRecord) bool { return record.Token == "" }) {
+		return nil, errLedgerEntryWithoutToken
 	}
 	return records, nil
 }
@@ -125,27 +169,35 @@ func (l *operatorPostLedger) save(records []operatorPostRecord) error {
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(l.path, raw, operatorPostsFileMode)
+	return l.write(l.path, raw, operatorPostsFileMode)
 }
 
-func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) {
+func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) error {
 	if l == nil {
-		return
+		return nil
 	}
 	l.mu.Lock()
 	records, err := l.load()
 	l.mu.Unlock()
 	if err != nil {
 		slog.Warn("the posts for the operator left by the previous run were not read", "path", l.path, "err", err)
-		return
+		return err
 	}
-	var withdrawn []operatorPostRecord
+	var settled []string
 	for _, record := range records {
+		if record.Message == "" {
+			slog.Warn("a post for the operator left by the previous run has no recorded message: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation)
+			settled = append(settled, record.Token)
+			continue
+		}
 		if withdrawLeftPost(ctx, gateways, record) {
-			withdrawn = append(withdrawn, record)
+			settled = append(settled, record.Token)
 		}
 	}
-	l.forgetRecords(withdrawn)
+	if err := l.forgetTokens(settled); err != nil {
+		slog.Warn("the posts for the operator left by the previous run were not cleared from the ledger", "path", l.path, "err", err)
+	}
+	return nil
 }
 
 func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {

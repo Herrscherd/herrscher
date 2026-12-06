@@ -52,8 +52,8 @@ func TestInjectApprovalHook(t *testing.T) {
 	if perms["defaultMode"] != "acceptEdits" {
 		t.Fatalf("the existing settings were not left alone:\n%s", out)
 	}
-	if m["enableAllProjectMcpServers"] != true {
-		t.Fatalf("the existing settings were not left alone:\n%s", out)
+	if _, present := m["enableAllProjectMcpServers"]; present {
+		t.Fatalf("the settings approve every project server:\n%s", out)
 	}
 }
 

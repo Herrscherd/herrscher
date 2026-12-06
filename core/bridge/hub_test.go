@@ -41,7 +41,7 @@ func TestRunHubReplyCarriesCost(t *testing.T) {
 	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
 	close(in)
 
-	runHubTurns(context.Background(), in, sink, fakeBackend{reply: "ok", cost: 0.0042})
+	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: "ok", cost: 0.0042})
 
 	last := sink.events[len(sink.events)-1]
 	if last.T != eventwire.EventReply || !last.Done || last.Cost != 0.0042 {
@@ -94,7 +94,7 @@ func TestRunOneTurn_StampsTokens(t *testing.T) {
 	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
 	close(in)
 
-	runHubTurns(context.Background(), in, sink, tokenBackend{reply: "done"})
+	runHubTurns(context.Background(), testLogger(), in, sink, tokenBackend{reply: "done"})
 
 	var chunkTokens int
 	for _, e := range sink.events {
@@ -129,7 +129,7 @@ func TestRunOneTurn_AccumulatesUsageAcrossMessages(t *testing.T) {
 	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
 	close(in)
 
-	runHubTurns(context.Background(), in, sink, agenticBackend{reply: "done"})
+	runHubTurns(context.Background(), testLogger(), in, sink, agenticBackend{reply: "done"})
 
 	var chunks []int
 	for _, e := range sink.events {
@@ -162,7 +162,7 @@ func TestRunOneTurn_StampsTokenBreakdown(t *testing.T) {
 	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
 	close(in)
 
-	runHubTurns(context.Background(), in, sink, cacheBackend{reply: "done"})
+	runHubTurns(context.Background(), testLogger(), in, sink, cacheBackend{reply: "done"})
 
 	last := sink.events[len(sink.events)-1]
 	if last.T != eventwire.EventReply || last.TokensIn != 30 || last.CacheRead != 12 || last.CacheCreate != 3 {
@@ -187,7 +187,7 @@ func TestInbound_InterruptCancelsTurn(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{}, nil)
+		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{log: testLogger()}, nil)
 		close(done)
 	}()
 
@@ -227,7 +227,7 @@ func TestInterruptKeepsPartialOutput(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{}, nil)
+		runHubTurnsCtl(context.Background(), in, sink, be, nil, ctrl, affordances{log: testLogger()}, nil)
 		close(done)
 	}()
 
@@ -252,7 +252,7 @@ func TestInterruptKeepsPartialOutput(t *testing.T) {
 
 func TestBackendFailureStillReadsAsAFailure(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{}, nil, 0)
+	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger()}, nil, 0)
 	if _, failed := errors.AsType[*TurnFailedError](err); !failed {
 		t.Fatalf("got %v, want a *TurnFailedError", err)
 	}
@@ -276,7 +276,7 @@ func TestRunHubOneTurn(t *testing.T) {
 	close(in)
 
 	be := fakeBackend{reply: "done · 4 files"}
-	runHubTurns(context.Background(), in, sink, be)
+	runHubTurns(context.Background(), testLogger(), in, sink, be)
 
 	want := []contracts.Event{
 		{T: eventwire.EventChunk, Text: "thinking"},
@@ -303,7 +303,7 @@ func TestRunHubTurnEventsPreserveInputIdentity(t *testing.T) {
 	}
 	close(in)
 
-	runHubTurns(context.Background(), in, sink, fakeBackend{reply: "done"})
+	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: "done"})
 
 	if len(sink.events) != 2 {
 		t.Fatalf("events = %+v, want chunk + reply", sink.events)
@@ -321,7 +321,7 @@ func TestRunHubEmptyReplyStillTerminates(t *testing.T) {
 	in <- contracts.Event{T: eventwire.EventInput, Text: "noop"}
 	close(in)
 
-	runHubTurns(context.Background(), in, sink, fakeBackend{reply: ""})
+	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: ""})
 
 	if len(sink.events) == 0 || !sameEvent(sink.events[len(sink.events)-1], contracts.Event{T: eventwire.EventReply, Done: true, Injected: nothingInjected()}) {
 		t.Fatalf("empty reply must still emit a terminal reply{done}; got %+v", sink.events)
@@ -348,7 +348,7 @@ func TestRunHubBackendStreamLossAbandonsTurnThenContinues(t *testing.T) {
 	close(in)
 
 	be := &hangingBackend{}
-	runHubTurns(context.Background(), in, sink, be)
+	runHubTurns(context.Background(), testLogger(), in, sink, be)
 
 	var dones []contracts.Event
 	for _, e := range sink.events {
@@ -372,7 +372,7 @@ func TestRunHubContextCancelStops(t *testing.T) {
 	cancel()
 	in := make(chan contracts.Event)
 	done := make(chan struct{})
-	go func() { runHubTurns(ctx, in, &recordSink{}, fakeBackend{}); close(done) }()
+	go func() { runHubTurns(ctx, testLogger(), in, &recordSink{}, fakeBackend{}); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(time.Second):
@@ -394,7 +394,7 @@ func TestBridgeAnswersWithNoLanguageAfterAnEmptyLanguageFrame(t *testing.T) {
 	in <- contracts.Event{T: eventwire.EventInput, Text: "hello"}
 	close(in)
 
-	runHubTurns(context.Background(), in, &recordSink{}, be)
+	runHubTurns(context.Background(), testLogger(), in, &recordSink{}, be)
 
 	if want := []i18n.Language{0}; !slices.Equal(be.languages, want) {
 		t.Fatalf("prompt languages = %v, want %v", be.languages, want)
@@ -410,7 +410,7 @@ func TestRunUntilClosedAnswersOnlyTheInputAfterControlFrames(t *testing.T) {
 	close(in)
 	out := make(chan contracts.Event, 8)
 
-	err := RunUntilClosed(context.Background(), func(string) (contracts.Backend, error) { return be, nil }, nil, "channel", in, out)
+	err := RunUntilClosed(context.Background(), testLogger(), func(string) (contracts.Backend, error) { return be, nil }, nil, "channel", in, out)
 	if err != nil {
 		t.Fatalf("RunUntilClosed: %v", err)
 	}
@@ -432,7 +432,7 @@ func TestBridgeIgnoresUnknownFrameTypes(t *testing.T) {
 	close(in)
 
 	sink := &recordSink{}
-	runHubTurns(context.Background(), in, sink, be)
+	runHubTurns(context.Background(), testLogger(), in, sink, be)
 
 	if got := len(be.contexts); got != 1 {
 		t.Fatalf("turns answered = %d, want 1", got)
@@ -448,7 +448,7 @@ func TestBridgeAnswersEachTurnInTheLanguageLastSet(t *testing.T) {
 	in <- contracts.Event{T: eventwire.EventInput, Text: "hello"}
 	close(in)
 
-	runHubTurns(context.Background(), in, &recordSink{}, be)
+	runHubTurns(context.Background(), testLogger(), in, &recordSink{}, be)
 
 	if want := []i18n.Language{i18n.French, i18n.English}; !slices.Equal(be.languages, want) {
 		t.Fatalf("prompt languages = %v, want %v", be.languages, want)

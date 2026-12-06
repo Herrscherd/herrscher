@@ -28,7 +28,8 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 	}
 	var overruns atomic.Int32
 	joinBudget := 200 * time.Millisecond
-	released := acceptCommands(ctx, listener, disp, defaultCommandReadTimeout, joinBudget, func(time.Duration) { overruns.Add(1) }).released
+	acceptor := acceptCommands(ctx, listener, disp, defaultCommandReadTimeout, joinBudget, func(time.Duration) { overruns.Add(1) })
+	released := acceptor.released
 
 	client, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
 	if err != nil {
@@ -56,6 +57,9 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 	}
 	if got := overruns.Load(); got != 1 {
 		t.Fatalf("the stuck handler was announced %d times, want exactly once", got)
+	}
+	if err := acceptor.Err(); !errors.Is(err, errCommandHandlersOverrun) {
+		t.Fatalf("the release with a stuck handler reports %v, want the named overrun", err)
 	}
 	probe, err := (&net.Dialer{}).DialContext(context.WithoutCancel(ctx), "unix", path)
 	if err == nil {
@@ -89,5 +93,30 @@ func TestCommandSocketClosesIdleConnectionsOnOverrun(t *testing.T) {
 	_, readErr := client.Read(make([]byte, 1))
 	if netErr, ok := errors.AsType[net.Error](readErr); ok && netErr.Timeout() {
 		t.Fatal("the idle connection stayed open after the join overrun: the handler still waits on it")
+	}
+}
+
+func TestCommandSocketReportsNoOverrunWhenNothingIsRunning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cmd.sock")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idle := dispatcherFunc(func(context.Context, []string) (string, error) { return "unused", nil })
+	var overruns atomic.Int32
+	acceptor := acceptCommands(ctx, listener, idle, defaultCommandReadTimeout, time.Second, func(time.Duration) { overruns.Add(1) })
+	cancel()
+	select {
+	case <-acceptor.released:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the command socket never released with no connection")
+	}
+	if err := acceptor.Err(); err != nil {
+		t.Fatalf("a clean join reports %v, want no error", err)
+	}
+	if overruns.Load() != 0 {
+		t.Fatal("a clean join announced an overrun")
 	}
 }

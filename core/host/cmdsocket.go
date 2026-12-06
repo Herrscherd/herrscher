@@ -208,9 +208,16 @@ func releaseCommandSockets(acc, commands io.Closer, cancel context.CancelFunc, s
 	<-stopped
 }
 
+var errCommandHandlersOverrun = errors.New("a command handler still runs after the join budget")
+
 type commandAcceptor struct {
 	stopped  <-chan struct{}
 	released <-chan struct{}
+	outcome  *error
+}
+
+func (a commandAcceptor) Err() error {
+	return *a.outcome
 }
 
 func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher, readTimeout, joinBudget time.Duration, onOverrun func(budget time.Duration)) commandAcceptor {
@@ -219,6 +226,7 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 	accepting := make(chan struct{})
 	var handlers sync.WaitGroup
 	conns := newOpenConns()
+	outcome := new(error)
 	go func() {
 		defer close(accepting)
 		for {
@@ -243,10 +251,11 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 		if !joinHandlersWithin(&handlers, joinBudget) {
 			conns.closeAll()
 			onOverrun(joinBudget)
+			*outcome = errCommandHandlersOverrun
 		}
 		close(releasedCh)
 	}()
-	return commandAcceptor{stopped: stoppedCh, released: releasedCh}
+	return commandAcceptor{stopped: stoppedCh, released: releasedCh, outcome: outcome}
 }
 
 func joinHandlersWithin(handlers *sync.WaitGroup, budget time.Duration) bool {

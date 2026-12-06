@@ -9262,7 +9262,13 @@
   {"id": "cli.host.connector.proposed", "description": "Réponse du verbe propose", "other": "la proposition {{.ID}} pour {{.Instance}} attend l'opérateur : rien n'a été écrit."},
   {"id": "cli.host.connector.ignored", "description": "Réponse du verbe ignore", "other": "la proposition {{.ID}} est ignorée et retirée."},
   {"id": "cli.host.connector.no_proposals", "description": "Texte quand aucune proposition n'attend dans une famille", "other": "aucune proposition n'attend pour la famille {{.Family}}"},
-  {"id": "cli.host.connector.scheduled_run", "description": "Ligne d'une tâche planifiée dans les événements d'un agenda", "other": "{{.Name}} tourne à {{.Time}} : une tâche planifiée de herrscher, pas un événement de l'agenda"},
+  {"id": "cli.host.connector.agenda_point", "description": "Ligne d'un événement d'un agenda sans fin", "other": "{{.Start}}  {{.Title}}  ({{.Origin}})"},
+  {"id": "cli.host.connector.agenda_span", "description": "Ligne d'un événement d'un agenda avec une fin", "other": "{{.Start}} au {{.End}}  {{.Title}}  ({{.Origin}})"},
+  {"id": "cli.host.connector.agenda_empty", "description": "Texte quand aucun événement ne tombe dans la fenêtre d'un agenda", "other": "aucun événement sur cette fenêtre"},
+  {"id": "cli.host.connector.origin_calendar", "description": "Origine d'un événement qui vient de l'agenda lui-même", "other": "agenda"},
+  {"id": "cli.host.connector.origin_schedule", "description": "Origine d'un événement qui est une tâche planifiée de herrscher", "other": "tâche planifiée de herrscher, pas un événement de l'agenda"},
+  {"id": "cli.host.fault.connector_slot_taken", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand le créneau est pris", "other": "le créneau est déjà pris dans son agenda"},
+  {"id": "cli.host.fault.connector_slot_unchecked", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand le créneau ne peut pas être vérifié", "other": "le créneau ne peut pas être vérifié : donnez un from et un to en RFC 3339"},
   {"id": "cli.host.fault.connector_proposal_missing", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "aucune proposition de cet identifiant n'attend"},
   {"id": "cli.host.fault.connector_proposal_name", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "nommez une proposition (voir le verbe proposals de sa famille)"}
 ]

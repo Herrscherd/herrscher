@@ -228,7 +228,7 @@ func (v *connectorVerbs) class(path []string) authz.ConnectorClass {
 		return authz.NotConnector
 	}
 	switch verb {
-	case verbList, verbLog, verbProposals:
+	case verbList, verbLog:
 		return authz.ConnectorRead
 	case verbAdd, verbRemove:
 		return authz.ConnectorAsk
@@ -386,6 +386,9 @@ func (v *connectorVerbs) pluginText(lang i18n.Language) func(key string, params 
 }
 
 func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {
+	if v.family == calendarFamily && spec.Name == calendarEvents {
+		return v.agendaOf(ctx, spec, input)
+	}
 	request, err := v.request(spec, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -396,22 +399,22 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 			return contracts.Result{}, err
 		}
 	}
-	result, err := v.execute(ctx, spec, request, caller, input)
-	if err != nil {
-		return result, err
-	}
-	return v.withScheduledRuns(ctx, spec, input, result), nil
+	return v.execute(ctx, spec, request, caller, input)
 }
 
 func (v *connectorVerbs) execute(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, caller connectors.Caller, input contracts.Input) (contracts.Result, error) {
 	result, err := v.service.Run(ctx, caller, request)
-	if errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrUnnamedRefusal) {
-		v.tellReconnect(ctx, caller.Session, request.Target)
-	}
 	if err != nil {
-		return contracts.Result{}, v.localizedFailure(ctx, err)
+		return contracts.Result{}, v.runFailure(ctx, caller, request.Target, err)
 	}
 	return v.render(ctx, spec, request, result, input.JSON)
+}
+
+func (v *connectorVerbs) runFailure(ctx context.Context, caller connectors.Caller, target string, err error) error {
+	if errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrUnnamedRefusal) {
+		v.tellReconnect(ctx, caller.Session, target)
+	}
+	return v.localizedFailure(ctx, err)
 }
 
 type messageKeyed interface {

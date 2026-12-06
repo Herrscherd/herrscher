@@ -195,7 +195,7 @@ func assertE2EMaterialized(ctx context.Context, t *testing.T, layout RuntimeLayo
 		t.Fatal(err)
 	}
 	a.MCPSource = noMCPRegistry()
-	if materializeErr := p.Materialize(ctx, "e2e", a, path, true); materializeErr != nil {
+	if materializeErr := p.Materialize(ctx, "e2e", a, path); materializeErr != nil {
 		t.Fatalf("materialize on the host: %v", materializeErr)
 	}
 	soul, err := capture(ctx, runnerForTest(t, layout, provisioned), "cat", path+"/.claude/CLAUDE.md")

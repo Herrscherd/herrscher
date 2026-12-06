@@ -12,7 +12,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -187,7 +186,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	}
 	h.logMCPSelection(req.name, selection)
 	agentSpec.MCPNotice = h.mcpDropNotice(h.noticeLanguage(req.lang), selection)
-	if err := h.materializeOn(ctx, req.hostName, agentSpec, space.path, req.mode != approval.ModeBypass.String()); err != nil {
+	if err := h.materializeOn(ctx, req.hostName, agentSpec, space.path); err != nil {
 		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}

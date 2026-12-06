@@ -68,7 +68,6 @@ const (
 	HostMemorySearchNone        = "cli.host.memory.search_none"
 	HostApproveModeSet          = "cli.host.approve.mode_set"
 	HostApproveSmartNoBackend   = "cli.host.approve.smart_no_backend"
-	HostApproveBypassNoHook     = "cli.host.approve.bypass_no_hook"
 	HostCheckpointRewound       = "cli.host.checkpoint.rewound"
 	HostScheduleEvery           = "cli.host.schedule.every"
 	HostScheduleCron            = "cli.host.schedule.cron"
@@ -235,7 +234,6 @@ func hostKeys() map[Key][]string {
 		HostMemorySearchNone:        nil,
 		HostApproveModeSet:          {ParamName, ParamMode},
 		HostApproveSmartNoBackend:   {ParamName, ParamMode},
-		HostApproveBypassNoHook:     {ParamName, ParamMode},
 		HostCheckpointRewound:       {ParamName, ParamPosition, ParamWhat},
 		HostScheduleEvery:           {ParamEvery},
 		HostScheduleCron:            {ParamCron},

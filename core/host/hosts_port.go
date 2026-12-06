@@ -224,15 +224,15 @@ func (p hostPlacer) Workspace(name string) (string, error) {
 	return host.Workspace, nil
 }
 
-func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent.Agent, worktreePath string, hook bool) error {
+func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent.Agent, worktreePath string) error {
 	if name == "" {
-		return assigned.MaterializeAs(ctx, worktreePath, binIf(hook, agent.SelfBin()))
+		return assigned.MaterializeAs(ctx, worktreePath, agent.SelfBin())
 	}
 	host, rem, err := p.resolve(name)
 	if err != nil {
 		return err
 	}
-	payload, settings, err := stageAgentTar(p.messages, assigned, worktreePath, binIf(hook, host.Bin))
+	payload, settings, err := stageAgentTar(p.messages, assigned, worktreePath, host.Bin)
 	if err != nil {
 		return err
 	}
@@ -263,13 +263,6 @@ func mcpServersPayload(selection agent.MCPSelection) (io.Reader, error) {
 		return nil, err
 	}
 	return bytes.NewReader(servers), nil
-}
-
-func binIf(hook bool, bin string) string {
-	if !hook {
-		return ""
-	}
-	return bin
 }
 
 func (p hostPlacer) CheckProject(name, project string) error {

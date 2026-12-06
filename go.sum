@@ -28,6 +28,8 @@ github.com/Herrscherd/herrscher-jev-compactor v0.4.0 h1:5DP7rwTmsr5B5tWA32nM0xot
 github.com/Herrscherd/herrscher-jev-compactor v0.4.0/go.mod h1:kewNRT2DquVELoa2EwaxvUHVP5xhPXwaVNOKa1/uI6M=
 github.com/Herrscherd/herrscher-llm-extractor v0.4.0 h1:9FfGVgLDKoyHKX1Ffz26PwMqrD12RPtL5XbYNaB+Zpg=
 github.com/Herrscherd/herrscher-llm-extractor v0.4.0/go.mod h1:Rw8kJrn/g3m2ZjRw8kevinI1Q2u0N9JVOQn9AOjApwA=
+github.com/Herrscherd/herrscher-mail v0.0.0-20261206010211-9094bb4e763f h1:3YjUH4nq7ymYmrBRbAFtenzeKBVm51lidNsLgdL7VUI=
+github.com/Herrscherd/herrscher-mail v0.0.0-20261206010211-9094bb4e763f/go.mod h1:0jM2os+egifJx5GYoOsHNAhra83vHu9HSRWPacnIa5U=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0 h1:8RdBQtVrHS50p0bpdTO3wKxRhjVr1ZgjGT+leS8cIKQ=
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.0/go.mod h1:CwI0Smu1SAy+JEVFyE0tRk/ZUkf+NG8/j5djp+5o/Ao=
 github.com/Herrscherd/herrscher-orchestrator v0.7.0 h1:3SxmfYbYXareieLOs44xzHBLZoXVOh9BxdW8rSsP/f8=

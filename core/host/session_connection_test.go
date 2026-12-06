@@ -183,7 +183,7 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	if bound.Connection != "" {
 		t.Fatalf("session connection = %q with only a connector default, want none: no session binds a connector connection", bound.Connection)
 	}
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connDefaultParam: "true"})); err != nil {
+	if _, err = addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = st.FindSession("revue")

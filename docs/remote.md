@@ -1037,7 +1037,8 @@ Not covered. These are the limits of this model:
   1. **Administration.** The command, with every ASCII character that is not a
      letter removed (backslashes, quotes, `$`, braces, digits, punctuation and
      line breaks included), contains `herr` or `scher` together with `device`,
-     `role` or `xargs`. A shell glob that expands to `herrscher` (`/bin/herr*`,
+     `role` or `xargs`, or `mcp` with `add`, `remove`, `restart`, `import`, `enable`,
+     `disable` or `rule`, or `approve` with `allow`. A shell glob that expands to `herrscher` (`/bin/herr*`,
      `/bin/herr[s]cher`) counts as the name too, and so does a path that holds
      both `proc` and `exe`, such as `/proc/self/exe` or `/proc/4242/exe`, the
      running binary of a process. A word named `herrscher` and a word holding `$`,
@@ -1047,7 +1048,7 @@ Not covered. These are the limits of this model:
      This also catches a command that only reads, such as `grep "herrscher role"
      docs/remote.md`, and a word such as `herring` next to `role`. Known false
      positives: `cherry` contains `herr`, and a proper name such as `Fischer`
-     contains `scher`, so either one next to `device`, `role` or `xargs` also asks
+     contains `scher`, so either one next to `device`, `role`, `xargs` or one of those MCP and allow verbs also asks
      a person.
   2. **Decoder.** The command holds a decoder anywhere, whatever runs its output:
      after a `|`, after options, inside `$( )`, after `< <(`, behind a wrapper,

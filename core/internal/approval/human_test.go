@@ -362,6 +362,38 @@ func TestRequiresHumanNamesAnExpandedProgramInCommandPosition(t *testing.T) {
 	}
 }
 
+func TestRequiresHumanCatchesMCPWritesAndAllowRules(t *testing.T) {
+	for _, subject := range []string{
+		"herrscher mcp add docs npx docs-server",
+		"herrscher mcp remove docs",
+		"herrscher mcp restart docs",
+		"herrscher mcp import ./servers.json",
+		"herrscher mcp enable docs",
+		"herrscher mcp disable docs",
+		"herrscher mcp rule docs mcp__docs__search never",
+		"/usr/bin/herrscher mcp add docs x",
+		"herrscher approve allow Bash(git push*)",
+		"herrscher approve allow Edit",
+	} {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q must need a person", subject)
+		}
+	}
+	for _, subject := range []string{
+		"herrscher mcp list",
+		"herrscher mcp show docs",
+		"herrscher mcp list docs",
+		"herrscher approve list",
+		"herrscher approve deny Bash(git push*)",
+		"echo mcp add",
+		"herrscher session add hello",
+	} {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q must stay under the rules", subject)
+		}
+	}
+}
+
 func TestRequiresHumanNamesACodeLoaderWithAnExpansion(t *testing.T) {
 	for _, subject := range []string{
 		`eval "$X"`,

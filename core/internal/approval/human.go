@@ -7,7 +7,7 @@ import (
 )
 
 // RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer
-// herrscher's devices or roles, holds a decoder, runs a program whose name comes from an expansion or a wrapper, or
+// herrscher's devices, roles or MCP servers, or approve an allow rule, holds a decoder, runs a program whose name comes from an expansion or a wrapper, or
 // passes inline code taken from an expansion. It is a coarse heuristic barrier, not a security boundary: an agent runs
 // under the same user as the daemon. It over-blocks on purpose, and docs/remote.md lists its rules and their limits.
 func RequiresHuman(req Request) bool {
@@ -17,13 +17,26 @@ func RequiresHuman(req Request) bool {
 	letters := lettersOnly(req.Subject)
 	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
 		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
-	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "xargs")
+	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "xargs") ||
+		administersMCP(letters) || approvesAllow(letters)
 	command := dropLiteralDollars(req.Subject)
 	tokens := tokenize(command)
 	if names && (verbs || passesAnExpansionToHerrscher(tokens)) {
 		return true
 	}
 	return hasDecoder(command, tokens) || runsExpandedCommand(command, tokens)
+}
+
+var mcpWriteVerbs = []string{"add", "remove", "restart", "import", "enable", "disable", "rule"}
+
+func administersMCP(letters string) bool {
+	return strings.Contains(letters, "mcp") && slices.ContainsFunc(mcpWriteVerbs, func(verb string) bool {
+		return strings.Contains(letters, verb)
+	})
+}
+
+func approvesAllow(letters string) bool {
+	return strings.Contains(letters, "approve") && strings.Contains(letters, "allow")
 }
 
 func namesARunningBinary(command string) bool {

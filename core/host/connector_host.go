@@ -247,12 +247,19 @@ func ConnectorTerminalService(statePath string, connector *contracts.Connector) 
 
 // ConnectorTerminalAdd runs add for name under the connection identifier lock, once no catalogue instance or declared connection holds name.
 func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, add func() error) error {
-	unlock, err := lockConnectionIDs(ctx, statePath)
-	if err != nil {
-		return err
+	unlock, lockErr := lockConnectionIDs(ctx, statePath)
+	if lockErr != nil {
+		return lockErr
 	}
 	defer unlock()
-	if err = ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
+	if err := checkTerminalAdd(ctx, messages, statePath, connector, name); err != nil {
+		return err
+	}
+	return add()
+}
+
+func checkTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
+	if err := ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
 		return err
 	}
 	store, err := state.ReadState(statePath)
@@ -260,10 +267,7 @@ func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath str
 		return err
 	}
 	connID := connectorConnectionID(connector.Family(), name.String())
-	if err = connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID); err != nil {
-		return err
-	}
-	return add()
+	return connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID)
 }
 
 func (c *connectorHost) notASessionArg(path []string, param string) bool {

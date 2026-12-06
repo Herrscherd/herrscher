@@ -284,6 +284,9 @@ func readState(path string) (*State, bool, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, false, err
 	}
+	if err := fresh.checkMCPToolRulesLocked(path); err != nil {
+		return nil, false, err
+	}
 	if err := fresh.checkRolesLocked(path); err != nil {
 		return nil, false, err
 	}

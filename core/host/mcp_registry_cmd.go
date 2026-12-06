@@ -195,8 +195,11 @@ func (r mcpRegistry) rule(_ context.Context, input contracts.Input) (string, err
 	}
 	text := r.text()
 	reply := text.Text(clitext.MCPToolRuleSet, clitext.Params{clitext.ParamName: name, clitext.ParamTool: tool, clitext.ParamRule: string(rule)})
-	if toolNotExposed(server, tool) {
+	switch {
+	case toolNotExposed(server, tool):
 		reply += "\n" + text.Text(clitext.MCPToolRuleUndeclared, clitext.Params{clitext.ParamName: name, clitext.ParamTool: tool})
+	case server.Weight == nil:
+		reply += "\n" + text.Text(clitext.MCPToolRuleUnverified, clitext.Params{clitext.ParamName: name, clitext.ParamTool: tool})
 	}
 	return reply, nil
 }
@@ -387,6 +390,9 @@ func (r mcpRegistry) list() string {
 				clitext.ParamTool: tool,
 				clitext.ParamRule: mcpRuleText(text, server.ToolRules[tool]),
 			}) + "\n")
+		}
+		if server.Weight == nil && len(server.ToolRules) > 0 {
+			_, _ = body.WriteString(text.Text(clitext.MCPListRulesUnchecked, nil) + "\n")
 		}
 		if agents := agentsUsing(agentUses, server.Name); len(agents) > 0 {
 			_, _ = body.WriteString(text.Text(clitext.MCPListAgents, clitext.Params{clitext.ParamAgents: strings.Join(agents, ", ")}) + "\n")

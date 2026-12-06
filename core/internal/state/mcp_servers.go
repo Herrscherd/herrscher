@@ -48,6 +48,37 @@ func ParseMCPToolRule(word string) (MCPToolRule, bool) {
 	return "", false
 }
 
+// UnknownMCPToolRuleError reports a state file that gives a tool of an MCP server a rule word this build does not define.
+type UnknownMCPToolRuleError struct {
+	Path   string
+	Server string
+	Tool   string
+	Rule   string
+}
+
+// Error names the server, the tool and the rule word the state file gave.
+func (e *UnknownMCPToolRuleError) Error() string {
+	return fmt.Sprintf("state file %s gives tool %q of MCP server %q the rule %q, which this build does not define", e.Path, e.Tool, e.Server, e.Rule)
+}
+
+// Unwrap reports the sentinel for a rule word that is not auto, ask or never.
+func (e *UnknownMCPToolRuleError) Unwrap() error {
+	return ErrInvalidMCPToolRule
+}
+
+func (s *State) checkMCPToolRulesLocked(path string) error {
+	for idx := range s.MCPServers {
+		server := s.MCPServers[idx]
+		for _, tool := range slices.Sorted(maps.Keys(server.ToolRules)) {
+			rule := server.ToolRules[tool]
+			if _, ok := ParseMCPToolRule(string(rule)); !ok {
+				return &UnknownMCPToolRuleError{Path: path, Server: server.Name, Tool: tool, Rule: string(rule)}
+			}
+		}
+	}
+	return nil
+}
+
 // MCPStatus is the state of a registered MCP server as the daemon last saw it.
 type MCPStatus string
 

@@ -220,6 +220,64 @@ func TestMCPRuleWarnsWhenTheToolIsNotExposed(t *testing.T) {
 	}
 }
 
+func TestMCPRuleWarnsWhenTheServerWasNeverMeasured(t *testing.T) {
+	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	addDocsServer(t, cmds)
+	reply, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(reply, "has never been measured, so the tool name write_file could not be checked") {
+		t.Fatalf("reply = %q, want the unverified tool name warned", reply)
+	}
+}
+
+func TestMCPRuleDoesNotWarnUnverifiedOnceMeasured(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	addDocsServer(t, cmds)
+	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
+		s.Weight = &state.MCPWeight{Tools: 1, ToolNames: []string{"write_file"}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reply, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(reply, "never been measured") {
+		t.Fatalf("reply = %q, a measured server must not warn the tool name unverified", reply)
+	}
+}
+
+func TestMCPListSaysRulesAreUncheckedUntilMeasured(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	addDocsServer(t, cmds)
+	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
+		s.ToolRules = map[string]state.MCPToolRule{"write_file": state.MCPToolNever}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := runMCP(t, cmds, verbMCPList, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(list, "not checked against the tools yet") {
+		t.Fatalf("list = %q, want the unmeasured rules flagged", list)
+	}
+	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
+		s.Weight = &state.MCPWeight{Tools: 1, ToolNames: []string{"write_file"}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	list, err = runMCP(t, cmds, verbMCPList, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(list, "not checked against the tools yet") {
+		t.Fatalf("list = %q, measured rules must not be flagged", list)
+	}
+}
+
 func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
 	desk, _, _ := newTestDesk(t)
 	if err := desk.store.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {

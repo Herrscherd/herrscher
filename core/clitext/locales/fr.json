@@ -9210,6 +9210,11 @@
     "other": "  poids : pas encore mesuré (mcp restart le mesure)"
   },
   {
+    "id": "cli.mcp.list.rules_unchecked",
+    "description": "Line of mcp list under the tool rules of a server never measured",
+    "other": "  règles : pas encore vérifiées contre les outils (mcp restart les mesure)"
+  },
+  {
     "id": "cli.mcp.list.agents",
     "description": "Line of mcp list naming the agents whose set keeps the server",
     "other": "  agents : {{.Agents}}"
@@ -9268,6 +9273,11 @@
     "id": "cli.mcp.tool_rule.undeclared",
     "description": "Avertissement après une règle mcp nommant un outil que le serveur MCP n'expose pas",
     "other": "attention : le serveur {{.Name}} n'expose pas d'outil nommé {{.Tool}}, donc la règle ne vise aucun appel tant que le nom n'est pas juste"
+  },
+  {
+    "id": "cli.mcp.tool_rule.unverified",
+    "description": "Avertissement après une règle mcp nommant un outil d'un serveur jamais mesuré, donc non vérifiable",
+    "other": "attention : le serveur {{.Name}} n'a jamais été mesuré, donc le nom d'outil {{.Tool}} n'a pas pu être vérifié (mcp restart le mesure)"
   },
   {
     "id": "cli.mcp.list.tool_rule",

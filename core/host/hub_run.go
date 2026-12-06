@@ -348,8 +348,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
-	<-prWatchStopped
-	<-resumesStopped
+	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: prWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}) {
+		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
+	}
 	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {
 		log.Error("connector sync still running at shutdown, shutdown goes on", "err", err)
 	}
@@ -371,4 +372,25 @@ func sessionNames(store *state.State) []string {
 		names = append(names, snapshot[index].Name)
 	}
 	return names
+}
+
+type namedStop struct {
+	name string
+	done <-chan struct{}
+}
+
+func awaitStopsWithin(budget time.Duration, stops ...namedStop) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
+	defer cancel()
+	var unfinished []string
+	for _, stop := range stops {
+		select {
+		case <-stop.done:
+		case <-ctx.Done():
+			if !isClosed(stop.done) {
+				unfinished = append(unfinished, stop.name)
+			}
+		}
+	}
+	return unfinished
 }

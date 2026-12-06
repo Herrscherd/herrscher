@@ -119,12 +119,13 @@ func TestDriverFanOutToAllBoundGateways(t *testing.T) {
 		defer cancel()
 		go d.run(ctx)
 
+		synctest.Wait()
 		select {
 		case in := <-toBridge:
 			if in.T != eventwire.EventInput || in.Text != "hello" {
 				t.Fatalf("driver wrote %+v, want input/hello", in)
 			}
-		case <-time.After(time.Second):
+		default:
 			t.Fatal("driver did not pump input to bridge")
 		}
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "world", Done: true}
@@ -315,12 +316,13 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 		go d.run(ctx)
 
 		d.Pick("2")
+		synctest.Wait()
 		select {
 		case got := <-toBridge:
 			if got.T != eventwire.EventPick || got.Value != "2" {
 				t.Fatalf("driver forwarded %+v, want pick/2", got)
 			}
-		case <-time.After(time.Second):
+		default:
 			t.Fatal("Pick was not forwarded to the bridge")
 		}
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true}
@@ -452,10 +454,11 @@ func TestDriverFIFOSerializesTurns(t *testing.T) {
 		if got := <-toBridge; got.Text != "first" {
 			t.Fatalf("first frame = %+v", got)
 		}
+		synctest.Wait()
 		select {
 		case got := <-toBridge:
 			t.Fatalf("second frame %+v pumped before first turn completed", got)
-		case <-time.After(150 * time.Millisecond):
+		default:
 		}
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "r1", Done: true}
 		if got := <-toBridge; got.Text != "second" {
@@ -494,10 +497,11 @@ func TestDriverResetMidTurnDoesNotEndTurn(t *testing.T) {
 				rec.emitted[1].T == eventwire.EventReset && rec.emitted[2].T == eventwire.EventChunk
 		}, "human, reset and chunk fanned to EventSink before reply")
 
+		synctest.Wait()
 		select {
 		case got := <-toBridge:
 			t.Fatalf("second frame %+v pumped before reply{done}: reset ended the turn", got)
-		case <-time.After(150 * time.Millisecond):
+		default:
 		}
 
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "r1", Done: true}
@@ -560,6 +564,11 @@ func TestRunSessionReconnectsAfterCompletedTurn(t *testing.T) {
 	if err := c1.Write(contracts.Event{T: eventwire.EventReply, Text: "r1", Done: true}); err != nil {
 		t.Fatalf("write reply: %v", err)
 	}
+	waitUntil(t, "the reply to complete the turn", func() bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return len(a.posted) == 1 && a.posted[0] == "r1"
+	})
 	closeRead(c1)
 
 	a.feed("q2")

@@ -45,8 +45,8 @@ func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
 		{errLedgerEntryWithoutToken, clitext.HostFaultLedgerWithoutToken},
 		{errLinkUnrecorded, clitext.HostFaultLinkUnrecorded},
-		{errConnectionTokenVendor, clitext.HostFaultConnectionTokenVendor},
-		{errConnectionTokenEmpty, clitext.HostFaultConnectionTokenEmpty},
+		{errConnectionTokenVendor, clitext.HostFaultConnectionClaudeOnly},
+		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
 		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},

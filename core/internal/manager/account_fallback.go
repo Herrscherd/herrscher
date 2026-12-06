@@ -50,12 +50,12 @@ func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hos
 	return planned, nil, nil
 }
 
-func spentAccountError(h *Handler, vendor string, choice usage.Choice) error {
+func spentAccountError(handler *Handler, vendor string, choice usage.Choice) error {
 	params := clitext.Params{clitext.ParamVendor: vendor, clitext.ParamAccount: choice.From}
 	if choice.Spent == usage.LimitsExpired {
-		return h.keyed(clitext.HostErrAccountExpired, params, ErrAccountExpired)
+		return handler.keyed(clitext.HostErrAccountExpired, params, ErrAccountExpired)
 	}
-	return h.keyed(clitext.HostErrAccountSpent, params, ErrAccountSpent)
+	return handler.keyed(clitext.HostErrAccountSpent, params, ErrAccountSpent)
 }
 
 func (h *Handler) fallbackTargetUsable(hostName string, runtime runtimeChoice, account string) bool {

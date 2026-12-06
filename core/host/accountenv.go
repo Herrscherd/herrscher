@@ -61,15 +61,13 @@ func sessionEnv(ctx context.Context, messages *hostMessages, req BackendRequest,
 	if len(route.env) > 0 {
 		return route.env, route.lease(), nil
 	}
-	if vendor == contracts.VendorClaude && req.Account == "" && req.Connection != "" {
-		token, found, err := req.claudeTokens().load(ctx, req.Connection)
-		if err != nil {
-			return nil, noRelease, wrapHost(messages, err, "account.claude_token", nil)
-		}
-		if found {
-			return claudeTokenEnv(token), noRelease, nil
-		}
+	if env, found, err := connectionTokenEnv(ctx, messages, req, vendor); found || err != nil {
+		return env, noRelease, err
 	}
+	return accountEnv(messages, req, vendor)
+}
+
+func accountEnv(messages *hostMessages, req BackendRequest, vendor string) (map[string]string, func(), error) {
 	env := make(map[string]string)
 	store, err := accountStore(messages, req)
 	if err != nil {

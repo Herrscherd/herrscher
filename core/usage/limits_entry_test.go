@@ -60,7 +60,7 @@ func TestSpentStatusesRefuseAndOnlyReadableOnesShowLimits(t *testing.T) {
 }
 
 func TestLimitsStatusNamesAreTheJSONNames(t *testing.T) {
-	for status, name := range map[LimitsStatus]string{LimitsExpired: "expired", LimitsExhausted: "exhausted"} {
+	for status, name := range map[LimitsStatus]string{LimitsReady: "ready", LimitsUnavailable: "unavailable", LimitsFailed: "failed", LimitsExpired: "expired", LimitsExhausted: "exhausted"} {
 		text, err := status.MarshalText()
 		if err != nil || string(text) != name {
 			t.Fatalf("status %v marshals to %q (%v), want %q", status, text, err, name)

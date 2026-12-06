@@ -118,7 +118,7 @@ func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connOwnerParam, clitext.CmdParamConnectionOwner, false).
 		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
-		Param(connTokenParam, clitext.CmdParamConnectionToken, false).
+		Param(connTokenParam, clitext.CmdParamConnectionOAuth, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(addConnectionWithToken(ctx, messages, cliMessages, lang(), store, catalog, secrets, tokens, in))
 		})
@@ -170,7 +170,7 @@ func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMess
 		return "", err
 	}
 	connType, _, _ := strings.Cut(connID, ":")
-	token, err := readConnectionToken(messages, cliMessages, lang, secrets, connType)
+	token, err := readConnectionToken(cliMessages, lang, secrets, connType)
 	if err != nil {
 		return "", rollbackConnection(store, connID, err)
 	}
@@ -180,7 +180,7 @@ func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMess
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
-func readConnectionToken(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, secrets secretSource, connType string) (string, error) {
+func readConnectionToken(cliMessages *clitext.Messages, lang i18n.Language, secrets secretSource, connType string) (string, error) {
 	if connType != contracts.VendorClaude {
 		return "", errConnectionTokenVendor
 	}
@@ -236,7 +236,7 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if err != nil {
 		return err
 	}
-	if err = removeConnection(messages, store, catalog, input); err != nil {
+	if err := removeConnection(messages, store, catalog, input); err != nil {
 		return err
 	}
 	if !strings.HasPrefix(connID, contracts.VendorClaude+":") {

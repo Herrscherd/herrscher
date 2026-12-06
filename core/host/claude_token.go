@@ -93,6 +93,20 @@ func claudeTokenEnv(token string) map[string]string {
 	return map[string]string{claudeOAuthTokenEnv: token}
 }
 
+func connectionTokenEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, bool, error) {
+	if vendor != contracts.VendorClaude || req.Account != "" || req.Connection == "" {
+		return nil, false, nil
+	}
+	token, found, err := req.claudeTokens().load(ctx, req.Connection)
+	if err != nil {
+		return nil, false, wrapHost(messages, err, "account.claude_token", nil)
+	}
+	if !found {
+		return nil, false, nil
+	}
+	return claudeTokenEnv(token), true, nil
+}
+
 func (r BackendRequest) claudeTokenRefusal(ctx context.Context, messages *hostMessages, plugin contracts.Plugin) error {
 	if plugin.Manifest.Kind != contracts.VendorClaude || plugin.Limits == nil || r.Account != "" || r.Connection == "" {
 		return nil
@@ -113,6 +127,8 @@ func (r BackendRequest) claudeTokenRefusal(ctx context.Context, messages *hostMe
 		return wrapHost(messages, usage.ErrAccountExpired, "account.claude_token_expired", params)
 	case usage.LimitsExhausted:
 		return wrapHost(messages, manager.ErrAccountSpent, "account.claude_token_exhausted", params)
+	case usage.LimitsReady, usage.LimitsUnavailable, usage.LimitsFailed:
+		return nil
 	}
 	return nil
 }

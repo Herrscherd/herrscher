@@ -436,15 +436,16 @@ func namesSecret(name string) bool {
 	return false
 }
 
-func isSecretSegment(segment string) bool {
-	switch segment {
-	case "pass", "key", "auth", "bearer", "cookie":
-		return true
-	}
-	if strings.HasPrefix(segment, "authoriz") || strings.HasPrefix(segment, "authent") {
-		return true
-	}
-	return slices.ContainsFunc([]string{
+func secretExactSegments() []string {
+	return []string{"pass", "key", "auth", "bearer", "cookie"}
+}
+
+func secretPrefixSegments() []string {
+	return []string{"authoriz", "authent"}
+}
+
+func secretSuffixSegments() []string {
+	return []string{
 		"token",
 		"secret", "secrets",
 		"password", "passwords",
@@ -452,9 +453,17 @@ func isSecretSegment(segment string) bool {
 		"passphrase", "passphrases",
 		"apikey", "apikeys",
 		"credential", "credentials",
-	}, func(suffix string) bool {
-		return strings.HasSuffix(segment, suffix)
-	})
+	}
+}
+
+func isSecretSegment(segment string) bool {
+	return slices.Contains(secretExactSegments(), segment) ||
+		slices.ContainsFunc(secretPrefixSegments(), func(prefix string) bool {
+			return strings.HasPrefix(segment, prefix)
+		}) ||
+		slices.ContainsFunc(secretSuffixSegments(), func(suffix string) bool {
+			return strings.HasSuffix(segment, suffix)
+		})
 }
 
 func isNameSeparator(char rune) bool {
@@ -532,7 +541,7 @@ func (masker namedMasker) mask(text string, pattern *regexp.Regexp, nesting int)
 
 func mayNameSecret(text string) bool {
 	lower := strings.ToLower(text)
-	hints := []string{"pass", "key", "auth", "bearer", "cookie", "token", "secret", "credential", "pwd"}
+	hints := slices.Concat([]string{"pwd"}, secretExactSegments(), secretPrefixSegments(), secretSuffixSegments())
 	return slices.ContainsFunc(hints, func(hint string) bool {
 		return strings.Contains(lower, hint)
 	})

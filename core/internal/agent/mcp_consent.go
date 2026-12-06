@@ -16,17 +16,19 @@ type TrackedConsent func(ctx context.Context, rel string, ask bool) bool
 
 type trackedConsentKey struct{}
 
-// WithTrackedConsent carries the operator's answer about tracked provider files into a provisioning.
-func WithTrackedConsent(ctx context.Context, consent TrackedConsent) context.Context {
-	return context.WithValue(ctx, trackedConsentKey{}, consent)
+type trackedGate struct {
+	consent   TrackedConsent
+	questions *TrackedQuestions
 }
 
-func trackedConsentFrom(ctx context.Context) TrackedConsent {
-	consent, ok := ctx.Value(trackedConsentKey{}).(TrackedConsent)
-	if !ok {
-		return nil
-	}
-	return consent
+// WithTrackedConsent carries the operator's answer about tracked provider files into a provisioning.
+func WithTrackedConsent(ctx context.Context, questions *TrackedQuestions, consent TrackedConsent) context.Context {
+	return context.WithValue(ctx, trackedConsentKey{}, trackedGate{consent: consent, questions: questions})
+}
+
+func trackedGateFrom(ctx context.Context) (trackedGate, bool) {
+	gate, ok := ctx.Value(trackedConsentKey{}).(trackedGate)
+	return gate, ok
 }
 
 // TrackedSecretError reports a provider file git tracks that would receive the environment values of its MCP servers.
@@ -51,8 +53,8 @@ func admitTrackedFiles(ctx context.Context, worktree string, selection MCPSelect
 	if len(tracked) == 0 {
 		return make(map[string]string), nil
 	}
-	consent := trackedConsentFrom(ctx)
-	if consent == nil {
+	gate, ok := trackedGateFrom(ctx)
+	if !ok {
 		return nil, &TrackedFileError{Path: tracked[0].name}
 	}
 	if carriesEnvironment(selection) {
@@ -64,11 +66,11 @@ func admitTrackedFiles(ctx context.Context, worktree string, selection MCPSelect
 	}
 	accepted := make(map[string]string, len(tracked))
 	for _, file := range tracked {
-		if hash, kept := retained[file.rel]; kept && consent(ctx, file.name, false) {
+		if hash, kept := retained[file.rel]; kept && gate.consent(ctx, file.name, false) {
 			accepted[file.rel] = hash
 			continue
 		}
-		hash, err := askTrackedConsent(ctx, worktree, consent, file)
+		hash, err := askTrackedConsent(ctx, worktree, gate, file)
 		if err != nil {
 			return nil, err
 		}
@@ -126,84 +128,92 @@ type trackedQuestion struct {
 	outcome trackedOutcome
 }
 
-type questionBook struct {
+// TrackedQuestions shares one question per provider file and worktree among the provisionings of a process.
+type TrackedQuestions struct {
 	mu   sync.Mutex
 	open map[trackedQuestionKey]*trackedQuestion
 }
 
-var trackedQuestions = &questionBook{open: make(map[trackedQuestionKey]*trackedQuestion)}
-
-func (b *questionBook) begin(key trackedQuestionKey) (*trackedQuestion, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if pending, ok := b.open[key]; ok {
+func (q *TrackedQuestions) begin(key trackedQuestionKey) (*trackedQuestion, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if pending, ok := q.open[key]; ok {
 		return pending, false
 	}
+	if q.open == nil {
+		q.open = make(map[trackedQuestionKey]*trackedQuestion)
+	}
 	pending := &trackedQuestion{done: make(chan struct{})}
-	b.open[key] = pending
+	q.open[key] = pending
 	return pending, true
 }
 
-func (b *questionBook) finish(key trackedQuestionKey, pending *trackedQuestion, asked string, outcome trackedOutcome) {
-	b.mu.Lock()
-	delete(b.open, key)
-	b.mu.Unlock()
+func (q *TrackedQuestions) finish(key trackedQuestionKey, pending *trackedQuestion, asked string, outcome trackedOutcome) {
+	q.mu.Lock()
+	delete(q.open, key)
+	q.mu.Unlock()
 	pending.asked = asked
 	pending.outcome = outcome
 	close(pending.done)
 }
 
-func askTrackedConsent(ctx context.Context, worktree string, consent TrackedConsent, file trackedFile) (string, error) {
+func askTrackedConsent(ctx context.Context, worktree string, gate trackedGate, file trackedFile) (string, error) {
 	key := trackedQuestionKey{worktree: worktree, name: file.name}
 	for range maxTrackedQuestions {
 		asked, err := currentTrackedHash(worktree, file.rel)
 		if err != nil {
 			return "", err
 		}
-		pending, first := trackedQuestions.begin(key)
-		if first {
-			answered, said, err := answerTrackedQuestion(ctx, worktree, consent, file, asked, key, pending)
-			if err != nil {
-				return "", err
-			}
-			if !said {
-				return "", &TrackedFileError{Path: file.name}
-			}
-			if answered == asked {
-				return asked, nil
-			}
-			continue
+		hash, settled, err := askTrackedConsentOnce(ctx, worktree, gate, file, key, asked)
+		if err != nil {
+			return "", err
 		}
-		select {
-		case <-pending.done:
-		case <-ctx.Done():
-			return "", &TrackedFileError{Path: file.name}
-		}
-		if pending.outcome == outcomeRefused {
-			return "", &TrackedFileError{Path: file.name}
-		}
-		if pending.outcome == outcomeAccepted && pending.asked == asked {
-			return asked, nil
+		if settled {
+			return hash, nil
 		}
 	}
 	return "", &TrackedFileError{Path: file.name}
 }
 
-func answerTrackedQuestion(ctx context.Context, worktree string, consent TrackedConsent, file trackedFile, asked string, key trackedQuestionKey, pending *trackedQuestion) (string, bool, error) {
+func askTrackedConsentOnce(ctx context.Context, worktree string, gate trackedGate, file trackedFile, key trackedQuestionKey, asked string) (string, bool, error) {
+	pending, first := gate.questions.begin(key)
+	if first {
+		return answerTrackedQuestion(ctx, worktree, gate, file, asked, key, pending)
+	}
+	return waitTrackedQuestion(ctx, pending, file.name, asked)
+}
+
+func waitTrackedQuestion(ctx context.Context, pending *trackedQuestion, name, asked string) (string, bool, error) {
+	select {
+	case <-pending.done:
+	case <-ctx.Done():
+		return "", false, &TrackedFileError{Path: name}
+	}
+	if pending.outcome == outcomeRefused {
+		return "", false, &TrackedFileError{Path: name}
+	}
+	if pending.outcome == outcomeAccepted && pending.asked == asked {
+		return asked, true, nil
+	}
+	return "", false, nil
+}
+
+func answerTrackedQuestion(ctx context.Context, worktree string, gate trackedGate, file trackedFile, asked string, key trackedQuestionKey, pending *trackedQuestion) (string, bool, error) {
 	outcome := outcomeRefused
-	defer func() { trackedQuestions.finish(key, pending, asked, outcome) }()
-	if !consent(ctx, file.name, true) {
-		return "", false, nil
+	defer func() { gate.questions.finish(key, pending, asked, outcome) }()
+	if !gate.consent(ctx, file.name, true) {
+		return "", false, &TrackedFileError{Path: file.name}
 	}
 	answered, err := currentTrackedHash(worktree, file.rel)
 	if err != nil {
-		return "", true, err
+		return "", false, err
 	}
-	outcome = outcomeChanged
-	if answered == asked {
-		outcome = outcomeAccepted
+	if answered != asked {
+		outcome = outcomeChanged
+		return "", false, nil
 	}
-	return answered, true, nil
+	outcome = outcomeAccepted
+	return asked, true, nil
 }
 
 func currentTrackedHash(worktree, rel string) (string, error) {

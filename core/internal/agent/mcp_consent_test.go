@@ -27,7 +27,7 @@ func trackProviderFile(t *testing.T, wt, rel string, content []byte) {
 
 func recordingConsent(answer func(rel string) bool) (context.Context, *[]string) {
 	var asked []string
-	return WithTrackedConsent(context.Background(), func(_ context.Context, rel string, ask bool) bool {
+	return WithTrackedConsent(context.Background(), &TrackedQuestions{}, func(_ context.Context, rel string, ask bool) bool {
 		if !ask {
 			return true
 		}
@@ -117,7 +117,7 @@ func TestMaterializeAsksAgainWhenTheTrackedFileChangedDuringTheQuestion(t *testi
 	wt := t.TempDir()
 	trackProviderFile(t, wt, ".cursor/mcp.json", []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	var asked int
-	ctx := WithTrackedConsent(context.Background(), func(_ context.Context, _ string, ask bool) bool {
+	ctx := WithTrackedConsent(context.Background(), &TrackedQuestions{}, func(_ context.Context, _ string, ask bool) bool {
 		if !ask {
 			return true
 		}
@@ -247,7 +247,7 @@ func TestMaterializeKeepsARetainedTrackedFileAfterTheOperatorDeniesIt(t *testing
 	if err := a.Materialize(accept, wt); err != nil {
 		t.Fatalf("first Materialize = %v", err)
 	}
-	refuse := WithTrackedConsent(context.Background(), func(_ context.Context, _ string, _ bool) bool {
+	refuse := WithTrackedConsent(context.Background(), &TrackedQuestions{}, func(_ context.Context, _ string, _ bool) bool {
 		return false
 	})
 	err := a.Materialize(refuse, wt)
@@ -314,10 +314,11 @@ func TestAskTrackedConsentSharesOneQuestionPerFile(t *testing.T) {
 		return true
 	}
 	ctx := context.Background()
+	gate := trackedGate{consent: consent, questions: &TrackedQuestions{}}
 	answers := make(chan string, 2)
 	errs := make(chan error, 2)
 	ask := func() {
-		hash, err := askTrackedConsent(ctx, wt, consent, file)
+		hash, err := askTrackedConsent(ctx, wt, gate, file)
 		answers <- hash
 		errs <- err
 	}
@@ -350,9 +351,10 @@ func TestAskTrackedConsentRefusesTheSecondSessionWhenTheFirstIsRefused(t *testin
 		return false
 	}
 	ctx := context.Background()
+	gate := trackedGate{consent: consent, questions: &TrackedQuestions{}}
 	errs := make(chan error, 2)
 	ask := func() {
-		_, err := askTrackedConsent(ctx, wt, consent, file)
+		_, err := askTrackedConsent(ctx, wt, gate, file)
 		errs <- err
 	}
 	go ask()

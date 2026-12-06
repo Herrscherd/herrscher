@@ -20,42 +20,43 @@ import (
 // Commands (commands.go) turns its methods into declared contracts.Cmd values
 // the CLI dispatches.
 type Handler struct {
-	log             *slog.Logger
-	d               channelAdmin
-	td              channelAdmin
-	gatewayAdmins   map[string]contracts.ChannelAdmin
-	fallback        accountFallback
-	sup             supervisor
-	wt              Worktrees
-	fg              forges
-	up              updater
-	agents          agentStore
-	botTokens       botTokens
-	st              *state.State
-	messages        *clitext.Messages
-	defaultCmd      string
-	defaultGateways []string
-	partDir         string
-	resolveVendor   func(vendor, modelID, cmd string) (string, error)
-	coord           coordinationReader
-	seed            func(name, task string) bool
-	validateModel   func(vendor, modelID string) error
-	validateAccount func(vendor, profile string) error
-	gate            func(vendor string) (grain, why string)
-	trackedConsent  func(ctx context.Context, session, rel string, ask bool) bool
-	gatewayOnly     func() bool
-	defaultModel    string
-	vendorDefault   func(vendor string) string
-	hs              Hosts
-	remoteBackend   bool
-	langMu          sync.RWMutex
-	lang            i18n.Language
-	defaultLang     i18n.Language
-	onLanguage      func(i18n.Language)
-	writes          WriteTracker
-	mcpSlot         chan struct{}
-	mcpSlotOnce     sync.Once
-	mcpBudget       time.Duration
+	log              *slog.Logger
+	d                channelAdmin
+	td               channelAdmin
+	gatewayAdmins    map[string]contracts.ChannelAdmin
+	fallback         accountFallback
+	sup              supervisor
+	wt               Worktrees
+	fg               forges
+	up               updater
+	agents           agentStore
+	botTokens        botTokens
+	st               *state.State
+	messages         *clitext.Messages
+	defaultCmd       string
+	defaultGateways  []string
+	partDir          string
+	resolveVendor    func(vendor, modelID, cmd string) (string, error)
+	coord            coordinationReader
+	seed             func(name, task string) bool
+	validateModel    func(vendor, modelID string) error
+	validateAccount  func(vendor, profile string) error
+	gate             func(vendor string) (grain, why string)
+	trackedConsent   func(ctx context.Context, session, rel string, ask bool) bool
+	trackedQuestions agent.TrackedQuestions
+	gatewayOnly      func() bool
+	defaultModel     string
+	vendorDefault    func(vendor string) string
+	hs               Hosts
+	remoteBackend    bool
+	langMu           sync.RWMutex
+	lang             i18n.Language
+	defaultLang      i18n.Language
+	onLanguage       func(i18n.Language)
+	writes           WriteTracker
+	mcpSlot          chan struct{}
+	mcpSlotOnce      sync.Once
+	mcpBudget        time.Duration
 }
 
 // SetHosts wires the placement resolver. Without it every session is local,
@@ -157,7 +158,7 @@ func (h *Handler) withTrackedConsent(ctx context.Context, session string) contex
 	if h.trackedConsent == nil {
 		return ctx
 	}
-	return agent.WithTrackedConsent(ctx, func(ctx context.Context, rel string, ask bool) bool {
+	return agent.WithTrackedConsent(ctx, &h.trackedQuestions, func(ctx context.Context, rel string, ask bool) bool {
 		return h.askTrackedConsent(ctx, session, rel, ask)
 	})
 }

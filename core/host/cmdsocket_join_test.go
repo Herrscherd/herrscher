@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -58,9 +59,6 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 	if got := overruns.Load(); got != 1 {
 		t.Fatalf("the stuck handler was announced %d times, want exactly once", got)
 	}
-	if got := acceptor.Err(); !errors.Is(got, errCommandHandlersOverrun) {
-		t.Fatalf("the release with a stuck handler reports %v, want the named overrun", got)
-	}
 	probe, err := (&net.Dialer{}).DialContext(context.WithoutCancel(ctx), "unix", path)
 	if err == nil {
 		logCleanup(probe.Close())
@@ -113,10 +111,20 @@ func TestCommandSocketReportsNoOverrunWhenNothingIsRunning(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the command socket never released with no connection")
 	}
-	if err := acceptor.Err(); err != nil {
-		t.Fatalf("a clean join reports %v, want no error", err)
-	}
 	if overruns.Load() != 0 {
 		t.Fatal("a clean join announced an overrun")
 	}
+}
+
+func TestCommandHandlersJoinLeavesNoGoroutineBehindWhenAHandlerNeverEnds(t *testing.T) {
+	var handlers commandHandlers
+	handlers.add()
+	t.Cleanup(handlers.done)
+	before := runtime.NumGoroutine()
+	if handlers.joinWithin(10 * time.Millisecond) {
+		t.Fatal("a handler that never ends joined")
+	}
+	waitUntil(t, "the join leaves no goroutine behind", func() bool {
+		return runtime.NumGoroutine() <= before
+	})
 }

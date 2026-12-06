@@ -4088,11 +4088,6 @@
     "other": "issue trigger could not release a claim"
   },
   {
-    "id": "cli.host.fault.command_handlers_overrun",
-    "description": "The command socket is released with a command handler still running after its join budget",
-    "other": "a command handler still runs after the join budget"
-  },
-  {
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "the daemon is shutting down and starts no session"

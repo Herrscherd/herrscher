@@ -19,7 +19,6 @@ type liveSession struct {
 	cancel      context.CancelFunc
 	done        <-chan struct{}
 	released    <-chan struct{}
-	commandsErr func() error
 	release     func()
 	gateways    []string
 }
@@ -317,7 +316,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		releaseCommandSockets(acc, commands, cancel, acceptor.stopped)
 	})
 	h.mu.Lock()
-	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, commandsErr: acceptor.Err, release: releaseSockets, gateways: sess.BoundGateways()}
+	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets, gateways: sess.BoundGateways()}
 	h.mu.Unlock()
 	return nil
 }
@@ -531,8 +530,5 @@ func (h *hub) awaitTeardown(name string, live liveSession, window teardownWindow
 			h.warnSessionOverrun(name)
 			return
 		}
-	}
-	if live.commandsErr != nil && live.commandsErr() != nil {
-		h.warnSessionOverrun(name)
 	}
 }

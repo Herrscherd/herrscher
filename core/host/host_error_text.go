@@ -174,7 +174,6 @@ func hostErrorKeys() []hostErrorKey {
 		{errIssueWebhookStopped, "cli.host.fault.issue_webhook_stopped"},
 		{errOrphanClaimRelease, "cli.host.fault.orphan_claim_release"},
 		{errHubClosed, "cli.host.fault.hub_closed"},
-		{errCommandHandlersOverrun, "cli.host.fault.command_handlers_overrun"},
 		{supervisor.ErrStillStopping, "cli.host.fault.still_stopping"},
 		{errEmptyShellCommand, "cli.host.fault.empty_shell_command"},
 		{errUnknownShellSession, "cli.host.fault.unknown_shell_session"},

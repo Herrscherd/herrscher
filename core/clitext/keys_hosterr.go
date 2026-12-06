@@ -126,7 +126,6 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.issue_webhook_stopped":         nil,
 		"cli.host.fault.orphan_claim_release":          nil,
 		"cli.host.fault.hub_closed":                    nil,
-		"cli.host.fault.command_handlers_overrun":      nil,
 		"cli.host.fault.still_stopping":                nil,
 		"cli.host.fault.instance_locked":               nil,
 		"cli.host.fault.socket_taken":                  nil,

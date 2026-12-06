@@ -632,8 +632,9 @@ isolation of the agents from the user that runs herrscher.
   until then.
 - **The device code expired or was denied.** Run `herrscher connect github`
   again and approve within the time the code gives.
-- **The saved connection cannot be read from the vault.** Run `herrscher connect`
-  to save the connection again.
+- **The forge connections in the vault cannot be read.** The message names the
+  vault and says to run `herrscher connect logout` for the unreadable host, then
+  connect again.
 - **The forge does not accept the App's credentials.** The client settings of
   the App are wrong on that forge, so its renewals fail. This is not a refused
   token: the saved connection is not marked refused, and no other source takes

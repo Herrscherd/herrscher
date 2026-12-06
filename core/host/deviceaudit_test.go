@@ -449,7 +449,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	rig.hub.approvals.m[approvalID] = &pendingApproval{
 		id:       approvalID,
 		session:  "s1",
-		req:      approval.Request{Tool: "Bash", Subject: "herrscher device list"},
+		req:      approval.Request{Tool: "Bash", Subject: "herrscher device pair"},
 		asked:    time.Now(),
 		deadline: time.Now().Add(time.Minute),
 		answer:   make(chan approvalVerdict, 1),

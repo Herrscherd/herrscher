@@ -6,34 +6,124 @@ import (
 	"strings"
 )
 
-// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer
-// herrscher's devices or roles, holds a decoder, runs a program whose name comes from an expansion or a wrapper, or
-// passes inline code taken from an expansion. It is a coarse heuristic barrier, not a security boundary: an agent runs
-// under the same user as the daemon. It over-blocks on purpose, and docs/remote.md lists its rules and their limits.
+const (
+	headWords   = 2
+	wordApprove = "approve"
+	wordSet     = "set"
+	wordAdd     = "add"
+)
+
+func hasGluedBackquote(command string) bool {
+	for idx := range len(command) {
+		if command[idx] != '`' {
+			continue
+		}
+		if (idx > 0 && !isWordBreak(command[idx-1])) || (idx+1 < len(command) && !isWordBreak(command[idx+1])) {
+			return true
+		}
+	}
+	return false
+}
+
+func isWordBreak(char byte) bool {
+	return strings.ContainsRune(" \t\r\n;&|()`", rune(char))
+}
+
+// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's devices, roles, MCP servers, approvals, session modes, trusted hosts, people or skills, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
 func RequiresHuman(req Request) bool {
 	if CanonicalTool(req.Tool) != toolBash {
 		return false
 	}
 	letters := lettersOnly(req.Subject)
-	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
-		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
-	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "rule") || strings.Contains(letters, "xargs")
 	command := dropLiteralDollars(req.Subject)
 	tokens := tokenize(command)
-	if names && (verbs || passesAnExpansionToHerrscher(tokens)) {
+	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
+		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
+	verbs := strings.Contains(letters, "xargs") || administersHerrscher(tokens)
+	if names && (verbs || passesAnExpansionToHerrscher(tokens) || hasGluedBackquote(req.Subject)) {
 		return true
 	}
 	return hasDecoder(command, tokens) || runsExpandedCommand(command, tokens)
 }
 
-func namesARunningBinary(command string) bool {
-	for _, field := range strings.Fields(command) {
-		letters := lettersOnly(field)
-		if strings.Contains(field, "/") && strings.Contains(letters, "proc") && strings.Contains(letters, "exe") {
+func administersHerrscher(tokens []string) bool {
+	for idx, token := range tokens {
+		if isHerrscherWord(token) && writesHerrscher(commandArgs(tokens[idx+1:])) {
 			return true
 		}
 	}
 	return false
+}
+
+func isHerrscherWord(token string) bool {
+	return matchesHerrscher(token) || matchesHerrscher(assignedValue(token)) || isRunningBinary(token)
+}
+
+func assignedValue(token string) string {
+	return strings.TrimPrefix(token[strings.LastIndex(token, "=")+1:], "!")
+}
+
+func matchesHerrscher(token string) bool {
+	matched, err := path.Match(commandName(token), "herrscher")
+	return err == nil && matched
+}
+
+func commandArgs(tokens []string) []string {
+	if end := slices.IndexFunc(tokens, isOperator); end >= 0 {
+		return tokens[:end]
+	}
+	return tokens
+}
+
+func writesHerrscher(args []string) bool {
+	if len(args) < headWords {
+		return false
+	}
+	family, verb := args[0], args[1]
+	switch family {
+	case wordApprove:
+		return slices.Contains([]string{"mode", "allow", "rule"}, verb)
+	case "session":
+		return verb == "set-mode" || verb == "create" && hasFlag(args, "--approvals")
+	case "config":
+		return verb == wordSet && hasPrefixWord(args, "approvals.")
+	case "host":
+		return verb == "trust" || verb == wordSet && hasPrefixWord(args, "--allow-") || verb == wordAdd && hasFlag(args, "--host-key")
+	case "person":
+		return verb == wordAdd || verb == "link"
+	case "vault":
+		return slices.Contains([]string{wordSet, "rm", "rotate", "export"}, verb)
+	case "skill":
+		return verb == wordApprove
+	case "role":
+		return verb == "grant" || verb == "revoke"
+	case "device":
+		return slices.Contains([]string{"pair", wordApprove, "deny", "revoke"}, verb)
+	case "mcp":
+		return slices.Contains([]string{wordAdd, "remove", "restart", "import", "enable", "disable", "rule"}, verb)
+	}
+	return verb == "grant"
+}
+
+func hasFlag(args []string, flag string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool {
+		return arg == flag || strings.HasPrefix(arg, flag+"=")
+	})
+}
+
+func hasPrefixWord(args []string, prefix string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool {
+		return strings.HasPrefix(arg, prefix)
+	})
+}
+
+func namesARunningBinary(command string) bool {
+	return slices.ContainsFunc(strings.Fields(command), isRunningBinary)
+}
+
+func isRunningBinary(field string) bool {
+	letters := lettersOnly(field)
+	return strings.Contains(field, "/") && strings.Contains(letters, "proc") && strings.Contains(letters, "exe")
 }
 
 func passesAnExpansionToHerrscher(tokens []string) bool {
@@ -135,12 +225,13 @@ func namesHerrscherByGlob(command string) bool {
 }
 
 func tokenize(command string) []string {
+	joined := strings.ReplaceAll(command, "\\\n", "")
 	spaced := strings.NewReplacer(
 		"\n", " ; ",
 		"|", " | ", "&", " & ", ";", " ; ", "(", " ( ", ")", " ) ",
 		"{", " { ", "}", " } ", "<", " < ", ">", " > ", "`", " ` ",
 		`"`, "", "'", "", `\`, "",
-	).Replace(command)
+	).Replace(joined)
 	return strings.Fields(spaced)
 }
 

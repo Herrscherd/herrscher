@@ -17,14 +17,25 @@ import (
 func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
+	for name, value := range map[string]string{
+		"HOME":            home,
+		"USERPROFILE":     home,
+		"XDG_CONFIG_HOME": filepath.Join(home, ".config"),
+		"XDG_CACHE_HOME":  filepath.Join(home, ".cache"),
+		"APPDATA":         filepath.Join(home, "AppData", "Roaming"),
+		"LOCALAPPDATA":    filepath.Join(home, "AppData", "Local"),
+		"OBSIDIAN_VAULT":  t.TempDir(),
+	} {
+		t.Setenv(name, value)
+	}
 	t.Cleanup(func() {
-		_, err := os.Stat(filepath.Join(home, ".herrscher"))
-		if err == nil {
-			t.Error("the daemon handoff wrote a .herrscher directory under HOME: its memory vault is not isolated")
-		} else if !os.IsNotExist(err) {
+		entries, err := os.ReadDir(home)
+		if err != nil {
 			t.Error(err)
+			return
+		}
+		if len(entries) > 0 {
+			t.Errorf("the daemon handoff left %d entries under its temporary HOME: a path derived from the profile is not isolated", len(entries))
 		}
 	})
 	ctx, cancel := context.WithCancel(context.Background())

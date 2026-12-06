@@ -1623,11 +1623,6 @@
     "other": " ({{.Vendor}} cannot enforce it, so {{.Name}} runs ungated)"
   },
   {
-    "id": "cli.session.mode.bypass_recreate",
-    "description": "Note appended to the set-mode confirmation when the session was created with bypass, which has no hook to change",
-    "other": " (a session created with --approvals bypass has no hook: recreate it for this to bite)"
-  },
-  {
     "id": "cli.session.picked",
     "description": "Confirmation of session pick: the pending choice of the session was answered",
     "other": "picked {{.Name}}"
@@ -3346,11 +3341,6 @@
     "id": "cli.host.approve.smart_no_backend",
     "description": "Reply of a host command, approve smart no backend",
     "other": "{{.Name}} is now {{.Mode}}, but no LLM backend is configured to rate the calls: until one is, smart decides as ask does, so a call no rule names runs unasked"
-  },
-  {
-    "id": "cli.host.approve.bypass_no_hook",
-    "description": "Reply of a host command, approve bypass no hook",
-    "other": "{{.Name}} is now {{.Mode}} (a session created with --approvals bypass has no hook: recreate it for this to bite)"
   },
   {
     "id": "cli.host.checkpoint.rewound",
@@ -9273,6 +9263,11 @@
     "id": "cli.mcp.tool_rule.set",
     "description": "Confirmation of mcp rule",
     "other": "tool {{.Tool}} of MCP server {{.Name}} is now {{.Rule}}"
+  },
+  {
+    "id": "cli.mcp.tool_rule.undeclared",
+    "description": "Warning after mcp rule names a tool the MCP server does not expose",
+    "other": "warning: server {{.Name}} does not expose a tool named {{.Tool}}, so the rule matches no call until the name is right"
   },
   {
     "id": "cli.mcp.list.tool_rule",

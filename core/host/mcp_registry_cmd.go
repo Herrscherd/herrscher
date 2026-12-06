@@ -186,13 +186,23 @@ func (r mcpRegistry) rule(_ context.Context, input contracts.Input) (string, err
 	if !ok {
 		return "", r.fail(state.ErrInvalidMCPToolRule, clitext.MCPErrToolRule, clitext.Params{clitext.ParamRule: raw})
 	}
-	if _, err := r.store.SetMCPToolRule(name, tool, rule); err != nil {
+	server, err := r.store.SetMCPToolRule(name, tool, rule)
+	if err != nil {
 		if errors.Is(err, state.ErrUnknownMCPServer) {
 			return "", r.unknown(name)
 		}
 		return "", err
 	}
-	return r.text().Text(clitext.MCPToolRuleSet, clitext.Params{clitext.ParamName: name, clitext.ParamTool: tool, clitext.ParamRule: string(rule)}), nil
+	text := r.text()
+	reply := text.Text(clitext.MCPToolRuleSet, clitext.Params{clitext.ParamName: name, clitext.ParamTool: tool, clitext.ParamRule: string(rule)})
+	if toolNotExposed(server, tool) {
+		reply += "\n" + text.Text(clitext.MCPToolRuleUndeclared, clitext.Params{clitext.ParamName: name, clitext.ParamTool: tool})
+	}
+	return reply, nil
+}
+
+func toolNotExposed(server state.MCPServer, tool string) bool {
+	return server.Weight != nil && len(server.Weight.ToolNames) > 0 && !slices.Contains(server.Weight.ToolNames, tool)
 }
 
 func (r mcpRegistry) text() *clitext.Translator {
@@ -375,7 +385,7 @@ func (r mcpRegistry) list() string {
 		for _, tool := range slices.Sorted(maps.Keys(server.ToolRules)) {
 			_, _ = body.WriteString(text.Text(clitext.MCPToolRuleLine, clitext.Params{
 				clitext.ParamTool: tool,
-				clitext.ParamRule: text.Text(mcpRuleKey(server.ToolRules[tool]), nil),
+				clitext.ParamRule: mcpRuleText(text, server.ToolRules[tool]),
 			}) + "\n")
 		}
 		if agents := agentsUsing(agentUses, server.Name); len(agents) > 0 {
@@ -398,16 +408,16 @@ func (r mcpRegistry) list() string {
 	return strings.TrimSuffix(body.String(), "\n")
 }
 
-func mcpRuleKey(rule state.MCPToolRule) clitext.Key {
+func mcpRuleText(text *clitext.Translator, rule state.MCPToolRule) string {
 	switch rule {
 	case state.MCPToolAuto:
-		return clitext.MCPRuleAuto
+		return text.Text(clitext.MCPRuleAuto, nil)
 	case state.MCPToolAsk:
-		return clitext.MCPRuleAsk
+		return text.Text(clitext.MCPRuleAsk, nil)
 	case state.MCPToolNever:
-		return clitext.MCPRuleNever
+		return text.Text(clitext.MCPRuleNever, nil)
 	}
-	return clitext.MCPRuleAuto
+	return string(rule)
 }
 
 type mcpWeightSum struct {
@@ -741,7 +751,7 @@ func recordProbe(stored *state.MCPServer, result mcpweight.Result, env map[strin
 	stored.Cause, stored.Journal = "", ""
 	if result.Measured {
 		stored.Status = state.MCPConnected
-		stored.Weight = &state.MCPWeight{Tools: result.Tools, Bytes: result.Bytes, Tokens: result.Tokens}
+		stored.Weight = &state.MCPWeight{Tools: result.Tools, Bytes: result.Bytes, Tokens: result.Tokens, ToolNames: result.ToolNames}
 		return
 	}
 	stored.Status = state.MCPFailed

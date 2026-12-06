@@ -43,9 +43,10 @@ so a menu can show when the question expires.
 
 A session is `ask`, `accept-edits`, `plan`, `auto` (everything passes except what a
 deny rule refuses, the hook stays installed), `strict` (everything a rule does not
-name is asked about too), `smart`, or `bypass` (no hook at all).
+name is asked about too), `smart`, or `bypass` (asks nothing, but its deny rules still
+refuse and the hook stays installed).
 
-`smart` lets a model rate each call that no rule settles, except reads (`Read`,
+`smart` lets a model rate each call that no rule names, except reads (`Read`,
 `Glob`, `Grep`, `LS`), which pass as before. A `low` rating passes the call,
 `medium` and `high` ask you as `ask` does. The rating is kept for the session,
 so the same subject is not rated twice. The model is the first installed
@@ -123,11 +124,11 @@ tool name the provider gives it, `mcp__<server>__<tool>`:
 - `auto` is an `allow` rule: the call runs without asking, and `smart` does not
   rate it. In `strict` it passes, since a rule names it.
 - `ask` is an `ask` rule: the call is put to you in `ask`, `accept-edits`, `strict`
-  and `smart`. In `auto` the mode lets it pass, as it lets every call a deny rule
-  does not refuse, and in `plan` it is refused, since `plan` refuses every tool that
-  is not a read.
+  and `smart`, and `smart` never rates it. In `auto` the mode lets it pass, as it
+  lets every call a deny rule does not refuse, and in `plan` it is refused, since
+  `plan` refuses every tool that is not a read.
 - `never` is a `deny` rule: the call is refused before it runs, and no question is
-  asked. It holds in every mode but `bypass`.
+  asked. It holds in every mode, `bypass` included.
 
 The rules are read from the registry for every session, with or without an agent,
 and they merge with the daemon's and the agent's rules. The strictest decision wins,
@@ -135,8 +136,16 @@ so an agent's file cannot loosen a `never`. An agent cannot change these rules: 
 `mcp` writes, `mcp rule` included, are refused to every session and never put to you
 as a question.
 
-A session in `bypass` has no hook, so no MCP tool rule applies to it, as no rule
-applies to it. A tool with no rule keeps the policy the session already had.
+A session in `bypass` keeps the hook like every other mode: its `deny` rules, `never`
+included, still refuse, and a call an `ask` rule names passes, since `bypass` asks
+nothing. A tool with no rule keeps the policy the session already had.
+
+The tool name is matched literally, so `mcp__docs__write_file` is the only spelling
+that reaches the rule. When the server has been measured and does not expose the tool
+named, `mcp rule` stores the rule and warns that it matches no call yet.
+
+`mcp rule` run from a shell an agent controls is put to you first, even when a rule
+allows `herrscher` commands, as the approval verbs already are.
 
 ## The verbs plugins contribute
 

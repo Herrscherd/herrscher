@@ -86,10 +86,8 @@ type Hosts interface {
 	// Workspace returns the workspace root on a host. An empty name gives the
 	// daemon's own.
 	Workspace(name string) (string, error)
-	// Materialize provisions an agent into a worktree on a host. hook says
-	// whether the session's settings must carry the approval hook, which each
-	// side renders with its own herrscher binary.
-	Materialize(ctx context.Context, name string, a agent.Agent, worktreePath string, hook bool) error
+	// Materialize provisions an agent into a worktree on a host.
+	Materialize(ctx context.Context, name string, a agent.Agent, worktreePath string) error
 	// MaterializeMCP writes the provider files of a selection into a worktree on a host, clearing the ones Herrscher wrote before when the selection is empty.
 	MaterializeMCP(ctx context.Context, name string, selection agent.MCPSelection, worktreePath string) error
 	// EnsureProject makes sure repo exists on the host, cloning it from origin

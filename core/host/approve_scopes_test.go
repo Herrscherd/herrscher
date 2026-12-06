@@ -296,8 +296,7 @@ func TestSmartWithoutAModelFallsBackToAskWithAWarning(t *testing.T) {
 	approvals.judge = nil
 	approvals.warn = &warn
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	askRule := approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "git push*"}}
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push origin main"}, askRule, approval.ModeSmart, time.Minute)
+	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push origin main"}, approval.Policy{}, approval.ModeSmart, time.Minute)
 	p := onlyPending(t, approvals)
 	answerApprovalPick(approvals, "s1", approvalPickPrefix+p.ID+":allow")
 	awaitAsk(t, out)

@@ -109,6 +109,7 @@ const (
 	CmdParamMCPTool       = "cli.help.param.mcp.tool"
 	CmdParamMCPRule       = "cli.help.param.mcp.rule"
 	MCPToolRuleSet        = "cli.mcp.tool_rule.set"
+	MCPToolRuleUndeclared = "cli.mcp.tool_rule.undeclared"
 	MCPToolRuleLine       = "cli.mcp.list.tool_rule"
 	MCPRuleAuto           = "cli.mcp.rule.auto"
 	MCPRuleAsk            = "cli.mcp.rule.ask"
@@ -230,6 +231,7 @@ func mcpKeys() map[Key][]string {
 		CmdParamMCPTool:           nil,
 		CmdParamMCPRule:           nil,
 		MCPToolRuleSet:            {ParamName, ParamTool, ParamRule},
+		MCPToolRuleUndeclared:     {ParamName, ParamTool},
 		MCPToolRuleLine:           {ParamTool, ParamRule},
 		MCPRuleAuto:               nil,
 		MCPRuleAsk:                nil,

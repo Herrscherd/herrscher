@@ -71,12 +71,12 @@ func TestMCPToolPolicyTurnsEachRuleIntoItsDecision(t *testing.T) {
 		"read_file":  approval.Allow,
 	}
 	for tool, decision := range want {
-		got, matched := policy.Decide(approval.Request{Tool: approval.MCPTool("docs", tool)})
+		got, matched := policy.Decide(approval.Request{Tool: "mcp__docs__" + tool})
 		if !matched || got != decision {
 			t.Fatalf("%s: decision = %v (matched %v), want %v", tool, got, matched, decision)
 		}
 	}
-	if _, matched := policy.Decide(approval.Request{Tool: approval.MCPTool("docs", "other")}); matched {
+	if _, matched := policy.Decide(approval.Request{Tool: "mcp__docs__other"}); matched {
 		t.Fatal("a tool without a rule must not match any rule")
 	}
 }
@@ -91,7 +91,7 @@ func TestMCPToolRulesReachSessionsWithoutAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	pol, _ := sessionPolicy(newHostMessages(), testLanguage(), io.Discard, store, nil, "plain")
-	if d, _ := pol.Decide(approval.Request{Tool: approval.MCPTool("docs", "write_file")}); d != approval.Deny {
+	if d, _ := pol.Decide(approval.Request{Tool: "mcp__docs__write_file"}); d != approval.Deny {
 		t.Fatalf("decision = %v, want deny for a session without agent", d)
 	}
 }
@@ -149,6 +149,77 @@ func TestMCPWeightListCountsTheUnmeasuredServers(t *testing.T) {
 	}
 }
 
+func TestMCPWeightListLeavesOutTheDisabledServers(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	addDocsServer(t, cmds)
+	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
+		s.Status = state.MCPDisabled
+		s.Weight = &state.MCPWeight{Tools: 3, Bytes: 100, Tokens: 25}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetMCPDefaultUse("docs", true); err != nil {
+		t.Fatal(err)
+	}
+	list, err := runMCP(t, cmds, verbMCPList, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(list, "weight of sessions without agent: 3 tools") {
+		t.Fatalf("list = %q, a disabled server must not weigh on the default", list)
+	}
+	if !strings.Contains(list, "weight of sessions without agent: 0 tools, 0 bytes, 0 tokens") {
+		t.Fatalf("list = %q, want the default weight left at zero", list)
+	}
+}
+
+func TestMCPListShowsAnUnknownRuleWordAsItIs(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	addDocsServer(t, cmds)
+	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
+		s.ToolRules = map[string]state.MCPToolRule{"write_file": "alwayz"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := runMCP(t, cmds, verbMCPList, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(list, "tool write_file: alwayz") {
+		t.Fatalf("list = %q, want the stored word shown as it is", list)
+	}
+	if strings.Contains(list, "tool write_file: auto") {
+		t.Fatalf("list = %q, an unknown rule must not display as auto", list)
+	}
+}
+
+func TestMCPRuleWarnsWhenTheToolIsNotExposed(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	addDocsServer(t, cmds)
+	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
+		s.Weight = &state.MCPWeight{Tools: 1, ToolNames: []string{"read_file"}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reply, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_fiel", paramMCPRule: "never"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(reply, "does not expose a tool named write_fiel") {
+		t.Fatalf("reply = %q, want the undeclared tool warned", reply)
+	}
+	if got, _ := store.FindMCPServer("docs"); got.ToolRules["write_fiel"] != state.MCPToolNever {
+		t.Fatalf("rule = %v, a warned rule is still stored", got.ToolRules)
+	}
+	reply, err = runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "read_file", paramMCPRule: "ask"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(reply, "does not expose") {
+		t.Fatalf("reply = %q, a declared tool must not be warned", reply)
+	}
+}
+
 func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
 	desk, _, _ := newTestDesk(t)
 	if err := desk.store.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
@@ -162,7 +233,7 @@ func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
 	for tool, want := range map[string]approval.Decision{"write_file": approval.Deny, "read_file": approval.Allow} {
 		decided := make(chan approval.Decision, 1)
 		go func() {
-			decision, _ := desk.decideWithin(context.Background(), 30*time.Second, "s1", approval.Request{Tool: approval.MCPTool("docs", tool)})
+			decision, _ := desk.decideWithin(context.Background(), 30*time.Second, "s1", approval.Request{Tool: "mcp__docs__" + tool})
 			decided <- decision
 		}()
 		select {

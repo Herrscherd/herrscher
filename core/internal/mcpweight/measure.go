@@ -81,15 +81,16 @@ var (
 
 // Result is the weight of one server's tool definitions, or the reason it has none. Cause is set when the server was not measured, and also when it was measured but did not stop cleanly, in which case Measured stays true. Detail is the Go error text, a machine field for --json only, and Stderr is the raw tail of the server's own stderr, up to StderrTailBytes, which is data from a third party: the caller masks and cuts it before it is shown.
 type Result struct {
-	Name      string `json:"name"`
-	Transport string `json:"transport"`
-	Measured  bool   `json:"measured"`
-	Tools     int    `json:"tools"`
-	Bytes     int    `json:"bytes"`
-	Tokens    int    `json:"tokens"`
-	Cause     Cause  `json:"cause,omitempty"`
-	Detail    string `json:"detail,omitempty"`
-	Stderr    string `json:"stderr,omitempty"`
+	Name      string   `json:"name"`
+	Transport string   `json:"transport"`
+	Measured  bool     `json:"measured"`
+	Tools     int      `json:"tools"`
+	Bytes     int      `json:"bytes"`
+	Tokens    int      `json:"tokens"`
+	ToolNames []string `json:"tool_names,omitempty"`
+	Cause     Cause    `json:"cause,omitempty"`
+	Detail    string   `json:"detail,omitempty"`
+	Stderr    string   `json:"stderr,omitempty"`
 }
 
 type failure struct {
@@ -230,10 +231,18 @@ func (m *Measurer) release() {
 func fillWeight(result *Result, tools []json.RawMessage) {
 	var definitions strings.Builder
 	definitions.Grow(totalBytes(tools))
+	names := make([]string, 0, len(tools))
 	for _, tool := range tools {
 		definitions.Write(tool)
+		var named struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(tool, &named) == nil && named.Name != "" {
+			names = append(names, named.Name)
+		}
 	}
 	result.Measured = true
+	result.ToolNames = names
 	result.Tools = len(tools)
 	result.Bytes = definitions.Len()
 	result.Tokens = contextwindow.EstimateTokens(definitions.String())

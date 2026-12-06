@@ -18,7 +18,6 @@ type fakeHosts struct {
 	workspace    string
 	notReady     error
 	materialized []string
-	hooked       []bool
 	ensured      []string
 	mcpWritten   []string
 	mcpServers   []int
@@ -73,12 +72,11 @@ func (f *fakeHosts) MaterializeMCP(_ context.Context, name string, selection age
 	return nil
 }
 
-func (f *fakeHosts) Materialize(_ context.Context, name string, _ agent.Agent, worktreePath string, hook bool) error {
+func (f *fakeHosts) Materialize(_ context.Context, name string, _ agent.Agent, worktreePath string) error {
 	if err := f.check(name); err != nil {
 		return err
 	}
 	f.materialized = append(f.materialized, worktreePath)
-	f.hooked = append(f.hooked, hook)
 	return nil
 }
 
@@ -281,7 +279,7 @@ func TestSessionCreateStoresTheApprovalMode(t *testing.T) {
 	}
 }
 
-func TestSessionCreateOnHostMaterializesWithoutAHookInBypass(t *testing.T) {
+func TestSessionCreateOnHostMaterializesInBypass(t *testing.T) {
 	h, hs, _, _ := handlerWithHosts(t)
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
@@ -289,12 +287,12 @@ func TestSessionCreateOnHostMaterializesWithoutAHookInBypass(t *testing.T) {
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "nova", "approvals", "bypass")); err != nil {
 		t.Fatal(err)
 	}
-	if len(hs.hooked) != 1 || hs.hooked[0] {
-		t.Fatalf("bypass must materialize with no hook, got %v", hs.hooked)
+	if len(hs.materialized) != 1 {
+		t.Fatalf("bypass must materialize on the host, got %v", hs.materialized)
 	}
 }
 
-func TestSessionCreateOnHostMaterializesWithAHookByDefault(t *testing.T) {
+func TestSessionCreateOnHostMaterializesByDefault(t *testing.T) {
 	h, hs, _, _ := handlerWithHosts(t)
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
@@ -302,8 +300,8 @@ func TestSessionCreateOnHostMaterializesWithAHookByDefault(t *testing.T) {
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "nova")); err != nil {
 		t.Fatal(err)
 	}
-	if len(hs.hooked) != 1 || !hs.hooked[0] {
-		t.Fatalf("an unset mode must still get a hook, got %v", hs.hooked)
+	if len(hs.materialized) != 1 {
+		t.Fatalf("an unset mode must materialize on the host, got %v", hs.materialized)
 	}
 }
 

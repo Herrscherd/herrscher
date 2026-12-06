@@ -77,9 +77,10 @@ type MCPServer struct {
 
 // MCPWeight is the size of the tool definitions of an MCP server, as its last successful start measured them.
 type MCPWeight struct {
-	Tools  int `json:"tools"`
-	Bytes  int `json:"bytes"`
-	Tokens int `json:"tokens"`
+	Tools     int      `json:"tools"`
+	Bytes     int      `json:"bytes"`
+	Tokens    int      `json:"tokens"`
+	ToolNames []string `json:"tool_names,omitempty"`
 }
 
 // SnapshotMCPServers returns a copy of the registered MCP servers, sorted by name.

@@ -332,9 +332,6 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 	if parsed == approval.ModeSmart && !riskModelConfigured() {
 		return text.Text(clitext.HostApproveSmartNoBackend, params), nil
 	}
-	if mode != approval.ModeBypass.String() {
-		return text.Text(clitext.HostApproveBypassNoHook, params), nil
-	}
 	return text.Text(clitext.HostApproveModeSet, params), nil
 }
 

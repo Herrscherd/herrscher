@@ -1623,11 +1623,6 @@
     "other": " ({{.Vendor}} ne peut pas l'appliquer, donc {{.Name}} tourne sans contrôle)"
   },
   {
-    "id": "cli.session.mode.bypass_recreate",
-    "description": "Note ajoutée à la confirmation de set-mode quand la session a été créée en bypass, qui n'a pas de point d'accroche à modifier",
-    "other": " (une session créée avec --approvals bypass n'a pas de point d'accroche : recrée-la pour que cela prenne effet)"
-  },
-  {
     "id": "cli.session.picked",
     "description": "Confirmation de session pick : le choix en attente de la session a reçu sa réponse",
     "other": "choix pris pour {{.Name}}"
@@ -3346,11 +3341,6 @@
     "id": "cli.host.approve.smart_no_backend",
     "description": "Reply of a host command, approve smart no backend",
     "other": "{{.Name}} passe en mode {{.Mode}}, mais aucun backend LLM n'est configuré pour évaluer les appels : tant qu'il n'en existe pas, smart décide comme ask, donc un appel qu'aucune règle ne nomme s'exécute sans demander"
-  },
-  {
-    "id": "cli.host.approve.bypass_no_hook",
-    "description": "Reply of a host command, approve bypass no hook",
-    "other": "{{.Name}} passe en mode {{.Mode}} (une session créée avec --approvals bypass n'a pas de hook : recréez-la pour que cela prenne effet)"
   },
   {
     "id": "cli.host.checkpoint.rewound",
@@ -9273,6 +9263,11 @@
     "id": "cli.mcp.tool_rule.set",
     "description": "Confirmation de mcp rule",
     "other": "l'outil {{.Tool}} du serveur MCP {{.Name}} est maintenant {{.Rule}}"
+  },
+  {
+    "id": "cli.mcp.tool_rule.undeclared",
+    "description": "Avertissement après une règle mcp nommant un outil que le serveur MCP n'expose pas",
+    "other": "attention : le serveur {{.Name}} n'expose pas d'outil nommé {{.Tool}}, donc la règle ne vise aucun appel tant que le nom n'est pas juste"
   },
   {
     "id": "cli.mcp.list.tool_rule",

@@ -142,10 +142,10 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 		outcome = RevocationNotConfirmed
 	}
 	if err != nil {
-		return outcome, removeAgain(name, finish, err)
+		return outcome, removeAgain(finish, name, err)
 	}
 	if err := s.connector.Forget(finish, config); err != nil {
-		return outcome, removeAgain(name, finish, err)
+		return outcome, removeAgain(finish, name, err)
 	}
 	if err := s.catalog.Remove(finish, name); err != nil {
 		return outcome, errors.Join(ErrRemoveAgain, err)
@@ -153,7 +153,7 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	return outcome, nil
 }
 
-func removeAgain(name string, finish context.Context, cause error) error {
+func removeAgain(finish context.Context, name string, cause error) error {
 	if finish.Err() != nil {
 		return errors.Join(ErrRemoveAgain, &ForgetStalledError{Name: name, Cause: cause})
 	}

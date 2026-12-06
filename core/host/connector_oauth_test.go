@@ -412,10 +412,10 @@ func addOAuthInstance(t *testing.T, rig driveRig, name string) {
 	}
 }
 
-func removeOAuthInstance(t *testing.T, rig driveRig, name string) (string, error) {
+func removeOAuthInstance(t *testing.T, rig driveRig) (string, error) {
 	t.Helper()
-	done := rig.callAsync(t.Context(), t, "drive", "remove", name)
-	rig.allowOnly(t, "drive remove "+name)
+	done := rig.callAsync(t.Context(), t, "drive", "remove", "box")
+	rig.allowOnly(t, "drive remove box")
 	call := <-done
 	return call.out, call.err
 }
@@ -459,7 +459,7 @@ func TestRemovingAnOAuthInstanceWarnsWhenTheProviderDoesNotConfirmTheRevocation(
 	addOAuthInstance(t, rig, "box")
 	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
 
-	out, err := removeOAuthInstance(t, rig, "box")
+	out, err := removeOAuthInstance(t, rig)
 	if err != nil {
 		t.Fatalf("drive remove box = %v, want the instance removed", err)
 	}
@@ -477,7 +477,7 @@ func TestRemovingAnOAuthInstanceReportsAConfirmedRevocation(t *testing.T) {
 	addOAuthInstance(t, rig, "box")
 	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
 
-	out, err := removeOAuthInstance(t, rig, "box")
+	out, err := removeOAuthInstance(t, rig)
 	if err != nil {
 		t.Fatalf("drive remove box = %v, want the instance removed", err)
 	}
@@ -530,7 +530,7 @@ func TestRemovingAnOAuthInstanceKeepsTheWarningWhenItFailsAndWhenItIsRunAgain(t 
 	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
 	rig.fake.SetForgetBroken(true)
 
-	out, err := removeOAuthInstance(t, rig, "box")
+	out, err := removeOAuthInstance(t, rig)
 	if err == nil {
 		t.Fatalf("the first drive remove box answered %q, want the failure that asks to run remove again", out)
 	}
@@ -539,7 +539,7 @@ func TestRemovingAnOAuthInstanceKeepsTheWarningWhenItFailsAndWhenItIsRunAgain(t 
 	}
 
 	rig.fake.SetForgetBroken(false)
-	out, err = removeOAuthInstance(t, rig, "box")
+	out, err = removeOAuthInstance(t, rig)
 	if err != nil {
 		t.Fatalf("the second drive remove box = %v, want the instance removed", err)
 	}

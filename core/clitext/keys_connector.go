@@ -41,6 +41,7 @@ const (
 	HostConnectorPruned                     = "cli.host.connector.pruned"
 	ConnectorUsage                          = "cli.connector.usage"
 	ConnectorAdded                          = "cli.connector.added"
+	ConnectorDefaultNotSet                  = "cli.connector.default_not_set"
 	ConnectorSecretMissing                  = "cli.connector.secret_missing"
 	ConnectorSettingMissing                 = "cli.connector.setting_missing"
 	ConnectorSettingValue                   = "cli.connector.setting_value"
@@ -125,6 +126,7 @@ func connectorKeys() map[Key][]string {
 		HostConnectorPruned:                        {ParamCount, ParamBytes},
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},
+		ConnectorDefaultNotSet:                     {ParamID},
 		ConnectorSecretMissing:                     {ParamName},
 		ConnectorOAuthLink:                         {ParamLink},
 		ConnectorOAuthNote:                         nil,

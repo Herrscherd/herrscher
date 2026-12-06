@@ -295,9 +295,12 @@ func (v *connectorVerbs) add(ctx context.Context, input contracts.Input) (contra
 
 func (v *connectorVerbs) addPlain(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
 	instance := request.instance()
-	err := v.service.Add(ctx, instance, nil)
+	err := v.checkClaim(caller, request)
 	if err == nil {
-		err = v.attach(caller, request)
+		err = v.service.Add(ctx, instance, nil)
+	}
+	if err == nil {
+		err = v.attach(ctx, caller, request)
 	}
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
 		return contracts.Result{}, journalErr
@@ -332,18 +335,12 @@ func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, r
 		return contracts.Result{}, errConnectorSignInNowhere
 	}
 	instance := request.instance()
-	var err error
-	if request.kind.SignIn == contracts.SignInOAuth {
-		err = v.runOAuthSignIn(ctx, caller.Session, instance)
-	} else {
-		var secrets map[string]contracts.ConnectorSecret
-		secrets, err = v.runSignIn(ctx, caller.Session, instance)
-		if err == nil {
-			err = v.service.Add(ctx, instance, secrets)
-		}
+	err := v.checkClaim(caller, request)
+	if err == nil {
+		err = v.signInAndAdd(ctx, caller, request, instance)
 	}
 	if err == nil {
-		err = v.attach(caller, request)
+		err = v.attach(ctx, caller, request)
 	}
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
 		return contracts.Result{}, journalErr
@@ -351,12 +348,36 @@ func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, r
 	return contracts.DataResult(v.text(ctx, clitext.HostConnectorSignedIn, clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String()})), nil
 }
 
-func (v *connectorVerbs) attach(caller connectors.Caller, request addRequest) error {
-	owner := v.store.PersonOfSession(caller.Session)
-	if owner == "" {
-		owner = state.LocalPersonID
+func (v *connectorVerbs) signInAndAdd(ctx context.Context, caller connectors.Caller, request addRequest, instance connectors.Instance) error {
+	if request.kind.SignIn == contracts.SignInOAuth {
+		return v.runOAuthSignIn(ctx, caller.Session, instance)
 	}
-	return v.store.AttachConnection(connectorConnectionID(v.family, request.name.String()), v.family, owner, request.makeDefault)
+	secrets, err := v.runSignIn(ctx, caller.Session, instance)
+	if err != nil {
+		return err
+	}
+	return v.service.Add(ctx, instance, secrets)
+}
+
+func (v *connectorVerbs) ownerOf(caller connectors.Caller) string {
+	if owner := v.store.PersonOfSession(caller.Session); owner != "" {
+		return owner
+	}
+	return state.LocalPersonID
+}
+
+func (v *connectorVerbs) checkClaim(caller connectors.Caller, request addRequest) error {
+	return v.store.CheckNewConnection(connectorConnectionID(v.family, request.name.String()), v.ownerOf(caller))
+}
+
+func (v *connectorVerbs) attach(ctx context.Context, caller connectors.Caller, request addRequest) error {
+	name := request.name.String()
+	err := v.store.AttachConnection(connectorConnectionID(v.family, name), v.family, v.ownerOf(caller), request.makeDefault)
+	if err == nil {
+		return nil
+	}
+	_, removeErr := v.remover.Remove(context.WithoutCancel(ctx), name)
+	return errors.Join(err, removeErr)
 }
 
 func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) (map[string]contracts.ConnectorSecret, error) {

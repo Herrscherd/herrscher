@@ -8202,6 +8202,11 @@
     "other": "usage : herrscher {{.Family}} add <nom> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n{{.Usage}}Les autres verbes passent par le démon : herrscher {{.Family}} list."
   },
   {
+    "id": "cli.connector.default_not_set",
+    "description": "Erreur quand l'ajout a réussi mais que la connexion n'est pas devenue défaut ; ID est l'identifiant de la connexion",
+    "other": "{{.ID}} est ajoutée mais n'est pas le défaut : lancez `herrscher connection default {{.ID}}`"
+  },
+  {
     "id": "cli.connector.added",
     "description": "Reply of herrscher <family> add",
     "other": "{{.Instance}} ({{.Kind}}) est branché. Les agents ont l'accès {{.Access}} ; change-le avec `herrscher {{.Family}} grant {{.Instance}} --agent <nom> --access read`."

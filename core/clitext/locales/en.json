@@ -8202,6 +8202,11 @@
     "other": "usage: herrscher {{.Family}} add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n{{.Usage}}The other verbs run in the daemon: herrscher {{.Family}} list."
   },
   {
+    "id": "cli.connector.default_not_set",
+    "description": "Error when an add succeeded but making its connection the default failed; ID is the connection identifier",
+    "other": "{{.ID}} is added but is not the default: run `herrscher connection default {{.ID}}`"
+  },
+  {
     "id": "cli.connector.added",
     "description": "Reply of herrscher <family> add",
     "other": "{{.Instance}} ({{.Kind}}) is connected. Agents hold {{.Access}} access; change it with `herrscher {{.Family}} grant {{.Instance}} --agent <name> --access read`."

@@ -88,12 +88,21 @@ A computed connection is created by the verb of its source:
   the new connection the default of its owner and type), removed with its
   family's remove verb (`<famille> remove`).
 
+A connector add from a terminal stores the connection, then asks the daemon to
+make it the default (`connection default`) when `--default` is given. These are
+two writes, not one: if the daemon cannot be reached after the add, the
+connection exists without the default, and the command prints the remedy
+`herrscher connection default <id>` to run once the daemon is up.
+
 ## Errors
 
 - `connection add` for an identifier already listed is refused with
   `ErrConnectionExists`.
 - `connection add` for an owner no person holds is refused with
   `ErrUnknownPerson`.
+- A connector add whose identifier a declared connection already holds is
+  refused with `ErrConnectionExists` before the catalog is written, and an OAuth
+  sign-in that finds such a connection declared meanwhile is undone.
 - `connection add` for a type that is neither a vendor (`claude`, `codex`,
   `grok`) nor a connector family is refused, and so is a name the profile rules
   reject.

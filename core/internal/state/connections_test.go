@@ -300,3 +300,42 @@ func TestRemoveDeclaredRefusesAConnectionNotDeclared(t *testing.T) {
 		t.Fatalf("remove of a computed connection gave %v, want ErrConnectionUnknown", err)
 	}
 }
+
+func TestAttachRefusesAConnectionADeclaredOneHolds(t *testing.T) {
+	s := newConnectionState(t)
+	addSam(t, s)
+	if err := s.AddDeclaredConnection("drive:box", "drive", "sam", true, computed()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("drive:box", "drive", LocalPersonID, false); !errors.Is(err, ErrConnectionExists) {
+		t.Fatalf("attach over a declared connection gave %v, want ErrConnectionExists", err)
+	}
+	mark := s.SnapshotConnectionMarks()[0]
+	if mark.Owner != "sam" || !mark.Default || !mark.Declared {
+		t.Fatalf("mark = %+v, want the declared owner sam and its default untouched", mark)
+	}
+}
+
+func addSam(t *testing.T, s *State) {
+	t.Helper()
+	if err := s.AddPerson(Person{ID: "sam", Name: "sam", Identities: []string{"sam"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckNewConnectionRefusesWhatAttachWouldRefuse(t *testing.T) {
+	s := newConnectionState(t)
+	addSam(t, s)
+	if err := s.AddDeclaredConnection("drive:box", "drive", "sam", false, computed()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CheckNewConnection("drive:box", LocalPersonID); !errors.Is(err, ErrConnectionExists) {
+		t.Fatalf("check over a declared connection gave %v, want ErrConnectionExists", err)
+	}
+	if err := s.CheckNewConnection("drive:pd", "nobody"); !errors.Is(err, ErrUnknownPerson) {
+		t.Fatalf("check for an unknown owner gave %v, want ErrUnknownPerson", err)
+	}
+	if err := s.CheckNewConnection("drive:pd", LocalPersonID); err != nil {
+		t.Fatalf("check for a free identifier gave %v, want nil", err)
+	}
+}

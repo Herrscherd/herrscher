@@ -246,6 +246,20 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 	}
 }
 
+func TestAConnectorVerbIsNotGrantedItsLevelWhenTheInstanceGrantFallsShort(t *testing.T) {
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessNone}, Default: connectors.AccessNone})
+	ctx := withSessionPrincipal(t.Context(), "s1")
+	path := []string{"drive", "read"}
+	input := contracts.Input{Rest: []string{"gdrive", "a.md"}}
+	access, ok := contracts.AccessOf("drive read")
+	if !ok {
+		t.Fatal("drive read is not declared")
+	}
+	if levels := rig.hub.grantedLevels(ctx, path, input, &access); levels != nil {
+		t.Fatalf("grantedLevels with no grant on the instance = %v, want nothing granted", levels)
+	}
+}
+
 func (r driveRig) answerWrite(t *testing.T, argv []string, answer approvalAnswer) error {
 	t.Helper()
 	done := r.dispatchAsync(t, argv)

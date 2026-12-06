@@ -288,6 +288,15 @@ func (s Service) admit(caller Caller, request Request) (admission, error) {
 	return admitted, s.admitLocal(caller, spec, request)
 }
 
+// Reaches reports whether the caller holds on the named instance the access an operation of the effect needs.
+func (s Service) Reaches(caller Caller, name string, effect contracts.Effect) bool {
+	if caller.isOperator() {
+		return true
+	}
+	instance, err := s.catalog.Find(name)
+	return err == nil && instance.AccessOf(caller.Agent).Allows(need(effect))
+}
+
 func (s Service) admitCaller(caller Caller, name string, effect contracts.Effect) (Instance, error) {
 	if !caller.isOperator() && caller.Incarnation == "" {
 		return Instance{}, ErrNoIncarnation

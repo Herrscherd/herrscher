@@ -176,11 +176,14 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	if namesNoRule(path, input) {
 		return admission{}, errApproveRuleUsesRules
 	}
+	contributed := h.isContributedCommand(args)
+	access := declaredAccess(path, contributed)
 	req := authz.Request{
 		Principal:   principal,
 		Path:        path,
-		Contributed: h.isContributedCommand(args),
-		Declared:    declaredVerb(path),
+		Contributed: contributed,
+		Access:      access,
+		Granted:     h.grantedLevels(ctx, path, input, access),
 		Connector:   h.verbClass(path),
 		Subject:     h.subjectOf(principal, path, input),
 		Person:      personOf(h.st, principal),
@@ -209,9 +212,34 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	return h.escalate(ctx, principal.Session, path, subject, shown)
 }
 
-func declaredVerb(path []string) bool {
-	_, ok := contracts.AccessOf(strings.Join(path, " "))
-	return ok
+func declaredAccess(path []string, contributed bool) *contracts.Access {
+	verb := path
+	if contributed && len(path) > 0 {
+		verb = path[1:]
+	}
+	access, ok := contracts.AccessOf(strings.Join(verb, " "))
+	if !ok {
+		return nil
+	}
+	return &access
+}
+
+func (h *hub) grantedLevels(ctx context.Context, path []string, input contracts.Input, access *contracts.Access) []contracts.Level {
+	if access == nil {
+		return nil
+	}
+	reached, isConnector := h.connectors.reach(ctx, path, input)
+	if isConnector && !reached {
+		return nil
+	}
+	return declaredLevels(access)
+}
+
+func declaredLevels(access *contracts.Access) []contracts.Level {
+	if access == nil {
+		return nil
+	}
+	return []contracts.Level{access.Level}
 }
 
 func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool, class authz.ConnectorClass) (admission, error) {

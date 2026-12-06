@@ -352,6 +352,18 @@ func (v *connectorVerbs) caller(ctx context.Context) connectors.Caller {
 	return connectorCallerOf(v.store, principalOf(ctx))
 }
 
+func (v *connectorVerbs) reaches(ctx context.Context, path []string, input contracts.Input) bool {
+	spec, ok := v.operationOf(path)
+	if !ok {
+		return false
+	}
+	request, err := v.request(spec, input)
+	if err != nil {
+		return false
+	}
+	return v.service.Reaches(v.caller(ctx), request.Target, spec.Effect)
+}
+
 func connectorCallerOf(store *state.State, principal authz.Principal) connectors.Caller {
 	if principal.Session == "" {
 		return connectors.Caller{}

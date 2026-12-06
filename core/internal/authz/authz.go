@@ -12,6 +12,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // Role names a set of verbs. The roles are defined here and not configurable:
@@ -126,13 +128,16 @@ const (
 	ConnectorPropose
 )
 
-// Request is one invocation awaiting a verdict. Connector is the class of a
+// Request is one invocation awaiting a verdict. Access is the resource and level
+// the verb declares, nil when the table holds no declaration. Granted lists the
+// levels the subject holds on that resource. Connector is the class of a
 // connector verb, the zero value for every other verb.
 type Request struct {
 	Principal   Principal
 	Path        []string
 	Contributed bool
-	Declared    bool
+	Access      *contracts.Access
+	Granted     []contracts.Level
 	Connector   ConnectorClass
 	Subject     Subject
 	Person      string
@@ -140,7 +145,15 @@ type Request struct {
 
 // Undeclared reports whether a plugin verb carries no declared resource and level, which only the owner may run.
 func Undeclared(req Request, role Role) bool {
-	return req.Contributed && !req.Declared && role != RoleOwner && role != RoleNone
+	return req.Contributed && req.Access == nil && role != RoleOwner && role != RoleNone
+}
+
+// Unreached reports whether a role that runs a verb still lacks the declared level on its resource. Owner and operator hold every level.
+func Unreached(req Request, role Role) bool {
+	if req.Access == nil || role == RoleOwner || role == RoleOperator {
+		return false
+	}
+	return permits(role, strings.Join(req.Path, " "), req.Contributed, req.Connector) && !slices.Contains(req.Granted, req.Access.Level)
 }
 
 type definition struct {
@@ -274,10 +287,13 @@ func Decide(req Request, role Role) (bool, string) {
 	}
 	verb := strings.Join(req.Path, " ")
 	if Undeclared(req, role) {
-		return false, fmt.Sprintf("herrscher: %#q declares no resource or level, so only the owner runs it.", verb)
+		return false, ""
 	}
 	if !permits(role, verb, req.Contributed, req.Connector) {
 		return false, refusal(req, role, verb)
+	}
+	if Unreached(req, role) {
+		return false, ""
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, fmt.Sprintf(

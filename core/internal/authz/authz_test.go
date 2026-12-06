@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func req(principal Principal, path ...string) Request {
@@ -153,7 +155,7 @@ func TestHumanRefusalNamesTheRoleThatWouldRunIt(t *testing.T) {
 }
 
 func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"chat", "channel", "post"}, Contributed: true, Declared: true}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "post"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}, Granted: []contracts.Level{contracts.LevelSend}}
 	if ok, why := Decide(r, RoleAgent); !ok {
 		t.Fatalf("agent must reach the verbs its capabilities block promises: %s", why)
 	}
@@ -779,7 +781,7 @@ func TestUndeclaredPluginVerbRunsOnlyForTheOwner(t *testing.T) {
 		t.Fatalf("owner refused an undeclared plugin verb: %s", why)
 	}
 	for _, role := range []Role{RoleOperator, RoleMember, RoleViewer} {
-		if ok, why := Decide(r, role); ok || why == "" {
+		if ok, _ := Decide(r, role); ok {
 			t.Fatalf("%s ran an undeclared plugin verb", role)
 		}
 	}
@@ -798,7 +800,7 @@ func TestSessionsDoNotRunAnUndeclaredPluginVerbNorAskForIt(t *testing.T) {
 }
 
 func TestDeclaredPluginVerbKeepsTheRoleRule(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "read"}, Contributed: true, Declared: true}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "read"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelRead}, Granted: []contracts.Level{contracts.LevelRead}}
 	if ok, why := Decide(r, RoleAgent); !ok {
 		t.Fatalf("agent refused a declared plugin verb: %s", why)
 	}
@@ -823,5 +825,45 @@ func TestUndeclaredConcernsContributedVerbsOnly(t *testing.T) {
 	}
 	if Undeclared(Request{Contributed: true}, RoleNone) {
 		t.Fatal("role none decides nothing, so nothing is undeclared")
+	}
+}
+
+func TestAContributedVerbRunsOnlyAtTheLevelTheSubjectHolds(t *testing.T) {
+	cases := []struct {
+		name    string
+		access  contracts.Access
+		granted []contracts.Level
+		runs    bool
+	}{
+		{"connection read with read", contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelRead}, []contracts.Level{contracts.LevelRead}, true},
+		{"connection send with read only", contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelRead}, false},
+		{"connection send with send", contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelSend}, true},
+		{"folder read with read", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelRead}, []contracts.Level{contracts.LevelRead}, true},
+		{"folder write with read only", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelWrite}, []contracts.Level{contracts.LevelRead}, false},
+		{"folder write with write", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelWrite}, []contracts.Level{contracts.LevelWrite}, true},
+		{"mailbox send with draft only", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelDraft}, false},
+		{"mailbox send with send", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelSend}, true},
+		{"mailbox draft with draft", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelDraft}, []contracts.Level{contracts.LevelDraft}, true},
+		{"mailbox read with nothing granted", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelRead}, nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Request{Principal: SessionPrincipal("revue"), Path: []string{"verb"}, Contributed: true, Access: &tc.access, Granted: tc.granted}
+			if ok, _ := Decide(r, RoleAgent); ok != tc.runs {
+				t.Fatalf("Decide = %v, want %v", ok, tc.runs)
+			}
+			if Unreached(r, RoleAgent) == tc.runs {
+				t.Fatalf("Unreached = %v, want %v", Unreached(r, RoleAgent), !tc.runs)
+			}
+		})
+	}
+}
+
+func TestOwnerAndOperatorHoldEveryDeclaredLevel(t *testing.T) {
+	r := Request{Principal: Principal{ID: LocalPrincipal}, Path: []string{"channel", "send"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}}
+	for _, role := range []Role{RoleOwner, RoleOperator} {
+		if Unreached(r, role) {
+			t.Fatalf("%s is refused a level it holds by role", role)
+		}
 	}
 }

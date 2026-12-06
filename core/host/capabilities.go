@@ -34,6 +34,7 @@ func agentVerbs(specs []cli.Spec, contributed func(family string) bool, class fu
 			continue
 		}
 		isPlugin := contributed != nil && contributed(spec.Path[0])
+		access := declaredAccess(spec.Path, isPlugin)
 		connector := authz.NotConnector
 		if class != nil {
 			connector = class(spec.Path)
@@ -42,7 +43,8 @@ func agentVerbs(specs []cli.Spec, contributed func(family string) bool, class fu
 			Principal:   authz.SessionPrincipal("any"),
 			Path:        spec.Path,
 			Contributed: isPlugin,
-			Declared:    declaredVerb(spec.Path),
+			Access:      access,
+			Granted:     declaredLevels(access),
 			Connector:   connector,
 		}, authz.RoleAgent)
 		if ok {

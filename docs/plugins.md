@@ -71,26 +71,37 @@ A contributed verb says what it touches through its name. The table in
 `herrscher-contracts` (`AccessOf`) maps each declared verb to the resource it
 reaches and the level it asks for:
 
-| Family   | Verbs                                  | Resource             | Levels                       |
-|----------|----------------------------------------|----------------------|------------------------------|
-| `drive`  | `drive read`, `drive write`            | folder               | read, write                  |
-| `mail`   | `mail read`, `mail draft`, `mail send` | mailbox              | read, draft, send            |
-| `github` | `github read`, `github push`, `github pr open` | repository   | read, push, open a PR        |
-| `claude` | `claude use`                           | connection           | use                          |
-| `identity` | `identity speak`                     | connection           | speak                        |
-| `executor` | `executor run`                       | project              | run                          |
+| Resource   | Level | Verbs                                                        |
+|------------|-------|--------------------------------------------------------------|
+| folder     | read  | `drive ls`, `drive read`                                     |
+| folder     | write | `drive write`                                                |
+| mailbox    | read  | `mail ls`, `mail labels`, `mail read`                       |
+| mailbox    | draft | `mail draft`                                                 |
+| mailbox    | send  | `mail send`                                                  |
+| connection | read  | `calendar calendars`, `calendar events`, `calendar free`, `channel read` |
+| connection | write | `calendar create`, `message delete`, `message edit`, `message react`, `message unreact` |
+| connection | send  | `calendar invite`, `channel post`, `message reply`           |
 
 A verb outside this table is undeclared. An undeclared verb of a plugin runs for
 the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
 it, and a session cannot put it to the operator either. The refusal says the verb
 declares no resource or level.
 
-To contribute a verb that the table already declares, name it with the declared
-words. The example below contributes `drive read` and shows the test that pins its
-refusal:
+A declared verb is also checked against the level the subject holds on its
+resource. For a verb of a connector, that level is the grant of the instance
+(`connectors.Service.Reaches`, the same model the connector's own operations use).
+A gateway verb holds its declared level, since no grant store exists for gateways
+yet. A grant is set per instance, so an agent that needs a read on one folder and
+a write on another needs one connector instance per folder.
+
+To contribute a verb the table already declares, name it with the declared words.
+The Discord gateway declares `channel read`, and the host prefixes it with the
+plugin kind, so the operator types `discord channel read`. The host looks the
+declaration up without that prefix. The example below contributes `channel read`
+and pins its declaration in a test:
 
 ```go
-package drive
+package discord
 
 import (
 	"context"
@@ -100,11 +111,11 @@ import (
 
 func Commands(read func(context.Context, string) (string, error)) []contracts.Cmd {
 	return []contracts.Cmd{
-		contracts.New("drive", "read").
-			Param("path", "drive.read.path", true).
+		contracts.New("channel", "read").
+			Param("channel", "discord.channel.read.channel", true).
 			Reads().
 			Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-				body, err := read(ctx, in.Get("path"))
+				body, err := read(ctx, in.Get("channel"))
 				if err != nil {
 					return contracts.Result{}, err
 				}
@@ -115,7 +126,7 @@ func Commands(read func(context.Context, string) (string, error)) []contracts.Cm
 ```
 
 ```go
-package drive_test
+package discord_test
 
 import (
 	"testing"
@@ -123,22 +134,26 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func TestDriveReadIsDeclaredAsAFolderRead(t *testing.T) {
-	access, ok := contracts.AccessOf("drive read")
+func TestChannelReadIsDeclaredAsAConnectionRead(t *testing.T) {
+	access, ok := contracts.AccessOf("channel read")
 	if !ok {
-		t.Fatal("drive read is not declared: the table in herrscher-contracts must hold it")
+		t.Fatal("channel read is not declared: the table in herrscher-contracts must hold it")
 	}
-	if access.Resource != contracts.ResourceFolder || access.Level != contracts.LevelRead {
-		t.Fatalf("drive read declares %+v, want a folder read", access)
+	if access.Resource != contracts.ResourceConnection || access.Level != contracts.LevelRead {
+		t.Fatalf("channel read declares %+v, want a connection read", access)
 	}
 }
 
 func TestAVerbOutsideTheTableIsUndeclared(t *testing.T) {
-	if _, ok := contracts.AccessOf("drive delete"); ok {
-		t.Fatal("drive delete must stay undeclared until the table holds it")
+	if _, ok := contracts.AccessOf("channel pin"); ok {
+		t.Fatal("channel pin must stay undeclared until the table holds it")
 	}
 }
 ```
+
+The refusal of an undeclared verb is pinned in `core/host`
+(`TestAnUndeclaredPluginVerbIsRefusedWithItsReason`), and the level check in
+`core/internal/authz` (`TestAContributedVerbRunsOnlyAtTheLevelTheSubjectHolds`).
 
 A new verb, one the table does not hold yet, is added to `herrscher-contracts`
 first, with its resource and level, and a test that fails until it is there. Until

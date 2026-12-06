@@ -388,7 +388,7 @@ func TestRefusedSummaryBeforeCloseIsNotLoggedUntilClose(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := &summaryRefusingWriter{}
 	messages := newHostMessages()
-	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withIdleWait(queuedWriteGuard))
+	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withIdleWait(asyncWaitGuard))
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("oversized write returned %v, want errWarningAbandoned", err)
 	}
@@ -398,12 +398,22 @@ func TestRefusedSummaryBeforeCloseIsNotLoggedUntilClose(t *testing.T) {
 		t.Fatalf("a summary refused before Close was logged %q, want nothing: the refusal is not final until Close", logs.String())
 	}
 	sink.Close()
-	if want := englishLostLine(messages)(1) + "\n"; !strings.HasSuffix(writer.out.String(), want) {
-		t.Fatalf("Close did not write the lost summary: output %q, want it to end with %q", writer.out.String(), want)
-	}
+	awaitWriterEnds(t, writer, englishLostLine(messages)(1)+"\n")
 	awaitSinkLog(t, sink)
 	if logs.String() != "" {
 		t.Fatalf("Close logged %q although its summary was written, want nothing", logs.String())
+	}
+}
+
+func awaitWriterEnds(t *testing.T, writer *summaryRefusingWriter, suffix string) {
+	t.Helper()
+	expired := expiresAfter(asyncWaitGuard)
+	for !strings.HasSuffix(writer.out.String(), suffix) {
+		select {
+		case <-expired:
+			t.Fatalf("the lost summary was not written within %s: output %q, want it to end with %q", asyncWaitGuard, writer.out.String(), suffix)
+		case <-time.After(time.Millisecond):
+		}
 	}
 }
 

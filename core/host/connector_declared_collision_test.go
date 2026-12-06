@@ -3,13 +3,17 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -105,9 +109,16 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 		t.Fatal(err)
 	}
 
-	err = ConnectorTerminalFree(t.Context(), NewMessages(), statePath, fake.Connector(), box)
+	written := false
+	err = ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), box, func() error {
+		written = true
+		return nil
+	})
 	if !errors.Is(err, state.ErrConnectionExists) {
 		t.Fatalf("a terminal add over a declared connection gave %v, want ErrConnectionExists", err)
+	}
+	if written {
+		t.Fatal("the refused terminal add ran its write")
 	}
 	reloaded, err := state.ReadState(statePath)
 	if err != nil {
@@ -124,9 +135,103 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ConnectorTerminalFree(t.Context(), NewMessages(), statePath, fake.Connector(), other); err != nil {
+	if err := ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), other, func() error { return nil }); err != nil {
 		t.Fatalf("a terminal add over a free identifier gave %v, want nil", err)
 	}
+}
+
+func TestTheTerminalAddHoldsTheConnectionLockAcrossCheckAndWrite(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if _, err := state.LoadState(statePath); err != nil {
+		t.Fatal(err)
+	}
+	fake := connectorstest.New(t, "drive")
+	err := ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), connectorNameOf(t, "box"), func() error {
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+		unlock, lockErr := lockConnectionIDs(ctx, statePath)
+		if lockErr == nil {
+			unlock()
+			return errors.New("the connection lock was free during the terminal add: a declaration could land between the check and the write")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAConnectionAddAndATerminalAddOfOneIdentifierAreSerialized(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	store, err := state.LoadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	catalog := connectionTestCatalog(t, "")
+	catalog.families = []string{"drive"}
+	catalog.partDir = filepath.Dir(statePath)
+	fake := connectorstest.New(t, "drive")
+	connector := fake.Connector()
+	box := connectorNameOf(t, "box")
+
+	entered := make(chan struct{})
+	declared := make(chan struct{})
+	overlapped := make(chan bool, 1)
+	terminal := make(chan error, 1)
+	go func() {
+		terminal <- ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, connector, box, func() error {
+			close(entered)
+			select {
+			case <-declared:
+				overlapped <- true
+			case <-time.After(300 * time.Millisecond):
+				overlapped <- false
+			}
+			return ConnectorTerminalService(statePath, connector).Add(t.Context(), connectors.Instance{Name: "box", Kind: connectorstest.KindPlain}, nil)
+		})
+	}()
+	receive(t, entered, "the terminal add reaching its write")
+
+	declaration := make(chan error, 1)
+	go func() {
+		_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "drive:box", connOwnerParam: "sam"}))
+		close(declared)
+		declaration <- err
+	}()
+
+	if receive(t, overlapped, "the terminal add's window") {
+		t.Fatal("the connection add completed while the terminal add held the identifier: the declaration was not serialized")
+	}
+	if err := receive(t, terminal, "the terminal add"); err != nil {
+		t.Fatalf("the terminal add gave %v, want it to write the first connection", err)
+	}
+	if err := receive(t, declaration, "the connection add"); !errors.Is(err, state.ErrConnectionExists) {
+		t.Fatalf("the connection add after the terminal add gave %v, want ErrConnectionExists", err)
+	}
+}
+
+func connectorNameOf(t *testing.T, name string) contracts.ConnectorName {
+	t.Helper()
+	parsed, err := contracts.ParseConnectorName(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parsed
+}
+
+func receive[T any](t *testing.T, ch <-chan T, what string) T {
+	t.Helper()
+	select {
+	case value := <-ch:
+		return value
+	case <-time.After(5 * time.Second):
+		t.Fatalf("%s did not finish within 5s", what)
+	}
+	var zero T
+	return zero
 }
 
 func TestAnOAuthAddOverADeclaredConnectionPostsNoSignInLink(t *testing.T) {

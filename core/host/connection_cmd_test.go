@@ -216,7 +216,7 @@ func TestAddDeclaresAConnectionForItsOwnerAndTheListShowsIt(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connOwnerParam: "sam"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connOwnerParam: "sam"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
@@ -231,7 +231,7 @@ func TestAddNamesTheConnectionAfterItsOwnerWhenNoNameIsGiven(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "codex", connOwnerParam: "sam"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "codex", connOwnerParam: "sam"})); err != nil {
 		t.Fatal(err)
 	}
 	if rows := connectionRowsOf(t, catalog, st); len(rows) != 1 || rows[0].ID != "codex:sam" {
@@ -242,14 +242,14 @@ func TestAddNamesTheConnectionAfterItsOwnerWhenNoNameIsGiven(t *testing.T) {
 func TestAddWithDefaultMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if connectionRowsOf(t, catalog, st)[0].Default {
 		t.Fatal("a connection added without --default must not be the default")
 	}
 	input := contracts.Input{Args: map[string]string{connRefParam: "claude:main", connDefaultParam: "true"}}
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, input); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, input); err != nil {
 		t.Fatal(err)
 	}
 	defaults := make(map[string]bool)
@@ -264,14 +264,14 @@ func TestAddWithDefaultMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
 func TestAddRefusesAnIdentifierAlreadyListed(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
-	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
 	if !errors.Is(err, state.ErrConnectionExists) {
 		t.Fatalf("add over a stored account gave %v, want ErrConnectionExists", err)
 	}
 }
 
 func TestAddRefusesAnOwnerNoPersonHolds(t *testing.T) {
-	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:work", connOwnerParam: "nobody"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:work", connOwnerParam: "nobody"}))
 	if !errors.Is(err, state.ErrUnknownPerson) {
 		t.Fatalf("add for an unknown owner gave %v, want ErrUnknownPerson", err)
 	}
@@ -281,7 +281,7 @@ func TestAddRefusesATypeThatIsNeitherAVendorNorAFamily(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"github"}
-	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "slack:perso"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "slack:perso"}))
 	if !errors.Is(err, errConnectionType) {
 		t.Fatalf("add of a type that is neither a vendor nor a family gave %v, want the type refusal", err)
 	}
@@ -295,7 +295,7 @@ func TestAddDeclaresAConnectorOfAKnownFamilyForItsOwner(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "github", connOwnerParam: "sam", connDefaultParam: "true"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "github", connOwnerParam: "sam", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
@@ -312,7 +312,7 @@ func TestAddDeclaresANamedConnectorOfAKnownFamily(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "gmail:perso", connOwnerParam: "sam"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "gmail:perso", connOwnerParam: "sam"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
@@ -326,7 +326,7 @@ func TestAddRefusesAConnectorIdentifierAlreadyListed(t *testing.T) {
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"github"}
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
-	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "github:perso"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "github:perso"}))
 	if !errors.Is(err, state.ErrConnectionExists) {
 		t.Fatalf("add over a connector instance gave %v, want ErrConnectionExists", err)
 	}
@@ -335,10 +335,10 @@ func TestAddRefusesAConnectorIdentifierAlreadyListed(t *testing.T) {
 func TestAddWithDefaultClearsTheDefaultItReplaces(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connDefaultParam: "true"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:main", connDefaultParam: "true"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:main", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
 	defaults := make(map[string]bool)
@@ -356,7 +356,7 @@ func TestAddWithDefaultClearsTheDefaultItReplaces(t *testing.T) {
 func TestRemoveDeclaredConnectionRemovesIt(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {

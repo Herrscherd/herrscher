@@ -245,8 +245,13 @@ func ConnectorTerminalService(statePath string, connector *contracts.Connector) 
 	return connectorService(filepath.Dir(statePath), nil, connector)
 }
 
-// ConnectorTerminalFree reports whether a terminal may add name, which neither the catalogue nor a declared connection holds.
-func ConnectorTerminalFree(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
+// ConnectorTerminalAdd runs add for name under the connection identifier lock, once no catalogue instance or declared connection holds name.
+func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, add func() error) error {
+	unlock, err := lockConnectionIDs(ctx, statePath)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	if err := ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
 		return err
 	}
@@ -255,7 +260,10 @@ func ConnectorTerminalFree(ctx context.Context, messages *Messages, statePath st
 		return err
 	}
 	connID := connectorConnectionID(connector.Family(), name.String())
-	return connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID)
+	if err := connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID); err != nil {
+		return err
+	}
+	return add()
 }
 
 func (c *connectorHost) notASessionArg(path []string, param string) bool {

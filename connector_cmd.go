@@ -241,11 +241,11 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 		return err
 	}
 	service := host.ConnectorTerminalService(host.DefaultStatePath(), connector)
-	if err := host.ConnectorTerminalFree(ctx, hostMessages, host.DefaultStatePath(), connector, request.name); err != nil {
-		return err
-	}
 	instance := request.instance()
-	if err := connectInstance(ctx, messages, lang, service, request, instance); err != nil {
+	err = host.ConnectorTerminalAdd(ctx, hostMessages, host.DefaultStatePath(), connector, request.name, func() error {
+		return connectInstance(ctx, messages, lang, service, request, instance)
+	})
+	if err != nil {
 		return err
 	}
 	params := clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String(), clitext.ParamFamily: connector.Family()}

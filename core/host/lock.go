@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -19,6 +20,15 @@ import (
 func StateLockPath(statePath string) string {
 	dir, base := filepath.Split(statePath)
 	return filepath.Join(dir, "."+base+".lock")
+}
+
+func connectionIDLockPath(statePath string) string {
+	dir, base := filepath.Split(statePath)
+	return filepath.Join(dir, "."+base+".connections.lock")
+}
+
+func lockConnectionIDs(ctx context.Context, statePath string) (func(), error) {
+	return filelock.Acquire(ctx, connectionIDLockPath(statePath))
 }
 
 // LockState claims the right to serve for one state file and returns the release.

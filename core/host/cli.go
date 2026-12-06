@@ -65,6 +65,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
 	hdl.SetBotTokens(voices)
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, instID, worktrees, sessions, models)
+	warnMCPPending(options.Warnings, sessions.cliMessages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
 	seedCoord := &coordinatorSlot{}
 	schedSlot := &schedulerSlot{}
@@ -85,7 +86,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return nil, hostDeps{}, err
 	}
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) })
-	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, probeMCPServer)...)
+	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, probeMCPServer, agents, hdl)...)
 	if err := addVerbs(reg, moveVerbs...); err != nil {
 		return nil, hostDeps{}, err
 	}
@@ -181,6 +182,12 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetGateResolver(GateFor)
 	if sessions != nil {
 		hdl.SetWriteTracker(persistTracker{persists: sessions.persists})
+	}
+}
+
+func warnMCPPending(warn io.Writer, cliMessages *clitext.Messages, lang languageSource, hostState *state.State) {
+	for _, name := range hostState.MCPPendingSessions() {
+		warnCatalog(warn, cliMessages, lang, clitext.HostWarnMCPPending, clitext.Params{clitext.ParamSession: name})
 	}
 }
 

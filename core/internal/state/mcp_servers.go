@@ -24,20 +24,26 @@ const (
 	MCPDisabled  MCPStatus = "disabled"
 )
 
-// MCPServer is one entry of the daemon's MCP registry. EnvKeys names the environment variables of the server, sorted: their
-// values live in the vault, never in the state. Origin says where the server came from, empty when it was added by hand.
-// Cause and Journal record the last probe that failed.
+// MCPServer is one entry of the daemon's MCP registry.
 type MCPServer struct {
-	Name      string    `json:"name"`
-	Transport string    `json:"transport"`
-	Command   string    `json:"command,omitempty"`
-	Args      []string  `json:"args,omitempty"`
-	URL       string    `json:"url,omitempty"`
-	EnvKeys   []string  `json:"env_keys,omitempty"`
-	Origin    string    `json:"origin,omitempty"`
-	Status    MCPStatus `json:"status"`
-	Cause     string    `json:"cause,omitempty"`
-	Journal   string    `json:"journal,omitempty"`
+	Name      string     `json:"name"`
+	Transport string     `json:"transport"`
+	Command   string     `json:"command,omitempty"`
+	Args      []string   `json:"args,omitempty"`
+	URL       string     `json:"url,omitempty"`
+	EnvKeys   []string   `json:"env_keys,omitempty"`
+	Origin    string     `json:"origin,omitempty"`
+	Status    MCPStatus  `json:"status"`
+	Cause     string     `json:"cause,omitempty"`
+	Journal   string     `json:"journal,omitempty"`
+	Weight    *MCPWeight `json:"weight,omitempty"`
+}
+
+// MCPWeight is the size of the tool definitions of an MCP server, as its last successful start measured them.
+type MCPWeight struct {
+	Tools  int `json:"tools"`
+	Bytes  int `json:"bytes"`
+	Tokens int `json:"tokens"`
 }
 
 // SnapshotMCPServers returns a copy of the registered MCP servers, sorted by name.
@@ -119,20 +125,24 @@ func (s *State) UpdateMCPServer(name string, change func(*MCPServer)) (MCPServer
 	return MCPServer{}, fmt.Errorf("%w: %q", ErrUnknownMCPServer, name)
 }
 
-// RemoveMCPServer drops the MCP server named name and reports whether it was there.
+// RemoveMCPServer drops the MCP server named name from the registry and from every set, and reports whether it was there.
 func (s *State) RemoveMCPServer(name string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.MCPServers {
-		if s.MCPServers[idx].Name == name {
-			previous := slices.Clone(s.MCPServers)
-			s.MCPServers = slices.Delete(s.MCPServers, idx, idx+1)
-			if err := s.saveLocked(); err != nil {
-				s.MCPServers = previous
-				return true, err
-			}
-			return true, nil
+		if s.MCPServers[idx].Name != name {
+			continue
 		}
+		previous := s.snapshotMCPUse()
+		servers := slices.Clone(s.MCPServers)
+		s.MCPServers = slices.Delete(s.MCPServers, idx, idx+1)
+		s.pruneMCPUse(name)
+		if err := s.saveLocked(); err != nil {
+			s.MCPServers = servers
+			s.restoreMCPUse(previous)
+			return true, err
+		}
+		return true, nil
 	}
 	return false, nil
 }

@@ -132,6 +132,9 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if err := st.AddMCPServers([]state.MCPServer{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: state.MCPPending}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.SetMCPAgentUse("roblox", "neublox", true); err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)
@@ -152,8 +155,8 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read settings.json: %v", err)
 	}
-	if !strings.Contains(string(settings), "enableAllProjectMcpServers") {
-		t.Fatalf("settings.json wrong:\n%s", settings)
+	if strings.Contains(string(settings), "enableAllProjectMcpServers") {
+		t.Fatalf("settings.json approves every project server:\n%s", settings)
 	}
 
 	claude, err := os.ReadFile(filepath.Join(worktreeDir, ".claude", "CLAUDE.md"))

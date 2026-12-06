@@ -106,17 +106,19 @@ func (c Caller) isOperator() bool { return c.Session == "" }
 // Service runs the operations of one connector on its catalogue, checking
 // access and journaling each one.
 type Service struct {
-	catalog   Catalog
-	connector *contracts.Connector
-	protected []string
-	directory Directory
-	usage     *usageCache
-	oauth     *oauthTokens
+	catalog     Catalog
+	connector   *contracts.Connector
+	protected   []string
+	directory   Directory
+	usage       *usageCache
+	oauth       *oauthTokens
+	gates       *syncGates
+	forgetBound time.Duration
 }
 
 // NewService binds a catalogue to the connector whose operations it runs.
 func NewService(catalog Catalog, connector *contracts.Connector) Service {
-	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil)}
+	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newSyncGates(), forgetBound: removeFinishTimeout}
 }
 
 // Protecting is the service with names, first path segments of a worktree,
@@ -439,19 +441,27 @@ func (s Service) scopesAnswer(admitted admission, result Result) (Result, error)
 }
 
 func (s Service) build(ctx context.Context, instance Instance) (*contracts.ConnectorInstance, error) {
-	config, err := instance.config(s.catalog.dir)
+	config, secrets, err := s.inputsOf(instance)
 	if err != nil {
 		return nil, err
+	}
+	return s.connector.Build(ctx, config, secrets)
+}
+
+func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contracts.ConnectorSecrets, error) {
+	config, err := instance.config(s.catalog.dir)
+	if err != nil {
+		return contracts.ConnectorConfig{}, nil, err
 	}
 	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
 	if refresher, oauth := s.oauth.refreshers[instance.Kind]; oauth {
 		endpoint, err := s.endpointOf(instance)
 		if err != nil {
-			return nil, err
+			return contracts.ConnectorConfig{}, nil, err
 		}
 		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}
 	}
-	return s.connector.Build(ctx, config, secrets)
+	return config, secrets, nil
 }
 
 func (s Service) runCall(ctx context.Context, caller Caller, admitted admission, request Request, result Result) (Result, error) {

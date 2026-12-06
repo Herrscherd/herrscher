@@ -11,6 +11,7 @@ import (
 	_ "github.com/Herrscherd/herrscher-grok-backend"
 	_ "github.com/Herrscherd/herrscher-jev-compactor"
 	_ "github.com/Herrscherd/herrscher-llm-extractor"
+	_ "github.com/Herrscherd/herrscher-mail"
 	_ "github.com/Herrscherd/herrscher-obsidian-memory"
 	_ "github.com/Herrscherd/herrscher-orchestrator"
 	_ "github.com/Herrscherd/herrscher-pixellab-backend"

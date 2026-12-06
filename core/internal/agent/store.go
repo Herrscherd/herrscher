@@ -76,12 +76,10 @@ func buildSettings() ([]byte, error) {
 		Allow       []string `json:"allow"`
 	}
 	type cfg struct {
-		EnableAllProjectMCPServers bool  `json:"enableAllProjectMcpServers"`
-		Permissions                perms `json:"permissions"`
+		Permissions perms `json:"permissions"`
 	}
 	return json.MarshalIndent(cfg{
-		EnableAllProjectMCPServers: true,
-		Permissions:                perms{DefaultMode: "acceptEdits", Allow: allow},
+		Permissions: perms{DefaultMode: "acceptEdits", Allow: allow},
 	}, "", "  ")
 }
 

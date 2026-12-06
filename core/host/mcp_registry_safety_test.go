@@ -260,9 +260,12 @@ func materializeStaged(t *testing.T, dst string) error {
 		t.Fatal(err)
 	}
 	a.MCPSource = noMCPRegistry()
-	payload, err := stageAgentTar(newHostMessages(), a, dst, "/far/bin/herrscher")
+	payload, settings, err := stageAgentTar(newHostMessages(), a, dst, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if applyErr := agent.ApplyStagedAgent(t.Context(), dst, settings); applyErr != nil {
+		return applyErr
 	}
 	r, w, err := os.Pipe()
 	if err != nil {

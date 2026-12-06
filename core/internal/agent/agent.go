@@ -373,36 +373,62 @@ func (a Agent) MaterializeIntoAs(dst, worktreePath, herrscherBin string) error {
 
 func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selection MCPSelection) error {
 	return withHome(dst, func(home homeFS) error {
-		return a.materializeHome(home, worktreePath, herrscherBin, selection)
+		files, err := a.materializeHome(home, worktreePath, herrscherBin, selection)
+		if err != nil {
+			return err
+		}
+		return writeProviderFiles(home, files, a.resumeTestBreakpoint)
 	})
 }
 
-func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection) error {
+func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection) ([]providerFile, error) {
 	files, err := a.providerFiles(selection, worktreePath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := home.sweepScratch(); err != nil {
-		return err
+		return nil, err
 	}
 	if err := checkFootprints(home, providerRels()); err != nil {
-		return err
+		return nil, err
 	}
-	if err := a.writeSettings(home, worktreePath, herrscherBin); err != nil {
-		return err
+	if err := a.writeSettings(home, worktreePath, herrscherBin, sortedServerNames(selection.Servers)); err != nil {
+		return nil, err
 	}
 	if err := a.writeInstructions(home, worktreePath); err != nil {
-		return err
+		return nil, err
 	}
 	if herrscherBin != "" {
 		if err := writeGrokHook(home, herrscherBin, a.RTK); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return writeProviderFiles(home, files, a.resumeTestBreakpoint)
+	return files, nil
 }
 
-func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string) error {
+// StageAgent writes the agent's files for a worktree on another machine into dst, and returns its provider files, which carry the servers' environment values, in memory so that they never reach the disk of this machine.
+func (a Agent) StageAgent(dst, worktreePath, herrscherBin string) (map[string][]byte, error) {
+	selection, err := a.SelectMCP(a.Role)
+	if err != nil {
+		return nil, err
+	}
+	var files []providerFile
+	err = withHome(dst, func(home homeFS) error {
+		staged, materializeErr := a.materializeHome(home, worktreePath, herrscherBin, selection)
+		files = staged
+		return materializeErr
+	})
+	if err != nil {
+		return nil, err
+	}
+	contents := make(map[string][]byte, len(files))
+	for _, file := range files {
+		contents[file.rel] = file.content
+	}
+	return contents, nil
+}
+
+func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string, names []string) error {
 	buf, err := os.ReadFile(filepath.Join(a.Home, settingsFile))
 	if err != nil {
 		return fmt.Errorf("read %s: %w", settingsFile, err)
@@ -413,9 +439,16 @@ func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string) err
 			return err
 		}
 	}
-	rel := filepath.Join(".claude", "settings.json")
-	if err := home.write(rel, out, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", rel, err)
+	template, err := decodeSettingsObject(out)
+	if err != nil {
+		return err
+	}
+	recorded, err := readFootprints(home)
+	if err != nil {
+		return err
+	}
+	if err := writeSettingsPlan(home, &recorded, names, template); err != nil {
+		return err
 	}
 	return nil
 }

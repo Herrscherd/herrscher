@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -48,20 +49,24 @@ var ErrFolder = errors.New("the path is a folder")
 
 // Fake is an installed fake connector.
 type Fake struct {
-	family       string
-	root         string
-	mu           sync.Mutex
-	calls        []contracts.OperationCall
-	ops          []string
-	runs         []contracts.SignInRun
-	lent         []string
-	oauth        contracts.OAuthEndpoint
-	hold         chan struct{}
-	held         chan struct{}
-	unsent       bool
-	broken       bool
-	forgetBroken bool
-	limit        int
+	family        string
+	root          string
+	mu            sync.Mutex
+	calls         []contracts.OperationCall
+	ops           []string
+	runs          []contracts.SignInRun
+	lent          []string
+	oauth         contracts.OAuthEndpoint
+	hold          chan struct{}
+	held          chan struct{}
+	unsent        bool
+	broken        bool
+	forgetBroken  bool
+	forgetStarted chan struct{}
+	forgetRelease chan struct{}
+	limit         int
+	syncEvery     time.Duration
+	syncFn        func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -118,7 +123,7 @@ func (f *Fake) Connector() *contracts.Connector {
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
-	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool})
+	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod()})
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
@@ -339,7 +344,13 @@ func (f *Fake) holds(_ context.Context, dir string, name contracts.ConnectorName
 func (f *Fake) forget(_ context.Context, config contracts.ConnectorConfig) error {
 	f.mu.Lock()
 	broken := f.forgetBroken
+	started, release := f.forgetStarted, f.forgetRelease
+	f.forgetStarted, f.forgetRelease = nil, nil
 	f.mu.Unlock()
+	if started != nil {
+		close(started)
+		<-release
+	}
 	if broken {
 		return ErrForgetDown
 	}
@@ -363,6 +374,29 @@ func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
 		return contracts.ConnectorTool{Command: "fake", Remedy: "fake.remedy"}, ErrToolDown
 	}
 	return contracts.ConnectorTool{Command: "fake", Version: Version}, nil
+}
+
+// SetSync gives the fake connector a sync run by sync every period, before Connector declares it.
+func (f *Fake) SetSync(every time.Duration, run func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.syncEvery, f.syncFn = every, run
+}
+
+func (f *Fake) syncPeriod() time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.syncEvery
+}
+
+func (f *Fake) sync(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) error {
+	f.mu.Lock()
+	run := f.syncFn
+	f.mu.Unlock()
+	if run == nil {
+		return nil
+	}
+	return run(ctx, config, secrets)
 }
 
 // SetForgetBroken makes the fake connector fail to forget its files while broken is true.
@@ -408,6 +442,16 @@ func (f *Fake) Hold() (<-chan struct{}, func()) {
 	var once sync.Once
 	hold := f.hold
 	return f.held, func() { once.Do(func() { close(hold) }) }
+}
+
+// HoldForget makes the next forget wait until the returned release runs, whatever its context, and started receives when it waits.
+func (f *Fake) HoldForget() (<-chan struct{}, func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.forgetStarted, f.forgetRelease = make(chan struct{}), make(chan struct{})
+	release := f.forgetRelease
+	var once sync.Once
+	return f.forgetStarted, func() { once.Do(func() { close(release) }) }
 }
 
 // RefuseWrites makes every write fail before anything is sent.

@@ -48,6 +48,7 @@ const (
 	deviceFamily  = "device *"
 	vaultFamily   = "vault *"
 	personFamily  = "person *"
+	connFamily    = "connection *"
 	sessionCreate = "session create"
 	approveAllow  = "approve allow"
 	approveDeny   = "approve deny"
@@ -181,7 +182,7 @@ func agentVerbs() []string {
 func agentDenies() []string {
 	return append([]string{
 		approveAllow, approveDeny, "approve rule", "approve mode",
-		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, vaultFamily,
+		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
 		"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
 		"service *", "set *", "plugin add", "plugin rm",
 		"skill approve", "memory forget",
@@ -208,7 +209,7 @@ func viewerVerbs() []string {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, approveAllow, approveDeny, vaultFamily}, mcpWrites()...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, mcpWrites()...)
 }
 
 const (

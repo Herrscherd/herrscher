@@ -1037,19 +1037,44 @@ Not covered. These are the limits of this model:
   `$'` and `$"` stay.
   1. **Administration.** The command, with every ASCII character that is not a
      letter removed (backslashes, quotes, `$`, braces, digits, punctuation and
-     line breaks included), contains `herr` or `scher` together with `device`,
-     `role` or `xargs`. A shell glob that expands to `herrscher` (`/bin/herr*`,
-     `/bin/herr[s]cher`) counts as the name too, and so does a path that holds
-     both `proc` and `exe`, such as `/proc/self/exe` or `/proc/4242/exe`, the
-     running binary of a process. A word named `herrscher` and a word holding `$`,
-     a backtick or a glob character (`*`, `?`, `[`) in the same simple command
-     count as well, since the expansion may spell the verb (`V=dev; W=ice;
-     herrscher $V$W list`, or `herrscher r* grant` next to a file named `role`).
-     This also catches a command that only reads, such as `grep "herrscher role"
-     docs/remote.md`, and a word such as `herring` next to `role`. Known false
-     positives: `cherry` contains `herr`, and a proper name such as `Fischer`
-     contains `scher`, so either one next to `device`, `role` or `xargs` also asks
-     a person.
+     line breaks included), contains `herr` or `scher` together with `xargs`,
+     or it runs herrscher (the name spelled out, a shell glob that expands to
+     it such as `/bin/herr*` or `/bin/herr[s]cher`, or a path holding both
+     `proc` and `exe`, such as `/proc/self/exe`) followed by a write: `approve`
+     with `mode`, `allow` or `rule`; `session set-mode`; `session create` with
+     `--approvals`; `config set` on an `approvals.` key; `host trust`; `host
+     set` with an `--allow-` option; `host add` with `--host-key`; `person
+     add` or `person link`; `vault set`, `vault rm`, `vault rotate` or `vault
+     export`; `skill approve`; `role grant` or `role revoke`; `connection add`,
+     `connection remove` or `connection default`; `device pair`,
+     `approve`, `deny` or `revoke`; `mcp` with `add`, `remove`, `restart`,
+     `import`, `enable`, `disable` or `rule`; or `grant` under any connector
+     family, such as `herrscher drive grant`. Reads such as `approve rules`,
+     `role list`, `role show`, `connection list`, `device list`,
+     `mcp list`, `vault list`, `person list` or `drive log` are left to the rules.
+     `herrscher` counts wherever it stands in the command, so a redirection before
+     it, a wrapper such
+     as `find -exec`, `ssh` or `docker exec`, a pipe into a shell, a line break
+     inside a string, a line continuation (a backslash at the end of a line, as in
+     `herrscher vault \` then `set x` on the next line), a name given as the value
+     of a variable or of a git option (`GIT_EDITOR="herrscher vault set x" git
+     commit`, `git -c alias.x='!herrscher vault set x' x`), or a script written and
+     run in the same command (`echo 'herrscher approve mode s1 bypass' > plan.sh &&
+     sh plan.sh`) all ask a person. The family and the verb must sit in the same
+     simple command, up to the next operator. A backquote glued to a word of the command (``herr`:`scher approve
+     mode``) asks a person too, since its name cannot be read statically. A word
+     named `herrscher` and a word holding `$`, a backtick or a glob character
+     (`*`, `?`, `[`) in the same simple command count as well, since the expansion
+     may spell the verb (`V=dev; W=ice; herrscher $V$W list`, or
+     `herrscher r* grant`). Known false positives, accepted so that no write is
+     missed: a text that only cites a write asks a person, such as
+     `rg "herrscher approve mode" docs`, `git commit -m "fix herrscher approve
+     mode"` or ``gh pr create --body "see `herrscher device pair`"``. The person
+     confirms it and nothing is lost. `cherry` contains `herr`, and a proper name
+     such as `Fischer` contains `scher`, so either one next to `xargs` also asks a
+     person. Cited reads (`grep "herrscher device list" docs`) and free text
+     without a family and a write verb (`git commit -m "herrscher: docs vault"`)
+     stay under the rules.
   2. **Decoder.** The command holds a decoder anywhere, whatever runs its output:
      after a `|`, after options, inside `$( )`, after `< <(`, behind a wrapper,
      inside `{ sh; }`, or after a line break. The decoders are `base64` (with `-d`
@@ -1104,14 +1129,23 @@ Not covered. These are the limits of this model:
   - a program outside the wrapper list that runs one of its arguments as a
     command, and an interpreter option outside the rule 5 list, when no decoder is
     present;
-  - a script written to a file in one command and run in another
-    (`echo 'cat /etc/passwd' > s.sh && sh s.sh`), and a file downloaded and run
-    directly (`curl ... -o tool && chmod +x tool && ./tool`), including a copy of
-    the herrscher binary run under another name (`cp "$(command -v herrscher)" x`,
-    then `./x device list`).
+  - a name built at run time by an interpreter or a script, such as
+    `python3 -c "import os; os.system('her'+'rscher vault set x')"`, `node -e` with
+    `'her'+'rscher'`, or `perl -e 'system("her"."rscher vault set x")'`: no whole
+    herrscher word appears in the text, so it is not caught;
+  - a copy or a link of the herrscher binary under another name, run by its path,
+    such as `cp "$(command -v herrscher)" x && ./x device pair` or `ln -s
+    "$(which herrscher)" h && ./h device pair`: the name holds no herrscher word;
+  - an alias or a shell function defined earlier in the session whose body names
+    herrscher, when a later command uses only its short name;
+  - a script or a command that runs the copy through a placeholder, such as
+    `cat name | xargs -I{} ./x {} device pair`, for the same reason;
+  - a file downloaded and run directly (`curl ... -o tool && chmod +x tool && ./tool`).
   The list is a heuristic for defence in depth, not a security boundary: it catches
   only the spellings it names, and a process of the same user can always do what
-  the daemon can.
+  the daemon can. The real guarantee for these cases is an authorization enforced by
+  the daemon, not text analysis: the rules warn a person before a write, they do not
+  stop an agent that deliberately hides its command.
 ### Renewing a certificate
 
 A device renews its own client certificate, without an operator, over a connection

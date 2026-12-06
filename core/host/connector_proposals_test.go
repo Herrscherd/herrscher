@@ -309,7 +309,7 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 }
 
 func TestInviteKeepIgnoreAndProposalsAreOperatorOnlyInTheirClass(t *testing.T) {
-	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{calendarConnector(&memoryCalendar{})})
+	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{calendarConnector(&memoryCalendar{})})
 	for _, path := range [][]string{{"calendar", "invite"}, {"calendar", "keep"}, {"calendar", "ignore"}, {"calendar", "proposals"}} {
 		if got := hosted.class(path); got != authz.ConnectorOperatorOnly {
 			t.Errorf("%v: class %v, want operator only", path, got)
@@ -428,7 +428,7 @@ func TestAnAgentCannotCreateFromASessionButTheOperatorCan(t *testing.T) {
 func TestAClaimedProposalCannotBeClaimedTwice(t *testing.T) {
 	rig, _ := newCalendarRig(t)
 	id := proposeRevue(t, rig)
-	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), rig.store, rig.partDir, &noticeSlot{}, calendarConnector(&memoryCalendar{}))
+	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), rig.store, rig.partDir, &noticeSlot{}, calendarConnector(&memoryCalendar{}))
 	if _, err := verbs.claim(id); err != nil {
 		t.Fatalf("first claim: %v", err)
 	}

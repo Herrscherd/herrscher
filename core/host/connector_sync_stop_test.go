@@ -29,7 +29,7 @@ func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "drive1", Kind: connectorstest.KindPlain}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, []*contracts.Connector{fake.Connector()})
+	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, []*contracts.Connector{fake.Connector()})
 	ctx, cancel := context.WithCancel(t.Context())
 	syncStopped := make(chan struct{})
 	go func() {

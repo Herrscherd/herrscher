@@ -9277,6 +9277,86 @@
   {"id": "cli.host.fault.connector_events_read", "description": "Error of a connector verb shown to the operator when the events of the calendar cannot be read", "other": "the events of the calendar cannot be read"},
   {"id": "cli.host.fault.connector_create_from_session", "description": "Refusal shown to a session that runs the create operation of a calendar directly", "other": "a session never creates an event: run calendar propose, and the operator keeps the proposal"},
   {
+    "id": "cli.help.cmd.connection.list",
+    "description": "Help of the connection list command",
+    "other": "list the connections: identifier, type, owner, source, default and last use; no secret is shown"
+  },
+  {
+    "id": "cli.help.cmd.connection.add",
+    "description": "Help of the connection add command",
+    "other": "declare a connection of a vendor type for an owner, such as `connection add claude:work --owner sam`; its name defaults to the owner, and --default makes it the default of its owner and type"
+  },
+  {
+    "id": "cli.help.cmd.connection.default",
+    "description": "Help of the connection default command",
+    "other": "make a connection the default of its type"
+  },
+  {
+    "id": "cli.help.cmd.connection.remove",
+    "description": "Help of the connection remove command",
+    "other": "remove a declared connection, refused while a live session uses it and for a connection that an account, a provider key or a connector stores"
+  },
+  {
+    "id": "cli.help.param.connection.ref",
+    "description": "Help of the connection reference parameter",
+    "other": "the connection as type:name, such as claude:max-1 or codex:work, as `herrscher connection list` shows it"
+  },
+  {
+    "id": "cli.help.param.connection.owner",
+    "description": "Help of the connection owner parameter",
+    "other": "the person the connection belongs to; the local person when it is left out"
+  },
+  {
+    "id": "cli.help.param.connection.default",
+    "description": "Help of the connection default flag",
+    "other": "make the new connection the default of its owner and type"
+  },
+  {
+    "id": "cli.host.connection.default",
+    "description": "Reply of a connection command, a connection became the default; ID is its identifier",
+    "other": "{{.ID}} is now the default connection of its owner and type"
+  },
+  {
+    "id": "cli.host.connection.added",
+    "description": "Reply of a connection add; ID is the new identifier",
+    "other": "{{.ID}} is declared"
+  },
+  {
+    "id": "cli.host.connection.row",
+    "description": "One row of the connection list; ID, Type, Owner, Source, Default and LastUsed are shown in that order",
+    "other": "{{.ID}}  type {{.Type}}  owner {{.Owner}}  source {{.Source}}  default {{.Default}}  last used {{.LastUsed}}"
+  },
+  {
+    "id": "cli.host.connection.list_empty",
+    "description": "Reply of a connection list with no connection",
+    "other": "no connection is listed yet; `herrscher connection add <type[:name]>` declares one, and an account, a provider key or a connector adds its own"
+  },
+  {
+    "id": "cli.host.connection.never_used",
+    "description": "The last use of a connection that no session has resolved yet",
+    "other": "never"
+  },
+  {
+    "id": "cli.host.fault.connection_operator",
+    "description": "Error of a host command: a connection verb run by a gateway identity that holds no role",
+    "other": "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them"
+  },
+  {
+    "id": "cli.host.fault.connection_ref_missing",
+    "description": "Error of a connection verb: no connection named",
+    "other": "herrscher: name the connection, for example `herrscher connection list` shows the identifiers"
+  },
+  {
+    "id": "cli.host.fault.connection_managed",
+    "description": "Error of a connection verb: the connection is computed from its source, and only its own verb removes it",
+    "other": "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration"
+  },
+  {
+    "id": "cli.host.fault.connection_type",
+    "description": "Error of a connection verb: a declared connection must be of a vendor type or of a connector family",
+    "other": "herrscher: a declared connection has a type that is neither a vendor nor a connector family"
+  },
+  {
     "id": "cli.help.cmd.mcp.rule",
     "description": "Help of mcp rule",
     "other": "set the rule of one tool of an MCP server: auto runs it, ask puts each call to you, never refuses it before it runs"

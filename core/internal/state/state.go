@@ -51,14 +51,15 @@ type Session struct {
 	// an opaque invocation string, it lets a resume look up the model's ROUTE,
 	// so we know whether gateway credentials need to be re-injected. Empty for
 	// sessions created before the catalog existed.
-	ModelID  string `json:"modelId,omitempty"`
-	Worktree string `json:"worktree,omitempty"`
-	Scratch  bool   `json:"scratch,omitempty"`
-	Dir      string `json:"dir,omitempty"`
-	Project  string `json:"project,omitempty"`
-	Agent    string `json:"agent,omitempty"`
-	Person   string `json:"person,omitempty"`
-	Account  string `json:"account,omitempty"`
+	ModelID    string `json:"modelId,omitempty"`
+	Worktree   string `json:"worktree,omitempty"`
+	Scratch    bool   `json:"scratch,omitempty"`
+	Dir        string `json:"dir,omitempty"`
+	Project    string `json:"project,omitempty"`
+	Agent      string `json:"agent,omitempty"`
+	Person     string `json:"person,omitempty"`
+	Account    string `json:"account,omitempty"`
+	Connection string `json:"connection,omitempty"`
 	// Host names the place this session's process runs, as registered by
 	// `host add`. Empty means this machine, which is every session written
 	// before remote execution existed.
@@ -187,12 +188,13 @@ type State struct {
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic
 	// write. See hosts.go for the accessors.
-	Hosts         []Host              `json:"hosts,omitempty"`
-	MCPServers    []MCPServer         `json:"mcpServers,omitempty"`
-	MCPAgentUse   map[string][]string `json:"mcpAgentUse,omitempty"`
-	MCPDefaultUse []string            `json:"mcpDefaultUse,omitempty"`
-	MCPPending    []string            `json:"mcpPending,omitempty"`
-	People        []Person            `json:"people,omitempty"`
+	Hosts           []Host              `json:"hosts,omitempty"`
+	MCPServers      []MCPServer         `json:"mcpServers,omitempty"`
+	MCPAgentUse     map[string][]string `json:"mcpAgentUse,omitempty"`
+	MCPDefaultUse   []string            `json:"mcpDefaultUse,omitempty"`
+	MCPPending      []string            `json:"mcpPending,omitempty"`
+	People          []Person            `json:"people,omitempty"`
+	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in

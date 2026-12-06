@@ -95,7 +95,7 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 	if listenErr != nil {
 		t.Fatalf("open command socket: %v", listenErr)
 	}
-	served := acceptCommands(ctx, listener, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, time.Second, func(time.Duration) {})
+	served := acceptCommands(ctx, listener, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, serverJoinBudget, func(time.Duration) {})
 	return driveRig{
 		escalationRig: escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, events: events},
 		catalog:       catalog,

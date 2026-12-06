@@ -65,12 +65,17 @@ func (r driveRig) allowOnly(t *testing.T, subject string) {
 	}
 }
 
+const (
+	serverSettleGuard = 5 * time.Second
+	serverJoinBudget  = 30 * time.Second
+)
+
 func (r driveRig) settleServer(t *testing.T) {
 	t.Helper()
 	r.stopServing()
 	select {
 	case <-r.served.released:
-	case <-time.After(5 * time.Second):
+	case <-time.After(serverSettleGuard):
 		t.Fatal("the command socket still runs a handler after it was stopped")
 	}
 }

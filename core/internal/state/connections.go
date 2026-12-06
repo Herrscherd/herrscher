@@ -104,6 +104,23 @@ func (s *State) AddDeclaredConnection(connID, connectionType, owner string, make
 	return s.saveLocked()
 }
 
+// AttachConnection records the owner of a connection the daemon has just stored, and makes it the default of that owner and type when asked.
+func (s *State) AttachConnection(connID, connectionType, owner string, makeDefault bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.personIndexLocked(owner) < 0 {
+		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
+	}
+	idx := s.ensureMarkLocked(connID, connectionType)
+	if makeDefault {
+		s.clearDefaultLocked(owner, connectionType)
+	}
+	s.ConnectionMarks[idx].Owner = owner
+	s.ConnectionMarks[idx].Default = makeDefault
+	s.ConnectionMarks[idx].LastUsed = nil
+	return s.saveLocked()
+}
+
 // RemoveDeclaredConnection forgets a declared connection and its marks, unless a session is bound to it.
 func (s *State) RemoveDeclaredConnection(connID string) error {
 	s.mu.Lock()

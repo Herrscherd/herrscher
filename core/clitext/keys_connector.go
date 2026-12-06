@@ -21,6 +21,7 @@ const (
 	CmdParamConnectorKind                   = "cli.help.param.connector.kind"
 	CmdParamConnectorFolders                = "cli.help.param.connector.folders"
 	CmdParamConnectorAgents                 = "cli.help.param.connector.agents"
+	CmdParamConnectorDefault                = "cli.help.param.connector.default"
 	HostConnectorNone                       = "cli.host.connector.none"
 	HostConnectorNeedsReconnect             = "cli.host.connector.needs_reconnect"
 	HostConnectorTokensUnreadable           = "cli.host.connector.tokens_unreadable"
@@ -104,6 +105,7 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorKind:                      nil,
 		CmdParamConnectorFolders:                   nil,
 		CmdParamConnectorAgents:                    nil,
+		CmdParamConnectorDefault:                   nil,
 		HostConnectorNone:                          {ParamFamily},
 		HostConnectorNeedsReconnect:                nil,
 		HostConnectorTokensUnreadable:              nil,

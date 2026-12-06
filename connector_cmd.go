@@ -34,12 +34,13 @@ var (
 )
 
 type connectorAdd struct {
-	name     contracts.ConnectorName
-	kind     contracts.ConnectorKind
-	folders  []string
-	access   connectors.Access
-	settings map[string]string
-	envs     map[string]string
+	name        contracts.ConnectorName
+	kind        contracts.ConnectorKind
+	folders     []string
+	access      connectors.Access
+	settings    map[string]string
+	envs        map[string]string
+	makeDefault bool
 }
 
 func terminalConnector(family string) (*contracts.Connector, bool) {
@@ -54,7 +55,7 @@ func terminalConnector(family string) (*contracts.Connector, bool) {
 func runConnector(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
 	inSession := os.Getenv(host.SessionCommandSocketVar) != ""
 	if len(args) > 0 && args[0] == connectorSubAdd && !inSession {
-		return runConnectorAdd(ctx, messages, connector, args[1:])
+		return runConnectorAdd(ctx, layout, messages, hostMessages, connector, args[1:])
 	}
 	if !inSession {
 		args = absoluteLocalPaths(args, localParams(connector))
@@ -157,6 +158,7 @@ func parseConnectorAdd(messages *clitext.Messages, lang i18n.Language, connector
 	kind := flags.String("kind", "", "")
 	folders := flags.String("folders", "", "")
 	agents := flags.String("agents", "none", "")
+	makeDefault := flags.Bool("default", false, "")
 	values := make(map[string]*string)
 	for _, setting := range settingKeys(connector) {
 		name := setting.Key
@@ -170,7 +172,7 @@ func parseConnectorAdd(messages *clitext.Messages, lang i18n.Language, connector
 	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 0 {
 		return connectorAdd{}, connectorUsage(messages, lang, connector)
 	}
-	request := connectorAdd{settings: make(map[string]string), envs: make(map[string]string)}
+	request := connectorAdd{settings: make(map[string]string), envs: make(map[string]string), makeDefault: *makeDefault}
 	var err error
 	if request.name, err = contracts.ParseConnectorName(args[0]); err != nil {
 		return connectorAdd{}, err
@@ -232,7 +234,7 @@ func (r *connectorAdd) instance() connectors.Instance {
 	return instance
 }
 
-func runConnectorAdd(ctx context.Context, messages *clitext.Messages, connector *contracts.Connector, args []string) error {
+func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
 	lang := clitext.ClientLanguage()
 	request, err := parseConnectorAdd(messages, lang, connector, args)
 	if err != nil {
@@ -247,7 +249,13 @@ func runConnectorAdd(ctx context.Context, messages *clitext.Messages, connector 
 		return err
 	}
 	params := clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String(), clitext.ParamFamily: connector.Family()}
-	return writeText(os.Stdout, messages.For(lang), clitext.ConnectorAdded, params)
+	if err := writeText(os.Stdout, messages.For(lang), clitext.ConnectorAdded, params); err != nil {
+		return err
+	}
+	if !request.makeDefault {
+		return nil
+	}
+	return runForwarded(ctx, layout, messages, hostMessages, "connection", []string{"default", connector.Family() + ":" + instance.Name})
 }
 
 func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, request connectorAdd, instance connectors.Instance) error {

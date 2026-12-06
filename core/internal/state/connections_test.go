@@ -189,6 +189,67 @@ func TestLivenessIsReadUnderTheStateLock(t *testing.T) {
 	}
 }
 
+func TestAttachMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("claude:sam", "claude", "sam", true); err != nil {
+		t.Fatal(err)
+	}
+	live := liveSet("claude:sam")
+	if got := s.DefaultConnection("sam", "claude", live); got != "claude:sam" {
+		t.Fatalf("sam's default = %q, want claude:sam", got)
+	}
+	if got := s.DefaultConnection(LocalPersonID, "claude", live); got != "" {
+		t.Fatalf("local default = %q, want none: an attached connection must not become the local default", got)
+	}
+}
+
+func TestAttachWithoutDefaultKeepsTheCurrentDefault(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("claude:max-2", "claude", LocalPersonID, false); err != nil {
+		t.Fatal(err)
+	}
+	live := liveSet("claude:max-1", "claude:max-2")
+	if got := s.DefaultConnection(LocalPersonID, "claude", live); got != "claude:max-1" {
+		t.Fatalf("default = %q, want claude:max-1 kept: attaching without --default must not move it", got)
+	}
+	for _, mark := range s.SnapshotConnectionMarks() {
+		if mark.ID == "claude:max-2" && mark.Default {
+			t.Fatal("claude:max-2 became the default although it was attached without --default")
+		}
+	}
+}
+
+func TestAttachWithDefaultDropsTheDefaultItReplaces(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("claude:max-2", "claude", LocalPersonID, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.DefaultConnection(LocalPersonID, "claude", liveSet("claude:max-1", "claude:max-2")); got != "claude:max-2" {
+		t.Fatalf("default = %q, want claude:max-2 after an attach with --default", got)
+	}
+	for _, mark := range s.SnapshotConnectionMarks() {
+		if mark.ID == "claude:max-1" && mark.Default {
+			t.Fatal("claude:max-1 keeps its default mark after claude:max-2 was attached as the default")
+		}
+	}
+}
+
+func TestAttachRefusesAnOwnerNoPersonHolds(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.AttachConnection("claude:work", "claude", "nobody", false); !errors.Is(err, ErrUnknownPerson) {
+		t.Fatalf("attach for an unknown owner gave %v, want ErrUnknownPerson", err)
+	}
+}
+
 func TestAddDeclaredRefusesAnOwnerNoPersonHolds(t *testing.T) {
 	s := newConnectionState(t)
 	if err := s.AddDeclaredConnection("claude:work", "claude", "nobody", false, computed()); !errors.Is(err, ErrUnknownPerson) {

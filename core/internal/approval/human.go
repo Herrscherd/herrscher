@@ -104,7 +104,7 @@ func writesHerrscher(args []string) bool {
 	case "connection":
 		return slices.Contains([]string{wordAdd, "remove", "default"}, verb)
 	}
-	return verb == "grant"
+	return verb == "grant" || verb == wordAdd && hasFlag(args, "--default")
 }
 
 func hasFlag(args []string, flag string) bool {

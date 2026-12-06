@@ -47,6 +47,12 @@ owned by the local person (`local`). A declared connection is owned by the perso
 given with `--owner`, and `local` when the flag is absent. An unknown owner is
 refused with `ErrUnknownPerson`.
 
+A connector connection is owned by the person of the session that added it, and
+by `local` when the add runs from a terminal. The owner is not a parameter of
+`<famille> add`: a session does not choose whose credential it adds. With
+`--default`, the add also makes the new connection the default of that owner and
+type, as `connection add --default` does.
+
 The daemon keeps these marks per connection in its state:
 
 | Mark | Meaning |
@@ -78,8 +84,9 @@ A computed connection is created by the verb of its source:
 
 - A profile: `herrscher account add`, removed with `herrscher account remove`.
 - A provider key: the `keys.providers` section of the configuration.
-- A connector: its family's add verb, removed with its family's remove verb
-  (`<famille> remove`).
+- A connector: its family's add verb (`<famille> add`, with `--default` to make
+  the new connection the default of its owner and type), removed with its
+  family's remove verb (`<famille> remove`).
 
 ## Errors
 

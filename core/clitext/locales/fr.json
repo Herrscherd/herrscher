@@ -8104,6 +8104,11 @@
     "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read ou write"
   },
   {
+    "id": "cli.help.param.connector.default",
+    "description": "Help of the parameter default of the add verb",
+    "other": "faire de la nouvelle connexion le défaut de son propriétaire et de son type"
+  },
+  {
     "id": "cli.host.connector.none",
     "description": "Reply of the list verb when no instance is visible",
     "other": "Aucun {{.Family}}. L'opérateur en branche un avec `herrscher {{.Family}} add <nom> --kind <type>`."

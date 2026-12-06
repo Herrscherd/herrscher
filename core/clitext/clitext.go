@@ -153,6 +153,8 @@ const (
 	ParamUsage      = "Usage"
 	ParamEnvFile    = "EnvFile"
 	ParamStart      = "Start"
+	ParamEnd        = "End"
+	ParamOrigin     = "Origin"
 	ParamTask       = "Task"
 	ParamVersion    = "Version"
 	ParamInstalled  = "Installed"

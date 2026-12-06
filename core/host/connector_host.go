@@ -79,7 +79,7 @@ func (v *connectorVerbs) selfTool(path []string) bool {
 		return spec.Effect == contracts.EffectRead
 	}
 	verb, ok := v.hostVerb(path)
-	return ok && (verb == verbList || verb == verbLog)
+	return ok && (verb == verbList || verb == verbLog || verb == verbPropose)
 }
 
 func (c *connectorHost) of(path []string) (*connectorVerbs, bool) {

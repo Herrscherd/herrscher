@@ -10,6 +10,11 @@ const (
 	CmdHelpConnectorAdd                     = "cli.help.cmd.connector.add"
 	CmdHelpConnectorUsage                   = "cli.help.cmd.connector.usage"
 	CmdHelpConnectorPrune                   = "cli.help.cmd.connector.prune"
+	CmdHelpConnectorPropose                 = "cli.help.cmd.connector.propose"
+	CmdHelpConnectorProposals               = "cli.help.cmd.connector.proposals"
+	CmdHelpConnectorKeep                    = "cli.help.cmd.connector.keep"
+	CmdHelpConnectorIgnore                  = "cli.help.cmd.connector.ignore"
+	CmdParamConnectorProposal               = "cli.help.param.connector.proposal"
 	CmdParamConnectorPruneSession           = "cli.help.param.connector.prune_session"
 	CmdParamConnectorPruneGone              = "cli.help.param.connector.prune_gone"
 	CmdParamConnectorInstance               = "cli.help.param.connector.instance"
@@ -38,6 +43,18 @@ const (
 	HostConnectorUsageTree                  = "cli.host.connector.usage_tree"
 	HostConnectorUsageTotal                 = "cli.host.connector.usage_total"
 	HostConnectorPruned                     = "cli.host.connector.pruned"
+	HostConnectorProposed                   = "cli.host.connector.proposed"
+	HostConnectorIgnored                    = "cli.host.connector.ignored"
+	HostConnectorNoProposals                = "cli.host.connector.no_proposals"
+	HostConnectorAgendaPoint                = "cli.host.connector.agenda_point"
+	HostConnectorAgendaSpan                 = "cli.host.connector.agenda_span"
+	HostConnectorAgendaEmpty                = "cli.host.connector.agenda_empty"
+	HostConnectorOriginCalendar             = "cli.host.connector.origin_calendar"
+	HostConnectorOriginSchedule             = "cli.host.connector.origin_schedule"
+	HostFaultConnectorProposalMissing       = "cli.host.fault.connector_proposal_missing"
+	HostFaultConnectorProposalName          = "cli.host.fault.connector_proposal_name"
+	HostFaultConnectorSlotTaken             = "cli.host.fault.connector_slot_taken"
+	HostFaultConnectorSlotUnchecked         = "cli.host.fault.connector_slot_unchecked"
 	ConnectorUsage                          = "cli.connector.usage"
 	ConnectorAdded                          = "cli.connector.added"
 	ConnectorSecretMissing                  = "cli.connector.secret_missing"
@@ -93,6 +110,11 @@ func connectorKeys() map[Key][]string {
 		CmdHelpConnectorAdd:                        nil,
 		CmdHelpConnectorUsage:                      nil,
 		CmdHelpConnectorPrune:                      nil,
+		CmdHelpConnectorPropose:                    nil,
+		CmdHelpConnectorProposals:                  nil,
+		CmdHelpConnectorKeep:                       nil,
+		CmdHelpConnectorIgnore:                     nil,
+		CmdParamConnectorProposal:                  nil,
 		CmdParamConnectorPruneSession:              nil,
 		CmdParamConnectorPruneGone:                 nil,
 		CmdParamConnectorInstance:                  nil,
@@ -121,6 +143,18 @@ func connectorKeys() map[Key][]string {
 		HostConnectorUsageTree:                     {ParamName, ParamBytes},
 		HostConnectorUsageTotal:                    {ParamBytes, ParamLimit},
 		HostConnectorPruned:                        {ParamCount, ParamBytes},
+		HostConnectorProposed:                      {ParamID, ParamInstance},
+		HostConnectorIgnored:                       {ParamID},
+		HostConnectorNoProposals:                   {ParamFamily},
+		HostConnectorAgendaPoint:                   {ParamStart, ParamTitle, ParamOrigin},
+		HostConnectorAgendaSpan:                    {ParamStart, ParamEnd, ParamTitle, ParamOrigin},
+		HostConnectorAgendaEmpty:                   nil,
+		HostConnectorOriginCalendar:                nil,
+		HostConnectorOriginSchedule:                nil,
+		HostFaultConnectorProposalMissing:          nil,
+		HostFaultConnectorProposalName:             nil,
+		HostFaultConnectorSlotTaken:                nil,
+		HostFaultConnectorSlotUnchecked:            nil,
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},
 		ConnectorSecretMissing:                     {ParamName},

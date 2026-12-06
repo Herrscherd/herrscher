@@ -417,10 +417,11 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 
 func mcpToolPolicy(hostState *state.State) approval.Policy {
 	var policy approval.Policy
-	for _, server := range hostState.SnapshotMCPServers() {
-		for tool, rule := range server.ToolRules {
+	servers := hostState.SnapshotMCPServers()
+	for i := range servers {
+		for tool, rule := range servers[i].ToolRules {
 			if decision, ok := mcpToolDecision(rule); ok {
-				policy = append(policy, approval.Rule{Decision: decision, Tool: approval.MCPTool(server.Name, tool)})
+				policy = append(policy, approval.Rule{Decision: decision, Tool: approval.MCPTool(servers[i].Name, tool)})
 			}
 		}
 	}

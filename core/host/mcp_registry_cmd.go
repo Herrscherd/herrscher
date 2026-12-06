@@ -400,6 +400,8 @@ func (r mcpRegistry) list() string {
 
 func mcpRuleKey(rule state.MCPToolRule) clitext.Key {
 	switch rule {
+	case state.MCPToolAuto:
+		return clitext.MCPRuleAuto
 	case state.MCPToolAsk:
 		return clitext.MCPRuleAsk
 	case state.MCPToolNever:
@@ -414,8 +416,8 @@ type mcpWeightSum struct {
 
 func (r mcpRegistry) weightTotals(text *clitext.Translator, servers []state.MCPServer, agentUses map[string][]string, defaults []string) string {
 	byName := make(map[string]state.MCPServer, len(servers))
-	for _, server := range servers {
-		byName[server.Name] = server
+	for i := range servers {
+		byName[servers[i].Name] = servers[i]
 	}
 	var body strings.Builder
 	for _, agentName := range slices.Sorted(maps.Keys(agentUses)) {

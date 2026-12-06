@@ -116,15 +116,11 @@ func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error)
 	}
 }
 
-func (h *Handler) materializeOn(ctx context.Context, hostName string, profile agent.Agent, worktreePath string, hook bool) error {
+func (h *Handler) materializeOn(ctx context.Context, hostName string, profile agent.Agent, worktreePath string) error {
 	if hostName == "" || h.hs == nil {
-		bin := ""
-		if hook {
-			bin = agent.SelfBin()
-		}
-		return profile.MaterializeAs(ctx, worktreePath, bin)
+		return profile.MaterializeAs(ctx, worktreePath, agent.SelfBin())
 	}
-	return h.hs.Materialize(ctx, hostName, profile, worktreePath, hook)
+	return h.hs.Materialize(ctx, hostName, profile, worktreePath)
 }
 
 // SetLanguage wires the operator language the messages of the session verbs

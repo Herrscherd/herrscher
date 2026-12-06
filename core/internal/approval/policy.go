@@ -274,10 +274,9 @@ func IsRead(tool string) bool {
 	return false
 }
 
-// Judged reports whether mode sends this call to the judge: smart mode judges
-// every call that is not a read, is not refused, and is not allowed by a rule.
+// Judged reports whether smart mode sends a call to the judge, which never rates a read, a refused call or a call a rule names.
 func Judged(m Mode, tool string, decided Decision, matched bool) bool {
-	return m == ModeSmart && !IsRead(tool) && decided != Deny && (decided != Allow || !matched)
+	return m == ModeSmart && !IsRead(tool) && decided != Deny && !matched
 }
 
 const shellOperators = ";&|`$<>()\\"
@@ -358,9 +357,7 @@ func runsCommand(tool string) bool {
 func Apply(mode Mode, tool string, decided Decision, matched bool) Decision {
 	unmatched := decided == Allow && !matched
 	switch mode {
-	case ModeBypass:
-		return Allow
-	case ModeAuto:
+	case ModeAuto, ModeBypass:
 		return autoVerdict(decided)
 	case ModePlan:
 		return planVerdict(tool, decided)

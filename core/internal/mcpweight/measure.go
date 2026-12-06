@@ -81,15 +81,16 @@ var (
 
 // Result is the weight of one server's tool definitions, or the reason it has none. Cause is set when the server was not measured, and also when it was measured but did not stop cleanly, in which case Measured stays true. Detail is the Go error text, a machine field for --json only, and Stderr is the raw tail of the server's own stderr, up to StderrTailBytes, which is data from a third party: the caller masks and cuts it before it is shown.
 type Result struct {
-	Name      string `json:"name"`
-	Transport string `json:"transport"`
-	Measured  bool   `json:"measured"`
-	Tools     int    `json:"tools"`
-	Bytes     int    `json:"bytes"`
-	Tokens    int    `json:"tokens"`
-	Cause     Cause  `json:"cause,omitempty"`
-	Detail    string `json:"detail,omitempty"`
-	Stderr    string `json:"stderr,omitempty"`
+	Name      string   `json:"name"`
+	Transport string   `json:"transport"`
+	Measured  bool     `json:"measured"`
+	Tools     int      `json:"tools"`
+	Bytes     int      `json:"bytes"`
+	Tokens    int      `json:"tokens"`
+	ToolNames []string `json:"tool_names,omitempty"`
+	Cause     Cause    `json:"cause,omitempty"`
+	Detail    string   `json:"detail,omitempty"`
+	Stderr    string   `json:"stderr,omitempty"`
 }
 
 type failure struct {
@@ -175,11 +176,17 @@ func Measure(ctx context.Context, server agent.MCPServer, timeout time.Duration,
 // Measurer measures servers under one slot pool shared by all its calls, so that reports asked at the same time never run more than Concurrency servers together.
 type Measurer struct {
 	slots chan struct{}
+	opts  []Option
 }
 
-// NewMeasurer returns a Measurer that keeps at most Concurrency stdio servers running at a time.
-func NewMeasurer() *Measurer {
-	return &Measurer{slots: make(chan struct{}, Concurrency)}
+// NewMeasurer returns a Measurer that keeps at most Concurrency stdio servers running at a time, and starts each of them with opts.
+func NewMeasurer(opts ...Option) *Measurer {
+	return &Measurer{slots: make(chan struct{}, Concurrency), opts: opts}
+}
+
+// Probe measures one server under the measurer's slots and options, as MeasureAll does.
+func (m *Measurer) Probe(ctx context.Context, server agent.MCPServer) Result {
+	return m.measureInTurn(ctx, server)
 }
 
 // MeasureAll measures the servers within one budget, each stdio server only once it holds one of the measurer's slots, and the results keep the order of the servers given. A server the budget or the caller cuts short while it waits for a slot is reported with its cause, and every server gets a Result.
@@ -205,7 +212,7 @@ func (m *Measurer) measureInTurn(ctx context.Context, server agent.MCPServer) Re
 		return Result{Name: server.Name, Transport: server.Transport(), Cause: causeOf(err), Detail: err.Error()}
 	}
 	defer m.release()
-	return Measure(ctx, server, DefaultTimeout)
+	return Measure(ctx, server, DefaultTimeout, m.opts...)
 }
 
 func (m *Measurer) acquire(ctx context.Context) error {
@@ -224,10 +231,18 @@ func (m *Measurer) release() {
 func fillWeight(result *Result, tools []json.RawMessage) {
 	var definitions strings.Builder
 	definitions.Grow(totalBytes(tools))
+	names := make([]string, 0, len(tools))
 	for _, tool := range tools {
 		definitions.Write(tool)
+		var named struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(tool, &named) == nil && named.Name != "" {
+			names = append(names, named.Name)
+		}
 	}
 	result.Measured = true
+	result.ToolNames = names
 	result.Tools = len(tools)
 	result.Bytes = definitions.Len()
 	result.Tokens = contextwindow.EstimateTokens(definitions.String())

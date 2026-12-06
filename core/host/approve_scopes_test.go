@@ -290,7 +290,7 @@ func TestSmartAsksAboutMediumAndHighRiskCalls(t *testing.T) {
 	}
 }
 
-func TestSmartWithoutAModelFallsBackToAskWithAWarning(t *testing.T) {
+func TestSmartWithoutAModelLeavesAnAskRuleToTheOperator(t *testing.T) {
 	var warn bytes.Buffer
 	approvals := newApprovalTable(io.Discard)
 	approvals.judge = nil
@@ -301,8 +301,8 @@ func TestSmartWithoutAModelFallsBackToAskWithAWarning(t *testing.T) {
 	p := onlyPending(t, approvals)
 	answerApprovalPick(approvals, "s1", approvalPickPrefix+p.ID+":allow")
 	awaitAsk(t, out)
-	if !strings.Contains(warn.String(), "smart mode has no model") {
-		t.Fatalf("warning %q: smart without a model must say so to the operator", warn.String())
+	if warn.Len() != 0 {
+		t.Fatalf("warning %q: an ask rule never reaches the rating, so no model warning is due", warn.String())
 	}
 }
 

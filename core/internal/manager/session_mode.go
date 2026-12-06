@@ -65,11 +65,8 @@ func (h *Handler) sessionGetModeRun(_ context.Context, input contracts.Input) (c
 
 func (h *Handler) setModeReply(sess state.Session, mode string, gate approvalGate) string {
 	reply := h.text(clitext.SessionModeSet, clitext.Params{clitext.ParamName: sess.Name, clitext.ParamMode: mode})
-	if !gate.enforced && mode != approval.ModeBypass.String() {
+	if !gate.enforced {
 		reply += h.text(clitext.SessionModeUnenforced, clitext.Params{clitext.ParamVendor: vendorLabel(sess.Vendor), clitext.ParamName: sess.Name})
-	}
-	if sess.Approvals == approval.ModeBypass.String() && mode != approval.ModeBypass.String() {
-		reply += h.text(clitext.SessionModeRecreateNotice, nil)
 	}
 	return reply
 }

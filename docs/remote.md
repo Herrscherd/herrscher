@@ -1038,9 +1038,11 @@ Not covered. These are the limits of this model:
      letter removed (backslashes, quotes, `$`, braces, digits, punctuation and
      line breaks included), contains `herr` or `scher` together with `device`,
      `role` or `xargs`, or `mcp` with `add`, `remove`, `restart`, `import`, `enable`,
-     `disable` or `rule`, or `approve` with `allow`. A shell glob that expands to `herrscher` (`/bin/herr*`,
-     `/bin/herr[s]cher`) counts as the name too, and so does a path that holds
-     both `proc` and `exe`, such as `/proc/self/exe` or `/proc/4242/exe`, the
+     `disable` or `rule`, or `approve` with `allow`, `rule` or `mode`, `session` with
+     `set-mode`, `person` with `link`, `host` with `trust`, or `skill` with `approve`.
+     A shell glob that expands to `herrscher` (`/bin/herr*`, `/bin/herr[s]cher`) counts
+     as the name too, and so does a path that holds both `proc` and `exe`, such as
+     `/proc/self/exe` or `/proc/4242/exe`, the
      running binary of a process. A word named `herrscher` and a word holding `$`,
      a backtick or a glob character (`*`, `?`, `[`) in the same simple command
      count as well, since the expansion may spell the verb (`V=dev; W=ice;

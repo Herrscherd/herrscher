@@ -6,10 +6,7 @@ import (
 	"strings"
 )
 
-// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer
-// herrscher's devices, roles or MCP servers, or approve an allow rule, holds a decoder, runs a program whose name comes from an expansion or a wrapper, or
-// passes inline code taken from an expansion. It is a coarse heuristic barrier, not a security boundary: an agent runs
-// under the same user as the daemon. It over-blocks on purpose, and docs/remote.md lists its rules and their limits.
+// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's devices, roles, MCP servers, approvals, session modes, trusted hosts, people or skills, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
 func RequiresHuman(req Request) bool {
 	if CanonicalTool(req.Tool) != toolBash {
 		return false
@@ -18,7 +15,7 @@ func RequiresHuman(req Request) bool {
 	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
 		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
 	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "xargs") ||
-		administersMCP(letters) || approvesAllow(letters)
+		administersMCP(letters) || changesModeOrApproval(letters) || changesTrust(letters)
 	command := dropLiteralDollars(req.Subject)
 	tokens := tokenize(command)
 	if names && (verbs || passesAnExpansionToHerrscher(tokens)) {
@@ -34,8 +31,21 @@ func administersMCP(letters string) bool {
 	})
 }
 
-func approvesAllow(letters string) bool {
-	return strings.Contains(letters, "approve") && strings.Contains(letters, "allow")
+func changesModeOrApproval(letters string) bool {
+	approves := hasAll(letters, "approve") && slices.ContainsFunc([]string{"allow", "rule", "mode"}, func(word string) bool {
+		return strings.Contains(letters, word)
+	})
+	return approves || hasAll(letters, "session", "setmode")
+}
+
+func changesTrust(letters string) bool {
+	return hasAll(letters, "person", "link") || hasAll(letters, "host", "trust") || hasAll(letters, "skill", "approve")
+}
+
+func hasAll(letters string, parts ...string) bool {
+	return !slices.ContainsFunc(parts, func(part string) bool {
+		return !strings.Contains(letters, part)
+	})
 }
 
 func namesARunningBinary(command string) bool {

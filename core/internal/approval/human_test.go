@@ -362,7 +362,7 @@ func TestRequiresHumanNamesAnExpandedProgramInCommandPosition(t *testing.T) {
 	}
 }
 
-func TestRequiresHumanCatchesMCPWritesAndAllowRules(t *testing.T) {
+func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 	for _, subject := range []string{
 		"herrscher mcp add docs npx docs-server",
 		"herrscher mcp remove docs",
@@ -374,6 +374,13 @@ func TestRequiresHumanCatchesMCPWritesAndAllowRules(t *testing.T) {
 		"/usr/bin/herrscher mcp add docs x",
 		"herrscher approve allow Bash(git push*)",
 		"herrscher approve allow Edit",
+		"herrscher approve rule Bash(git push*) ask",
+		"herrscher approve rule Bash(git push*) never",
+		"herrscher approve mode s1 bypass",
+		"herrscher session set-mode s1 bypass",
+		"herrscher person link alice telegram:1",
+		"herrscher host trust laptop",
+		"herrscher skill approve brief",
 	} {
 		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q must need a person", subject)
@@ -387,6 +394,9 @@ func TestRequiresHumanCatchesMCPWritesAndAllowRules(t *testing.T) {
 		"herrscher approve deny Bash(git push*)",
 		"echo mcp add",
 		"herrscher session add hello",
+		"herrscher session get-mode s1",
+		"herrscher person list",
+		"herrscher skill list",
 	} {
 		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q must stay under the rules", subject)

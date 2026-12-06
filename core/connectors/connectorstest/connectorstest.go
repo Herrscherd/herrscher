@@ -64,10 +64,7 @@ type Fake struct {
 	forgetBroken bool
 	limit        int
 	syncEvery    time.Duration
-	syncFailure  error
-	synced       []string
-	syncStarted  chan struct{}
-	syncRelease  chan struct{}
+	syncFn       func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -124,7 +121,7 @@ func (f *Fake) Connector() *contracts.Connector {
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
-	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncEvery})
+	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod()})
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
@@ -182,76 +179,6 @@ func (f *Fake) build(ctx context.Context, config contracts.ConnectorConfig, secr
 		f.mu.Unlock()
 	}
 	return &instance{fake: f, dir: filepath.Join(f.root, config.Instance.String())}, nil
-}
-
-// DeclareSync makes the fake declare a daemon sync of its instances every period.
-func (f *Fake) DeclareSync(period time.Duration) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.syncEvery = period
-}
-
-// FailSync makes every daemon sync of the fake fail with err.
-func (f *Fake) FailSync(err error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.syncFailure = err
-}
-
-// Synced is the names of the instances the daemon synced, in order.
-func (f *Fake) Synced() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Clone(f.synced)
-}
-
-const syncStartedBuffer = 8
-
-// HoldSync makes every daemon sync of the fake announce its start on the returned channel, then wait until its context ends.
-func (f *Fake) HoldSync() <-chan struct{} {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.syncStarted = make(chan struct{}, syncStartedBuffer)
-	f.syncRelease = nil
-	return f.syncStarted
-}
-
-// HoldSyncIgnoringContext is [Fake.HoldSync] for a sync that does not watch its context: each daemon sync returns only once the returned release func is called.
-func (f *Fake) HoldSyncIgnoringContext() (<-chan struct{}, func()) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.syncStarted = make(chan struct{}, syncStartedBuffer)
-	release := make(chan struct{})
-	f.syncRelease = release
-	return f.syncStarted, sync.OnceFunc(func() { close(release) })
-}
-
-func (f *Fake) sync(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) error {
-	if config.Kind == KindOAuth {
-		access, err := secrets.Secret(ctx, contracts.ConnectorAccessToken)
-		if err != nil {
-			return err
-		}
-		f.mu.Lock()
-		f.lent = append(f.lent, access.Reveal())
-		f.mu.Unlock()
-	}
-	f.mu.Lock()
-	f.synced = append(f.synced, config.Instance.String())
-	started := f.syncStarted
-	release := f.syncRelease
-	failure := f.syncFailure
-	f.mu.Unlock()
-	if started != nil {
-		started <- struct{}{}
-		if release != nil {
-			<-release
-			return nil
-		}
-		<-ctx.Done()
-		return ctx.Err()
-	}
-	return failure
 }
 
 func (f *Fake) record(operation string, call contracts.OperationCall) {
@@ -439,6 +366,29 @@ func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
 		return contracts.ConnectorTool{Command: "fake", Remedy: "fake.remedy"}, ErrToolDown
 	}
 	return contracts.ConnectorTool{Command: "fake", Version: Version}, nil
+}
+
+// SetSync gives the fake connector a sync run by sync every period, before Connector declares it.
+func (f *Fake) SetSync(every time.Duration, run func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.syncEvery, f.syncFn = every, run
+}
+
+func (f *Fake) syncPeriod() time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.syncEvery
+}
+
+func (f *Fake) sync(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) error {
+	f.mu.Lock()
+	run := f.syncFn
+	f.mu.Unlock()
+	if run == nil {
+		return nil
+	}
+	return run(ctx, config, secrets)
 }
 
 // SetForgetBroken makes the fake connector fail to forget its files while broken is true.

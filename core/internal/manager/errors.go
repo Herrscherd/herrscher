@@ -11,6 +11,8 @@ import (
 var (
 	// ErrCloneUnsupported is returned when a clone is requested on a host that cannot clone.
 	ErrCloneUnsupported = clitext.SentinelError("clone is not supported on this host: create the project locally first, then create the session with --host")
+	// ErrMCPBusy is returned when another MCP change keeps the MCP slot until the operation deadline.
+	ErrMCPBusy = clitext.SentinelError("another MCP change is still running: wait for it to finish, then run the command again")
 	// ErrWorkspaceTaken is returned when a new session's folder is still the recorded folder of another session.
 	ErrWorkspaceTaken = clitext.SentinelError("the session folder is still the folder of another session")
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.

@@ -289,6 +289,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	})
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
+	syncStopped := make(chan struct{})
+	go func() {
+		defer close(syncStopped)
+		deps.connectors.runSyncs(ctx, log)
+	}()
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
@@ -327,13 +332,6 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		prWatcher.Run(ctx)
 	}()
 	runningHub.startReconcile(ctx)
-	syncStopped := make(chan struct{})
-	go func() {
-		defer close(syncStopped)
-		deps.connectors.runSync(ctx, func(family string, err error) {
-			log.Warn("connector sync failed", "family", family, "err", err)
-		})
-	}()
 	resumesStopped := make(chan struct{})
 	go func() {
 		defer close(resumesStopped)

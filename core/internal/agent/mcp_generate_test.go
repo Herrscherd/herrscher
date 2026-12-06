@@ -2,8 +2,10 @@ package agent
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -181,4 +183,67 @@ func readFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+func TestProvisionMCPWritesTheProviderFilesOfAnAgentlessWorktree(t *testing.T) {
+	wt := t.TempDir()
+	selection := MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}
+	if err := ProvisionMCP(t.Context(), wt, selection); err != nil {
+		t.Fatal(err)
+	}
+	document, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := serverNames(t, document); !slices.Equal(got, []string{"alpha"}) {
+		t.Fatalf(".mcp.json serves %v, want only alpha", got)
+	}
+}
+
+func TestProvisionMCPWithoutServersClearsTheFilesItWrote(t *testing.T) {
+	wt := t.TempDir()
+	if err := ProvisionMCP(t.Context(), wt, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ProvisionMCP(t.Context(), wt, MCPSelection{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range append(providerRels(), footprintFile) {
+		if _, err := os.Stat(filepath.Join(wt, rel)); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("%s survives an empty selection: %v", rel, err)
+		}
+	}
+}
+
+func TestClearMCPKeepsEveryFileWhenOneWasEditedByHand(t *testing.T) {
+	wt := t.TempDir()
+	if err := ProvisionMCP(t.Context(), wt, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err != nil {
+		t.Fatal(err)
+	}
+	edited := filepath.Join(wt, ".cursor", "mcp.json")
+	if err := os.WriteFile(edited, []byte(`{"mcpServers":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := ClearMCP(t.Context(), wt)
+	if _, ok := errors.AsType[*HandEditedError](err); !ok {
+		t.Fatalf("ClearMCP = %v, want HandEditedError", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(wt, ".mcp.json")); statErr != nil {
+		t.Fatalf("a refused clear removed .mcp.json: %v", statErr)
+	}
+}
+
+func TestClearMCPKeepsAFileHerrscherDidNotWrite(t *testing.T) {
+	wt := t.TempDir()
+	foreign := filepath.Join(wt, ".mcp.json")
+	if err := os.WriteFile(foreign, []byte(`{"mcpServers":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := ClearMCP(t.Context(), wt)
+	if _, ok := errors.AsType[*ForeignFileError](err); !ok {
+		t.Fatalf("ClearMCP = %v, want ForeignFileError", err)
+	}
+	if got := readFile(t, foreign); got != `{"mcpServers":{}}` {
+		t.Fatalf("a file Herrscher did not write was changed: %s", got)
+	}
 }

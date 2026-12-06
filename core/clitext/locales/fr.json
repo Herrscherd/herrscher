@@ -3573,6 +3573,26 @@
     "other": "le fichier de profils MCP de l'agent « {{.Agent}} » nomme le rôle « {{.Role}} », qui n'est pas assignable (rôles acceptés : {{.Accepted}})"
   },
   {
+    "id": "cli.host.err.payload_syntax",
+    "description": "Erreur d'une commande d'hôte, le JSON qu'elle lit est mal formé, indique seulement l'octet où l'analyse a échoué",
+    "other": "JSON invalide à l'octet {{.Offset}}"
+  },
+  {
+    "id": "cli.host.err.payload_type",
+    "description": "Erreur d'une commande d'hôte, une valeur du JSON lu n'a pas le bon type, indique seulement l'octet",
+    "other": "valeur JSON d'un mauvais type à l'octet {{.Offset}}"
+  },
+  {
+    "id": "cli.host.err.payload_other",
+    "description": "Erreur d'une commande d'hôte, le JSON lu ne peut pas être décodé pour une autre raison",
+    "other": "JSON invalide"
+  },
+  {
+    "id": "cli.host.err.payload_read",
+    "description": "Erreur d'une commande d'hôte, le JSON lu ne peut pas être lu depuis son entrée ; ne nomme rien du contenu",
+    "other": "impossible de lire le JSON reçu"
+  },
+  {
     "id": "cli.host.err.mcp_profile_null",
     "description": "Réponse d'une commande d'hôte, le profil MCP d'un rôle est null au lieu d'une liste de noms de serveurs",
     "other": "le fichier de profils MCP de l'agent « {{.Agent}} » donne au rôle « {{.Role}} » une entrée null, une liste de noms de serveurs est attendue"
@@ -3596,6 +3616,11 @@
     "id": "cli.host.err.provision_agent",
     "description": "Reply of a host command, err provision agent",
     "other": "provisionnement de l'agent \"{{.Agent}}\" : {{.Err}}"
+  },
+  {
+    "id": "cli.host.err.provision_session",
+    "description": "Reply of a host command, the MCP servers of a session without agent could not be written",
+    "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\" : {{.Err}}"
   },
   {
     "id": "cli.host.err.create_channel",
@@ -8290,6 +8315,16 @@
     "other": "une autre connexion attend déjà l'opérateur : réessaie quand elle sera finie"
   },
   {
+    "id": "cli.host.fault.connector_forget_stalled",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le connecteur n'a pas fini de retirer cette instance : relance remove pour finir"
+  },
+  {
+    "id": "cli.host.fault.connector_sync_busy",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "une synchro de ce connecteur tourne encore : réessaie quand elle sera finie"
+  },
+  {
     "id": "cli.host.fault.connector_sign_in_late",
     "description": "Error of a connector verb shown to the operator",
     "other": "l'opérateur ne s'est pas connecté avant l'échéance, rien n'a été branché"
@@ -8700,6 +8735,21 @@
     "other": "importer un fichier suivi par git, une fois celui-ci relu"
   },
   {
+    "id": "cli.help.param.mcp.agent",
+    "description": "Aide du drapeau --agent de mcp enable et mcp disable",
+    "other": "limiter le changement à l'ensemble de serveurs d'un agent"
+  },
+  {
+    "id": "cli.help.param.mcp.session",
+    "description": "Aide du drapeau --session de mcp enable et mcp disable",
+    "other": "couper ou rétablir le serveur pour cette seule session"
+  },
+  {
+    "id": "cli.help.param.mcp.default",
+    "description": "Aide du drapeau --default de mcp enable et mcp disable",
+    "other": "modifier l'ensemble utilisé par les sessions sans agent"
+  },
+  {
     "id": "cli.help.param.mcp.from",
     "description": "Help of the --from param of mcp import",
     "other": "le fichier de configuration à importer, en chemin absolu"
@@ -8828,6 +8878,71 @@
     "id": "cli.mcp.disabled",
     "description": "Reply of mcp disable",
     "other": "le serveur MCP {{.Name}} est désactivé"
+  },
+  {
+    "id": "cli.mcp.enabled.agent",
+    "description": "Reply of mcp enable --agent",
+    "other": "le serveur MCP {{.Name}} est activé pour l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.mcp.disabled.agent",
+    "description": "Reply of mcp disable --agent",
+    "other": "le serveur MCP {{.Name}} est retiré de l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.mcp.enabled.session",
+    "description": "Reply of mcp enable --session, the session's cut is lifted",
+    "other": "le serveur MCP {{.Name}} est de nouveau actif pour la session {{.Session}}"
+  },
+  {
+    "id": "cli.mcp.disabled.session",
+    "description": "Reply of mcp disable --session, the server is cut for that session only",
+    "other": "le serveur MCP {{.Name}} est coupé pour la session {{.Session}}"
+  },
+  {
+    "id": "cli.mcp.enabled.default",
+    "description": "Reply of mcp enable --default",
+    "other": "le serveur MCP {{.Name}} est activé pour les sessions sans agent"
+  },
+  {
+    "id": "cli.mcp.disabled.default",
+    "description": "Reply of mcp disable --default",
+    "other": "le serveur MCP {{.Name}} est retiré de l'ensemble par défaut des sessions sans agent"
+  },
+  {
+    "id": "cli.mcp.error.scope",
+    "description": "Refusal of mcp enable or disable naming more than one of --agent, --session and --default",
+    "other": "choisissez une seule portée : --agent, --session ou --default"
+  },
+  {
+    "id": "cli.mcp.error.refresh",
+    "description": "Failure of mcp enable or disable --session when the session could not be regenerated with the new servers",
+    "other": "la session {{.Session}} n'a pas pu être régénérée avec les serveurs MCP"
+  },
+  {
+    "id": "cli.mcp.error.rollback",
+    "description": "Échec de mcp enable ou disable --session quand le précédent ensemble MCP n'a pas pu être réinstallé après une régénération échouée, le changement reste donc partiellement appliqué",
+    "other": "le précédent ensemble de serveurs MCP n'a pas pu être réinstallé : le changement reste partiellement appliqué. Cause : {{.Cause}}. La réinstallation a aussi échoué : {{.Rollback}}. Pour continuer, corrige la cause, puis pour chaque session signalée au démarrage suivant, désactive puis réactive un serveur qu'elle garde, ce qui régénère ses fichiers"
+  },
+  {
+    "id": "cli.mcp.list.weight",
+    "description": "Weight line of mcp list for a measured server",
+    "other": "  poids : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
+  },
+  {
+    "id": "cli.mcp.list.weight_none",
+    "description": "Weight line of mcp list for a server never measured",
+    "other": "  poids : pas encore mesuré (mcp restart le mesure)"
+  },
+  {
+    "id": "cli.mcp.list.agents",
+    "description": "Line of mcp list naming the agents whose set keeps the server",
+    "other": "  agents : {{.Agents}}"
+  },
+  {
+    "id": "cli.mcp.list.default",
+    "description": "Line of mcp list when the server is in the default set of sessions without agent",
+    "other": "  défaut : sessions sans agent"
   },
   {
     "id": "cli.mcp.status.disabled",
@@ -9088,5 +9203,30 @@
     "id": "cli.host.fault.person_identity_invalid",
     "description": "Erreur d'une commande de l'hôte : une identité est mal formée",
     "other": "herrscher : une identité est local, ou un type et un identifiant, comme chat:189234"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_format",
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude n'est pas un objet JSON, Herrscher n'y fusionne donc pas l'approbation",
+    "other": "{{.Path}} n'est pas un objet JSON, Herrscher refuse d'y fusionner l'approbation des serveurs MCP : corrige ou retire ce fichier, puis relance la session"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_key",
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude définit déjà une clé qu'Herrscher gère sans Herrscher, cette clé n'est pas écrasée",
+    "other": "{{.Path}} définit déjà {{.Key}} sans Herrscher, refus de l'écraser : retire cette clé, puis relance la session"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_drift",
+    "description": "Réponse d'une commande de l'hôte, un réglage qu'Herrscher a écrit a été modifié à la main depuis, le changement des serveurs MCP est annulé et les précédents réinstallés",
+    "other": "{{.Path}} a modifié {{.Key}} depuis qu'Herrscher l'a écrit : le changement est annulé et les serveurs MCP précédents sont réinstallés. Pour continuer, remets la valeur qu'Herrscher a écrite ou retire cette clé à la main, puis relance la commande"
+  },
+  {
+    "id": "cli.host.err.mcp_busy",
+    "description": "Réponse d'une commande de l'hôte, un autre changement MCP garde l'emplacement jusqu'à l'échéance de l'opération",
+    "other": "un autre changement MCP est encore en cours : attends qu'il se termine, puis relance la commande"
+  },
+  {
+    "id": "cli.host.warn.mcp_pending",
+    "description": "Avertissement au démarrage, un changement MCP de session a été interrompu avant la régénération de ses fichiers, qui peuvent donc ne pas correspondre aux serveurs enregistrés",
+    "other": "la session {{.Session}} peut ne pas correspondre à ses serveurs MCP : un changement a été interrompu avant la régénération de ses fichiers. Désactive puis réactive un serveur que cette session garde pour régénérer ses fichiers"
   }
 ]

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"path/filepath"
 	"testing"
 	"time"
@@ -16,20 +17,25 @@ import (
 
 func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 	fake := connectorstest.New(t, "drive")
-	fake.DeclareSync(time.Hour)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	fake.SetSync(time.Hour, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+		close(started)
+		<-release
+		return nil
+	})
 	partDir := t.TempDir()
 	catalog := connectors.Open(ConnectorDir(filepath.Join(partDir, "state.json"), "drive"), "drive")
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "drive1", Kind: connectorstest.KindPlain}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	started, release := fake.HoldSyncIgnoringContext()
-	t.Cleanup(release)
 	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, []*contracts.Connector{fake.Connector()})
 	ctx, cancel := context.WithCancel(t.Context())
 	syncStopped := make(chan struct{})
 	go func() {
 		defer close(syncStopped)
-		hosted.runSync(ctx, func(string, error) {})
+		hosted.runSyncs(ctx, slog.New(slog.DiscardHandler))
 	}()
 	<-started
 	cancel()

@@ -124,17 +124,17 @@ func (c *connectorHost) isAdd(args []string) bool {
 	return hosted && verb == verbAdd
 }
 
-func (c *connectorHost) runSync(ctx context.Context, report func(family string, err error)) {
+func (c *connectorHost) runSyncs(ctx context.Context, log *slog.Logger) {
 	if c == nil {
 		return
 	}
 	var running sync.WaitGroup
-	for family, verbs := range c.families {
-		running.Add(1)
-		go func() {
-			defer running.Done()
-			verbs.service.RunSync(ctx, func(err error) { report(family, err) })
-		}()
+	for _, verbs := range c.families {
+		running.Go(func() {
+			verbs.service.RunSyncs(ctx, func(instance string, err error) {
+				log.Warn("connector sync failed", "family", verbs.family, "instance", instance, "err", err)
+			})
+		})
 	}
 	running.Wait()
 }

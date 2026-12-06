@@ -3,75 +3,105 @@ package connectors
 import (
 	"context"
 	"errors"
-	"fmt"
+	"slices"
+	"strconv"
+	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-// SyncAll runs the daemon sync of every instance of the catalogue, when the connector declares one.
-func (s Service) SyncAll(ctx context.Context) error {
-	if s.connector.SyncEvery() == 0 {
-		return nil
-	}
-	instances, err := s.catalog.Load()
-	if err != nil {
-		return err
-	}
-	var failures []error
-	for _, instance := range instances {
-		if err := s.syncInstance(ctx, instance); err != nil {
-			failures = append(failures, fmt.Errorf("sync of instance %s: %w", instance.Name, err))
-		}
-	}
-	return errors.Join(failures...)
+// SyncBusyError reports a wait for the sync of an instance that ended before
+// the sync did, so the caller gave up without touching the instance.
+type SyncBusyError struct {
+	Name  string
+	Cause error
 }
 
-func (s Service) syncInstance(ctx context.Context, listed Instance) error {
-	gate := s.gates.of(listed.Name)
-	gate.turn.Lock()
-	defer gate.turn.Unlock()
-	instance, err := s.catalog.Find(listed.Name)
-	var missing *NotFoundError
-	if errors.As(err, &missing) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	config, err := instance.config(s.catalog.dir)
-	if err != nil {
-		return err
-	}
-	secrets, err := s.secretsOf(instance)
-	if err != nil {
-		return err
-	}
-	runCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	gate.arm(cancel)
-	defer gate.disarm()
-	err = s.connector.Sync(runCtx, config, secrets)
-	if runCtx.Err() != nil && ctx.Err() == nil {
-		return nil
-	}
-	return err
+func (e *SyncBusyError) Error() string {
+	return "the sync of " + strconv.Quote(e.Name) + " is still running: " + e.Cause.Error()
 }
 
-// SyncStopError reports an instance whose daemon sync was still running when the daemon stopped.
+func (e *SyncBusyError) Unwrap() error { return e.Cause }
+
+// MessageKey names the catalogue text of the error for the operator.
+func (e *SyncBusyError) MessageKey() string { return clitext.HostFaultConnectorSyncBusy }
+
+// MessageParams gives no parameter: the catalogue text names no value.
+func (e *SyncBusyError) MessageParams() map[string]any { return nil }
+
+// SyncStopError reports a sync that was still running when the daemon stopped
+// and that did not return within the bound the host gives it.
 type SyncStopError struct {
 	Instance string
 }
 
 func (e *SyncStopError) Error() string {
-	return fmt.Sprintf("sync of instance %s still running after the daemon stopped", e.Instance)
+	return "sync of instance " + strconv.Quote(e.Instance) + " still running after the daemon stopped"
 }
 
-// SyncingInstances names the instances whose daemon sync is running now.
+// SyncingInstances names the instances whose sync is running now, sorted.
 func (s Service) SyncingInstances() []string {
-	return s.gates.armed()
+	return s.gates.running()
 }
 
-// RunSync syncs the catalogue at start and then at the connector's period until ctx ends, passing each failure to report, and returns at once when the connector declares no sync.
-func (s Service) RunSync(ctx context.Context, report func(error)) {
+type syncGates struct {
+	mu    sync.Mutex
+	slots map[string]chan struct{}
+}
+
+func (g *syncGates) running() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var names []string
+	for name, slot := range g.slots {
+		if len(slot) > 0 {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+func newSyncGates() *syncGates {
+	return &syncGates{slots: make(map[string]chan struct{})}
+}
+
+func (g *syncGates) hold(ctx context.Context, name string) (func(), error) {
+	slot := g.slot(name)
+	if ctx.Err() == nil {
+		select {
+		case slot <- struct{}{}:
+			return func() { <-slot }, nil
+		case <-ctx.Done():
+		}
+	}
+	return nil, refusal(slot, name, ctx.Err())
+}
+
+func refusal(slot chan struct{}, name string, cause error) error {
+	if len(slot) == 0 {
+		return cause
+	}
+	return &SyncBusyError{Name: name, Cause: cause}
+}
+
+func (g *syncGates) slot(name string) chan struct{} {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	slot, held := g.slots[name]
+	if !held {
+		slot = make(chan struct{}, 1)
+		g.slots[name] = slot
+	}
+	return slot
+}
+
+// RunSyncs calls the connector's Sync on every instance of the catalogue, once
+// at start and then every SyncEvery, until ctx ends. A failure is passed to
+// warn and the next round goes on. It returns at once when the connector syncs
+// nothing.
+func (s Service) RunSyncs(ctx context.Context, warn func(instance string, err error)) {
 	period := s.connector.SyncEvery()
 	if period <= 0 {
 		return
@@ -79,13 +109,49 @@ func (s Service) RunSync(ctx context.Context, report func(error)) {
 	ticker := time.NewTicker(period)
 	defer ticker.Stop()
 	for {
-		if err := s.SyncAll(ctx); err != nil && ctx.Err() == nil {
-			report(err)
-		}
+		s.syncRound(ctx, warn)
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}
 	}
+}
+
+func (s Service) syncRound(ctx context.Context, warn func(string, error)) {
+	instances, err := s.catalog.Load()
+	if err != nil {
+		if ctx.Err() == nil {
+			warn("", err)
+		}
+		return
+	}
+	for _, instance := range instances {
+		if ctx.Err() != nil {
+			return
+		}
+		if err := s.syncInstance(ctx, instance.Name); err != nil && ctx.Err() == nil {
+			warn(instance.Name, err)
+		}
+	}
+}
+
+func (s Service) syncInstance(ctx context.Context, name string) error {
+	release, err := s.gates.hold(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer release()
+	instance, err := s.catalog.Find(name)
+	if _, missing := errors.AsType[*NotFoundError](err); missing {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	config, secrets, err := s.inputsOf(instance)
+	if err != nil {
+		return err
+	}
+	return s.connector.Sync(ctx, config, secrets)
 }

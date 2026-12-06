@@ -67,6 +67,8 @@ type worktreeFlags struct {
 	op           string
 	token        string
 	manifest     string
+	mcp          bool
+	agent        bool
 }
 
 func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
@@ -80,6 +82,8 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 	step := flags.String("op", "", "session move step (move only)")
 	token := flags.String("token", "", "conversation token of the session (move only)")
 	manifest := flags.String("manifest", "", "captured manifest as JSON (move apply only)")
+	mcp := flags.Bool("mcp", false, "regenerate the provider files of the MCP servers read as JSON on stdin (materialize only)")
+	agentSettings := flags.Bool("agent", false, "merge the staged agent settings read as JSON on stdin (materialize only)")
 	if err := flags.Parse(rest); err != nil {
 		return worktreeFlags{}, err
 	}
@@ -94,6 +98,8 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 		op:           *step,
 		token:        *token,
 		manifest:     *manifest,
+		mcp:          *mcp,
+		agent:        *agentSettings,
 	}, nil
 }
 
@@ -107,6 +113,12 @@ func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMess
 	case worktreeSubRemove:
 		return removeWorktree(ctx, worktrees, file)
 	case "materialize":
+		if file.mcp {
+			return provisionWorktreeMCP(ctx, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
+		}
+		if file.agent {
+			return applyWorktreeAgent(ctx, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
+		}
 		return materializeWorktree(ctx, hostMessages, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
 	default:
 		return &unknownWorktreeSubcommandError{Sub: file.sub}
@@ -138,10 +150,41 @@ func materializeWorktree(ctx context.Context, messages *Messages, cliMessages *c
 	if err := extractTar(messages.owner, src, worktreePath); err != nil {
 		return messages.Localize(cliMessages, lang, err)
 	}
+	if err := agent.RecordProviderFiles(worktreePath); err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
+	}
 	if err := agent.EnsureGitExcludes(ctx, worktreePath); err != nil {
 		return err
 	}
 	return emitJSON(map[string]bool{"materialized": true})
+}
+
+func applyWorktreeAgent(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, worktreePath string, src io.Reader) error {
+	if worktreePath == "" {
+		return errWorktreeMaterializeRequired
+	}
+	payload, err := io.ReadAll(src)
+	if err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
+	}
+	if err := agent.ApplyStagedAgent(ctx, worktreePath, payload); err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
+	}
+	return emitJSON(map[string]bool{"applied": true})
+}
+
+func provisionWorktreeMCP(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, worktreePath string, src io.Reader) error {
+	if worktreePath == "" {
+		return errWorktreeMaterializeRequired
+	}
+	var servers []agent.MCPServer
+	if err := json.NewDecoder(src).Decode(&servers); err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", agent.RedactJSONError(err))
+	}
+	if err := agent.ProvisionMCP(ctx, worktreePath, agent.MCPSelection{Servers: servers}); err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
+	}
+	return emitJSON(map[string]bool{"provisioned": true})
 }
 
 func emitJSON(v any) error {

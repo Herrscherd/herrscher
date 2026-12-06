@@ -130,6 +130,7 @@ const (
 	ParamKey        = "Key"
 	ParamName       = "Name"
 	ParamKind       = "Kind"
+	ParamOffset     = "Offset"
 	ParamPath       = "Path"
 	ParamLang       = "Lang"
 	ParamMessage    = "Message"
@@ -221,11 +222,15 @@ const (
 	ParamWhere      = "Where"
 	ParamCadence    = "Cadence"
 	ParamAgent      = "Agent"
+	ParamAgents     = "Agents"
 	ParamChannels   = "Channels"
 )
 
 // ParamRollbackErr names the error of the rollback that followed a failed session switch.
 const ParamRollbackErr = "RollbackErr"
+
+// ParamRollback names the error of putting the previous MCP set back.
+const ParamRollback = "Rollback"
 
 // Messages is the catalog of the command line: the locales of herrscher and the
 // catalogs of the plugins registered when it was built. Its owner builds it once,

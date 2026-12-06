@@ -22,6 +22,7 @@ func profiledWeight(t *testing.T, profiles string) (singleAgent, *state.State) {
 		state.MCPServer{Name: "keep", Transport: transportStdio, Command: "/nonexistent/keep", Status: state.MCPPending},
 		state.MCPServer{Name: "drop", Transport: transportStdio, Command: "/nonexistent/drop", Status: state.MCPPending},
 	)
+	useFor(t, store, "roled", "keep", "drop")
 	home := t.TempDir()
 	if profiles != "" {
 		if err := os.WriteFile(filepath.Join(home, "mcp-profiles.json"), []byte(profiles), 0o600); err != nil {

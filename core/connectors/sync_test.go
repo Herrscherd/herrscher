@@ -4,216 +4,396 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"slices"
-	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
-var errSyncBoom = errors.New("sync boom")
+const syncPeriod = 5 * time.Millisecond
 
-func syncService(t *testing.T, period time.Duration, instances ...Instance) (*connectorstest.Fake, Service) {
+type syncFunc = func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
+
+func syncService(t *testing.T, run syncFunc, instances ...Instance) Service {
 	t.Helper()
 	fake := connectorstest.New(t, testFamily)
-	if period > 0 {
-		fake.DeclareSync(period)
-	}
+	fake.SetSync(syncPeriod, run)
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	for _, instance := range instances {
-		if err := catalog.Add(t.Context(), instance, nil, ""); err != nil {
+		if err := catalog.Add(t.Context(), instance, map[string]string{"secret": testSecret}, "secret"); err != nil {
 			t.Fatalf("Add: %v", err)
 		}
 	}
-	return fake, NewService(catalog, fake.Connector())
+	return NewService(catalog, fake.Connector())
 }
 
-func TestSyncAllSkipsConnectorWithoutSync(t *testing.T) {
-	fake, service := syncService(t, 0, Instance{Name: testInstance, Kind: connectorstest.KindPlain})
-	if err := service.SyncAll(t.Context()); err != nil {
-		t.Fatalf("SyncAll: %v", err)
+func runSyncsAsync(ctx context.Context, service Service, warn func(string, error)) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		service.RunSyncs(ctx, warn)
+	}()
+	return done
+}
+
+func receive[T any](t *testing.T, values <-chan T) T {
+	t.Helper()
+	select {
+	case value := <-values:
+		return value
+	case <-time.After(5 * time.Second):
+		t.Fatal("nothing arrived in time")
 	}
-	service.RunSync(t.Context(), func(err error) { t.Fatalf("RunSync reported %v without a sync", err) })
-	if synced := fake.Synced(); len(synced) != 0 {
-		t.Fatalf("synced %v, want nothing", synced)
+	var zero T
+	return zero
+}
+
+func waitStopped(t *testing.T, done <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the sync loop did not stop")
 	}
 }
 
-func TestSyncAllSyncsEveryInstance(t *testing.T) {
-	fake, service := syncService(t, time.Minute,
-		Instance{Name: testInstance, Kind: connectorstest.KindPlain},
-		Instance{Name: "work", Kind: connectorstest.KindPlain},
-	)
-	if err := service.SyncAll(t.Context()); err != nil {
-		t.Fatalf("SyncAll: %v", err)
-	}
-	synced := fake.Synced()
-	slices.Sort(synced)
-	if want := []string{"gdrive", "work"}; !slices.Equal(synced, want) {
-		t.Fatalf("synced %v, want %v", synced, want)
+func instancesGdriveAndBackup() []Instance {
+	return []Instance{
+		{Name: "gdrive", Kind: connectorstest.KindKeyed},
+		{Name: "backup", Kind: connectorstest.KindKeyed},
 	}
 }
 
-func TestSyncAllJoinsInstanceFailures(t *testing.T) {
-	fake, service := syncService(t, time.Minute,
-		Instance{Name: testInstance, Kind: connectorstest.KindPlain},
-		Instance{Name: "work", Kind: connectorstest.KindPlain},
-	)
-	fake.FailSync(errSyncBoom)
-	err := service.SyncAll(t.Context())
-	if !errors.Is(err, errSyncBoom) {
-		t.Fatalf("SyncAll = %v, want the sync failure", err)
+func TestEveryInstanceIsSyncedAtStartAndEachPeriod(t *testing.T) {
+	calls := make(chan string, 64)
+	service := syncService(t, func(_ context.Context, config contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+		select {
+		case calls <- config.Instance.String():
+		default:
+		}
+		return nil
+	}, instancesGdriveAndBackup()...)
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, nil)
+	seen := make(map[string]int)
+	for seen["gdrive"] < 2 || seen["backup"] < 2 {
+		seen[receive(t, calls)]++
 	}
-	for _, name := range []string{testInstance, "work"} {
-		if !strings.Contains(err.Error(), name) {
-			t.Fatalf("SyncAll = %v, want the failing instance %s named", err, name)
+	stop()
+	waitStopped(t, done)
+}
+
+func TestAFailedSyncIsReportedAndTheNextRoundGoesOn(t *testing.T) {
+	unreachable := errors.New("the service is unreachable")
+	var attempts atomic.Int32
+	rounds := make(chan struct{}, 64)
+	reports := make(chan error, 8)
+	service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+		select {
+		case rounds <- struct{}{}:
+		default:
+		}
+		if attempts.Add(1) == 1 {
+			return unreachable
+		}
+		return nil
+	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, func(_ string, err error) {
+		select {
+		case reports <- err:
+		default:
+		}
+	})
+	if err := receive(t, reports); !errors.Is(err, unreachable) {
+		t.Fatalf("reported = %v, want the unreachable failure", err)
+	}
+	receive(t, rounds)
+	receive(t, rounds)
+	stop()
+	waitStopped(t, done)
+}
+
+func TestTheSyncStopsWhenTheHostStops(t *testing.T) {
+	var calls atomic.Int32
+	started := make(chan struct{}, 1)
+	service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+		calls.Add(1)
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+		return nil
+	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, nil)
+	receive(t, started)
+	stop()
+	waitStopped(t, done)
+	atStop := calls.Load()
+	<-time.After(10 * syncPeriod)
+	if after := calls.Load(); after != atStop {
+		t.Fatalf("sync ran %d more times after the host stopped", after-atStop)
+	}
+}
+
+func TestNoSyncRunsForAnInstanceAfterItsForget(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var mu sync.Mutex
+	removed := false
+	violated := false
+	calls := make(chan string, 64)
+	var backups atomic.Int32
+	service := syncService(t, func(_ context.Context, config contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+		name := config.Instance.String()
+		mu.Lock()
+		if removed && name == "gdrive" {
+			violated = true
+		}
+		mu.Unlock()
+		select {
+		case calls <- name:
+		default:
+		}
+		if name == "backup" && backups.Add(1) == 1 {
+			entered <- struct{}{}
+			<-release
+		}
+		return nil
+	}, Instance{Name: "backup", Kind: connectorstest.KindKeyed}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, nil)
+	receive(t, entered)
+	if err := service.Remove(ctx, "gdrive"); err != nil {
+		t.Fatalf("Remove = %v", err)
+	}
+	mu.Lock()
+	removed = true
+	mu.Unlock()
+	close(release)
+	for seen := 0; seen < 3; {
+		if receive(t, calls) == "backup" {
+			seen++
+		}
+	}
+	stop()
+	waitStopped(t, done)
+	mu.Lock()
+	defer mu.Unlock()
+	if violated {
+		t.Fatal("a sync of gdrive ran after its Remove returned")
+	}
+}
+
+func TestRemoveWaitsForTheSyncOfItsInstanceInFlight(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var first atomic.Bool
+	var mu sync.Mutex
+	removed := false
+	violated := false
+	service := syncService(t, func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+		if first.CompareAndSwap(false, true) {
+			entered <- struct{}{}
+			<-release
+			return nil
+		}
+		mu.Lock()
+		if removed {
+			violated = true
+		}
+		mu.Unlock()
+		return nil
+	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, nil)
+	receive(t, entered)
+	removeDone := make(chan error, 1)
+	go func() { removeDone <- service.Remove(ctx, "gdrive") }()
+	select {
+	case err := <-removeDone:
+		t.Fatalf("Remove returned %v while a sync of its instance was in flight", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	if err := receive(t, removeDone); err != nil {
+		t.Fatalf("Remove = %v", err)
+	}
+	mu.Lock()
+	removed = true
+	mu.Unlock()
+	stop()
+	waitStopped(t, done)
+	mu.Lock()
+	defer mu.Unlock()
+	if violated {
+		t.Fatal("a sync of gdrive ran after its Remove returned")
+	}
+}
+
+func TestRemoveGivesUpItsWaitWhenItsContextEnds(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var first atomic.Bool
+	service := syncService(t, func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+		if first.CompareAndSwap(false, true) {
+			entered <- struct{}{}
+			<-release
+		}
+		return nil
+	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, nil)
+	receive(t, entered)
+	removeCtx, cancelRemove := context.WithCancel(t.Context())
+	removeDone := make(chan error, 1)
+	go func() { removeDone <- service.Remove(removeCtx, "gdrive") }()
+	cancelRemove()
+	err := receive(t, removeDone)
+	busy, ok := errors.AsType[*SyncBusyError](err)
+	if !ok {
+		t.Fatalf("Remove = %v, want a *SyncBusyError while the sync still holds its instance", err)
+	}
+	if busy.Name != "gdrive" || !errors.Is(err, context.Canceled) {
+		t.Fatalf("Remove = %v, want the busy instance gdrive and the cancellation", err)
+	}
+	if _, err := service.catalog.Find("gdrive"); err != nil {
+		t.Fatalf("the instance was removed although its Remove gave up: %v", err)
+	}
+	close(release)
+	stop()
+	waitStopped(t, done)
+}
+
+func TestRemoveRefusesAtOnceWhenItsContextIsAlreadyEnded(t *testing.T) {
+	for attempt := range 200 {
+		ctx, end := context.WithCancel(t.Context())
+		end()
+		service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+			return nil
+		}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+		err := service.Remove(ctx, "gdrive")
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("attempt %d: Remove = %v, want the cancellation when its context already ended and no sync runs", attempt, err)
+		}
+		if _, busy := errors.AsType[*SyncBusyError](err); busy {
+			t.Fatalf("attempt %d: Remove = %v, want no busy sync reported when none runs", attempt, err)
+		}
+		if _, err := service.catalog.Find("gdrive"); err != nil {
+			t.Fatalf("attempt %d: the instance was removed although its context had ended: %v", attempt, err)
 		}
 	}
 }
 
-func TestRunSyncReportsFailureAndStopsOnCancel(t *testing.T) {
-	fake, service := syncService(t, time.Hour, Instance{Name: testInstance, Kind: connectorstest.KindPlain})
-	fake.FailSync(errSyncBoom)
-	ctx, cancel := context.WithCancel(t.Context())
-	var reported []error
-	service.RunSync(ctx, func(err error) {
-		reported = append(reported, err)
-		cancel()
-	})
-	if len(reported) != 1 || !errors.Is(reported[0], errSyncBoom) {
-		t.Fatalf("reported %v, want the one sync failure", reported)
+func TestRemoveReportsTheBusySyncWhenItsContextIsAlreadyEnded(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var first atomic.Bool
+	service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+		if first.CompareAndSwap(false, true) {
+			entered <- struct{}{}
+			<-release
+		}
+		return nil
+	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
+	ctx, stop := context.WithCancel(t.Context())
+	done := runSyncsAsync(ctx, service, nil)
+	receive(t, entered)
+	ended, end := context.WithCancel(t.Context())
+	end()
+	err := service.Remove(ended, "gdrive")
+	if _, busy := errors.AsType[*SyncBusyError](err); !busy {
+		t.Fatalf("Remove = %v, want a *SyncBusyError when its context ended while a sync of it runs", err)
 	}
-	if synced := fake.Synced(); !slices.Equal(synced, []string{testInstance}) {
-		t.Fatalf("synced %v, want one sync at start", synced)
+	if _, err := service.catalog.Find("gdrive"); err != nil {
+		t.Fatalf("the instance was removed although its context had ended: %v", err)
 	}
+	close(release)
+	stop()
+	waitStopped(t, done)
 }
 
-func TestASyncRefreshesAnExpiredOAuthToken(t *testing.T) {
-	provider := newFakeOAuthProvider(t)
-	fake, service, store := oauthServiceSyncing(t, provider, time.Minute)
-	if err := service.Catalog().Add(t.Context(), oauthInstance(testInstance), nil, ""); err != nil {
+func forgetService(t *testing.T, forget func(context.Context, contracts.ConnectorConfig) error) (Service, Catalog) {
+	t.Helper()
+	connector := contracts.NewConnector[struct{}](testFamily, []contracts.ConnectorKind{{Name: connectorstest.KindKeyed}}, nil).WithHooks(contracts.ConnectorHooks{Forget: forget})
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	stale := oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour)}
-	if err := store.Save(t.Context(), service.tokenSlot(testInstance), stale); err != nil {
-		t.Fatalf("Save: %v", err)
-	}
-	if err := service.SyncAll(t.Context()); err != nil {
-		t.Fatalf("SyncAll: %v", err)
-	}
-	if lent := fake.Lent(); len(lent) != 1 || lent[0] == "stale" {
-		t.Fatalf("the sync was lent %q, want a refreshed token", lent)
-	}
+	return NewService(catalog, connector), catalog
 }
 
-func TestASyncOfAnInstanceRemovedWhileItWaitsForItsTurnDoesNothing(t *testing.T) {
-	fake, service := syncService(t, time.Hour, Instance{Name: testInstance, Kind: connectorstest.KindPlain})
-	gate := service.gates.of(testInstance)
-	gate.turn.Lock()
-	done := make(chan error, 1)
-	listed := Instance{Name: testInstance, Kind: connectorstest.KindPlain}
-	go func() { done <- service.syncInstance(t.Context(), listed) }()
-	if err := service.catalog.Remove(t.Context(), testInstance); err != nil {
-		t.Fatalf("Remove: %v", err)
+func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
+	forgotten := make(chan struct{}, 1)
+	service, catalog := forgetService(t, func(context.Context, contracts.ConnectorConfig) error {
+		forgotten <- struct{}{}
+		return nil
+	})
+	unlock, err := catalog.hold(t.Context())
+	if err != nil {
+		t.Fatalf("lock the catalogue: %v", err)
 	}
-	gate.turn.Unlock()
-	if err := <-done; err != nil {
-		t.Fatalf("sync of the removed instance = %v, want nothing", err)
-	}
-	if synced := fake.Synced(); len(synced) != 0 {
-		t.Fatalf("synced %v after its removal, want nothing", synced)
-	}
-}
-
-func TestRemoveInterruptsTheSyncInFlightAndNothingSyncsAfterIt(t *testing.T) {
-	fake, service := syncService(t, time.Hour, Instance{Name: testInstance, Kind: connectorstest.KindPlain})
-	started := fake.HoldSync()
-	done := make(chan error, 1)
-	go func() { done <- service.SyncAll(t.Context()) }()
-	<-started
-	removed := make(chan error, 1)
-	go func() { removed <- service.Remove(t.Context(), testInstance) }()
+	removeCtx, cancelRemove := context.WithCancel(t.Context())
+	removeDone := make(chan error, 1)
+	go func() { removeDone <- service.Remove(removeCtx, "gdrive") }()
+	receive(t, forgotten)
+	cancelRemove()
 	select {
-	case err := <-removed:
-		if err != nil {
-			t.Fatalf("Remove: %v", err)
+	case err := <-removeDone:
+		t.Fatalf("Remove returned %v while the catalogue was still locked after its forget started", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	unlock()
+	if err := receive(t, removeDone); err != nil {
+		t.Fatalf("Remove = %v, want it to finish once the catalogue is free", err)
+	}
+	if _, err := catalog.Find("gdrive"); err == nil {
+		t.Fatal("the instance is still listed after its removal finished")
+	}
+}
+
+func TestRemoveGivesUpAForgetThatFailsAtItsBoundAndAsksToRemoveAgain(t *testing.T) {
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	var calls atomic.Int32
+	service, catalog := forgetService(t, func(ctx context.Context, _ contracts.ConnectorConfig) error {
+		if calls.Add(1) > 1 {
+			return nil
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Remove waited for the sync in flight instead of interrupting it: Remove still blocked 5s after its call")
-	}
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("SyncAll interrupted by Remove = %v, want no failure reported", err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-release:
+			return nil
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Remove did not interrupt the sync in flight: SyncAll still runs 5s after Remove returned")
-	}
-	if err := service.SyncAll(t.Context()); err != nil {
-		t.Fatalf("SyncAll after Remove: %v", err)
-	}
-	if synced := fake.Synced(); len(synced) != 1 {
-		t.Fatalf("synced %v, want only the sync Remove interrupted", synced)
-	}
-}
-
-func TestASyncThatIgnoresItsContextHoldsRunSyncPastItsCancel(t *testing.T) {
-	fake, service := syncService(t, time.Hour, Instance{Name: testInstance, Kind: connectorstest.KindPlain})
-	started, release := fake.HoldSyncIgnoringContext()
-	t.Cleanup(release)
-	ctx, cancel := context.WithCancel(t.Context())
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
-		service.RunSync(ctx, func(err error) { t.Errorf("RunSync reported %v after its cancel", err) })
-	}()
-	<-started
-	cancel()
+	})
+	service.forgetBound = 50 * time.Millisecond
+	removeDone := make(chan error, 1)
+	go func() { removeDone <- service.Remove(t.Context(), "gdrive") }()
+	var err error
 	select {
-	case <-stopped:
-		t.Fatal("RunSync returned while its sync ignored the cancel, want it held until the sync returns")
-	case <-time.After(200 * time.Millisecond):
+	case err = <-removeDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Remove did not return: its forget holds it past the bound of the removal")
 	}
-	release()
-	select {
-	case <-stopped:
-	case <-time.After(5 * time.Second):
-		t.Fatal("RunSync did not return once its sync returned")
+	stalled, ok := errors.AsType[*ForgetStalledError](err)
+	if !ok || stalled.Name != "gdrive" {
+		t.Fatalf("Remove = %v, want a *ForgetStalledError naming gdrive", err)
 	}
-}
-
-func TestASyncRacingARemoveWritesNothingOnceTheRemoveReturns(t *testing.T) {
-	fake, service := syncService(t, time.Hour, Instance{Name: testInstance, Kind: connectorstest.KindPlain})
-	const syncers = 4
-	stop := make(chan struct{})
-	var group sync.WaitGroup
-	for range syncers {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			for {
-				select {
-				case <-stop:
-					return
-				default:
-				}
-				if err := service.SyncAll(t.Context()); err != nil {
-					t.Error(err)
-					return
-				}
-			}
-		}()
+	if !errors.Is(err, ErrRemoveAgain) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Remove = %v, want it to ask to remove again and to carry the deadline", err)
 	}
-	if err := service.Remove(t.Context(), testInstance); err != nil {
-		t.Fatalf("Remove: %v", err)
+	if _, err := catalog.Find("gdrive"); err != nil {
+		t.Fatalf("the instance left the catalogue although its forget did not finish: %v", err)
 	}
-	atRemove := len(fake.Synced())
-	close(stop)
-	group.Wait()
-	if after := len(fake.Synced()); after != atRemove {
-		t.Fatalf("%d syncs ran after Remove returned, want none", after-atRemove)
+	if err := service.Remove(t.Context(), "gdrive"); err != nil {
+		t.Fatalf("running remove again: %v", err)
+	}
+	if _, err := catalog.Find("gdrive"); err == nil {
+		t.Fatal("the instance is still listed after the second remove")
 	}
 }

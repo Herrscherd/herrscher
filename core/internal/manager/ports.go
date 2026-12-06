@@ -90,6 +90,8 @@ type Hosts interface {
 	// whether the session's settings must carry the approval hook, which each
 	// side renders with its own herrscher binary.
 	Materialize(ctx context.Context, name string, a agent.Agent, worktreePath string, hook bool) error
+	// MaterializeMCP writes the provider files of a selection into a worktree on a host, clearing the ones Herrscher wrote before when the selection is empty.
+	MaterializeMCP(ctx context.Context, name string, selection agent.MCPSelection, worktreePath string) error
 	// EnsureProject makes sure repo exists on the host, cloning it from origin
 	// when it does not. An empty host name is a no-op: the daemon's own
 	// workspace is already where it is.

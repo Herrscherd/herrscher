@@ -36,7 +36,11 @@ func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 		defer close(syncStopped)
 		hosted.runSyncs(ctx, slog.New(slog.DiscardHandler))
 	}()
-	<-started
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the sync of drive1 never started: the catalogue at partDir should hold drive1, and RunSyncs should call its sync at once")
+	}
 	cancel()
 
 	stuck := make(chan []error, 1)

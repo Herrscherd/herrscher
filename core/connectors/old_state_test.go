@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestAnOldConnectorSecretFileIsNotReadAsASecret(t *testing.T) {
@@ -33,5 +35,9 @@ func TestAnOldConnectorSecretFileIsNotReadAsASecret(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(partDir, "drive", secretsFile+".moved")); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("the old secrets file was moved: %v", statErr)
+	}
+	secret, err := instanceSecrets{catalog: Open(partDir, "drive"), name: "r2", sole: "secret"}.Secret(t.Context(), "secret")
+	if !errors.Is(err, contracts.ErrConnectorSecretMissing) || strings.Contains(secret.String(), known) {
+		t.Fatalf("Secret read the old secrets file: %v, %v", secret, err)
 	}
 }

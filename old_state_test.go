@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgecreds"
@@ -42,11 +44,19 @@ func TestAnOldStateIsNotReadAndStaysAsItWas(t *testing.T) {
 	if err != nil || len(hosts) != 0 {
 		t.Fatalf("forge hosts = %v, %v, want none read from the old file", hosts, err)
 	}
+	github, err := contracts.ParseForgeHost("github.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, found, err := forgecreds.NewStore(dir).Get(t.Context(), github)
+	if err != nil || found {
+		t.Fatalf("forge record = %v, found %v, %v, want none read from the old file", record, found, err)
+	}
 	instances, err := connectors.Open(dir, "drive").Load()
 	if err != nil || len(instances) != 0 {
 		t.Fatalf("connector instances = %v, %v, want none read from the old file", instances, err)
 	}
-	shown := fmt.Sprint(cfg.Keys, cfg.Ignored, hosts, instances)
+	shown := fmt.Sprint(cfg.Keys, cfg.Ignored, hosts, record, instances)
 	for _, value := range []string{forgeValue, connectorValue, keyValue} {
 		if strings.Contains(shown, value) {
 			t.Fatalf("the readings show %s: %s", value, shown)
@@ -56,6 +66,7 @@ func TestAnOldStateIsNotReadAndStaysAsItWas(t *testing.T) {
 	if before["."].mode != after["."].mode {
 		t.Fatalf("the mode of the state directory changed from %v to %v", before["."].mode, after["."].mode)
 	}
+	requireEmptyVaultLock(t, dir)
 	delete(after, vaultLockEntry)
 	delete(after, ".")
 	delete(before, ".")
@@ -65,6 +76,20 @@ func TestAnOldStateIsNotReadAndStaysAsItWas(t *testing.T) {
 }
 
 const vaultLockEntry = "vault.lock"
+
+func requireEmptyVaultLock(t *testing.T, dir string) {
+	t.Helper()
+	info, err := os.Lstat(filepath.Join(dir, vaultLockEntry))
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Mode().IsRegular() || info.Size() != 0 || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the vault lock is not an empty regular file of mode 0600: %v, %d bytes", info.Mode(), info.Size())
+	}
+}
 
 func writeOldStateFile(t *testing.T, path, content string) {
 	t.Helper()

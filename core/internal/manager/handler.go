@@ -20,41 +20,43 @@ import (
 // Commands (commands.go) turns its methods into declared contracts.Cmd values
 // the CLI dispatches.
 type Handler struct {
-	log             *slog.Logger
-	d               channelAdmin
-	td              channelAdmin
-	gatewayAdmins   map[string]contracts.ChannelAdmin
-	fallback        accountFallback
-	sup             supervisor
-	wt              Worktrees
-	fg              forges
-	up              updater
-	agents          agentStore
-	botTokens       botTokens
-	st              *state.State
-	messages        *clitext.Messages
-	defaultCmd      string
-	defaultGateways []string
-	partDir         string
-	resolveVendor   func(vendor, modelID, cmd string) (string, error)
-	coord           coordinationReader
-	seed            func(name, task string) bool
-	validateModel   func(vendor, modelID string) error
-	validateAccount func(vendor, profile string) error
-	gate            func(vendor string) (grain, why string)
-	gatewayOnly     func() bool
-	defaultModel    string
-	vendorDefault   func(vendor string) string
-	hs              Hosts
-	remoteBackend   bool
-	langMu          sync.RWMutex
-	lang            i18n.Language
-	defaultLang     i18n.Language
-	onLanguage      func(i18n.Language)
-	writes          WriteTracker
-	mcpSlot         chan struct{}
-	mcpSlotOnce     sync.Once
-	mcpBudget       time.Duration
+	log              *slog.Logger
+	d                channelAdmin
+	td               channelAdmin
+	gatewayAdmins    map[string]contracts.ChannelAdmin
+	fallback         accountFallback
+	sup              supervisor
+	wt               Worktrees
+	fg               forges
+	up               updater
+	agents           agentStore
+	botTokens        botTokens
+	st               *state.State
+	messages         *clitext.Messages
+	defaultCmd       string
+	defaultGateways  []string
+	partDir          string
+	resolveVendor    func(vendor, modelID, cmd string) (string, error)
+	coord            coordinationReader
+	seed             func(name, task string) bool
+	validateModel    func(vendor, modelID string) error
+	validateAccount  func(vendor, profile string) error
+	gate             func(vendor string) (grain, why string)
+	trackedConsent   func(ctx context.Context, session, rel string, ask bool) bool
+	trackedQuestions agent.TrackedQuestions
+	gatewayOnly      func() bool
+	defaultModel     string
+	vendorDefault    func(vendor string) string
+	hs               Hosts
+	remoteBackend    bool
+	langMu           sync.RWMutex
+	lang             i18n.Language
+	defaultLang      i18n.Language
+	onLanguage       func(i18n.Language)
+	writes           WriteTracker
+	mcpSlot          chan struct{}
+	mcpSlotOnce      sync.Once
+	mcpBudget        time.Duration
 }
 
 // SetHosts wires the placement resolver. Without it every session is local,
@@ -101,19 +103,66 @@ func (h *Handler) mcpSemaphore() chan struct{} {
 	return h.mcpSlot
 }
 
+type mcpSlotKey struct{}
+
+type mcpHold struct {
+	slot chan struct{}
+	held bool
+}
+
 func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error) {
 	ctx, cancel := h.mcpOperationContext(ctx)
 	slot := h.mcpSemaphore()
 	select {
 	case slot <- struct{}{}:
-		return ctx, func() {
-			<-slot
+		hold := &mcpHold{slot: slot, held: true}
+		return context.WithValue(ctx, mcpSlotKey{}, hold), func() {
+			if hold.held {
+				hold.held = false
+				<-slot
+			}
 			cancel()
 		}, nil
 	case <-ctx.Done():
 		cancel()
 		return nil, nil, h.localized(ErrMCPBusy, clitext.HostErrMCPBusy)
 	}
+}
+
+func (h *Handler) yieldMCPSlot(ctx context.Context, wait func()) bool {
+	hold, held := ctx.Value(mcpSlotKey{}).(*mcpHold)
+	if !held || !hold.held {
+		wait()
+		return true
+	}
+	hold.held = false
+	<-hold.slot
+	wait()
+	select {
+	case hold.slot <- struct{}{}:
+		hold.held = true
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// SetTrackedConsent wires the operator's answer to the regeneration of a provider file git tracks.
+func (h *Handler) SetTrackedConsent(consent func(ctx context.Context, session, rel string, ask bool) bool) {
+	h.trackedConsent = consent
+}
+
+func (h *Handler) withTrackedConsent(ctx context.Context, session string) context.Context {
+	if h.trackedConsent == nil {
+		return ctx
+	}
+	return agent.WithTrackedConsent(ctx, agent.TrackedGate{
+		Consent: func(ctx context.Context, rel string, ask bool) bool {
+			return h.trackedConsent(ctx, session, rel, ask)
+		},
+		Questions: &h.trackedQuestions,
+		Pause:     h.yieldMCPSlot,
+	})
 }
 
 func (h *Handler) materializeOn(ctx context.Context, hostName string, profile agent.Agent, worktreePath string) error {

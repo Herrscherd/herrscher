@@ -8945,6 +8945,16 @@
     "other": "refusing to regenerate {{.Path}}: git tracks it. Take it out of the index with git rm --cached, then start the session again"
   },
   {
+    "id": "cli.host.err.mcp_tracked_env",
+    "description": "Reply of a host command, a provider configuration file tracked by git would receive environment values of its MCP servers",
+    "other": "refusing to write environment values into {{.Path}}: git tracks it. Take it out of the index with git rm --cached, or remove the environment values of its servers"
+  },
+  {
+    "id": "cli.host.err.mcp_git_missing",
+    "description": "Reply of a host command, a worktree inside a git repository without the git program: what git tracks cannot be known, so no provider file is written",
+    "other": "refusing to write provider files into {{.Path}}: it is in a git repository but git is not installed, so what git tracks is unknown. Install git, then start the session again"
+  },
+  {
     "id": "cli.host.err.mcp_foreign",
     "description": "Reply of a host command, a provider configuration file that exists without a footprint of Herrscher is not overwritten",
     "other": "{{.Path}} exists and was not written by Herrscher; remove it or rename it, then start the session again"

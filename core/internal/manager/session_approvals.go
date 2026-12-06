@@ -23,7 +23,7 @@ func validateApprovalsMode(mode string) error {
 
 func (h *Handler) approvalsNote(ctx context.Context, req createRequest, space workspace) string {
 	mode := req.mode
-	if mode == "" || mode == approval.ModeBypass.String() {
+	if mode == "" {
 		return ""
 	}
 	vendor, name, agentName := req.runtime.vendor, req.name, req.runtime.agent
@@ -54,7 +54,7 @@ func (h *Handler) hookFailedNote(lang i18n.Language, name string, err error) str
 
 func (h *Handler) switchApprovalsNote(sess state.Session) string {
 	mode := sess.Approvals
-	if mode == "" || mode == approval.ModeBypass.String() {
+	if mode == "" {
 		return ""
 	}
 	gate := h.gateFor(sess.Vendor)

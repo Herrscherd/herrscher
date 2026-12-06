@@ -1623,11 +1623,6 @@
     "other": " ({{.Vendor}} cannot enforce it, so {{.Name}} runs ungated)"
   },
   {
-    "id": "cli.session.mode.bypass_recreate",
-    "description": "Note appended to the set-mode confirmation when the session was created with bypass, which has no hook to change",
-    "other": " (a session created with --approvals bypass has no hook: recreate it for this to bite)"
-  },
-  {
     "id": "cli.session.picked",
     "description": "Confirmation of session pick: the pending choice of the session was answered",
     "other": "picked {{.Name}}"
@@ -3346,11 +3341,6 @@
     "id": "cli.host.approve.smart_no_backend",
     "description": "Reply of a host command, approve smart no backend",
     "other": "{{.Name}} is now {{.Mode}}, but no LLM backend is configured to rate the calls: until one is, smart decides as ask does, so a call no rule names runs unasked"
-  },
-  {
-    "id": "cli.host.approve.bypass_no_hook",
-    "description": "Reply of a host command, approve bypass no hook",
-    "other": "{{.Name}} is now {{.Mode}} (a session created with --approvals bypass has no hook: recreate it for this to bite)"
   },
   {
     "id": "cli.host.checkpoint.rewound",
@@ -9220,6 +9210,11 @@
     "other": "  weight: not measured yet (mcp restart measures it)"
   },
   {
+    "id": "cli.mcp.list.rules_unchecked",
+    "description": "Line of mcp list under the tool rules of a server never measured",
+    "other": "  rules: not checked against the tools yet (mcp restart measures them)"
+  },
+  {
     "id": "cli.mcp.list.agents",
     "description": "Line of mcp list naming the agents whose set keeps the server",
     "other": "  agents: {{.Agents}}"
@@ -9277,5 +9272,91 @@
   {"id": "cli.host.connector.already_kept", "description": "Reply of the keep verb when the event was already on the calendar", "other": "proposal {{.ID}} was already on the calendar: it only leaves the ledger, nothing was written"},
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Error of a connector verb shown to the operator when the proposal is being decided", "other": "the proposal is being decided: try again once it is done"},
   {"id": "cli.host.fault.connector_window_reversed", "description": "Error of a connector verb shown to the operator when the window ends before it starts", "other": "the window ends before it starts: to comes after from"},
-  {"id": "cli.host.fault.connector_create_from_session", "description": "Refusal shown to a session that runs the create operation of a calendar directly", "other": "a session never creates an event: run calendar propose, and the operator keeps the proposal"}
+  {"id": "cli.host.fault.connector_create_from_session", "description": "Refusal shown to a session that runs the create operation of a calendar directly", "other": "a session never creates an event: run calendar propose, and the operator keeps the proposal"},
+  {
+    "id": "cli.help.cmd.mcp.rule",
+    "description": "Help of mcp rule",
+    "other": "set the rule of one tool of an MCP server: auto runs it, ask puts each call to you, never refuses it before it runs"
+  },
+  {
+    "id": "cli.help.param.mcp.tool",
+    "description": "Help of the --tool parameter of mcp rule",
+    "other": "the tool to rule, as its MCP server names it"
+  },
+  {
+    "id": "cli.help.param.mcp.rule",
+    "description": "Help of the --rule parameter of mcp rule",
+    "other": "auto, ask or never"
+  },
+  {
+    "id": "cli.mcp.tool_rule.set",
+    "description": "Confirmation of mcp rule",
+    "other": "tool {{.Tool}} of MCP server {{.Name}} is now {{.Rule}}"
+  },
+  {
+    "id": "cli.mcp.tool_rule.undeclared",
+    "description": "Warning after mcp rule names a tool the MCP server does not expose",
+    "other": "warning: server {{.Name}} does not expose a tool named {{.Tool}}, so the rule matches no call until the name is right"
+  },
+  {
+    "id": "cli.mcp.tool_rule.unverified",
+    "description": "Warning after mcp rule names a tool of a server never measured, so the name cannot be checked",
+    "other": "warning: server {{.Name}} has never been measured, so the tool name {{.Tool}} could not be checked (mcp restart measures it)"
+  },
+  {
+    "id": "cli.mcp.list.tool_rule",
+    "description": "Line of mcp list for a tool with its own rule",
+    "other": "  tool {{.Tool}}: {{.Rule}}"
+  },
+  {
+    "id": "cli.mcp.rule.auto",
+    "description": "Rule word auto",
+    "other": "auto"
+  },
+  {
+    "id": "cli.mcp.rule.ask",
+    "description": "Rule word ask",
+    "other": "ask"
+  },
+  {
+    "id": "cli.mcp.rule.never",
+    "description": "Rule word never",
+    "other": "never"
+  },
+  {
+    "id": "cli.mcp.error.no_tool",
+    "description": "Refusal of mcp rule without --tool",
+    "other": "name the tool with --tool"
+  },
+  {
+    "id": "cli.mcp.error.tool",
+    "description": "Refusal of mcp rule with a tool name it cannot use",
+    "other": "invalid tool name {{.Tool}}: use letters, digits, _, - and ., up to 128 characters"
+  },
+  {
+    "id": "cli.mcp.error.tool_rule",
+    "description": "Refusal of mcp rule with a rule other than auto, ask or never",
+    "other": "rule {{.Rule}} is not auto, ask or never"
+  },
+  {
+    "id": "cli.mcp.list.agent_weight",
+    "description": "Weight line of mcp list for an agent, summed over the measured servers of its set",
+    "other": "  weight of agent {{.Agent}}: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.mcp.list.default_weight",
+    "description": "Weight line of mcp list for the sessions without agent",
+    "other": "  weight of sessions without agent: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.mcp.list.unmeasured",
+    "description": "Line of mcp list counting the servers of a set not measured yet",
+    "one": "  1 server of the set not measured yet, left out of the weight",
+    "other": "  {{.Count}} servers of the set not measured yet, left out of the weight"
+  },
+  {
+    "id": "cli.mcp.weight.total",
+    "description": "Total line of mcp weight",
+    "other": "total: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
+  }
 ]

@@ -1623,11 +1623,6 @@
     "other": " ({{.Vendor}} ne peut pas l'appliquer, donc {{.Name}} tourne sans contrôle)"
   },
   {
-    "id": "cli.session.mode.bypass_recreate",
-    "description": "Note ajoutée à la confirmation de set-mode quand la session a été créée en bypass, qui n'a pas de point d'accroche à modifier",
-    "other": " (une session créée avec --approvals bypass n'a pas de point d'accroche : recrée-la pour que cela prenne effet)"
-  },
-  {
     "id": "cli.session.picked",
     "description": "Confirmation de session pick : le choix en attente de la session a reçu sa réponse",
     "other": "choix pris pour {{.Name}}"
@@ -3346,11 +3341,6 @@
     "id": "cli.host.approve.smart_no_backend",
     "description": "Reply of a host command, approve smart no backend",
     "other": "{{.Name}} passe en mode {{.Mode}}, mais aucun backend LLM n'est configuré pour évaluer les appels : tant qu'il n'en existe pas, smart décide comme ask, donc un appel qu'aucune règle ne nomme s'exécute sans demander"
-  },
-  {
-    "id": "cli.host.approve.bypass_no_hook",
-    "description": "Reply of a host command, approve bypass no hook",
-    "other": "{{.Name}} passe en mode {{.Mode}} (une session créée avec --approvals bypass n'a pas de hook : recréez-la pour que cela prenne effet)"
   },
   {
     "id": "cli.host.checkpoint.rewound",
@@ -9220,6 +9210,11 @@
     "other": "  poids : pas encore mesuré (mcp restart le mesure)"
   },
   {
+    "id": "cli.mcp.list.rules_unchecked",
+    "description": "Line of mcp list under the tool rules of a server never measured",
+    "other": "  règles : pas encore vérifiées contre les outils (mcp restart les mesure)"
+  },
+  {
     "id": "cli.mcp.list.agents",
     "description": "Line of mcp list naming the agents whose set keeps the server",
     "other": "  agents : {{.Agents}}"
@@ -9277,5 +9272,91 @@
   {"id": "cli.host.connector.already_kept", "description": "Réponse du verbe keep quand l'événement était déjà dans l'agenda", "other": "la proposition {{.ID}} était déjà dans l'agenda : elle quitte seulement la liste, rien n'a été écrit"},
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la proposition est en cours de décision", "other": "la proposition est en cours de décision : réessayez quand elle sera traitée"},
   {"id": "cli.host.fault.connector_window_reversed", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la fenêtre finit avant de commencer", "other": "la fenêtre finit avant de commencer : to vient après from"},
-  {"id": "cli.host.fault.connector_create_from_session", "description": "Refus montré à une session qui lance directement l'opération create d'un agenda", "other": "une session ne crée jamais un événement : lancez calendar propose, et l'opérateur garde la proposition"}
+  {"id": "cli.host.fault.connector_create_from_session", "description": "Refus montré à une session qui lance directement l'opération create d'un agenda", "other": "une session ne crée jamais un événement : lancez calendar propose, et l'opérateur garde la proposition"},
+  {
+    "id": "cli.help.cmd.mcp.rule",
+    "description": "Aide de mcp rule",
+    "other": "régler un outil d'un serveur MCP : auto le lance, demander te le soumet à chaque appel, jamais le refuse avant qu'il tourne"
+  },
+  {
+    "id": "cli.help.param.mcp.tool",
+    "description": "Aide du paramètre --tool de mcp rule",
+    "other": "l'outil à régler, tel que son serveur MCP le nomme"
+  },
+  {
+    "id": "cli.help.param.mcp.rule",
+    "description": "Aide du paramètre --rule de mcp rule",
+    "other": "auto, ask ou never"
+  },
+  {
+    "id": "cli.mcp.tool_rule.set",
+    "description": "Confirmation de mcp rule",
+    "other": "l'outil {{.Tool}} du serveur MCP {{.Name}} est maintenant {{.Rule}}"
+  },
+  {
+    "id": "cli.mcp.tool_rule.undeclared",
+    "description": "Avertissement après une règle mcp nommant un outil que le serveur MCP n'expose pas",
+    "other": "attention : le serveur {{.Name}} n'expose pas d'outil nommé {{.Tool}}, donc la règle ne vise aucun appel tant que le nom n'est pas juste"
+  },
+  {
+    "id": "cli.mcp.tool_rule.unverified",
+    "description": "Avertissement après une règle mcp nommant un outil d'un serveur jamais mesuré, donc non vérifiable",
+    "other": "attention : le serveur {{.Name}} n'a jamais été mesuré, donc le nom d'outil {{.Tool}} n'a pas pu être vérifié (mcp restart le mesure)"
+  },
+  {
+    "id": "cli.mcp.list.tool_rule",
+    "description": "Ligne de mcp list pour un outil avec sa propre règle",
+    "other": "  outil {{.Tool}} : {{.Rule}}"
+  },
+  {
+    "id": "cli.mcp.rule.auto",
+    "description": "Mot de règle auto",
+    "other": "auto"
+  },
+  {
+    "id": "cli.mcp.rule.ask",
+    "description": "Mot de règle ask",
+    "other": "demander"
+  },
+  {
+    "id": "cli.mcp.rule.never",
+    "description": "Mot de règle never",
+    "other": "jamais"
+  },
+  {
+    "id": "cli.mcp.error.no_tool",
+    "description": "Refus de mcp rule sans --tool",
+    "other": "nomme l'outil avec --tool"
+  },
+  {
+    "id": "cli.mcp.error.tool",
+    "description": "Refus de mcp rule avec un nom d'outil inutilisable",
+    "other": "nom d'outil invalide {{.Tool}} : lettres, chiffres, _, - et . seulement, 128 caractères au plus"
+  },
+  {
+    "id": "cli.mcp.error.tool_rule",
+    "description": "Refus de mcp rule avec une règle autre que auto, ask ou never",
+    "other": "la règle {{.Rule}} n'est ni auto, ni ask, ni never"
+  },
+  {
+    "id": "cli.mcp.list.agent_weight",
+    "description": "Ligne de poids de mcp list pour un agent, sommée sur les serveurs mesurés de son jeu",
+    "other": "  poids de l'agent {{.Agent}} : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
+  },
+  {
+    "id": "cli.mcp.list.default_weight",
+    "description": "Ligne de poids de mcp list pour les sessions sans agent",
+    "other": "  poids des sessions sans agent : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
+  },
+  {
+    "id": "cli.mcp.list.unmeasured",
+    "description": "Ligne de mcp list comptant les serveurs d'un jeu pas encore mesurés",
+    "one": "  1 serveur du jeu pas encore mesuré, exclu du poids",
+    "other": "  {{.Count}} serveurs du jeu pas encore mesurés, exclus du poids"
+  },
+  {
+    "id": "cli.mcp.weight.total",
+    "description": "Ligne de total de mcp weight",
+    "other": "total : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
+  }
 ]

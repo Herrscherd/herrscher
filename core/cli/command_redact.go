@@ -118,12 +118,13 @@ func redactCommand(line string, depth int) string {
 	if !found {
 		return RedactedValue
 	}
+	named := make(namedMasker)
 	text, quoted := hideQuoted(line, marks)
 	raw := func(value string) string { return restoreQuoted(value, quoted, marks, unchangedQuote) }
 	text = credentialURL.ReplaceAllStringFunc(text, redactURLUser)
 	text = maskValues(text, authorizationHeader, headerValueGroup, always)
 	text = maskValues(text, apiKeyHeader, headerValueGroup, always)
-	text = maskNamedValues(text, optionEquals, 0)
+	text = named.mask(text, optionEquals, 0)
 	text = maskValues(text, optionSpaced, valueGroup, func(groups []string) bool {
 		return !isEmptyQuote(raw(groups[valueGroup])) && namedSecret(groups)
 	})
@@ -152,7 +153,7 @@ func redactCommand(line string, depth int) string {
 			return hideHeaderValue(raw(groups[valueGroup]))
 		})
 	})
-	text = maskNamedValues(text, envAssignment, 0)
+	text = named.mask(text, envAssignment, 0)
 	text = redactKnownTokens(text)
 	return restoreQuoted(text, quoted, marks, func(raw string) string {
 		return redactQuoted(raw, depth)
@@ -435,15 +436,16 @@ func namesSecret(name string) bool {
 	return false
 }
 
-func isSecretSegment(segment string) bool {
-	switch segment {
-	case "pass", "key", "auth", "bearer", "cookie":
-		return true
-	}
-	if strings.HasPrefix(segment, "authoriz") || strings.HasPrefix(segment, "authent") {
-		return true
-	}
-	return slices.ContainsFunc([]string{
+func secretExactSegments() []string {
+	return []string{"pass", "key", "auth", "bearer", "cookie"}
+}
+
+func secretPrefixSegments() []string {
+	return []string{"authoriz", "authent"}
+}
+
+func secretSuffixSegments() []string {
+	return []string{
 		"token",
 		"secret", "secrets",
 		"password", "passwords",
@@ -451,9 +453,17 @@ func isSecretSegment(segment string) bool {
 		"passphrase", "passphrases",
 		"apikey", "apikeys",
 		"credential", "credentials",
-	}, func(suffix string) bool {
-		return strings.HasSuffix(segment, suffix)
-	})
+	}
+}
+
+func isSecretSegment(segment string) bool {
+	return slices.Contains(secretExactSegments(), segment) ||
+		slices.ContainsFunc(secretPrefixSegments(), func(prefix string) bool {
+			return strings.HasPrefix(segment, prefix)
+		}) ||
+		slices.ContainsFunc(secretSuffixSegments(), func(suffix string) bool {
+			return strings.HasSuffix(segment, suffix)
+		})
 }
 
 func isNameSeparator(char rune) bool {
@@ -498,8 +508,20 @@ func hasUserinfo(raw string) bool {
 	return found && strings.Contains(authority, "@")
 }
 
-func maskNamedValues(text string, pattern *regexp.Regexp, nesting int) string {
-	return replaceValues(text, pattern, valueGroup, func(groups []string) (string, bool) {
+type namedCall struct {
+	text    string
+	pattern *regexp.Regexp
+	nesting int
+}
+
+type namedMasker map[namedCall]string
+
+func (masker namedMasker) mask(text string, pattern *regexp.Regexp, nesting int) string {
+	call := namedCall{text: text, pattern: pattern, nesting: nesting}
+	if shown, found := masker[call]; found {
+		return shown
+	}
+	shown := replaceValues(text, pattern, valueGroup, func(groups []string) (string, bool) {
 		if namedSecret(groups) {
 			return RedactedValue, true
 		}
@@ -507,8 +529,21 @@ func maskNamedValues(text string, pattern *regexp.Regexp, nesting int) string {
 			return "", false
 		}
 		value := groups[valueGroup]
-		nested := maskNamedValues(maskNamedValues(value, optionEquals, nesting+1), envAssignment, nesting+1)
+		if !mayNameSecret(value) {
+			return "", false
+		}
+		nested := masker.mask(masker.mask(value, optionEquals, nesting+1), envAssignment, nesting+1)
 		return nested, nested != value
+	})
+	masker[call] = shown
+	return shown
+}
+
+func mayNameSecret(text string) bool {
+	lower := strings.ToLower(text)
+	hints := slices.Concat([]string{"pwd"}, secretExactSegments(), secretPrefixSegments(), secretSuffixSegments())
+	return slices.ContainsFunc(hints, func(hint string) bool {
+		return strings.Contains(lower, hint)
 	})
 }
 

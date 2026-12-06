@@ -118,8 +118,15 @@ func TestApprovalChannelAsksWithTheProtocolVersion(t *testing.T) {
 		return nil
 	})
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go approvals.ask(ctx, i18n.English, contracts.ApprovalRequest{ID: "req-7", Tool: "Bash", Subject: "git push"})
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		approvals.ask(ctx, i18n.English, contracts.ApprovalRequest{ID: "req-7", Tool: "Bash", Subject: "git push"})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-returned
+	})
 	event := <-sent
 	var asked contracts.ApprovalRequest
 	if err := json.Unmarshal([]byte(event.Value), &asked); err != nil {

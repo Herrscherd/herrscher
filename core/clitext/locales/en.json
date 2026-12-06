@@ -9253,5 +9253,16 @@
     "id": "cli.host.warn.mcp_pending",
     "description": "Warning at startup, a session's MCP change was interrupted before its files were regenerated, so those files may not match the saved servers",
     "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
-  }
+  },
+  {"id": "cli.help.cmd.connector.propose", "description": "Help of the propose verb of a connector family", "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"},
+  {"id": "cli.help.cmd.connector.proposals", "description": "Help of the proposals verb of a connector family", "other": "list the proposals waiting for the operator"},
+  {"id": "cli.help.cmd.connector.keep", "description": "Help of the keep verb of a connector family", "other": "operator only: run a waiting proposal now, then remove it"},
+  {"id": "cli.help.cmd.connector.ignore", "description": "Help of the ignore verb of a connector family", "other": "operator only: remove a waiting proposal without running it"},
+  {"id": "cli.help.param.connector.proposal", "description": "Help of the proposal parameter of a connector family", "other": "the identifier of the proposal, as proposals lists it"},
+  {"id": "cli.host.connector.proposed", "description": "Reply of the propose verb", "other": "proposal {{.ID}} for {{.Instance}} waits for the operator: nothing was written."},
+  {"id": "cli.host.connector.ignored", "description": "Reply of the ignore verb", "other": "proposal {{.ID}} is ignored and removed."},
+  {"id": "cli.host.connector.no_proposals", "description": "Text when no proposal waits in a family", "other": "no proposal waits for the {{.Family}} family"},
+  {"id": "cli.host.connector.scheduled_run", "description": "Line of a scheduled task in the events of a calendar", "other": "{{.Name}} runs at {{.Time}}: a scheduled task of herrscher, not a calendar event"},
+  {"id": "cli.host.fault.connector_proposal_missing", "description": "Error of a connector verb shown to the operator", "other": "no proposal of that identifier is waiting"},
+  {"id": "cli.host.fault.connector_proposal_name", "description": "Error of a connector verb shown to the operator", "other": "name a proposal (see the proposals verb of its family)"}
 ]

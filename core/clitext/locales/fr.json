@@ -9253,5 +9253,16 @@
     "id": "cli.host.warn.mcp_pending",
     "description": "Avertissement au démarrage, un changement MCP de session a été interrompu avant la régénération de ses fichiers, qui peuvent donc ne pas correspondre aux serveurs enregistrés",
     "other": "la session {{.Session}} peut ne pas correspondre à ses serveurs MCP : un changement a été interrompu avant la régénération de ses fichiers. Désactive puis réactive un serveur que cette session garde pour régénérer ses fichiers"
-  }
+  },
+  {"id": "cli.help.cmd.connector.propose", "description": "Aide du verbe propose d'une famille de connecteurs", "other": "proposer une écriture de la famille à garder plus tard pour l'opérateur, avec les arguments de l'écriture ; rien n'est écrit maintenant"},
+  {"id": "cli.help.cmd.connector.proposals", "description": "Aide du verbe proposals d'une famille de connecteurs", "other": "lister les propositions qui attendent l'opérateur"},
+  {"id": "cli.help.cmd.connector.keep", "description": "Aide du verbe keep d'une famille de connecteurs", "other": "opérateur seul : lancer maintenant une proposition en attente, puis la retirer"},
+  {"id": "cli.help.cmd.connector.ignore", "description": "Aide du verbe ignore d'une famille de connecteurs", "other": "opérateur seul : retirer une proposition en attente sans la lancer"},
+  {"id": "cli.help.param.connector.proposal", "description": "Aide du paramètre proposition d'une famille de connecteurs", "other": "l'identifiant de la proposition, tel que proposals le liste"},
+  {"id": "cli.host.connector.proposed", "description": "Réponse du verbe propose", "other": "la proposition {{.ID}} pour {{.Instance}} attend l'opérateur : rien n'a été écrit."},
+  {"id": "cli.host.connector.ignored", "description": "Réponse du verbe ignore", "other": "la proposition {{.ID}} est ignorée et retirée."},
+  {"id": "cli.host.connector.no_proposals", "description": "Texte quand aucune proposition n'attend dans une famille", "other": "aucune proposition n'attend pour la famille {{.Family}}"},
+  {"id": "cli.host.connector.scheduled_run", "description": "Ligne d'une tâche planifiée dans les événements d'un agenda", "other": "{{.Name}} tourne à {{.Time}} : une tâche planifiée de herrscher, pas un événement de l'agenda"},
+  {"id": "cli.host.fault.connector_proposal_missing", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "aucune proposition de cet identifiant n'attend"},
+  {"id": "cli.host.fault.connector_proposal_name", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "nommez une proposition (voir le verbe proposals de sa famille)"}
 ]

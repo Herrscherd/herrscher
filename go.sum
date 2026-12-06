@@ -12,6 +12,8 @@ github.com/Herrscherd/herrscher-antigravity-backend v0.1.1 h1:PT4AUu5QKOf9oKfJVP
 github.com/Herrscherd/herrscher-antigravity-backend v0.1.1/go.mod h1:5MsfPvmPSXI9p/U3EohuXiFGzibRR33xh3OpR/CNv1s=
 github.com/Herrscherd/herrscher-calendar v0.1.0 h1:VRjp1XoibnYOzfKd25+l5ItVW1A3feqTvMmJDVZVm+Q=
 github.com/Herrscherd/herrscher-calendar v0.1.0/go.mod h1:Bb7mGpkFzw5vYAi432kuNELqF+qPBp/aH9kJWJ1rEk4=
+github.com/Herrscherd/herrscher-calendar v0.2.0 h1:lXaYy+BbXGQrNIIUQAbexipEE34eZCpJx09cNVkAvE0=
+github.com/Herrscherd/herrscher-calendar v0.2.0/go.mod h1:Bb7mGpkFzw5vYAi432kuNELqF+qPBp/aH9kJWJ1rEk4=
 github.com/Herrscherd/herrscher-claude-backend v0.21.0 h1:AiEFd2jPSMHB0mHnxR3sd83YGa+ORk6MrCevlMKPCEM=
 github.com/Herrscherd/herrscher-claude-backend v0.21.0/go.mod h1:pjkMn4foyHTFnsT778Jj2O+QzlyYp6v/xjpYpT6c3BI=
 github.com/Herrscherd/herrscher-codex-backend v0.11.1 h1:CXjcyrszo6GLXghloZtKVFnsTeP3ApEPLYNlFELuPFU=

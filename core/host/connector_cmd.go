@@ -115,14 +115,16 @@ func (d stateDirectory) Held() []connectors.Held {
 }
 
 type connectorVerbs struct {
-	family   string
-	service  connectors.Service
-	store    *state.State
-	messages *clitext.Messages
-	lang     languageSource
-	notices  *noticeSlot
-	signIns  *sync.Mutex
-	ledger   *operatorPostLedger
+	family    string
+	service   connectors.Service
+	store     *state.State
+	messages  *clitext.Messages
+	lang      languageSource
+	notices   *noticeSlot
+	signIns   *sync.Mutex
+	ledger    *operatorPostLedger
+	pending   *proposalLedger
+	decisions *sync.Mutex
 }
 
 func newConnectorVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
@@ -130,6 +132,7 @@ func newConnectorVerbs(cliMessages *clitext.Messages, lang languageSource, store
 	return &connectorVerbs{
 		family: connector.Family(), service: service, store: store, messages: cliMessages, lang: lang, notices: notices,
 		signIns: &sync.Mutex{}, ledger: newOperatorPostLedger(service.Catalog().Dir()),
+		pending: newProposalLedger(service.Catalog().Dir()), decisions: &sync.Mutex{},
 	}
 }
 
@@ -163,15 +166,23 @@ func (v *connectorVerbs) commands() []contracts.Cmd {
 	for _, spec := range v.connector().Operations() {
 		commands = append(commands, v.operationCommand(spec))
 	}
+	if spec, ok := v.proposable(); ok {
+		commands = append(commands, v.proposalCommands(spec)...)
+	}
 	return commands
 }
 
-func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contracts.Cmd {
-	builder := contracts.New(v.family, spec.Name).Help(spec.Help)
+func (v *connectorVerbs) paramsBuilder(verb, help string, spec contracts.OperationSpec) *contracts.Builder {
+	builder := contracts.New(v.family, verb).Help(help)
 	for _, param := range spec.Params {
 		required := param.Required && (param.Role == contracts.ParamValue || param.Role == contracts.ParamLocalSource)
 		builder = builder.ValueParam(param.Name, param.Help, required)
 	}
+	return builder
+}
+
+func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contracts.Cmd {
+	builder := v.paramsBuilder(spec.Name, spec.Help, spec)
 	if spec.Effect == contracts.EffectRead {
 		builder = builder.Reads()
 	}
@@ -194,6 +205,9 @@ func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
 	switch path[1] {
 	case verbList, verbLog, verbGrant, verbRemove, verbAdd, verbUsage, verbPrune:
 		return path[1], true
+	case verbPropose, verbProposals, verbKeep, verbIgnore:
+		_, proposable := v.proposable()
+		return path[1], proposable
 	}
 	return "", false
 }
@@ -214,10 +228,12 @@ func (v *connectorVerbs) class(path []string) authz.ConnectorClass {
 		return authz.NotConnector
 	}
 	switch verb {
-	case verbList, verbLog:
+	case verbList, verbLog, verbProposals:
 		return authz.ConnectorRead
 	case verbAdd, verbRemove:
 		return authz.ConnectorAsk
+	case verbPropose:
+		return authz.ConnectorPropose
 	}
 	return authz.ConnectorOperatorOnly
 }
@@ -380,6 +396,14 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 			return contracts.Result{}, err
 		}
 	}
+	result, err := v.execute(ctx, spec, request, caller, input)
+	if err != nil {
+		return result, err
+	}
+	return v.withScheduledRuns(ctx, spec, input, result), nil
+}
+
+func (v *connectorVerbs) execute(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, caller connectors.Caller, input contracts.Input) (contracts.Result, error) {
 	result, err := v.service.Run(ctx, caller, request)
 	if errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrUnnamedRefusal) {
 		v.tellReconnect(ctx, caller.Session, request.Target)

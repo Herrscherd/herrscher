@@ -48,7 +48,7 @@ func TestSetThenValueRoundTrips(t *testing.T) {
 	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(dir)
+	reopened, err := Open(t.Context(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestCopyWithoutKeyYieldsNothing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(copied, fileName), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(copied); !errors.Is(err, ErrKeyAbsent) {
+	if _, err := Open(t.Context(), copied); !errors.Is(err, ErrKeyAbsent) {
 		t.Fatalf("Open without key: %v, want ErrKeyAbsent", err)
 	}
 }
@@ -106,7 +106,7 @@ func TestSwappedCiphertextFailsBecauseNameIsAuthenticated(t *testing.T) {
 	if err := v.writeFile(swapped); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(dir); !errors.Is(err, ErrLocked) {
+	if _, err := Open(t.Context(), dir); !errors.Is(err, ErrLocked) {
 		t.Fatalf("Open of swapped entries: %v, want ErrLocked", err)
 	}
 }
@@ -135,7 +135,7 @@ func TestUnknownVersionIsRefusedWithTypedError(t *testing.T) {
 	if err := v.writeFile(future); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(dir); !errors.Is(err, ErrUnknownVersion) {
+	if _, err := Open(t.Context(), dir); !errors.Is(err, ErrUnknownVersion) {
 		t.Fatalf("Open of a future version: %v, want ErrUnknownVersion", err)
 	}
 }
@@ -148,7 +148,7 @@ func TestKeyFileReadableByOthersIsRefused(t *testing.T) {
 	if err := os.Chmod(filepath.Join(dir, keyFileName), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(dir); !errors.Is(err, ErrKeyFileOpen) {
+	if _, err := Open(t.Context(), dir); !errors.Is(err, ErrKeyFileOpen) {
 		t.Fatalf("Open with a 0644 key: %v, want ErrKeyFileOpen", err)
 	}
 }
@@ -198,7 +198,7 @@ func TestRotateReencryptsEveryEntry(t *testing.T) {
 	if bytes.Equal(oldKey, v.key) {
 		t.Fatal("Rotate kept the key")
 	}
-	reopened, err := Open(dir)
+	reopened, err := Open(t.Context(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestKeyLivesInTheKeyringWhenItAnswers(t *testing.T) {
 	if err != nil || stored == "" {
 		t.Fatalf("keyring holds no key under the state account: %v", err)
 	}
-	reopened, err := Open(dir)
+	reopened, err := Open(t.Context(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func stageRotationWithoutSwap(t *testing.T, v *Vault) {
 
 func checkRotationStillOpens(t *testing.T, dir string, v *Vault) {
 	t.Helper()
-	reopened, err := Open(dir)
+	reopened, err := Open(t.Context(), dir)
 	if err != nil {
 		t.Fatalf("Open after a rotation stopped before the key swap: %v", err)
 	}
@@ -457,7 +457,7 @@ func TestTypeAndUpdateTimeAreAuthenticated(t *testing.T) {
 			if err := v.writeFile(tampered); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Open(dir); !errors.Is(err, ErrLocked) {
+			if _, err := Open(t.Context(), dir); !errors.Is(err, ErrLocked) {
 				t.Fatalf("Open after editing %s: %v, want ErrLocked", name, err)
 			}
 		})
@@ -546,7 +546,7 @@ func TestSetThatTimesOutWritesNothingMoreToTheKeyring(t *testing.T) {
 	if err = v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(dir)
+	reopened, err := Open(t.Context(), dir)
 	if err != nil {
 		t.Fatalf("Open after a timed out Set: %v", err)
 	}
@@ -575,7 +575,7 @@ func TestStaleKeyringKeyDoesNotWinOverTheKeyFile(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(dir, keyFileName), v.key, fileMode); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(dir)
+	reopened, err := Open(t.Context(), dir)
 	if err != nil {
 		t.Fatalf("Open with a stale keyring key beside the right key file: %v", err)
 	}
@@ -598,7 +598,7 @@ func TestAbsentKeyNamesTheKeyringAccountItWasExpectedIn(t *testing.T) {
 	if err = keyring.Delete(keyringService, account); err != nil {
 		t.Fatal(err)
 	}
-	_, err = Open(dir)
+	_, err = Open(t.Context(), dir)
 	var absent KeyAbsentError
 	if !errors.Is(err, ErrKeyAbsent) || !errors.As(err, &absent) {
 		t.Fatalf("Open without the keyring key: %v, want a KeyAbsentError", err)
@@ -621,7 +621,7 @@ func TestAbsentKeyNamesTheKeyFileItWasExpectedIn(t *testing.T) {
 	if err = os.Remove(filepath.Join(dir, keyFileName)); err != nil {
 		t.Fatal(err)
 	}
-	_, err = Open(dir)
+	_, err = Open(t.Context(), dir)
 	var absent KeyAbsentError
 	if !errors.Is(err, ErrKeyAbsent) || !errors.As(err, &absent) {
 		t.Fatalf("Open without the key file: %v, want a KeyAbsentError", err)
@@ -707,7 +707,7 @@ func rotateRepeatedly(group *sync.WaitGroup, errs chan<- error, dir string, writ
 
 func checkEveryEntryOpens(t *testing.T, dir string, writes int) {
 	t.Helper()
-	reopened, err := Open(dir)
+	reopened, err := Open(t.Context(), dir)
 	if err != nil {
 		t.Fatalf("Open after parallel writes: %v", err)
 	}
@@ -733,14 +733,14 @@ func TestOpenRefusesAKeyFileThatOpensNoEntry(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, keyFileName), bytes.Repeat([]byte{7}, keyBytes), fileMode); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(dir); !errors.Is(err, ErrLocked) {
+	if _, err := Open(t.Context(), dir); !errors.Is(err, ErrLocked) {
 		t.Fatalf("Open with a key that opens no entry: %v, want ErrLocked", err)
 	}
 }
 
 func TestListOfAFreshVaultIsEmpty(t *testing.T) {
 	keyringDown(t)
-	opened, err := Open(t.TempDir())
+	opened, err := Open(t.Context(), t.TempDir())
 	if err != nil {
 		t.Fatalf("Open of a fresh vault: %v", err)
 	}
@@ -787,7 +787,7 @@ func TestAnUnreadableStagedKeyIsReported(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, keyStaging), []byte("short"), fileMode); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(dir); !errors.Is(err, ErrKeyLength) {
+	if _, err := Open(t.Context(), dir); !errors.Is(err, ErrKeyLength) {
 		t.Fatalf("Open with an unreadable staged key: %v, want ErrKeyLength", err)
 	}
 }
@@ -904,7 +904,7 @@ func openWithinDeadline(t *testing.T, dir string) openOutcome {
 	t.Helper()
 	done := make(chan openOutcome, 1)
 	go func() {
-		opened, err := Open(dir)
+		opened, err := Open(t.Context(), dir)
 		done <- openOutcome{opened, err}
 	}()
 	select {
@@ -980,7 +980,7 @@ func TestOpenDuringRotationNeverLosesTheKey(t *testing.T) {
 		}
 	}()
 	for range 50 {
-		reopened, err := Open(dir)
+		reopened, err := Open(t.Context(), dir)
 		if err != nil {
 			failures <- err
 			break

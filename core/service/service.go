@@ -20,6 +20,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -149,9 +151,13 @@ func coreEnvVars() []EnvVar {
 
 func renderEnvTemplate(vars []EnvVar) string {
 	var buf strings.Builder
-	buf.WriteString("# herrscher daemon secrets: keep private (chmod 600), never commit.\n")
+	buf.WriteString("# herrscher daemon settings: keep private (chmod 600), never commit.\n")
+	buf.WriteString("# Secrets are not written here: store each one with herrscher env set KEY.\n")
 	buf.WriteString("# Fill these in, then restart the service.\n")
 	for _, value := range vars {
+		if vault.IsSecretEnv(value.Key) {
+			continue
+		}
 		if value.Help != "" {
 			fmt.Fprintf(&buf, "# %s\n", value.Help)
 		}
@@ -675,21 +681,43 @@ func startNote(messages *clitext.Messages, cfg Config, startCmd string) (string,
 	return messages.Text(cfg.language(), clitext.ServiceNoteRunning, clitext.Params{clitext.ParamEnvFile: cfg.EnvFile})
 }
 
-func envFileHasRequired(path string, vars []EnvVar) bool {
-	required := make(map[string]bool)
-	for _, value := range vars {
-		if value.Required {
-			required[value.Key] = true
-		}
-	}
+func envFileHasRequired(ctx context.Context, path string, vars []EnvVar) bool {
+	required := requiredEnvKeys(vars)
 	if len(required) == 0 {
 		return true
 	}
-	data, err := os.ReadFile(filepath.Clean(path))
+	inVault, err := vault.EnvNames(ctx, vault.DefaultDir())
 	if err != nil {
 		return false
 	}
+	set := fileEnvKeys(path)
+	for _, name := range required {
+		if vault.IsSecretEnv(name) && !slices.Contains(inVault, name) {
+			return false
+		}
+		if !vault.IsSecretEnv(name) && !set[name] {
+			return false
+		}
+	}
+	return true
+}
+
+func requiredEnvKeys(vars []EnvVar) []string {
+	var required []string
+	for _, value := range vars {
+		if value.Required {
+			required = append(required, value.Key)
+		}
+	}
+	return required
+}
+
+func fileEnvKeys(path string) map[string]bool {
 	set := make(map[string]bool)
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return set
+	}
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -699,12 +727,7 @@ func envFileHasRequired(path string, vars []EnvVar) bool {
 			set[strings.TrimSpace(k)] = true
 		}
 	}
-	for k := range required {
-		if !set[k] {
-			return false
-		}
-	}
-	return true
+	return set
 }
 
 func joinQuoted(quote func(string) string, bin string, args []string) string {
@@ -834,7 +857,7 @@ func renderHelp(translator *clitext.Translator, key string) (string, error) {
 // Install runs the install plan for the current OS: it writes the unit/launcher
 // and secrets template, then enables and starts the service.
 func Install(ctx context.Context, messages *clitext.Messages, cfg Config) error {
-	if !envFileHasRequired(cfg.EnvFile, cfg.EnvVars) {
+	if !envFileHasRequired(ctx, cfg.EnvFile, cfg.EnvVars) {
 		cfg.SkipStart = true
 	}
 	plan, err := BuildPlan(messages, cfg)

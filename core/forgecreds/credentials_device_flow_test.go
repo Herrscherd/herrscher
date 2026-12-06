@@ -27,7 +27,7 @@ func TestConnectSavesTheGrantedTokensAndShowsOnlyTheCode(t *testing.T) {
 	if shown.UserCode != "WDJB-MJHT" {
 		t.Fatalf("shown code = %+v, want the user code", shown)
 	}
-	record, found, err := setup.creds.Store().Get(host)
+	record, found, err := setup.creds.Store().Get(t.Context(), host)
 	if err != nil || !found || record.AccessToken != "ghu_granted" {
 		t.Fatalf("saved record = %+v, found %v, err %v; want the granted token", record, found, err)
 	}

@@ -1,7 +1,6 @@
 package forgecreds
 
 import (
-	"bytes"
 	"errors"
 	"io/fs"
 	"os"
@@ -12,6 +11,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func mustHost(t *testing.T, name string) contracts.ForgeHost {
@@ -21,6 +22,56 @@ func mustHost(t *testing.T, name string) contracts.ForgeHost {
 		t.Fatalf("ParseForgeHost(%q): %v", name, err)
 	}
 	return host
+}
+
+func writeRawRecord(t *testing.T, dir string, host contracts.ForgeHost, raw string) {
+	t.Helper()
+	opened, err := vault.OpenForWrite(dir)
+	if err != nil {
+		t.Fatalf("OpenForWrite: %v", err)
+	}
+	if err := opened.Set(entryName(host.String()), entryKind, raw); err != nil {
+		t.Fatalf("Set raw record: %v", err)
+	}
+}
+
+func walkFiles(t *testing.T, dir string) map[string][]byte {
+	t.Helper()
+	files := make(map[string][]byte)
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		data, readErr := os.ReadFile(filepath.Clean(path))
+		if readErr != nil {
+			return readErr
+		}
+		files[path] = data
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk state directory: %v", err)
+	}
+	return files
+}
+
+func TestSavedRecordLivesInTheVaultNeverInPlaintext(t *testing.T) {
+	dir := t.TempDir()
+	const token = "ghu_PLAINTEXT_SENTINEL_91f2"
+	if err := NewStore(dir).Put(t.Context(), mustHost(t, "github.com"), Record{AccessToken: token, RefreshToken: "ghr_PLAINTEXT_SENTINEL_91f2"}); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	for path, data := range walkFiles(t, dir) {
+		if strings.Contains(string(data), "PLAINTEXT_SENTINEL") {
+			t.Fatalf("%s holds the forge token in plain text", path)
+		}
+	}
+	if _, err := os.Stat(NewStore(dir).Path()); err != nil {
+		t.Fatalf("the vault file is missing after Put: %v", err)
+	}
 }
 
 func TestSavedRecordFileIsReadableByItsOwnerOnly(t *testing.T) {
@@ -36,33 +87,7 @@ func TestSavedRecordFileIsReadableByItsOwnerOnly(t *testing.T) {
 		t.Fatalf("Stat: %v", err)
 	}
 	if mode := info.Mode().Perm(); mode != 0o600 {
-		t.Fatalf("file mode = %o, want 600", mode)
-	}
-}
-
-func TestInsecureReportsAFileOtherUsersCanRead(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("file modes carry no owner-only meaning on windows")
-	}
-	store := NewStore(t.TempDir())
-	if insecure, err := store.Insecure(); err != nil || insecure {
-		t.Fatalf("Insecure without a file = %v, %v; want false", insecure, err)
-	}
-	if err := store.Put(t.Context(), mustHost(t, "github.com"), Record{AccessToken: "ghu_secret"}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	if err := os.Chmod(store.Path(), 0o644); err != nil {
-		t.Fatalf("Chmod: %v", err)
-	}
-	insecure, err := store.Insecure()
-	if err != nil || !insecure {
-		t.Fatalf("Insecure after chmod 0644 = %v, %v; want true", insecure, err)
-	}
-	if err := store.Put(t.Context(), mustHost(t, "github.com"), Record{AccessToken: "ghu_secret"}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	if insecure, err := store.Insecure(); err != nil || insecure {
-		t.Fatalf("Insecure after a save = %v, %v; want false", insecure, err)
+		t.Fatalf("vault file mode = %o, want 600", mode)
 	}
 }
 
@@ -72,7 +97,7 @@ func TestSavedRecordSurvivesAReopenedStore(t *testing.T) {
 	if err := NewStore(dir).Put(t.Context(), host, Record{AccessToken: "ghu_secret", Login: "octo"}); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	record, found, err := NewStore(dir).Get(host)
+	record, found, err := NewStore(dir).Get(t.Context(), host)
 	if err != nil || !found {
 		t.Fatalf("Get after reopening = found %v, err %v", found, err)
 	}
@@ -81,11 +106,27 @@ func TestSavedRecordSurvivesAReopenedStore(t *testing.T) {
 	}
 }
 
+func TestHostsListsEverySavedRecord(t *testing.T) {
+	store := NewStore(t.TempDir())
+	for _, name := range []string{"github.com", "ghe.example.com:8443"} {
+		if err := store.Put(t.Context(), mustHost(t, name), Record{AccessToken: "ghu_" + name}); err != nil {
+			t.Fatalf("Put %s: %v", name, err)
+		}
+	}
+	hosts, err := store.Hosts(t.Context())
+	if err != nil {
+		t.Fatalf("Hosts: %v", err)
+	}
+	if len(hosts) != 2 {
+		t.Fatalf("Hosts = %v, want both saved hosts", hosts)
+	}
+}
+
 func TestDeleteReportsWhetherARecordExisted(t *testing.T) {
 	store := NewStore(t.TempDir())
 	host := mustHost(t, "github.com")
 	if removed, err := store.Delete(t.Context(), host); err != nil || removed {
-		t.Fatalf("Delete with no file = %v, %v; want false, nil", removed, err)
+		t.Fatalf("Delete with no record = %v, %v; want false, nil", removed, err)
 	}
 	if err := store.Put(t.Context(), host, Record{AccessToken: "ghu_secret"}); err != nil {
 		t.Fatalf("Put: %v", err)
@@ -93,121 +134,36 @@ func TestDeleteReportsWhetherARecordExisted(t *testing.T) {
 	if removed, err := store.Delete(t.Context(), host); err != nil || !removed {
 		t.Fatalf("Delete of a saved record = %v, %v; want true, nil", removed, err)
 	}
-	if _, found, err := store.Get(host); err != nil || found {
+	if _, found, err := store.Get(t.Context(), host); err != nil || found {
 		t.Fatalf("Get after Delete = found %v, err %v; want no record", found, err)
 	}
 }
 
-func TestDeleteRemovesAnUnreadableFileWhole(t *testing.T) {
-	store := NewStore(t.TempDir())
-	if err := os.WriteFile(store.Path(), []byte(`{"hosts": {"github.com": {"access_token": "ghu_LEFT_BEHIND"`), 0o600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-	removed, err := store.Delete(t.Context(), mustHost(t, "github.com"))
+func TestDeleteRemovesACorruptRecord(t *testing.T) {
+	dir := t.TempDir()
+	host := mustHost(t, "github.com")
+	writeRawRecord(t, dir, host, `{"host": "github.com", "access_token": "ghu_LEFT_BEHIND"`)
+	store := NewStore(dir)
+	removed, err := store.Delete(t.Context(), host)
 	if err != nil || !removed {
-		t.Fatalf("Delete of a corrupt file = %v, %v; want true, nil", removed, err)
+		t.Fatalf("Delete of a corrupt record = %v, %v; want true, nil", removed, err)
 	}
-	if _, err := os.Stat(store.Path()); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("corrupt file still present after Delete: %v", err)
+	if _, found, err := store.Get(t.Context(), host); err != nil || found {
+		t.Fatalf("Get after deleting the corrupt record = found %v, err %v; want no record", found, err)
 	}
 }
 
-func TestCorruptConnectionsFileIsRefusedWithoutEchoingItsContent(t *testing.T) {
-	store := NewStore(t.TempDir())
+func TestCorruptRecordIsRefusedWithoutEchoingItsContent(t *testing.T) {
+	dir := t.TempDir()
+	host := mustHost(t, "github.com")
 	const leaked = "ghu_CORRUPT_SECRET"
-	if err := os.WriteFile(store.Path(), []byte(`{"hosts": `+leaked), 0o600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-	_, _, err := store.Get(mustHost(t, "github.com"))
+	writeRawRecord(t, dir, host, `{"host": `+leaked)
+	_, _, err := NewStore(dir).Get(t.Context(), host)
 	if !errors.Is(err, ErrStoreCorrupt) {
-		t.Fatalf("Get on a corrupt file = %v, want ErrStoreCorrupt", err)
+		t.Fatalf("Get on a corrupt record = %v, want ErrStoreCorrupt", err)
 	}
 	if strings.Contains(err.Error(), leaked) {
-		t.Fatalf("the error %q carries the file content", err)
-	}
-	if !strings.Contains(err.Error(), store.Path()) {
-		t.Fatalf("the error %q does not name the file", err)
-	}
-}
-
-func TestNoTempFileIsLeftBesideTheConnectionsFile(t *testing.T) {
-	dir := t.TempDir()
-	store := NewStore(dir)
-	if err := store.Put(t.Context(), mustHost(t, "github.com"), Record{AccessToken: "ghu_secret"}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("ReadDir: %v", err)
-	}
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), "."+storeFileName+".") && !strings.HasSuffix(entry.Name(), ".lock") {
-			t.Fatalf("temp file %q left after a save", entry.Name())
-		}
-	}
-}
-
-func TestFailedWriteKeepsTheExistingFileAndLeavesNoTempFile(t *testing.T) {
-	dir := t.TempDir()
-	store := NewStore(dir)
-	host := mustHost(t, "github.com")
-	if err := store.Put(t.Context(), host, Record{AccessToken: "ghu_original"}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	before, err := os.ReadFile(store.Path())
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
-	blockWrites(t, store)
-	if putErr := store.Put(t.Context(), host, Record{AccessToken: "ghu_replacement"}); putErr == nil {
-		t.Fatalf("Put with a failing rename returned no error")
-	}
-	after, err := os.ReadFile(store.Path())
-	if err != nil {
-		t.Fatalf("ReadFile after a failed write: %v", err)
-	}
-	if !bytes.Equal(after, before) {
-		t.Fatalf("file changed by a failed write:\n%s\nwant:\n%s", after, before)
-	}
-	record, found, err := NewStore(dir).Get(host)
-	if err != nil || !found || record.AccessToken != "ghu_original" {
-		t.Fatalf("Get after a failed write = %+v, found %v, err %v; want the original", record, found, err)
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("ReadDir: %v", err)
-	}
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), "."+storeFileName+".") && !strings.HasSuffix(entry.Name(), ".lock") {
-			t.Fatalf("temp file %q left after a failed write", entry.Name())
-		}
-	}
-}
-
-func TestPredictableTempNameCannotRedirectTheWrite(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symbolic links need privileges on windows")
-	}
-	dir := t.TempDir()
-	victim := filepath.Join(t.TempDir(), "victim.txt")
-	const original = "untouched"
-	if err := os.WriteFile(victim, []byte(original), 0o600); err != nil {
-		t.Fatalf("WriteFile victim: %v", err)
-	}
-	guessed := filepath.Join(dir, "."+storeFileName+".tmp")
-	if err := os.Symlink(victim, guessed); err != nil {
-		t.Fatalf("Symlink: %v", err)
-	}
-	store := NewStore(dir)
-	if err := store.Put(t.Context(), mustHost(t, "github.com"), Record{AccessToken: "ghu_secret"}); err != nil {
-		t.Fatalf("Put with a planted link: %v", err)
-	}
-	got, err := os.ReadFile(victim)
-	if err != nil {
-		t.Fatalf("ReadFile victim: %v", err)
-	}
-	if string(got) != original {
-		t.Fatalf("the victim file was written through the link: %q", got)
+		t.Fatalf("the error %q carries the record content", err)
 	}
 }
 

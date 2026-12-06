@@ -35,9 +35,9 @@ func profileRoot(t *testing.T, vendor string, names ...string) (string, accounts
 func keysWith(t *testing.T, provider string, env map[string]string) *keyproxy.Proxy {
 	t.Helper()
 	keys := &config.KeysConfig{Providers: map[string]config.ProviderKeys{
-		provider: {Sources: []config.KeySource{{Name: "main", KeyEnv: "KEY_MAIN"}}},
+		provider: {Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
 	}}
-	loader := keyproxy.Loader{Getenv: func(name string) string { return env[name] }}
+	loader := keyproxy.Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
 	proxy, err := keyproxy.Open(context.Background(), keys, loader, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("keyproxy.Open: %v", err)

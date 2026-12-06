@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
 )
 
 const (
@@ -25,11 +27,20 @@ const (
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv(proxyStandInEnv) != "1" {
-		m.Run()
-		return
+	if os.Getenv(proxyStandInEnv) == "1" {
+		os.Exit(runSSHStandIn())
 	}
-	os.Exit(runSSHStandIn())
+	cleanup, err := vaultstate.Isolate()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	code := m.Run()
+	if cleanupErr := cleanup(); cleanupErr != nil {
+		fmt.Fprintln(os.Stderr, cleanupErr)
+		code = 1
+	}
+	os.Exit(code)
 }
 
 func runSSHStandIn() int {

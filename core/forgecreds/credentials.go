@@ -247,7 +247,7 @@ func (c *Credentials) appRetryHeld(host contracts.ForgeHost, now time.Time) bool
 }
 
 func (c *Credentials) savedRecord(ctx context.Context, host contracts.ForgeHost) (Record, bool, error) {
-	record, found, err := c.store.Get(host)
+	record, found, err := c.store.Get(ctx, host)
 	if err != nil {
 		return c.heldWhileUnreadable(ctx, host, err)
 	}
@@ -286,7 +286,7 @@ func (c *Credentials) settle(ctx context.Context, host contracts.ForgeHost) (Rec
 
 func (c *Credentials) renew(ctx context.Context, host contracts.ForgeHost) (settlement, error) {
 	now := c.now()
-	current, found, err := c.store.Get(host)
+	current, found, err := c.store.Get(ctx, host)
 	if err != nil {
 		return settlement{}, err
 	}

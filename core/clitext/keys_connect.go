@@ -10,6 +10,7 @@ const (
 	ConnectDeviceExpired  = "cli.connect.device_expired"
 	ConnectDeviceDenied   = "cli.connect.device_denied"
 	ConnectFailed         = "cli.connect.failed"
+	ConnectInsecure       = "cli.connect.status.insecure"
 	ConnectStatusLine     = "cli.connect.status.line"
 	ConnectSourceNone     = "cli.connect.status.source_none"
 	ConnectLoginUnknown   = "cli.connect.status.login_unknown"
@@ -22,7 +23,6 @@ const (
 	ConnectLogoutNothing  = "cli.connect.logout_nothing"
 	ConnectLogoutRevoke   = "cli.connect.logout_revoke"
 	ConnectStoreCorrupt   = "cli.connect.store_corrupt"
-	ConnectInsecure       = "cli.connect.status.insecure"
 	ConnectAccessExpired  = "cli.connect.status.access_expired"
 	ConnectAccessRenews   = "cli.connect.status.access_renews"
 	ConnectRenewSoon      = "cli.connect.status.renew_soon"
@@ -42,6 +42,7 @@ func connectKeys() map[Key][]string {
 		ConnectDeviceExpired:  nil,
 		ConnectDeviceDenied:   nil,
 		ConnectFailed:         {ParamHost, ParamErr},
+		ConnectInsecure:       {ParamPath},
 		ConnectStatusLine:     {ParamHost, ParamSource, ParamLogin, ParamAccess},
 		ConnectSourceNone:     nil,
 		ConnectLoginUnknown:   nil,
@@ -54,7 +55,6 @@ func connectKeys() map[Key][]string {
 		ConnectLogoutNothing:  {ParamHost},
 		ConnectLogoutRevoke:   {ParamURL},
 		ConnectStoreCorrupt:   {ParamPath},
-		ConnectInsecure:       {ParamPath},
 		ConnectAccessExpired:  nil,
 		ConnectAccessRenews:   {ParamTime},
 		ConnectRenewSoon:      {ParamTime},

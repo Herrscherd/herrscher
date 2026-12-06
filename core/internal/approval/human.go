@@ -12,50 +12,91 @@ func RequiresHuman(req Request) bool {
 		return false
 	}
 	letters := lettersOnly(req.Subject)
-	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
-		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
-	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "xargs") ||
-		administersMCP(letters) || changesModeOrApproval(letters) || changesTrust(letters)
 	command := dropLiteralDollars(req.Subject)
 	tokens := tokenize(command)
+	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
+		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
+	verbs := strings.Contains(letters, "xargs") || administersHerrscher(tokens)
 	if names && (verbs || passesAnExpansionToHerrscher(tokens)) {
 		return true
 	}
 	return hasDecoder(command, tokens) || runsExpandedCommand(command, tokens)
 }
 
-func administersMCP(letters string) bool {
-	writes := []string{"add", "remove", "restart", "import", "enable", "disable", "rule"}
-	return strings.Contains(letters, "mcp") && slices.ContainsFunc(writes, func(verb string) bool {
-		return strings.Contains(letters, verb)
+func administersHerrscher(tokens []string) bool {
+	for idx, token := range tokens {
+		if !isHerrscherWord(token) {
+			continue
+		}
+		args := commandArgs(tokens[idx+1:])
+		for pos := range args {
+			if writesHerrscher(args[pos:]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isHerrscherWord(token string) bool {
+	matched, _ := path.Match(commandName(token), "herrscher")
+	return matched || isRunningBinary(token)
+}
+
+func commandArgs(tokens []string) []string {
+	if end := slices.IndexFunc(tokens, isOperator); end >= 0 {
+		return tokens[:end]
+	}
+	return tokens
+}
+
+func writesHerrscher(args []string) bool {
+	if len(args) < 2 {
+		return false
+	}
+	family, verb := args[0], args[1]
+	switch family {
+	case "approve":
+		return slices.Contains([]string{"mode", "allow", "rule"}, verb)
+	case "session":
+		return verb == "set-mode" || verb == "create" && hasFlag(args, "--approvals")
+	case "config":
+		return verb == "set" && hasPrefixWord(args, "approvals.")
+	case "host":
+		return verb == "trust" || verb == "set" && hasPrefixWord(args, "--allow-") || verb == "add" && hasFlag(args, "--host-key")
+	case "person":
+		return verb == "link"
+	case "skill":
+		return verb == "approve"
+	case "role":
+		return verb == "grant" || verb == "revoke"
+	case "device":
+		return slices.Contains([]string{"pair", "approve", "deny", "revoke"}, verb)
+	case "mcp":
+		return slices.Contains([]string{"add", "remove", "restart", "import", "enable", "disable", "rule"}, verb)
+	}
+	return verb == "grant"
+}
+
+func hasFlag(args []string, flag string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool {
+		return arg == flag || strings.HasPrefix(arg, flag+"=")
 	})
 }
 
-func changesModeOrApproval(letters string) bool {
-	approves := hasAll(letters, "approve") && slices.ContainsFunc([]string{"allow", "rule", "mode"}, func(word string) bool {
-		return strings.Contains(letters, word)
-	})
-	return approves || hasAll(letters, "session", "setmode")
-}
-
-func changesTrust(letters string) bool {
-	return hasAll(letters, "person", "link") || hasAll(letters, "host", "trust") || hasAll(letters, "skill", "approve")
-}
-
-func hasAll(letters string, parts ...string) bool {
-	return !slices.ContainsFunc(parts, func(part string) bool {
-		return !strings.Contains(letters, part)
+func hasPrefixWord(args []string, prefix string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool {
+		return strings.HasPrefix(arg, prefix)
 	})
 }
 
 func namesARunningBinary(command string) bool {
-	for _, field := range strings.Fields(command) {
-		letters := lettersOnly(field)
-		if strings.Contains(field, "/") && strings.Contains(letters, "proc") && strings.Contains(letters, "exe") {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(strings.Fields(command), isRunningBinary)
+}
+
+func isRunningBinary(field string) bool {
+	letters := lettersOnly(field)
+	return strings.Contains(field, "/") && strings.Contains(letters, "proc") && strings.Contains(letters, "exe")
 }
 
 func passesAnExpansionToHerrscher(tokens []string) bool {

@@ -51,10 +51,17 @@ const (
 	HostConnectorAgendaEmpty                = "cli.host.connector.agenda_empty"
 	HostConnectorOriginCalendar             = "cli.host.connector.origin_calendar"
 	HostConnectorOriginSchedule             = "cli.host.connector.origin_schedule"
+	HostConnectorAgendaSnapshot             = "cli.host.connector.agenda_snapshot"
+	HostConnectorAgendaHidden               = "cli.host.connector.agenda_hidden"
+	HostConnectorAgendaHiddenAtLeast        = "cli.host.connector.agenda_hidden_at_least"
+	HostConnectorAlreadyKept                = "cli.host.connector.already_kept"
 	HostFaultConnectorProposalMissing       = "cli.host.fault.connector_proposal_missing"
 	HostFaultConnectorProposalName          = "cli.host.fault.connector_proposal_name"
+	HostFaultConnectorProposalBusy          = "cli.host.fault.connector_proposal_busy"
 	HostFaultConnectorSlotTaken             = "cli.host.fault.connector_slot_taken"
 	HostFaultConnectorSlotUnchecked         = "cli.host.fault.connector_slot_unchecked"
+	HostFaultConnectorWindowReversed        = "cli.host.fault.connector_window_reversed"
+	HostFaultConnectorCreateFromSession     = "cli.host.fault.connector_create_from_session"
 	ConnectorUsage                          = "cli.connector.usage"
 	ConnectorAdded                          = "cli.connector.added"
 	ConnectorSecretMissing                  = "cli.connector.secret_missing"
@@ -151,10 +158,17 @@ func connectorKeys() map[Key][]string {
 		HostConnectorAgendaEmpty:                   nil,
 		HostConnectorOriginCalendar:                nil,
 		HostConnectorOriginSchedule:                nil,
+		HostConnectorAgendaSnapshot:                {ParamStart},
+		HostConnectorAgendaHidden:                  {ParamCount},
+		HostConnectorAgendaHiddenAtLeast:           {ParamCount},
+		HostConnectorAlreadyKept:                   {ParamID},
 		HostFaultConnectorProposalMissing:          nil,
 		HostFaultConnectorProposalName:             nil,
+		HostFaultConnectorProposalBusy:             nil,
 		HostFaultConnectorSlotTaken:                nil,
 		HostFaultConnectorSlotUnchecked:            nil,
+		HostFaultConnectorWindowReversed:           nil,
+		HostFaultConnectorCreateFromSession:        nil,
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},
 		ConnectorSecretMissing:                     {ParamName},

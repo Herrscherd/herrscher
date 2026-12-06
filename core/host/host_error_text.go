@@ -48,6 +48,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectorProposalMissing, clitext.HostFaultConnectorProposalMissing},
 		{errConnectorSlotTaken, clitext.HostFaultConnectorSlotTaken},
 		{errConnectorSlotUnchecked, clitext.HostFaultConnectorSlotUnchecked},
+		{errConnectorWindowReversed, clitext.HostFaultConnectorWindowReversed},
+		{errConnectorProposalBusy, clitext.HostFaultConnectorProposalBusy},
 		{errLinkUnrecorded, clitext.HostFaultLinkUnrecorded},
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},

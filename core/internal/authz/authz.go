@@ -121,9 +121,7 @@ const (
 	// access grant, the journal's usage and its prune. It is never put to the
 	// operator on a session's behalf.
 	ConnectorOperatorOnly
-	// ConnectorPropose keeps a proposal in the family's own ledger and writes
-	// nothing remote: an agent and a steward run it directly, the operator
-	// decides later whether the proposal is kept.
+	// ConnectorPropose keeps a proposal in the family's ledger and writes nothing remote.
 	ConnectorPropose
 )
 

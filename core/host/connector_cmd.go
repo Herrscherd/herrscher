@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 const (
@@ -125,6 +126,7 @@ type connectorVerbs struct {
 	ledger    *operatorPostLedger
 	pending   *proposalLedger
 	decisions *sync.Mutex
+	claimed   map[string]struct{}
 }
 
 func newConnectorVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
@@ -132,7 +134,7 @@ func newConnectorVerbs(cliMessages *clitext.Messages, lang languageSource, store
 	return &connectorVerbs{
 		family: connector.Family(), service: service, store: store, messages: cliMessages, lang: lang, notices: notices,
 		signIns: &sync.Mutex{}, ledger: newOperatorPostLedger(service.Catalog().Dir()),
-		pending: newProposalLedger(service.Catalog().Dir()), decisions: &sync.Mutex{},
+		pending: newProposalLedger(service.Catalog().Dir()), decisions: &sync.Mutex{}, claimed: make(map[string]struct{}),
 	}
 }
 
@@ -683,11 +685,18 @@ func (v *connectorVerbs) guard(ctx context.Context, session string, path []strin
 	if !ok {
 		return nil
 	}
+	if _, proposable := v.proposable(); proposable && spec.Name == createOperation {
+		return &accessDeniedError{Reason: v.text(ctx, clitext.HostFaultConnectorCreateFromSession, nil)}
+	}
 	request, err := v.request(spec, input)
 	if err != nil {
 		return err
 	}
 	return v.service.Admit(ctx, connectorCallerOf(v.store, authz.SessionPrincipal(session)), request)
+}
+
+func printed(text string) string {
+	return termpaint.Escape(text).String()
 }
 
 func connectorJSON(value any) (contracts.Result, error) {

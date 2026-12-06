@@ -34,10 +34,11 @@ type memoryEvent struct {
 }
 
 type memoryCalendar struct {
-	mu      sync.Mutex
-	created []string
-	invites int
-	events  []memoryEvent
+	mu       sync.Mutex
+	created  []string
+	invites  int
+	events   []memoryEvent
+	syncedAt time.Time
 }
 
 func (c *memoryCalendar) snapshot() ([]string, int) {
@@ -52,10 +53,25 @@ func (c *memoryCalendar) occupy(event memoryEvent) {
 	c.events = append(c.events, event)
 }
 
-func (c *memoryCalendar) agenda() []memoryEvent {
+func (c *memoryCalendar) serveSnapshotFrom(at time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return slices.Clone(c.events)
+	c.syncedAt = at
+}
+
+func (c *memoryCalendar) eventsOutput() (contracts.OperationOutput, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	output := contracts.OperationOutput{Data: slices.Clone(c.events)}
+	if c.syncedAt.IsZero() {
+		return output, nil
+	}
+	meta, err := json.Marshal(calendarSnapshotMeta{Source: calendarSnapshotSource, SyncedAt: c.syncedAt})
+	if err != nil {
+		return contracts.OperationOutput{}, err
+	}
+	output.Meta = json.RawMessage(meta)
+	return output, nil
 }
 
 func utc(hour, minute int) time.Time {
@@ -76,7 +92,7 @@ func calendarConnector(store *memoryCalendar) *contracts.Connector {
 		},
 		contracts.NewOperation(contracts.OperationSpec{Name: "events", Help: "calendar.op.events", Effect: contracts.EffectRead, Params: []contracts.OperationParam{account, field("from"), field("to"), field("zone")}},
 			func(_ context.Context, calendar *memoryCalendar, _ contracts.OperationCall) (contracts.OperationOutput, error) {
-				return contracts.OperationOutput{Data: calendar.agenda()}, nil
+				return calendar.eventsOutput()
 			}),
 		contracts.NewOperation(contracts.OperationSpec{Name: "create", Help: "calendar.op.create", Effect: contracts.EffectWrite, Params: []contracts.OperationParam{account, calendarPath, field("title"), field("from"), field("to"), field("zone")}},
 			func(_ context.Context, calendar *memoryCalendar, call contracts.OperationCall) (contracts.OperationOutput, error) {
@@ -345,10 +361,11 @@ func TestEventsMergeCalendarEventsAndScheduledRunsAsRealEvents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("calendar events --json: %v", err)
 	}
-	var events []agendaEvent
-	if err := json.Unmarshal([]byte(out), &events); err != nil {
+	var report agendaReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
 		t.Fatalf("calendar events --json = %q: %v", out, err)
 	}
+	events := report.Events
 	if len(events) != 2 {
 		t.Fatalf("calendar events = %+v, want the meeting and the scheduled run", events)
 	}
@@ -361,6 +378,92 @@ func TestEventsMergeCalendarEventsAndScheduledRunsAsRealEvents(t *testing.T) {
 	}
 	if created, invites := store.snapshot(); len(created) != 0 || invites != 0 {
 		t.Fatalf("listing the events wrote to the remote: created %v, invites %d", created, invites)
+	}
+}
+
+func TestAnAgentCannotCreateFromASessionButTheOperatorCan(t *testing.T) {
+	rig, store := newCalendarRig(t)
+	createArgs := slices.Concat([]string{"calendar", "create", "work"}, revueWindow())
+	rig.refusedWithoutAQuestion(t, createArgs...)
+	if created, _ := store.snapshot(); len(created) != 0 {
+		t.Fatalf("a session created %v, want no write", created)
+	}
+	if _, err := operatorDispatch(t, rig, createArgs...); err != nil {
+		t.Fatalf("operator create: %v", err)
+	}
+	if created, _ := store.snapshot(); !slices.Equal(created, []string{"Revue"}) {
+		t.Fatalf("operator create wrote %v, want the event Revue", created)
+	}
+}
+
+func TestAFullAgendaSaysHowManyEventsAreHidden(t *testing.T) {
+	rig, _ := newCalendarRig(t)
+	if err := rig.store.PutSchedule(schedule.Schedule{Name: "minutely", Task: "revue", Every: "1m", CreatedAt: "2027-02-28T09:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := rig.dispatch(t, "calendar", "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC", "--json")
+	if err != nil {
+		t.Fatalf("calendar events --json: %v", err)
+	}
+	var report agendaReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatalf("calendar events --json = %q: %v", out, err)
+	}
+	if len(report.Events) != agendaLimit || !report.HiddenAtLeast || report.Hidden != scheduleScanLimit-agendaLimit {
+		t.Fatalf("agenda shows %d events, hides %d (at least %v): want %d shown and the scan limit hidden", len(report.Events), report.Hidden, report.HiddenAtLeast, agendaLimit)
+	}
+}
+
+func TestAnEventTitleCannotBreakItsAgendaLine(t *testing.T) {
+	rig, store := newCalendarRig(t)
+	store.occupy(memoryEvent{Calendar: "primary", ID: "e1", Title: "Réunion\nfausse ligne\r", Start: utc(7, 30), End: utc(8, 30)})
+	out, err := rig.dispatch(t, "calendar", "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC")
+	if err != nil {
+		t.Fatalf("calendar events: %v", err)
+	}
+	if strings.Contains(out, "\nfausse ligne") || strings.Contains(out, "\r") {
+		t.Fatalf("a title broke its agenda line: %q", out)
+	}
+}
+
+func TestAWindowThatEndsBeforeItStartsIsRefusedAsReversed(t *testing.T) {
+	rig, _ := newCalendarRig(t)
+	_, err := rig.dispatch(t, "calendar", "events", "work", "--from", "2027-03-02T00:00:00Z", "--to", "2027-03-01T00:00:00Z", "--zone", "UTC")
+	if err == nil || !strings.Contains(err.Error(), errConnectorWindowReversed.Error()) {
+		t.Fatalf("events on a reversed window: %v, want the reversed window refusal", err)
+	}
+}
+
+func TestAnAgendaReadFromTheSnapshotSaysWhenItWasSynced(t *testing.T) {
+	rig, store := newCalendarRig(t)
+	synced := utc(6, 0)
+	store.serveSnapshotFrom(synced)
+	out, err := rig.dispatch(t, "calendar", "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC", "--json")
+	if err != nil {
+		t.Fatalf("calendar events --json: %v", err)
+	}
+	var report agendaReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatalf("calendar events --json = %q: %v", out, err)
+	}
+	if report.SnapshotAt == nil || !report.SnapshotAt.Equal(synced) {
+		t.Fatalf("snapshot_at = %v, want %v", report.SnapshotAt, synced)
+	}
+}
+
+func TestKeepOfAnAlreadyKeptProposalCreatesNothingAndRemovesIt(t *testing.T) {
+	rig, store := newCalendarRig(t)
+	id := proposeRevue(t, rig)
+	store.occupy(memoryEvent{Calendar: "primary", ID: "e2", Title: "Revue", Start: utc(8, 0), End: utc(9, 0)})
+	if _, err := operatorDispatch(t, rig, "calendar", "keep", id); err != nil {
+		t.Fatalf("keep of an already kept proposal: %v", err)
+	}
+	if created, _ := store.snapshot(); len(created) != 0 {
+		t.Fatalf("keep created %v again, want the existing event left alone", created)
+	}
+	listed, err := operatorDispatch(t, rig, "calendar", "proposals")
+	if err != nil || strings.Contains(listed, id) {
+		t.Fatalf("calendar proposals = %q, %v, want the kept proposal removed", listed, err)
 	}
 }
 

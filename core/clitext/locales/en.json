@@ -9270,5 +9270,12 @@
   {"id": "cli.host.fault.connector_slot_taken", "description": "Error of a connector verb shown to the operator when the slot is taken", "other": "the slot is already taken in its calendar"},
   {"id": "cli.host.fault.connector_slot_unchecked", "description": "Error of a connector verb shown to the operator when the slot cannot be checked", "other": "the slot cannot be checked: give a from and a to in RFC 3339"},
   {"id": "cli.host.fault.connector_proposal_missing", "description": "Error of a connector verb shown to the operator", "other": "no proposal of that identifier is waiting"},
-  {"id": "cli.host.fault.connector_proposal_name", "description": "Error of a connector verb shown to the operator", "other": "name a proposal (see the proposals verb of its family)"}
+  {"id": "cli.host.fault.connector_proposal_name", "description": "Error of a connector verb shown to the operator", "other": "name a proposal (see the proposals verb of its family)"},
+  {"id": "cli.host.connector.agenda_snapshot", "description": "Line shown first when the agenda was read from a snapshot of the calendar", "other": "agenda read from the snapshot of {{.Start}}, not live from the calendar"},
+  {"id": "cli.host.connector.agenda_hidden", "description": "Line shown last when some events of the agenda are not displayed", "other": "{{.Count}} more lines not shown: narrow the window with from and to"},
+  {"id": "cli.host.connector.agenda_hidden_at_least", "description": "Line shown last when the events not displayed are at least a number that was not counted in full", "other": "at least {{.Count}} more lines not shown: narrow the window with from and to"},
+  {"id": "cli.host.connector.already_kept", "description": "Reply of the keep verb when the event was already on the calendar", "other": "proposal {{.ID}} was already on the calendar: it only leaves the ledger, nothing was written"},
+  {"id": "cli.host.fault.connector_proposal_busy", "description": "Error of a connector verb shown to the operator when the proposal is being decided", "other": "the proposal is being decided: try again once it is done"},
+  {"id": "cli.host.fault.connector_window_reversed", "description": "Error of a connector verb shown to the operator when the window ends before it starts", "other": "the window ends before it starts: to comes after from"},
+  {"id": "cli.host.fault.connector_create_from_session", "description": "Refusal shown to a session that runs the create operation of a calendar directly", "other": "a session never creates an event: run calendar propose, and the operator keeps the proposal"}
 ]

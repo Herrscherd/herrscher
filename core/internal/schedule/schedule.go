@@ -166,6 +166,28 @@ func NextWindow(sched Schedule) (time.Time, error) {
 	return Next(sched, anchorAt)
 }
 
+// FirstFrom rend la premiere fenetre qui tombe a `from` ou apres, comptee depuis
+// l'ancre comme NextWindow. Elle se calcule d'un coup, sans avancer fenetre par
+// fenetre depuis l'ancre, si bien que le cout ne depend pas de la distance.
+func FirstFrom(sched Schedule, from time.Time) (time.Time, error) {
+	if sched.Cron != "" {
+		return Next(sched, from.Add(-time.Nanosecond))
+	}
+	anchorAt, ok := anchor(sched)
+	if !ok {
+		return time.Time{}, errNoAnchor
+	}
+	span, err := period(sched)
+	if err != nil {
+		return time.Time{}, err
+	}
+	steps := time.Duration(1)
+	if elapsed := from.Sub(anchorAt); elapsed > span {
+		steps = (elapsed-1)/span + 1
+	}
+	return anchorAt.Add(steps * span), nil
+}
+
 // Window rend la fenetre que la boucle est en train de servir : la plus recente
 // a `now` ou avant. C'est elle, et non l'instant de la livraison, que LastRun
 // doit retenir.

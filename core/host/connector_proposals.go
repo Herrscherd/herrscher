@@ -33,6 +33,7 @@ const (
 var (
 	errConnectorProposalName    = errors.New("name a proposal (see the proposals verb of its family)")
 	errConnectorProposalMissing = errors.New("no proposal of that identifier is waiting")
+	errConnectorProposalBusy    = errors.New("the proposal is being decided: try again once it is done")
 )
 
 type proposal struct {
@@ -118,11 +119,11 @@ func (l *proposalLedger) load() ([]proposal, error) {
 		return []proposal{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the proposals in %s: %w", l.path, err)
 	}
 	var items []proposal
 	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the proposals in %s: %w", l.path, err)
 	}
 	if items == nil {
 		items = []proposal{}
@@ -133,12 +134,15 @@ func (l *proposalLedger) load() ([]proposal, error) {
 func (l *proposalLedger) save(items []proposal) error {
 	raw, err := json.Marshal(items)
 	if err != nil {
-		return err
+		return fmt.Errorf("encode the proposals: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(l.path), operatorPostsDirMode); err != nil {
-		return err
+		return fmt.Errorf("create the directory of the proposals: %w", err)
 	}
-	return atomicfile.Write(l.path, raw, operatorPostsFileMode)
+	if err := atomicfile.Write(l.path, raw, operatorPostsFileMode); err != nil {
+		return fmt.Errorf("write the proposals in %s: %w", l.path, err)
+	}
+	return nil
 }
 
 func (v *connectorVerbs) proposable() (contracts.OperationSpec, bool) {
@@ -175,9 +179,8 @@ func (v *connectorVerbs) propose(ctx context.Context, spec contracts.OperationSp
 	if len(request.Local) > 0 {
 		return contracts.Result{}, errConnectorLocalForbidden
 	}
-	slotErr := v.checkSlot(ctx, v.caller(ctx), request)
-	if slotErr != nil {
-		return contracts.Result{}, slotErr
+	if err := v.checkSlot(ctx, v.caller(ctx), request); err != nil {
+		return contracts.Result{}, err
 	}
 	item := proposal{
 		ID:       newRecordToken(),
@@ -198,20 +201,25 @@ func (v *connectorVerbs) keep(ctx context.Context, spec contracts.OperationSpec,
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	v.decisions.Lock()
-	defer v.decisions.Unlock()
-	item, found, err := v.pending.find(identifier)
+	item, err := v.claim(identifier)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if !found {
-		return contracts.Result{}, errConnectorProposalMissing
-	}
+	defer v.release(identifier)
 	request := item.request()
 	caller := v.caller(ctx)
-	slotErr := v.checkSlot(ctx, caller, request)
-	if slotErr != nil {
-		return contracts.Result{}, slotErr
+	kept, err := v.keptAlready(ctx, caller, request)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if kept {
+		if _, err := v.pending.remove(identifier); err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.DataResult(v.text(ctx, clitext.HostConnectorAlreadyKept, clitext.Params{clitext.ParamID: identifier})), nil
+	}
+	if err := v.checkSlot(ctx, caller, request); err != nil {
+		return contracts.Result{}, err
 	}
 	result, err := v.execute(ctx, spec, request, caller, input)
 	if err != nil {
@@ -223,6 +231,29 @@ func (v *connectorVerbs) keep(ctx context.Context, spec contracts.OperationSpec,
 	return result, nil
 }
 
+func (v *connectorVerbs) claim(identifier string) (proposal, error) {
+	v.decisions.Lock()
+	defer v.decisions.Unlock()
+	if _, busy := v.claimed[identifier]; busy {
+		return proposal{}, errConnectorProposalBusy
+	}
+	item, found, err := v.pending.find(identifier)
+	if err != nil {
+		return proposal{}, err
+	}
+	if !found {
+		return proposal{}, errConnectorProposalMissing
+	}
+	v.claimed[identifier] = struct{}{}
+	return item, nil
+}
+
+func (v *connectorVerbs) release(identifier string) {
+	v.decisions.Lock()
+	defer v.decisions.Unlock()
+	delete(v.claimed, identifier)
+}
+
 func (v *connectorVerbs) ignore(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	identifier, err := v.proposalID(input)
 	if err != nil {
@@ -230,6 +261,9 @@ func (v *connectorVerbs) ignore(ctx context.Context, input contracts.Input) (con
 	}
 	v.decisions.Lock()
 	defer v.decisions.Unlock()
+	if _, busy := v.claimed[identifier]; busy {
+		return contracts.Result{}, errConnectorProposalBusy
+	}
 	removed, err := v.pending.remove(identifier)
 	if err != nil {
 		return contracts.Result{}, err
@@ -279,7 +313,7 @@ func proposalLine(item proposal) string {
 	if who == "" {
 		who = "operator"
 	}
-	return fmt.Sprintf("%s  %s  %s  %s", item.ID, who, item.Target, proposalArgs(item))
+	return fmt.Sprintf("%s  %s  %s  %s", item.ID, printed(who), printed(item.Target), proposalArgs(item))
 }
 
 func proposalArgs(item proposal) string {
@@ -288,7 +322,7 @@ func proposalArgs(item proposal) string {
 	maps.Copy(pairs, item.Values)
 	args := make([]string, 0, len(pairs))
 	for _, name := range slices.Sorted(maps.Keys(pairs)) {
-		args = append(args, name+"="+pairs[name])
+		args = append(args, printed(name)+"="+printed(pairs[name]))
 	}
 	return strings.Join(args, " ")
 }

@@ -24,6 +24,7 @@ type Connection struct {
 	Owner    string     `json:"owner"`
 	Default  bool       `json:"default,omitempty"`
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
+	Source   string     `json:"source,omitempty"`
 }
 
 // SnapshotConnections returns a copy of the registered connections.
@@ -77,6 +78,37 @@ func (s *State) RemoveConnection(connID string) (bool, error) {
 	return true, s.saveLocked()
 }
 
+// BindSessionConnection records on the session the connection it resolves, the default of the local person for the type when none is set, and touches that connection.
+func (s *State) BindSessionConnection(sessionName, connectionType string, now time.Time) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sessionIdx, found := s.sessionIndexLocked(sessionName)
+	if !found {
+		return "", fmt.Errorf("%w: %q", errNoSession, sessionName)
+	}
+	connID := s.Sessions[sessionIdx].Connection
+	if connID == "" {
+		connID = s.defaultConnectionIDLocked(LocalPersonID, connectionType)
+	}
+	if connID == "" {
+		return "", nil
+	}
+	idx := s.connectionIndexLocked(connID)
+	if idx < 0 {
+		return "", fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
+	}
+	dirty := s.Sessions[sessionIdx].Connection != connID
+	s.Sessions[sessionIdx].Connection = connID
+	if touched(s.Connections[idx].LastUsed, now) {
+		s.Connections[idx].LastUsed = &now
+		dirty = true
+	}
+	if !dirty {
+		return connID, nil
+	}
+	return connID, s.saveLocked()
+}
+
 // SetDefaultConnection makes the connection the default of its owner and type, taking the mark from the previous holder.
 func (s *State) SetDefaultConnection(connID string) (Connection, error) {
 	s.mu.Lock()
@@ -98,8 +130,7 @@ func (s *State) TouchConnection(connID string, now time.Time) error {
 	if idx < 0 {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
-	last := s.Connections[idx].LastUsed
-	if last != nil && now.Sub(*last) < lastUsedGranularity {
+	if !touched(s.Connections[idx].LastUsed, now) {
 		return nil
 	}
 	s.Connections[idx].LastUsed = &now
@@ -113,6 +144,19 @@ func (s *State) connectionIndexLocked(connID string) int {
 		}
 	}
 	return -1
+}
+
+func (s *State) defaultConnectionIDLocked(owner, connectionType string) string {
+	for idx := range s.Connections {
+		if s.Connections[idx].Owner == owner && s.Connections[idx].Type == connectionType && s.Connections[idx].Default {
+			return s.Connections[idx].ID
+		}
+	}
+	return ""
+}
+
+func touched(last *time.Time, now time.Time) bool {
+	return last == nil || now.Sub(*last) >= lastUsedGranularity
 }
 
 func (s *State) clearDefaultLocked(owner, connectionType string) {

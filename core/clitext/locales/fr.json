@@ -9333,5 +9333,10 @@
     "id": "cli.host.fault.connection_ref_invalid",
     "description": "Erreur d'un verbe de connexion : le nom est mal formé",
     "other": "herrscher : une connexion est type:nom, avec un type et un nom sans espace ni deux-points, par exemple claude:max-1"
+  },
+  {
+    "id": "cli.host.fault.connection_managed",
+    "description": "Erreur d'un verbe de connexion : la connexion appartient à un connecteur",
+    "other": "herrscher : une connexion de connecteur se retire avec le connecteur : lancez le verbe remove du connecteur"
   }
 ]

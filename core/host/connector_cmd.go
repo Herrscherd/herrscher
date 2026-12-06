@@ -633,8 +633,17 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	saved, registered := v.store.FindConnection(connectorConnectionID(v.family, instance))
+	if registered {
+		if _, removeErr := v.store.RemoveConnection(saved.ID); removeErr != nil {
+			return contracts.Result{}, removeErr
+		}
+	}
 	outcome, err := v.service.Remove(ctx, instance)
 	if err != nil {
+		if registered {
+			err = errors.Join(err, v.store.AddConnection(saved))
+		}
 		if outcome == connectors.RevocationNotConfirmed {
 			text := v.text(ctx, clitext.HostFaultConnectorRevocationUnconfirmed, clitext.Params{clitext.ParamInstance: instance})
 			return contracts.Result{}, localizedHostError{text: text, cause: err}

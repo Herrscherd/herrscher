@@ -9333,5 +9333,10 @@
     "id": "cli.host.fault.connection_ref_invalid",
     "description": "Error of a connection verb: the name is malformed",
     "other": "herrscher: a connection is type:name, with a type and a name without spaces or colons, such as claude:max-1"
+  },
+  {
+    "id": "cli.host.fault.connection_managed",
+    "description": "Error of a connection verb: the connection belongs to a connector",
+    "other": "herrscher: the connection is registered by a connector; remove the connector with its own remove verb"
   }
 ]

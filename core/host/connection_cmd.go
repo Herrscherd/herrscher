@@ -25,6 +25,7 @@ const (
 var (
 	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection add claude:max-1`")
 	errConnectionRefInvalid    = errors.New("herrscher: a connection is type:name, with a type and a name without spaces or colons, such as claude:max-1")
+	errConnectionManaged       = errors.New("herrscher: the connection is registered by a connector; remove the connector with its own remove verb")
 	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
 )
 
@@ -139,6 +140,9 @@ func removeConnection(cliMessages *clitext.Messages, lang i18n.Language, store *
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
+	}
+	if connection, ok := store.FindConnection(connID); ok && connection.Source != "" {
+		return "", errConnectionManaged
 	}
 	found, err := store.RemoveConnection(connID)
 	if err != nil {

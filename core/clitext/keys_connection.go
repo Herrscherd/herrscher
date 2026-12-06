@@ -18,6 +18,7 @@ const (
 	HostFaultConnectionOperator   = "cli.host.fault.connection_operator"
 	HostFaultConnectionRefMissing = "cli.host.fault.connection_ref_missing"
 	HostFaultConnectionRefInvalid = "cli.host.fault.connection_ref_invalid"
+	HostFaultConnectionManaged    = "cli.host.fault.connection_managed"
 	ParamType                     = "Type"
 	ParamDefault                  = "Default"
 	ParamLastUsed                 = "LastUsed"
@@ -41,5 +42,6 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionOperator:   nil,
 		HostFaultConnectionRefMissing: nil,
 		HostFaultConnectionRefInvalid: nil,
+		HostFaultConnectionManaged:    nil,
 	}
 }

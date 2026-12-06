@@ -32,7 +32,9 @@ takes the mark from the connection that held it.
 | `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
 
 A session never runs these verbs, even one granted `steward`. A gateway
-identity that holds no role is refused them, and so is an agent.
+identity that holds no role is refused them, and so is an agent. The agent
+refusal does not depend on the deny list alone: no role grant of the agent
+covers the connection verbs, so the allow list refuses it.
 
 ## Errors
 
@@ -44,10 +46,36 @@ identity that holds no role is refused them, and so is an agent.
   `ErrConnectionInUse`. The refusal names the session and gives the remedy:
   close that session or change its connection, then run the removal again.
 - An owner that is not a registered person is refused with `ErrUnknownPerson`.
+- A `rm` of a connector connection is refused: the connector's own remove verb
+  removes it.
+
+## Where a session finds its connection
+
+When a session starts, the daemon records on the session the connection it
+resolves, and touches that connection's `lastUsed`. A session that names no
+connection uses the default of the local person for the vendor type: a session
+of the `claude` vendor uses the `claude` default, a session of `codex` uses the
+`codex` default. When that type has no default, the session runs without a
+connection, as before this page existed.
+
+While a session records a connection, `connection rm` refuses it with
+`ErrConnectionInUse`. The removal succeeds once that session is closed.
+
+## Connectors
+
+A connector registers its connection when it is added: `github add` on the
+instance `perso` registers `github:perso` owned by `local`, and an OAuth sign-in
+registers it the same way. The registration is rolled back when the add fails,
+so a connector that did not get added leaves no connection behind.
+
+`<famille> remove` removes the connection with the connector. A connector
+connection cannot be removed with `connection rm`: that verb refuses it and
+points to the connector's own remove verb, so the two sources never disagree.
 
 ## Not in this page yet
 
-The existing connectors, Claude and Codex profiles, and provider keys are not
-registered as connections yet: `connection list` shows only the connections
-added with `connection add`. Recording a connection when a connector, a profile
-or a key is created, and removing it when the connector goes, is the next step.
+Claude and Codex profiles (created by `herrscher account add`) and provider
+keys (read from the keys configuration) are not registered as connections yet.
+Only the connections added with `connection add` and the connectors are listed,
+so a profile or a key does not appear in `connection list` and cannot be the
+default of its type. Registering them is the next step.

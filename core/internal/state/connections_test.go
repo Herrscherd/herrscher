@@ -142,3 +142,68 @@ func TestConnectionsSurviveTheRoundTripWithoutAnySecret(t *testing.T) {
 		t.Fatalf("connection = %+v, ok=%v", got, ok)
 	}
 }
+
+func TestBindingASessionRecordsTheDefaultOfItsTypeAndGuardsItsRemoval(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID, Default: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddSession(Session{Name: "revue", Vendor: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	connID, err := s.BindSessionConnection("revue", "claude", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if connID != "claude:max-1" {
+		t.Fatalf("bound %q, want the default claude:max-1", connID)
+	}
+	if found, err := s.RemoveConnection("claude:max-1"); !errors.Is(err, ErrConnectionInUse) || found {
+		t.Fatalf("removal of a bound connection gave found=%v err=%v, want ErrConnectionInUse", found, err)
+	}
+}
+
+func TestBindingWithoutADefaultBindsNothing(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.AddSession(Session{Name: "revue", Vendor: "codex"}); err != nil {
+		t.Fatal(err)
+	}
+	connID, err := s.BindSessionConnection("revue", "codex", time.Now())
+	if err != nil || connID != "" {
+		t.Fatalf("bind = %q, %v; want no connection and no error", connID, err)
+	}
+}
+
+func TestBindingTouchesLastUsedAtMostOncePerMinute(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID, Default: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddSession(Session{Name: "revue", Vendor: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	first := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	for _, at := range []time.Time{first, first.Add(30 * time.Second)} {
+		if _, err := s.BindSessionConnection("revue", "claude", at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _ := s.FindConnection("claude:max-1")
+	if got.LastUsed == nil || !got.LastUsed.Equal(first) {
+		t.Fatalf("lastUsed = %v, want the first bind %v alone", got.LastUsed, first)
+	}
+	if _, err := s.BindSessionConnection("revue", "claude", first.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.FindConnection("claude:max-1")
+	if !got.LastUsed.Equal(first.Add(2 * time.Minute)) {
+		t.Fatalf("lastUsed = %v, want it moved after a minute", got.LastUsed)
+	}
+}
+
+func TestBindingAnUnknownSessionIsRefused(t *testing.T) {
+	s := newConnectionState(t)
+	if _, err := s.BindSessionConnection("fantome", "claude", time.Now()); !errors.Is(err, errNoSession) {
+		t.Fatalf("err = %v, want errNoSession", err)
+	}
+}

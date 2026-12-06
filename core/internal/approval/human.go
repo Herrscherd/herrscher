@@ -6,6 +6,11 @@ import (
 	"strings"
 )
 
+const (
+	headWords   = 2
+	wordApprove = "approve"
+)
+
 // RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's devices, roles, MCP servers, approvals, session modes, trusted hosts, people or skills, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
 func RequiresHuman(req Request) bool {
 	if CanonicalTool(req.Tool) != toolBash {
@@ -39,8 +44,12 @@ func administersHerrscher(tokens []string) bool {
 }
 
 func isHerrscherWord(token string) bool {
-	matched, _ := path.Match(commandName(token), "herrscher")
-	return matched || isRunningBinary(token)
+	return matchesHerrscher(token) || isRunningBinary(token)
+}
+
+func matchesHerrscher(token string) bool {
+	matched, err := path.Match(commandName(token), "herrscher")
+	return err == nil && matched
 }
 
 func startsCommand(args []string, pos int) bool {
@@ -55,12 +64,12 @@ func commandArgs(tokens []string) []string {
 }
 
 func writesHerrscher(args []string) bool {
-	if len(args) < 2 {
+	if len(args) < headWords {
 		return false
 	}
 	family, verb := args[0], args[1]
 	switch family {
-	case "approve":
+	case wordApprove:
 		return slices.Contains([]string{"mode", "allow", "rule"}, verb)
 	case "session":
 		return verb == "set-mode" || verb == "create" && hasFlag(args, "--approvals")
@@ -73,11 +82,11 @@ func writesHerrscher(args []string) bool {
 	case "vault":
 		return slices.Contains([]string{"set", "rm", "rotate", "export"}, verb)
 	case "skill":
-		return verb == "approve"
+		return verb == wordApprove
 	case "role":
 		return verb == "grant" || verb == "revoke"
 	case "device":
-		return slices.Contains([]string{"pair", "approve", "deny", "revoke"}, verb)
+		return slices.Contains([]string{"pair", wordApprove, "deny", "revoke"}, verb)
 	case "mcp":
 		return slices.Contains([]string{"add", "remove", "restart", "import", "enable", "disable", "rule"}, verb)
 	}

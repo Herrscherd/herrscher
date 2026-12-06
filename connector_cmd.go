@@ -241,7 +241,7 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 		return err
 	}
 	service := host.ConnectorTerminalService(host.DefaultStatePath(), connector)
-	if err := service.Free(ctx, request.name); err != nil {
+	if err := host.ConnectorTerminalFree(ctx, hostMessages, host.DefaultStatePath(), connector, request.name); err != nil {
 		return err
 	}
 	instance := request.instance()

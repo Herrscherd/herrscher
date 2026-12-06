@@ -3,11 +3,13 @@
 package host
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -20,6 +22,7 @@ func TestAPlainAddOverADeclaredConnectionIsRefusedBeforeTheCatalogAdds(t *testin
 	if err := rig.store.AddDeclaredConnection("drive:box", "drive", "sam", true, noComputedConnections); err != nil {
 		t.Fatal(err)
 	}
+	fake.SetForgetBroken(true)
 
 	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", connectorstest.KindPlain, "--agents", "read")
 	rig.allowOnly(t, "drive add box --kind plain --agents read")
@@ -29,6 +32,9 @@ func TestAPlainAddOverADeclaredConnectionIsRefusedBeforeTheCatalogAdds(t *testin
 	}
 	if !strings.Contains(call.err.Error(), "already exists") {
 		t.Fatalf("the refusal is %q, want the existing-connection refusal", call.err)
+	}
+	if errors.Is(call.err, connectors.ErrRemoveAgain) {
+		t.Fatalf("the refused add was written then rolled back (%v), want the refusal before any write", call.err)
 	}
 	if _, err := rig.catalog.Find("box"); err == nil {
 		t.Fatal("the catalogue holds box after the refused add, want no instance")
@@ -79,6 +85,48 @@ func assertDeclaredOwnedBy(t *testing.T, store *state.State, id, owner string) {
 }
 
 func noComputedConnections() (map[string]bool, error) { return make(map[string]bool), nil }
+
+func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	store, err := state.LoadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddPerson(state.Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddDeclaredConnection("drive:box", "drive", "sam", true, noComputedConnections); err != nil {
+		t.Fatal(err)
+	}
+	fake := connectorstest.New(t, "drive")
+	box, err := contracts.ParseConnectorName("box")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = ConnectorTerminalFree(t.Context(), NewMessages(), statePath, fake.Connector(), box)
+	if !errors.Is(err, state.ErrConnectionExists) {
+		t.Fatalf("a terminal add over a declared connection gave %v, want ErrConnectionExists", err)
+	}
+	reloaded, err := state.ReadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertDeclaredOwnedBy(t, reloaded, "drive:box", "sam")
+	for _, mark := range reloaded.SnapshotConnectionMarks() {
+		if mark.ID == "drive:box" && !mark.Default {
+			t.Fatal("the refused terminal add took the default of sam, want it kept")
+		}
+	}
+
+	other, err := contracts.ParseConnectorName("other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ConnectorTerminalFree(t.Context(), NewMessages(), statePath, fake.Connector(), other); err != nil {
+		t.Fatalf("a terminal add over a free identifier gave %v, want nil", err)
+	}
+}
 
 func TestAnOAuthAddOverADeclaredConnectionPostsNoSignInLink(t *testing.T) {
 	provider := newOAuthProvider(t)

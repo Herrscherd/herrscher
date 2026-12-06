@@ -245,6 +245,19 @@ func ConnectorTerminalService(statePath string, connector *contracts.Connector) 
 	return connectorService(filepath.Dir(statePath), nil, connector)
 }
 
+// ConnectorTerminalFree reports whether a terminal may add name, which neither the catalogue nor a declared connection holds.
+func ConnectorTerminalFree(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
+	if err := ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
+		return err
+	}
+	store, err := state.ReadState(statePath)
+	if err != nil {
+		return err
+	}
+	connID := connectorConnectionID(connector.Family(), name.String())
+	return connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID)
+}
+
 func (c *connectorHost) notASessionArg(path []string, param string) bool {
 	verbs, ok := c.of(path)
 	if !ok {

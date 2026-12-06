@@ -34,8 +34,13 @@ func TestTheTerminalDefaultIsForwardedToTheDaemon(t *testing.T) {
 	if err := runConnectorAdd(t.Context(), layout, testMessages(), host.NewMessages(), fake.Connector(), args); err != nil {
 		t.Fatalf("drive add with --default: %v", err)
 	}
-	if got, want := <-received, []string{"connection", "default", "drive:bucket"}; !slices.Equal(got, want) {
-		t.Fatalf("the daemon received %v, want %v", got, want)
+	select {
+	case got := <-received:
+		if want := []string{"connection", "default", "drive:bucket"}; !slices.Equal(got, want) {
+			t.Fatalf("the daemon received %v, want %v", got, want)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the terminal add forwarded no connection default to the daemon within 5s")
 	}
 }
 

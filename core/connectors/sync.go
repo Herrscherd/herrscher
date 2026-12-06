@@ -46,25 +46,36 @@ func (s Service) SyncingInstances() []string {
 }
 
 type syncGates struct {
-	mu    sync.Mutex
-	slots map[string]chan struct{}
+	mu      sync.Mutex
+	slots   map[string]chan struct{}
+	syncing map[string]bool
 }
 
 func (g *syncGates) running() []string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var names []string
-	for name, slot := range g.slots {
-		if len(slot) > 0 {
-			names = append(names, name)
-		}
+	for name := range g.syncing {
+		names = append(names, name)
 	}
 	slices.Sort(names)
 	return names
 }
 
+func (g *syncGates) beginSync(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.syncing[name] = true
+}
+
+func (g *syncGates) endSync(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.syncing, name)
+}
+
 func newSyncGates() *syncGates {
-	return &syncGates{slots: make(map[string]chan struct{})}
+	return &syncGates{slots: make(map[string]chan struct{}), syncing: make(map[string]bool)}
 }
 
 func (g *syncGates) hold(ctx context.Context, name string) (func(), error) {
@@ -142,6 +153,8 @@ func (s Service) syncInstance(ctx context.Context, name string) error {
 		return err
 	}
 	defer release()
+	s.gates.beginSync(name)
+	defer s.gates.endSync(name)
 	instance, err := s.catalog.Find(name)
 	if _, missing := errors.AsType[*NotFoundError](err); missing {
 		return nil

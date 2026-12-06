@@ -29,7 +29,7 @@ func isWordBreak(char byte) bool {
 	return strings.ContainsRune(" \t\r\n;&|()`", rune(char))
 }
 
-// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's devices, roles, MCP servers, approvals, session modes, trusted hosts, people or skills, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
+// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's devices, roles, connections, MCP servers, approvals, session modes, trusted hosts, people or skills, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
 func RequiresHuman(req Request) bool {
 	if CanonicalTool(req.Tool) != toolBash {
 		return false
@@ -101,6 +101,8 @@ func writesHerrscher(args []string) bool {
 		return slices.Contains([]string{"pair", wordApprove, "deny", "revoke"}, verb)
 	case "mcp":
 		return slices.Contains([]string{wordAdd, "remove", "restart", "import", "enable", "disable", "rule"}, verb)
+	case "connection":
+		return slices.Contains([]string{wordAdd, "remove", "default"}, verb)
 	}
 	return verb == "grant"
 }

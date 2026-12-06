@@ -17,7 +17,7 @@ import (
 func TestAFamilyAnswersInTheCallersLanguage(t *testing.T) {
 	fake := connectorstest.New(t, "drive")
 	partDir := t.TempDir()
-	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
+	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
 	french := clitext.WithCallerLanguage(withLocalPrincipal(t.Context()), "fr")
 	empty, err := verbs.list(french, contracts.Input{})
 	if out := resultText(t, empty, err); !strings.HasPrefix(out, "Aucun drive") {

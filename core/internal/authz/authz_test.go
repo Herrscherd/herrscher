@@ -645,6 +645,22 @@ func TestOnlyOwnerAndOperatorAddOrLinkAPerson(t *testing.T) {
 	}
 }
 
+func TestOnlyOwnerAndOperatorRunConnectionVerbs(t *testing.T) {
+	human := Principal{ID: "chat:1"}
+	for _, path := range [][]string{{"connection", "list"}, {"connection", "add"}, {"connection", "remove"}, {"connection", "default"}} {
+		for _, role := range []Role{RoleOwner, RoleOperator} {
+			if ok, why := Decide(req(human, path...), role); !ok {
+				t.Fatalf("%s refused %v: %s", role, path, why)
+			}
+		}
+		for _, role := range []Role{RoleAgent, RoleSteward, RoleMember, RoleViewer} {
+			if ok, _ := Decide(req(human, path...), role); ok {
+				t.Fatalf("%s must not run %v", role, path)
+			}
+		}
+	}
+}
+
 func TestOnlyTheOwnerRunsVaultVerbs(t *testing.T) {
 	paths := [][]string{{"vault"}, {"vault", "list"}, {"vault", "set", "x"}, {"vault", "rotate"}, {"vault", "rm", "x"}, {"vault", "export"}}
 	p := Principal{ID: "chat:1"}

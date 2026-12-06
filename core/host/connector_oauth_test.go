@@ -120,6 +120,7 @@ func newOAuthAddRig(t *testing.T, provider *oauthProvider) (driveRig, *memoryOAu
 	tokens := newMemoryOAuthTokens()
 	for _, verbs := range rig.hub.connectors.families {
 		verbs.service = verbs.service.WithTokenStore(tokens).WithOAuthClient(provider.server.Client())
+		verbs.remover = verbs.service
 	}
 	return rig, tokens
 }

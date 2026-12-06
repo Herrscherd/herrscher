@@ -1043,12 +1043,14 @@ Not covered. These are the limits of this model:
      with `mode`, `allow` or `rule`; `session set-mode`; `session create` with
      `--approvals`; `config set` on an `approvals.` key; `host trust`; `host
      set` with an `--allow-` option; `host add` with `--host-key`; `person
-     link`; `skill approve`; `role grant` or `role revoke`; `device pair`,
+     add` or `person link`; `vault set`, `vault rm`, `vault rotate` or `vault
+     export`; `skill approve`; `role grant` or `role revoke`; `device pair`,
      `approve`, `deny` or `revoke`; `mcp` with `add`, `remove`, `restart`,
      `import`, `enable`, `disable` or `rule`; or `grant` under any connector
      family, such as `herrscher drive grant`. Reads such as `approve rules`,
-     `role list`, `role show`, `device list`, `mcp list` or `drive log` are
-     left to the rules. A word named `herrscher` and a word holding `$`, a
+     `role list`, `role show`, `device list`, `mcp list`, `vault list`,
+     `person list` or `drive log` are left to the rules. A word named
+     `herrscher` and a word holding `$`, a
      backtick or a glob character (`*`, `?`, `[`) in the same simple command
      count as well, since the expansion may spell the verb (`V=dev; W=ice;
      herrscher $V$W list`, or `herrscher r* grant`). Known false positives:

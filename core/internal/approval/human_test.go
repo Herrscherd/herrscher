@@ -387,6 +387,11 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 		"herrscher drive grant inst --agent a --access write",
 		"herrscher role revoke chat:1 owner",
 		"herrscher device pair",
+		"herrscher vault set db",
+		"herrscher vault rm db",
+		"herrscher vault rotate db",
+		"herrscher vault export",
+		"herrscher person add alice",
 	} {
 		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q must need a person", subject)
@@ -411,6 +416,11 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 		"herrscher drive log inst",
 		"herrscher drive usage inst",
 		"herrscher config get approvals.pluginWrites",
+		"herrscher vault list",
+		"herrscher person list",
+		`herrscher session send "a personal note"`,
+		`git commit -m "herrscher: docs vault"`,
+		`herrscher session send "vault set db"`,
 	} {
 		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q must stay under the rules", subject)

@@ -30,7 +30,7 @@ func administersHerrscher(tokens []string) bool {
 		}
 		args := commandArgs(tokens[idx+1:])
 		for pos := range args {
-			if writesHerrscher(args[pos:]) {
+			if startsCommand(args, pos) && writesHerrscher(args[pos:]) {
 				return true
 			}
 		}
@@ -41,6 +41,10 @@ func administersHerrscher(tokens []string) bool {
 func isHerrscherWord(token string) bool {
 	matched, _ := path.Match(commandName(token), "herrscher")
 	return matched || isRunningBinary(token)
+}
+
+func startsCommand(args []string, pos int) bool {
+	return pos == 0 || strings.HasPrefix(args[pos-1], "-")
 }
 
 func commandArgs(tokens []string) []string {
@@ -65,7 +69,9 @@ func writesHerrscher(args []string) bool {
 	case "host":
 		return verb == "trust" || verb == "set" && hasPrefixWord(args, "--allow-") || verb == "add" && hasFlag(args, "--host-key")
 	case "person":
-		return verb == "link"
+		return verb == "add" || verb == "link"
+	case "vault":
+		return slices.Contains([]string{"set", "rm", "rotate", "export"}, verb)
 	case "skill":
 		return verb == "approve"
 	case "role":

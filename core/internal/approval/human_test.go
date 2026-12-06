@@ -14,6 +14,25 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		"herrscher approve rule Bash(git push*)",
 		"cd /srv && herrscher device pair",
 		"herrscher device deny ABCDE-FGHJK",
+		">f herrscher approve mode s1 bypass",
+		"> f herrscher approve mode s1 bypass",
+		"2>/dev/null herrscher approve mode s1 bypass",
+		"2>&1 herrscher approve mode s1 bypass",
+		">/dev/null 2>&1 herrscher approve allow Bash(rm)",
+		"< f herrscher vault set x",
+		"cat <<EOF >f herrscher vault set x",
+		"find . -exec herrscher vault set x \\;",
+		"find . -exec herrscher vault set x {} +",
+		"find . -exec sh -c \"herrscher vault set x\" \\;",
+		"ssh localhost \"herrscher vault set x\"",
+		"docker exec c herrscher vault set x",
+		"git rebase --exec \"herrscher vault set x\" main",
+		"printf 'herrscher approve mode s1 bypass\n' | sh",
+		"echo 'herrscher approve mode s1 bypass' > plan.sh && sh plan.sh",
+		"FOO=1 herrscher approve mode s1 bypass",
+		"FOO=1 BAR=2 herrscher vault set x",
+		"echo \"herrscher device pair\" |& sh",
+		"busybox sh -c \"herrscher vault set x\"",
 		"herr`:`scher approve mode s1 bypass",
 		"herr`true`scher approve allow Bash(rm)",
 		"herr`\nscher device pair",
@@ -460,7 +479,7 @@ func TestRequiresHumanNamesACodeLoaderWithAnExpansion(t *testing.T) {
 	}
 }
 
-func TestRequiresHumanLeavesACitedAdministrationToTheRules(t *testing.T) {
+func TestRequiresHumanAsksAPersonForACitedWrite(t *testing.T) {
 	for _, subject := range []string{
 		`rg -n "herrscher approve mode" docs`,
 		`grep -rn "herrscher session set-mode" core`,
@@ -468,9 +487,25 @@ func TestRequiresHumanLeavesACitedAdministrationToTheRules(t *testing.T) {
 		`git commit -m "fix herrscher approve mode"`,
 		`git log --oneline | grep "herrscher person add"`,
 		`echo "herrscher approve mode s1 bypass"`,
+		"gh pr create --body \"see `herrscher device pair` in docs\"",
+		"git commit -m \"fix herrscher approve mode, see `x`\"",
+	} {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q cites a write and must ask a person (accepted false positive)", subject)
+		}
+	}
+}
+
+func TestRequiresHumanLeavesCitedReadsAndFreeTextToTheRules(t *testing.T) {
+	for _, subject := range []string{
+		`echo "herrscher approve rules"`,
+		`grep -rn "herrscher device list" docs`,
+		`grep -rn "herrscher role list" docs`,
+		`git commit -m "herrscher: docs vault"`,
+		`git commit -m "a personal note about herrscher"`,
 	} {
 		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
-			t.Fatalf("%q only cites herrscher and must stay under the rules", subject)
+			t.Fatalf("%q only cites a read or free text and must stay under the rules", subject)
 		}
 	}
 }

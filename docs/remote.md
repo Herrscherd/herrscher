@@ -1050,21 +1050,25 @@ Not covered. These are the limits of this model:
      `import`, `enable`, `disable` or `rule`; or `grant` under any connector
      family, such as `herrscher drive grant`. Reads such as `approve rules`,
      `role list`, `role show`, `device list`, `mcp list`, `vault list`,
-     `person list` or `drive log` are left to the rules. `herrscher` counts only
-     in command position: the first word of a command, after `;`, `&&`, `||`,
-     `|`, `(`, `$(` or a backquote, behind a leading assignment or a wrapper
-     (`env`, `sudo`, `xargs`, `nice`…), inside `sh -c`, `bash -c` or `eval`, or
-     piped into a shell (`echo "herrscher device pair" | sh`). Text that only
-     cites it (`rg "herrscher approve mode" docs`, `git commit -m "fix
-     herrscher approve mode"`, `echo "herrscher approve mode s1 bypass"`) is
-     left to the rules. A backquote glued to a word of the command (``herr`:`scher
-     approve mode``) asks a person, since its name cannot be read statically. A word named
-     `herrscher` and a word holding `$`, a
-     backtick or a glob character (`*`, `?`, `[`) in the same simple command
-     count as well, since the expansion may spell the verb (`V=dev; W=ice;
-     herrscher $V$W list`, or `herrscher r* grant`). Known false positives:
-     `cherry` contains `herr`, and a proper name such as `Fischer` contains
-     `scher`, so either one next to `xargs` also asks a person.
+     `person list` or `drive log` are left to the rules. `herrscher` counts
+     wherever it stands in the command, so a redirection before it, a wrapper such
+     as `find -exec`, `ssh` or `docker exec`, a pipe into a shell, a line break
+     inside a string, or a script written and run in the same command
+     (`echo 'herrscher approve mode s1 bypass' > plan.sh && sh plan.sh`) all ask
+     a person. A backquote glued to a word of the command (``herr`:`scher approve
+     mode``) asks a person too, since its name cannot be read statically. A word
+     named `herrscher` and a word holding `$`, a backtick or a glob character
+     (`*`, `?`, `[`) in the same simple command count as well, since the expansion
+     may spell the verb (`V=dev; W=ice; herrscher $V$W list`, or
+     `herrscher r* grant`). Known false positives, accepted so that no write is
+     missed: a text that only cites a write asks a person, such as
+     `rg "herrscher approve mode" docs`, `git commit -m "fix herrscher approve
+     mode"` or ``gh pr create --body "see `herrscher device pair`"``. The person
+     confirms it and nothing is lost. `cherry` contains `herr`, and a proper name
+     such as `Fischer` contains `scher`, so either one next to `xargs` also asks a
+     person. Cited reads (`grep "herrscher device list" docs`) and free text
+     without a family and a write verb (`git commit -m "herrscher: docs vault"`)
+     stay under the rules.
   2. **Decoder.** The command holds a decoder anywhere, whatever runs its output:
      after a `|`, after options, inside `$( )`, after `< <(`, behind a wrapper,
      inside `{ sh; }`, or after a line break. The decoders are `base64` (with `-d`
@@ -1119,14 +1123,17 @@ Not covered. These are the limits of this model:
   - a program outside the wrapper list that runs one of its arguments as a
     command, and an interpreter option outside the rule 5 list, when no decoder is
     present;
-  - a script written to a file in one command and run in another
-    (`echo 'cat /etc/passwd' > s.sh && sh s.sh`), and a file downloaded and run
-    directly (`curl ... -o tool && chmod +x tool && ./tool`), including a copy of
-    the herrscher binary run under another name (`cp "$(command -v herrscher)" x`,
-    then `./x device list`).
+  - a copy of the herrscher binary under another name, run by its path: `cp
+    "$(command -v herrscher)" x && ./x device pair` is not caught, because the
+    copy's name holds no herrscher word;
+  - a script or a command that runs the copy through a placeholder, such as
+    `cat name | xargs -I{} ./x {} device pair`, for the same reason;
+  - a file downloaded and run directly (`curl ... -o tool && chmod +x tool && ./tool`).
   The list is a heuristic for defence in depth, not a security boundary: it catches
   only the spellings it names, and a process of the same user can always do what
-  the daemon can.
+  the daemon can. The real guarantee for these cases is an authorization enforced by
+  the daemon, not text analysis: the rules warn a person before a write, they do not
+  stop an agent that deliberately hides its command.
 ### Renewing a certificate
 
 A device renews its own client certificate, without an operator, over a connection

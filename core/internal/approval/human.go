@@ -48,7 +48,7 @@ func RequiresHuman(req Request) bool {
 
 func administersHerrscher(tokens []string) bool {
 	for idx, token := range tokens {
-		if !isHerrscherWord(token) || !runsAsCommand(tokens, idx) {
+		if !isHerrscherWord(token) {
 			continue
 		}
 		args := commandArgs(tokens[idx+1:])
@@ -63,53 +63,6 @@ func administersHerrscher(tokens []string) bool {
 
 func isHerrscherWord(token string) bool {
 	return matchesHerrscher(token) || isRunningBinary(token)
-}
-
-func runsAsCommand(tokens []string, idx int) bool {
-	head := commandHead(tokens, idx)
-	if head == idx {
-		return true
-	}
-	name := commandName(tokens[head])
-	return isWrapper(name) || isShellName(name) || name == "busybox" || pipesIntoShell(tokens, idx)
-}
-
-func commandHead(tokens []string, idx int) int {
-	head := idx
-	for head > 0 && !isBoundary(tokens[head-1]) {
-		head--
-	}
-	for head < idx && isAssignment(tokens[head]) {
-		head++
-	}
-	return head
-}
-
-func isBoundary(token string) bool {
-	return isOperator(token) || opensCommand(token)
-}
-
-func pipesIntoShell(tokens []string, idx int) bool {
-	end := idx + 1
-	for end < len(tokens) && !isOperator(tokens[end]) {
-		end++
-	}
-	if end+1 >= len(tokens) || tokens[end] != "|" {
-		return false
-	}
-	next := end + 1
-	if tokens[next] == "&" && next+1 < len(tokens) {
-		next++
-	}
-	return isShellName(commandName(tokens[next]))
-}
-
-func isShellName(name string) bool {
-	switch name {
-	case "sh", "bash", "zsh", "dash", "ksh", "ash", "csh", "tcsh", "fish", "eval":
-		return true
-	}
-	return false
 }
 
 func matchesHerrscher(token string) bool {

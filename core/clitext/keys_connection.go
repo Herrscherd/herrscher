@@ -1,6 +1,5 @@
 package clitext
 
-// Keys of the connection command: its usage, its listing, and the messages of add, remove and default.
 const (
 	CmdHelpConnectionList         = "cli.help.cmd.connection.list"
 	CmdHelpConnectionAdd          = "cli.help.cmd.connection.add"

@@ -33,7 +33,7 @@ func (e *ConnectionInUseError) Is(target error) bool {
 	return target == ErrConnectionInUse
 }
 
-// ConnectionMark is the metadata the daemon keeps about a connection: its owner, its default flag and its last use. A declared mark is a connection the daemon stores itself; any other mark belongs to a connection whose existence its store computes.
+// ConnectionMark records the owner, default flag and last use that the daemon keeps about a connection, declared or computed.
 type ConnectionMark struct {
 	ID       string     `json:"id"`
 	Type     string     `json:"type"`

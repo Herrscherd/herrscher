@@ -24,13 +24,10 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 
 	compactCtx, cancelCompact := context.WithCancel(context.Background())
 	defer cancelCompact()
-	compacted := make(chan struct{})
+	compactErr := make(chan error, 1)
 	go func() {
-		defer close(compacted)
 		_, err := d.compactThroughBridge(compactCtx, contracts.CompactRequest{Trigger: contracts.TriggerManual}, func(contracts.BackendEvent) {})
-		if !errors.Is(err, errTurnQueueFullAfterSend) {
-			t.Errorf("compaction error = %v, want errTurnQueueFullAfterSend", err)
-		}
+		compactErr <- err
 	}()
 	select {
 	case <-toBridge:
@@ -52,20 +49,33 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 			}
 		}
 	}()
-	time.Sleep(300 * time.Millisecond)
-
-	if got := accepted.Load(); got < int64(turnFrameHardLimit) {
-		t.Fatalf("only %d frames accepted during the compaction, want the reader to take %d before its ceiling", got, turnFrameHardLimit)
+	awaitReaderState(t, "the reader to take the frames up to the ceiling", func() bool {
+		return accepted.Load() >= int64(turnFrameHardLimit)
+	})
+	select {
+	case err := <-compactErr:
+		if !errors.Is(err, errTurnQueueFullAfterSend) {
+			t.Fatalf("compaction error = %v, want errTurnQueueFullAfterSend", err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the compaction stayed blocked at the turn queue ceiling")
 	}
+	awaitReaderState(t, "the reader to stop on the full channel", func() bool {
+		return len(fromBridge) == cap(fromBridge)
+	})
 	if got := accepted.Load(); got > int64(turnFrameHardLimit+cap(fromBridge)) {
 		t.Fatalf("%d frames accepted during an unanswered compaction, want at most %d: the backlog has no ceiling", got, turnFrameHardLimit+cap(fromBridge))
 	}
+}
 
-	cancelCompact()
-	select {
-	case <-compacted:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the compaction did not return once its context ended")
+func awaitReaderState(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 

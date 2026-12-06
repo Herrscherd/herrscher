@@ -289,6 +289,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	})
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
+	go deps.connectors.runSyncs(ctx, log)
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))

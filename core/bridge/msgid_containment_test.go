@@ -24,7 +24,7 @@ func TestResolveAttachmentsContainsTraversalMessageIDs(t *testing.T) {
 				ID:          msgID,
 				Attachments: []contracts.Attachment{{Filename: "x.png", URL: srv.URL + "/x.png", ContentType: "image/png"}},
 			}
-			got := ResolveAttachments(context.Background(), srv.Client(), m, "sess", hosts)
+			got := ResolveAttachments(context.Background(), testLogger(), srv.Client(), m, "sess", hosts)
 			if len(got) != 1 {
 				t.Fatalf("want 1 resolved path, got %v", got)
 			}

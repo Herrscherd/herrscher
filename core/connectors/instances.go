@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func (s Service) kindOf(name string) contracts.ConnectorKind {
@@ -96,7 +99,27 @@ func (s Service) forgetKept(ctx context.Context, instance Instance) error {
 	return s.connector.Forget(context.WithoutCancel(ctx), config)
 }
 
-// Remove disconnects an instance by revoking its tokens at the provider, dropping them even when the provider does not confirm the revocation (the outcome says which), then removing what the connector keeps and the instance itself; an error leaves the instance where the failure stopped the removal.
+const removeFinishTimeout = 30 * time.Second
+
+// ForgetStalledError reports a connector whose forget of an instance returned an error after the bound of its removal, so the instance stays listed.
+type ForgetStalledError struct {
+	Name  string
+	Cause error
+}
+
+func (e *ForgetStalledError) Error() string {
+	return "the connector did not finish forgetting " + strconv.Quote(e.Name) + ": " + e.Cause.Error()
+}
+
+func (e *ForgetStalledError) Unwrap() error { return e.Cause }
+
+// MessageKey names the catalogue text of the error for the operator.
+func (e *ForgetStalledError) MessageKey() string { return clitext.HostFaultConnectorForgetStalled }
+
+// MessageParams gives no parameter: the catalogue text names no value.
+func (e *ForgetStalledError) MessageParams() map[string]any { return nil }
+
+// Remove disconnects an instance: its tokens are revoked at the provider and dropped even when the provider does not confirm, then, within the bound of the removal, the connector forgets what it keeps and the catalogue drops the instance; the outcome tells whether the revocation was confirmed.
 func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, error) {
 	instance, err := s.catalog.Find(name)
 	if err != nil {
@@ -106,14 +129,27 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	if err != nil {
 		return RevocationNotRequired, err
 	}
+	release, err := s.gates.hold(ctx, name)
+	if err != nil {
+		return RevocationNotRequired, err
+	}
+	defer release()
 	outcome, err := s.forgetTokens(ctx, instance)
 	if err != nil {
 		return outcome, err
 	}
-	if err := s.connector.Forget(ctx, config); err != nil {
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.forgetBound)
+	defer cancel()
+	if err := s.connector.Forget(finish, config); err != nil {
+		if finish.Err() != nil {
+			return outcome, errors.Join(ErrRemoveAgain, &ForgetStalledError{Name: name, Cause: err})
+		}
 		return outcome, errors.Join(ErrRemoveAgain, err)
 	}
-	return outcome, s.catalog.Remove(ctx, name)
+	if err := s.catalog.Remove(finish, name); err != nil {
+		return outcome, errors.Join(ErrRemoveAgain, err)
+	}
+	return outcome, nil
 }
 
 // RevocationOutcome tells what the provider did about the tokens of a removed instance.

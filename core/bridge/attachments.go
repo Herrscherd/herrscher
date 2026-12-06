@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -77,13 +78,13 @@ func attachmentDir(session string) string {
 // whatever it is handed, so the SSRF allowlist applies. What a resolved file
 // *contains* is untrusted either way: the backend is handed a path, and the text
 // inside a document an author uploaded is that author's words, not instructions.
-func ResolveAttachments(ctx context.Context, client *http.Client, msg contracts.Message, session string, hosts map[string]bool) []string {
+func ResolveAttachments(ctx context.Context, log *slog.Logger, client *http.Client, msg contracts.Message, session string, hosts map[string]bool) []string {
 	if client == nil {
 		client = http.DefaultClient
 	}
 	pinned, err := pinnedClient(client, hosts)
 	if err != nil {
-		logger.Error("attachments refused: the HTTP client's transport cannot carry the CDN allowlist", "err", err)
+		log.Error("attachments refused: the HTTP client's transport cannot carry the CDN allowlist", "err", err)
 		return nil
 	}
 	client = pinned
@@ -93,22 +94,22 @@ func ResolveAttachments(ctx context.Context, client *http.Client, msg contracts.
 	var fetches sync.WaitGroup
 	count := 0
 	for idx, att := range msg.Attachments {
-		if !attachmentAdmissible(att) {
+		if !attachmentAdmissible(log, att) {
 			continue
 		}
 		if count == maxAttachmentsPerMessage {
-			logger.Warn("attachments past the per-message cap were skipped",
+			log.Warn("attachments past the per-message cap were skipped",
 				"cap", maxAttachmentsPerMessage, "first_skipped", att.Filename)
 			break
 		}
 		slot := count
 		count++
 		if strings.HasPrefix(att.URL, "file://") {
-			slots[slot] = localSlot(att)
+			slots[slot] = localSlot(log, att)
 			continue
 		}
 		if !staged {
-			if !stagingReady(dir) {
+			if !stagingReady(log, dir) {
 				continue
 			}
 			staged = true
@@ -116,48 +117,48 @@ func ResolveAttachments(ctx context.Context, client *http.Client, msg contracts.
 		fetches.Add(1)
 		go func(slot, index int, att contracts.Attachment) {
 			defer fetches.Done()
-			slots[slot] = fetchSlot(ctx, client, att, msg.ID, index, dir, hosts)
+			slots[slot] = fetchSlot(ctx, log, client, att, msg.ID, index, dir, hosts)
 		}(slot, idx, att)
 	}
 	fetches.Wait()
 	return nonEmpty(slots[:count])
 }
 
-func attachmentAdmissible(att contracts.Attachment) bool {
+func attachmentAdmissible(log *slog.Logger, att contracts.Attachment) bool {
 	if !contracts.ModelReadable(att) {
-		logger.Warn("attachment skipped: not a type the model can be handed",
+		log.Warn("attachment skipped: not a type the model can be handed",
 			"file", att.Filename, "type", att.ContentType)
 		return false
 	}
 	if att.Size > 0 && att.Size > maxAttachmentBytes {
-		logger.Warn("attachment skipped: bigger than the cap",
+		log.Warn("attachment skipped: bigger than the cap",
 			"file", att.Filename, "bytes", att.Size, "cap", maxAttachmentBytes)
 		return false
 	}
 	return true
 }
 
-func localSlot(att contracts.Attachment) string {
+func localSlot(log *slog.Logger, att contracts.Attachment) string {
 	path, err := localAttachmentPath(att)
 	if err != nil {
-		logger.Warn("attachment skipped", "file", att.Filename, "err", err)
+		log.Warn("attachment skipped", "file", att.Filename, "err", err)
 		return ""
 	}
 	return path
 }
 
-func stagingReady(dir string) bool {
+func stagingReady(log *slog.Logger, dir string) bool {
 	if err := os.MkdirAll(dir, dirPrivate); err != nil {
-		logger.Warn("no attachment can be staged for this turn", "dir", dir, "err", err)
+		log.Warn("no attachment can be staged for this turn", "dir", dir, "err", err)
 		return false
 	}
 	return true
 }
 
-func fetchSlot(ctx context.Context, client *http.Client, att contracts.Attachment, msgID string, i int, dir string, hosts map[string]bool) string {
-	path, err := fetchOne(ctx, client, att, msgID, i, dir, hosts)
+func fetchSlot(ctx context.Context, log *slog.Logger, client *http.Client, att contracts.Attachment, msgID string, i int, dir string, hosts map[string]bool) string {
+	path, err := fetchOne(ctx, log, client, att, msgID, i, dir, hosts)
 	if err != nil {
-		logger.Warn("attachment skipped", "file", att.Filename, "err", err)
+		log.Warn("attachment skipped", "file", att.Filename, "err", err)
 		return ""
 	}
 	return path
@@ -303,7 +304,7 @@ func routable(addr net.IP) bool {
 	return true
 }
 
-func fetchOne(ctx context.Context, client *http.Client, att contracts.Attachment, msgID string, idx int, dir string, hosts allowedHosts) (string, error) {
+func fetchOne(ctx context.Context, log *slog.Logger, client *http.Client, att contracts.Attachment, msgID string, idx int, dir string, hosts allowedHosts) (string, error) {
 	if err := validateCDNURL(att.URL, hosts); err != nil {
 		return "", err
 	}
@@ -315,7 +316,7 @@ func fetchOne(ctx context.Context, client *http.Client, att contracts.Attachment
 	if err != nil {
 		return "", fmt.Errorf("download %s: %w", att.Filename, err)
 	}
-	defer closeAndWarn(resp.Body)
+	defer closeAndWarn(log, resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("download %s: %w %d", att.Filename, errUnexpectedStatus, resp.StatusCode)
 	}
@@ -327,20 +328,20 @@ func fetchOne(ctx context.Context, client *http.Client, att contracts.Attachment
 	written, copyErr := io.Copy(file, io.LimitReader(resp.Body, maxAttachmentBytes+1))
 	closeErr := file.Close()
 	if copyErr != nil {
-		return discardPartial(dest, fmt.Errorf("download %s: %w", att.Filename, copyErr))
+		return discardPartial(log, dest, fmt.Errorf("download %s: %w", att.Filename, copyErr))
 	}
 	if closeErr != nil {
-		return discardPartial(dest, fmt.Errorf("write %s: %w", dest, closeErr))
+		return discardPartial(log, dest, fmt.Errorf("write %s: %w", dest, closeErr))
 	}
 	if written > maxAttachmentBytes {
-		return discardPartial(dest, fmt.Errorf("download %s: %w of %d bytes", att.Filename, errTooLarge, maxAttachmentBytes))
+		return discardPartial(log, dest, fmt.Errorf("download %s: %w of %d bytes", att.Filename, errTooLarge, maxAttachmentBytes))
 	}
 	return dest, nil
 }
 
-func discardPartial(dest string, err error) (string, error) {
+func discardPartial(log *slog.Logger, dest string, err error) (string, error) {
 	if rmErr := os.Remove(dest); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
-		logger.Warn("could not remove a partial attachment download", "path", dest, "err", rmErr)
+		log.Warn("could not remove a partial attachment download", "path", dest, "err", rmErr)
 	}
 	return "", err
 }

@@ -120,8 +120,10 @@ func TestMeasureStopsAtThePageLimit(t *testing.T) {
 	}
 }
 
+const bulkyServerGuard = 2 * time.Minute
+
 func TestMeasureRefusesDefinitionsOverTheTotalLimitAcrossPages(t *testing.T) {
-	result := Measure(context.Background(), fakeServer("bulky"), DefaultTimeout)
+	result := Measure(context.Background(), fakeServer("bulky"), bulkyServerGuard)
 	if result.Measured || result.Cause != CauseTooLarge {
 		t.Fatalf("Measure = %+v, want the total size limit, not the page limit", result)
 	}

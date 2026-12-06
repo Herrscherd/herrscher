@@ -32,8 +32,8 @@ func TestSkillCatalogIsLoadedOncePerSessionAcrossTurns(t *testing.T) {
 	isolateBridgeConfig(t, `{}`)
 	workspace := t.TempDir()
 	writeLongSkills(t, workspace, 3)
-	floor := menuFloorFor(skills.NewEngine(skills.Roots(workspace, nil)), newBridgeMessages())
-	session := newSkillSession(plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: floor + 1}))
+	floor := menuFloorFor(skills.NewEngine(skills.Roots(workspace, nil)), newBridgeMessages(testLogger()))
+	session := newSkillSession(testLogger(), plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: floor + 1}))
 
 	before, err := session.messages.catalog()
 	if err != nil {

@@ -487,3 +487,38 @@ func readFileOrEmpty(t *testing.T, path string) string {
 	}
 	return string(raw)
 }
+
+func TestSelectMCPLeavesUnusedServersOutOfEveryRole(t *testing.T) {
+	a := profiledAgent(t, `{"worker": ["alpha", "beta"]}`)
+	servers := profilesServers()
+	servers[1].Unused = true
+	a.MCPSource = sourceOf(servers...)
+	for _, role := range []string{"", RoleWorker} {
+		selection, err := a.SelectMCP(role)
+		if err != nil {
+			t.Fatalf("role %q: %v", role, err)
+		}
+		if slices.Contains(selection.Kept, "beta") || slices.Contains(selection.Dropped, "beta") {
+			t.Fatalf("role %q: unused beta listed as kept %v or dropped %v", role, selection.Kept, selection.Dropped)
+		}
+		if got := serverNames(t, documentOf(t, selection)); slices.Contains(got, "beta") {
+			t.Fatalf("role %q: unused beta written into %v", role, got)
+		}
+	}
+}
+
+func TestSelectMCPWithoutHomeIgnoresTheProfileFileOfTheWorkingDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, mcpProfilesFile), []byte(`{"worker": ["alpha"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	a := Agent{Name: "homeless", MCPSource: sourceOf(profilesServers()...)}
+	selection, err := a.SelectMCP(RoleWorker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selection.Applied || len(selection.Servers) != len(profilesServers()) {
+		t.Fatalf("selection = %+v, want every server kept and no profile read from the working directory", selection)
+	}
+}

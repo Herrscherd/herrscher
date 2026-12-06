@@ -33,7 +33,7 @@ func mcpTestRegistryAt(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, 
 	path := filepath.Join(t.TempDir(), "state.json")
 	store := state.NewState(path)
 	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe) {
+	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil) {
 		cmds[cmd.Path[1]] = cmd
 	}
 	return cmds, store, path
@@ -299,7 +299,7 @@ func TestMCPRemoveKeepsTheVaultWhenTheRegistryCannotSave(t *testing.T) {
 		return os.WriteFile(name, data, perm)
 	})
 	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, fakeProbe("", true)) {
+	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, fakeProbe("", true), nil, nil) {
 		cmds[cmd.Path[1]] = cmd
 	}
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-bin", paramMCPEnv: `{"TOKEN":"` + knownMCPSecret + `"}`}); err != nil {
@@ -528,5 +528,27 @@ func TestMCPImportRefusesInvalidNamesAndEnvKeys(t *testing.T) {
 				t.Fatal("a refused import must register nothing")
 			}
 		})
+	}
+}
+
+func TestMCPAddLocalizesAnEnvSyntaxErrorWithoutEchoingIt(t *testing.T) {
+	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+	_, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: `{"TOKEN":"s3cr3tvalue"}Q`})
+	if err == nil {
+		t.Fatal("add with an --env that does not decode was accepted")
+	}
+	for _, marker := range []string{"TOKEN", "s3cr3tvalue"} {
+		if strings.Contains(err.Error(), marker) {
+			t.Fatalf("the --env error quotes %q from the input: %v", marker, err)
+		}
+	}
+	if strings.Contains(err.Error(), "invalid JSON payload") {
+		t.Fatalf("the --env error is the developer text, not the catalog message: %v", err)
+	}
+	if !strings.Contains(err.Error(), "byte") && !strings.Contains(err.Error(), "octet") {
+		t.Fatalf("the --env error does not name the byte it broke at: %v", err)
+	}
+	if len(store.SnapshotMCPServers()) != 0 {
+		t.Fatal("a malformed --env must not register the server")
 	}
 }

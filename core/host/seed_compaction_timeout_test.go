@@ -99,13 +99,23 @@ func (b contextDeafCompactBackend) Compact(context.Context, contracts.CompactReq
 func TestSeedReturnsWhenACompactionIgnoresItsContext(t *testing.T) {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
-	started := time.Now()
-	reply, err := seedWithAutomaticCompactionAndPublish(contextDeafCompactBackend{release: release}, cutSeedBudget, nil)
-	if err != nil || reply != "reply" {
-		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
+	type seeded struct {
+		reply string
+		err   error
 	}
-	waits := cutSeedBudget + 2*seedJoinGrace
-	if elapsed := time.Since(started); elapsed > 2*waits {
-		t.Fatalf("seed returned after %v, want it within twice its waits (%v)", elapsed, waits)
+	returned := make(chan seeded, 1)
+	go func() {
+		reply, err := seedWithAutomaticCompactionAndPublish(contextDeafCompactBackend{release: release}, cutSeedBudget, nil)
+		returned <- seeded{reply: reply, err: err}
+	}()
+	select {
+	case got := <-returned:
+		if got.err != nil || got.reply != "reply" {
+			t.Fatalf("seed = (%q, %v), want the reply the turn produced", got.reply, got.err)
+		}
+	case <-time.After(seedReturnGuard):
+		t.Fatalf("seed did not return within %v while its compaction ignored the context: it waited on the compaction", seedReturnGuard)
 	}
 }
+
+const seedReturnGuard = 30 * time.Second

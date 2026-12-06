@@ -29,3 +29,4 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Client protocol](protocol.md) | The sockets, framing, replay, error codes and version a client that is not written in Go speaks, and where the schema lives. |
 | [Environment variables](env.md) | Every variable the binary reads, its default, and who reads it. |
 | [Secrets](secrets.md) | Where the secrets live, the `vault` verbs, the key file, and how to back up the vault and its key apart. |
+| [Connections](connections.md) | The external accounts the daemon acts through, their owner, the default of each type, and the verbs that manage them. |

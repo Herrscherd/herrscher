@@ -113,7 +113,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
+	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
@@ -125,6 +125,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
 	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted}, nil
+}
+
+func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
+	return addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState)
 }
 
 func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts.Cmd) error {
@@ -348,7 +352,8 @@ func addPluginAndConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra
 	if err := addPluginVerbs(sessions.messages, reg, extra); err != nil {
 		return nil, err
 	}
-	hosted := newConnectorHost(sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families()))))
+	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families()))))
 	hosted.register(reg)
-	return hosted, nil
+	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
+	return hosted, addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog)
 }

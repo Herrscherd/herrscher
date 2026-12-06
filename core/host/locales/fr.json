@@ -1370,5 +1370,40 @@
     "id": "person.identity_linked",
     "description": "Une personne refuse une identité qu'une autre personne détient déjà ; Name est cette identité",
     "other": "herrscher : {{.Name}} est déjà lié à une autre personne"
+  },
+  {
+    "id": "connection.unknown",
+    "description": "connection default ou remove nomme une connexion que le démon ne connaît pas ; Name est cet identifiant",
+    "other": "herrscher : aucune connexion nommée {{.Name}} ; listez-les avec `herrscher connection list`"
+  },
+  {
+    "id": "connection.in_use",
+    "description": "connection remove refuse une connexion déclarée qu’une session en cours utilise ; Name est cet identifiant, Session la session qui l’utilise",
+    "other": "herrscher : la connexion {{.Name}} est utilisée par la session en cours {{.Session}} ; fermez cette session ou changez sa connexion, puis retirez-la à nouveau"
+  },
+  {
+    "id": "connection.type_unknown",
+    "description": "connection add nomme un type qui ne peut pas être déclaré ; Name est ce type",
+    "other": "herrscher : {{.Name}} n’est pas un type qu’une connexion déclarée peut avoir : un fournisseur (claude, codex ou grok) ou une famille de connecteur"
+  },
+  {
+    "id": "connection.name_invalid",
+    "description": "connection add nomme une connexion au nom invalide ; Name est ce nom",
+    "other": "herrscher : {{.Name}} n’est pas un nom de connexion valide"
+  },
+  {
+    "id": "connection.exists",
+    "description": "connection add nomme un identifiant déjà listé ; Name est cet identifiant",
+    "other": "herrscher : la connexion {{.Name}} existe déjà"
+  },
+  {
+    "id": "connection.unknown_owner",
+    "description": "connection add nomme un propriétaire qui n’est pas une personne enregistrée ; Name est ce propriétaire",
+    "other": "herrscher : aucune personne nommée {{.Name}}"
+  },
+  {
+    "id": "connection.connectors_unreadable",
+    "description": "une famille de connecteurs ne peut pas être lue depuis son stockage ; Family est la famille",
+    "other": "herrscher : les connecteurs {{.Family}} ne peuvent pas être lus"
   }
 ]

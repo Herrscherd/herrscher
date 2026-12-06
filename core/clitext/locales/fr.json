@@ -9255,6 +9255,86 @@
     "other": "la session {{.Session}} peut ne pas correspondre à ses serveurs MCP : un changement a été interrompu avant la régénération de ses fichiers. Désactive puis réactive un serveur que cette session garde pour régénérer ses fichiers"
   },
   {
+    "id": "cli.help.cmd.connection.list",
+    "description": "Help of the connection list command",
+    "other": "lister les connexions : identifiant, type, propriétaire, source, défaut et dernier usage ; aucun secret n’est affiché"
+  },
+  {
+    "id": "cli.help.cmd.connection.add",
+    "description": "Help of the connection add command",
+    "other": "déclarer une connexion d’un type fournisseur pour un propriétaire, par exemple `connection add claude:travail --owner sam` ; son nom vaut le propriétaire par défaut, et --default en fait le défaut de son propriétaire et de son type"
+  },
+  {
+    "id": "cli.help.cmd.connection.default",
+    "description": "Aide de la commande connection default",
+    "other": "faire de cette connexion celle par défaut de son type"
+  },
+  {
+    "id": "cli.help.cmd.connection.remove",
+    "description": "Help of the connection remove command",
+    "other": "retirer une connexion déclarée, refusé pendant qu’une session en cours l’utilise et pour une connexion qu’un compte, une clé fournisseur ou un connecteur conserve"
+  },
+  {
+    "id": "cli.help.param.connection.ref",
+    "description": "Help of the connection reference parameter",
+    "other": "la connexion sous la forme type:nom, par exemple claude:max-1 ou codex:travail, telle que `herrscher connection list` l’affiche"
+  },
+  {
+    "id": "cli.help.param.connection.owner",
+    "description": "Help of the connection owner parameter",
+    "other": "la personne à qui appartient la connexion ; la personne locale quand l’option est omise"
+  },
+  {
+    "id": "cli.help.param.connection.default",
+    "description": "Help of the connection default flag",
+    "other": "faire de la nouvelle connexion le défaut de son propriétaire et de son type"
+  },
+  {
+    "id": "cli.host.connection.default",
+    "description": "Réponse d'une commande connection, une connexion est devenue celle par défaut ; ID est son identifiant",
+    "other": "{{.ID}} est maintenant la connexion par défaut de son propriétaire et de son type"
+  },
+  {
+    "id": "cli.host.connection.added",
+    "description": "Reply of a connection add; ID is the new identifier",
+    "other": "{{.ID}} est déclarée"
+  },
+  {
+    "id": "cli.host.connection.row",
+    "description": "One row of the connection list; ID, Type, Owner, Source, Default and LastUsed are shown in that order",
+    "other": "{{.ID}}  type {{.Type}}  propriétaire {{.Owner}}  source {{.Source}}  défaut {{.Default}}  dernier usage {{.LastUsed}}"
+  },
+  {
+    "id": "cli.host.connection.list_empty",
+    "description": "Reply of a connection list with no connection",
+    "other": "aucune connexion n’est encore listée ; `herrscher connection add <type[:nom]>` en déclare une, et un compte, une clé fournisseur ou un connecteur en ajoute les siennes"
+  },
+  {
+    "id": "cli.host.connection.never_used",
+    "description": "Dernier usage d'une connexion qu'aucune session n'a encore résolue",
+    "other": "jamais"
+  },
+  {
+    "id": "cli.host.fault.connection_operator",
+    "description": "Error of a host command: a connection verb run by a gateway identity that holds no role",
+    "other": "herrscher : les verbes de connexion sont réservés au propriétaire ou à l'opérateur ; tant qu'aucun rôle n'est accordé, seul le propriétaire local les exécute"
+  },
+  {
+    "id": "cli.host.fault.connection_ref_missing",
+    "description": "Erreur d'un verbe de connexion : aucune connexion nommée",
+    "other": "herrscher : nommez la connexion, `herrscher connection list` affiche les identifiants"
+  },
+  {
+    "id": "cli.host.fault.connection_managed",
+    "description": "Erreur d'un verbe de connexion : la connexion se calcule depuis sa source, seul son verbe la retire",
+    "other": "herrscher : la connexion est tenue ailleurs : retirez un compte avec `herrscher account remove`, un connecteur avec le verbe remove de sa famille, ou une clé de fournisseur dans la configuration"
+  },
+  {
+    "id": "cli.host.fault.connection_type",
+    "description": "Erreur d'un verbe de connexion : une connexion déclarée doit être d'un type fournisseur ou d'une famille de connecteur",
+    "other": "herrscher : une connexion déclarée a un type qui n'est ni un fournisseur ni une famille de connecteur"
+  },
+  {
     "id": "cli.help.cmd.mcp.rule",
     "description": "Aide de mcp rule",
     "other": "régler un outil d'un serveur MCP : auto le lance, demander te le soumet à chaque appel, jamais le refuse avant qu'il tourne"

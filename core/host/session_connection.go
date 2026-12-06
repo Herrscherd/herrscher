@@ -1,0 +1,48 @@
+package host
+
+import (
+	"context"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
+)
+
+func bindSessionConnection(messages *hostMessages, store *state.State, catalog connectionCatalog, sess state.Session, now time.Time) (state.Session, error) {
+	entries, err := connectionsOf(messages, catalog, store)
+	if err != nil {
+		return sess, err
+	}
+	live := liveConnections(entries)
+	connID := sess.Connection
+	if connID == "" {
+		connID = store.DefaultConnection(sess.Person, sess.Vendor, live)
+	}
+	if connID == "" {
+		return sess, nil
+	}
+	if !live[connID] {
+		return sess, connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+	}
+	if err := store.TouchConnection(connID, sess.Vendor, live, now); err != nil {
+		return sess, err
+	}
+	if connID != sess.Connection {
+		if err := store.SetSessionConnection(sess.Name, connID); err != nil {
+			return sess, err
+		}
+	}
+	sess.Connection = connID
+	return sess, nil
+}
+
+func boundSeedBackend(messages *hostMessages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *ModelDiscovery, sessions *sessionTable) func(context.Context, state.Session) (contracts.Backend, error) {
+	return func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
+		bound, err := bindSessionConnection(messages, store, catalog, sess, time.Now())
+		if err != nil {
+			return nil, err
+		}
+		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)))
+	}
+}

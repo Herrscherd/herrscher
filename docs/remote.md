@@ -1045,13 +1045,15 @@ Not covered. These are the limits of this model:
      `--approvals`; `config set` on an `approvals.` key; `host trust`; `host
      set` with an `--allow-` option; `host add` with `--host-key`; `person
      add` or `person link`; `vault set`, `vault rm`, `vault rotate` or `vault
-     export`; `skill approve`; `role grant` or `role revoke`; `device pair`,
+     export`; `skill approve`; `role grant` or `role revoke`; `connection add`,
+     `connection remove` or `connection default`; `device pair`,
      `approve`, `deny` or `revoke`; `mcp` with `add`, `remove`, `restart`,
      `import`, `enable`, `disable` or `rule`; or `grant` under any connector
      family, such as `herrscher drive grant`. Reads such as `approve rules`,
-     `role list`, `role show`, `device list`, `mcp list`, `vault list`,
-     `person list` or `drive log` are left to the rules. `herrscher` counts
-     wherever it stands in the command, so a redirection before it, a wrapper such
+     `role list`, `role show`, `connection list`, `device list`,
+     `mcp list`, `vault list`, `person list` or `drive log` are left to the rules.
+     `herrscher` counts wherever it stands in the command, so a redirection before
+     it, a wrapper such
      as `find -exec`, `ssh` or `docker exec`, a pipe into a shell, a line break
      inside a string, a line continuation (a backslash at the end of a line, as in
      `herrscher vault \` then `set x` on the next line), a name given as the value

@@ -23,10 +23,10 @@ type connectorHost struct {
 	families map[string]*connectorVerbs
 }
 
-func newConnectorHost(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
+func newConnectorHost(hosts *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
 	host := &connectorHost{families: make(map[string]*connectorVerbs, len(declared))}
 	for _, connector := range declared {
-		host.families[connector.Family()] = newConnectorVerbs(cliMessages, lang, store, partDir, notices, connector)
+		host.families[connector.Family()] = newConnectorVerbs(hosts, cliMessages, lang, store, partDir, notices, connector)
 	}
 	return host
 }
@@ -260,4 +260,11 @@ func (c *connectorHost) notASessionArg(path []string, param string) bool {
 		return param == paramSession
 	}
 	return false
+}
+
+func (c *connectorHost) familyNames() []string {
+	if c == nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(c.families))
 }

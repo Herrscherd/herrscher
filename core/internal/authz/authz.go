@@ -122,6 +122,8 @@ const (
 	// access grant, the journal's usage and its prune. It is never put to the
 	// operator on a session's behalf.
 	ConnectorOperatorOnly
+	// ConnectorPropose keeps a proposal in the family's ledger and writes nothing remote.
+	ConnectorPropose
 )
 
 // Request is one invocation awaiting a verdict. Connector is the class of a
@@ -321,7 +323,9 @@ func connectorPermits(role Role, class ConnectorClass) bool {
 	switch role {
 	case RoleOwner, RoleOperator:
 		return true
-	case RoleViewer, RoleMember, RoleAgent, RoleSteward:
+	case RoleAgent, RoleSteward:
+		return class == ConnectorRead || class == ConnectorPropose
+	case RoleViewer, RoleMember:
 		return class == ConnectorRead
 	case RoleNone:
 	}

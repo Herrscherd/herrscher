@@ -13,6 +13,7 @@ herrscher mcp remove <name>
 herrscher mcp enable <name> [--agent <agent> | --session <session> | --default]
 herrscher mcp disable <name> [--agent <agent> | --session <session> | --default]
 herrscher mcp import --from <file>
+herrscher mcp rule <name> --tool <tool> --rule auto|ask|never
 ```
 
 - `add` takes exactly one of `--command` (transport `stdio`) or `--url` (transport `http` by default, `sse` on request). Any other transport is refused: the registry knows `stdio`, `http` and `sse` only.
@@ -20,12 +21,14 @@ herrscher mcp import --from <file>
 - An environment variable name is not empty, holds no `=`, no NUL and no line break, and gives a vault entry name the vault accepts once joined to the server name. A value shorter than four characters is refused: it would spoil the journal without protecting anything.
 - `list` shows each server with its state: `to connect`, `connected`, `failed` or `disabled`, then its command and arguments or its URL, then where it came from (`added by hand` or `imported from <file>`). A failed server also shows why its last start failed and the last line of its journal.
 - `restart` starts a stdio server once, the same way `mcp weight --deep` does, and records whether it answered. A server it measures keeps its weight (tools, bytes and estimated tokens) in the registry, which `list` shows; the read-only `mcp weight` records nothing. The started process inherits only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TMPDIR`, `USER` and `LOGNAME` from the daemon, plus the variables the server declares. A URL server cannot be started locally, so its restart records `failed` with the cause `not_stdio`. A disabled server cannot be restarted.
+- `list` ends with the weight of each agent's set, summed over its enabled servers that have been measured, and the weight of the sessions without agent. A server of a set that is not measured yet is counted apart, because it is left out of the sum. `mcp weight` prints the same total for the servers it measures.
 - `enable` and `disable` switch a server on or off for the whole registry. With one of `--agent <agent>`, `--session <session>` or `--default` (at most one), they change only that scope: the set of an agent, the cut of one session, or the set used by sessions without agent. A globally disabled server is in no provider configuration, and `list` shows it as disabled. See [Activation](#activation).
+- `rule` sets what herrscher does with one tool of a server, as the provider names it (`mcp__<server>__<tool>` in the approval rules). `auto` runs the tool without asking, `ask` puts each call to the operator in the modes that ask (see [Approvals](approvals.md#mcp-tool-rules)), `never` refuses it before it runs. A tool without a rule keeps the session's own approval policy. A rule is kept until another `rule` replaces it, and `list` shows it under its server. The rule is enforced by the approval hook of every session, with or without an agent, in every mode but `bypass`, which has no hook (see [Approvals](approvals.md#mcp-tool-rules)). The tool name is not checked against what the server declares: a rule on a name the server does not expose changes nothing.
 - `import` reads a Claude Code `.mcp.json` (or `~/.claude.json`), a Cursor `mcp.json`, or a Codex `config.toml` (a file whose name ends in `.toml`), and adds its servers to the registry. The file must be a regular file of at most 1 MiB, so a pipe, a device, a symbolic link or an oversized file is refused before it is read. A name already registered refuses the whole import, and the file is only read, never written.
 - A file git tracks is refused, because a tracked `mcp.json` can name a command that runs at the next start. Read it, then run `mcp import --from <file> --trust-tracked` to accept it. The flag belongs to the owner, like the verb.
 - `import` reads only the top-level `mcpServers` of `~/.claude.json`. The servers declared per project in that file are ignored, without a warning.
 
-The writes (`add`, `remove`, `restart`, `import`, `enable`, `disable`) belong to the owner: the operator, a session agent and a steward cannot run them. A session's request for one of them is refused outright and never put to the approval desk. `mcp list` is open to the owner, the operator and the steward only: a session agent, a member and a viewer are refused it.
+The writes (`add`, `remove`, `restart`, `import`, `enable`, `disable`, `rule`) belong to the owner: the operator, a session agent and a steward cannot run them. A session's request for one of them is refused outright and never put to the approval desk. `mcp list` is open to the owner, the operator and the steward only: a session agent, a member and a viewer are refused it.
 
 ## Secrets
 

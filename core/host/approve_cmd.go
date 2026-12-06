@@ -396,6 +396,7 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 		}
 		daemon = append(daemon, rule)
 	}
+	daemon = append(daemon, mcpToolPolicy(hostState)...)
 	var mode approval.Mode
 	var home string
 	sessions := hostState.SnapshotSessions()
@@ -412,4 +413,28 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 		}
 	}
 	return approval.Merge(daemon, readAgentPolicy(messages, lang, warn, home)), mode
+}
+
+func mcpToolPolicy(hostState *state.State) approval.Policy {
+	var policy approval.Policy
+	for _, server := range hostState.SnapshotMCPServers() {
+		for tool, rule := range server.ToolRules {
+			if decision, ok := mcpToolDecision(rule); ok {
+				policy = append(policy, approval.Rule{Decision: decision, Tool: approval.MCPTool(server.Name, tool)})
+			}
+		}
+	}
+	return policy
+}
+
+func mcpToolDecision(rule state.MCPToolRule) (approval.Decision, bool) {
+	switch rule {
+	case state.MCPToolAuto:
+		return approval.Allow, true
+	case state.MCPToolAsk:
+		return approval.Ask, true
+	case state.MCPToolNever:
+		return approval.Deny, true
+	}
+	return 0, false
 }

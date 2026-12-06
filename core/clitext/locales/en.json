@@ -9253,5 +9253,81 @@
     "id": "cli.host.warn.mcp_pending",
     "description": "Warning at startup, a session's MCP change was interrupted before its files were regenerated, so those files may not match the saved servers",
     "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
+  },
+  {
+    "id": "cli.help.cmd.mcp.rule",
+    "description": "Help of mcp rule",
+    "other": "set the rule of one tool of an MCP server: auto runs it, ask puts each call to you, never refuses it before it runs"
+  },
+  {
+    "id": "cli.help.param.mcp.tool",
+    "description": "Help of the --tool parameter of mcp rule",
+    "other": "the tool to rule, as its MCP server names it"
+  },
+  {
+    "id": "cli.help.param.mcp.rule",
+    "description": "Help of the --rule parameter of mcp rule",
+    "other": "auto, ask or never"
+  },
+  {
+    "id": "cli.mcp.tool_rule.set",
+    "description": "Confirmation of mcp rule",
+    "other": "tool {{.Tool}} of MCP server {{.Name}} is now {{.Rule}}"
+  },
+  {
+    "id": "cli.mcp.list.tool_rule",
+    "description": "Line of mcp list for a tool with its own rule",
+    "other": "  tool {{.Tool}}: {{.Rule}}"
+  },
+  {
+    "id": "cli.mcp.rule.auto",
+    "description": "Rule word auto",
+    "other": "auto"
+  },
+  {
+    "id": "cli.mcp.rule.ask",
+    "description": "Rule word ask",
+    "other": "ask"
+  },
+  {
+    "id": "cli.mcp.rule.never",
+    "description": "Rule word never",
+    "other": "never"
+  },
+  {
+    "id": "cli.mcp.error.no_tool",
+    "description": "Refusal of mcp rule without --tool",
+    "other": "name the tool with --tool"
+  },
+  {
+    "id": "cli.mcp.error.tool",
+    "description": "Refusal of mcp rule with a tool name it cannot use",
+    "other": "invalid tool name {{.Tool}}: use letters, digits, _, - and ., up to 128 characters"
+  },
+  {
+    "id": "cli.mcp.error.tool_rule",
+    "description": "Refusal of mcp rule with a rule other than auto, ask or never",
+    "other": "rule {{.Rule}} is not auto, ask or never"
+  },
+  {
+    "id": "cli.mcp.list.agent_weight",
+    "description": "Weight line of mcp list for an agent, summed over the measured servers of its set",
+    "other": "  weight of agent {{.Agent}}: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.mcp.list.default_weight",
+    "description": "Weight line of mcp list for the sessions without agent",
+    "other": "  weight of sessions without agent: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.mcp.list.unmeasured",
+    "description": "Line of mcp list counting the servers of a set not measured yet",
+    "one": "  1 server of the set not measured yet, left out of the weight",
+    "other": "  {{.Count}} servers of the set not measured yet, left out of the weight"
+  },
+  {
+    "id": "cli.mcp.weight.total",
+    "description": "Total line of mcp weight",
+    "other": "total: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
   }
 ]

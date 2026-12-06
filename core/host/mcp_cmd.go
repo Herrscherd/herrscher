@@ -132,8 +132,25 @@ func renderMCPWeight(cliMessages *clitext.Messages, lang i18n.Language, agentNam
 	for _, result := range results {
 		_, _ = body.WriteString(mcpWeightLine(text, result) + "\n")
 	}
+	_, _ = body.WriteString(mcpWeightTotal(text, results) + "\n")
 	_, _ = body.WriteString(text.Text(clitext.ToolWeightEstimate, nil))
 	return body.String()
+}
+
+func mcpWeightTotal(text *clitext.Translator, results []mcpweight.Result) string {
+	var total mcpWeightSum
+	for _, result := range results {
+		if result.Measured {
+			total.tools += result.Tools
+			total.bytes += result.Bytes
+			total.tokens += result.Tokens
+		}
+	}
+	return text.Text(clitext.ToolWeightTotal, clitext.Params{
+		clitext.ParamTools:  total.tools,
+		clitext.ParamBytes:  total.bytes,
+		clitext.ParamTokens: total.tokens,
+	})
 }
 
 func mcpWeightLine(text *clitext.Translator, result mcpweight.Result) string {

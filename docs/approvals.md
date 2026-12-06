@@ -114,6 +114,30 @@ Flags come after the id or before it: `approve allow --session <id>` works too.
 With no rule configured nothing is ever asked, which is exactly how herrscher
 behaved before this existed.
 
+## MCP tool rules
+
+`herrscher mcp rule <server> --tool <tool> --rule auto|ask|never` gives one tool of
+an MCP server a rule of its own. It becomes an ordinary rule of the policy, on the
+tool name the provider gives it, `mcp__<server>__<tool>`:
+
+- `auto` is an `allow` rule: the call runs without asking, and `smart` does not
+  rate it. In `strict` it passes, since a rule names it.
+- `ask` is an `ask` rule: the call is put to you in `ask`, `accept-edits`, `strict`
+  and `smart`. In `auto` the mode lets it pass, as it lets every call a deny rule
+  does not refuse, and in `plan` it is refused, since `plan` refuses every tool that
+  is not a read.
+- `never` is a `deny` rule: the call is refused before it runs, and no question is
+  asked. It holds in every mode but `bypass`.
+
+The rules are read from the registry for every session, with or without an agent,
+and they merge with the daemon's and the agent's rules. The strictest decision wins,
+so an agent's file cannot loosen a `never`. An agent cannot change these rules: the
+`mcp` writes, `mcp rule` included, are refused to every session and never put to you
+as a question.
+
+A session in `bypass` has no hook, so no MCP tool rule applies to it, as no rule
+applies to it. A tool with no rule keeps the policy the session already had.
+
 ## The verbs plugins contribute
 
 A gateway plugin can contribute verbs of its own, such as `discord channel

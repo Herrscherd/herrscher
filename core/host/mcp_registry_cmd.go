@@ -34,6 +34,7 @@ const (
 	verbMCPImport   = "import"
 	verbMCPEnable   = "enable"
 	verbMCPDisable  = "disable"
+	verbMCPRule     = "rule"
 	paramMCPCmd     = "command"
 	paramMCPArgs    = "args"
 	paramMCPURL     = "url"
@@ -42,6 +43,8 @@ const (
 	paramMCPFrom    = "from"
 	paramMCPTrust   = "trust-tracked"
 	paramMCPDefault = "default"
+	paramMCPTool    = "tool"
+	paramMCPRule    = "rule"
 	mcpRedacted     = "***"
 	mcpMinSecret    = 4
 	mcpImportLimit  = 1 << 20
@@ -88,6 +91,7 @@ func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store 
 		registry.importVerb(),
 		registry.toggleVerb(verbMCPEnable, clitext.CmdHelpMCPEnable, false),
 		registry.toggleVerb(verbMCPDisable, clitext.CmdHelpMCPDisable, true),
+		registry.ruleVerb(),
 	}
 }
 
@@ -152,6 +156,43 @@ func (r mcpRegistry) toggleVerb(verb, help string, disabled bool) contracts.Cmd 
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(r.toggle(ctx, input, disabled))
 		})
+}
+
+func (r mcpRegistry) ruleVerb() contracts.Cmd {
+	return contracts.New(nsMCP, verbMCPRule).
+		Help(clitext.CmdHelpMCPRule).
+		ValueParam(paramName, clitext.CmdParamMCPName, false).
+		ValueParam(paramMCPTool, clitext.CmdParamMCPTool, false).
+		ValueParam(paramMCPRule, clitext.CmdParamMCPRule, false).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(r.rule(ctx, input))
+		})
+}
+
+func (r mcpRegistry) rule(_ context.Context, input contracts.Input) (string, error) {
+	name := mcpNameOf(input)
+	if name == "" {
+		return "", r.fail(nil, clitext.MCPErrNoName, nil)
+	}
+	tool := strings.TrimSpace(input.Get(paramMCPTool))
+	if tool == "" {
+		return "", r.fail(nil, clitext.MCPErrNoTool, nil)
+	}
+	if !state.ValidMCPToolName(tool) {
+		return "", r.fail(state.ErrInvalidMCPTool, clitext.MCPErrTool, clitext.Params{clitext.ParamTool: tool})
+	}
+	raw := strings.TrimSpace(input.Get(paramMCPRule))
+	rule, ok := state.ParseMCPToolRule(raw)
+	if !ok {
+		return "", r.fail(state.ErrInvalidMCPToolRule, clitext.MCPErrToolRule, clitext.Params{clitext.ParamRule: raw})
+	}
+	if _, err := r.store.SetMCPToolRule(name, tool, rule); err != nil {
+		if errors.Is(err, state.ErrUnknownMCPServer) {
+			return "", r.unknown(name)
+		}
+		return "", err
+	}
+	return r.text().Text(clitext.MCPToolRuleSet, clitext.Params{clitext.ParamName: name, clitext.ParamTool: tool, clitext.ParamRule: string(rule)}), nil
 }
 
 func (r mcpRegistry) text() *clitext.Translator {
@@ -331,6 +372,12 @@ func (r mcpRegistry) list() string {
 		_, _ = body.WriteString(text.Text(clitext.MCPListTarget, clitext.Params{clitext.ParamTarget: mcpTargetOf(server)}) + "\n")
 		_, _ = body.WriteString(r.originLine(text, server.Origin) + "\n")
 		_, _ = body.WriteString(r.weightLine(text, server) + "\n")
+		for _, tool := range slices.Sorted(maps.Keys(server.ToolRules)) {
+			_, _ = body.WriteString(text.Text(clitext.MCPToolRuleLine, clitext.Params{
+				clitext.ParamTool: tool,
+				clitext.ParamRule: text.Text(mcpRuleKey(server.ToolRules[tool]), nil),
+			}) + "\n")
+		}
 		if agents := agentsUsing(agentUses, server.Name); len(agents) > 0 {
 			_, _ = body.WriteString(text.Text(clitext.MCPListAgents, clitext.Params{clitext.ParamAgents: strings.Join(agents, ", ")}) + "\n")
 		}
@@ -347,7 +394,78 @@ func (r mcpRegistry) list() string {
 			_, _ = body.WriteString(text.Text(clitext.MCPListJournal, clitext.Params{clitext.ParamStderr: server.Journal}) + "\n")
 		}
 	}
+	_, _ = body.WriteString(r.weightTotals(text, servers, agentUses, defaults))
 	return strings.TrimSuffix(body.String(), "\n")
+}
+
+func mcpRuleKey(rule state.MCPToolRule) clitext.Key {
+	switch rule {
+	case state.MCPToolAsk:
+		return clitext.MCPRuleAsk
+	case state.MCPToolNever:
+		return clitext.MCPRuleNever
+	}
+	return clitext.MCPRuleAuto
+}
+
+type mcpWeightSum struct {
+	tools, bytes, tokens, unmeasured int
+}
+
+func (r mcpRegistry) weightTotals(text *clitext.Translator, servers []state.MCPServer, agentUses map[string][]string, defaults []string) string {
+	byName := make(map[string]state.MCPServer, len(servers))
+	for _, server := range servers {
+		byName[server.Name] = server
+	}
+	var body strings.Builder
+	for _, agentName := range slices.Sorted(maps.Keys(agentUses)) {
+		if len(agentUses[agentName]) == 0 {
+			continue
+		}
+		sum := sumMCPWeights(agentUses[agentName], byName)
+		_, _ = body.WriteString(text.Text(clitext.MCPListAgentWeight, clitext.Params{
+			clitext.ParamAgent:  agentName,
+			clitext.ParamTools:  sum.tools,
+			clitext.ParamBytes:  sum.bytes,
+			clitext.ParamTokens: sum.tokens,
+		}) + "\n")
+		_, _ = body.WriteString(unmeasuredLine(text, sum))
+	}
+	if len(defaults) > 0 {
+		sum := sumMCPWeights(defaults, byName)
+		_, _ = body.WriteString(text.Text(clitext.MCPListDefaultWeight, clitext.Params{
+			clitext.ParamTools:  sum.tools,
+			clitext.ParamBytes:  sum.bytes,
+			clitext.ParamTokens: sum.tokens,
+		}) + "\n")
+		_, _ = body.WriteString(unmeasuredLine(text, sum))
+	}
+	return body.String()
+}
+
+func sumMCPWeights(set []string, byName map[string]state.MCPServer) mcpWeightSum {
+	var sum mcpWeightSum
+	for _, name := range set {
+		server, ok := byName[name]
+		if !ok || server.Status == state.MCPDisabled {
+			continue
+		}
+		if server.Weight == nil {
+			sum.unmeasured++
+			continue
+		}
+		sum.tools += server.Weight.Tools
+		sum.bytes += server.Weight.Bytes
+		sum.tokens += server.Weight.Tokens
+	}
+	return sum
+}
+
+func unmeasuredLine(text *clitext.Translator, sum mcpWeightSum) string {
+	if sum.unmeasured == 0 {
+		return ""
+	}
+	return text.Text(clitext.MCPListUnmeasured, clitext.Params{clitext.ParamCount: sum.unmeasured}) + "\n"
 }
 
 func (r mcpRegistry) weightLine(text *clitext.Translator, server state.MCPServer) string {
@@ -837,8 +955,4 @@ func parseMCPEnv(server, raw string) (map[string]string, error) {
 		}
 	}
 	return env, nil
-}
-
-func probeMCPServer(ctx context.Context, server agent.MCPServer) mcpweight.Result {
-	return mcpweight.Measure(ctx, server, mcpweight.DefaultTimeout, mcpweight.InheritOnly(mcpregistry.ProbeEnvironment()...))
 }

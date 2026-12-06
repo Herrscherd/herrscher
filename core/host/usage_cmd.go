@@ -59,7 +59,7 @@ func (l usageLedger) record(persists *persistWrites, lang languageSource, sess s
 	end := persists.begin()
 	defer end()
 	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now}
-	if err := ledger.Append(stampUsage(records, l.current, sess)); err != nil {
+	if err := ledger.Append(stampUsage(records, l.current, sess, func(connID string) bool { return holdsStoredToken(context.Background(), connID) })); err != nil {
 		warnLive(l.messages, l.warnings, lang, "warn.session_usage", map[string]any{nameParam: sess.Name, detailParam: err})
 	}
 }
@@ -70,10 +70,15 @@ func (l usageLedger) oneShotRecorder(runtime oneShotSeedRuntime) func(state.Sess
 	}
 }
 
-func stampUsage(records []usage.Record, current *state.State, sess state.Session) []usage.Record {
-	vendor, account := sess.Vendor, sess.Account
+const connectionLabelPrefix = "connection:"
+
+func stampUsage(records []usage.Record, current *state.State, sess state.Session, holdsToken func(connID string) bool) []usage.Record {
+	vendor, account, connection := sess.Vendor, sess.Account, sess.Connection
 	if live, ok := current.FindSession(sess.Name); ok {
-		vendor, account = live.Vendor, live.Account
+		vendor, account, connection = live.Vendor, live.Account, live.Connection
+	}
+	if account == "" && connection != "" && holdsToken(connection) {
+		account = connectionLabelPrefix + connection
 	}
 	for index := range records {
 		records[index].Vendor = vendor
@@ -99,7 +104,7 @@ func newUsageSource(messages *hostMessages, partDir string) *usageSource {
 	}
 	return &usageSource{
 		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now},
-		limits:      &usage.LimitsCache{Now: time.Now, Timeout: limitsTimeout(os.Getenv)},
+		limits:      newLimitsCache(),
 		accounts:    store,
 		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now},
 		prices:      &usage.PriceSource{Path: filepath.Join(usageDir(partDir), pricesFile), URL: usage.PricesURL, Now: time.Now},
@@ -265,7 +270,7 @@ func (s *usageSource) targets(query usageQuery) []usage.Target {
 			continue
 		}
 		kind := plugin.Manifest.Kind
-		targets = append(targets, limitTarget(plugin, "", false, nil))
+		targets = append(targets, limitTarget(plugin, "", false, envGetter(nil)))
 		for _, profile := range profiles {
 			if profile.Vendor != kind {
 				continue
@@ -275,7 +280,7 @@ func (s *usageSource) targets(query usageQuery) []usage.Target {
 				s.reportProfileEnv(kind, profile.Name, envErr)
 				continue
 			}
-			targets = append(targets, limitTarget(plugin, contracts.ProfileName(profile.Name), profile.Default, env))
+			targets = append(targets, limitTarget(plugin, contracts.ProfileName(profile.Name), profile.Default, envGetter(env)))
 		}
 	}
 	return slices.DeleteFunc(targets, func(target usage.Target) bool {
@@ -297,8 +302,11 @@ func (s *usageSource) reportProfileEnv(vendor, profile string, err error) {
 	slog.Warn("usage: profile env unavailable", "vendor", vendor, "profile", profile, "err", err)
 }
 
-func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, env map[string]string) usage.Target {
-	getenv := envGetter(env)
+func newLimitsCache() *usage.LimitsCache {
+	return &usage.LimitsCache{Now: time.Now, Timeout: limitsTimeout(os.Getenv)}
+}
+
+func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, getenv func(string) string) usage.Target {
 	return usage.Target{
 		Vendor:  plugin.Manifest.Kind,
 		Account: account,

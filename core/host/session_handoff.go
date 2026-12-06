@@ -136,9 +136,25 @@ func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, manag
 		send: func(ctx context.Context, target, author, text string) error {
 			return sendToSession(ctx, sessions, contracts.Input{Args: map[string]string{paramName: target, "author": author, "text": text}})
 		},
-		limit:        newHandoffLimiter(time.Now),
-		checkAccount: checkAccount,
+		keepConnection: keepSourceConnection(store),
+		limit:          newHandoffLimiter(time.Now),
+		checkAccount:   checkAccount,
 	}), nil
+}
+
+func keepSourceConnection(store *state.State) func(source, target string) error {
+	return func(source, target string) error {
+		from, _ := store.FindSession(source)
+		to, found := store.FindSession(target)
+		if !found {
+			return &NotFoundError{Kind: kindSession, Name: target}
+		}
+		connID := inheritedConnection(from, to)
+		if connID == "" {
+			return nil
+		}
+		return store.SetSessionConnection(target, connID)
+	}
 }
 
 func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {

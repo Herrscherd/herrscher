@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -17,9 +16,12 @@ import (
 
 const (
 	claudeOAuthEnv        = "CLAUDE_CODE_OAUTH_TOKEN"
+	claudeAuthTokenEnv    = "ANTHROPIC_AUTH_TOKEN"
 	claudeTokenVaultKind  = "secret"
 	claudeVaultNamePrefix = "claude-oauth."
 )
+
+var errClaudeTokenExhausted = errors.New("herrscher: the Claude token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
 
 type claudeTokens struct {
 	dir string
@@ -32,14 +34,6 @@ func defaultClaudeTokens() claudeTokens {
 func claudeTokenVaultName(connID string) string {
 	_, name, _ := strings.Cut(connID, ":")
 	return claudeVaultNamePrefix + name
-}
-
-func (r BackendRequest) claudeTokens() claudeTokens {
-	dir := r.VaultDir
-	if dir == "" {
-		dir = vault.DefaultDir()
-	}
-	return claudeTokens{dir: dir}
 }
 
 func (t claudeTokens) present() bool {
@@ -90,14 +84,24 @@ func (t claudeTokens) forget(ctx context.Context, connID string) error {
 }
 
 func claudeTokenEnv(token string) map[string]string {
-	return map[string]string{claudeOAuthEnv: token}
+	return map[string]string{
+		claudeOAuthEnv:               token,
+		contracts.EnvAnthropicAPIKey: "",
+		claudeAuthTokenEnv:           "",
+		contracts.EnvClaudeConfigDir: "",
+	}
+}
+
+func holdsStoredToken(ctx context.Context, connID string) bool {
+	_, found, err := defaultClaudeTokens().load(ctx, connID)
+	return err == nil && found
 }
 
 func connectionTokenEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, bool, error) {
 	if vendor != contracts.VendorClaude || req.Account != "" || req.Connection == "" {
 		return nil, false, nil
 	}
-	token, found, err := req.claudeTokens().load(ctx, req.Connection)
+	token, found, err := defaultClaudeTokens().load(ctx, req.Connection)
 	if err != nil {
 		return nil, false, wrapHost(messages, err, "account.claude_token", nil)
 	}
@@ -111,24 +115,31 @@ func (r BackendRequest) claudeTokenRefusal(ctx context.Context, messages *hostMe
 	if plugin.Manifest.Kind != contracts.VendorClaude || plugin.Limits == nil || r.Account != "" || r.Connection == "" {
 		return nil
 	}
-	token, found, err := r.claudeTokens().load(ctx, r.Connection)
+	token, found, err := defaultClaudeTokens().load(ctx, r.Connection)
 	if err != nil {
 		return wrapHost(messages, err, "account.claude_token", nil)
 	}
 	if !found {
 		return nil
 	}
-	target := limitTarget(plugin, contracts.ProfileName(claudeTokenVaultName(r.Connection)), false, claudeTokenEnv(token))
-	cache := &usage.LimitsCache{Now: time.Now, Timeout: limitsTimeout(os.Getenv)}
-	entry := cache.Read(ctx, []usage.Target{target})[0]
-	params := map[string]any{nameParam: r.Connection}
-	switch entry.Status {
-	case usage.LimitsExpired:
-		return wrapHost(messages, usage.ErrAccountExpired, "account.claude_token_expired", params)
-	case usage.LimitsExhausted:
-		return wrapHost(messages, manager.ErrAccountSpent, "account.claude_token_exhausted", params)
-	case usage.LimitsReady, usage.LimitsUnavailable, usage.LimitsFailed:
+	profile := contracts.ProfileName(claudeTokenVaultName(r.Connection))
+	target := limitTarget(plugin, profile, false, closedEnvGetter(claudeTokenEnv(token)))
+	entry := r.limitsCache().Read(ctx, []usage.Target{target})[0]
+	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
 		return nil
 	}
-	return nil
+	return wrapHost(messages, errClaudeTokenExhausted, "account.claude_token_exhausted", map[string]any{nameParam: r.Connection})
+}
+
+func (r BackendRequest) limitsCache() *usage.LimitsCache {
+	if r.Limits != nil {
+		return r.Limits
+	}
+	return newLimitsCache()
+}
+
+func windowSpent(limits []contracts.Limit) bool {
+	return slices.ContainsFunc(limits, func(limit contracts.Limit) bool {
+		return limit.Scope == "" && usage.Remaining(limit) <= 0
+	})
 }

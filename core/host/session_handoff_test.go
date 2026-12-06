@@ -588,21 +588,61 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 	}
 }
 
-func TestHandoffBindsTheTargetToTheConnectionOfTheSource(t *testing.T) {
+func TestHandoffHandsTheSourceConnectionToTheTargetBeforeTheBriefIsSent(t *testing.T) {
+	store := connectionTestState(t)
+	if err := store.AddSession(state.Session{Name: "alpha", Vendor: "claude", Connection: "claude:work"}); err != nil {
+		t.Fatal(err)
+	}
 	rec := &handoffRecord{}
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
-	var bound []string
-	deps.keepConnection = func(source, target string) error {
-		bound = append(bound, source+"->"+target)
+	deps.create = func(_ context.Context, in contracts.Input) (string, error) {
+		if err := store.AddSession(state.Session{Name: in.Get(paramName), Vendor: "claude"}); err != nil {
+			return "", err
+		}
+		return "created", nil
+	}
+	deps.keepConnection = keepSourceConnection(store)
+	var connectionAtSend string
+	deps.send = func(_ context.Context, target, _, _ string) error {
+		connectionAtSend = sessionConnectionOf(t, store, target)
 		return nil
 	}
 	if _, err := runHandoff(withLocalPrincipal(context.Background()), deps,
 		map[string]string{paramName: "alpha", paramTo: "beta"}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(bound, []string{"alpha->beta"}) {
-		t.Fatalf("bound = %v, want the target bound once to the source connection", bound)
+	if connectionAtSend != "claude:work" {
+		t.Fatalf("connection at send = %q, want the source connection before the brief is delivered", connectionAtSend)
 	}
+}
+
+func TestHandoffLeavesTheDefaultConnectionWhenTheSourceHasNone(t *testing.T) {
+	store := connectionTestState(t)
+	if err := store.AddSession(state.Session{Name: "alpha", Vendor: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	rec := &handoffRecord{}
+	deps := fakeHandoff(rec, fixedClock(), "alpha")
+	deps.create = func(_ context.Context, in contracts.Input) (string, error) {
+		return "created", store.AddSession(state.Session{Name: in.Get(paramName), Vendor: "claude"})
+	}
+	deps.keepConnection = keepSourceConnection(store)
+	if _, err := runHandoff(withLocalPrincipal(context.Background()), deps,
+		map[string]string{paramName: "alpha", paramTo: "beta"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionConnectionOf(t, store, "beta"); got != "" {
+		t.Fatalf("connection = %q, want the target on the default connection", got)
+	}
+}
+
+func sessionConnectionOf(t *testing.T, store *state.State, name string) string {
+	t.Helper()
+	session, found := store.FindSession(name)
+	if !found {
+		t.Fatalf("session %q is not in the store", name)
+	}
+	return session.Connection
 }
 
 func TestInheritedConnectionNeedsTheSameVendor(t *testing.T) {

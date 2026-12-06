@@ -9330,6 +9330,11 @@
     "other": "herrscher : le jeton est vide ; collez le jeton long affiché par `claude setup-token`"
   },
   {
+    "id": "cli.host.fault.claude_token_exhausted",
+    "description": "Erreur de démarrage de session : le jeton claude de sa connexion n’a plus de quota dans sa fenêtre en cours",
+    "other": "herrscher : le jeton claude de cette connexion n’a plus de quota dans sa fenêtre en cours : attendez la réinitialisation ou faites d’une autre connexion la connexion par défaut"
+  },
+  {
     "id": "cli.host.fault.connection_managed",
     "description": "Erreur d'un verbe de connexion : la connexion se calcule depuis sa source, seul son verbe la retire",
     "other": "herrscher : la connexion est tenue ailleurs : retirez un compte avec `herrscher account remove`, un connecteur avec le verbe remove de sa famille, ou une clé de fournisseur dans la configuration"
@@ -9424,16 +9429,6 @@
     "id": "cli.mcp.weight.total",
     "description": "Ligne de total de mcp weight",
     "other": "total : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
-  },
-  {
-    "id": "cli.host.err.account_spent",
-    "description": "Reply of a host command, err account spent; Account is the planned account, Vendor the vendor",
-    "other": "le compte \"{{.Account}}\" de {{.Vendor}} n’a plus de quota, et aucun autre compte de ce fournisseur n’en a : relancez la session avec `--account <autre compte>`, ou ajoutez un jeton avec `herrscher connection add claude:<nom> --token`"
-  },
-  {
-    "id": "cli.host.err.account_expired",
-    "description": "Reply of a host command, err account expired; Account is the planned account, Vendor the vendor",
-    "other": "le compte \"{{.Account}}\" de {{.Vendor}} a expiré, et aucun autre compte de ce fournisseur ne peut le remplacer : relancez la session avec `--account <autre compte>`, ou remplacez son jeton avec `herrscher connection remove claude:<nom>` puis `herrscher connection add claude:<nom> --token`"
   },
   {
     "id": "cli.help.param.connection.token",

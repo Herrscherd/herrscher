@@ -37,7 +37,7 @@ func isolateTokenTest(t *testing.T) tokenFixture {
 	return tokenFixture{
 		catalog:  catalog,
 		store:    connectionTestState(t),
-		tokens:   claudeTokens{dir: t.TempDir()},
+		tokens:   defaultClaudeTokens(),
 		accounts: catalog.accounts,
 	}
 }
@@ -112,7 +112,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
 		t.Fatal(err)
 	}
-	req := BackendRequest{VaultDir: fx.tokens.dir, Connection: "claude:work", AccountRoot: fx.accounts}
+	req := BackendRequest{Connection: "claude:work", AccountRoot: fx.accounts}
 	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, contracts.VendorClaude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
@@ -121,7 +121,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 	if env[claudeOAuthEnv] != claudeTokenSentinel {
 		t.Fatalf("%s = %q, want the stored token in the session env", claudeOAuthEnv, env[claudeOAuthEnv])
 	}
-	if _, ok := env[contracts.EnvClaudeConfigDir]; ok {
+	if env[contracts.EnvClaudeConfigDir] != "" {
 		t.Fatal("a token session must not point at a profile directory")
 	}
 	if _, statErr := os.Stat(fx.accounts); !errors.Is(statErr, fs.ErrNotExist) {
@@ -130,9 +130,9 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 }
 
 func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
-	fx := isolateTokenTest(t)
+	isolateTokenTest(t)
 	root, _ := profileRoot(t, contracts.VendorClaude, "perso")
-	req := BackendRequest{VaultDir: fx.tokens.dir, Connection: "claude:perso", AccountRoot: root, Account: "perso"}
+	req := BackendRequest{Connection: "claude:perso", AccountRoot: root, Account: "perso"}
 	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, contracts.VendorClaude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
@@ -143,6 +143,32 @@ func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	}
 	if env[contracts.EnvClaudeConfigDir] == "" {
 		t.Fatalf("env = %v, want the local profile when no token is stored", env)
+	}
+}
+
+func TestTokenEnvOverridesInheritedClaudeAuthVariables(t *testing.T) {
+	base := []string{
+		"PATH=/usr/bin",
+		contracts.EnvAnthropicAPIKey + "=inherited-api-key",
+		claudeAuthTokenEnv + "=inherited-auth-token",
+		contracts.EnvClaudeConfigDir + "=/inherited/profile",
+	}
+	merged := contracts.MergeEnv(base, claudeTokenEnv(claudeTokenSentinel))
+	values := make(map[string]string, len(merged))
+	for _, entry := range merged {
+		name, value, _ := strings.Cut(entry, "=")
+		values[name] = value
+	}
+	if values[claudeOAuthEnv] != claudeTokenSentinel {
+		t.Fatalf("%s = %q, want the stored token", claudeOAuthEnv, values[claudeOAuthEnv])
+	}
+	for _, name := range []string{contracts.EnvAnthropicAPIKey, claudeAuthTokenEnv, contracts.EnvClaudeConfigDir} {
+		if values[name] != "" {
+			t.Fatalf("%s = %q, want the inherited value cleared", name, values[name])
+		}
+	}
+	if values["PATH"] != "/usr/bin" {
+		t.Fatalf("PATH = %q, want the inherited PATH kept", values["PATH"])
 	}
 }
 

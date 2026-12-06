@@ -110,7 +110,16 @@ func startTestSSHD(t *testing.T) *testSSHD {
 	server := &testSSHD{dir: dir, port: freePort(t)}
 	server.writeConfig(t)
 	server.start(t)
-	agentSock := filepath.Join(dir, "agent.sock")
+	agentDir, err := os.MkdirTemp("/tmp", "agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(agentDir); err != nil {
+			t.Log(err)
+		}
+	})
+	agentSock := filepath.Join(agentDir, "a.sock")
 	agent := exec.CommandContext(t.Context(), "ssh-agent", "-D", "-a", agentSock)
 	if err := agent.Start(); err != nil {
 		t.Fatal(err)

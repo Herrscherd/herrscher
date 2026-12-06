@@ -148,16 +148,27 @@ profile, as before. `connection remove` deletes the token from the vault with th
 connection.
 
 Before a session starts on a token connection, the daemon reads the limits of the
-token, with the same reader as the usage display:
+token, with the same reader as the usage display. The read runs with the token as
+the only Claude credential, never with the daemon's environment:
 
-- An expired token refuses the start, and the refusal names the connection on the
-  same line with its remedy: `connection remove <type:name>`, then
-  `connection add <type:name> --token` with a new token.
 - A token with no quota left in its current window refuses the start, with the
   remedy `connection default <type:name>` to make another connection the default,
   or waiting for the window to reset.
-- Limits that cannot be read never refuse a session.
+- Any other outcome starts the session: limits that cannot be read, an expired
+  token included, never refuse it. An expired token is not reported as expired
+  today: its limits are unreadable, so the session starts and the vendor decides.
 - An explicit `--account` skips the token check: the profile is the one that runs.
+
+When the default Claude connection of the session's owner holds a stored token,
+the account fallback leaves a new session on it, even when its quota is spent. The spend of such a session is recorded under the
+label `connection:<type:name>`, not under a profile.
+
+Reading the limits of a token depends on the `herrscher-claude-backend` plugin
+reading `CLAUDE_CODE_OAUTH_TOKEN` before any profile, and herrscher pins the plugin
+to the commit that does so. The session environment overrides
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CONFIG_DIR` with empty
+values so that no inherited credential or profile wins. That the Claude CLI reads
+an empty variable as unset is not verified yet.
 
 A session handed off to a session of the same vendor keeps the connection of its
 source, and the new session is bound to it before its first message.

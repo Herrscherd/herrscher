@@ -211,7 +211,7 @@ func TestAccountFallbackStaysOffWithoutTheConfigFlag(t *testing.T) {
 		return []contracts.Limit{{UsedPercent: 100}}, nil
 	}, "work", "perso")
 
-	if fallback := accountFallbackFor(config.Config{}, source, nil); fallback != nil {
+	if fallback := accountFallbackFor(config.Config{}, source, nil, nil); fallback != nil {
 		fallback.Balance(t.Context(), "claude", "work")
 	}
 
@@ -223,7 +223,7 @@ func TestAccountFallbackStaysOffWithoutTheConfigFlag(t *testing.T) {
 func TestAccountFallbackIsWiredWhenTheConfigFlagIsOn(t *testing.T) {
 	on := true
 	cfg := config.Config{Accounts: &config.AccountsConfig{Fallback: &on}}
-	if fallback := accountFallbackFor(cfg, nil, nil); fallback == nil {
+	if fallback := accountFallbackFor(cfg, nil, nil, nil); fallback == nil {
 		t.Fatal("fallback is nil with accounts.fallback on, want it wired")
 	}
 }

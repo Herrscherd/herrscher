@@ -23,7 +23,6 @@ type Choice struct {
 	Outcome ChoiceOutcome
 	From    string
 	To      string
-	Spent   LimitsStatus
 }
 
 // ChooseAccount picks the account a new session starts on from the limits read
@@ -43,7 +42,6 @@ func ChooseAccount(planned string, reads []AccountLimits) Choice {
 	if !exhausted(spent) {
 		return Choice{Outcome: ChoiceKept, From: spent.Name()}
 	}
-	spentStatus := spendingStatus(spent)
 	allSpent := true
 	for index, candidate := range reads {
 		if index == own || candidate.Vendor != spent.Vendor {
@@ -57,16 +55,9 @@ func ChooseAccount(planned string, reads []AccountLimits) Choice {
 		}
 	}
 	if !allSpent {
-		return Choice{Outcome: ChoiceKept, From: spent.Name(), Spent: spentStatus}
+		return Choice{Outcome: ChoiceKept, From: spent.Name()}
 	}
-	return Choice{Outcome: ChoiceNoQuota, From: spent.Name(), Spent: spentStatus}
-}
-
-func spendingStatus(a AccountLimits) LimitsStatus {
-	if a.Status == LimitsExpired {
-		return LimitsExpired
-	}
-	return LimitsExhausted
+	return Choice{Outcome: ChoiceNoQuota, From: spent.Name()}
 }
 
 // Name is the account name a session records: the native profile for the vendor's own login.
@@ -87,7 +78,9 @@ func plannedIndex(planned string, reads []AccountLimits) int {
 }
 
 func exhausted(a AccountLimits) bool {
-	return a.Status.spent() || (a.Status == LimitsReady && accountWindowSpent(a.Limits))
+	return a.Status == LimitsReady && slices.ContainsFunc(a.Limits, func(limit contracts.Limit) bool {
+		return limit.Scope == "" && Remaining(limit) <= 0
+	})
 }
 
 func hasQuota(a AccountLimits) bool {

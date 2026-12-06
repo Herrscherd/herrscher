@@ -1406,7 +1406,7 @@
     "description": "a connector family cannot be read from its store; Family is the family",
     "other": "herrscher: the {{.Family}} connectors cannot be read"
   },
-      {
+  {
     "id": "connection.token_store",
     "description": "connection add could not store the token of a connection in the vault, so the connection was not added; Name is that identifier",
     "other": "herrscher: the token of {{.Name}} could not be stored in the vault, so the connection was not added"
@@ -1420,11 +1420,6 @@
     "id": "account.claude_token",
     "description": "a session could not read the token of its Claude connection from the vault",
     "other": "herrscher: the Claude token of this session could not be read from the vault"
-  },
-  {
-    "id": "account.claude_token_expired",
-    "description": "a session did not start because the Claude token of its connection has expired; Name is that connection",
-    "other": "herrscher: the Claude token of connection {{.Name}} has expired, so the session did not start: run `herrscher connection remove {{.Name}}`, then `herrscher connection add {{.Name}} --token` with a new token"
   },
   {
     "id": "account.claude_token_exhausted",

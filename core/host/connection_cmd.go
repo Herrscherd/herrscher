@@ -236,16 +236,12 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if err != nil {
 		return err
 	}
-	if removeErr := removeConnection(messages, store, catalog, input); removeErr != nil {
-		return removeErr
+	if strings.HasPrefix(connID, contracts.VendorClaude+":") {
+		if err = tokens.forget(ctx, connID); err != nil {
+			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID})
+		}
 	}
-	if !strings.HasPrefix(connID, contracts.VendorClaude+":") {
-		return nil
-	}
-	if err = tokens.forget(ctx, connID); err != nil {
-		return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID})
-	}
-	return nil
+	return removeConnection(messages, store, catalog, input)
 }
 
 func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {

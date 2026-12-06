@@ -29,6 +29,8 @@ type driveRig struct {
 	escalationRig
 
 	fake         *connectorstest.Fake
+	stopServing  context.CancelFunc
+	served       commandAcceptor
 	catalog      connectors.Catalog
 	worktree     string
 	hub          *hub
@@ -88,7 +90,7 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 	socket := filepath.Join(t.TempDir(), "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
+	served := acceptCommands(ctx, openTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket), asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, serverJoinBudget, func(time.Duration) {})
 	return driveRig{
 		escalationRig: escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, events: events},
 		catalog:       catalog,
@@ -97,6 +99,8 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 		eventSockets:  eventSockets,
 		gateway:       gateway,
 		partDir:       partDir,
+		stopServing:   cancel,
+		served:        served,
 	}
 }
 

@@ -27,8 +27,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: race-core-host
-            jobs: race-core-host
+          - group: race-core-host-1
+            jobs: race-core-host-1
+          - group: race-core-host-2
+            jobs: race-core-host-2
+          - group: race-core-host-3
+            jobs: race-core-host-3
           - group: race-plugins-terminal-tui
             jobs: race-plugins-terminal-tui
           - group: race-manage-root-internal-manager
@@ -56,11 +60,19 @@ jobs:
         env:
           HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
         run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
+      - name: Restore the golangci-lint binary and analysis cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/golangci-lint-bin
+            ~/.cache/golangci-lint
+          key: golangci-lint-${{ runner.os }}-${{ hashFiles('scripts/check.sh', 'go.sum') }}
       - name: Every check.sh job sits in exactly one group, and a misspelled name fails
         run: scripts/check_only_test.sh
       - name: Quality chain of the go-book
         env:
           HERRSCHER_CHECK_ONLY: ${{ matrix.jobs }}
+          HERRSCHER_LINT_CACHE: ${{ runner.temp }}/golangci-lint-bin
         run: scripts/check.sh
   release-dry-run:
     runs-on: ubuntu-latest

@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"path/filepath"
@@ -264,16 +265,31 @@ func commitTerminalAdd(ctx context.Context, messages *Messages, statePath string
 		return lockErr
 	}
 	defer unlock()
-	if err := checkTerminalAdd(ctx, messages, statePath, connector, name); err != nil {
+	if err := recheckTerminalAdd(messages, statePath, connector, name); err != nil {
 		return err
 	}
 	return write()
+}
+
+func recheckTerminalAdd(messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
+	_, findErr := ConnectorTerminalService(statePath, connector).Catalog().Find(name.String())
+	if findErr == nil {
+		return &connectors.ExistsError{Family: connector.Family()}
+	}
+	if _, missing := errors.AsType[*connectors.NotFoundError](findErr); !missing {
+		return findErr
+	}
+	return checkDeclaredConnection(messages, statePath, connector, name)
 }
 
 func checkTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
 	if err := ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
 		return err
 	}
+	return checkDeclaredConnection(messages, statePath, connector, name)
+}
+
+func checkDeclaredConnection(messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
 	store, err := state.ReadState(statePath)
 	if err != nil {
 		return err

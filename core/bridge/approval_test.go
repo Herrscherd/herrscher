@@ -76,8 +76,15 @@ func newChannelUnderOperator(t *testing.T) *approvalChannel {
 		sent <- event
 		return nil
 	})
-	go operatorAllows(t, sent, approvals)
-	t.Cleanup(func() { close(sent) })
+	operatorDone := make(chan struct{})
+	go func() {
+		defer close(operatorDone)
+		operatorAllows(t, sent, approvals)
+	}()
+	t.Cleanup(func() {
+		close(sent)
+		<-operatorDone
+	})
 	return approvals
 }
 

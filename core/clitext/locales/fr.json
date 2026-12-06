@@ -7110,7 +7110,7 @@
   {
     "id": "cli.host.fault.env_no_such_secret",
     "description": "Error of env: the secret is not in the vault",
-    "other": "le fichier de réglages ne règle pas cette variable : un nom de secret se lit dans le coffre, et une ligne écrite à la main dans herrscher.env se modifie à la main"
+    "other": "le coffre ne contient pas ce secret : env get n'affiche jamais la valeur d'une variable secrète, et une ligne écrite à la main dans herrscher.env est appliquée telle quelle"
   },
   {
     "id": "cli.host.fault.secret_from_session",

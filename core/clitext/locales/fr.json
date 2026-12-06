@@ -9253,5 +9253,85 @@
     "id": "cli.host.warn.mcp_pending",
     "description": "Avertissement au démarrage, un changement MCP de session a été interrompu avant la régénération de ses fichiers, qui peuvent donc ne pas correspondre aux serveurs enregistrés",
     "other": "la session {{.Session}} peut ne pas correspondre à ses serveurs MCP : un changement a été interrompu avant la régénération de ses fichiers. Désactive puis réactive un serveur que cette session garde pour régénérer ses fichiers"
+  },
+  {
+    "id": "cli.help.cmd.connection.add",
+    "description": "Aide de la commande connection add",
+    "other": "ajouter une connexion d'un type, possédée par une personne : `connection add claude:max-1 --owner sam --default`"
+  },
+  {
+    "id": "cli.help.cmd.connection.list",
+    "description": "Aide de la commande connection list",
+    "other": "lister les connexions : identifiant, type, propriétaire, défaut et dernier usage ; aucun secret n'est affiché"
+  },
+  {
+    "id": "cli.help.cmd.connection.rm",
+    "description": "Aide de la commande connection remove",
+    "other": "retirer une connexion, refusé tant qu'une session active l'utilise"
+  },
+  {
+    "id": "cli.help.cmd.connection.default",
+    "description": "Aide de la commande connection default",
+    "other": "faire de cette connexion celle par défaut de son propriétaire et de son type"
+  },
+  {
+    "id": "cli.help.param.connection.ref",
+    "description": "Aide du paramètre de référence d'une connexion",
+    "other": "la connexion sous la forme type:nom, par exemple claude:max-1 ou github:sam ; sans nom, l'identifiant du propriétaire sert de nom"
+  },
+  {
+    "id": "cli.help.param.connection.owner",
+    "description": "Aide du paramètre propriétaire d'une connexion",
+    "other": "la personne qui possède la connexion, la personne locale par défaut"
+  },
+  {
+    "id": "cli.help.param.connection.default",
+    "description": "Aide du paramètre défaut d'une connexion",
+    "other": "faire de cette connexion celle par défaut de son propriétaire et de son type"
+  },
+  {
+    "id": "cli.host.connection.added",
+    "description": "Réponse d'une commande connection, une connexion a été ajoutée ; ID est son identifiant et Owner son propriétaire",
+    "other": "connexion {{.ID}} ajoutée pour {{.Owner}}"
+  },
+  {
+    "id": "cli.host.connection.removed",
+    "description": "Réponse d'une commande connection, une connexion a été retirée ; ID est son identifiant",
+    "other": "connexion {{.ID}} retirée"
+  },
+  {
+    "id": "cli.host.connection.default",
+    "description": "Réponse d'une commande connection, une connexion est devenue celle par défaut ; ID est son identifiant",
+    "other": "{{.ID}} est maintenant la connexion par défaut de son propriétaire et de son type"
+  },
+  {
+    "id": "cli.host.connection.row",
+    "description": "Une ligne de la liste des connexions ; ID, Type, Owner, Default et LastUsed s'affichent dans cet ordre",
+    "other": "{{.ID}}  type {{.Type}}  propriétaire {{.Owner}}  défaut {{.Default}}  dernier usage {{.LastUsed}}"
+  },
+  {
+    "id": "cli.host.connection.list_empty",
+    "description": "Réponse d'une liste de connexions vide",
+    "other": "aucune connexion enregistrée ; ajoutez-en une avec `herrscher connection add <type[:nom]>`"
+  },
+  {
+    "id": "cli.host.connection.never_used",
+    "description": "Dernier usage d'une connexion qu'aucune session n'a encore résolue",
+    "other": "jamais"
+  },
+  {
+    "id": "cli.host.fault.connection_operator",
+    "description": "Error of a host command: a connection verb run by a gateway identity that holds no role",
+    "other": "herrscher : les verbes de connexion sont réservés au propriétaire ou à l'opérateur ; tant qu'aucun rôle n'est accordé, seul le propriétaire local les exécute"
+  },
+  {
+    "id": "cli.host.fault.connection_ref_missing",
+    "description": "Erreur d'un verbe de connexion : aucune connexion nommée",
+    "other": "herrscher : nommez la connexion, par exemple `herrscher connection add claude:max-1`"
+  },
+  {
+    "id": "cli.host.fault.connection_ref_invalid",
+    "description": "Erreur d'un verbe de connexion : le nom est mal formé",
+    "other": "herrscher : une connexion est type:nom, avec un type et un nom sans espace ni deux-points, par exemple claude:max-1"
   }
 ]

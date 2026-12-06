@@ -1370,5 +1370,20 @@
     "id": "person.identity_linked",
     "description": "Une personne refuse une identité qu'une autre personne détient déjà ; Name est cette identité",
     "other": "herrscher : {{.Name}} est déjà lié à une autre personne"
+  },
+  {
+    "id": "connection.exists",
+    "description": "connection add refuse un identifiant déjà utilisé ; Name est cet identifiant",
+    "other": "herrscher : une connexion nommée {{.Name}} existe déjà"
+  },
+  {
+    "id": "connection.unknown",
+    "description": "connection default ou rm nomme une connexion que le démon ne connaît pas ; Name est cet identifiant",
+    "other": "herrscher : aucune connexion nommée {{.Name}} ; listez-les avec `herrscher connection list`"
+  },
+  {
+    "id": "connection.in_use",
+    "description": "connection rm refuse une connexion qu'une session active utilise ; Name est cet identifiant",
+    "other": "herrscher : la connexion {{.Name}} est utilisée par une session active ; fermez cette session ou changez sa connexion, puis relancez le retrait"
   }
 ]

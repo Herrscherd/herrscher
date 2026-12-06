@@ -384,6 +384,8 @@ func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error
 		return h.localized(errRoleNeedsLocal)
 	case nsPerson:
 		return h.localized(errPersonNeedsOperator)
+	case nsConnection:
+		return h.localized(errConnectionNeedsOperator)
 	}
 	return h.refuseUnsafeAnswer(principal, authz.RoleNone, path, input)
 }

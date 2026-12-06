@@ -9253,5 +9253,85 @@
     "id": "cli.host.warn.mcp_pending",
     "description": "Warning at startup, a session's MCP change was interrupted before its files were regenerated, so those files may not match the saved servers",
     "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
+  },
+  {
+    "id": "cli.help.cmd.connection.add",
+    "description": "Help of the connection add command",
+    "other": "add a connection of a type, owned by a person: `connection add claude:max-1 --owner sam --default`"
+  },
+  {
+    "id": "cli.help.cmd.connection.list",
+    "description": "Help of the connection list command",
+    "other": "list the connections: identifier, type, owner, default and last use; no secret is shown"
+  },
+  {
+    "id": "cli.help.cmd.connection.rm",
+    "description": "Help of the connection remove command",
+    "other": "remove a connection, refused while a live session uses it"
+  },
+  {
+    "id": "cli.help.cmd.connection.default",
+    "description": "Help of the connection default command",
+    "other": "make a connection the default of its owner and type"
+  },
+  {
+    "id": "cli.help.param.connection.ref",
+    "description": "Help of the connection reference parameter",
+    "other": "the connection as type:name, such as claude:max-1 or github:sam; without a name, the owner's identifier is the name"
+  },
+  {
+    "id": "cli.help.param.connection.owner",
+    "description": "Help of the connection owner parameter",
+    "other": "the person who owns the connection, the local person by default"
+  },
+  {
+    "id": "cli.help.param.connection.default",
+    "description": "Help of the connection default parameter",
+    "other": "make this connection the default of its owner and type"
+  },
+  {
+    "id": "cli.host.connection.added",
+    "description": "Reply of a connection command, a connection was added; ID is its identifier and Owner its owner",
+    "other": "connection {{.ID}} added for {{.Owner}}"
+  },
+  {
+    "id": "cli.host.connection.removed",
+    "description": "Reply of a connection command, a connection was removed; ID is its identifier",
+    "other": "connection {{.ID}} removed"
+  },
+  {
+    "id": "cli.host.connection.default",
+    "description": "Reply of a connection command, a connection became the default; ID is its identifier",
+    "other": "{{.ID}} is now the default connection of its owner and type"
+  },
+  {
+    "id": "cli.host.connection.row",
+    "description": "One row of the connection list; ID, Type, Owner, Default and LastUsed are shown in that order",
+    "other": "{{.ID}}  type {{.Type}}  owner {{.Owner}}  default {{.Default}}  last used {{.LastUsed}}"
+  },
+  {
+    "id": "cli.host.connection.list_empty",
+    "description": "Reply of a connection list with no connection",
+    "other": "no connection is registered yet; add one with `herrscher connection add <type[:name]>`"
+  },
+  {
+    "id": "cli.host.connection.never_used",
+    "description": "The last use of a connection that no session has resolved yet",
+    "other": "never"
+  },
+  {
+    "id": "cli.host.fault.connection_operator",
+    "description": "Error of a host command: a connection verb run by a gateway identity that holds no role",
+    "other": "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them"
+  },
+  {
+    "id": "cli.host.fault.connection_ref_missing",
+    "description": "Error of a connection verb: no connection named",
+    "other": "herrscher: name the connection, for example `herrscher connection add claude:max-1`"
+  },
+  {
+    "id": "cli.host.fault.connection_ref_invalid",
+    "description": "Error of a connection verb: the name is malformed",
+    "other": "herrscher: a connection is type:name, with a type and a name without spaces or colons, such as claude:max-1"
   }
 ]

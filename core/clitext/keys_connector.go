@@ -57,7 +57,6 @@ const (
 	HostFaultOAuthLoopback          = "cli.host.fault.oauth_loopback"
 	HostFaultOAuthBusy              = "cli.host.fault.oauth_busy"
 	HostFaultConnectorForgetStalled = "cli.host.fault.connector_forget_stalled"
-	MailErrorUnavailable            = "mail.error.unavailable"
 	HostFaultConnectorSyncBusy      = "cli.host.fault.connector_sync_busy"
 	HostFaultOAuthUnavailable       = "cli.host.fault.oauth_unavailable"
 	HostFaultOAuthNameBusy          = "cli.host.fault.oauth_name_busy"
@@ -152,7 +151,6 @@ func connectorKeys() map[Key][]string {
 		HostFaultOAuthLoopback:                     nil,
 		HostFaultOAuthBusy:                         nil,
 		HostFaultConnectorForgetStalled:            nil,
-		MailErrorUnavailable:                       nil,
 		HostFaultConnectorSyncBusy:                 nil,
 		HostFaultOAuthUnavailable:                  nil,
 		HostFaultOAuthNameBusy:                     nil,

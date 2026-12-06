@@ -8400,11 +8400,6 @@
     "other": "les jetons de cette instance sont déjà effacés : relance remove pour finir"
   },
   {
-    "id": "mail.error.unavailable",
-    "description": "Erreur d'une demande de rédaction ou d'envoi, refusée pour l'instant",
-    "other": "pas encore disponible : aucun message n'a été rédigé ni envoyé"
-  },
-  {
     "id": "cli.host.fault.ledger_without_token",
     "description": "Error of a connector verb shown to the operator",
     "other": "le registre des messages pour l'opérateur contient une entrée sans jeton : vérifie ses conversations, puis supprime seulement cette entrée. Supprimer tout le fichier oublie aussi les liens de connexion encore en attente de retrait"

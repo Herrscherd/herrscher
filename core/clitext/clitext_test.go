@@ -292,15 +292,3 @@ func TestTextFacadeRendersLikeAnOwner(t *testing.T) {
 		t.Fatalf("the façade rendered %q, the owner rendered %q", got, want)
 	}
 }
-
-func TestTheMailRefusalKeyIsTranslatedInEachLanguage(t *testing.T) {
-	messages := NewMessages()
-	english, err := messages.Text(i18n.English, Key(MailErrorUnavailable), nil)
-	if err != nil || english != "not available yet: no message was drafted or sent" {
-		t.Fatalf("English text = %q, %v", english, err)
-	}
-	french, err := messages.Text(i18n.French, Key(MailErrorUnavailable), nil)
-	if err != nil || !strings.Contains(french, "pas encore disponible") {
-		t.Fatalf("French text = %q, %v", french, err)
-	}
-}

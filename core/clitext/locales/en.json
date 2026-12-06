@@ -8400,6 +8400,11 @@
     "other": "the tokens of this instance are already dropped: run remove again to finish"
   },
   {
+    "id": "mail.error.unavailable",
+    "description": "Error of a draft or send request, refused for now",
+    "other": "not available yet: no message was drafted or sent"
+  },
+  {
     "id": "cli.host.fault.ledger_without_token",
     "description": "Error of a connector verb shown to the operator",
     "other": "the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn"

@@ -22,9 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var (
-	proposalIDPattern = regexp.MustCompile(`[A-Z2-7]{26}`)
-)
+var proposalIDPattern = regexp.MustCompile(`[A-Z2-7]{26}`)
 
 type memoryEvent struct {
 	Calendar string    `json:"calendar"`
@@ -70,7 +68,8 @@ func calendarConnector(store *memoryCalendar) *contracts.Connector {
 	field := func(name string) contracts.OperationParam {
 		return contracts.OperationParam{Name: name, Help: "calendar.param." + name, Role: contracts.ParamValue}
 	}
-	return contracts.NewConnector("calendar",
+	return contracts.NewConnector(
+		"calendar",
 		[]contracts.ConnectorKind{{Name: "memory", Help: "calendar.kind.memory"}},
 		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryCalendar, error) {
 			return store, nil

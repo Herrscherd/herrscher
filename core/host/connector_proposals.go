@@ -175,8 +175,9 @@ func (v *connectorVerbs) propose(ctx context.Context, spec contracts.OperationSp
 	if len(request.Local) > 0 {
 		return contracts.Result{}, errConnectorLocalForbidden
 	}
-	if err = v.checkSlot(ctx, v.caller(ctx), request); err != nil {
-		return contracts.Result{}, err
+	slotErr := v.checkSlot(ctx, v.caller(ctx), request)
+	if slotErr != nil {
+		return contracts.Result{}, slotErr
 	}
 	item := proposal{
 		ID:       newRecordToken(),
@@ -208,8 +209,9 @@ func (v *connectorVerbs) keep(ctx context.Context, spec contracts.OperationSpec,
 	}
 	request := item.request()
 	caller := v.caller(ctx)
-	if err = v.checkSlot(ctx, caller, request); err != nil {
-		return contracts.Result{}, err
+	slotErr := v.checkSlot(ctx, caller, request)
+	if slotErr != nil {
+		return contracts.Result{}, slotErr
 	}
 	result, err := v.execute(ctx, spec, request, caller, input)
 	if err != nil {

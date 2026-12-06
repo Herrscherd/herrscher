@@ -66,6 +66,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
 	hdl.SetBotTokens(voices)
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, instID, worktrees, sessions, models)
+	hdl.SetTrackedConsent(newApprovalDesk(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals, sessions).trackedConsent)
 	warnMCPPending(options.Warnings, sessions.cliMessages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
 	seedCoord := &coordinatorSlot{}

@@ -67,6 +67,9 @@ func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	if trackedErr, ok := errors.AsType[*agent.TrackedFileError](err); ok {
 		return clitext.HostErrMCPTracked, clitext.Params{clitext.ParamPath: trackedErr.Path}, true
 	}
+	if secretErr, ok := errors.AsType[*agent.TrackedSecretError](err); ok {
+		return clitext.HostErrMCPTrackedSecret, clitext.Params{clitext.ParamPath: secretErr.Path}, true
+	}
 	if handErr, ok := errors.AsType[*agent.HandEditedError](err); ok {
 		return clitext.HostErrMCPHandEdited, clitext.Params{clitext.ParamPath: handErr.Path}, true
 	}

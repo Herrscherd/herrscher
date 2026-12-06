@@ -336,13 +336,14 @@ func (a Agent) MaterializeAs(ctx context.Context, worktree, herrscherBin string)
 	if err != nil {
 		return err
 	}
-	if err := refuseTrackedFiles(ctx, worktree); err != nil {
+	accepted, err := admitTrackedFiles(ctx, worktree, selection)
+	if err != nil {
 		return err
 	}
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
 		return err
 	}
-	return a.materializeSelected(worktree, worktree, herrscherBin, selection)
+	return a.materializeSelected(worktree, worktree, herrscherBin, selection, accepted)
 }
 
 // MaterializeInto materializes for this machine, hook included.
@@ -368,12 +369,12 @@ func (a Agent) MaterializeIntoAs(dst, worktreePath, herrscherBin string) error {
 	if err != nil {
 		return err
 	}
-	return a.materializeSelected(dst, worktreePath, herrscherBin, selection)
+	return a.materializeSelected(dst, worktreePath, herrscherBin, selection, nil)
 }
 
-func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selection MCPSelection) error {
+func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selection MCPSelection, accepted []string) error {
 	return withHome(dst, func(home homeFS) error {
-		files, err := a.materializeHome(home, worktreePath, herrscherBin, selection)
+		files, err := a.materializeHome(home, worktreePath, herrscherBin, selection, accepted)
 		if err != nil {
 			return err
 		}
@@ -381,7 +382,7 @@ func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selec
 	})
 }
 
-func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection) ([]providerFile, error) {
+func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection, accepted []string) ([]providerFile, error) {
 	files, err := a.providerFiles(selection, worktreePath)
 	if err != nil {
 		return nil, err
@@ -389,7 +390,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 	if err := home.sweepScratch(); err != nil {
 		return nil, err
 	}
-	if err := checkFootprints(home, providerRels()); err != nil {
+	if err := checkFootprints(home, withoutAccepted(providerRels(), accepted)); err != nil {
 		return nil, err
 	}
 	if err := a.writeSettings(home, worktreePath, herrscherBin, sortedServerNames(selection.Servers)); err != nil {
@@ -414,7 +415,7 @@ func (a Agent) StageAgent(dst, worktreePath, herrscherBin string) (map[string][]
 	}
 	var files []providerFile
 	err = withHome(dst, func(home homeFS) error {
-		staged, materializeErr := a.materializeHome(home, worktreePath, herrscherBin, selection)
+		staged, materializeErr := a.materializeHome(home, worktreePath, herrscherBin, selection, nil)
 		files = staged
 		return materializeErr
 	})

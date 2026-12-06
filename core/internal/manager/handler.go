@@ -42,6 +42,7 @@ type Handler struct {
 	validateModel   func(vendor, modelID string) error
 	validateAccount func(vendor, profile string) error
 	gate            func(vendor string) (grain, why string)
+	trackedConsent  func(ctx context.Context, session, rel string) bool
 	gatewayOnly     func() bool
 	defaultModel    string
 	vendorDefault   func(vendor string) string
@@ -114,6 +115,20 @@ func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error)
 		cancel()
 		return nil, nil, h.localized(ErrMCPBusy, clitext.HostErrMCPBusy)
 	}
+}
+
+// SetTrackedConsent wires the operator's answer to the regeneration of a provider file git tracks.
+func (h *Handler) SetTrackedConsent(consent func(ctx context.Context, session, rel string) bool) {
+	h.trackedConsent = consent
+}
+
+func (h *Handler) withTrackedConsent(ctx context.Context, session string) context.Context {
+	if h.trackedConsent == nil {
+		return ctx
+	}
+	return agent.WithTrackedConsent(ctx, func(ctx context.Context, rel string) bool {
+		return h.trackedConsent(ctx, session, rel)
+	})
 }
 
 func (h *Handler) materializeOn(ctx context.Context, hostName string, profile agent.Agent, worktreePath string) error {

@@ -171,7 +171,8 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 	if len(selection.Servers) == 0 {
 		return ClearMCP(ctx, worktree)
 	}
-	if err := refuseTrackedFiles(ctx, worktree); err != nil {
+	accepted, err := admitTrackedFiles(ctx, worktree, selection)
+	if err != nil {
 		return err
 	}
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
@@ -185,7 +186,7 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 		if scratchErr := home.sweepScratch(); scratchErr != nil {
 			return scratchErr
 		}
-		if footprintErr := checkFootprints(home, providerRels()); footprintErr != nil {
+		if footprintErr := checkFootprints(home, withoutAccepted(providerRels(), accepted)); footprintErr != nil {
 			return footprintErr
 		}
 		recorded, err := readFootprints(home)
@@ -265,21 +266,29 @@ func listTracked(ctx context.Context, dir string) ([]byte, error) {
 }
 
 func refuseTrackedFiles(ctx context.Context, worktree string) error {
+	tracked, err := trackedProviderFiles(ctx, worktree)
+	if err != nil {
+		return err
+	}
+	if len(tracked) > 0 {
+		return &TrackedFileError{Path: tracked[0]}
+	}
+	return nil
+}
+
+func trackedProviderFiles(ctx context.Context, worktree string) ([]string, error) {
 	if !isWorkTree(ctx, worktree) {
-		return nil
+		return nil, nil
 	}
 	listing := exec.CommandContext(ctx, "git", "ls-files", "--", claudeMCPFile, cursorMCPFile, codexMCPFile)
 	listing.Dir = worktree
 	out, err := listing.Output()
 	if err != nil {
-		return fmt.Errorf("list tracked files: %w", err)
+		return nil, fmt.Errorf("list tracked files: %w", err)
 	}
-	for _, path := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if path != "" {
-			return &TrackedFileError{Path: path}
-		}
-	}
-	return nil
+	return slices.DeleteFunc(strings.Split(strings.TrimSpace(string(out)), "\n"), func(path string) bool {
+		return path == ""
+	}), nil
 }
 
 type footprints struct {

@@ -65,7 +65,21 @@ func uniqueDefaultInstance() string {
 
 func serveDefaultForward(t *testing.T, layout host.RuntimeLayout, instance string) <-chan []string {
 	t.Helper()
-	path := host.CommandSocketPathIn(layout, instance)
+	ln := listenCommandSocket(t, host.CommandSocketPathIn(layout, instance))
+	received := make(chan []string, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer closeCommandConn(t, conn)
+		received <- answerCommand(t, conn)
+	}()
+	return received
+}
+
+func listenCommandSocket(t *testing.T, path string) net.Listener {
+	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -74,39 +88,42 @@ func serveDefaultForward(t *testing.T, layout host.RuntimeLayout, instance strin
 		t.Fatalf("listen: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := ln.Close(); err != nil {
-			t.Error(err)
+		if closeErr := ln.Close(); closeErr != nil {
+			t.Error(closeErr)
 		}
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			t.Error(err)
+		if removeErr := os.Remove(path); removeErr != nil && !os.IsNotExist(removeErr) {
+			t.Error(removeErr)
 		}
 	})
-	received := make(chan []string, 1)
-	go func() {
-		conn, err := ln.Accept()
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		line, err := bufio.NewReader(conn).ReadBytes('\n')
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		var req protocol.CommandRequest
-		if err := json.Unmarshal(line, &req); err != nil {
-			t.Error(err)
-			return
-		}
-		received <- req.Argv
-		payload, err := json.Marshal(protocol.CommandResponse{Protocol: protocol.Version, Ok: new(string)})
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		if _, err := conn.Write(append(payload, '\n')); err != nil {
-			t.Error(err)
-		}
-	}()
-	return received
+	return ln
+}
+
+func closeCommandConn(t *testing.T, conn net.Conn) {
+	t.Helper()
+	if err := conn.Close(); err != nil {
+		t.Error(err)
+	}
+}
+
+func answerCommand(t *testing.T, conn net.Conn) []string {
+	t.Helper()
+	line, err := bufio.NewReader(conn).ReadBytes('\n')
+	if err != nil {
+		t.Error(err)
+		return nil
+	}
+	var req protocol.CommandRequest
+	if err = json.Unmarshal(line, &req); err != nil {
+		t.Error(err)
+		return nil
+	}
+	payload, err := json.Marshal(protocol.CommandResponse{Protocol: protocol.Version, Ok: new(string)})
+	if err != nil {
+		t.Error(err)
+		return nil
+	}
+	if _, err = conn.Write(append(payload, '\n')); err != nil {
+		t.Error(err)
+	}
+	return req.Argv
 }

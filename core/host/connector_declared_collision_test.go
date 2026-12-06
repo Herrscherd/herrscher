@@ -78,7 +78,7 @@ func assertDeclaredOwnedBy(t *testing.T, store *state.State, id, owner string) {
 	t.Fatalf("no mark for %s, want the declared one", id)
 }
 
-func noComputedConnections() (map[string]bool, error) { return nil, nil }
+func noComputedConnections() (map[string]bool, error) { return map[string]bool{}, nil }
 
 func TestAnOAuthAddOverADeclaredConnectionPostsNoSignInLink(t *testing.T) {
 	provider := newOAuthProvider(t)

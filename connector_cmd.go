@@ -255,9 +255,9 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if !request.makeDefault {
 		return nil
 	}
-	id := connector.Family() + ":" + instance.Name
-	if err := runForwarded(ctx, layout, messages, hostMessages, "connection", []string{"default", id}); err != nil {
-		return errors.New(render(messages, lang, clitext.ConnectorDefaultNotSet, clitext.Params{clitext.ParamID: id}))
+	connectorID := connector.Family() + ":" + instance.Name
+	if err := runForwarded(ctx, layout, messages, hostMessages, "connection", []string{"default", connectorID}); err != nil {
+		return renderError(messages, lang, err, clitext.ConnectorDefaultNotSet, clitext.Params{clitext.ParamID: connectorID})
 	}
 	return nil
 }

@@ -264,7 +264,7 @@ func TestMCPListSaysRulesAreUncheckedUntilMeasured(t *testing.T) {
 	if !strings.Contains(list, "not checked against the tools yet") {
 		t.Fatalf("list = %q, want the unmeasured rules flagged", list)
 	}
-	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
+	if _, err = store.UpdateMCPServer("docs", func(s *state.MCPServer) {
 		s.Weight = &state.MCPWeight{Tools: 1, ToolNames: []string{"write_file"}}
 	}); err != nil {
 		t.Fatal(err)

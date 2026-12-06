@@ -376,42 +376,45 @@ func (r mcpRegistry) list() string {
 	agentUses, defaults := r.store.MCPUseSnapshot()
 	var body strings.Builder
 	for idx := range servers {
-		server := servers[idx]
-		_, _ = body.WriteString(text.Text(clitext.MCPListLine, clitext.Params{
-			clitext.ParamName:      server.Name,
-			clitext.ParamTransport: server.Transport,
-			clitext.ParamStatus:    r.statusText(server.Status),
-		}) + "\n")
-		_, _ = body.WriteString(text.Text(clitext.MCPListTarget, clitext.Params{clitext.ParamTarget: mcpTargetOf(server)}) + "\n")
-		_, _ = body.WriteString(r.originLine(text, server.Origin) + "\n")
-		_, _ = body.WriteString(r.weightLine(text, server) + "\n")
-		for _, tool := range slices.Sorted(maps.Keys(server.ToolRules)) {
-			_, _ = body.WriteString(text.Text(clitext.MCPToolRuleLine, clitext.Params{
-				clitext.ParamTool: tool,
-				clitext.ParamRule: mcpRuleText(text, server.ToolRules[tool]),
-			}) + "\n")
-		}
-		if server.Weight == nil && len(server.ToolRules) > 0 {
-			_, _ = body.WriteString(text.Text(clitext.MCPListRulesUnchecked, nil) + "\n")
-		}
-		if agents := agentsUsing(agentUses, server.Name); len(agents) > 0 {
-			_, _ = body.WriteString(text.Text(clitext.MCPListAgents, clitext.Params{clitext.ParamAgents: strings.Join(agents, ", ")}) + "\n")
-		}
-		if slices.Contains(defaults, server.Name) {
-			_, _ = body.WriteString(text.Text(clitext.MCPListDefault, nil) + "\n")
-		}
-		if len(server.EnvKeys) > 0 {
-			_, _ = body.WriteString(text.Text(clitext.MCPListEnv, clitext.Params{clitext.ParamNames: strings.Join(server.EnvKeys, ", ")}) + "\n")
-		}
-		if server.Status == state.MCPFailed {
-			_, _ = body.WriteString(text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)}) + "\n")
-		}
-		if server.Journal != "" {
-			_, _ = body.WriteString(text.Text(clitext.MCPListJournal, clitext.Params{clitext.ParamStderr: server.Journal}) + "\n")
-		}
+		r.writeServerLines(&body, text, servers[idx], agentUses, defaults)
 	}
 	_, _ = body.WriteString(r.weightTotals(text, servers, agentUses, defaults))
 	return strings.TrimSuffix(body.String(), "\n")
+}
+
+func (r mcpRegistry) writeServerLines(body *strings.Builder, text *clitext.Translator, server state.MCPServer, agentUses map[string][]string, defaults []string) {
+	_, _ = body.WriteString(text.Text(clitext.MCPListLine, clitext.Params{
+		clitext.ParamName:      server.Name,
+		clitext.ParamTransport: server.Transport,
+		clitext.ParamStatus:    r.statusText(server.Status),
+	}) + "\n")
+	_, _ = body.WriteString(text.Text(clitext.MCPListTarget, clitext.Params{clitext.ParamTarget: mcpTargetOf(server)}) + "\n")
+	_, _ = body.WriteString(r.originLine(text, server.Origin) + "\n")
+	_, _ = body.WriteString(r.weightLine(text, server) + "\n")
+	for _, tool := range slices.Sorted(maps.Keys(server.ToolRules)) {
+		_, _ = body.WriteString(text.Text(clitext.MCPToolRuleLine, clitext.Params{
+			clitext.ParamTool: tool,
+			clitext.ParamRule: mcpRuleText(text, server.ToolRules[tool]),
+		}) + "\n")
+	}
+	if server.Weight == nil && len(server.ToolRules) > 0 {
+		_, _ = body.WriteString(text.Text(clitext.MCPListRulesUnchecked, nil) + "\n")
+	}
+	if agents := agentsUsing(agentUses, server.Name); len(agents) > 0 {
+		_, _ = body.WriteString(text.Text(clitext.MCPListAgents, clitext.Params{clitext.ParamAgents: strings.Join(agents, ", ")}) + "\n")
+	}
+	if slices.Contains(defaults, server.Name) {
+		_, _ = body.WriteString(text.Text(clitext.MCPListDefault, nil) + "\n")
+	}
+	if len(server.EnvKeys) > 0 {
+		_, _ = body.WriteString(text.Text(clitext.MCPListEnv, clitext.Params{clitext.ParamNames: strings.Join(server.EnvKeys, ", ")}) + "\n")
+	}
+	if server.Status == state.MCPFailed {
+		_, _ = body.WriteString(text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)}) + "\n")
+	}
+	if server.Journal != "" {
+		_, _ = body.WriteString(text.Text(clitext.MCPListJournal, clitext.Params{clitext.ParamStderr: server.Journal}) + "\n")
+	}
 }
 
 func mcpRuleText(text *clitext.Translator, rule state.MCPToolRule) string {

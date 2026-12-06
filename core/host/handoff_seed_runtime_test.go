@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -15,6 +17,37 @@ import (
 
 func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	t.Helper()
+	home := t.TempDir()
+	for name, value := range map[string]string{
+		"HOME":            home,
+		"USERPROFILE":     home,
+		"XDG_CONFIG_HOME": t.TempDir(),
+		"XDG_CACHE_HOME":  t.TempDir(),
+		"APPDATA":         t.TempDir(),
+		"LOCALAPPDATA":    t.TempDir(),
+		"OBSIDIAN_VAULT":  t.TempDir(),
+	} {
+		t.Setenv(name, value)
+	}
+	t.Cleanup(func() {
+		entries, err := os.ReadDir(home)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		if len(entries) == 0 {
+			return
+		}
+		names := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			names = append(names, entry.Name())
+		}
+		noun := "entries"
+		if len(entries) == 1 {
+			noun = "entry"
+		}
+		t.Errorf("the daemon handoff left %d %s under its temporary HOME (%s): a path derived from the profile is not isolated", len(entries), noun, strings.Join(names, ", "))
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	approvalTab := newApprovalTable(io.Discard)

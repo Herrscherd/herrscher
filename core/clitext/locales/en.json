@@ -9331,7 +9331,7 @@
   },
   {
     "id": "cli.host.fault.connection_type",
-    "description": "Error of a connection verb: a declared connection must be of a vendor type",
-    "other": "herrscher: a declared connection has a type that is not a vendor"
+    "description": "Error of a connection verb: a declared connection must be of a vendor type or of a connector family",
+    "other": "herrscher: a declared connection has a type that is neither a vendor nor a connector family"
   }
 ]

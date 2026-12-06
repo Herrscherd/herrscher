@@ -98,6 +98,16 @@ func (c connectionCatalog) keys() (*config.KeysConfig, error) {
 	return cfg.Keys, nil
 }
 
+func (c connectionCatalog) liveness(messages *hostMessages) func() (map[string]bool, error) {
+	return func() (map[string]bool, error) {
+		entries, err := c.entries(messages)
+		if err != nil {
+			return nil, err
+		}
+		return liveConnections(entries), nil
+	}
+}
+
 func connectionsOf(messages *hostMessages, catalog connectionCatalog, store *state.State) ([]connectionEntry, error) {
 	entries, err := catalog.entries(messages)
 	if err != nil {

@@ -9331,7 +9331,7 @@
   },
   {
     "id": "cli.host.fault.connection_type",
-    "description": "Erreur d'un verbe de connexion : une connexion déclarée doit être d'un type fournisseur",
-    "other": "herrscher : une connexion déclarée a un type qui n'est pas un fournisseur"
+    "description": "Erreur d'un verbe de connexion : une connexion déclarée doit être d'un type fournisseur ou d'une famille de connecteur",
+    "other": "herrscher : une connexion déclarée a un type qui n'est ni un fournisseur ni une famille de connecteur"
   }
 ]

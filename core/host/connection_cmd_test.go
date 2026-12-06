@@ -103,7 +103,7 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := connectionTestState(t)
-	if err := st.AddDeclaredConnection("claude:work", contracts.VendorClaude, state.LocalPersonID, true, liveSetOf(t, catalog, st)); err != nil {
+	if err := st.AddDeclaredConnection("claude:work", contracts.VendorClaude, state.LocalPersonID, true, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
 	text, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, true)
@@ -277,10 +277,79 @@ func TestAddRefusesAnOwnerNoPersonHolds(t *testing.T) {
 	}
 }
 
-func TestAddRefusesATypeThatIsNotAVendor(t *testing.T) {
-	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "github:perso"}))
+func TestAddRefusesATypeThatIsNeitherAVendorNorAFamily(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	catalog.partDir = t.TempDir()
+	catalog.families = []string{"github"}
+	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "slack:perso"}))
 	if !errors.Is(err, errConnectionType) {
-		t.Fatalf("add of a connector type gave %v, want the type refusal", err)
+		t.Fatalf("add of a type that is neither a vendor nor a family gave %v, want the type refusal", err)
+	}
+}
+
+func TestAddDeclaresAConnectorOfAKnownFamilyForItsOwner(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	catalog.partDir = t.TempDir()
+	catalog.families = []string{"github"}
+	st := connectionTestState(t)
+	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "github", connOwnerParam: "sam", connDefaultParam: "true"})); err != nil {
+		t.Fatal(err)
+	}
+	rows := connectionRowsOf(t, catalog, st)
+	if len(rows) != 1 || rows[0].ID != "github:sam" || rows[0].Type != "github" || rows[0].Owner != "sam" || !rows[0].Default || rows[0].Source != connectionSourceDeclared {
+		t.Fatalf("rows = %+v, want github:sam declared for sam and default", rows)
+	}
+}
+
+func TestAddDeclaresANamedConnectorOfAKnownFamily(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	catalog.partDir = t.TempDir()
+	catalog.families = []string{"gmail"}
+	st := connectionTestState(t)
+	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "gmail:perso", connOwnerParam: "sam"})); err != nil {
+		t.Fatal(err)
+	}
+	rows := connectionRowsOf(t, catalog, st)
+	if len(rows) != 1 || rows[0].ID != "gmail:perso" || rows[0].Type != "gmail" || rows[0].Owner != "sam" || rows[0].Source != connectionSourceDeclared {
+		t.Fatalf("rows = %+v, want gmail:perso declared for sam", rows)
+	}
+}
+
+func TestAddRefusesAConnectorIdentifierAlreadyListed(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	catalog.partDir = t.TempDir()
+	catalog.families = []string{"github"}
+	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
+	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "github:perso"}))
+	if !errors.Is(err, state.ErrConnectionExists) {
+		t.Fatalf("add over a connector instance gave %v, want ErrConnectionExists", err)
+	}
+}
+
+func TestAddWithDefaultClearsTheDefaultItReplaces(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	st := connectionTestState(t)
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connDefaultParam: "true"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:main", connDefaultParam: "true"})); err != nil {
+		t.Fatal(err)
+	}
+	defaults := make(map[string]bool)
+	for _, row := range connectionRowsOf(t, catalog, st) {
+		defaults[row.ID] = row.Default
+	}
+	if !defaults["claude:main"] || defaults["claude:work"] {
+		t.Fatalf("defaults = %v, want claude:main alone as the default of its owner and type", defaults)
+	}
+	if got := st.DefaultConnection(state.LocalPersonID, contracts.VendorClaude, liveSetOf(t, catalog, st)); got != "claude:main" {
+		t.Fatalf("default = %q, want claude:main", got)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,7 +27,7 @@ var (
 	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
 	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
-	errConnectionType          = errors.New("herrscher: a declared connection has a type that is not a vendor")
+	errConnectionType          = errors.New("herrscher: a declared connection has a type that is neither a vendor nor a connector family")
 )
 
 type connectionRow struct {
@@ -123,7 +124,7 @@ func addConnection(messages *hostMessages, cliMessages *clitext.Messages, lang i
 		return "", err
 	}
 	connType, name, _ := strings.Cut(ref, ":")
-	if !declarableType(connType) {
+	if !declarableType(connType, catalog.families) {
 		return "", wrapHost(messages, errConnectionType, "connection.type_unknown", map[string]any{nameParam: connType})
 	}
 	owner := strings.TrimSpace(input.Get(connOwnerParam))
@@ -140,22 +141,18 @@ func addConnection(messages *hostMessages, cliMessages *clitext.Messages, lang i
 		return "", wrapHost(messages, err, "connection.name_invalid", map[string]any{nameParam: name})
 	}
 	connID := connType + ":" + name
-	entries, err := connectionsOf(messages, catalog, store)
-	if err != nil {
-		return "", err
-	}
-	if err := store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), liveConnections(entries)); err != nil {
+	if err = store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), catalog.liveness(messages)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
-func declarableType(connType string) bool {
+func declarableType(connType string, families []string) bool {
 	switch connType {
 	case contracts.VendorClaude, contracts.VendorCodex, contracts.VendorGrok:
 		return true
 	}
-	return false
+	return slices.Contains(families, connType)
 }
 
 func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog) contracts.Cmd {
@@ -204,7 +201,7 @@ func defaultConnection(messages *hostMessages, cliMessages *clitext.Messages, la
 	if !found {
 		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
-	if err := store.SetDefaultConnection(connID, entry.Type, liveConnections(entries)); err != nil {
+	if err := store.SetDefaultConnection(connID, entry.Type, catalog.liveness(messages)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connID}), nil

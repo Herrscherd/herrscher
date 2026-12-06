@@ -64,9 +64,13 @@ func (s *State) DefaultConnection(owner, connectionType string, live map[string]
 }
 
 // SetDefaultConnection makes a live connection the default of its owner and type, and drops the default it replaces.
-func (s *State) SetDefaultConnection(connID, connectionType string, live map[string]bool) error {
+func (s *State) SetDefaultConnection(connID, connectionType string, computed func() (map[string]bool, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	live, err := s.liveLocked(computed)
+	if err != nil {
+		return err
+	}
 	if !live[connID] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
@@ -78,9 +82,13 @@ func (s *State) SetDefaultConnection(connID, connectionType string, live map[str
 }
 
 // AddDeclaredConnection stores a connection the daemon itself lists, owned by a registered person, and makes it the default of its owner and type when asked.
-func (s *State) AddDeclaredConnection(connID, connectionType, owner string, makeDefault bool, live map[string]bool) error {
+func (s *State) AddDeclaredConnection(connID, connectionType, owner string, makeDefault bool, computed func() (map[string]bool, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	live, err := s.liveLocked(computed)
+	if err != nil {
+		return err
+	}
 	if live[connID] {
 		return fmt.Errorf("%w: %q", ErrConnectionExists, connID)
 	}
@@ -136,6 +144,23 @@ func (s *State) SetSessionConnection(sessionName, connID string) error {
 	}
 	s.Sessions[sessionIdx].Connection = connID
 	return s.saveLocked()
+}
+
+func (s *State) liveLocked(computed func() (map[string]bool, error)) (map[string]bool, error) {
+	ids, err := computed()
+	if err != nil {
+		return nil, err
+	}
+	live := make(map[string]bool, len(ids)+len(s.ConnectionMarks))
+	for id := range ids {
+		live[id] = true
+	}
+	for _, mark := range s.ConnectionMarks {
+		if mark.Declared {
+			live[mark.ID] = true
+		}
+	}
+	return live, nil
 }
 
 func (s *State) connectionUserLocked(connID string) (string, bool) {

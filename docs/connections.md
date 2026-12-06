@@ -33,9 +33,12 @@ Deleting the account, the pool or the connector removes its connection from the
 list: nothing else needs to be cleaned up.
 
 A declared connection is created with `connection add` for a vendor type
-(`claude`, `codex` or `grok`). It has no account behind it: the daemon keeps the
-connection and its owner, and the secret still comes from the place the vendor
-verb stores it. A declared connection is listed as long as the daemon keeps it.
+(`claude`, `codex` or `grok`) or for a connector family (`github`, `gmail`, and so
+on), such as `connection add github --owner sam --default` or
+`connection add gmail:perso --owner sam`. It has no account behind it: the daemon
+keeps the connection and its owner, and the secret still comes from the place
+its vendor or family stores it. A declared connection is listed as long as the
+daemon keeps it.
 
 ## Owner, default and marks
 
@@ -67,7 +70,7 @@ a connector.
 | Command | What it does | Who runs it |
 |---------|--------------|-------------|
 | `connection list [--json]` | Lists the connections with their identifier, type, owner, default, last use and origin (`computed` or `declared`). | `owner`, `operator` |
-| `connection add <type[:name]> [--owner <person>] [--default]` | Declares a connection of a vendor type for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type. | `owner`, `operator` |
+| `connection add <type[:name]> [--owner <person>] [--default]` | Declares a connection of a vendor type or of a connector family for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type, and drops the default it replaces. | `owner`, `operator` |
 | `connection remove <type:name>` | Deletes a declared connection, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
 | `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
 
@@ -84,8 +87,11 @@ A computed connection is created by the verb of its source:
   `ErrConnectionExists`.
 - `connection add` for an owner no person holds is refused with
   `ErrUnknownPerson`.
-- `connection add` for a type that is not a vendor (`claude`, `codex`, `grok`) is
-  refused, and so is a name the profile rules reject.
+- `connection add` for a type that is neither a vendor (`claude`, `codex`,
+  `grok`) nor a connector family is refused, and so is a name the profile rules
+  reject.
+- `connection add` for an identifier held by a computed connection is refused with
+  `ErrConnectionExists`, as is one already declared.
 - `connection remove` on an unknown identifier, and `connection default` on a
   connection that does not exist or is not listed, are refused with
   `ErrConnectionUnknown`.
@@ -112,6 +118,11 @@ When a session starts, the daemon resolves its connection and touches its
   type. When that type has no default, the session runs without a connection.
 - The live set used for the lookup is the full set: computed connections and
   declared ones together.
+
+No session binds a connector connection. A session resolves only the default of
+its vendor type, so the default of a connector, such as `github:perso`, is never
+bound to a session, and a connector default never changes which connection a
+vendor session gets.
 
 While a session is bound to a declared connection, `connection remove` refuses
 that connection with `ErrConnectionInUse`. The remove verb of a connector does

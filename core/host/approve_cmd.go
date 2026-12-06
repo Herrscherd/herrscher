@@ -332,9 +332,6 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 	if parsed == approval.ModeSmart && !riskModelConfigured() {
 		return text.Text(clitext.HostApproveSmartNoBackend, params), nil
 	}
-	if mode != approval.ModeBypass.String() {
-		return text.Text(clitext.HostApproveBypassNoHook, params), nil
-	}
 	return text.Text(clitext.HostApproveModeSet, params), nil
 }
 
@@ -396,6 +393,7 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 		}
 		daemon = append(daemon, rule)
 	}
+	daemon = append(daemon, mcpToolPolicy(hostState)...)
 	var mode approval.Mode
 	var home string
 	sessions := hostState.SnapshotSessions()
@@ -412,4 +410,29 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 		}
 	}
 	return approval.Merge(daemon, readAgentPolicy(messages, lang, warn, home)), mode
+}
+
+func mcpToolPolicy(hostState *state.State) approval.Policy {
+	var policy approval.Policy
+	servers := hostState.SnapshotMCPServers()
+	for position := range servers {
+		for tool, rule := range servers[position].ToolRules {
+			if decision, ok := mcpToolDecision(rule); ok {
+				policy = append(policy, approval.Rule{Decision: decision, Tool: approval.MCPTool(servers[position].Name, tool)})
+			}
+		}
+	}
+	return policy
+}
+
+func mcpToolDecision(rule state.MCPToolRule) (approval.Decision, bool) {
+	switch rule {
+	case state.MCPToolAuto:
+		return approval.Allow, true
+	case state.MCPToolAsk:
+		return approval.Ask, true
+	case state.MCPToolNever:
+		return approval.Deny, true
+	}
+	return 0, false
 }

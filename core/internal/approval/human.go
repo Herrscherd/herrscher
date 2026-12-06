@@ -17,7 +17,7 @@ func RequiresHuman(req Request) bool {
 	letters := lettersOnly(req.Subject)
 	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
 		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
-	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "connection") || strings.Contains(letters, "xargs")
+	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "rule") || strings.Contains(letters, "connection") || strings.Contains(letters, "xargs")
 	command := dropLiteralDollars(req.Subject)
 	tokens := tokenize(command)
 	if names && (verbs || passesAnExpansionToHerrscher(tokens)) {

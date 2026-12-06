@@ -106,7 +106,8 @@ func TestApplyModes(t *testing.T) {
 		matched bool
 		want    Decision
 	}{
-		{"bypass ignores deny", ModeBypass, "Bash", Deny, true, Allow},
+		{"bypass keeps a deny", ModeBypass, "Bash", Deny, true, Deny},
+		{"bypass keeps a deny on an unmatched tool", ModeBypass, "mcp__x__write", Deny, false, Deny},
 		{"bypass ignores ask", ModeBypass, "Bash", Ask, true, Allow},
 		{"auto lets an unmatched command through", ModeAuto, "Bash", Allow, false, Allow},
 		{"auto lets an asked command through", ModeAuto, "Bash", Ask, true, Allow},
@@ -179,7 +180,8 @@ func TestSmartRatesOnlyWhatTheRulesLeaveOpen(t *testing.T) {
 		want    bool
 	}{
 		{Allow, false, true},
-		{Ask, true, true},
+		{Ask, false, true},
+		{Ask, true, false},
 		{Allow, true, false},
 		{Deny, true, false},
 	}

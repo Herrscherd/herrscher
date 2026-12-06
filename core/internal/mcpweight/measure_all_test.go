@@ -43,9 +43,9 @@ func TestMeasureAllReportsBlockedServersAsBudgetExceededWithinTheBudget(t *testi
 	if len(results) != len(servers) {
 		t.Fatalf("MeasureAll returned %d results for %d servers", len(results), len(servers))
 	}
-	for _, result := range results {
-		if result.Measured || result.Cause != CauseBudget || result.Detail == "" {
-			t.Fatalf("result = %+v, want a server cut short by the budget with its reason", result)
+	for index := range results {
+		if results[index].Measured || results[index].Cause != CauseBudget || results[index].Detail == "" {
+			t.Fatalf("result = %+v, want a server cut short by the budget with its reason", results[index])
 		}
 	}
 	if elapsed > budget+10*time.Second {
@@ -75,9 +75,9 @@ func assertEveryServerEndsWithCause(t *testing.T, servers []agent.MCPServer, wan
 	started := time.Now()
 	results := NewMeasurer().MeasureAll(context.Background(), servers, budget)
 	elapsed := time.Since(started)
-	for index, result := range results {
-		if result.Measured || result.Cause != want {
-			t.Fatalf("result %d = %+v, want cause %q: a server that fails must hand its slot to the next one", index, result, want)
+	for index := range results {
+		if results[index].Measured || results[index].Cause != want {
+			t.Fatalf("result %d = %+v, want cause %q: a server that fails must hand its slot to the next one", index, results[index], want)
 		}
 	}
 	if elapsed > budget/2 {
@@ -89,12 +89,12 @@ func TestMeasureAllReportsInTheOrderGiven(t *testing.T) {
 	servers := []agent.MCPServer{fakeServer("two-pages"), fakeServer("rejecting"), fakeServer("exit"), fakeServer("garbage")}
 	results := NewMeasurer().MeasureAll(context.Background(), servers, DefaultBudget)
 	wantCauses := []Cause{"", CauseRejected, CauseExited, CauseProtocol}
-	for index, result := range results {
-		if result.Name != servers[index].Name {
-			t.Fatalf("result %d is %q, want %q: the report must follow the order given", index, result.Name, servers[index].Name)
+	for index := range results {
+		if results[index].Name != servers[index].Name {
+			t.Fatalf("result %d is %q, want %q: the report must follow the order given", index, results[index].Name, servers[index].Name)
 		}
-		if result.Cause != wantCauses[index] {
-			t.Errorf("result %d cause = %q, want %q", index, result.Cause, wantCauses[index])
+		if results[index].Cause != wantCauses[index] {
+			t.Errorf("result %d cause = %q, want %q", index, results[index].Cause, wantCauses[index])
 		}
 	}
 	if !results[0].Measured || results[0].Tools != fakeToolCount {

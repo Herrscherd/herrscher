@@ -1025,7 +1025,8 @@ Not covered. These are the limits of this model:
   needs a person's decision. This is a heuristic defence in depth, not a security
   boundary: the agent runs under the same user as the daemon, so a process of that
   user can do what the daemon can. Five rules decide it. Each over-blocks on
-  purpose, and a match only asks a person, it is not evidence of an attack.
+  purpose, and a match only asks a person, it is not evidence of an attack. The
+  rules hold in every mode, `bypass` included.
   Words split on spaces, tabs, line breaks, the shell operators (`|`, `&`, `;`,
   `(`, `)`, `{`, `}`, `<`, `>`, backticks), `$(`, and quotes are ignored by rules
   2 to 5. A word counts by its base name, so `/bin/sh` counts as `sh`. A `$` that

@@ -1373,13 +1373,33 @@
   },
   {
     "id": "connection.unknown",
-    "description": "connection default ou rm nomme une connexion que le démon ne connaît pas ; Name est cet identifiant",
+    "description": "connection default ou remove nomme une connexion que le démon ne connaît pas ; Name est cet identifiant",
     "other": "herrscher : aucune connexion nommée {{.Name}} ; listez-les avec `herrscher connection list`"
   },
   {
     "id": "connection.in_use",
-    "description": "connection rm refuse une connexion qu'une session active utilise ; Name est cet identifiant, Session la session qui l'utilise",
-    "other": "herrscher : la connexion {{.Name}} est utilisée par la session active {{.Session}} ; fermez cette session ou changez sa connexion, puis relancez le retrait du connecteur"
+    "description": "connection remove refuse une connexion déclarée qu’une session en cours utilise ; Name est cet identifiant, Session la session qui l’utilise",
+    "other": "herrscher : la connexion {{.Name}} est utilisée par la session en cours {{.Session}} ; fermez cette session ou changez sa connexion, puis retirez-la à nouveau"
+  },
+  {
+    "id": "connection.type_unknown",
+    "description": "connection add nomme un type qui ne peut pas être déclaré ; Name est ce type",
+    "other": "herrscher : {{.Name}} n’est pas un type que peut avoir une connexion déclarée : claude, codex ou grok"
+  },
+  {
+    "id": "connection.name_invalid",
+    "description": "connection add nomme une connexion au nom invalide ; Name est ce nom",
+    "other": "herrscher : {{.Name}} n’est pas un nom de connexion valide"
+  },
+  {
+    "id": "connection.exists",
+    "description": "connection add nomme un identifiant déjà listé ; Name est cet identifiant",
+    "other": "herrscher : la connexion {{.Name}} existe déjà"
+  },
+  {
+    "id": "connection.unknown_owner",
+    "description": "connection add nomme un propriétaire qui n’est pas une personne enregistrée ; Name est ce propriétaire",
+    "other": "herrscher : aucune personne nommée {{.Name}}"
   },
   {
     "id": "connection.connectors_unreadable",

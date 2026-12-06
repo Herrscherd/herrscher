@@ -9,6 +9,8 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		"/bin/herr[s]cher device list",
 		"herrscher device list",
 		"herrscher role grant chat:1 owner",
+		"herrscher connection add claude:work --owner sam",
+		"/usr/bin/herrscher connection remove codex:work",
 		"cd /srv && herrscher device pair",
 		"/usr/bin/herrscher  device revoke 0123",
 		"./herrscher role show chat:1",
@@ -141,6 +143,8 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 func TestRequiresHumanLeavesOrdinaryCommandsToTheRules(t *testing.T) {
 	for _, subject := range []string{
 		"herrscher session list",
+		"herrscher connect github",
+		"echo connection add",
 		"herrscher approve list",
 		"herrscher session send hello",
 		"git status",

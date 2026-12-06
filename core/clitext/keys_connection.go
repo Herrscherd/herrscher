@@ -1,11 +1,14 @@
 package clitext
 
-// Connection verb keys: the help of each verb, and the replies and rows they print.
 const (
 	CmdHelpConnectionList         = "cli.help.cmd.connection.list"
-	CmdHelpConnectionRemove       = "cli.help.cmd.connection.rm"
+	CmdHelpConnectionAdd          = "cli.help.cmd.connection.add"
+	CmdHelpConnectionRemove       = "cli.help.cmd.connection.remove"
 	CmdHelpConnectionDefault      = "cli.help.cmd.connection.default"
 	CmdParamConnectionRef         = "cli.help.param.connection.ref"
+	CmdParamConnectionOwner       = "cli.help.param.connection.owner"
+	CmdParamConnectionDefault     = "cli.help.param.connection.default"
+	HostConnectionAdded           = "cli.host.connection.added"
 	HostConnectionDefault         = "cli.host.connection.default"
 	HostConnectionRow             = "cli.host.connection.row"
 	HostConnectionListEmpty       = "cli.host.connection.list_empty"
@@ -13,6 +16,7 @@ const (
 	HostFaultConnectionOperator   = "cli.host.fault.connection_operator"
 	HostFaultConnectionRefMissing = "cli.host.fault.connection_ref_missing"
 	HostFaultConnectionManaged    = "cli.host.fault.connection_managed"
+	HostFaultConnectionType       = "cli.host.fault.connection_type"
 	ParamType                     = "Type"
 	ParamDefault                  = "Default"
 	ParamLastUsed                 = "LastUsed"
@@ -21,15 +25,20 @@ const (
 func connectionKeys() map[Key][]string {
 	return map[Key][]string{
 		CmdHelpConnectionList:         nil,
+		CmdHelpConnectionAdd:          nil,
 		CmdHelpConnectionRemove:       nil,
 		CmdHelpConnectionDefault:      nil,
 		CmdParamConnectionRef:         nil,
+		CmdParamConnectionOwner:       nil,
+		CmdParamConnectionDefault:     nil,
+		HostConnectionAdded:           {ParamID},
 		HostConnectionDefault:         {ParamID},
-		HostConnectionRow:             {ParamID, ParamType, ParamSource, ParamDefault, ParamLastUsed},
+		HostConnectionRow:             {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
 		HostConnectionListEmpty:       nil,
 		HostConnectionNever:           nil,
 		HostFaultConnectionOperator:   nil,
 		HostFaultConnectionRefMissing: nil,
 		HostFaultConnectionManaged:    nil,
+		HostFaultConnectionType:       nil,
 	}
 }

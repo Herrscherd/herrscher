@@ -2,9 +2,12 @@ package host
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -13,7 +16,7 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	createTestProfile(t, catalog, "max-1")
 	createTestProfile(t, catalog, "max-2")
 	st := connectionTestState(t)
-	if err := st.SetDefaultConnection("claude:max-1", "claude", liveSetOf(t, catalog)); err != nil {
+	if err := st.SetDefaultConnection("claude:max-1", "claude", liveSetOf(t, catalog, st)); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
@@ -27,7 +30,7 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	if bound.Connection != "claude:max-1" {
 		t.Fatalf("session connection = %q, want the default claude:max-1", bound.Connection)
 	}
-	if err = st.SetDefaultConnection("claude:max-2", "claude", liveSetOf(t, catalog)); err != nil {
+	if err = st.SetDefaultConnection("claude:max-2", "claude", liveSetOf(t, catalog, st)); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = st.FindSession("revue")
@@ -60,7 +63,7 @@ func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) 
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
-	if err := st.SetDefaultConnection("claude:max-1", "claude", liveSetOf(t, catalog)); err != nil {
+	if err := st.SetDefaultConnection("claude:max-1", "claude", liveSetOf(t, catalog, st)); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
@@ -98,15 +101,6 @@ func TestASessionWithNoDefaultOfItsTypeRunsWithoutAConnection(t *testing.T) {
 	}
 }
 
-func liveSetOf(t *testing.T, catalog connectionCatalog) map[string]bool {
-	t.Helper()
-	entries, err := catalog.vendorEntries(newHostMessages())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return liveConnections(entries)
-}
-
 func lastUsedOf(t *testing.T, st *state.State, connID string) time.Time {
 	t.Helper()
 	for _, mark := range st.SnapshotConnectionMarks() {
@@ -116,4 +110,55 @@ func lastUsedOf(t *testing.T, st *state.State, connID string) time.Time {
 	}
 	t.Fatalf("no lastUsed mark for %s", connID)
 	return time.Time{}
+}
+
+func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	st := connectionTestState(t)
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetDefaultConnection("claude:work", "claude", liveSetOf(t, catalog, st)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	sess, _ := st.FindSession("revue")
+	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"}))
+	if !errors.Is(err, state.ErrConnectionInUse) || !strings.Contains(err.Error(), "revue") {
+		t.Fatalf("remove of a bound declared connection gave %v, want ErrConnectionInUse naming the session revue", err)
+	}
+	if len(connectionRowsOf(t, catalog, st)) != 1 {
+		t.Fatal("the bound declared connection must still be listed after the refused remove")
+	}
+}
+
+func TestBindingAVendorSessionKeepsTheDefaultOfAConnectorType(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	catalog.partDir = t.TempDir()
+	catalog.families = []string{"github"}
+	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
+	createTestProfile(t, catalog, "max-1")
+	st := connectionTestState(t)
+	live := liveSetOf(t, catalog, st)
+	if err := st.SetDefaultConnection("github:perso", "github", live); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetDefaultConnection("claude:max-1", "claude", live); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	sess, _ := st.FindSession("revue")
+	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if st.DefaultConnection(state.LocalPersonID, "github", liveSetOf(t, catalog, st)) != "github:perso" {
+		t.Fatal("a vendor session binding must not prune the default mark of a connector")
+	}
 }

@@ -7,12 +7,14 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
 	connectionSourceAccount   = "account"
 	connectionSourceProvider  = "provider"
 	connectionSourceConnector = "connector"
+	connectionSourceDeclared  = "declared"
 	connectionProviderPrefix  = "provider:"
 )
 
@@ -94,6 +96,19 @@ func (c connectionCatalog) keys() (*config.KeysConfig, error) {
 		return nil, err
 	}
 	return cfg.Keys, nil
+}
+
+func connectionsOf(messages *hostMessages, catalog connectionCatalog, store *state.State) ([]connectionEntry, error) {
+	entries, err := catalog.entries(messages)
+	if err != nil {
+		return nil, err
+	}
+	for _, mark := range store.SnapshotConnectionMarks() {
+		if mark.Declared {
+			entries = append(entries, connectionEntry{ID: mark.ID, Type: mark.Type, Source: connectionSourceDeclared})
+		}
+	}
+	return entries, nil
 }
 
 func liveConnections(entries []connectionEntry) map[string]bool {

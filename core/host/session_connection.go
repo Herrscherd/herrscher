@@ -10,14 +10,14 @@ import (
 )
 
 func bindSessionConnection(messages *hostMessages, store *state.State, catalog connectionCatalog, sess state.Session, now time.Time) (state.Session, error) {
-	entries, err := catalog.vendorEntries(messages)
+	entries, err := connectionsOf(messages, catalog, store)
 	if err != nil {
 		return sess, err
 	}
 	live := liveConnections(entries)
 	connID := sess.Connection
 	if connID == "" {
-		connID = store.DefaultConnection(sess.Vendor, live)
+		connID = store.DefaultConnection(sess.Person, sess.Vendor, live)
 	}
 	if connID == "" {
 		return sess, nil

@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer
-// herrscher's devices or roles, holds a decoder, runs a program whose name comes from an expansion or a wrapper, or
+// RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's
+// devices, roles or connections, holds a decoder, runs a program whose name comes from an expansion or a wrapper, or
 // passes inline code taken from an expansion. It is a coarse heuristic barrier, not a security boundary: an agent runs
 // under the same user as the daemon. It over-blocks on purpose, and docs/remote.md lists its rules and their limits.
 func RequiresHuman(req Request) bool {
@@ -17,7 +17,7 @@ func RequiresHuman(req Request) bool {
 	letters := lettersOnly(req.Subject)
 	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
 		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
-	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "xargs")
+	verbs := strings.Contains(letters, "device") || strings.Contains(letters, "role") || strings.Contains(letters, "connection") || strings.Contains(letters, "xargs")
 	command := dropLiteralDollars(req.Subject)
 	tokens := tokenize(command)
 	if names && (verbs || passesAnExpansionToHerrscher(tokens)) {

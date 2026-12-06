@@ -8,16 +8,37 @@ import (
 
 const lastUsedGranularity = time.Minute
 
-// ErrConnectionUnknown reports a connection that no store holds.
-var ErrConnectionUnknown = errors.New("no such connection")
+var (
+	// ErrConnectionUnknown reports a connection that no store holds.
+	ErrConnectionUnknown = errors.New("no such connection")
+	// ErrConnectionInUse reports a change to a connection a live session uses.
+	ErrConnectionInUse = errors.New("the connection is used by a live session")
+	// ErrConnectionExists reports an add of a connection identifier that is already listed.
+	ErrConnectionExists = errors.New("the connection already exists")
+)
 
-// ErrConnectionInUse reports a change to a connection a live session uses.
-var ErrConnectionInUse = errors.New("the connection is used by a live session")
+// ConnectionInUseError reports the session holding a connection that a change would break.
+type ConnectionInUseError struct {
+	Connection string
+	Session    string
+}
 
-// ConnectionMark is the metadata the daemon keeps about a connection whose existence is computed from its store.
+// Error names the connection and the session holding it.
+func (e *ConnectionInUseError) Error() string {
+	return fmt.Sprintf("%s: connection %q is used by session %q", ErrConnectionInUse, e.Connection, e.Session)
+}
+
+// Is matches ErrConnectionInUse, so callers can test the sentinel without the session.
+func (e *ConnectionInUseError) Is(target error) bool {
+	return target == ErrConnectionInUse
+}
+
+// ConnectionMark is the metadata the daemon keeps about a connection: its owner, its default flag and its last use. A declared mark is a connection the daemon stores itself; any other mark belongs to a connection whose existence its store computes.
 type ConnectionMark struct {
 	ID       string     `json:"id"`
 	Type     string     `json:"type"`
+	Owner    string     `json:"owner"`
+	Declared bool       `json:"declared,omitempty"`
 	Default  bool       `json:"default,omitempty"`
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
 }
@@ -29,34 +50,64 @@ func (s *State) SnapshotConnectionMarks() []ConnectionMark {
 	return append([]ConnectionMark(nil), s.ConnectionMarks...)
 }
 
-// DefaultConnection returns the live default connection of a type, or an empty string.
-func (s *State) DefaultConnection(connectionType string, live map[string]bool) string {
+// DefaultConnection returns the live default connection of an owner and a type, or an empty string.
+func (s *State) DefaultConnection(owner, connectionType string, live map[string]bool) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.ConnectionMarks {
 		mark := s.ConnectionMarks[idx]
-		if mark.Type == connectionType && mark.Default && live[mark.ID] {
+		if mark.Owner == owner && mark.Type == connectionType && mark.Default && live[mark.ID] {
 			return mark.ID
 		}
 	}
 	return ""
 }
 
-// SetDefaultConnection makes a live connection the default of its type.
+// SetDefaultConnection makes a live connection the default of its owner and type, and drops the default it replaces.
 func (s *State) SetDefaultConnection(connID, connectionType string, live map[string]bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !live[connID] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
-	s.clearDefaultLocked(connectionType)
-	idx := s.markIndexLocked(connID)
-	if idx < 0 {
-		s.ConnectionMarks = append(s.ConnectionMarks, ConnectionMark{ID: connID, Type: connectionType})
-		idx = len(s.ConnectionMarks) - 1
-	}
+	idx := s.ensureMarkLocked(connID, connectionType)
+	s.clearDefaultLocked(s.ConnectionMarks[idx].Owner, connectionType)
 	s.ConnectionMarks[idx].Default = true
 	s.pruneMarksLocked(live)
+	return s.saveLocked()
+}
+
+// AddDeclaredConnection stores a connection the daemon itself lists, owned by a registered person, and makes it the default of its owner and type when asked.
+func (s *State) AddDeclaredConnection(connID, connectionType, owner string, makeDefault bool, live map[string]bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if live[connID] {
+		return fmt.Errorf("%w: %q", ErrConnectionExists, connID)
+	}
+	if s.personIndexLocked(owner) < 0 {
+		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
+	}
+	mark := ConnectionMark{ID: connID, Type: connectionType, Owner: owner, Declared: true}
+	if makeDefault {
+		s.clearDefaultLocked(owner, connectionType)
+		mark.Default = true
+	}
+	s.ConnectionMarks = append(s.ConnectionMarks, mark)
+	return s.saveLocked()
+}
+
+// RemoveDeclaredConnection forgets a declared connection and its marks, unless a session is bound to it.
+func (s *State) RemoveDeclaredConnection(connID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := s.markIndexLocked(connID)
+	if idx < 0 || !s.ConnectionMarks[idx].Declared {
+		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
+	}
+	if user, inUse := s.connectionUserLocked(connID); inUse {
+		return &ConnectionInUseError{Connection: connID, Session: user}
+	}
+	s.ConnectionMarks = append(s.ConnectionMarks[:idx], s.ConnectionMarks[idx+1:]...)
 	return s.saveLocked()
 }
 
@@ -67,16 +118,11 @@ func (s *State) TouchConnection(connID, connectionType string, live map[string]b
 	if !live[connID] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
-	idx := s.markIndexLocked(connID)
-	if idx < 0 {
-		s.ConnectionMarks = append(s.ConnectionMarks, ConnectionMark{ID: connID, Type: connectionType})
-		idx = len(s.ConnectionMarks) - 1
-	}
+	idx := s.ensureMarkLocked(connID, connectionType)
 	if !touched(s.ConnectionMarks[idx].LastUsed, now) {
 		return nil
 	}
 	s.ConnectionMarks[idx].LastUsed = &now
-	s.pruneMarksLocked(live)
 	return s.saveLocked()
 }
 
@@ -92,10 +138,7 @@ func (s *State) SetSessionConnection(sessionName, connID string) error {
 	return s.saveLocked()
 }
 
-// ConnectionUser returns the name of a session bound to the connection, if any.
-func (s *State) ConnectionUser(connID string) (string, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *State) connectionUserLocked(connID string) (string, bool) {
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Connection == connID {
 			return s.Sessions[idx].Name, true
@@ -113,6 +156,14 @@ func (s *State) markIndexLocked(connID string) int {
 	return -1
 }
 
+func (s *State) ensureMarkLocked(connID, connectionType string) int {
+	if idx := s.markIndexLocked(connID); idx >= 0 {
+		return idx
+	}
+	s.ConnectionMarks = append(s.ConnectionMarks, ConnectionMark{ID: connID, Type: connectionType, Owner: LocalPersonID})
+	return len(s.ConnectionMarks) - 1
+}
+
 func (s *State) pruneMarksLocked(live map[string]bool) {
 	kept := s.ConnectionMarks[:0]
 	for _, mark := range s.ConnectionMarks {
@@ -123,9 +174,9 @@ func (s *State) pruneMarksLocked(live map[string]bool) {
 	s.ConnectionMarks = kept
 }
 
-func (s *State) clearDefaultLocked(connectionType string) {
+func (s *State) clearDefaultLocked(owner, connectionType string) {
 	for idx := range s.ConnectionMarks {
-		if s.ConnectionMarks[idx].Type == connectionType {
+		if s.ConnectionMarks[idx].Owner == owner && s.ConnectionMarks[idx].Type == connectionType {
 			s.ConnectionMarks[idx].Default = false
 		}
 	}

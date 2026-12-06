@@ -1373,13 +1373,33 @@
   },
   {
     "id": "connection.unknown",
-    "description": "connection default or rm names a connection the daemon does not know; Name is that identifier",
+    "description": "connection default or remove names a connection the daemon does not know; Name is that identifier",
     "other": "herrscher: no connection named {{.Name}}; list them with `herrscher connection list`"
   },
   {
     "id": "connection.in_use",
-    "description": "connection rm refuses a connection a live session uses; Name is that identifier, Session the session using it",
-    "other": "herrscher: connection {{.Name}} is used by the live session {{.Session}}; close that session or change its connection, then remove the connector again"
+    "description": "connection remove refuses a declared connection a live session uses; Name is that identifier, Session the session using it",
+    "other": "herrscher: connection {{.Name}} is used by the live session {{.Session}}; close that session or change its connection, then remove it again"
+  },
+  {
+    "id": "connection.type_unknown",
+    "description": "connection add names a type that cannot be declared; Name is that type",
+    "other": "herrscher: {{.Name}} is not a type a declared connection can have: claude, codex or grok"
+  },
+  {
+    "id": "connection.name_invalid",
+    "description": "connection add names a connection with an invalid name; Name is that name",
+    "other": "herrscher: {{.Name}} is not a valid connection name"
+  },
+  {
+    "id": "connection.exists",
+    "description": "connection add names an identifier that is already listed; Name is that identifier",
+    "other": "herrscher: connection {{.Name}} already exists"
+  },
+  {
+    "id": "connection.unknown_owner",
+    "description": "connection add names an owner that is not a registered person; Name is that owner",
+    "other": "herrscher: no person named {{.Name}}"
   },
   {
     "id": "connection.connectors_unreadable",

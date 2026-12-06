@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,12 +13,19 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/zalando/go-keyring"
 )
 
 func connectionTestState(t *testing.T) *state.State {
 	t.Helper()
-	return state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddPerson(state.Person{ID: state.LocalPersonID, Name: state.LocalPersonID, Identities: []string{state.LocalPersonID}}); err != nil {
+		t.Fatal(err)
+	}
+	return st
 }
 
 func connectionTestCatalog(t *testing.T, providers string) connectionCatalog {
@@ -76,18 +84,52 @@ func TestListIsEmptyWhenNothingIsStored(t *testing.T) {
 	}
 }
 
-func TestListJSONCarriesNoSecretField(t *testing.T) {
-	catalog := connectionTestCatalog(t, `"anthropic":{"sources":[{"name":"main","vault":"anthropic-main"}]}`)
-	text, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, true)
+func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
+	const vaultSentinel = "herrscher-sentinel-vault-6a1f"
+	const configSentinel = "herrscher-sentinel-config-b02e"
+	const connectorSentinel = "herrscher-sentinel-connector-d934"
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	catalog := connectionTestCatalog(t, `"anthropic":{"sources":[{"name":"`+configSentinel+`","vault":"anthropic-main"}]}`)
+	catalog.partDir = t.TempDir()
+	catalog.families = []string{"github"}
+	keyring.MockInit()
+	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(v *vault.Vault) error {
+		return v.Set("anthropic-main", "provider", vaultSentinel)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := connectors.Open(catalog.partDir, "github").Add(t.Context(), connectors.Instance{Name: "perso", Kind: "github"}, map[string]string{"token": connectorSentinel}, "token"); err != nil {
+		t.Fatal(err)
+	}
+	st := connectionTestState(t)
+	if err := st.AddDeclaredConnection("claude:work", contracts.VendorClaude, state.LocalPersonID, true, liveSetOf(t, catalog, st)); err != nil {
+		t.Fatal(err)
+	}
+	text, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(text, "secret") || strings.Contains(text, "token") || strings.Contains(text, "key\"") {
-		t.Fatalf("json = %s, must carry no secret", text)
+	for _, sentinel := range []string{vaultSentinel, configSentinel, connectorSentinel} {
+		if strings.Contains(text, sentinel) {
+			t.Fatalf("json = %s, must carry no secret: found %s", text, sentinel)
+		}
 	}
-	var rows []connectionRow
-	if err := json.Unmarshal([]byte(text), &rows); err != nil || len(rows) != 1 {
-		t.Fatalf("json = %s, %v; want one row", text, err)
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(text), &rows); err != nil {
+		t.Fatalf("json = %s: %v", text, err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("json = %s, want the provider, the connector and the declared connection", text)
+	}
+	for _, row := range rows {
+		keys := make([]string, 0, len(row))
+		for key := range row {
+			keys = append(keys, key)
+		}
+		slices.Sort(keys)
+		if !slices.Equal(keys, []string{"default", "id", "owner", "source", "type"}) {
+			t.Fatalf("row keys = %v, want exactly default, id, owner, source and type", keys)
+		}
 	}
 }
 
@@ -114,16 +156,16 @@ func TestDefaultRefusesAConnectionNoStoreHolds(t *testing.T) {
 func TestRemoveRefusesAStoredConnectionAndNamesThePath(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
-	err := removeConnection(newHostMessages(), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
+	err := removeConnection(newHostMessages(), connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
 	if !errors.Is(err, errConnectionManaged) || !strings.Contains(err.Error(), "account remove") {
-		t.Fatalf("rm gave %v, want the managed refusal naming account remove", err)
+		t.Fatalf("remove gave %v, want the managed refusal naming account remove", err)
 	}
 }
 
 func TestRemoveUnknownConnectionIsReported(t *testing.T) {
-	err := removeConnection(newHostMessages(), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:gone"}))
+	err := removeConnection(newHostMessages(), connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:gone"}))
 	if !errors.Is(err, state.ErrConnectionUnknown) {
-		t.Fatalf("rm of an unknown connection gave %v, want ErrConnectionUnknown", err)
+		t.Fatalf("remove of an unknown connection gave %v, want ErrConnectionUnknown", err)
 	}
 }
 
@@ -144,9 +186,113 @@ func TestAMarkOfAVanishedAccountNoLongerShowsAsDefault(t *testing.T) {
 
 func connectionRowsOf(t *testing.T, catalog connectionCatalog, st *state.State) []connectionRow {
 	t.Helper()
-	entries, err := catalog.entries(newHostMessages())
+	entries, err := connectionsOf(newHostMessages(), catalog, st)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return connectionRows(sortedConnections(entries), st.SnapshotConnectionMarks())
+}
+
+func liveSetOf(t *testing.T, catalog connectionCatalog, st *state.State) map[string]bool {
+	t.Helper()
+	entries, err := connectionsOf(newHostMessages(), catalog, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return liveConnections(entries)
+}
+
+func addTestConnector(t *testing.T, catalog connectionCatalog, instance, token string) {
+	t.Helper()
+	if err := connectors.Open(catalog.partDir, "github").Add(t.Context(), connectors.Instance{Name: instance, Kind: "github"}, map[string]string{"token": token}, "token"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAddDeclaresAConnectionForItsOwnerAndTheListShowsIt(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	st := connectionTestState(t)
+	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connOwnerParam: "sam"})); err != nil {
+		t.Fatal(err)
+	}
+	rows := connectionRowsOf(t, catalog, st)
+	if len(rows) != 1 || rows[0].ID != "claude:work" || rows[0].Owner != "sam" || rows[0].Source != connectionSourceDeclared {
+		t.Fatalf("rows = %+v, want claude:work owned by sam and declared", rows)
+	}
+}
+
+func TestAddNamesTheConnectionAfterItsOwnerWhenNoNameIsGiven(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	st := connectionTestState(t)
+	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "codex", connOwnerParam: "sam"})); err != nil {
+		t.Fatal(err)
+	}
+	if rows := connectionRowsOf(t, catalog, st); len(rows) != 1 || rows[0].ID != "codex:sam" {
+		t.Fatalf("rows = %+v, want codex:sam", rows)
+	}
+}
+
+func TestAddWithDefaultMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	st := connectionTestState(t)
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+		t.Fatal(err)
+	}
+	if connectionRowsOf(t, catalog, st)[0].Default {
+		t.Fatal("a connection added without --default must not be the default")
+	}
+	input := contracts.Input{Args: map[string]string{connRefParam: "claude:main", connDefaultParam: "true"}}
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, input); err != nil {
+		t.Fatal(err)
+	}
+	defaults := map[string]bool{}
+	for _, row := range connectionRowsOf(t, catalog, st) {
+		defaults[row.ID] = row.Default
+	}
+	if !defaults["claude:main"] || defaults["claude:work"] {
+		t.Fatalf("defaults = %v, want claude:main alone as the default of its owner and type", defaults)
+	}
+}
+
+func TestAddRefusesAnIdentifierAlreadyListed(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	createTestProfile(t, catalog, "max-1")
+	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
+	if !errors.Is(err, state.ErrConnectionExists) {
+		t.Fatalf("add over a stored account gave %v, want ErrConnectionExists", err)
+	}
+}
+
+func TestAddRefusesAnOwnerNoPersonHolds(t *testing.T) {
+	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:work", connOwnerParam: "nobody"}))
+	if !errors.Is(err, state.ErrUnknownPerson) {
+		t.Fatalf("add for an unknown owner gave %v, want ErrUnknownPerson", err)
+	}
+}
+
+func TestAddRefusesATypeThatIsNotAVendor(t *testing.T) {
+	_, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "github:perso"}))
+	if !errors.Is(err, errConnectionType) {
+		t.Fatalf("add of a connector type gave %v, want the type refusal", err)
+	}
+}
+
+func TestRemoveDeclaredConnectionRemovesIt(t *testing.T) {
+	catalog := connectionTestCatalog(t, "")
+	st := connectionTestState(t)
+	if _, err := addConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+		t.Fatal(err)
+	}
+	if rows := connectionRowsOf(t, catalog, st); len(rows) != 0 {
+		t.Fatalf("rows = %+v, want none after the remove", rows)
+	}
 }

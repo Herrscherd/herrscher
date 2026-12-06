@@ -639,10 +639,6 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	connID := connectorConnectionID(v.family, instance)
-	if user, inUse := v.store.ConnectionUser(connID); inUse {
-		return contracts.Result{}, connectionInUseError(v.hosts, connID, user)
-	}
 	outcome, err := v.remover.Remove(ctx, instance)
 	if err != nil {
 		if outcome == connectors.RevocationNotConfirmed {

@@ -254,7 +254,7 @@ func TestLateWriteKeepsTheBytesItWasGiven(t *testing.T) {
 	}
 }
 
-const queuedWriteGuard = 30 * time.Second
+const asyncWaitGuard = 30 * time.Second
 
 func awaitQueued(t *testing.T, await warningAwait) {
 	t.Helper()
@@ -265,7 +265,7 @@ func awaitQueued(t *testing.T, await warningAwait) {
 
 func awaitWritten(t *testing.T, await warningAwait) error {
 	t.Helper()
-	budget, stop := budgetAfter(queuedWriteGuard)
+	budget, stop := budgetAfter(asyncWaitGuard)
 	defer stop()
 	return await(budget)
 }
@@ -288,7 +288,7 @@ func TestFailedSummaryStaysUnreportedUntilItIsWritten(t *testing.T) {
 func TestQueuedWriterErrorIsCountedLostBeforeTheNextWrite(t *testing.T) {
 	writer := &refusingEntryWriter{marker: "REFUSED"}
 	messages := newHostMessages()
-	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger(), withIdleWait(queuedWriteGuard))
+	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger(), withIdleWait(asyncWaitGuard))
 	if err := awaitWritten(t, sink.Enqueue([]byte("REFUSED\n"))); !errors.Is(err, errEntryRefused) {
 		t.Fatalf("the refused queued warning returned %v, want the writer's error", err)
 	}

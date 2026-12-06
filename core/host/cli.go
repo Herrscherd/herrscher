@@ -121,10 +121,6 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if hostErr != nil {
 		return nil, hostDeps{}, hostErr
 	}
-	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
-	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog); err != nil {
-		return nil, hostDeps{}, err
-	}
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
 	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted}, nil
 }
@@ -356,5 +352,6 @@ func addPluginAndConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra
 	}
 	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families()))))
 	hosted.register(reg)
-	return hosted, nil
+	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
+	return hosted, addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog)
 }

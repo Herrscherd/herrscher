@@ -10,8 +10,8 @@ import (
 
 func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
-	createTestProfile(t, catalog, "claude", "max-1")
-	createTestProfile(t, catalog, "claude", "max-2")
+	createTestProfile(t, catalog, "max-1")
+	createTestProfile(t, catalog, "max-2")
 	st := connectionTestState(t)
 	if err := st.SetDefaultConnection("claude:max-1", "claude", liveSetOf(t, catalog)); err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	if bound.Connection != "claude:max-1" {
 		t.Fatalf("session connection = %q, want the default claude:max-1", bound.Connection)
 	}
-	if err := st.SetDefaultConnection("claude:max-2", "claude", liveSetOf(t, catalog)); err != nil {
+	if err = st.SetDefaultConnection("claude:max-2", "claude", liveSetOf(t, catalog)); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = st.FindSession("revue")
@@ -58,7 +58,7 @@ func TestASessionBoundToAVanishedConnectionIsReported(t *testing.T) {
 
 func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
-	createTestProfile(t, catalog, "claude", "max-1")
+	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
 	if err := st.SetDefaultConnection("claude:max-1", "claude", liveSetOf(t, catalog)); err != nil {
 		t.Fatal(err)

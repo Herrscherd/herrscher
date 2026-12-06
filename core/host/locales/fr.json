@@ -1378,7 +1378,12 @@
   },
   {
     "id": "connection.in_use",
-    "description": "connection rm refuse une connexion qu'une session active utilise ; Name est cet identifiant",
-    "other": "herrscher : la connexion {{.Name}} est utilisée par une session active ; fermez cette session ou changez sa connexion, puis relancez le retrait"
+    "description": "connection rm refuse une connexion qu'une session active utilise ; Name est cet identifiant, Session la session qui l'utilise",
+    "other": "herrscher : la connexion {{.Name}} est utilisée par la session active {{.Session}} ; fermez cette session ou changez sa connexion, puis relancez le retrait du connecteur"
+  },
+  {
+    "id": "connection.connectors_unreadable",
+    "description": "une famille de connecteurs ne peut pas être lue depuis son stockage ; Family est la famille",
+    "other": "herrscher : les connecteurs {{.Family}} ne peuvent pas être lus"
   }
 ]

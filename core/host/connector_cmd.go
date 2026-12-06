@@ -641,7 +641,7 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 	}
 	connID := connectorConnectionID(v.family, instance)
 	if user, inUse := v.store.ConnectionUser(connID); inUse {
-		return contracts.Result{}, connectionStoreError(v.hosts, fmt.Errorf("%w: %q is used by session %q", state.ErrConnectionInUse, connID, user), connID)
+		return contracts.Result{}, connectionInUseError(v.hosts, connID, user)
 	}
 	outcome, err := v.remover.Remove(ctx, instance)
 	if err != nil {

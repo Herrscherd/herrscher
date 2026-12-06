@@ -1,7 +1,6 @@
 package host
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -63,12 +62,12 @@ func (c connectionCatalog) vendorEntries(messages *hostMessages) ([]connectionEn
 	return entries, nil
 }
 
-func (c connectionCatalog) connectorEntries() ([]connectionEntry, error) {
+func (c connectionCatalog) connectorEntries(messages *hostMessages) ([]connectionEntry, error) {
 	var entries []connectionEntry
 	for _, family := range c.families {
 		instances, err := connectors.Open(c.partDir, family).Load()
 		if err != nil {
-			return nil, fmt.Errorf("read the %s connectors: %w", family, err)
+			return nil, wrapHost(messages, err, "connection.connectors_unreadable", map[string]any{"Family": family})
 		}
 		for _, instance := range instances {
 			entries = append(entries, connectionEntry{ID: connectorConnectionID(family, instance.Name), Type: family, Source: connectionSourceConnector})
@@ -82,7 +81,7 @@ func (c connectionCatalog) entries(messages *hostMessages) ([]connectionEntry, e
 	if err != nil {
 		return nil, err
 	}
-	families, err := c.connectorEntries()
+	families, err := c.connectorEntries(messages)
 	if err != nil {
 		return nil, err
 	}
@@ -117,8 +116,4 @@ func sortedConnections(entries []connectionEntry) []connectionEntry {
 	sorted := slices.Clone(entries)
 	slices.SortFunc(sorted, func(left, right connectionEntry) int { return strings.Compare(left.ID, right.ID) })
 	return sorted
-}
-
-func compareStrings(left, right string) int {
-	return slices.Compare([]rune(left), []rune(right))
 }

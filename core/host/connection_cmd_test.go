@@ -34,13 +34,13 @@ func connectionTestCatalog(t *testing.T, providers string) connectionCatalog {
 	return connectionCatalog{accounts: filepath.Join(dir, "accounts"), configPath: configPath}
 }
 
-func createTestProfile(t *testing.T, catalog connectionCatalog, vendor, name string) {
+func createTestProfile(t *testing.T, catalog connectionCatalog, name string) {
 	t.Helper()
 	profile, err := contracts.ParseProfileName(name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: catalog.accounts}).Create(vendor, profile); err != nil {
+	if _, err := (accounts.Store{Root: catalog.accounts}).Create(contracts.VendorClaude, profile); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -51,7 +51,7 @@ func connectionInput(args map[string]string) contracts.Input {
 
 func TestListShowsTheAccountsTheStoreHolds(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
-	createTestProfile(t, catalog, "claude", "max-1")
+	createTestProfile(t, catalog, "max-1")
 	text, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, false)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestListJSONCarriesNoSecretField(t *testing.T) {
 
 func TestDefaultMarksTheConnectionAndTheListShowsIt(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
-	createTestProfile(t, catalog, "claude", "max-1")
+	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
 	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"})); err != nil {
 		t.Fatal(err)
@@ -113,15 +113,15 @@ func TestDefaultRefusesAConnectionNoStoreHolds(t *testing.T) {
 
 func TestRemoveRefusesAStoredConnectionAndNamesThePath(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
-	createTestProfile(t, catalog, "claude", "max-1")
-	_, err := removeConnection(newHostMessages(), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
+	createTestProfile(t, catalog, "max-1")
+	err := removeConnection(newHostMessages(), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
 	if !errors.Is(err, errConnectionManaged) || !strings.Contains(err.Error(), "account remove") {
 		t.Fatalf("rm gave %v, want the managed refusal naming account remove", err)
 	}
 }
 
 func TestRemoveUnknownConnectionIsReported(t *testing.T) {
-	_, err := removeConnection(newHostMessages(), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:gone"}))
+	err := removeConnection(newHostMessages(), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:gone"}))
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("rm of an unknown connection gave %v, want ErrConnectionUnknown", err)
 	}
@@ -129,7 +129,7 @@ func TestRemoveUnknownConnectionIsReported(t *testing.T) {
 
 func TestAMarkOfAVanishedAccountNoLongerShowsAsDefault(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
-	createTestProfile(t, catalog, "claude", "max-1")
+	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
 	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"})); err != nil {
 		t.Fatal(err)

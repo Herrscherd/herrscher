@@ -15,6 +15,7 @@ import (
 )
 
 const (
+	sessionParam   = "Session"
 	connRefParam   = "ref"
 	connTimeLayout = "2006-01-02 15:04"
 )
@@ -101,23 +102,23 @@ func connectionRemoveVerb(messages *hostMessages, catalog connectionCatalog) con
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(removeConnection(messages, catalog, in))
+			return contracts.Result{}, removeConnection(messages, catalog, in)
 		})
 }
 
-func removeConnection(messages *hostMessages, catalog connectionCatalog, input contracts.Input) (string, error) {
+func removeConnection(messages *hostMessages, catalog connectionCatalog, input contracts.Input) error {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
-		return "", err
+		return err
 	}
 	entries, err := catalog.entries(messages)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if _, found := findConnection(entries, connID); !found {
-		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+		return connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
-	return "", errConnectionManaged
+	return errConnectionManaged
 }
 
 func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
@@ -157,12 +158,12 @@ func connectionIDOperand(input contracts.Input) (string, error) {
 }
 
 func connectionStoreError(messages *hostMessages, err error, connID string) error {
-	params := map[string]any{nameParam: connID}
-	switch {
-	case errors.Is(err, state.ErrConnectionUnknown):
-		return wrapHost(messages, err, "connection.unknown", params)
-	case errors.Is(err, state.ErrConnectionInUse):
-		return wrapHost(messages, err, "connection.in_use", params)
+	if errors.Is(err, state.ErrConnectionUnknown) {
+		return wrapHost(messages, err, "connection.unknown", map[string]any{nameParam: connID})
 	}
 	return err
+}
+
+func connectionInUseError(messages *hostMessages, connID, session string) error {
+	return wrapHost(messages, state.ErrConnectionInUse, "connection.in_use", map[string]any{nameParam: connID, sessionParam: session})
 }

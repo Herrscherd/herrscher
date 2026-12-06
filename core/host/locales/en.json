@@ -1378,7 +1378,12 @@
   },
   {
     "id": "connection.in_use",
-    "description": "connection rm refuses a connection a live session uses; Name is that identifier",
-    "other": "herrscher: connection {{.Name}} is used by a live session; close that session or change its connection, then run the removal again"
+    "description": "connection rm refuses a connection a live session uses; Name is that identifier, Session the session using it",
+    "other": "herrscher: connection {{.Name}} is used by the live session {{.Session}}; close that session or change its connection, then remove the connector again"
+  },
+  {
+    "id": "connection.connectors_unreadable",
+    "description": "a connector family cannot be read from its store; Family is the family",
+    "other": "herrscher: the {{.Family}} connectors cannot be read"
   }
 ]

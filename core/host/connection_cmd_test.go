@@ -104,7 +104,7 @@ func TestConnectionDefaultMovesTheMarkAndAnotherTypeKeepsItsOwn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	defaults := map[string]bool{}
+	defaults := make(map[string]bool)
 	for _, connection := range st.SnapshotConnections() {
 		if connection.Default {
 			defaults[connection.ID] = true

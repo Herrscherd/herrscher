@@ -52,7 +52,7 @@ func TestOneDefaultPerOwnerAndTypeAfterDefaultMoves(t *testing.T) {
 	if _, err := s.SetDefaultConnection("claude:max-2"); err != nil {
 		t.Fatal(err)
 	}
-	defaults := map[string]bool{}
+	defaults := make(map[string]bool)
 	for _, c := range s.SnapshotConnections() {
 		if c.Default {
 			defaults[c.ID] = true

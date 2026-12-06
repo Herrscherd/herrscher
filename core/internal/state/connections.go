@@ -34,10 +34,10 @@ func (s *State) SnapshotConnections() []Connection {
 }
 
 // FindConnection returns the connection with the given identifier.
-func (s *State) FindConnection(id string) (Connection, bool) {
+func (s *State) FindConnection(connID string) (Connection, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if idx := s.connectionIndexLocked(id); idx >= 0 {
+	if idx := s.connectionIndexLocked(connID); idx >= 0 {
 		return s.Connections[idx], true
 	}
 	return Connection{}, false
@@ -61,16 +61,16 @@ func (s *State) AddConnection(connection Connection) error {
 }
 
 // RemoveConnection drops a connection, reporting whether it was there, and refuses while a session names it.
-func (s *State) RemoveConnection(id string) (bool, error) {
+func (s *State) RemoveConnection(connID string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx := s.connectionIndexLocked(id)
+	idx := s.connectionIndexLocked(connID)
 	if idx < 0 {
 		return false, nil
 	}
 	for sessionIdx := range s.Sessions {
-		if s.Sessions[sessionIdx].Connection == id {
-			return false, fmt.Errorf("%w: %q is used by session %q", ErrConnectionInUse, id, s.Sessions[sessionIdx].Name)
+		if s.Sessions[sessionIdx].Connection == connID {
+			return false, fmt.Errorf("%w: %q is used by session %q", ErrConnectionInUse, connID, s.Sessions[sessionIdx].Name)
 		}
 	}
 	s.Connections = append(s.Connections[:idx], s.Connections[idx+1:]...)
@@ -78,12 +78,12 @@ func (s *State) RemoveConnection(id string) (bool, error) {
 }
 
 // SetDefaultConnection makes the connection the default of its owner and type, taking the mark from the previous holder.
-func (s *State) SetDefaultConnection(id string) (Connection, error) {
+func (s *State) SetDefaultConnection(connID string) (Connection, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx := s.connectionIndexLocked(id)
+	idx := s.connectionIndexLocked(connID)
 	if idx < 0 {
-		return Connection{}, fmt.Errorf("%w: %q", ErrConnectionUnknown, id)
+		return Connection{}, fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
 	s.clearDefaultLocked(s.Connections[idx].Owner, s.Connections[idx].Type)
 	s.Connections[idx].Default = true
@@ -91,12 +91,12 @@ func (s *State) SetDefaultConnection(id string) (Connection, error) {
 }
 
 // TouchConnection records a resolution of the connection, writing at most once per minute.
-func (s *State) TouchConnection(id string, now time.Time) error {
+func (s *State) TouchConnection(connID string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx := s.connectionIndexLocked(id)
+	idx := s.connectionIndexLocked(connID)
 	if idx < 0 {
-		return fmt.Errorf("%w: %q", ErrConnectionUnknown, id)
+		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
 	last := s.Connections[idx].LastUsed
 	if last != nil && now.Sub(*last) < lastUsedGranularity {
@@ -106,9 +106,9 @@ func (s *State) TouchConnection(id string, now time.Time) error {
 	return s.saveLocked()
 }
 
-func (s *State) connectionIndexLocked(id string) int {
+func (s *State) connectionIndexLocked(connID string) int {
 	for idx := range s.Connections {
-		if s.Connections[idx].ID == id {
+		if s.Connections[idx].ID == connID {
 			return idx
 		}
 	}

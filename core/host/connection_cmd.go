@@ -57,15 +57,15 @@ func addConnection(cliMessages *clitext.Messages, lang i18n.Language, store *sta
 	if err != nil {
 		return "", err
 	}
-	id := connectionType + ":" + name
-	connection := state.Connection{ID: id, Type: connectionType, Owner: owner, Default: input.Bool(connDefaultParam)}
+	connID := connectionType + ":" + name
+	connection := state.Connection{ID: connID, Type: connectionType, Owner: owner, Default: input.Bool(connDefaultParam)}
 	if err := store.AddConnection(connection); err != nil {
 		if errors.Is(err, state.ErrUnknownPerson) {
 			return "", personStoreError(messages, err, owner)
 		}
-		return "", connectionStoreError(messages, err, id)
+		return "", connectionStoreError(messages, err, connID)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: id, clitext.ParamOwner: owner}), nil
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: owner}), nil
 }
 
 func connectionRef(input contracts.Input, owner string) (string, string, error) {
@@ -136,18 +136,18 @@ func connectionRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages,
 }
 
 func removeConnection(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
-	id, err := connectionIDOperand(input)
+	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
 	}
-	found, err := store.RemoveConnection(id)
+	found, err := store.RemoveConnection(connID)
 	if err != nil {
-		return "", connectionStoreError(messages, err, id)
+		return "", connectionStoreError(messages, err, connID)
 	}
 	if !found {
-		return "", connectionStoreError(messages, state.ErrConnectionUnknown, id)
+		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionRemoved, clitext.Params{clitext.ParamID: id}), nil
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionRemoved, clitext.Params{clitext.ParamID: connID}), nil
 }
 
 func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -160,27 +160,27 @@ func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages
 }
 
 func defaultConnection(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
-	id, err := connectionIDOperand(input)
+	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
 	}
-	connection, err := store.SetDefaultConnection(id)
+	connection, err := store.SetDefaultConnection(connID)
 	if err != nil {
-		return "", connectionStoreError(messages, err, id)
+		return "", connectionStoreError(messages, err, connID)
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connection.ID}), nil
 }
 
 func connectionIDOperand(input contracts.Input) (string, error) {
-	id := strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
-	if id == "" {
+	connID := strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
+	if connID == "" {
 		return "", errConnectionRefMissing
 	}
-	return id, nil
+	return connID, nil
 }
 
-func connectionStoreError(messages *hostMessages, err error, id string) error {
-	params := map[string]any{nameParam: id}
+func connectionStoreError(messages *hostMessages, err error, connID string) error {
+	params := map[string]any{nameParam: connID}
 	switch {
 	case errors.Is(err, state.ErrConnectionExists):
 		return wrapHost(messages, err, "connection.exists", params)

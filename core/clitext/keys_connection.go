@@ -1,5 +1,6 @@
 package clitext
 
+// Connection verb keys: the help of each verb, and the replies and rows they print.
 const (
 	CmdHelpConnectionAdd          = "cli.help.cmd.connection.add"
 	CmdHelpConnectionList         = "cli.help.cmd.connection.list"

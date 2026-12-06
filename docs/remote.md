@@ -1046,11 +1046,11 @@ Not covered. These are the limits of this model:
      set` with an `--allow-` option; `host add` with `--host-key`; `person
      add` or `person link`; `vault set`, `vault rm`, `vault rotate` or `vault
      export`; `skill approve`; `role grant` or `role revoke`; `connection add`,
-     `connection remove`, `connection rm` or `connection default`; `device pair`,
+     `connection remove` or `connection default`; `device pair`,
      `approve`, `deny` or `revoke`; `mcp` with `add`, `remove`, `restart`,
      `import`, `enable`, `disable` or `rule`; or `grant` under any connector
      family, such as `herrscher drive grant`. Reads such as `approve rules`,
-     `role list`, `role show`, `connection list`, `connection show`, `device list`,
+     `role list`, `role show`, `connection list`, `device list`,
      `mcp list`, `vault list`, `person list` or `drive log` are left to the rules.
      `herrscher` counts wherever it stands in the command, so a redirection before
      it, a wrapper such

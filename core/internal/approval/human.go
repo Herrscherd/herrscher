@@ -102,7 +102,7 @@ func writesHerrscher(args []string) bool {
 	case "mcp":
 		return slices.Contains([]string{wordAdd, "remove", "restart", "import", "enable", "disable", "rule"}, verb)
 	case "connection":
-		return slices.Contains([]string{wordAdd, "remove", "rm", "default"}, verb)
+		return slices.Contains([]string{wordAdd, "remove", "default"}, verb)
 	}
 	return verb == "grant"
 }

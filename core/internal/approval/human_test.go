@@ -472,7 +472,6 @@ func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 		"herrscher connection add github --owner sam --default",
 		"herrscher connection add gmail:perso",
 		"herrscher connection remove codex:work",
-		"herrscher connection rm codex:work",
 		"herrscher connection default claude:work",
 		"/usr/bin/herrscher connection default claude:work",
 	} {
@@ -483,7 +482,6 @@ func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 	for _, subject := range []string{
 		"herrscher connection list",
 		"herrscher connection list --json",
-		"herrscher connection show claude:work",
 		`git commit -m "herrscher: connection notes"`,
 		"herrscher session send connection",
 	} {

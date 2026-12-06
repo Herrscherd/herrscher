@@ -138,3 +138,19 @@ func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
 		t.Fatalf("notes log = %q, %v, want the refused write journaled", out, err)
 	}
 }
+
+func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *testing.T) {
+	rig, store := newNotesRig(t, connectors.AccessWrite)
+	if _, err := rig.dispatch(t, "notes", "purge", "--key", "ideas/today", "--book", "mine"); err == nil || !strings.Contains(err.Error(), "only the operator") {
+		t.Fatalf("an admin verb from a session: err = %v, want the operator-only refusal", err)
+	}
+	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+		t.Fatalf("the operator was asked about an admin verb the session may not run: %+v", pending)
+	}
+	store.mu.Lock()
+	saved := store.texts["ideas/today"]
+	store.mu.Unlock()
+	if saved != "write the port" {
+		t.Fatalf("the note holds %q after a refused purge", saved)
+	}
+}

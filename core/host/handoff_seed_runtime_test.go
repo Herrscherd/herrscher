@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -15,6 +16,17 @@ import (
 
 func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
+	t.Cleanup(func() {
+		_, err := os.Stat(filepath.Join(home, ".herrscher"))
+		if err == nil {
+			t.Error("the daemon handoff wrote a .herrscher directory under HOME: its memory vault is not isolated")
+		} else if !os.IsNotExist(err) {
+			t.Error(err)
+		}
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	approvalTab := newApprovalTable(io.Discard)

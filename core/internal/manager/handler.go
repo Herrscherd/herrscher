@@ -102,12 +102,14 @@ func (h *Handler) mcpSemaphore() chan struct{} {
 	return h.mcpSlot
 }
 
+type mcpSlotKey struct{}
+
 func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error) {
 	ctx, cancel := h.mcpOperationContext(ctx)
 	slot := h.mcpSemaphore()
 	select {
 	case slot <- struct{}{}:
-		return ctx, func() {
+		return context.WithValue(ctx, mcpSlotKey{}, slot), func() {
 			<-slot
 			cancel()
 		}, nil
@@ -115,6 +117,18 @@ func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error)
 		cancel()
 		return nil, nil, h.localized(ErrMCPBusy, clitext.HostErrMCPBusy)
 	}
+}
+
+func (h *Handler) askTrackedConsent(ctx context.Context, session, rel string) bool {
+	slot, held := ctx.Value(mcpSlotKey{}).(chan struct{})
+	if held {
+		<-slot
+	}
+	answer := h.trackedConsent(ctx, session, rel)
+	if held {
+		slot <- struct{}{}
+	}
+	return answer
 }
 
 // SetTrackedConsent wires the operator's answer to the regeneration of a provider file git tracks.
@@ -127,7 +141,7 @@ func (h *Handler) withTrackedConsent(ctx context.Context, session string) contex
 		return ctx
 	}
 	return agent.WithTrackedConsent(ctx, func(ctx context.Context, rel string) bool {
-		return h.trackedConsent(ctx, session, rel)
+		return h.askTrackedConsent(ctx, session, rel)
 	})
 }
 

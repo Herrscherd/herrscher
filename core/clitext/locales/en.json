@@ -8945,7 +8945,7 @@
     "other": "refusing to regenerate {{.Path}}: git tracks it. Take it out of the index with git rm --cached, then start the session again"
   },
   {
-    "id": "cli.host.err.mcp_tracked_secret",
+    "id": "cli.host.err.mcp_tracked_env",
     "description": "Reply of a host command, a provider configuration file tracked by git would receive environment values of its MCP servers",
     "other": "refusing to write environment values into {{.Path}}: git tracks it. Take it out of the index with git rm --cached, or remove the environment values of its servers"
   },

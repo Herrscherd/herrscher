@@ -372,7 +372,7 @@ func (a Agent) MaterializeIntoAs(dst, worktreePath, herrscherBin string) error {
 	return a.materializeSelected(dst, worktreePath, herrscherBin, selection, nil)
 }
 
-func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selection MCPSelection, accepted []string) error {
+func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selection MCPSelection, accepted map[string]string) error {
 	return withHome(dst, func(home homeFS) error {
 		files, err := a.materializeHome(home, worktreePath, herrscherBin, selection, accepted)
 		if err != nil {
@@ -382,7 +382,7 @@ func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selec
 	})
 }
 
-func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection, accepted []string) ([]providerFile, error) {
+func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection, accepted map[string]string) ([]providerFile, error) {
 	files, err := a.providerFiles(selection, worktreePath)
 	if err != nil {
 		return nil, err
@@ -390,7 +390,7 @@ func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, s
 	if err := home.sweepScratch(); err != nil {
 		return nil, err
 	}
-	if err := checkFootprints(home, withoutAccepted(providerRels(), accepted)); err != nil {
+	if err := checkFootprints(home, providerRels(), accepted); err != nil {
 		return nil, err
 	}
 	if err := a.writeSettings(home, worktreePath, herrscherBin, sortedServerNames(selection.Servers)); err != nil {
@@ -509,7 +509,11 @@ func (e *SymlinkedFileError) Error() string {
 // Exported because on a remote host it runs where the repository is, from the
 // worktree verb, rather than beside the file writes.
 func EnsureGitExcludes(ctx context.Context, worktree string) error {
-	if !isWorkTree(ctx, worktree) {
+	inside, err := isWorkTree(ctx, worktree)
+	if err != nil {
+		return err
+	}
+	if !inside {
 		return nil
 	}
 	out, err := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--git-path", "info/exclude").Output()
@@ -553,7 +557,22 @@ func EnsureGitExcludes(ctx context.Context, worktree string) error {
 	return nil
 }
 
-func isWorkTree(ctx context.Context, worktree string) bool {
-	inside, err := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--is-inside-work-tree").Output()
-	return err == nil && strings.TrimSpace(string(inside)) == "true"
+func isWorkTree(ctx context.Context, worktree string) (bool, error) {
+	command := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--is-inside-work-tree")
+	command.Env = append(os.Environ(), "LC_ALL=C")
+	inside, err := command.Output()
+	if notInsideGit(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("inspect git worktree %s: %w", worktree, err)
+	}
+	return strings.TrimSpace(string(inside)) == "true", nil
 }
+
+func notInsideGit(err error) bool {
+	var exitErr *exec.ExitError
+	return errors.As(err, &exitErr) && exitErr.ExitCode() == gitNotARepositoryExit && strings.Contains(string(exitErr.Stderr), "not a git repository")
+}
+
+const gitNotARepositoryExit = 128

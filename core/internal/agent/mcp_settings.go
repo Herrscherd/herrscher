@@ -558,7 +558,7 @@ func ApplyStagedAgent(ctx context.Context, worktree string, payload []byte) erro
 		return err
 	}
 	return withHome(worktree, func(home homeFS) error {
-		if err := checkFootprints(home, providerRels()); err != nil {
+		if err := checkFootprints(home, providerRels(), nil); err != nil {
 			return err
 		}
 		recorded, err := readFootprints(home)

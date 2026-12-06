@@ -136,7 +136,7 @@ func CheckProviderFiles(ctx context.Context, worktree string) error {
 		return err
 	}
 	return withHome(worktree, func(home homeFS) error {
-		return checkFootprints(home, providerRels())
+		return checkFootprints(home, providerRels(), nil)
 	})
 }
 
@@ -186,7 +186,7 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 		if scratchErr := home.sweepScratch(); scratchErr != nil {
 			return scratchErr
 		}
-		if footprintErr := checkFootprints(home, withoutAccepted(providerRels(), accepted)); footprintErr != nil {
+		if footprintErr := checkFootprints(home, providerRels(), accepted); footprintErr != nil {
 			return footprintErr
 		}
 		recorded, err := readFootprints(home)
@@ -209,7 +209,7 @@ func ClearMCP(ctx context.Context, worktree string) error {
 }
 
 func clearProviderFiles(home homeFS) error {
-	if err := checkFootprints(home, providerRels()); err != nil {
+	if err := checkFootprints(home, providerRels(), nil); err != nil {
 		return err
 	}
 	recorded, err := readFootprints(home)
@@ -247,7 +247,11 @@ func IsTrackedFile(ctx context.Context, path string) (bool, error) {
 		return false, fmt.Errorf("resolve %s: %w", path, err)
 	}
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
-	if !isWorkTree(ctx, dir) {
+	inside, err := isWorkTree(ctx, dir)
+	if err != nil {
+		return false, err
+	}
+	if !inside {
 		return false, nil
 	}
 	out, err := listTracked(ctx, dir)
@@ -277,18 +281,31 @@ func refuseTrackedFiles(ctx context.Context, worktree string) error {
 }
 
 func trackedProviderFiles(ctx context.Context, worktree string) ([]string, error) {
-	if !isWorkTree(ctx, worktree) {
+	inside, err := isWorkTree(ctx, worktree)
+	if err != nil {
+		return nil, err
+	}
+	if !inside {
 		return nil, nil
 	}
-	listing := exec.CommandContext(ctx, "git", "ls-files", "--", claudeMCPFile, cursorMCPFile, codexMCPFile)
+	listing := exec.CommandContext(ctx, "git", "ls-files", "--", icasePathspec(claudeMCPFile), icasePathspec(cursorMCPFile), icasePathspec(codexMCPFile))
 	listing.Dir = worktree
 	out, err := listing.Output()
 	if err != nil {
 		return nil, fmt.Errorf("list tracked files: %w", err)
 	}
-	return slices.DeleteFunc(strings.Split(strings.TrimSpace(string(out)), "\n"), func(path string) bool {
-		return path == ""
-	}), nil
+	listed := strings.Split(strings.TrimSpace(string(out)), "\n")
+	var tracked []string
+	for _, rel := range providerRels() {
+		if slices.ContainsFunc(listed, func(path string) bool { return strings.EqualFold(path, rel) }) {
+			tracked = append(tracked, rel)
+		}
+	}
+	return tracked, nil
+}
+
+func icasePathspec(rel string) string {
+	return ":(icase)" + rel
 }
 
 type footprints struct {
@@ -306,7 +323,7 @@ func (f footprints) pendingMatches(rel, hash string) bool {
 	return known && pending == hash
 }
 
-func checkFootprints(home homeFS, rels []string) error {
+func checkFootprints(home homeFS, rels []string, accepted map[string]string) error {
 	recorded, err := readFootprints(home)
 	if err != nil {
 		return err
@@ -319,8 +336,14 @@ func checkFootprints(home homeFS, rels []string) error {
 		if err != nil {
 			return fmt.Errorf("read %s: %w", rel, err)
 		}
-		footprint, known := recorded.Validated[rel]
 		hash := footprintOf(current)
+		if answered, consented := accepted[rel]; consented {
+			if hash != answered {
+				return &HandEditedError{Path: rel}
+			}
+			continue
+		}
+		footprint, known := recorded.Validated[rel]
 		if known && hash == footprint || recorded.pendingMatches(rel, hash) {
 			continue
 		}

@@ -8945,7 +8945,7 @@
     "other": "fichier suivi refusé : {{.Path}} est suivi par git. Le retirer de l'index avec git rm --cached, puis relancer la session"
   },
   {
-    "id": "cli.host.err.mcp_tracked_secret",
+    "id": "cli.host.err.mcp_tracked_env",
     "description": "Reply of a host command, a provider configuration file tracked by git would receive environment values of its MCP servers",
     "other": "refus d'écrire des valeurs d'environnement dans {{.Path}} : git le suit. Le retirer de l'index avec git rm --cached, ou retirer les valeurs d'environnement de ses serveurs"
   },

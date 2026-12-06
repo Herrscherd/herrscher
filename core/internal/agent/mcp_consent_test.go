@@ -25,9 +25,13 @@ func trackProviderFile(t *testing.T, wt, rel string, content []byte) {
 	runGit(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
 }
 
+func trackedContext(consent TrackedConsent) context.Context {
+	return WithTrackedConsent(context.Background(), TrackedGate{Consent: consent, Questions: &TrackedQuestions{}})
+}
+
 func recordingConsent(answer func(rel string) bool) (context.Context, *[]string) {
 	var asked []string
-	return WithTrackedConsent(context.Background(), &TrackedQuestions{}, func(_ context.Context, rel string, ask bool) bool {
+	return trackedContext(func(_ context.Context, rel string, ask bool) bool {
 		if !ask {
 			return true
 		}
@@ -117,7 +121,7 @@ func TestMaterializeAsksAgainWhenTheTrackedFileChangedDuringTheQuestion(t *testi
 	wt := t.TempDir()
 	trackProviderFile(t, wt, ".cursor/mcp.json", []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	var asked int
-	ctx := WithTrackedConsent(context.Background(), &TrackedQuestions{}, func(_ context.Context, _ string, ask bool) bool {
+	ctx := trackedContext(func(_ context.Context, _ string, ask bool) bool {
 		if !ask {
 			return true
 		}
@@ -247,7 +251,7 @@ func TestMaterializeKeepsARetainedTrackedFileAfterTheOperatorDeniesIt(t *testing
 	if err := a.Materialize(accept, wt); err != nil {
 		t.Fatalf("first Materialize = %v", err)
 	}
-	refuse := WithTrackedConsent(context.Background(), &TrackedQuestions{}, func(_ context.Context, _ string, _ bool) bool {
+	refuse := trackedContext(func(_ context.Context, _ string, _ bool) bool {
 		return false
 	})
 	err := a.Materialize(refuse, wt)
@@ -303,6 +307,7 @@ func TestCheckFootprintsRefusesAFileOtherThanTheOneAnswered(t *testing.T) {
 func TestAskTrackedConsentSharesOneQuestionPerFile(t *testing.T) {
 	wt := t.TempDir()
 	file := trackedFile{name: claudeMCPFile, rel: claudeMCPFile}
+	wanted := footprintOf([]byte("wanted"))
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var asked atomic.Int32
@@ -314,11 +319,11 @@ func TestAskTrackedConsentSharesOneQuestionPerFile(t *testing.T) {
 		return true
 	}
 	ctx := context.Background()
-	gate := trackedGate{consent: consent, questions: &TrackedQuestions{}}
+	gate := TrackedGate{Consent: consent, Questions: &TrackedQuestions{}}
 	answers := make(chan string, 2)
 	errs := make(chan error, 2)
 	ask := func() {
-		hash, err := askTrackedConsent(ctx, wt, gate, file)
+		hash, err := askTrackedConsent(ctx, wt, gate, file, wanted)
 		answers <- hash
 		errs <- err
 	}
@@ -340,6 +345,7 @@ func TestAskTrackedConsentSharesOneQuestionPerFile(t *testing.T) {
 func TestAskTrackedConsentRefusesTheSecondSessionWhenTheFirstIsRefused(t *testing.T) {
 	wt := t.TempDir()
 	file := trackedFile{name: claudeMCPFile, rel: claudeMCPFile}
+	wanted := footprintOf([]byte("wanted"))
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var asked atomic.Int32
@@ -351,10 +357,10 @@ func TestAskTrackedConsentRefusesTheSecondSessionWhenTheFirstIsRefused(t *testin
 		return false
 	}
 	ctx := context.Background()
-	gate := trackedGate{consent: consent, questions: &TrackedQuestions{}}
+	gate := TrackedGate{Consent: consent, Questions: &TrackedQuestions{}}
 	errs := make(chan error, 2)
 	ask := func() {
-		_, err := askTrackedConsent(ctx, wt, gate, file)
+		_, err := askTrackedConsent(ctx, wt, gate, file, wanted)
 		errs <- err
 	}
 	go ask()

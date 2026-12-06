@@ -129,21 +129,19 @@ func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error)
 	}
 }
 
-func (h *Handler) askTrackedConsent(ctx context.Context, session, rel string, ask bool) bool {
-	if !ask {
-		return h.trackedConsent(ctx, session, rel, false)
-	}
+func (h *Handler) yieldMCPSlot(ctx context.Context, wait func()) bool {
 	hold, held := ctx.Value(mcpSlotKey{}).(*mcpHold)
 	if !held || !hold.held {
-		return h.trackedConsent(ctx, session, rel, true)
+		wait()
+		return true
 	}
 	hold.held = false
 	<-hold.slot
-	answer := h.trackedConsent(ctx, session, rel, true)
+	wait()
 	select {
 	case hold.slot <- struct{}{}:
 		hold.held = true
-		return answer
+		return true
 	case <-ctx.Done():
 		return false
 	}
@@ -158,8 +156,12 @@ func (h *Handler) withTrackedConsent(ctx context.Context, session string) contex
 	if h.trackedConsent == nil {
 		return ctx
 	}
-	return agent.WithTrackedConsent(ctx, &h.trackedQuestions, func(ctx context.Context, rel string, ask bool) bool {
-		return h.askTrackedConsent(ctx, session, rel, ask)
+	return agent.WithTrackedConsent(ctx, agent.TrackedGate{
+		Consent: func(ctx context.Context, rel string, ask bool) bool {
+			return h.trackedConsent(ctx, session, rel, ask)
+		},
+		Questions: &h.trackedQuestions,
+		Pause:     h.yieldMCPSlot,
 	})
 }
 

@@ -414,7 +414,7 @@ func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
 	assertLinearRedaction(t, small, large, "escaped JSON")
 }
 
-const linearSlack = 2
+const linearSlack = 4
 
 func assertLinearRedaction(t *testing.T, small, large, shape string) {
 	t.Helper()

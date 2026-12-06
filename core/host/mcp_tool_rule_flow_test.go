@@ -64,7 +64,7 @@ func TestSmartNeverJudgesAnAskRuledToolOnlyThroughTheOperator(t *testing.T) {
 		t.Fatal(err)
 	}
 	decided := decideInBackground(desk, "smart", "mcp__docs__search")
-	pending := awaitPendingLive(t, approvalTab, 1)
+	pending := awaitPendingLive(t, approvalTab)
 	if !answerApproval(approvalTab, pending[0].ID, approval.Allow) {
 		t.Fatal("the question vanished before the operator answered")
 	}
@@ -88,7 +88,7 @@ func TestAskRuleGoesToTheOperatorInAskMode(t *testing.T) {
 				t.Fatal(err)
 			}
 			decided := decideInBackground(desk, "asking", "mcp__docs__search")
-			pending := awaitPendingLive(t, approvalTab, 1)
+			pending := awaitPendingLive(t, approvalTab)
 			if !answerApproval(approvalTab, pending[0].ID, answer) {
 				t.Fatal("the question vanished before the operator answered")
 			}

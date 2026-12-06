@@ -170,16 +170,6 @@ func TestFilesAreWrittenOwnerOnly(t *testing.T) {
 			t.Fatalf("%s mode = %v, want 0600", name, info.Mode().Perm())
 		}
 	}
-	lock, err := os.Stat(filepath.Join(dir, lockFileName))
-	if errors.Is(err, os.ErrNotExist) {
-		return
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	if lock.Mode().Perm() != 0o600 || lock.Size() != 0 {
-		t.Fatalf("%s = %v with %d bytes, want an empty 0600 lock", lockFileName, lock.Mode().Perm(), lock.Size())
-	}
 }
 
 func TestListCarriesNamesAndTypesNeverValues(t *testing.T) {

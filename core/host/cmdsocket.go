@@ -217,7 +217,7 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 	stoppedCh := make(chan struct{})
 	releasedCh := make(chan struct{})
 	accepting := make(chan struct{})
-	var handlers sync.WaitGroup
+	var handlers commandHandlers
 	conns := newOpenConns()
 	go func() {
 		defer close(accepting)
@@ -227,9 +227,9 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 				return
 			}
 			conns.add(conn)
-			handlers.Add(1)
+			handlers.add()
 			go func() {
-				defer handlers.Done()
+				defer handlers.done()
 				defer conns.remove(conn)
 				handleCommandConn(ctx, conn, disp, readTimeout)
 			}()
@@ -240,7 +240,7 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 		closeRead(listener)
 		<-accepting
 		close(stoppedCh)
-		if !joinHandlersWithin(&handlers, joinBudget) {
+		if !handlers.joinWithin(joinBudget) {
 			conns.closeAll()
 			onOverrun(joinBudget)
 		}
@@ -249,16 +249,42 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 	return commandAcceptor{stopped: stoppedCh, released: releasedCh}
 }
 
-func joinHandlersWithin(handlers *sync.WaitGroup, budget time.Duration) bool {
-	finished := make(chan struct{})
-	go func() {
-		handlers.Wait()
-		close(finished)
-	}()
+type commandHandlers struct {
+	mu     sync.Mutex
+	active int
+	idle   chan struct{}
+}
+
+func (h *commandHandlers) add() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.active == 0 {
+		h.idle = make(chan struct{})
+	}
+	h.active++
+}
+
+func (h *commandHandlers) done() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.active--
+	if h.active == 0 {
+		close(h.idle)
+	}
+}
+
+func (h *commandHandlers) joinWithin(budget time.Duration) bool {
+	h.mu.Lock()
+	if h.active == 0 {
+		h.mu.Unlock()
+		return true
+	}
+	idle := h.idle
+	h.mu.Unlock()
 	timer := time.NewTimer(budget)
 	defer timer.Stop()
 	select {
-	case <-finished:
+	case <-idle:
 		return true
 	case <-timer.C:
 		return false

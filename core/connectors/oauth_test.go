@@ -79,6 +79,7 @@ type fakeOAuthProvider struct {
 	refreshClientsMu sync.Mutex
 	refreshClients   []string
 	revokeRefused    bool
+	holdRevoke       func(context.Context)
 	revocationsMu    sync.Mutex
 	revocations      []url.Values
 }
@@ -112,6 +113,9 @@ func (p *fakeOAuthProvider) revoke(writer http.ResponseWriter, request *http.Req
 	p.revocationsMu.Lock()
 	p.revocations = append(p.revocations, request.PostForm)
 	p.revocationsMu.Unlock()
+	if p.holdRevoke != nil {
+		p.holdRevoke(request.Context())
+	}
 	if p.revokeRefused {
 		writer.WriteHeader(http.StatusInternalServerError)
 		return
@@ -903,5 +907,99 @@ func TestBuildRefusesAnOAuthInstanceWithoutItsClientID(t *testing.T) {
 	defer provider.refreshClientsMu.Unlock()
 	if len(provider.refreshClients) != 0 {
 		t.Fatalf("a refresh went out without a client ID: %q", provider.refreshClients)
+	}
+}
+
+type boundedErasureTokens struct {
+	*memoryTokens
+}
+
+func (s boundedErasureTokens) Forget(ctx context.Context, slot string) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(3 * time.Second):
+	}
+	return s.memoryTokens.Forget(ctx, slot)
+}
+
+func TestRemoveKeepsTheWarningOnEveryCallUntilTheInstanceIsGone(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	provider.revokeRefused = true
+	fake, service, _ := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service)
+	fake.SetForgetBroken(true)
+
+	outcome, err := service.Remove(t.Context(), testInstance)
+	if !errors.Is(err, ErrRemoveAgain) || outcome != RevocationNotConfirmed {
+		t.Fatalf("first Remove = %v, outcome %v, want ErrRemoveAgain with the refused revocation", err, outcome)
+	}
+	fake.SetForgetBroken(false)
+	outcome, err = service.Remove(t.Context(), testInstance)
+	if err != nil || outcome != RevocationNotConfirmed {
+		t.Fatalf("second Remove = %v, outcome %v, want the refused revocation reported again", err, outcome)
+	}
+	if _, err := service.Catalog().Find(testInstance); err == nil {
+		t.Fatal("the second Remove left the instance in the catalogue")
+	}
+}
+
+func TestRemoveCompletesTheRevocationWhenItsCallerIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	provider := newFakeOAuthProvider(t)
+	provider.holdRevoke = func(context.Context) { cancel() }
+	_, service, store := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service)
+
+	outcome, err := service.Remove(ctx, testInstance)
+	if err != nil || outcome != RevocationConfirmed {
+		t.Fatalf("Remove cancelled during the revocation = %v, outcome %v, want the removal completed", err, outcome)
+	}
+	if _, err := store.Load(t.Context(), service.tokenSlot(testInstance)); !errors.Is(err, oauthflow.ErrNoTokens) {
+		t.Fatalf("after a cancelled Remove the vault still holds the tokens: %v", err)
+	}
+	if _, err := service.Catalog().Find(testInstance); err == nil {
+		t.Fatal("a cancelled Remove left the instance in the catalogue")
+	}
+}
+
+func TestRemoveReturnsAtItsBoundWhenTheProviderNeverAnswers(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	provider.holdRevoke = func(ctx context.Context) { <-ctx.Done() }
+	_, service, _ := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service)
+	service.forgetBound = 100 * time.Millisecond
+
+	started := time.Now()
+	outcome, err := service.Remove(t.Context(), testInstance)
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Fatalf("Remove waited %v for a silent provider, want it bounded by the removal bound", elapsed)
+	}
+	if err != nil || outcome != RevocationNotConfirmed {
+		t.Fatalf("Remove against a silent provider = %v, outcome %v, want the revocation not confirmed", err, outcome)
+	}
+}
+
+func TestRemoveGivesUpAnErasureThatOutlivesItsBound(t *testing.T) {
+	provider := newFakeOAuthProvider(t)
+	_, service, store := oauthService(t, provider)
+	connectOAuthInstance(t, provider, service)
+	service = service.WithTokenStore(boundedErasureTokens{store})
+	service.forgetBound = 100 * time.Millisecond
+
+	started := time.Now()
+	_, err := service.Remove(t.Context(), testInstance)
+	if elapsed := time.Since(started); elapsed > 2*time.Second {
+		t.Fatalf("Remove waited %v for an erasure that outlives the bound, want it to give up at the bound", elapsed)
+	}
+	if !errors.Is(err, ErrRemoveAgain) {
+		t.Fatalf("Remove = %v, want ErrRemoveAgain", err)
+	}
+	if _, asErr := errors.AsType[*ForgetStalledError](err); !asErr {
+		t.Fatalf("Remove = %v, want a *ForgetStalledError for the erasure that ran out of time", err)
+	}
+	if _, findErr := service.Catalog().Find(testInstance); findErr != nil {
+		t.Fatalf("the instance left the catalogue before its tokens were erased: %v", findErr)
 	}
 }

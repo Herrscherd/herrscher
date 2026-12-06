@@ -8325,6 +8325,11 @@
     "other": "the connector did not finish removing this instance: run remove again to finish"
   },
   {
+    "id": "cli.host.fault.connector_revocation_unconfirmed",
+    "description": "Error of the remove verb when the removal failed and the provider did not confirm the revocation of the tokens",
+    "other": "the tokens of {{.Instance}} are not revoked at the provider: revoke them in your account at the provider, then run remove again to finish"
+  },
+  {
     "id": "cli.host.fault.connector_sync_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "another sync of this connector is still running: wait for it to end, then try again"

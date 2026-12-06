@@ -18,12 +18,14 @@ var (
 	ErrRevocationURL = errors.New("the revocation endpoint is not an https URL with a host")
 )
 
-// Revocation tells whether the provider confirmed the revocation of the tokens of an instance.
+// Revocation is the outcome of revoking the tokens of an instance at its provider.
 type Revocation int
 
 const (
+	// RevocationNotRequired reports an instance whose kind names no revocation endpoint.
+	RevocationNotRequired Revocation = iota
 	// RevocationConfirmed reports a revocation the provider confirmed, or nothing to revoke.
-	RevocationConfirmed Revocation = iota
+	RevocationConfirmed
 	// RevocationNotConfirmed reports a revocation the provider refused or could not be asked.
 	RevocationNotConfirmed
 )

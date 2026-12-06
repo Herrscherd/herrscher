@@ -159,7 +159,7 @@ func (s Service) tokenState(ctx context.Context, instance *Instance) (bool, bool
 	return false, true
 }
 
-func (s Service) forgetTokens(ctx context.Context, instance Instance) (RevocationOutcome, error) {
+func (s Service) forgetTokens(ctx context.Context, instance Instance, record func(oauthflow.Revocation) error) (RevocationOutcome, error) {
 	kind := s.kindOf(instance.Kind)
 	if kind.SignIn != contracts.SignInOAuth {
 		return RevocationNotRequired, nil
@@ -171,13 +171,9 @@ func (s Service) forgetTokens(ctx context.Context, instance Instance) (Revocatio
 	}
 	endpoint, err := s.endpointOf(instance)
 	if err != nil {
-		return RevocationNotConfirmed, refresher.Forget(ctx, slot)
+		return RevocationNotConfirmed, errors.Join(record(oauthflow.RevocationNotConfirmed), refresher.Forget(ctx, slot))
 	}
-	revocation, err := refresher.RevokeAndForget(ctx, slot, endpoint)
-	if revocation == oauthflow.RevocationNotConfirmed {
-		return RevocationNotConfirmed, err
-	}
-	return RevocationConfirmed, err
+	return refresher.RevokeAndForget(ctx, slot, endpoint, record)
 }
 
 func (s Service) forgetSlot(ctx context.Context, kind, slot string) error {

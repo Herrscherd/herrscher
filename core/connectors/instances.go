@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
 func (s Service) kindOf(name string) contracts.ConnectorKind {
@@ -119,7 +120,7 @@ func (e *ForgetStalledError) MessageKey() string { return clitext.HostFaultConne
 // MessageParams gives no parameter: the catalogue text names no value.
 func (e *ForgetStalledError) MessageParams() map[string]any { return nil }
 
-// Remove disconnects an instance: its tokens are revoked at the provider and dropped even when the provider does not confirm, then, within the bound of the removal, the connector forgets what it keeps and the catalogue drops the instance; the outcome tells whether the revocation was confirmed.
+// Remove disconnects an instance, revoking its OAuth tokens at the provider before it forgets them.
 func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, error) {
 	instance, err := s.catalog.Find(name)
 	if err != nil {
@@ -134,17 +135,17 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 		return RevocationNotRequired, err
 	}
 	defer release()
-	outcome, err := s.forgetTokens(ctx, instance)
-	if err != nil {
-		return outcome, err
-	}
 	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.forgetBound)
 	defer cancel()
+	outcome, err := s.forgetTokens(finish, instance, s.recordRevocation(finish, name))
+	if instance.RevocationUnconfirmed {
+		outcome = RevocationNotConfirmed
+	}
+	if err != nil {
+		return outcome, removeAgain(name, finish, err)
+	}
 	if err := s.connector.Forget(finish, config); err != nil {
-		if finish.Err() != nil {
-			return outcome, errors.Join(ErrRemoveAgain, &ForgetStalledError{Name: name, Cause: err})
-		}
-		return outcome, errors.Join(ErrRemoveAgain, err)
+		return outcome, removeAgain(name, finish, err)
 	}
 	if err := s.catalog.Remove(finish, name); err != nil {
 		return outcome, errors.Join(ErrRemoveAgain, err)
@@ -152,16 +153,35 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	return outcome, nil
 }
 
+func removeAgain(name string, finish context.Context, cause error) error {
+	if finish.Err() != nil {
+		return errors.Join(ErrRemoveAgain, &ForgetStalledError{Name: name, Cause: cause})
+	}
+	return errors.Join(ErrRemoveAgain, cause)
+}
+
+func (s Service) recordRevocation(ctx context.Context, name string) func(oauthflow.Revocation) error {
+	return func(outcome oauthflow.Revocation) error {
+		if outcome == oauthflow.RevocationConfirmed {
+			return nil
+		}
+		return s.catalog.Update(ctx, name, func(instance *Instance) error {
+			instance.RevocationUnconfirmed = true
+			return nil
+		})
+	}
+}
+
 // RevocationOutcome tells what the provider did about the tokens of a removed instance.
-type RevocationOutcome int
+type RevocationOutcome = oauthflow.Revocation
 
 const (
-	// RevocationNotRequired reports an instance whose kind names no revocation endpoint, so that no provider was asked.
-	RevocationNotRequired RevocationOutcome = iota
-	// RevocationConfirmed reports a revocation the provider confirmed, or an instance that held no token to revoke.
-	RevocationConfirmed
-	// RevocationNotConfirmed reports a revocation the provider refused or could not be asked: the tokens are dropped and the operator revokes them in the provider's account.
-	RevocationNotConfirmed
+	// RevocationNotRequired reports an instance whose kind names no revocation endpoint.
+	RevocationNotRequired = oauthflow.RevocationNotRequired
+	// RevocationConfirmed reports a revocation the provider confirmed, or nothing to revoke.
+	RevocationConfirmed = oauthflow.RevocationConfirmed
+	// RevocationNotConfirmed reports a revocation the provider refused or could not be asked.
+	RevocationNotConfirmed = oauthflow.RevocationNotConfirmed
 )
 
 // SignIn runs the interactive sign in of instance's kind, with run filled

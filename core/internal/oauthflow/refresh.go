@@ -97,8 +97,8 @@ func (r *Refresher) Forget(ctx context.Context, slot string) error {
 	return r.store.Forget(ctx, slot)
 }
 
-// RevokeAndForget revokes the tokens of slot at the provider of endpoint, then drops them under the same wait as Forget, holding the slot lock for up to the revocation limit so that AccessFor of the same slot waits that long; a revocation the provider does not confirm never keeps the tokens, and the returned Revocation reports it while the error reports only a failure to drop them.
-func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (Revocation, error) {
+// RevokeAndForget revokes the tokens of slot at the provider of endpoint, then drops them.
+func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint, onRevoked func(Revocation) error) (Revocation, error) {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {
 		return RevocationNotConfirmed, err
@@ -108,7 +108,8 @@ func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint c
 	if r.revokeStored(ctx, slot, endpoint) != nil {
 		outcome = RevocationNotConfirmed
 	}
-	return outcome, r.store.Forget(context.WithoutCancel(ctx), slot)
+	recordErr := onRevoked(outcome)
+	return outcome, errors.Join(recordErr, r.store.Forget(ctx, slot))
 }
 
 func (r *Refresher) revokeStored(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) error {

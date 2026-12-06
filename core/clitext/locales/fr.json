@@ -8325,6 +8325,11 @@
     "other": "le connecteur n'a pas fini de retirer cette instance : relance remove pour finir"
   },
   {
+    "id": "cli.host.fault.connector_revocation_unconfirmed",
+    "description": "Error of the remove verb when the removal failed and the provider did not confirm the revocation of the tokens",
+    "other": "les jetons de {{.Instance}} ne sont pas révoqués chez le fournisseur : révoquez-les dans votre compte chez le fournisseur, puis relancez remove pour finir"
+  },
+  {
     "id": "cli.host.fault.connector_sync_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "une synchro de ce connecteur tourne encore : réessaie quand elle sera finie"

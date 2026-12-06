@@ -420,6 +420,16 @@ func removeOAuthInstance(t *testing.T, rig driveRig, name string) (string, error
 	return call.out, call.err
 }
 
+func revocationFailureReplies(instance string) []string {
+	messages := clitext.NewMessages()
+	params := clitext.Params{clitext.ParamInstance: instance}
+	var texts []string
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		texts = append(texts, replyText(messages, lang).Text(clitext.HostFaultConnectorRevocationUnconfirmed, params))
+	}
+	return texts
+}
+
 func removalReplies(t *testing.T, instance string) ([]string, []string) {
 	t.Helper()
 	messages := clitext.NewMessages()
@@ -509,5 +519,31 @@ func TestTheLinkIsNotedBeforeItIsSentToTheOperator(t *testing.T) {
 	browse(t, provider.server.Client(), provider.linkIn(private[0]))
 	if call := <-done; call.err != nil {
 		t.Fatalf("the oauth add failed: %v", call.err)
+	}
+}
+
+func TestRemovingAnOAuthInstanceKeepsTheWarningWhenItFailsAndWhenItIsRunAgain(t *testing.T) {
+	provider := newOAuthProvider(t)
+	provider.refuseRevoke.Store(true)
+	rig, tokens := newOAuthAddRig(t, provider)
+	addOAuthInstance(t, rig, "box")
+	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+	rig.fake.SetForgetBroken(true)
+
+	out, err := removeOAuthInstance(t, rig, "box")
+	if err == nil {
+		t.Fatalf("the first drive remove box answered %q, want the failure that asks to run remove again", out)
+	}
+	if !containsAny(err.Error(), revocationFailureReplies("box")) {
+		t.Fatalf("the first drive remove box failed with %q, want the instruction to revoke the tokens at the provider and run remove again", err)
+	}
+
+	rig.fake.SetForgetBroken(false)
+	out, err = removeOAuthInstance(t, rig, "box")
+	if err != nil {
+		t.Fatalf("the second drive remove box = %v, want the instance removed", err)
+	}
+	if _, unconfirmed := removalReplies(t, "box"); !containsAny(out, unconfirmed) {
+		t.Fatalf("the second drive remove box answered %q, want the warning that the provider did not confirm the revocation", out)
 	}
 }

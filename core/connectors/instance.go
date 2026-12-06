@@ -20,12 +20,13 @@ var ErrOutsideFolders = errors.New("the path sits in none of the folders this in
 // access of an agent the instance does not name, and of a session that runs no
 // agent. The folders are the scopes of the connector.
 type Instance struct {
-	Name     string            `json:"name"`
-	Kind     string            `json:"kind"`
-	Folders  []string          `json:"folders,omitempty"`
-	Default  Access            `json:"default"`
-	Agents   map[string]Access `json:"agents,omitempty"`
-	Settings map[string]string `json:"settings,omitempty"`
+	Name                  string            `json:"name"`
+	Kind                  string            `json:"kind"`
+	Folders               []string          `json:"folders,omitempty"`
+	Default               Access            `json:"default"`
+	Agents                map[string]Access `json:"agents,omitempty"`
+	Settings              map[string]string `json:"settings,omitempty"`
+	RevocationUnconfirmed bool              `json:"revocation_unconfirmed,omitempty"`
 }
 
 // AccessOf is the access the agent holds on the instance.

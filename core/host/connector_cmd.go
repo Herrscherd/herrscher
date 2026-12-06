@@ -641,6 +641,10 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 	}
 	outcome, err := v.service.Remove(ctx, instance)
 	if err != nil {
+		if outcome == connectors.RevocationNotConfirmed {
+			text := v.text(ctx, clitext.HostFaultConnectorRevocationUnconfirmed, clitext.Params{clitext.ParamInstance: instance})
+			return contracts.Result{}, localizedHostError{text: text, cause: err}
+		}
 		return contracts.Result{}, err
 	}
 	var key clitext.Key = clitext.HostConnectorRemoved

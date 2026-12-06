@@ -3,6 +3,7 @@ package connectors
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -29,13 +30,52 @@ func (e *SyncBusyError) MessageKey() string { return clitext.HostFaultConnectorS
 // MessageParams gives no parameter: the catalogue text names no value.
 func (e *SyncBusyError) MessageParams() map[string]any { return nil }
 
+// SyncStopError reports a sync that was still running when the daemon stopped
+// and that did not return within the bound the host gives it.
+type SyncStopError struct {
+	Instance string
+}
+
+func (e *SyncStopError) Error() string {
+	return "sync of instance " + strconv.Quote(e.Instance) + " still running after the daemon stopped"
+}
+
+// SyncingInstances names the instances whose sync is running now, sorted.
+func (s Service) SyncingInstances() []string {
+	return s.gates.running()
+}
+
 type syncGates struct {
-	mu    sync.Mutex
-	slots map[string]chan struct{}
+	mu      sync.Mutex
+	slots   map[string]chan struct{}
+	syncing map[string]bool
+}
+
+func (g *syncGates) running() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var names []string
+	for name := range g.syncing {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
+}
+
+func (g *syncGates) beginSync(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.syncing[name] = true
+}
+
+func (g *syncGates) endSync(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.syncing, name)
 }
 
 func newSyncGates() *syncGates {
-	return &syncGates{slots: make(map[string]chan struct{})}
+	return &syncGates{slots: make(map[string]chan struct{}), syncing: make(map[string]bool)}
 }
 
 func (g *syncGates) hold(ctx context.Context, name string) (func(), error) {
@@ -113,6 +153,8 @@ func (s Service) syncInstance(ctx context.Context, name string) error {
 		return err
 	}
 	defer release()
+	s.gates.beginSync(name)
+	defer s.gates.endSync(name)
 	instance, err := s.catalog.Find(name)
 	if _, missing := errors.AsType[*NotFoundError](err); missing {
 		return nil

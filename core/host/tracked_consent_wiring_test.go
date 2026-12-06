@@ -1,0 +1,70 @@
+package host
+
+import (
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+)
+
+func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	dir := t.TempDir()
+	st := state.NewState(filepath.Join(dir, "state.json"))
+	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "claude"}
+	reg, deps, err := buildRegistry(ctx, Deps{}, options, st, sup, "", nil, approvalTab, sessionTab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wt := trackedWorktree(t, ".mcp.json", `{"mcpServers":{"committed":{"command":"x"}}}`)
+	if err := st.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+		t.Fatalf("AddMCPServers: %v", err)
+	}
+	if err := st.SetMCPDefaultUse("docs", true); err != nil {
+		t.Fatalf("SetMCPDefaultUse: %v", err)
+	}
+	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Worktree: wt}); err != nil {
+		t.Fatalf("AddSession: %v", err)
+	}
+	refreshed := make(chan error, 1)
+	go func() {
+		refreshed <- deps.handler.RefreshMCP(ctx, "s1")
+	}()
+	id := awaitPendingLive(t, approvalTab, 1)[0].ID
+	if _, err := cli.Plain(reg.Dispatch(ctx, []string{"approve", "allow", id})); err != nil {
+		t.Fatalf("allow: %v", err)
+	}
+	if err := <-refreshed; err != nil {
+		t.Fatalf("RefreshMCP after the operator allowed the write = %v", err)
+	}
+	written, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(written), "docs") {
+		t.Fatalf(".mcp.json was not regenerated from the registry: %s", written)
+	}
+}
+
+func trackedWorktree(t *testing.T, rel, content string) string {
+	t.Helper()
+	wt := t.TempDir()
+	if err := os.WriteFile(filepath.Join(wt, rel), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, wt, "init", "-q")
+	runGit(t, wt, "add", rel)
+	runGit(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
+	return wt
+}

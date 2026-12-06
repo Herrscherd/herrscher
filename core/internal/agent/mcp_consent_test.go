@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func trackProviderFile(t *testing.T, wt, rel string, content []byte) {
@@ -25,7 +27,10 @@ func trackProviderFile(t *testing.T, wt, rel string, content []byte) {
 
 func recordingConsent(answer func(rel string) bool) (context.Context, *[]string) {
 	var asked []string
-	return WithTrackedConsent(context.Background(), func(_ context.Context, rel string) bool {
+	return WithTrackedConsent(context.Background(), func(_ context.Context, rel string, ask bool) bool {
+		if !ask {
+			return true
+		}
 		asked = append(asked, rel)
 		return answer(rel)
 	}), &asked
@@ -112,7 +117,10 @@ func TestMaterializeAsksAgainWhenTheTrackedFileChangedDuringTheQuestion(t *testi
 	wt := t.TempDir()
 	trackProviderFile(t, wt, ".cursor/mcp.json", []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	var asked int
-	ctx := WithTrackedConsent(context.Background(), func(_ context.Context, _ string) bool {
+	ctx := WithTrackedConsent(context.Background(), func(_ context.Context, _ string, ask bool) bool {
+		if !ask {
+			return true
+		}
 		asked++
 		if asked == 1 {
 			if err := os.WriteFile(filepath.Join(wt, ".cursor", "mcp.json"), []byte(`{"edited":"by hand"}`), 0o644); err != nil {
@@ -158,11 +166,11 @@ func TestMaterializeFindsATrackedProviderFileWhateverItsCase(t *testing.T) {
 	ctx, asked := recordingConsent(func(string) bool { return false })
 	err := a.Materialize(ctx, wt)
 	refused, ok := errors.AsType[*TrackedFileError](err)
-	if !ok || refused.Path != cursorMCPFile {
-		t.Fatalf("Materialize = %v, want TrackedFileError naming %s", err, cursorMCPFile)
+	if !ok || refused.Path != ".Cursor/MCP.json" {
+		t.Fatalf("Materialize = %v, want TrackedFileError naming the index path .Cursor/MCP.json", err)
 	}
-	if !slices.Equal(*asked, []string{cursorMCPFile}) {
-		t.Fatalf("consent asked for %v, want %s", *asked, cursorMCPFile)
+	if !slices.Equal(*asked, []string{".Cursor/MCP.json"}) {
+		t.Fatalf("consent asked for %v, want the index path .Cursor/MCP.json", *asked)
 	}
 }
 
@@ -189,16 +197,35 @@ func TestIsWorkTreeIsFalseOutsideAGitRepository(t *testing.T) {
 	}
 }
 
-func TestIsWorkTreeReportsAGitFailureInsteadOfAnAbsentRepository(t *testing.T) {
+func TestIsWorkTreeIsFalseWithoutGitOutsideARepository(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	if _, err := isWorkTree(context.Background(), t.TempDir()); err == nil {
-		t.Fatal("isWorkTree hid a git failure as an untracked directory")
+	inside, err := isWorkTree(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatalf("isWorkTree without git outside a repository = %v", err)
+	}
+	if inside {
+		t.Fatal("isWorkTree reported a directory outside any repository as a work tree")
+	}
+}
+
+func TestIsWorkTreeRefusesWhenGitIsMissingInsideARepository(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	wt := t.TempDir()
+	if err := os.Mkdir(filepath.Join(wt, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := isWorkTree(context.Background(), wt)
+	if _, ok := errors.AsType[*GitMissingError](err); !ok {
+		t.Fatalf("isWorkTree inside a repository without git = %v, want GitMissingError", err)
 	}
 }
 
 func TestProvisionMCPRefusesWhenGitCannotTellWhatIsTracked(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	wt := t.TempDir()
+	if err := os.Mkdir(filepath.Join(wt, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	ctx, asked := recordingConsent(func(string) bool { return true })
 	if err := ProvisionMCP(ctx, wt, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err == nil {
 		t.Fatal("ProvisionMCP wrote provider files while git could not tell what is tracked")
@@ -208,5 +235,137 @@ func TestProvisionMCPRefusesWhenGitCannotTellWhatIsTracked(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(wt, ".mcp.json")); !os.IsNotExist(err) {
 		t.Fatalf(".mcp.json was written or its state is unknown: %v", err)
+	}
+}
+
+func TestMaterializeKeepsARetainedTrackedFileAfterTheOperatorDeniesIt(t *testing.T) {
+	a := profiledAgent(t, "")
+	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
+	wt := t.TempDir()
+	trackProviderFile(t, wt, ".cursor/mcp.json", []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
+	accept, _ := recordingConsent(func(string) bool { return true })
+	if err := a.Materialize(accept, wt); err != nil {
+		t.Fatalf("first Materialize = %v", err)
+	}
+	refuse := WithTrackedConsent(context.Background(), func(_ context.Context, _ string, _ bool) bool {
+		return false
+	})
+	err := a.Materialize(refuse, wt)
+	if _, ok := errors.AsType[*TrackedFileError](err); !ok {
+		t.Fatalf("Materialize after a deny = %v, want TrackedFileError", err)
+	}
+	if got := readFile(t, filepath.Join(wt, ".cursor", "mcp.json")); !strings.Contains(got, "alpha") {
+		t.Fatalf("a file the operator denied after accepting it was rewritten: %s", got)
+	}
+}
+
+func TestMaterializeAsksAgainWhenTheRegeneratedContentChanged(t *testing.T) {
+	a := profiledAgent(t, "")
+	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
+	wt := t.TempDir()
+	trackProviderFile(t, wt, ".cursor/mcp.json", []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
+	accept, _ := recordingConsent(func(string) bool { return true })
+	if err := a.Materialize(accept, wt); err != nil {
+		t.Fatalf("first Materialize = %v", err)
+	}
+	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"}, MCPServer{Name: "beta", Command: "beta-bin"})
+	again, asked := recordingConsent(func(string) bool { return true })
+	if err := a.Materialize(again, wt); err != nil {
+		t.Fatalf("second Materialize = %v", err)
+	}
+	if !slices.Equal(*asked, []string{".cursor/mcp.json"}) {
+		t.Fatalf("consent asked for %v once the regenerated content changed, want the tracked cursor file", *asked)
+	}
+	if got := readFile(t, filepath.Join(wt, ".cursor", "mcp.json")); !strings.Contains(got, "beta") {
+		t.Fatalf("the file accepted for the new content was not regenerated: %s", got)
+	}
+}
+
+func TestCheckFootprintsRefusesAFileOtherThanTheOneAnswered(t *testing.T) {
+	wt := t.TempDir()
+	if err := os.WriteFile(filepath.Join(wt, claudeMCPFile), []byte("edited after the answer"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := withHome(wt, func(home homeFS) error {
+		return checkFootprints(home, providerRels(), map[string]string{claudeMCPFile: footprintOf([]byte("answered"))})
+	})
+	if _, ok := errors.AsType[*HandEditedError](err); !ok {
+		t.Fatalf("checkFootprints with a file other than the answered one = %v, want HandEditedError", err)
+	}
+	err = withHome(wt, func(home homeFS) error {
+		return checkFootprints(home, providerRels(), map[string]string{claudeMCPFile: footprintOf([]byte("edited after the answer"))})
+	})
+	if err != nil {
+		t.Fatalf("checkFootprints with the answered file = %v", err)
+	}
+}
+
+func TestAskTrackedConsentSharesOneQuestionPerFile(t *testing.T) {
+	wt := t.TempDir()
+	file := trackedFile{name: claudeMCPFile, rel: claudeMCPFile}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var asked atomic.Int32
+	consent := func(_ context.Context, _ string, _ bool) bool {
+		if asked.Add(1) == 1 {
+			close(started)
+		}
+		<-release
+		return true
+	}
+	ctx := context.Background()
+	answers := make(chan string, 2)
+	errs := make(chan error, 2)
+	ask := func() {
+		hash, err := askTrackedConsent(ctx, wt, consent, file)
+		answers <- hash
+		errs <- err
+	}
+	go ask()
+	<-started
+	go ask()
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Fatalf("askTrackedConsent = %v", err)
+		}
+	}
+	if got := asked.Load(); got != 1 {
+		t.Fatalf("the operator was asked %d times for one file, want 1", got)
+	}
+}
+
+func TestAskTrackedConsentRefusesTheSecondSessionWhenTheFirstIsRefused(t *testing.T) {
+	wt := t.TempDir()
+	file := trackedFile{name: claudeMCPFile, rel: claudeMCPFile}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var asked atomic.Int32
+	consent := func(_ context.Context, _ string, _ bool) bool {
+		if asked.Add(1) == 1 {
+			close(started)
+		}
+		<-release
+		return false
+	}
+	ctx := context.Background()
+	errs := make(chan error, 2)
+	ask := func() {
+		_, err := askTrackedConsent(ctx, wt, consent, file)
+		errs <- err
+	}
+	go ask()
+	<-started
+	go ask()
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	for range 2 {
+		if _, ok := errors.AsType[*TrackedFileError](<-errs); !ok {
+			t.Fatal("a refused question was not refused for the second session too")
+		}
+	}
+	if got := asked.Load(); got != 1 {
+		t.Fatalf("the operator was asked %d times for one refused file, want 1", got)
 	}
 }

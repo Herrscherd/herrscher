@@ -70,6 +70,9 @@ func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	if secretErr, ok := errors.AsType[*agent.TrackedSecretError](err); ok {
 		return clitext.HostErrMCPTrackedEnv, clitext.Params{clitext.ParamPath: secretErr.Path}, true
 	}
+	if gitErr, ok := errors.AsType[*agent.GitMissingError](err); ok {
+		return clitext.HostErrMCPGitMissing, clitext.Params{clitext.ParamPath: gitErr.Path}, true
+	}
 	if handErr, ok := errors.AsType[*agent.HandEditedError](err); ok {
 		return clitext.HostErrMCPHandEdited, clitext.Params{clitext.ParamPath: handErr.Path}, true
 	}

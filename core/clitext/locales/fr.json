@@ -8950,6 +8950,11 @@
     "other": "refus d'écrire des valeurs d'environnement dans {{.Path}} : git le suit. Le retirer de l'index avec git rm --cached, ou retirer les valeurs d'environnement de ses serveurs"
   },
   {
+    "id": "cli.host.err.mcp_git_missing",
+    "description": "Réponse d'une commande de l'hôte, un worktree dans un dépôt git sans le programme git : ce que git suit est inconnu, aucun fichier de fournisseur n'est écrit",
+    "other": "refus d'écrire les fichiers du fournisseur dans {{.Path}} : le dossier est dans un dépôt git mais git n'est pas installé, donc ce que git suit est inconnu. Installe git, puis relance la session"
+  },
+  {
     "id": "cli.host.err.mcp_foreign",
     "description": "Réponse d'une commande de l'hôte, un fichier de configuration du fournisseur qui existe sans empreinte de Herrscher n'est pas écrasé",
     "other": "{{.Path}} existe et n'a pas été écrit par Herrscher ; retire-le ou renomme-le, puis relance la session"

@@ -13,7 +13,7 @@ func TestTrackedConsentIsGrantedByTheOperatorsAllow(t *testing.T) {
 		desk, approvalTab, reg := newTestDesk(t)
 		answers := make(chan bool, 1)
 		go func() {
-			answers <- desk.trackedConsent(context.Background(), "s1", ".cursor/mcp.json")
+			answers <- desk.trackedConsent(context.Background(), "s1", ".cursor/mcp.json", true)
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
 		if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "allow", id})); err != nil {
@@ -30,7 +30,7 @@ func TestTrackedConsentIsRefusedByTheOperatorsDeny(t *testing.T) {
 		desk, approvalTab, reg := newTestDesk(t)
 		answers := make(chan bool, 1)
 		go func() {
-			answers <- desk.trackedConsent(context.Background(), "s1", ".mcp.json")
+			answers <- desk.trackedConsent(context.Background(), "s1", ".mcp.json", true)
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
 		if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "deny", id})); err != nil {

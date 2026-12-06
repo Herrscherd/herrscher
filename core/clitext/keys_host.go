@@ -126,6 +126,7 @@ const (
 	HostErrMaterializeSymlink   = "cli.host.err.materialize_symlink"
 	HostErrMCPTracked           = "cli.host.err.mcp_tracked"
 	HostErrMCPTrackedEnv        = "cli.host.err.mcp_tracked_env"
+	HostErrMCPGitMissing        = "cli.host.err.mcp_git_missing"
 	HostErrMCPHandEdited        = "cli.host.err.mcp_hand_edited"
 	HostErrMCPForeign           = "cli.host.err.mcp_foreign"
 	HostErrMCPFootprint         = "cli.host.err.mcp_footprint"
@@ -285,6 +286,7 @@ func hostKeys() map[Key][]string {
 		HostErrMaterializeSymlink:   {ParamPath},
 		HostErrMCPTracked:           {ParamPath},
 		HostErrMCPTrackedEnv:        {ParamPath},
+		HostErrMCPGitMissing:        {ParamPath},
 		HostErrMCPHandEdited:        {ParamPath},
 		HostErrMCPForeign:           {ParamPath},
 		HostErrMCPFootprint:         {ParamPath},

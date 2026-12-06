@@ -336,7 +336,11 @@ func (a Agent) MaterializeAs(ctx context.Context, worktree, herrscherBin string)
 	if err != nil {
 		return err
 	}
-	accepted, err := admitTrackedFiles(ctx, worktree, selection)
+	files, err := a.providerFiles(selection, worktree)
+	if err != nil {
+		return err
+	}
+	accepted, err := admitTrackedFiles(ctx, worktree, selection, files)
 	if err != nil {
 		return err
 	}
@@ -561,6 +565,12 @@ func isWorkTree(ctx context.Context, worktree string) (bool, error) {
 	command := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--is-inside-work-tree")
 	command.Env = append(os.Environ(), "LC_ALL=C")
 	inside, err := command.Output()
+	if errors.Is(err, exec.ErrNotFound) {
+		if repositoryAbove(worktree) {
+			return false, &GitMissingError{Path: worktree}
+		}
+		return false, nil
+	}
 	if notInsideGit(err) {
 		return false, nil
 	}
@@ -568,6 +578,32 @@ func isWorkTree(ctx context.Context, worktree string) (bool, error) {
 		return false, fmt.Errorf("inspect git worktree %s: %w", worktree, err)
 	}
 	return strings.TrimSpace(string(inside)) == "true", nil
+}
+
+func repositoryAbove(dir string) bool {
+	current, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(current, ".git")); err == nil {
+			return true
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return false
+		}
+		current = parent
+	}
+}
+
+// GitMissingError reports a worktree inside a git repository while the git program is not installed, so what git tracks cannot be known.
+type GitMissingError struct {
+	Path string
+}
+
+func (e *GitMissingError) Error() string {
+	return e.Path + " is in a git repository but git is not installed, refusing to write provider files without knowing what git tracks"
 }
 
 func notInsideGit(err error) bool {

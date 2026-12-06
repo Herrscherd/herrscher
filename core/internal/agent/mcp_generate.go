@@ -171,7 +171,11 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 	if len(selection.Servers) == 0 {
 		return ClearMCP(ctx, worktree)
 	}
-	accepted, err := admitTrackedFiles(ctx, worktree, selection)
+	files, err := Agent{}.providerFiles(selection, worktree)
+	if err != nil {
+		return err
+	}
+	accepted, err := admitTrackedFiles(ctx, worktree, selection, files)
 	if err != nil {
 		return err
 	}
@@ -179,10 +183,6 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 		return err
 	}
 	return withHome(worktree, func(home homeFS) error {
-		files, err := Agent{}.providerFiles(selection, worktree)
-		if err != nil {
-			return err
-		}
 		if scratchErr := home.sweepScratch(); scratchErr != nil {
 			return scratchErr
 		}
@@ -275,12 +275,12 @@ func refuseTrackedFiles(ctx context.Context, worktree string) error {
 		return err
 	}
 	if len(tracked) > 0 {
-		return &TrackedFileError{Path: tracked[0]}
+		return &TrackedFileError{Path: tracked[0].name}
 	}
 	return nil
 }
 
-func trackedProviderFiles(ctx context.Context, worktree string) ([]string, error) {
+func trackedProviderFiles(ctx context.Context, worktree string) ([]trackedFile, error) {
 	inside, err := isWorkTree(ctx, worktree)
 	if err != nil {
 		return nil, err
@@ -295,10 +295,10 @@ func trackedProviderFiles(ctx context.Context, worktree string) ([]string, error
 		return nil, fmt.Errorf("list tracked files: %w", err)
 	}
 	listed := strings.Split(strings.TrimSpace(string(out)), "\n")
-	var tracked []string
+	var tracked []trackedFile
 	for _, rel := range providerRels() {
-		if slices.ContainsFunc(listed, func(path string) bool { return strings.EqualFold(path, rel) }) {
-			tracked = append(tracked, rel)
+		if idx := slices.IndexFunc(listed, func(path string) bool { return strings.EqualFold(path, rel) }); idx >= 0 {
+			tracked = append(tracked, trackedFile{name: listed[idx], rel: rel})
 		}
 	}
 	return tracked, nil

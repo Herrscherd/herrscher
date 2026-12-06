@@ -138,7 +138,7 @@ so an agent's file cannot loosen a `never`. An agent cannot change these rules: 
 `mcp` writes, `mcp rule` included, are refused to every session and never put to you
 as a question.
 
-The write of a provider file that git tracks is the one `mcp` write the operator answers on the host, not the session: the subject is `mcp write <file>` on the verb `Herrscher`, so `allow Herrscher(mcp write .mcp.json)` accepts it and `deny Herrscher(mcp write .mcp.json)` refuses it. The question is bounded by the two-minute budget of an MCP operation, not by the five-minute approval wait: without an answer in time, the write is refused.
+The write of a provider file that git tracks is the one `mcp` write the operator answers on the host, not the session: the subject is `mcp write <file>` on the verb `Herrscher`, so `allow Herrscher(mcp write .mcp.json)` accepts it and `deny Herrscher(mcp write .mcp.json)` refuses it. The question is bounded by the two-minute budget of an MCP operation, not by the five-minute approval wait: without an answer in time, the write is refused. A `deny` rule refuses a write even when the operator accepted that file before, and an `allow` rule accepts changed content without asking.
 
 A session in `bypass` keeps the hook like every other mode: its `deny` rules, `never`
 included, still refuse, and a call an `ask` rule names passes, since `bypass` asks

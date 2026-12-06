@@ -42,7 +42,7 @@ type Handler struct {
 	validateModel   func(vendor, modelID string) error
 	validateAccount func(vendor, profile string) error
 	gate            func(vendor string) (grain, why string)
-	trackedConsent  func(ctx context.Context, session, rel string) bool
+	trackedConsent  func(ctx context.Context, session, rel string, ask bool) bool
 	gatewayOnly     func() bool
 	defaultModel    string
 	vendorDefault   func(vendor string) string
@@ -104,13 +104,22 @@ func (h *Handler) mcpSemaphore() chan struct{} {
 
 type mcpSlotKey struct{}
 
+type mcpHold struct {
+	slot chan struct{}
+	held bool
+}
+
 func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error) {
 	ctx, cancel := h.mcpOperationContext(ctx)
 	slot := h.mcpSemaphore()
 	select {
 	case slot <- struct{}{}:
-		return context.WithValue(ctx, mcpSlotKey{}, slot), func() {
-			<-slot
+		hold := &mcpHold{slot: slot, held: true}
+		return context.WithValue(ctx, mcpSlotKey{}, hold), func() {
+			if hold.held {
+				hold.held = false
+				<-slot
+			}
 			cancel()
 		}, nil
 	case <-ctx.Done():
@@ -119,20 +128,28 @@ func (h *Handler) enterMCP(ctx context.Context) (context.Context, func(), error)
 	}
 }
 
-func (h *Handler) askTrackedConsent(ctx context.Context, session, rel string) bool {
-	slot, held := ctx.Value(mcpSlotKey{}).(chan struct{})
-	if held {
-		<-slot
+func (h *Handler) askTrackedConsent(ctx context.Context, session, rel string, ask bool) bool {
+	if !ask {
+		return h.trackedConsent(ctx, session, rel, false)
 	}
-	answer := h.trackedConsent(ctx, session, rel)
-	if held {
-		slot <- struct{}{}
+	hold, held := ctx.Value(mcpSlotKey{}).(*mcpHold)
+	if !held || !hold.held {
+		return h.trackedConsent(ctx, session, rel, true)
 	}
-	return answer
+	hold.held = false
+	<-hold.slot
+	answer := h.trackedConsent(ctx, session, rel, true)
+	select {
+	case hold.slot <- struct{}{}:
+		hold.held = true
+		return answer
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // SetTrackedConsent wires the operator's answer to the regeneration of a provider file git tracks.
-func (h *Handler) SetTrackedConsent(consent func(ctx context.Context, session, rel string) bool) {
+func (h *Handler) SetTrackedConsent(consent func(ctx context.Context, session, rel string, ask bool) bool) {
 	h.trackedConsent = consent
 }
 
@@ -140,8 +157,8 @@ func (h *Handler) withTrackedConsent(ctx context.Context, session string) contex
 	if h.trackedConsent == nil {
 		return ctx
 	}
-	return agent.WithTrackedConsent(ctx, func(ctx context.Context, rel string) bool {
-		return h.askTrackedConsent(ctx, session, rel)
+	return agent.WithTrackedConsent(ctx, func(ctx context.Context, rel string, ask bool) bool {
+		return h.askTrackedConsent(ctx, session, rel, ask)
 	})
 }
 

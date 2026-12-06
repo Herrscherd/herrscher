@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -302,5 +303,74 @@ func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
 		case <-time.After(2 * time.Second):
 			t.Fatalf("%s was put to the operator instead of decided by its rule", tool)
 		}
+	}
+}
+
+func TestMCPListShowsEachDetailLine(t *testing.T) {
+	setDocs := func(update func(*state.MCPServer)) func(*testing.T, *state.State) {
+		return func(t *testing.T, store *state.State) {
+			t.Helper()
+			if _, err := store.UpdateMCPServer("docs", update); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	cases := []struct {
+		name  string
+		setup func(*testing.T, *state.State)
+		want  string
+	}{
+		{
+			name:  "environment variables",
+			setup: setDocs(func(s *state.MCPServer) { s.EnvKeys = []string{"API_TOKEN"} }),
+			want:  "\n  environment variables: API_TOKEN",
+		},
+		{
+			name:  "journal",
+			setup: setDocs(func(s *state.MCPServer) { s.Journal = "booting" }),
+			want:  "\n  journal: booting",
+		},
+		{
+			name: "failed cause",
+			setup: setDocs(func(s *state.MCPServer) {
+				s.Status = state.MCPFailed
+				s.Cause = string(mcpweight.CauseTimeout)
+			}),
+			want: "\n  failed: ",
+		},
+		{
+			name: "agents",
+			setup: func(t *testing.T, store *state.State) {
+				t.Helper()
+				if err := store.SetMCPAgentUse("builder", "docs", true); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: "\n  agents: builder",
+		},
+		{
+			name: "default",
+			setup: func(t *testing.T, store *state.State) {
+				t.Helper()
+				if err := store.SetMCPDefaultUse("docs", true); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: "\n  default: sessions without agent",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cmds, store := mcpTestRegistry(t, fakeProbe("", false))
+			addDocsServer(t, cmds)
+			tc.setup(t, store)
+			list, err := runMCP(t, cmds, verbMCPList, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(list, tc.want) {
+				t.Fatalf("list = %q, want the line %q", list, tc.want)
+			}
+		})
 	}
 }

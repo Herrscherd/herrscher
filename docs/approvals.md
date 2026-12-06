@@ -41,11 +41,12 @@ Nobody answering within the approval wait, 5 minutes by default, is a refusal,
 said to the model in words it can act on. The gateways are told the deadline,
 so a menu can show when the question expires.
 
-A session is `ask`, `accept-edits`, `plan`, `auto` (everything passes except what a
-deny rule refuses, the hook stays installed), `strict` (everything a rule does not
-name is asked about too), `smart`, or `bypass` (asks nothing about an ordinary call, but its deny rules still
-refuse, the hook stays installed, a Bash command that administers herrscher still
-asks you, and the hook refuses every call while no daemon answers).
+A session is `ask`, `accept-edits`, `plan`, `auto` (everything passes except
+what a deny rule refuses, the hook stays installed), `strict` (everything a rule
+does not name is asked about too), `smart`, or `bypass` (asks nothing about an
+ordinary call, but its deny rules still refuse, the hook stays installed, a Bash
+command that administers herrscher still asks you, and the hook refuses every
+call while no daemon answers).
 
 `smart` lets a model rate each call that no rule names, except reads (`Read`,
 `Glob`, `Grep`, `LS`), which pass as before. A `low` rating passes the call,

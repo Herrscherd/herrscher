@@ -43,8 +43,9 @@ so a menu can show when the question expires.
 
 A session is `ask`, `accept-edits`, `plan`, `auto` (everything passes except what a
 deny rule refuses, the hook stays installed), `strict` (everything a rule does not
-name is asked about too), `smart`, or `bypass` (asks nothing, but its deny rules still
-refuse and the hook stays installed).
+name is asked about too), `smart`, or `bypass` (asks nothing about an ordinary call, but its deny rules still
+refuse, the hook stays installed, a Bash command that administers herrscher still
+asks you, and the hook refuses every call while no daemon answers).
 
 `smart` lets a model rate each call that no rule names, except reads (`Read`,
 `Glob`, `Grep`, `LS`), which pass as before. A `low` rating passes the call,
@@ -138,7 +139,9 @@ as a question.
 
 A session in `bypass` keeps the hook like every other mode: its `deny` rules, `never`
 included, still refuse, and a call an `ask` rule names passes, since `bypass` asks
-nothing. A tool with no rule keeps the policy the session already had.
+nothing about an ordinary call. The Bash commands that administer herrscher
+(see [remote.md](remote.md#shell-administration-from-an-agent)) still ask you in
+`bypass`, and a tool with no rule keeps the policy the session already had.
 
 The tool name is matched literally, so `mcp__docs__write_file` is the only spelling
 that reaches the rule. When the server has been measured and does not expose the tool

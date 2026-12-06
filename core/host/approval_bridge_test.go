@@ -78,16 +78,16 @@ func awaitBridgeAnswer(t *testing.T, answers <-chan contracts.ApprovalAnswer) co
 	return contracts.ApprovalAnswer{}
 }
 
-func awaitPendingLive(t *testing.T, tab *approvalTable) []PendingApproval {
+func awaitPendingLive(t *testing.T, tab *approvalTable, want int) []PendingApproval {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if pending := pendingApprovals(tab); len(pending) == 1 {
+		if pending := pendingApprovals(tab); len(pending) == want {
 			return pending
 		}
 		time.Sleep(time.Millisecond)
 	}
-	t.Fatalf("want one pending approval, have %+v", pendingApprovals(tab))
+	t.Fatalf("want %d pending approvals, have %+v", want, pendingApprovals(tab))
 	return nil
 }
 
@@ -101,7 +101,7 @@ func TestDaemonAnswersTheBridgeWithTheOperatorsDecisionForItsSession(t *testing.
 	if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: request}); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
-	pending := awaitPendingLive(t, approvalTab)
+	pending := awaitPendingLive(t, approvalTab, 1)
 	if pending[0].Session != "s1" {
 		t.Fatalf("the request was asked for session %q, want s1: the payload must not choose the session", pending[0].Session)
 	}

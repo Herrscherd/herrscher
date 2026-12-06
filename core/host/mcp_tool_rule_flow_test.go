@@ -18,9 +18,13 @@ func addSessionInMode(t *testing.T, store *state.State, name string, mode approv
 }
 
 func decideInBackground(desk *approvalDesk, session, tool string) <-chan approval.Decision {
+	return decideRequestInBackground(desk, session, approval.Request{Tool: tool})
+}
+
+func decideRequestInBackground(desk *approvalDesk, session string, req approval.Request) <-chan approval.Decision {
 	decided := make(chan approval.Decision, 1)
 	go func() {
-		decision, _ := desk.decideWithin(context.Background(), 30*time.Second, session, approval.Request{Tool: tool})
+		decision, _ := desk.decideWithin(context.Background(), 30*time.Second, session, req)
 		decided <- decision
 	}()
 	return decided
@@ -49,7 +53,7 @@ func TestMCPNeverRuleHoldsInBypassWithoutAPrompt(t *testing.T) {
 	}
 }
 
-func TestSmartNeverJudgesAnAskRuledToolOnlyThroughTheOperator(t *testing.T) {
+func TestSmartAskRuledToolIsNotJudged(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	var judged atomic.Int32
 	approvalTab.judge = func(context.Context, approval.Request) (approval.Risk, error) {
@@ -64,7 +68,7 @@ func TestSmartNeverJudgesAnAskRuledToolOnlyThroughTheOperator(t *testing.T) {
 		t.Fatal(err)
 	}
 	decided := decideInBackground(desk, "smart", "mcp__docs__search")
-	pending := awaitPendingLive(t, approvalTab)
+	pending := awaitPendingLive(t, approvalTab, 1)
 	if !answerApproval(approvalTab, pending[0].ID, approval.Allow) {
 		t.Fatal("the question vanished before the operator answered")
 	}
@@ -88,7 +92,7 @@ func TestAskRuleGoesToTheOperatorInAskMode(t *testing.T) {
 				t.Fatal(err)
 			}
 			decided := decideInBackground(desk, "asking", "mcp__docs__search")
-			pending := awaitPendingLive(t, approvalTab)
+			pending := awaitPendingLive(t, approvalTab, 1)
 			if !answerApproval(approvalTab, pending[0].ID, answer) {
 				t.Fatal("the question vanished before the operator answered")
 			}

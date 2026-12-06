@@ -227,7 +227,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Name: "seed", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
 		done <- err
 	}()
-	pending := awaitPendingLive(t, approvalTab)
+	pending := awaitPendingLive(t, approvalTab, 1)
 	if !answerApproval(approvalTab, pending[0].ID, approval.Allow) {
 		t.Fatal("the question vanished before the operator answered")
 	}

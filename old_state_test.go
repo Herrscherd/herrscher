@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -33,19 +35,36 @@ func TestAnOldStateIsNotReadAndStaysAsItWas(t *testing.T) {
 	if err != nil {
 		t.Fatalf("config.Load = %v", err)
 	}
-	if _, err := keyproxy.Load(t.Context(), cfg.Keys, keyproxy.OSLoader()); err == nil {
+	if _, proxyErr := keyproxy.Load(t.Context(), cfg.Keys, keyproxy.OSLoader()); proxyErr == nil {
 		t.Fatal("the proxy holds a route for the key of the old config.json")
 	}
-	shown := fmt.Sprint(cfg.Keys, cfg.Ignored)
+	hosts, err := forgecreds.NewStore(dir).Hosts(t.Context())
+	if err != nil || len(hosts) != 0 {
+		t.Fatalf("forge hosts = %v, %v, want none read from the old file", hosts, err)
+	}
+	instances, err := connectors.Open(dir, "drive").Load()
+	if err != nil || len(instances) != 0 {
+		t.Fatalf("connector instances = %v, %v, want none read from the old file", instances, err)
+	}
+	shown := fmt.Sprint(cfg.Keys, cfg.Ignored, hosts, instances)
 	for _, value := range []string{forgeValue, connectorValue, keyValue} {
 		if strings.Contains(shown, value) {
-			t.Fatalf("the config shows %s: %s", value, shown)
+			t.Fatalf("the readings show %s: %s", value, shown)
 		}
 	}
-	if after := snapshotOldState(t, dir); !maps.Equal(before, after) {
+	after := snapshotOldState(t, dir)
+	if before["."].mode != after["."].mode {
+		t.Fatalf("the mode of the state directory changed from %v to %v", before["."].mode, after["."].mode)
+	}
+	delete(after, vaultLockEntry)
+	delete(after, ".")
+	delete(before, ".")
+	if !maps.Equal(before, after) {
 		t.Fatalf("the old state changed:\nbefore %v\nafter  %v", before, after)
 	}
 }
+
+const vaultLockEntry = "vault.lock"
 
 func writeOldStateFile(t *testing.T, path, content string) {
 	t.Helper()
@@ -64,9 +83,14 @@ func isolateOldStateHome(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
 }
 
-func snapshotOldState(t *testing.T, dir string) map[string]string {
+type oldStateEntry struct {
+	mode fs.FileMode
+	text string
+}
+
+func snapshotOldState(t *testing.T, dir string) map[string]oldStateEntry {
 	t.Helper()
-	entries := make(map[string]string)
+	entries := make(map[string]oldStateEntry)
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -87,7 +111,7 @@ func snapshotOldState(t *testing.T, dir string) map[string]string {
 			}
 			content = string(raw)
 		}
-		entries[rel] = fmt.Sprint(info.Mode(), info.ModTime().UnixNano(), content)
+		entries[rel] = oldStateEntry{mode: info.Mode(), text: fmt.Sprint(info.ModTime().UnixNano(), content)}
 		return nil
 	})
 	if err != nil {

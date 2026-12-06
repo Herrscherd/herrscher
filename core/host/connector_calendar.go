@@ -44,11 +44,11 @@ func (v *connectorVerbs) scheduledRunLines(ctx context.Context, input contracts.
 	}
 	var lines []string
 	schedules := v.store.SnapshotSchedules()
-	for i := range schedules {
-		if schedules[i].Paused {
+	for index := range schedules {
+		if schedules[index].Paused {
 			continue
 		}
-		lines = append(lines, v.scheduleRuns(ctx, schedules[i], from, until, zone, scheduledRunsLimit-len(lines))...)
+		lines = append(lines, v.scheduleRuns(ctx, schedules[index], from, until, zone, scheduledRunsLimit-len(lines))...)
 	}
 	return lines
 }

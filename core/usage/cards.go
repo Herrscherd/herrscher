@@ -103,7 +103,7 @@ func idleAccounts(limits []AccountLimits, vendor string, text *renderer) []strin
 	var idle []string
 	for index := range limits {
 		account := limits[index]
-		if account.Vendor != vendor || (account.Status == LimitsReady && len(account.Limits) > 0) {
+		if account.Vendor != vendor || (account.Status.showsLimits() && len(account.Limits) > 0) {
 			continue
 		}
 		state := text.text(clitext.QuotaUnavailable, nil)
@@ -118,7 +118,7 @@ func idleAccounts(limits []AccountLimits, vendor string, text *renderer) []strin
 func windowsOf(limits []AccountLimits, vendor string) []windowKey {
 	var keys []windowKey
 	for index := range limits {
-		if limits[index].Vendor != vendor || limits[index].Status != LimitsReady {
+		if limits[index].Vendor != vendor || !limits[index].Status.showsLimits() {
 			continue
 		}
 		for _, limit := range limits[index].Limits {
@@ -135,7 +135,7 @@ func windowAccounts(limits []AccountLimits, vendor string, key windowKey) []wind
 	var accounts []windowAccount
 	for index := range limits {
 		account := limits[index]
-		if account.Vendor != vendor || account.Status != LimitsReady {
+		if account.Vendor != vendor || !account.Status.showsLimits() {
 			continue
 		}
 		for _, limit := range account.Limits {

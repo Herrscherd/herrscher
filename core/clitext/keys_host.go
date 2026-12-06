@@ -100,6 +100,8 @@ const (
 	HostErrAccountVendor        = "cli.host.err.account_vendor"
 	HostErrAccountRemote        = "cli.host.err.account_remote"
 	HostErrAccountHost          = "cli.host.err.account_host"
+	HostErrAccountSpent         = "cli.host.err.account_spent"
+	HostErrAccountExpired       = "cli.host.err.account_expired"
 	HostScheduleScheduled       = "cli.host.schedule.scheduled"
 	HostScheduleNoSession       = "cli.host.schedule.no_session"
 	HostScheduleLastRun         = "cli.host.schedule.last_run"
@@ -259,6 +261,8 @@ func hostKeys() map[Key][]string {
 		HostErrAccountVendor:        {ParamAccount},
 		HostErrAccountRemote:        {ParamAccount},
 		HostErrAccountHost:          {ParamAccount, ParamHost},
+		HostErrAccountSpent:         {ParamVendor, ParamAccount},
+		HostErrAccountExpired:       {ParamVendor, ParamAccount},
 		HostScheduleScheduled:       {ParamName, ParamCadence},
 		HostScheduleNoSession:       {ParamName},
 		HostScheduleLastRun:         {ParamWhen},

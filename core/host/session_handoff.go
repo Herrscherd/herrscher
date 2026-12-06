@@ -43,18 +43,19 @@ var (
 )
 
 type handoffDeps struct {
-	messages     *hostMessages
-	cliMessages  *clitext.Messages
-	lang         languageSource
-	sessionLang  func(name string) i18n.Language
-	exists       func(name string) bool
-	root         func(name string) string
-	account      func(name string) string
-	brief        func(ctx context.Context, source string) (string, error)
-	create       func(ctx context.Context, in contracts.Input) (string, error)
-	send         func(ctx context.Context, target, author, text string) error
-	limit        *handoffLimiter
-	checkAccount func(input contracts.Input) error
+	messages       *hostMessages
+	cliMessages    *clitext.Messages
+	lang           languageSource
+	sessionLang    func(name string) i18n.Language
+	exists         func(name string) bool
+	root           func(name string) string
+	account        func(name string) string
+	brief          func(ctx context.Context, source string) (string, error)
+	create         func(ctx context.Context, in contracts.Input) (string, error)
+	send           func(ctx context.Context, target, author, text string) error
+	keepConnection func(source, target string) error
+	limit          *handoffLimiter
+	checkAccount   func(input contracts.Input) error
 }
 
 type handoffLimiter struct {
@@ -243,7 +244,19 @@ func (d handoffDeps) launch(ctx context.Context, source string, input contracts.
 	if err != nil {
 		return "", "", inheritedAccountError(d.messages, input, source, account, err)
 	}
+	if d.keepConnection != nil {
+		if err := d.keepConnection(source, args[paramName]); err != nil {
+			return "", "", err
+		}
+	}
 	return reply, brief, nil
+}
+
+func inheritedConnection(from, to state.Session) string {
+	if from.Connection == "" || from.Vendor != to.Vendor {
+		return ""
+	}
+	return from.Connection
 }
 
 func handoffAccount(input contracts.Input, inherited string) string {

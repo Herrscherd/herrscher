@@ -2,44 +2,50 @@ package clitext
 
 // Keys of the connection command: its usage, its listing, and the messages of add, remove and default.
 const (
-	CmdHelpConnectionList         = "cli.help.cmd.connection.list"
-	CmdHelpConnectionAdd          = "cli.help.cmd.connection.add"
-	CmdHelpConnectionRemove       = "cli.help.cmd.connection.remove"
-	CmdHelpConnectionDefault      = "cli.help.cmd.connection.default"
-	CmdParamConnectionRef         = "cli.help.param.connection.ref"
-	CmdParamConnectionOwner       = "cli.help.param.connection.owner"
-	CmdParamConnectionDefault     = "cli.help.param.connection.default"
-	HostConnectionAdded           = "cli.host.connection.added"
-	HostConnectionDefault         = "cli.host.connection.default"
-	HostConnectionRow             = "cli.host.connection.row"
-	HostConnectionListEmpty       = "cli.host.connection.list_empty"
-	HostConnectionNever           = "cli.host.connection.never_used"
-	HostFaultConnectionOperator   = "cli.host.fault.connection_operator"
-	HostFaultConnectionRefMissing = "cli.host.fault.connection_ref_missing"
-	HostFaultConnectionManaged    = "cli.host.fault.connection_managed"
-	HostFaultConnectionType       = "cli.host.fault.connection_type"
-	ParamType                     = "Type"
-	ParamDefault                  = "Default"
-	ParamLastUsed                 = "LastUsed"
+	CmdHelpConnectionList          = "cli.help.cmd.connection.list"
+	CmdHelpConnectionAdd           = "cli.help.cmd.connection.add"
+	CmdHelpConnectionRemove        = "cli.help.cmd.connection.remove"
+	CmdHelpConnectionDefault       = "cli.help.cmd.connection.default"
+	CmdParamConnectionRef          = "cli.help.param.connection.ref"
+	CmdParamConnectionOwner        = "cli.help.param.connection.owner"
+	CmdParamConnectionDefault      = "cli.help.param.connection.default"
+	CmdParamConnectionToken        = "cli.help.param.connection.token"
+	HostConnectionAdded            = "cli.host.connection.added"
+	HostConnectionDefault          = "cli.host.connection.default"
+	HostConnectionRow              = "cli.host.connection.row"
+	HostConnectionListEmpty        = "cli.host.connection.list_empty"
+	HostConnectionNever            = "cli.host.connection.never_used"
+	HostFaultConnectionOperator    = "cli.host.fault.connection_operator"
+	HostFaultConnectionRefMissing  = "cli.host.fault.connection_ref_missing"
+	HostFaultConnectionManaged     = "cli.host.fault.connection_managed"
+	HostFaultConnectionType        = "cli.host.fault.connection_type"
+	HostFaultConnectionTokenVendor = "cli.host.fault.connection_token_vendor"
+	HostFaultConnectionTokenEmpty  = "cli.host.fault.connection_token_empty"
+	ParamType                      = "Type"
+	ParamDefault                   = "Default"
+	ParamLastUsed                  = "LastUsed"
 )
 
 func connectionKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpConnectionList:         nil,
-		CmdHelpConnectionAdd:          nil,
-		CmdHelpConnectionRemove:       nil,
-		CmdHelpConnectionDefault:      nil,
-		CmdParamConnectionRef:         nil,
-		CmdParamConnectionOwner:       nil,
-		CmdParamConnectionDefault:     nil,
-		HostConnectionAdded:           {ParamID},
-		HostConnectionDefault:         {ParamID},
-		HostConnectionRow:             {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
-		HostConnectionListEmpty:       nil,
-		HostConnectionNever:           nil,
-		HostFaultConnectionOperator:   nil,
-		HostFaultConnectionRefMissing: nil,
-		HostFaultConnectionManaged:    nil,
-		HostFaultConnectionType:       nil,
+		CmdHelpConnectionList:          nil,
+		CmdHelpConnectionAdd:           nil,
+		CmdHelpConnectionRemove:        nil,
+		CmdHelpConnectionDefault:       nil,
+		CmdParamConnectionRef:          nil,
+		CmdParamConnectionOwner:        nil,
+		CmdParamConnectionDefault:      nil,
+		CmdParamConnectionToken:        nil,
+		HostConnectionAdded:            {ParamID},
+		HostConnectionDefault:          {ParamID},
+		HostConnectionRow:              {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
+		HostConnectionListEmpty:        nil,
+		HostConnectionNever:            nil,
+		HostFaultConnectionOperator:    nil,
+		HostFaultConnectionRefMissing:  nil,
+		HostFaultConnectionManaged:     nil,
+		HostFaultConnectionType:        nil,
+		HostFaultConnectionTokenVendor: nil,
+		HostFaultConnectionTokenEmpty:  nil,
 	}
 }

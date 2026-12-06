@@ -131,7 +131,7 @@ func vendorHeader(limits []AccountLimits, vendor string, text *renderer) string 
 
 func vendorReady(limits []AccountLimits, vendor string) bool {
 	return slices.ContainsFunc(limits, func(account AccountLimits) bool {
-		return account.Vendor == vendor && account.Status == LimitsReady && len(account.Limits) > 0
+		return account.Vendor == vendor && account.Status.showsLimits() && len(account.Limits) > 0
 	})
 }
 
@@ -165,7 +165,7 @@ func addAccountRows(rows *termpaint.Table, account AccountLimits, now time.Time,
 		rows.Add("  "+name, termpaint.Paint(text.pal.Bad, text.text(clitext.QuotaFailed, nil)))
 		return
 	}
-	if account.Status != LimitsReady || len(account.Limits) == 0 {
+	if !account.Status.showsLimits() || len(account.Limits) == 0 {
 		rows.Add("  "+name, termpaint.Paint(text.pal.Dim, unavailableCell+" "+text.text(clitext.QuotaUnavailable, nil)))
 		return
 	}

@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -18,7 +19,12 @@ const LimitsFailureTTL = 10 * time.Second
 
 const limitsTimeout = 10 * time.Second
 
-// LimitsStatus tells whether the limits of an account could be read.
+// ErrAccountExpired is returned by a [contracts.LimitReader] whose account no longer
+// authenticates, such as a revoked or expired token. Match it with errors.Is.
+var ErrAccountExpired = errors.New("account expired")
+
+// LimitsStatus tells whether the limits of an account could be read, and whether the
+// account can still start a session.
 type LimitsStatus int
 
 // The outcomes of a limits read.
@@ -26,6 +32,8 @@ const (
 	LimitsReady LimitsStatus = iota + 1
 	LimitsUnavailable
 	LimitsFailed
+	LimitsExpired
+	LimitsExhausted
 )
 
 func limitsStatusNames() map[LimitsStatus]string {
@@ -33,7 +41,17 @@ func limitsStatusNames() map[LimitsStatus]string {
 		LimitsReady:       "ready",
 		LimitsUnavailable: "unavailable",
 		LimitsFailed:      "failed",
+		LimitsExpired:     "expired",
+		LimitsExhausted:   "exhausted",
 	}
+}
+
+func (s LimitsStatus) showsLimits() bool {
+	return s == LimitsReady || s == LimitsExhausted
+}
+
+func (s LimitsStatus) spent() bool {
+	return s == LimitsExhausted || s == LimitsExpired
 }
 
 // String is the name of the status.
@@ -155,11 +173,22 @@ func limitsEntry(target Target, readAt time.Time, limits []contracts.Limit, err 
 	case errors.Is(err, contracts.ErrLimitsUnavailable):
 		entry.Status = LimitsUnavailable
 		entry.Limits = nil
+	case errors.Is(err, ErrAccountExpired):
+		entry.Status = LimitsExpired
+		entry.Limits = nil
 	case err != nil:
 		entry.Status = LimitsFailed
 		entry.Limits = nil
+	case accountWindowSpent(limits):
+		entry.Status = LimitsExhausted
 	}
 	return entry
+}
+
+func accountWindowSpent(limits []contracts.Limit) bool {
+	return slices.ContainsFunc(limits, func(limit contracts.Limit) bool {
+		return limit.Scope == "" && Remaining(limit) <= 0
+	})
 }
 
 func (c *LimitsCache) store(key AccountKey, entry AccountLimits) {

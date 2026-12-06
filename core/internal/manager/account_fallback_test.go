@@ -102,41 +102,61 @@ func TestWithoutTheFallbackPortTheAccountIsUntouched(t *testing.T) {
 	}
 }
 
-func TestNoQuotaKeepsThePlannedAccountAndSaysSo(t *testing.T) {
+func TestNoQuotaRefusesTheSessionWithItsRemedy(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 100))
+
+	_, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "claude"))
+	if !errors.Is(err, ErrAccountSpent) {
+		t.Fatalf("err = %v, want ErrAccountSpent", err)
+	}
+	if !strings.Contains(err.Error(), "work") || !strings.Contains(err.Error(), "--account") {
+		t.Fatalf("err = %q, want the spent account and the --account remedy on the same line", err)
+	}
+	if _, found := st.FindSession("fresh"); found || len(fallback.notices) != 0 {
+		t.Fatalf("found %v, notices %+v: a refused session is not created and gets no fallback notice", found, fallback.notices)
+	}
+}
+
+func TestTheOnlySpentAccountRefusesTheSession(t *testing.T) {
+	h, _, st := newFallbackHandler(t, spentDefaultWork())
+
+	_, err := h.sessionCreateRun(t.Context(), args("name", "stuck", "vendor", "claude"))
+	if !errors.Is(err, ErrAccountSpent) {
+		t.Fatalf("err = %v, want ErrAccountSpent", err)
+	}
+	if _, found := st.FindSession("stuck"); found {
+		t.Fatal("the session must not be created on a spent account")
+	}
+}
+
+func TestExpiredAccountWithNoReplacementRefusesAsExpired(t *testing.T) {
+	expired := usage.AccountLimits{Vendor: "claude", Account: "work", Default: true, Status: usage.LimitsExpired}
+	unavailable := usage.AccountLimits{Vendor: "claude", Account: "perso", Status: usage.LimitsUnavailable}
+	h, _, st := newFallbackHandler(t, expired, unavailable)
+
+	_, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "claude"))
+	if !errors.Is(err, ErrAccountExpired) {
+		t.Fatalf("err = %v, want ErrAccountExpired", err)
+	}
+	if !strings.Contains(err.Error(), "--account") || !strings.Contains(err.Error(), "connection add") {
+		t.Fatalf("err = %q, want the remedy on the same line", err)
+	}
+	if _, found := st.FindSession("fresh"); found {
+		t.Fatal("the session must not be created on an expired account")
+	}
+}
+
+func TestExpiredAccountMovesToAReadyOne(t *testing.T) {
+	expired := usage.AccountLimits{Vendor: "claude", Account: "work", Default: true, Status: usage.LimitsExpired}
+	h, fallback, st := newFallbackHandler(t, expired, readOf("perso", 10))
 
 	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "claude")); err != nil {
 		t.Fatal(err)
 	}
 
 	sess, _ := st.FindSession("fresh")
-	if sess.Account != "" {
-		t.Fatalf("session account = %q, want the planned default kept", sess.Account)
-	}
-	if len(fallback.notices) != 1 || fallback.notices[0].Code != contracts.CodeAccountNoQuota {
-		t.Fatalf("notices = %+v, want one no-quota notice", fallback.notices)
-	}
-	if text := renderedNotice(t, fallback.notices[0]); !strings.Contains(text, "work") {
-		t.Fatalf("rendered notice %q does not name the kept account", text)
-	}
-}
-
-func TestTheOnlySpentAccountIsAnnouncedToTheHomeGateway(t *testing.T) {
-	h, fallback, st := newFallbackHandler(t, spentDefaultWork())
-
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "stuck", "vendor", "claude")); err != nil {
-		t.Fatal(err)
-	}
-
-	sess, _ := st.FindSession("stuck")
-	if sess.Account != "" {
-		t.Fatalf("session account = %q, want the only planned account kept", sess.Account)
-	}
-	if len(fallback.notices) != 1 || fallback.notices[0].Code != contracts.CodeAccountNoQuota {
-		t.Fatalf("notices = %+v, want the only spent account announced once as no-quota", fallback.notices)
-	}
-	if text := renderedNotice(t, fallback.notices[0]); !strings.Contains(text, "work") {
-		t.Fatalf("rendered notice %q does not name the only spent account", text)
+	if sess.Account != "perso" || len(fallback.notices) != 1 {
+		t.Fatalf("account %q, notices %+v: want the session on perso with one fallback notice", sess.Account, fallback.notices)
 	}
 }
 

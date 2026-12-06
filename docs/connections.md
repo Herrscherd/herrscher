@@ -70,8 +70,8 @@ a connector.
 | Command | What it does | Who runs it |
 |---------|--------------|-------------|
 | `connection list [--json]` | Lists the connections with their identifier, type, owner, default, last use and origin (`computed` or `declared`). | `owner`, `operator` |
-| `connection add <type[:name]> [--owner <person>] [--default]` | Declares a connection of a vendor type or of a connector family for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type, and drops the default it replaces. | `owner`, `operator` |
-| `connection remove <type:name>` | Deletes a declared connection, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
+| `connection add <type[:name]> [--owner <person>] [--default] [--token]` | Declares a connection of a vendor type or of a connector family for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type, and drops the default it replaces. `--token` reads a Claude OAuth token from the prompt and stores it in the vault (see [Claude tokens](#claude-tokens)). | `owner`, `operator` |
+| `connection remove <type:name>` | Deletes a declared connection and its token, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
 | `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
 
 A computed connection is created by the verb of its source:
@@ -128,6 +128,42 @@ While a session is bound to a declared connection, `connection remove` refuses
 that connection with `ErrConnectionInUse`. The remove verb of a connector does
 not check the bindings: removing a connector instance removes its connection from
 the list.
+
+## Claude tokens
+
+A `claude` connection can hold a long-lived OAuth token, so the machine runs
+Claude without signing in again. Create one with `claude setup-token`, then:
+
+    herrscher connection add claude:work --token
+
+The token is read from a prompt without echo. It is never an argument, never
+printed, never logged, and never written to a profile file or to the
+configuration. It is stored in the vault under `claude-oauth.<identifier>`, where
+the identifier is the part after the colon (`claude-oauth.work`). `--token` applies
+only to a `claude` connection and refuses an empty value.
+
+A session bound to a token connection receives `CLAUDE_CODE_OAUTH_TOKEN` in its
+process environment only. A session without a token connection keeps the local
+profile, as before. `connection remove` deletes the token from the vault with the
+connection.
+
+Before a session starts on a token connection, the daemon reads the limits of the
+token, with the same reader as the usage display:
+
+- An expired token refuses the start, and the refusal names the connection on the
+  same line with its remedy: `connection remove <type:name>`, then
+  `connection add <type:name> --token` with a new token.
+- A token with no quota left in its current window refuses the start, with the
+  remedy `connection default <type:name>` to make another connection the default,
+  or waiting for the window to reset.
+- Limits that cannot be read never refuse a session.
+- An explicit `--account` skips the token check: the profile is the one that runs.
+
+A session handed off to a session of the same vendor keeps the connection of its
+source, and the new session is bound to it before its first message.
+
+Not covered yet: balancing sessions across several token connections, and the
+usage display does not list token connections.
 
 ## What the verbs do not do
 

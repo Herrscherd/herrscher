@@ -25,7 +25,9 @@ type BackendRequest struct {
 	Resume       string
 	ModelID      string
 	Account      string
+	Connection   string
 	AccountRoot  string
+	VaultDir     string
 	Keys         *keyproxy.Proxy
 	Models       *ModelDiscovery
 	Session      string
@@ -104,7 +106,10 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	if cfg.Settings == nil {
 		cfg.Settings = make(map[string]string)
 	}
-	env, release, err := sessionEnv(messages, req, desired, route)
+	if refusal := req.claudeTokenRefusal(ctx, messages, plugin); refusal != nil {
+		return failWith(refusal)
+	}
+	env, release, err := sessionEnv(ctx, messages, req, desired, route)
 	if err != nil {
 		return failWith(err)
 	}
@@ -236,6 +241,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess s
 		Resume:       sess.ResumeToken,
 		ModelID:      sess.ModelID,
 		Account:      sess.Account,
+		Connection:   sess.Connection,
 		Keys:         keys,
 		Models:       models,
 		Session:      sess.Name,

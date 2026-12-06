@@ -1405,5 +1405,30 @@
     "id": "connection.connectors_unreadable",
     "description": "une famille de connecteurs ne peut pas être lue depuis son stockage ; Family est la famille",
     "other": "herrscher : les connecteurs {{.Family}} ne peuvent pas être lus"
+  },
+      {
+    "id": "connection.token_store",
+    "description": "connection add could not store the token of a connection in the vault, so the connection was not added; Name is that identifier",
+    "other": "herrscher : le jeton de {{.Name}} n’a pas pu être rangé au coffre, la connexion n’a donc pas été ajoutée"
+  },
+  {
+    "id": "connection.token_forget",
+    "description": "connection remove deleted the connection but could not delete its token from the vault; Name is that identifier",
+    "other": "herrscher : {{.Name}} a été retirée, mais son jeton n’a pas pu être supprimé du coffre"
+  },
+  {
+    "id": "account.claude_token",
+    "description": "a session could not read the token of its Claude connection from the vault",
+    "other": "herrscher : le jeton Claude de cette session n’a pas pu être lu dans le coffre"
+  },
+  {
+    "id": "account.claude_token_expired",
+    "description": "a session did not start because the Claude token of its connection has expired; Name is that connection",
+    "other": "herrscher : le jeton Claude de la connexion {{.Name}} a expiré, la session n’a donc pas démarré : lancez `herrscher connection remove {{.Name}}`, puis `herrscher connection add {{.Name}} --token` avec un nouveau jeton"
+  },
+  {
+    "id": "account.claude_token_exhausted",
+    "description": "a session did not start because the Claude account of its connection has no quota left in its current window; Name is that connection",
+    "other": "herrscher : le compte Claude de la connexion {{.Name}} n’a plus de quota dans sa fenêtre en cours, la session n’a donc pas démarré : attendez la réinitialisation de la fenêtre, ou faites d’une autre connexion la valeur par défaut avec `herrscher connection default <connexion>`"
   }
 ]

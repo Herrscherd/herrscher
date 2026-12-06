@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -56,9 +57,18 @@ func accountStore(messages *hostMessages, req BackendRequest) (accounts.Store, e
 	return accounts.Store{Root: root}, nil
 }
 
-func sessionEnv(messages *hostMessages, req BackendRequest, vendor string, route modelRoute) (map[string]string, func(), error) {
+func sessionEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string, route modelRoute) (map[string]string, func(), error) {
 	if len(route.env) > 0 {
 		return route.env, route.lease(), nil
+	}
+	if vendor == contracts.VendorClaude && req.Account == "" && req.Connection != "" {
+		token, found, err := req.claudeTokens().load(ctx, req.Connection)
+		if err != nil {
+			return nil, noRelease, wrapHost(messages, err, "account.claude_token", nil)
+		}
+		if found {
+			return claudeTokenEnv(token), noRelease, nil
+		}
 	}
 	env := make(map[string]string)
 	store, err := accountStore(messages, req)

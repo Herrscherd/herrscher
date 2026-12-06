@@ -72,21 +72,22 @@ type exemption struct {
 }
 
 const (
-	cliDirectory       = "core/cli"
-	managerDirectory   = "core/internal/manager"
-	cliRegistry        = "registry.go"
-	tuiDirectory       = "plugins/terminal/tui"
-	imageDecodeFile    = "image_decode.go"
-	imageFetchFile     = "image_fetch.go"
-	membenchDirectory  = "tools/membench"
-	contextabDirectory = "tools/contextab"
-	catalogFile        = "catalog.go"
-	runnerFile         = "runner.go"
-	configFile         = "config.go"
-	aliveFile          = "alive_unix.go"
-	reportFile         = "report.go"
-	mainFile           = "main.go"
-	handoffFile        = "handoff.go"
+	cliDirectory        = "core/cli"
+	managerDirectory    = "core/internal/manager"
+	cliRegistry         = "registry.go"
+	tuiDirectory        = "plugins/terminal/tui"
+	imageDecodeFile     = "image_decode.go"
+	imageFetchFile      = "image_fetch.go"
+	membenchDirectory   = "tools/membench"
+	contextabDirectory  = "tools/contextab"
+	catalogFile         = "catalog.go"
+	runnerFile          = "runner.go"
+	configFile          = "config.go"
+	aliveFile           = "alive_unix.go"
+	reportFile          = "report.go"
+	mainFile            = "main.go"
+	handoffFile         = "handoff.go"
+	accountFallbackFile = "account_fallback.go"
 )
 
 func exemptions() []exemption {
@@ -105,6 +106,8 @@ func exemptions() []exemption {
 		{directory: tuiDirectory, file: imageFetchFile, text: "fetch %s: %w", why: technicalWrap},
 		{directory: managerDirectory, file: handoffFile, text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
 		{directory: managerDirectory, file: handoffFile, text: "(%d earlier turns elided)\n", why: modelContext},
+		{directory: managerDirectory, file: accountFallbackFile, text: "account spent", why: keyedSentinel},
+		{directory: managerDirectory, file: accountFallbackFile, text: "account expired", why: keyedSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message key not declared", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message params do not match the key", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench locales", why: internalSentinel},

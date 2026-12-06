@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 var errTestBrief = errors.New("brief unavailable")
@@ -584,5 +585,41 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 		if got := parsed.Get(key); got != value {
 			t.Fatalf("parsed --%s = %q, want %q: the retry command must give back every refused parameter", key, got, value)
 		}
+	}
+}
+
+func TestHandoffBindsTheTargetToTheConnectionOfTheSource(t *testing.T) {
+	rec := &handoffRecord{}
+	deps := fakeHandoff(rec, fixedClock(), "alpha")
+	var bound []string
+	deps.keepConnection = func(source, target string) error {
+		bound = append(bound, source+"->"+target)
+		return nil
+	}
+	if _, err := runHandoff(withLocalPrincipal(context.Background()), deps,
+		map[string]string{paramName: "alpha", paramTo: "beta"}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(bound, []string{"alpha->beta"}) {
+		t.Fatalf("bound = %v, want the target bound once to the source connection", bound)
+	}
+}
+
+func TestInheritedConnectionNeedsTheSameVendor(t *testing.T) {
+	cases := []struct {
+		name     string
+		from, to state.Session
+		want     string
+	}{
+		{"same vendor keeps the connection", state.Session{Vendor: "claude", Connection: "claude:work"}, state.Session{Vendor: "claude"}, "claude:work"},
+		{"another vendor gets the default", state.Session{Vendor: "claude", Connection: "claude:work"}, state.Session{Vendor: "codex"}, ""},
+		{"an unbound source keeps the default", state.Session{Vendor: "claude"}, state.Session{Vendor: "claude"}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := inheritedConnection(tc.from, tc.to); got != tc.want {
+				t.Fatalf("inheritedConnection = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

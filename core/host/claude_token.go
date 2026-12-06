@@ -1,0 +1,118 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/vault"
+)
+
+const (
+	claudeOAuthTokenEnv   = "CLAUDE_CODE_OAUTH_TOKEN"
+	claudeTokenVaultKind  = "secret"
+	claudeTokenNamePrefix = "claude-oauth."
+)
+
+type claudeTokens struct {
+	dir string
+}
+
+func defaultClaudeTokens() claudeTokens {
+	return claudeTokens{dir: vault.DefaultDir()}
+}
+
+func claudeTokenVaultName(connID string) string {
+	_, name, _ := strings.Cut(connID, ":")
+	return claudeTokenNamePrefix + name
+}
+
+func (r BackendRequest) claudeTokens() claudeTokens {
+	dir := r.VaultDir
+	if dir == "" {
+		dir = vault.DefaultDir()
+	}
+	return claudeTokens{dir: dir}
+}
+
+func (t claudeTokens) present() bool {
+	_, err := os.Stat(vault.FilePath(t.dir))
+	return !errors.Is(err, os.ErrNotExist)
+}
+
+func (t claudeTokens) read(ctx context.Context, name string) (string, error) {
+	opened, err := vault.Open(ctx, t.dir)
+	if err != nil {
+		return "", err
+	}
+	return opened.Value(name)
+}
+
+func (t claudeTokens) load(ctx context.Context, connID string) (string, bool, error) {
+	if !t.present() {
+		return "", false, nil
+	}
+	loader := keyproxy.Loader{Vault: t.read}
+	secret, err := loader.Load(ctx, config.KeySource{Name: connID, Vault: claudeTokenVaultName(connID)})
+	if errors.Is(err, vault.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return secret.Value(), true, nil
+}
+
+func (t claudeTokens) store(ctx context.Context, connID, token string) error {
+	return vault.Edit(ctx, t.dir, true, func(opened *vault.Vault) error {
+		return opened.Set(claudeTokenVaultName(connID), claudeTokenVaultKind, token)
+	})
+}
+
+func (t claudeTokens) forget(ctx context.Context, connID string) error {
+	if !t.present() {
+		return nil
+	}
+	err := vault.Edit(ctx, t.dir, false, func(opened *vault.Vault) error {
+		return opened.Remove(claudeTokenVaultName(connID))
+	})
+	if errors.Is(err, vault.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+func claudeTokenEnv(token string) map[string]string {
+	return map[string]string{claudeOAuthTokenEnv: token}
+}
+
+func (r BackendRequest) claudeTokenRefusal(ctx context.Context, messages *hostMessages, plugin contracts.Plugin) error {
+	if plugin.Manifest.Kind != contracts.VendorClaude || plugin.Limits == nil || r.Account != "" || r.Connection == "" {
+		return nil
+	}
+	token, found, err := r.claudeTokens().load(ctx, r.Connection)
+	if err != nil {
+		return wrapHost(messages, err, "account.claude_token", nil)
+	}
+	if !found {
+		return nil
+	}
+	target := limitTarget(plugin, contracts.ProfileName(claudeTokenVaultName(r.Connection)), false, claudeTokenEnv(token))
+	cache := &usage.LimitsCache{Now: time.Now, Timeout: limitsTimeout(os.Getenv)}
+	entry := cache.Read(ctx, []usage.Target{target})[0]
+	params := map[string]any{nameParam: r.Connection}
+	switch entry.Status {
+	case usage.LimitsExpired:
+		return wrapHost(messages, usage.ErrAccountExpired, "account.claude_token_expired", params)
+	case usage.LimitsExhausted:
+		return wrapHost(messages, manager.ErrAccountSpent, "account.claude_token_exhausted", params)
+	}
+	return nil
+}

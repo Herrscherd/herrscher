@@ -145,7 +145,10 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		return createRequest{}, err
 	}
 	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != ""
-	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
+	account, accountNotice, err := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
+	if err != nil {
+		return createRequest{}, err
+	}
 	return createRequest{
 		lang:     lang,
 		name:     name,

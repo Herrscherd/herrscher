@@ -8,6 +8,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
+const serverJoinBudget = 30 * time.Second
+
 func serveTestCommandSocket(ctx context.Context, t *testing.T, layout runtimedir.Layout, path string, disp dispatcher, readTimeout time.Duration) commandAcceptor {
 	t.Helper()
 	listener, err := openSocket(ctx, newHostMessages(), layout, path)

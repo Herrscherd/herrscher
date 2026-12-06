@@ -65,10 +65,7 @@ func (r driveRig) allowOnly(t *testing.T, subject string) {
 	}
 }
 
-const (
-	serverSettleGuard = 5 * time.Second
-	serverJoinBudget  = 30 * time.Second
-)
+const serverSettleGuard = 5 * time.Second
 
 func (r driveRig) settleServer(t *testing.T) {
 	t.Helper()

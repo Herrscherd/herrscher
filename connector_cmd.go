@@ -242,8 +242,8 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 	}
 	service := host.ConnectorTerminalService(host.DefaultStatePath(), connector)
 	instance := request.instance()
-	err = host.ConnectorTerminalAdd(ctx, hostMessages, host.DefaultStatePath(), connector, request.name, func() error {
-		return connectInstance(ctx, messages, lang, service, request, instance)
+	err = host.ConnectorTerminalAdd(ctx, hostMessages, host.DefaultStatePath(), connector, request.name, func(commit host.ConnectorTerminalWrite) error {
+		return connectInstance(ctx, messages, lang, service, request, instance, commit)
 	})
 	if err != nil {
 		return err
@@ -262,16 +262,16 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 	return nil
 }
 
-func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, request connectorAdd, instance connectors.Instance) error {
+func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, request connectorAdd, instance connectors.Instance, commit host.ConnectorTerminalWrite) error {
 	if request.kind.SignIn == contracts.SignInOAuth {
-		return connectOAuth(ctx, messages, lang, service, instance)
+		return connectOAuth(ctx, messages, lang, service, instance, commit)
 	}
 	secrets, err := askSecrets(messages, lang, request)
 	if err != nil {
 		return err
 	}
 	if request.kind.SignIn != contracts.SignInInteractive {
-		return service.Add(ctx, instance, secrets)
+		return commit(func() error { return service.Add(ctx, instance, secrets) })
 	}
 	translator := messages.For(lang)
 	run := contracts.SignInRun{
@@ -283,10 +283,10 @@ func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.
 	if err != nil {
 		return err
 	}
-	return service.Add(ctx, instance, stored)
+	return commit(func() error { return service.Add(ctx, instance, stored) })
 }
 
-func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, instance connectors.Instance) error {
+func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, instance connectors.Instance, commit host.ConnectorTerminalWrite) error {
 	translator := messages.For(lang)
 	var showErr error
 	show := func(link string) {
@@ -294,7 +294,7 @@ func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 		openBrowser(ctx, link)
 	}
 	pages := connectors.OAuthPages{Success: translator.Text(clitext.ConnectorOAuthPageSuccess, nil), Failure: translator.Text(clitext.ConnectorOAuthPageFailure, nil)}
-	err := service.ConnectOAuth(ctx, instance, show, pages)
+	err := service.ConnectOAuthGuarded(ctx, instance, show, pages, commit)
 	if key, known := host.OAuthSignInKey(err); known {
 		return renderError(messages, lang, err, key, nil)
 	}

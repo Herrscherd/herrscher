@@ -245,8 +245,20 @@ func ConnectorTerminalService(statePath string, connector *contracts.Connector) 
 	return connectorService(filepath.Dir(statePath), nil, connector)
 }
 
-// ConnectorTerminalAdd runs add for name under the connection identifier lock, once no catalogue instance or declared connection holds name.
-func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, add func() error) error {
+// ConnectorTerminalWrite runs write under the connection identifier lock, after the identifier is rechecked.
+type ConnectorTerminalWrite func(write func() error) error
+
+// ConnectorTerminalAdd refuses name when a catalogue instance or a declared connection holds it, then runs add, which records through its commit argument.
+func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, add func(commit ConnectorTerminalWrite) error) error {
+	if err := checkTerminalAdd(ctx, messages, statePath, connector, name); err != nil {
+		return err
+	}
+	return add(func(write func() error) error {
+		return commitTerminalAdd(ctx, messages, statePath, connector, name, write)
+	})
+}
+
+func commitTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, write func() error) error {
 	unlock, lockErr := lockConnectionIDs(ctx, statePath)
 	if lockErr != nil {
 		return lockErr
@@ -255,7 +267,7 @@ func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath str
 	if err := checkTerminalAdd(ctx, messages, statePath, connector, name); err != nil {
 		return err
 	}
-	return add()
+	return write()
 }
 
 func checkTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {

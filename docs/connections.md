@@ -105,12 +105,13 @@ connection exists without the default, and the command prints the remedy
   session and from a terminal alike. An OAuth sign-in that finds such a
   connection declared meanwhile is undone.
 - A terminal connector add and a `connection add` take the same lock on the
-  connection identifiers, a dotted file beside the state file. The terminal
-  holds it from the check to the catalog write, sign-in included, and a
-  `connection add` takes it around its declaration. So a declaration and an
+  connection identifiers, a dotted file beside the state file. The lock is held
+  only for the recheck of the identifier and the catalog write, never while the
+  terminal asks for a secret, runs a sign-in or waits for the browser. The
+  recheck runs under the lock just before the write, so a declaration and an
   add of one identifier are serialized: one of them succeeds and the other is
-  refused with `ErrConnectionExists`. A `connection add` waits while a terminal
-  add holds the lock, which lasts as long as the sign-in does.
+  refused with `ErrConnectionExists`. A `connection add` waits only for that
+  short section of a terminal add, never for a prompt.
 - `connection add` for a type that is neither a vendor (`claude`, `codex`,
   `grok`) nor a connector family is refused, and so is a name the profile rules
   reject.

@@ -175,11 +175,17 @@ func Measure(ctx context.Context, server agent.MCPServer, timeout time.Duration,
 // Measurer measures servers under one slot pool shared by all its calls, so that reports asked at the same time never run more than Concurrency servers together.
 type Measurer struct {
 	slots chan struct{}
+	opts  []Option
 }
 
-// NewMeasurer returns a Measurer that keeps at most Concurrency stdio servers running at a time.
-func NewMeasurer() *Measurer {
-	return &Measurer{slots: make(chan struct{}, Concurrency)}
+// NewMeasurer returns a Measurer that keeps at most Concurrency stdio servers running at a time, and starts each of them with opts.
+func NewMeasurer(opts ...Option) *Measurer {
+	return &Measurer{slots: make(chan struct{}, Concurrency), opts: opts}
+}
+
+// Probe measures one server under the measurer's slots and options, as MeasureAll does.
+func (m *Measurer) Probe(ctx context.Context, server agent.MCPServer) Result {
+	return m.measureInTurn(ctx, server)
 }
 
 // MeasureAll measures the servers within one budget, each stdio server only once it holds one of the measurer's slots, and the results keep the order of the servers given. A server the budget or the caller cuts short while it waits for a slot is reported with its cause, and every server gets a Result.
@@ -205,7 +211,7 @@ func (m *Measurer) measureInTurn(ctx context.Context, server agent.MCPServer) Re
 		return Result{Name: server.Name, Transport: server.Transport(), Cause: causeOf(err), Detail: err.Error()}
 	}
 	defer m.release()
-	return Measure(ctx, server, DefaultTimeout)
+	return Measure(ctx, server, DefaultTimeout, m.opts...)
 }
 
 func (m *Measurer) acquire(ctx context.Context) error {

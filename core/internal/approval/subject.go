@@ -15,6 +15,13 @@ const (
 	toolLS        = "LS"
 )
 
+const mcpToolPrefix = "mcp__"
+
+// MCPTool returns the name a provider gives the tool of an MCP server, which approval rules name: mcp__<server>__<tool>.
+func MCPTool(server, tool string) string {
+	return mcpToolPrefix + server + "__" + tool
+}
+
 // CanonicalTool returns the name the approval rules use for a tool: a Grok
 // Build tool name becomes its Claude Code alias, any other name is kept.
 func CanonicalTool(tool string) string {

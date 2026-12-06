@@ -433,15 +433,13 @@ func TestBeatFailureFlashesOnceAndDoesNotLoop(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("the watch must be re-armed for a later transition")
 	}
+	probe.awaitBeatState(t, run, false)
 	probe.drain()
 	probe.next(t)
 	probe.next(t)
-	again := make(chan tea.Msg, 1)
-	go func() { again <- cmd() }()
-	select {
-	case extra := <-again:
-		t.Fatalf("healthy beats must not produce another message, got %#v", extra)
-	default:
+	probe.next(t)
+	if queued := len(run.failures); queued != 0 {
+		t.Fatalf("healthy beats must not queue another failure, got %d queued", queued)
 	}
 }
 
@@ -510,6 +508,7 @@ func (p *beatProbe) drain() {
 
 func (p *beatProbe) awaitFreshLock(t *testing.T, lock string) {
 	t.Helper()
+	deadline := time.Now().Add(beatAwaitBudget)
 	for {
 		p.next(t)
 		info, err := os.Stat(lock)
@@ -519,15 +518,24 @@ func (p *beatProbe) awaitFreshLock(t *testing.T, lock string) {
 		if time.Since(info.ModTime()) < time.Hour {
 			return
 		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the heartbeat never refreshed %s to a fresh modification time within %s", lock, beatAwaitBudget)
+		}
 	}
 }
 
 func (p *beatProbe) awaitBeatState(t *testing.T, run *draftRun, wantFailing bool) {
 	t.Helper()
+	deadline := time.Now().Add(beatAwaitBudget)
 	for (run.heartbeatError() != nil) != wantFailing {
+		if time.Now().After(deadline) {
+			t.Fatalf("the heartbeat never reached failing=%t within %s", wantFailing, beatAwaitBudget)
+		}
 		p.next(t)
 	}
 }
+
+const beatAwaitBudget = 5 * time.Second
 
 func TestBeatFailureWaitsBehindAFlashThenShows(t *testing.T) {
 	var broken atomic.Bool

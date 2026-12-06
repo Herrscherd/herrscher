@@ -149,7 +149,7 @@ func (d *envDocument) render(key string) (string, error) {
 			continue
 		}
 		value := line.value
-		if vault.IsSecretEnvValue(line.key, value) && value != "" {
+		if vault.IsSecretEnv(line.key) && value != "" {
 			value = hiddenEnvValue
 		}
 		out = append(out, line.key+"="+value)
@@ -385,7 +385,7 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 			if strings.ContainsAny(value, "\r\n") {
 				return contracts.Result{}, errEnvValue
 			}
-			if vault.IsSecretEnvValue(key, value) {
+			if vault.IsSecretEnv(key) {
 				if err := checkEnvKey(key); err != nil {
 					return contracts.Result{}, err
 				}

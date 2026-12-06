@@ -55,14 +55,10 @@ func scanEnvFile(messages *clitext.Messages, r io.Reader, lang i18n.Language) er
 		if !ok {
 			continue
 		}
-		value := unquoteEnv(val)
-		if value != "" && vault.IsSecretEnvValue(key, value) {
-			continue
-		}
 		if _, set := os.LookupEnv(key); set {
 			continue
 		}
-		if err := os.Setenv(key, value); err != nil {
+		if err := os.Setenv(key, unquoteEnv(val)); err != nil {
 			return renderError(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
 		}
 	}

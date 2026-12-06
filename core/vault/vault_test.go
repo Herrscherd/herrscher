@@ -161,13 +161,16 @@ func TestFilesAreWrittenOwnerOnly(t *testing.T) {
 	if err := v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{fileName, keyFileName} {
+	for _, name := range []string{fileName, keyFileName, lockFileName} {
 		info, err := os.Stat(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if info.Mode().Perm() != 0o600 {
 			t.Fatalf("%s mode = %v, want 0600", name, info.Mode().Perm())
+		}
+		if name == lockFileName && info.Size() != 0 {
+			t.Fatalf("%s holds %d bytes, want an empty lock", name, info.Size())
 		}
 	}
 }

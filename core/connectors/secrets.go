@@ -11,8 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-const secretsFile = "secrets.json"
-
 // OperatorPostsFile is the ledger of the posts a sign in made for the
 // operator alone, kept beside the catalogue of each family.
 const OperatorPostsFile = "operator-posts.json"
@@ -23,11 +21,11 @@ const CorruptSuffix = ".corrupt"
 
 // ErrFamilyFile reports a family whose catalogue or lock would take the name
 // of a file the host keeps beside them, such as the catalogue of a family
-// named secret, which would be secrets.json.
+// named operator-post, which would be operator-posts.json.
 var ErrFamilyFile = errors.New("the family names its catalogue like a file the host keeps beside it")
 
 func hostFiles() []string {
-	return []string{secretsFile, journalDir, OperatorPostsFile, OperatorPostsFile + CorruptSuffix}
+	return []string{journalDir, OperatorPostsFile, OperatorPostsFile + CorruptSuffix}
 }
 
 // ErrFamilyDir reports a family whose directory beside the daemon's state

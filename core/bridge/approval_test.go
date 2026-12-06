@@ -46,21 +46,19 @@ func (b askingBackend) Compact(ctx context.Context, _ contracts.CompactRequest, 
 
 func (askingBackend) Close() error { return nil }
 
-func operatorAllows(t *testing.T, sent <-chan contracts.Event, approvals *approvalChannel) {
+func answerAsOperator(t *testing.T, approvals *approvalChannel, event contracts.Event) {
 	t.Helper()
-	for event := range sent {
-		var req contracts.ApprovalRequest
-		if err := json.Unmarshal([]byte(event.Value), &req); err != nil {
-			t.Errorf("request %q unreadable: %v", event.Value, err)
-			return
-		}
-		payload, err := json.Marshal(contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionAllow, Protocol: protocol.Version})
-		if err != nil {
-			t.Errorf("answer: %v", err)
-			return
-		}
-		approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: string(payload)})
+	var req contracts.ApprovalRequest
+	if err := json.Unmarshal([]byte(event.Value), &req); err != nil {
+		t.Errorf("request %q unreadable: %v", event.Value, err)
+		return
 	}
+	payload, err := json.Marshal(contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionAllow, Protocol: protocol.Version})
+	if err != nil {
+		t.Errorf("answer: %v", err)
+		return
+	}
+	approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: string(payload)})
 }
 
 const testApprovalWait = time.Minute
@@ -71,19 +69,10 @@ func newTestChannel(send func(contracts.Event) error) *approvalChannel {
 
 func newChannelUnderOperator(t *testing.T) *approvalChannel {
 	t.Helper()
-	sent := make(chan contracts.Event, 8)
-	approvals := newTestChannel(func(event contracts.Event) error {
-		sent <- event
+	var approvals *approvalChannel
+	approvals = newTestChannel(func(event contracts.Event) error {
+		answerAsOperator(t, approvals, event)
 		return nil
-	})
-	operatorDone := make(chan struct{})
-	go func() {
-		defer close(operatorDone)
-		operatorAllows(t, sent, approvals)
-	}()
-	t.Cleanup(func() {
-		close(sent)
-		<-operatorDone
 	})
 	return approvals
 }

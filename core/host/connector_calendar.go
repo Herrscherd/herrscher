@@ -38,21 +38,28 @@ func (v *connectorVerbs) scheduledRunLines(ctx context.Context, input contracts.
 	if v.store == nil {
 		return nil
 	}
-	from, to, zone, ok := calendarWindow(input)
+	from, until, zone, ok := calendarWindow(input)
 	if !ok {
 		return nil
 	}
 	var lines []string
-	for _, sched := range v.store.SnapshotSchedules() {
-		if sched.Paused {
+	schedules := v.store.SnapshotSchedules()
+	for i := range schedules {
+		if schedules[i].Paused {
 			continue
 		}
-		at, err := schedule.NextWindow(sched)
-		for ; err == nil && at.Before(from); at, err = schedule.Next(sched, at) {
-		}
-		for ; err == nil && at.Before(to) && len(lines) < scheduledRunsLimit; at, err = schedule.Next(sched, at) {
-			lines = append(lines, v.text(ctx, clitext.HostConnectorScheduledRun, clitext.Params{clitext.ParamName: sched.Name, clitext.ParamTime: at.In(zone).Format(time.RFC3339)}))
-		}
+		lines = append(lines, v.scheduleRuns(ctx, schedules[i], from, until, zone, scheduledRunsLimit-len(lines))...)
+	}
+	return lines
+}
+
+func (v *connectorVerbs) scheduleRuns(ctx context.Context, sched schedule.Schedule, from, until time.Time, zone *time.Location, limit int) []string {
+	run, err := schedule.NextWindow(sched)
+	for ; err == nil && run.Before(from); run, err = schedule.Next(sched, run) {
+	}
+	var lines []string
+	for ; err == nil && run.Before(until) && len(lines) < limit; run, err = schedule.Next(sched, run) {
+		lines = append(lines, v.text(ctx, clitext.HostConnectorScheduledRun, clitext.Params{clitext.ParamName: sched.Name, clitext.ParamTime: run.In(zone).Format(time.RFC3339)}))
 	}
 	return lines
 }
@@ -62,7 +69,7 @@ func calendarWindow(input contracts.Input) (time.Time, time.Time, *time.Location
 	if err != nil {
 		return time.Time{}, time.Time{}, nil, false
 	}
-	to, err := time.Parse(time.RFC3339, input.Get(paramCalendarTo))
+	until, err := time.Parse(time.RFC3339, input.Get(paramCalendarTo))
 	if err != nil {
 		return time.Time{}, time.Time{}, nil, false
 	}
@@ -74,5 +81,5 @@ func calendarWindow(input contracts.Input) (time.Time, time.Time, *time.Location
 		}
 		zone = loaded
 	}
-	return from, to, zone, true
+	return from, until, zone, true
 }

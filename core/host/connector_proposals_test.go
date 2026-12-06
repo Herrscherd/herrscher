@@ -92,14 +92,10 @@ func proposeRevue(t *testing.T, rig driveRig) string {
 	return id
 }
 
-func operatorDispatch(t *testing.T, rig driveRig, argv ...string) (string, error) {
+func operatorDispatch(t *testing.T, rig driveRig, argv ...string) error {
 	t.Helper()
-	result, err := rig.hub.Dispatch(withLocalPrincipal(t.Context()), argv)
-	if err != nil {
-		return "", err
-	}
-	text, _ := result.Data().(string)
-	return text, nil
+	_, err := rig.hub.Dispatch(withLocalPrincipal(t.Context()), argv)
+	return err
 }
 
 func calendarTools(t *testing.T, rig driveRig) map[string]bool {
@@ -136,7 +132,7 @@ func TestKeepRunsTheProposalAsTheOperatorWithoutInviteesAndRemovesIt(t *testing.
 	rig, store := newCalendarRig(t)
 	id := proposeRevue(t, rig)
 	rig.refusedWithoutAQuestion(t, "calendar", "keep", id)
-	if _, err := operatorDispatch(t, rig, "calendar", "keep", id); err != nil {
+	if err := operatorDispatch(t, rig, "calendar", "keep", id); err != nil {
 		t.Fatalf("keep: %v", err)
 	}
 	created, invites := store.snapshot()
@@ -153,7 +149,7 @@ func TestIgnoreRemovesAProposalWithoutWritingAndAnAgentMayNotIgnoreIt(t *testing
 	rig, store := newCalendarRig(t)
 	id := proposeRevue(t, rig)
 	rig.refusedWithoutAQuestion(t, "calendar", "ignore", id)
-	if _, err := operatorDispatch(t, rig, "calendar", "ignore", id); err != nil {
+	if err := operatorDispatch(t, rig, "calendar", "ignore", id); err != nil {
 		t.Fatalf("ignore: %v", err)
 	}
 	if created, invites := store.snapshot(); len(created) != 0 || invites != 0 {

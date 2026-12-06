@@ -13,6 +13,13 @@ func TestRequiresHumanCatchesEveryWayOfNamingHerrscherAdministration(t *testing.
 		"herrscher mcp rule docs mcp__docs__search auto",
 		"herrscher approve rule Bash(git push*)",
 		"cd /srv && herrscher device pair",
+		"herrscher device deny ABCDE-FGHJK",
+		"herr`:`scher approve mode s1 bypass",
+		"herr`true`scher approve allow Bash(rm)",
+		"herr`\nscher device pair",
+		"herr`:`scher device list",
+		"bash -c \"herrscher device pair\"",
+		"sh -c \"herrscher device pair\"",
 		"/usr/bin/herrscher  device revoke 0123",
 		"./herrscher role revoke chat:1",
 		`"herrscher" device pair`,
@@ -449,6 +456,21 @@ func TestRequiresHumanNamesACodeLoaderWithAnExpansion(t *testing.T) {
 	} {
 		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q has no expansion and must stay under the rules", subject)
+		}
+	}
+}
+
+func TestRequiresHumanLeavesACitedAdministrationToTheRules(t *testing.T) {
+	for _, subject := range []string{
+		`rg -n "herrscher approve mode" docs`,
+		`grep -rn "herrscher session set-mode" core`,
+		`gh pr create --body "fix herrscher approve mode"`,
+		`git commit -m "fix herrscher approve mode"`,
+		`git log --oneline | grep "herrscher person add"`,
+		`echo "herrscher approve mode s1 bypass"`,
+	} {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q only cites herrscher and must stay under the rules", subject)
 		}
 	}
 }

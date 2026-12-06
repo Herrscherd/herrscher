@@ -13,6 +13,22 @@ const (
 	wordAdd     = "add"
 )
 
+func hasGluedBackquote(command string) bool {
+	for idx := range len(command) {
+		if command[idx] != '`' {
+			continue
+		}
+		if (idx > 0 && !isWordBreak(command[idx-1])) || (idx+1 < len(command) && !isWordBreak(command[idx+1])) {
+			return true
+		}
+	}
+	return false
+}
+
+func isWordBreak(char byte) bool {
+	return strings.ContainsRune(" \t\r\n;&|()`", rune(char))
+}
+
 // RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's devices, roles, MCP servers, approvals, session modes, trusted hosts, people or skills, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
 func RequiresHuman(req Request) bool {
 	if CanonicalTool(req.Tool) != toolBash {
@@ -24,7 +40,7 @@ func RequiresHuman(req Request) bool {
 	names := strings.Contains(letters, "herr") || strings.Contains(letters, "scher") ||
 		namesHerrscherByGlob(req.Subject) || namesARunningBinary(req.Subject)
 	verbs := strings.Contains(letters, "xargs") || administersHerrscher(tokens)
-	if names && (verbs || passesAnExpansionToHerrscher(tokens)) {
+	if names && (verbs || passesAnExpansionToHerrscher(tokens) || hasGluedBackquote(req.Subject)) {
 		return true
 	}
 	return hasDecoder(command, tokens) || runsExpandedCommand(command, tokens)
@@ -32,7 +48,7 @@ func RequiresHuman(req Request) bool {
 
 func administersHerrscher(tokens []string) bool {
 	for idx, token := range tokens {
-		if !isHerrscherWord(token) {
+		if !isHerrscherWord(token) || !runsAsCommand(tokens, idx) {
 			continue
 		}
 		args := commandArgs(tokens[idx+1:])
@@ -47,6 +63,53 @@ func administersHerrscher(tokens []string) bool {
 
 func isHerrscherWord(token string) bool {
 	return matchesHerrscher(token) || isRunningBinary(token)
+}
+
+func runsAsCommand(tokens []string, idx int) bool {
+	head := commandHead(tokens, idx)
+	if head == idx {
+		return true
+	}
+	name := commandName(tokens[head])
+	return isWrapper(name) || isShellName(name) || name == "busybox" || pipesIntoShell(tokens, idx)
+}
+
+func commandHead(tokens []string, idx int) int {
+	head := idx
+	for head > 0 && !isBoundary(tokens[head-1]) {
+		head--
+	}
+	for head < idx && isAssignment(tokens[head]) {
+		head++
+	}
+	return head
+}
+
+func isBoundary(token string) bool {
+	return isOperator(token) || opensCommand(token)
+}
+
+func pipesIntoShell(tokens []string, idx int) bool {
+	end := idx + 1
+	for end < len(tokens) && !isOperator(tokens[end]) {
+		end++
+	}
+	if end+1 >= len(tokens) || tokens[end] != "|" {
+		return false
+	}
+	next := end + 1
+	if tokens[next] == "&" && next+1 < len(tokens) {
+		next++
+	}
+	return isShellName(commandName(tokens[next]))
+}
+
+func isShellName(name string) bool {
+	switch name {
+	case "sh", "bash", "zsh", "dash", "ksh", "ash", "csh", "tcsh", "fish", "eval":
+		return true
+	}
+	return false
 }
 
 func matchesHerrscher(token string) bool {

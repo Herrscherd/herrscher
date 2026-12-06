@@ -1050,7 +1050,15 @@ Not covered. These are the limits of this model:
      `import`, `enable`, `disable` or `rule`; or `grant` under any connector
      family, such as `herrscher drive grant`. Reads such as `approve rules`,
      `role list`, `role show`, `device list`, `mcp list`, `vault list`,
-     `person list` or `drive log` are left to the rules. A word named
+     `person list` or `drive log` are left to the rules. `herrscher` counts only
+     in command position: the first word of a command, after `;`, `&&`, `||`,
+     `|`, `(`, `$(` or a backquote, behind a leading assignment or a wrapper
+     (`env`, `sudo`, `xargs`, `nice`…), inside `sh -c`, `bash -c` or `eval`, or
+     piped into a shell (`echo "herrscher device pair" | sh`). Text that only
+     cites it (`rg "herrscher approve mode" docs`, `git commit -m "fix
+     herrscher approve mode"`, `echo "herrscher approve mode s1 bypass"`) is
+     left to the rules. A backquote glued to a word of the command (``herr`:`scher
+     approve mode``) asks a person, since its name cannot be read statically. A word named
      `herrscher` and a word holding `$`, a
      backtick or a glob character (`*`, `?`, `[`) in the same simple command
      count as well, since the expansion may spell the verb (`V=dev; W=ice;

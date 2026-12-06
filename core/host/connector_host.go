@@ -252,7 +252,7 @@ func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath str
 		return err
 	}
 	defer unlock()
-	if err := ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
+	if err = ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
 		return err
 	}
 	store, err := state.ReadState(statePath)
@@ -260,7 +260,7 @@ func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath str
 		return err
 	}
 	connID := connectorConnectionID(connector.Family(), name.String())
-	if err := connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID); err != nil {
+	if err = connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID); err != nil {
 		return err
 	}
 	return add()

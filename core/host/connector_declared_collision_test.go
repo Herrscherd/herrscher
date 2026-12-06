@@ -135,7 +135,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), other, func() error { return nil }); err != nil {
+	if err = ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), other, func() error { return nil }); err != nil {
 		t.Fatalf("a terminal add over a free identifier gave %v, want nil", err)
 	}
 }
@@ -197,18 +197,18 @@ func TestAConnectionAddAndATerminalAddOfOneIdentifierAreSerialized(t *testing.T)
 
 	declaration := make(chan error, 1)
 	go func() {
-		_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "drive:box", connOwnerParam: "sam"}))
+		_, addErr := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "drive:box", connOwnerParam: "sam"}))
 		close(declared)
-		declaration <- err
+		declaration <- addErr
 	}()
 
 	if receive(t, overlapped, "the terminal add's window") {
 		t.Fatal("the connection add completed while the terminal add held the identifier: the declaration was not serialized")
 	}
-	if err := receive(t, terminal, "the terminal add"); err != nil {
+	if err = receive(t, terminal, "the terminal add"); err != nil {
 		t.Fatalf("the terminal add gave %v, want it to write the first connection", err)
 	}
-	if err := receive(t, declaration, "the connection add"); !errors.Is(err, state.ErrConnectionExists) {
+	if err = receive(t, declaration, "the connection add"); !errors.Is(err, state.ErrConnectionExists) {
 		t.Fatalf("the connection add after the terminal add gave %v, want ErrConnectionExists", err)
 	}
 }

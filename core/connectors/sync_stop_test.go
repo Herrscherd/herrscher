@@ -141,6 +141,29 @@ func TestRemoveReturnsTheCancellationOfItsCallerBeforeTheBound(t *testing.T) {
 	}
 }
 
+func TestRemoveReturnsTheCancellationWithTheWarningWhenItIsSet(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	_, service := stopService(t, stuckSync(entered, release))
+	service.forgetBound = time.Minute
+	if err := service.catalog.Update(t.Context(), "gdrive", func(instance *Instance) error {
+		instance.RevocationUnconfirmed = true
+		return nil
+	}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	startStuckSync(t, service, entered, release)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	outcome, err := removeOrFail(ctx, t, service)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Remove = %v, want the caller's cancellation", err)
+	}
+	if outcome != RevocationNotConfirmed {
+		t.Fatalf("Remove outcome = %v, want RevocationNotConfirmed so the warning comes back", outcome)
+	}
+}
+
 func TestRemoveGivesUpAtItsBoundSayingToRevokeWhenTheWarningIsSet(t *testing.T) {
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})

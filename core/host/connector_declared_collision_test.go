@@ -39,7 +39,7 @@ func TestAPlainAddOverADeclaredConnectionIsRefusedBeforeTheCatalogAdds(t *testin
 	if _, err := rig.catalog.Find("box"); err == nil {
 		t.Fatal("the catalogue holds box after the refused add, want no instance")
 	}
-	assertDeclaredOwnedBy(t, rig.store, "sam")
+	assertDeclaredOwnedBy(t, rig.store)
 }
 
 func TestAnOAuthAddOverAConnectionDeclaredMeanwhileIsUndone(t *testing.T) {
@@ -68,12 +68,12 @@ func TestAnOAuthAddOverAConnectionDeclaredMeanwhileIsUndone(t *testing.T) {
 	if len(tokens.slots) != 0 {
 		t.Fatalf("tokens of the undone add were kept: %d slot(s)", len(tokens.slots))
 	}
-	assertDeclaredOwnedBy(t, rig.store, "sam")
+	assertDeclaredOwnedBy(t, rig.store)
 }
 
-func assertDeclaredOwnedBy(t *testing.T, store *state.State, owner string) {
+func assertDeclaredOwnedBy(t *testing.T, store *state.State) {
 	t.Helper()
-	const id = "drive:box"
+	const id, owner = "drive:box", "sam"
 	for _, mark := range store.SnapshotConnectionMarks() {
 		if mark.ID == id {
 			if mark.Owner != owner || !mark.Declared {
@@ -113,7 +113,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertDeclaredOwnedBy(t, reloaded, "sam")
+	assertDeclaredOwnedBy(t, reloaded)
 	for _, mark := range reloaded.SnapshotConnectionMarks() {
 		if mark.ID == "drive:box" && !mark.Default {
 			t.Fatal("the refused terminal add took the default of sam, want it kept")
@@ -148,5 +148,5 @@ func TestAnOAuthAddOverADeclaredConnectionPostsNoSignInLink(t *testing.T) {
 	if len(tokens.slots) != 0 {
 		t.Fatalf("tokens were saved for a refused add: %d slot(s)", len(tokens.slots))
 	}
-	assertDeclaredOwnedBy(t, rig.store, "sam")
+	assertDeclaredOwnedBy(t, rig.store)
 }

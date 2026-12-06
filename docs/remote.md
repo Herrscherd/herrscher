@@ -1036,19 +1036,24 @@ Not covered. These are the limits of this model:
   `$'` and `$"` stay.
   1. **Administration.** The command, with every ASCII character that is not a
      letter removed (backslashes, quotes, `$`, braces, digits, punctuation and
-     line breaks included), contains `herr` or `scher` together with `device`,
-     `role` or `xargs`. A shell glob that expands to `herrscher` (`/bin/herr*`,
-     `/bin/herr[s]cher`) counts as the name too, and so does a path that holds
-     both `proc` and `exe`, such as `/proc/self/exe` or `/proc/4242/exe`, the
-     running binary of a process. A word named `herrscher` and a word holding `$`,
-     a backtick or a glob character (`*`, `?`, `[`) in the same simple command
+     line breaks included), contains `herr` or `scher` together with `xargs`,
+     or it runs herrscher (the name spelled out, a shell glob that expands to
+     it such as `/bin/herr*` or `/bin/herr[s]cher`, or a path holding both
+     `proc` and `exe`, such as `/proc/self/exe`) followed by a write: `approve`
+     with `mode`, `allow` or `rule`; `session set-mode`; `session create` with
+     `--approvals`; `config set` on an `approvals.` key; `host trust`; `host
+     set` with an `--allow-` option; `host add` with `--host-key`; `person
+     link`; `skill approve`; `role grant` or `role revoke`; `device pair`,
+     `approve`, `deny` or `revoke`; `mcp` with `add`, `remove`, `restart`,
+     `import`, `enable`, `disable` or `rule`; or `grant` under any connector
+     family, such as `herrscher drive grant`. Reads such as `approve rules`,
+     `role list`, `role show`, `device list`, `mcp list` or `drive log` are
+     left to the rules. A word named `herrscher` and a word holding `$`, a
+     backtick or a glob character (`*`, `?`, `[`) in the same simple command
      count as well, since the expansion may spell the verb (`V=dev; W=ice;
-     herrscher $V$W list`, or `herrscher r* grant` next to a file named `role`).
-     This also catches a command that only reads, such as `grep "herrscher role"
-     docs/remote.md`, and a word such as `herring` next to `role`. Known false
-     positives: `cherry` contains `herr`, and a proper name such as `Fischer`
-     contains `scher`, so either one next to `device`, `role` or `xargs` also asks
-     a person.
+     herrscher $V$W list`, or `herrscher r* grant`). Known false positives:
+     `cherry` contains `herr`, and a proper name such as `Fischer` contains
+     `scher`, so either one next to `xargs` also asks a person.
   2. **Decoder.** The command holds a decoder anywhere, whatever runs its output:
      after a `|`, after options, inside `$( )`, after `< <(`, behind a wrapper,
      inside `{ sh; }`, or after a line break. The decoders are `base64` (with `-d`

@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -126,5 +127,37 @@ func TestCommandHandlersJoinLeavesNoGoroutineBehindWhenAHandlerNeverEnds(t *test
 	}
 	waitUntil(t, "the join leaves no goroutine behind", func() bool {
 		return runtime.NumGoroutine() <= before
+	})
+}
+
+func TestCommandHandlersJoinWakesWhenTheHandlerEndsInsideTheBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var handlers commandHandlers
+		handlers.add()
+		budget := 2 * time.Second
+		joined := make(chan bool, 1)
+		started := time.Now()
+		go func() { joined <- handlers.joinWithin(budget) }()
+		synctest.Wait()
+		handlers.done()
+		if !<-joined {
+			t.Fatal("join did not wake when the handler ended inside the budget")
+		}
+		if elapsed := time.Since(started); elapsed >= budget {
+			t.Fatalf("join woke after %v, want before the %v deadline", elapsed, budget)
+		}
+	})
+}
+
+func TestCommandHandlersSecondBusyPeriodJoinWaitsForItsOwnHandler(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var handlers commandHandlers
+		handlers.add()
+		handlers.done()
+		handlers.add()
+		if handlers.joinWithin(50 * time.Millisecond) {
+			t.Fatal("a second busy period joined at once while its handler still runs")
+		}
+		handlers.done()
 	})
 }

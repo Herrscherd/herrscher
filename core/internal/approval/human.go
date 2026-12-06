@@ -9,6 +9,8 @@ import (
 const (
 	headWords   = 2
 	wordApprove = "approve"
+	wordSet     = "set"
+	wordAdd     = "add"
 )
 
 // RequiresHuman reports whether req is a Bash command that only a person may decide: one that may administer herrscher's devices, roles, MCP servers, approvals, session modes, trusted hosts, people or skills, holds a decoder, runs a program named by an expansion or a wrapper, or passes inline code taken from an expansion.
@@ -74,13 +76,13 @@ func writesHerrscher(args []string) bool {
 	case "session":
 		return verb == "set-mode" || verb == "create" && hasFlag(args, "--approvals")
 	case "config":
-		return verb == "set" && hasPrefixWord(args, "approvals.")
+		return verb == wordSet && hasPrefixWord(args, "approvals.")
 	case "host":
-		return verb == "trust" || verb == "set" && hasPrefixWord(args, "--allow-") || verb == "add" && hasFlag(args, "--host-key")
+		return verb == "trust" || verb == wordSet && hasPrefixWord(args, "--allow-") || verb == wordAdd && hasFlag(args, "--host-key")
 	case "person":
-		return verb == "add" || verb == "link"
+		return verb == wordAdd || verb == "link"
 	case "vault":
-		return slices.Contains([]string{"set", "rm", "rotate", "export"}, verb)
+		return slices.Contains([]string{wordSet, "rm", "rotate", "export"}, verb)
 	case "skill":
 		return verb == wordApprove
 	case "role":
@@ -88,7 +90,7 @@ func writesHerrscher(args []string) bool {
 	case "device":
 		return slices.Contains([]string{"pair", wordApprove, "deny", "revoke"}, verb)
 	case "mcp":
-		return slices.Contains([]string{"add", "remove", "restart", "import", "enable", "disable", "rule"}, verb)
+		return slices.Contains([]string{wordAdd, "remove", "restart", "import", "enable", "disable", "rule"}, verb)
 	}
 	return verb == "grant"
 }

@@ -130,13 +130,19 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	if err != nil {
 		return RevocationNotRequired, err
 	}
-	release, err := s.gates.hold(ctx, name)
+	deadline := time.Now().Add(s.forgetBound)
+	finish, cancel := context.WithDeadline(context.WithoutCancel(ctx), deadline)
+	defer cancel()
+	waiting, stopWaiting := context.WithDeadline(ctx, deadline)
+	defer stopWaiting()
+	release, err := s.gates.hold(waiting, name)
 	if err != nil {
+		if !time.Now().Before(deadline) {
+			return RevocationNotRequired, errors.Join(ErrRemoveAgain, &ForgetStalledError{Name: name, Cause: err})
+		}
 		return RevocationNotRequired, err
 	}
 	defer release()
-	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.forgetBound)
-	defer cancel()
 	outcome, err := s.forgetTokens(finish, instance, s.recordRevocation(finish, name))
 	if instance.RevocationUnconfirmed {
 		outcome = RevocationNotConfirmed

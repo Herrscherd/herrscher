@@ -2,8 +2,10 @@ package connectors
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -57,5 +59,36 @@ func TestSyncingInstancesIgnoresARemoveHoldingTheGate(t *testing.T) {
 	release()
 	if err := receive(t, removeDone); err != nil {
 		t.Fatalf("Remove = %v", err)
+	}
+}
+
+func TestRemoveGivesUpAtItsBoundWhenASyncIgnoresItsContext(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	syncDone := make(chan error, 1)
+	_, service := stopService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+		entered <- struct{}{}
+		<-release
+		return nil
+	})
+	service.forgetBound = 100 * time.Millisecond
+	t.Cleanup(func() {
+		close(release)
+		if err := receive(t, syncDone); err != nil {
+			t.Errorf("syncInstance = %v", err)
+		}
+	})
+	go func() { syncDone <- service.syncInstance(t.Context(), "gdrive") }()
+	receive(t, entered)
+	started := time.Now()
+	_, err := service.Remove(context.Background(), "gdrive")
+	if elapsed := time.Since(started); elapsed > 2*time.Second {
+		t.Fatalf("Remove waited %v behind a sync that ignores its context, want it given up at its bound", elapsed)
+	}
+	if !errors.Is(err, ErrRemoveAgain) {
+		t.Fatalf("Remove = %v, want ErrRemoveAgain", err)
+	}
+	if _, stalled := errors.AsType[*ForgetStalledError](err); !stalled {
+		t.Fatalf("Remove = %v, want a ForgetStalledError naming the instance", err)
 	}
 }

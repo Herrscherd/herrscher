@@ -332,7 +332,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"person.exists":                          {"Name"},
 		"person.unknown":                         {"Name"},
 		"person.identity_linked":                 {"Name"},
-		"connection.exists":                      {"Name"},
 		"connection.unknown":                     {"Name"},
 		"connection.in_use":                      {"Name"},
 		"selftools.connector_sign_in":            {"Family", "Instance", "Kind", "Link", "Note"},

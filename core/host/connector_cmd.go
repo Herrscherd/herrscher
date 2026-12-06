@@ -114,10 +114,16 @@ func (d stateDirectory) Held() []connectors.Held {
 	return held
 }
 
+type connectorRemover interface {
+	Remove(ctx context.Context, name string) (connectors.RevocationOutcome, error)
+}
+
 type connectorVerbs struct {
 	family   string
 	service  connectors.Service
+	remover  connectorRemover
 	store    *state.State
+	hosts    *hostMessages
 	messages *clitext.Messages
 	lang     languageSource
 	notices  *noticeSlot
@@ -125,10 +131,10 @@ type connectorVerbs struct {
 	ledger   *operatorPostLedger
 }
 
-func newConnectorVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
+func newConnectorVerbs(hosts *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
 	service := connectorService(partDir, store, connector)
 	return &connectorVerbs{
-		family: connector.Family(), service: service, store: store, messages: cliMessages, lang: lang, notices: notices,
+		family: connector.Family(), service: service, remover: service, store: store, hosts: hosts, messages: cliMessages, lang: lang, notices: notices,
 		signIns: &sync.Mutex{}, ledger: newOperatorPostLedger(service.Catalog().Dir()),
 	}
 }
@@ -633,17 +639,12 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	saved, registered := v.store.FindConnection(connectorConnectionID(v.family, instance))
-	if registered {
-		if _, removeErr := v.store.RemoveConnection(saved.ID); removeErr != nil {
-			return contracts.Result{}, removeErr
-		}
+	connID := connectorConnectionID(v.family, instance)
+	if user, inUse := v.store.ConnectionUser(connID); inUse {
+		return contracts.Result{}, connectionStoreError(v.hosts, fmt.Errorf("%w: %q is used by session %q", state.ErrConnectionInUse, connID, user), connID)
 	}
-	outcome, err := v.service.Remove(ctx, instance)
+	outcome, err := v.remover.Remove(ctx, instance)
 	if err != nil {
-		if registered {
-			err = errors.Join(err, v.store.AddConnection(saved))
-		}
 		if outcome == connectors.RevocationNotConfirmed {
 			text := v.text(ctx, clitext.HostFaultConnectorRevocationUnconfirmed, clitext.Params{clitext.ParamInstance: instance})
 			return contracts.Result{}, localizedHostError{text: text, cause: err}

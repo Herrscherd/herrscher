@@ -188,13 +188,13 @@ type State struct {
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic
 	// write. See hosts.go for the accessors.
-	Hosts         []Host              `json:"hosts,omitempty"`
-	MCPServers    []MCPServer         `json:"mcpServers,omitempty"`
-	MCPAgentUse   map[string][]string `json:"mcpAgentUse,omitempty"`
-	MCPDefaultUse []string            `json:"mcpDefaultUse,omitempty"`
-	MCPPending    []string            `json:"mcpPending,omitempty"`
-	People        []Person            `json:"people,omitempty"`
-	Connections   []Connection        `json:"connections,omitempty"`
+	Hosts           []Host              `json:"hosts,omitempty"`
+	MCPServers      []MCPServer         `json:"mcpServers,omitempty"`
+	MCPAgentUse     map[string][]string `json:"mcpAgentUse,omitempty"`
+	MCPDefaultUse   []string            `json:"mcpDefaultUse,omitempty"`
+	MCPPending      []string            `json:"mcpPending,omitempty"`
+	People          []Person            `json:"people,omitempty"`
+	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in

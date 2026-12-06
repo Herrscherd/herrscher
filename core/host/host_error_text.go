@@ -190,7 +190,6 @@ func hostErrorKeys() []hostErrorKey {
 		{errPersonNeedsOperator, clitext.HostFaultPersonOperator},
 		{errConnectionNeedsOperator, clitext.HostFaultConnectionOperator},
 		{errConnectionRefMissing, clitext.HostFaultConnectionRefMissing},
-		{errConnectionRefInvalid, clitext.HostFaultConnectionRefInvalid},
 		{errConnectionManaged, clitext.HostFaultConnectionManaged},
 		{errPersonIDMissing, clitext.HostFaultPersonIDMissing},
 		{errPersonIDInvalid, clitext.HostFaultPersonIDInvalid},

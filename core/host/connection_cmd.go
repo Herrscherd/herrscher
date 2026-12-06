@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"sort"
 	"strings"
 	"time"
 
@@ -16,108 +15,78 @@ import (
 )
 
 const (
-	connRefParam     = "ref"
-	connOwnerParam   = "owner"
-	connDefaultParam = "default"
-	connTimeLayout   = "2006-01-02 15:04"
+	connRefParam   = "ref"
+	connTimeLayout = "2006-01-02 15:04"
 )
 
 var (
-	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection add claude:max-1`")
-	errConnectionRefInvalid    = errors.New("herrscher: a connection is type:name, with a type and a name without spaces or colons, such as claude:max-1")
-	errConnectionManaged       = errors.New("herrscher: the connection is registered by a connector; remove the connector with its own remove verb")
+	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
+	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
 )
 
-func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
+type connectionRow struct {
+	ID       string     `json:"id"`
+	Type     string     `json:"type"`
+	Source   string     `json:"source"`
+	Default  bool       `json:"default"`
+	LastUsed *time.Time `json:"lastUsed,omitempty"`
+}
+
+func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) error {
 	return addVerbs(reg,
-		connectionAddVerb(messages, cliMessages, lang, store),
-		connectionListVerb(cliMessages, lang, store),
-		connectionRemoveVerb(messages, cliMessages, lang, store),
-		connectionDefaultVerb(messages, cliMessages, lang, store),
+		connectionListVerb(messages, cliMessages, lang, store, catalog),
+		connectionRemoveVerb(messages, catalog),
+		connectionDefaultVerb(messages, cliMessages, lang, store, catalog),
 	)
 }
 
-func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New("connection", "add").
-		Help(clitext.CmdHelpConnectionAdd).
-		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
-		Param(connOwnerParam, clitext.CmdParamConnectionOwner, true).
-		Param(connDefaultParam, clitext.CmdParamConnectionMark, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(addConnection(cliMessages, lang(), store, messages, in))
-		})
-}
-
-func addConnection(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
-	owner := strings.TrimSpace(input.Get(connOwnerParam))
-	if owner == "" {
-		owner = state.LocalPersonID
-	}
-	connectionType, name, err := connectionRef(input, owner)
-	if err != nil {
-		return "", err
-	}
-	connID := connectionType + ":" + name
-	connection := state.Connection{ID: connID, Type: connectionType, Owner: owner, Default: input.Bool(connDefaultParam)}
-	if err := store.AddConnection(connection); err != nil {
-		if errors.Is(err, state.ErrUnknownPerson) {
-			return "", personStoreError(messages, err, owner)
-		}
-		return "", connectionStoreError(messages, err, connID)
-	}
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: owner}), nil
-}
-
-func connectionRef(input contracts.Input, owner string) (string, string, error) {
-	ref := strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
-	if ref == "" {
-		return "", "", errConnectionRefMissing
-	}
-	connectionType, name, named := strings.Cut(ref, ":")
-	if !named {
-		name = owner
-	}
-	if !validConnectionPart(connectionType) || !validConnectionPart(name) {
-		return "", "", errConnectionRefInvalid
-	}
-	return connectionType, name, nil
-}
-
-func validConnectionPart(part string) bool {
-	return part != "" && !strings.ContainsAny(part, " \t\n:")
-}
-
-func connectionListVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
 	return contracts.New("connection", "list").Reads().
 		Help(clitext.CmdHelpConnectionList).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(listConnections(cliMessages, lang(), store, in.JSON))
+			return cli.Data(listConnections(messages, cliMessages, lang(), store, catalog, in.JSON))
 		})
 }
 
-func listConnections(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, asJSON bool) (string, error) {
-	connections := store.SnapshotConnections()
-	sort.Slice(connections, func(i, j int) bool { return connections[i].ID < connections[j].ID })
-	if asJSON {
-		body, err := json.Marshal(connections)
-		return string(body), err
+func listConnections(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
+	entries, err := catalog.entries(messages)
+	if err != nil {
+		return "", err
 	}
-	if len(connections) == 0 {
+	rows := connectionRows(sortedConnections(entries), store.SnapshotConnectionMarks())
+	if asJSON {
+		body, marshalErr := json.Marshal(rows)
+		return string(body), marshalErr
+	}
+	if len(rows) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionListEmpty, nil), nil
 	}
 	var body strings.Builder
-	for _, connection := range connections {
-		row := replyText(cliMessages, lang).Text(clitext.HostConnectionRow, clitext.Params{
-			clitext.ParamID:       connection.ID,
-			clitext.ParamType:     connection.Type,
-			clitext.ParamOwner:    connection.Owner,
-			clitext.ParamDefault:  yesNo(cliMessages, lang, connection.Default),
-			clitext.ParamLastUsed: lastUsedText(cliMessages, lang, connection.LastUsed),
+	for _, row := range rows {
+		line := replyText(cliMessages, lang).Text(clitext.HostConnectionRow, clitext.Params{
+			clitext.ParamID:       row.ID,
+			clitext.ParamType:     row.Type,
+			clitext.ParamSource:   row.Source,
+			clitext.ParamDefault:  yesNo(cliMessages, lang, row.Default),
+			clitext.ParamLastUsed: lastUsedText(cliMessages, lang, row.LastUsed),
 		})
-		body.WriteString(row + "\n")
+		body.WriteString(line + "\n")
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
+}
+
+func connectionRows(entries []connectionEntry, marks []state.ConnectionMark) []connectionRow {
+	byID := make(map[string]state.ConnectionMark, len(marks))
+	for _, mark := range marks {
+		byID[mark.ID] = mark
+	}
+	rows := make([]connectionRow, 0, len(entries))
+	for _, entry := range entries {
+		mark := byID[entry.ID]
+		rows = append(rows, connectionRow{ID: entry.ID, Type: entry.Type, Source: entry.Source, Default: mark.Default, LastUsed: mark.LastUsed})
+	}
+	return rows
 }
 
 func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *time.Time) string {
@@ -127,52 +96,56 @@ func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *t
 	return lastUsed.Format(connTimeLayout)
 }
 
-func connectionRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func connectionRemoveVerb(messages *hostMessages, catalog connectionCatalog) contracts.Cmd {
 	return contracts.New("connection", "rm").
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(removeConnection(cliMessages, lang(), store, messages, in))
+			return cli.Data(removeConnection(messages, catalog, in))
 		})
 }
 
-func removeConnection(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
+func removeConnection(messages *hostMessages, catalog connectionCatalog, input contracts.Input) (string, error) {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
 	}
-	if connection, ok := store.FindConnection(connID); ok && connection.Source != "" {
-		return "", errConnectionManaged
-	}
-	found, err := store.RemoveConnection(connID)
+	entries, err := catalog.entries(messages)
 	if err != nil {
-		return "", connectionStoreError(messages, err, connID)
+		return "", err
 	}
-	if !found {
+	if _, found := findConnection(entries, connID); !found {
 		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionRemoved, clitext.Params{clitext.ParamID: connID}), nil
+	return "", errConnectionManaged
 }
 
-func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
 	return contracts.New("connection", "default").
 		Help(clitext.CmdHelpConnectionDefault).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(defaultConnection(cliMessages, lang(), store, messages, in))
+			return cli.Data(defaultConnection(messages, cliMessages, lang(), store, catalog, in))
 		})
 }
 
-func defaultConnection(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
+func defaultConnection(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
 	}
-	connection, err := store.SetDefaultConnection(connID)
+	entries, err := catalog.entries(messages)
 	if err != nil {
+		return "", err
+	}
+	entry, found := findConnection(entries, connID)
+	if !found {
+		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+	}
+	if err := store.SetDefaultConnection(connID, entry.Type, liveConnections(entries)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connection.ID}), nil
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connID}), nil
 }
 
 func connectionIDOperand(input contracts.Input) (string, error) {
@@ -186,8 +159,6 @@ func connectionIDOperand(input contracts.Input) (string, error) {
 func connectionStoreError(messages *hostMessages, err error, connID string) error {
 	params := map[string]any{nameParam: connID}
 	switch {
-	case errors.Is(err, state.ErrConnectionExists):
-		return wrapHost(messages, err, "connection.exists", params)
 	case errors.Is(err, state.ErrConnectionUnknown):
 		return wrapHost(messages, err, "connection.unknown", params)
 	case errors.Is(err, state.ErrConnectionInUse):

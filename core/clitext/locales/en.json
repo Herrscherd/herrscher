@@ -9255,14 +9255,9 @@
     "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
   },
   {
-    "id": "cli.help.cmd.connection.add",
-    "description": "Help of the connection add command",
-    "other": "add a connection of a type, owned by a person: `connection add claude:max-1 --owner sam --default`"
-  },
-  {
     "id": "cli.help.cmd.connection.list",
     "description": "Help of the connection list command",
-    "other": "list the connections: identifier, type, owner, default and last use; no secret is shown"
+    "other": "list the connections: identifier, type, source, default and last use; no secret is shown"
   },
   {
     "id": "cli.help.cmd.connection.rm",
@@ -9272,32 +9267,12 @@
   {
     "id": "cli.help.cmd.connection.default",
     "description": "Help of the connection default command",
-    "other": "make a connection the default of its owner and type"
+    "other": "make a connection the default of its type"
   },
   {
     "id": "cli.help.param.connection.ref",
     "description": "Help of the connection reference parameter",
-    "other": "the connection as type:name, such as claude:max-1 or github:sam; without a name, the owner's identifier is the name"
-  },
-  {
-    "id": "cli.help.param.connection.owner",
-    "description": "Help of the connection owner parameter",
-    "other": "the person who owns the connection, the local person by default"
-  },
-  {
-    "id": "cli.help.param.connection.default",
-    "description": "Help of the connection default parameter",
-    "other": "make this connection the default of its owner and type"
-  },
-  {
-    "id": "cli.host.connection.added",
-    "description": "Reply of a connection command, a connection was added; ID is its identifier and Owner its owner",
-    "other": "connection {{.ID}} added for {{.Owner}}"
-  },
-  {
-    "id": "cli.host.connection.removed",
-    "description": "Reply of a connection command, a connection was removed; ID is its identifier",
-    "other": "connection {{.ID}} removed"
+    "other": "the connection as type:name, such as claude:max-1 or github:sam, as `herrscher connection list` shows it"
   },
   {
     "id": "cli.host.connection.default",
@@ -9306,8 +9281,8 @@
   },
   {
     "id": "cli.host.connection.row",
-    "description": "One row of the connection list; ID, Type, Owner, Default and LastUsed are shown in that order",
-    "other": "{{.ID}}  type {{.Type}}  owner {{.Owner}}  default {{.Default}}  last used {{.LastUsed}}"
+    "description": "One row of the connection list; ID, Type, Source, Default and LastUsed are shown in that order",
+    "other": "{{.ID}}  type {{.Type}}  source {{.Source}}  default {{.Default}}  last used {{.LastUsed}}"
   },
   {
     "id": "cli.host.connection.list_empty",
@@ -9327,16 +9302,11 @@
   {
     "id": "cli.host.fault.connection_ref_missing",
     "description": "Error of a connection verb: no connection named",
-    "other": "herrscher: name the connection, for example `herrscher connection add claude:max-1`"
-  },
-  {
-    "id": "cli.host.fault.connection_ref_invalid",
-    "description": "Error of a connection verb: the name is malformed",
-    "other": "herrscher: a connection is type:name, with a type and a name without spaces or colons, such as claude:max-1"
+    "other": "herrscher: name the connection, for example `herrscher connection list` shows the identifiers"
   },
   {
     "id": "cli.host.fault.connection_managed",
     "description": "Error of a connection verb: the connection belongs to a connector",
-    "other": "herrscher: the connection is registered by a connector; remove the connector with its own remove verb"
+    "other": "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration"
   }
 ]

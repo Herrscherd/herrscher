@@ -9,18 +9,37 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
-func bindSessionConnection(store *state.State, sess state.Session, now time.Time) (state.Session, error) {
-	connID, err := store.BindSessionConnection(sess.Name, sess.Vendor, now)
+func bindSessionConnection(messages *hostMessages, store *state.State, catalog connectionCatalog, sess state.Session, now time.Time) (state.Session, error) {
+	entries, err := catalog.vendorEntries(messages)
 	if err != nil {
 		return sess, err
+	}
+	live := liveConnections(entries)
+	connID := sess.Connection
+	if connID == "" {
+		connID = store.DefaultConnection(sess.Vendor, live)
+	}
+	if connID == "" {
+		return sess, nil
+	}
+	if !live[connID] {
+		return sess, connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+	}
+	if err := store.TouchConnection(connID, sess.Vendor, live, now); err != nil {
+		return sess, err
+	}
+	if connID != sess.Connection {
+		if err := store.SetSessionConnection(sess.Name, connID); err != nil {
+			return sess, err
+		}
 	}
 	sess.Connection = connID
 	return sess, nil
 }
 
-func boundSeedBackend(messages *hostMessages, store *state.State, keys *keyproxy.Proxy, models *ModelDiscovery, sessions *sessionTable) func(context.Context, state.Session) (contracts.Backend, error) {
+func boundSeedBackend(messages *hostMessages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *ModelDiscovery, sessions *sessionTable) func(context.Context, state.Session) (contracts.Backend, error) {
 	return func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
-		bound, err := bindSessionConnection(store, sess, time.Now())
+		bound, err := bindSessionConnection(messages, store, catalog, sess, time.Now())
 		if err != nil {
 			return nil, err
 		}

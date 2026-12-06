@@ -647,7 +647,7 @@ func TestOnlyOwnerAndOperatorAddOrLinkAPerson(t *testing.T) {
 
 func TestOnlyOwnerAndOperatorRunConnectionVerbs(t *testing.T) {
 	human := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"connection", "add"}, {"connection", "list"}, {"connection", "rm"}, {"connection", "default"}} {
+	for _, path := range [][]string{{"connection", "list"}, {"connection", "rm"}, {"connection", "default"}} {
 		for _, role := range []Role{RoleOwner, RoleOperator} {
 			if ok, why := Decide(req(human, path...), role); !ok {
 				t.Fatalf("%s refused %v: %s", role, path, why)

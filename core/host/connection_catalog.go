@@ -1,0 +1,124 @@
+package host
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/connectors"
+)
+
+const (
+	connectionSourceAccount   = "account"
+	connectionSourceProvider  = "provider"
+	connectionSourceConnector = "connector"
+	connectionProviderPrefix  = "provider:"
+)
+
+type connectionEntry struct {
+	ID     string
+	Type   string
+	Source string
+}
+
+type connectionCatalog struct {
+	configPath string
+	accounts   string
+	partDir    string
+	families   []string
+}
+
+func connectorConnectionID(family, instance string) string {
+	return family + ":" + instance
+}
+
+func (c connectionCatalog) vendorEntries(messages *hostMessages) ([]connectionEntry, error) {
+	store, err := accountStore(messages, BackendRequest{AccountRoot: c.accounts})
+	if err != nil {
+		return nil, err
+	}
+	profiles, err := store.List()
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]connectionEntry, 0, len(profiles))
+	for _, profile := range profiles {
+		entries = append(entries, connectionEntry{ID: profile.Vendor + ":" + profile.Name, Type: profile.Vendor, Source: connectionSourceAccount})
+	}
+	keys, err := c.keys()
+	if err != nil {
+		return nil, err
+	}
+	for _, vendor := range []string{contracts.VendorClaude, contracts.VendorCodex, contracts.VendorGrok} {
+		provider, known := providerByVendor(vendor)
+		if !known || !keys.ProxyEnabled() {
+			continue
+		}
+		if _, configured := keys.Providers[provider]; configured {
+			entries = append(entries, connectionEntry{ID: connectionProviderPrefix + provider, Type: vendor, Source: connectionSourceProvider})
+		}
+	}
+	return entries, nil
+}
+
+func (c connectionCatalog) connectorEntries() ([]connectionEntry, error) {
+	var entries []connectionEntry
+	for _, family := range c.families {
+		instances, err := connectors.Open(c.partDir, family).Load()
+		if err != nil {
+			return nil, fmt.Errorf("read the %s connectors: %w", family, err)
+		}
+		for _, instance := range instances {
+			entries = append(entries, connectionEntry{ID: connectorConnectionID(family, instance.Name), Type: family, Source: connectionSourceConnector})
+		}
+	}
+	return entries, nil
+}
+
+func (c connectionCatalog) entries(messages *hostMessages) ([]connectionEntry, error) {
+	vendors, err := c.vendorEntries(messages)
+	if err != nil {
+		return nil, err
+	}
+	families, err := c.connectorEntries()
+	if err != nil {
+		return nil, err
+	}
+	return append(vendors, families...), nil
+}
+
+func (c connectionCatalog) keys() (*config.KeysConfig, error) {
+	cfg, err := config.Load(configPathOr(c.configPath))
+	if err != nil {
+		return nil, err
+	}
+	return cfg.Keys, nil
+}
+
+func liveConnections(entries []connectionEntry) map[string]bool {
+	live := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		live[entry.ID] = true
+	}
+	return live
+}
+
+func findConnection(entries []connectionEntry, connID string) (connectionEntry, bool) {
+	idx := slices.IndexFunc(entries, func(entry connectionEntry) bool { return entry.ID == connID })
+	if idx < 0 {
+		return connectionEntry{}, false
+	}
+	return entries[idx], true
+}
+
+func sortedConnections(entries []connectionEntry) []connectionEntry {
+	sorted := slices.Clone(entries)
+	slices.SortFunc(sorted, func(left, right connectionEntry) int { return strings.Compare(left.ID, right.ID) })
+	return sorted
+}
+
+func compareStrings(left, right string) int {
+	return slices.Compare([]rune(left), []rune(right))
+}

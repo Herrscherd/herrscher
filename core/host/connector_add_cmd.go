@@ -288,7 +288,7 @@ func (v *connectorVerbs) add(ctx context.Context, input contracts.Input) (contra
 
 func (v *connectorVerbs) addPlain(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
 	instance := request.instance()
-	err := v.withConnection(instance, func() error { return v.service.Add(ctx, instance, nil) })
+	err := v.service.Add(ctx, instance, nil)
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
 		return contracts.Result{}, journalErr
 	}
@@ -329,7 +329,7 @@ func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, r
 		var secrets map[string]contracts.ConnectorSecret
 		secrets, err = v.runSignIn(ctx, caller.Session, instance)
 		if err == nil {
-			err = v.withConnection(instance, func() error { return v.service.Add(ctx, instance, secrets) })
+			err = v.service.Add(ctx, instance, secrets)
 		}
 	}
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
@@ -354,9 +354,7 @@ func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, ins
 		note := v.pluginText(v.notices.languageOf(session))(clitext.ConnectorOAuthNote, nil)
 		text := v.pluginText(v.notices.languageOf(session))
 		pages := connectors.OAuthPages{Success: text(clitext.ConnectorOAuthPageSuccess, nil), Failure: text(clitext.ConnectorOAuthPageFailure, nil)}
-		return v.withConnection(instance, func() error {
-			return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages)
-		})
+		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages)
 	})
 }
 

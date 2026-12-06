@@ -9255,14 +9255,9 @@
     "other": "la session {{.Session}} peut ne pas correspondre à ses serveurs MCP : un changement a été interrompu avant la régénération de ses fichiers. Désactive puis réactive un serveur que cette session garde pour régénérer ses fichiers"
   },
   {
-    "id": "cli.help.cmd.connection.add",
-    "description": "Aide de la commande connection add",
-    "other": "ajouter une connexion d'un type, possédée par une personne : `connection add claude:max-1 --owner sam --default`"
-  },
-  {
     "id": "cli.help.cmd.connection.list",
     "description": "Aide de la commande connection list",
-    "other": "lister les connexions : identifiant, type, propriétaire, défaut et dernier usage ; aucun secret n'est affiché"
+    "other": "lister les connexions : identifiant, type, source, défaut et dernier usage ; aucun secret n'est affiché"
   },
   {
     "id": "cli.help.cmd.connection.rm",
@@ -9272,32 +9267,12 @@
   {
     "id": "cli.help.cmd.connection.default",
     "description": "Aide de la commande connection default",
-    "other": "faire de cette connexion celle par défaut de son propriétaire et de son type"
+    "other": "faire de cette connexion celle par défaut de son type"
   },
   {
     "id": "cli.help.param.connection.ref",
     "description": "Aide du paramètre de référence d'une connexion",
-    "other": "la connexion sous la forme type:nom, par exemple claude:max-1 ou github:sam ; sans nom, l'identifiant du propriétaire sert de nom"
-  },
-  {
-    "id": "cli.help.param.connection.owner",
-    "description": "Aide du paramètre propriétaire d'une connexion",
-    "other": "la personne qui possède la connexion, la personne locale par défaut"
-  },
-  {
-    "id": "cli.help.param.connection.default",
-    "description": "Aide du paramètre défaut d'une connexion",
-    "other": "faire de cette connexion celle par défaut de son propriétaire et de son type"
-  },
-  {
-    "id": "cli.host.connection.added",
-    "description": "Réponse d'une commande connection, une connexion a été ajoutée ; ID est son identifiant et Owner son propriétaire",
-    "other": "connexion {{.ID}} ajoutée pour {{.Owner}}"
-  },
-  {
-    "id": "cli.host.connection.removed",
-    "description": "Réponse d'une commande connection, une connexion a été retirée ; ID est son identifiant",
-    "other": "connexion {{.ID}} retirée"
+    "other": "la connexion sous la forme type:nom, par exemple claude:max-1 ou github:sam, telle que `herrscher connection list` l'affiche"
   },
   {
     "id": "cli.host.connection.default",
@@ -9306,8 +9281,8 @@
   },
   {
     "id": "cli.host.connection.row",
-    "description": "Une ligne de la liste des connexions ; ID, Type, Owner, Default et LastUsed s'affichent dans cet ordre",
-    "other": "{{.ID}}  type {{.Type}}  propriétaire {{.Owner}}  défaut {{.Default}}  dernier usage {{.LastUsed}}"
+    "description": "Une ligne de la liste des connexions ; ID, Type, Source, Default et LastUsed s'affichent dans cet ordre",
+    "other": "{{.ID}}  type {{.Type}}  source {{.Source}}  défaut {{.Default}}  dernier usage {{.LastUsed}}"
   },
   {
     "id": "cli.host.connection.list_empty",
@@ -9327,16 +9302,11 @@
   {
     "id": "cli.host.fault.connection_ref_missing",
     "description": "Erreur d'un verbe de connexion : aucune connexion nommée",
-    "other": "herrscher : nommez la connexion, par exemple `herrscher connection add claude:max-1`"
-  },
-  {
-    "id": "cli.host.fault.connection_ref_invalid",
-    "description": "Erreur d'un verbe de connexion : le nom est mal formé",
-    "other": "herrscher : une connexion est type:nom, avec un type et un nom sans espace ni deux-points, par exemple claude:max-1"
+    "other": "herrscher : nommez la connexion, `herrscher connection list` affiche les identifiants"
   },
   {
     "id": "cli.host.fault.connection_managed",
     "description": "Erreur d'un verbe de connexion : la connexion appartient à un connecteur",
-    "other": "herrscher : une connexion de connecteur se retire avec le connecteur : lancez le verbe remove du connecteur"
+    "other": "herrscher : la connexion est tenue ailleurs : retirez un compte avec `herrscher account remove`, un connecteur avec le verbe remove de sa famille, ou une clé de fournisseur dans la configuration"
   }
 ]

@@ -69,7 +69,7 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connect
 		t.Fatalf("addApproveCommands: %v", err)
 	}
 	notices := &noticeSlot{}
-	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
+	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
 	hosted.register(reg)
 	journal := newEventJournal()
 	if err := addVerbs(reg, sessionWatchVerb(newHostMessages(), st, journal)); err != nil {
@@ -483,7 +483,7 @@ func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 			t.Fatal(appendErr)
 		}
 	}
-	return newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, connectorstest.New(t, "drive").Connector()), catalog
+	return newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, connectorstest.New(t, "drive").Connector()), catalog
 }
 
 func resultText(t *testing.T, res contracts.Result, err error) string {
@@ -588,7 +588,7 @@ func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake.Put(t, "gdrive", "a.md", "x")
-	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
+	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
 	read, _ := verbs.connector().Operation("read")
 	dest := filepath.Join(t.TempDir(), "copy")
 	input := contracts.Input{Args: map[string]string{"to": dest}, Rest: []string{"gdrive", "a.md"}}

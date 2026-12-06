@@ -1372,11 +1372,6 @@
     "other": "herrscher: {{.Name}} is already linked to another person"
   },
   {
-    "id": "connection.exists",
-    "description": "connection add refuses an identifier already in use; Name is that identifier",
-    "other": "herrscher: a connection named {{.Name}} already exists"
-  },
-  {
     "id": "connection.unknown",
     "description": "connection default or rm names a connection the daemon does not know; Name is that identifier",
     "other": "herrscher: no connection named {{.Name}}; list them with `herrscher connection list`"

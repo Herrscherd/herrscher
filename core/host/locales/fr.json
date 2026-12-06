@@ -1372,11 +1372,6 @@
     "other": "herrscher : {{.Name}} est déjà lié à une autre personne"
   },
   {
-    "id": "connection.exists",
-    "description": "connection add refuse un identifiant déjà utilisé ; Name est cet identifiant",
-    "other": "herrscher : une connexion nommée {{.Name}} existe déjà"
-  },
-  {
     "id": "connection.unknown",
     "description": "connection default ou rm nomme une connexion que le démon ne connaît pas ; Name est cet identifiant",
     "other": "herrscher : aucune connexion nommée {{.Name}} ; listez-les avec `herrscher connection list`"

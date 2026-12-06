@@ -9,201 +9,102 @@ import (
 
 func newConnectionState(t *testing.T) *State {
 	t.Helper()
-	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := s.AddPerson(Person{ID: LocalPersonID, Name: LocalPersonID}); err != nil {
-		t.Fatal(err)
-	}
-	return s
+	return NewState(filepath.Join(t.TempDir(), "state.json"))
 }
 
-func TestAConnectionRefusesAnIdentifierAlreadyTaken(t *testing.T) {
-	s := newConnectionState(t)
-	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID}); err != nil {
-		t.Fatal(err)
+func liveSet(ids ...string) map[string]bool {
+	live := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		live[id] = true
 	}
-	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID}); !errors.Is(err, ErrConnectionExists) {
-		t.Fatalf("a second add of the identifier must be refused, got %v", err)
-	}
-	if got := s.SnapshotConnections(); len(got) != 1 {
-		t.Fatalf("connections = %+v, want the first one alone", got)
-	}
+	return live
 }
 
-func TestAConnectionOwnerMustBeARegisteredPerson(t *testing.T) {
+func TestSetDefaultMarksOneConnectionPerType(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddConnection(Connection{ID: "github:sam", Type: "github", Owner: "sam"}); !errors.Is(err, ErrUnknownPerson) {
-		t.Fatalf("an unknown owner must be refused, got %v", err)
-	}
-}
-
-func TestOneDefaultPerOwnerAndTypeAfterDefaultMoves(t *testing.T) {
-	s := newConnectionState(t)
-	for _, id := range []string{"claude:max-1", "claude:max-2"} {
-		if err := s.AddConnection(Connection{ID: id, Type: "claude", Owner: LocalPersonID}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := s.AddConnection(Connection{ID: "github:perso", Type: "github", Owner: LocalPersonID, Default: true}); err != nil {
+	live := liveSet("claude:max-1", "claude:max-2")
+	if err := s.SetDefaultConnection("claude:max-1", "claude", live); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetDefaultConnection("claude:max-1"); err != nil {
+	if err := s.SetDefaultConnection("claude:max-2", "claude", live); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetDefaultConnection("claude:max-2"); err != nil {
-		t.Fatal(err)
-	}
-	defaults := make(map[string]bool)
-	for _, c := range s.SnapshotConnections() {
-		if c.Default {
-			defaults[c.ID] = true
-		}
-	}
-	if len(defaults) != 2 || !defaults["claude:max-2"] || !defaults["github:perso"] {
-		t.Fatalf("defaults = %v, want claude:max-2 and github:perso, one per type", defaults)
+	if got := s.DefaultConnection("claude", live); got != "claude:max-2" {
+		t.Fatalf("default = %q, want claude:max-2 after the default moved", got)
 	}
 }
 
-func TestSetDefaultOnAnUnknownConnectionIsRefused(t *testing.T) {
+func TestSetDefaultRefusesAConnectionNoStoreHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if _, err := s.SetDefaultConnection("claude:fantome"); !errors.Is(err, ErrConnectionUnknown) {
-		t.Fatalf("err = %v, want ErrConnectionUnknown", err)
+	if err := s.SetDefaultConnection("claude:gone", "claude", liveSet("claude:max-1")); !errors.Is(err, ErrConnectionUnknown) {
+		t.Fatalf("a default on an unknown connection must be refused, got %v", err)
 	}
 }
 
-func TestRemoveRefusesAConnectionALiveSessionUses(t *testing.T) {
+func TestDefaultIgnoresMarksOfConnectionsThatNoLongerExist(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID}); err != nil {
+	if err := s.SetDefaultConnection("claude:max-1", "claude", liveSet("claude:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	s.Sessions = append(s.Sessions, Session{Name: "revue", Connection: "claude:max-1"})
-	if _, err := s.RemoveConnection("claude:max-1"); !errors.Is(err, ErrConnectionInUse) {
-		t.Fatalf("err = %v, want ErrConnectionInUse", err)
-	}
-	if _, ok := s.FindConnection("claude:max-1"); !ok {
-		t.Fatal("a connection in use must stay registered")
+	if got := s.DefaultConnection("claude", liveSet()); got != "" {
+		t.Fatalf("default = %q, want none once the account is gone", got)
 	}
 }
 
-func TestRemoveReportsWhetherTheConnectionWasThere(t *testing.T) {
+func TestAWriteDropsMarksOfConnectionsThatNoLongerExist(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID}); err != nil {
+	if err := s.SetDefaultConnection("claude:old", "claude", liveSet("claude:old")); err != nil {
 		t.Fatal(err)
 	}
-	found, err := s.RemoveConnection("claude:max-1")
-	if err != nil || !found {
-		t.Fatalf("found=%v err=%v", found, err)
+	if err := s.SetDefaultConnection("claude:new", "claude", liveSet("claude:new")); err != nil {
+		t.Fatal(err)
 	}
-	found, err = s.RemoveConnection("claude:max-1")
-	if err != nil || found {
-		t.Fatalf("second remove: found=%v err=%v", found, err)
+	marks := s.SnapshotConnectionMarks()
+	if len(marks) != 1 || marks[0].ID != "claude:new" {
+		t.Fatalf("marks = %+v, want only claude:new after the next write", marks)
 	}
 }
 
-func TestTouchWritesLastUsedAtMostOncePerMinute(t *testing.T) {
+func TestTouchWritesAtMostOncePerMinute(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID}); err != nil {
-		t.Fatal(err)
-	}
+	live := liveSet("claude:max-1")
 	start := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
-	if err := s.TouchConnection("claude:max-1", start); err != nil {
+	if err := s.TouchConnection("claude:max-1", "claude", live, start); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.TouchConnection("claude:max-1", start.Add(30*time.Second)); err != nil {
+	if err := s.TouchConnection("claude:max-1", "claude", live, start.Add(59*time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := s.FindConnection("claude:max-1")
-	if got.LastUsed == nil || !got.LastUsed.Equal(start) {
-		t.Fatalf("lastUsed = %v, want the first touch %v", got.LastUsed, start)
+	if got := s.SnapshotConnectionMarks()[0].LastUsed; !got.Equal(start) {
+		t.Fatalf("lastUsed = %v, want %v: a touch within the minute must not move it", got, start)
 	}
-	if err := s.TouchConnection("claude:max-1", start.Add(2*time.Minute)); err != nil {
+	if err := s.TouchConnection("claude:max-1", "claude", live, start.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	got, _ = s.FindConnection("claude:max-1")
-	if !got.LastUsed.Equal(start.Add(2 * time.Minute)) {
-		t.Fatalf("lastUsed = %v, want the touch after a minute", got.LastUsed)
+	if got := s.SnapshotConnectionMarks()[0].LastUsed; !got.Equal(start.Add(time.Minute)) {
+		t.Fatalf("lastUsed = %v, want it moved after a full minute", got)
 	}
 }
 
-func TestConnectionsSurviveTheRoundTripWithoutAnySecret(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state.json")
-	s := NewState(path)
-	if err := s.AddPerson(Person{ID: LocalPersonID, Name: LocalPersonID}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.AddConnection(Connection{ID: "github:perso", Type: "github", Owner: LocalPersonID, Default: true}); err != nil {
-		t.Fatal(err)
-	}
-	back, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, ok := back.FindConnection("github:perso")
-	if !ok || got.Type != "github" || got.Owner != LocalPersonID || !got.Default {
-		t.Fatalf("connection = %+v, ok=%v", got, ok)
-	}
-}
-
-func TestBindingASessionRecordsTheDefaultOfItsTypeAndGuardsItsRemoval(t *testing.T) {
+func TestTouchRefusesAConnectionNoStoreHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID, Default: true}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.AddSession(Session{Name: "revue", Vendor: "claude"}); err != nil {
-		t.Fatal(err)
-	}
-	connID, err := s.BindSessionConnection("revue", "claude", time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if connID != "claude:max-1" {
-		t.Fatalf("bound %q, want the default claude:max-1", connID)
-	}
-	if found, err := s.RemoveConnection("claude:max-1"); !errors.Is(err, ErrConnectionInUse) || found {
-		t.Fatalf("removal of a bound connection gave found=%v err=%v, want ErrConnectionInUse", found, err)
+	if err := s.TouchConnection("claude:gone", "claude", liveSet(), time.Now()); !errors.Is(err, ErrConnectionUnknown) {
+		t.Fatalf("a touch on an unknown connection must be refused, got %v", err)
 	}
 }
 
-func TestBindingWithoutADefaultBindsNothing(t *testing.T) {
+func TestConnectionUserNamesTheSessionBoundToIt(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddSession(Session{Name: "revue", Vendor: "codex"}); err != nil {
+	if err := s.AddSession(Session{Name: "alpha", Vendor: "claude"}); err != nil {
 		t.Fatal(err)
 	}
-	connID, err := s.BindSessionConnection("revue", "codex", time.Now())
-	if err != nil || connID != "" {
-		t.Fatalf("bind = %q, %v; want no connection and no error", connID, err)
-	}
-}
-
-func TestBindingTouchesLastUsedAtMostOncePerMinute(t *testing.T) {
-	s := newConnectionState(t)
-	if err := s.AddConnection(Connection{ID: "claude:max-1", Type: "claude", Owner: LocalPersonID, Default: true}); err != nil {
+	if err := s.SetSessionConnection("alpha", "connector:drive:work"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddSession(Session{Name: "revue", Vendor: "claude"}); err != nil {
-		t.Fatal(err)
+	if user, inUse := s.ConnectionUser("connector:drive:work"); !inUse || user != "alpha" {
+		t.Fatalf("ConnectionUser = %q, %v, want alpha, true", user, inUse)
 	}
-	first := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
-	for _, at := range []time.Time{first, first.Add(30 * time.Second)} {
-		if _, err := s.BindSessionConnection("revue", "claude", at); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, _ := s.FindConnection("claude:max-1")
-	if got.LastUsed == nil || !got.LastUsed.Equal(first) {
-		t.Fatalf("lastUsed = %v, want the first bind %v alone", got.LastUsed, first)
-	}
-	if _, err := s.BindSessionConnection("revue", "claude", first.Add(2*time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	got, _ = s.FindConnection("claude:max-1")
-	if !got.LastUsed.Equal(first.Add(2 * time.Minute)) {
-		t.Fatalf("lastUsed = %v, want it moved after a minute", got.LastUsed)
-	}
-}
-
-func TestBindingAnUnknownSessionIsRefused(t *testing.T) {
-	s := newConnectionState(t)
-	if _, err := s.BindSessionConnection("fantome", "claude", time.Now()); !errors.Is(err, errNoSession) {
-		t.Fatalf("err = %v, want errNoSession", err)
+	if _, inUse := s.ConnectionUser("connector:drive:other"); inUse {
+		t.Fatal("an unbound connection must not report a user")
 	}
 }

@@ -91,10 +91,8 @@ func (v *connectorVerbs) prepare(ctx context.Context, input contracts.Input) (co
 	return contracts.DataResult(v.text(ctx, clitext.HostConnectorPrepared, clitext.Params{clitext.ParamName: sched.Name, clitext.ParamWhen: sched.At, clitext.ParamSession: session})), nil
 }
 
-var eventTitleDelimiters = strings.NewReplacer("<", "[", ">", "]")
-
 func untrustedTitle(title string) string {
-	return eventTitleDelimiters.Replace(strings.Join(strings.Fields(title), " "))
+	return strings.NewReplacer("<", "[", ">", "]").Replace(strings.Join(strings.Fields(title), " "))
 }
 
 func prepareLead(raw string) (time.Duration, error) {

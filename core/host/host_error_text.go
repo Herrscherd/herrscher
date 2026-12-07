@@ -49,6 +49,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectorSlotTaken, clitext.HostFaultConnectorSlotTaken},
 		{errConnectorSlotUnchecked, clitext.HostFaultConnectorSlotUnchecked},
 		{errConnectorWindowReversed, clitext.HostFaultConnectorWindowReversed},
+		{errConnectorWindowTooLong, clitext.HostFaultConnectorWindowTooLong},
 		{errConnectorProposalsRead, clitext.HostFaultConnectorProposalsRead},
 		{errConnectorProposalsWrite, clitext.HostFaultConnectorProposalsWrite},
 		{errConnectorEventsRead, clitext.HostFaultConnectorEventsRead},

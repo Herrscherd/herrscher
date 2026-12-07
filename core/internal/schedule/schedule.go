@@ -196,14 +196,37 @@ func Next(sched Schedule, after time.Time) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	next := after.Truncate(time.Minute).Add(time.Minute)
+	first := after.Truncate(time.Minute).Add(time.Minute)
 	deadline := after.Add(maxCronLookahead)
-	for ; next.Before(deadline); next = next.Add(time.Minute) {
-		if spec.matches(next) {
+	for day := startOfDay(first); day.Before(deadline); day = day.AddDate(0, 0, 1) {
+		if next, ok := spec.firstInDay(day, first, deadline); ok {
 			return next, nil
 		}
 	}
 	return time.Time{}, fmt.Errorf("%w: %q within %s", errCronNoWindow, sched.Cron, maxCronLookahead)
+}
+
+func startOfDay(instant time.Time) time.Time {
+	return time.Date(instant.Year(), instant.Month(), instant.Day(), 0, 0, 0, 0, instant.Location())
+}
+
+func (c cronSpec) firstInDay(day, from, deadline time.Time) (time.Time, bool) {
+	if !c.dayMatches(day) {
+		return time.Time{}, false
+	}
+	for hour := range c.hour {
+		for minute := range c.minute {
+			if !c.hour[hour] || !c.minute[minute] {
+				continue
+			}
+			candidate := time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, day.Location())
+			if candidate.Before(from) || !candidate.Before(deadline) || !c.matches(candidate) {
+				continue
+			}
+			return candidate, true
+		}
+	}
+	return time.Time{}, false
 }
 
 // NextWindow rend la prochaine fenetre a venir, comptee depuis l'ancre et non

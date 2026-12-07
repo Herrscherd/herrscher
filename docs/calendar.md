@@ -86,7 +86,7 @@ guest, and the invitations that follow it are a separate act of yours.
 of the plugin, then removes from them the scheduled runs of herrscher. Each run
 blocks one minute from its start, so a slot ends where a run begins and resumes
 one minute later. The slots shorter than `--minutes` are left out; the value
-must be a whole number from 1 to 1440.
+must be a whole number from 1 to 1440. A window cannot be longer than 31 days.
 
 A window that holds more than 1000 runs of one schedule is refused, since the
 runs cannot all be counted. Narrow the window with `--from` and `--to` to read
@@ -100,10 +100,21 @@ operations of the calendar.
 
 `calendar prepare` schedules a one-shot run in a session, at the start of an
 event minus the lead (30 minutes by default). The schedule is named
-`prepare-<event id>`, targets the session given with `--session`, and is removed
-once it has run. The run fires once: when it is missed by more than its grace
-it is not delivered late, and a second `prepare` for the same event is refused
-because the name is taken.
+`prepare-<event id>` and targets the session given with `--session`. Before the
+run is delivered, its schedule is retired: if the retirement fails, nothing is
+delivered, so the run reaches the session at most once. A manual `schedule run`
+of a one-shot consumes it the same way. When the run is missed by more than its
+grace it is not delivered late, and a second `prepare` for the same event is
+refused because the name is taken.
+
+The title of the event reaches the session between `<event-title>` tags, as
+untrusted calendar data: angle brackets are replaced by square brackets and
+whitespace is collapsed, so the title cannot close the tag or break the task.
+
+The reply names the session and says that its turn runs at that time on its own
+cost cap and shows in `usage`. The preparation gathers nothing yet: the calendar
+plugin exposes no event description and no state links an event to a session,
+so the session is asked to brief what it already knows about the meeting.
 
 The event is looked up among the events that start in the next 30 days. A
 preparation that would fall before now is refused, and so is an unknown
@@ -150,6 +161,10 @@ schedule, which is listed above as a scheduled run.
 ## What is not done yet
 
 - Reminders and planned sessions have no source to read (see above).
+- The meeting preparation gathers no linked points, mails or sessions. The
+  calendar plugin exposes no event description, no state links an event to a
+  session, and the mail family offers no search. Gathering the mails by subject
+  at run time, through the connections frozen at creation, is the remaining work.
 - The meeting preparation targets the session named with `--session`. The
   decision that binds the preparation to the frozen connections of the agent
   that created the event (D4) is not implemented: the host does not read the

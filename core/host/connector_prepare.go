@@ -78,7 +78,7 @@ func (v *connectorVerbs) prepare(ctx context.Context, input contracts.Input) (co
 	sched := schedule.Schedule{
 		Name:      preparePrefix + eventID,
 		Session:   session,
-		Task:      v.text(ctx, clitext.HostConnectorPrepareTask, clitext.Params{clitext.ParamTitle: event.Title, clitext.ParamStart: event.Start.Format(time.RFC3339)}),
+		Task:      v.text(ctx, clitext.HostConnectorPrepareTask, clitext.Params{clitext.ParamTitle: untrustedTitle(event.Title), clitext.ParamStart: event.Start.Format(time.RFC3339)}),
 		At:        fireAt.UTC().Format(time.RFC3339),
 		CreatedAt: now.UTC().Format(time.RFC3339),
 	}
@@ -88,7 +88,13 @@ func (v *connectorVerbs) prepare(ctx context.Context, input contracts.Input) (co
 	if err := v.store.PutSchedule(sched); err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.DataResult(v.text(ctx, clitext.HostConnectorPrepared, clitext.Params{clitext.ParamName: sched.Name, clitext.ParamWhen: sched.At})), nil
+	return contracts.DataResult(v.text(ctx, clitext.HostConnectorPrepared, clitext.Params{clitext.ParamName: sched.Name, clitext.ParamWhen: sched.At, clitext.ParamSession: session})), nil
+}
+
+var eventTitleDelimiters = strings.NewReplacer("<", "[", ">", "]")
+
+func untrustedTitle(title string) string {
+	return eventTitleDelimiters.Replace(strings.Join(strings.Fields(title), " "))
 }
 
 func prepareLead(raw string) (time.Duration, error) {

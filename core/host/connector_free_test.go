@@ -48,7 +48,7 @@ func dailyNightlyRun(t *testing.T, rig driveRig) {
 
 func TestFreeSubtractsTheInstantsOfScheduledRuns(t *testing.T) {
 	rig, store := newCalendarRig(t)
-	store.occupy(memoryEvent{Calendar: "primary", ID: "e1", Title: "Réunion", Start: utc(7, 30), End: utc(8, 30)})
+	store.declareFree(pluginFreeSlot{Start: utc(0, 0), End: utc(7, 30)}, pluginFreeSlot{Start: utc(8, 30), End: utc(12, 0)})
 	dailyNightlyRun(t, rig)
 	got := freeSlotsOf(t, rig, "2027-03-01T12:00:00Z", "30")
 	assertFreeSlots(t, got, []freeSlot{
@@ -60,7 +60,7 @@ func TestFreeSubtractsTheInstantsOfScheduledRuns(t *testing.T) {
 
 func TestFreeDropsSlotsShorterThanTheMinutesAsked(t *testing.T) {
 	rig, store := newCalendarRig(t)
-	store.occupy(memoryEvent{Calendar: "primary", ID: "e1", Title: "Réunion", Start: utc(7, 30), End: utc(8, 30)})
+	store.declareFree(pluginFreeSlot{Start: utc(0, 0), End: utc(7, 30)}, pluginFreeSlot{Start: utc(8, 30), End: utc(12, 0)})
 	dailyNightlyRun(t, rig)
 	got := freeSlotsOf(t, rig, "2027-03-01T12:00:00Z", "60")
 	assertFreeSlots(t, got, []freeSlot{
@@ -81,7 +81,7 @@ func TestFreeRefusesMinutesOutsideTheRange(t *testing.T) {
 
 func TestFreeIsNeverAWriteToTheRemote(t *testing.T) {
 	rig, store := newCalendarRig(t)
-	store.occupy(memoryEvent{Calendar: "primary", ID: "e1", Title: "Réunion", Start: utc(7, 30), End: utc(8, 30)})
+	store.declareFree(pluginFreeSlot{Start: utc(0, 0), End: utc(7, 30)}, pluginFreeSlot{Start: utc(8, 30), End: utc(12, 0)})
 	dailyNightlyRun(t, rig)
 	freeSlotsOf(t, rig, "2027-03-01T12:00:00Z", "30")
 	if created, invites := store.snapshot(); len(created) != 0 || invites != 0 {

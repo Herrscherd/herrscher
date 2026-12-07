@@ -227,11 +227,21 @@ func (s *scheduler) realign(definition schedule.Schedule, now time.Time) {
 	s.settle(definition, now)
 }
 
+func (s *scheduler) retireOneShot(definition schedule.Schedule) bool {
+	removed, err := s.store.RemoveSchedule(definition.Name)
+	if err != nil {
+		slog.Warn("schedule: could not retire the one-shot, it is not delivered", keySchedule, definition.Name, "err", err)
+		return false
+	}
+	if !removed {
+		slog.Warn("schedule: the one-shot is already retired, it is not delivered", keySchedule, definition.Name)
+	}
+	return removed
+}
+
 func (s *scheduler) settle(definition schedule.Schedule, when time.Time) {
 	if definition.At != "" {
-		if _, err := s.store.RemoveSchedule(definition.Name); err != nil {
-			slog.Warn("schedule: could not retire the one-shot", keySchedule, definition.Name, "err", err)
-		}
+		s.retireOneShot(definition)
 		return
 	}
 	if err := s.store.StampScheduleRun(definition.Name, when.UTC().Format(time.RFC3339)); err != nil {
@@ -299,13 +309,18 @@ func (s *scheduler) launch(ctx context.Context, definition schedule.Schedule, pr
 		if !s.fire(fctx, definition, prefix) {
 			return
 		}
-		s.settle(definition, when)
+		if definition.At == "" {
+			s.settle(definition, when)
+		}
 	}()
 }
 
 func (s *scheduler) fire(ctx context.Context, definition schedule.Schedule, prefix string) bool {
 	name, ok := s.target(ctx, definition)
 	if !ok {
+		return false
+	}
+	if definition.At != "" && !s.retireOneShot(definition) {
 		return false
 	}
 	if !s.seed(name, prefix+definition.Task) {

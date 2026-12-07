@@ -27,6 +27,8 @@ type sessionTable struct {
 	compaction  compactionPolicy
 	store       *state.State
 	outboxRoot  string
+	signIns     *signInWaits
+	ledger      *operatorPostLedger
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
@@ -56,7 +58,7 @@ func (t *sessionTable) percentOfSession(name string) int {
 }
 
 func newSessionTable(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}}
+	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
 	table.reviews = newReviewLoop(cliMessages, lang, store, table.Seed)
 	return table
 }

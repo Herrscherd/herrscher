@@ -125,6 +125,9 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("turn.budget_refused", map[string]any{reasonParam: verdict.Reason})})
 		return event, tokenGuard{}, false
 	}
+	if !d.awaitSignIns(ctx) {
+		return event, tokenGuard{}, false
+	}
 	if event.TurnID == "" {
 		event.TurnID = newTurnID()
 	}

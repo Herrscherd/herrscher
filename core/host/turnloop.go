@@ -98,6 +98,11 @@ type sessionDriver struct {
 	probeWait      time.Duration
 	compactionWait time.Duration
 
+	signIns     *signInWaits
+	signInStore *state.State
+	notice      signInNotice
+	signInWait  time.Duration
+
 	attachHosts map[string]bool
 
 	participants string

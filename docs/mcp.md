@@ -97,9 +97,14 @@ The missing entry is kept in the daemon's memory and shown on the self tools lin
 - For a session without agent, a generation merges `enabledMcpjsonServers` into an existing `.claude/settings.json` and keeps every other key. A settings file that is not a JSON object is refused with a typed error, and so is one that already sets `enabledMcpjsonServers` without a footprint of Herrscher: the key is never overwritten silently. The key is footprinted like a provider file, so a value edited by hand since the last generation is refused. A tracked `.claude/settings.json` is merged rather than refused, unlike the provider files: the change shows in git, so commit or revert it on purpose.
 - An agent session still rewrites `.claude/settings.json` from the agent's own template, hooks and permissions included, as it always has. That is an exception to the merge above: the approval list is written there without a footprint, and a later generation rewrites the file as well.
 
+## Turns that wait for a sign in
+
+A turn that would use an OAuth server whose sign in has expired (cause `oauth_expired`, shown by `list` as `to connect`) is held before it reaches the agent. The session's operator and its gateways receive a notice that names the server and the command to run, `mcp connect <server>`. The notice carries no token and no URL. The turn stays suspended, not failed, and resumes by itself as soon as `connect` succeeds for that server. Only the servers of the session's own set that belong to the session's person hold a turn: another person's server never does. A turn still waiting after ten minutes ends cleanly: its input is dropped, the notice is withdrawn, and the gateways are told that the turn was cancelled. Cancelling the session's turn ends the wait the same way.
+
+Two limits follow from how the sign in state is recorded. A server that was never connected has no OAuth record yet, so a turn does not wait for it: it runs without its token until `connect` runs, and `list` shows it as `to connect`. A refusal by the server in the middle of a turn, after the turn started, is not held either: it is reported as the server's own error.
+
 ## Not in this release
 
 The following belong to the next changes under #406:
 
-- the per-tool rule (Auto, Ask, Never) on the approvals;
-- the local relay, and the connection-required event.
+- the per-tool rule (Auto, Ask, Never) on the approvals.

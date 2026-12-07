@@ -59,6 +59,10 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	if gate != nil {
 		driver.gate = gate
 	}
+	driver.signIns = sessions.signIns
+	driver.signInStore = sessions.store
+	driver.notice = operatorSignInNotice{table: sessions, ledger: sessions.ledger}
+	driver.signInWait = mcpSignInWait
 	sessions.register(name, driver)
 	driverCtx, stopDriver := context.WithCancel(ctx)
 	driverDone := make(chan struct{})

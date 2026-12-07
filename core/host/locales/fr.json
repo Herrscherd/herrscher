@@ -710,6 +710,16 @@
     "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; augmentez le plafond puis renvoyez le message"
   },
   {
+    "id": "turn.mcp_signin_required",
+    "description": "A turn suspended until an OAuth MCP server is signed in again, Name names the server and Command the command that signs it in",
+    "other": "tour suspendu : le serveur MCP « {{.Name}} » doit être reconnecté ; lancez « {{.Command}} » et le tour reprend tout seul"
+  },
+  {
+    "id": "turn.mcp_signin_expired",
+    "description": "A turn cancelled because an OAuth MCP server was not signed in again in time, Name names the server",
+    "other": "tour annulé : le serveur MCP « {{.Name}} » n'a pas été reconnecté à temps"
+  },
+  {
     "id": "turn.token_ceiling",
     "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
     "other": "tour interrompu, plafond de tokens atteint ({{.Spent}} tokens sur ce tour, marge {{.Margin}})"

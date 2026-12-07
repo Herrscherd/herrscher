@@ -710,6 +710,16 @@
     "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"
   },
   {
+    "id": "turn.mcp_signin_required",
+    "description": "A turn suspended until an OAuth MCP server is signed in again, Name names the server and Command the command that signs it in",
+    "other": "turn suspended: MCP server \"{{.Name}}\" must be signed in again; run \"{{.Command}}\" and the turn resumes on its own"
+  },
+  {
+    "id": "turn.mcp_signin_expired",
+    "description": "A turn cancelled because an OAuth MCP server was not signed in again in time, Name names the server",
+    "other": "turn cancelled: MCP server \"{{.Name}}\" was not signed in again in time"
+  },
+  {
     "id": "turn.token_ceiling",
     "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
     "other": "turn interrupted, token ceiling reached ({{.Spent}} tokens this turn, margin {{.Margin}})"

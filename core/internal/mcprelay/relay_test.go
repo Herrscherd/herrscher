@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const (
@@ -27,6 +28,8 @@ type fakeUpstream struct {
 	hits         atomic.Int32
 	sessionsSeen []string
 	streamReply  bool
+	stallFirst   atomic.Bool
+	release      chan struct{}
 }
 
 func writeBody(t *testing.T, w http.ResponseWriter, body string) {
@@ -38,11 +41,15 @@ func writeBody(t *testing.T, w http.ResponseWriter, body string) {
 
 func newFakeUpstream(t *testing.T) *fakeUpstream {
 	t.Helper()
-	upstream := &fakeUpstream{}
+	upstream := &fakeUpstream{release: make(chan struct{})}
 	upstream.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		upstream.hits.Add(1)
 		if r.Header.Get("Authorization") != goodAuth {
 			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if upstream.stallFirst.CompareAndSwap(true, false) {
+			<-upstream.release
 			return
 		}
 		upstream.sessionsSeen = append(upstream.sessionsSeen, r.Header.Get(sessionHeader))
@@ -68,6 +75,7 @@ func newFakeUpstream(t *testing.T) *fakeUpstream {
 		writeBody(t, w, `{"jsonrpc":"2.0","id":`+string(message.ID)+`,"result":{"method":"`+message.Method+`"}}`)
 	}))
 	t.Cleanup(upstream.server.Close)
+	t.Cleanup(func() { close(upstream.release) })
 	return upstream
 }
 
@@ -181,6 +189,16 @@ func TestRelayUnwrapsEventStreamReplies(t *testing.T) {
 	lines := run(t, listLine+"\n", Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})
 	if len(lines) != 1 || lines[0] != `{"jsonrpc":"2.0","id":2,"result":{"streamed":true}}` {
 		t.Fatalf("replies = %q, want the streamed message as one line", lines)
+	}
+}
+
+func TestRelayAnswersAStalledUpstreamAndServesTheNextRequest(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	upstream.stallFirst.Store(true)
+	cfg := Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth}), Stall: 200 * time.Millisecond}
+	lines := run(t, listLine+"\n"+`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`+"\n", cfg)
+	if len(lines) != 2 || !strings.Contains(lines[0], `"id":2`) || !strings.Contains(lines[0], `"error"`) || !strings.Contains(lines[1], `"id":3`) || !strings.Contains(lines[1], `"result"`) {
+		t.Fatalf("replies = %q, want an error for the stalled request then the answer to the next one", lines)
 	}
 }
 

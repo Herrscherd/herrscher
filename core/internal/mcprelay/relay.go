@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 const (
@@ -27,7 +28,10 @@ const (
 var (
 	errStatus       = errors.New("the MCP server answered with an HTTP error")
 	errUnauthorized = errors.New("the MCP server refused the token even after renewal")
+	errStalled      = errors.New("the MCP server stopped answering")
 )
+
+const defaultStall = 2 * time.Minute
 
 // HeaderSource returns the headers that authorize one request, renewing the token first when renew is set.
 type HeaderSource func(ctx context.Context, renew bool) (map[string]string, error)
@@ -37,6 +41,14 @@ type Config struct {
 	URL     string
 	Client  *http.Client
 	Headers HeaderSource
+	Stall   time.Duration
+}
+
+func (cfg Config) stall() time.Duration {
+	if cfg.Stall > 0 {
+		return cfg.Stall
+	}
+	return defaultStall
 }
 
 type relay struct {
@@ -85,12 +97,36 @@ func (relayer *relay) handle(ctx context.Context, line []byte) [][]byte {
 }
 
 func (relayer *relay) exchange(ctx context.Context, line []byte) ([][]byte, error) {
+	guarded, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	watch := time.AfterFunc(relayer.cfg.stall(), func() { stop(errStalled) })
+	defer watch.Stop()
+	replies, err := relayer.reply(guarded, watch, line)
+	if err != nil && errors.Is(context.Cause(guarded), errStalled) {
+		return nil, errStalled
+	}
+	return replies, err
+}
+
+func (relayer *relay) reply(ctx context.Context, watch *time.Timer, line []byte) ([][]byte, error) {
 	resp, err := relayer.authorizedResponse(ctx, line)
 	if err != nil {
 		return nil, err
 	}
+	resp.Body = &watchedBody{ReadCloser: resp.Body, watch: watch, stall: relayer.cfg.stall()}
 	replies, err := relayer.readReplies(resp)
 	return replies, errors.Join(err, resp.Body.Close())
+}
+
+type watchedBody struct {
+	io.ReadCloser
+	watch *time.Timer
+	stall time.Duration
+}
+
+func (body *watchedBody) Read(p []byte) (int, error) {
+	body.watch.Reset(body.stall)
+	return body.ReadCloser.Read(p)
 }
 
 func (relayer *relay) authorizedResponse(ctx context.Context, line []byte) (*http.Response, error) {

@@ -6262,6 +6262,21 @@
     "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"
   },
   {
+    "id": "cli.session.changes.no_dir",
+    "description": "Erreur : la session n'a pas de dossier où lire ses modifications",
+    "other": "la session {{.Name}} n'a pas de dossier où lire ses modifications"
+  },
+  {
+    "id": "cli.session.changes.git",
+    "description": "Erreur : git n'a pas pu lire les modifications de la session",
+    "other": "git n'a pas pu lire les modifications de la session {{.Name}}, son dossier est peut-être absent ou n'est pas un dépôt"
+  },
+  {
+    "id": "cli.session.changes.shape",
+    "description": "Erreur : git a renvoyé une sortie que le lecteur de modifications ne comprend pas",
+    "other": "git a renvoyé pour la session {{.Name}} une sortie que le lecteur de modifications ne comprend pas"
+  },
+  {
     "id": "cli.session.changes.remote",
     "description": "Erreur : la session tourne sur une autre machine",
     "other": "la session {{.Name}} tourne sur une autre machine, ses modifications ne peuvent pas être lues d'ici"

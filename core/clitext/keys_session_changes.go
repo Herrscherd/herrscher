@@ -1,11 +1,13 @@
 package clitext
 
-// Session changes keys: the help, parameter and error texts of session changes.
 const (
 	CmdHelpSessionChanges      = "cli.help.cmd.session.changes"
 	CmdParamSessionChangesName = "cli.help.param.session.changes.name"
 
 	SessionChangesNoBase = "cli.session.changes.no_base"
+	SessionChangesNoDir  = "cli.session.changes.no_dir"
+	SessionChangesGit    = "cli.session.changes.git"
+	SessionChangesShape  = "cli.session.changes.shape"
 	SessionChangesRemote = "cli.session.changes.remote"
 )
 
@@ -15,6 +17,9 @@ func sessionChangesKeys() map[Key][]string {
 		CmdParamSessionChangesName: nil,
 
 		SessionChangesNoBase: {ParamName},
+		SessionChangesNoDir:  {ParamName},
+		SessionChangesGit:    {ParamName},
+		SessionChangesShape:  {ParamName},
 		SessionChangesRemote: {ParamName},
 	}
 }

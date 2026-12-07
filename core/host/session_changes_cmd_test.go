@@ -134,3 +134,30 @@ func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 		t.Fatalf("err = %v, want refusal for a remote session", err)
 	}
 }
+
+func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
+	st := prState(t, changesFixtureRepo(t), "")
+	if err := st.AddSession(state.Session{Name: "bare", ChannelID: "chan-bare"}); err != nil {
+		t.Fatal(err)
+	}
+	reg := changesRegistry(t, st)
+
+	_, err := runChanges(t, reg, "--name=bare", "--json")
+	if err == nil || !strings.Contains(err.Error(), "no directory") {
+		t.Fatalf("err = %v, want refusal for a session without directory", err)
+	}
+}
+
+func TestSessionChangesReportsGitFailureInItsOwnWords(t *testing.T) {
+	plain := t.TempDir()
+	st := prState(t, changesFixtureRepo(t), "")
+	if err := st.AddSession(state.Session{Name: "plain", ChannelID: "chan-plain", Dir: plain}); err != nil {
+		t.Fatal(err)
+	}
+	reg := changesRegistry(t, st)
+
+	_, err := runChanges(t, reg, "--name=plain", "--json")
+	if err == nil || !strings.Contains(err.Error(), "git could not read") {
+		t.Fatalf("err = %v, want keyed git failure", err)
+	}
+}

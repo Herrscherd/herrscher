@@ -6262,6 +6262,21 @@
     "other": "session {{.Name}} has no base branch: the repository has neither origin/HEAD nor a local main or master"
   },
   {
+    "id": "cli.session.changes.no_dir",
+    "description": "Error: the session has no directory to read its changes from",
+    "other": "session {{.Name}} has no directory to read its changes from"
+  },
+  {
+    "id": "cli.session.changes.git",
+    "description": "Error: git could not read the session changes",
+    "other": "git could not read the changes of session {{.Name}}, the session directory may be missing or not a repository"
+  },
+  {
+    "id": "cli.session.changes.shape",
+    "description": "Error: git returned output the changes reader does not understand",
+    "other": "git returned output for session {{.Name}} that the changes reader does not understand"
+  },
+  {
     "id": "cli.session.changes.remote",
     "description": "Error: the session runs on another machine",
     "other": "session {{.Name}} runs on another machine, its changes cannot be read from here"

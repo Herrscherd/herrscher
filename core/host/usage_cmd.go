@@ -139,8 +139,14 @@ func (s *usageSource) startWatch(ctx context.Context) func() {
 }
 
 func (s *usageSource) warm(ctx context.Context) {
-	if _, err := s.ledger.Records(usage.DefaultRange()); err != nil {
+	if ctx.Err() != nil {
+		return
+	}
+	if _, err := s.ledger.Records(usage.DefaultRange()); err != nil && ctx.Err() == nil {
 		slog.Warn("usage ledger not read whole", "err", err)
+	}
+	if ctx.Err() != nil {
+		return
 	}
 	s.limits.Read(ctx, s.targets(usageQuery{}))
 }

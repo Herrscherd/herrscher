@@ -291,3 +291,62 @@ func TestOtherLimitFailuresStartTheSession(t *testing.T) {
 		})
 	}
 }
+
+func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	const renewed = "herrscher-sentinel-claude-oauth-renewed"
+	release := make(chan struct{})
+	defer close(release)
+	started := make(chan string, 4)
+	reader := func(ctx context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+		token := access.Getenv(claudeOAuthEnv)
+		started <- token
+		if token == claudeTokenSentinel {
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+			return nil, refusedByVendor()
+		}
+		return []contracts.Limit{{UsedPercent: 20}}, nil
+	}
+	req := BackendRequest{Connection: "claude:work", Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Minute}}
+	plugin := claudePlugin(reader)
+
+	slow := make(chan error, 1)
+	go func() { slow <- req.claudeTokenRefusal(t.Context(), newHostMessages(), plugin) }()
+	if got := nextLimitRead(t, started); got != claudeTokenSentinel {
+		t.Fatalf("the first read ran with %q, want the old token", got)
+	}
+
+	if err := fx.tokens.store(t.Context(), "claude:work", renewed); err != nil {
+		t.Fatal(err)
+	}
+	fresh := make(chan error, 1)
+	go func() { fresh <- req.claudeTokenRefusal(t.Context(), newHostMessages(), plugin) }()
+	select {
+	case err := <-fresh:
+		if err != nil {
+			t.Fatalf("err = %v, want the renewed token to start the session while the old read is in flight", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the start with the renewed token joined the stale read and waited for it")
+	}
+	if got := nextLimitRead(t, started); got != renewed {
+		t.Fatalf("the second read ran with %q, want the renewed token", got)
+	}
+}
+
+func nextLimitRead(t *testing.T, started <-chan string) string {
+	t.Helper()
+	select {
+	case token := <-started:
+		return token
+	case <-time.After(5 * time.Second):
+		t.Fatal("no limit read started")
+	}
+	return ""
+}

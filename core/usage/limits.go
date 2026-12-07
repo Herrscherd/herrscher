@@ -53,11 +53,12 @@ func (s *LimitsStatus) UnmarshalText(text []byte) error {
 
 // Target is one account a vendor can report the limits of.
 type Target struct {
-	Vendor  string
-	Account contracts.ProfileName
-	Default bool
-	Read    contracts.LimitReader
-	Access  contracts.ProbeAccess
+	Vendor     string
+	Account    contracts.ProfileName
+	Default    bool
+	Read       contracts.LimitReader
+	Access     contracts.ProbeAccess
+	Credential string
 }
 
 // AccountLimits is the limits of one account as they were read.
@@ -76,20 +77,18 @@ func (e AccountLimits) Refused() bool {
 	return e.refused
 }
 
-// LimitsCache reads the limits of the accounts and reuses each reading for LimitsTTL, or
-// for LimitsFailureTTL when the reading failed. Callers asking for one account while it
-// is read share that reading, which no caller cancels and which stops at Timeout, ten
-// seconds when unset, counted from its start. A reading that ends before that cap is
-// kept even when its callers left, so the next caller gets it, and a reader that honors
-// its context fails past the cap. A reader that ignores its context is left to finish,
-// its late reading replaces the failure, and no second reading of that account starts
-// until it does.
+// LimitsCache reads each account once per LimitsTTL (LimitsFailureTTL after a failure), shares a reading in flight per credential, and never reuses a refused reading.
 type LimitsCache struct {
 	Now      func() time.Time
 	Timeout  time.Duration
 	mu       sync.Mutex
-	entries  map[AccountKey]AccountLimits
-	inflight map[AccountKey]*pendingRead
+	entries  map[limitsKey]AccountLimits
+	inflight map[limitsKey]*pendingRead
+}
+
+type limitsKey struct {
+	AccountKey
+	credential string
 }
 
 type pendingRead struct {
@@ -132,7 +131,7 @@ func (c *LimitsCache) Read(ctx context.Context, targets []Target) []AccountLimit
 }
 
 func (c *LimitsCache) readOne(ctx context.Context, target Target) AccountLimits {
-	key := AccountKey{Vendor: target.Vendor, Account: string(target.Account)}
+	key := limitsKey{AccountKey: AccountKey{Vendor: target.Vendor, Account: string(target.Account)}, credential: target.Credential}
 	now := c.Now()
 	c.mu.Lock()
 	cached, ok := c.entries[key]
@@ -172,11 +171,11 @@ func limitsEntry(target Target, readAt time.Time, limits []contracts.Limit, err 
 	return entry
 }
 
-func (c *LimitsCache) store(key AccountKey, entry AccountLimits) {
+func (c *LimitsCache) store(key limitsKey, entry AccountLimits) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries == nil {
-		c.entries = make(map[AccountKey]AccountLimits)
+		c.entries = make(map[limitsKey]AccountLimits)
 	}
 	if known, ok := c.entries[key]; ok && known.ReadAt.After(entry.ReadAt) {
 		return
@@ -184,7 +183,7 @@ func (c *LimitsCache) store(key AccountKey, entry AccountLimits) {
 	c.entries[key] = entry
 }
 
-func (c *LimitsCache) readWithin(ctx context.Context, key AccountKey, target Target) ([]contracts.Limit, error) {
+func (c *LimitsCache) readWithin(ctx context.Context, key limitsKey, target Target) ([]contracts.Limit, error) {
 	pending := c.start(ctx, key, target)
 	select {
 	case <-pending.done:
@@ -194,14 +193,14 @@ func (c *LimitsCache) readWithin(ctx context.Context, key AccountKey, target Tar
 	}
 }
 
-func (c *LimitsCache) start(ctx context.Context, key AccountKey, target Target) *pendingRead {
+func (c *LimitsCache) start(ctx context.Context, key limitsKey, target Target) *pendingRead {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if pending, ok := c.inflight[key]; ok {
 		return pending
 	}
 	if c.inflight == nil {
-		c.inflight = make(map[AccountKey]*pendingRead)
+		c.inflight = make(map[limitsKey]*pendingRead)
 	}
 	pending := &pendingRead{done: make(chan struct{})}
 	c.inflight[key] = pending

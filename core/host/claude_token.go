@@ -2,6 +2,8 @@ package host
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"slices"
@@ -121,6 +123,7 @@ func (req BackendRequest) claudeTokenRefusal(ctx context.Context, messages *host
 	}
 	profile := contracts.ProfileName(claudeTokenVaultName(req.Connection))
 	target := limitTarget(plugin, profile, false, closedEnvGetter(claudeTokenEnv(token)))
+	target.Credential = claudeTokenFingerprint(token)
 	entry := req.limitsCache().Read(ctx, []usage.Target{target})[0]
 	if entry.Refused() {
 		return wrapHost(messages, errClaudeTokenRefused, "account.claude_token_refused", map[string]any{nameParam: req.Connection})
@@ -129,6 +132,11 @@ func (req BackendRequest) claudeTokenRefusal(ctx context.Context, messages *host
 		return nil
 	}
 	return wrapHost(messages, errClaudeTokenExhausted, "account.claude_token_exhausted", map[string]any{nameParam: req.Connection})
+}
+
+func claudeTokenFingerprint(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
 }
 
 func (req BackendRequest) limitsCache() *usage.LimitsCache {

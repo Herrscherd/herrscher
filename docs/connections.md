@@ -144,8 +144,8 @@ only to a `claude` connection and refuses an empty value.
 
 A session bound to a token connection receives `CLAUDE_CODE_OAUTH_TOKEN` in its
 process environment only. A session without a token connection keeps the local
-profile, as before. `connection remove` deletes the token from the vault with the
-connection.
+profile, as before. `connection remove` deletes the connection, then its token from
+the vault; a refused removal keeps both.
 
 Before a session starts on a token connection, the daemon reads the limits of the
 token, with the same reader as the usage display. The read runs with the token as
@@ -160,15 +160,17 @@ the only Claude credential, never with the daemon's environment:
 - An explicit `--account` skips the token check: the profile is the one that runs.
 
 When the default Claude connection of the session's owner holds a stored token,
-the account fallback leaves a new session on it, even when its quota is spent. The spend of such a session is recorded under the
-label `connection:<type:name>`, not under a profile.
+the account fallback leaves a new session on it, even when its quota is spent. The
+spend of such a session is recorded under the label `connection:<type:name>`, not
+under a profile.
 
 Reading the limits of a token depends on the `herrscher-claude-backend` plugin
 reading `CLAUDE_CODE_OAUTH_TOKEN` before any profile, and herrscher pins the plugin
-to the commit that does so. The session environment overrides
-`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CONFIG_DIR` with empty
-values so that no inherited credential or profile wins. That the Claude CLI reads
-an empty variable as unset is not verified yet.
+to the commit that does so. Herrscher sends a token session only
+`CLAUDE_CODE_OAUTH_TOKEN`. The plugin then removes `ANTHROPIC_API_KEY`,
+`ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CONFIG_DIR` from the environment of the Claude
+CLI, so they are absent rather than empty, and no inherited credential or profile
+wins. A session without a token keeps those variables as the host gives them.
 
 A session handed off to a session of the same vendor keeps the connection of its
 source, and the new session is bound to it before its first message.

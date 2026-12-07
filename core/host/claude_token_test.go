@@ -121,8 +121,10 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 	if env[claudeOAuthEnv] != claudeTokenSentinel {
 		t.Fatalf("%s = %q, want the stored token in the session env", claudeOAuthEnv, env[claudeOAuthEnv])
 	}
-	if env[contracts.EnvClaudeConfigDir] != "" {
-		t.Fatal("a token session must not point at a profile directory")
+	for _, name := range []string{contracts.EnvAnthropicAPIKey, anthropicAuthEnv, contracts.EnvClaudeConfigDir} {
+		if _, present := env[name]; present {
+			t.Fatalf("%s is in a token session env, want it absent: an empty value is still a value for the CLI", name)
+		}
 	}
 	if _, statErr := os.Stat(fx.accounts); !errors.Is(statErr, fs.ErrNotExist) {
 		t.Fatalf("accounts dir stat = %v, want no profile written for a token session", statErr)
@@ -146,29 +148,10 @@ func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	}
 }
 
-func TestTokenEnvOverridesInheritedClaudeAuthVariables(t *testing.T) {
-	base := []string{
-		"PATH=/usr/bin",
-		contracts.EnvAnthropicAPIKey + "=inherited-api-key",
-		anthropicAuthEnv + "=inherited-auth-token",
-		contracts.EnvClaudeConfigDir + "=/inherited/profile",
-	}
-	merged := contracts.MergeEnv(base, claudeTokenEnv(claudeTokenSentinel))
-	values := make(map[string]string, len(merged))
-	for _, entry := range merged {
-		name, value, _ := strings.Cut(entry, "=")
-		values[name] = value
-	}
-	if values[claudeOAuthEnv] != claudeTokenSentinel {
-		t.Fatalf("%s = %q, want the stored token", claudeOAuthEnv, values[claudeOAuthEnv])
-	}
-	for _, name := range []string{contracts.EnvAnthropicAPIKey, anthropicAuthEnv, contracts.EnvClaudeConfigDir} {
-		if values[name] != "" {
-			t.Fatalf("%s = %q, want the inherited value cleared", name, values[name])
-		}
-	}
-	if values["PATH"] != "/usr/bin" {
-		t.Fatalf("PATH = %q, want the inherited PATH kept", values["PATH"])
+func TestTokenEnvCarriesOnlyTheOAuthToken(t *testing.T) {
+	env := claudeTokenEnv(claudeTokenSentinel)
+	if len(env) != 1 || env[claudeOAuthEnv] != claudeTokenSentinel {
+		t.Fatalf("token env = %v, want only %s set to the stored token", env, claudeOAuthEnv)
 	}
 }
 
@@ -186,6 +169,27 @@ func TestRemoveForgetsTheTokenWithTheConnection(t *testing.T) {
 	}
 	if rows := connectionRowsOf(t, fx.catalog, fx.store); len(rows) != 0 {
 		t.Fatalf("rows = %+v, want none after the remove", rows)
+	}
+}
+
+func TestRemoveRefusedForABoundConnectionKeepsItsToken(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.store.AddSession(state.Session{Name: "s1", ChannelID: "c1", Connection: "claude:work"}); err != nil {
+		t.Fatal(err)
+	}
+	input := connectionInput(map[string]string{connRefParam: "claude:work"})
+	var inUse *state.ConnectionInUseError
+	if err := removeConnectionWithToken(t.Context(), newHostMessages(), fx.store, fx.catalog, fx.tokens, input); !errors.As(err, &inUse) {
+		t.Fatalf("err = %v, want the removal refused because a live session uses the connection", err)
+	}
+	if _, found, err := fx.tokens.load(t.Context(), "claude:work"); err != nil || !found {
+		t.Fatalf("found %v, err %v; want the token kept when the removal is refused", found, err)
+	}
+	if rows := connectionRowsOf(t, fx.catalog, fx.store); len(rows) != 1 {
+		t.Fatalf("rows = %+v, want the connection still declared", rows)
 	}
 }
 

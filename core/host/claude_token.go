@@ -84,12 +84,7 @@ func (t claudeTokens) forget(ctx context.Context, connID string) error {
 }
 
 func claudeTokenEnv(token string) map[string]string {
-	return map[string]string{
-		claudeOAuthEnv:               token,
-		contracts.EnvAnthropicAPIKey: "",
-		anthropicAuthEnv:             "",
-		contracts.EnvClaudeConfigDir: "",
-	}
+	return map[string]string{claudeOAuthEnv: token}
 }
 
 func holdsStoredToken(ctx context.Context, connID string) bool {

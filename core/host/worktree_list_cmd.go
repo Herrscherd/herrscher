@@ -46,19 +46,15 @@ type worktreeCandidate struct {
 
 func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanceID string) contracts.Cmd {
 	return contracts.New(nsWorktree, "list").Reads().
-		Help(clitext.CmdHelpWorktreeList).
+		Help(clitext.CmdWorktreeListHelp).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			candidates, err := worktreeCandidates(store, instanceID)
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			entries := make([]worktreeEntry, 0, len(candidates))
-			for _, candidate := range candidates {
-				entry, err := describeWorktree(ctx, worktrees, candidate)
-				if err != nil {
-					return contracts.Result{}, err
-				}
-				entries = append(entries, entry)
+			entries, err := describeWorktrees(ctx, worktrees, candidates)
+			if err != nil {
+				return contracts.Result{}, err
 			}
 			slices.SortFunc(entries, func(a, b worktreeEntry) int { return strings.Compare(a.Path, b.Path) })
 			b, err := json.Marshal(worktreeListView{Worktrees: entries})
@@ -68,10 +64,12 @@ func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanc
 
 func worktreeCandidates(store *state.State, instanceID string) ([]worktreeCandidate, error) {
 	var candidates []worktreeCandidate
-	linked := map[string]bool{}
-	repos := map[string]bool{}
+	linked := make(map[string]bool)
+	repos := make(map[string]bool)
 	workspace := store.WorkspaceRoot()
-	for _, sess := range store.SnapshotSessions() {
+	sessions := store.SnapshotSessions()
+	for idx := range sessions {
+		sess := &sessions[idx]
 		if sess.Host != "" {
 			continue
 		}
@@ -108,7 +106,7 @@ func orphanWorktrees(repo, instanceID string, linked map[string]bool) ([]worktre
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read sessions dir: %w", err)
+		return nil, fmt.Errorf("%w: %w", errWorktreeSessionsRead, err)
 	}
 	var orphans []worktreeCandidate
 	for _, dirent := range dirents {
@@ -121,6 +119,18 @@ func orphanWorktrees(repo, instanceID string, linked map[string]bool) ([]worktre
 	return orphans, nil
 }
 
+func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candidates []worktreeCandidate) ([]worktreeEntry, error) {
+	entries := make([]worktreeEntry, 0, len(candidates))
+	for _, candidate := range candidates {
+		entry, err := describeWorktree(ctx, worktrees, candidate)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	}
+	return entries, nil
+}
+
 func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, candidate worktreeCandidate) (worktreeEntry, error) {
 	entry := worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session}
 	_, err := os.Stat(candidate.path)
@@ -129,7 +139,7 @@ func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, candid
 		return entry, nil
 	}
 	if err != nil {
-		return entry, fmt.Errorf("stat worktree: %w", err)
+		return entry, fmt.Errorf("%w: %w", errWorktreeStat, err)
 	}
 	branch, err := sessiondiff.Branch(ctx, candidate.path)
 	if err != nil {

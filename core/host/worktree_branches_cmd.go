@@ -19,11 +19,11 @@ const (
 	verbWorktreeBranches = "branches"
 )
 
-type worktreeBranchesRefusal struct {
+type worktreeBranchesError struct {
 	key clitext.Key
 }
 
-func (r worktreeBranchesRefusal) Error() string { return string(r.key) }
+func (r worktreeBranchesError) Error() string { return string(r.key) }
 
 type worktreeBranchesView struct {
 	Project    string   `json:"project"`
@@ -34,13 +34,13 @@ type worktreeBranchesView struct {
 
 func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsWorktree, verbWorktreeBranches).Reads().
-		Help(clitext.CmdHelpWorktreeBranches).
+		Help(clitext.CmdWorktreeBranchesHelp).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			project := in.Get(paramProject)
 			repo, refusal := worktreeBranchesRepo(ctx, store, project)
 			if refusal != "" {
-				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesRefusal{key: refusal}, refusal, clitext.Params{clitext.ParamName: escapeLine(project)})
+				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal}, refusal, clitext.Params{clitext.ParamName: escapeLine(project)})
 			}
 			view, err := readWorktreeBranches(ctx, project, repo)
 			if err != nil {

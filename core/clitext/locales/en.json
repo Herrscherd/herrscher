@@ -3913,6 +3913,16 @@
     "other": "no source set; run /set source <path> first"
   },
   {
+    "id": "cli.host.fault.worktree_sessions_read",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
+    "other": "worktree: cannot read the sessions directory"
+  },
+  {
+    "id": "cli.host.fault.worktree_stat",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree stat)",
+    "other": "worktree: cannot inspect the worktree"
+  },
+  {
     "id": "cli.host.fault.worktree_subcommand",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree subcommand)",
     "other": "worktree: want one of create, pre-existing, remove, materialize"

@@ -1,7 +1,7 @@
 package clitext
 
 const (
-	CmdHelpWorktreeBranches         = "cli.help.cmd.worktree.branches"
+	CmdWorktreeBranchesHelp         = "cli.help.cmd.worktree.branches"
 	CmdParamWorktreeBranchesProject = "cli.help.param.worktree.branches.project"
 
 	WorktreeBranchesProject = "cli.worktree.branches.project"
@@ -10,7 +10,7 @@ const (
 
 func worktreeBranchesKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpWorktreeBranches:         nil,
+		CmdWorktreeBranchesHelp:         nil,
 		CmdParamWorktreeBranchesProject: nil,
 
 		WorktreeBranchesProject: {ParamName},

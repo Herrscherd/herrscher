@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,11 +11,40 @@ import (
 )
 
 func TestSessionNameMustBeASingleSegment(t *testing.T) {
+	useVaultState(t)
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"a/b", "../x", "..", ".", ""} {
-		path, err := sessionMCPConfigFile(t.Context(), nil, nil, state.Session{Name: name, Vendor: contracts.VendorClaude})
-		if err != nil || path != "" {
-			t.Fatalf("session %q got config %q, err %v; want no file", name, path, err)
+		path, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: contracts.VendorClaude})
+		if !errors.Is(err, errMCPSessionName) {
+			t.Fatalf("session %q: err = %v, want errMCPSessionName", name, err)
 		}
+		if path != "" {
+			t.Fatalf("session %q got config %q, want none", name, path)
+		}
+	}
+}
+
+func TestLeftoverTempFileIsRemovedAtTheNextProvisioning(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	sess, _ := fx.store.FindSession(headerOwnerSession)
+	dir := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name)
+	if err := os.MkdirAll(dir, mcpSessionDirOK); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	leftover := filepath.Join(dir, ".mcp-crashed")
+	if err := os.WriteFile(leftover, []byte("partial"), mcpSessionMode); err != nil {
+		t.Fatalf("leftover: %v", err)
+	}
+	path, err := sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess)
+	if err != nil {
+		t.Fatalf("sessionMCPConfigFile: %v", err)
+	}
+	if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("temporary file of a crash survived the next provisioning: %v", err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("config file: %v", err)
 	}
 }
 

@@ -19,9 +19,14 @@ const (
 	mcpSessionDirOK = 0o700
 )
 
+var errMCPSessionName = errors.New("herrscher: the session name must be one path segment to name its MCP configuration file: rename the session")
+
 func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpregistry.Keeper, sess state.Session) (string, error) {
-	if sess.Vendor != contracts.VendorClaude || !isSingleSegment(sess.Name) {
+	if sess.Vendor != contracts.VendorClaude {
 		return "", nil
+	}
+	if !isSingleSegment(sess.Name) {
+		return "", errMCPSessionName
 	}
 	dir := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name)
 	if err := os.RemoveAll(dir); err != nil {

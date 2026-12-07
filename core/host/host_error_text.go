@@ -62,6 +62,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
 		{errClaudeTokenExhausted, clitext.HostFaultClaudeQuotaExhausted},
 		{errClaudeTokenRefused, clitext.HostFaultClaudeAccessRefused},
+		{errMCPSessionName, clitext.MCPErrSessionName},
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
 		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},

@@ -8435,6 +8435,11 @@
     "other": "the provider refused the refresh of this instance: sign in again"
   },
   {
+    "id": "cli.mcp.error.session_name",
+    "description": "Error of a session start whose name cannot name its MCP configuration file",
+    "other": "herrscher: the session name must be one path segment to name its MCP configuration file: rename the session"
+  },
+  {
     "id": "cli.host.fault.oauth_no_tokens",
     "description": "Error of a connector verb shown to the operator",
     "other": "the host holds no token for this instance: sign in again"

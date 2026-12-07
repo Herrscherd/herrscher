@@ -8435,6 +8435,11 @@
     "other": "le fournisseur a refusé de renouveler l'accès de cette instance, elle doit donc être reconnectée : retire-la, puis rajoute-la"
   },
   {
+    "id": "cli.mcp.error.session_name",
+    "description": "Error of a session start whose name cannot name its MCP configuration file",
+    "other": "le nom de la session doit être un seul segment de chemin pour nommer son fichier de configuration MCP : renomme la session"
+  },
+  {
     "id": "cli.host.fault.oauth_no_tokens",
     "description": "Error of a connector verb shown to the operator",
     "other": "l'hôte ne détient aucun jeton pour cette instance : reconnecte-la"

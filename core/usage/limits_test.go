@@ -91,6 +91,23 @@ func TestRenewedCredentialReplacesTheAccountEntry(t *testing.T) {
 	}
 }
 
+func TestSameCredentialReusesItsReadingWithinTTL(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read, Credential: "token-1"}}
+
+	cache.Read(context.Background(), target)
+	now = testNow().Add(time.Second)
+	got := cache.Read(context.Background(), target)[0]
+	if reader.calls != 1 {
+		t.Fatalf("vendor reads = %d for one credential within TTL, want 1", reader.calls)
+	}
+	if got.Status != LimitsReady || got.Limits[0].UsedPercent != 10 {
+		t.Fatalf("reused reading = %+v, want the first reading", got)
+	}
+}
+
 func TestLimitsCacheReusesReadingWithinTTL(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}

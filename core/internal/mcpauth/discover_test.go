@@ -17,7 +17,7 @@ type fakeServer struct {
 	register func(w http.ResponseWriter, r *http.Request)
 }
 
-func newFakeServer(t *testing.T, methods []string, registration bool) *fakeServer {
+func newFakeServer(t *testing.T, methods []string) *fakeServer {
 	t.Helper()
 	fake := &fakeServer{t: t, methods: methods}
 	mux := http.NewServeMux()
@@ -30,9 +30,7 @@ func newFakeServer(t *testing.T, methods []string, registration bool) *fakeServe
 			"token_endpoint":                   fake.server.URL + "/auth/token",
 			"code_challenge_methods_supported": methods,
 		}
-		if registration {
-			document["registration_endpoint"] = fake.server.URL + "/auth/register"
-		}
+		document["registration_endpoint"] = fake.server.URL + "/auth/register"
 		writeJSON(w, document)
 	})
 	mux.HandleFunc("/auth/register", func(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +53,7 @@ func writeJSON(w http.ResponseWriter, value any) {
 }
 
 func TestDiscoverFindsTheAuthorizationServer(t *testing.T) {
-	fake := newFakeServer(t, []string{"S256"}, true)
+	fake := newFakeServer(t, []string{"S256"})
 	meta, err := Discover(context.Background(), fake.server.Client(), fake.server.URL+"/mcp")
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
@@ -69,7 +67,7 @@ func TestDiscoverFindsTheAuthorizationServer(t *testing.T) {
 }
 
 func TestDiscoverRefusesWithoutS256(t *testing.T) {
-	fake := newFakeServer(t, []string{"plain"}, true)
+	fake := newFakeServer(t, []string{"plain"})
 	_, err := Discover(context.Background(), fake.server.Client(), fake.server.URL+"/mcp")
 	if !errors.Is(err, ErrNoPKCE) {
 		t.Fatalf("err = %v, want ErrNoPKCE", err)
@@ -84,7 +82,7 @@ func TestDiscoverRefusesAnInsecureServer(t *testing.T) {
 }
 
 func TestDiscoverRefusesAServerWithoutMetadata(t *testing.T) {
-	fake := newFakeServer(t, []string{"S256"}, true)
+	fake := newFakeServer(t, []string{"S256"})
 	_, err := Discover(context.Background(), fake.server.Client(), fake.server.URL+"/unknown")
 	if !errors.Is(err, ErrNoResourceMetadata) {
 		t.Fatalf("err = %v, want ErrNoResourceMetadata", err)
@@ -92,7 +90,7 @@ func TestDiscoverRefusesAServerWithoutMetadata(t *testing.T) {
 }
 
 func TestRegisterReturnsTheClientIdentifier(t *testing.T) {
-	fake := newFakeServer(t, []string{"S256"}, true)
+	fake := newFakeServer(t, []string{"S256"})
 	var sent map[string]any
 	fake.register = func(w http.ResponseWriter, r *http.Request) {
 		if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
@@ -115,7 +113,7 @@ func TestRegisterReturnsTheClientIdentifier(t *testing.T) {
 }
 
 func TestRegisterRefusesASecret(t *testing.T) {
-	fake := newFakeServer(t, []string{"S256"}, true)
+	fake := newFakeServer(t, []string{"S256"})
 	fake.register = func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"client_id": "client-42", "client_secret": "shh"})
 	}

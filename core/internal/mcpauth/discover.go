@@ -156,18 +156,14 @@ func getJSON(ctx context.Context, client *http.Client, target string, out any) (
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrDiscoveryFailed, err)
 	}
-	found, err := readJSON(response, out)
-	return found, errors.Join(err, response.Body.Close())
+	return readJSON(response, out), response.Body.Close()
 }
 
-func readJSON(response *http.Response, out any) (bool, error) {
+func readJSON(response *http.Response, out any) bool {
 	if response.StatusCode != http.StatusOK {
-		return false, nil
+		return false
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, maxBodyBytes)).Decode(out); err != nil {
-		return false, nil
-	}
-	return true, nil
+	return json.NewDecoder(io.LimitReader(response.Body, maxBodyBytes)).Decode(out) == nil
 }
 
 // Register registers herrscher as a public client with the authorization server and returns its client identifier.

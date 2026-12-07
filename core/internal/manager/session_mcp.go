@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 // MCPRefreshError reports a session whose provider files could not be written again after a change of the MCP sets.
@@ -68,12 +67,12 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 		return &UnknownAgentError{Name: sess.Agent}
 	}
 	spec.Role = role
-	spec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)
+	spec.MCPSource = mcpregistry.Source(ctx, h.st, h.mcpKeeper, scope)
 	return h.materializeOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, spec, sess.Worktree)
 }
 
 func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, scope mcpregistry.Scope, role string) error {
-	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)}.SelectMCP(role)
+	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
 	if err != nil {
 		return err
 	}
@@ -160,4 +159,9 @@ func (h *Handler) refreshAll(ctx context.Context, sessions []string) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// MCPKeeper returns the vault of the daemon's MCP servers with the refresher of their OAuth tokens.
+func (h *Handler) MCPKeeper() *mcpregistry.Keeper {
+	return h.mcpKeeper
 }

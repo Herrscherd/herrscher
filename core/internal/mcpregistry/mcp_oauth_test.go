@@ -33,7 +33,7 @@ func TestResolveSendsTheStoredTokenAsBearer(t *testing.T) {
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), tokens); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	server, err := Resolve(t.Context(), oauthRecord("notion"), dir)
+	server, err := Resolve(t.Context(), oauthRecord("notion"), NewKeeper(dir))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestServersLeaveOutAnOAuthServerWithoutTokens(t *testing.T) {
 	if err := store.AddMCPServers([]state.MCPServer{oauthRecord("notion")}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	servers, err := Servers(t.Context(), store, t.TempDir(), Scope{})
+	servers, err := Servers(t.Context(), store, NewKeeper(t.TempDir()), Scope{})
 	if err != nil {
 		t.Fatalf("Servers: %v", err)
 	}

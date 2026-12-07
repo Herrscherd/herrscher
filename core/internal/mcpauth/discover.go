@@ -1,3 +1,4 @@
+// Package mcpauth discovers the OAuth endpoints of a remote MCP server and registers herrscher with them.
 package mcpauth
 
 import (
@@ -142,11 +143,11 @@ func fetchServer(ctx context.Context, client *http.Client, authServer string) (s
 	return serverDocument{}, ErrNoAuthMetadata
 }
 
-func getJSON(ctx context.Context, client *http.Client, target string, out any) (bool, error) {
+func getJSON(ctx context.Context, client *http.Client, target string, out any) (found bool, err error) {
 	if !secure(target) {
 		return false, ErrInsecureEndpoint
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {
 		return false, errors.Join(ErrDiscoveryFailed, err)
 	}
@@ -155,18 +156,18 @@ func getJSON(ctx context.Context, client *http.Client, target string, out any) (
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrDiscoveryFailed, err)
 	}
-	defer response.Body.Close()
+	defer func() { err = errors.Join(err, response.Body.Close()) }()
 	if response.StatusCode != http.StatusOK {
 		return false, nil
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, maxBodyBytes)).Decode(out); err != nil {
+	if decodeErr := json.NewDecoder(io.LimitReader(response.Body, maxBodyBytes)).Decode(out); decodeErr != nil {
 		return false, nil
 	}
 	return true, nil
 }
 
 // Register registers herrscher as a public client with the authorization server and returns its client identifier.
-func Register(ctx context.Context, client *http.Client, meta Metadata) (string, error) {
+func Register(ctx context.Context, client *http.Client, meta Metadata) (clientID string, err error) {
 	if meta.RegistrationURL == "" {
 		return "", ErrNoRegistration
 	}
@@ -190,7 +191,7 @@ func Register(ctx context.Context, client *http.Client, meta Metadata) (string, 
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrDiscoveryFailed, err)
 	}
-	defer response.Body.Close()
+	defer func() { err = errors.Join(err, response.Body.Close()) }()
 	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusCreated {
 		return "", fmt.Errorf("%w: status %d", ErrRegistrationRefused, response.StatusCode)
 	}

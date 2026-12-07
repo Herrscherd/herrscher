@@ -23,8 +23,6 @@ const (
 	mcpConnectTimeout = 30 * time.Second
 )
 
-var mcpSignInGate oauthflow.Gate
-
 func (r mcpRegistry) connectVerb() contracts.Cmd {
 	return contracts.New(nsMCP, verbMCPConnect).
 		Help(clitext.CmdHelpMCPConnect).
@@ -65,7 +63,7 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 			fmt.Fprintln(os.Stderr, r.text().Text(clitext.MCPConnectLink, clitext.Params{clitext.ParamLink: link}))
 		},
 		Client:   client,
-		Gate:     &mcpSignInGate,
+		Gate:     r.signIn,
 		Resource: meta.Resource,
 	})
 	if err != nil {

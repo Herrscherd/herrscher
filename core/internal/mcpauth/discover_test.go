@@ -48,7 +48,9 @@ func newFakeServer(t *testing.T, methods []string, registration bool) *fakeServe
 
 func writeJSON(w http.ResponseWriter, value any) {
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(value)
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		panic(err)
+	}
 }
 
 func TestDiscoverFindsTheAuthorizationServer(t *testing.T) {

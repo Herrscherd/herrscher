@@ -24,7 +24,7 @@ func scopedRegistry(t *testing.T) *state.State {
 
 func unusedByName(t *testing.T, store *state.State, scope Scope) map[string]bool {
 	t.Helper()
-	servers, err := Servers(t.Context(), store, t.TempDir(), scope)
+	servers, err := Servers(t.Context(), store, NewKeeper(t.TempDir()), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestSourceServesTheScopeOfTheSession(t *testing.T) {
 	if err := store.SetMCPAgentUse("worker", "beta", true); err != nil {
 		t.Fatal(err)
 	}
-	servers, err := Source(t.Context(), store, t.TempDir(), Scope{Agent: "worker"})()
+	servers, err := Source(t.Context(), store, NewKeeper(t.TempDir()), Scope{Agent: "worker"})()
 	if err != nil {
 		t.Fatal(err)
 	}

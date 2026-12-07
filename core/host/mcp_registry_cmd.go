@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -78,11 +79,13 @@ type mcpRegistry struct {
 	probe       mcpProbe
 	agents      agentLookup
 	refresher   mcpRefresher
+	keeper      *mcpregistry.Keeper
+	signIn      *oauthflow.Gate
 	dir         string
 }
 
-func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher) []contracts.Cmd {
-	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, dir: vault.DefaultDir()}
+func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper) []contracts.Cmd {
+	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate), dir: vault.DefaultDir()}
 	return []contracts.Cmd{
 		registry.addVerb(),
 		registry.listVerb(),
@@ -578,7 +581,7 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 	if record.Status == state.MCPDisabled {
 		return "", r.fail(nil, clitext.MCPErrDisabled, clitext.Params{clitext.ParamName: name})
 	}
-	server, err := mcpregistry.Resolve(ctx, record, r.dir)
+	server, err := mcpregistry.Resolve(ctx, record, r.keeper)
 	if mcpregistry.NeedsSignIn(err) {
 		return "", r.fail(err, clitext.MCPErrOAuthExpired, clitext.Params{clitext.ParamName: name})
 	}

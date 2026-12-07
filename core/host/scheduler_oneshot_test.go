@@ -9,16 +9,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func oneShotRow(t *testing.T, at string) schedule.Schedule {
+func oneShotRow(t *testing.T) schedule.Schedule {
 	t.Helper()
 	return schedule.Schedule{
-		Name: "prepare-e1", Session: "live", Task: "prepare", At: mustStamp(t, at),
+		Name: "prepare-e1", Session: "live", Task: "prepare", At: mustStamp(t, "2026-08-25 09:00"),
 		CreatedAt: mustStamp(t, "2026-08-25 08:00"),
 	}
 }
 
 func TestTickRetiresAOneShotOnceItRuns(t *testing.T) {
-	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t, "2026-08-25 09:00")}}
+	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t)}}
 	sessions := &fakeScheduleSessions{rows: []state.Session{{Name: "live"}}}
 	var seeded []string
 	sch := newTestScheduler(store, sessions, &fakeScheduleCreator{}, &seeded, mkHostTime(t, "2026-08-25 09:00"))
@@ -36,7 +36,7 @@ func TestTickRetiresAOneShotOnceItRuns(t *testing.T) {
 }
 
 func TestTickRetiresAOneShotThatMissedItsGrace(t *testing.T) {
-	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t, "2026-08-25 09:00")}}
+	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t)}}
 	sessions := &fakeScheduleSessions{rows: []state.Session{{Name: "live"}}}
 	var seeded []string
 	sch := newTestScheduler(store, sessions, &fakeScheduleCreator{}, &seeded, mkHostTime(t, "2026-08-25 12:00"))
@@ -51,7 +51,7 @@ func TestTickRetiresAOneShotThatMissedItsGrace(t *testing.T) {
 }
 
 func TestCatchUpFiresAOneShotMissedWithinItsGrace(t *testing.T) {
-	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t, "2026-08-25 09:00")}}
+	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t)}}
 	sessions := &fakeScheduleSessions{rows: []state.Session{{Name: "live"}}}
 	var seeded []string
 	sch := newTestScheduler(store, sessions, &fakeScheduleCreator{}, &seeded, mkHostTime(t, "2026-08-25 09:20"))
@@ -66,7 +66,7 @@ func TestCatchUpFiresAOneShotMissedWithinItsGrace(t *testing.T) {
 }
 
 func TestOneShotWhoseRemovalFailsIsNeverDelivered(t *testing.T) {
-	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t, "2026-08-25 09:00")}, removeErr: errors.New("disk refused the removal")}
+	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t)}, removeErr: errors.New("disk refused the removal")}
 	sessions := &fakeScheduleSessions{rows: []state.Session{{Name: "live"}}}
 	var seeded []string
 	sch := newTestScheduler(store, sessions, &fakeScheduleCreator{}, &seeded, mkHostTime(t, "2026-08-25 09:00"))
@@ -80,7 +80,7 @@ func TestOneShotWhoseRemovalFailsIsNeverDelivered(t *testing.T) {
 }
 
 func TestOneShotIsDeliveredAtMostOnceAcrossTicks(t *testing.T) {
-	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t, "2026-08-25 09:00")}}
+	store := &fakeScheduleStore{rows: []schedule.Schedule{oneShotRow(t)}}
 	sessions := &fakeScheduleSessions{rows: []state.Session{{Name: "live"}}}
 	var seeded []string
 	sch := newTestScheduler(store, sessions, &fakeScheduleCreator{}, &seeded, mkHostTime(t, "2026-08-25 09:00"))

@@ -79,6 +79,7 @@ func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
 }
 
 func browseAsync(t *testing.T, client *http.Client) func(string) {
+	t.Helper()
 	return func(authURL string) {
 		go func() {
 			request, requestErr := http.NewRequestWithContext(t.Context(), http.MethodGet, authURL, http.NoBody)
@@ -99,6 +100,7 @@ func browseAsync(t *testing.T, client *http.Client) func(string) {
 }
 
 func probingWrite(t *testing.T, statePath string, commit ConnectorTerminalWrite, probed *bool) ConnectorTerminalWrite {
+	t.Helper()
 	return func(write func() error) error {
 		return commit(func() error {
 			*probed = true

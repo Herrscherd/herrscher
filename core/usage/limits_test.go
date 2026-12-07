@@ -17,9 +17,9 @@ type fakeReader struct {
 	err    error
 }
 
-func (f *fakeReader) read(context.Context, contracts.ProbeAccess) ([]contracts.Limit, error) {
+func (f *fakeReader) read(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 	f.calls++
-	return f.limits, f.err
+	return contracts.LimitReport{Limits: f.limits}, f.err
 }
 
 func TestLimitsCacheStatuses(t *testing.T) {
@@ -197,9 +197,9 @@ func TestLimitsCacheKeysEachAccountOfAVendor(t *testing.T) {
 func TestLimitsCacheFailsAReaderThatIgnoresItsContext(t *testing.T) {
 	block := make(chan struct{})
 	t.Cleanup(func() { close(block) })
-	reader := func(context.Context, contracts.ProbeAccess) ([]contracts.Limit, error) {
+	reader := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		<-block
-		return []contracts.Limit{{UsedPercent: 10}}, nil
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, nil
 	}
 	cache := &LimitsCache{Now: clock(testNow()), Timeout: 20 * time.Millisecond}
 
@@ -210,9 +210,9 @@ func TestLimitsCacheFailsAReaderThatIgnoresItsContext(t *testing.T) {
 }
 
 func TestLimitsCacheFailsAReaderBlockedUntilItsContextEnds(t *testing.T) {
-	reader := func(ctx context.Context, _ contracts.ProbeAccess) ([]contracts.Limit, error) {
+	reader := func(ctx context.Context, _ contracts.ProbeAccess) (contracts.LimitReport, error) {
 		<-ctx.Done()
-		return nil, ctx.Err()
+		return contracts.LimitReport{}, ctx.Err()
 	}
 	cache := &LimitsCache{Now: clock(testNow()), Timeout: 20 * time.Millisecond}
 
@@ -236,8 +236,8 @@ func readWithDeadline(t *testing.T, cache *LimitsCache, targets []Target) []Acco
 }
 
 func TestLimitsCacheKeepsNoFailureWhenTheCallerGaveUp(t *testing.T) {
-	read := func(context.Context, contracts.ProbeAccess) ([]contracts.Limit, error) {
-		return []contracts.Limit{{UsedPercent: 10}}, nil
+	read := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, nil
 	}
 	cache := &LimitsCache{Now: clock(testNow())}
 	target := []Target{{Vendor: "claude", Read: read}}
@@ -253,10 +253,10 @@ func TestLimitsCacheKeepsNoFailureWhenTheCallerGaveUp(t *testing.T) {
 func TestLimitsCacheShareOneReadBetweenConcurrentCallers(t *testing.T) {
 	release := make(chan struct{})
 	var calls atomic.Int32
-	reader := func(context.Context, contracts.ProbeAccess) ([]contracts.Limit, error) {
+	reader := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		calls.Add(1)
 		<-release
-		return []contracts.Limit{{UsedPercent: 10}}, nil
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, nil
 	}
 	cache := &LimitsCache{Now: clock(testNow()), Timeout: 20 * time.Millisecond}
 	target := []Target{{Vendor: "claude", Read: reader}}
@@ -271,11 +271,11 @@ func TestLimitsCacheShareOneReadBetweenConcurrentCallers(t *testing.T) {
 func TestLimitsCacheKeepsTheSharedReadWhenItsFirstCallerLeaves(t *testing.T) {
 	started, release := make(chan struct{}), make(chan struct{})
 	seen := make(chan error, 1)
-	reader := func(ctx context.Context, _ contracts.ProbeAccess) ([]contracts.Limit, error) {
+	reader := func(ctx context.Context, _ contracts.ProbeAccess) (contracts.LimitReport, error) {
 		close(started)
 		<-release
 		seen <- ctx.Err()
-		return []contracts.Limit{{UsedPercent: 10}}, ctx.Err()
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, ctx.Err()
 	}
 	cache := &LimitsCache{Now: clock(testNow())}
 	caller, leave := context.WithCancel(context.Background())
@@ -295,10 +295,10 @@ func TestLimitsCacheKeepsTheSharedReadWhenItsFirstCallerLeaves(t *testing.T) {
 
 func TestLimitsCacheStopsTheSharedReadAtItsTimeout(t *testing.T) {
 	stopped := make(chan struct{})
-	reader := func(ctx context.Context, _ contracts.ProbeAccess) ([]contracts.Limit, error) {
+	reader := func(ctx context.Context, _ contracts.ProbeAccess) (contracts.LimitReport, error) {
 		<-ctx.Done()
 		close(stopped)
-		return []contracts.Limit{{UsedPercent: 10}}, ctx.Err()
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, ctx.Err()
 	}
 	cache := &LimitsCache{Now: clock(testNow()), Timeout: 20 * time.Millisecond}
 	readWithDeadline(t, cache, []Target{{Vendor: "claude", Read: reader}})
@@ -312,12 +312,12 @@ func TestLimitsCacheStopsTheSharedReadAtItsTimeout(t *testing.T) {
 func TestLimitsCacheKeepsASharedReadThatEndsAfterItsCallerLeft(t *testing.T) {
 	started, release := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
-	reader := func(context.Context, contracts.ProbeAccess) ([]contracts.Limit, error) {
+	reader := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		if calls.Add(1) == 1 {
 			close(started)
 			<-release
 		}
-		return []contracts.Limit{{UsedPercent: 10}}, nil
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, nil
 	}
 	cache := &LimitsCache{Now: clock(testNow())}
 	target := []Target{{Vendor: "claude", Read: reader}}

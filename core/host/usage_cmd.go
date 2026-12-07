@@ -88,13 +88,29 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 }
 
 type usageSource struct {
-	ledger      usage.Ledger
-	limits      *usage.LimitsCache
-	accounts    accounts.Store
-	transcripts *usage.TranscriptIndex
-	prices      *usage.PriceSource
-	mu          sync.Mutex
-	reported    map[string]bool
+	ledger        usage.Ledger
+	limits        *usage.LimitsCache
+	accounts      accounts.Store
+	transcripts   *usage.TranscriptIndex
+	prices        *usage.PriceSource
+	mu            sync.Mutex
+	reported      map[string]bool
+	defaultVendor func() string
+}
+
+func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string {
+	return func() string {
+		modelID := envx.Getenv(EnvDefaultModel)
+		if modelID == "" {
+			return ""
+		}
+		vendor, err := launchVendor(models, "", modelID, defaultCmd)
+		if err != nil {
+			slog.Warn("usage: default model vendor not resolved", "err", err)
+			return ""
+		}
+		return vendor
+	}
 }
 
 func newUsageSource(messages *hostMessages, partDir string) *usageSource {
@@ -199,20 +215,38 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 	if err != nil {
 		slog.Warn("usage ledger not read whole", "err", err)
 	}
+	week := ledger
+	if query.rng != usage.Range7d {
+		var weekErr error
+		week, weekErr = s.ledger.Records(usage.Range7d)
+		if weekErr != nil {
+			slog.Warn("usage ledger of the week not read whole", "err", weekErr)
+		}
+	}
 	now := s.ledger.Now()
 	spend, notes := s.spend(ledger, query, now)
+	limits := s.limits.Read(ctx, s.targets(query))
+	usage.AttachTallies(limits, week)
 	return usage.Snapshot{
 		At:                 now,
 		Range:              query.rng,
 		Account:            query.account,
 		Vendor:             query.vendor,
-		Limits:             s.limits.Read(ctx, s.targets(query)),
+		Limits:             limits,
+		NextTurn:           s.nextTurn(limits),
 		Spend:              spend,
 		LedgerTruncated:    err != nil,
 		TranscriptsPending: notes.pending,
 		Unreadable:         notes.unreadable,
 		PricesMissing:      !notes.priced,
 	}
+}
+
+func (s *usageSource) nextTurn(limits []usage.AccountLimits) *usage.NextTurn {
+	if s.defaultVendor == nil {
+		return nil
+	}
+	return usage.NextTurnOf(limits, s.defaultVendor())
 }
 
 func (s *usageSource) spend(ledger []usage.Record, query usageQuery, now time.Time) (usage.Spend, transcriptState) {
@@ -317,10 +351,10 @@ func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefau
 }
 
 func limitReader(settings []contracts.Setting, read contracts.LimitReader, getenv func(string) string) contracts.LimitReader {
-	return func(ctx context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+	return func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		cfg, err := contracts.Resolve(settings, getenv)
 		if err != nil {
-			return nil, err
+			return contracts.LimitReport{}, err
 		}
 		access.Config = cfg
 		return read(ctx, access)

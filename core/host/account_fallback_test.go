@@ -20,15 +20,15 @@ type limitRead struct {
 }
 
 func readsFrom(reads map[contracts.ProfileName]limitRead) contracts.LimitReader {
-	return func(_ context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+	return func(_ context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		read, ok := reads[access.Account]
 		switch {
 		case !ok:
-			return nil, errors.New("no reading for the account")
+			return contracts.LimitReport{}, errors.New("no reading for the account")
 		case read.err != nil:
-			return nil, read.err
+			return contracts.LimitReport{}, read.err
 		}
-		return []contracts.Limit{{UsedPercent: read.used}}, nil
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: read.used}}}, nil
 	}
 }
 
@@ -131,9 +131,9 @@ func TestBalanceNeverTakesAnAccountOfAnotherVendor(t *testing.T) {
 }
 
 func TestBalanceGivesUpAtItsTimeoutAndKeepsTheAccount(t *testing.T) {
-	block := func(ctx context.Context, _ contracts.ProbeAccess) ([]contracts.Limit, error) {
+	block := func(ctx context.Context, _ contracts.ProbeAccess) (contracts.LimitReport, error) {
 		<-ctx.Done()
-		return nil, ctx.Err()
+		return contracts.LimitReport{}, ctx.Err()
 	}
 	source := newFallbackSource(t, block, "work", "perso")
 	source.limits.Timeout = time.Hour
@@ -206,9 +206,9 @@ func TestNoticeIsDroppedWhenTheGatewayHasNoSink(t *testing.T) {
 
 func TestAccountFallbackStaysOffWithoutTheConfigFlag(t *testing.T) {
 	reads := 0
-	source := newFallbackSource(t, func(context.Context, contracts.ProbeAccess) ([]contracts.Limit, error) {
+	source := newFallbackSource(t, func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		reads++
-		return []contracts.Limit{{UsedPercent: 100}}, nil
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 100}}}, nil
 	}, "work", "perso")
 
 	if fallback := accountFallbackFor(config.Config{}, source, nil, nil); fallback != nil {

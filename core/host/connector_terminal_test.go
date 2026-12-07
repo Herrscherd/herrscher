@@ -5,6 +5,7 @@ package host
 import (
 	"context"
 	"errors"
+	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
@@ -64,7 +65,12 @@ func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
 	client := provider.server.Client()
 	link := func(authURL string) {
 		go func() {
-			response, getErr := client.Get(authURL)
+			request, requestErr := http.NewRequestWithContext(t.Context(), http.MethodGet, authURL, http.NoBody)
+			if requestErr != nil {
+				t.Errorf("the authorization link is not a request: %v", requestErr)
+				return
+			}
+			response, getErr := client.Do(request)
 			if getErr != nil {
 				t.Errorf("the browser could not reach the authorization link: %v", getErr)
 				return

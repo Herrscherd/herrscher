@@ -26,6 +26,6 @@ func TestDeclaredLevelsGrantTheDeclaredLevelAndNothingWithoutADeclaration(t *tes
 	}
 	access := &contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelAdmin}
 	if levels := declaredLevels(access); len(levels) != 1 || levels[0] != contracts.LevelAdmin {
-		t.Fatalf("declaredLevels = %v, want [draft]", levels)
+		t.Fatalf("declaredLevels = %v, want [%s]", levels, contracts.LevelAdmin)
 	}
 }

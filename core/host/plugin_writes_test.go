@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -84,7 +85,7 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 	}
 }
 
-func TestAnUndeclaredPluginVerbIsRefusedWithItsReason(t *testing.T) {
+func TestAnUndeclaredPluginVerbIsRefusedToEveryRoleButTheOwner(t *testing.T) {
 	rig, verbs := newPluginWritesRig(t, pluginWritesAllow)
 	comment := contracts.New("chat", "channel", "pin").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
@@ -93,12 +94,42 @@ func TestAnUndeclaredPluginVerbIsRefusedWithItsReason(t *testing.T) {
 	if err := addVerbs(rig.hub.reg, comment); err != nil {
 		t.Fatal(err)
 	}
+	if err := rig.store.AddPerson(state.Person{ID: "alex", Identities: []string{"chat:1"}}); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		principal, role string
+		allowed         bool
+	}{
+		{principal: "chat:1", role: "member"},
+		{principal: "chat:1", role: "viewer"},
+		{principal: "chat:1", role: "operator"},
+		{principal: "chat:1", role: "owner", allowed: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.role, func(t *testing.T) {
+			if _, err := rig.store.SetRole(tc.principal, tc.role, ""); err != nil {
+				t.Fatal(err)
+			}
+			ctx := contracts.WithPrincipal(context.Background(), tc.principal)
+			_, err := rig.hub.authorize(ctx, []string{"chat", "channel", "pin", "--text", "hi"})
+			if tc.allowed {
+				if err != nil {
+					t.Fatalf("owner was refused the undeclared verb: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "this verb declares no resource or level, so only the owner runs it: a plugin verb") {
+				t.Fatalf("undeclared verb error = %v, want the reason it is refused", err)
+			}
+		})
+	}
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
 		t.Fatal(err)
 	}
 	err := <-rig.dispatchAsync(t, []string{"chat", "channel", "pin", "--text", "hi"})
 	if err == nil || !strings.Contains(err.Error(), "this verb declares no resource or level, so only the owner runs it: a plugin verb") {
-		t.Fatalf("undeclared verb error = %v, want the reason it is refused", err)
+		t.Fatalf("a steward session ran the undeclared verb: err = %v", err)
 	}
 	if verbs.posts.Load() != 0 {
 		t.Fatalf("posts = %d, want the undeclared verb never run", verbs.posts.Load())

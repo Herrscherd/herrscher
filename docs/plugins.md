@@ -91,9 +91,8 @@ differ.
 A verb outside this table is undeclared. An undeclared verb of a gateway runs for
 the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
 it, and a session cannot put it to the operator either. The refusal says the verb
-declares no resource or level. An undeclared verb of a connector is not refused by
-that rule: it follows its connector class, which a session's call passes through
-the effect of the operation before the operator is asked.
+declares no resource or level. An undeclared verb of a connector is refused the same way, whatever its class:
+the connector class only applies to a verb that is declared.
 
 For a verb of a connector, the declared level is checked against the grant the
 subject holds on the instance (`connectors.Service.Reaches`): a read needs a read
@@ -113,6 +112,49 @@ exists for gateways: only the role rule decides who runs it.
 A new verb, one the table does not hold yet, is added to `herrscher-contracts`
 first, with its resource and level, and a test that fails until it is there. Until
 then the daemon refuses it to every role but the owner.
+
+### Worked example: a connector verb that writes into a folder
+
+Say a drive connector adds `drive rename`, which renames a file inside a folder
+and therefore needs the write level on that folder.
+
+1. Declare the verb in `herrscher-contracts`, in `AccessOf` (`access.go`):
+
+   ```go
+   case "drive rename":
+       return Access{ResourceFolder, LevelWrite}, true
+   ```
+
+   The connector operation must carry the `write` effect, which
+   `TestTheDeclaredLevelOfEveryConnectorOperationMatchesItsEffect` checks.
+
+2. Pin the released contracts version in herrscher, then write the refusal
+   test in `core/host`. It goes through the same dispatch as a live call, so the
+   role rule, the declared level and the instance grant are all decided before
+   the connector runs:
+
+   ```go
+   func TestDriveRenameNeedsWriteOnTheFolder(t *testing.T) {
+       rig := newDriveRig(t, connectors.Instance{
+           Name:    "gdrive",
+           Kind:    connectorstest.KindLinked,
+           Folders: []string{"Neublox"},
+           Agents:  map[string]connectors.Access{"karamon": connectors.AccessRead},
+       })
+       rig.fake.Put(t, "gdrive", "Neublox/a.md", "x")
+
+       if _, err := rig.dispatch(t, "drive", "rename", "gdrive", "Neublox/a.md", "Neublox/b.md"); err == nil {
+           t.Fatal("a rename by an agent that only reads the folder ran")
+       }
+       if got := rig.fake.Get(t, "gdrive", "Neublox/a.md"); got != "x" {
+           t.Fatalf("the file changed to %q", got)
+       }
+   }
+   ```
+
+   The acceptance half is the same test with `connectors.AccessWrite` in place
+   of `connectors.AccessRead`: the rename runs and the file is gone from its old
+   name.
 
 ## Connectors
 

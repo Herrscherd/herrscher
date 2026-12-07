@@ -66,7 +66,7 @@ func TestDiffCountsCommittedAndUncommittedChanges(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "b.txt"), "fresh\nmore\n")
 	writeFile(t, filepath.Join(dir, "c.txt"), "untracked\n")
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits)
+	changes, err := Diff(t.Context(), dir, DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestDiffReportsRenameAndDeletion(t *testing.T) {
 	runGit(t, dir, "rm", "-q", "gone.txt")
 	runGit(t, dir, "commit", "-q", "-m", "rename and delete")
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits)
+	changes, err := Diff(t.Context(), dir, DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestDiffFlagsBinaryFilesWithoutLineCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits)
+	changes, err := Diff(t.Context(), dir, DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestDiffLeavesCompleteFilesUntruncated(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "small.txt"), "tiny\n")
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits)
+	changes, err := Diff(t.Context(), dir, DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestDiffIsReadOnlyForTheRealIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Diff(t.Context(), dir, DefaultLimits); err != nil {
+	if _, err = Diff(t.Context(), dir, DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -224,7 +224,7 @@ func TestDiffPrefersOriginDefaultBranch(t *testing.T) {
 	runGit(t, clone, "checkout", "-q", "-b", "work")
 	writeFile(t, filepath.Join(clone, "a.txt"), "edited\n")
 
-	changes, err := Diff(t.Context(), clone, DefaultLimits)
+	changes, err := Diff(t.Context(), clone, DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,14 +240,14 @@ func TestDiffRefusesRepositoryWithoutBase(t *testing.T) {
 	runGit(t, dir, "add", "-A")
 	runGit(t, dir, "commit", "-q", "-m", "base")
 
-	_, err := Diff(t.Context(), dir, DefaultLimits)
+	_, err := Diff(t.Context(), dir, DefaultLimits())
 	if !errors.Is(err, ErrNoBase) {
 		t.Fatalf("err = %v, want ErrNoBase", err)
 	}
 }
 
 func TestDiffRefusesDirectoryOutsideRepository(t *testing.T) {
-	_, err := Diff(t.Context(), t.TempDir(), DefaultLimits)
+	_, err := Diff(t.Context(), t.TempDir(), DefaultLimits())
 	if !errors.Is(err, ErrGit) {
 		t.Fatalf("err = %v, want ErrGit", err)
 	}

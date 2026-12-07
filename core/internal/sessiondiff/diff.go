@@ -1,3 +1,4 @@
+// Package sessiondiff computes the bounded diff of a session worktree against its base branch.
 package sessiondiff
 
 import (
@@ -5,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,8 +42,15 @@ type Limits struct {
 	TotalPatchBytes int
 }
 
+const (
+	defaultFilePatchBytes  = 64 << 10
+	defaultTotalPatchBytes = 512 << 10
+)
+
 // DefaultLimits is the patch budget used by the session verbs.
-var DefaultLimits = Limits{FilePatchBytes: 64 << 10, TotalPatchBytes: 512 << 10}
+func DefaultLimits() Limits {
+	return Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes}
+}
 
 // Changes is the diff of a worktree against the merge base with its base branch.
 type Changes struct {
@@ -84,6 +91,15 @@ type fileStat struct {
 
 // Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and the repository's base branch.
 func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
+	scratch, err := os.MkdirTemp("", "herrscher-changes-")
+	if err != nil {
+		return Changes{}, fmt.Errorf("create scratch dir: %w", err)
+	}
+	changes, err := diffInScratch(ctx, dir, scratch, limits)
+	return changes, errors.Join(err, os.RemoveAll(scratch))
+}
+
+func diffInScratch(ctx context.Context, dir, scratch string, limits Limits) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, nil, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
@@ -99,11 +115,10 @@ func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 	if err != nil {
 		return Changes{}, err
 	}
-	index, cleanup, err := workingIndex(ctx, dir)
-	if err != nil {
+	index := filepath.Join(scratch, "index")
+	if err := stageWorkingIndex(ctx, dir, index); err != nil {
 		return Changes{}, err
 	}
-	defer cleanup()
 	env := []string{"GIT_INDEX_FILE=" + index}
 	stats, err := readNumstat(ctx, dir, env, mergeBase)
 	if err != nil {
@@ -136,22 +151,12 @@ func ResolveBase(ctx context.Context, dir string) (string, error) {
 	return "", ErrNoBase
 }
 
-func workingIndex(ctx context.Context, dir string) (string, func(), error) {
-	tmp, err := os.MkdirTemp("", "herrscher-changes-")
-	if err != nil {
-		return "", func() {}, fmt.Errorf("create scratch dir: %w", err)
-	}
-	cleanup := func() { _ = os.RemoveAll(tmp) }
-	index := filepath.Join(tmp, "index")
+func stageWorkingIndex(ctx context.Context, dir, index string) error {
 	if err := copyIndex(ctx, dir, index); err != nil {
-		cleanup()
-		return "", func() {}, err
+		return err
 	}
-	if _, err := gitOutput(ctx, dir, []string{"GIT_INDEX_FILE=" + index}, "add", "--all", "--", "."); err != nil {
-		cleanup()
-		return "", func() {}, err
-	}
-	return index, cleanup, nil
+	_, err := gitOutput(ctx, dir, []string{"GIT_INDEX_FILE=" + index}, "add", "--all", "--", ".")
+	return err
 }
 
 func copyIndex(ctx context.Context, dir, target string) error {
@@ -162,23 +167,17 @@ func copyIndex(ctx context.Context, dir, target string) error {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(dir, path)
 	}
-	source, err := os.Open(path)
+	content, err := os.ReadFile(filepath.Clean(path))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("open index: %w", err)
+		return fmt.Errorf("read index: %w", err)
 	}
-	defer func() { _ = source.Close() }()
-	dest, err := os.Create(target)
-	if err != nil {
-		return fmt.Errorf("create temporary index: %w", err)
+	if err := os.WriteFile(target, content, 0o600); err != nil {
+		return fmt.Errorf("write temporary index: %w", err)
 	}
-	if _, err := io.Copy(dest, source); err != nil {
-		_ = dest.Close()
-		return fmt.Errorf("copy index: %w", err)
-	}
-	return dest.Close()
+	return nil
 }
 
 func readNumstat(ctx context.Context, dir string, env []string, mergeBase string) ([]fileStat, error) {
@@ -189,6 +188,8 @@ func readNumstat(ctx context.Context, dir string, env []string, mergeBase string
 	return parseNumstat(out)
 }
 
+const numstatFields = 3
+
 func parseNumstat(out string) ([]fileStat, error) {
 	tokens := strings.Split(out, "\x00")
 	var stats []fileStat
@@ -197,8 +198,8 @@ func parseNumstat(out string) ([]fileStat, error) {
 		if token == "" {
 			continue
 		}
-		fields := strings.SplitN(token, "\t", 3)
-		if len(fields) != 3 {
+		fields := strings.SplitN(token, "\t", numstatFields)
+		if len(fields) != numstatFields {
 			return nil, fmt.Errorf("%w: numstat record %q", ErrDiffShape, token)
 		}
 		stat := fileStat{binary: fields[0] == "-"}

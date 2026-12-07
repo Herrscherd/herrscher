@@ -232,7 +232,7 @@ linters:
       - path: ^core/internal/agent/agent\.go$
         linters: [gosec]
         text: "^G101:"
-      - path: ^core/(identity|scope|service|keyproxy|internal/(forge|runner|supervisor|worktree|checkpoint))/
+      - path: ^core/(identity|scope|service|keyproxy|internal/(forge|runner|supervisor|worktree|checkpoint|sessiondiff))/
         linters: [gosec]
         text: "^G204:"
       - path: ^core/internal/mcpweight/rpc\.go$

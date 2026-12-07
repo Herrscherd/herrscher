@@ -12,6 +12,8 @@ import (
 
 const patchHeader = "diff --git "
 
+const readerBufferBytes = 64 << 10
+
 type patchBudget struct {
 	files   []File
 	limits  Limits
@@ -38,7 +40,7 @@ func readPatches(ctx context.Context, dir string, env []string, mergeBase string
 		return fmt.Errorf("%w: start git diff: %w", ErrGit, err)
 	}
 	budget := &patchBudget{files: files, limits: limits, index: -1}
-	stopped, readErr := budget.consume(bufio.NewReaderSize(stdout, 64<<10))
+	stopped, readErr := budget.consume(bufio.NewReaderSize(stdout, readerBufferBytes))
 	if stopped {
 		cancel()
 	}
@@ -66,12 +68,8 @@ func (b *patchBudget) consume(reader *bufio.Reader) (bool, error) {
 			return false, fmt.Errorf("read git diff output: %w", err)
 		}
 		if len(chunk) > 0 {
-			if atLineStart && bytes.HasPrefix(chunk, []byte(patchHeader)) {
-				if stop := b.startFile(); stop {
-					return true, nil
-				}
-			} else if b.index >= 0 {
-				b.appendChunk(chunk)
+			if b.consumeChunk(chunk, atLineStart) {
+				return true, nil
 			}
 			atLineStart = bytes.HasSuffix(chunk, []byte("\n"))
 		}
@@ -80,6 +78,16 @@ func (b *patchBudget) consume(reader *bufio.Reader) (bool, error) {
 			return false, nil
 		}
 	}
+}
+
+func (b *patchBudget) consumeChunk(chunk []byte, atLineStart bool) bool {
+	if atLineStart && bytes.HasPrefix(chunk, []byte(patchHeader)) {
+		return b.startFile()
+	}
+	if b.index >= 0 {
+		b.appendChunk(chunk)
+	}
+	return false
 }
 
 func (b *patchBudget) startFile() bool {

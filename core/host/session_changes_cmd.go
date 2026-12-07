@@ -27,7 +27,7 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			if sess.Host != "" {
 				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), errSessionChangesRemote, errSessionChangesRemote.key, clitext.Params{clitext.ParamName: escapeLine(name)})
 			}
-			changes, err := sessiondiff.Diff(ctx, sessionDir(sess), sessiondiff.DefaultLimits)
+			changes, err := sessiondiff.Diff(ctx, sessionDir(sess), sessiondiff.DefaultLimits())
 			if errors.Is(err, sessiondiff.ErrNoBase) {
 				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), err, clitext.SessionChangesNoBase, clitext.Params{clitext.ParamName: escapeLine(name)})
 			}
@@ -40,6 +40,6 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 }
 
 type sessionChangesView struct {
-	Session string `json:"session"`
 	sessiondiff.Changes
+	Session string `json:"session"`
 }

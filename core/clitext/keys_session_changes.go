@@ -1,5 +1,6 @@
 package clitext
 
+// Session changes keys: the help, parameter and error texts of session changes.
 const (
 	CmdHelpSessionChanges      = "cli.help.cmd.session.changes"
 	CmdParamSessionChangesName = "cli.help.param.session.changes.name"

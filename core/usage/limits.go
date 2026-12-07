@@ -82,7 +82,7 @@ func (e AccountLimits) Refused() bool {
 	return e.refused
 }
 
-// LimitsCache reuses the limits of each account for LimitsTTL, shares a read in flight per credential, and never reuses a refused reading.
+// LimitsCache reuses each account's limits for LimitsTTL and never reuses a refused reading.
 type LimitsCache struct {
 	Now      func() time.Time
 	Timeout  time.Duration
@@ -175,7 +175,10 @@ func (c *LimitsCache) readOne(ctx context.Context, target Target, staleAllowed b
 }
 
 func failureIsFresh(reading, failure AccountLimits, now time.Time) bool {
-	return !failure.ReadAt.IsZero() && failure.ReadAt.After(reading.ReadAt) && now.Sub(failure.ReadAt) < failure.reusableFor()
+	if failure.ReadAt.IsZero() || !failure.ReadAt.After(reading.ReadAt) {
+		return false
+	}
+	return now.Sub(failure.ReadAt) < failure.reusableFor()
 }
 
 func (e AccountLimits) isStaleServable(now time.Time) bool {

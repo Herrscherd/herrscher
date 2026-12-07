@@ -44,7 +44,7 @@ func backward(path string, maxWindow int64, yield func(state.TranscriptEntry) bo
 		if whole || window >= maxWindow {
 			return
 		}
-		window = min(window*2, maxWindow)
+		window = min(window+window, maxWindow)
 	}
 }
 

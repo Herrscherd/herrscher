@@ -13,10 +13,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const TextMax = 240
+const textMax = 240
 
 const anchorBytes = 64
 
+// Usage is the assistant side of a transcript: what the model spent over its turns.
 type Usage struct {
 	Turns       int
 	Cost        float64
@@ -26,6 +27,7 @@ type Usage struct {
 	CacheCreate int
 }
 
+// Tally is the fold of a whole transcript: the spend of every entry, the assistant's usage alone, and the last things said.
 type Tally struct {
 	Entries   int
 	StartedAt string
@@ -68,8 +70,8 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 
 func clipText(text string) string {
 	runes := []rune(text)
-	if len(runes) > TextMax {
-		return string(runes[:TextMax])
+	if len(runes) > textMax {
+		return string(runes[:textMax])
 	}
 	return text
 }
@@ -182,8 +184,11 @@ func (f *fileFold) withUnterminated(line []byte) Tally {
 
 func (f *fileFold) anchorHolds(file *os.File) bool {
 	buf := make([]byte, len(f.anchor))
-	n, _ := file.ReadAt(buf, f.offset-int64(len(f.anchor)))
-	return n == len(buf) && bytes.Equal(buf, f.anchor)
+	read, err := file.ReadAt(buf, f.offset-int64(len(f.anchor)))
+	if err != nil && !errors.Is(err, io.EOF) {
+		return false
+	}
+	return read == len(buf) && bytes.Equal(buf, f.anchor)
 }
 
 func (f *fileFold) extendAnchor(line []byte) {

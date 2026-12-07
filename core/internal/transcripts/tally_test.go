@@ -89,14 +89,14 @@ func TestTallyOfAMissingTranscriptIsEmptyAndForgetsARemovedOne(t *testing.T) {
 
 func TestTallyClipsTheLastTextAndUserToTextMax(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
-	long := strings.Repeat("é", TextMax+60)
+	long := strings.Repeat("é", textMax+60)
 	writeFile(t, path, `{"ts":"t1","role":"user","text":"`+long+`"}`+"\n"+
 		`{"ts":"t2","role":"assistant","text":"`+long+`","cost":1}`+"\n")
 	cache := NewCache()
 	got := cache.Tally(path)
-	want := strings.Repeat("é", TextMax)
+	want := strings.Repeat("é", textMax)
 	if got.LastUser != want || got.LastText != want {
-		t.Fatalf("LastUser has %d runes, LastText %d, want %d each", len([]rune(got.LastUser)), len([]rune(got.LastText)), TextMax)
+		t.Fatalf("LastUser has %d runes, LastText %d, want %d each", len([]rune(got.LastUser)), len([]rune(got.LastText)), textMax)
 	}
 }
 

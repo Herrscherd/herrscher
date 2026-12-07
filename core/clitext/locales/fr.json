@@ -9145,11 +9145,6 @@
     "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer seule. Elle est soumise à l'opérateur quand le démon peut demander, l'opérateur peut accorder à cette session le rôle `steward`, ou la lancer pour vous."
   },
   {
-    "id": "cli.host.fault.level_unheld",
-    "description": "Erreur d'une commande de l'hôte : un verbe de connecteur demande un niveau que l'instance n'accorde pas à l'appelant ; nomme le verbe, le niveau manquant et la ressource",
-    "other": "herrscher : {{.Verb}} demande le niveau « {{.Level}} » sur la ressource {{.Resource}}, que l'instance ne vous accorde pas : demandez-le à l'opérateur"
-  },
-  {
     "id": "cli.host.fault.person_id_missing",
     "description": "Erreur d'une commande de l'hôte : person add ou link ne nomme aucune personne",
     "other": "herrscher : nommez la personne, par exemple `herrscher person add sam`"

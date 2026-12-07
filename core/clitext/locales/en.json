@@ -9145,11 +9145,6 @@
     "other": "herrscher: `{{.Verb}}` is not something a session may run alone. It is put to the operator when the daemon can ask, the operator can grant this session the `steward` role, or run it for you."
   },
   {
-    "id": "cli.host.fault.level_unheld",
-    "description": "Error of a host command: a connector verb needs a level the instance does not grant to the caller; names the verb, the missing level and the resource",
-    "other": "herrscher: {{.Verb}} needs the level \"{{.Level}}\" on the {{.Resource}} resource, which the instance does not grant you: ask the operator for it"
-  },
-  {
     "id": "cli.host.fault.person_id_missing",
     "description": "Error of a host command: person add or link named no person",
     "other": "herrscher: name the person, for example `herrscher person add sam`"

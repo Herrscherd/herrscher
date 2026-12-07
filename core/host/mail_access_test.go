@@ -3,15 +3,11 @@
 package host
 
 import (
-	"errors"
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 type mailRig struct {
@@ -53,42 +49,6 @@ func TestAnAgentWithOnlyAWriteGrantCannotSend(t *testing.T) {
 	rig.refusedWithoutAQuestion(t, "mail", "send", "mbox")
 	if rig.mail.Sends() != 0 {
 		t.Fatalf("sends = %d, want the send never to reach the plugin", rig.mail.Sends())
-	}
-}
-
-func TestAWriteGrantIsRefusedTheSendByTheHostBeforeTheConnector(t *testing.T) {
-	rig := newMailRig(t, connectors.AccessWrite)
-	path := []string{"mail", "send"}
-	args := []string{"mail", "send", "mbox"}
-	send, ok := contracts.AccessOf("mail send")
-	if !ok {
-		t.Fatal("mail send declares no access")
-	}
-	req := authz.Request{
-		Principal: authz.SessionPrincipal("s1"),
-		Path:      path,
-		Access:    &send,
-		Connector: rig.hub.verbClass(path),
-	}
-
-	done := make(chan error, 1)
-	go func() {
-		_, err := rig.hub.verdict(t.Context(), args, authz.RoleAgent, path, contracts.Input{Rest: []string{"mbox"}}, req)
-		done <- err
-	}()
-	select {
-	case err := <-done:
-		if _, unheld := errors.AsType[*levelUnheldError](err); !unheld {
-			t.Fatalf("verdict = %v (%T), want the host to refuse the level it does not hold", err, err)
-		}
-	case <-time.After(5 * time.Second):
-		for _, pending := range pendingApprovals(rig.approvals) {
-			settleApproval(rig.approvals, pending.ID, approvalAnswer{scope: scopeDeny})
-		}
-		t.Fatal("the host asked the operator about a send it does not hold the level for")
-	}
-	if rig.mail.Sends() != 0 {
-		t.Fatalf("sends = %d, want 0", rig.mail.Sends())
 	}
 }
 

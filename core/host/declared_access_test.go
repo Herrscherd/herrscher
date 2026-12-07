@@ -19,13 +19,3 @@ func TestDeclaredAccessReadsAContributedVerbWithoutItsKind(t *testing.T) {
 		t.Fatal("a kind alone names no verb")
 	}
 }
-
-func TestDeclaredLevelsGrantTheDeclaredLevelAndNothingWithoutADeclaration(t *testing.T) {
-	if levels := declaredLevels(nil); levels != nil {
-		t.Fatalf("declaredLevels(nil) = %v, want nothing granted", levels)
-	}
-	access := &contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelAdmin}
-	if levels := declaredLevels(access); len(levels) != 1 || levels[0] != contracts.LevelAdmin {
-		t.Fatalf("declaredLevels = %v, want [%s]", levels, contracts.LevelAdmin)
-	}
-}

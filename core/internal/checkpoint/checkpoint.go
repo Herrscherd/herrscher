@@ -287,6 +287,9 @@ func snapshotTree(ctx context.Context, dir string) (string, error) {
 		if err := dropIgnoredTracked(ctx, dir, env); err != nil {
 			return err
 		}
+		if err := dropUnstattedTracked(ctx, dir, env); err != nil {
+			return err
+		}
 		if _, err := git(ctx, dir, env, nil, "add", "-A"); err != nil {
 			return err
 		}
@@ -421,11 +424,18 @@ func copyIndex(live, dst string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, gitDir.Close()) }()
+	info, err := gitDir.Stat(filepath.Base(live))
+	if err != nil {
+		return err
+	}
 	raw, err := gitDir.ReadFile(filepath.Base(live))
 	if err != nil {
 		return err
 	}
-	return gitDir.WriteFile(filepath.Base(dst), raw, privateIndexMode)
+	if err := gitDir.WriteFile(filepath.Base(dst), raw, privateIndexMode); err != nil {
+		return err
+	}
+	return gitDir.Chtimes(filepath.Base(dst), info.ModTime(), info.ModTime())
 }
 
 func removeIfExists(name string) error {
@@ -433,6 +443,30 @@ func removeIfExists(name string) error {
 		return err
 	}
 	return nil
+}
+
+const lsFilesTagPrefixLen = 2
+
+func dropUnstattedTracked(ctx context.Context, dir string, env []string) error {
+	listing, err := git(ctx, dir, env, nil, "ls-files", "-z", "-v")
+	if err != nil {
+		return err
+	}
+	var drop bytes.Buffer
+	for entry := range bytes.SplitSeq(listing, []byte{0}) {
+		if len(entry) <= lsFilesTagPrefixLen {
+			continue
+		}
+		if tag := entry[0]; tag == 'S' || ('a' <= tag && tag <= 'z') {
+			drop.Write(entry[lsFilesTagPrefixLen:])
+			drop.WriteByte(0)
+		}
+	}
+	if drop.Len() == 0 {
+		return nil
+	}
+	_, err = git(ctx, dir, env, &drop, "update-index", "--force-remove", "-z", "--stdin")
+	return err
 }
 
 func dropIgnoredTracked(ctx context.Context, dir string, env []string) error {
@@ -444,15 +478,23 @@ func dropIgnoredTracked(ctx context.Context, dir string, env []string) error {
 	return err
 }
 
+func worktreeKey(dir string) string {
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		return filepath.Clean(resolved)
+	}
+	return filepath.Clean(dir)
+}
+
 func (s *Store) lockDir(dir string) func() {
+	key := worktreeKey(dir)
 	s.mu.Lock()
 	if s.dirs == nil {
 		s.dirs = make(map[string]*sync.Mutex)
 	}
-	lock, ok := s.dirs[filepath.Clean(dir)]
+	lock, ok := s.dirs[key]
 	if !ok {
 		lock = new(sync.Mutex)
-		s.dirs[filepath.Clean(dir)] = lock
+		s.dirs[key] = lock
 	}
 	s.mu.Unlock()
 	lock.Lock()

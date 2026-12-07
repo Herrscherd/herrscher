@@ -318,3 +318,53 @@ func TestCheckpointOfOneWorktreeDoesNotWaitForAnother(t *testing.T) {
 		t.Fatal("a checkpoint waited for the lock of another worktree")
 	}
 }
+
+func TestTakeRecordsTheTreeAnEmptyIndexWouldSnapshotForFlaggedEntries(t *testing.T) {
+	var store Store
+	dir := initRepo(t)
+	write(t, dir, "skipped.txt", "committed\n")
+	write(t, dir, "assumed.txt", "committed\n")
+	run(t, dir, "add", "skipped.txt", "assumed.txt")
+	run(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "flagged")
+	write(t, dir, "skipped.txt", "edited under skip-worktree\n")
+	run(t, dir, "update-index", "--skip-worktree", "skipped.txt")
+	write(t, dir, "assumed.txt", "edited under assume-unchanged\n")
+	run(t, dir, "update-index", "--assume-unchanged", "assumed.txt")
+	want := emptyIndexTree(t, dir)
+
+	entry, err := store.Take(t.Context(), dir, "alpha", Meta{Turn: "t1", Text: "message"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := run(t, dir, "rev-parse", entry.Commit+"^{tree}"); strings.TrimSpace(got) != want {
+		t.Fatalf("checkpoint tree = %s, want the empty-index tree %s", got, want)
+	}
+}
+
+func TestSymlinkedWorktreePathWaitsOnTheSameLock(t *testing.T) {
+	var store Store
+	dir := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	unlock := store.lockDir(dir)
+	acquired := make(chan struct{})
+	go func() {
+		store.lockDir(link)()
+		close(acquired)
+	}()
+
+	select {
+	case <-acquired:
+		t.Fatal("a symlink to the worktree took a different lock than the worktree")
+	case <-time.After(100 * time.Millisecond):
+	}
+	unlock()
+	select {
+	case <-acquired:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the symlink never acquired the lock after the worktree released it")
+	}
+}

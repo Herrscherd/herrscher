@@ -166,7 +166,9 @@ func (w *Worktreer) BranchAt(ctx context.Context, path string) (string, error) {
 // error means the state can't be verified (missing dir, not a git repo), the
 // caller must treat that as "not safe", never as clean.
 func (w *Worktreer) IsCleanAt(ctx context.Context, path string) (bool, error) {
-	out, err := exec.CommandContext(ctx, "git", "-C", path, "status", "--porcelain").Output()
+	cmd := exec.CommandContext(ctx, "git", "-C", path, "status", "--porcelain")
+	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	out, err := cmd.Output()
 	if err != nil {
 		return false, NewFailure(w.messages, clitext.WorktreeCleanUnverified, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: err}, err)
 	}

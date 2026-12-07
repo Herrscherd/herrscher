@@ -3913,6 +3913,16 @@
     "other": "aucune source réglée ; lancez d'abord /set source <chemin>"
   },
   {
+    "id": "cli.host.fault.worktree_sessions_read",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
+    "other": "worktree : impossible de lire le répertoire des sessions"
+  },
+  {
+    "id": "cli.host.fault.worktree_stat",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree stat)",
+    "other": "worktree : impossible d'inspecter le worktree"
+  },
+  {
     "id": "cli.host.fault.worktree_subcommand",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree subcommand)",
     "other": "worktree : attend une de ces sous-commandes : create, pre-existing, remove, materialize"
@@ -6195,6 +6205,81 @@
     "id": "cli.help.cmd.session.pr.open",
     "description": "Help of the command session pr open",
     "other": "ouvrir la pull request de la branche d'une session sur GitHub et en noter le numéro"
+  },
+  {
+    "id": "cli.help.cmd.worktree.list",
+    "description": "Aide de la commande worktree list",
+    "other": "liste les worktrees gérés par herrscher, avec leur session, branche, base, tête, modifications non commitées et état de fusion"
+  },
+  {
+    "id": "cli.help.cmd.worktree.branches",
+    "description": "Aide de la commande worktree branches",
+    "other": "liste les branches du dépôt d'un projet de l'espace de travail : la courante, celle par défaut et celles prises par un worktree"
+  },
+  {
+    "id": "cli.help.param.worktree.branches.project",
+    "description": "Aide du paramètre --project de la commande worktree branches",
+    "other": "nom du projet de l'espace de travail"
+  },
+  {
+    "id": "cli.worktree.branches.project",
+    "description": "Erreur : le nom de projet n'est pas valide, ou aucun espace de travail n'est défini",
+    "other": "le nom de projet {{.Name}} n'est pas valide, ou aucun espace de travail n'est défini"
+  },
+  {
+    "id": "cli.worktree.branches.not_repo",
+    "description": "Erreur : le projet n'est pas un dépôt git de l'espace de travail",
+    "other": "le projet {{.Name}} n'est pas un dépôt git de l'espace de travail"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.show",
+    "description": "Aide de la commande session pr show",
+    "other": "affiche la PR enregistrée par le daemon pour la session, sans interroger la forge"
+  },
+  {
+    "id": "cli.session.pr.show",
+    "description": "Sortie de la commande session pr show",
+    "other": "PR #{{.Number}} : {{.State}}, fusion {{.Merge}}, {{.URL}}"
+  },
+  {
+    "id": "cli.session.pr.none_recorded",
+    "description": "Sortie de la commande session pr show quand rien n'est enregistré",
+    "other": "aucune PR enregistrée pour la session {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.session.changes",
+    "description": "Aide de la commande session changes",
+    "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"
+  },
+  {
+    "id": "cli.help.param.session.changes.name",
+    "description": "Aide du paramètre --name de la commande session changes",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.session.changes.no_base",
+    "description": "Erreur : aucune branche de base trouvée pour le dépôt de la session",
+    "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"
+  },
+  {
+    "id": "cli.session.changes.no_dir",
+    "description": "Erreur : la session n'a pas de dossier où lire ses modifications",
+    "other": "la session {{.Name}} n'a pas de dossier où lire ses modifications"
+  },
+  {
+    "id": "cli.session.changes.git",
+    "description": "Erreur : git n'a pas pu lire les modifications de la session",
+    "other": "git n'a pas pu lire les modifications de la session {{.Name}}, son dossier est peut-être absent ou n'est pas un dépôt"
+  },
+  {
+    "id": "cli.session.changes.shape",
+    "description": "Erreur : git a renvoyé une sortie que le lecteur de modifications ne comprend pas",
+    "other": "git a renvoyé pour la session {{.Name}} une sortie que le lecteur de modifications ne comprend pas"
+  },
+  {
+    "id": "cli.session.changes.remote",
+    "description": "Erreur : la session tourne sur une autre machine",
+    "other": "la session {{.Name}} tourne sur une autre machine, ses modifications ne peuvent pas être lues d'ici"
   },
   {
     "id": "cli.help.cmd.session.pr.status",
@@ -9431,6 +9516,11 @@
     "id": "cli.host.fault.claude_token_exhausted",
     "description": "Erreur de démarrage de session : le jeton claude de sa connexion n’a plus de quota dans sa fenêtre en cours",
     "other": "herrscher : le jeton claude de cette connexion n’a plus de quota dans sa fenêtre en cours : attendez la réinitialisation ou faites d’une autre connexion la connexion par défaut"
+  },
+  {
+    "id": "cli.host.fault.claude_token_refused",
+    "description": "Erreur de démarrage de session : claude a refusé le jeton de sa connexion, expiré ou révoqué",
+    "other": "herrscher : claude a refusé le jeton de cette connexion, expiré ou révoqué : recréez-le avec `claude setup-token`, puis ajoutez-le de nouveau avec `herrscher connection add <connexion> --token`"
   },
   {
     "id": "cli.host.fault.connection_managed",

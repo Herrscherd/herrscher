@@ -3913,6 +3913,16 @@
     "other": "no source set; run /set source <path> first"
   },
   {
+    "id": "cli.host.fault.worktree_sessions_read",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
+    "other": "worktree: cannot read the sessions directory"
+  },
+  {
+    "id": "cli.host.fault.worktree_stat",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree stat)",
+    "other": "worktree: cannot inspect the worktree"
+  },
+  {
     "id": "cli.host.fault.worktree_subcommand",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree subcommand)",
     "other": "worktree: want one of create, pre-existing, remove, materialize"
@@ -6195,6 +6205,81 @@
     "id": "cli.help.cmd.session.pr.open",
     "description": "Help of the command session pr open",
     "other": "open the pull request of a session's branch on GitHub and record its number"
+  },
+  {
+    "id": "cli.help.cmd.worktree.list",
+    "description": "Help of the command worktree list",
+    "other": "list the worktrees herrscher manages with their session, branch, base, head, uncommitted changes and merge state"
+  },
+  {
+    "id": "cli.help.cmd.worktree.branches",
+    "description": "Help of the command worktree branches",
+    "other": "list the branches of a workspace project's repository: the current one, the default one, and those checked out in worktrees"
+  },
+  {
+    "id": "cli.help.param.worktree.branches.project",
+    "description": "Help of the --project param of the command worktree branches",
+    "other": "workspace project name"
+  },
+  {
+    "id": "cli.worktree.branches.project",
+    "description": "Error: the project name is not valid, or no workspace is set",
+    "other": "project name {{.Name}} is not valid, or no workspace is set"
+  },
+  {
+    "id": "cli.worktree.branches.not_repo",
+    "description": "Error: the project is not a git repository of the workspace",
+    "other": "project {{.Name}} is not a git repository of the workspace"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.show",
+    "description": "Help of the command session pr show",
+    "other": "show the pull request the daemon recorded for the session, without asking the forge"
+  },
+  {
+    "id": "cli.session.pr.show",
+    "description": "Output of the command session pr show",
+    "other": "PR #{{.Number}}: {{.State}}, merge {{.Merge}}, {{.URL}}"
+  },
+  {
+    "id": "cli.session.pr.none_recorded",
+    "description": "Output of the command session pr show when nothing is recorded",
+    "other": "no pull request recorded for session {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.session.changes",
+    "description": "Help of the command session changes",
+    "other": "diff of a session's worktree against its base branch, uncommitted changes included"
+  },
+  {
+    "id": "cli.help.param.session.changes.name",
+    "description": "Help of the --name param of the command session changes",
+    "other": "session name"
+  },
+  {
+    "id": "cli.session.changes.no_base",
+    "description": "Error: no base branch can be found for the session's repository",
+    "other": "session {{.Name}} has no base branch: the repository has neither origin/HEAD nor a local main or master"
+  },
+  {
+    "id": "cli.session.changes.no_dir",
+    "description": "Error: the session has no directory to read its changes from",
+    "other": "session {{.Name}} has no directory to read its changes from"
+  },
+  {
+    "id": "cli.session.changes.git",
+    "description": "Error: git could not read the session changes",
+    "other": "git could not read the changes of session {{.Name}}, the session directory may be missing or not a repository"
+  },
+  {
+    "id": "cli.session.changes.shape",
+    "description": "Error: git returned output the changes reader does not understand",
+    "other": "git returned output for session {{.Name}} that the changes reader does not understand"
+  },
+  {
+    "id": "cli.session.changes.remote",
+    "description": "Error: the session runs on another machine",
+    "other": "session {{.Name}} runs on another machine, its changes cannot be read from here"
   },
   {
     "id": "cli.help.cmd.session.pr.status",
@@ -9431,6 +9516,11 @@
     "id": "cli.host.fault.claude_token_exhausted",
     "description": "Error of a session start: the Claude token of its connection has no quota left in its current window",
     "other": "herrscher: the Claude token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"
+  },
+  {
+    "id": "cli.host.fault.claude_token_refused",
+    "description": "Error of a session start: Claude refused the token of its connection, which has expired or was revoked",
+    "other": "herrscher: Claude refused the token of this connection, which has expired or was revoked: recreate it with `claude setup-token`, then add it again with `herrscher connection add <connection> --token`"
   },
   {
     "id": "cli.host.fault.connection_managed",

@@ -26,6 +26,7 @@ const (
 	verbPR         = "pr"
 	verbPROpen     = "open"
 	verbPRStatus   = "status"
+	verbPRShow     = "show"
 	verbPRChecks   = "checks"
 	verbPRComments = "comments"
 	verbPRReply    = "reply"
@@ -121,7 +122,7 @@ func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {
-	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.endVerb(reg))...)
+	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.endVerb(reg))...)
 }
 
 func (p sessionPRs) openVerb() contracts.Cmd {
@@ -142,6 +143,13 @@ func (p sessionPRs) statusVerb() contracts.Cmd {
 		Help(clitext.CmdHelpSessionPRStatus).
 		Param(paramName, clitext.CmdParamSessionPRName, true).
 		Do(p.status)
+}
+
+func (p sessionPRs) showVerb() contracts.Cmd {
+	return contracts.New(nsSession, verbPR, verbPRShow).
+		Help(clitext.CmdHelpSessionPRShow).
+		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Do(p.show)
 }
 
 func (p sessionPRs) checksVerb() contracts.Cmd {

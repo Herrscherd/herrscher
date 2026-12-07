@@ -364,7 +364,9 @@ another cap as a Go duration between `1s` and `5m` (`30s`, `1m`), so a change ta
 restart of the daemon. A malformed value or one out of those bounds is reported in the
 daemon log and the default applies. The cap is counted from the start of the reading, and
 a reading that ends before it is kept even when its callers gave up, so the next call
-shows it.
+shows it. A reader that ignores its context keeps the account's reading in progress until
+it returns: no second reading with the same credential starts meanwhile, and its late
+reading replaces the failure shown.
 
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format

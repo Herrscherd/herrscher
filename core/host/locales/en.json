@@ -1425,5 +1425,10 @@
     "id": "account.claude_token_exhausted",
     "description": "a session did not start because the Claude account of its connection has no quota left in its current window; Name is that connection",
     "other": "herrscher: the Claude account of connection {{.Name}} has no quota left in its current window, so the session did not start: wait for the window to reset, or make another connection the default with `herrscher connection default <connection>`"
+  },
+  {
+    "id": "account.claude_token_refused",
+    "description": "a session did not start because Claude refused the token of its connection, which has expired or was revoked; Name is that connection",
+    "other": "herrscher: Claude refused the token of connection {{.Name}}, which has expired or was revoked, so the session did not start: recreate the token with `claude setup-token`, then run `herrscher connection add {{.Name}} --token`"
   }
 ]

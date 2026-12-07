@@ -8,10 +8,11 @@
 package authz
 
 import (
-	"fmt"
 	"slices"
 	"sort"
 	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // Role names a set of verbs. The roles are defined here and not configurable:
@@ -118,6 +119,8 @@ const (
 	// operator run it, and a session's call, a steward's included, is put to
 	// the operator.
 	ConnectorAsk
+	// ConnectorSend runs at once under the send grant, without per-call approval.
+	ConnectorSend
 	// ConnectorOperatorOnly is the operator's alone: an admin operation, an
 	// access grant, the journal's usage and its prune. It is never put to the
 	// operator on a session's behalf.
@@ -126,15 +129,67 @@ const (
 	ConnectorPropose
 )
 
-// Request is one invocation awaiting a verdict. Connector is the class of a
+// Request is one invocation awaiting a verdict. Access is the resource and level
+// the verb declares, nil when the table holds no declaration. Granted lists the
+// levels the subject holds on that resource. Connector is the class of a
 // connector verb, the zero value for every other verb.
 type Request struct {
 	Principal   Principal
 	Path        []string
 	Contributed bool
+	Access      *contracts.Access
+	Granted     []contracts.Level
 	Connector   ConnectorClass
 	Subject     Subject
 	Person      string
+}
+
+// Undeclared reports whether a plugin verb carries no declared resource and level, which only the owner may run.
+func Undeclared(req Request, role Role) bool {
+	return req.Contributed && req.Access == nil && role != RoleOwner && role != RoleNone
+}
+
+// RefusalKind names why Decide refuses a call, so the host words the refusal in the caller's language.
+type RefusalKind int
+
+const (
+	// RefusalNone is the zero value, given when Decide allows the call.
+	RefusalNone RefusalKind = iota
+	// RefusalOtherSession is a session that is neither the caller's own nor one it delegated.
+	RefusalOtherSession
+	// RefusalOtherPerson is a session that belongs to another person than the one the caller acts for.
+	RefusalOtherPerson
+	// RefusalNeverForSession is a verb never run for a session, even with the operator's approval.
+	RefusalNeverForSession
+	// RefusalSessionCreate is a session asking to open a session, which it must delegate instead.
+	RefusalSessionCreate
+	// RefusalSessionAlone is a verb a session may not run alone.
+	RefusalSessionAlone
+	// RefusalNeedsRole is a verb that a role above the caller's runs.
+	RefusalNeedsRole
+	// RefusalNoRole is a verb no role may run.
+	RefusalNoRole
+)
+
+// Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
+type Refusal struct {
+	Kind       RefusalKind
+	Verb       string
+	Session    string
+	OwnSession string
+	Owner      string
+	Principal  string
+	Person     string
+	Held       Role
+	Needed     Role
+}
+
+// Unreached reports whether a role that runs a connector verb still lacks the declared level on its resource. Owner and operator hold every level, and a gateway verb carries no level grant: only its role rule decides.
+func Unreached(req Request, role Role) bool {
+	if req.Access == nil || req.Connector == NotConnector || role == RoleOwner || role == RoleOperator {
+		return false
+	}
+	return permits(role, strings.Join(req.Path, " "), req.Contributed, req.Connector) && !slices.Contains(req.Granted, req.Access.Level)
 }
 
 type definition struct {
@@ -256,6 +311,9 @@ func Escalable(req Request, role Role) bool {
 	if req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false
 	}
+	if Undeclared(req, role) {
+		return false
+	}
 	verb := strings.Join(req.Path, " ")
 	return !permits(role, verb, req.Contributed, req.Connector) && !isNeverForSessions(verb, req.Connector)
 }
@@ -263,25 +321,24 @@ func Escalable(req Request, role Role) bool {
 // Decide answers whether the request may run, and why not when it may not.
 // RoleNone always allows. Subject is consulted for a session principal alone,
 // since a human operating from a gateway is not confined to a subtree.
-func Decide(req Request, role Role) (bool, string) {
+func Decide(req Request, role Role) (bool, Refusal) {
 	if role == RoleNone {
-		return true, ""
+		return true, Refusal{}
 	}
 	verb := strings.Join(req.Path, " ")
+	if Undeclared(req, role) {
+		return false, Refusal{}
+	}
 	if !permits(role, verb, req.Contributed, req.Connector) {
 		return false, refusal(req, role, verb)
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
-		return false, fmt.Sprintf(
-			"herrscher: %#q names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.",
-			verb, req.Subject.Session, req.Principal.Session)
+		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
 	if req.Person != "" && req.Subject.Person != "" && req.Subject.Person != req.Person {
-		return false, fmt.Sprintf(
-			"herrscher: %#q names session %q, which belongs to %q, and %s acts for %q.",
-			verb, req.Subject.Session, req.Subject.Person, req.Principal.ID, req.Person)
+		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
 	}
-	return true, ""
+	return true, Refusal{}
 }
 
 func permits(role Role, verb string, contributed bool, class ConnectorClass) bool {
@@ -316,7 +373,7 @@ func connectorPermits(role Role, class ConnectorClass) bool {
 	case RoleOwner, RoleOperator:
 		return true
 	case RoleAgent, RoleSteward:
-		return class == ConnectorRead || class == ConnectorPropose
+		return class == ConnectorRead || class == ConnectorPropose || class == ConnectorSend
 	case RoleViewer, RoleMember:
 		return class == ConnectorRead
 	case RoleNone:
@@ -324,37 +381,30 @@ func connectorPermits(role Role, class ConnectorClass) bool {
 	return false
 }
 
-func agentHint(verb string) (string, bool) {
-	if verb == sessionCreate {
-		return "To delegate, end your turn with `⟢ delegate: <agent>` and the task: " +
-			"the worker that opens runs a registered agent, so it answers to a policy the way you do.", true
-	}
-	return "", false
+func isSessionCreate(verb string) bool {
+	return verb == sessionCreate
 }
 
-func refusal(req Request, role Role, verb string) string {
+func refusal(req Request, role Role, verb string) Refusal {
 	if role == RoleAgent || role == RoleSteward {
 		return sessionRefusal(verb, req.Connector)
 	}
 	for _, candidate := range []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner} {
 		if permits(candidate, verb, req.Contributed, req.Connector) {
-			return fmt.Sprintf("herrscher: %#q needs the %#q role, and %s has %#q",
-				verb, candidate, req.Principal.ID, role)
+			return Refusal{Kind: RefusalNeedsRole, Verb: verb, Principal: req.Principal.ID, Held: role, Needed: candidate}
 		}
 	}
-	return fmt.Sprintf("herrscher: %#q is not something any role may run", verb)
+	return Refusal{Kind: RefusalNoRole, Verb: verb}
 }
 
-func sessionRefusal(verb string, class ConnectorClass) string {
+func sessionRefusal(verb string, class ConnectorClass) Refusal {
 	if isNeverForSessions(verb, class) {
-		return fmt.Sprintf("herrscher: %#q is never run for a session, even with the operator's approval: it grants rights or answers an approval.", verb)
+		return Refusal{Kind: RefusalNeverForSession, Verb: verb}
 	}
-	if hint, ok := agentHint(verb); ok {
-		return fmt.Sprintf("herrscher: %#q is not something a session may run. %s", verb, hint)
+	if isSessionCreate(verb) {
+		return Refusal{Kind: RefusalSessionCreate, Verb: verb}
 	}
-	return fmt.Sprintf("herrscher: %#q is not something a session may run alone. "+
-		"It is put to the operator when the daemon can ask, the operator can grant this session the `steward` role, "+
-		"or run it for you.", verb)
+	return Refusal{Kind: RefusalSessionAlone, Verb: verb}
 }
 
 func match(pattern, verb string) bool {

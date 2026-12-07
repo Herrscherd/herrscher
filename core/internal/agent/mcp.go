@@ -30,6 +30,7 @@ type MCPServer struct {
 	Disabled bool              `json:"disabled,omitempty"`
 	Unused   bool              `json:"unused,omitempty"`
 	OAuth    bool              `json:"oauth,omitempty"`
+	Relayed  bool              `json:"-"`
 }
 
 // MCPSource returns the servers of the daemon's MCP registry, each with its environment values resolved.

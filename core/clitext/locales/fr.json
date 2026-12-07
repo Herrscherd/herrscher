@@ -8682,6 +8682,11 @@
     "other": "le nom de la session doit être un seul segment de chemin pour nommer son fichier de configuration MCP : renomme la session"
   },
   {
+    "id": "cli.mcp.error.relay_args",
+    "description": "Error of a mcp relay started without the name of its OAuth server or its upstream URL",
+    "other": "herrscher mcp relay : nomme le serveur MCP OAuth et donne son URL amont"
+  },
+  {
     "id": "cli.host.fault.oauth_no_tokens",
     "description": "Error of a connector verb shown to the operator",
     "other": "l'hôte ne détient aucun jeton pour cette instance : reconnecte-la"
@@ -9220,6 +9225,11 @@
     "id": "cli.help.cmd.mcp.header",
     "description": "Aide de la commande mcp header, le verbe interne que la session claude appelle pour ses en-têtes MCP",
     "other": "affiche les en-têtes HTTP d'un serveur MCP OAuth pour la session qui le demande, en renouvelant son jeton au besoin"
+  },
+  {
+    "id": "cli.help.param.mcp.header.renew",
+    "description": "Aide du paramètre renew de mcp header",
+    "other": "true pour renouveler le jeton avant de répondre, quand le serveur a refusé celui détenu"
   },
   {
     "id": "cli.help.param.mcp.header.session",
@@ -9999,5 +10009,10 @@
     "id": "cli.help.param.connection.token",
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
     "other": "lit le jeton Claude dans une saisie masquée et le range au coffre, jamais sur la ligne de commande"
+  },
+  {
+    "id": "cli.agent.self_bin_unnamed",
+    "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
+    "other": "approbations : ce binaire ne peut pas se nommer, les sessions se matérialisent donc sans crochet d'approbation : {{.Err}}"
   }
 ]

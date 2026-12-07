@@ -8,11 +8,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -74,8 +77,13 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.
 
 func runHeader(t *testing.T, fx headerFixture, token, session string) (map[string]string, error) {
 	t.Helper()
+	return runHeaderArgs(t, fx, map[string]string{paramSession: session, paramName: oauthTestServer}, token)
+}
+
+func runHeaderArgs(t *testing.T, fx headerFixture, args map[string]string, token string) (map[string]string, error) {
+	t.Helper()
 	cmd := mcpHeaderVerb(newHostMessages(), fx.store, fx.keeper, fx.sessions)
-	res, err := cmd.Run(withCallerToken(t.Context(), token), contracts.Input{Args: map[string]string{paramSession: session, paramName: oauthTestServer}})
+	res, err := cmd.Run(withCallerToken(t.Context(), token), contracts.Input{Args: args})
 	if err != nil {
 		return nil, err
 	}
@@ -147,6 +155,22 @@ func TestMCPHeaderRenewsAnExpiredTokenBeforeAnswering(t *testing.T) {
 	}
 }
 
+func TestMCPHeaderRenewFlagForcesARenewalOfAFreshToken(t *testing.T) {
+	provider, tokenCalls := oauthProviderServing(t, "AT-renewed")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	args := map[string]string{paramSession: headerOwnerSession, paramName: oauthTestServer, paramRenew: renewRequested}
+	headers, err := runHeaderArgs(t, fx, args, fx.sessions.issueToken(headerOwnerSession))
+	if err != nil {
+		t.Fatalf("forced header: %v", err)
+	}
+	if headers["Authorization"] != "Bearer AT-renewed" {
+		t.Fatalf("headers = %v, want the forced bearer", headers)
+	}
+	if got := tokenCalls.Load(); got != 1 {
+		t.Fatalf("%d token renewals, want one", got)
+	}
+}
+
 func TestMCPHeaderAnswersWithinItsBudgetWhenTheProviderStalls(t *testing.T) {
 	fx := newHeaderFixture(t, stallingProvider(t), expiredTokens())
 	started := time.Now()
@@ -185,5 +209,44 @@ func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T)
 			t.Fatalf("config file %s still there after the session ended", path)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestMCPHeaderNeverSendsTheTokenToAPlainHTTPServer(t *testing.T) {
+	provider, tokenCalls := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	plain := "http://" + strings.TrimPrefix(provider.URL, "https://") + "/mcp"
+	if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *state.MCPServer) { server.URL = plain }); err != nil {
+		t.Fatalf("UpdateMCPServer: %v", err)
+	}
+	headers, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if !errors.Is(err, mcpauth.ErrInsecureServer) {
+		t.Fatalf("header = %v, %v, want ErrInsecureServer", headers, err)
+	}
+	if headers != nil {
+		t.Fatalf("headers = %v, want none for a plain HTTP server", headers)
+	}
+	if got := tokenCalls.Load(); got != 0 {
+		t.Fatalf("%d token requests for a plain HTTP server, want none", got)
+	}
+}
+
+func TestMCPHeaderRefusesAPlainHTTPServerInFrench(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	plain := "http://" + strings.TrimPrefix(provider.URL, "https://") + "/mcp"
+	if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *state.MCPServer) { server.URL = plain }); err != nil {
+		t.Fatalf("UpdateMCPServer: %v", err)
+	}
+	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if !errors.Is(err, mcpauth.ErrInsecureServer) {
+		t.Fatalf("header error = %v, want ErrInsecureServer", err)
+	}
+	text := NewMessages().Localize(clitext.NewMessages(), i18n.French, err).Error()
+	if !strings.Contains(text, "en HTTP simple") || !strings.Contains(text, oauthTestServer) {
+		t.Fatalf("french refusal = %q, want it to name %s and say the server is reached over plain HTTP", text, oauthTestServer)
+	}
+	if strings.Contains(text, "plain HTTP") {
+		t.Fatalf("french refusal = %q, still carries the English text", text)
 	}
 }

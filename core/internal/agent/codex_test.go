@@ -81,7 +81,7 @@ func checkCodexMCPCase(t *testing.T, raw, want, wantErr, worktree string) {
 	t.Helper()
 	servers, err := ParseMCPServers([]byte(raw))
 	if err == nil {
-		servers, err = Agent{Backend: backendCodex}.codexServers(servers)
+		servers, err = Agent{Backend: backendCodex}.codexServers(servers, "")
 	}
 	var got []byte
 	if err == nil {

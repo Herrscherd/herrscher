@@ -130,3 +130,14 @@ func TestRegisterNeedsARegistrationEndpoint(t *testing.T) {
 		t.Fatalf("err = %v, want ErrNoRegistration", err)
 	}
 }
+
+func TestCheckServerURLRefusesEveryURLThatIsNotHTTPS(t *testing.T) {
+	for _, target := range []string{"http://mcp.example.test/mcp", "mcp.example.test/mcp", ""} {
+		if err := CheckServerURL(target); !errors.Is(err, ErrInsecureServer) {
+			t.Fatalf("CheckServerURL(%q) = %v, want ErrInsecureServer", target, err)
+		}
+	}
+	if err := CheckServerURL("https://mcp.example.test/mcp"); err != nil {
+		t.Fatalf("CheckServerURL(https) = %v, want nil", err)
+	}
+}

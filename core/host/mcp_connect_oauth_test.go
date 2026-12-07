@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
@@ -188,5 +190,30 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestConnectRefusesAPlainHTTPServerBeforeAnyRequest(t *testing.T) {
+	useVaultState(t)
+	provider := connectProvider(t)
+	dir := vault.DefaultDir()
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	plain := "http://" + strings.TrimPrefix(provider.URL, "https://") + "/mcp"
+	if err := store.AddMCPServers([]state.MCPServer{{Name: oauthTestServer, Transport: "http", URL: plain, Status: state.MCPPending}}); err != nil {
+		t.Fatalf("AddMCPServers: %v", err)
+	}
+	registry := mcpRegistry{
+		cliMessages: clitext.NewMessages(),
+		lang:        func() i18n.Language { return i18n.English },
+		store:       store,
+		keeper:      mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
+		signIn:      new(oauthflow.Gate),
+		linkTo: func(authURL string) {
+			t.Errorf("an authorization link %q was handed out for a plain HTTP server", authURL)
+		},
+	}
+	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
+	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); !errors.Is(err, mcpauth.ErrInsecureServer) {
+		t.Fatalf("connect = %v, want ErrInsecureServer", err)
 	}
 }

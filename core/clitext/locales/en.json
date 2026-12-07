@@ -8682,6 +8682,11 @@
     "other": "herrscher: the session name must be one path segment to name its MCP configuration file: rename the session"
   },
   {
+    "id": "cli.mcp.error.relay_args",
+    "description": "Error of a mcp relay started without the name of its OAuth server or its upstream URL",
+    "other": "herrscher mcp relay: name the OAuth MCP server and give its upstream URL"
+  },
+  {
     "id": "cli.host.fault.oauth_no_tokens",
     "description": "Error of a connector verb shown to the operator",
     "other": "the host holds no token for this instance: sign in again"
@@ -9220,6 +9225,11 @@
     "id": "cli.help.cmd.mcp.header",
     "description": "Help of the command mcp header, the internal verb a claude session calls for its MCP headers",
     "other": "print the HTTP headers of an OAuth MCP server for the session that asks, renewing its token when needed"
+  },
+  {
+    "id": "cli.help.param.mcp.header.renew",
+    "description": "Help of the renew parameter of mcp header",
+    "other": "true to renew the token before answering, when the server refused the one held"
   },
   {
     "id": "cli.help.param.mcp.header.session",
@@ -9999,5 +10009,10 @@
     "id": "cli.help.param.connection.token",
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
     "other": "read the Claude token from a hidden prompt and store it in the vault, never on the command line"
+  },
+  {
+    "id": "cli.agent.self_bin_unnamed",
+    "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
+    "other": "approvals: this binary cannot name itself, so sessions materialize with no approval hook: {{.Err}}"
   }
 ]

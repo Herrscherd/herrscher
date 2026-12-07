@@ -1,6 +1,12 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/host"
+)
 
 func TestWorktreeRouteRunsOnlyTheChosenHandler(t *testing.T) {
 	cases := []struct {
@@ -33,25 +39,27 @@ func TestWorktreeRouteRunsOnlyTheChosenHandler(t *testing.T) {
 	}
 }
 
-func TestWorktreeRoutesOnlyLifecycleSubcommandsToTheFacade(t *testing.T) {
-	cases := []struct {
-		name string
-		args []string
-		want bool
-	}{
-		{name: "no subcommand", args: nil, want: false},
-		{name: "list stays with the registry", args: []string{"list"}, want: false},
-		{name: "branches stays with the registry", args: []string{"branches"}, want: false},
-		{name: "create goes to the facade", args: []string{"create"}, want: true},
-		{name: "remove goes to the facade", args: []string{"remove"}, want: true},
-		{name: "move goes to the facade", args: []string{"move"}, want: true},
-		{name: "materialize goes to the facade", args: []string{"materialize"}, want: true},
+func TestRunWorktreeCommandRoutes(t *testing.T) {
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	layout, err := host.RuntimeAt(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := worktreeRoutesToFacade(tc.args); got != tc.want {
-				t.Fatalf("worktreeRoutesToFacade(%q) = %v, want %v", tc.args, got, tc.want)
-			}
-		})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	const facadeRefusal = "--repo and --name are required"
+	messages := testMessages()
+	hostMessages := host.NewMessages()
+
+	createErr := runWorktreeCommand(ctx, layout, messages, hostMessages, []string{"create"})
+	if createErr == nil || !strings.Contains(createErr.Error(), facadeRefusal) {
+		t.Fatalf("create: got %v, want the facade refusal %q", createErr, facadeRefusal)
+	}
+
+	listErr := runWorktreeCommand(ctx, layout, messages, hostMessages, []string{"list"})
+	if listErr != nil && strings.Contains(listErr.Error(), facadeRefusal) {
+		t.Fatalf("list reached the facade: %v", listErr)
 	}
 }

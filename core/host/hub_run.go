@@ -274,7 +274,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.rtk = measuredRTK
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()

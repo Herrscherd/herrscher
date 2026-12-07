@@ -63,7 +63,22 @@ func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent
 	if record.OAuth == nil || server.Disabled {
 		return server, nil
 	}
-	return authorized(ctx, record, keeper, server)
+	if keeper.isHeldUnavailable(record.Name) {
+		return agent.MCPServer{}, oauthflow.ErrProviderUnavailable
+	}
+	bounded, cancel := context.WithTimeout(ctx, launchBudget)
+	defer cancel()
+	renewed, err := authorized(bounded, record, keeper, server)
+	if err != nil && ctx.Err() == nil && bounded.Err() != nil && !NeedsSignIn(err) {
+		err = fmt.Errorf("%w: no answer within %s: %w", oauthflow.ErrProviderUnavailable, launchBudget, err)
+	}
+	switch {
+	case ProviderUnavailable(err):
+		keeper.holdUnavailable(record.Name)
+	case err == nil:
+		keeper.clearUnavailable(record.Name)
+	}
+	return renewed, err
 }
 
 func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, server agent.MCPServer) (agent.MCPServer, error) {

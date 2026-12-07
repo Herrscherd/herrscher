@@ -21,7 +21,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-const oauthTestServer = "notion"
+const (
+	oauthTestServer    = "notion"
+	testRequestTimeout = 10 * time.Second
+)
+
+func providerClient(provider *httptest.Server) *http.Client {
+	client := provider.Client()
+	client.Timeout = testRequestTimeout
+	return client
+}
 
 func oauthProviderServing(t *testing.T, accepted string) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
@@ -80,7 +89,7 @@ func restartAgainstProvider(t *testing.T, provider *httptest.Server, probed *[]s
 		return mcpweight.Result{Measured: true}
 	}
 	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, mcpregistry.NewKeeperWithClient(dir, provider.Client())) {
+	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, mcpregistry.NewKeeperWithClient(dir, providerClient(provider))) {
 		cmds[cmd.Path[1]] = cmd
 	}
 	_, err := runMCP(t, cmds, "restart", map[string]string{paramName: oauthTestServer})

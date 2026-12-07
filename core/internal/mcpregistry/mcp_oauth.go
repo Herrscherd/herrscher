@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -14,6 +15,8 @@ import (
 const (
 	oauthSlotPrefix = "mcp-oauth."
 	oauthTimeout    = 30 * time.Second
+	launchBudget    = 3 * time.Second
+	unavailableHold = 30 * time.Second
 )
 
 // CauseOAuthExpired is the cause of an OAuth MCP server whose sign in must be done again.
@@ -24,9 +27,11 @@ const CauseOAuthUnavailable = "oauth_unavailable"
 
 // Keeper is the vault of the daemon's MCP servers with the refresher that renews their OAuth tokens, shared by everything that reads them.
 type Keeper struct {
-	Dir       string
-	client    *http.Client
-	refresher *oauthflow.Refresher
+	Dir         string
+	client      *http.Client
+	refresher   *oauthflow.Refresher
+	mu          sync.Mutex
+	unavailable map[string]time.Time
 }
 
 // NewKeeper returns the keeper of the vault in dir, whose calls to the providers reach public addresses only.
@@ -42,6 +47,35 @@ func NewKeeperWithClient(dir string, client *http.Client) *Keeper {
 // Client returns the client of the calls the daemon makes to the providers of its OAuth MCP servers.
 func (k *Keeper) Client() *http.Client {
 	return k.client
+}
+
+func (k *Keeper) holdUnavailable(server string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.unavailable == nil {
+		k.unavailable = make(map[string]time.Time)
+	}
+	k.unavailable[server] = time.Now().Add(unavailableHold)
+}
+
+func (k *Keeper) isHeldUnavailable(server string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	until, held := k.unavailable[server]
+	if !held {
+		return false
+	}
+	if time.Now().Before(until) {
+		return true
+	}
+	delete(k.unavailable, server)
+	return false
+}
+
+func (k *Keeper) clearUnavailable(server string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	delete(k.unavailable, server)
 }
 
 // SaveTokens writes the tokens of an OAuth MCP server, waiting for a renewal of the same server in flight.

@@ -28,8 +28,8 @@ func providerAnswering(t *testing.T, status int, body string) *httptest.Server {
 	return server
 }
 
-func oauthRecordAt(name, tokenURL string) state.MCPServer {
-	record := oauthRecord(name)
+func oauthRecordAt(tokenURL string) state.MCPServer {
+	record := oauthRecord("notion")
 	record.OAuth.TokenURL = tokenURL
 	return record
 }
@@ -44,10 +44,10 @@ func TestAProviderOutageMarksOnlyTheOAuthServerUnavailable(t *testing.T) {
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	local := state.MCPServer{Name: "local", Transport: "stdio", Command: "local-mcp", Status: state.MCPConnected}
-	if err := store.AddMCPServers([]state.MCPServer{oauthRecordAt("notion", provider.URL+"/token"), local}); err != nil {
+	if err := store.AddMCPServers([]state.MCPServer{oauthRecordAt(provider.URL + "/token"), local}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	keeper := NewKeeperWithClient(dir, provider.Client())
+	keeper := NewKeeperWithClient(dir, providerClient(provider))
 	servers, err := Servers(t.Context(), store, keeper, Scope{})
 	if err != nil {
 		t.Fatalf("Servers with one provider down = %v, want the other servers kept", err)
@@ -69,8 +69,8 @@ func TestAProviderThatRefusesWithoutAReasonAsksForASignInOnce(t *testing.T) {
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), stale); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	keeper := NewKeeperWithClient(dir, provider.Client())
-	_, err := Resolve(t.Context(), oauthRecordAt("notion", provider.URL+"/token"), keeper)
+	keeper := NewKeeperWithClient(dir, providerClient(provider))
+	_, err := Resolve(t.Context(), oauthRecordAt(provider.URL+"/token"), keeper)
 	if !errors.Is(err, oauthflow.ErrNeedsSignIn) {
 		t.Fatalf("first refusal = %v, want ErrNeedsSignIn", err)
 	}
@@ -101,8 +101,8 @@ func mcpProviderAccepting(t *testing.T, accepted, renewed string) (*httptest.Ser
 	return server, calls
 }
 
-func oauthRecordServedBy(name string, provider *httptest.Server) state.MCPServer {
-	record := oauthRecordAt(name, provider.URL+"/token")
+func oauthRecordServedBy(provider *httptest.Server) state.MCPServer {
+	record := oauthRecordAt(provider.URL + "/token")
 	record.URL = provider.URL + "/mcp"
 	return record
 }
@@ -115,7 +115,7 @@ func TestAFreshTokenTheServerRefusesIsRenewedOnce(t *testing.T) {
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	server, err := Resolve(t.Context(), oauthRecordServedBy("notion", provider), NewKeeperWithClient(dir, provider.Client()))
+	server, err := Resolve(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestAServerRefusingTheRenewedTokenAsksForASignInWithoutRenewingAgain(t *tes
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	_, err := Resolve(t.Context(), oauthRecordServedBy("notion", provider), NewKeeperWithClient(dir, provider.Client()))
+	_, err := Resolve(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
 	if !errors.Is(err, oauthflow.ErrNeedsSignIn) {
 		t.Fatalf("Resolve with a renewed token refused = %v, want ErrNeedsSignIn", err)
 	}
@@ -153,10 +153,10 @@ func TestAServerWhoseRenewedTokenIsRefusedIsLeftOutAsSignInExpired(t *testing.T)
 		t.Fatalf("Save: %v", err)
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{oauthRecordServedBy("notion", provider)}); err != nil {
+	if err := store.AddMCPServers([]state.MCPServer{oauthRecordServedBy(provider)}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	servers, err := Servers(t.Context(), store, NewKeeperWithClient(dir, provider.Client()), Scope{})
+	servers, err := Servers(t.Context(), store, NewKeeperWithClient(dir, providerClient(provider)), Scope{})
 	if err != nil {
 		t.Fatalf("Servers = %v, want the refused server left out", err)
 	}
@@ -167,4 +167,12 @@ func TestAServerWhoseRenewedTokenIsRefusedIsLeftOutAsSignInExpired(t *testing.T)
 	if record.Cause != CauseOAuthExpired {
 		t.Fatalf("cause = %q, want %q", record.Cause, CauseOAuthExpired)
 	}
+}
+
+const testRequestTimeout = 10 * time.Second
+
+func providerClient(provider *httptest.Server) *http.Client {
+	client := provider.Client()
+	client.Timeout = testRequestTimeout
+	return client
 }

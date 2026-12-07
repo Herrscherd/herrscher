@@ -413,15 +413,24 @@ func (r mcpRegistry) writeServerLines(body *strings.Builder, text *clitext.Trans
 	if len(server.EnvKeys) > 0 {
 		_, _ = body.WriteString(text.Text(clitext.MCPListEnv, clitext.Params{clitext.ParamNames: strings.Join(server.EnvKeys, ", ")}) + "\n")
 	}
-	if server.Status == state.MCPFailed {
-		_, _ = body.WriteString(text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)}) + "\n")
-	}
-	if server.Status == state.MCPPending && server.Cause == mcpregistry.CauseOAuthExpired {
-		_, _ = body.WriteString(text.Text(clitext.MCPErrOAuthExpired, clitext.Params{clitext.ParamName: server.Name}) + "\n")
+	if line := causeText(text, server); line != "" {
+		_, _ = body.WriteString(line + "\n")
 	}
 	if server.Journal != "" {
 		_, _ = body.WriteString(text.Text(clitext.MCPListJournal, clitext.Params{clitext.ParamStderr: server.Journal}) + "\n")
 	}
+}
+
+func causeText(text *clitext.Translator, server state.MCPServer) string {
+	switch {
+	case server.Status == state.MCPPending && server.Cause == mcpregistry.CauseOAuthExpired:
+		return text.Text(clitext.MCPErrOAuthExpired, clitext.Params{clitext.ParamName: server.Name})
+	case server.Status == state.MCPFailed && server.Cause == mcpregistry.CauseOAuthUnavailable:
+		return text.Text(clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: server.Name})
+	case server.Status == state.MCPFailed:
+		return text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)})
+	}
+	return ""
 }
 
 func mcpRuleText(text *clitext.Translator, rule state.MCPToolRule) string {

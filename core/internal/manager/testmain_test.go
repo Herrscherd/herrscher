@@ -63,10 +63,22 @@ func TestTheSuiteNeverReachesTheRealHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(home, os.TempDir()) {
-		t.Fatalf("HOME = %s, want the sandbox under %s", home, os.TempDir())
+	assertInSandbox(t, "HOME", home)
+	for key := range sandboxEnvironment(home) {
+		if key != "HOME" {
+			assertInSandbox(t, key, os.Getenv(key))
+		}
 	}
-	if state := vault.DefaultDir(); !strings.HasPrefix(state, os.TempDir()) {
-		t.Fatalf("the daemon state %s is outside the sandbox", state)
+	assertInSandbox(t, "the daemon state", vault.DefaultDir())
+	if got := os.Getenv(vaultstate.KeyringVar); got != vaultstate.KeyringMocked {
+		t.Fatalf("%s = %q, want the system keyring mocked", vaultstate.KeyringVar, got)
+	}
+}
+
+func assertInSandbox(t *testing.T, what, path string) {
+	t.Helper()
+	rel, err := filepath.Rel(os.TempDir(), path)
+	if path == "" || err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		t.Fatalf("%s = %q, want a path inside the sandbox under %s", what, path, os.TempDir())
 	}
 }

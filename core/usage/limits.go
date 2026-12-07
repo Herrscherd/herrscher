@@ -206,10 +206,14 @@ func (c *LimitsCache) store(key limitsKey, entry AccountLimits) {
 		c.entries = make(map[AccountKey]AccountLimits)
 	}
 	entry.credential = key.credential
-	if known, ok := c.entries[key.AccountKey]; ok && known.ReadAt.After(entry.ReadAt) {
+	if known, ok := c.entries[key.AccountKey]; ok && (known.ReadAt.After(entry.ReadAt) || c.failureKeepsServable(known, entry)) {
 		return
 	}
 	c.entries[key.AccountKey] = entry
+}
+
+func (c *LimitsCache) failureKeepsServable(known, failed AccountLimits) bool {
+	return failed.Status == LimitsFailed && !failed.refused && known.credential == failed.credential && known.servesStale() && c.Now().Sub(known.ReadAt) < LimitsStaleTTL
 }
 
 func (c *LimitsCache) readWithin(ctx context.Context, key limitsKey, target Target) (contracts.LimitReport, error) {

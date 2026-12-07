@@ -119,7 +119,7 @@ func newUsageSource(messages *hostMessages, partDir string) *usageSource {
 		slog.Warn("usage: account store unavailable", "err", err)
 	}
 	return &usageSource{
-		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now},
+		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Days: &usage.DayCache{}},
 		limits:      newLimitsCache(),
 		accounts:    store,
 		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now},
@@ -129,15 +129,26 @@ func newUsageSource(messages *hostMessages, partDir string) *usageSource {
 
 func (s *usageSource) startWatch(ctx context.Context) func() {
 	watchCtx, stop := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		s.watch(watchCtx)
-	}()
+	var running sync.WaitGroup
+	running.Go(func() { s.watch(watchCtx) })
+	running.Go(func() { s.warm(watchCtx) })
 	return func() {
 		stop()
-		<-done
+		running.Wait()
 	}
+}
+
+func (s *usageSource) warm(ctx context.Context) {
+	if ctx.Err() != nil {
+		return
+	}
+	if _, err := s.ledger.Records(usage.DefaultRange()); err != nil && ctx.Err() == nil {
+		slog.Warn("usage ledger not read whole", "err", err)
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	s.limits.Read(ctx, s.targets(usageQuery{}))
 }
 
 func (s *usageSource) watch(ctx context.Context) {
@@ -211,13 +222,15 @@ func (q usageQuery) filter(records []usage.Record) []usage.Record {
 }
 
 func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot {
+	read := make(chan []usage.AccountLimits, 1)
+	go func() { read <- s.limits.ReadRecent(ctx, s.targets(query)) }()
 	views := s.ledgerViews(query.rng)
 	if views.rangedErr != nil {
 		slog.Warn("usage ledger not read whole", "err", views.rangedErr)
 	}
 	now := s.ledger.Now()
 	spend, notes := s.spend(views.ranged, query, now)
-	limits := s.limits.Read(ctx, s.targets(query))
+	limits := <-read
 	tallied := usage.AttachTallies(limits, views.week)
 	if tallied && views.weekErr != nil {
 		slog.Warn("usage ledger of the week not read whole, the local tallies are short", "err", views.weekErr)

@@ -71,11 +71,7 @@ func (s Service) WithOAuthClient(client *http.Client) Service {
 	return s
 }
 
-// ConnectOAuth runs the browser sign in of instance's OAuth kind: link receives
-// the authorization URL the operator opens, and the tokens are kept in the
-// vault before the instance is recorded, so an instance never exists without
-// its tokens. guard, when not nil, runs that recording once the browser sign in
-// is done, and must call its record argument for the recording to happen.
+// ConnectOAuth runs the browser sign in of instance, and records it through guard when guard is not nil.
 func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(string), pages OAuthPages, guard func(record func() error) error) error {
 	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
 		return ErrNotOAuthKind
@@ -112,7 +108,7 @@ func (s Service) recordOAuth(ctx context.Context, instance Instance, name contra
 	if err := s.oauth.store.Save(ctx, slot, tokens); err != nil {
 		return err
 	}
-	if err := s.Add(ctx, instance, nil); err != nil {
+	if err := s.add(ctx, instance, nil); err != nil {
 		return errors.Join(err, s.forgetSlot(context.WithoutCancel(ctx), instance.Kind, slot))
 	}
 	return nil

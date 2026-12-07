@@ -72,6 +72,19 @@ func (s Service) Free(ctx context.Context, name contracts.ConnectorName) error {
 // credential in the connector's own files is forgotten there again when the
 // catalogue refuses it.
 func (s Service) Add(ctx context.Context, instance Instance, secrets map[string]contracts.ConnectorSecret) error {
+	name, err := contracts.ParseConnectorName(instance.Name)
+	if err != nil {
+		return err
+	}
+	release, err := s.reserveName(name)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return s.add(ctx, instance, secrets)
+}
+
+func (s Service) add(ctx context.Context, instance Instance, secrets map[string]contracts.ConnectorSecret) error {
 	kind := s.kindOf(instance.Kind)
 	if kind.Name == "" {
 		return contracts.ErrUnknownConnectorKind
@@ -207,6 +220,11 @@ func (s Service) SignIn(ctx context.Context, instance Instance, run contracts.Si
 	if err != nil {
 		return nil, err
 	}
+	release, err := s.reserveName(config.Instance)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	run.Config = config
 	run.Claim = func() error { return s.Free(ctx, config.Instance) }
 	return kind.Interactive(ctx, run)

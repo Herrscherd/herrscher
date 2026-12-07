@@ -83,7 +83,7 @@ var errMCPRelayArgs = errors.New("herrscher mcp relay: name the OAuth MCP server
 
 func runMCPRelay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	if len(args) != mcpRelayArgCount {
-		return errMCPRelayArgs
+		return renderError(messages, clitext.ClientLanguage(), errMCPRelayArgs, clitext.MCPErrRelayArgs, clitext.Params{})
 	}
 	if err := host.RunMCPRelay(ctx, layout, hostMessages, os.Stdin, os.Stdout, args[0], args[1]); err != nil {
 		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)

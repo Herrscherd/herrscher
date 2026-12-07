@@ -8682,6 +8682,11 @@
     "other": "herrscher: the session name must be one path segment to name its MCP configuration file: rename the session"
   },
   {
+    "id": "cli.mcp.error.relay_args",
+    "description": "Error of a mcp relay started without the name of its OAuth server or its upstream URL",
+    "other": "herrscher mcp relay: name the OAuth MCP server and give its upstream URL"
+  },
+  {
     "id": "cli.host.fault.oauth_no_tokens",
     "description": "Error of a connector verb shown to the operator",
     "other": "the host holds no token for this instance: sign in again"

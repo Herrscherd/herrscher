@@ -8682,6 +8682,11 @@
     "other": "le nom de la session doit être un seul segment de chemin pour nommer son fichier de configuration MCP : renomme la session"
   },
   {
+    "id": "cli.mcp.error.relay_args",
+    "description": "Error of a mcp relay started without the name of its OAuth server or its upstream URL",
+    "other": "herrscher mcp relay : nomme le serveur MCP OAuth et donne son URL amont"
+  },
+  {
     "id": "cli.host.fault.oauth_no_tokens",
     "description": "Error of a connector verb shown to the operator",
     "other": "l'hôte ne détient aucun jeton pour cette instance : reconnecte-la"

@@ -9,6 +9,8 @@ const (
 	CmdParamMCPHeaderRenew = "cli.help.param.mcp.header.renew"
 	// MCPErrSessionName is the refusal of a session whose name cannot name its MCP configuration file.
 	MCPErrSessionName = "cli.mcp.error.session_name"
+	// MCPErrRelayArgs is the usage error of a relay started without its server name or upstream URL.
+	MCPErrRelayArgs = "cli.mcp.error.relay_args"
 )
 
 func mcpHeaderKeys() map[Key][]string {
@@ -17,5 +19,6 @@ func mcpHeaderKeys() map[Key][]string {
 		CmdParamMCPHeaderSession: nil,
 		CmdParamMCPHeaderRenew:   nil,
 		MCPErrSessionName:        nil,
+		MCPErrRelayArgs:          nil,
 	}
 }

@@ -239,8 +239,8 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		sessions:        h.sessions,
 		desk:            h.desk,
 		persists:        oneShot,
-		recordUsage: func(sess state.Session, records []usage.Record) {
-			h.recordUsageWith(oneShot, sess, records)
+		recordUsage: func(ctx context.Context, sess state.Session, records []usage.Record) {
+			h.recordUsageWith(ctx, oneShot, sess, records)
 		},
 		resume: func(session, token string) {
 			h.keepResumeTokenWith(oneShot, session, token)

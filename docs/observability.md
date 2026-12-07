@@ -405,7 +405,8 @@ time is not detected: the records already decoded stay, and only the lines appen
 A write that was interrupted can leave a last line without its newline: the reader skips that line, and the next write ends it with a newline first, so the record written after it is read.
 
 Appends to a day file are serialized by a lock per day, kept in a file named `<day>.jsonl.lock`
-beside the day file and removed with it when the day is pruned. The lock is taken before the
+in a directory beside the ledger directory, `<ledger>.locks`, created on the first write. The ledger
+directory itself holds only the day files. The lock file is removed with its day file when the day is pruned. The lock is taken before the
 last byte is checked and held until the day file is written and closed, with no timeout. On a
 platform without a file lock, such as js/wasm, an append fails with an error: no fallback
 without a lock is offered.

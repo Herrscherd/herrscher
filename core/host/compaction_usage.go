@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"log/slog"
 	"strconv"
 	"time"
@@ -35,7 +36,7 @@ func failureClass(err error) string {
 	return unknownFailureNote
 }
 
-func (d *sessionDriver) recordCompaction(stats []contracts.CompactStats, notes stageNotes) {
+func (d *sessionDriver) recordCompaction(ctx context.Context, stats []contracts.CompactStats, notes stageNotes) {
 	if d.sink.Usage == nil || len(stats) == 0 {
 		return
 	}
@@ -56,7 +57,7 @@ func (d *sessionDriver) recordCompaction(stats []contracts.CompactStats, notes s
 		records = append(records, usage.Record{Time: when, Session: d.name, Model: model, Compaction: entry})
 	}
 	if len(records) > 0 {
-		d.sink.Usage(records)
+		d.sink.Usage(ctx, records)
 	}
 }
 

@@ -29,6 +29,7 @@ const (
 	dayLayout     = time.DateOnly
 	fileExt       = ".jsonl"
 	lockExt       = ".lock"
+	lockDirExt    = ".locks"
 	maxLedgerFile = 64 << 20
 	maxLedgerLine = 64 << 10
 	dirMode       = 0o700
@@ -69,7 +70,7 @@ type Ledger struct {
 
 // Append writes the records to the files of their days, then prunes the files
 // past the retention.
-func (l Ledger) Append(records []Record) error {
+func (l Ledger) Append(ctx context.Context, records []Record) error {
 	if len(records) == 0 {
 		return nil
 	}
@@ -82,14 +83,21 @@ func (l Ledger) Append(records []Record) error {
 		name := fileName(records[index].Time)
 		lines[name] = append(append(lines[name], line...), '\n')
 	}
-	if err := writeDays(l.Dir, lines); err != nil {
+	if err := writeDays(ctx, l.Dir, l.lockDir(), lines); err != nil {
 		return err
 	}
 	return l.Prune()
 }
 
-func writeDays(dir string, lines map[string][]byte) error {
+func (l Ledger) lockDir() string {
+	return filepath.Clean(l.Dir) + lockDirExt
+}
+
+func writeDays(ctx context.Context, dir, lockDir string, lines map[string][]byte) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return fmt.Errorf("usage ledger: %w", err)
+	}
+	if err := os.MkdirAll(lockDir, dirMode); err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
 	root, err := os.OpenRoot(dir)
@@ -97,15 +105,15 @@ func writeDays(dir string, lines map[string][]byte) error {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
 	for _, name := range slices.Sorted(maps.Keys(lines)) {
-		if err := appendDay(dir, root, name, lines[name]); err != nil {
+		if err := appendDay(ctx, lockDir, root, name, lines[name]); err != nil {
 			return errors.Join(err, root.Close())
 		}
 	}
 	return root.Close()
 }
 
-func appendDay(dir string, root *os.Root, name string, data []byte) error {
-	release, err := filelock.Acquire(context.Background(), filepath.Join(dir, name+lockExt))
+func appendDay(ctx context.Context, lockDir string, root *os.Root, name string, data []byte) error {
+	release, err := filelock.Acquire(ctx, filepath.Join(lockDir, name+lockExt))
 	if err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
@@ -124,11 +132,14 @@ func (l Ledger) Prune() error {
 	}
 	cutoff := truncDay(l.Now().Add(-Retention))
 	for _, entry := range entries {
-		at, ok := dayOf(strings.TrimSuffix(entry.Name(), lockExt))
+		at, ok := dayOf(entry.Name())
 		if !ok || !at.Before(cutoff) {
 			continue
 		}
 		if err := os.Remove(filepath.Join(l.Dir, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("usage ledger: %w", err)
+		}
+		if err := os.Remove(filepath.Join(l.lockDir(), entry.Name()+lockExt)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("usage ledger: %w", err)
 		}
 	}

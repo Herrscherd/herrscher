@@ -1,7 +1,6 @@
 package usage
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -30,7 +29,7 @@ func TestLedgerAppendWritesOneFilePerDay(t *testing.T) {
 		{Time: testNow().Add(-24 * time.Hour), Session: "b", Model: "haiku", Out: 2},
 		{Time: testNow(), Session: "a", Model: "haiku", Cost: 0.5},
 	}
-	if err := ledger.Append(records); err != nil {
+	if err := ledger.Append(t.Context(), records); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	for _, name := range []string{"2026-11-08.jsonl", "2026-11-07.jsonl"} {
@@ -49,7 +48,7 @@ func TestLedgerAppendWritesOneFilePerDay(t *testing.T) {
 
 func TestLedgerAppendEmptyWritesNothing(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	if err := (Ledger{Dir: dir, Now: clock(testNow())}).Append(nil); err != nil {
+	if err := (Ledger{Dir: dir, Now: clock(testNow())}).Append(t.Context(), nil); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -117,7 +116,7 @@ func TestLedgerAppendPrunesFilesPastRetention(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 	ledger := Ledger{Dir: dir, Now: clock(testNow())}
-	if err := ledger.Append([]Record{{Time: testNow(), Model: "opus", In: 1}}); err != nil {
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Model: "opus", In: 1}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	if _, err := os.Stat(old); !errors.Is(err, fs.ErrNotExist) {
@@ -128,7 +127,7 @@ func TestLedgerAppendPrunesFilesPastRetention(t *testing.T) {
 func TestLedgerRecordsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	dir := t.TempDir()
 	ledger := Ledger{Dir: dir, Now: clock(testNow())}
-	if err := ledger.Append([]Record{{Time: testNow().Add(-time.Hour), Session: "s1", Model: "opus"}}); err != nil {
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow().Add(-time.Hour), Session: "s1", Model: "opus"}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	file, err := os.Create(filepath.Join(dir, "2026-11-07.jsonl"))
@@ -153,7 +152,7 @@ func TestLedgerRecordsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 func TestLedgerRecordsKeepsTheDaysAfterAHardReadFailure(t *testing.T) {
 	dir := t.TempDir()
 	ledger := Ledger{Dir: dir, Now: clock(testNow())}
-	if err := ledger.Append([]Record{
+	if err := ledger.Append(t.Context(), []Record{
 		{Time: testNow().AddDate(0, 0, -1), Session: "s1", Model: "opus"},
 		{Time: testNow().Add(-time.Hour), Session: "s2", Model: "sonnet"},
 	}); err != nil {
@@ -180,7 +179,7 @@ func TestLedgerAppendStartsOnANewLineAfterAnUnterminatedLine(t *testing.T) {
 	if err := os.WriteFile(path, []byte(partial), fileMode); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := ledger.Append([]Record{{Time: testNow(), Session: "b", In: 2}}); err != nil {
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "b", In: 2}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	got, err := ledger.Records(Range24h)
@@ -198,7 +197,7 @@ func TestLedgerAppendAddsNoLineBreakAfterATerminatedLine(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 	record := Record{Time: testNow(), Session: "b", In: 2}
-	if err := ledger.Append([]Record{record}); err != nil {
+	if err := ledger.Append(t.Context(), []Record{record}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	line, err := json.Marshal(record)
@@ -214,15 +213,38 @@ func TestLedgerAppendAddsNoLineBreakAfterATerminatedLine(t *testing.T) {
 	}
 }
 
-func TestLedgerAppendWaitsForTheDayLock(t *testing.T) {
-	dir := t.TempDir()
+func TestLedgerAppendKeepsOnlyDayFilesInTheLedgerDirectory(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "usage")
 	ledger := Ledger{Dir: dir, Now: clock(testNow())}
-	release, err := filelock.Acquire(context.Background(), filepath.Join(dir, fileName(testNow())+lockExt))
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "a", In: 1}}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("ReadDir: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("ledger directory holds %d entries, want only the day file", len(entries))
+	}
+	for _, entry := range entries {
+		if _, ok := dayOf(entry.Name()); !ok || entry.IsDir() {
+			t.Errorf("%s in the ledger directory, want only day files", entry.Name())
+		}
+	}
+}
+
+func TestLedgerAppendWaitsForTheDayLock(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "usage")
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	if err := os.MkdirAll(ledger.lockDir(), dirMode); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	release, err := filelock.Acquire(t.Context(), filepath.Join(ledger.lockDir(), fileName(testNow())+lockExt))
 	if err != nil {
 		t.Fatalf("lock: %v", err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- ledger.Append([]Record{{Time: testNow(), Session: "b", In: 2}}) }()
+	go func() { done <- ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "b", In: 2}}) }()
 	select {
 	case err := <-done:
 		t.Fatalf("Append returned %v while another holder had the day lock, want it to wait", err)
@@ -235,15 +257,25 @@ func TestLedgerAppendWaitsForTheDayLock(t *testing.T) {
 }
 
 func TestLedgerPruneRemovesTheLockOfAFilePastRetention(t *testing.T) {
-	dir := t.TempDir()
-	old := filepath.Join(dir, fileName(testNow().Add(-Retention-48*time.Hour)))
-	if err := os.WriteFile(old+lockExt, nil, fileMode); err != nil {
+	dir := filepath.Join(t.TempDir(), "usage")
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	name := fileName(testNow().Add(-Retention - 48*time.Hour))
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.MkdirAll(ledger.lockDir(), dirMode); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("{}\n"), fileMode); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := (Ledger{Dir: dir, Now: clock(testNow())}).Prune(); err != nil {
+	if err := os.WriteFile(filepath.Join(ledger.lockDir(), name+lockExt), nil, fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := ledger.Prune(); err != nil {
 		t.Fatalf("Prune: %v", err)
 	}
-	if _, err := os.Stat(old + lockExt); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(ledger.lockDir(), name+lockExt)); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("lock of a file past retention still there: %v", err)
 	}
 }

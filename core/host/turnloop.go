@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"sync"
@@ -57,7 +58,7 @@ type sessionSink struct {
 	Project      func(project string)
 	Transcript   func(state.TranscriptEntry) error
 	Checkpoint   func(turnID, text string)
-	Usage        func([]usage.Record)
+	Usage        func(context.Context, []usage.Record)
 	TurnOpened   func(turnID string)
 	TurnFinished func(turnID string)
 	TurnSettled  func(turnID string)

@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -14,14 +15,14 @@ import (
 func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
 	var recorded []usage.Record
 	var owner string
-	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), recordUsage: func(sess state.Session, records []usage.Record) {
+	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), recordUsage: func(_ context.Context, sess state.Session, records []usage.Record) {
 		owner = sess.Name
 		recorded = append(recorded, records...)
 	}}
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
 
 	attachOneShotTaps(driver, state.Session{Name: "seed-a"}, runtime)
-	driver.sink.Usage([]usage.Record{{In: 7, Out: 3, Cost: 0.02}})
+	driver.sink.Usage(t.Context(), []usage.Record{{In: 7, Out: 3, Cost: 0.02}})
 
 	if owner != "seed-a" || len(recorded) != 1 || recorded[0].In != 7 {
 		t.Fatalf("one-shot usage not recorded for its session: owner %q, records %+v", owner, recorded)

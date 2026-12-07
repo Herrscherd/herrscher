@@ -277,7 +277,7 @@ func TestLocalOneShotReportsAFailedLedgerWrite(t *testing.T) {
 	runtime.recordUsage = ledger.oneShotRecorder(runtime)
 	driver := &sessionDriver{messages: messages, cliMessages: runtime.cliMessages, persists: runtime.persists}
 	gate := attachOneShotTaps(driver, state.Session{Name: "solo"}, runtime)
-	driver.sink.Usage([]usage.Record{{In: 3, Out: 2}})
+	driver.sink.Usage(t.Context(), []usage.Record{{In: 3, Out: 2}})
 	gate.shut()
 	if !strings.Contains(warnings.String(), "usage not recorded") || !strings.Contains(warnings.String(), "solo") {
 		t.Fatalf("warnings = %q, want the warn.session_usage line for session solo", warnings.String())

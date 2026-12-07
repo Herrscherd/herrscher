@@ -46,8 +46,8 @@ func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
 		Checkpoint: func(turnID, text string) {
 			h.takeCheckpoint(ctx, sess, turnID, text)
 		},
-		Usage: func(records []usage.Record) {
-			h.recordUsage(sess, records)
+		Usage: func(turnCtx context.Context, records []usage.Record) {
+			h.recordUsage(turnCtx, sess, records)
 		},
 	}
 }

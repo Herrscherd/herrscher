@@ -398,7 +398,7 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 		switch spec.Name {
 		case contracts.AgendaOperation:
 			return v.agendaOf(ctx, spec, input)
-		case freeOperation:
+		case contracts.FreeOperation:
 			return v.freeOf(ctx, spec, input)
 		}
 	}

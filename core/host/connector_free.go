@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	freeOperation        = "free"
 	paramCalendarMinutes = "minutes"
 	freeMinutesFloor     = 1
 	freeMinutesCeiling   = 24 * 60
@@ -89,7 +88,7 @@ func freeMinimum(raw string) (time.Duration, error) {
 func (v *connectorVerbs) readFree(ctx context.Context, caller connectors.Caller, target string, values map[string]string) ([]freeSpan, error) {
 	probe := windowValues(values)
 	probe[paramCalendarMinutes] = strconv.Itoa(freeMinutesFloor)
-	result, err := v.service.Run(ctx, caller, connectors.Request{Operation: freeOperation, Target: target, Paths: make(map[string]string), Values: probe, Local: make(map[string]string)})
+	result, err := v.service.Run(ctx, caller, connectors.Request{Operation: contracts.FreeOperation, Target: target, Paths: make(map[string]string), Values: probe, Local: make(map[string]string)})
 	if err != nil {
 		return nil, v.runFailure(ctx, caller, target, err)
 	}

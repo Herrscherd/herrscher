@@ -125,3 +125,30 @@ func TestForgetDropsTheFoldAndTheSummaryOfATranscript(t *testing.T) {
 		t.Fatalf("cache still holds %d entries after Forget", n)
 	}
 }
+
+func tallyLine(ts, text, cost string) string {
+	return `{"ts":"` + ts + `","role":"assistant","text":"` + text + `","cost":` + cost + "}\n"
+}
+
+func TestTallyRereadsAFileRewrittenInPlaceThenAppended(t *testing.T) {
+	rewrites := map[string]string{
+		"same size": tallyLine("t1", "cccc", "2") + tallyLine("t2", "dddd", "2"),
+		"larger":    tallyLine("t1", "cccc", "2") + tallyLine("t2", "dddd", "2") + tallyLine("t3", "eeee", "2"),
+	}
+	for name, rewrite := range rewrites {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "s.jsonl")
+			writeFile(t, path, tallyLine("t1", "aaaa", "1")+tallyLine("t2", "bbbb", "1"))
+			cache := NewCache()
+			cache.Tally(path)
+
+			writeFile(t, path, rewrite)
+			appendFile(t, path, tallyLine("t9", "ffff", "1"))
+
+			got := cache.Tally(path)
+			if want := NewCache().Tally(path); got != want {
+				t.Fatalf("incremental fold after an in-place rewrite = %+v, fresh fold = %+v", got, want)
+			}
+		})
+	}
+}

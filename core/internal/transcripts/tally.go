@@ -2,6 +2,7 @@ package transcripts
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"io"
 	"io/fs"
@@ -13,6 +14,8 @@ import (
 )
 
 const TextMax = 240
+
+const anchorBytes = 64
 
 type Usage struct {
 	Turns       int
@@ -91,6 +94,7 @@ type fileFold struct {
 	mu     sync.Mutex
 	info   os.FileInfo
 	offset int64
+	anchor []byte
 	tally  Tally
 }
 
@@ -151,7 +155,7 @@ func (f *fileFold) advance(path string) (Tally, bool) {
 	if err != nil {
 		return f.fail(err)
 	}
-	if f.info == nil || !os.SameFile(f.info, info) || info.Size() < f.offset {
+	if f.info == nil || !os.SameFile(f.info, info) || info.Size() < f.offset || !f.anchorHolds(file) {
 		f.reset()
 	}
 	f.info = info
@@ -165,6 +169,7 @@ func (f *fileFold) advance(path string) (Tally, bool) {
 			return f.withUnterminated(line), false
 		}
 		f.offset += int64(len(line))
+		f.extendAnchor(line)
 		f.tally.absorb(line)
 	}
 }
@@ -175,9 +180,23 @@ func (f *fileFold) withUnterminated(line []byte) Tally {
 	return out
 }
 
+func (f *fileFold) anchorHolds(file *os.File) bool {
+	buf := make([]byte, len(f.anchor))
+	n, _ := file.ReadAt(buf, f.offset-int64(len(f.anchor)))
+	return n == len(buf) && bytes.Equal(buf, f.anchor)
+}
+
+func (f *fileFold) extendAnchor(line []byte) {
+	f.anchor = append(f.anchor, line...)
+	if over := len(f.anchor) - anchorBytes; over > 0 {
+		f.anchor = append([]byte(nil), f.anchor[over:]...)
+	}
+}
+
 func (f *fileFold) reset() {
 	f.info = nil
 	f.offset = 0
+	f.anchor = nil
 	f.tally = Tally{}
 }
 

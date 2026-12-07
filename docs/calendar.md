@@ -16,6 +16,8 @@ runs of herrscher, each with its start, its schedule name and the origin
 `schedule`. A paused schedule contributes nothing. The plugin decides what to do
 with them, for instance to show an agenda or to refuse a slot that a run takes.
 
+- The window is half-open: a run that starts exactly at `to` is not handed over,
+  and a schedule whose first run falls at or after `to` contributes nothing.
 - At most 200 occupations are handed over. When more exist, the call says so
   (`OccupationsCapped`), and the plugin decides what to do with a partial list.
 - The host hands no occupation when the window cannot be read (a `from` or a `to`

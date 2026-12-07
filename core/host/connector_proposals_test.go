@@ -429,6 +429,33 @@ func TestOccupationsAboveTheLimitAreCutAndSaidSo(t *testing.T) {
 	}
 }
 
+func TestAScheduleThatStartsAfterTheWindowIsNotHanded(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	if err := rig.store.PutSchedule(schedule.Schedule{Name: "late", Task: "revue", Every: "24h", CreatedAt: "2027-03-05T09:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rig.dispatch(t, deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-03T00:00:00Z", "--zone", "UTC"); err != nil {
+		t.Fatalf("desk events: %v", err)
+	}
+	if occupations, capped := remote.occupations(); len(occupations) != 0 || capped {
+		t.Fatalf("occupations %+v capped %v, want none for a schedule that starts after the window", occupations, capped)
+	}
+}
+
+func TestAnOccurrenceAtTheEndOfTheWindowIsNotHanded(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	if err := rig.store.PutSchedule(schedule.Schedule{Name: "nightly", Task: "revue", Every: "24h", CreatedAt: "2027-02-28T09:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rig.dispatch(t, deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T09:00:00Z", "--zone", "UTC"); err != nil {
+		t.Fatalf("desk events: %v", err)
+	}
+	occupations, capped := remote.occupations()
+	if capped || len(occupations) != 1 || !occupations[0].Start.Equal(utc(9)) {
+		t.Fatalf("occupations %+v capped %v, want only the run of 2027-03-01 09:00, the end of the window excluded", occupations, capped)
+	}
+}
+
 func TestAWindowThatIsReversedOrTooLongIsNotGivenOccupations(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	if err := rig.store.PutSchedule(schedule.Schedule{Name: "nightly", Task: "revue", Every: "24h", CreatedAt: "2027-02-28T09:00:00Z"}); err != nil {

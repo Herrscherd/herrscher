@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -23,6 +24,7 @@ const (
 	mcpHeaderUnauthenticatedKey = "mcp.header_unauthenticated"
 	mcpHeaderNotYoursKey        = "mcp.header_not_yours"
 	mcpHeaderUnavailableKey     = "mcp.header_unavailable"
+	mcpHeaderInsecureKey        = "mcp.header_insecure"
 )
 
 var (
@@ -65,6 +67,8 @@ func sessionMCPHeaders(ctx context.Context, messages *hostMessages, store *state
 		return nil, wrapHost(messages, errMCPHeaderUnavailable, mcpHeaderUnavailableKey, map[string]any{nameParam: name})
 	case mcpregistry.NeedsSignIn(err):
 		return nil, wrapHost(messages, errMCPHeaderNotYours, mcpHeaderNotYoursKey, map[string]any{nameParam: name})
+	case errors.Is(err, mcpauth.ErrInsecureServer):
+		return nil, wrapHost(messages, err, mcpHeaderInsecureKey, map[string]any{nameParam: name})
 	case err != nil:
 		return nil, err
 	case len(server.Headers) == 0:

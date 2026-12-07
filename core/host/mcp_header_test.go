@@ -13,6 +13,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
@@ -227,5 +228,25 @@ func TestMCPHeaderNeverSendsTheTokenToAPlainHTTPServer(t *testing.T) {
 	}
 	if got := tokenCalls.Load(); got != 0 {
 		t.Fatalf("%d token requests for a plain HTTP server, want none", got)
+	}
+}
+
+func TestMCPHeaderRefusesAPlainHTTPServerInFrench(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	plain := "http://" + strings.TrimPrefix(provider.URL, "https://") + "/mcp"
+	if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *state.MCPServer) { server.URL = plain }); err != nil {
+		t.Fatalf("UpdateMCPServer: %v", err)
+	}
+	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if !errors.Is(err, mcpauth.ErrInsecureServer) {
+		t.Fatalf("header error = %v, want ErrInsecureServer", err)
+	}
+	text := NewMessages().Localize(clitext.NewMessages(), i18n.French, err).Error()
+	if !strings.Contains(text, "en HTTP simple") || !strings.Contains(text, oauthTestServer) {
+		t.Fatalf("french refusal = %q, want it to name %s and say the server is reached over plain HTTP", text, oauthTestServer)
+	}
+	if strings.Contains(text, "plain HTTP") {
+		t.Fatalf("french refusal = %q, still carries the English text", text)
 	}
 }

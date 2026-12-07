@@ -1445,5 +1445,50 @@
     "id": "account.claude_token_refused",
     "description": "a session did not start because Claude refused the token of its connection, which has expired or was revoked; Name is that connection",
     "other": "herrscher : claude a refusé le jeton de la connexion {{.Name}}, expiré ou révoqué, la session n’a donc pas démarré : recréez le jeton avec `claude setup-token`, puis lancez `herrscher connection add {{.Name}} --token`"
+  },
+  {
+    "id": "mcp.header_insecure",
+    "description": "mcp header refuses a server reached over plain HTTP, which would receive the token; Name is the server",
+    "other": "herrscher : le serveur MCP {{.Name}} est joint en HTTP simple, aucun jeton ne lui est donc donné, utilise une adresse https"
+  },
+  {
+    "id": "mcp.relay_status",
+    "description": "mcp relay tells the provider that the MCP server answered with an HTTP error; Detail is the HTTP status",
+    "other": "le serveur MCP a répondu par une erreur HTTP : {{.Detail}}"
+  },
+  {
+    "id": "mcp.relay_unauthorized",
+    "description": "mcp relay tells the provider that the MCP server refused the token even after renewal",
+    "other": "le serveur MCP a refusé le jeton même après son renouvellement"
+  },
+  {
+    "id": "mcp.relay_stalled",
+    "description": "mcp relay tells the provider that the MCP server stopped answering in time",
+    "other": "le serveur MCP a cessé de répondre"
+  },
+  {
+    "id": "mcp.relay_too_large",
+    "description": "mcp relay tells the provider that its request is larger than the relay accepts",
+    "other": "la requête est plus grande que ce que le relais accepte"
+  },
+  {
+    "id": "mcp.relay_unreachable",
+    "description": "mcp relay tells the provider that the MCP server could not be reached; Detail is the network error",
+    "other": "le serveur MCP est injoignable : {{.Detail}}"
+  },
+  {
+    "id": "mcp.relay_unparsable",
+    "description": "mcp relay tells the provider that its request is not valid JSON; Detail is the parse error",
+    "other": "la requête n'est pas du JSON valide : {{.Detail}}"
+  },
+  {
+    "id": "mcp.relay_insecure_redirect",
+    "description": "mcp relay tells the provider that the MCP server redirected the token to a non-https address",
+    "other": "le serveur MCP a redirigé le jeton vers une adresse non https"
+  },
+  {
+    "id": "mcp.relay_too_many_redirects",
+    "description": "mcp relay tells the provider that the MCP server redirected too many times",
+    "other": "le serveur MCP a redirigé trop de fois"
   }
 ]

@@ -82,8 +82,8 @@ func worktreeCandidates(store *state.State, instanceID string) ([]worktreeCandid
 			repos[repo] = true
 			candidates = append(candidates, worktreeCandidate{path: path, repo: repo, session: &name})
 		}
-		if workspace != "" && sess.Project != "" {
-			repos[manager.RepoFor(workspace, sess.Project)] = true
+		if workspace != "" && sess.RepoName() != "" {
+			repos[manager.RepoFor(workspace, sess.RepoName())] = true
 		}
 	}
 	for repo := range repos {

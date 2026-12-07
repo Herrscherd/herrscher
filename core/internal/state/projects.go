@@ -1,0 +1,158 @@
+package state
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+)
+
+var (
+	// ErrProjectExists reports an add of a project name that is already registered.
+	ErrProjectExists = errors.New("the project already exists")
+	// ErrNoProject reports a reference to a project that is not registered.
+	ErrNoProject = errors.New("no such project")
+	// ErrRepoListed reports an add of a repository the project already holds.
+	ErrRepoListed = errors.New("the repository is already in the project")
+	// ErrRepoNotListed reports a removal of a repository the project does not hold.
+	ErrRepoNotListed = errors.New("the repository is not in the project")
+)
+
+// Project is a named group of repository directories under the workspace root.
+type Project struct {
+	Name  string   `json:"name"`
+	Repos []string `json:"repos"`
+}
+
+// SnapshotProjects returns a copy of the registered projects.
+func (s *State) SnapshotProjects() []Project {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Project, 0, len(s.Projects))
+	for idx := range s.Projects {
+		out = append(out, cloneProject(s.Projects[idx]))
+	}
+	return out
+}
+
+// FindProject returns a copy of the project named name.
+func (s *State) FindProject(name string) (Project, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.projectIndexLocked(name)
+	if !ok {
+		return Project{}, false
+	}
+	return cloneProject(s.Projects[idx]), true
+}
+
+// AddProject registers project and refuses a name already taken.
+func (s *State) AddProject(project Project) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.projectIndexLocked(project.Name); ok {
+		return fmt.Errorf("%w: %q", ErrProjectExists, project.Name)
+	}
+	s.Projects = append(s.Projects, cloneProject(project))
+	return s.saveLocked()
+}
+
+// AddProjectRepo adds repo to project and saves.
+func (s *State) AddProjectRepo(project, repo string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.projectIndexLocked(project)
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrNoProject, project)
+	}
+	if slices.Contains(s.Projects[idx].Repos, repo) {
+		return fmt.Errorf("%w: %q in %q", ErrRepoListed, repo, project)
+	}
+	s.Projects[idx].Repos = append(s.Projects[idx].Repos, repo)
+	return s.saveLocked()
+}
+
+// RemoveProjectRepo drops repo from project and saves.
+func (s *State) RemoveProjectRepo(project, repo string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.projectIndexLocked(project)
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrNoProject, project)
+	}
+	position := slices.Index(s.Projects[idx].Repos, repo)
+	if position < 0 {
+		return fmt.Errorf("%w: %q from %q", ErrRepoNotListed, repo, project)
+	}
+	s.Projects[idx].Repos = slices.Delete(s.Projects[idx].Repos, position, position+1)
+	return s.saveLocked()
+}
+
+// EnsureMonoProject adds a project name holding only the repository name, unless name is already a project.
+func (s *State) EnsureMonoProject(name string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.projectIndexLocked(name); ok {
+		return false, nil
+	}
+	s.Projects = append(s.Projects, Project{Name: name, Repos: []string{name}})
+	return true, s.saveLocked()
+}
+
+// SetSessionProject moves the named session to project and repo in one save and leaves its worktree and directory alone.
+func (s *State) SetSessionProject(name, project, repo string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return fmt.Errorf("%w: %q", errNoSession, name)
+	}
+	previous := s.Sessions[idx]
+	next := previous
+	next.Project, next.Repo = project, repo
+	s.Sessions[idx] = next
+	if err := s.saveLocked(); err != nil {
+		s.Sessions[idx] = previous
+		return fmt.Errorf("record the project of %q: %w", name, err)
+	}
+	return nil
+}
+
+func (s *State) projectIndexLocked(name string) (int, bool) {
+	for idx := range s.Projects {
+		if s.Projects[idx].Name == name {
+			return idx, true
+		}
+	}
+	return 0, false
+}
+
+func (s *State) ensureProjectsLocked() bool {
+	dirty := false
+	for idx := range s.Sessions {
+		sess := &s.Sessions[idx]
+		if sess.Project == "" {
+			continue
+		}
+		if sess.Repo == "" {
+			sess.Repo = sess.Project
+			dirty = true
+		}
+		if _, ok := s.projectIndexLocked(sess.Project); !ok {
+			s.Projects = append(s.Projects, Project{Name: sess.Project, Repos: []string{sess.Project}})
+			dirty = true
+		}
+	}
+	return dirty
+}
+
+func cloneProject(project Project) Project {
+	return Project{Name: project.Name, Repos: append([]string(nil), project.Repos...)}
+}
+
+// RepoName returns the repository directory of the session, falling back to its project for sessions created before repositories.
+func (s Session) RepoName() string {
+	if s.Repo != "" {
+		return s.Repo
+	}
+	return s.Project
+}

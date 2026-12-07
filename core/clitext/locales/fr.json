@@ -9999,5 +9999,24 @@
     "id": "cli.help.param.connection.token",
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
     "other": "lit le jeton Claude dans une saisie masquée et le range au coffre, jamais sur la ligne de commande"
-  }
+  },
+  {"id": "cli.help.cmd.session.set_project", "description": "Aide de la commande session set-project", "other": "rattacher une session à un autre projet de son hôte, en laissant son worktree et son dossier en place"},
+  {"id": "cli.help.param.session.set_project.name", "description": "Aide du paramètre name de la commande session set-project", "other": "la session à déplacer"},
+  {"id": "cli.help.param.session.set_project.project", "description": "Aide du paramètre project de la commande session set-project", "other": "le projet qui reçoit la session"},
+  {"id": "cli.help.param.session.create.repo", "description": "Aide du paramètre repo de la commande session create", "other": "le dépôt du projet dans lequel travaille la session ; obligatoire quand le projet en compte plusieurs"},
+  {"id": "cli.help.cmd.project.list", "description": "Aide de la commande project list", "other": "lister les projets enregistrés et leurs dépôts"},
+  {"id": "cli.help.cmd.project.show", "description": "Aide de la commande project show", "other": "afficher un projet et ses dépôts"},
+  {"id": "cli.help.cmd.project.create", "description": "Aide de la commande project create", "other": "enregistrer un nouveau projet, sans dépôt pour l'instant"},
+  {"id": "cli.help.cmd.project.repo_add", "description": "Aide de la commande project repo-add", "other": "ajouter à un projet un dossier de dépôt du workspace"},
+  {"id": "cli.help.cmd.project.repo_remove", "description": "Aide de la commande project repo-remove", "other": "retirer un dépôt d'un projet ; le dossier est conservé"},
+  {"id": "cli.help.param.project.name", "description": "Aide du paramètre name des verbes project", "other": "le nom du projet"},
+  {"id": "cli.help.param.project.project", "description": "Aide du paramètre project des commandes project repo-add et repo-remove", "other": "le projet qui détient le dépôt"},
+  {"id": "cli.help.param.project.repo", "description": "Aide du paramètre repo des commandes project repo-add et repo-remove", "other": "le nom du dossier du dépôt dans le workspace"},
+  {"id": "cli.project.row", "description": "Ligne d'un projet dans la liste et dans show", "other": "{{.Name}} : {{.Repos}}"},
+  {"id": "cli.project.list_empty", "description": "Sortie de project list quand aucun projet n'est enregistré", "other": "aucun projet n'est enregistré"},
+  {"id": "cli.project.created", "description": "Sortie de project create", "other": "projet {{.Name}} créé"},
+  {"id": "cli.project.repo_added", "description": "Sortie de project repo-add", "other": "dépôt {{.Repo}} ajouté au projet {{.Name}}"},
+  {"id": "cli.project.repo_removed", "description": "Sortie de project repo-remove", "other": "dépôt {{.Repo}} retiré du projet {{.Name}}"},
+  {"id": "cli.project.repo_already", "description": "Erreur quand le dépôt appartient déjà au projet", "other": "le dépôt {{.Repo}} est déjà dans le projet {{.Project}}"},
+  {"id": "cli.session.project_set", "description": "Sortie de session set-project", "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"}
 ]

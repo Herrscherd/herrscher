@@ -1,0 +1,78 @@
+package transcripts
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSummarizeFindsOlderContextBeyondTheTailWindow(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	filler := strings.Repeat("z", 40<<10)
+	var body strings.Builder
+	body.WriteString(`{"ts":"2026-01-01T10:00:00Z","role":"assistant","text":"old","ctx_tokens":900}` + "\n")
+	for range 4 {
+		body.WriteString(`{"role":"user","text":"` + filler + `"}` + "\n")
+	}
+	body.WriteString(`{"ts":"2026-01-01T11:00:00Z","role":"user","text":"newest"}` + "\n")
+	writeFile(t, path, body.String())
+
+	sum := Summarize(path)
+	if sum.LastTs != "2026-01-01T11:00:00Z" || sum.ContextTokens != 900 {
+		t.Fatalf("Summarize = %+v, want last ts of the newest entry and the context of the older turn", sum)
+	}
+}
+
+func TestSummaryCacheReusesTheSummaryUntilTheFileChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	writeFile(t, path, `{"ts":"2026-01-01T10:00:00Z","role":"user","text":"a"}`+"\n")
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache := NewCache()
+	if got := cache.Summary(path).LastTs; got != "2026-01-01T10:00:00Z" {
+		t.Fatalf("first summary = %q", got)
+	}
+
+	writeFile(t, path, `{"ts":"2026-01-01T10:00:01Z","role":"user","text":"a"}`+"\n")
+	if err := os.Chtimes(path, before.ModTime(), before.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Summary(path).LastTs; got != "2026-01-01T10:00:00Z" {
+		t.Fatalf("unchanged size and mtime re-read the file: %q", got)
+	}
+
+	writeFile(t, path, `{"ts":"2026-01-01T10:00:02Z","role":"user","text":"a"}`+"\n")
+	moved := before.ModTime().Add(time.Second)
+	if err := os.Chtimes(path, moved, moved); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Summary(path).LastTs; got != "2026-01-01T10:00:02Z" {
+		t.Fatalf("same size with a new mtime not re-read: %q", got)
+	}
+
+	appendFile(t, path, `{"ts":"2026-01-01T10:00:09Z","role":"user","text":"b"}`+"\n")
+	if err := os.Chtimes(path, moved, moved); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Summary(path).LastTs; got != "2026-01-01T10:00:09Z" {
+		t.Fatalf("grown file with the old mtime not re-read: %q", got)
+	}
+}
+
+func appendFile(t *testing.T, path, body string) {
+	t.Helper()
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+}

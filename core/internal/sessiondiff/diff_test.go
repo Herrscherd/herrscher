@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -383,5 +384,25 @@ func TestDiffNeverReadsAnUntrackedFileBeyondTheFileBound(t *testing.T) {
 	}
 	if !changes.Truncated {
 		t.Fatal("top level not truncated")
+	}
+}
+
+func TestDiffDoesNotOpenAnUntrackedFileBeyondTheFileBound(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("file modes do not deny reads on this system")
+	}
+	dir := newRepo(t)
+	sealed := filepath.Join(dir, "sealed.txt")
+	writeFile(t, sealed, strings.Repeat("x", 4096))
+	if err := os.Chmod(sealed, 0); err != nil {
+		t.Fatal(err)
+	}
+	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: 1024, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: defaultMaxFiles})
+	if err != nil {
+		t.Fatalf("Diff opened an untracked file beyond its bound: %v", err)
+	}
+	file := fileNamed(t, changes, "sealed.txt")
+	if !file.Truncated || file.Patch != "" {
+		t.Fatalf("sealed = %+v", file)
 	}
 }

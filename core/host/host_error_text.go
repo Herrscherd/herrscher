@@ -44,6 +44,15 @@ type hostErrorKey struct {
 func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
 		{errLedgerEntryWithoutToken, clitext.HostFaultLedgerWithoutToken},
+		{errConnectorProposalName, clitext.HostFaultConnectorProposalName},
+		{errConnectorProposalMissing, clitext.HostFaultConnectorProposalMissing},
+		{errConnectorSlotTaken, clitext.HostFaultConnectorSlotTaken},
+		{errConnectorSlotUnchecked, clitext.HostFaultConnectorSlotUnchecked},
+		{errConnectorWindowReversed, clitext.HostFaultConnectorWindowReversed},
+		{errConnectorProposalsRead, clitext.HostFaultConnectorProposalsRead},
+		{errConnectorProposalsWrite, clitext.HostFaultConnectorProposalsWrite},
+		{errConnectorEventsRead, clitext.HostFaultConnectorEventsRead},
+		{errConnectorProposalBusy, clitext.HostFaultConnectorProposalBusy},
 		{errLinkUnrecorded, clitext.HostFaultLinkUnrecorded},
 		{errConnectionTokenVendor, clitext.HostFaultConnectionClaudeOnly},
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},

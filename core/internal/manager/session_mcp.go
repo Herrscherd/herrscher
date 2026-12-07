@@ -69,7 +69,7 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	}
 	spec.Role = role
 	spec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)
-	return h.materializeOn(ctx, sess.Host, spec, sess.Worktree)
+	return h.materializeOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, spec, sess.Worktree)
 }
 
 func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, scope mcpregistry.Scope, role string) error {
@@ -77,7 +77,7 @@ func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, s
 	if err != nil {
 		return err
 	}
-	return h.materializeMCPOn(ctx, sess.Host, sess.Worktree, selection)
+	return h.materializeMCPOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, sess.Worktree, selection)
 }
 
 func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath string, selection agent.MCPSelection) error {

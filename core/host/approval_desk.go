@@ -58,6 +58,23 @@ func (d *approvalDesk) decideVerb(ctx context.Context, session string, req appro
 	return askApproval(bounded, d.approvals, d.sessions, session, req, pol, approval.ModeStrict, d.store.ApprovalWait(), bound)
 }
 
+func (d *approvalDesk) trackedConsent(ctx context.Context, session, rel string, ask bool) bool {
+	subject := "mcp write " + rel
+	req := approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: subject}
+	if !ask {
+		return d.allowedWithoutAsking(session, req)
+	}
+	decision, _ := d.decideVerb(ctx, session, req)
+	return decision == approval.Allow
+}
+
+func (d *approvalDesk) allowedWithoutAsking(session string, req approval.Request) bool {
+	req = addressedTo(d.store, session, req)
+	pol, _ := sessionPolicy(d.messages, d.lang, d.warn, d.store, d.agents, session)
+	decided, _ := pol.Decide(req)
+	return decided == approval.Allow
+}
+
 type approvalConsumer int
 
 const (

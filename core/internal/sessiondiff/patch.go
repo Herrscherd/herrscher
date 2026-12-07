@@ -45,11 +45,11 @@ func (b *patchBudget) assign(file *File, patch string) {
 	b.used += len(patch)
 }
 
-func readTrackedPatches(ctx context.Context, dir, mergeBase string, files []File, budget *patchBudget) error {
+func readTrackedPatches(ctx context.Context, dir, mergeBase string, files []File, budget *patchBudget, env []string) error {
 	if len(files) == 0 {
 		return nil
 	}
-	stream, err := startStream(ctx, dir, trackedDiffArgs(mergeBase)...)
+	stream, err := startStream(ctx, dir, env, trackedDiffArgs(mergeBase)...)
 	if err != nil {
 		return err
 	}

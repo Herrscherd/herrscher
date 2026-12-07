@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func runGit(t *testing.T, dir string, args ...string) string {
@@ -18,6 +19,8 @@ func runGit(t *testing.T, dir string, args ...string) string {
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid",
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=gc.auto", "GIT_CONFIG_VALUE_0=0",
+		"GIT_CONFIG_KEY_1=maintenance.auto", "GIT_CONFIG_VALUE_1=false",
 	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -271,20 +274,38 @@ func TestNumstatReadsRenameRecords(t *testing.T) {
 }
 
 func TestDiffWritesNothingToTheRepository(t *testing.T) {
-	dir := newRepo(t)
-	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
-	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
-	runGit(t, dir, "add", "new.txt")
-	writeFile(t, filepath.Join(dir, "staged-then-edited.txt"), "one\n")
-	runGit(t, dir, "add", "staged-then-edited.txt")
-	writeFile(t, filepath.Join(dir, "staged-then-edited.txt"), "two\n")
-	writeFile(t, filepath.Join(dir, "untracked.txt"), "untracked\n")
-	before := repositorySnapshot(t, dir)
+	t.Run("dirty worktree", func(t *testing.T) {
+		dir := newRepo(t)
+		writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
+		writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
+		runGit(t, dir, "add", "new.txt")
+		writeFile(t, filepath.Join(dir, "staged-then-edited.txt"), "one\n")
+		runGit(t, dir, "add", "staged-then-edited.txt")
+		writeFile(t, filepath.Join(dir, "staged-then-edited.txt"), "two\n")
+		writeFile(t, filepath.Join(dir, "untracked.txt"), "untracked\n")
+		assertDiffWritesNothing(t, dir)
+	})
+	t.Run("tracked file with stale stat", func(t *testing.T) {
+		dir := newRepo(t)
+		runGit(t, dir, "checkout", "-q", "main")
+		writeFile(t, filepath.Join(dir, "stale.txt"), "same\n")
+		runGit(t, dir, "add", "stale.txt")
+		runGit(t, dir, "commit", "-q", "-m", "stale")
+		runGit(t, dir, "checkout", "-q", "-B", "session/x")
+		later := time.Now().Add(time.Hour)
+		if err := os.Chtimes(filepath.Join(dir, "stale.txt"), later, later); err != nil {
+			t.Fatal(err)
+		}
+		assertDiffWritesNothing(t, dir)
+	})
+}
 
+func assertDiffWritesNothing(t *testing.T, dir string) {
+	t.Helper()
+	before := repositorySnapshot(t, dir)
 	if _, err := Diff(t.Context(), dir, DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
-
 	after := repositorySnapshot(t, dir)
 	if before != after {
 		t.Fatalf("repository changed:\nbefore:\n%s\nafter:\n%s", before, after)
@@ -321,7 +342,8 @@ func TestDiffIgnoresUserColorAndExternalDiffConfig(t *testing.T) {
 	runGit(t, dir, "config", "color.ui", "always")
 	runGit(t, dir, "config", "color.diff", "always")
 	runGit(t, dir, "config", "diff.external", "false")
-	runGit(t, dir, "config", "diff.a.textconv", "false")
+	runGit(t, dir, "config", "diff.a.textconv", "tr a-z A-Z")
+	writeFile(t, filepath.Join(dir, ".gitattributes"), "a.txt diff=a\n")
 	writeFile(t, filepath.Join(dir, "a.txt"), "one\nchanged\n")
 
 	changes, err := Diff(t.Context(), dir, DefaultLimits())
@@ -405,4 +427,50 @@ func TestDiffDoesNotOpenAnUntrackedFileBeyondTheFileBound(t *testing.T) {
 	if !file.Truncated || file.Patch != "" {
 		t.Fatalf("sealed = %+v", file)
 	}
+}
+
+func TestDiffSpawnsNoGitForAnUntrackedFileWithoutBudget(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the git spy is a POSIX shell script")
+	}
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
+	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
+	logPath := installGitSpy(t)
+
+	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: 1, MaxFiles: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	added := fileNamed(t, changes, "new.txt")
+	if !added.Truncated || added.Patch != "" {
+		t.Fatalf("new.txt = %+v", added)
+	}
+	calls, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(calls), "--no-index") {
+		t.Fatalf("git diff --no-index spawned without budget:\n%s", calls)
+	}
+}
+
+func installGitSpy(t *testing.T) string {
+	t.Helper()
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	logPath := filepath.Join(t.TempDir(), "git-calls.log")
+	if err := os.WriteFile(logPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\necho \"$*\" >> \"$SESSIONDIFF_GIT_LOG\"\nexec \"" + gitPath + "\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SESSIONDIFF_GIT_LOG", logPath)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return logPath
 }

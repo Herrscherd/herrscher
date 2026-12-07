@@ -25,9 +25,9 @@ type gitStream struct {
 	stderr bytes.Buffer
 }
 
-func startStream(ctx context.Context, dir string, args ...string) (*gitStream, error) {
+func startStream(ctx context.Context, dir string, env []string, args ...string) (*gitStream, error) {
 	runCtx, cancel := context.WithCancel(ctx)
-	stream := &gitStream{name: args[0], cmd: gitCommand(runCtx, dir, nil, args...), cancel: cancel}
+	stream := &gitStream{name: args[0], cmd: gitCommand(runCtx, dir, env, args...), cancel: cancel}
 	stream.cmd.Stderr = &stream.stderr
 	out, err := stream.cmd.StdoutPipe()
 	if err != nil {

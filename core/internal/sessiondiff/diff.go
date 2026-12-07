@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -106,6 +107,15 @@ func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
+	indexEnv, releaseIndex, err := isolatedIndex(ctx, dir)
+	if err != nil {
+		return Changes{}, err
+	}
+	changes, err := diffFromIsolatedIndex(ctx, dir, limits, indexEnv)
+	return changes, errors.Join(err, releaseIndex())
+}
+
+func diffFromIsolatedIndex(ctx context.Context, dir string, limits Limits, indexEnv []string) (Changes, error) {
 	base, err := ResolveBase(ctx, dir)
 	if err != nil {
 		return Changes{}, err
@@ -118,7 +128,7 @@ func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 	if err != nil {
 		return Changes{}, err
 	}
-	tracked, trackedCapped, err := readTracked(ctx, dir, mergeBase, limits.MaxFiles)
+	tracked, trackedCapped, err := readTracked(ctx, dir, mergeBase, limits.MaxFiles, indexEnv)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -127,7 +137,7 @@ func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 		return Changes{}, err
 	}
 	budget := newPatchBudget(limits)
-	err = readTrackedPatches(ctx, dir, mergeBase, tracked, budget)
+	err = readTrackedPatches(ctx, dir, mergeBase, tracked, budget, indexEnv)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -159,12 +169,12 @@ func trackedDiffArgs(mergeBase string, extra ...string) []string {
 	return append(args, mergeBase)
 }
 
-func readTracked(ctx context.Context, dir, mergeBase string, maxFiles int) ([]File, bool, error) {
-	stats, capped, err := readNumstat(ctx, dir, mergeBase, maxFiles)
+func readTracked(ctx context.Context, dir, mergeBase string, maxFiles int, env []string) ([]File, bool, error) {
+	stats, capped, err := readNumstat(ctx, dir, mergeBase, maxFiles, env)
 	if err != nil {
 		return nil, false, err
 	}
-	statuses, _, err := readStatuses(ctx, dir, mergeBase, maxFiles)
+	statuses, _, err := readStatuses(ctx, dir, mergeBase, maxFiles, env)
 	if err != nil {
 		return nil, false, err
 	}
@@ -172,8 +182,8 @@ func readTracked(ctx context.Context, dir, mergeBase string, maxFiles int) ([]Fi
 	return files, capped, err
 }
 
-func readNumstat(ctx context.Context, dir, mergeBase string, maxFiles int) ([]fileStat, bool, error) {
-	stream, err := startStream(ctx, dir, trackedDiffArgs(mergeBase, "--numstat", "-z")...)
+func readNumstat(ctx context.Context, dir, mergeBase string, maxFiles int, env []string) ([]fileStat, bool, error) {
+	stream, err := startStream(ctx, dir, env, trackedDiffArgs(mergeBase, "--numstat", "-z")...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -183,8 +193,8 @@ func readNumstat(ctx context.Context, dir, mergeBase string, maxFiles int) ([]fi
 	return stats, capped, err
 }
 
-func readStatuses(ctx context.Context, dir, mergeBase string, maxFiles int) ([]statusRecord, bool, error) {
-	stream, err := startStream(ctx, dir, trackedDiffArgs(mergeBase, "--name-status", "-z")...)
+func readStatuses(ctx context.Context, dir, mergeBase string, maxFiles int, env []string) ([]statusRecord, bool, error) {
+	stream, err := startStream(ctx, dir, env, trackedDiffArgs(mergeBase, "--name-status", "-z")...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -275,7 +285,7 @@ func joinFiles(stats []fileStat, statuses []statusRecord) ([]File, error) {
 }
 
 func listUntracked(ctx context.Context, dir string, room int) ([]string, bool, error) {
-	stream, err := startStream(ctx, dir, "ls-files", "--others", "--exclude-standard", "-z")
+	stream, err := startStream(ctx, dir, nil, "ls-files", "--others", "--exclude-standard", "-z")
 	if err != nil {
 		return nil, false, err
 	}
@@ -329,6 +339,10 @@ func untrackedFile(ctx context.Context, dir, path string, budget *patchBudget) (
 		return file, nil
 	}
 	file.Added = countLines(content)
+	if budget.allowance(0) == 0 {
+		file.Truncated = hasContent(file)
+		return file, nil
+	}
 	patch, err := untrackedPatch(ctx, dir, path)
 	if err != nil {
 		return File{}, err
@@ -374,4 +388,43 @@ func summarize(base, mergeBase, head string, files []File) Changes {
 		}
 	}
 	return changes
+}
+
+const (
+	indexFileName = "index"
+	indexFileMode = 0o600
+)
+
+func isolatedIndex(ctx context.Context, dir string) ([]string, func() error, error) {
+	indexPath, err := gitOutput(ctx, dir, "rev-parse", "--git-path", indexFileName)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !filepath.IsAbs(indexPath) {
+		indexPath = filepath.Join(dir, indexPath)
+	}
+	scratch, err := os.MkdirTemp("", "sessiondiff-index-")
+	if err != nil {
+		return nil, nil, fmt.Errorf("create index scratch directory: %w", err)
+	}
+	release := func() error { return os.RemoveAll(scratch) }
+	copyPath := filepath.Join(scratch, indexFileName)
+	if err := copyIndex(indexPath, copyPath); err != nil {
+		return nil, nil, errors.Join(err, release())
+	}
+	return []string{"GIT_INDEX_FILE=" + copyPath}, release, nil
+}
+
+func copyIndex(source, destination string) error {
+	content, err := os.ReadFile(source)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read git index: %w", err)
+	}
+	if err := os.WriteFile(destination, content, indexFileMode); err != nil {
+		return fmt.Errorf("copy git index: %w", err)
+	}
+	return nil
 }

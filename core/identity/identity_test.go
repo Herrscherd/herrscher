@@ -139,3 +139,29 @@ func TestFromDirFlattensAValueThatSpansLines(t *testing.T) {
 		t.Fatalf("String() spans lines and can forge context: %q", got.String())
 	}
 }
+
+func TestFromDirAsksGitOnce(t *testing.T) {
+	isolate(t)
+	repo := gitRepo(t)
+	git(t, repo, "config", "user.name", "Jane Doe")
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := filepath.Join(t.TempDir(), "calls")
+	bin := t.TempDir()
+	script := "#!/bin/sh\necho call >> " + calls + "\nexec " + realGit + " \"$@\"\n"
+	if err = os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	FromDir(t.Context(), repo)
+	logged, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(logged), "call"); n != 1 {
+		t.Fatalf("FromDir ran git %d times, want 1", n)
+	}
+}

@@ -17,6 +17,8 @@ import (
 
 const gitTimeout = 2 * time.Second
 
+const identityKeys = `^(user\.name|user\.email|github\.user)$`
+
 // Identity is what git knows about the human at the keyboard. Every field is
 // optional; the zero value means git had nothing to say.
 type Identity struct {
@@ -47,21 +49,28 @@ func FromDir(ctx context.Context, dir string) Identity {
 	if dir == "" {
 		return Identity{}
 	}
+	values := gitConfig(ctx, dir)
 	return Identity{
-		Name:   gitConfig(ctx, dir, "user.name"),
-		Email:  gitConfig(ctx, dir, "user.email"),
-		GitHub: gitConfig(ctx, dir, "github.user"),
+		Name:   values["user.name"],
+		Email:  values["user.email"],
+		GitHub: values["github.user"],
 	}
 }
 
-func gitConfig(ctx context.Context, dir, key string) string {
+func gitConfig(ctx context.Context, dir string) map[string]string {
+	values := make(map[string]string)
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "config", "--get", key).Output()
+	out, err := exec.CommandContext(ctx, "git", "-C", dir, "config", "--get-regexp", "-z", identityKeys).Output()
 	if err != nil {
-		return ""
+		return values
 	}
-	return flatten(string(out))
+	for _, record := range strings.Split(string(out), "\x00") {
+		if key, value, found := strings.Cut(record, "\n"); found {
+			values[key] = flatten(value)
+		}
+	}
+	return values
 }
 
 func flatten(raw string) string {

@@ -222,10 +222,17 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 }
 
 func runWorktreeCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	if !worktreeRoutesToFacade(args) {
-		return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args)
+	return routeWorktree(args,
+		func() error { return host.RunWorktree(ctx, messages, hostMessages, args) },
+		func() error { return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args) },
+	)
+}
+
+func routeWorktree(args []string, facade, registry func() error) error {
+	if worktreeRoutesToFacade(args) {
+		return facade()
 	}
-	return host.RunWorktree(ctx, messages, hostMessages, args)
+	return registry()
 }
 
 func worktreeRoutesToFacade(args []string) bool {

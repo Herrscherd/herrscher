@@ -61,8 +61,7 @@ func rgb(red, green, blue int, bold bool) Style {
 	return sgr(code)
 }
 
-// Tag writes text as a chip: padded inside the chip style, or between brackets when the
-// palette paints nothing.
+// Tag writes text as a chip, or between brackets when the palette paints nothing.
 func Tag(style Style, text string) string {
 	if style == nil {
 		return "[" + text + "]"

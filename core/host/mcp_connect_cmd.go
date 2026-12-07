@@ -73,11 +73,12 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 	if err := r.keeper.SaveTokens(ctx, name, tokens); err != nil {
 		return "", r.vaultFailure(err)
 	}
-	out, err := r.restart(ctx, input)
-	if err == nil {
-		r.signIns.signalConnected()
+	out, restartErr := r.restart(ctx, input)
+	if restartErr != nil {
+		return out, restartErr
 	}
-	return out, err
+	r.signIns.signalConnected()
+	return out, nil
 }
 
 func (r mcpRegistry) printLink(link string) {

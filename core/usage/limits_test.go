@@ -75,6 +75,22 @@ func TestRefusedReadingIsNotReusedWithinTheSameMinute(t *testing.T) {
 	}
 }
 
+func TestRenewedCredentialReplacesTheAccountEntry(t *testing.T) {
+	now := testNow()
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	for renewal := 1; renewal <= 5; renewal++ {
+		reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: float64(renewal)}}}
+		target := []Target{{Vendor: "claude", Account: "work", Read: reader.read, Credential: fmt.Sprintf("token-%d", renewal)}}
+		got := cache.Read(context.Background(), target)[0]
+		if got.Limits[0].UsedPercent != float64(renewal) {
+			t.Fatalf("renewal %d read %v, want its own reading", renewal, got.Limits)
+		}
+	}
+	if len(cache.entries) != 1 {
+		t.Fatalf("entries = %d after 5 renewals of one account, want 1", len(cache.entries))
+	}
+}
+
 func TestLimitsCacheReusesReadingWithinTTL(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}

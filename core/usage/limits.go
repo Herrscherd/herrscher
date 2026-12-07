@@ -63,13 +63,14 @@ type Target struct {
 
 // AccountLimits is the limits of one account as they were read.
 type AccountLimits struct {
-	Vendor  string            `json:"vendor"`
-	Account string            `json:"account,omitempty"`
-	Default bool              `json:"default,omitempty"`
-	Status  LimitsStatus      `json:"status"`
-	ReadAt  time.Time         `json:"readAt"`
-	Limits  []contracts.Limit `json:"limits,omitempty"`
-	refused bool
+	Vendor     string            `json:"vendor"`
+	Account    string            `json:"account,omitempty"`
+	Default    bool              `json:"default,omitempty"`
+	Status     LimitsStatus      `json:"status"`
+	ReadAt     time.Time         `json:"readAt"`
+	Limits     []contracts.Limit `json:"limits,omitempty"`
+	refused    bool
+	credential string
 }
 
 // Refused tells whether the vendor refused the credential of the account, which has expired or was revoked.
@@ -82,7 +83,7 @@ type LimitsCache struct {
 	Now      func() time.Time
 	Timeout  time.Duration
 	mu       sync.Mutex
-	entries  map[limitsKey]AccountLimits
+	entries  map[AccountKey]AccountLimits
 	inflight map[limitsKey]*pendingRead
 }
 
@@ -135,9 +136,9 @@ func (c *LimitsCache) readOne(ctx context.Context, target Target) AccountLimits 
 	key := limitsKey{AccountKey: AccountKey{Vendor: target.Vendor, Account: string(target.Account)}, credential: target.Credential}
 	now := c.Now()
 	c.mu.Lock()
-	cached, ok := c.entries[key]
+	cached, ok := c.entries[key.AccountKey]
 	c.mu.Unlock()
-	if ok && now.Sub(cached.ReadAt) < cached.reusableFor() {
+	if ok && cached.credential == key.credential && now.Sub(cached.ReadAt) < cached.reusableFor() {
 		return cached
 	}
 	readCtx, cancel := context.WithTimeout(ctx, c.timeout())
@@ -176,12 +177,13 @@ func (c *LimitsCache) store(key limitsKey, entry AccountLimits) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries == nil {
-		c.entries = make(map[limitsKey]AccountLimits)
+		c.entries = make(map[AccountKey]AccountLimits)
 	}
-	if known, ok := c.entries[key]; ok && known.ReadAt.After(entry.ReadAt) {
+	entry.credential = key.credential
+	if known, ok := c.entries[key.AccountKey]; ok && known.ReadAt.After(entry.ReadAt) {
 		return
 	}
-	c.entries[key] = entry
+	c.entries[key.AccountKey] = entry
 }
 
 func (c *LimitsCache) readWithin(ctx context.Context, key limitsKey, target Target) ([]contracts.Limit, error) {

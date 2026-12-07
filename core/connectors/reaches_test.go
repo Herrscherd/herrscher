@@ -15,20 +15,24 @@ func TestReachesFollowsTheAccessOfEachInstance(t *testing.T) {
 		Instance{Name: "hidden", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessNone}},
 	)
 	cases := []struct {
-		name   string
-		effect contracts.Effect
-		want   bool
+		name  string
+		level contracts.Level
+		want  bool
 	}{
-		{"reader", contracts.EffectRead, true},
-		{"reader", contracts.EffectWrite, false},
-		{"writer", contracts.EffectRead, true},
-		{"writer", contracts.EffectWrite, true},
-		{"hidden", contracts.EffectRead, false},
-		{"missing", contracts.EffectRead, false},
+		{"reader", contracts.LevelRead, true},
+		{"reader", contracts.LevelWrite, false},
+		{"reader", contracts.LevelSend, false},
+		{"reader", contracts.LevelAdmin, false},
+		{"writer", contracts.LevelRead, true},
+		{"writer", contracts.LevelWrite, true},
+		{"writer", contracts.LevelSend, true},
+		{"writer", contracts.LevelAdmin, false},
+		{"hidden", contracts.LevelRead, false},
+		{"missing", contracts.LevelRead, false},
 	}
 	for _, tc := range cases {
-		if got := service.Reaches(karamon, tc.name, tc.effect); got != tc.want {
-			t.Errorf("Reaches(%s, %v) = %v, want %v", tc.name, tc.effect, got, tc.want)
+		if got := service.Reaches(karamon, tc.name, tc.level); got != tc.want {
+			t.Errorf("Reaches(%s, %v) = %v, want %v", tc.name, tc.level, got, tc.want)
 		}
 	}
 }
@@ -39,20 +43,22 @@ func TestReachesFolderByFolderNeedsOneInstancePerLevel(t *testing.T) {
 		Instance{Name: "neublox", Kind: connectorstest.KindLinked, Folders: []string{"Neublox"}, Agents: map[string]Access{"karamon": AccessRead}},
 		Instance{Name: "karamon-docs", Kind: connectorstest.KindLinked, Folders: []string{"Karamon/docs"}, Agents: map[string]Access{"karamon": AccessWrite}},
 	)
-	if !service.Reaches(karamon, "neublox", contracts.EffectRead) {
+	if !service.Reaches(karamon, "neublox", contracts.LevelRead) {
 		t.Fatal("the read folder is not reached for a read")
 	}
-	if service.Reaches(karamon, "neublox", contracts.EffectWrite) {
+	if service.Reaches(karamon, "neublox", contracts.LevelWrite) {
 		t.Fatal("a read folder is reached for a write")
 	}
-	if !service.Reaches(karamon, "karamon-docs", contracts.EffectWrite) {
+	if !service.Reaches(karamon, "karamon-docs", contracts.LevelWrite) {
 		t.Fatal("the write folder is not reached for a write")
 	}
 }
 
 func TestTheOperatorReachesEveryInstance(t *testing.T) {
 	_, service := fakeService(t, Instance{Name: "hidden", Kind: connectorstest.KindLinked, Default: AccessNone})
-	if !service.Reaches(Caller{}, "hidden", contracts.EffectWrite) {
-		t.Fatal("the operator is refused an instance")
+	for _, level := range []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin} {
+		if !service.Reaches(Caller{}, "hidden", level) {
+			t.Fatalf("the operator is refused an instance at level %v", level)
+		}
 	}
 }

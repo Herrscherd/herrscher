@@ -352,16 +352,16 @@ func (v *connectorVerbs) caller(ctx context.Context) connectors.Caller {
 	return connectorCallerOf(v.store, principalOf(ctx))
 }
 
-func (v *connectorVerbs) reaches(ctx context.Context, path []string, input contracts.Input) bool {
+func (v *connectorVerbs) reaches(ctx context.Context, path []string, input contracts.Input, level contracts.Level) (bool, error) {
 	spec, ok := v.operationOf(path)
 	if !ok {
-		return false
+		return false, nil
 	}
 	request, err := v.request(spec, input)
 	if err != nil {
-		return false
+		return false, err
 	}
-	return v.service.Reaches(v.caller(ctx), request.Target, spec.Effect)
+	return v.service.Reaches(v.caller(ctx), request.Target, level), nil
 }
 
 func connectorCallerOf(store *state.State, principal authz.Principal) connectors.Caller {

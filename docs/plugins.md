@@ -75,85 +75,37 @@ reaches and the level it asks for:
 |------------|-------|--------------------------------------------------------------|
 | folder     | read  | `drive ls`, `drive read`                                     |
 | folder     | write | `drive write`                                                |
-| mailbox    | read  | `mail ls`, `mail labels`, `mail read`                       |
-| mailbox    | draft | `mail draft`                                                 |
-| mailbox    | send  | `mail send`                                                  |
+| mailbox    | read  | `mail ls`, `mail labels`, `mail read`                        |
+| mailbox    | admin | `mail draft`, `mail send`                                    |
 | connection | read  | `calendar calendars`, `calendar events`, `calendar free`, `channel read` |
 | connection | write | `calendar create`, `message delete`, `message edit`, `message react`, `message unreact` |
-| connection | send  | `calendar invite`, `channel post`, `message reply`           |
+| connection | send  | `channel post`, `message reply`                              |
+| connection | admin | `calendar invite`                                            |
 
-A verb outside this table is undeclared. An undeclared verb of a plugin runs for
+The level `admin` is the operator's alone: a session never runs it, whatever its
+role, as the connector effect `admin` says. A declared level always matches the
+effect of its connector operation, and a test in the root package fails when they
+differ.
+
+A verb outside this table is undeclared. An undeclared verb of a gateway runs for
 the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
 it, and a session cannot put it to the operator either. The refusal says the verb
-declares no resource or level.
+declares no resource or level. An undeclared verb of a connector is not refused by
+that rule: it follows its connector class, which a session's call passes through
+the effect of the operation before the operator is asked.
 
-A declared verb is also checked against the level the subject holds on its
-resource. For a verb of a connector, that level is the grant of the instance
-(`connectors.Service.Reaches`, the same model the connector's own operations use).
-A gateway verb holds its declared level, since no grant store exists for gateways
-yet. A grant is set per instance, so an agent that needs a read on one folder and
-a write on another needs one connector instance per folder.
+A declared verb is checked against the level the subject holds on its resource,
+and the check decides in both cases:
 
-To contribute a verb the table already declares, name it with the declared words.
-The Discord gateway declares `channel read`, and the host prefixes it with the
-plugin kind, so the operator types `discord channel read`. The host looks the
-declaration up without that prefix. The example below contributes `channel read`
-and pins its declaration in a test:
+- For a verb of a connector, the level is the grant of the instance
+  (`connectors.Service.Reaches`): a read needs a read grant, a write or a send
+  needs a write grant, and admin is the operator's alone. A grant is set per
+  instance, so an agent that needs a read on one folder and a
+  write on another needs one connector instance per folder.
+- For a verb of a gateway, the declared level is granted by the declaration
+  itself. No grant store exists for gateways yet, so the level records what the
+  verb touches, and the declaration alone decides who runs it.
 
-```go
-package discord
-
-import (
-	"context"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-)
-
-func Commands(read func(context.Context, string) (string, error)) []contracts.Cmd {
-	return []contracts.Cmd{
-		contracts.New("channel", "read").
-			Param("channel", "discord.channel.read.channel", true).
-			Reads().
-			Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-				body, err := read(ctx, in.Get("channel"))
-				if err != nil {
-					return contracts.Result{}, err
-				}
-				return contracts.DataResult(body), nil
-			}),
-	}
-}
-```
-
-```go
-package discord_test
-
-import (
-	"testing"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-)
-
-func TestChannelReadIsDeclaredAsAConnectionRead(t *testing.T) {
-	access, ok := contracts.AccessOf("channel read")
-	if !ok {
-		t.Fatal("channel read is not declared: the table in herrscher-contracts must hold it")
-	}
-	if access.Resource != contracts.ResourceConnection || access.Level != contracts.LevelRead {
-		t.Fatalf("channel read declares %+v, want a connection read", access)
-	}
-}
-
-func TestAVerbOutsideTheTableIsUndeclared(t *testing.T) {
-	if _, ok := contracts.AccessOf("channel pin"); ok {
-		t.Fatal("channel pin must stay undeclared until the table holds it")
-	}
-}
-```
-
-The refusal of an undeclared verb is pinned in `core/host`
-(`TestAnUndeclaredPluginVerbIsRefusedWithItsReason`), and the level check in
-`core/internal/authz` (`TestAContributedVerbRunsOnlyAtTheLevelTheSubjectHolds`).
 
 A new verb, one the table does not hold yet, is added to `herrscher-contracts`
 first, with its resource and level, and a test that fails until it is there. Until

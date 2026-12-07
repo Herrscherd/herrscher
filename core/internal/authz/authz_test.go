@@ -841,16 +841,20 @@ func TestAContributedVerbRunsOnlyAtTheLevelTheSubjectHolds(t *testing.T) {
 		{"folder read with read", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelRead}, []contracts.Level{contracts.LevelRead}, true},
 		{"folder write with read only", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelWrite}, []contracts.Level{contracts.LevelRead}, false},
 		{"folder write with write", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelWrite}, []contracts.Level{contracts.LevelWrite}, true},
-		{"mailbox send with draft only", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelDraft}, false},
+		{"mailbox admin with send only", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelAdmin}, []contracts.Level{contracts.LevelSend}, false},
+		{"mailbox admin with admin", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelAdmin}, []contracts.Level{contracts.LevelAdmin}, true},
 		{"mailbox send with send", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelSend}, true},
-		{"mailbox draft with draft", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelDraft}, []contracts.Level{contracts.LevelDraft}, true},
 		{"mailbox read with nothing granted", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelRead}, nil, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r := Request{Principal: SessionPrincipal("revue"), Path: []string{"verb"}, Contributed: true, Access: &tc.access, Granted: tc.granted}
-			if ok, _ := Decide(r, RoleAgent); ok != tc.runs {
+			ok, why := Decide(r, RoleAgent)
+			if ok != tc.runs {
 				t.Fatalf("Decide = %v, want %v", ok, tc.runs)
+			}
+			if !ok && why == "" {
+				t.Fatal("a refusal carries no reason")
 			}
 			if Unreached(r, RoleAgent) == tc.runs {
 				t.Fatalf("Unreached = %v, want %v", Unreached(r, RoleAgent), !tc.runs)

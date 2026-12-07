@@ -176,22 +176,26 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	if namesNoRule(path, input) {
 		return admission{}, errApproveRuleUsesRules
 	}
+	if principal.Session != "" {
+		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
+			return admission{}, err
+		}
+	}
 	contributed := h.isContributedCommand(args)
 	access := declaredAccess(path, contributed)
+	granted, err := h.grantedLevels(ctx, path, input, access)
+	if err != nil {
+		return admission{}, h.localized(err)
+	}
 	req := authz.Request{
 		Principal:   principal,
 		Path:        path,
 		Contributed: contributed,
 		Access:      access,
-		Granted:     h.grantedLevels(ctx, path, input, access),
+		Granted:     granted,
 		Connector:   h.verbClass(path),
 		Subject:     h.subjectOf(principal, path, input),
 		Person:      personOf(h.st, principal),
-	}
-	if principal.Session != "" {
-		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
-			return admission{}, err
-		}
 	}
 	subject := h.callSubject(path, input, args)
 	shown := h.displaySubject(path, input, subject)
@@ -224,15 +228,22 @@ func declaredAccess(path []string, contributed bool) *contracts.Access {
 	return &access
 }
 
-func (h *hub) grantedLevels(ctx context.Context, path []string, input contracts.Input, access *contracts.Access) []contracts.Level {
+func (h *hub) grantedLevels(ctx context.Context, path []string, input contracts.Input, access *contracts.Access) ([]contracts.Level, error) {
 	if access == nil {
-		return nil
+		return nil, nil
 	}
-	reached, isConnector := h.connectors.reach(ctx, path, input)
-	if isConnector && !reached {
-		return nil
+	verbs, isConnector := h.connectors.of(path)
+	if !isConnector {
+		return declaredLevels(access), nil
 	}
-	return declaredLevels(access)
+	reached, err := verbs.reaches(ctx, path, input, access.Level)
+	if err != nil {
+		return nil, err
+	}
+	if !reached {
+		return nil, nil
+	}
+	return declaredLevels(access), nil
 }
 
 func declaredLevels(access *contracts.Access) []contracts.Level {

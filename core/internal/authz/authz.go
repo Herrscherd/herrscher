@@ -293,7 +293,8 @@ func Decide(req Request, role Role) (bool, string) {
 		return false, refusal(req, role, verb)
 	}
 	if Unreached(req, role) {
-		return false, ""
+		return false, fmt.Sprintf("herrscher: %#q needs the level %#q on its %#q, which %s does not hold",
+			verb, req.Access.Level, req.Access.Resource, req.Principal.ID)
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, fmt.Sprintf(

@@ -20,21 +20,24 @@ const (
 	AccessRead
 	// AccessWrite also lets the agent ask to write a file, each write put to the operator.
 	AccessWrite
+	// AccessSend also lets the agent send what it wrote, granted by the operator alone.
+	AccessSend
 )
 
 const (
 	accessNoneName  = "none"
 	accessReadName  = "read"
 	accessWriteName = "write"
+	accessSendName  = "send"
 )
 
-// UnknownAccessError reports an access level that is none of none, read and write.
+// UnknownAccessError reports an access level that is none of none, read, write and send.
 type UnknownAccessError struct {
 	Value string
 }
 
 func (e *UnknownAccessError) Error() string {
-	return fmt.Sprintf("access %q is none of none, read and write", e.Value)
+	return fmt.Sprintf("access %q is none of none, read, write and send", e.Value)
 }
 
 // ParseAccess reads an access level as an operator writes it.
@@ -46,6 +49,8 @@ func ParseAccess(raw string) (Access, error) {
 		return AccessRead, nil
 	case accessWriteName:
 		return AccessWrite, nil
+	case accessSendName:
+		return AccessSend, nil
 	}
 	return AccessNone, &UnknownAccessError{Value: raw}
 }
@@ -58,6 +63,8 @@ func (a Access) String() string {
 		return accessReadName
 	case AccessWrite:
 		return accessWriteName
+	case AccessSend:
+		return accessSendName
 	}
 	return fmt.Sprintf("access(%d)", int(a))
 }

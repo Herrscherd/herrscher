@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func bindSessionConnection(messages *hostMessages, store *state.State, catalog connectionCatalog, sess state.Session, now time.Time) (state.Session, error) {
@@ -38,7 +39,7 @@ func bindSessionConnection(messages *hostMessages, store *state.State, catalog c
 	return sess, nil
 }
 
-func boundSeedBackend(messages *hostMessages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *ModelDiscovery, sessions *sessionTable, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
+func boundSeedBackend(messages *hostMessages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, sessions *sessionTable, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
 	return func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
 		bound, err := bindSessionConnection(messages, store, catalog, sess, time.Now())
 		if err != nil {
@@ -48,6 +49,6 @@ func boundSeedBackend(messages *hostMessages, store *state.State, catalog connec
 		if err != nil {
 			return nil, err
 		}
-		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig)
+		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig)
 	}
 }

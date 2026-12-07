@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 // BackendRequest is everything building a backend needs.
@@ -25,7 +26,10 @@ type BackendRequest struct {
 	Resume       string
 	ModelID      string
 	Account      string
+	Connection   string
 	AccountRoot  string
+	Limits       *usage.LimitsCache
+	Plugins      []contracts.Plugin
 	Keys         *keyproxy.Proxy
 	Models       *ModelDiscovery
 	Session      string
@@ -55,6 +59,13 @@ func BuildBackendFor(ctx context.Context, owner *Messages, req BackendRequest) (
 	return buildBackendFor(ctx, owner.owner, req)
 }
 
+func (req BackendRequest) backendPlugins() []contracts.Plugin {
+	if req.Plugins != nil {
+		return req.Plugins
+	}
+	return contracts.Default.Backends()
+}
+
 func buildBackendFor(ctx context.Context, messages *hostMessages, req BackendRequest) (contracts.Backend, error) {
 	backend, release, err := buildBackend(ctx, messages, req)
 	if err != nil {
@@ -64,7 +75,7 @@ func buildBackendFor(ctx context.Context, messages *hostMessages, req BackendReq
 }
 
 func buildBackend(ctx context.Context, messages *hostMessages, req BackendRequest) (contracts.Backend, func(), error) {
-	plugins := contracts.Default.Backends()
+	plugins := req.backendPlugins()
 	if req.ModelID == "" && ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly {
 		return nil, noRelease, errGatewayOnlyNoModel
 	}
@@ -105,7 +116,10 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	if cfg.Settings == nil {
 		cfg.Settings = make(map[string]string)
 	}
-	env, release, err := sessionEnv(messages, req, desired, route)
+	if refusal := req.claudeTokenRefusal(ctx, messages, plugin); refusal != nil {
+		return failWith(refusal)
+	}
+	env, release, err := sessionEnv(ctx, messages, req, desired, route)
 	if err != nil {
 		return failWith(err)
 	}
@@ -233,10 +247,10 @@ func setIfPresent(settings map[string]string, key, value string) {
 }
 
 func newSeedBackend(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, models, "", "")
+	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", "")
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, token, mcpConfig string) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token, mcpConfig string) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,
@@ -247,6 +261,8 @@ func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess s
 		Resume:       sess.ResumeToken,
 		ModelID:      sess.ModelID,
 		Account:      sess.Account,
+		Connection:   sess.Connection,
+		Limits:       limits,
 		Keys:         keys,
 		Models:       models,
 		Session:      sess.Name,

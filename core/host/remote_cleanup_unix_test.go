@@ -10,12 +10,8 @@ import (
 	"testing"
 )
 
-func shortSocketRoot() (string, error) {
-	return os.MkdirTemp("/tmp", "rsc")
-}
-
 func TestRemoteSocketCleanupRemovesOnlyTheNamedSocket(t *testing.T) {
-	root, err := shortSocketRoot()
+	root, err := makeShortRoot()
 	if err != nil {
 		t.Fatal(err)
 	}

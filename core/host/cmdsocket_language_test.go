@@ -25,7 +25,7 @@ func (d *languageDispatcher) Dispatch(ctx context.Context, _ []string) (string, 
 }
 
 func TestCommandSocketHandsTheClientLanguageToTheVerb(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	disp := &languageDispatcher{}
@@ -47,7 +47,7 @@ func TestDaemonDispatchSendsTheClientConfigLanguage(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(stateDir, "config.json"), []byte(`{"language":"fr"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	disp := &languageDispatcher{}
@@ -75,7 +75,7 @@ func TestSocketRequestInFrenchGetsTheRealScrollbackVerbInFrench(t *testing.T) {
 	if err := reg.Add(sessionScrollbackVerb(partDir, fixedLanguageSource(i18n.English))); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), path, registryDispatcher{reg: reg}, defaultCommandReadTimeout)

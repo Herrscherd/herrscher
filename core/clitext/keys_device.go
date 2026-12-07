@@ -76,6 +76,7 @@ const (
 	FaultScopedAnswerRole            = "cli.host.fault.scoped_answer_role"
 	FaultHumanAnswerRole             = "cli.host.fault.human_answer_role"
 	FaultRoleNeedsLocal              = "cli.host.fault.role_needs_local"
+	FaultVerbUndeclared              = "cli.host.fault.verb_undeclared"
 	DeviceFaultAuthorityMissing      = "cli.host.fault.device_authority_missing"
 	DeviceFaultRequestTooLarge       = "cli.host.fault.device_request_too_large"
 	DeviceFaultName                  = "cli.host.fault.device_name"
@@ -153,6 +154,7 @@ func deviceKeys() map[Key][]string {
 		FaultScopedAnswerRole:            nil,
 		FaultHumanAnswerRole:             nil,
 		FaultRoleNeedsLocal:              nil,
+		FaultVerbUndeclared:              nil,
 		DeviceFaultAuthorityMissing:      nil,
 		DeviceFaultRequestTooLarge:       nil,
 		DeviceFaultName:                  nil,

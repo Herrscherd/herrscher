@@ -188,7 +188,7 @@ func privateDir(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(tmpRoot, id)
+	dir := filepath.Join(os.TempDir(), id)
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

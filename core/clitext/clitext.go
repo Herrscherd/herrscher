@@ -37,7 +37,7 @@ var (
 )
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), vaultKeys(), connectionKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionChangesKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), vaultKeys(), connectionKeys())
 }
 
 func loadCatalog() (*i18n.Catalog, error) {
@@ -139,6 +139,8 @@ const (
 	ParamCategory   = "Category"
 	ParamOwner      = "Owner"
 	ParamPerson     = "Person"
+	ParamLevel      = "Level"
+	ParamResource   = "Resource"
 	ParamFailure    = "Failure"
 	ParamWait       = "Wait"
 	ParamModel      = "Model"
@@ -206,6 +208,9 @@ const (
 	ParamRoles      = "Roles"
 	ParamPrincipal  = "Principal"
 	ParamRole       = "Role"
+	ParamOwnSession = "OwnSession"
+	ParamHeld       = "Held"
+	ParamNeeded     = "Needed"
 	ParamServer     = "Server"
 	ParamDropped    = "Dropped"
 	ParamAccepted   = "Accepted"

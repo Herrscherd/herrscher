@@ -38,6 +38,8 @@ var (
 	errSourceNotSet                = errors.New("no source set; run /set source <path> first")
 	errWorktreeSubcommand          = errors.New("worktree: want one of create, pre-existing, remove, materialize")
 	errWorktreeMaterializeRequired = errors.New("worktree materialize: --worktree is required")
+	errWorktreeSessionsRead        = errors.New("worktree: cannot read the sessions directory")
+	errWorktreeStat                = errors.New("worktree: cannot inspect the worktree")
 	errSeedTimeout                 = errors.New("seed timeout")
 	errSeedArchivedSession         = errors.New("seed refused: the session is archived")
 	errNoBackendPlugin             = errors.New("no backend plugin registered")
@@ -121,6 +123,7 @@ func (e *unknownModeError) Error() string {
 var (
 	errScopedAnswerRole = errors.New("a standing answer, with --always or --session, needs the owner or the operator role")
 	errHumanAnswerRole  = errors.New("a request about herrscher's devices or roles is answered by the owner only")
+	errVerbUndeclared   = errors.New("this verb declares no resource or level, so only the owner runs it: a plugin verb needs its resource and level declared in herrscher-contracts before a role other than owner can run it")
 	errRoleNeedsLocal   = errors.New("the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
 )
 
@@ -132,12 +135,26 @@ func (e *approvalPersonError) Error() string {
 	return "this approval is addressed to " + e.person + "; only an owner, or an operator or device linked to " + e.person + ", may answer it"
 }
 
+type levelUnheldError struct {
+	verb     string
+	level    string
+	resource string
+}
+
+func (e *levelUnheldError) Error() string {
+	return "herrscher: " + e.verb + " needs the level " + e.level + " on its " + e.resource + ", which the instance does not grant"
+}
+
 type accessDeniedError struct {
-	Reason string
+	Reason  string
+	Refusal authz.Refusal
 }
 
 func (e *accessDeniedError) Error() string {
-	return e.Reason
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return "herrscher: `" + e.Refusal.Verb + "` is refused"
 }
 
 type modelNotRedirectableError struct {

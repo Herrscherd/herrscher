@@ -58,6 +58,9 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectorScheduleCapped, clitext.HostFaultScheduleCapped},
 		{errConnectorProposalBusy, clitext.HostFaultConnectorProposalBusy},
 		{errLinkUnrecorded, clitext.HostFaultLinkUnrecorded},
+		{errConnectionTokenVendor, clitext.HostFaultConnectionClaudeOnly},
+		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
+		{errClaudeTokenExhausted, clitext.HostFaultClaudeQuotaExhausted},
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
 		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},
@@ -142,6 +145,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errSourceNotSet, "cli.host.fault.source_not_set"},
 		{errWorktreeSubcommand, "cli.host.fault.worktree_subcommand"},
 		{errWorktreeMaterializeRequired, "cli.host.fault.worktree_materialize_required"},
+		{errWorktreeSessionsRead, "cli.host.fault.worktree_sessions_read"},
+		{errWorktreeStat, "cli.host.fault.worktree_stat"},
 		{errSeedTimeout, "cli.host.fault.seed_timeout"},
 		{errSeedArchivedSession, "cli.host.fault.seed_archived_session"},
 		{errNoBackendPlugin, "cli.host.fault.no_backend_plugin"},
@@ -203,9 +208,11 @@ func hostErrorKeys() []hostErrorKey {
 		{errScopedAnswerRole, clitext.FaultScopedAnswerRole},
 		{errHumanAnswerRole, clitext.FaultHumanAnswerRole},
 		{errRoleNeedsLocal, clitext.FaultRoleNeedsLocal},
+		{errVerbUndeclared, clitext.FaultVerbUndeclared},
 		{errIdentityUnlinked, clitext.HostFaultIdentityUnlinked},
 		{errPersonNeedsOperator, clitext.HostFaultPersonOperator},
 		{errConnectionNeedsOperator, clitext.HostFaultConnectionOperator},
+		{connectors.ErrUnknownEffect, clitext.HostFaultUnknownEffect},
 		{errConnectionRefMissing, clitext.HostFaultConnectionRefMissing},
 		{errConnectionManaged, clitext.HostFaultConnectionManaged},
 		{errConnectionType, clitext.HostFaultConnectionType},
@@ -311,6 +318,12 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	}
 	if personText, ok := approvalPersonText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: personText, cause: err}
+	}
+	if refusedText, ok := authzRefusalText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: refusedText, cause: err}
+	}
+	if levelText, ok := levelUnheldText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: levelText, cause: err}
 	}
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}

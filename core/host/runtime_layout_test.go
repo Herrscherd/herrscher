@@ -2,27 +2,44 @@ package host
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
-const shortRootPreferred = "/tmp"
+const socketFallbackRoot = "/tmp"
 
-func shortRootBase(isDirectory func(string) bool, fallback string) string {
-	if isDirectory(shortRootPreferred) {
-		return shortRootPreferred
-	}
-	return fallback
-}
-
-func isDirectory(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.IsDir()
+func mkdirSocketFallback(pattern string) (string, error) {
+	return os.MkdirTemp(socketFallbackRoot, pattern)
 }
 
 func makeShortRoot() (string, error) {
-	return os.MkdirTemp(shortRootBase(isDirectory, os.TempDir()), "hs-rt-")
+	dir, err := os.MkdirTemp("", "hs-rt-")
+	if err != nil {
+		return "", err
+	}
+	if _, fitErr := runtimedir.At(dir); fitErr == nil {
+		return dir, nil
+	}
+	if removeErr := os.Remove(dir); removeErr != nil {
+		return "", removeErr
+	}
+	return mkdirSocketFallback("hs-rt-")
+}
+
+func testSocketPath(t *testing.T, name string) string {
+	t.Helper()
+	root, err := makeShortRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if removeErr := os.RemoveAll(root); removeErr != nil {
+			t.Error(removeErr)
+		}
+	})
+	return filepath.Join(root, name)
 }
 
 func isolatedRuntimeDir(t *testing.T) runtimedir.Layout {

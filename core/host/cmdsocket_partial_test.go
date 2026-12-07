@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -18,7 +17,7 @@ func (f streamedFailureError) Error() string { return "refused by the vendor" }
 func (f streamedFailureError) PartialOutput() string { return f.text }
 
 func TestThePartialOutputCrossesTheSocket(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "p.sock")
+	sock := testSocketPath(t, "p.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	failed := streamedFailureError{text: "partial answer"}

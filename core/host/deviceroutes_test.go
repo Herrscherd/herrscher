@@ -7,7 +7,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"net"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -112,7 +111,7 @@ func TestEveryRouteIsAnnouncedInPreferenceOrder(t *testing.T) {
 
 func TestARouteThatDidNotStartIsNotAnnounced(t *testing.T) {
 	fixture := newDeviceFixture(t)
-	absent := tailscale.Client{Socket: filepath.Join(t.TempDir(), "absent.sock")}
+	absent := tailscale.Client{Socket: testSocketPath(t, "absent.sock")}
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t)}}
 	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, absent)
 	if err == nil {

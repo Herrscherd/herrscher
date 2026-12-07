@@ -4,6 +4,7 @@ package clitext
 const (
 	CmdHelpSessionPROpen     = "cli.help.cmd.session.pr.open"
 	CmdHelpSessionPRStatus   = "cli.help.cmd.session.pr.status"
+	CmdHelpSessionPRShow     = "cli.help.cmd.session.pr.show"
 	CmdHelpSessionPRChecks   = "cli.help.cmd.session.pr.checks"
 	CmdHelpSessionPRComments = "cli.help.cmd.session.pr.comments"
 	CmdParamSessionPRName    = "cli.help.param.session.pr.name"
@@ -19,6 +20,8 @@ const (
 	SessionPRRefreshUnrecorded = "cli.session.pr.refresh_unrecorded"
 	SessionPROpening           = "cli.session.pr.opening"
 	SessionPRStatus            = "cli.session.pr.status"
+	SessionPRShow              = "cli.session.pr.show"
+	SessionPRNoneRecorded      = "cli.session.pr.none_recorded"
 	SessionPRCheck             = "cli.session.pr.check"
 	SessionPRChecksEmpty       = "cli.session.pr.checks_empty"
 	SessionPRThread            = "cli.session.pr.thread"
@@ -103,6 +106,7 @@ func sessionPRKeys() map[Key][]string {
 	return map[Key][]string{
 		CmdHelpSessionPROpen:     nil,
 		CmdHelpSessionPRStatus:   nil,
+		CmdHelpSessionPRShow:     nil,
 		CmdHelpSessionPRChecks:   nil,
 		CmdHelpSessionPRComments: nil,
 		CmdParamSessionPRName:    nil,
@@ -118,6 +122,8 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRRefreshUnrecorded: {ParamName, ParamNumber},
 		SessionPROpening:           {ParamName},
 		SessionPRStatus:            {ParamNumber, ParamState, ParamTitle, ParamURL, ParamHead, ParamBase, ParamMerge},
+		SessionPRShow:              {ParamNumber, ParamState, ParamMerge, ParamURL},
+		SessionPRNoneRecorded:      {ParamName},
 		SessionPRCheck:             {ParamStatus, ParamName, ParamURL},
 		SessionPRChecksEmpty:       {ParamNumber},
 		SessionPRThread:            {ParamPath, ParamLine, ParamResolution},

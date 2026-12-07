@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 var errTestBrief = errors.New("brief unavailable")
@@ -584,5 +585,109 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 		if got := parsed.Get(key); got != value {
 			t.Fatalf("parsed --%s = %q, want %q: the retry command must give back every refused parameter", key, got, value)
 		}
+	}
+}
+
+func TestHandoffHandsTheSourceConnectionToTheTargetBeforeTheBriefIsSent(t *testing.T) {
+	store := connectionTestState(t)
+	if err := store.AddSession(state.Session{Name: "alpha", Vendor: "claude", Connection: "claude:work"}); err != nil {
+		t.Fatal(err)
+	}
+	rec := &handoffRecord{}
+	deps := fakeHandoff(rec, fixedClock(), "alpha")
+	deps.create = func(_ context.Context, in contracts.Input) (string, error) {
+		if err := store.AddSession(state.Session{Name: in.Get(paramName), Vendor: "claude"}); err != nil {
+			return "", err
+		}
+		return "created", nil
+	}
+	deps.keepConnection = keepSourceConnection(store)
+	var connectionAtSend string
+	deps.send = func(_ context.Context, target, _, _ string) error {
+		connectionAtSend = sessionConnectionOf(t, store, target)
+		return nil
+	}
+	if _, err := runHandoff(withLocalPrincipal(context.Background()), deps,
+		map[string]string{paramName: "alpha", paramTo: "beta"}); err != nil {
+		t.Fatal(err)
+	}
+	if connectionAtSend != "claude:work" {
+		t.Fatalf("connection at send = %q, want the source connection before the brief is delivered", connectionAtSend)
+	}
+}
+
+func TestHandoffLeavesTheDefaultConnectionWhenTheSourceHasNone(t *testing.T) {
+	store := connectionTestState(t)
+	if err := store.AddSession(state.Session{Name: "alpha", Vendor: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	rec := &handoffRecord{}
+	deps := fakeHandoff(rec, fixedClock(), "alpha")
+	deps.create = func(_ context.Context, in contracts.Input) (string, error) {
+		return "created", store.AddSession(state.Session{Name: in.Get(paramName), Vendor: "claude"})
+	}
+	deps.keepConnection = keepSourceConnection(store)
+	if _, err := runHandoff(withLocalPrincipal(context.Background()), deps,
+		map[string]string{paramName: "alpha", paramTo: "beta"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionConnectionOf(t, store, "beta"); got != "" {
+		t.Fatalf("connection = %q, want the target on the default connection", got)
+	}
+}
+
+func sessionConnectionOf(t *testing.T, store *state.State, name string) string {
+	t.Helper()
+	session, found := store.FindSession(name)
+	if !found {
+		t.Fatalf("session %q is not in the store", name)
+	}
+	return session.Connection
+}
+
+func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
+	store := connectionTestState(t)
+	if err := store.AddSession(state.Session{Name: "alpha", ChannelID: "c1", Vendor: contracts.VendorClaude, Connection: "claude:work"}); err != nil {
+		t.Fatal(err)
+	}
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	create := contracts.New(nsSession, "create").Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+		name := in.Get(paramName)
+		if err := store.AddSession(state.Session{Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}); err != nil {
+			return contracts.Result{}, err
+		}
+		sessions.register(name, &sessionDriver{name: name, messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: make(chan queued, 4)})
+		return cli.Data("created", nil)
+	})
+	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }
+	cmd, err := sessionHandoffCmd(clitext.NewMessages(), fixedLanguage(i18n.English), []contracts.Cmd{create}, store, sessions, brief, func(contracts.Input) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": contracts.VendorClaude}
+	if _, err := cli.Plain(cmd.Run(withLocalPrincipal(context.Background()), contracts.Input{Args: args})); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionConnectionOf(t, store, "beta"); got != "claude:work" {
+		t.Fatalf("connection = %q, want the source connection kept by the production wiring", got)
+	}
+}
+
+func TestInheritedConnectionNeedsTheSameVendor(t *testing.T) {
+	cases := []struct {
+		name     string
+		from, to state.Session
+		want     string
+	}{
+		{"same vendor keeps the connection", state.Session{Vendor: "claude", Connection: "claude:work"}, state.Session{Vendor: "claude"}, "claude:work"},
+		{"another vendor gets the default", state.Session{Vendor: "claude", Connection: "claude:work"}, state.Session{Vendor: "codex"}, ""},
+		{"an unbound source keeps the default", state.Session{Vendor: "claude"}, state.Session{Vendor: "claude"}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := inheritedConnection(tc.from, tc.to); got != tc.want {
+				t.Fatalf("inheritedConnection = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

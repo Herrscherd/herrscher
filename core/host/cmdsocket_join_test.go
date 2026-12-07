@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"path/filepath"
 	"runtime"
 	"sync/atomic"
 	"testing"
@@ -13,7 +12,7 @@ import (
 )
 
 func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	stuck := make(chan struct{})
@@ -68,7 +67,7 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 }
 
 func TestCommandSocketClosesIdleConnectionsOnOverrun(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
@@ -96,7 +95,7 @@ func TestCommandSocketClosesIdleConnectionsOnOverrun(t *testing.T) {
 }
 
 func TestCommandSocketReportsNoOverrunWhenNothingIsRunning(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)

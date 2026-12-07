@@ -3933,6 +3933,16 @@
     "other": "aucune source réglée ; lancez d'abord /set source <chemin>"
   },
   {
+    "id": "cli.host.fault.worktree_sessions_read",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
+    "other": "worktree : impossible de lire le répertoire des sessions"
+  },
+  {
+    "id": "cli.host.fault.worktree_stat",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree stat)",
+    "other": "worktree : impossible d'inspecter le worktree"
+  },
+  {
     "id": "cli.host.fault.worktree_subcommand",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree subcommand)",
     "other": "worktree : attend une de ces sous-commandes : create, pre-existing, remove, materialize"
@@ -6217,6 +6227,81 @@
     "other": "ouvrir la pull request de la branche d'une session sur GitHub et en noter le numéro"
   },
   {
+    "id": "cli.help.cmd.worktree.list",
+    "description": "Aide de la commande worktree list",
+    "other": "liste les worktrees gérés par herrscher, avec leur session, branche, base, tête, modifications non commitées et état de fusion"
+  },
+  {
+    "id": "cli.help.cmd.worktree.branches",
+    "description": "Aide de la commande worktree branches",
+    "other": "liste les branches du dépôt d'un projet de l'espace de travail : la courante, celle par défaut et celles prises par un worktree"
+  },
+  {
+    "id": "cli.help.param.worktree.branches.project",
+    "description": "Aide du paramètre --project de la commande worktree branches",
+    "other": "nom du projet de l'espace de travail"
+  },
+  {
+    "id": "cli.worktree.branches.project",
+    "description": "Erreur : le nom de projet n'est pas valide, ou aucun espace de travail n'est défini",
+    "other": "le nom de projet {{.Name}} n'est pas valide, ou aucun espace de travail n'est défini"
+  },
+  {
+    "id": "cli.worktree.branches.not_repo",
+    "description": "Erreur : le projet n'est pas un dépôt git de l'espace de travail",
+    "other": "le projet {{.Name}} n'est pas un dépôt git de l'espace de travail"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.show",
+    "description": "Aide de la commande session pr show",
+    "other": "affiche la PR enregistrée par le daemon pour la session, sans interroger la forge"
+  },
+  {
+    "id": "cli.session.pr.show",
+    "description": "Sortie de la commande session pr show",
+    "other": "PR #{{.Number}} : {{.State}}, fusion {{.Merge}}, {{.URL}}"
+  },
+  {
+    "id": "cli.session.pr.none_recorded",
+    "description": "Sortie de la commande session pr show quand rien n'est enregistré",
+    "other": "aucune PR enregistrée pour la session {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.session.changes",
+    "description": "Aide de la commande session changes",
+    "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"
+  },
+  {
+    "id": "cli.help.param.session.changes.name",
+    "description": "Aide du paramètre --name de la commande session changes",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.session.changes.no_base",
+    "description": "Erreur : aucune branche de base trouvée pour le dépôt de la session",
+    "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"
+  },
+  {
+    "id": "cli.session.changes.no_dir",
+    "description": "Erreur : la session n'a pas de dossier où lire ses modifications",
+    "other": "la session {{.Name}} n'a pas de dossier où lire ses modifications"
+  },
+  {
+    "id": "cli.session.changes.git",
+    "description": "Erreur : git n'a pas pu lire les modifications de la session",
+    "other": "git n'a pas pu lire les modifications de la session {{.Name}}, son dossier est peut-être absent ou n'est pas un dépôt"
+  },
+  {
+    "id": "cli.session.changes.shape",
+    "description": "Erreur : git a renvoyé une sortie que le lecteur de modifications ne comprend pas",
+    "other": "git a renvoyé pour la session {{.Name}} une sortie que le lecteur de modifications ne comprend pas"
+  },
+  {
+    "id": "cli.session.changes.remote",
+    "description": "Erreur : la session tourne sur une autre machine",
+    "other": "la session {{.Name}} tourne sur une autre machine, ses modifications ne peuvent pas être lues d'ici"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "afficher la pull request enregistrée pour une session"
@@ -7928,6 +8013,11 @@
     "other": "une demande sur les appareils ou les rôles de herrscher n'est tranchée que par owner"
   },
   {
+    "id": "cli.host.fault.verb_undeclared",
+    "description": "Error of a host command: FaultVerbUndeclared",
+    "other": "ce verbe ne déclare ni ressource ni niveau, donc seul le propriétaire le lance : un verbe de plugin doit déclarer sa ressource et son niveau dans herrscher-contracts avant qu'un rôle autre que propriétaire puisse le lancer"
+  },
+  {
     "id": "cli.host.fault.role_needs_local",
     "description": "Error of a host command: FaultRoleNeedsLocal",
     "other": "les verbes role demandent une table de rôles : tant qu'elle n'existe pas, seul l'opérateur local les exécute, attribuez donc le premier rôle depuis le shell local avec `role grant`"
@@ -8046,7 +8136,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "régler l'accès d'un agent à une instance : none, read ou write"
+    "other": "régler l'accès d'un agent à une instance : none, read, write ou send"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8091,7 +8181,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read ou write"
+    "other": "none, read, write ou send"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8121,7 +8211,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read ou write"
+    "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read, write ou send"
   },
   {
     "id": "cli.help.param.connector.default",
@@ -8219,7 +8309,7 @@
   {
     "id": "cli.connector.usage",
     "description": "Usage of herrscher <family> add",
-    "other": "usage : herrscher {{.Family}} add <nom> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n{{.Usage}}Les autres verbes passent par le démon : herrscher {{.Family}} list."
+    "other": "usage : herrscher {{.Family}} add <nom> --kind {{.Kind}} [--folders A,B] [--agents none|read|write|send]\n{{.Usage}}Les autres verbes passent par le démon : herrscher {{.Family}} list."
   },
   {
     "id": "cli.connector.default_not_set",
@@ -8398,6 +8488,11 @@
     "id": "cli.host.fault.oauth_tokens_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "les jetons de cette instance sont en cours de rafraîchissement : réessaie quand ce sera fini"
+  },
+  {
+    "id": "cli.host.fault.unknown_effect",
+    "description": "Text shown to the operator",
+    "other": "le connecteur déclare un effet que cet hôte ne connaît pas, aucun accord ne l'atteint"
   },
   {
     "id": "cli.host.fault.remove_again",
@@ -9230,6 +9325,46 @@
     "other": "herrscher : cette approbation est adressée à {{.Person}} ; seul un propriétaire, ou un opérateur ou un appareil lié à {{.Person}}, peut y répondre"
   },
   {
+    "id": "cli.host.fault.refusal_other_session",
+    "description": "Erreur d'une commande de l'hôte : une session demande une action sur une autre session que la sienne ou que celles qu'elle a déléguées ; nomme le verbe et les deux sessions",
+    "other": "herrscher : `{{.Verb}}` désigne la session « {{.Session}} », et vous êtes la session « {{.OwnSession}} ». Une session n'atteint qu'elle-même et les sessions qu'elle a déléguées, rien d'autre."
+  },
+  {
+    "id": "cli.host.fault.refusal_other_person",
+    "description": "Erreur d'une commande de l'hôte : une identité agit sur une session qui appartient à une autre personne ; nomme le verbe, la session, son propriétaire, l'identité et la personne pour laquelle elle agit",
+    "other": "herrscher : `{{.Verb}}` désigne la session « {{.Session}} », qui appartient à « {{.Owner}} », et {{.Principal}} agit pour « {{.Person}} »."
+  },
+  {
+    "id": "cli.host.fault.refusal_needs_role",
+    "description": "Erreur d'une commande de l'hôte : l'appelant n'a pas le rôle qui lance un verbe ; nomme le verbe, le rôle qui le lance, l'identité et le rôle qu'elle détient",
+    "other": "herrscher : `{{.Verb}}` demande le rôle `{{.Needed}}`, et {{.Principal}} a le rôle `{{.Held}}`."
+  },
+  {
+    "id": "cli.host.fault.refusal_no_role",
+    "description": "Erreur d'une commande de l'hôte : aucun rôle ne peut lancer le verbe ; nomme le verbe",
+    "other": "herrscher : aucun rôle ne peut lancer `{{.Verb}}`."
+  },
+  {
+    "id": "cli.host.fault.refusal_never_for_session",
+    "description": "Erreur d'une commande de l'hôte : une session demande un verbe qui ne se lance jamais pour une session, même avec l'accord de l'opérateur ; nomme le verbe",
+    "other": "herrscher : `{{.Verb}}` ne se lance jamais pour une session, même avec l'accord de l'opérateur : elle accorde des droits ou répond à une approbation."
+  },
+  {
+    "id": "cli.host.fault.refusal_session_create",
+    "description": "Erreur d'une commande de l'hôte : une session demande à ouvrir une session, qu'elle doit déléguer ; nomme le verbe et indique au modèle comment déléguer",
+    "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent>` et la tâche : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous."
+  },
+  {
+    "id": "cli.host.fault.refusal_session_alone",
+    "description": "Erreur d'une commande de l'hôte : une session demande un verbe qu'elle ne peut pas lancer seule ; nomme le verbe et les voies qui restent ouvertes",
+    "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer seule. Elle est soumise à l'opérateur quand le démon peut demander, l'opérateur peut accorder à cette session le rôle `steward`, ou la lancer pour vous."
+  },
+  {
+    "id": "cli.host.fault.level_unheld",
+    "description": "Erreur d'une commande de l'hôte : un verbe de connecteur demande un niveau que l'instance n'accorde pas à l'appelant ; nomme le verbe, le niveau manquant et la ressource",
+    "other": "herrscher : {{.Verb}} demande le niveau « {{.Level}} » sur la ressource {{.Resource}}, que l'instance ne vous accorde pas : demandez-le à l'opérateur"
+  },
+  {
     "id": "cli.host.fault.person_id_missing",
     "description": "Erreur d'une commande de l'hôte : person add ou link ne nomme aucune personne",
     "other": "herrscher : nommez la personne, par exemple `herrscher person add sam`"
@@ -9503,6 +9638,21 @@
     "other": "herrscher : nommez la connexion, `herrscher connection list` affiche les identifiants"
   },
   {
+    "id": "cli.host.fault.connection_token_vendor",
+    "description": "Erreur de connection add : --token est donné pour une connexion qui n’est pas une connexion claude",
+    "other": "herrscher : --token ne s’applique qu’à une connexion claude : retirez --token"
+  },
+  {
+    "id": "cli.host.fault.connection_token_empty",
+    "description": "Erreur de connection add : le jeton lu à l’invite est vide",
+    "other": "herrscher : le jeton est vide ; collez le jeton long affiché par `claude setup-token`"
+  },
+  {
+    "id": "cli.host.fault.claude_token_exhausted",
+    "description": "Erreur de démarrage de session : le jeton claude de sa connexion n’a plus de quota dans sa fenêtre en cours",
+    "other": "herrscher : le jeton claude de cette connexion n’a plus de quota dans sa fenêtre en cours : attendez la réinitialisation ou faites d’une autre connexion la connexion par défaut"
+  },
+  {
     "id": "cli.host.fault.connection_managed",
     "description": "Erreur d'un verbe de connexion : la connexion se calcule depuis sa source, seul son verbe la retire",
     "other": "herrscher : la connexion est tenue ailleurs : retirez un compte avec `herrscher account remove`, un connecteur avec le verbe remove de sa famille, ou une clé de fournisseur dans la configuration"
@@ -9597,5 +9747,10 @@
     "id": "cli.mcp.weight.total",
     "description": "Ligne de total de mcp weight",
     "other": "total : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
+  },
+  {
+    "id": "cli.help.param.connection.token",
+    "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
+    "other": "lit le jeton Claude dans une saisie masquée et le range au coffre, jamais sur la ligne de commande"
   }
 ]

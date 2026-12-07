@@ -31,9 +31,8 @@ func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
 	}
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 
-	dir := t.TempDir()
-	operatorSock := filepath.Join(dir, "op.sock")
-	sessionSock := filepath.Join(dir, "s1.sock")
+	operatorSock := testSocketPath(t, "op.sock")
+	sessionSock := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), operatorSock, asOperator{disp: h, lang: h.textLanguage(), messages: clitext.NewMessages()}, defaultCommandReadTimeout)

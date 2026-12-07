@@ -43,18 +43,19 @@ var (
 )
 
 type handoffDeps struct {
-	messages     *hostMessages
-	cliMessages  *clitext.Messages
-	lang         languageSource
-	sessionLang  func(name string) i18n.Language
-	exists       func(name string) bool
-	root         func(name string) string
-	account      func(name string) string
-	brief        func(ctx context.Context, source string) (string, error)
-	create       func(ctx context.Context, in contracts.Input) (string, error)
-	send         func(ctx context.Context, target, author, text string) error
-	limit        *handoffLimiter
-	checkAccount func(input contracts.Input) error
+	messages       *hostMessages
+	cliMessages    *clitext.Messages
+	lang           languageSource
+	sessionLang    func(name string) i18n.Language
+	exists         func(name string) bool
+	root           func(name string) string
+	account        func(name string) string
+	brief          handoffBrief
+	create         func(ctx context.Context, in contracts.Input) (string, error)
+	send           func(ctx context.Context, target, author, text string) error
+	keepConnection func(source, target string) error
+	limit          *handoffLimiter
+	checkAccount   func(input contracts.Input) error
 }
 
 type handoffLimiter struct {
@@ -101,7 +102,16 @@ func (l *handoffLimiter) forgetIdle(now time.Time) {
 	}
 }
 
-func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, managerCmds []contracts.Cmd, store *state.State, sessions *sessionTable, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger, checkAccount func(contracts.Input) error) (contracts.Cmd, error) {
+type handoffBrief func(ctx context.Context, source string) (string, error)
+
+func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) handoffBrief {
+	return func(ctx context.Context, source string) (string, error) {
+		in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefTimeout}}
+		return runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, ledger)
+	}
+}
+
+func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, managerCmds []contracts.Cmd, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) (contracts.Cmd, error) {
 	create, ok := findCommand(managerCmds, nsSession, "create")
 	if !ok {
 		return contracts.Cmd{}, errHandoffNoCreate
@@ -124,10 +134,7 @@ func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, manag
 			session, _ := store.FindSession(name)
 			return session.Account
 		},
-		brief: func(ctx context.Context, source string) (string, error) {
-			in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefTimeout}}
-			return runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, ledger)
-		},
+		brief: brief,
 		create: func(ctx context.Context, in contracts.Input) (string, error) {
 			res, err := create.Run(ctx, in)
 			return cli.Render(sessions.cliMessages, res, err, i18n.English)
@@ -135,9 +142,25 @@ func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, manag
 		send: func(ctx context.Context, target, author, text string) error {
 			return sendToSession(ctx, sessions, contracts.Input{Args: map[string]string{paramName: target, "author": author, "text": text}})
 		},
-		limit:        newHandoffLimiter(time.Now),
-		checkAccount: checkAccount,
+		keepConnection: keepSourceConnection(store),
+		limit:          newHandoffLimiter(time.Now),
+		checkAccount:   checkAccount,
 	}), nil
+}
+
+func keepSourceConnection(store *state.State) func(source, target string) error {
+	return func(source, target string) error {
+		fromSession, _ := store.FindSession(source)
+		targetSession, found := store.FindSession(target)
+		if !found {
+			return &NotFoundError{Kind: kindSession, Name: target}
+		}
+		connID := inheritedConnection(fromSession, targetSession)
+		if connID == "" {
+			return nil
+		}
+		return store.SetSessionConnection(target, connID)
+	}
 }
 
 func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
@@ -243,7 +266,19 @@ func (d handoffDeps) launch(ctx context.Context, source string, input contracts.
 	if err != nil {
 		return "", "", inheritedAccountError(d.messages, input, source, account, err)
 	}
+	if d.keepConnection != nil {
+		if err := d.keepConnection(source, args[paramName]); err != nil {
+			return "", "", err
+		}
+	}
 	return reply, brief, nil
+}
+
+func inheritedConnection(from, to state.Session) string {
+	if from.Connection == "" || from.Vendor != to.Vendor {
+		return ""
+	}
+	return from.Connection
 }
 
 func handoffAccount(input contracts.Input, inherited string) string {

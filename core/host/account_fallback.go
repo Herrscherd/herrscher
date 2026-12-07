@@ -17,20 +17,47 @@ import (
 const balanceTimeout = 5 * time.Second
 
 type accountFallback struct {
-	source   *usageSource
-	gateways []Deps
-	timeout  time.Duration
+	source       *usageSource
+	gateways     []Deps
+	timeout      time.Duration
+	tokenDefault func(ctx context.Context, person, vendor string) bool
 }
 
 func newAccountFallback(source *usageSource, gateways []Deps) *accountFallback {
 	return &accountFallback{source: source, gateways: gateways, timeout: balanceTimeout}
 }
 
-func accountFallbackFor(cfg config.Config, source *usageSource, gateways []Deps) *accountFallback {
+func accountFallbackFor(cfg config.Config, source *usageSource, gateways []Deps, tokenDefault func(ctx context.Context, person, vendor string) bool) *accountFallback {
 	if !cfg.AccountFallback() {
 		return nil
 	}
-	return newAccountFallback(source, gateways)
+	fallback := newAccountFallback(source, gateways)
+	fallback.tokenDefault = tokenDefault
+	return fallback
+}
+
+func tokenDefaultOf(store *state.State) func(ctx context.Context, person, vendor string) bool {
+	return func(ctx context.Context, person, vendor string) bool {
+		if vendor != contracts.VendorClaude {
+			return false
+		}
+		connID := store.DefaultConnection(person, vendor, declaredConnections(store))
+		return connID != "" && holdsStoredToken(ctx, connID)
+	}
+}
+
+func declaredConnections(store *state.State) map[string]bool {
+	live := make(map[string]bool)
+	for _, mark := range store.SnapshotConnectionMarks() {
+		if mark.Declared {
+			live[mark.ID] = true
+		}
+	}
+	return live
+}
+
+func (f *accountFallback) TokenConnection(ctx context.Context, person, vendor string) bool {
+	return f.tokenDefault != nil && f.tokenDefault(ctx, person, vendor)
 }
 
 func (f *accountFallback) Balance(ctx context.Context, vendor, planned string) usage.Choice {

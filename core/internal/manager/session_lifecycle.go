@@ -141,6 +141,7 @@ func (h *Handler) sessionRenameRun(_ context.Context, input contracts.Input) (co
 	}); err != nil {
 		note += "\n" + h.text(clitext.SessionTranscriptLeft, clitext.Params{clitext.ParamName: quoted(name), clitext.ParamErr: err.Error()})
 	}
+	h.folds.Forget(state.TranscriptPath(h.partDir, name))
 	if err := h.persisted(func() error {
 		return state.MoveSessionFile(state.ParticipantsPath(h.partDir, name), state.ParticipantsPath(h.partDir, target))
 	}); err != nil {

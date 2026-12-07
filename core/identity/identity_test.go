@@ -156,12 +156,33 @@ func TestFromDirAsksGitOnce(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	FromDir(t.Context(), repo)
+	if got := FromDir(t.Context(), repo).Name; got != "Jane Doe" {
+		t.Fatalf("Name = %q, want %q", got, "Jane Doe")
+	}
 	logged, err := os.ReadFile(calls)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := strings.Count(string(logged), "call"); n != 1 {
 		t.Fatalf("FromDir ran git %d times, want 1", n)
+	}
+}
+
+func TestFromDirReadsAValuelessKeyAsEmptyAfterAValuedOne(t *testing.T) {
+	isolate(t)
+	repo := gitRepo(t)
+	git(t, repo, "config", "user.name", "Jane Doe")
+	file, err := os.OpenFile(filepath.Join(repo, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString("\tname\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := FromDir(t.Context(), repo).Name; got != "" {
+		t.Fatalf("Name = %q, want empty: git config --get answers the last value, which is empty", got)
 	}
 }

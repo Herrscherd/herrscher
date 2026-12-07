@@ -66,9 +66,11 @@ func gitConfig(ctx context.Context, dir string) map[string]string {
 		return values
 	}
 	for _, record := range strings.Split(string(out), "\x00") {
-		if key, value, found := strings.Cut(record, "\n"); found {
-			values[key] = flatten(value)
+		if record == "" {
+			continue
 		}
+		key, value, _ := strings.Cut(record, "\n")
+		values[key] = flatten(value)
 	}
 	return values
 }

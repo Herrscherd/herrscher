@@ -8104,6 +8104,11 @@
     "other": "the access of every agent the instance does not name: none, read or write"
   },
   {
+    "id": "cli.help.param.connector.default",
+    "description": "Help of the parameter default of the add verb",
+    "other": "make the new connection the default of its owner and type"
+  },
+  {
     "id": "cli.host.connector.none",
     "description": "Reply of the list verb when no instance is visible",
     "other": "No {{.Family}}. The operator connects one with `herrscher {{.Family}} add <name> --kind <kind>`."
@@ -8195,6 +8200,11 @@
     "id": "cli.connector.usage",
     "description": "Usage of herrscher <family> add",
     "other": "usage: herrscher {{.Family}} add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n{{.Usage}}The other verbs run in the daemon: herrscher {{.Family}} list."
+  },
+  {
+    "id": "cli.connector.default_not_set",
+    "description": "Error when an add succeeded but making its connection the default failed; ID is the connection identifier",
+    "other": "{{.ID}} is added but is not the default: run `herrscher connection default {{.ID}}`"
   },
   {
     "id": "cli.connector.added",

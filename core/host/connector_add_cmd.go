@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -50,11 +51,12 @@ var (
 )
 
 type addRequest struct {
-	name     contracts.ConnectorName
-	kind     contracts.ConnectorKind
-	folders  []string
-	access   connectors.Access
-	settings []addSetting
+	name        contracts.ConnectorName
+	kind        contracts.ConnectorKind
+	folders     []string
+	access      connectors.Access
+	settings    []addSetting
+	makeDefault bool
 }
 
 type addSetting struct {
@@ -88,7 +90,7 @@ func (v *connectorVerbs) settingHelp(key string) string {
 }
 
 func (v *connectorVerbs) addDeclared() []string {
-	return append([]string{paramName, paramConnectorKind, paramConnectorFolders, paramConnectorAgents, paramGlobalJSON}, v.settingKeys()...)
+	return append([]string{paramName, paramConnectorKind, paramConnectorFolders, paramConnectorAgents, connDefaultParam, paramGlobalJSON}, v.settingKeys()...)
 }
 
 func (v *connectorVerbs) addCommand() contracts.Cmd {
@@ -96,7 +98,8 @@ func (v *connectorVerbs) addCommand() contracts.Cmd {
 		ValueParam(paramName, clitext.CmdParamConnectorNew, false).
 		ValueParam(paramConnectorKind, clitext.CmdParamConnectorKind, false).
 		ValueParam(paramConnectorFolders, clitext.CmdParamConnectorFolders, false).
-		ValueParam(paramConnectorAgents, clitext.CmdParamConnectorAgents, false)
+		ValueParam(paramConnectorAgents, clitext.CmdParamConnectorAgents, false).
+		Param(connDefaultParam, clitext.CmdParamConnectorDefault, false)
 	for _, key := range v.settingKeys() {
 		builder = builder.ValueParam(key, v.settingHelp(key), false)
 	}
@@ -163,6 +166,7 @@ func (v *connectorVerbs) parseAddInput(input contracts.Input) (addRequest, error
 	if request.settings, err = v.addSettings(input); err != nil {
 		return addRequest{}, err
 	}
+	request.makeDefault = input.Bool(connDefaultParam)
 	return request, request.requireSettings()
 }
 
@@ -237,6 +241,9 @@ func (r addRequest) operatorCommand(family string) string {
 	for _, setting := range r.settings {
 		words = append(words, "--"+setting.key, shellQuote(setting.value))
 	}
+	if r.makeDefault {
+		words = append(words, "--"+connDefaultParam)
+	}
 	return strings.Join(words, " ")
 }
 
@@ -288,7 +295,13 @@ func (v *connectorVerbs) add(ctx context.Context, input contracts.Input) (contra
 
 func (v *connectorVerbs) addPlain(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
 	instance := request.instance()
-	err := v.service.Add(ctx, instance, nil)
+	err := v.checkClaim(caller, request)
+	if err == nil {
+		err = v.service.Add(ctx, instance, nil)
+	}
+	if err == nil {
+		err = v.attach(ctx, caller, request)
+	}
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
 		return contracts.Result{}, journalErr
 	}
@@ -322,15 +335,12 @@ func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, r
 		return contracts.Result{}, errConnectorSignInNowhere
 	}
 	instance := request.instance()
-	var err error
-	if request.kind.SignIn == contracts.SignInOAuth {
-		err = v.runOAuthSignIn(ctx, caller.Session, instance)
-	} else {
-		var secrets map[string]contracts.ConnectorSecret
-		secrets, err = v.runSignIn(ctx, caller.Session, instance)
-		if err == nil {
-			err = v.service.Add(ctx, instance, secrets)
-		}
+	err := v.checkClaim(caller, request)
+	if err == nil {
+		err = v.signInAndAdd(ctx, caller, request, instance)
+	}
+	if err == nil {
+		err = v.attach(ctx, caller, request)
 	}
 	if journalErr := v.service.RecordAdd(ctx, caller, instance.Name, connectors.OutcomeDone, err); journalErr != nil {
 		return contracts.Result{}, journalErr
@@ -338,15 +348,39 @@ func (v *connectorVerbs) signIn(ctx context.Context, caller connectors.Caller, r
 	return contracts.DataResult(v.text(ctx, clitext.HostConnectorSignedIn, clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String()})), nil
 }
 
-func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) (map[string]contracts.ConnectorSecret, error) {
-	var secrets map[string]contracts.ConnectorSecret
-	err := v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
+func (v *connectorVerbs) signInAndAdd(ctx context.Context, caller connectors.Caller, request addRequest, instance connectors.Instance) error {
+	if request.kind.SignIn == contracts.SignInOAuth {
+		return v.runOAuthSignIn(ctx, caller.Session, instance)
+	}
+	return v.runSignIn(ctx, caller.Session, instance)
+}
+
+func (v *connectorVerbs) ownerOf(caller connectors.Caller) string {
+	if owner := v.store.PersonOfSession(caller.Session); owner != "" {
+		return owner
+	}
+	return state.LocalPersonID
+}
+
+func (v *connectorVerbs) checkClaim(caller connectors.Caller, request addRequest) error {
+	return v.store.CheckNewConnection(connectorConnectionID(v.family, request.name.String()), v.ownerOf(caller))
+}
+
+func (v *connectorVerbs) attach(ctx context.Context, caller connectors.Caller, request addRequest) error {
+	name := request.name.String()
+	err := v.store.AttachConnection(connectorConnectionID(v.family, name), v.family, v.ownerOf(caller), request.makeDefault)
+	if err == nil {
+		return nil
+	}
+	_, removeErr := v.remover.Remove(context.WithoutCancel(ctx), name)
+	return errors.Join(err, removeErr)
+}
+
+func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) error {
+	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
 		run := contracts.SignInRun{Link: link, Text: v.pluginText(v.notices.languageOf(session))}
-		var err error
-		secrets, err = v.service.SignIn(signInCtx, instance, run)
-		return err
+		return v.service.SignInRecorded(signInCtx, instance, run, func(write func() error) error { return write() })
 	})
-	return secrets, err
 }
 
 func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, instance connectors.Instance) error {
@@ -354,7 +388,7 @@ func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, ins
 		note := v.pluginText(v.notices.languageOf(session))(clitext.ConnectorOAuthNote, nil)
 		text := v.pluginText(v.notices.languageOf(session))
 		pages := connectors.OAuthPages{Success: text(clitext.ConnectorOAuthPageSuccess, nil), Failure: text(clitext.ConnectorOAuthPageFailure, nil)}
-		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages)
+		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages, nil)
 	})
 }
 

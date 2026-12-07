@@ -113,12 +113,12 @@ func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connOwnerParam, clitext.CmdParamConnectionOwner, false).
 		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(addConnection(messages, cliMessages, lang(), store, catalog, in))
+		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(addConnection(ctx, messages, cliMessages, lang(), store, catalog, in))
 		})
 }
 
-func addConnection(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func addConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	ref, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
@@ -141,6 +141,11 @@ func addConnection(messages *hostMessages, cliMessages *clitext.Messages, lang i
 		return "", wrapHost(messages, err, "connection.name_invalid", map[string]any{nameParam: name})
 	}
 	connID := connType + ":" + name
+	unlock, err := lockConnectionIDs(ctx, store.Path())
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	if err = store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), catalog.liveness(messages)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}

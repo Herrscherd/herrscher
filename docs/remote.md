@@ -1048,7 +1048,8 @@ Not covered. These are the limits of this model:
      export`; `skill approve`; `role grant` or `role revoke`; `connection add`,
      `connection remove` or `connection default`; `device pair`,
      `approve`, `deny` or `revoke`; `mcp` with `add`, `remove`, `restart`,
-     `import`, `enable`, `disable` or `rule`; or `grant` under any connector
+     `import`, `enable`, `disable` or `rule`; `<famille> add` with `--default`,
+     which makes its connection the default; or `grant` under any connector
      family, such as `herrscher drive grant`. Reads such as `approve rules`,
      `role list`, `role show`, `connection list`, `device list`,
      `mcp list`, `vault list`, `person list` or `drive log` are left to the rules.

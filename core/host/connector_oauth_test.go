@@ -113,9 +113,14 @@ func (m *memoryOAuthTokens) Forget(_ context.Context, slot string) error {
 
 func newOAuthAddRig(t *testing.T, provider *oauthProvider) (driveRig, *memoryOAuthTokens) {
 	t.Helper()
+	return newOAuthAddRigOwnedBy(t, provider, "")
+}
+
+func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string) (driveRig, *memoryOAuthTokens) {
+	t.Helper()
 	fake := connectorstest.New(t, "drive")
 	fake.UseOAuth(provider.endpoint())
-	rig := newConnectorRig(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked})
+	rig := newConnectorRigOwnedBy(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, person)
 	rig.fake = fake
 	tokens := newMemoryOAuthTokens()
 	for _, verbs := range rig.hub.connectors.families {
@@ -195,6 +200,45 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 	drive, err := rig.catalog.Find("box")
 	if err != nil || drive.Kind != "oauth" || drive.Default != connectors.AccessRead {
 		t.Fatalf("Find(box) = %+v, %v, want the oauth instance with read access", drive, err)
+	}
+}
+
+func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testing.T) {
+	provider := newOAuthProvider(t)
+	rig, _ := newOAuthAddRigOwnedBy(t, provider, "sam")
+	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
+
+	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read", "--default")
+	rig.allowOnly(t, oauthAddSubject+" --default")
+	waitFor(t, "the link to be noted with its message", func() bool {
+		raw, err := os.ReadFile(ledger)
+		return err == nil && strings.Contains(string(raw), "private-1")
+	})
+	private, _ := rig.gateway.operatorPosts()
+	browse(t, provider.server.Client(), provider.linkIn(private[0]))
+	call := <-done
+	if call.err != nil {
+		t.Fatalf("the oauth add with --default failed: %v", call.err)
+	}
+
+	catalog := connectionTestCatalog(t, "")
+	catalog.partDir = rig.partDir
+	catalog.families = []string{"drive"}
+	owner, isDefault := "", false
+	for _, row := range connectionRowsOf(t, catalog, rig.store) {
+		if row.ID == "drive:box" {
+			owner, isDefault = row.Owner, row.Default
+		}
+	}
+	if owner != "sam" || !isDefault {
+		t.Fatalf("drive:box has owner %q and default %v in connection list, want owner sam and the default", owner, isDefault)
+	}
+	listing, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, rig.store, catalog, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(listing, "drive:box") || strings.Contains(listing, "AT-host") || strings.Contains(listing, "RT-host") {
+		t.Fatalf("connection list = %s, want drive:box and no token", listing)
 	}
 }
 

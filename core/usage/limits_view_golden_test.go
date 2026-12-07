@@ -44,27 +44,27 @@ func protoSnapshot() Snapshot {
 const protoGolden = `herrscher usage · limites · 4 fournisseurs · 5 comptes · lu il y a 12 s
 ● 5 ok · ◐ 1 à surveiller · ○ 1 épuisé · ◌ 1 sans lecture
 
-   COMPTE / FENÊTRE              RESTANT                      REPRISE     RYTHME
+   COMPTE / FENÊTRE      RESTANT                      REPRISE     RYTHME
 
 ✳ CLAUDE  [Max 20×]  ● ok
-●  natif · hebdo                 ██████████░│░░░░░░░░   51 %  ↻ 3 j 2 h   ▲ en avance de 7 pts
-●    └ Fable                     ███████████│████████  100 %  ↻ 3 j 2 h   pas entamé
-◐  pro · 5 h                     ████░░░░░░░░│░░░░░░░   18 %  ↻ 1 h 54    ▼ fin vers 15:40
+●  natif · hebdo         █████████│░░░░░░░░░░   51 %  ↻ 3 j 2 h   ▲ en avance de 7 pts
+●    └ Fable             █████████│██████████  100 %  ↻ 3 j 2 h   pas entamé
+◐  pro · 5 h             ████░░░░│░░░░░░░░░░░   18 %  ↻ 1 h 54    ▼ fin vers 15:40
 
 ◎ CODEX  [Pro]  ○ 1 fenêtre épuisée
-●  natif · 5 h                   ███████│████████████  100 %  ↻ 3 h 22    pas entamé
-○  natif · hebdo                 ░░░░░░░░░░░░│░░░░░░░    0 %  ↻ 2 j 18 h  épuisé
+●  natif · 5 h           █████████████│██████  100 %  ↻ 3 h 22    pas entamé
+○  natif · hebdo         ░░░░░░░░│░░░░░░░░░░░    0 %  ↻ 2 j 18 h  épuisé
 
 ▲ ANTIGRAVITY  [AI Pro]  ● ok
-●  natif · Gemini 3 Pro · hebdo  ████████████████░░░│   80 %  ↻ 4 h 10    ▲ large
-●    └ Claude Sonnet             ████████████░░░░░░░│   60 %  ↻ 4 h 10    ▲ large
+●  natif · Gemini 3 Pro  │███████████████░░░░   80 %  ↻ 4 h 10    ▲ large
+●    └ Claude Sonnet     │███████████░░░░░░░░   60 %  ↻ 4 h 10    ▲ large
 
 𝕏 GROK  [SuperGrok]  ◌ quota non exposé
-◌  natif · 7 j                   412 k tokens · 38 tours      sans fenêtre  compté localement
+◌  natif · 7 j           412 k tokens · 38 tours      sans fenêtre  compté localement
 
-╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
 prochaine reprise : Claude pro 5 h dans 1 h 54 · choix auto du prochain tour : claude/natif
-barre = quota restant · │ = où tu devrais être au rythme régulier · ● >50 % · ◐ 10 à 50 % · ○ moins de 10 % · ◌ pas de lecture`
+barre = quota restant · ▏ = où tu devrais être au rythme régulier · ● >50 % · ◐ 10 à 50 % · ○ moins de 10 % · ◌ pas de lecture`
 
 func TestGoldenLimitLinesReproducesTheProto(t *testing.T) {
 	lines, err := LimitLines(protoSnapshot(), clitext.NewMessages(), i18n.French, termpaint.Palette{})

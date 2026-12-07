@@ -26,6 +26,7 @@ const (
 	branchCell         = "└ "
 	clockLayout        = "15:04"
 	weekdaysInWeek     = 7
+	legendMarkerCell   = "▏"
 )
 
 type rowClass int
@@ -60,6 +61,20 @@ func vendorLooks() map[string]vendorLook {
 	}
 }
 
+func limitsPalette(pal termpaint.Palette) termpaint.Palette {
+	if pal.Tint == nil {
+		return pal
+	}
+	pal.Good = pal.Tint(123, 200, 108, false)
+	pal.Warn = pal.Tint(229, 180, 84, false)
+	pal.Bad = pal.Tint(229, 100, 90, false)
+	pal.Dim = pal.Tint(111, 111, 111, false)
+	pal.Strong = pal.Tint(214, 214, 214, true)
+	pal.Marker = pal.Tint(214, 214, 214, false)
+	pal.Track = pal.Tint(42, 42, 42, false)
+	return pal
+}
+
 func vendorGlyph(vendor string) string {
 	if look, known := vendorLooks()[vendor]; known {
 		return look.glyph
@@ -71,7 +86,11 @@ func sizedBar(limit contracts.Limit, pace Pace, fill termpaint.Style, pal termpa
 	filled := int(math.Round(Remaining(limit) / percentScale * float64(width)))
 	marker := noMarker
 	if !limit.ResetsAt.IsZero() && limit.Span > 0 {
-		marker = int(math.Round(pace.Elapsed / percentScale * float64(width)))
+		marker = int(math.Round((percentScale - pace.Elapsed) / percentScale * float64(width)))
+	}
+	trackStyle, trackCell := pal.Dim, emptyCell
+	if pal.Track != nil {
+		trackStyle, trackCell = pal.Track, fillCell
 	}
 	var cells strings.Builder
 	run := func(count int, cell string, style termpaint.Style) {
@@ -79,7 +98,7 @@ func sizedBar(limit contracts.Limit, pace Pace, fill termpaint.Style, pal termpa
 	}
 	fillRun := func(from, until int) {
 		run(min(until, filled)-from, fillCell, fill)
-		run(until-max(from, filled), emptyCell, pal.Dim)
+		run(until-max(from, filled), trackCell, trackStyle)
 	}
 	if marker < 0 || marker > width {
 		fillRun(0, width)
@@ -208,6 +227,7 @@ func hasLimits(account AccountLimits) bool {
 
 // LimitLines writes the banner, the window summary, the limits table and the footer of the usage view.
 func LimitLines(snapshot Snapshot, messages *clitext.Messages, lang i18n.Language, pal termpaint.Palette) ([]string, error) {
+	pal = limitsPalette(pal)
 	text := &renderer{messages: messages, lang: lang, pal: pal}
 	if len(snapshot.Limits) == 0 {
 		return []string{termpaint.Paint(pal.Dim, text.text(clitext.QuotaEmpty, nil))}, text.err
@@ -421,6 +441,9 @@ func limitLabel(account AccountLimits, index int, text *renderer) string {
 		return name + summarySep + window
 	}
 	scope := termpaint.Escape(capitalize(limit.Scope)).String()
+	if index == 0 && singleWindow(account.Limits) {
+		return name + summarySep + scope
+	}
 	if index == 0 {
 		return name + summarySep + scope + summarySep + window
 	}
@@ -428,6 +451,12 @@ func limitLabel(account AccountLimits, index int, text *renderer) string {
 		return termpaint.Paint(text.pal.Dim, stateGap+branchCell+scope)
 	}
 	return termpaint.Paint(text.pal.Dim, stateGap+branchCell+scope+summarySep+window)
+}
+
+func singleWindow(limits []contracts.Limit) bool {
+	return !slices.ContainsFunc(limits, func(limit contracts.Limit) bool {
+		return limit.Window != limits[0].Window
+	})
 }
 
 func resetCell(limit contracts.Limit, now time.Time, text *renderer) string {
@@ -565,7 +594,7 @@ func legendLine(text *renderer) string {
 	}
 	pieces := []string{
 		termpaint.Paint(text.pal.Dim, text.text(clitext.QuotaLegendBar, nil)),
-		entry(markerCell, text.pal.Marker, clitext.QuotaLegendMarker),
+		entry(legendMarkerCell, text.pal.Marker, clitext.QuotaLegendMarker),
 		entry(classReady.glyph(), text.pal.Good, clitext.QuotaLegendGood),
 		entry(classWatch.glyph(), text.pal.Warn, clitext.QuotaLegendWatch),
 		entry(classSpent.glyph(), text.pal.Bad, clitext.QuotaLegendExhausted),

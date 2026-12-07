@@ -32,6 +32,7 @@ type Palette struct {
 	Group   Style
 	Inverse Style
 	Chip    Style
+	Track   Style
 	Tint    func(red, green, blue int, bold bool) Style
 }
 

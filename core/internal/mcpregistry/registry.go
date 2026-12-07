@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -72,6 +73,9 @@ func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, renew 
 	}
 	if record.OAuth == nil || server.Disabled {
 		return server, nil
+	}
+	if err := mcpauth.CheckServerURL(record.URL); err != nil {
+		return agent.MCPServer{}, err
 	}
 	if keeper.isHeldUnavailable(record.Name) {
 		return agent.MCPServer{}, oauthflow.ErrProviderUnavailable

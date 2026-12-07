@@ -33,6 +33,8 @@ var (
 	ErrRegistrationRefused = errors.New("the authorization server refused the client registration")
 	// ErrInsecureEndpoint reports an endpoint that is not https.
 	ErrInsecureEndpoint = errors.New("the MCP server metadata names an endpoint that is not https")
+	// ErrInsecureServer reports an MCP server URL that is not https, so its token would travel in clear.
+	ErrInsecureServer = errors.New("the MCP server URL is not https, so its token would travel in clear")
 	// ErrDiscoveryFailed reports a metadata or registration request that could not reach its server.
 	ErrDiscoveryFailed = errors.New("the MCP server or its authorization server could not be reached")
 )
@@ -217,6 +219,14 @@ func readRegistration(response *http.Response) (string, error) {
 		return "", ErrRegistrationRefused
 	}
 	return reply.ClientID, nil
+}
+
+// CheckServerURL refuses the URL of an OAuth MCP server unless it is https.
+func CheckServerURL(target string) error {
+	if !secure(target) {
+		return ErrInsecureServer
+	}
+	return nil
 }
 
 func secure(target string) bool {

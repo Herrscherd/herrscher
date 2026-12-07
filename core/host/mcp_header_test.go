@@ -8,11 +8,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -206,5 +208,24 @@ func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T)
 			t.Fatalf("config file %s still there after the session ended", path)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestMCPHeaderNeverSendsTheTokenToAPlainHTTPServer(t *testing.T) {
+	provider, tokenCalls := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	plain := "http://" + strings.TrimPrefix(provider.URL, "https://") + "/mcp"
+	if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *state.MCPServer) { server.URL = plain }); err != nil {
+		t.Fatalf("UpdateMCPServer: %v", err)
+	}
+	headers, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if !errors.Is(err, mcpauth.ErrInsecureServer) {
+		t.Fatalf("header = %v, %v, want ErrInsecureServer", headers, err)
+	}
+	if headers != nil {
+		t.Fatalf("headers = %v, want none for a plain HTTP server", headers)
+	}
+	if got := tokenCalls.Load(); got != 0 {
+		t.Fatalf("%d token requests for a plain HTTP server, want none", got)
 	}
 }

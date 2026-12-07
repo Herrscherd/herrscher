@@ -38,13 +38,16 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 	if record.URL == "" {
 		return "", r.fail(nil, clitext.MCPErrConnectNotRemote, clitext.Params{clitext.ParamName: name})
 	}
+	if err := mcpauth.CheckServerURL(record.URL); err != nil {
+		return "", r.connectFailure(err)
+	}
 	meta, err := mcpauth.Discover(ctx, r.keeper.Client(), record.URL)
 	if err != nil {
-		return "", r.connectFailure(err, name)
+		return "", r.connectFailure(err)
 	}
 	clientID, err := mcpauth.Register(ctx, r.keeper.Client(), meta)
 	if err != nil {
-		return "", r.connectFailure(err, name)
+		return "", r.connectFailure(err)
 	}
 	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{
 		Endpoint: contracts.OAuthEndpoint{AuthURL: meta.AuthURL, TokenURL: meta.TokenURL, ClientID: clientID},
@@ -58,7 +61,7 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 		Resource: meta.Resource,
 	})
 	if err != nil {
-		return "", r.connectFailure(err, name)
+		return "", r.connectFailure(err)
 	}
 	if _, err := r.store.UpdateMCPServer(name, func(server *state.MCPServer) {
 		server.OAuth = &state.MCPOAuth{AuthURL: meta.AuthURL, TokenURL: meta.TokenURL, ClientID: clientID, Resource: meta.Resource}
@@ -77,9 +80,8 @@ func (r mcpRegistry) printLink(link string) {
 	fmt.Fprintln(os.Stderr, r.text().Text(clitext.MCPConnectLink, clitext.Params{clitext.ParamLink: link}))
 }
 
-func (r mcpRegistry) connectFailure(err error, name string) error {
-	key := connectErrorKey(err)
-	return r.fail(err, key, clitext.Params{clitext.ParamName: name})
+func (r mcpRegistry) connectFailure(err error) error {
+	return r.fail(err, connectErrorKey(err), clitext.Params{})
 }
 
 func (r mcpRegistry) signInFailure(err error, name string) error {
@@ -100,7 +102,7 @@ func connectErrorKey(err error) clitext.Key {
 	switch {
 	case errors.Is(err, oauthflow.ErrForbiddenAddress):
 		return clitext.MCPErrConnectForbidden
-	case errors.Is(err, mcpauth.ErrInsecureEndpoint), errors.Is(err, oauthflow.ErrInsecureRedirect):
+	case errors.Is(err, mcpauth.ErrInsecureEndpoint), errors.Is(err, mcpauth.ErrInsecureServer), errors.Is(err, oauthflow.ErrInsecureRedirect):
 		return clitext.MCPErrConnectInsecure
 	case errors.Is(err, mcpauth.ErrNoResourceMetadata):
 		return clitext.MCPErrConnectNoMetadata

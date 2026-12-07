@@ -27,11 +27,7 @@ type Project struct {
 func (s *State) SnapshotProjects() []Project {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]Project, 0, len(s.Projects))
-	for idx := range s.Projects {
-		out = append(out, cloneProject(s.Projects[idx]))
-	}
-	return out
+	return s.cloneProjectsLocked()
 }
 
 // FindProject returns a copy of the project named name.
@@ -52,8 +48,9 @@ func (s *State) AddProject(project Project) error {
 	if _, ok := s.projectIndexLocked(project.Name); ok {
 		return fmt.Errorf("%w: %q", ErrProjectExists, project.Name)
 	}
+	previous := s.cloneProjectsLocked()
 	s.Projects = append(s.Projects, cloneProject(project))
-	return s.saveLocked()
+	return s.saveProjectsLocked(previous)
 }
 
 // AddProjectRepo adds repo to project and saves.
@@ -67,8 +64,9 @@ func (s *State) AddProjectRepo(project, repo string) error {
 	if slices.Contains(s.Projects[idx].Repos, repo) {
 		return fmt.Errorf("%w: %q in %q", ErrRepoListed, repo, project)
 	}
+	previous := s.cloneProjectsLocked()
 	s.Projects[idx].Repos = append(s.Projects[idx].Repos, repo)
-	return s.saveLocked()
+	return s.saveProjectsLocked(previous)
 }
 
 // RemoveProjectRepo drops repo from project and saves.
@@ -83,8 +81,9 @@ func (s *State) RemoveProjectRepo(project, repo string) error {
 	if position < 0 {
 		return fmt.Errorf("%w: %q from %q", ErrRepoNotListed, repo, project)
 	}
+	previous := s.cloneProjectsLocked()
 	s.Projects[idx].Repos = slices.Delete(s.Projects[idx].Repos, position, position+1)
-	return s.saveLocked()
+	return s.saveProjectsLocked(previous)
 }
 
 // EnsureMonoProject adds a project name holding only the repository name, unless name is already a project.
@@ -94,8 +93,12 @@ func (s *State) EnsureMonoProject(name string) (bool, error) {
 	if _, ok := s.projectIndexLocked(name); ok {
 		return false, nil
 	}
+	previous := s.cloneProjectsLocked()
 	s.Projects = append(s.Projects, Project{Name: name, Repos: []string{name}})
-	return true, s.saveLocked()
+	if err := s.saveProjectsLocked(previous); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // SetSessionProject moves the named session to project and repo in one save and leaves its worktree and directory alone.
@@ -113,6 +116,22 @@ func (s *State) SetSessionProject(name, project, repo string) error {
 	if err := s.saveLocked(); err != nil {
 		s.Sessions[idx] = previous
 		return fmt.Errorf("record the project of %q: %w", name, err)
+	}
+	return nil
+}
+
+func (s *State) cloneProjectsLocked() []Project {
+	out := make([]Project, 0, len(s.Projects))
+	for idx := range s.Projects {
+		out = append(out, cloneProject(s.Projects[idx]))
+	}
+	return out
+}
+
+func (s *State) saveProjectsLocked(previous []Project) error {
+	if err := s.saveLocked(); err != nil {
+		s.Projects = previous
+		return fmt.Errorf("record the projects: %w", err)
 	}
 	return nil
 }

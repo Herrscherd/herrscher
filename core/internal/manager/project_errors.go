@@ -16,6 +16,8 @@ var (
 	ErrRepoAmbiguous = clitext.SentinelError("the project has several repositories")
 	// ErrRepoNotFound reports a repository directory that is missing from the workspace.
 	ErrRepoNotFound = clitext.SentinelError("the repository directory is not found")
+	// ErrProjectNoRepo reports a known project that holds no repository yet, so no session can be placed in it.
+	ErrProjectNoRepo = clitext.SentinelError("the project has no repository")
 )
 
 // ProjectNotFoundError reports a reference to a project that is not registered.

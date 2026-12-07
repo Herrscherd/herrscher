@@ -10018,5 +10018,6 @@
   {"id": "cli.project.repo_added", "description": "Output of project repo-add", "other": "repository {{.Repo}} added to project {{.Name}}"},
   {"id": "cli.project.repo_removed", "description": "Output of project repo-remove", "other": "repository {{.Repo}} removed from project {{.Name}}"},
   {"id": "cli.project.repo_already", "description": "Error when the repository already belongs to the project", "other": "repository {{.Repo}} is already in project {{.Project}}"},
+  {"id": "cli.project.no_repo", "description": "Error when a session targets a project that holds no repository yet", "other": "project {{.Project}} has no repository: add one with project repo-add"},
   {"id": "cli.session.project_set", "description": "Output of session set-project", "other": "session {{.Name}} now belongs to project {{.Project}}"}
 ]

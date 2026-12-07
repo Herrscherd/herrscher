@@ -2,6 +2,7 @@ package state
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"slices"
@@ -47,11 +48,22 @@ func TestLoadStateBackfillsOneProjectPerSessionProject(t *testing.T) {
 func TestLoadStateMigrationIsIdempotent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	must(t, NewState(path).AddSession(Session{Name: "lead", Project: "neublox", ChannelID: "1"}))
+	unmigrated := mustRead(t, path)
 
 	if _, err := LoadState(path); err != nil {
 		t.Fatal(err)
 	}
 	first := mustRead(t, path)
+	if bytes.Equal(unmigrated, first) {
+		t.Fatal("the first load must write the migration to the file")
+	}
+	var onDisk struct {
+		Projects []Project `json:"projects"`
+	}
+	must(t, json.Unmarshal(first, &onDisk))
+	if !sameProjects(onDisk.Projects, []Project{{Name: "neublox", Repos: []string{"neublox"}}}) {
+		t.Fatalf("projects written by the first load = %+v", onDisk.Projects)
+	}
 	second, err := LoadState(path)
 	must(t, err)
 	if !bytes.Equal(first, mustRead(t, path)) {
@@ -169,4 +181,39 @@ func sameProjects(got, want []Project) bool {
 		}
 	}
 	return true
+}
+
+func TestProjectMutationsRollBackWhenTheWriteFails(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, s.AddProject(Project{Name: "neublox", Repos: []string{"api"}}))
+	before := s.SnapshotProjects()
+	s.write = failEveryWrite
+
+	steps := map[string]func() error{
+		"add project": func() error { return s.AddProject(Project{Name: "platform"}) },
+		"add repo":    func() error { return s.AddProjectRepo("neublox", "web") },
+		"remove repo": func() error { return s.RemoveProjectRepo("neublox", "api") },
+		"ensure mono": func() error { _, err := s.EnsureMonoProject("platform"); return err },
+	}
+	for name, step := range steps {
+		if err := step(); err == nil {
+			t.Fatalf("%s: a failed write must surface", name)
+		}
+		if got := s.SnapshotProjects(); !sameProjects(got, before) {
+			t.Fatalf("%s: projects = %+v after a failed write, want %+v", name, got, before)
+		}
+	}
+}
+
+func TestSetSessionProjectRollsBackWhenTheWriteFails(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}))
+	s.write = failEveryWrite
+
+	if err := s.SetSessionProject("lead", "platform", "api"); err == nil {
+		t.Fatal("a failed write must surface")
+	}
+	if sess, _ := s.FindSession("lead"); sess.Project != "neublox" || sess.Repo != "api" {
+		t.Fatalf("project=%q repo=%q after a failed write, want neublox and api", sess.Project, sess.Repo)
+	}
 }

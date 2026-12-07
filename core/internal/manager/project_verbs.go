@@ -25,13 +25,20 @@ func (h *Handler) resolveRepo(project, repo string) (string, error) {
 		return "", nil
 	}
 	registered, found := h.st.FindProject(project)
-	if !found || len(registered.Repos) == 0 {
+	if !found {
 		if repo == "" || repo == project {
 			return project, nil
 		}
 		return "", &RepoNotInProjectError{Repo: repo, Project: project}
 	}
+	if len(registered.Repos) == 0 {
+		return "", h.projectWithoutRepo(project)
+	}
 	return pickRepo(registered, repo)
+}
+
+func (h *Handler) projectWithoutRepo(project string) error {
+	return localize(h.messages, h.currentLanguage(), fmt.Sprintf("project %q has no repository", project), clitext.ProjectNoRepo, clitext.Params{clitext.ParamProject: project}, ErrProjectNoRepo)
 }
 
 func pickRepo(project state.Project, repo string) (string, error) {
@@ -45,13 +52,6 @@ func pickRepo(project state.Project, repo string) (string, error) {
 		return project.Repos[0], nil
 	}
 	return "", &RepoAmbiguousError{Project: project.Name, Repos: project.Repos}
-}
-
-func projectHolds(project state.Project, repo string) bool {
-	if len(project.Repos) == 0 {
-		return repo == project.Name
-	}
-	return slices.Contains(project.Repos, repo)
 }
 
 func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -68,8 +68,11 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	if !found {
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
 	}
+	if len(target.Repos) == 0 {
+		return contracts.Result{}, h.projectWithoutRepo(project)
+	}
 	repo := sess.RepoName()
-	if !projectHolds(target, repo) {
+	if !slices.Contains(target.Repos, repo) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
 	}
 	if err := h.checkProjectOn(sess.Host, project); err != nil {
@@ -94,12 +97,9 @@ func (h *Handler) projectListRun(_ context.Context, _ contracts.Input) (contract
 }
 
 func (h *Handler) projectShowRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	project, found, err := h.projectArg(input)
+	project, err := h.projectArg(input)
 	if err != nil {
 		return contracts.Result{}, err
-	}
-	if !found {
-		return contracts.Result{}, &ProjectNotFoundError{Name: project.Name}
 	}
 	return contracts.DataResult(projectRow(h, project)), nil
 }
@@ -122,12 +122,9 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 }
 
 func (h *Handler) projectRepoAddRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	project, found, err := h.projectArg(input)
+	project, err := h.projectArg(input)
 	if err != nil {
 		return contracts.Result{}, err
-	}
-	if !found {
-		return contracts.Result{}, &ProjectNotFoundError{Name: project.Name}
 	}
 	repo, _ := input.Lookup(repoParam)
 	if !ValidProject(repo) {
@@ -146,12 +143,9 @@ func (h *Handler) projectRepoAddRun(_ context.Context, input contracts.Input) (c
 }
 
 func (h *Handler) projectRepoRemoveRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	project, found, err := h.projectArg(input)
+	project, err := h.projectArg(input)
 	if err != nil {
 		return contracts.Result{}, err
-	}
-	if !found {
-		return contracts.Result{}, &ProjectNotFoundError{Name: project.Name}
 	}
 	repo, _ := input.Lookup(repoParam)
 	if !slices.Contains(project.Repos, repo) {
@@ -163,16 +157,19 @@ func (h *Handler) projectRepoRemoveRun(_ context.Context, input contracts.Input)
 	return contracts.DataResult(h.text(clitext.ProjectRepoRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo})), nil
 }
 
-func (h *Handler) projectArg(input contracts.Input) (state.Project, bool, error) {
+func (h *Handler) projectArg(input contracts.Input) (state.Project, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		name, ok = input.Lookup(projectParam)
 	}
 	if !ok {
-		return state.Project{}, false, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return state.Project{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
 	}
 	project, found := h.st.FindProject(name)
-	return project, found, nil
+	if !found {
+		return state.Project{}, &ProjectNotFoundError{Name: name}
+	}
+	return project, nil
 }
 
 func (h *Handler) checkRepoDirectory(repo string) error {

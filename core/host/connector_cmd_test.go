@@ -350,7 +350,9 @@ func TestAWriteToAnotherFileIsAskedAgainAndARefusalSendsNothing(t *testing.T) {
 
 func (r driveRig) refusedWithoutAQuestion(t *testing.T, argv ...string) {
 	t.Helper()
-	_ = r.refusalWithoutAQuestion(t, argv...)
+	if err := r.refusalWithoutAQuestion(t, argv...); err == nil {
+		t.Fatalf("%v ran, want a refusal", argv)
+	}
 }
 
 func (r driveRig) refusalWithoutAQuestion(t *testing.T, argv ...string) error {
@@ -358,9 +360,6 @@ func (r driveRig) refusalWithoutAQuestion(t *testing.T, argv ...string) error {
 	done := r.dispatchAsync(t, argv)
 	select {
 	case err := <-done:
-		if err == nil {
-			t.Fatalf("%v ran, want a refusal", argv)
-		}
 		return err
 	case <-time.After(5 * time.Second):
 		for _, pending := range pendingApprovals(r.approvals) {

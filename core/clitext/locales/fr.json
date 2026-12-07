@@ -8385,6 +8385,11 @@
     "other": "les jetons de cette instance sont en cours de rafraîchissement : réessaie quand ce sera fini"
   },
   {
+    "id": "cli.host.fault.unknown_effect",
+    "description": "Text shown to the operator",
+    "other": "le connecteur déclare un effet que cet hôte ne connaît pas, aucun accord ne l'atteint"
+  },
+  {
     "id": "cli.host.fault.remove_again",
     "description": "Text shown to the operator",
     "other": "les jetons de cette instance sont déjà effacés : relance remove pour finir"

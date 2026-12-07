@@ -50,3 +50,13 @@ func TestAWriteGrantNeverRunsAnAdminOperation(t *testing.T) {
 		t.Fatal("the admin effect has an access level a grant can give")
 	}
 }
+
+func TestAnEffectOutsideTheTableIsRefusedWithItsOwnReason(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	_, service := fakeService(t,
+		Instance{Name: "writer", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessWrite}},
+	)
+	if _, err := service.admitCaller(caller, "writer", contracts.Effect(99)); !errors.Is(err, ErrUnknownEffect) {
+		t.Fatalf("an effect the host does not know under a write grant: admitCaller = %v, want ErrUnknownEffect", err)
+	}
+}

@@ -30,6 +30,9 @@ func TestMain(m *testing.M) {
 	if os.Getenv(proxyStandInEnv) == "1" {
 		os.Exit(runSSHStandIn())
 	}
+	if os.Getenv(hostFakeMCPEnv) != "" {
+		os.Exit(m.Run())
+	}
 	cleanup, err := vaultstate.Isolate()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

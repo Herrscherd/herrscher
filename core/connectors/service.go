@@ -40,6 +40,8 @@ var (
 	ErrPathRequired = errors.New("name a path inside the instance")
 	// ErrOperatorOnly reports an admin operation a session asked for: only the operator runs it.
 	ErrOperatorOnly = errors.New("only the operator runs this operation, never a session, not even with the operator's approval")
+	// ErrUnknownEffect reports an operation whose effect the host has no access level for, so no grant can reach it.
+	ErrUnknownEffect = errors.New("the connector declares an effect the host does not know")
 	// ErrUndeclaredSecret reports a sign in that returned a secret its kind does not store.
 	ErrUndeclaredSecret = errors.New("the sign in returned a secret its kind does not declare")
 )
@@ -327,7 +329,7 @@ func (s Service) admitCaller(caller Caller, name string, effect contracts.Effect
 	}
 	access, grantable := need(effect)
 	if !grantable {
-		return Instance{}, ErrOperatorOnly
+		return Instance{}, ErrUnknownEffect
 	}
 	if held := instance.AccessOf(caller.Agent); !held.Allows(access) {
 		return Instance{}, &AccessDeniedError{Family: s.catalog.family, Instance: name, Agent: caller.Agent, Need: access, Held: held}

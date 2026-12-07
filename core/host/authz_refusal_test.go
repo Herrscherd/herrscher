@@ -2,10 +2,12 @@ package host
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -62,5 +64,15 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 				t.Fatal("the localized refusal lost its access denied type, which the audit reads")
 			}
 		})
+	}
+}
+
+func TestAHostRefusalForAnEffectTheHostDoesNotKnowIsFrench(t *testing.T) {
+	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, connectors.ErrUnknownEffect).Error()
+	if !strings.Contains(french, "le connecteur déclare un effet que cet hôte ne connaît pas") {
+		t.Fatalf("french = %q, want the unknown effect reason in French", french)
+	}
+	if strings.Contains(french, connectors.ErrUnknownEffect.Error()) {
+		t.Fatalf("french = %q, still carries the English sentence", french)
 	}
 }

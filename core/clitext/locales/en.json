@@ -8385,6 +8385,11 @@
     "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
   },
   {
+    "id": "cli.host.fault.unknown_effect",
+    "description": "Text shown to the operator",
+    "other": "the connector declares an effect this host does not know, so no grant reaches it"
+  },
+  {
     "id": "cli.host.fault.remove_again",
     "description": "Text shown to the operator",
     "other": "the tokens of this instance are already dropped: run remove again to finish"

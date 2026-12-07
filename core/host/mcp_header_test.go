@@ -74,8 +74,13 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.
 
 func runHeader(t *testing.T, fx headerFixture, token, session string) (map[string]string, error) {
 	t.Helper()
+	return runHeaderArgs(t, fx, map[string]string{paramSession: session, paramName: oauthTestServer}, token)
+}
+
+func runHeaderArgs(t *testing.T, fx headerFixture, args map[string]string, token string) (map[string]string, error) {
+	t.Helper()
 	cmd := mcpHeaderVerb(newHostMessages(), fx.store, fx.keeper, fx.sessions)
-	res, err := cmd.Run(withCallerToken(t.Context(), token), contracts.Input{Args: map[string]string{paramSession: session, paramName: oauthTestServer}})
+	res, err := cmd.Run(withCallerToken(t.Context(), token), contracts.Input{Args: args})
 	if err != nil {
 		return nil, err
 	}
@@ -141,6 +146,22 @@ func TestMCPHeaderRenewsAnExpiredTokenBeforeAnswering(t *testing.T) {
 	}
 	if headers["Authorization"] != "Bearer AT-renewed" {
 		t.Fatalf("headers = %v, want the renewed bearer", headers)
+	}
+	if got := tokenCalls.Load(); got != 1 {
+		t.Fatalf("%d token renewals, want one", got)
+	}
+}
+
+func TestMCPHeaderRenewFlagForcesARenewalOfAFreshToken(t *testing.T) {
+	provider, tokenCalls := oauthProviderServing(t, "AT-renewed")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	args := map[string]string{paramSession: headerOwnerSession, paramName: oauthTestServer, paramRenew: renewRequested}
+	headers, err := runHeaderArgs(t, fx, args, fx.sessions.issueToken(headerOwnerSession))
+	if err != nil {
+		t.Fatalf("forced header: %v", err)
+	}
+	if headers["Authorization"] != "Bearer AT-renewed" {
+		t.Fatalf("headers = %v, want the forced bearer", headers)
 	}
 	if got := tokenCalls.Load(); got != 1 {
 		t.Fatalf("%d token renewals, want one", got)

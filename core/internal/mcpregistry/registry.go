@@ -47,6 +47,15 @@ func readEnv(ctx context.Context, dir string, record state.MCPServer) (map[strin
 
 // Resolve returns the server of the record with its environment and, for an OAuth server, its token renewed once on a 401.
 func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.MCPServer, error) {
+	return resolve(ctx, record, keeper, false)
+}
+
+// Renew is Resolve with the access token renewed first, for a caller that the server just refused.
+func Renew(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.MCPServer, error) {
+	return resolve(ctx, record, keeper, true)
+}
+
+func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, renew bool) (agent.MCPServer, error) {
 	env, err := readEnv(ctx, keeper.Dir, record)
 	if err != nil {
 		return agent.MCPServer{}, err
@@ -69,7 +78,7 @@ func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent
 	}
 	bounded, cancel := context.WithTimeout(ctx, launchBudget)
 	defer cancel()
-	renewed, err := authorized(bounded, record, keeper, server)
+	renewed, err := authorized(bounded, record, keeper, server, renew)
 	if err != nil && ctx.Err() == nil && bounded.Err() != nil && !NeedsSignIn(err) {
 		err = fmt.Errorf("%w: no answer within %s: %w", oauthflow.ErrProviderUnavailable, launchBudget, err)
 	}
@@ -82,13 +91,13 @@ func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent
 	return renewed, err
 }
 
-func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, server agent.MCPServer) (agent.MCPServer, error) {
-	token, err := accessToken(ctx, keeper, record, false)
+func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, server agent.MCPServer, renew bool) (agent.MCPServer, error) {
+	token, err := accessToken(ctx, keeper, record, renew)
 	if err != nil {
 		return agent.MCPServer{}, err
 	}
 	withToken := bearer(server, token)
-	if !refusedBy(ctx, keeper, withToken) {
+	if renew || !refusedBy(ctx, keeper, withToken) {
 		return withToken, nil
 	}
 	token, err = accessToken(ctx, keeper, record, true)

@@ -94,11 +94,11 @@ func (a Agent) providerFiles(selection MCPSelection, worktreePath string) ([]pro
 	if err != nil {
 		return nil, fmt.Errorf("render %s: %w", claudeMCPFile, err)
 	}
-	cursor, err := renderProviderDocument(selection.Servers, false)
+	cursor, err := renderProviderDocument(relayServers(selection.Servers, SelfBin(), nil), false)
 	if err != nil {
 		return nil, fmt.Errorf("render %s: %w", cursorMCPFile, err)
 	}
-	codexServers, err := a.codexServers(selection.Servers)
+	codexServers, err := a.codexServers(selection.Servers, SelfBin())
 	if err != nil {
 		return nil, err
 	}
@@ -113,11 +113,15 @@ func substituteToken(document []byte, worktreePath string) string {
 	return strings.ReplaceAll(string(document), worktreeToken, jsonStringInner(worktreePath))
 }
 
-func (a Agent) codexServers(servers []MCPServer) ([]MCPServer, error) {
+func (a Agent) codexServers(servers []MCPServer, herrscherBin string) ([]MCPServer, error) {
 	var stdio []MCPServer
 	for idx := range servers {
 		if servers[idx].Stdio() {
 			stdio = append(stdio, servers[idx])
+			continue
+		}
+		if servers[idx].OAuth {
+			stdio = append(stdio, relayEntry(servers[idx], herrscherBin, relayForwardedEnv()))
 			continue
 		}
 		if a.Backend == backendCodex {

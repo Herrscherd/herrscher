@@ -1,0 +1,197 @@
+// Package mcprelay carries one provider's MCP stdio traffic to a Streamable HTTP server with a fresh OAuth header.
+package mcprelay
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+const (
+	maxMessageBytes = 16 << 20
+	scanBufferBytes = 64 << 10
+	sessionHeader   = "Mcp-Session-Id"
+	acceptHeader    = "application/json, text/event-stream"
+	streamType      = "text/event-stream"
+	codeInternal    = -32603
+	codeUnparsable  = -32700
+	dataPrefix      = "data:"
+)
+
+var (
+	errStatus       = errors.New("the MCP server answered with an HTTP error")
+	errUnauthorized = errors.New("the MCP server refused the token even after renewal")
+)
+
+// HeaderSource returns the headers that authorize one request, renewing the token first when renew is set.
+type HeaderSource func(ctx context.Context, renew bool) (map[string]string, error)
+
+// Config names the upstream server and where the headers come from.
+type Config struct {
+	URL     string
+	Client  *http.Client
+	Headers HeaderSource
+}
+
+type relay struct {
+	cfg       Config
+	sessionID string
+}
+
+// Serve reads one JSON-RPC message per line from in and writes the upstream replies to out, one per line.
+func Serve(ctx context.Context, requests io.Reader, out io.Writer, cfg Config) error {
+	if cfg.Client == nil {
+		cfg.Client = http.DefaultClient
+	}
+	scanner := bufio.NewScanner(requests)
+	scanner.Buffer(make([]byte, 0, scanBufferBytes), maxMessageBytes)
+	relayer := &relay{cfg: cfg}
+	for scanner.Scan() {
+		line := bytes.TrimSpace(scanner.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		for _, reply := range relayer.handle(ctx, line) {
+			if _, err := out.Write(append(reply, '\n')); err != nil {
+				return err
+			}
+		}
+	}
+	return scanner.Err()
+}
+
+func (relayer *relay) handle(ctx context.Context, line []byte) [][]byte {
+	var message struct {
+		ID     json.RawMessage `json:"id"`
+		Method string          `json:"method"`
+	}
+	if err := json.Unmarshal(line, &message); err != nil {
+		return [][]byte{errorReply(nil, codeUnparsable, err)}
+	}
+	replies, err := relayer.exchange(ctx, line)
+	if err == nil {
+		return replies
+	}
+	if len(message.ID) == 0 || message.Method == "" {
+		return nil
+	}
+	return [][]byte{errorReply(message.ID, codeInternal, err)}
+}
+
+func (relayer *relay) exchange(ctx context.Context, line []byte) ([][]byte, error) {
+	resp, err := relayer.authorizedResponse(ctx, line)
+	if err != nil {
+		return nil, err
+	}
+	replies, err := relayer.readReplies(resp)
+	return replies, errors.Join(err, resp.Body.Close())
+}
+
+func (relayer *relay) authorizedResponse(ctx context.Context, line []byte) (*http.Response, error) {
+	headers, err := relayer.cfg.Headers(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := relayer.send(ctx, line, headers)
+	if err != nil || resp.StatusCode != http.StatusUnauthorized {
+		return resp, err
+	}
+	if discardErr := discard(resp); discardErr != nil {
+		return nil, discardErr
+	}
+	headers, err = relayer.cfg.Headers(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	resp, err = relayer.send(ctx, line, headers)
+	if err != nil || resp.StatusCode != http.StatusUnauthorized {
+		return resp, err
+	}
+	return nil, errors.Join(errUnauthorized, discard(resp))
+}
+
+func discard(resp *http.Response) error {
+	_, copyErr := io.Copy(io.Discard, resp.Body)
+	return errors.Join(copyErr, resp.Body.Close())
+}
+
+func (relayer *relay) send(ctx context.Context, line []byte, headers map[string]string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, relayer.cfg.URL, bytes.NewReader(line))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", acceptHeader)
+	if relayer.sessionID != "" {
+		req.Header.Set(sessionHeader, relayer.sessionID)
+	}
+	for name, value := range headers {
+		req.Header.Set(name, value)
+	}
+	return relayer.cfg.Client.Do(req)
+}
+
+func (relayer *relay) readReplies(resp *http.Response) ([][]byte, error) {
+	if id := resp.Header.Get(sessionHeader); id != "" {
+		relayer.sessionID = id
+	}
+	if resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode != http.StatusAccepted {
+		return nil, fmt.Errorf("%w: %s", errStatus, resp.Status)
+	}
+	if resp.StatusCode == http.StatusAccepted {
+		return nil, nil
+	}
+	if strings.HasPrefix(resp.Header.Get("Content-Type"), streamType) {
+		return readEvents(resp.Body)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxMessageBytes))
+	if err != nil {
+		return nil, err
+	}
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 {
+		return nil, nil
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, trimmed); err != nil {
+		return nil, err
+	}
+	return [][]byte{compact.Bytes()}, nil
+}
+
+func readEvents(body io.Reader) ([][]byte, error) {
+	var replies [][]byte
+	scanner := bufio.NewScanner(body)
+	scanner.Buffer(make([]byte, 0, scanBufferBytes), maxMessageBytes)
+	for scanner.Scan() {
+		data, ok := strings.CutPrefix(scanner.Text(), dataPrefix)
+		if !ok {
+			continue
+		}
+		if payload := strings.TrimSpace(data); payload != "" {
+			replies = append(replies, []byte(payload))
+		}
+	}
+	return replies, scanner.Err()
+}
+
+func errorReply(requestID json.RawMessage, code int, cause error) []byte {
+	if len(requestID) == 0 {
+		requestID = json.RawMessage("null")
+	}
+	reply, err := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      requestID,
+		"error":   map[string]any{"code": code, "message": cause.Error()},
+	})
+	if err != nil {
+		return nil
+	}
+	return reply
+}

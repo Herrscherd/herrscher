@@ -9222,6 +9222,11 @@
     "other": "print the HTTP headers of an OAuth MCP server for the session that asks, renewing its token when needed"
   },
   {
+    "id": "cli.help.param.mcp.header.renew",
+    "description": "Help of the renew parameter of mcp header",
+    "other": "true to renew the token before answering, when the server refused the one held"
+  },
+  {
     "id": "cli.help.param.mcp.header.session",
     "description": "Help of the session parameter of mcp header",
     "other": "the session that asks for the headers"

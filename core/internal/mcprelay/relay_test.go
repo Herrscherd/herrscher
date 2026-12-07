@@ -1,0 +1,193 @@
+package mcprelay
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+const (
+	initializeLine = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`
+	listLine       = `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`
+	notifyLine     = `{"jsonrpc":"2.0","method":"notifications/initialized"}`
+	goodAuth       = "Bearer good"
+	staleAuth      = "Bearer stale"
+	sessionID      = "upstream-session-1"
+)
+
+type fakeUpstream struct {
+	server       *httptest.Server
+	hits         atomic.Int32
+	sessionsSeen []string
+	streamReply  bool
+}
+
+func writeBody(t *testing.T, w http.ResponseWriter, body string) {
+	t.Helper()
+	if _, err := io.WriteString(w, body); err != nil {
+		t.Errorf("write fake reply: %v", err)
+	}
+}
+
+func newFakeUpstream(t *testing.T) *fakeUpstream {
+	t.Helper()
+	upstream := &fakeUpstream{}
+	upstream.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstream.hits.Add(1)
+		if r.Header.Get("Authorization") != goodAuth {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		upstream.sessionsSeen = append(upstream.sessionsSeen, r.Header.Get(sessionHeader))
+		var message struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&message); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if len(message.ID) == 0 {
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+		w.Header().Set(sessionHeader, sessionID)
+		if upstream.streamReply {
+			w.Header().Set("Content-Type", "text/event-stream")
+			writeBody(t, w, "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":"+string(message.ID)+",\"result\":{\"streamed\":true}}\n\n")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		writeBody(t, w, `{"jsonrpc":"2.0","id":`+string(message.ID)+`,"result":{"method":"`+message.Method+`"}}`)
+	}))
+	t.Cleanup(upstream.server.Close)
+	return upstream
+}
+
+func headersFixed(headers map[string]string) HeaderSource {
+	return func(context.Context, bool) (map[string]string, error) {
+		return headers, nil
+	}
+}
+
+func headersRenewing(stale, fresh string, renewals *atomic.Int32) HeaderSource {
+	return func(_ context.Context, renew bool) (map[string]string, error) {
+		if !renew {
+			return map[string]string{"Authorization": stale}, nil
+		}
+		renewals.Add(1)
+		return map[string]string{"Authorization": fresh}, nil
+	}
+}
+
+func run(t *testing.T, input string, cfg Config) []string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := Serve(t.Context(), strings.NewReader(input), &out, cfg); err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	return splitLines(out.String())
+}
+
+func splitLines(text string) []string {
+	var lines []string
+	for line := range strings.SplitSeq(text, "\n") {
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+func TestRelayCarriesTheOwnerHeaderAndKeepsTheUpstreamSession(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	lines := run(t, initializeLine+"\n"+listLine+"\n", Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})
+	if len(lines) != 2 || !strings.Contains(lines[0], `"id":1`) || !strings.Contains(lines[1], `"id":2`) {
+		t.Fatalf("replies = %q, want one reply per request", lines)
+	}
+	if len(upstream.sessionsSeen) != 2 || upstream.sessionsSeen[0] != "" || upstream.sessionsSeen[1] != sessionID {
+		t.Fatalf("Mcp-Session-Id sent = %q, want none then the id the upstream gave", upstream.sessionsSeen)
+	}
+}
+
+func TestRelayRenewsTheTokenOnceWhenTheUpstreamRefusesIt(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	var renewals atomic.Int32
+	lines := run(t, listLine+"\n", Config{URL: upstream.server.URL, Headers: headersRenewing(staleAuth, goodAuth, &renewals)})
+	if len(lines) != 1 || !strings.Contains(lines[0], `"result"`) {
+		t.Fatalf("replies = %q, want the renewed request to succeed", lines)
+	}
+	if renewals.Load() != 1 {
+		t.Fatalf("renewals = %d, want exactly one", renewals.Load())
+	}
+	if upstream.hits.Load() != 2 {
+		t.Fatalf("upstream hits = %d, want the refused request and its retry", upstream.hits.Load())
+	}
+}
+
+func TestRelayAnswersWithAnErrorWhenRenewalIsStillRefused(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	var renewals atomic.Int32
+	lines := run(t, listLine+"\n", Config{URL: upstream.server.URL, Headers: headersRenewing(staleAuth, staleAuth, &renewals)})
+	if len(lines) != 1 || !strings.Contains(lines[0], `"id":2`) || !strings.Contains(lines[0], `"error"`) {
+		t.Fatalf("replies = %q, want an error reply carrying the request id", lines)
+	}
+	if renewals.Load() != 1 {
+		t.Fatalf("renewals = %d, want one renewal and no loop", renewals.Load())
+	}
+}
+
+func TestRelayReportsAProviderOutageAsAnErrorReply(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	upstream.server.Close()
+	lines := run(t, listLine+"\n", Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})
+	if len(lines) != 1 || !strings.Contains(lines[0], `"id":2`) || !strings.Contains(lines[0], `"code":-32603`) {
+		t.Fatalf("replies = %q, want an internal error carrying the request id", lines)
+	}
+}
+
+func TestRelayNeverSendsARequestWhoseHeadersAreRefused(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	refused := func(context.Context, bool) (map[string]string, error) {
+		return nil, errors.New("mcp header refused: the server is not signed in for this session")
+	}
+	lines := run(t, listLine+"\n", Config{URL: upstream.server.URL, Headers: refused})
+	if upstream.hits.Load() != 0 {
+		t.Fatalf("upstream hits = %d, want none when the daemon refuses the headers", upstream.hits.Load())
+	}
+	if len(lines) != 1 || !strings.Contains(lines[0], `"id":2`) {
+		t.Fatalf("replies = %q, want an error reply carrying the request id", lines)
+	}
+}
+
+func TestRelayStaysSilentForNotifications(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	lines := run(t, notifyLine+"\n", Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})
+	if len(lines) != 0 {
+		t.Fatalf("replies = %q, want none for a notification", lines)
+	}
+}
+
+func TestRelayUnwrapsEventStreamReplies(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	upstream.streamReply = true
+	lines := run(t, listLine+"\n", Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})
+	if len(lines) != 1 || lines[0] != `{"jsonrpc":"2.0","id":2,"result":{"streamed":true}}` {
+		t.Fatalf("replies = %q, want the streamed message as one line", lines)
+	}
+}
+
+func TestRelayRejectsAnUnparsableLineWithoutStopping(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	lines := run(t, "{not json\n"+listLine+"\n", Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})
+	if len(lines) != 2 || !strings.Contains(lines[0], `"code":-32700`) || !strings.Contains(lines[1], `"id":2`) {
+		t.Fatalf("replies = %q, want a parse error then the answer to the next request", lines)
+	}
+}

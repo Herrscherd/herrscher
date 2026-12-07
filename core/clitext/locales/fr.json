@@ -9222,6 +9222,11 @@
     "other": "affiche les en-têtes HTTP d'un serveur MCP OAuth pour la session qui le demande, en renouvelant son jeton au besoin"
   },
   {
+    "id": "cli.help.param.mcp.header.renew",
+    "description": "Aide du paramètre renew de mcp header",
+    "other": "true pour renouveler le jeton avant de répondre, quand le serveur a refusé celui détenu"
+  },
+  {
     "id": "cli.help.param.mcp.header.session",
     "description": "Aide du paramètre session de mcp header",
     "other": "la session qui demande les en-têtes"

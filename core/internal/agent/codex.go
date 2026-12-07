@@ -21,6 +21,9 @@ func writeCodexMCPServer(out *strings.Builder, server MCPServer, worktree string
 	table := "[mcp_servers." + tomlKey(server.Name) + "]\n"
 	out.WriteString(table)
 	out.WriteString("command = " + substituteWorktree(server.Command, worktree) + "\n")
+	if len(server.ForwardEnv) > 0 {
+		out.WriteString("env_vars = [" + tomlStrings(server.ForwardEnv) + "]\n")
+	}
 	if len(server.Args) > 0 {
 		out.WriteString("args = [")
 		for i, arg := range server.Args {
@@ -72,6 +75,14 @@ func allBareKeyRunes(key string) bool {
 
 func isBareKeyRune(r rune) bool {
 	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-'
+}
+
+func tomlStrings(values []string) string {
+	quoted := make([]string, 0, len(values))
+	for _, value := range values {
+		quoted = append(quoted, tomlString(value))
+	}
+	return strings.Join(quoted, ", ")
 }
 
 func tomlString(value string) string {

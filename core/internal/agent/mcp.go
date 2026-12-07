@@ -30,6 +30,8 @@ type MCPServer struct {
 	Disabled bool              `json:"disabled,omitempty"`
 	Unused   bool              `json:"unused,omitempty"`
 	OAuth    bool              `json:"oauth,omitempty"`
+	// ForwardEnv names the variables a provider passes through from its own environment to a stdio server.
+	ForwardEnv []string `json:"-"`
 }
 
 // MCPSource returns the servers of the daemon's MCP registry, each with its environment values resolved.

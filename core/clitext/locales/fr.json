@@ -3838,6 +3838,26 @@
     "other": "approve ask refusé : l'appelant ne détient pas le jeton d'approbation de cette session"
   },
   {
+    "id": "cli.host.fault.mcp_header_unauthenticated",
+    "description": "Erreur d'un en-tête MCP refusé car l'appelant ne détient pas le jeton de la session",
+    "other": "mcp header refusé : l'appelant ne détient pas le jeton de cette session"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_not_yours",
+    "description": "Erreur d'un en-tête MCP refusé car le serveur n'est pas connecté pour cette session",
+    "other": "mcp header refusé : le serveur n'est pas connecté pour cette session"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_unavailable",
+    "description": "Erreur d'un en-tête MCP indisponible car le fournisseur n'a pas répondu à temps",
+    "other": "mcp header indisponible : le fournisseur n'a pas répondu à temps"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_no_daemon",
+    "description": "Erreur d'un en-tête MCP demandé sans démon joignable sur la socket de l'opérateur",
+    "other": "mcp header : aucun démon ne répond sur la socket de l'opérateur"
+  },
+  {
     "id": "cli.host.fault.usage_empty_value",
     "description": "Erreur d'une commande usage dont une option est vide",
     "other": "usage : une valeur vide n'est pas acceptée"
@@ -8853,6 +8873,16 @@
     "id": "cli.mcp.error.connect_failed",
     "description": "Échec de mcp connect sans raison plus précise",
     "other": "la connexion au serveur MCP a échoué"
+  },
+  {
+    "id": "cli.help.cmd.mcp.header",
+    "description": "Aide de la commande mcp header, le verbe interne que la session claude appelle pour ses en-têtes MCP",
+    "other": "affiche les en-têtes HTTP d'un serveur MCP OAuth pour la session qui le demande, en renouvelant son jeton au besoin"
+  },
+  {
+    "id": "cli.help.param.mcp.header.session",
+    "description": "Aide du paramètre session de mcp header",
+    "other": "la session qui demande les en-têtes"
   },
   {
     "id": "cli.mcp.error.oauth_expired",

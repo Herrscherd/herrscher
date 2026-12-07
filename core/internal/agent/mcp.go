@@ -29,6 +29,7 @@ type MCPServer struct {
 	Headers  map[string]string `json:"headers,omitempty"`
 	Disabled bool              `json:"disabled,omitempty"`
 	Unused   bool              `json:"unused,omitempty"`
+	OAuth    bool              `json:"oauth,omitempty"`
 }
 
 // MCPSource returns the servers of the daemon's MCP registry, each with its environment values resolved.
@@ -131,12 +132,13 @@ type mcpDocument struct {
 }
 
 type mcpServerEntry struct {
-	Type    string            `json:"type,omitempty"`
-	URL     string            `json:"url,omitempty"`
-	Command string            `json:"command,omitempty"`
-	Args    []string          `json:"args,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
+	Type          string            `json:"type,omitempty"`
+	URL           string            `json:"url,omitempty"`
+	Command       string            `json:"command,omitempty"`
+	Args          []string          `json:"args,omitempty"`
+	Env           map[string]string `json:"env,omitempty"`
+	Headers       map[string]string `json:"headers,omitempty"`
+	HeadersHelper string            `json:"headersHelper,omitempty"`
 }
 
 // ParseMCPServers reads the servers of an mcp.json document sorted by name, refusing those the registry cannot keep.

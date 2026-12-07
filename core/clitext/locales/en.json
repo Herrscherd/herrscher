@@ -3838,6 +3838,26 @@
     "other": "approve ask refused: the caller does not hold this session's approval token"
   },
   {
+    "id": "cli.host.fault.mcp_header_unauthenticated",
+    "description": "Erreur d'un en-tête MCP refusé car l'appelant ne détient pas le jeton de la session",
+    "other": "mcp header refused: the caller does not hold this session's token"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_not_yours",
+    "description": "Erreur d'un en-tête MCP refusé car le serveur n'est pas connecté pour cette session",
+    "other": "mcp header refused: the server is not signed in for this session"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_unavailable",
+    "description": "Erreur d'un en-tête MCP indisponible car le fournisseur n'a pas répondu à temps",
+    "other": "mcp header unavailable: the provider did not answer in time"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_no_daemon",
+    "description": "Erreur d'un en-tête MCP demandé sans démon joignable sur la socket de l'opérateur",
+    "other": "herrscher mcp header: no daemon answers on the operator socket"
+  },
+  {
     "id": "cli.host.fault.usage_empty_value",
     "description": "Error of a usage command whose option is empty",
     "other": "usage: an empty value is not accepted"
@@ -8853,6 +8873,16 @@
     "id": "cli.mcp.error.connect_failed",
     "description": "Failure of mcp connect with no more precise reason",
     "other": "the sign in to the MCP server failed"
+  },
+  {
+    "id": "cli.help.cmd.mcp.header",
+    "description": "Help of the command mcp header, the internal verb a claude session calls for its MCP headers",
+    "other": "print the HTTP headers of an OAuth MCP server for the session that asks, renewing its token when needed"
+  },
+  {
+    "id": "cli.help.param.mcp.header.session",
+    "description": "Help of the session parameter of mcp header",
+    "other": "the session that asks for the headers"
   },
   {
     "id": "cli.mcp.error.oauth_expired",

@@ -886,6 +886,21 @@
     "other": "herrscher: no {{.Variable}} in the environment, so this tool call cannot prove its session and is refused"
   },
   {
+    "id": "mcp.header_unauthenticated",
+    "description": "mcp header refuses a request whose caller does not hold the token of the session it names; Name is that session",
+    "other": "herrscher: the caller does not hold the token of session {{.Name}}, so it cannot read the MCP headers on its behalf"
+  },
+  {
+    "id": "mcp.header_not_yours",
+    "description": "mcp header refuses a server that is not an OAuth server of the session's person, or that is not signed in; Name is the server",
+    "other": "herrscher: the MCP server {{.Name}} is not signed in for this session, so it has no headers to give"
+  },
+  {
+    "id": "mcp.header_unavailable",
+    "description": "mcp header gives no header because the provider of an OAuth server did not answer in time; Name is the server",
+    "other": "herrscher: no header for the MCP server {{.Name}}, its provider did not answer in time, try again later"
+  },
+  {
     "id": "approve.ask_unauthenticated",
     "description": "approve ask refuses a request whose caller does not hold the approval token of the session it names; Name is that session",
     "other": "herrscher: the caller does not hold the approval token of session {{.Name}}, so it cannot ask for an approval on its behalf"

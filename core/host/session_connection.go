@@ -5,6 +5,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -37,12 +38,16 @@ func bindSessionConnection(messages *hostMessages, store *state.State, catalog c
 	return sess, nil
 }
 
-func boundSeedBackend(messages *hostMessages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *ModelDiscovery, sessions *sessionTable) func(context.Context, state.Session) (contracts.Backend, error) {
+func boundSeedBackend(messages *hostMessages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *ModelDiscovery, sessions *sessionTable, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
 	return func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
 		bound, err := bindSessionConnection(messages, store, catalog, sess, time.Now())
 		if err != nil {
 			return nil, err
 		}
-		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)))
+		mcpConfig, err := sessionMCPConfigFile(seedCtx, store, keeper, bound)
+		if err != nil {
+			return nil, err
+		}
+		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig)
 	}
 }

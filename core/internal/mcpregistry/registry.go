@@ -59,6 +59,7 @@ func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent
 		Args:     record.Args,
 		Env:      env,
 		Disabled: record.Status == state.MCPDisabled,
+		OAuth:    record.OAuth != nil,
 	}
 	if record.OAuth == nil || server.Disabled {
 		return server, nil

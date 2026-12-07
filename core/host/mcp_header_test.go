@@ -1,0 +1,189 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
+)
+
+const (
+	headerOwnerSession = "owner-session"
+	headerOtherSession = "other-session"
+	headerOtherPerson  = "sam"
+	headerStallBudget  = 3500 * time.Millisecond
+)
+
+type headerFixture struct {
+	store    *state.State
+	sessions *sessionTable
+	keeper   *mcpregistry.Keeper
+}
+
+func freshTokens() oauthflow.Tokens {
+	return oauthflow.Tokens{AccessToken: "AT-owner", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
+}
+
+func expiredTokens() oauthflow.Tokens {
+	return oauthflow.Tokens{AccessToken: "AT-expired", RefreshToken: "RT-kept", Expiry: time.Now().Add(-time.Hour)}
+}
+
+func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.Tokens) headerFixture {
+	t.Helper()
+	useVaultState(t)
+	dir := vault.DefaultDir()
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), mcpregistry.OAuthSlot(oauthTestServer), tokens); err != nil {
+		t.Fatalf("Save tokens: %v", err)
+	}
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := store.AddPerson(state.Person{ID: headerOtherPerson}); err != nil {
+		t.Fatalf("AddPerson: %v", err)
+	}
+	sessions := []state.Session{
+		{Name: headerOwnerSession, ChannelID: "c-owner", Vendor: contracts.VendorClaude, Person: state.LocalPersonID},
+		{Name: headerOtherSession, ChannelID: "c-other", Vendor: contracts.VendorClaude, Person: headerOtherPerson},
+	}
+	for idx := range sessions {
+		if err := store.AddSession(sessions[idx]); err != nil {
+			t.Fatalf("AddSession %s: %v", sessions[idx].Name, err)
+		}
+	}
+	server := oauthServerAt(provider)
+	server.Owner = state.LocalPersonID
+	if err := store.AddMCPServers([]state.MCPServer{server}); err != nil {
+		t.Fatalf("AddMCPServers: %v", err)
+	}
+	return headerFixture{
+		store:    store,
+		sessions: newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		keeper:   mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
+	}
+}
+
+func runHeader(t *testing.T, fx headerFixture, token, session string) (map[string]string, error) {
+	t.Helper()
+	cmd := mcpHeaderVerb(newHostMessages(), fx.store, fx.keeper, fx.sessions)
+	res, err := cmd.Run(withCallerToken(t.Context(), token), contracts.Input{Args: map[string]string{paramSession: session, paramName: oauthTestServer}})
+	if err != nil {
+		return nil, err
+	}
+	text, ok := res.Data().(string)
+	if !ok {
+		t.Fatal("the header verb returned no text")
+	}
+	var headers map[string]string
+	if err := json.Unmarshal([]byte(text), &headers); err != nil {
+		t.Fatalf("header reply %q is not JSON: %v", text, err)
+	}
+	return headers, nil
+}
+
+func stallingProvider(t *testing.T) *httptest.Server {
+	t.Helper()
+	release := make(chan struct{})
+	server := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		<-release
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+	return server
+}
+
+func TestMCPHeaderServesTheOwnerSessionItsServersHeader(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	headers, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if err != nil {
+		t.Fatalf("header for the owner session: %v", err)
+	}
+	if headers["Authorization"] != "Bearer AT-owner" {
+		t.Fatalf("headers = %v, want the owner's bearer", headers)
+	}
+}
+
+func TestMCPHeaderRefusesACallerWithoutTheSessionToken(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	fx.sessions.issueToken(headerOwnerSession)
+	_, err := runHeader(t, fx, "forged", headerOwnerSession)
+	if !errors.Is(err, errMCPHeaderUnauthenticated) {
+		t.Fatalf("error = %v, want errMCPHeaderUnauthenticated", err)
+	}
+}
+
+func TestMCPHeaderRefusesAnotherPersonsSessionEvenWithItsOwnToken(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOtherSession), headerOtherSession)
+	if !errors.Is(err, errMCPHeaderNotYours) {
+		t.Fatalf("error = %v, want errMCPHeaderNotYours", err)
+	}
+}
+
+func TestMCPHeaderRenewsAnExpiredTokenBeforeAnswering(t *testing.T) {
+	provider, tokenCalls := oauthProviderServing(t, "AT-renewed")
+	fx := newHeaderFixture(t, provider, expiredTokens())
+	headers, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if err != nil {
+		t.Fatalf("header after a renewal: %v", err)
+	}
+	if headers["Authorization"] != "Bearer AT-renewed" {
+		t.Fatalf("headers = %v, want the renewed bearer", headers)
+	}
+	if got := tokenCalls.Load(); got != 1 {
+		t.Fatalf("%d token renewals, want one", got)
+	}
+}
+
+func TestMCPHeaderAnswersWithinItsBudgetWhenTheProviderStalls(t *testing.T) {
+	fx := newHeaderFixture(t, stallingProvider(t), expiredTokens())
+	started := time.Now()
+	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if elapsed := time.Since(started); elapsed > headerStallBudget {
+		t.Fatalf("header took %v against a stalled provider, want at most %v", elapsed, headerStallBudget)
+	}
+	if !errors.Is(err, errMCPHeaderUnavailable) {
+		t.Fatalf("error = %v, want errMCPHeaderUnavailable", err)
+	}
+}
+
+func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	sess, _ := fx.store.FindSession(headerOwnerSession)
+	ctx, endSession := context.WithCancel(t.Context())
+	path, err := sessionMCPConfigFile(ctx, fx.store, fx.keeper, sess)
+	if err != nil {
+		t.Fatalf("sessionMCPConfigFile: %v", err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("config file: %v", err)
+	}
+	if info.Mode().Perm() != mcpSessionMode {
+		t.Fatalf("config mode = %v, want %v", info.Mode().Perm(), os.FileMode(mcpSessionMode))
+	}
+	endSession()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("config file %s still there after the session ended", path)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

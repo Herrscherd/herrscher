@@ -107,6 +107,7 @@ func sessionArgs() map[string]string {
 		"session issue open":    paramName,
 		"session issue comment": paramName,
 		"approve ask":           paramSession,
+		"mcp header":            paramSession,
 		"approve mode":          paramSession,
 		"approve rules":         paramSession,
 		"schedule add":          paramSession,
@@ -143,6 +144,7 @@ func notASessionArgs() map[string]bool {
 		"mcp rule name":         true,
 		"mcp enable session":    true,
 		"mcp disable session":   true,
+		"mcp header name":       true,
 		"vault set name":        true,
 		"vault rm name":         true,
 	}

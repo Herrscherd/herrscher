@@ -167,3 +167,14 @@ func TestRemotePathIsTheDirectoryTheHostCreateVerbMakes(t *testing.T) {
 		t.Fatalf("Remote.Path = %q, want %q, the path worktree create makes on the host", got, made)
 	}
 }
+
+func TestRemoteCheckoutReadsTheAppliedBase(t *testing.T) {
+	f := &fakeCommander{stdout: `{"path":"/p","base":"develop"}`}
+	got, err := NewRemote(clitext.NewMessages(), f, "hs", "inst").Checkout(context.Background(), "/srv/work/proj", "s1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (Checkout{Path: "/p", Base: "develop"}) {
+		t.Fatalf("checkout = %+v, want the path and the applied base from the remote reply", got)
+	}
+}

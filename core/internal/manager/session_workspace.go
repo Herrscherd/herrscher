@@ -23,6 +23,7 @@ const cloneTimeout = 10 * time.Minute
 
 type workspace struct {
 	path    string
+	base    string
 	reused  bool
 	scratch bool
 }
@@ -116,11 +117,11 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 		return workspace{}, err
 	}
 	reused := worktrees.PreExisting(ctx, repo, req.name)
-	path, err := worktrees.Create(ctx, repo, req.name, req.base)
+	checkout, err := worktrees.Checkout(ctx, repo, req.name, req.base)
 	if err != nil {
 		return workspace{}, h.labelled("worktree", clitext.HostErrWorktree, err)
 	}
-	return workspace{path: path, reused: reused}, nil
+	return workspace{path: checkout.Path, base: checkout.Base, reused: reused}, nil
 }
 
 func (h *Handler) claimWorkspace(req createRequest, path string) error {

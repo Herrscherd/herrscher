@@ -70,6 +70,7 @@ type Fake struct {
 	afterClaim    func()
 }
 
+// SetAfterClaim runs hook once, right after the claim of the next sign in.
 func (f *Fake) SetAfterClaim(hook func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

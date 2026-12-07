@@ -91,8 +91,10 @@ differ.
 A verb outside this table is undeclared. An undeclared verb of a gateway runs for
 the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
 it, and a session cannot put it to the operator either. The refusal says the verb
-declares no resource or level. An undeclared verb of a connector is refused the same way, whatever its class:
-the connector class only applies to a verb that is declared.
+declares no resource or level. The compiled-in connectors declare every
+operation: `TestEveryCompiledConnectorOperationIsDeclaredInTheAccessTable` in
+`plugins_access_test.go` fails on one that is missing. Then the connector class
+(read, write, send or admin) and the grant on the instance decide who runs it.
 
 For a verb of a connector, the declared level is checked against the grant the
 subject holds on the instance (`connectors.Service.Reaches`): a read needs a read
@@ -126,7 +128,8 @@ and therefore needs the write level on that folder.
    ```
 
    The connector operation must carry the `write` effect, which
-   `TestTheDeclaredLevelOfEveryConnectorOperationMatchesItsEffect` checks.
+   `TestTheDeclaredLevelOfEveryConnectorOperationMatchesItsEffect` in
+   `plugins_access_test.go` checks.
 
 2. Pin the released contracts version in herrscher, then write the refusal
    test in `core/host`. It goes through the same dispatch as a live call, so the

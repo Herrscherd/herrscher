@@ -134,6 +134,15 @@ func (c *Cache) Forget(path string) {
 	delete(c.summaries, path)
 }
 
+// Holds reports whether the cache keeps a fold or a summary for the transcript at path.
+func (c *Cache) Holds(path string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, folded := c.files[path]
+	_, summed := c.summaries[path]
+	return folded || summed
+}
+
 func (c *Cache) drop(path string, fold *fileFold) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -192,10 +201,15 @@ func (f *fileFold) anchorHolds(file *os.File) bool {
 }
 
 func (f *fileFold) extendAnchor(line []byte) {
-	f.anchor = append(f.anchor, line...)
-	if over := len(f.anchor) - anchorBytes; over > 0 {
-		f.anchor = append([]byte(nil), f.anchor[over:]...)
+	if len(line) >= anchorBytes {
+		f.anchor = append(f.anchor[:0], line[len(line)-anchorBytes:]...)
+		return
 	}
+	if over := len(f.anchor) + len(line) - anchorBytes; over > 0 {
+		kept := copy(f.anchor, f.anchor[over:])
+		f.anchor = f.anchor[:kept]
+	}
+	f.anchor = append(f.anchor, line...)
 }
 
 func (f *fileFold) reset() {

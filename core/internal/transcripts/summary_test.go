@@ -29,8 +29,8 @@ func TestSummarizeDoesNotScanPastItsByteBudget(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	filler := strings.Repeat("z", 64<<10)
 	var body strings.Builder
-	body.WriteString(`{"ts":"2026-01-01T10:00:00Z","role":"assistant","text":"old","ctx_tokens":900}` + "\n")
-	for range (summaryScanBytes / len(filler)) + 2 {
+	body.WriteString(`{"ts":"2026-01-01T10:00:00Z","role":"assistant","text":"ancien contexte","ctx_tokens":900}` + "\n")
+	for range 80 {
 		body.WriteString(`{"role":"user","text":"` + filler + `"}` + "\n")
 	}
 	body.WriteString(`{"ts":"2026-01-01T11:00:00Z","role":"user","text":"newest"}` + "\n")

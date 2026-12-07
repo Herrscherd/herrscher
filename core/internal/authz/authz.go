@@ -232,7 +232,7 @@ func agentDenies() []string {
 		sessionCreate,
 		"session close", "session archive", "session resume", "session interrupt",
 		"session switch", "session set-budget",
-	}, mcpWrites()...)
+	}, append(mcpWrites(), mcpHeader)...)
 }
 
 func viewerVerbs() []string {
@@ -256,7 +256,7 @@ func memberVerbs() []string {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, mcpWrites()...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (
@@ -267,6 +267,7 @@ const (
 	mcpEnable  = "mcp enable"
 	mcpDisable = "mcp disable"
 	mcpRule    = "mcp rule"
+	mcpHeader  = "mcp header"
 )
 
 func mcpWrites() []string {

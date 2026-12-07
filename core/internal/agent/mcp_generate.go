@@ -81,6 +81,7 @@ func providerEntry(server MCPServer, typed bool) mcpServerEntry {
 		entry.Command, entry.Args = server.Command, server.Args
 	} else {
 		entry.URL = server.URL
+		entry.Headers = server.Headers
 	}
 	if typed {
 		entry.Type = server.Transport()
@@ -89,7 +90,7 @@ func providerEntry(server MCPServer, typed bool) mcpServerEntry {
 }
 
 func (a Agent) providerFiles(selection MCPSelection, worktreePath string) ([]providerFile, error) {
-	claude, err := renderProviderDocument(selection.Servers, true)
+	claude, err := renderProviderDocument(withoutOAuth(selection.Servers), true)
 	if err != nil {
 		return nil, fmt.Errorf("render %s: %w", claudeMCPFile, err)
 	}
@@ -193,7 +194,7 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 		if err != nil {
 			return err
 		}
-		if err := writeSettingsPlan(home, &recorded, sortedServerNames(selection.Servers), nil); err != nil {
+		if err := writeSettingsPlan(home, &recorded, sortedServerNames(withoutOAuth(selection.Servers)), nil); err != nil {
 			return err
 		}
 		return writeProviderFiles(home, files, nil)

@@ -22,7 +22,7 @@ func TestRefresherRefreshesAStaleTokenOnceForConcurrentCallers(t *testing.T) {
 	provider := newFakeProvider(t)
 	store := newMemoryStore()
 	store.slots["drive.one"] = staleTokens(goodRefresh)
-	refresher := NewRefresher(store, nil)
+	refresher := NewRefresher(store, loopbackClient())
 
 	const callers = 16
 	var group sync.WaitGroup
@@ -57,7 +57,7 @@ func TestRefresherLeavesAFreshTokenAlone(t *testing.T) {
 	provider := newFakeProvider(t)
 	store := newMemoryStore()
 	store.slots["drive.one"] = freshTokens()
-	access, err := NewRefresher(store, nil).AccessFor(context.Background(), "drive.one", provider.endpoint())
+	access, err := NewRefresher(store, loopbackClient()).AccessFor(context.Background(), "drive.one", provider.endpoint())
 	if err != nil {
 		t.Fatalf("Access: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestRefusedRefreshAsksToReconnectOnlyThatInstance(t *testing.T) {
 	store := newMemoryStore()
 	store.slots["drive.revoked"] = staleTokens(goodRefresh)
 	store.slots["drive.fine"] = freshTokens()
-	refresher := NewRefresher(store, nil)
+	refresher := NewRefresher(store, loopbackClient())
 
 	_, err := refresher.AccessFor(context.Background(), "drive.revoked", provider.endpoint())
 	if !errors.Is(err, ErrReconnect) {
@@ -91,7 +91,7 @@ func TestRefusedRefreshAsksToReconnectOnlyThatInstance(t *testing.T) {
 
 func TestRefresherAsksToSignInWhenNoTokensAreHeld(t *testing.T) {
 	provider := newFakeProvider(t)
-	_, err := NewRefresher(newMemoryStore(), nil).AccessFor(context.Background(), "drive.new", provider.endpoint())
+	_, err := NewRefresher(newMemoryStore(), loopbackClient()).AccessFor(context.Background(), "drive.new", provider.endpoint())
 	if !errors.Is(err, ErrNoTokens) {
 		t.Fatalf("Access = %v, want ErrNoTokens", err)
 	}
@@ -101,7 +101,7 @@ func TestStaleTokenWithoutRefreshTokenAsksToReconnect(t *testing.T) {
 	provider := newFakeProvider(t)
 	store := newMemoryStore()
 	store.slots["drive.one"] = staleTokens("")
-	_, err := NewRefresher(store, nil).AccessFor(context.Background(), "drive.one", provider.endpoint())
+	_, err := NewRefresher(store, loopbackClient()).AccessFor(context.Background(), "drive.one", provider.endpoint())
 	if !errors.Is(err, ErrReconnect) {
 		t.Fatalf("Access = %v, want ErrReconnect", err)
 	}
@@ -111,7 +111,7 @@ func TestRefreshKeepsTheRefreshTokenWhenTheProviderDoesNotRotateIt(t *testing.T)
 	provider := newFakeProvider(t)
 	store := newMemoryStore()
 	store.slots["drive.one"] = staleTokens(goodRefresh)
-	if _, err := NewRefresher(store, nil).AccessFor(context.Background(), "drive.one", provider.endpoint()); err != nil {
+	if _, err := NewRefresher(store, loopbackClient()).AccessFor(context.Background(), "drive.one", provider.endpoint()); err != nil {
 		t.Fatalf("Access: %v", err)
 	}
 	if got := store.slots["drive.one"].RefreshToken; got != goodRefresh {
@@ -131,7 +131,7 @@ func TestRefusedRefreshDropsTheTokensOfThatInstanceUntilItSignsInAgain(t *testin
 	provider.refuse = true
 	store := newMemoryStore()
 	store.slots["drive.revoked"] = staleTokens(goodRefresh)
-	refresher := NewRefresher(store, nil)
+	refresher := NewRefresher(store, loopbackClient())
 
 	if _, err := refresher.AccessFor(context.Background(), "drive.revoked", provider.endpoint()); !errors.Is(err, ErrReconnect) {
 		t.Fatalf("first Access = %v, want ErrReconnect", err)
@@ -166,7 +166,7 @@ func TestTransientRefreshFailureKeepsTheTokens(t *testing.T) {
 			store := newMemoryStore()
 			store.slots["drive.one"] = staleTokens(goodRefresh)
 
-			_, err := NewRefresher(store, nil).AccessFor(context.Background(), "drive.one", provider.endpoint())
+			_, err := NewRefresher(store, loopbackClient()).AccessFor(context.Background(), "drive.one", provider.endpoint())
 			if !errors.Is(err, ErrProviderUnavailable) {
 				t.Fatalf("Access = %v, want ErrProviderUnavailable", err)
 			}
@@ -203,7 +203,7 @@ func TestRefusalsNamingTheirReasonDropTheTokensOfThatInstance(t *testing.T) {
 			store := newMemoryStore()
 			store.slots["drive.one"] = staleTokens(goodRefresh)
 
-			_, err := NewRefresher(store, nil).AccessFor(context.Background(), "drive.one", provider.endpoint())
+			_, err := NewRefresher(store, loopbackClient()).AccessFor(context.Background(), "drive.one", provider.endpoint())
 			if !errors.Is(err, ErrReconnect) {
 				t.Fatalf("Access = %v, want ErrReconnect", err)
 			}
@@ -234,7 +234,7 @@ func TestUnnamedRefusalsKeepTheTokensAndMarkTheInstanceOnce(t *testing.T) {
 			provider.body = tc.body
 			store := newMemoryStore()
 			store.slots["drive.one"] = staleTokens(goodRefresh)
-			checkUnnamedRefusalMarksOnce(t, provider, store, NewRefresher(store, nil))
+			checkUnnamedRefusalMarksOnce(t, provider, store, NewRefresher(store, loopbackClient()))
 		})
 	}
 }
@@ -242,8 +242,8 @@ func TestUnnamedRefusalsKeepTheTokensAndMarkTheInstanceOnce(t *testing.T) {
 func checkUnnamedRefusalMarksOnce(t *testing.T, provider *fakeProvider, store *memoryStore, refresher *Refresher) {
 	t.Helper()
 	_, err := refresher.AccessFor(context.Background(), "drive.one", provider.endpoint())
-	if !errors.Is(err, ErrUnnamedRefusal) {
-		t.Fatalf("first Access = %v, want ErrUnnamedRefusal", err)
+	if !errors.Is(err, ErrNeedsSignIn) {
+		t.Fatalf("first Access = %v, want ErrNeedsSignIn", err)
 	}
 	if errors.Is(err, ErrReconnect) {
 		t.Fatal("an unnamed refusal asks to erase the tokens")
@@ -269,7 +269,7 @@ func TestRemoveWaitsForARefreshInFlightAndLeavesNoTokens(t *testing.T) {
 		want    error
 	}{
 		{"refresh that succeeds", false, 0, "", nil},
-		{"unnamed refusal", true, http.StatusForbidden, "<html>blocked</html>", ErrUnnamedRefusal},
+		{"unnamed refusal", true, http.StatusForbidden, "<html>blocked</html>", ErrNeedsSignIn},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -283,7 +283,7 @@ func TestRemoveWaitsForARefreshInFlightAndLeavesNoTokens(t *testing.T) {
 			provider.body = tc.body
 			store := newMemoryStore()
 			store.slots["drive.one"] = staleTokens(goodRefresh)
-			refresher := NewRefresher(store, nil)
+			refresher := NewRefresher(store, loopbackClient())
 			ctx := context.Background()
 
 			accessed := make(chan error, 1)
@@ -291,7 +291,7 @@ func TestRemoveWaitsForARefreshInFlightAndLeavesNoTokens(t *testing.T) {
 				_, err := refresher.AccessFor(ctx, "drive.one", provider.endpoint())
 				accessed <- err
 			}()
-			<-provider.entered
+			within(t, provider.entered)
 			forgotten := make(chan error, 1)
 			go func() {
 				forgotten <- refresher.Forget(ctx, "drive.one")
@@ -303,10 +303,10 @@ func TestRemoveWaitsForARefreshInFlightAndLeavesNoTokens(t *testing.T) {
 			}
 
 			release()
-			if err := <-accessed; !errors.Is(err, tc.want) && (tc.want != nil || err != nil) {
+			if err := within(t, accessed); !errors.Is(err, tc.want) && (tc.want != nil || err != nil) {
 				t.Fatalf("Access = %v, want %v", err, tc.want)
 			}
-			if err := <-forgotten; err != nil {
+			if err := within(t, forgotten); err != nil {
 				t.Fatalf("Forget: %v", err)
 			}
 			if _, held := store.slots["drive.one"]; held {
@@ -324,7 +324,7 @@ func TestAnUnreadableAnswerNamesNoByteOfItsBody(t *testing.T) {
 	store := newMemoryStore()
 	store.slots["drive.one"] = staleTokens(goodRefresh)
 
-	_, err := NewRefresher(store, nil).AccessFor(context.Background(), "drive.one", provider.endpoint())
+	_, err := NewRefresher(store, loopbackClient()).AccessFor(context.Background(), "drive.one", provider.endpoint())
 	if !errors.Is(err, ErrNoAccessToken) {
 		t.Fatalf("Access = %v, want ErrNoAccessToken", err)
 	}
@@ -341,14 +341,14 @@ func TestACancelledRemoveDoesNotWaitForARefreshInFlight(t *testing.T) {
 	t.Cleanup(release)
 	store := newMemoryStore()
 	store.slots["drive.one"] = staleTokens(goodRefresh)
-	refresher := NewRefresher(store, nil)
+	refresher := NewRefresher(store, loopbackClient())
 
 	accessed := make(chan error, 1)
 	go func() {
 		_, err := refresher.AccessFor(context.Background(), "drive.one", provider.endpoint())
 		accessed <- err
 	}()
-	<-provider.entered
+	within(t, provider.entered)
 	ctx, cancel := context.WithCancel(context.Background())
 	forgotten := make(chan error, 1)
 	go func() {
@@ -367,14 +367,14 @@ func TestACancelledRemoveDoesNotWaitForARefreshInFlight(t *testing.T) {
 		t.Fatal("a cancelled remove dropped the tokens")
 	}
 	release()
-	if err := <-accessed; err != nil {
+	if err := within(t, accessed); err != nil {
 		t.Fatalf("Access = %v", err)
 	}
 }
 
 func TestACancelledContextNeverTakesTheSlot(t *testing.T) {
 	store := newMemoryStore()
-	refresher := NewRefresher(store, nil)
+	refresher := NewRefresher(store, loopbackClient())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	for range 200 {

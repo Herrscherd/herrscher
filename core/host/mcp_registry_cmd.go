@@ -22,8 +22,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -78,11 +78,14 @@ type mcpRegistry struct {
 	probe       mcpProbe
 	agents      agentLookup
 	refresher   mcpRefresher
-	dir         string
+	keeper      *mcpregistry.Keeper
+	signIn      *oauthflow.Gate
+	linkTo      func(string)
 }
 
-func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher) []contracts.Cmd {
-	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, dir: vault.DefaultDir()}
+func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper) []contracts.Cmd {
+	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate)}
+	registry.linkTo = registry.printLink
 	return []contracts.Cmd{
 		registry.addVerb(),
 		registry.listVerb(),
@@ -92,6 +95,7 @@ func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store 
 		registry.toggleVerb(verbMCPEnable, clitext.CmdHelpMCPEnable, false),
 		registry.toggleVerb(verbMCPDisable, clitext.CmdHelpMCPDisable, true),
 		registry.ruleVerb(),
+		registry.connectVerb(),
 	}
 }
 
@@ -267,7 +271,7 @@ func (r mcpRegistry) forgetBatch(ctx context.Context, batch mcpBatch) error {
 	var errs []error
 	for idx := range batch.records {
 		name := batch.records[idx].Name
-		errs = append(errs, mcpregistry.Forget(ctx, r.dir, name, slices.Sorted(maps.Keys(batch.envs[name]))))
+		errs = append(errs, mcpregistry.Forget(ctx, r.keeper.Dir, name, slices.Sorted(maps.Keys(batch.envs[name]))))
 	}
 	return errors.Join(errs...)
 }
@@ -339,7 +343,7 @@ func (r mcpRegistry) envFailure(err error) error {
 }
 
 func (r mcpRegistry) storeEnv(ctx context.Context, server string, env map[string]string) error {
-	if err := mcpregistry.Store(ctx, r.dir, server, env); err != nil {
+	if err := mcpregistry.Store(ctx, r.keeper.Dir, server, env); err != nil {
 		return r.fail(err, clitext.MCPErrVault, nil)
 	}
 	return nil
@@ -409,12 +413,24 @@ func (r mcpRegistry) writeServerLines(body *strings.Builder, text *clitext.Trans
 	if len(server.EnvKeys) > 0 {
 		_, _ = body.WriteString(text.Text(clitext.MCPListEnv, clitext.Params{clitext.ParamNames: strings.Join(server.EnvKeys, ", ")}) + "\n")
 	}
-	if server.Status == state.MCPFailed {
-		_, _ = body.WriteString(text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)}) + "\n")
+	if line := causeText(text, server); line != "" {
+		_, _ = body.WriteString(line + "\n")
 	}
 	if server.Journal != "" {
 		_, _ = body.WriteString(text.Text(clitext.MCPListJournal, clitext.Params{clitext.ParamStderr: server.Journal}) + "\n")
 	}
+}
+
+func causeText(text *clitext.Translator, server state.MCPServer) string {
+	switch {
+	case server.Status == state.MCPPending && server.Cause == mcpregistry.CauseOAuthExpired:
+		return text.Text(clitext.MCPErrOAuthExpired, clitext.Params{clitext.ParamName: server.Name})
+	case server.Status == state.MCPFailed && server.Cause == mcpregistry.CauseOAuthUnavailable:
+		return text.Text(clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: server.Name})
+	case server.Status == state.MCPFailed:
+		return text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)})
+	}
+	return ""
 }
 
 func mcpRuleText(text *clitext.Translator, rule state.MCPToolRule) string {
@@ -548,7 +564,7 @@ func (r mcpRegistry) remove(ctx context.Context, input contracts.Input) (string,
 			return "", err
 		}
 	}
-	erased, err := mcpregistry.ForgetServer(ctx, r.dir, name)
+	erased, err := mcpregistry.ForgetServer(ctx, r.keeper.Dir, name)
 	if err != nil {
 		return "", r.fail(err, clitext.MCPErrForget, clitext.Params{clitext.ParamName: name})
 	}
@@ -574,9 +590,9 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 	if record.Status == state.MCPDisabled {
 		return "", r.fail(nil, clitext.MCPErrDisabled, clitext.Params{clitext.ParamName: name})
 	}
-	server, err := mcpregistry.Resolve(ctx, record, r.dir)
+	server, err := mcpregistry.Resolve(ctx, record, r.keeper)
 	if err != nil {
-		return "", r.vaultFailure(err)
+		return "", r.signInFailure(err, name)
 	}
 	result := r.probe(ctx, server)
 	updated, err := r.store.UpdateMCPServer(name, func(stored *state.MCPServer) {

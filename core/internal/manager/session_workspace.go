@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const cloneTimeout = 10 * time.Minute
@@ -179,7 +178,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		req.runtime.cmd = agentSpec.Cmd
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
-	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, vault.DefaultDir(), mcpregistry.Scope{Agent: agentName, Parent: req.options.parent})
+	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, h.mcpKeeper, mcpregistry.Scope{Agent: agentName, Parent: req.options.parent})
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
 		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
@@ -205,7 +204,7 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 	}
 	scope := mcpregistry.Scope{Parent: req.options.parent}
 	role := agent.DelegationRole(req.options.parent)
-	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, vault.DefaultDir(), scope)}.SelectMCP(role)
+	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
 	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}

@@ -886,6 +886,21 @@
     "other": "herrscher : {{.Variable}} absent de l'environnement, cet appel d'outil ne peut pas prouver sa session et il est refusé"
   },
   {
+    "id": "mcp.header_unauthenticated",
+    "description": "mcp header refuse une demande dont l'appelant ne détient pas le jeton de la session qu'elle nomme ; Name est cette session",
+    "other": "herrscher : l'appelant ne détient pas le jeton de la session {{.Name}}, il ne peut donc pas lire les en-têtes MCP en son nom"
+  },
+  {
+    "id": "mcp.header_not_yours",
+    "description": "mcp header refuse un serveur qui n'est pas un serveur OAuth de la personne de la session, ou qui n'est pas connecté ; Name est le serveur",
+    "other": "herrscher : le serveur MCP {{.Name}} n'est pas connecté pour cette session, il n'a donc pas d'en-têtes à donner"
+  },
+  {
+    "id": "mcp.header_unavailable",
+    "description": "mcp header ne donne aucun en-tête parce que le fournisseur d'un serveur OAuth n'a pas répondu à temps ; Name est le serveur",
+    "other": "herrscher : pas d'en-tête pour le serveur MCP {{.Name}}, son fournisseur n'a pas répondu à temps, réessaie plus tard"
+  },
+  {
     "id": "approve.ask_unauthenticated",
     "description": "approve ask refuses a request whose caller does not hold the approval token of the session it names; Name is that session",
     "other": "herrscher : l'appelant ne détient pas le jeton d'approbation de la session {{.Name}}, il ne peut donc pas demander une approbation en son nom"

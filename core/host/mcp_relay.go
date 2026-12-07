@@ -67,7 +67,7 @@ func relayFailureText(messages *hostMessages, lang i18n.Language, err error) str
 	if !known {
 		return errorTextIn(messages, lang, err)
 	}
-	params := map[string]any{}
+	params := make(map[string]any)
 	if failure.detailed {
 		params[detailParam] = strings.TrimPrefix(err.Error(), failure.sentinel.Error()+": ")
 	}

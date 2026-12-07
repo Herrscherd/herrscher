@@ -175,7 +175,7 @@ func warnSelfBin(stderr io.Writer, lang i18n.Language, cause error) {
 	if err != nil {
 		text = err.Error()
 	}
-	fmt.Fprintln(stderr, text)
+	_, _ = fmt.Fprintln(stderr, text)
 }
 
 const localSettingsFile = "settings.local.json"

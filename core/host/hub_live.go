@@ -23,8 +23,8 @@ func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
 		TurnOpened: func(turnID string) {
 			h.openTurnMark(sess.Name, turnID)
 		},
-		TurnFinished: func(turnID string) {
-			h.markTurnFinished(sess.Name, turnID)
+		TurnFinished: func(turnID, token string) {
+			h.markTurnFinished(sess.Name, turnID, token)
 		},
 		TurnSettled: func(turnID string) {
 			h.clearTurnMark(sess.Name, turnID)

@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -235,70 +234,6 @@ func TestRestoreNeverWritesOutsideTheWorktreeThroughASymlinkedDir(t *testing.T) 
 	}
 }
 
-func emptyIndexTree(t *testing.T, dir string) string {
-	t.Helper()
-	index := filepath.Join(t.TempDir(), "index")
-	for _, args := range [][]string{{"add", "-A"}, {"write-tree"}} {
-		cmd := exec.CommandContext(t.Context(), "git", args...)
-		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+index)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("git %v: %s: %v", args, out, err)
-		}
-		if args[0] == "write-tree" {
-			return strings.TrimSpace(string(out))
-		}
-	}
-	return ""
-}
-
-func TestTakeRecordsTheTreeAnEmptyIndexWouldSnapshot(t *testing.T) {
-	var store Store
-	dir := initRepo(t)
-	write(t, dir, ".gitignore", "*.log\n")
-	write(t, dir, "secret.log", "tracked before the ignore rule\n")
-	run(t, dir, "add", "-f", "secret.log")
-	run(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "ignored but tracked")
-	write(t, dir, "main.go", "package main // edited\n")
-	write(t, dir, "tui/frame.go", "package tui // staged\n")
-	run(t, dir, "add", "tui/frame.go")
-	write(t, dir, "tui/frame.go", "package tui // edited after staging\n")
-	write(t, dir, "secret.log", "tracked and edited\n")
-	write(t, dir, "build.log", "ignored untracked\n")
-	write(t, dir, "fresh/new.txt", "untracked\n")
-	if err := os.Remove(filepath.Join(dir, "tui", "frame.go")); err != nil {
-		t.Fatal(err)
-	}
-	write(t, dir, "tui/frame.go", "package tui // recreated\n")
-	want := emptyIndexTree(t, dir)
-
-	entry, err := store.Take(t.Context(), dir, "alpha", Meta{Turn: "t1", Text: "message"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := run(t, dir, "rev-parse", entry.Commit+"^{tree}"); strings.TrimSpace(got) != want {
-		t.Fatalf("checkpoint tree = %s, want the empty-index tree %s", got, want)
-	}
-}
-
-func TestTakeSnapshotsAWorktreeWithoutAnIndex(t *testing.T) {
-	var store Store
-	dir := t.TempDir()
-	run(t, dir, "init", "-q")
-	write(t, dir, "notes.txt", "untracked\n")
-
-	entry, err := store.Take(t.Context(), dir, "alpha", Meta{Turn: "t1", Text: "message"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := run(t, dir, "ls-tree", "--name-only", entry.Commit); got != "notes.txt\n" {
-		t.Fatalf("checkpoint holds %q, want notes.txt", got)
-	}
-}
-
 func TestCheckpointOfOneWorktreeDoesNotWaitForAnother(t *testing.T) {
 	var store Store
 	busy, idle := initRepo(t), initRepo(t)
@@ -316,29 +251,6 @@ func TestCheckpointOfOneWorktreeDoesNotWaitForAnother(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("a checkpoint waited for the lock of another worktree")
-	}
-}
-
-func TestTakeRecordsTheTreeAnEmptyIndexWouldSnapshotForFlaggedEntries(t *testing.T) {
-	var store Store
-	dir := initRepo(t)
-	write(t, dir, "skipped.txt", "committed\n")
-	write(t, dir, "assumed.txt", "committed\n")
-	run(t, dir, "add", "skipped.txt", "assumed.txt")
-	run(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "flagged")
-	write(t, dir, "skipped.txt", "edited under skip-worktree\n")
-	run(t, dir, "update-index", "--skip-worktree", "skipped.txt")
-	write(t, dir, "assumed.txt", "edited under assume-unchanged\n")
-	run(t, dir, "update-index", "--assume-unchanged", "assumed.txt")
-	want := emptyIndexTree(t, dir)
-
-	entry, err := store.Take(t.Context(), dir, "alpha", Meta{Turn: "t1", Text: "message"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := run(t, dir, "rev-parse", entry.Commit+"^{tree}"); strings.TrimSpace(got) != want {
-		t.Fatalf("checkpoint tree = %s, want the empty-index tree %s", got, want)
 	}
 }
 

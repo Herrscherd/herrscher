@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,8 +38,7 @@ const (
 	binaryCount         = "-"
 	deletedStatus       = "D"
 	indexFileName       = "index"
-	tempIndexPattern    = "herrscher-checkpoint-index-*"
-	privateIndexMode    = 0o600
+	tempDirPattern      = "herrscher-checkpoint-"
 )
 
 var (
@@ -261,7 +259,7 @@ func applyTree(ctx context.Context, dir, fromTree, toTree string) error {
 	if len(written) == 0 {
 		return nil
 	}
-	return withTempIndex(ctx, dir, func(index string) error {
+	return withTempIndex(func(index string) error {
 		env := indexEnv(index)
 		if _, err := git(ctx, dir, env, nil, "read-tree", toTree); err != nil {
 			return err
@@ -282,14 +280,8 @@ func snapshotLocked(ctx context.Context, dir, message string) (string, error) {
 
 func snapshotTree(ctx context.Context, dir string) (string, error) {
 	var tree string
-	err := withTempIndex(ctx, dir, func(index string) error {
+	err := withTempIndex(func(index string) error {
 		env := indexEnv(index)
-		if err := dropIgnoredTracked(ctx, dir, env); err != nil {
-			return err
-		}
-		if err := dropUnstattedTracked(ctx, dir, env); err != nil {
-			return err
-		}
 		if _, err := git(ctx, dir, env, nil, "add", "-A"); err != nil {
 			return err
 		}
@@ -379,103 +371,12 @@ func git(ctx context.Context, dir string, env []string, stdin io.Reader, args ..
 	return stdout.Bytes(), nil
 }
 
-func withTempIndex(ctx context.Context, dir string, run func(index string) error) error {
-	live, err := liveIndexPath(ctx, dir)
+func withTempIndex(run func(index string) error) error {
+	dir, err := os.MkdirTemp("", tempDirPattern)
 	if err != nil {
 		return err
 	}
-	index, err := stagingIndex(live)
-	if err != nil {
-		return err
-	}
-	return errors.Join(run(index), removeIfExists(index))
-}
-
-func liveIndexPath(ctx context.Context, dir string) (string, error) {
-	out, err := git(ctx, dir, nil, nil, "rev-parse", "--path-format=absolute", "--git-path", indexFileName)
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(out)), nil
-}
-
-func stagingIndex(live string) (string, error) {
-	staging, err := os.CreateTemp(filepath.Dir(live), tempIndexPattern)
-	if err != nil {
-		return "", err
-	}
-	index := staging.Name()
-	if err = staging.Close(); err != nil {
-		return "", errors.Join(err, removeIfExists(index))
-	}
-	err = copyIndex(live, index)
-	if errors.Is(err, fs.ErrNotExist) {
-		return index, removeIfExists(index)
-	}
-	if err != nil {
-		return "", errors.Join(err, removeIfExists(index))
-	}
-	return index, nil
-}
-
-func copyIndex(live, dst string) (err error) {
-	gitDir, err := os.OpenRoot(filepath.Dir(live))
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, gitDir.Close()) }()
-	info, err := gitDir.Stat(filepath.Base(live))
-	if err != nil {
-		return err
-	}
-	raw, err := gitDir.ReadFile(filepath.Base(live))
-	if err != nil {
-		return err
-	}
-	if err := gitDir.WriteFile(filepath.Base(dst), raw, privateIndexMode); err != nil {
-		return err
-	}
-	return gitDir.Chtimes(filepath.Base(dst), info.ModTime(), info.ModTime())
-}
-
-func removeIfExists(name string) error {
-	if err := os.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
-}
-
-const lsFilesTagPrefixLen = 2
-
-func dropUnstattedTracked(ctx context.Context, dir string, env []string) error {
-	listing, err := git(ctx, dir, env, nil, "ls-files", "-z", "-v")
-	if err != nil {
-		return err
-	}
-	var drop bytes.Buffer
-	for entry := range bytes.SplitSeq(listing, []byte{0}) {
-		if len(entry) <= lsFilesTagPrefixLen {
-			continue
-		}
-		if tag := entry[0]; tag == 'S' || ('a' <= tag && tag <= 'z') {
-			drop.Write(entry[lsFilesTagPrefixLen:])
-			drop.WriteByte(0)
-		}
-	}
-	if drop.Len() == 0 {
-		return nil
-	}
-	_, err = git(ctx, dir, env, &drop, "update-index", "--force-remove", "-z", "--stdin")
-	return err
-}
-
-func dropIgnoredTracked(ctx context.Context, dir string, env []string) error {
-	ignored, err := git(ctx, dir, env, nil, "ls-files", "-z", "-i", "-c", "--exclude-standard")
-	if err != nil || len(ignored) == 0 {
-		return err
-	}
-	_, err = git(ctx, dir, env, bytes.NewReader(ignored), "update-index", "--force-remove", "-z", "--stdin")
-	return err
+	return errors.Join(run(filepath.Join(dir, indexFileName)), os.RemoveAll(dir))
 }
 
 func worktreeKey(dir string) string {

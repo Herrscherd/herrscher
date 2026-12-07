@@ -136,7 +136,7 @@ func CheckProviderFiles(ctx context.Context, worktree string) error {
 		return err
 	}
 	return withHome(worktree, func(home homeFS) error {
-		return checkFootprints(home, providerRels())
+		return checkFootprints(home, providerRels(), nil)
 	})
 }
 
@@ -171,21 +171,22 @@ func ProvisionMCP(ctx context.Context, worktree string, selection MCPSelection) 
 	if len(selection.Servers) == 0 {
 		return ClearMCP(ctx, worktree)
 	}
-	if err := refuseTrackedFiles(ctx, worktree); err != nil {
+	files, err := Agent{}.providerFiles(selection, worktree)
+	if err != nil {
+		return err
+	}
+	accepted, err := admitTrackedFiles(ctx, worktree, selection, files)
+	if err != nil {
 		return err
 	}
 	if err := EnsureGitExcludes(ctx, worktree); err != nil {
 		return err
 	}
 	return withHome(worktree, func(home homeFS) error {
-		files, err := Agent{}.providerFiles(selection, worktree)
-		if err != nil {
-			return err
-		}
 		if scratchErr := home.sweepScratch(); scratchErr != nil {
 			return scratchErr
 		}
-		if footprintErr := checkFootprints(home, providerRels()); footprintErr != nil {
+		if footprintErr := checkFootprints(home, providerRels(), accepted); footprintErr != nil {
 			return footprintErr
 		}
 		recorded, err := readFootprints(home)
@@ -208,7 +209,7 @@ func ClearMCP(ctx context.Context, worktree string) error {
 }
 
 func clearProviderFiles(home homeFS) error {
-	if err := checkFootprints(home, providerRels()); err != nil {
+	if err := checkFootprints(home, providerRels(), nil); err != nil {
 		return err
 	}
 	recorded, err := readFootprints(home)
@@ -246,7 +247,11 @@ func IsTrackedFile(ctx context.Context, path string) (bool, error) {
 		return false, fmt.Errorf("resolve %s: %w", path, err)
 	}
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
-	if !isWorkTree(ctx, dir) {
+	inside, err := isWorkTree(ctx, dir)
+	if err != nil {
+		return false, err
+	}
+	if !inside {
 		return false, nil
 	}
 	out, err := listTracked(ctx, dir)
@@ -265,22 +270,45 @@ func listTracked(ctx context.Context, dir string) ([]byte, error) {
 }
 
 func refuseTrackedFiles(ctx context.Context, worktree string) error {
-	if !isWorkTree(ctx, worktree) {
-		return nil
-	}
-	listing := exec.CommandContext(ctx, "git", "ls-files", "--", claudeMCPFile, cursorMCPFile, codexMCPFile)
-	listing.Dir = worktree
-	out, err := listing.Output()
+	tracked, err := trackedProviderFiles(ctx, worktree)
 	if err != nil {
-		return fmt.Errorf("list tracked files: %w", err)
+		return err
 	}
-	for _, path := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if path != "" {
-			return &TrackedFileError{Path: path}
-		}
+	if len(tracked) > 0 {
+		return &TrackedFileError{Path: tracked[0].name}
 	}
 	return nil
 }
+
+func trackedProviderFiles(ctx context.Context, worktree string) ([]trackedFile, error) {
+	inside, err := isWorkTree(ctx, worktree)
+	if err != nil {
+		return nil, err
+	}
+	if !inside {
+		return nil, nil
+	}
+	listing := exec.CommandContext(ctx, "git", "ls-files", "--", trackedClaudeSpec, trackedCursorSpec, trackedCodexSpec)
+	listing.Dir = worktree
+	out, err := listing.Output()
+	if err != nil {
+		return nil, fmt.Errorf("list tracked files: %w", err)
+	}
+	listed := strings.Split(strings.TrimSpace(string(out)), "\n")
+	var tracked []trackedFile
+	for _, rel := range providerRels() {
+		if idx := slices.IndexFunc(listed, func(path string) bool { return strings.EqualFold(path, rel) }); idx >= 0 {
+			tracked = append(tracked, trackedFile{name: listed[idx], rel: rel})
+		}
+	}
+	return tracked, nil
+}
+
+const (
+	trackedClaudeSpec = ":(icase)" + claudeMCPFile
+	trackedCursorSpec = ":(icase)" + cursorMCPFile
+	trackedCodexSpec  = ":(icase)" + codexMCPFile
+)
 
 type footprints struct {
 	Validated map[string]string  `json:"validated"`
@@ -297,30 +325,42 @@ func (f footprints) pendingMatches(rel, hash string) bool {
 	return known && pending == hash
 }
 
-func checkFootprints(home homeFS, rels []string) error {
+func checkFootprints(home homeFS, rels []string, accepted map[string]string) error {
 	recorded, err := readFootprints(home)
 	if err != nil {
 		return err
 	}
 	for _, rel := range rels {
-		current, err := home.read(rel)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
+		if err := checkFootprint(home, rel, recorded, accepted); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("read %s: %w", rel, err)
-		}
-		footprint, known := recorded.Validated[rel]
-		hash := footprintOf(current)
-		if known && hash == footprint || recorded.pendingMatches(rel, hash) {
-			continue
-		}
-		if !known {
-			return &ForeignFileError{Path: rel}
-		}
-		return &HandEditedError{Path: rel}
 	}
 	return nil
+}
+
+func checkFootprint(home homeFS, rel string, recorded footprints, accepted map[string]string) error {
+	current, err := home.read(rel)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", rel, err)
+	}
+	hash := footprintOf(current)
+	if answered, consented := accepted[rel]; consented {
+		if hash != answered {
+			return &HandEditedError{Path: rel}
+		}
+		return nil
+	}
+	footprint, known := recorded.Validated[rel]
+	if known && hash == footprint || recorded.pendingMatches(rel, hash) {
+		return nil
+	}
+	if !known {
+		return &ForeignFileError{Path: rel}
+	}
+	return &HandEditedError{Path: rel}
 }
 
 func readFootprints(home homeFS) (footprints, error) {

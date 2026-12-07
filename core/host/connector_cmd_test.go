@@ -50,13 +50,23 @@ func newDriveRig(t *testing.T, drive connectors.Instance) driveRig {
 
 func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connectors.Instance) driveRig {
 	t.Helper()
+	return newConnectorRigOwnedBy(t, connector, drive, "")
+}
+
+func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, drive connectors.Instance, person string) driveRig {
+	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
 	worktree := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "s1", Agent: "karamon", Worktree: worktree}); err != nil {
+	if person != "" {
+		if err := st.AddPerson(state.Person{ID: person, Name: person}); err != nil {
+			t.Fatalf("AddPerson: %v", err)
+		}
+	}
+	if err := st.AddSession(state.Session{Name: "s1", Agent: "karamon", Worktree: worktree, Person: person}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	catalog := connectors.Open(partDir, connector.Family())

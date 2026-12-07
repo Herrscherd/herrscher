@@ -186,7 +186,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	}
 	h.logMCPSelection(req.name, selection)
 	agentSpec.MCPNotice = h.mcpDropNotice(h.noticeLanguage(req.lang), selection)
-	if err := h.materializeOn(ctx, req.hostName, agentSpec, space.path); err != nil {
+	if err := h.materializeOn(h.withTrackedConsent(ctx, req.name), req.hostName, agentSpec, space.path); err != nil {
 		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
@@ -212,7 +212,7 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 		return selection, nil
 	}
 	h.logMCPSelection(req.name, selection)
-	if err := h.materializeMCPOn(ctx, req.hostName, space.path, selection); err != nil {
+	if err := h.materializeMCPOn(h.withTrackedConsent(ctx, req.name), req.hostName, space.path, selection); err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
 	return selection, nil

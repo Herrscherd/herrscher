@@ -8109,6 +8109,11 @@
     "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read, write ou send"
   },
   {
+    "id": "cli.help.param.connector.default",
+    "description": "Help of the parameter default of the add verb",
+    "other": "faire de la nouvelle connexion le défaut de son propriétaire et de son type"
+  },
+  {
     "id": "cli.host.connector.none",
     "description": "Reply of the list verb when no instance is visible",
     "other": "Aucun {{.Family}}. L'opérateur en branche un avec `herrscher {{.Family}} add <nom> --kind <type>`."
@@ -8200,6 +8205,11 @@
     "id": "cli.connector.usage",
     "description": "Usage of herrscher <family> add",
     "other": "usage : herrscher {{.Family}} add <nom> --kind {{.Kind}} [--folders A,B] [--agents none|read|write|send]\n{{.Usage}}Les autres verbes passent par le démon : herrscher {{.Family}} list."
+  },
+  {
+    "id": "cli.connector.default_not_set",
+    "description": "Erreur quand l'ajout a réussi mais que la connexion n'est pas devenue défaut ; ID est l'identifiant de la connexion",
+    "other": "{{.ID}} est ajoutée mais n'est pas le défaut : lancez `herrscher connection default {{.ID}}`"
   },
   {
     "id": "cli.connector.added",
@@ -8950,6 +8960,16 @@
     "other": "fichier suivi refusé : {{.Path}} est suivi par git. Le retirer de l'index avec git rm --cached, puis relancer la session"
   },
   {
+    "id": "cli.host.err.mcp_tracked_env",
+    "description": "Reply of a host command, a provider configuration file tracked by git would receive environment values of its MCP servers",
+    "other": "refus d'écrire des valeurs d'environnement dans {{.Path}} : git le suit. Le retirer de l'index avec git rm --cached, ou retirer les valeurs d'environnement de ses serveurs"
+  },
+  {
+    "id": "cli.host.err.mcp_git_missing",
+    "description": "Réponse d'une commande de l'hôte, un worktree dans un dépôt git sans le programme git : ce que git suit est inconnu, aucun fichier de fournisseur n'est écrit",
+    "other": "refus d'écrire les fichiers du fournisseur dans {{.Path}} : le dossier est dans un dépôt git mais git n'est pas installé, donc ce que git suit est inconnu. Installe git, puis relance la session"
+  },
+  {
     "id": "cli.host.err.mcp_foreign",
     "description": "Réponse d'une commande de l'hôte, un fichier de configuration du fournisseur qui existe sans empreinte de Herrscher n'est pas écrasé",
     "other": "{{.Path}} existe et n'a pas été écrit par Herrscher ; retire-le ou renomme-le, puis relance la session"
@@ -9314,9 +9334,15 @@
   {"id": "cli.host.connector.agenda_snapshot", "description": "Ligne montrée en premier quand l'agenda a été lu dans un instantané de l'agenda", "other": "agenda lu dans l'instantané du {{.Start}}, pas en direct depuis l'agenda"},
   {"id": "cli.host.connector.agenda_hidden", "description": "Ligne montrée en dernier quand des événements de l'agenda ne sont pas affichés", "other": "{{.Count}} lignes de plus non affichées : réduisez la fenêtre avec from et to"},
   {"id": "cli.host.connector.agenda_hidden_at_least", "description": "Ligne montrée en dernier quand les événements non affichés sont au moins un nombre qui n'a pas été compté en entier", "other": "au moins {{.Count}} lignes de plus non affichées : réduisez la fenêtre avec from et to"},
+  {"id": "cli.host.connector.free_slot", "description": "Ligne d'un créneau libre d'un agenda", "other": "{{.Start}} au {{.End}}  ({{.Minutes}} min)"},
+  {"id": "cli.host.connector.free_empty", "description": "Texte quand aucun créneau libre ne tombe dans la fenêtre", "other": "aucun créneau libre sur cette fenêtre"},
   {"id": "cli.host.connector.already_kept", "description": "Réponse du verbe keep quand l'événement était déjà dans l'agenda", "other": "la proposition {{.ID}} était déjà dans l'agenda : elle quitte seulement la liste, rien n'a été écrit"},
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la proposition est en cours de décision", "other": "la proposition est en cours de décision : réessayez quand elle sera traitée"},
   {"id": "cli.host.fault.connector_window_reversed", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la fenêtre finit avant de commencer", "other": "la fenêtre finit avant de commencer : to vient après from"},
+  {"id": "cli.host.fault.connector_window_too_long", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la fenêtre dépasse les 31 jours permis", "other": "la fenêtre dépasse 31 jours : réduisez-la avec from et to"},
+  {"id": "cli.host.fault.connector_free_read", "description": "Erreur d'un verbe de connecteur de calendrier montrée à l'opérateur", "other": "les créneaux libres de l'agenda ne peuvent pas être lus"},
+  {"id": "cli.host.fault.connector_minutes_invalid", "description": "Erreur d'un verbe de connecteur de calendrier montrée à l'opérateur", "other": "les minutes doivent être un nombre entier entre 1 et 1440"},
+  {"id": "cli.host.fault.connector_schedule_capped", "description": "Erreur d'un verbe de connecteur de calendrier montrée à l'opérateur", "other": "trop de passages planifiés dans cette fenêtre pour les soustraire : réduisez la fenêtre avec from et to"},
   {"id": "cli.host.fault.connector_proposals_read", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être lues", "other": "les propositions en attente ne peuvent pas être lues dans leur registre"},
   {"id": "cli.host.fault.connector_proposals_write", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être écrites", "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"},
   {"id": "cli.host.fault.connector_events_read", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les événements du calendrier ne peuvent pas être lus", "other": "les événements du calendrier ne peuvent pas être lus"},

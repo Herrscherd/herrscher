@@ -8,11 +8,31 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
+
+func TestAConnectorAddReadsTheDefaultFlag(t *testing.T) {
+	fake := connectorstest.New(t, "drive")
+	args := []string{"pd", "--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--default"}
+	request, err := parseConnectorAdd(testMessages(), i18n.English, fake.Connector(), args)
+	if err != nil {
+		t.Fatalf("parseConnectorAdd: %v", err)
+	}
+	if !request.makeDefault {
+		t.Fatal("an add with --default must ask for the default connection")
+	}
+	plain, err := parseConnectorAdd(testMessages(), i18n.English, fake.Connector(), args[:len(args)-1])
+	if err != nil {
+		t.Fatalf("parseConnectorAdd without --default: %v", err)
+	}
+	if plain.makeDefault {
+		t.Fatal("an add without --default must not ask for the default connection")
+	}
+}
 
 func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
 	stateDir := t.TempDir()
@@ -21,7 +41,7 @@ func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
 	t.Setenv("PROTON_CODE", "246810")
 	fake := connectorstest.New(t, "drive")
 
-	err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"pd", "--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--code-env", "PROTON_CODE"})
+	err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), fake.Connector(), []string{"pd", "--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--code-env", "PROTON_CODE"})
 	if err != nil {
 		t.Fatalf("drive add: %v", err)
 	}
@@ -49,7 +69,7 @@ func TestAKeySecretIsReadFromTheVariableTheOperatorNames(t *testing.T) {
 	t.Setenv("BUCKET_SECRET", "s3cr3t")
 	fake := connectorstest.New(t, "drive")
 
-	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"bucket", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET"}); err != nil {
+	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), fake.Connector(), []string{"bucket", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET"}); err != nil {
 		t.Fatalf("drive add: %v", err)
 	}
 	value, err := vaultValue(t, stateDir, "connector.drive.bucket")
@@ -57,10 +77,10 @@ func TestAKeySecretIsReadFromTheVariableTheOperatorNames(t *testing.T) {
 		t.Fatalf("vault entry = %q, %v, want the secret under the instance", value, err)
 	}
 	assertNoFileHolds(t, stateDir, "s3cr3t")
-	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"other", "--kind", "keyed", "--region", "eu", "--secret-env", "UNSET_SECRET"}); err == nil {
+	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), fake.Connector(), []string{"other", "--kind", "keyed", "--region", "eu", "--secret-env", "UNSET_SECRET"}); err == nil {
 		t.Fatal("an add whose variable holds nothing succeeded")
 	}
-	if err := runConnectorAdd(t.Context(), testMessages(), fake.Connector(), []string{"spaced", "--kind", "keyed", "--region", "e u", "--secret-env", "BUCKET_SECRET"}); err == nil {
+	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), fake.Connector(), []string{"spaced", "--kind", "keyed", "--region", "e u", "--secret-env", "BUCKET_SECRET"}); err == nil {
 		t.Fatal("an add with a setting holding a space succeeded")
 	}
 }

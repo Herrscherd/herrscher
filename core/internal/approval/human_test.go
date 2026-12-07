@@ -491,6 +491,25 @@ func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 	}
 }
 
+func TestRequiresHumanAsksAPersonForAConnectorAddWithDefault(t *testing.T) {
+	for _, subject := range []string{
+		"herrscher drive add box --kind oauth --default",
+		"herrscher mail add work --kind imap --default",
+	} {
+		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q makes a connection the default and must need a person", subject)
+		}
+	}
+	for _, subject := range []string{
+		"herrscher drive add box --kind oauth --agents read",
+		"herrscher drive list",
+	} {
+		if RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
+			t.Fatalf("%q does not make a default and must stay under the rules", subject)
+		}
+	}
+}
+
 func TestRequiresHumanNamesACodeLoaderWithAnExpansion(t *testing.T) {
 	for _, subject := range []string{
 		`eval "$X"`,

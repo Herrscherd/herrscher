@@ -47,6 +47,12 @@ owned by the local person (`local`). A declared connection is owned by the perso
 given with `--owner`, and `local` when the flag is absent. An unknown owner is
 refused with `ErrUnknownPerson`.
 
+A connector connection is owned by the person of the session that added it, and
+by `local` when the add runs from a terminal. The owner is not a parameter of
+`<famille> add`: a session does not choose whose credential it adds. With
+`--default`, the add also makes the new connection the default of that owner and
+type, as `connection add --default` does.
+
 The daemon keeps these marks per connection in its state:
 
 | Mark | Meaning |
@@ -78,8 +84,15 @@ A computed connection is created by the verb of its source:
 
 - A profile: `herrscher account add`, removed with `herrscher account remove`.
 - A provider key: the `keys.providers` section of the configuration.
-- A connector: its family's add verb, removed with its family's remove verb
-  (`<famille> remove`).
+- A connector: its family's add verb (`<famille> add`, with `--default` to make
+  the new connection the default of its owner and type), removed with its
+  family's remove verb (`<famille> remove`).
+
+A connector add from a terminal stores the connection, then asks the daemon to
+make it the default (`connection default`) when `--default` is given. These are
+two writes, not one: if the daemon cannot be reached after the add, the
+connection exists without the default, and the command prints the remedy
+`herrscher connection default <id>` to run once the daemon is up.
 
 ## Errors
 
@@ -87,6 +100,20 @@ A computed connection is created by the verb of its source:
   `ErrConnectionExists`.
 - `connection add` for an owner no person holds is refused with
   `ErrUnknownPerson`.
+- A connector add whose identifier a declared connection already holds is
+  refused with `ErrConnectionExists` before the catalog is written, from a
+  session and from a terminal alike. An OAuth sign-in that finds such a
+  connection declared meanwhile is undone.
+- A terminal connector add and a `connection add` take the same lock on the
+  connection identifiers, a dotted file beside the state file. The lock is held
+  only for the recheck of the identifier and the catalog write, never while the
+  terminal asks for a secret, runs a sign-in or waits for the browser. The
+  recheck runs under the lock just before the write, so a declaration and an
+  add of one identifier are serialized: one of them succeeds and the other is
+  refused with `ErrConnectionExists`. A `connection add` waits only for that
+  short section of a terminal add, never for a prompt. A terminal sign in whose
+  add is refused this way forgets the files its own sign in wrote, and leaves
+  the declared connection as it was.
 - `connection add` for a type that is neither a vendor (`claude`, `codex`,
   `grok`) nor a connector family is refused, and so is a name the profile rules
   reject.

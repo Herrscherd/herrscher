@@ -17,7 +17,7 @@ that declares no `agenda` capability has its `events` read run as any other.
 |------|-------------|--------------|
 | `calendar events <account>` | a session, and you | Reads the agenda of a window: the events of the calendar, and the scheduled runs of herrscher as events of their own. |
 | `calendar calendars <account>` | a session, and you | Lists the calendars of the account. |
-| `calendar free <account>` | a session, and you | Reads the free slots of a window. |
+| `calendar free <account> --from … --to … --minutes N` | a session, and you | Lists the free slots of a window that last at least `N` minutes. Writes nothing. |
 | `calendar propose <account> …` | a session, and you | Checks the slot against the calendar, then keeps a proposal in the family's own ledger. Nothing is written to the calendar. |
 | `calendar proposals` | you only | Lists the waiting proposals of the family. |
 | `calendar keep <id>` | you only | Checks the slot again, creates the proposed event on the calendar without invitees, and removes the proposal. |
@@ -79,6 +79,22 @@ refusal asks nothing. The only way to invite guests is for you to run
 Keeping a proposal never invites anyone. The event that `keep` creates has no
 guest, and the invitations that follow it are a separate act of yours.
 
+## Free slots
+
+`calendar free` reads the free slots of a window through the `free` operation
+of the plugin, then removes from them the scheduled runs of herrscher. Each run
+blocks one minute from its start, so a slot ends where a run begins and resumes
+one minute later. The slots shorter than `--minutes` are left out; the value
+must be a whole number from 1 to 1440. A window cannot be longer than 31 days.
+
+A window that holds more than 1000 runs of one schedule is refused, since the
+runs cannot all be counted. Narrow the window with `--from` and `--to` to read
+it. The command writes nothing, and it never reaches the `create` or `invite`
+operations of the calendar.
+
+`--json` returns a list of slots, each with `start`, `end` (RFC 3339) and
+`minutes`.
+
 ## Scheduled runs in `calendar events`
 
 `calendar events` merges two sources into one agenda, sorted by start:
@@ -92,7 +108,7 @@ Each line states its origin, so a scheduled run is never mistaken for an event
 of the calendar. The listing writes nothing to the calendar and never creates an
 event for a run.
 
-The agenda shows at most 200 entries. When the window holds more, the listing
+The window of `calendar events` cannot be longer than 31 days: a longer one is refused, and `--from` and `--to` narrow it. The agenda shows at most 200 entries. When the window holds more, the listing
 ends with the number of hidden entries. Each schedule is scanned for at most
 1000 runs in the window; when that scan stops early, the hidden count is
 reported as a minimum (`at least`), since more runs may exist beyond it.

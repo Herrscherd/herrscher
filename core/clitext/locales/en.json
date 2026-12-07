@@ -8109,6 +8109,11 @@
     "other": "the access of every agent the instance does not name: none, read, write or send"
   },
   {
+    "id": "cli.help.param.connector.default",
+    "description": "Help of the parameter default of the add verb",
+    "other": "make the new connection the default of its owner and type"
+  },
+  {
     "id": "cli.host.connector.none",
     "description": "Reply of the list verb when no instance is visible",
     "other": "No {{.Family}}. The operator connects one with `herrscher {{.Family}} add <name> --kind <kind>`."
@@ -8200,6 +8205,11 @@
     "id": "cli.connector.usage",
     "description": "Usage of herrscher <family> add",
     "other": "usage: herrscher {{.Family}} add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write|send]\n{{.Usage}}The other verbs run in the daemon: herrscher {{.Family}} list."
+  },
+  {
+    "id": "cli.connector.default_not_set",
+    "description": "Error when an add succeeded but making its connection the default failed; ID is the connection identifier",
+    "other": "{{.ID}} is added but is not the default: run `herrscher connection default {{.ID}}`"
   },
   {
     "id": "cli.connector.added",
@@ -8950,6 +8960,16 @@
     "other": "refusing to regenerate {{.Path}}: git tracks it. Take it out of the index with git rm --cached, then start the session again"
   },
   {
+    "id": "cli.host.err.mcp_tracked_env",
+    "description": "Reply of a host command, a provider configuration file tracked by git would receive environment values of its MCP servers",
+    "other": "refusing to write environment values into {{.Path}}: git tracks it. Take it out of the index with git rm --cached, or remove the environment values of its servers"
+  },
+  {
+    "id": "cli.host.err.mcp_git_missing",
+    "description": "Reply of a host command, a worktree inside a git repository without the git program: what git tracks cannot be known, so no provider file is written",
+    "other": "refusing to write provider files into {{.Path}}: it is in a git repository but git is not installed, so what git tracks is unknown. Install git, then start the session again"
+  },
+  {
     "id": "cli.host.err.mcp_foreign",
     "description": "Reply of a host command, a provider configuration file that exists without a footprint of Herrscher is not overwritten",
     "other": "{{.Path}} exists and was not written by Herrscher; remove it or rename it, then start the session again"
@@ -9314,9 +9334,15 @@
   {"id": "cli.host.connector.agenda_snapshot", "description": "Line shown first when the agenda was read from a snapshot of the calendar", "other": "agenda read from the snapshot of {{.Start}}, not live from the calendar"},
   {"id": "cli.host.connector.agenda_hidden", "description": "Line shown last when some events of the agenda are not displayed", "other": "{{.Count}} more lines not shown: narrow the window with from and to"},
   {"id": "cli.host.connector.agenda_hidden_at_least", "description": "Line shown last when the events not displayed are at least a number that was not counted in full", "other": "at least {{.Count}} more lines not shown: narrow the window with from and to"},
+  {"id": "cli.host.connector.free_slot", "description": "Line of a free slot of a calendar", "other": "{{.Start}} to {{.End}}  ({{.Minutes}} min)"},
+  {"id": "cli.host.connector.free_empty", "description": "Text when no free slot falls in the window", "other": "no free slot in this window"},
   {"id": "cli.host.connector.already_kept", "description": "Reply of the keep verb when the event was already on the calendar", "other": "proposal {{.ID}} was already on the calendar: it only leaves the ledger, nothing was written"},
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Error of a connector verb shown to the operator when the proposal is being decided", "other": "the proposal is being decided: try again once it is done"},
   {"id": "cli.host.fault.connector_window_reversed", "description": "Error of a connector verb shown to the operator when the window ends before it starts", "other": "the window ends before it starts: to comes after from"},
+  {"id": "cli.host.fault.connector_window_too_long", "description": "Error of a connector verb shown to the operator when the window is longer than the 31 days allowed", "other": "the window is longer than 31 days: narrow it with from and to"},
+  {"id": "cli.host.fault.connector_free_read", "description": "Error of a calendar connector verb shown to the operator", "other": "the free slots of the calendar cannot be read"},
+  {"id": "cli.host.fault.connector_minutes_invalid", "description": "Error of a calendar connector verb shown to the operator", "other": "the minutes must be a whole number between 1 and 1440"},
+  {"id": "cli.host.fault.connector_schedule_capped", "description": "Error of a calendar connector verb shown to the operator", "other": "too many scheduled runs in this window to subtract them: narrow the window with from and to"},
   {"id": "cli.host.fault.connector_proposals_read", "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be read", "other": "the waiting proposals cannot be read from their ledger"},
   {"id": "cli.host.fault.connector_proposals_write", "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be written", "other": "the waiting proposals cannot be written to their ledger"},
   {"id": "cli.host.fault.connector_events_read", "description": "Error of a connector verb shown to the operator when the events of the calendar cannot be read", "other": "the events of the calendar cannot be read"},

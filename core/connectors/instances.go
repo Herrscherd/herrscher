@@ -72,6 +72,15 @@ func (s Service) Free(ctx context.Context, name contracts.ConnectorName) error {
 // credential in the connector's own files is forgotten there again when the
 // catalogue refuses it.
 func (s Service) Add(ctx context.Context, instance Instance, secrets map[string]contracts.ConnectorSecret) error {
+	release, err := s.reserveInstance(instance)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return s.add(ctx, instance, secrets)
+}
+
+func (s Service) add(ctx context.Context, instance Instance, secrets map[string]contracts.ConnectorSecret) error {
 	kind := s.kindOf(instance.Kind)
 	if kind.Name == "" {
 		return contracts.ErrUnknownConnectorKind
@@ -194,10 +203,25 @@ const (
 	RevocationNotConfirmed = oauthflow.RevocationNotConfirmed
 )
 
-// SignIn runs the interactive sign in of instance's kind, with run filled
-// with the instance's configuration and a claim that refuses a name taken
-// while it waited. It returns the secrets to store.
-func (s Service) SignIn(ctx context.Context, instance Instance, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {
+// SignInRecorded runs the interactive sign in of instance and records it through guard, holding its name until the recording and its cleanup end.
+func (s Service) SignInRecorded(ctx context.Context, instance Instance, run contracts.SignInRun, guard func(write func() error) error) error {
+	release, err := s.reserveInstance(instance)
+	if err != nil {
+		return err
+	}
+	defer release()
+	stored, err := s.signIn(ctx, instance, run)
+	if err != nil {
+		return err
+	}
+	recordErr := guard(func() error { return s.add(ctx, instance, stored) })
+	if recordErr == nil {
+		return nil
+	}
+	return errors.Join(recordErr, s.forgetKept(context.WithoutCancel(ctx), instance))
+}
+
+func (s Service) signIn(ctx context.Context, instance Instance, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {
 	kind := s.kindOf(instance.Kind)
 	if kind.Interactive == nil {
 		return nil, contracts.ErrUnknownConnectorKind
@@ -209,6 +233,14 @@ func (s Service) SignIn(ctx context.Context, instance Instance, run contracts.Si
 	run.Config = config
 	run.Claim = func() error { return s.Free(ctx, config.Instance) }
 	return kind.Interactive(ctx, run)
+}
+
+func (s Service) reserveInstance(instance Instance) (func(), error) {
+	name, err := contracts.ParseConnectorName(instance.Name)
+	if err != nil {
+		return nil, err
+	}
+	return s.reserveName(name)
 }
 
 // Tool checks the command the connector drives, and reports false when it drives none.

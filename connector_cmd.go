@@ -34,12 +34,13 @@ var (
 )
 
 type connectorAdd struct {
-	name     contracts.ConnectorName
-	kind     contracts.ConnectorKind
-	folders  []string
-	access   connectors.Access
-	settings map[string]string
-	envs     map[string]string
+	name        contracts.ConnectorName
+	kind        contracts.ConnectorKind
+	folders     []string
+	access      connectors.Access
+	settings    map[string]string
+	envs        map[string]string
+	makeDefault bool
 }
 
 func terminalConnector(family string) (*contracts.Connector, bool) {
@@ -54,7 +55,7 @@ func terminalConnector(family string) (*contracts.Connector, bool) {
 func runConnector(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
 	inSession := os.Getenv(host.SessionCommandSocketVar) != ""
 	if len(args) > 0 && args[0] == connectorSubAdd && !inSession {
-		return runConnectorAdd(ctx, messages, connector, args[1:])
+		return runConnectorAdd(ctx, layout, messages, hostMessages, connector, args[1:])
 	}
 	if !inSession {
 		args = absoluteLocalPaths(args, localParams(connector))
@@ -157,6 +158,7 @@ func parseConnectorAdd(messages *clitext.Messages, lang i18n.Language, connector
 	kind := flags.String("kind", "", "")
 	folders := flags.String("folders", "", "")
 	agents := flags.String("agents", "none", "")
+	makeDefault := flags.Bool("default", false, "")
 	values := make(map[string]*string)
 	for _, setting := range settingKeys(connector) {
 		name := setting.Key
@@ -170,7 +172,7 @@ func parseConnectorAdd(messages *clitext.Messages, lang i18n.Language, connector
 	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 0 {
 		return connectorAdd{}, connectorUsage(messages, lang, connector)
 	}
-	request := connectorAdd{settings: make(map[string]string), envs: make(map[string]string)}
+	request := connectorAdd{settings: make(map[string]string), envs: make(map[string]string), makeDefault: *makeDefault}
 	var err error
 	if request.name, err = contracts.ParseConnectorName(args[0]); err != nil {
 		return connectorAdd{}, err
@@ -232,34 +234,44 @@ func (r *connectorAdd) instance() connectors.Instance {
 	return instance
 }
 
-func runConnectorAdd(ctx context.Context, messages *clitext.Messages, connector *contracts.Connector, args []string) error {
+func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
 	lang := clitext.ClientLanguage()
 	request, err := parseConnectorAdd(messages, lang, connector, args)
 	if err != nil {
 		return err
 	}
 	service := host.ConnectorTerminalService(host.DefaultStatePath(), connector)
-	if err := service.Free(ctx, request.name); err != nil {
-		return err
-	}
 	instance := request.instance()
-	if err := connectInstance(ctx, messages, lang, service, request, instance); err != nil {
+	err = host.ConnectorTerminalAdd(ctx, hostMessages, host.DefaultStatePath(), connector, request.name, func(commit host.ConnectorTerminalWrite) error {
+		return connectInstance(ctx, messages, lang, service, request, instance, commit)
+	})
+	if err != nil {
 		return err
 	}
 	params := clitext.Params{clitext.ParamInstance: instance.Name, clitext.ParamKind: instance.Kind, clitext.ParamAccess: instance.Default.String(), clitext.ParamFamily: connector.Family()}
-	return writeText(os.Stdout, messages.For(lang), clitext.ConnectorAdded, params)
+	if err := writeText(os.Stdout, messages.For(lang), clitext.ConnectorAdded, params); err != nil {
+		return err
+	}
+	if !request.makeDefault {
+		return nil
+	}
+	connectorID := connector.Family() + ":" + instance.Name
+	if err := runForwarded(ctx, layout, messages, hostMessages, "connection", []string{"default", connectorID}); err != nil {
+		return renderError(messages, lang, err, clitext.ConnectorDefaultNotSet, clitext.Params{clitext.ParamID: connectorID})
+	}
+	return nil
 }
 
-func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, request connectorAdd, instance connectors.Instance) error {
+func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, request connectorAdd, instance connectors.Instance, commit host.ConnectorTerminalWrite) error {
 	if request.kind.SignIn == contracts.SignInOAuth {
-		return connectOAuth(ctx, messages, lang, service, instance)
+		return connectOAuth(ctx, messages, lang, service, instance, commit)
 	}
 	secrets, err := askSecrets(messages, lang, request)
 	if err != nil {
 		return err
 	}
 	if request.kind.SignIn != contracts.SignInInteractive {
-		return service.Add(ctx, instance, secrets)
+		return commit(func() error { return service.Add(ctx, instance, secrets) })
 	}
 	translator := messages.For(lang)
 	run := contracts.SignInRun{
@@ -267,14 +279,10 @@ func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.
 		Terminal: contracts.SignInTerminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
 		Text:     func(key string, params map[string]any) string { return translator.Text(clitext.Key(key), params) },
 	}
-	stored, err := service.SignIn(ctx, instance, run)
-	if err != nil {
-		return err
-	}
-	return service.Add(ctx, instance, stored)
+	return host.ConnectorTerminalSignIn(ctx, service, instance, run, commit)
 }
 
-func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, instance connectors.Instance) error {
+func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, instance connectors.Instance, commit host.ConnectorTerminalWrite) error {
 	translator := messages.For(lang)
 	var showErr error
 	show := func(link string) {
@@ -282,7 +290,7 @@ func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 		openBrowser(ctx, link)
 	}
 	pages := connectors.OAuthPages{Success: translator.Text(clitext.ConnectorOAuthPageSuccess, nil), Failure: translator.Text(clitext.ConnectorOAuthPageFailure, nil)}
-	err := service.ConnectOAuth(ctx, instance, show, pages)
+	err := host.ConnectorTerminalOAuth(ctx, service, instance, show, pages, commit)
 	if key, known := host.OAuthSignInKey(err); known {
 		return renderError(messages, lang, err, key, nil)
 	}

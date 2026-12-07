@@ -413,6 +413,9 @@ func (r mcpRegistry) writeServerLines(body *strings.Builder, text *clitext.Trans
 	if server.Status == state.MCPFailed {
 		_, _ = body.WriteString(text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)}) + "\n")
 	}
+	if server.Status == state.MCPPending && server.Cause == mcpregistry.CauseOAuthExpired {
+		_, _ = body.WriteString(text.Text(clitext.MCPErrOAuthExpired, clitext.Params{clitext.ParamName: server.Name}) + "\n")
+	}
 	if server.Journal != "" {
 		_, _ = body.WriteString(text.Text(clitext.MCPListJournal, clitext.Params{clitext.ParamStderr: server.Journal}) + "\n")
 	}
@@ -576,6 +579,9 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 		return "", r.fail(nil, clitext.MCPErrDisabled, clitext.Params{clitext.ParamName: name})
 	}
 	server, err := mcpregistry.Resolve(ctx, record, r.dir)
+	if mcpregistry.NeedsSignIn(err) {
+		return "", r.fail(err, clitext.MCPErrOAuthExpired, clitext.Params{clitext.ParamName: name})
+	}
 	if err != nil {
 		return "", r.vaultFailure(err)
 	}

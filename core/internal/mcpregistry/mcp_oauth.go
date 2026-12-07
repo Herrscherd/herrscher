@@ -40,7 +40,8 @@ func accessToken(ctx context.Context, dir string, record state.MCPServer) (strin
 	return refresherOf(dir).Renew(ctx, OAuthSlot(record.Name), endpoint, record.OAuth.Resource, false)
 }
 
-func needsSignIn(err error) bool {
+// NeedsSignIn reports whether the sign in of an OAuth MCP server must be done again.
+func NeedsSignIn(err error) bool {
 	return errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrNeedsSignIn) || errors.Is(err, oauthflow.ErrNoTokens)
 }
 

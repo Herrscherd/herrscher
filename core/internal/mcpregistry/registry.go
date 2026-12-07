@@ -82,7 +82,7 @@ func Servers(ctx context.Context, store *state.State, dir string, scope Scope) (
 	servers := make([]agent.MCPServer, 0, len(records))
 	for idx := range records {
 		server, err := Resolve(ctx, records[idx], dir)
-		if needsSignIn(err) {
+		if NeedsSignIn(err) {
 			if markErr := markSignInNeeded(store, records[idx].Name); markErr != nil {
 				return nil, markErr
 			}

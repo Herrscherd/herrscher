@@ -71,6 +71,7 @@ const (
 	HostCheckpointRewound       = "cli.host.checkpoint.rewound"
 	HostScheduleEvery           = "cli.host.schedule.every"
 	HostScheduleCron            = "cli.host.schedule.cron"
+	HostScheduleAt              = "cli.host.schedule.at"
 	HostHandoffSession          = "cli.host.handoff.session"
 	HostHandoffSessionNamed     = "cli.host.handoff.session_named"
 	HostHandoffVendorDefault    = "cli.host.handoff.vendor_default"
@@ -239,6 +240,7 @@ func hostKeys() map[Key][]string {
 		HostCheckpointRewound:       {ParamName, ParamPosition, ParamWhat},
 		HostScheduleEvery:           {ParamEvery},
 		HostScheduleCron:            {ParamCron},
+		HostScheduleAt:              {ParamAt},
 		HostHandoffSession:          nil,
 		HostHandoffSessionNamed:     {ParamName},
 		HostHandoffVendorDefault:    nil,

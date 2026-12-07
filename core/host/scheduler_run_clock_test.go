@@ -21,6 +21,18 @@ func (s *lockedScheduleStore) SnapshotSchedules() []schedule.Schedule {
 	return append([]schedule.Schedule(nil), s.rows...)
 }
 
+func (s *lockedScheduleStore) RemoveSchedule(name string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.rows {
+		if s.rows[idx].Name == name {
+			s.rows = append(s.rows[:idx], s.rows[idx+1:]...)
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *lockedScheduleStore) StampScheduleRun(name, at string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

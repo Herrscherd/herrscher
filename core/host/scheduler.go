@@ -20,6 +20,7 @@ const (
 type scheduleStore interface {
 	SnapshotSchedules() []schedule.Schedule
 	StampScheduleRun(name, at string) error
+	RemoveSchedule(name string) (bool, error)
 }
 
 type scheduleCreator interface {
@@ -223,7 +224,17 @@ func stampFor(sc schedule.Schedule, now time.Time) time.Time {
 func (s *scheduler) realign(definition schedule.Schedule, now time.Time) {
 	slog.Warn("schedule: window passed longer ago than its grace, skipped",
 		keySchedule, definition.Name, "grace", definition.Grace)
-	if err := s.store.StampScheduleRun(definition.Name, now.UTC().Format(time.RFC3339)); err != nil {
+	s.settle(definition, now)
+}
+
+func (s *scheduler) settle(definition schedule.Schedule, when time.Time) {
+	if definition.At != "" {
+		if _, err := s.store.RemoveSchedule(definition.Name); err != nil {
+			slog.Warn("schedule: could not retire the one-shot", keySchedule, definition.Name, "err", err)
+		}
+		return
+	}
+	if err := s.store.StampScheduleRun(definition.Name, when.UTC().Format(time.RFC3339)); err != nil {
 		slog.Warn("schedule: could not restart the cadence", keySchedule, definition.Name, "err", err)
 	}
 }
@@ -233,7 +244,7 @@ func (s *scheduler) catchUp(ctx context.Context) {
 	schedules := s.store.SnapshotSchedules()
 	for idx := range schedules {
 		definition := schedules[idx]
-		if _, err := schedule.Next(definition, now); err != nil {
+		if _, err := schedule.NextWindow(definition); err != nil {
 			slog.Warn("schedule: unusable cadence, it will never fire", keySchedule, definition.Name, "err", err)
 			continue
 		}
@@ -288,9 +299,7 @@ func (s *scheduler) launch(ctx context.Context, definition schedule.Schedule, pr
 		if !s.fire(fctx, definition, prefix) {
 			return
 		}
-		if err := s.store.StampScheduleRun(definition.Name, when.UTC().Format(time.RFC3339)); err != nil {
-			slog.Warn("schedule: could not record the run", keySchedule, definition.Name, "err", err)
-		}
+		s.settle(definition, when)
 	}()
 }
 

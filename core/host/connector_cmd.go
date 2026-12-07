@@ -177,6 +177,9 @@ func (v *connectorVerbs) commands() []contracts.Cmd {
 	if spec, ok := v.proposable(); ok {
 		commands = append(commands, v.proposalCommands(spec)...)
 	}
+	if v.preparable() {
+		commands = append(commands, v.prepareCommand())
+	}
 	return commands
 }
 
@@ -216,6 +219,8 @@ func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
 	case verbPropose, verbProposals, verbKeep, verbIgnore:
 		_, proposable := v.proposable()
 		return path[1], proposable
+	case verbPrepare:
+		return path[1], v.preparable()
 	}
 	return "", false
 }
@@ -394,8 +399,13 @@ func (v *connectorVerbs) pluginText(lang i18n.Language) func(key string, params 
 }
 
 func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {
-	if v.connector().Declares(contracts.CapabilityAgenda) && spec.Name == contracts.AgendaOperation {
-		return v.agendaOf(ctx, spec, input)
+	if v.connector().Declares(contracts.CapabilityAgenda) {
+		switch spec.Name {
+		case contracts.AgendaOperation:
+			return v.agendaOf(ctx, spec, input)
+		case freeOperation:
+			return v.freeOf(ctx, spec, input)
+		}
 	}
 	request, err := v.request(spec, input)
 	if err != nil {

@@ -16,6 +16,7 @@ type fakeScheduleStore struct {
 	rows      []schedule.Schedule
 	stamped   []string
 	stampedAt []string
+	removed   []string
 }
 
 func (f *fakeScheduleStore) SnapshotSchedules() []schedule.Schedule {
@@ -26,6 +27,17 @@ func (f *fakeScheduleStore) StampScheduleRun(name, at string) error {
 	f.stamped = append(f.stamped, name)
 	f.stampedAt = append(f.stampedAt, at)
 	return nil
+}
+
+func (f *fakeScheduleStore) RemoveSchedule(name string) (bool, error) {
+	for idx := range f.rows {
+		if f.rows[idx].Name == name {
+			f.rows = append(f.rows[:idx], f.rows[idx+1:]...)
+			f.removed = append(f.removed, name)
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 type fakeScheduleSessions struct{ rows []state.Session }

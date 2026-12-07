@@ -74,6 +74,48 @@ func (c *memoryCalendar) eventsOutput() (contracts.OperationOutput, error) {
 	return output, nil
 }
 
+func (c *memoryCalendar) freeOutput(call contracts.OperationCall) (contracts.OperationOutput, error) {
+	fromRaw, _ := call.Value(paramCalendarFrom)
+	toRaw, _ := call.Value(paramCalendarTo)
+	from, err := time.Parse(time.RFC3339, fromRaw)
+	if err != nil {
+		return contracts.OperationOutput{}, err
+	}
+	until, err := time.Parse(time.RFC3339, toRaw)
+	if err != nil {
+		return contracts.OperationOutput{}, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return contracts.OperationOutput{Data: freeSpansBetween(c.events, from, until)}, nil
+}
+
+func freeSpansBetween(events []memoryEvent, from, until time.Time) []pluginFreeSlot {
+	busy := slices.Clone(events)
+	slices.SortFunc(busy, func(a, b memoryEvent) int { return a.Start.Compare(b.Start) })
+	var free []pluginFreeSlot
+	cursor := from
+	for _, event := range busy {
+		if !cursor.Before(until) {
+			break
+		}
+		if event.Start.After(cursor) {
+			end := until
+			if event.Start.Before(until) {
+				end = event.Start
+			}
+			free = append(free, pluginFreeSlot{Start: cursor, End: end})
+		}
+		if event.End.After(cursor) {
+			cursor = event.End
+		}
+	}
+	if cursor.Before(until) {
+		free = append(free, pluginFreeSlot{Start: cursor, End: until})
+	}
+	return free
+}
+
 func utc(hour, minute int) time.Time {
 	return time.Date(2027, time.March, 1, hour, minute, 0, 0, time.UTC)
 }
@@ -112,6 +154,10 @@ func calendarOperations(store *memoryCalendar) *contracts.Connector {
 				defer calendar.mu.Unlock()
 				calendar.invites++
 				return contracts.OperationOutput{}, nil
+			}),
+		contracts.NewOperation(contracts.OperationSpec{Name: "free", Help: "calendar.op.free", Effect: contracts.EffectRead, Params: []contracts.OperationParam{account, field("from"), field("to"), field("zone"), field("minutes")}},
+			func(_ context.Context, calendar *memoryCalendar, call contracts.OperationCall) (contracts.OperationOutput, error) {
+				return calendar.freeOutput(call)
 			}),
 	)
 }

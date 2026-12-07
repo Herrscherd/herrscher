@@ -11,6 +11,7 @@ var (
 	errInvalidSchedule = errors.New("invalid schedule")
 	errNoAnchor        = errors.New("schedule has no anchor to count from")
 	errCronNoWindow    = errors.New("cron has no window")
+	errOneShotSpent    = errors.New("one-shot schedule has no window left")
 )
 
 // DefaultGrace est le retard maximum qu'une fenetre ratee peut avoir et etre
@@ -34,6 +35,7 @@ type Schedule struct {
 	Task    string `json:"task"`
 	Every   string `json:"every,omitempty"`
 	Cron    string `json:"cron,omitempty"`
+	At      string `json:"at,omitempty"`
 	Grace   string `json:"grace,omitempty"`
 	Paused  bool   `json:"paused,omitempty"`
 	// LastRun est le point d'ou la prochaine fenetre se compte, en RFC3339 : le
@@ -70,14 +72,25 @@ func Validate(sched Schedule, now time.Time) error {
 	if sched.Project != "" && sched.Agent == "" {
 		return fmt.Errorf("%w: --project only means something with --agent, which opens the session", errInvalidSchedule)
 	}
-	switch {
-	case sched.Every == "" && sched.Cron == "":
-		return fmt.Errorf("%w: needs a cadence: --every or --cron", errInvalidSchedule)
-	case sched.Every != "" && sched.Cron != "":
-		return fmt.Errorf("%w: takes one cadence: --every or --cron, not both", errInvalidSchedule)
+	switch cadences(sched) {
+	case 0:
+		return fmt.Errorf("%w: needs a cadence: --every, --cron or --at", errInvalidSchedule)
+	case 1:
+	default:
+		return fmt.Errorf("%w: takes one cadence: --every, --cron or --at, not several", errInvalidSchedule)
 	}
 	if _, err := graceOf(sched); err != nil {
 		return err
+	}
+	if sched.At != "" {
+		at, err := oneShot(sched)
+		if err != nil {
+			return err
+		}
+		if !at.After(now) {
+			return fmt.Errorf("%w: --at %q is already past", errInvalidSchedule, sched.At)
+		}
+		return nil
 	}
 	if sched.Every != "" {
 		_, err := period(sched)
@@ -88,6 +101,24 @@ func Validate(sched Schedule, now time.Time) error {
 	}
 	_, err := Next(sched, now)
 	return err
+}
+
+func cadences(sched Schedule) int {
+	n := 0
+	for _, set := range []bool{sched.Every != "", sched.Cron != "", sched.At != ""} {
+		if set {
+			n++
+		}
+	}
+	return n
+}
+
+func oneShot(sched Schedule) (time.Time, error) {
+	at, err := time.Parse(time.RFC3339, sched.At)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("--at %q: %w", sched.At, err)
+	}
+	return at, nil
 }
 
 func period(sched Schedule) (time.Duration, error) {
@@ -129,6 +160,16 @@ func anchor(s Schedule) (time.Time, bool) {
 
 // Next rend la premiere fenetre strictement apres `after`.
 func Next(sched Schedule, after time.Time) (time.Time, error) {
+	if sched.At != "" {
+		at, err := oneShot(sched)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if !at.After(after) {
+			return time.Time{}, errOneShotSpent
+		}
+		return at, nil
+	}
 	if sched.Every != "" {
 		span, err := period(sched)
 		if err != nil {
@@ -168,6 +209,9 @@ func NextWindow(sched Schedule) (time.Time, error) {
 
 // FirstFrom rend la premiere fenetre qui tombe a `from` ou apres, comptee depuis l'ancre comme NextWindow.
 func FirstFrom(sched Schedule, from time.Time) (time.Time, error) {
+	if sched.At != "" {
+		return Next(sched, from.Add(-time.Nanosecond))
+	}
 	if sched.Cron != "" {
 		return Next(sched, from.Add(-time.Nanosecond))
 	}
@@ -255,6 +299,13 @@ func lastWindow(sched Schedule, now time.Time, grace time.Duration) (time.Time, 
 	anchorAt, ok := anchor(sched)
 	if !ok {
 		return time.Time{}, false
+	}
+	if sched.At != "" {
+		at, err := oneShot(sched)
+		if err != nil || now.Before(at) || !at.After(anchorAt) {
+			return time.Time{}, false
+		}
+		return at, true
 	}
 	if sched.Every != "" {
 		span, err := period(sched)

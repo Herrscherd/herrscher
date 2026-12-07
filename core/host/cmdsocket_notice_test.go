@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -16,7 +15,7 @@ import (
 
 func renderAcrossSocket(t *testing.T, serverErr error, lang i18n.Language) string {
 	t.Helper()
-	sock := filepath.Join(t.TempDir(), "n.sock")
+	sock := testSocketPath(t, "n.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), sock, dispatcherFunc(func(context.Context, []string) (string, error) {

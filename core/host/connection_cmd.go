@@ -178,12 +178,27 @@ func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMess
 	connType, _, _ := strings.Cut(connID, ":")
 	token, err := readConnectionToken(cliMessages, lang, secrets, connType)
 	if err != nil {
-		return "", rollbackConnection(store, connID, err)
+		return "", rollbackConnection(ctx, store, connID, err)
 	}
-	if err = tokens.store(ctx, connID, token); err != nil {
-		return "", rollbackConnection(store, connID, wrapHost(messages, err, "connection.token_store", map[string]any{nameParam: connID}))
+	if err = storeConnectionToken(ctx, messages, store, tokens, connID, token); err != nil {
+		return "", rollbackConnection(ctx, store, connID, err)
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
+}
+
+func storeConnectionToken(ctx context.Context, messages *hostMessages, store *state.State, tokens claudeTokens, connID, token string) error {
+	unlock, err := lockConnectionIDs(ctx, store.Path())
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if !store.HasDeclaredConnection(connID) {
+		return connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+	}
+	if err = tokens.store(ctx, connID, token); err != nil {
+		return wrapHost(messages, err, "connection.token_store", map[string]any{nameParam: connID})
+	}
+	return nil
 }
 
 func readConnectionToken(cliMessages *clitext.Messages, lang i18n.Language, secrets secretSource, connType string) (string, error) {
@@ -201,7 +216,15 @@ func readConnectionToken(cliMessages *clitext.Messages, lang i18n.Language, secr
 	return token, nil
 }
 
-func rollbackConnection(store *state.State, connID string, cause error) error {
+func rollbackConnection(ctx context.Context, store *state.State, connID string, cause error) error {
+	unlock, err := lockConnectionIDs(ctx, store.Path())
+	if err != nil {
+		return errors.Join(cause, err)
+	}
+	defer unlock()
+	if !store.HasDeclaredConnection(connID) {
+		return cause
+	}
 	return errors.Join(cause, store.RemoveDeclaredConnection(connID))
 }
 
@@ -242,6 +265,11 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if err != nil {
 		return err
 	}
+	unlock, err := lockConnectionIDs(ctx, store.Path())
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	if removeErr := removeConnection(messages, store, catalog, input); removeErr != nil {
 		return removeErr
 	}

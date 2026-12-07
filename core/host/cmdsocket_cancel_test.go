@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -46,7 +45,7 @@ func TestDispatchLiveCommandReturnsWhenItsContextIsCancelled(t *testing.T) {
 }
 
 func TestDispatchLiveCommandReportsCancellationBeforeDial(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
 	if err != nil {
 		t.Fatal(err)

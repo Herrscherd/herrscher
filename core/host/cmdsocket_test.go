@@ -54,7 +54,7 @@ func sendCommand(t *testing.T, path string, req cmdRequest) cmdResponse {
 }
 
 func TestCommandSocketDispatchesOk(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	disp := &fakeDispatcher{out: `[{"name":"lead1"}]`}
@@ -73,7 +73,7 @@ func TestCommandSocketDispatchesOk(t *testing.T) {
 }
 
 func TestCommandSocketReportsDispatchError(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	disp := &fakeDispatcher{err: stringError("boom")}
@@ -89,7 +89,7 @@ func TestCommandSocketReportsDispatchError(t *testing.T) {
 }
 
 func TestCommandSocketRejectsMalformed(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	disp := &fakeDispatcher{out: "unused"}
@@ -118,7 +118,7 @@ func TestCommandSocketRejectsMalformed(t *testing.T) {
 }
 
 func TestCommandSocketRestrictedToOwner(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), path, &fakeDispatcher{out: "unused"}, defaultCommandReadTimeout)
@@ -133,7 +133,7 @@ func TestCommandSocketRestrictedToOwner(t *testing.T) {
 }
 
 func TestCommandSocketAnswersSilentConnectionWithMalformedRequestThenCloses(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cmd.sock")
+	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), path, &fakeDispatcher{out: "unused"}, 50*time.Millisecond)
@@ -219,7 +219,7 @@ func TestSessionSocketsOfTwoInstancesDoNotCollide(t *testing.T) {
 }
 
 func TestASessionSocketIsNotWorldReachable(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "s.sock")
+	sock := testSocketPath(t, "s.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), sock, dispatcherFunc(func(context.Context, []string) (string, error) {

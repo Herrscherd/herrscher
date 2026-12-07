@@ -2,13 +2,40 @@ package host
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
+const socketFallbackRoot = "/tmp"
+
 func makeShortRoot() (string, error) {
-	return os.MkdirTemp("", "hs-rt-")
+	dir, err := os.MkdirTemp("", "hs-rt-")
+	if err != nil {
+		return "", err
+	}
+	if _, fitErr := runtimedir.At(dir); fitErr == nil {
+		return dir, nil
+	}
+	if err = os.Remove(dir); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(socketFallbackRoot, "hs-rt-")
+}
+
+func testSocketPath(t *testing.T, name string) string {
+	t.Helper()
+	root, err := makeShortRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if removeErr := os.RemoveAll(root); removeErr != nil {
+			t.Error(removeErr)
+		}
+	})
+	return filepath.Join(root, name)
 }
 
 func isolatedRuntimeDir(t *testing.T) runtimedir.Layout {

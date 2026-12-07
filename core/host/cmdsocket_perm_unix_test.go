@@ -9,11 +9,10 @@ import (
 )
 
 func TestListenCommandSocketNeverPublishesARelaxedSocket(t *testing.T) {
-	dir := t.TempDir()
 	cases := []string{"a.sock", "b.sock"}
 	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(dir, name)
+			path := testSocketPath(t, name)
 			watched := make(chan os.FileMode, 1)
 			stop := make(chan struct{})
 			go watchSocketMode(path, watched, stop)
@@ -25,7 +24,7 @@ func TestListenCommandSocketNeverPublishesARelaxedSocket(t *testing.T) {
 			defer func() { closeRead(l); logCleanup(os.Remove(path)) }()
 			assertNeverRelaxed(t, watched)
 			assertSocketMode(t, path, 0o600)
-			assertNoStagingDirectory(t, dir)
+			assertNoStagingDirectory(t, filepath.Dir(path))
 		})
 	}
 }

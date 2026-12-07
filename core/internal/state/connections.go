@@ -128,6 +128,14 @@ func (s *State) AttachConnection(connID, connectionType, owner string, makeDefau
 	return s.saveLocked()
 }
 
+// HasDeclaredConnection reports whether connID is a connection the daemon holds as declared.
+func (s *State) HasDeclaredConnection(connID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := s.markIndexLocked(connID)
+	return idx >= 0 && s.ConnectionMarks[idx].Declared
+}
+
 // RemoveDeclaredConnection forgets a declared connection and its marks, unless a session is bound to it.
 func (s *State) RemoveDeclaredConnection(connID string) error {
 	s.mu.Lock()

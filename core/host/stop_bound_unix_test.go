@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"net"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -103,7 +102,7 @@ func startStuckCommand(ctx context.Context, t *testing.T, h *hub) <-chan struct{
 		<-stuck
 		return "late", nil
 	})
-	sockPath := filepath.Join(t.TempDir(), "cmd.sock")
+	sockPath := testSocketPath(t, "cmd.sock")
 	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), sockPath)
 	if err != nil {
 		t.Fatal(err)

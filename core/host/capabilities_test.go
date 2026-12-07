@@ -64,11 +64,11 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		{Path: []string{"approve", "ask"}},
 		{Path: []string{"approve", "rule"}},
 		{Path: []string{"role", "grant"}},
-		{Path: []string{"discord", "channel", "read"}},
+		{Path: []string{"chat", "channel", "read"}},
 		{Path: []string{"drive", "read"}},
 		{Path: []string{"drive", "write"}},
 		{Path: []string{"drive", "grant"}},
-	}, func(family string) bool { return family == "discord" }, func(path []string) authz.ConnectorClass {
+	}, func(family string) bool { return family == "chat" }, func(path []string) authz.ConnectorClass {
 		switch strings.Join(path, " ") {
 		case "drive read":
 			return authz.ConnectorRead
@@ -79,7 +79,7 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		}
 		return authz.NotConnector
 	})
-	for _, promised := range []string{"send", "ask", "discord: channel read", "drive: read"} {
+	for _, promised := range []string{"send", "ask", "chat: channel read", "drive: read"} {
 		if !strings.Contains(pair, promised) {
 			t.Fatalf("block must promise %q: %s", promised, pair)
 		}
@@ -93,29 +93,29 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 
 func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 	specs := []cli.Spec{
-		{Path: []string{"discord", "channel", "read"}},
-		{Path: []string{"discord", "channel", "post"}},
+		{Path: []string{"chat", "channel", "read"}},
+		{Path: []string{"chat", "channel", "post"}},
 	}
-	contributed := func(family string) bool { return family == "discord" }
-	readOnly := func(path []string) bool { return strings.Join(path, " ") == "discord channel read" }
+	contributed := func(family string) bool { return family == "chat" }
+	readOnly := func(path []string) bool { return strings.Join(path, " ") == "chat channel read" }
 	asked := CapabilityEnvPair(specs, contributed, verbClasses(nil, pluginWritesAsk, contributed, readOnly))
-	if !strings.Contains(asked, "discord: channel read") || strings.Contains(asked, "post") {
+	if !strings.Contains(asked, "chat: channel read") || strings.Contains(asked, "post") {
 		t.Fatalf("under ask the block = %q, want the read promised and the post left out", asked)
 	}
 	allowed := CapabilityEnvPair(specs, contributed, verbClasses(nil, pluginWritesAllow, contributed, readOnly))
-	if !strings.Contains(allowed, "discord: channel post") {
+	if !strings.Contains(allowed, "chat: channel post") {
 		t.Fatalf("under allow the block = %q, want the post promised", allowed)
 	}
 }
 
 func TestTheCapabilityBlockLeavesOutAPluginVerbWithNoDeclaration(t *testing.T) {
 	specs := []cli.Spec{
-		{Path: []string{"discord", "channel", "read"}},
-		{Path: []string{"discord", "channel", "pin"}},
+		{Path: []string{"chat", "channel", "read"}},
+		{Path: []string{"chat", "channel", "pin"}},
 	}
-	contributed := func(family string) bool { return family == "discord" }
+	contributed := func(family string) bool { return family == "chat" }
 	pair := CapabilityEnvPair(specs, contributed, nil)
-	if !strings.Contains(pair, "discord: channel read") || strings.Contains(pair, "pin") {
+	if !strings.Contains(pair, "chat: channel read") || strings.Contains(pair, "pin") {
 		t.Fatalf("block = %q, want the declared read promised and the undeclared pin left out", pair)
 	}
 }

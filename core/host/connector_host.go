@@ -103,7 +103,7 @@ func (c *connectorHost) class(path []string) authz.ConnectorClass {
 	return verbs.class(path)
 }
 
-func (c *connectorHost) reach(ctx context.Context, path []string, input contracts.Input) (reached, isConnector bool) {
+func (c *connectorHost) reach(ctx context.Context, path []string, input contracts.Input) (bool, bool) {
 	verbs, ok := c.of(path)
 	if !ok {
 		return false, false

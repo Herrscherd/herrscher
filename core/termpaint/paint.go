@@ -4,6 +4,7 @@
 package termpaint
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -30,6 +31,8 @@ type Palette struct {
 	Good    Style
 	Group   Style
 	Inverse Style
+	Chip    Style
+	Tint    func(red, green, blue int, bold bool) Style
 }
 
 // ANSIPalette is the palette of a true color terminal, the colors of the validated mockup.
@@ -45,7 +48,26 @@ func ANSIPalette() Palette {
 		Good:    sgr("38;2;74;222;128"),
 		Group:   sgr("38;2;196;181;253"),
 		Inverse: sgr("1;38;2;11;13;18;48;2;230;232;238"),
+		Chip:    sgr("38;2;156;163;175;48;2;42;42;42"),
+		Tint:    rgb,
 	}
+}
+
+func rgb(red, green, blue int, bold bool) Style {
+	code := fmt.Sprintf("38;2;%d;%d;%d", red, green, blue)
+	if bold {
+		code = "1;" + code
+	}
+	return sgr(code)
+}
+
+// Tag writes text as a chip: padded inside the chip style, or between brackets when the
+// palette paints nothing.
+func Tag(style Style, text string) string {
+	if style == nil {
+		return "[" + text + "]"
+	}
+	return style(" " + text + " ")
 }
 
 func sgr(code string) Style {
@@ -75,71 +97,4 @@ func PadRight(text string, width int) string {
 // PadLeft puts spaces before text up to width cells.
 func PadLeft(text string, width int) string {
 	return strings.Repeat(" ", max(width-Width(text), 0)) + text
-}
-
-type tableRow struct {
-	cells []string
-	span  bool
-}
-
-// Table lays rows of painted cells out in columns two cells apart. Right names the
-// columns aligned to the right; a span is a line of its own that takes no part in the
-// widths of the columns.
-type Table struct {
-	Right map[int]bool
-	rows  []tableRow
-}
-
-// Add appends a row of cells.
-func (t *Table) Add(cells ...string) {
-	t.rows = append(t.rows, tableRow{cells: cells})
-}
-
-// Span appends a line written as it is, between the rows.
-func (t *Table) Span(line string) {
-	t.rows = append(t.rows, tableRow{cells: []string{line}, span: true})
-}
-
-// Lines renders the table, one string per row, without trailing spaces.
-func (t *Table) Lines() []string {
-	widths := t.widths()
-	lines := make([]string, 0, len(t.rows))
-	for _, row := range t.rows {
-		if row.span {
-			lines = append(lines, row.cells[0])
-			continue
-		}
-		var line strings.Builder
-		for column, cell := range row.cells {
-			if column > 0 {
-				line.WriteString(strings.Repeat(" ", columnGap))
-			}
-			line.WriteString(t.aligned(column, cell, widths[column]))
-		}
-		lines = append(lines, strings.TrimRight(line.String(), " "))
-	}
-	return lines
-}
-
-func (t *Table) widths() []int {
-	var widths []int
-	for _, row := range t.rows {
-		if row.span {
-			continue
-		}
-		for column, cell := range row.cells {
-			if column == len(widths) {
-				widths = append(widths, 0)
-			}
-			widths[column] = max(widths[column], Width(cell))
-		}
-	}
-	return widths
-}
-
-func (t *Table) aligned(column int, cell string, width int) string {
-	if t.Right[column] {
-		return PadLeft(cell, width)
-	}
-	return PadRight(cell, width)
 }

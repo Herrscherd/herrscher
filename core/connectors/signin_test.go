@@ -9,17 +9,27 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
-func TestASignInOfANameTakenByAnotherSignInIsRefusedWhileTheFirstRuns(t *testing.T) {
+func writeNow(write func() error) error {
+	return write()
+}
+
+func signInService(t *testing.T) (*connectorstest.Fake, Service, Instance) {
+	t.Helper()
 	fake := connectorstest.New(t, testFamily)
 	service := NewService(Open(filepath.Join(t.TempDir(), "drives"), testFamily), fake.Connector())
 	instance := Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
+	return fake, service, instance
+}
+
+func TestASignInOfANameTakenByAnotherSignInIsRefusedWhileTheFirstRuns(t *testing.T) {
+	fake, service, instance := signInService(t)
 	var nested, plain error
 	fake.SetAfterClaim(func() {
-		_, nested = service.SignIn(t.Context(), instance, contracts.SignInRun{})
+		nested = service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, writeNow)
 		plain = service.Add(t.Context(), instance, nil)
 	})
-	if _, err := service.SignIn(t.Context(), instance, contracts.SignInRun{}); err != nil {
-		t.Fatalf("SignIn: %v", err)
+	if err := service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, writeNow); err != nil {
+		t.Fatalf("SignInRecorded: %v", err)
 	}
 	if !errors.Is(nested, ErrSignInNameBusy) {
 		t.Fatalf("a second sign in of the name during the first = %v, want ErrSignInNameBusy", nested)
@@ -29,13 +39,16 @@ func TestASignInOfANameTakenByAnotherSignInIsRefusedWhileTheFirstRuns(t *testing
 	}
 }
 
-func TestASignInHoldsItsNameUntilItsRecordingEnds(t *testing.T) {
-	fake := connectorstest.New(t, testFamily)
-	service := NewService(Open(filepath.Join(t.TempDir(), "drives"), testFamily), fake.Connector())
-	instance := Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
-	var nested error
-	err := service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, func(write func() error) error {
-		_, nested = service.SignIn(t.Context(), instance, contracts.SignInRun{})
+func TestASignInHoldsItsNameAndItsFilesUntilItsRecordingEnds(t *testing.T) {
+	_, service, instance := signInService(t)
+	name, err := contracts.ParseConnectorName(instance.Name)
+	if err != nil {
+		t.Fatalf("ParseConnectorName: %v", err)
+	}
+	var nested, held error
+	err = service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, func(write func() error) error {
+		nested = service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, writeNow)
+		held = service.Free(t.Context(), name)
 		return write()
 	})
 	if err != nil {
@@ -43,5 +56,8 @@ func TestASignInHoldsItsNameUntilItsRecordingEnds(t *testing.T) {
 	}
 	if !errors.Is(nested, ErrSignInNameBusy) {
 		t.Fatalf("a sign in of the name during the recording = %v, want ErrSignInNameBusy", nested)
+	}
+	if existing, ok := errors.AsType[*ExistsError](held); !ok || !existing.Kept {
+		t.Fatalf("the first sign in's own files are not held during its recording: %v", held)
 	}
 }

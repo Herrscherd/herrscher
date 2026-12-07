@@ -203,16 +203,6 @@ const (
 	RevocationNotConfirmed = oauthflow.RevocationNotConfirmed
 )
 
-// SignIn runs the interactive sign in of instance and returns the secrets to store, holding its name until it returns.
-func (s Service) SignIn(ctx context.Context, instance Instance, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {
-	release, err := s.reserveInstance(instance)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
-	return s.signIn(ctx, instance, run)
-}
-
 // SignInRecorded runs the interactive sign in of instance and records it through guard, holding its name until the recording and its cleanup end.
 func (s Service) SignInRecorded(ctx context.Context, instance Instance, run contracts.SignInRun, guard func(write func() error) error) error {
 	release, err := s.reserveInstance(instance)

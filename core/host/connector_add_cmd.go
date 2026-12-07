@@ -352,11 +352,7 @@ func (v *connectorVerbs) signInAndAdd(ctx context.Context, caller connectors.Cal
 	if request.kind.SignIn == contracts.SignInOAuth {
 		return v.runOAuthSignIn(ctx, caller.Session, instance)
 	}
-	secrets, err := v.runSignIn(ctx, caller.Session, instance)
-	if err != nil {
-		return err
-	}
-	return v.service.Add(ctx, instance, secrets)
+	return v.runSignIn(ctx, caller.Session, instance)
 }
 
 func (v *connectorVerbs) ownerOf(caller connectors.Caller) string {
@@ -380,15 +376,11 @@ func (v *connectorVerbs) attach(ctx context.Context, caller connectors.Caller, r
 	return errors.Join(err, removeErr)
 }
 
-func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) (map[string]contracts.ConnectorSecret, error) {
-	var secrets map[string]contracts.ConnectorSecret
-	err := v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
+func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) error {
+	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
 		run := contracts.SignInRun{Link: link, Text: v.pluginText(v.notices.languageOf(session))}
-		var err error
-		secrets, err = v.service.SignIn(signInCtx, instance, run)
-		return err
+		return v.service.SignInRecorded(signInCtx, instance, run, func(write func() error) error { return write() })
 	})
-	return secrets, err
 }
 
 func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, instance connectors.Instance) error {

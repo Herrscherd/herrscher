@@ -62,6 +62,12 @@ func TestNextTurnOfStartsOnTheDefaultAccountOrSwitches(t *testing.T) {
 			outcome: ChoiceSwitched,
 		},
 		{
+			name:    "an exhausted default switches to the first ready account in their order",
+			limits:  []AccountLimits{ready("", 100, true), ready("team", 10, false), ready("pro", 10, false)},
+			account: "team",
+			outcome: ChoiceSwitched,
+		},
+		{
 			name:    "every account spent reports no quota",
 			limits:  []AccountLimits{ready("", 100, true), ready("pro", 100, false)},
 			account: "",

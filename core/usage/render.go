@@ -117,7 +117,7 @@ func windowLabel(limit contracts.Limit, text *renderer) string {
 	if limit.Scope == "" {
 		return label
 	}
-	return text.text(clitext.QuotaWindowScoped, clitext.Params{clitext.ParamWindow: label, clitext.ParamScope: capitalize(limit.Scope)})
+	return text.text(clitext.QuotaWindowScoped, clitext.Params{clitext.ParamWindow: label, clitext.ParamScope: termpaint.Escape(capitalize(limit.Scope)).String()})
 }
 
 func capitalize(name string) string {

@@ -213,3 +213,18 @@ func TestPlanChipWritesControlsAsEscapes(t *testing.T) {
 		t.Fatalf("plan chip kept raw controls: %q", vendor)
 	}
 }
+
+func TestVendorScopeAndNextTurnWriteControlsAsEscapes(t *testing.T) {
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	vendor := "codex\x1b]0;v\a"
+	lines := viewLines(t, Snapshot{At: now, NextTurn: &NextTurn{Vendor: vendor, Outcome: ChoiceKept}, Limits: []AccountLimits{
+		{Vendor: vendor, Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{
+			{Window: contracts.LimitWeekly, Scope: "opus\x1b]0;s\a", UsedPercent: 10, Span: time.Hour, ResetsAt: now.Add(time.Minute)},
+		}},
+	}})
+	for _, line := range lines {
+		if strings.ContainsAny(line, "\x1b\a") {
+			t.Fatalf("view kept raw controls: %q", line)
+		}
+	}
+}

@@ -347,7 +347,7 @@ func classCounts(limits []AccountLimits) map[rowClass]int {
 }
 
 func vendorLine(snapshot Snapshot, vendor string, text *renderer) string {
-	line := termpaint.Paint(text.vendorStyle(vendor, false), vendorGlyph(vendor)) + " " + termpaint.Paint(text.vendorStyle(vendor, true), strings.ToUpper(vendor))
+	line := termpaint.Paint(text.vendorStyle(vendor, false), vendorGlyph(vendor)) + " " + termpaint.Paint(text.vendorStyle(vendor, true), termpaint.Escape(strings.ToUpper(vendor)).String())
 	if chip := planChip(snapshot.Limits, vendor); chip != "" {
 		line += stateGap + termpaint.Tag(text.pal.Chip, termpaint.Escape(chip).String())
 	}
@@ -595,7 +595,7 @@ func nextResetText(snapshot Snapshot, text *renderer) string {
 	if !found {
 		return ""
 	}
-	parts := []string{capitalize(owner.Vendor)}
+	parts := []string{termpaint.Escape(capitalize(owner.Vendor)).String()}
 	if owner.Account != "" {
 		parts = append(parts, escapedAccount(owner, text))
 	}
@@ -608,7 +608,7 @@ func nextChoiceText(snapshot Snapshot, text *renderer) string {
 	if next == nil {
 		return ""
 	}
-	choice := termpaint.Paint(text.pal.Good, next.Vendor+"/"+termpaint.Escape(accountText(next.Account, text)).String())
+	choice := termpaint.Paint(text.pal.Good, termpaint.Escape(next.Vendor).String()+"/"+termpaint.Escape(accountText(next.Account, text)).String())
 	if next.Outcome == ChoiceNoQuota {
 		choice += " " + termpaint.Paint(text.pal.Bad, text.text(clitext.QuotaNoQuota, nil))
 	}

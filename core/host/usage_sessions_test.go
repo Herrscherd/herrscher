@@ -138,3 +138,22 @@ func TestSpendLeavesTheLedgerItIsGivenUntouched(t *testing.T) {
 		t.Errorf("ledger = %+v, want the turn it was given, still whole", ledger)
 	}
 }
+
+func TestLedgerViewsReadTheWeekForAShorterRange(t *testing.T) {
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }}
+	if err := ledger.Append([]usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
+		t.Fatal(err)
+	}
+	source := &usageSource{ledger: ledger}
+	views, err := source.ledgerViews(usage.Range24h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(views.ranged) != 1 || views.ranged[0].Session != "new" {
+		t.Errorf("ranged = %+v, want the turn of the last day", views.ranged)
+	}
+	if len(views.week) != 2 {
+		t.Errorf("week = %+v, want both turns of the week", views.week)
+	}
+}

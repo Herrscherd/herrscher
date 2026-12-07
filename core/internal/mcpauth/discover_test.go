@@ -22,7 +22,7 @@ func newFakeServer(t *testing.T, methods []string) *fakeServer {
 	fake := &fakeServer{t: t, methods: methods}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, map[string]any{"resource": fake.server.URL + "/mcp", "authorization_servers": []string{fake.server.URL + "/auth"}})
+		writeJSON(t, w, map[string]any{"resource": fake.server.URL + "/mcp", "authorization_servers": []string{fake.server.URL + "/auth"}})
 	})
 	mux.HandleFunc("/.well-known/oauth-authorization-server/auth", func(w http.ResponseWriter, _ *http.Request) {
 		document := map[string]any{
@@ -31,24 +31,25 @@ func newFakeServer(t *testing.T, methods []string) *fakeServer {
 			"code_challenge_methods_supported": methods,
 		}
 		document["registration_endpoint"] = fake.server.URL + "/auth/register"
-		writeJSON(w, document)
+		writeJSON(t, w, document)
 	})
 	mux.HandleFunc("/auth/register", func(w http.ResponseWriter, r *http.Request) {
 		if fake.register != nil {
 			fake.register(w, r)
 			return
 		}
-		writeJSON(w, map[string]any{"client_id": "client-1"})
+		writeJSON(t, w, map[string]any{"client_id": "client-1"})
 	})
 	fake.server = httptest.NewTLSServer(mux)
 	t.Cleanup(fake.server.Close)
 	return fake
 }
 
-func writeJSON(w http.ResponseWriter, value any) {
+func writeJSON(tb testing.TB, w http.ResponseWriter, value any) {
+	tb.Helper()
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(value); err != nil {
-		panic(err)
+		tb.Error(err)
 	}
 }
 
@@ -97,7 +98,7 @@ func TestRegisterReturnsTheClientIdentifier(t *testing.T) {
 			t.Errorf("decode: %v", err)
 		}
 		w.WriteHeader(http.StatusCreated)
-		writeJSON(w, map[string]any{"client_id": "client-42"})
+		writeJSON(t, w, map[string]any{"client_id": "client-42"})
 	}
 	meta := Metadata{RegistrationURL: fake.server.URL + "/auth/register"}
 	id, err := Register(context.Background(), fake.server.Client(), meta)
@@ -115,7 +116,7 @@ func TestRegisterReturnsTheClientIdentifier(t *testing.T) {
 func TestRegisterRefusesASecret(t *testing.T) {
 	fake := newFakeServer(t, []string{"S256"})
 	fake.register = func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, map[string]any{"client_id": "client-42", "client_secret": "shh"})
+		writeJSON(t, w, map[string]any{"client_id": "client-42", "client_secret": "shh"})
 	}
 	_, err := Register(context.Background(), fake.server.Client(), Metadata{RegistrationURL: fake.server.URL + "/auth/register"})
 	if !errors.Is(err, ErrConfidentialClient) {

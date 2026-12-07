@@ -48,9 +48,7 @@ func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contrac
 	return r.Renew(ctx, slot, endpoint, "", false)
 }
 
-// Renew is AccessFor with the resource the tokens are bound to, sent with the
-// refresh (RFC 8707) when set, and force, which refreshes even a fresh token,
-// for a call the server refused with 401.
+// Renew is AccessFor with the RFC 8707 resource and force, which refreshes a fresh token after a 401.
 func (r *Refresher) Renew(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint, resource string, force bool) (string, error) {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {
@@ -95,9 +93,7 @@ func (r *Refresher) Renew(ctx context.Context, slot string, endpoint contracts.O
 	return refreshed.AccessToken, nil
 }
 
-// Replace writes the tokens of slot in place of the stored ones. It waits for a
-// refresh of that slot in flight to end, so that the refresh never writes the
-// previous tokens back over them.
+// Replace stores tokens for slot once a refresh of that slot in flight has ended.
 func (r *Refresher) Replace(ctx context.Context, slot string, tokens Tokens) error {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {

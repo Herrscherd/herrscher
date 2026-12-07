@@ -585,10 +585,6 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 	if err != nil {
 		return "", r.signInFailure(err, name)
 	}
-	server, err = r.authorize(ctx, record, server)
-	if err != nil {
-		return "", err
-	}
 	result := r.probe(ctx, server)
 	updated, err := r.store.UpdateMCPServer(name, func(stored *state.MCPServer) {
 		recordProbe(stored, result, server.Env)
@@ -597,31 +593,6 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 		return "", err
 	}
 	return r.text().Text(clitext.MCPRestarted, clitext.Params{clitext.ParamName: name, clitext.ParamStatus: r.statusText(updated.Status)}), nil
-}
-
-func (r mcpRegistry) authorize(ctx context.Context, record state.MCPServer, server agent.MCPServer) (agent.MCPServer, error) {
-	if record.OAuth == nil || server.URL == "" {
-		return server, nil
-	}
-	refused, err := mcpweight.Unauthorized(ctx, r.keeper.Client(), server)
-	if err != nil {
-		return agent.MCPServer{}, r.fail(err, clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: record.Name})
-	}
-	if !refused {
-		return server, nil
-	}
-	renewed, err := mcpregistry.ResolveRenewed(ctx, record, r.keeper)
-	if err != nil {
-		return agent.MCPServer{}, r.signInFailure(err, record.Name)
-	}
-	refused, err = mcpweight.Unauthorized(ctx, r.keeper.Client(), renewed)
-	if err != nil {
-		return agent.MCPServer{}, r.fail(err, clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: record.Name})
-	}
-	if refused {
-		return agent.MCPServer{}, r.signInFailure(oauthflow.ErrNeedsSignIn, record.Name)
-	}
-	return renewed, nil
 }
 
 type mcpScope struct {

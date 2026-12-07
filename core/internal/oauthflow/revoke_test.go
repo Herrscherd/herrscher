@@ -350,7 +350,7 @@ func TestAccessForWaitsForARevocationInFlight(t *testing.T) {
 		_, err := refresher.RevokeAndForget(t.Context(), slot, endpoint, recordNothing)
 		revoked <- err
 	}()
-	<-arrived
+	within(t, arrived)
 	access := make(chan accessResult, 1)
 	go func() {
 		token, err := refresher.AccessFor(t.Context(), slot, endpoint)
@@ -363,10 +363,10 @@ func TestAccessForWaitsForARevocationInFlight(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 	closeRelease()
-	if err := <-revoked; err != nil {
+	if err := within(t, revoked); err != nil {
 		t.Fatalf("RevokeAndForget: %v", err)
 	}
-	got := <-access
+	got := within(t, access)
 	if got.token == revokeAccess {
 		t.Fatal("AccessFor handed out the access token being revoked")
 	}

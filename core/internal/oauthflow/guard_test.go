@@ -46,7 +46,9 @@ func TestNewClientRefusesToConnectToAForbiddenAddress(t *testing.T) {
 	}
 	response, err := NewClient(time.Second, PublicAddress).Do(request)
 	if err == nil {
-		_ = response.Body.Close()
+		if closeErr := response.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
 		t.Fatal("the client connected to a loopback address")
 	}
 	if !errors.Is(err, ErrForbiddenAddress) {
@@ -67,7 +69,7 @@ func TestNewClientConnectsToTheAddressesTheDialingAdmits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the client refused an admitted address: %v", err)
 	}
-	if err := response.Body.Close(); err != nil {
+	if err = response.Body.Close(); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -88,14 +90,14 @@ func TestGuardRedirectsRefusesARedirectToPlainHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.CheckRedirect(insecure, nil); !errors.Is(err, ErrInsecureRedirect) {
+	if err = client.CheckRedirect(insecure, nil); !errors.Is(err, ErrInsecureRedirect) {
 		t.Fatalf("redirect to http = %v, want ErrInsecureRedirect", err)
 	}
 	secure, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://auth.example/token", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.CheckRedirect(secure, nil); err != nil {
+	if err = client.CheckRedirect(secure, nil); err != nil {
 		t.Fatalf("redirect to https = %v, want it followed", err)
 	}
 }
@@ -126,7 +128,7 @@ func TestLifetimeOfAnAbsentExpiryIsTheDefaultHour(t *testing.T) {
 func TestReplaceWritesTheTokensTheSlotServesNext(t *testing.T) {
 	store := newMemoryStore()
 	store.slots["drive.one"] = staleTokens(goodRefresh)
-	refresher := NewRefresher(store, nil)
+	refresher := NewRefresher(store, loopbackClient())
 	fresh := Tokens{AccessToken: "AT-new", RefreshToken: "RT-new", Expiry: time.Now().Add(time.Hour)}
 	if err := refresher.Replace(context.Background(), "drive.one", fresh); err != nil {
 		t.Fatalf("Replace: %v", err)
@@ -148,7 +150,7 @@ func TestForcedRenewalRefreshesAFreshToken(t *testing.T) {
 	provider := newFakeProvider(t)
 	store := newMemoryStore()
 	store.slots["drive.one"] = Tokens{AccessToken: "AT-rejected", RefreshToken: goodRefresh, Expiry: time.Now().Add(time.Hour)}
-	refresher := NewRefresher(store, nil)
+	refresher := NewRefresher(store, loopbackClient())
 	access, err := refresher.Renew(context.Background(), "drive.one", provider.endpoint(), "", true)
 	if err != nil {
 		t.Fatalf("forced Renew: %v", err)

@@ -61,7 +61,7 @@ func getThroughOAuthClient(t *testing.T, server *httptest.Server) {
 func TestOAuthClientNegotiatesTLS13WithTheHybridCurveOfThePolicy(t *testing.T) {
 	server, seen := tlsServerOffering(t, []tls.CurveID{tls.X25519MLKEM768})
 	getThroughOAuthClient(t, server)
-	state := <-seen
+	state := within(t, seen)
 	if state.Version != tls.VersionTLS13 {
 		t.Fatalf("TLS version %x, want TLS 1.3", state.Version)
 	}
@@ -73,7 +73,7 @@ func TestOAuthClientNegotiatesTLS13WithTheHybridCurveOfThePolicy(t *testing.T) {
 func TestOAuthClientKeepsTheX25519FallbackOfThePolicy(t *testing.T) {
 	server, seen := tlsServerOffering(t, []tls.CurveID{tls.X25519})
 	getThroughOAuthClient(t, server)
-	if state := <-seen; state.CurveID != tls.X25519 {
+	if state := within(t, seen); state.CurveID != tls.X25519 {
 		t.Fatalf("negotiated curve %v, want the X25519 fallback", state.CurveID)
 	}
 }

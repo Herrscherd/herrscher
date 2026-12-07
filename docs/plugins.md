@@ -91,16 +91,23 @@ differ.
 A verb outside this table is undeclared. An undeclared verb of a gateway runs for
 the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
 it, and a session cannot put it to the operator either. The refusal says the verb
-declares no resource or level. An undeclared verb of a connector is not refused by
-that rule: it follows its connector class, which a session's call passes through
-the effect of the operation before the operator is asked.
+declares no resource or level. The compiled-in connectors declare every
+operation: `TestEveryCompiledConnectorOperationIsDeclaredInTheAccessTable` in
+`plugins_access_test.go` fails on one that is missing. Then the connector class
+(read, write, send or admin) and the grant on the instance decide who runs it.
+An operation the table does not hold is decided the same way, so an undeclared
+read runs for a member under a read grant and is refused under none:
+`TestAnUndeclaredConnectorReadIsBoundedByTheInstanceGrant` proves it.
 
-For a verb of a connector, the declared level is checked against the grant the
-subject holds on the instance (`connectors.Service.Reaches`): a read needs a read
+A grant is set per instance, never per folder: every folder of an instance gets
+the same level for an agent, so a folder that needs another level is another
+instance. The drive tests in `drive_access_test.go` use one instance per grant.
+
+For a verb of a connector, `connectors.Service.Admit` checks the level the verb
+declares against the grant the agent holds on the instance: a read needs a read
 grant, a write needs a write grant, a send needs a send grant, and admin is the
-operator's alone. A missing level is refused with the level named. A grant is set
-per instance, so an agent that needs a read on one folder and a write on another
-needs one connector instance per folder.
+operator's alone. A missing level is refused with the level and the instance
+named, before any question reaches the operator.
 
 A subject that holds the send grant on an instance sends without asking per call, the
 steward included: the grant is the operator's consent to the sends of that instance.
@@ -113,6 +120,50 @@ exists for gateways: only the role rule decides who runs it.
 A new verb, one the table does not hold yet, is added to `herrscher-contracts`
 first, with its resource and level, and a test that fails until it is there. Until
 then the daemon refuses it to every role but the owner.
+
+### Worked example: a connector verb that writes into a folder
+
+Say a drive connector adds `drive rename`, which renames a file inside a folder
+and therefore needs the write level on that folder.
+
+1. Declare the verb in `herrscher-contracts`, in `AccessOf` (`access.go`):
+
+   ```go
+   case "drive rename":
+       return Access{ResourceFolder, LevelWrite}, true
+   ```
+
+   The connector operation must carry the `write` effect, which
+   `TestTheDeclaredLevelOfEveryConnectorOperationMatchesItsEffect` in
+   `plugins_access_test.go` checks.
+
+2. Pin the released contracts version in herrscher, then write the refusal
+   test in `core/host`. It goes through the same dispatch as a live call, so the
+   role rule, the declared level and the instance grant are all decided before
+   the connector runs:
+
+   ```go
+   func TestDriveRenameNeedsWriteOnTheFolder(t *testing.T) {
+       rig := newDriveRig(t, connectors.Instance{
+           Name:    "gdrive",
+           Kind:    connectorstest.KindLinked,
+           Folders: []string{"Neublox"},
+           Agents:  map[string]connectors.Access{"karamon": connectors.AccessRead},
+       })
+       rig.fake.Put(t, "gdrive", "Neublox/a.md", "x")
+
+       if _, err := rig.dispatch(t, "drive", "rename", "gdrive", "Neublox/a.md", "Neublox/b.md"); err == nil {
+           t.Fatal("a rename by an agent that only reads the folder ran")
+       }
+       if got := rig.fake.Get(t, "gdrive", "Neublox/a.md"); got != "x" {
+           t.Fatalf("the file changed to %q", got)
+       }
+   }
+   ```
+
+   The acceptance half is the same test with `connectors.AccessWrite` in place
+   of `connectors.AccessRead`: the rename runs and the file is gone from its old
+   name.
 
 ## Connectors
 

@@ -129,16 +129,12 @@ const (
 	ConnectorPropose
 )
 
-// Request is one invocation awaiting a verdict. Access is the resource and level
-// the verb declares, nil when the table holds no declaration. Granted lists the
-// levels the subject holds on that resource. Connector is the class of a
-// connector verb, the zero value for every other verb.
+// Request is one invocation awaiting a verdict, with the access its verb declares.
 type Request struct {
 	Principal   Principal
 	Path        []string
 	Contributed bool
 	Access      *contracts.Access
-	Granted     []contracts.Level
 	Connector   ConnectorClass
 	Subject     Subject
 	Person      string
@@ -182,14 +178,6 @@ type Refusal struct {
 	Person     string
 	Held       Role
 	Needed     Role
-}
-
-// Unreached reports whether a role that runs a connector verb still lacks the declared level on its resource. Owner and operator hold every level, and a gateway verb carries no level grant: only its role rule decides.
-func Unreached(req Request, role Role) bool {
-	if req.Access == nil || req.Connector == NotConnector || role == RoleOwner || role == RoleOperator {
-		return false
-	}
-	return permits(role, strings.Join(req.Path, " "), req.Contributed, req.Connector) && !slices.Contains(req.Granted, req.Access.Level)
 }
 
 type definition struct {

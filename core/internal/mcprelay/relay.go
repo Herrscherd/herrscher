@@ -28,12 +28,14 @@ const (
 )
 
 var (
-	errStatus           = errors.New("the MCP server answered with an HTTP error")
-	errUnauthorized     = errors.New("the MCP server refused the token even after renewal")
-	errStalled          = errors.New("the MCP server stopped answering")
-	errTooLarge         = fmt.Errorf("the request is larger than %d bytes", maxMessageBytes)
-	errInsecureRedirect = errors.New("the MCP server redirected the token to a non-https address")
-	errTooManyRedirects = errors.New("the MCP server redirected too many times")
+	ErrStatus           = errors.New("the MCP server answered with an HTTP error")
+	ErrUnauthorized     = errors.New("the MCP server refused the token even after renewal")
+	ErrStalled          = errors.New("the MCP server stopped answering")
+	ErrTooLarge         = errors.New("the request is larger than the relay accepts")
+	ErrUnreachable      = errors.New("the MCP server could not be reached")
+	ErrUnparsable       = errors.New("the request is not valid JSON")
+	ErrInsecureRedirect = errors.New("the MCP server redirected the token to a non-https address")
+	ErrTooManyRedirects = errors.New("the MCP server redirected too many times")
 )
 
 const (
@@ -45,12 +47,13 @@ const (
 // HeaderSource returns the headers that authorize one request, renewing the token first when renew is set.
 type HeaderSource func(ctx context.Context, renew bool) (map[string]string, error)
 
-// Config names the upstream server and where the headers come from.
+// Config names the upstream server, where the headers come from and how a failure is worded for the provider.
 type Config struct {
-	URL     string
-	Client  *http.Client
-	Headers HeaderSource
-	Stall   time.Duration
+	URL      string
+	Client   *http.Client
+	Headers  HeaderSource
+	Stall    time.Duration
+	Describe func(err error) string
 }
 
 func (cfg Config) stall() time.Duration {
@@ -58,6 +61,13 @@ func (cfg Config) stall() time.Duration {
 		return cfg.Stall
 	}
 	return defaultStall
+}
+
+func (cfg Config) describe(err error) string {
+	if cfg.Describe != nil {
+		return cfg.Describe(err)
+	}
+	return err.Error()
 }
 
 type relay struct {
@@ -102,10 +112,10 @@ func NewClient() *http.Client {
 
 func refuseInsecureRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirects {
-		return errTooManyRedirects
+		return ErrTooManyRedirects
 	}
 	if req.URL.Scheme != "https" {
-		return errInsecureRedirect
+		return ErrInsecureRedirect
 	}
 	return nil
 }
@@ -130,7 +140,7 @@ func readLine(reader *bufio.Reader) ([]byte, bool, error) {
 
 func (relayer *relay) dispatch(ctx context.Context, line []byte, tooLong bool) [][]byte {
 	if tooLong {
-		return [][]byte{errorReply(nil, codeInvalidRequest, errTooLarge)}
+		return [][]byte{relayer.errorReply(nil, codeInvalidRequest, ErrTooLarge)}
 	}
 	trimmed := bytes.TrimSpace(line)
 	if len(trimmed) == 0 {
@@ -145,50 +155,58 @@ func (relayer *relay) handle(ctx context.Context, line []byte) [][]byte {
 		Method string          `json:"method"`
 	}
 	if err := json.Unmarshal(line, &message); err != nil {
-		return [][]byte{errorReply(nil, codeUnparsable, err)}
+		return [][]byte{relayer.errorReply(nil, codeUnparsable, fmt.Errorf("%w: %w", ErrUnparsable, err))}
 	}
-	replies, err := relayer.exchange(ctx, line)
+	replies, err := relayer.exchange(ctx, line, message.ID)
 	if err == nil {
 		return replies
 	}
 	if len(message.ID) == 0 || message.Method == "" {
 		return nil
 	}
-	return [][]byte{errorReply(message.ID, codeInternal, err)}
+	return [][]byte{relayer.errorReply(message.ID, codeInternal, err)}
 }
 
-func (relayer *relay) exchange(ctx context.Context, line []byte) ([][]byte, error) {
+func (relayer *relay) exchange(ctx context.Context, line []byte, id json.RawMessage) ([][]byte, error) {
 	guarded, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	watch := time.AfterFunc(relayer.cfg.stall(), func() { stop(errStalled) })
+	watch := time.AfterFunc(relayer.cfg.stall(), func() { stop(ErrStalled) })
 	defer watch.Stop()
-	replies, err := relayer.reply(guarded, watch, line)
-	if err != nil && errors.Is(context.Cause(guarded), errStalled) {
-		return nil, errStalled
+	replies, err := relayer.reply(guarded, watch, line, id)
+	if err != nil && errors.Is(context.Cause(guarded), ErrStalled) {
+		return nil, ErrStalled
 	}
 	return replies, err
 }
 
-func (relayer *relay) reply(ctx context.Context, watch *time.Timer, line []byte) ([][]byte, error) {
+func (relayer *relay) reply(ctx context.Context, watch *time.Timer, line []byte, id json.RawMessage) ([][]byte, error) {
 	resp, err := relayer.authorizedResponse(ctx, line)
 	if err != nil {
 		return nil, err
 	}
 	resp.Body = &watchedBody{ReadCloser: resp.Body, watch: watch, stall: relayer.cfg.stall()}
-	replies, err := relayer.readReplies(resp)
+	replies, err := relayer.readReplies(resp, id)
 	return replies, errors.Join(err, resp.Body.Close())
 }
 
 type watchedBody struct {
 	io.ReadCloser
-
-	watch *time.Timer
-	stall time.Duration
+	watch   *time.Timer
+	stall   time.Duration
+	started bool
 }
 
 func (body *watchedBody) Read(buf []byte) (int, error) {
+	if body.started {
+		return body.ReadCloser.Read(buf)
+	}
 	body.watch.Reset(body.stall)
-	return body.ReadCloser.Read(buf)
+	n, err := body.ReadCloser.Read(buf)
+	if n > 0 {
+		body.started = true
+		body.watch.Stop()
+	}
+	return n, err
 }
 
 func (relayer *relay) authorizedResponse(ctx context.Context, line []byte) (*http.Response, error) {
@@ -211,7 +229,7 @@ func (relayer *relay) authorizedResponse(ctx context.Context, line []byte) (*htt
 	if err != nil || resp.StatusCode != http.StatusUnauthorized {
 		return resp, err
 	}
-	return nil, errors.Join(errUnauthorized, discard(resp))
+	return nil, errors.Join(ErrUnauthorized, discard(resp))
 }
 
 func discard(resp *http.Response) error {
@@ -232,38 +250,46 @@ func (relayer *relay) send(ctx context.Context, line []byte, headers map[string]
 	for name, value := range headers {
 		req.Header.Set(name, value)
 	}
-	return relayer.cfg.Client.Do(req)
+	resp, err := relayer.cfg.Client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
+	}
+	return resp, nil
 }
 
-func (relayer *relay) readReplies(resp *http.Response) ([][]byte, error) {
-	if id := resp.Header.Get(sessionHeader); id != "" {
-		relayer.sessionID = id
+func (relayer *relay) readReplies(resp *http.Response, id json.RawMessage) ([][]byte, error) {
+	if sessionID := resp.Header.Get(sessionHeader); sessionID != "" {
+		relayer.sessionID = sessionID
 	}
 	if resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode != http.StatusAccepted {
-		return nil, fmt.Errorf("%w: %s", errStatus, resp.Status)
+		return nil, fmt.Errorf("%w: %s", ErrStatus, resp.Status)
 	}
 	if resp.StatusCode == http.StatusAccepted {
 		return nil, nil
 	}
 	if strings.HasPrefix(resp.Header.Get("Content-Type"), streamType) {
-		return readEvents(resp.Body)
+		return readEvents(resp.Body, id)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxMessageBytes))
+	return readJSON(resp.Body)
+}
+
+func readJSON(body io.Reader) ([][]byte, error) {
+	var raw json.RawMessage
+	err := json.NewDecoder(io.LimitReader(body, maxMessageBytes)).Decode(&raw)
+	if errors.Is(err, io.EOF) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	trimmed := bytes.TrimSpace(body)
-	if len(trimmed) == 0 {
-		return nil, nil
-	}
 	var compact bytes.Buffer
-	if err := json.Compact(&compact, trimmed); err != nil {
+	if err := json.Compact(&compact, raw); err != nil {
 		return nil, err
 	}
 	return [][]byte{compact.Bytes()}, nil
 }
 
-func readEvents(body io.Reader) ([][]byte, error) {
+func readEvents(body io.Reader, id json.RawMessage) ([][]byte, error) {
 	var replies [][]byte
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 0, scanBufferBytes), maxMessageBytes)
@@ -272,21 +298,39 @@ func readEvents(body io.Reader) ([][]byte, error) {
 		if !ok {
 			continue
 		}
-		if payload := strings.TrimSpace(data); payload != "" {
-			replies = append(replies, []byte(payload))
+		payload := strings.TrimSpace(data)
+		if payload == "" {
+			continue
+		}
+		replies = append(replies, []byte(payload))
+		if answers([]byte(payload), id) {
+			break
 		}
 	}
 	return replies, scanner.Err()
 }
 
-func errorReply(requestID json.RawMessage, code int, cause error) []byte {
+func answers(payload []byte, id json.RawMessage) bool {
+	if len(id) == 0 {
+		return false
+	}
+	var message struct {
+		ID json.RawMessage `json:"id"`
+	}
+	if err := json.Unmarshal(payload, &message); err != nil {
+		return false
+	}
+	return bytes.Equal(message.ID, id)
+}
+
+func (relayer *relay) errorReply(requestID json.RawMessage, code int, cause error) []byte {
 	if len(requestID) == 0 {
 		requestID = json.RawMessage("null")
 	}
 	reply, err := json.Marshal(map[string]any{
 		"jsonrpc": "2.0",
 		"id":      requestID,
-		"error":   map[string]any{"code": code, "message": cause.Error()},
+		"error":   map[string]any{"code": code, "message": relayer.cfg.describe(cause)},
 	})
 	if err != nil {
 		return nil

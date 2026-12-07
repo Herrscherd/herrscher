@@ -29,6 +29,7 @@ type fakeUpstream struct {
 	sessionsSeen []string
 	streamReply  bool
 	stallFirst   atomic.Bool
+	keepOpen     atomic.Bool
 	release      chan struct{}
 }
 
@@ -66,6 +67,13 @@ func newFakeUpstream(t *testing.T) *fakeUpstream {
 			return
 		}
 		w.Header().Set(sessionHeader, sessionID)
+		if upstream.keepOpen.CompareAndSwap(true, false) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			writeBody(t, w, "data: {\"jsonrpc\":\"2.0\",\"id\":"+string(message.ID)+",\"result\":{\"open\":true}}\n\n")
+			w.(http.Flusher).Flush()
+			<-upstream.release
+			return
+		}
 		if upstream.streamReply {
 			w.Header().Set("Content-Type", "text/event-stream")
 			writeBody(t, w, "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":"+string(message.ID)+",\"result\":{\"streamed\":true}}\n\n")
@@ -92,6 +100,30 @@ func headersRenewing(stale, fresh string, renewals *atomic.Int32) HeaderSource {
 		}
 		renewals.Add(1)
 		return map[string]string{"Authorization": fresh}, nil
+	}
+}
+
+func runGuarded(t *testing.T, input string, cfg Config) []string {
+	t.Helper()
+	type outcome struct {
+		lines []string
+		err   error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		var out bytes.Buffer
+		err := Serve(context.Background(), strings.NewReader(input), &out, cfg)
+		done <- outcome{splitLines(out.String()), err}
+	}()
+	select {
+	case result := <-done:
+		if result.err != nil {
+			t.Fatalf("Serve: %v", result.err)
+		}
+		return result.lines
+	case <-time.After(5 * time.Second):
+		t.Fatal("the relay still waits after 5s: its stall timer did not fire")
+		return nil
 	}
 }
 
@@ -196,9 +228,36 @@ func TestRelayAnswersAStalledUpstreamAndServesTheNextRequest(t *testing.T) {
 	upstream := newFakeUpstream(t)
 	upstream.stallFirst.Store(true)
 	cfg := Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth}), Stall: 200 * time.Millisecond}
-	lines := run(t, listLine+"\n"+`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`+"\n", cfg)
+	lines := runGuarded(t, listLine+"\n"+`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`+"\n", cfg)
 	if len(lines) != 2 || !strings.Contains(lines[0], `"id":2`) || !strings.Contains(lines[0], `"error"`) || !strings.Contains(lines[1], `"id":3`) || !strings.Contains(lines[1], `"result"`) {
 		t.Fatalf("replies = %q, want an error for the stalled request then the answer to the next one", lines)
+	}
+}
+
+func TestRelayTimesTheStallFromEachReadUntilTheFirstBytes(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		time.Sleep(200 * time.Millisecond)
+		writeBody(t, w, `{"jsonrpc":"2.0","id":2,"result":{"late":true}}`)
+	}))
+	t.Cleanup(upstream.Close)
+	cfg := Config{URL: upstream.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth}), Stall: 300 * time.Millisecond}
+	lines := runGuarded(t, listLine+"\n", cfg)
+	if len(lines) != 1 || !strings.Contains(lines[0], `"late":true`) {
+		t.Fatalf("replies = %q, want the body that arrived after the stall window of the headers", lines)
+	}
+}
+
+func TestRelayKeepsAnAnswerWhoseStreamStaysOpen(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	upstream.keepOpen.Store(true)
+	cfg := Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth}), Stall: 200 * time.Millisecond}
+	lines := runGuarded(t, listLine+"\n"+`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`+"\n", cfg)
+	if len(lines) != 2 || !strings.Contains(lines[0], `"open":true`) || strings.Contains(lines[0], `"error"`) || !strings.Contains(lines[1], `"id":3`) {
+		t.Fatalf("replies = %q, want the answer read from the open stream then the next answer", lines)
 	}
 }
 

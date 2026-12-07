@@ -9653,6 +9653,11 @@
     "other": "herrscher: the Claude token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"
   },
   {
+    "id": "cli.host.fault.claude_token_refused",
+    "description": "Error of a session start: Claude refused the token of its connection, which has expired or was revoked",
+    "other": "herrscher: Claude refused the token of this connection, which has expired or was revoked: recreate it with `claude setup-token`, then add it again with `herrscher connection add <connection> --token`"
+  },
+  {
     "id": "cli.host.fault.connection_managed",
     "description": "Error of a connection verb: the connection is computed from its source, and only its own verb removes it",
     "other": "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration"

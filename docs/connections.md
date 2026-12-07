@@ -184,9 +184,14 @@ the only Claude credential, never with the daemon's environment:
 - A token with no quota left in its current window refuses the start, with the
   remedy `connection default <type:name>` to make another connection the default,
   or waiting for the window to reset.
-- Any other outcome starts the session: limits that cannot be read, an expired
-  token included, never refuse it. An expired token is not reported as expired
-  today: its limits are unreadable, so the session starts and the vendor decides.
+- A token that Claude refuses, because it has expired or was revoked, refuses the
+  start too, with the remedy: recreate the token with `claude setup-token`, then
+  run `connection add <type:name> --token` with the new token. The message names
+  the connection and never shows the token. A refused reading is stored but never
+  reused: the next start asks the vendor again, with the renewed token.
+- Any other outcome starts the session: limits that cannot be read for another
+  reason (network, server error, rate limit, or a permission refused with a 403)
+  never refuse it, and the vendor decides.
 - An explicit `--account` skips the token check: the profile is the one that runs.
 
 When the default Claude connection of the session's owner holds a stored token,

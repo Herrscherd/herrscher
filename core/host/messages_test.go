@@ -344,6 +344,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"connection.token_forget":                {"Name", "Entry"},
 		"account.claude_token":                   nil,
 		"account.claude_token_exhausted":         {"Name"},
+		"account.claude_token_refused":           {"Name"},
 		"connection.unknown_owner":               {"Name"},
 		"connection.connectors_unreadable":       {"Family"},
 		"selftools.connector_sign_in":            {"Family", "Instance", "Kind", "Link", "Note"},

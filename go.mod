@@ -11,14 +11,14 @@ require (
 	github.com/Herrscherd/herrscher-calendar v0.3.0
 	github.com/Herrscherd/herrscher-claude-backend v0.22.0
 	github.com/Herrscherd/herrscher-codex-backend v0.11.1
-	github.com/Herrscherd/herrscher-contracts v0.62.0
+	github.com/Herrscherd/herrscher-contracts v0.63.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.0
 	github.com/Herrscherd/herrscher-github-forge v0.7.0
 	github.com/Herrscherd/herrscher-grok-backend v0.1.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
-	github.com/Herrscherd/herrscher-mail v0.1.0
+	github.com/Herrscherd/herrscher-mail v0.2.0
 	github.com/Herrscherd/herrscher-obsidian-memory v0.7.0
 	github.com/Herrscherd/herrscher-orchestrator v0.7.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1

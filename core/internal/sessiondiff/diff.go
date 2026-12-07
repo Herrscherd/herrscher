@@ -103,18 +103,18 @@ type statusRecord struct {
 
 // Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and the repository's base branch. It writes nothing into the repository.
 func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
-	if _, err := gitOutput(ctx, dir, nil, "rev-parse", "--is-inside-work-tree"); err != nil {
+	if _, err := gitOutput(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
 	base, err := ResolveBase(ctx, dir)
 	if err != nil {
 		return Changes{}, err
 	}
-	mergeBase, err := gitOutput(ctx, dir, nil, "merge-base", "HEAD", base)
+	mergeBase, err := gitOutput(ctx, dir, "merge-base", "HEAD", base)
 	if err != nil {
 		return Changes{}, err
 	}
-	head, err := gitOutput(ctx, dir, nil, "rev-parse", "HEAD")
+	head, err := gitOutput(ctx, dir, "rev-parse", "HEAD")
 	if err != nil {
 		return Changes{}, err
 	}
@@ -142,11 +142,11 @@ func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 
 // ResolveBase returns the base branch of the repository at dir: origin's default branch, else main, else master.
 func ResolveBase(ctx context.Context, dir string) (string, error) {
-	if name, err := gitOutput(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil && name != "" {
+	if name, err := gitOutput(ctx, dir, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil && name != "" {
 		return name, nil
 	}
 	for _, candidate := range []string{"main", "master"} {
-		if _, err := gitOutput(ctx, dir, nil, "rev-parse", "--verify", "--quiet", "refs/heads/"+candidate+"^{commit}"); err == nil {
+		if _, err := gitOutput(ctx, dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+candidate+"^{commit}"); err == nil {
 			return candidate, nil
 		}
 	}

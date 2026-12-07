@@ -170,11 +170,8 @@ func isOwnToplevel(ctx context.Context, path string) (bool, error) {
 		}
 		return false, nil
 	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return false, nil
-	}
-	return filepath.Clean(top) == filepath.Clean(resolved), nil
+	resolved, resolveErr := filepath.EvalSymlinks(path)
+	return resolveErr == nil && filepath.Clean(top) == filepath.Clean(resolved), nil
 }
 
 func brokenEntry(candidate worktreeCandidate) worktreeEntry {

@@ -237,7 +237,7 @@ linters:
         text: "^G204:"
       - path: ^core/internal/sessiondiff/diff\.go$
         linters: [gosec]
-        text: "^G703:"
+        text: "^G(304|703):"
       - path: ^core/internal/mcpweight/rpc\.go$
         linters: [gosec]
         text: "^G204:"

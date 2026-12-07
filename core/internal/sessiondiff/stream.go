@@ -110,8 +110,8 @@ func scanError(scanner *bufio.Scanner) error {
 	return nil
 }
 
-func gitOutput(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	out, err := gitRaw(ctx, dir, env, args...)
+func gitOutput(ctx context.Context, dir string, args ...string) (string, error) {
+	out, err := gitRaw(ctx, dir, nil, args...)
 	return strings.TrimSpace(out), err
 }
 

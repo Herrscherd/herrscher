@@ -8,7 +8,7 @@ import (
 
 // Toplevel returns the root directory of the worktree that contains dir.
 func Toplevel(ctx context.Context, dir string) (string, error) {
-	return gitOutput(ctx, dir, nil, "rev-parse", "--show-toplevel")
+	return gitOutput(ctx, dir, "rev-parse", "--show-toplevel")
 }
 
 // CheckedOutBranches returns, sorted and without repetition, the branches checked out in any worktree of the repository at dir.

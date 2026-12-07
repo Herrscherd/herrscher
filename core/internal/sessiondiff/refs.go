@@ -11,7 +11,7 @@ import (
 
 // Head returns the commit HEAD points to in the worktree at dir.
 func Head(ctx context.Context, dir string) (string, error) {
-	return gitOutput(ctx, dir, nil, "rev-parse", "HEAD")
+	return gitOutput(ctx, dir, "rev-parse", "HEAD")
 }
 
 // Branch returns the branch checked out in the worktree at dir, or "" when HEAD is detached.

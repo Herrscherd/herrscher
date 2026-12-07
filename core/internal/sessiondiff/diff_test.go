@@ -297,7 +297,7 @@ func repositorySnapshot(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	var objects []string
-	walkErr := filepath.WalkDir(filepath.Join(dir, ".git", "objects"), func(path string, entry os.DirEntry, err error) error {
+	walkErr := filepath.WalkDir(filepath.Join(dir, ".git", "objects"), func(path string, _ os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

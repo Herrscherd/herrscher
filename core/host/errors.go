@@ -38,6 +38,8 @@ var (
 	errSourceNotSet                = errors.New("no source set; run /set source <path> first")
 	errWorktreeSubcommand          = errors.New("worktree: want one of create, pre-existing, remove, materialize")
 	errWorktreeMaterializeRequired = errors.New("worktree materialize: --worktree is required")
+	errWorktreeSessionsRead        = errors.New("worktree: cannot read the sessions directory")
+	errWorktreeStat                = errors.New("worktree: cannot inspect the worktree")
 	errSeedTimeout                 = errors.New("seed timeout")
 	errSeedArchivedSession         = errors.New("seed refused: the session is archived")
 	errNoBackendPlugin             = errors.New("no backend plugin registered")

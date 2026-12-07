@@ -83,6 +83,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, options.Warnings); err != nil {
 		return nil, hostDeps{}, err
 	}
+	if err := addVerbs(reg, worktreeBranchesVerb(sessions.cliMessages, options.languageSource(), hostState), worktreeListVerb(hostState, worktrees, instID)); err != nil {
+		return nil, hostDeps{}, err
+	}
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings))
 	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, hdl.Commands(), hostState, sessions, brief, hdl.PreflightAccount)
 	if err != nil {
@@ -93,28 +96,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addVerbs(reg, moveVerbs...); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
-		return nil, hostDeps{}, err
-	}
-	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
-		return nil, hostDeps{}, err
-	}
-	if err := addSkillVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
-		return nil, hostDeps{}, err
-	}
-	if err := addScheduleCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, agents, schedSlot); err != nil {
-		return nil, hostDeps{}, err
-	}
-	if err := addHostCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime); err != nil {
-		return nil, hostDeps{}, err
-	}
-	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions); err != nil {
-		return nil, hostDeps{}, err
-	}
-	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
-		return nil, hostDeps{}, err
-	}
-	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
+	if err := addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
@@ -126,6 +108,34 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
 	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted}, nil
+}
+
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot) error {
+	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
+		return err
+	}
+	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
+		return err
+	}
+	if err := addSkillVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
+		return err
+	}
+	if err := addScheduleCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, agents, schedSlot); err != nil {
+		return err
+	}
+	if err := addHostCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime); err != nil {
+		return err
+	}
+	if err := addApproveCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions); err != nil {
+		return err
+	}
+	if err := addAccessAndRoutes(reg, sessions.cliMessages, options, hostState, deviceListenConfigured(sessions.messages)); err != nil {
+		return err
+	}
+	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
+		return err
+	}
+	return nil
 }
 
 func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {

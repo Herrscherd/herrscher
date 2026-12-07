@@ -28,6 +28,11 @@ func slugify(name string) string {
 
 var projectRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 
+// ValidProject reports whether name is a project directory name the workspace accepts.
+func ValidProject(name string) bool {
+	return projectRe.MatchString(name)
+}
+
 // RepoFor returns the repository directory of project under workspace, or workspace itself when either is empty.
 func RepoFor(workspace, project string) string {
 	if workspace == "" || project == "" {

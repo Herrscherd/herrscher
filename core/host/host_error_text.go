@@ -141,6 +141,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errSourceNotSet, "cli.host.fault.source_not_set"},
 		{errWorktreeSubcommand, "cli.host.fault.worktree_subcommand"},
 		{errWorktreeMaterializeRequired, "cli.host.fault.worktree_materialize_required"},
+		{errWorktreeSessionsRead, "cli.host.fault.worktree_sessions_read"},
+		{errWorktreeStat, "cli.host.fault.worktree_stat"},
 		{errSeedTimeout, "cli.host.fault.seed_timeout"},
 		{errSeedArchivedSession, "cli.host.fault.seed_archived_session"},
 		{errNoBackendPlugin, "cli.host.fault.no_backend_plugin"},

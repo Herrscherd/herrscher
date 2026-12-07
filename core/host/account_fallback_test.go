@@ -108,6 +108,23 @@ func TestBalanceKeepsThePlannedAccountWhenAnotherAccountCannotBeRead(t *testing.
 	}
 }
 
+func TestBalanceReadsTheLimitsAgainInsteadOfServingATwoMinuteReading(t *testing.T) {
+	reads := map[contracts.ProfileName]limitRead{"work": {used: 10}, "perso": {used: 10}}
+	source := newFallbackSource(t, readsFrom(reads), "work", "perso")
+	at := time.Date(2026, time.November, 9, 12, 0, 0, 0, time.UTC)
+	source.limits.Now = func() time.Time { return at }
+	fallback := newAccountFallback(source, nil)
+	fallback.Balance(t.Context(), "claude", "work")
+
+	at = at.Add(2 * time.Minute)
+	reads["work"] = limitRead{used: 100}
+	got := fallback.Balance(t.Context(), "claude", "work")
+	want := usage.Choice{Outcome: usage.ChoiceSwitched, From: "work", To: "perso"}
+	if got != want {
+		t.Fatalf("Balance = %+v after a two minute reading, want %+v: the limits are read again", got, want)
+	}
+}
+
 func TestBalanceNeverTakesAnAccountOfAnotherVendor(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })

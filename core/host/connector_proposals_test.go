@@ -456,6 +456,30 @@ func TestAnOccurrenceAtTheEndOfTheWindowIsNotHanded(t *testing.T) {
 	}
 }
 
+func TestSchedulesWithTheSameStartAreCutInCreationOrder(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	for _, name := range []string{"first", "second"} {
+		if err := rig.store.PutSchedule(schedule.Schedule{Name: name, Task: "revue", Every: "1m", CreatedAt: "2027-02-28T09:00:00Z"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := rig.dispatch(t, deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC"); err != nil {
+		t.Fatalf("desk events: %v", err)
+	}
+	occupations, capped := remote.occupations()
+	if !capped || len(occupations) != occupationLimit {
+		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, occupationLimit)
+	}
+	titles := []string{"first", "second"}
+	for index, occupation := range occupations {
+		wantTitle := titles[index%2]
+		wantStart := utc(0).Add(time.Duration(index/2) * time.Minute)
+		if occupation.Title != wantTitle || !occupation.Start.Equal(wantStart) {
+			t.Fatalf("occupation %d = %s at %v, want %s at %v", index, occupation.Title, occupation.Start, wantTitle, wantStart)
+		}
+	}
+}
+
 func TestAWindowThatIsReversedOrTooLongIsNotGivenOccupations(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	if err := rig.store.PutSchedule(schedule.Schedule{Name: "nightly", Task: "revue", Every: "24h", CreatedAt: "2027-02-28T09:00:00Z"}); err != nil {

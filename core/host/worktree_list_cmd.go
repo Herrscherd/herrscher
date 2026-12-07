@@ -58,7 +58,6 @@ func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanc
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			slices.SortFunc(entries, func(a, b worktreeEntry) int { return strings.Compare(a.Path, b.Path) })
 			b, err := json.Marshal(worktreeListView{Worktrees: entries})
 			return contracts.DataResult(string(b)), err
 		})
@@ -152,6 +151,7 @@ func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candi
 			entries = append(entries, results[index].entry)
 		}
 	}
+	slices.SortFunc(entries, func(a, b worktreeEntry) int { return strings.Compare(a.Path, b.Path) })
 	return entries, nil
 }
 

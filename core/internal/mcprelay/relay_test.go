@@ -40,6 +40,13 @@ func writeBody(t *testing.T, w http.ResponseWriter, body string) {
 	}
 }
 
+func flush(t *testing.T, w http.ResponseWriter) {
+	t.Helper()
+	if err := http.NewResponseController(w).Flush(); err != nil {
+		t.Errorf("flush fake reply: %v", err)
+	}
+}
+
 func newFakeUpstream(t *testing.T) *fakeUpstream {
 	t.Helper()
 	upstream := &fakeUpstream{release: make(chan struct{})}
@@ -70,7 +77,7 @@ func newFakeUpstream(t *testing.T) *fakeUpstream {
 		if upstream.keepOpen.CompareAndSwap(true, false) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			writeBody(t, w, "data: {\"jsonrpc\":\"2.0\",\"id\":"+string(message.ID)+",\"result\":{\"open\":true}}\n\n")
-			w.(http.Flusher).Flush()
+			flush(t, w)
 			<-upstream.release
 			return
 		}
@@ -239,7 +246,7 @@ func TestRelayTimesTheStallFromEachReadUntilTheFirstBytes(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.(http.Flusher).Flush()
+		flush(t, w)
 		time.Sleep(200 * time.Millisecond)
 		writeBody(t, w, `{"jsonrpc":"2.0","id":2,"result":{"late":true}}`)
 	}))
@@ -248,6 +255,51 @@ func TestRelayTimesTheStallFromEachReadUntilTheFirstBytes(t *testing.T) {
 	lines := runGuarded(t, listLine+"\n", cfg)
 	if len(lines) != 1 || !strings.Contains(lines[0], `"late":true`) {
 		t.Fatalf("replies = %q, want the body that arrived after the stall window of the headers", lines)
+	}
+}
+
+func TestRelayAnswersASilenceAfterTheFirstBytesAndServesTheNextRequest(t *testing.T) {
+	release := make(chan struct{})
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var message struct {
+			ID json.RawMessage `json:"id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&message); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if string(message.ID) == "2" {
+			writeBody(t, w, `{"jsonrpc":"2.0","id":2,`)
+			flush(t, w)
+			<-release
+			return
+		}
+		writeBody(t, w, `{"jsonrpc":"2.0","id":`+string(message.ID)+`,"result":{"next":true}}`)
+	}))
+	t.Cleanup(upstream.Close)
+	t.Cleanup(func() { close(release) })
+	cfg := Config{URL: upstream.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth}), Stall: 200 * time.Millisecond}
+	lines := runGuarded(t, listLine+"\n"+`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`+"\n", cfg)
+	if len(lines) != 2 || !strings.Contains(lines[0], `"id":2`) || !strings.Contains(lines[0], `"error"`) || !strings.Contains(lines[1], `"id":3`) || !strings.Contains(lines[1], `"next":true`) {
+		t.Fatalf("replies = %q, want an error for the request silent after its first bytes then the answer to the next one", lines)
+	}
+}
+
+func TestRelayDoesNotCutASlowBodyThatKeepsProgressing(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		for _, piece := range []string{`{"jsonrpc":"2.0",`, `"id":2,`, `"result":{"steady":true}}`} {
+			time.Sleep(150 * time.Millisecond)
+			writeBody(t, w, piece)
+			flush(t, w)
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	cfg := Config{URL: upstream.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth}), Stall: 300 * time.Millisecond}
+	lines := runGuarded(t, listLine+"\n", cfg)
+	if len(lines) != 1 || !strings.Contains(lines[0], `"steady":true`) {
+		t.Fatalf("replies = %q, want the whole body although its total time exceeds the stall window", lines)
 	}
 }
 

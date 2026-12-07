@@ -28,13 +28,21 @@ const (
 )
 
 var (
-	ErrStatus           = errors.New("the MCP server answered with an HTTP error")
-	ErrUnauthorized     = errors.New("the MCP server refused the token even after renewal")
-	ErrStalled          = errors.New("the MCP server stopped answering")
-	ErrTooLarge         = errors.New("the request is larger than the relay accepts")
-	ErrUnreachable      = errors.New("the MCP server could not be reached")
-	ErrUnparsable       = errors.New("the request is not valid JSON")
+	// ErrStatus is the failure of a request the MCP server answered with an HTTP error.
+	ErrStatus = errors.New("the MCP server answered with an HTTP error")
+	// ErrUnauthorized is the failure of a request the MCP server refused even after the token was renewed.
+	ErrUnauthorized = errors.New("the MCP server refused the token even after renewal")
+	// ErrStalled is the failure of a request the MCP server did not answer within the stall window.
+	ErrStalled = errors.New("the MCP server stopped answering")
+	// ErrTooLarge is the failure of a request line larger than the relay accepts.
+	ErrTooLarge = errors.New("the request is larger than the relay accepts")
+	// ErrUnreachable is the failure of a request whose MCP server could not be dialed.
+	ErrUnreachable = errors.New("the MCP server could not be reached")
+	// ErrUnparsable is the failure of a request line that is not valid JSON.
+	ErrUnparsable = errors.New("the request is not valid JSON")
+	// ErrInsecureRedirect is the failure of a redirect that would send the token to a non-https address.
 	ErrInsecureRedirect = errors.New("the MCP server redirected the token to a non-https address")
+	// ErrTooManyRedirects is the failure of a request redirected more times than the relay follows.
 	ErrTooManyRedirects = errors.New("the MCP server redirected too many times")
 )
 
@@ -167,46 +175,39 @@ func (relayer *relay) handle(ctx context.Context, line []byte) [][]byte {
 	return [][]byte{relayer.errorReply(message.ID, codeInternal, err)}
 }
 
-func (relayer *relay) exchange(ctx context.Context, line []byte, id json.RawMessage) ([][]byte, error) {
+func (relayer *relay) exchange(ctx context.Context, line []byte, requestID json.RawMessage) ([][]byte, error) {
 	guarded, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	watch := time.AfterFunc(relayer.cfg.stall(), func() { stop(ErrStalled) })
 	defer watch.Stop()
-	replies, err := relayer.reply(guarded, watch, line, id)
+	replies, err := relayer.reply(guarded, watch, line, requestID)
 	if err != nil && errors.Is(context.Cause(guarded), ErrStalled) {
 		return nil, ErrStalled
 	}
 	return replies, err
 }
 
-func (relayer *relay) reply(ctx context.Context, watch *time.Timer, line []byte, id json.RawMessage) ([][]byte, error) {
+func (relayer *relay) reply(ctx context.Context, watch *time.Timer, line []byte, requestID json.RawMessage) ([][]byte, error) {
 	resp, err := relayer.authorizedResponse(ctx, line)
 	if err != nil {
 		return nil, err
 	}
 	resp.Body = &watchedBody{ReadCloser: resp.Body, watch: watch, stall: relayer.cfg.stall()}
-	replies, err := relayer.readReplies(resp, id)
+	replies, err := relayer.readReplies(resp, requestID)
+	watch.Stop()
 	return replies, errors.Join(err, resp.Body.Close())
 }
 
 type watchedBody struct {
 	io.ReadCloser
-	watch   *time.Timer
-	stall   time.Duration
-	started bool
+
+	watch *time.Timer
+	stall time.Duration
 }
 
 func (body *watchedBody) Read(buf []byte) (int, error) {
-	if body.started {
-		return body.ReadCloser.Read(buf)
-	}
 	body.watch.Reset(body.stall)
-	n, err := body.ReadCloser.Read(buf)
-	if n > 0 {
-		body.started = true
-		body.watch.Stop()
-	}
-	return n, err
+	return body.ReadCloser.Read(buf)
 }
 
 func (relayer *relay) authorizedResponse(ctx context.Context, line []byte) (*http.Response, error) {
@@ -257,7 +258,7 @@ func (relayer *relay) send(ctx context.Context, line []byte, headers map[string]
 	return resp, nil
 }
 
-func (relayer *relay) readReplies(resp *http.Response, id json.RawMessage) ([][]byte, error) {
+func (relayer *relay) readReplies(resp *http.Response, requestID json.RawMessage) ([][]byte, error) {
 	if sessionID := resp.Header.Get(sessionHeader); sessionID != "" {
 		relayer.sessionID = sessionID
 	}
@@ -268,7 +269,7 @@ func (relayer *relay) readReplies(resp *http.Response, id json.RawMessage) ([][]
 		return nil, nil
 	}
 	if strings.HasPrefix(resp.Header.Get("Content-Type"), streamType) {
-		return readEvents(resp.Body, id)
+		return readEvents(resp.Body, requestID)
 	}
 	return readJSON(resp.Body)
 }
@@ -289,7 +290,7 @@ func readJSON(body io.Reader) ([][]byte, error) {
 	return [][]byte{compact.Bytes()}, nil
 }
 
-func readEvents(body io.Reader, id json.RawMessage) ([][]byte, error) {
+func readEvents(body io.Reader, requestID json.RawMessage) ([][]byte, error) {
 	var replies [][]byte
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 0, scanBufferBytes), maxMessageBytes)
@@ -303,15 +304,15 @@ func readEvents(body io.Reader, id json.RawMessage) ([][]byte, error) {
 			continue
 		}
 		replies = append(replies, []byte(payload))
-		if answers([]byte(payload), id) {
+		if answers([]byte(payload), requestID) {
 			break
 		}
 	}
 	return replies, scanner.Err()
 }
 
-func answers(payload []byte, id json.RawMessage) bool {
-	if len(id) == 0 {
+func answers(payload []byte, requestID json.RawMessage) bool {
+	if len(requestID) == 0 {
 		return false
 	}
 	var message struct {
@@ -320,7 +321,7 @@ func answers(payload []byte, id json.RawMessage) bool {
 	if err := json.Unmarshal(payload, &message); err != nil {
 		return false
 	}
-	return bytes.Equal(message.ID, id)
+	return bytes.Equal(message.ID, requestID)
 }
 
 func (relayer *relay) errorReply(requestID json.RawMessage, code int, cause error) []byte {

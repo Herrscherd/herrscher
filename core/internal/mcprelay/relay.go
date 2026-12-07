@@ -110,7 +110,9 @@ func refuseInsecureRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-func readLine(reader *bufio.Reader) (line []byte, tooLong bool, err error) {
+func readLine(reader *bufio.Reader) ([]byte, bool, error) {
+	var line []byte
+	tooLong := false
 	for {
 		chunk, readErr := reader.ReadSlice('\n')
 		if !tooLong {
@@ -179,13 +181,14 @@ func (relayer *relay) reply(ctx context.Context, watch *time.Timer, line []byte)
 
 type watchedBody struct {
 	io.ReadCloser
+
 	watch *time.Timer
 	stall time.Duration
 }
 
-func (body *watchedBody) Read(p []byte) (int, error) {
+func (body *watchedBody) Read(buf []byte) (int, error) {
 	body.watch.Reset(body.stall)
-	return body.ReadCloser.Read(p)
+	return body.ReadCloser.Read(buf)
 }
 
 func (relayer *relay) authorizedResponse(ctx context.Context, line []byte) (*http.Response, error) {

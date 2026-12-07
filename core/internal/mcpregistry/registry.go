@@ -74,8 +74,8 @@ func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, renew 
 	if record.OAuth == nil || server.Disabled {
 		return server, nil
 	}
-	if err := mcpauth.CheckServerURL(record.URL); err != nil {
-		return agent.MCPServer{}, err
+	if urlErr := mcpauth.CheckServerURL(record.URL); urlErr != nil {
+		return agent.MCPServer{}, urlErr
 	}
 	if keeper.isHeldUnavailable(record.Name) {
 		return agent.MCPServer{}, oauthflow.ErrProviderUnavailable

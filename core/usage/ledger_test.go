@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -182,5 +183,30 @@ func TestLedgerAppendStartsOnANewLineAfterAnUnterminatedLine(t *testing.T) {
 	got, err := ledger.Records(Range24h)
 	if err != nil || len(got) != 1 || got[0].Session != "b" {
 		t.Fatalf("Records = %+v, %v; want only the appended b, the interrupted a skipped", got, err)
+	}
+}
+
+func TestLedgerAppendAddsNoLineBreakAfterATerminatedLine(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	path := filepath.Join(dir, fileName(testNow()))
+	seed := `{"time":"2026-11-08T11:00:00Z","session":"a"}` + "\n"
+	if err := os.WriteFile(path, []byte(seed), fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	record := Record{Time: testNow(), Session: "b", In: 2}
+	if err := ledger.Append([]Record{record}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	line, err := json.Marshal(record)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if want := seed + string(line) + "\n"; string(got) != want {
+		t.Fatalf("file = %q, want %q: no blank line between the records", got, want)
 	}
 }

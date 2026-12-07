@@ -4738,8 +4738,8 @@
     "other": "7 d"
   },
   {
-    "id": "cli.quota.tally.tokens",
-    "description": "Usage limits: cli.quota.tally.tokens",
+    "id": "cli.quota.tally.volume",
+    "description": "Usage limits: cli.quota.tally.volume",
     "other": "{{.Tokens}} tokens"
   },
   {

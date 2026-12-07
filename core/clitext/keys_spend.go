@@ -45,7 +45,7 @@ const (
 	QuotaSummaryFailed          = "cli.quota.summary.failed"
 	QuotaColRhythm              = "cli.quota.col.rhythm"
 	QuotaWindowTally            = "cli.quota.window.tally"
-	QuotaTallyTokens            = "cli.quota.tally.tokens"
+	QuotaTallyVolume            = "cli.quota.tally.volume"
 	QuotaTallyTurns             = "cli.quota.tally.turns"
 	QuotaTallyNoWindow          = "cli.quota.tally.no_window"
 	QuotaTallyLocal             = "cli.quota.tally.local"
@@ -190,7 +190,7 @@ func spendKeys() map[Key][]string {
 		QuotaSummaryFailed:          {ParamCount},
 		QuotaColRhythm:              nil,
 		QuotaWindowTally:            nil,
-		QuotaTallyTokens:            {ParamTokens},
+		QuotaTallyVolume:            {ParamTokens},
 		QuotaTallyTurns:             {ParamCount},
 		QuotaTallyNoWindow:          nil,
 		QuotaTallyLocal:             nil,

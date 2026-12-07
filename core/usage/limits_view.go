@@ -39,13 +39,35 @@ const (
 	classFailed
 )
 
-var summaryOrder = []rowClass{classReady, classWatch, classSpent, classIdle, classFailed}
+func summaryOrder() []rowClass {
+	return []rowClass{classReady, classWatch, classSpent, classIdle, classFailed}
+}
+
+type tone uint32
+
+const (
+	toneClaude      tone = 0xe08a6a
+	toneCodex       tone = 0x8fb4ff
+	toneAntigravity tone = 0xb48cff
+	toneGrok        tone = 0xe6e6e6
+	toneGood        tone = 0x7bc86c
+	toneWarn        tone = 0xe5b454
+	toneBad         tone = 0xe5645a
+	toneDim         tone = 0x6f6f6f
+	toneText        tone = 0xd6d6d6
+	toneTrack       tone = 0x2a2a2a
+	greenShift           = 8
+	redShift             = 16
+	byteMask             = 0xff
+)
+
+func (t tone) paint(pal termpaint.Palette, bold bool) termpaint.Style {
+	return pal.Tint(int(t>>redShift)&byteMask, int(t>>greenShift)&byteMask, int(t)&byteMask, bold)
+}
 
 type vendorLook struct {
 	glyph string
-	red   int
-	green int
-	blue  int
+	tone  tone
 }
 
 func vendorOrder() []string {
@@ -54,10 +76,10 @@ func vendorOrder() []string {
 
 func vendorLooks() map[string]vendorLook {
 	return map[string]vendorLook{
-		"claude":      {glyph: "✳", red: 224, green: 138, blue: 106},
-		"codex":       {glyph: "◎", red: 143, green: 180, blue: 255},
-		"antigravity": {glyph: "▲", red: 180, green: 140, blue: 255},
-		"grok":        {glyph: "𝕏", red: 230, green: 230, blue: 230},
+		"claude":      {glyph: "✳", tone: toneClaude},
+		"codex":       {glyph: "◎", tone: toneCodex},
+		"antigravity": {glyph: "▲", tone: toneAntigravity},
+		"grok":        {glyph: "𝕏", tone: toneGrok},
 	}
 }
 
@@ -65,13 +87,13 @@ func limitsPalette(pal termpaint.Palette) termpaint.Palette {
 	if pal.Tint == nil {
 		return pal
 	}
-	pal.Good = pal.Tint(123, 200, 108, false)
-	pal.Warn = pal.Tint(229, 180, 84, false)
-	pal.Bad = pal.Tint(229, 100, 90, false)
-	pal.Dim = pal.Tint(111, 111, 111, false)
-	pal.Strong = pal.Tint(214, 214, 214, true)
-	pal.Marker = pal.Tint(214, 214, 214, false)
-	pal.Track = pal.Tint(42, 42, 42, false)
+	pal.Good = toneGood.paint(pal, false)
+	pal.Warn = toneWarn.paint(pal, false)
+	pal.Bad = toneBad.paint(pal, false)
+	pal.Dim = toneDim.paint(pal, false)
+	pal.Strong = toneText.paint(pal, true)
+	pal.Marker = toneText.paint(pal, false)
+	pal.Track = toneTrack.paint(pal, false)
 	return pal
 }
 
@@ -141,7 +163,7 @@ func (r *renderer) vendorStyle(vendor string, bold bool) termpaint.Style {
 	if !known || r.pal.Tint == nil {
 		return r.pal.Accent
 	}
-	return r.pal.Tint(look.red, look.green, look.blue, bold)
+	return look.tone.paint(r.pal, bold)
 }
 
 func (r *renderer) fillStyle(vendor string, class rowClass) termpaint.Style {
@@ -150,9 +172,10 @@ func (r *renderer) fillStyle(vendor string, class rowClass) termpaint.Style {
 		return r.pal.Warn
 	case classSpent:
 		return r.pal.Bad
-	default:
+	case classReady, classIdle, classFailed:
 		return r.vendorStyle(vendor, false)
 	}
+	return r.vendorStyle(vendor, false)
 }
 
 func (r *renderer) percentStyle(class rowClass) termpaint.Style {
@@ -161,9 +184,10 @@ func (r *renderer) percentStyle(class rowClass) termpaint.Style {
 		return r.pal.Warn
 	case classSpent:
 		return r.pal.Bad
-	default:
+	case classReady, classIdle, classFailed:
 		return r.pal.Strong
 	}
+	return r.pal.Strong
 }
 
 func (r *renderer) classStyle(class rowClass) termpaint.Style {
@@ -174,9 +198,10 @@ func (r *renderer) classStyle(class rowClass) termpaint.Style {
 		return r.pal.Warn
 	case classIdle:
 		return r.pal.Dim
-	default:
+	case classSpent, classFailed:
 		return r.pal.Bad
 	}
+	return r.pal.Bad
 }
 
 func (c rowClass) glyph() string {
@@ -189,9 +214,10 @@ func (c rowClass) glyph() string {
 		return "○"
 	case classFailed:
 		return "✕"
-	default:
+	case classIdle:
 		return "◌"
 	}
+	return "◌"
 }
 
 func (c rowClass) summaryKey() clitext.Key {
@@ -204,9 +230,10 @@ func (c rowClass) summaryKey() clitext.Key {
 		return clitext.QuotaSummaryExhausted
 	case classFailed:
 		return clitext.QuotaSummaryFailed
-	default:
+	case classIdle:
 		return clitext.QuotaSummaryIdle
 	}
+	return clitext.QuotaSummaryIdle
 }
 
 func windowClass(limit contracts.Limit) rowClass {
@@ -291,7 +318,7 @@ func oldestRead(limits []AccountLimits) (time.Time, bool) {
 func summaryLine(limits []AccountLimits, text *renderer) string {
 	counts := classCounts(limits)
 	var parts []string
-	for _, class := range summaryOrder {
+	for _, class := range summaryOrder() {
 		if counts[class] == 0 {
 			continue
 		}
@@ -405,7 +432,7 @@ func addLocalRow(table *termpaint.Table, account AccountLimits, text *renderer) 
 		tally = *account.Tally
 	}
 	label := escapedAccount(account, text) + summarySep + text.text(clitext.QuotaWindowTally, nil)
-	counted := text.text(clitext.QuotaTallyTokens, clitext.Params{clitext.ParamTokens: formatTokens(text.lang, tally.Tokens, text)}) + summarySep + text.text(clitext.QuotaTallyTurns, clitext.Params{clitext.ParamCount: tally.Turns})
+	counted := text.text(clitext.QuotaTallyVolume, clitext.Params{clitext.ParamTokens: formatTokens(text.lang, tally.Tokens, text)}) + summarySep + text.text(clitext.QuotaTallyTurns, clitext.Params{clitext.ParamCount: tally.Turns})
 	table.Spill(
 		termpaint.Paint(text.pal.Dim, classIdle.glyph()),
 		termpaint.Paint(text.pal.Dim, label),

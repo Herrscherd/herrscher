@@ -77,7 +77,8 @@ type limitWire struct {
 
 func toWire(snapshot Snapshot) snapshotWire {
 	wire := snapshotWire{At: snapshot.At, Range: snapshot.Range, Account: snapshot.Account, Vendor: snapshot.Vendor, NextTurn: snapshot.NextTurn, Spend: snapshot.Spend, LedgerTruncated: snapshot.LedgerTruncated, TranscriptsPending: snapshot.TranscriptsPending, Unreadable: snapshot.Unreadable, PricesMissing: snapshot.PricesMissing}
-	for _, account := range snapshot.Limits {
+	for index := range snapshot.Limits {
+		account := &snapshot.Limits[index]
 		item := accountWire{Vendor: account.Vendor, Account: account.Account, Default: account.Default, Status: account.Status, ReadAt: account.ReadAt, Plan: account.Plan, Tally: account.Tally}
 		for _, limit := range account.Limits {
 			item.Limits = append(item.Limits, limitWire{Window: limit.Window, Scope: limit.Scope, UsedPercent: limit.UsedPercent, ResetsAt: limit.ResetsAt, Span: limit.Span})

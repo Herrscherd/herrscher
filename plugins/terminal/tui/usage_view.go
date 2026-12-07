@@ -181,8 +181,8 @@ func (m *model) nextUsageAccount() tea.Cmd {
 			accounts = append(accounts, key)
 		}
 	}
-	for _, entry := range m.usage.snapshot.Limits {
-		add(entry.Vendor, entry.Account)
+	for index := range m.usage.snapshot.Limits {
+		add(m.usage.snapshot.Limits[index].Vendor, m.usage.snapshot.Limits[index].Account)
 	}
 	for _, share := range m.usage.snapshot.Spend.Accounts {
 		add(share.Vendor, share.Account)

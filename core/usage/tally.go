@@ -28,11 +28,12 @@ func countsLocally(account AccountLimits) bool {
 
 func tallyOf(records []Record, vendor, account string) LocalTally {
 	var tally LocalTally
-	for _, record := range records {
+	for index := range records {
+		record := &records[index]
 		if record.Compaction != nil || record.Vendor != vendor || record.Account != account {
 			continue
 		}
-		tally.Tokens += tokensOf(record)
+		tally.Tokens += tokensOf(*record)
 		tally.Turns++
 	}
 	return tally
@@ -45,11 +46,11 @@ func vendorReads(limits []AccountLimits, vendor string) []AccountLimits {
 			reads = append(reads, limits[index])
 		}
 	}
-	slices.SortStableFunc(reads, func(a, b AccountLimits) int {
+	slices.SortStableFunc(reads, func(left, right AccountLimits) int {
 		switch {
-		case a.Default == b.Default:
+		case left.Default == right.Default:
 			return 0
-		case a.Default:
+		case left.Default:
 			return -1
 		}
 		return 1

@@ -2,6 +2,7 @@
 package state
 
 import (
+	"bytes"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -158,6 +159,14 @@ type State struct {
 	mu             sync.Mutex                                             `json:"-"`
 	path           string                                                 `json:"-"`
 	write          func(name string, data []byte, perm os.FileMode) error `json:"-"`
+	gen            uint64                                                 `json:"-"`
+	snapshotMu     sync.Mutex                                             `json:"-"`
+	snapshot       []byte                                                 `json:"-"`
+	snapshotGen    uint64                                                 `json:"-"`
+	writeMu        sync.Mutex                                             `json:"-"`
+	lastWritten    []byte                                                 `json:"-"`
+	flushedGen     uint64                                                 `json:"-"`
+	flushedErr     error                                                  `json:"-"`
 	openingPR      map[string]bool                                        `json:"-"`
 	Format         int                                                    `json:"format"`
 	hostSlots      map[string]int                                         `json:"-"`
@@ -354,15 +363,81 @@ func (s *State) compareAndSetSession(name string, holds func(*Session) bool, nex
 }
 
 func (s *State) saveLocked() error {
-	s.ensureSessionIncarnationsLocked()
-	if err := os.MkdirAll(filepath.Dir(s.path), privateDirMode); err != nil {
-		return err
-	}
-	buf, err := s.encodeLocked()
+	gen, err := s.stageLocked()
 	if err != nil {
 		return err
 	}
-	return s.writeFile(s.path, buf, privateFileMode)
+	return s.flush(gen)
+}
+
+func (s *State) commit(change func() (undo func(), changed bool)) error {
+	s.mu.Lock()
+	undo, changed := change()
+	if !changed {
+		s.mu.Unlock()
+		return nil
+	}
+	gen, err := s.stageLocked()
+	s.mu.Unlock()
+	if err == nil {
+		err = s.flush(gen)
+	}
+	if err == nil {
+		return nil
+	}
+	return errors.Join(err, s.revert(undo))
+}
+
+func (s *State) revert(undo func()) error {
+	s.mu.Lock()
+	undo()
+	gen, err := s.stageLocked()
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return s.flush(gen)
+}
+
+func (s *State) stageLocked() (uint64, error) {
+	s.ensureSessionIncarnationsLocked()
+	buf, err := s.encodeLocked()
+	if err != nil {
+		return 0, err
+	}
+	s.gen++
+	s.snapshotMu.Lock()
+	s.snapshot, s.snapshotGen = buf, s.gen
+	s.snapshotMu.Unlock()
+	return s.gen, nil
+}
+
+func (s *State) flush(gen uint64) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if gen <= s.flushedGen {
+		return s.flushedErr
+	}
+	s.snapshotMu.Lock()
+	buf, bufGen := s.snapshot, s.snapshotGen
+	s.snapshotMu.Unlock()
+	err := s.writeSnapshot(buf)
+	s.flushedGen, s.flushedErr = bufGen, err
+	return err
+}
+
+func (s *State) writeSnapshot(buf []byte) error {
+	if s.lastWritten != nil && bytes.Equal(buf, s.lastWritten) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), privateDirMode); err != nil {
+		return err
+	}
+	if err := s.writeFile(s.path, buf, privateFileMode); err != nil {
+		return err
+	}
+	s.lastWritten = buf
+	return nil
 }
 
 func (s *State) writeFile(name string, data []byte, perm os.FileMode) error {

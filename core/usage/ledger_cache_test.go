@@ -117,3 +117,23 @@ func TestDayCacheFiltersByTheAskedPeriod(t *testing.T) {
 		t.Fatalf("24h = %+v, %v; want only new", got, err)
 	}
 }
+
+func TestDayCacheReadsTheRecordAppendedAfterAnUnterminatedLine(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	path := filepath.Join(dir, fileName(testNow()))
+	partial := `{"time":"2026-11-08T11:00:00Z","session":"a"`
+	if err := os.WriteFile(path, []byte(partial), fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if got, err := ledger.Records(Range24h); err != nil || len(got) != 0 {
+		t.Fatalf("first read = %d records, %v; want 0", len(got), err)
+	}
+	if err := ledger.Append([]Record{{Time: testNow(), Session: "b", In: 2}}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	got, err := ledger.Records(Range24h)
+	if err != nil || len(got) != 1 || got[0].Session != "b" {
+		t.Fatalf("Records after append = %+v, %v; want only b", got, err)
+	}
+}

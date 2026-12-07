@@ -167,3 +167,20 @@ func TestLedgerRecordsKeepsTheDaysAfterAHardReadFailure(t *testing.T) {
 		t.Fatalf("Records = %+v, want the records of the days after the unreadable one", got)
 	}
 }
+
+func TestLedgerAppendStartsOnANewLineAfterAnUnterminatedLine(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	path := filepath.Join(dir, fileName(testNow()))
+	partial := `{"time":"2026-11-08T11:00:00Z","session":"a"`
+	if err := os.WriteFile(path, []byte(partial), fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := ledger.Append([]Record{{Time: testNow(), Session: "b", In: 2}}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	got, err := ledger.Records(Range24h)
+	if err != nil || len(got) != 1 || got[0].Session != "b" {
+		t.Fatalf("Records = %+v, %v; want only the appended b, the interrupted a skipped", got, err)
+	}
+}

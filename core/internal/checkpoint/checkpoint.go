@@ -52,11 +52,10 @@ var (
 	ErrOutsideWorktree = errors.New("path outside worktree")
 )
 
-// Store serializes the git operations of one process, so that two checkpoints
-// under one key cannot take the same number. Its zero value is ready to use, and
-// a Store must not be copied after its first use.
+// Store serializes the git operations of each worktree, so two checkpoints under one key never share a number.
 type Store struct {
-	mu sync.Mutex
+	mu   sync.Mutex
+	dirs map[string]*sync.Mutex
 }
 
 // Meta describes the user message a checkpoint is taken before.
@@ -89,8 +88,8 @@ func (s *Store) Take(ctx context.Context, dir, key string, meta Meta) (Entry, er
 	if err := validKey(key); err != nil {
 		return Entry{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	entries, err := listLocked(ctx, dir, key)
 	if err != nil {
 		return Entry{}, err
@@ -113,8 +112,8 @@ func (s *Store) List(ctx context.Context, dir, key string) ([]Entry, error) {
 	if err := validKey(key); err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	return listLocked(ctx, dir, key)
 }
 
@@ -135,8 +134,8 @@ func (s *Store) Get(ctx context.Context, dir, key string, index int) (Entry, err
 
 // Current returns the tree of dir as it is now, without recording it.
 func (s *Store) Current(ctx context.Context, dir string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	return snapshotTree(ctx, dir)
 }
 
@@ -157,8 +156,8 @@ func (s *Store) Restore(ctx context.Context, dir, key string, index int) (Entry,
 	if err != nil {
 		return Entry{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	if err := restoreLocked(ctx, dir, undoRef(key), target.Commit); err != nil {
 		return Entry{}, err
 	}
@@ -171,8 +170,8 @@ func (s *Store) Undo(ctx context.Context, dir, key string) error {
 	if err := validKey(key); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	ref := undoRef(key)
 	previous, err := resolveRef(ctx, dir, ref)
 	if err != nil {
@@ -189,8 +188,8 @@ func (s *Store) HasUndo(ctx context.Context, dir, key string) bool {
 	if validKey(key) != nil {
 		return false
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	ref, err := resolveRef(ctx, dir, undoRef(key))
 	return err == nil && ref != ""
 }
@@ -198,8 +197,8 @@ func (s *Store) HasUndo(ctx context.Context, dir, key string) bool {
 // Materialize applies commit to the worktree of dir, replacing its files the
 // same way [Store.Restore] does, without recording a checkpoint for it.
 func (s *Store) Materialize(ctx context.Context, dir, commit string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	fromTree, err := snapshotTree(ctx, dir)
 	if err != nil {
 		return err
@@ -375,6 +374,29 @@ func withTempIndex(run func(index string) error) error {
 		return err
 	}
 	return errors.Join(run(filepath.Join(dir, indexFileName)), os.RemoveAll(dir))
+}
+
+func worktreeKey(dir string) string {
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		return filepath.Clean(resolved)
+	}
+	return filepath.Clean(dir)
+}
+
+func (s *Store) lockDir(dir string) func() {
+	key := worktreeKey(dir)
+	s.mu.Lock()
+	if s.dirs == nil {
+		s.dirs = make(map[string]*sync.Mutex)
+	}
+	lock, ok := s.dirs[key]
+	if !ok {
+		lock = new(sync.Mutex)
+		s.dirs[key] = lock
+	}
+	s.mu.Unlock()
+	lock.Lock()
+	return lock.Unlock
 }
 
 func removeInside(dir, rel string) error {

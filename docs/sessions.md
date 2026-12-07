@@ -166,6 +166,10 @@ state, and the refusal names the file and says to delete it, then start
 is kept: the file is left as it is, and the worktrees and branches its sessions
 used stay in their repositories.
 
+The daemon writes the file only when its bytes change, in the order the changes
+were made, so an older state never replaces a newer one on disk. A change whose
+write fails is undone in memory as well, and the caller gets the error.
+
 ### The instance id
 
 Each daemon has an instance id, a slug that namespaces its worktrees, branches,

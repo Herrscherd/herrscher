@@ -21,16 +21,16 @@ type fakeTokenReader struct {
 	seen   string
 }
 
-func (f *fakeTokenReader) read(_ context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+func (f *fakeTokenReader) read(_ context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 	f.calls++
 	f.seen = access.Getenv(claudeOAuthEnv)
 	if f.seen == "" {
-		return nil, contracts.ErrLimitsUnavailable
+		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
 	if f.err != nil {
-		return nil, f.err
+		return contracts.LimitReport{}, f.err
 	}
-	return f.limits, nil
+	return contracts.LimitReport{Limits: f.limits}, nil
 }
 
 func refusedByVendor() error {
@@ -100,8 +100,8 @@ func TestUnreadableTokenLimitsDoNotRefuse(t *testing.T) {
 	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
 		t.Fatal(err)
 	}
-	failing := func(context.Context, contracts.ProbeAccess) ([]contracts.Limit, error) {
-		return nil, contracts.ErrLimitsUnavailable
+	failing := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
+		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
 	if err := tokenRefusal(t, BackendRequest{Connection: "claude:work"}, claudePlugin(failing)); err != nil {
 		t.Fatalf("err = %v, want unavailable limits to start the session", err)
@@ -301,7 +301,7 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	started := make(chan string, 4)
-	reader := func(ctx context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+	reader := func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		token := access.Getenv(claudeOAuthEnv)
 		started <- token
 		if token == claudeTokenSentinel {
@@ -309,9 +309,9 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 			case <-release:
 			case <-ctx.Done():
 			}
-			return nil, refusedByVendor()
+			return contracts.LimitReport{}, refusedByVendor()
 		}
-		return []contracts.Limit{{UsedPercent: 20}}, nil
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 20}}}, nil
 	}
 	req := BackendRequest{Connection: "claude:work", Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Minute}}
 	plugin := claudePlugin(reader)

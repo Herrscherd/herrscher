@@ -68,7 +68,9 @@ type AccountLimits struct {
 	Default    bool              `json:"default,omitempty"`
 	Status     LimitsStatus      `json:"status"`
 	ReadAt     time.Time         `json:"readAt"`
+	Plan       string            `json:"plan,omitempty"`
 	Limits     []contracts.Limit `json:"limits,omitempty"`
+	Tally      *LocalTally       `json:"tally,omitempty"`
 	refused    bool
 	credential string
 }
@@ -95,7 +97,7 @@ type limitsKey struct {
 
 type pendingRead struct {
 	done   chan struct{}
-	limits []contracts.Limit
+	report contracts.LimitReport
 	err    error
 }
 
@@ -143,23 +145,24 @@ func (c *LimitsCache) readOne(ctx context.Context, target Target) AccountLimits 
 	}
 	readCtx, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()
-	limits, err := c.readWithin(readCtx, key, target)
+	report, err := c.readWithin(readCtx, key, target)
 	if ctx.Err() != nil {
 		return AccountLimits{Vendor: target.Vendor, Account: string(target.Account), Default: target.Default, Status: LimitsFailed, ReadAt: now}
 	}
-	entry := limitsEntry(target, now, limits, err)
+	entry := limitsEntry(target, now, report, err)
 	c.store(key, entry)
 	return entry
 }
 
-func limitsEntry(target Target, readAt time.Time, limits []contracts.Limit, err error) AccountLimits {
+func limitsEntry(target Target, readAt time.Time, report contracts.LimitReport, err error) AccountLimits {
 	entry := AccountLimits{
 		Vendor:  target.Vendor,
 		Account: string(target.Account),
 		Default: target.Default,
 		Status:  LimitsReady,
 		ReadAt:  readAt,
-		Limits:  limits,
+		Plan:    report.Plan,
+		Limits:  report.Limits,
 	}
 	switch {
 	case errors.Is(err, contracts.ErrLimitsUnavailable):
@@ -186,13 +189,13 @@ func (c *LimitsCache) store(key limitsKey, entry AccountLimits) {
 	c.entries[key.AccountKey] = entry
 }
 
-func (c *LimitsCache) readWithin(ctx context.Context, key limitsKey, target Target) ([]contracts.Limit, error) {
+func (c *LimitsCache) readWithin(ctx context.Context, key limitsKey, target Target) (contracts.LimitReport, error) {
 	pending := c.start(ctx, key, target)
 	select {
 	case <-pending.done:
-		return pending.limits, pending.err
+		return pending.report, pending.err
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return contracts.LimitReport{}, ctx.Err()
 	}
 }
 
@@ -210,8 +213,8 @@ func (c *LimitsCache) start(ctx context.Context, key limitsKey, target Target) *
 	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.timeout())
 	go func() {
 		defer cancel()
-		pending.limits, pending.err = target.Read(readCtx, target.Access)
-		c.store(key, limitsEntry(target, c.Now(), pending.limits, pending.err))
+		pending.report, pending.err = target.Read(readCtx, target.Access)
+		c.store(key, limitsEntry(target, c.Now(), pending.report, pending.err))
 		c.mu.Lock()
 		delete(c.inflight, key)
 		c.mu.Unlock()

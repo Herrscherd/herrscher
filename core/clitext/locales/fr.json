@@ -4555,12 +4555,7 @@
   {
     "id": "cli.quota.col.account",
     "description": "COMPTE column header of the limits table",
-    "other": "COMPTE"
-  },
-  {
-    "id": "cli.quota.col.window",
-    "description": "WINDOW column header of the limits table",
-    "other": "FENÊTRE"
+    "other": "COMPTE / FENÊTRE"
   },
   {
     "id": "cli.quota.col.remaining",
@@ -4620,7 +4615,7 @@
   {
     "id": "cli.quota.reset.now",
     "description": "Reset delay of a limits window already reset",
-    "other": "imminent"
+    "other": "maintenant"
   },
   {
     "id": "cli.quota.reset.unknown",
@@ -4630,27 +4625,17 @@
   {
     "id": "cli.quota.reset.days",
     "description": "Reset delay in days and hours",
-    "other": "dans {{.Days}} j {{.Hours}} h"
+    "other": "{{.Days}} j {{.Hours}} h"
   },
   {
     "id": "cli.quota.reset.hours",
     "description": "Reset delay in hours and minutes",
-    "other": "dans {{.Hours}} h {{.Minutes}}"
+    "other": "{{.Hours}} h {{.Minutes}}"
   },
   {
     "id": "cli.quota.reset.minutes",
     "description": "Reset delay in minutes",
-    "other": "dans {{.Minutes}} min"
-  },
-  {
-    "id": "cli.quota.pace.faster",
-    "description": "Pace delta when the usage runs ahead of the window",
-    "other": "↗ {{.Delta}} %"
-  },
-  {
-    "id": "cli.quota.pace.slower",
-    "description": "Pace delta when the usage runs behind the window",
-    "other": "↘ {{.Delta}} %"
+    "other": "{{.Minutes}} min"
   },
   {
     "id": "cli.quota.card.left",
@@ -4661,6 +4646,248 @@
     "id": "cli.quota.card.pace",
     "description": "Écart au rythme de la fenêtre, sous la part restante d'une carte de limites",
     "other": "◷ {{.Delta}} % vs rythme"
+  },
+  {
+    "id": "cli.quota.banner.title",
+    "description": "Usage limits: cli.quota.banner.title",
+    "other": "herrscher usage"
+  },
+  {
+    "id": "cli.quota.banner.limits",
+    "description": "Usage limits: cli.quota.banner.limits",
+    "other": "limites"
+  },
+  {
+    "id": "cli.quota.banner.age",
+    "description": "Usage limits: cli.quota.banner.age",
+    "other": "lu il y a {{.Age}}"
+  },
+  {
+    "id": "cli.quota.banner.now",
+    "description": "Usage limits: cli.quota.banner.now",
+    "other": "lu à l'instant"
+  },
+  {
+    "id": "cli.quota.age.seconds",
+    "description": "Usage limits: cli.quota.age.seconds",
+    "one": "{{.Count}} s",
+    "other": "{{.Count}} s"
+  },
+  {
+    "id": "cli.quota.age.minutes",
+    "description": "Usage limits: cli.quota.age.minutes",
+    "one": "{{.Count}} min",
+    "other": "{{.Count}} min"
+  },
+  {
+    "id": "cli.quota.age.hours",
+    "description": "Usage limits: cli.quota.age.hours",
+    "one": "{{.Count}} h",
+    "other": "{{.Count}} h"
+  },
+  {
+    "id": "cli.quota.count.vendors",
+    "description": "Usage limits: cli.quota.count.vendors",
+    "one": "{{.Count}} fournisseur",
+    "other": "{{.Count}} fournisseurs"
+  },
+  {
+    "id": "cli.quota.count.accounts",
+    "description": "Usage limits: cli.quota.count.accounts",
+    "one": "{{.Count}} compte",
+    "other": "{{.Count}} comptes"
+  },
+  {
+    "id": "cli.quota.summary.ok",
+    "description": "Usage limits: cli.quota.summary.ok",
+    "one": "{{.Count}} ok",
+    "other": "{{.Count}} ok"
+  },
+  {
+    "id": "cli.quota.summary.watch",
+    "description": "Usage limits: cli.quota.summary.watch",
+    "one": "{{.Count}} à surveiller",
+    "other": "{{.Count}} à surveiller"
+  },
+  {
+    "id": "cli.quota.summary.exhausted",
+    "description": "Usage limits: cli.quota.summary.exhausted",
+    "one": "{{.Count}} épuisé",
+    "other": "{{.Count}} épuisé"
+  },
+  {
+    "id": "cli.quota.summary.idle",
+    "description": "Usage limits: cli.quota.summary.idle",
+    "one": "{{.Count}} sans lecture",
+    "other": "{{.Count}} sans lecture"
+  },
+  {
+    "id": "cli.quota.summary.failed",
+    "description": "Usage limits: cli.quota.summary.failed",
+    "one": "{{.Count}} en échec",
+    "other": "{{.Count}} en échec"
+  },
+  {
+    "id": "cli.quota.col.rhythm",
+    "description": "Usage limits: cli.quota.col.rhythm",
+    "other": "RYTHME"
+  },
+  {
+    "id": "cli.quota.window.tally",
+    "description": "Usage limits: cli.quota.window.tally",
+    "other": "7 j"
+  },
+  {
+    "id": "cli.quota.tally.volume",
+    "description": "Usage limits: cli.quota.tally.volume",
+    "other": "{{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.quota.tally.turns",
+    "description": "Usage limits: cli.quota.tally.turns",
+    "one": "{{.Count}} tour",
+    "other": "{{.Count}} tours"
+  },
+  {
+    "id": "cli.quota.tally.no_window",
+    "description": "Usage limits: cli.quota.tally.no_window",
+    "other": "sans fenêtre"
+  },
+  {
+    "id": "cli.quota.tally.local",
+    "description": "Usage limits: cli.quota.tally.local",
+    "other": "compté localement"
+  },
+  {
+    "id": "cli.quota.read.failed",
+    "description": "Usage limits: cli.quota.read.failed",
+    "other": "lecture échouée"
+  },
+  {
+    "id": "cli.quota.state.not_exposed",
+    "description": "Usage limits: cli.quota.state.not_exposed",
+    "other": "quota non exposé"
+  },
+  {
+    "id": "cli.quota.state.unavailable",
+    "description": "Usage limits: cli.quota.state.unavailable",
+    "other": "quota indisponible"
+  },
+  {
+    "id": "cli.quota.vendor.ok",
+    "description": "Usage limits: cli.quota.vendor.ok",
+    "other": "ok"
+  },
+  {
+    "id": "cli.quota.vendor.windows_exhausted",
+    "description": "Usage limits: cli.quota.vendor.windows_exhausted",
+    "one": "{{.Count}} fenêtre épuisée",
+    "other": "{{.Count}} fenêtres épuisées"
+  },
+  {
+    "id": "cli.quota.rhythm.switch",
+    "description": "Usage limits: cli.quota.rhythm.switch",
+    "other": "bascule sur {{.Account}}"
+  },
+  {
+    "id": "cli.quota.rhythm.unused",
+    "description": "Usage limits: cli.quota.rhythm.unused",
+    "other": "pas entamé"
+  },
+  {
+    "id": "cli.quota.rhythm.end",
+    "description": "Usage limits: cli.quota.rhythm.end",
+    "other": "▼ fin vers {{.Time}}"
+  },
+  {
+    "id": "cli.quota.rhythm.end_day",
+    "description": "Usage limits: cli.quota.rhythm.end_day",
+    "other": "▼ fin vers {{.Day}} {{.Time}}"
+  },
+  {
+    "id": "cli.quota.rhythm.weekdays",
+    "description": "Usage limits: cli.quota.rhythm.weekdays",
+    "other": "dim.,lun.,mar.,mer.,jeu.,ven.,sam."
+  },
+  {
+    "id": "cli.quota.rhythm.wide",
+    "description": "Usage limits: cli.quota.rhythm.wide",
+    "other": "▲ large"
+  },
+  {
+    "id": "cli.quota.rhythm.ahead",
+    "description": "Usage limits: cli.quota.rhythm.ahead",
+    "other": "▲ en avance de {{.Points}} pts"
+  },
+  {
+    "id": "cli.quota.rhythm.on_pace",
+    "description": "Usage limits: cli.quota.rhythm.on_pace",
+    "other": "au rythme"
+  },
+  {
+    "id": "cli.quota.reset.label",
+    "description": "Usage limits: cli.quota.reset.label",
+    "other": "↻ {{.When}}"
+  },
+  {
+    "id": "cli.quota.reset.unknown_mark",
+    "description": "Usage limits: cli.quota.reset.unknown_mark",
+    "other": "?"
+  },
+  {
+    "id": "cli.quota.reset.imminent",
+    "description": "Usage limits: cli.quota.reset.imminent",
+    "other": "imminent"
+  },
+  {
+    "id": "cli.quota.in_duration",
+    "description": "Usage limits: cli.quota.in_duration",
+    "other": "dans {{.When}}"
+  },
+  {
+    "id": "cli.quota.next.reset",
+    "description": "Usage limits: cli.quota.next.reset",
+    "other": "prochaine reprise : "
+  },
+  {
+    "id": "cli.quota.next.choice",
+    "description": "Usage limits: cli.quota.next.choice",
+    "other": "choix auto du prochain tour : "
+  },
+  {
+    "id": "cli.quota.no_quota",
+    "description": "Usage limits: cli.quota.no_quota",
+    "other": "sans quota"
+  },
+  {
+    "id": "cli.quota.legend.bar",
+    "description": "Usage limits: cli.quota.legend.bar",
+    "other": "barre = quota restant"
+  },
+  {
+    "id": "cli.quota.legend.marker",
+    "description": "Usage limits: cli.quota.legend.marker",
+    "other": "= où tu devrais être au rythme régulier"
+  },
+  {
+    "id": "cli.quota.legend.good",
+    "description": "Usage limits: cli.quota.legend.good",
+    "other": ">50 %"
+  },
+  {
+    "id": "cli.quota.legend.watch",
+    "description": "Usage limits: cli.quota.legend.watch",
+    "other": "10 à 50 %"
+  },
+  {
+    "id": "cli.quota.legend.exhausted",
+    "description": "Usage limits: cli.quota.legend.exhausted",
+    "other": "moins de 10 %"
+  },
+  {
+    "id": "cli.quota.legend.idle",
+    "description": "Usage limits: cli.quota.legend.idle",
+    "other": "pas de lecture"
   },
   {
     "id": "cli.spend.empty",

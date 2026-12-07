@@ -138,3 +138,83 @@ func TestSpendLeavesTheLedgerItIsGivenUntouched(t *testing.T) {
 		t.Errorf("ledger = %+v, want the turn it was given, still whole", ledger)
 	}
 }
+
+func TestLedgerViewsReadTheWeekForAShorterRange(t *testing.T) {
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }}
+	if err := ledger.Append([]usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
+		t.Fatal(err)
+	}
+	source := &usageSource{ledger: ledger}
+	views := source.ledgerViews(usage.Range24h)
+	if views.rangedErr != nil || views.weekErr != nil {
+		t.Fatal(views.rangedErr, views.weekErr)
+	}
+	if len(views.ranged) != 1 || views.ranged[0].Session != "new" {
+		t.Errorf("ranged = %+v, want the turn of the last day", views.ranged)
+	}
+	if len(views.week) != 2 {
+		t.Errorf("week = %+v, want both turns of the week", views.week)
+	}
+}
+
+func TestRunFlagsTheTotalsOnlyWhenAShortWeekFeedsALocalTally(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		report contracts.LimitReport
+		want   bool
+	}{
+		{name: "an account counting locally", report: contracts.LimitReport{}, want: true},
+		{name: "every account reading its limits", report: contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := newFallbackSource(t, func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
+				return tc.report, nil
+			})
+			source.ledger = ledgerWithAnUnreadableDayOfTheWeek(t)
+			got := source.run(t.Context(), usageQuery{rng: usage.Range24h}).LedgerTruncated
+			if got != tc.want {
+				t.Errorf("LedgerTruncated = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func ledgerWithAnUnreadableDayOfTheWeek(t *testing.T) usage.Ledger {
+	t.Helper()
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	ledger := usage.Ledger{Dir: dir, Now: func() time.Time { return now }}
+	if err := ledger.Append([]usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
+		t.Fatal(err)
+	}
+	days, err := os.ReadDir(dir)
+	if err != nil || len(days) != 2 {
+		t.Fatalf("ledger days = %v, %v, want two", days, err)
+	}
+	oldDay := filepath.Join(dir, days[0].Name())
+	if err = os.Remove(oldDay); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(oldDay, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return ledger
+}
+
+func TestLedgerViewsKeepAnUnreadableOlderDayOutOfAShorterRange(t *testing.T) {
+	source := &usageSource{ledger: ledgerWithAnUnreadableDayOfTheWeek(t)}
+	views := source.ledgerViews(usage.Range24h)
+	if views.rangedErr != nil {
+		t.Errorf("ledgerViews(24h) rangedErr = %v, want nil since the unreadable day is outside the range", views.rangedErr)
+	}
+	if views.weekErr == nil {
+		t.Error("ledgerViews(24h) weekErr = nil, want the unreadable day of the week reported")
+	}
+	if len(views.ranged) != 1 || len(views.week) != 1 {
+		t.Errorf("views = %+v, want the readable turn in both", views)
+	}
+	if week := source.ledgerViews(usage.Range7d); week.rangedErr == nil || week.weekErr == nil {
+		t.Errorf("ledgerViews(7d) = %+v, want the unreadable day reported for both views", week)
+	}
+}

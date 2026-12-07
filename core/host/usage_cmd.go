@@ -119,7 +119,7 @@ func newUsageSource(messages *hostMessages, partDir string) *usageSource {
 		slog.Warn("usage: account store unavailable", "err", err)
 	}
 	return &usageSource{
-		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now},
+		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Days: &usage.DayCache{}},
 		limits:      newLimitsCache(),
 		accounts:    store,
 		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now},
@@ -129,15 +129,20 @@ func newUsageSource(messages *hostMessages, partDir string) *usageSource {
 
 func (s *usageSource) startWatch(ctx context.Context) func() {
 	watchCtx, stop := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		s.watch(watchCtx)
-	}()
+	var running sync.WaitGroup
+	running.Go(func() { s.watch(watchCtx) })
+	running.Go(func() { s.warm(watchCtx) })
 	return func() {
 		stop()
-		<-done
+		running.Wait()
 	}
+}
+
+func (s *usageSource) warm(ctx context.Context) {
+	if _, err := s.ledger.Records(usage.DefaultRange()); err != nil {
+		slog.Warn("usage ledger not read whole", "err", err)
+	}
+	s.limits.Read(ctx, s.targets(usageQuery{}))
 }
 
 func (s *usageSource) watch(ctx context.Context) {

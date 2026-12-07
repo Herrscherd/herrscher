@@ -13,6 +13,10 @@ import (
 // again.
 const LimitsTTL = time.Minute
 
+// LimitsStaleTTL is how long a reading past LimitsTTL is still answered at once while a
+// fresh one is read in the background.
+const LimitsStaleTTL = 5 * time.Minute
+
 // LimitsFailureTTL is how long a failed reading is reused, shorter than LimitsTTL.
 const LimitsFailureTTL = 10 * time.Second
 
@@ -80,7 +84,7 @@ func (e AccountLimits) Refused() bool {
 	return e.refused
 }
 
-// LimitsCache reads each account once per LimitsTTL (LimitsFailureTTL after a failure), shares a reading in flight per credential, and never reuses a refused reading.
+// LimitsCache reads each account once per LimitsTTL (LimitsFailureTTL after a failure), shares a reading in flight per credential, and never reuses a refused reading. A good reading past LimitsTTL is answered for up to LimitsStaleTTL while the next one is read in the background.
 type LimitsCache struct {
 	Now      func() time.Time
 	Timeout  time.Duration
@@ -118,6 +122,10 @@ func (e AccountLimits) reusableFor() time.Duration {
 	return LimitsTTL
 }
 
+func (e AccountLimits) servesStale() bool {
+	return !e.refused && e.Status != LimitsFailed
+}
+
 // Read returns the limits of every target, in the order of the targets. Targets are
 // read concurrently, and a reading still fresh is returned without asking the vendor.
 func (c *LimitsCache) Read(ctx context.Context, targets []Target) []AccountLimits {
@@ -140,8 +148,15 @@ func (c *LimitsCache) readOne(ctx context.Context, target Target) AccountLimits 
 	c.mu.Lock()
 	cached, ok := c.entries[key.AccountKey]
 	c.mu.Unlock()
-	if ok && cached.credential == key.credential && now.Sub(cached.ReadAt) < cached.reusableFor() {
-		return cached
+	if ok && cached.credential == key.credential {
+		age := now.Sub(cached.ReadAt)
+		if age < cached.reusableFor() {
+			return cached
+		}
+		if cached.servesStale() && age < LimitsStaleTTL {
+			c.start(ctx, key, target)
+			return cached
+		}
 	}
 	readCtx, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()

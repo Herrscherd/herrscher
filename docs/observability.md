@@ -146,6 +146,12 @@ minutes, not every fifteen seconds. A failed repo access check is retried every
 minute, and a failed connection is probed again on the next tick; a one-off
 `herrscher health` always asks the forge.
 
+The backend, gateway, memory, compaction and connector probes keep their answer in
+the daemon: a healthy answer is reused for thirty seconds, any other for five, and
+callers asking while a probe runs share it, so a login command or a plugin probe is
+not started again on every call. `--deep` always probes and refreshes what is kept.
+The rtk version is measured at most every five minutes.
+
 The exit code tells a script the outcome: `0` when nothing is degraded or down,
 `2` when the worst state is degraded, and `1` when something is down or the
 daemon cannot be reached. An unreachable daemon is reported on stderr with the
@@ -375,6 +381,15 @@ a reading that ends before it is kept even when its callers gave up, so the next
 shows it. A reader that ignores its context keeps the account's reading in progress until
 it returns: no second reading with the same credential starts meanwhile, and its late
 reading replaces the failure shown.
+
+A good reading is reused for a minute. Past that minute and for up to five minutes, the
+view answers at once with that reading, its `readAt` telling its age, and reads the
+account again in the background, so a call never waits on the vendor while a recent
+reading exists. A failed or refused reading is never answered that way. The daemon reads
+every account once when it starts, so the first view does not wait either.
+
+The daemon keeps the days of the usage ledger it has decoded and reads only the lines
+appended since, so a report reads the whole period from disk once, then only what is new.
 
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format

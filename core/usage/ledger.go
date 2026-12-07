@@ -60,8 +60,9 @@ type Record struct {
 
 // Ledger is the directory of daily JSON lines files, one file per UTC day.
 type Ledger struct {
-	Dir string
-	Now func() time.Time
+	Dir  string
+	Now  func() time.Time
+	Days *DayCache
 }
 
 // Append writes the records to the files of their days, then prunes the files
@@ -137,7 +138,10 @@ func (l Ledger) Records(rng Range) ([]Record, error) {
 	if err != nil {
 		return nil, fmt.Errorf("usage ledger: %w", err)
 	}
-	out, readErr := readDays(root, since, now)
+	if l.Days != nil {
+		l.Days.forgetBefore(truncDay(now.Add(-Retention)))
+	}
+	out, readErr := l.readDays(root, since, now)
 	return out, errors.Join(readErr, root.Close())
 }
 
@@ -148,12 +152,12 @@ func RecordsSince(records []Record, since time.Time) []Record {
 	})
 }
 
-func readDays(root *os.Root, since, now time.Time) ([]Record, error) {
+func (l Ledger) readDays(root *os.Root, since, now time.Time) ([]Record, error) {
 	var out []Record
 	var unreadable error
 	for at := truncDay(since); !at.After(now); at = at.AddDate(0, 0, 1) {
 		name := fileName(at)
-		records, err := readDay(root, name, since)
+		records, err := l.readDay(root, name, since)
 		if err != nil {
 			slog.Warn("usage ledger: day left out, it could not be read whole", "file", name, "err", err)
 			unreadable = errors.Join(unreadable, err)
@@ -164,7 +168,10 @@ func readDays(root *os.Root, since, now time.Time) ([]Record, error) {
 	return out, unreadable
 }
 
-func readDay(root *os.Root, name string, since time.Time) ([]Record, error) {
+func (l Ledger) readDay(root *os.Root, name string, since time.Time) ([]Record, error) {
+	if l.Days != nil {
+		return l.Days.read(root, name, since)
+	}
 	file, err := root.Open(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

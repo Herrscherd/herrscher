@@ -203,6 +203,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errIdentityUnlinked, clitext.HostFaultIdentityUnlinked},
 		{errPersonNeedsOperator, clitext.HostFaultPersonOperator},
 		{errConnectionNeedsOperator, clitext.HostFaultConnectionOperator},
+		{connectors.ErrUnknownEffect, clitext.HostFaultUnknownEffect},
 		{errConnectionRefMissing, clitext.HostFaultConnectionRefMissing},
 		{errConnectionManaged, clitext.HostFaultConnectionManaged},
 		{errConnectionType, clitext.HostFaultConnectionType},
@@ -283,7 +284,6 @@ func oauthErrorKeys() []hostErrorKey {
 		{oauthflow.ErrFlowBusy, clitext.HostFaultOAuthBusy},
 		{oauthflow.ErrTokensBusy, clitext.HostFaultOAuthTokensBusy},
 		{connectors.ErrRemoveAgain, clitext.HostFaultRemoveAgain},
-		{connectors.ErrUnknownEffect, clitext.HostFaultUnknownEffect},
 		{connectors.ErrSignInNameBusy, clitext.HostFaultOAuthNameBusy},
 		{connectors.ErrClientIDMissing, clitext.HostFaultOAuthClientID},
 	}

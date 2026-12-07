@@ -75,4 +75,7 @@ func TestAHostRefusalForAnEffectTheHostDoesNotKnowIsFrench(t *testing.T) {
 	if strings.Contains(french, connectors.ErrUnknownEffect.Error()) {
 		t.Fatalf("french = %q, still carries the English sentence", french)
 	}
+	if _, signIn := OAuthSignInKey(connectors.ErrUnknownEffect); signIn {
+		t.Fatal("an unknown effect is a refusal of access, not a failed browser sign in")
+	}
 }

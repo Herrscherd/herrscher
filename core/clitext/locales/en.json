@@ -8387,7 +8387,7 @@
   {
     "id": "cli.host.fault.unknown_effect",
     "description": "Text shown to the operator",
-    "other": "the connector declares an effect this host does not know, so no grant reaches it"
+    "other": "the connector declares an effect the host does not know"
   },
   {
     "id": "cli.host.fault.remove_again",

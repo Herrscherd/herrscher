@@ -17,7 +17,11 @@ const (
 	MCPErrConnectUnreachable    = "cli.mcp.error.connect_unreachable"
 	MCPErrConnectRefused        = "cli.mcp.error.connect_refused"
 	MCPErrConnectFailed         = "cli.mcp.error.connect_failed"
+	MCPErrConnectForbidden      = "cli.mcp.error.connect_forbidden"
+	MCPErrConnectBusy           = "cli.mcp.error.connect_busy"
+	MCPErrConnectLoopback       = "cli.mcp.error.connect_loopback"
 	MCPErrOAuthExpired          = "cli.mcp.error.oauth_expired"
+	MCPErrOAuthUnavailable      = "cli.mcp.error.oauth_unavailable"
 )
 
 func mcpConnectKeys() map[Key][]string {
@@ -37,6 +41,10 @@ func mcpConnectKeys() map[Key][]string {
 		MCPErrConnectUnreachable:    nil,
 		MCPErrConnectRefused:        nil,
 		MCPErrConnectFailed:         nil,
+		MCPErrConnectForbidden:      nil,
+		MCPErrConnectBusy:           nil,
+		MCPErrConnectLoopback:       nil,
 		MCPErrOAuthExpired:          {ParamName},
+		MCPErrOAuthUnavailable:      {ParamName},
 	}
 }

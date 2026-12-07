@@ -19,7 +19,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
 const (
@@ -296,10 +295,15 @@ func readTokens(response *http.Response, refused, unnamed error) (Tokens, error)
 		return Tokens{}, ErrNoAccessToken
 	}
 	tokens := Tokens{AccessToken: reply.AccessToken, RefreshToken: reply.RefreshToken}
-	if reply.ExpiresIn > 0 {
-		tokens.Expiry = time.Now().Add(time.Duration(reply.ExpiresIn) * time.Second)
-	}
+	tokens.Expiry = time.Now().Add(lifetimeOf(reply.ExpiresIn))
 	return tokens, nil
+}
+
+func lifetimeOf(expiresIn int64) time.Duration {
+	if expiresIn <= 0 {
+		return defaultLifetime
+	}
+	return time.Duration(expiresIn) * time.Second
 }
 
 func refusalOf(response *http.Response, refused, unnamed error) error {
@@ -339,10 +343,7 @@ func isRefusalCode(code string) bool {
 
 func clientOf(client *http.Client) *http.Client {
 	if client != nil {
-		return client
+		return GuardRedirects(client)
 	}
-	return &http.Client{
-		Timeout:   requestTimeout,
-		Transport: tlspolicy.ThirdPartyTransport(),
-	}
+	return NewClient(requestTimeout, PublicAddress)
 }

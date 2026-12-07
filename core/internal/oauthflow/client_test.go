@@ -10,6 +10,10 @@ import (
 	"testing"
 )
 
+func loopbackClient() *http.Client {
+	return NewClient(requestTimeout, AnyAddress)
+}
+
 func tlsServerOffering(t *testing.T, curves []tls.CurveID) (*httptest.Server, <-chan tls.ConnectionState) {
 	t.Helper()
 	seen := make(chan tls.ConnectionState, 1)
@@ -28,7 +32,7 @@ func tlsServerOffering(t *testing.T, curves []tls.CurveID) (*httptest.Server, <-
 
 func trustingOAuthClient(t *testing.T, server *httptest.Server) *http.Client {
 	t.Helper()
-	client := clientOf(nil)
+	client := loopbackClient()
 	pool := x509.NewCertPool()
 	pool.AddCert(server.Certificate())
 	transport, ok := client.Transport.(*http.Transport)

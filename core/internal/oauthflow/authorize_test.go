@@ -47,7 +47,7 @@ func assertNotListening(t *testing.T, redirect string) {
 func TestAuthorizeExchangesTheCodeWithPKCE(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
-	tokens, err := Authorize(context.Background(), Request{
+	tokens, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
@@ -67,7 +67,7 @@ func TestAuthorizeExchangesTheCodeWithPKCE(t *testing.T) {
 func TestAuthorizeWaitsForTheRightStateAfterAForeignCallback(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
-	tokens, err := Authorize(context.Background(), Request{
+	tokens, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Endpoint: provider.endpoint(),
 		Wait:     5 * time.Second,
 		Link: func(link string) {
@@ -96,7 +96,7 @@ func TestAuthorizeNeverOffersACallbackWithoutAState(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			provider := newFakeProvider(t)
 			var redirect string
-			_, err := Authorize(context.Background(), Request{
+			_, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 				Endpoint: provider.endpoint(),
 				Wait:     300 * time.Millisecond,
 				Link: func(link string) {
@@ -117,7 +117,7 @@ func TestAuthorizeNeverOffersACallbackWithoutAState(t *testing.T) {
 
 func TestAuthorizeReportsTheProviderRefusal(t *testing.T) {
 	provider := newFakeProvider(t)
-	_, err := Authorize(context.Background(), Request{
+	_, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
@@ -131,7 +131,7 @@ func TestAuthorizeReportsTheProviderRefusal(t *testing.T) {
 
 func TestAuthorizeRefusesAnExchangeWithAWrongVerifier(t *testing.T) {
 	provider := newFakeProvider(t)
-	_, err := Authorize(context.Background(), Request{
+	_, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
@@ -147,7 +147,7 @@ func TestAuthorizeRefusesAnExchangeWithAWrongVerifier(t *testing.T) {
 func TestAuthorizeTimesOutAndClosesTheListener(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
-	_, err := Authorize(context.Background(), Request{
+	_, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Endpoint: provider.endpoint(),
 		Wait:     50 * time.Millisecond,
 		Link: func(link string) {
@@ -164,7 +164,7 @@ func TestAuthorizeStopsOnCancelAndClosesTheListener(t *testing.T) {
 	provider := newFakeProvider(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	var redirect string
-	_, err := Authorize(ctx, Request{
+	_, err := Authorize(ctx, Request{Client: loopbackClient(),
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
 			redirect = listenedAt(t, link)
@@ -178,7 +178,7 @@ func TestAuthorizeStopsOnCancelAndClosesTheListener(t *testing.T) {
 }
 
 func TestAuthorizeNeedsALinkToShow(t *testing.T) {
-	_, err := Authorize(context.Background(), Request{Endpoint: newFakeProvider(t).endpoint()})
+	_, err := Authorize(context.Background(), Request{Client: loopbackClient(), Endpoint: newFakeProvider(t).endpoint()})
 	if !errors.Is(err, ErrNoLink) {
 		t.Fatalf("Authorize error = %v, want ErrNoLink", err)
 	}
@@ -186,7 +186,7 @@ func TestAuthorizeNeedsALinkToShow(t *testing.T) {
 
 func TestAuthorizeNeverPrintsTheTokens(t *testing.T) {
 	provider := newFakeProvider(t)
-	tokens, err := Authorize(context.Background(), Request{
+	tokens, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
@@ -204,7 +204,7 @@ func TestAuthorizeNeverPrintsTheTokens(t *testing.T) {
 func TestAuthorizeAcceptsTheLoopbackByItsName(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
-	tokens, err := Authorize(context.Background(), Request{
+	tokens, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
@@ -225,7 +225,7 @@ func TestAuthorizeAcceptsTheLoopbackByItsName(t *testing.T) {
 func TestAuthorizeRefusesACallbackThatIsNotTheLoopback(t *testing.T) {
 	provider := newFakeProvider(t)
 	var redirect string
-	tokens, err := Authorize(context.Background(), Request{
+	tokens, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Link: func(link string) {
@@ -251,13 +251,13 @@ func TestAGateAdmitsOneSignInAtATime(t *testing.T) {
 	provider := newFakeProvider(t)
 	gate := new(Gate)
 	var redirect string
-	_, err := Authorize(context.Background(), Request{
+	_, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Wait:     testWait,
 		Endpoint: provider.endpoint(),
 		Gate:     gate,
 		Link: func(link string) {
 			redirect = listenedAt(t, link)
-			_, second := Authorize(context.Background(), Request{
+			_, second := Authorize(context.Background(), Request{Client: loopbackClient(),
 				Wait:     testWait,
 				Endpoint: provider.endpoint(),
 				Gate:     gate,
@@ -360,7 +360,7 @@ func TestAuthorizeAnswersTheBrowserBeforeItsListenerCloses(t *testing.T) {
 	for range 300 {
 		provider := newFakeProvider(t)
 		statuses := make(chan int, 1)
-		_, err := Authorize(context.Background(), Request{
+		_, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 			Endpoint: provider.endpoint(),
 			Wait:     testWait,
 			Link: func(link string) {
@@ -406,7 +406,7 @@ func TestAStrayConnectionDoesNotDelayTheAnswer(t *testing.T) {
 		at     time.Time
 	}
 	replies := make(chan reply, 1)
-	_, err := Authorize(context.Background(), Request{
+	_, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Endpoint: provider.endpoint(),
 		Wait:     testWait,
 		Link: func(link string) {
@@ -442,7 +442,7 @@ func TestACancelledSignInDoesNotWaitForAStrayConnection(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	started := time.Now()
-	_, err := Authorize(ctx, Request{
+	_, err := Authorize(ctx, Request{Client: loopbackClient(),
 		Endpoint: provider.endpoint(),
 		Wait:     testWait,
 		Link: func(link string) {
@@ -504,7 +504,7 @@ func TestAnAnswerIsOfferedEvenWhenTheBrowserCannotBeWritten(t *testing.T) {
 
 func TestAnAnswerSurvivesABrokenConnectionAfterTheCode(t *testing.T) {
 	provider := newFakeProvider(t)
-	tokens, err := Authorize(context.Background(), Request{
+	tokens, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Endpoint: provider.endpoint(),
 		Wait:     testWait,
 		Link: func(link string) {
@@ -548,7 +548,7 @@ func TestTheBrowserReadsTheEscapedTextOfThePage(t *testing.T) {
 	pages := Pages{Success: `ok <b>"x"</b>`, Failure: "failed"}
 	var page string
 	var contentType string
-	_, err := Authorize(context.Background(), Request{
+	_, err := Authorize(context.Background(), Request{Client: loopbackClient(),
 		Endpoint: provider.endpoint(),
 		Pages:    pages,
 		Wait:     testWait,

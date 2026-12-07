@@ -98,7 +98,7 @@ func hostFakeMCPResult(method string) map[string]any {
 func TestMCPWeightUnknownAgentFails(t *testing.T) {
 	agents := singleAgent{name: "known", home: t.TempDir()}
 	store := weightRegistry(t)
-	_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(), mcpWeightRequest{agent: "ghost"})
+	_, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(t), mcpWeightRequest{agent: "ghost"})
 	unknown, ok := errors.AsType[*UnknownError](err)
 	if !ok || unknown.Kind != kindAgent || unknown.Name != "ghost" {
 		t.Fatalf("mcpWeightReport(unknown agent) error = %v, want an UnknownError for the agent ghost", err)
@@ -108,7 +108,7 @@ func TestMCPWeightUnknownAgentFails(t *testing.T) {
 func TestMCPWeightWithoutServersReportsAnEmptyList(t *testing.T) {
 	agents := singleAgent{name: "bare", home: t.TempDir()}
 	store := weightRegistry(t)
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(), mcpWeightRequest{agent: "bare", asJSON: true})
+	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(t), mcpWeightRequest{agent: "bare", asJSON: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestMCPWeightWithoutDeepDescribesEachServerWithoutStartingIt(t *testing.T) 
 	)
 	useFor(t, store, "described", "local", "remote")
 	agents := singleAgent{name: "described", home: t.TempDir()}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(), mcpWeightRequest{agent: "described", asJSON: true})
+	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(t), mcpWeightRequest{agent: "described", asJSON: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,12 +145,13 @@ func TestMCPWeightWithoutDeepDescribesEachServerWithoutStartingIt(t *testing.T) 
 
 func TestMCPWeightDeepMeasuresTheServer(t *testing.T) {
 	store := weightRegistry(t, state.MCPServer{Name: "fake", Transport: transportStdio, Command: os.Args[0], Args: []string{"-test.run=^TestHostFakeMCP$"}, EnvKeys: []string{hostFakeMCPEnv}, Status: state.MCPPending})
-	if err := mcpregistry.Store(t.Context(), vault.DefaultDir(), "fake", map[string]string{hostFakeMCPEnv: "1"}); err != nil {
+	keeper := testKeeper(t)
+	if err := mcpregistry.Store(t.Context(), keeper.Dir, "fake", map[string]string{hostFakeMCPEnv: "1"}); err != nil {
 		t.Fatal(err)
 	}
 	useFor(t, store, "deep", "fake")
 	agents := singleAgent{name: "deep", home: t.TempDir()}
-	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, testKeeper(), mcpWeightRequest{agent: "deep", deep: true, asJSON: true})
+	out, err := mcpWeightReport(context.Background(), clitext.NewMessages(), testLanguage()(), agents, mcpweight.NewMeasurer(), store, keeper, mcpWeightRequest{agent: "deep", deep: true, asJSON: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,6 +220,8 @@ func TestMCPWeightCauseKeyMapsCanceledToItsOwnText(t *testing.T) {
 	}
 }
 
-func testKeeper() *mcpregistry.Keeper {
+func testKeeper(t *testing.T) *mcpregistry.Keeper {
+	t.Helper()
+	useVaultState(t)
 	return mcpregistry.NewKeeper(vault.DefaultDir())
 }

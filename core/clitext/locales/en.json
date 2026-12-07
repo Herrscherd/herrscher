@@ -8860,6 +8860,26 @@
     "other": "the sign in of the MCP server {{.Name}} has expired, connect it again"
   },
   {
+    "id": "cli.mcp.error.connect_forbidden",
+    "description": "Reason a connect is refused: the MCP server names an address herrscher may not reach",
+    "other": "the MCP server names an address herrscher may not reach"
+  },
+  {
+    "id": "cli.mcp.error.connect_busy",
+    "description": "Reason a connect is refused: another sign in waits for the operator",
+    "other": "another sign in is waiting for you, finish it first"
+  },
+  {
+    "id": "cli.mcp.error.connect_loopback",
+    "description": "Reason a connect fails: the loopback address of the sign in could not be opened",
+    "other": "the local address of the sign in could not be opened, try again"
+  },
+  {
+    "id": "cli.mcp.error.oauth_unavailable",
+    "description": "Reason an OAuth MCP server is not started: its provider did not answer, Name is the name",
+    "other": "the sign in of the MCP server {{.Name}} could not be renewed because its provider did not answer, try again later"
+  },
+  {
     "id": "cli.mcp.error.exists",
     "description": "Refusal of mcp add on a name already registered, Name is the name",
     "other": "an MCP server named {{.Name}} is already registered"

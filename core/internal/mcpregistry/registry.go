@@ -43,8 +43,18 @@ func readEnv(ctx context.Context, dir string, record state.MCPServer) (map[strin
 	return env, err
 }
 
-// Resolve returns the server of the record with its environment values read from the vault of keeper.
+// Resolve returns the server of the record with its environment values read from the vault of keeper, and the access token
+// of an OAuth server renewed only when it is stale.
 func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.MCPServer, error) {
+	return resolve(ctx, record, keeper, false)
+}
+
+// ResolveRenewed is Resolve with the access token of an OAuth server renewed even when it is fresh, for a call the server refused with 401.
+func ResolveRenewed(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.MCPServer, error) {
+	return resolve(ctx, record, keeper, true)
+}
+
+func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, force bool) (agent.MCPServer, error) {
 	env, err := readEnv(ctx, keeper.Dir, record)
 	if err != nil {
 		return agent.MCPServer{}, err
@@ -59,7 +69,7 @@ func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent
 		Disabled: record.Status == state.MCPDisabled,
 	}
 	if record.OAuth != nil && !server.Disabled {
-		token, err := accessToken(ctx, keeper, record)
+		token, err := accessToken(ctx, keeper, record, force)
 		if err != nil {
 			return agent.MCPServer{}, err
 		}
@@ -75,7 +85,8 @@ type Scope struct {
 	Session string
 }
 
-// Servers returns every server of the registry, sorted by name, with its environment values read from the vault of keeper.
+// Servers returns every server of the registry, sorted by name, with its environment values read from the vault of keeper. An OAuth
+// server whose sign in is gone or whose provider cannot answer is left out and marked on the registry, without stopping the others.
 func Servers(ctx context.Context, store *state.State, keeper *Keeper, scope Scope) ([]agent.MCPServer, error) {
 	records := store.SnapshotMCPServers()
 	kept := store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
@@ -83,13 +94,24 @@ func Servers(ctx context.Context, store *state.State, keeper *Keeper, scope Scop
 	for idx := range records {
 		server, err := Resolve(ctx, records[idx], keeper)
 		if NeedsSignIn(err) {
-			if markErr := markSignInNeeded(store, records[idx].Name); markErr != nil {
+			if markErr := MarkSignInNeeded(store, records[idx].Name); markErr != nil {
+				return nil, markErr
+			}
+			continue
+		}
+		if ProviderUnavailable(err) {
+			if markErr := markUnavailable(store, records[idx].Name); markErr != nil {
 				return nil, markErr
 			}
 			continue
 		}
 		if err != nil {
 			return nil, err
+		}
+		if records[idx].Cause == CauseOAuthUnavailable {
+			if markErr := markAvailable(store, records[idx].Name); markErr != nil {
+				return nil, markErr
+			}
 		}
 		server.Unused = !slices.Contains(kept, server.Name)
 		servers = append(servers, server)

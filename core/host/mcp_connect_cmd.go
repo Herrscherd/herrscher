@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -15,13 +13,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
-const (
-	verbMCPConnect    = "connect"
-	mcpConnectTimeout = 30 * time.Second
-)
+const verbMCPConnect = "connect"
 
 func (r mcpRegistry) connectVerb() contracts.Cmd {
 	return contracts.New(nsMCP, verbMCPConnect).
@@ -44,12 +38,11 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 	if record.URL == "" {
 		return "", r.fail(nil, clitext.MCPErrConnectNotRemote, clitext.Params{clitext.ParamName: name})
 	}
-	client := &http.Client{Timeout: mcpConnectTimeout, Transport: tlspolicy.ThirdPartyTransport()}
-	meta, err := mcpauth.Discover(ctx, client, record.URL)
+	meta, err := mcpauth.Discover(ctx, r.keeper.Client(), record.URL)
 	if err != nil {
 		return "", r.connectFailure(err, name)
 	}
-	clientID, err := mcpauth.Register(ctx, client, meta)
+	clientID, err := mcpauth.Register(ctx, r.keeper.Client(), meta)
 	if err != nil {
 		return "", r.connectFailure(err, name)
 	}
@@ -59,18 +52,13 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 			Success: r.text().Text(clitext.MCPConnectPageSuccess, nil),
 			Failure: r.text().Text(clitext.MCPConnectPageFailure, nil),
 		},
-		Link: func(link string) {
-			fmt.Fprintln(os.Stderr, r.text().Text(clitext.MCPConnectLink, clitext.Params{clitext.ParamLink: link}))
-		},
-		Client:   client,
+		Link:     r.linkTo,
+		Client:   r.keeper.Client(),
 		Gate:     r.signIn,
 		Resource: meta.Resource,
 	})
 	if err != nil {
 		return "", r.connectFailure(err, name)
-	}
-	if err := (oauthflow.VaultStore{Dir: r.dir}).Save(ctx, mcpregistry.OAuthSlot(name), tokens); err != nil {
-		return "", r.vaultFailure(err)
 	}
 	if _, err := r.store.UpdateMCPServer(name, func(server *state.MCPServer) {
 		server.OAuth = &state.MCPOAuth{AuthURL: meta.AuthURL, TokenURL: meta.TokenURL, ClientID: clientID, Resource: meta.Resource}
@@ -79,7 +67,14 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 	}); err != nil {
 		return "", err
 	}
+	if err := r.keeper.SaveTokens(ctx, name, tokens); err != nil {
+		return "", r.vaultFailure(err)
+	}
 	return r.restart(ctx, input)
+}
+
+func (r mcpRegistry) printLink(link string) {
+	fmt.Fprintln(os.Stderr, r.text().Text(clitext.MCPConnectLink, clitext.Params{clitext.ParamLink: link}))
 }
 
 func (r mcpRegistry) connectFailure(err error, name string) error {
@@ -87,9 +82,25 @@ func (r mcpRegistry) connectFailure(err error, name string) error {
 	return r.fail(err, key, clitext.Params{clitext.ParamName: name})
 }
 
+func (r mcpRegistry) signInFailure(err error, name string) error {
+	params := clitext.Params{clitext.ParamName: name}
+	switch {
+	case mcpregistry.NeedsSignIn(err):
+		if markErr := mcpregistry.MarkSignInNeeded(r.store, name); markErr != nil {
+			return r.fail(errors.Join(err, markErr), clitext.MCPErrOAuthExpired, params)
+		}
+		return r.fail(err, clitext.MCPErrOAuthExpired, params)
+	case mcpregistry.ProviderUnavailable(err):
+		return r.fail(err, clitext.MCPErrOAuthUnavailable, params)
+	}
+	return r.vaultFailure(err)
+}
+
 func connectErrorKey(err error) clitext.Key {
 	switch {
-	case errors.Is(err, mcpauth.ErrInsecureEndpoint):
+	case errors.Is(err, oauthflow.ErrForbiddenAddress):
+		return clitext.MCPErrConnectForbidden
+	case errors.Is(err, mcpauth.ErrInsecureEndpoint), errors.Is(err, oauthflow.ErrInsecureRedirect):
 		return clitext.MCPErrConnectInsecure
 	case errors.Is(err, mcpauth.ErrNoResourceMetadata):
 		return clitext.MCPErrConnectNoMetadata
@@ -103,6 +114,10 @@ func connectErrorKey(err error) clitext.Key {
 		return clitext.MCPErrConnectConfidential
 	case errors.Is(err, mcpauth.ErrRegistrationRefused):
 		return clitext.MCPErrConnectRegistration
+	case errors.Is(err, oauthflow.ErrFlowBusy):
+		return clitext.MCPErrConnectBusy
+	case errors.Is(err, oauthflow.ErrLoopbackBusy):
+		return clitext.MCPErrConnectLoopback
 	case errors.Is(err, mcpauth.ErrDiscoveryFailed), errors.Is(err, oauthflow.ErrProviderUnavailable):
 		return clitext.MCPErrConnectUnreachable
 	case errors.Is(err, oauthflow.ErrProviderRefused), errors.Is(err, oauthflow.ErrFlowLate):

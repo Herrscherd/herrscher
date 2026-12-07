@@ -8860,6 +8860,26 @@
     "other": "la connexion du serveur MCP {{.Name}} a expiré, reconnecte-le"
   },
   {
+    "id": "cli.mcp.error.connect_forbidden",
+    "description": "Raison pour laquelle une connexion est refusée : le serveur MCP désigne une adresse que herrscher ne peut pas joindre",
+    "other": "le serveur MCP désigne une adresse que herrscher ne peut pas joindre"
+  },
+  {
+    "id": "cli.mcp.error.connect_busy",
+    "description": "Raison pour laquelle une connexion est refusée : une autre connexion attend l'opérateur",
+    "other": "une autre connexion attend ta confirmation, termine-la d'abord"
+  },
+  {
+    "id": "cli.mcp.error.connect_loopback",
+    "description": "Raison pour laquelle une connexion échoue : l'adresse locale de la connexion n'a pas pu être ouverte",
+    "other": "l'adresse locale de la connexion n'a pas pu être ouverte, réessaie"
+  },
+  {
+    "id": "cli.mcp.error.oauth_unavailable",
+    "description": "Raison pour laquelle un serveur MCP OAuth n'est pas lancé : son fournisseur n'a pas répondu, Name est le nom",
+    "other": "la connexion du serveur MCP {{.Name}} n'a pas pu être renouvelée, le fournisseur n'a pas répondu, réessaie plus tard"
+  },
+  {
     "id": "cli.mcp.error.exists",
     "description": "Refusal of mcp add on a name already registered, Name is the name",
     "other": "un serveur MCP nommé {{.Name}} est déjà enregistré"

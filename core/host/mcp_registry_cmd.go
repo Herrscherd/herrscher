@@ -24,7 +24,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -81,11 +80,12 @@ type mcpRegistry struct {
 	refresher   mcpRefresher
 	keeper      *mcpregistry.Keeper
 	signIn      *oauthflow.Gate
-	dir         string
+	linkTo      func(string)
 }
 
 func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper) []contracts.Cmd {
-	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate), dir: vault.DefaultDir()}
+	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate)}
+	registry.linkTo = registry.printLink
 	return []contracts.Cmd{
 		registry.addVerb(),
 		registry.listVerb(),
@@ -271,7 +271,7 @@ func (r mcpRegistry) forgetBatch(ctx context.Context, batch mcpBatch) error {
 	var errs []error
 	for idx := range batch.records {
 		name := batch.records[idx].Name
-		errs = append(errs, mcpregistry.Forget(ctx, r.dir, name, slices.Sorted(maps.Keys(batch.envs[name]))))
+		errs = append(errs, mcpregistry.Forget(ctx, r.keeper.Dir, name, slices.Sorted(maps.Keys(batch.envs[name]))))
 	}
 	return errors.Join(errs...)
 }
@@ -343,7 +343,7 @@ func (r mcpRegistry) envFailure(err error) error {
 }
 
 func (r mcpRegistry) storeEnv(ctx context.Context, server string, env map[string]string) error {
-	if err := mcpregistry.Store(ctx, r.dir, server, env); err != nil {
+	if err := mcpregistry.Store(ctx, r.keeper.Dir, server, env); err != nil {
 		return r.fail(err, clitext.MCPErrVault, nil)
 	}
 	return nil
@@ -555,7 +555,7 @@ func (r mcpRegistry) remove(ctx context.Context, input contracts.Input) (string,
 			return "", err
 		}
 	}
-	erased, err := mcpregistry.ForgetServer(ctx, r.dir, name)
+	erased, err := mcpregistry.ForgetServer(ctx, r.keeper.Dir, name)
 	if err != nil {
 		return "", r.fail(err, clitext.MCPErrForget, clitext.Params{clitext.ParamName: name})
 	}
@@ -582,11 +582,12 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 		return "", r.fail(nil, clitext.MCPErrDisabled, clitext.Params{clitext.ParamName: name})
 	}
 	server, err := mcpregistry.Resolve(ctx, record, r.keeper)
-	if mcpregistry.NeedsSignIn(err) {
-		return "", r.fail(err, clitext.MCPErrOAuthExpired, clitext.Params{clitext.ParamName: name})
-	}
 	if err != nil {
-		return "", r.vaultFailure(err)
+		return "", r.signInFailure(err, name)
+	}
+	server, err = r.authorize(ctx, record, server)
+	if err != nil {
+		return "", err
 	}
 	result := r.probe(ctx, server)
 	updated, err := r.store.UpdateMCPServer(name, func(stored *state.MCPServer) {
@@ -596,6 +597,31 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 		return "", err
 	}
 	return r.text().Text(clitext.MCPRestarted, clitext.Params{clitext.ParamName: name, clitext.ParamStatus: r.statusText(updated.Status)}), nil
+}
+
+func (r mcpRegistry) authorize(ctx context.Context, record state.MCPServer, server agent.MCPServer) (agent.MCPServer, error) {
+	if record.OAuth == nil || server.URL == "" {
+		return server, nil
+	}
+	refused, err := mcpweight.Unauthorized(ctx, r.keeper.Client(), server)
+	if err != nil {
+		return agent.MCPServer{}, r.fail(err, clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: record.Name})
+	}
+	if !refused {
+		return server, nil
+	}
+	renewed, err := mcpregistry.ResolveRenewed(ctx, record, r.keeper)
+	if err != nil {
+		return agent.MCPServer{}, r.signInFailure(err, record.Name)
+	}
+	refused, err = mcpweight.Unauthorized(ctx, r.keeper.Client(), renewed)
+	if err != nil {
+		return agent.MCPServer{}, r.fail(err, clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: record.Name})
+	}
+	if refused {
+		return agent.MCPServer{}, r.signInFailure(oauthflow.ErrNeedsSignIn, record.Name)
+	}
+	return renewed, nil
 }
 
 type mcpScope struct {

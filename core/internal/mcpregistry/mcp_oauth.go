@@ -3,26 +3,55 @@ package mcpregistry
 import (
 	"context"
 	"errors"
+	"net/http"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const oauthSlotPrefix = "mcp-oauth."
+const (
+	oauthSlotPrefix = "mcp-oauth."
+	oauthTimeout    = 30 * time.Second
+)
 
 // CauseOAuthExpired is the cause of an OAuth MCP server whose sign in must be done again.
 const CauseOAuthExpired = "oauth_expired"
 
+// CauseOAuthUnavailable is the cause of an OAuth MCP server whose provider could not answer the token request.
+const CauseOAuthUnavailable = "oauth_unavailable"
+
 // Keeper is the vault of the daemon's MCP servers with the refresher that renews their OAuth tokens, shared by everything that reads them.
 type Keeper struct {
 	Dir       string
+	client    *http.Client
 	refresher *oauthflow.Refresher
 }
 
-// NewKeeper returns the keeper of the vault in dir.
+// NewKeeper returns the keeper of the vault in dir, whose calls to the providers reach public addresses only.
 func NewKeeper(dir string) *Keeper {
-	return &Keeper{Dir: dir, refresher: oauthflow.NewRefresher(oauthflow.VaultStore{Dir: dir}, nil)}
+	return NewKeeperWithClient(dir, oauthflow.NewClient(oauthTimeout, oauthflow.PublicAddress))
+}
+
+// NewKeeperWithClient returns the keeper of the vault in dir, whose calls to the providers go through client.
+func NewKeeperWithClient(dir string, client *http.Client) *Keeper {
+	return &Keeper{Dir: dir, client: client, refresher: oauthflow.NewRefresher(oauthflow.VaultStore{Dir: dir}, client)}
+}
+
+// Client returns the client of the calls the daemon makes to the providers of its OAuth MCP servers.
+func (k *Keeper) Client() *http.Client {
+	return k.client
+}
+
+// SaveTokens writes the tokens of an OAuth MCP server, waiting for a renewal of the same server in flight.
+func (k *Keeper) SaveTokens(ctx context.Context, server string, tokens oauthflow.Tokens) error {
+	return k.refresher.Replace(ctx, OAuthSlot(server), tokens)
+}
+
+// ForgetTokens drops the tokens of an OAuth MCP server, waiting for a renewal of the same server in flight.
+func (k *Keeper) ForgetTokens(ctx context.Context, server string) error {
+	return k.refresher.Forget(ctx, OAuthSlot(server))
 }
 
 // OAuthSlot is the vault entry that holds the tokens of an OAuth MCP server.
@@ -30,14 +59,14 @@ func OAuthSlot(server string) string {
 	return oauthSlotPrefix + server
 }
 
-func accessToken(ctx context.Context, keeper *Keeper, record state.MCPServer) (string, error) {
+func accessToken(ctx context.Context, keeper *Keeper, record state.MCPServer, force bool) (string, error) {
 	endpoint := contracts.OAuthEndpoint{
 		AuthURL:  record.OAuth.AuthURL,
 		TokenURL: record.OAuth.TokenURL,
 		ClientID: record.OAuth.ClientID,
 		Scopes:   record.OAuth.Scopes,
 	}
-	return keeper.refresher.Renew(ctx, OAuthSlot(record.Name), endpoint, record.OAuth.Resource, false)
+	return keeper.refresher.Renew(ctx, OAuthSlot(record.Name), endpoint, record.OAuth.Resource, force)
 }
 
 // NeedsSignIn reports whether the sign in of an OAuth MCP server must be done again.
@@ -45,9 +74,29 @@ func NeedsSignIn(err error) bool {
 	return errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrNeedsSignIn) || errors.Is(err, oauthflow.ErrNoTokens)
 }
 
-func markSignInNeeded(store *state.State, name string) error {
+// ProviderUnavailable reports whether the provider of an OAuth MCP server could not answer, which leaves its sign in as it is.
+func ProviderUnavailable(err error) bool {
+	return errors.Is(err, oauthflow.ErrProviderUnavailable)
+}
+
+// MarkSignInNeeded records on the server of store that its sign in must be done again.
+func MarkSignInNeeded(store *state.State, name string) error {
 	_, err := store.UpdateMCPServer(name, func(server *state.MCPServer) {
 		server.Status, server.Cause, server.Journal = state.MCPPending, CauseOAuthExpired, ""
+	})
+	return err
+}
+
+func markUnavailable(store *state.State, name string) error {
+	_, err := store.UpdateMCPServer(name, func(server *state.MCPServer) {
+		server.Status, server.Cause, server.Journal = state.MCPFailed, CauseOAuthUnavailable, ""
+	})
+	return err
+}
+
+func markAvailable(store *state.State, name string) error {
+	_, err := store.UpdateMCPServer(name, func(server *state.MCPServer) {
+		server.Status, server.Cause = state.MCPPending, ""
 	})
 	return err
 }

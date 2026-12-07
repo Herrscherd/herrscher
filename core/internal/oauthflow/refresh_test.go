@@ -242,8 +242,8 @@ func TestUnnamedRefusalsKeepTheTokensAndMarkTheInstanceOnce(t *testing.T) {
 func checkUnnamedRefusalMarksOnce(t *testing.T, provider *fakeProvider, store *memoryStore, refresher *Refresher) {
 	t.Helper()
 	_, err := refresher.AccessFor(context.Background(), "drive.one", provider.endpoint())
-	if !errors.Is(err, ErrUnnamedRefusal) {
-		t.Fatalf("first Access = %v, want ErrUnnamedRefusal", err)
+	if !errors.Is(err, ErrNeedsSignIn) {
+		t.Fatalf("first Access = %v, want ErrNeedsSignIn", err)
 	}
 	if errors.Is(err, ErrReconnect) {
 		t.Fatal("an unnamed refusal asks to erase the tokens")
@@ -269,7 +269,7 @@ func TestRemoveWaitsForARefreshInFlightAndLeavesNoTokens(t *testing.T) {
 		want    error
 	}{
 		{"refresh that succeeds", false, 0, "", nil},
-		{"unnamed refusal", true, http.StatusForbidden, "<html>blocked</html>", ErrUnnamedRefusal},
+		{"unnamed refusal", true, http.StatusForbidden, "<html>blocked</html>", ErrNeedsSignIn},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

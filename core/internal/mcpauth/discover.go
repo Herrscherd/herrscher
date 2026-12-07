@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
 var (
@@ -68,6 +70,7 @@ type serverDocument struct {
 
 // Discover finds the authorization server of the MCP server at serverURL and checks that it supports PKCE with S256.
 func Discover(ctx context.Context, client *http.Client, serverURL string) (Metadata, error) {
+	client = oauthflow.GuardRedirects(client)
 	resource, err := fetchResource(ctx, client, serverURL)
 	if err != nil {
 		return Metadata{}, err
@@ -168,6 +171,7 @@ func readJSON(response *http.Response, out any) bool {
 
 // Register registers herrscher as a public client with the authorization server and returns its client identifier.
 func Register(ctx context.Context, client *http.Client, meta Metadata) (string, error) {
+	client = oauthflow.GuardRedirects(client)
 	if meta.RegistrationURL == "" {
 		return "", ErrNoRegistration
 	}

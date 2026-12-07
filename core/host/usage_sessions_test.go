@@ -158,7 +158,30 @@ func TestLedgerViewsReadTheWeekForAShorterRange(t *testing.T) {
 	}
 }
 
-func TestLedgerViewsKeepAnUnreadableOlderDayOutOfAShorterRange(t *testing.T) {
+func TestRunFlagsTheTotalsOnlyWhenAShortWeekFeedsALocalTally(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		report contracts.LimitReport
+		want   bool
+	}{
+		{name: "an account counting locally", report: contracts.LimitReport{}, want: true},
+		{name: "every account reading its limits", report: contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := newFallbackSource(t, func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
+				return tc.report, nil
+			})
+			source.ledger = ledgerWithAnUnreadableDayOfTheWeek(t)
+			got := source.run(t.Context(), usageQuery{rng: usage.Range24h}).LedgerTruncated
+			if got != tc.want {
+				t.Errorf("LedgerTruncated = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func ledgerWithAnUnreadableDayOfTheWeek(t *testing.T) usage.Ledger {
+	t.Helper()
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
 	ledger := usage.Ledger{Dir: dir, Now: func() time.Time { return now }}
@@ -176,7 +199,11 @@ func TestLedgerViewsKeepAnUnreadableOlderDayOutOfAShorterRange(t *testing.T) {
 	if err = os.Mkdir(oldDay, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	source := &usageSource{ledger: ledger}
+	return ledger
+}
+
+func TestLedgerViewsKeepAnUnreadableOlderDayOutOfAShorterRange(t *testing.T) {
+	source := &usageSource{ledger: ledgerWithAnUnreadableDayOfTheWeek(t)}
 	views := source.ledgerViews(usage.Range24h)
 	if views.rangedErr != nil {
 		t.Errorf("ledgerViews(24h) rangedErr = %v, want nil since the unreadable day is outside the range", views.rangedErr)

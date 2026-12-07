@@ -219,6 +219,9 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 	spend, notes := s.spend(views.ranged, query, now)
 	limits := s.limits.Read(ctx, s.targets(query))
 	tallied := usage.AttachTallies(limits, views.week)
+	if tallied && views.weekErr != nil {
+		slog.Warn("usage ledger of the week not read whole, the local tallies are short", "err", views.weekErr)
+	}
 	return usage.Snapshot{
 		At:                 now,
 		Range:              query.rng,

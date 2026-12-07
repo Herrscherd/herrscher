@@ -9388,6 +9388,11 @@
     "other": "herrscher : le jeton claude de cette connexion n’a plus de quota dans sa fenêtre en cours : attendez la réinitialisation ou faites d’une autre connexion la connexion par défaut"
   },
   {
+    "id": "cli.host.fault.claude_token_refused",
+    "description": "Erreur de démarrage de session : claude a refusé le jeton de sa connexion, expiré ou révoqué",
+    "other": "herrscher : claude a refusé le jeton de cette connexion, expiré ou révoqué : recréez-le avec `claude setup-token`, puis ajoutez-le de nouveau avec `herrscher connection add <connexion> --token`"
+  },
+  {
     "id": "cli.host.fault.connection_managed",
     "description": "Erreur d'un verbe de connexion : la connexion se calcule depuis sa source, seul son verbe la retire",
     "other": "herrscher : la connexion est tenue ailleurs : retirez un compte avec `herrscher account remove`, un connecteur avec le verbe remove de sa famille, ou une clé de fournisseur dans la configuration"

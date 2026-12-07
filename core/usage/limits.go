@@ -68,6 +68,12 @@ type AccountLimits struct {
 	Status  LimitsStatus      `json:"status"`
 	ReadAt  time.Time         `json:"readAt"`
 	Limits  []contracts.Limit `json:"limits,omitempty"`
+	refused bool
+}
+
+// Refused tells whether the vendor refused the credential of the account, which has expired or was revoked.
+func (e AccountLimits) Refused() bool {
+	return e.refused
 }
 
 // LimitsCache reads the limits of the accounts and reuses each reading for LimitsTTL, or
@@ -159,6 +165,7 @@ func limitsEntry(target Target, readAt time.Time, limits []contracts.Limit, err 
 		entry.Status = LimitsFailed
 		entry.Limits = nil
 	}
+	entry.refused = errors.Is(err, contracts.ErrLimitsUnauthorized)
 	return entry
 }
 

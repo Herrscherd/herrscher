@@ -1425,5 +1425,10 @@
     "id": "account.claude_token_exhausted",
     "description": "a session did not start because the Claude account of its connection has no quota left in its current window; Name is that connection",
     "other": "herrscher : le compte Claude de la connexion {{.Name}} n’a plus de quota dans sa fenêtre en cours, la session n’a donc pas démarré : attendez la réinitialisation de la fenêtre, ou faites d’une autre connexion la valeur par défaut avec `herrscher connection default <connexion>`"
+  },
+  {
+    "id": "account.claude_token_refused",
+    "description": "a session did not start because Claude refused the token of its connection, which has expired or was revoked; Name is that connection",
+    "other": "herrscher : claude a refusé le jeton de la connexion {{.Name}}, expiré ou révoqué, la session n’a donc pas démarré : recréez le jeton avec `claude setup-token`, puis lancez `herrscher connection add {{.Name}} --token`"
   }
 ]

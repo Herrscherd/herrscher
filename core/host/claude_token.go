@@ -23,6 +23,8 @@ const (
 
 var errClaudeTokenExhausted = errors.New("herrscher: the Claude token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
 
+var errClaudeTokenRefused = errors.New("herrscher: Claude refused the token of this connection, which has expired or was revoked: recreate it with `claude setup-token`, then add it again with `herrscher connection add <connection> --token`")
+
 type claudeTokens struct {
 	dir string
 }
@@ -120,6 +122,9 @@ func (req BackendRequest) claudeTokenRefusal(ctx context.Context, messages *host
 	profile := contracts.ProfileName(claudeTokenVaultName(req.Connection))
 	target := limitTarget(plugin, profile, false, closedEnvGetter(claudeTokenEnv(token)))
 	entry := req.limitsCache().Read(ctx, []usage.Target{target})[0]
+	if entry.Refused() {
+		return wrapHost(messages, errClaudeTokenRefused, "account.claude_token_refused", map[string]any{nameParam: req.Connection})
+	}
 	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
 		return nil
 	}

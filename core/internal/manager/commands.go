@@ -36,12 +36,39 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("consolidate_every", clitext.CmdParamSessionCreateConsolidateEvery, false).
 			Param(langParam, clitext.CmdParamSessionCreateLang, false).
 			Param("base", clitext.CmdParamSessionCreateBase, false).
+			Param(repoParam, clitext.CmdParamSessionCreateRepo, false).
 			Param("parent", clitext.CmdParamSessionCreateParent, false).
 			Param("cost_cap", clitext.CmdParamSessionCreateCostCap, false).
 			Param("token_cap", clitext.CmdParamSessionCreateTokCap, false).
 			Param("cohort_cost_cap", clitext.CmdParamSessionCreateCohortCostCap, false).
 			Param("cohort_token_cap", clitext.CmdParamSessionCreateCohortTokCap, false).
 			Do(h.sessionCreateRun),
+		contracts.New("session", "set-project").
+			Help(clitext.CmdHelpSessionSetProject).
+			Param(nameParam, clitext.CmdParamSessionSetProjectName, true).
+			Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).
+			Do(h.sessionSetProjectRun),
+		contracts.New("project", "list").
+			Help(clitext.CmdHelpProjectList).
+			Do(h.projectListRun),
+		contracts.New("project", "show").
+			Help(clitext.CmdHelpProjectShow).
+			Param(nameParam, clitext.CmdParamProjectName, true).
+			Do(h.projectShowRun),
+		contracts.New("project", "create").
+			Help(clitext.CmdHelpProjectCreate).
+			Param(nameParam, clitext.CmdParamProjectName, true).
+			Do(h.projectCreateRun),
+		contracts.New("project", "repo-add").
+			Help(clitext.CmdHelpProjectRepoAdd).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(repoParam, clitext.CmdParamProjectRepo, true).
+			Do(h.projectRepoAddRun),
+		contracts.New("project", "repo-remove").
+			Help(clitext.CmdHelpProjectRepoRemove).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(repoParam, clitext.CmdParamProjectRepo, true).
+			Do(h.projectRepoRemoveRun),
 		contracts.New("session", "close").
 			Help(clitext.CmdHelpSessionClose).
 			Param("name", clitext.CmdParamSessionCloseName, true).

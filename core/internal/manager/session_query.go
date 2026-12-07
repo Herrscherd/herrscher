@@ -19,6 +19,7 @@ type sessionJSON struct {
 	Name         string            `json:"name"`
 	Agent        string            `json:"agent"`
 	Project      string            `json:"project"`
+	Repo         string            `json:"repo"`
 	Status       string            `json:"status"`
 	Worktree     string            `json:"worktree"`
 	Gateways     []string          `json:"gateways"`
@@ -100,7 +101,7 @@ func sessionJSONRow(session state.Session) sessionJSON {
 		status = "archived"
 	}
 	row := sessionJSON{
-		ID: session.Name, Incarnation: session.Incarnation, Name: session.Name, Agent: session.Agent, Project: session.Project, Status: status,
+		ID: session.Name, Incarnation: session.Incarnation, Name: session.Name, Agent: session.Agent, Project: session.Project, Repo: session.RepoName(), Status: status,
 		Worktree: session.Worktree, Gateways: gateways, Parent: session.Parent,
 		Resumable: session.ResumeToken != "",
 	}

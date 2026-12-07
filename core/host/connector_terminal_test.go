@@ -62,8 +62,24 @@ func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
 	service := ConnectorTerminalService(statePath, fake.Connector()).WithTokenStore(newMemoryOAuthTokens()).WithOAuthClient(provider.server.Client())
 	box := connectorNameOf(t, "box")
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindOAuth}
-	client := provider.server.Client()
-	link := func(authURL string) {
+
+	probed := false
+	err := ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
+		return ConnectorTerminalOAuth(t.Context(), service, instance, browseAsync(t, provider.server.Client()), connectors.OAuthPages{}, probingWrite(t, statePath, commit, &probed))
+	})
+	if err != nil {
+		t.Fatalf("terminal OAuth add: %v", err)
+	}
+	if !probed {
+		t.Fatal("the terminal OAuth add recorded without going through its guard")
+	}
+	if _, findErr := service.Catalog().Find("box"); findErr != nil {
+		t.Fatalf("the terminal OAuth add did not record box: %v", findErr)
+	}
+}
+
+func browseAsync(t *testing.T, client *http.Client) func(string) {
+	return func(authURL string) {
 		go func() {
 			request, requestErr := http.NewRequestWithContext(t.Context(), http.MethodGet, authURL, http.NoBody)
 			if requestErr != nil {
@@ -80,28 +96,17 @@ func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
 			}
 		}()
 	}
+}
 
-	probed := false
-	err := ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
-		probing := func(write func() error) error {
-			return commit(func() error {
-				probed = true
-				if !connectionLockIsHeld(t, statePath) {
-					return errors.New("the connection lock was free while the terminal OAuth add recorded")
-				}
-				return write()
-			})
-		}
-		return ConnectorTerminalOAuth(t.Context(), service, instance, link, connectors.OAuthPages{}, probing)
-	})
-	if err != nil {
-		t.Fatalf("terminal OAuth add: %v", err)
-	}
-	if !probed {
-		t.Fatal("the terminal OAuth add recorded without going through its guard")
-	}
-	if _, findErr := service.Catalog().Find("box"); findErr != nil {
-		t.Fatalf("the terminal OAuth add did not record box: %v", findErr)
+func probingWrite(t *testing.T, statePath string, commit ConnectorTerminalWrite, probed *bool) ConnectorTerminalWrite {
+	return func(write func() error) error {
+		return commit(func() error {
+			*probed = true
+			if !connectionLockIsHeld(t, statePath) {
+				return errors.New("the connection lock was free while the terminal OAuth add recorded")
+			}
+			return write()
+		})
 	}
 }
 

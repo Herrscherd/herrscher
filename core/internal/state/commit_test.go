@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -196,5 +197,34 @@ func TestFailedWriteDoesNotOverwriteAConcurrentNewerValue(t *testing.T) {
 	must(t, err)
 	if got, _ := reloaded.FindSession("main"); got.ResumeToken != "newer" {
 		t.Fatalf("disk token = %q, want the concurrent newer value", got.ResumeToken)
+	}
+}
+
+func TestAFailedRevertIsReportedWithTheWriteError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewState(path)
+	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old"}))
+	errRevert := errors.New("injected revert failure")
+	var calls int
+	s.write = func(name string, data []byte, perm os.FileMode) error {
+		calls++
+		switch calls {
+		case 1:
+			return errInjectedSave
+		case 2:
+			return errRevert
+		}
+		return atomicfile.Write(name, data, perm)
+	}
+
+	err := s.SetResumeToken("main", "new")
+	if !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetResumeToken error = %v, want the write failure", err)
+	}
+	if !errors.Is(err, errRevert) {
+		t.Fatalf("SetResumeToken error = %v, want the revert failure too", err)
+	}
+	if strings.Contains(err.Error(), "\n") {
+		t.Fatalf("SetResumeToken error spans lines: %q", err.Error())
 	}
 }

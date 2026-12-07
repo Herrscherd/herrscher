@@ -386,16 +386,21 @@ func (s *State) commit(change func() (undo func(), changed bool)) error {
 	if err == nil {
 		return nil
 	}
-	s.revert(undo)
+	if revertErr := s.revert(undo); revertErr != nil {
+		return fmt.Errorf("%w; the change could not be undone in memory: %w", err, revertErr)
+	}
 	return err
 }
 
-func (s *State) revert(undo func()) bool {
+func (s *State) revert(undo func()) error {
 	s.mu.Lock()
 	undo()
 	gen, err := s.stageLocked()
 	s.mu.Unlock()
-	return err == nil && s.flush(gen) == nil
+	if err != nil {
+		return err
+	}
+	return s.flush(gen)
 }
 
 func (s *State) stageLocked() (uint64, error) {

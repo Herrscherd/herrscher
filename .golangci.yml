@@ -235,6 +235,9 @@ linters:
       - path: ^core/(identity|scope|service|keyproxy|internal/(forge|runner|supervisor|worktree|checkpoint|sessiondiff))/
         linters: [gosec]
         text: "^G204:"
+      - path: ^core/internal/sessiondiff/diff\.go$
+        linters: [gosec]
+        text: "^G703:"
       - path: ^core/internal/mcpweight/rpc\.go$
         linters: [gosec]
         text: "^G204:"

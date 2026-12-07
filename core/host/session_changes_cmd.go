@@ -41,5 +41,6 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 
 type sessionChangesView struct {
 	sessiondiff.Changes
+
 	Session string `json:"session"`
 }

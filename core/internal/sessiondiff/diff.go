@@ -116,7 +116,8 @@ func diffInScratch(ctx context.Context, dir, scratch string, limits Limits) (Cha
 		return Changes{}, err
 	}
 	index := filepath.Join(scratch, "index")
-	if err := stageWorkingIndex(ctx, dir, index); err != nil {
+	err = stageWorkingIndex(ctx, dir, index)
+	if err != nil {
 		return Changes{}, err
 	}
 	env := []string{"GIT_INDEX_FILE=" + index}
@@ -174,7 +175,7 @@ func copyIndex(ctx context.Context, dir, target string) error {
 	if err != nil {
 		return fmt.Errorf("read index: %w", err)
 	}
-	if err := os.WriteFile(target, content, 0o600); err != nil {
+	if err := os.WriteFile(target, content, indexFileMode); err != nil {
 		return fmt.Errorf("write temporary index: %w", err)
 	}
 	return nil
@@ -189,6 +190,8 @@ func readNumstat(ctx context.Context, dir string, env []string, mergeBase string
 }
 
 const numstatFields = 3
+
+const indexFileMode = 0o600
 
 func parseNumstat(out string) ([]fileStat, error) {
 	tokens := strings.Split(out, "\x00")

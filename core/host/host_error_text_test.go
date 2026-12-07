@@ -215,3 +215,17 @@ func TestRegistryErrorsFollowTheLiveOperatorLanguage(t *testing.T) {
 		t.Fatalf("role revoke error = %v, want %q after the live switch", err, want)
 	}
 }
+
+func TestUndeclaredVerbIsWrittenInTheCommandLanguage(t *testing.T) {
+	err := fmt.Errorf("plugin %q %w", "drive delete", errVerbUndeclared)
+	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
+	if want := `plugin "drive delete" ce verbe ne déclare ni ressource ni niveau, donc seul le propriétaire le lance : un verbe de plugin doit déclarer sa ressource et son niveau dans herrscher-contracts avant qu'un rôle autre que propriétaire puisse le lancer`; french.Error() != want {
+		t.Fatalf("french = %q, want %q", french.Error(), want)
+	}
+	if !errors.Is(french, errVerbUndeclared) {
+		t.Fatal("the localized error lost its sentinel")
+	}
+	if english := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() {
+		t.Fatalf("english = %q, want %q", english.Error(), err.Error())
+	}
+}

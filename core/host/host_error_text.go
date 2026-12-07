@@ -203,9 +203,11 @@ func hostErrorKeys() []hostErrorKey {
 		{errScopedAnswerRole, clitext.FaultScopedAnswerRole},
 		{errHumanAnswerRole, clitext.FaultHumanAnswerRole},
 		{errRoleNeedsLocal, clitext.FaultRoleNeedsLocal},
+		{errVerbUndeclared, clitext.FaultVerbUndeclared},
 		{errIdentityUnlinked, clitext.HostFaultIdentityUnlinked},
 		{errPersonNeedsOperator, clitext.HostFaultPersonOperator},
 		{errConnectionNeedsOperator, clitext.HostFaultConnectionOperator},
+		{connectors.ErrUnknownEffect, clitext.HostFaultUnknownEffect},
 		{errConnectionRefMissing, clitext.HostFaultConnectionRefMissing},
 		{errConnectionManaged, clitext.HostFaultConnectionManaged},
 		{errConnectionType, clitext.HostFaultConnectionType},
@@ -311,6 +313,12 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	}
 	if personText, ok := approvalPersonText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: personText, cause: err}
+	}
+	if refusedText, ok := authzRefusalText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: refusedText, cause: err}
+	}
+	if levelText, ok := levelUnheldText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: levelText, cause: err}
 	}
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}

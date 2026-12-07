@@ -7908,6 +7908,11 @@
     "other": "a request about herrscher's devices or roles is answered by the owner only"
   },
   {
+    "id": "cli.host.fault.verb_undeclared",
+    "description": "Error of a host command: FaultVerbUndeclared",
+    "other": "this verb declares no resource or level, so only the owner runs it: a plugin verb needs its resource and level declared in herrscher-contracts before a role other than owner can run it"
+  },
+  {
     "id": "cli.host.fault.role_needs_local",
     "description": "Error of a host command: FaultRoleNeedsLocal",
     "other": "the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`"
@@ -8026,7 +8031,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "set the access of an agent on an instance: none, read or write"
+    "other": "set the access of an agent on an instance: none, read, write or send"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8071,7 +8076,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read or write"
+    "other": "none, read, write or send"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8101,7 +8106,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "the access of every agent the instance does not name: none, read or write"
+    "other": "the access of every agent the instance does not name: none, read, write or send"
   },
   {
     "id": "cli.help.param.connector.default",
@@ -8199,7 +8204,7 @@
   {
     "id": "cli.connector.usage",
     "description": "Usage of herrscher <family> add",
-    "other": "usage: herrscher {{.Family}} add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n{{.Usage}}The other verbs run in the daemon: herrscher {{.Family}} list."
+    "other": "usage: herrscher {{.Family}} add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write|send]\n{{.Usage}}The other verbs run in the daemon: herrscher {{.Family}} list."
   },
   {
     "id": "cli.connector.default_not_set",
@@ -8378,6 +8383,11 @@
     "id": "cli.host.fault.oauth_tokens_busy",
     "description": "Error of a connector verb shown to the operator",
     "other": "the tokens of this instance are being refreshed: try again once the refresh ends"
+  },
+  {
+    "id": "cli.host.fault.unknown_effect",
+    "description": "Text shown to the operator",
+    "other": "the connector declares an effect the host does not know, so no grant reaches it"
   },
   {
     "id": "cli.host.fault.remove_again",
@@ -9098,6 +9108,46 @@
     "id": "cli.host.fault.approval_person",
     "description": "Error of a host command: an answer to an approval addressed to a person, given by an identity or a device linked to another person, or by none",
     "other": "herrscher: this approval is addressed to {{.Person}}; only an owner, or an operator or device linked to {{.Person}}, may answer it"
+  },
+  {
+    "id": "cli.host.fault.refusal_other_session",
+    "description": "Error of a host command: a session asks for an action on another session than its own or the sessions it delegated; names the verb and both sessions",
+    "other": "herrscher: `{{.Verb}}` names session \"{{.Session}}\", and you are session \"{{.OwnSession}}\". A session reaches itself and the sessions it delegated, nothing else."
+  },
+  {
+    "id": "cli.host.fault.refusal_other_person",
+    "description": "Error of a host command: an identity acts on a session that belongs to another person; names the verb, the session, its owner, the identity and the person it acts for",
+    "other": "herrscher: `{{.Verb}}` names session \"{{.Session}}\", which belongs to \"{{.Owner}}\", and {{.Principal}} acts for \"{{.Person}}\"."
+  },
+  {
+    "id": "cli.host.fault.refusal_needs_role",
+    "description": "Error of a host command: the caller lacks the role that runs a verb; names the verb, the role that runs it, the identity and the role it holds",
+    "other": "herrscher: `{{.Verb}}` needs the `{{.Needed}}` role, and {{.Principal}} has `{{.Held}}`."
+  },
+  {
+    "id": "cli.host.fault.refusal_no_role",
+    "description": "Error of a host command: no role at all may run the verb; names the verb",
+    "other": "herrscher: `{{.Verb}}` is not something any role may run."
+  },
+  {
+    "id": "cli.host.fault.refusal_never_for_session",
+    "description": "Error of a host command: a session asks for a verb that is never run for a session, even with the operator's approval; names the verb",
+    "other": "herrscher: `{{.Verb}}` is never run for a session, even with the operator's approval: it grants rights or answers an approval."
+  },
+  {
+    "id": "cli.host.fault.refusal_session_create",
+    "description": "Error of a host command: a session asks to open a session, which it must delegate instead; names the verb and tells the model how to delegate",
+    "other": "herrscher: `{{.Verb}}` is not something a session may run. To delegate, end your turn with `⟢ delegate: <agent>` and the task: the worker that opens runs a registered agent, so it answers to a policy the way you do."
+  },
+  {
+    "id": "cli.host.fault.refusal_session_alone",
+    "description": "Error of a host command: a session asks for a verb it may not run alone; names the verb and the ways that stay open",
+    "other": "herrscher: `{{.Verb}}` is not something a session may run alone. It is put to the operator when the daemon can ask, the operator can grant this session the `steward` role, or run it for you."
+  },
+  {
+    "id": "cli.host.fault.level_unheld",
+    "description": "Error of a host command: a connector verb needs a level the instance does not grant to the caller; names the verb, the missing level and the resource",
+    "other": "herrscher: {{.Verb}} needs the level \"{{.Level}}\" on the {{.Resource}} resource, which the instance does not grant you: ask the operator for it"
   },
   {
     "id": "cli.host.fault.person_id_missing",

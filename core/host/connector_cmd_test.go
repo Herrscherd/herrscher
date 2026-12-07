@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -253,6 +254,56 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 	entries := rig.journal(t)
 	if len(entries) != 1 || entries[0].Outcome != connectors.OutcomeRefused || entries[0].Op != connectors.Op("write") {
 		t.Fatalf("journal = %+v, want one refused write", entries)
+	}
+}
+
+func TestAConnectorVerbIsNotGrantedItsLevelWhenTheInstanceGrantFallsShort(t *testing.T) {
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessNone}, Default: connectors.AccessNone})
+	ctx := withSessionPrincipal(t.Context(), "s1")
+	path := []string{"drive", "read"}
+	input := contracts.Input{Rest: []string{"gdrive", "a.md"}}
+	access, ok := contracts.AccessOf("drive read")
+	if !ok {
+		t.Fatal("drive read is not declared")
+	}
+	levels, err := rig.hub.grantedLevels(ctx, path, input, &access)
+	if err != nil || levels != nil {
+		t.Fatalf("grantedLevels with no grant on the instance = %v, %v, want nothing granted", levels, err)
+	}
+}
+
+func TestAConnectorVerbNeedsTheLevelItDeclaresNotOnlyAReadGrant(t *testing.T) {
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}, Default: connectors.AccessNone})
+	ctx := withSessionPrincipal(t.Context(), "s1")
+	input := contracts.Input{Rest: []string{"gdrive", "a.md"}}
+	read, _ := contracts.AccessOf("drive read")
+	write, _ := contracts.AccessOf("drive write")
+	levels, err := rig.hub.grantedLevels(ctx, []string{"drive", "read"}, input, &read)
+	if err != nil || len(levels) != 1 || levels[0] != contracts.LevelRead {
+		t.Fatalf("drive read under a read grant = %v, %v, want the read level", levels, err)
+	}
+	levels, err = rig.hub.grantedLevels(ctx, []string{"drive", "write"}, input, &write)
+	if err != nil || levels != nil {
+		t.Fatalf("drive write under a read grant = %v, %v, want nothing granted", levels, err)
+	}
+}
+
+func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
+	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
+	device := authz.DevicePrefix + "phone"
+	if err := rig.store.AddPerson(state.Person{ID: "alice", Identities: []string{device}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rig.store.SetRole(device, "member", ""); err != nil {
+		t.Fatal(err)
+	}
+	ctx := withDevicePrincipal(t.Context(), authz.Principal{ID: device})
+	_, err := rig.hub.authorize(ctx, []string{"drive", "read"})
+	if err == nil || strings.TrimSpace(err.Error()) == "" {
+		t.Fatalf("authorize without an instance name = %v, want the reason it is refused", err)
+	}
+	if !strings.Contains(err.Error(), "name an instance") {
+		t.Fatalf("authorize without an instance name = %q, want the instance reason", err.Error())
 	}
 }
 

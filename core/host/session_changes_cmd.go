@@ -9,8 +9,14 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	baseSourceRecorded = "recorded"
+	baseSourceInferred = "inferred"
 )
 
 var (
@@ -37,11 +43,11 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			if dir == "" {
 				return contracts.Result{}, messages.Failure(language, errSessionChangesNoDir, errSessionChangesNoDir.key, params)
 			}
-			changes, err := sessiondiff.Diff(ctx, dir, sessiondiff.DefaultLimits())
+			changes, err := sessiondiff.DiffAgainst(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
 			if err != nil {
 				return contracts.Result{}, sessionChangesFailure(messages, language, params, err)
 			}
-			b, err := json.Marshal(sessionChangesView{Session: name, Changes: changes})
+			b, err := json.Marshal(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
 			return contracts.DataResult(string(b)), err
 		})
 }
@@ -54,13 +60,23 @@ func sessionChangesFailure(messages *clitext.Messages, language i18n.Language, p
 		return messages.Failure(language, err, clitext.SessionChangesShape, params)
 	case errors.Is(err, sessiondiff.ErrGit):
 		return messages.Failure(language, err, clitext.SessionChangesGit, params)
+	case errors.Is(err, gitref.ErrLooksLikeFlag):
+		return messages.Failure(language, err, clitext.SessionChangesBadBase, params)
 	default:
 		return err
 	}
 }
 
+func baseSource(sess state.Session) string {
+	if sess.Base != "" {
+		return baseSourceRecorded
+	}
+	return baseSourceInferred
+}
+
 type sessionChangesView struct {
 	sessiondiff.Changes
 
-	Session string `json:"session"`
+	Session    string `json:"session"`
+	BaseSource string `json:"baseSource"`
 }

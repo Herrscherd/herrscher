@@ -45,10 +45,14 @@ session on another [host](remote.md), or in a scratch directory, has none.
 ## Reading a session's changes
 
 `herrscher session changes --name <session> --json` returns the diff of the
-session's worktree against its base. The base is the default branch of the
-repository: `origin/HEAD` when it is set, otherwise the local `main` or
-`master`. The state file does not record the base, so the verb resolves it on
-each call. The comparison starts at the merge base of `HEAD` and the base, and
+session's worktree against its base. A session created with `--base <ref>`
+records that ref in the state file as `base`, and the verb compares against it:
+`baseSource` is then `recorded`. A session created without one, or created
+before the base was recorded, has no recorded base: the verb resolves the
+repository's default branch on each call, `origin/HEAD` when it is set,
+otherwise the local `main` or `master`, and `baseSource` is `inferred`. A base
+starting with a dash is refused, at creation and when reading, because git would
+read it as an option. The comparison starts at the merge base of `HEAD` and the base, and
 includes uncommitted and untracked files, ignored files excluded.
 
 The verb only reads. It writes nothing to the state file, sends no event and
@@ -62,6 +66,7 @@ The JSON document:
 {
   "session": "alpha",
   "base": "origin/main",
+  "baseSource": "inferred",
   "mergeBase": "3f2a…",
   "head": "9c1d…",
   "files": [
@@ -87,8 +92,8 @@ counts and no patch text. `patch` holds at most 64 KiB per file, and the patches
 of one answer together at most 512 KiB. A file whose patch was cut has
 `truncated: true`, and the top-level `truncated` is true when any file was cut.
 Line counts in `totals` and `added`/`removed` are never cut. A session on another
-host is refused, and so is a repository with no base branch, or a session with
-no directory yet.
+host is refused, and so is a repository with no base branch, a recorded base
+starting with a dash, or a session with no directory yet.
 
 An untracked file is read only when it is no larger than 64 KiB and does not
 look binary. A larger untracked file is listed with `truncated: true`, `added: 0`

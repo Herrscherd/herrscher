@@ -3,10 +3,12 @@ package manager
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -140,6 +142,9 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		return createRequest{}, modeErr
 	}
 	base, _ := input.Lookup("base")
+	if baseErr := h.checkCreateBase(base); baseErr != nil {
+		return createRequest{}, baseErr
+	}
 	lang, err := parseSessionLanguage(input)
 	if err != nil {
 		return createRequest{}, err
@@ -199,11 +204,18 @@ func newSessionRecord(req createRequest, space workspace, project, runDir string
 	runtime, options := req.runtime, req.options
 	return state.Session{
 		Name: req.name, Cmd: runtime.cmd, Backend: runtime.backend, Vendor: runtime.vendor, ModelID: runtime.model,
-		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Project: project, Agent: runtime.agent,
+		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: req.base, Project: project, Agent: runtime.agent,
 		MemoryProject: options.memProject, MemoryAgent: options.memAgent, ProjectPinned: options.projectPinned,
 		Parent: options.parent, Gateways: options.gateways, Extractor: options.extractor, Journal: options.journal,
 		ConsolidateEvery: options.consolidateEvery, CostCap: options.caps.cost, TokenCap: options.caps.tokens,
 		CohortCostCap: options.caps.cohortCost, CohortTokenCap: options.caps.cohortTokens, Host: req.hostName,
 		Account: req.account, Language: req.lang,
 	}
+}
+
+func (h *Handler) checkCreateBase(base string) error {
+	if err := gitref.CheckBase(base); err != nil {
+		return localize(h.messages, h.currentLanguage(), err.Error(), clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
+	}
+	return nil
 }

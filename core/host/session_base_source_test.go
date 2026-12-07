@@ -1,0 +1,88 @@
+package host
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestSessionChangesRecordedBaseIsUsed(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	if err := st.AddSession(state.Session{Name: "gamma", ChannelID: "chan-gamma", Dir: dir, Base: "feat"}); err != nil {
+		t.Fatal(err)
+	}
+	reg := changesRegistry(t, st)
+
+	out, err := runChanges(t, reg, "--name=gamma", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		BaseSource string `json:"baseSource"`
+		Base       string `json:"base"`
+		MergeBase  string `json:"mergeBase"`
+		Head       string `json:"head"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if view.BaseSource != "recorded" || view.Base != "feat" {
+		t.Fatalf("view = %+v, want recorded base feat", view)
+	}
+	if view.MergeBase != view.Head {
+		t.Fatalf("merge base %q should be HEAD %q when the recorded base is HEAD's branch", view.MergeBase, view.Head)
+	}
+}
+
+func TestSessionChangesOldSessionIsInferred(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	reg := changesRegistry(t, st)
+
+	out, err := runChanges(t, reg, "--name=alpha", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		BaseSource string `json:"baseSource"`
+		Base       string `json:"base"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if view.BaseSource != "inferred" || view.Base != "main" {
+		t.Fatalf("view = %+v, want inferred base main", view)
+	}
+}
+
+func TestSessionChangesRefusesRecordedBaseLikeFlag(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	if err := st.AddSession(state.Session{Name: "delta", ChannelID: "chan-delta", Dir: dir, Base: "--output=x"}); err != nil {
+		t.Fatal(err)
+	}
+	reg := changesRegistry(t, st)
+
+	_, err := runChanges(t, reg, "--name=delta", "--json")
+	if err == nil || !strings.Contains(err.Error(), "starts with a dash") {
+		t.Fatalf("err = %v, want refusal for a base starting with a dash", err)
+	}
+}
+
+func TestSessionInfosExposeRecordedBase(t *testing.T) {
+	st := prState(t, t.TempDir(), "")
+	if err := st.AddSession(state.Session{Name: "gamma", ChannelID: "chan-gamma", Base: "develop"}); err != nil {
+		t.Fatal(err)
+	}
+
+	bases := make(map[string]string)
+	for _, info := range sessionInfos(st, t.TempDir(), compactPolicy(0), modelTermsFor(nil)) {
+		bases[info.Name] = info.Base
+	}
+	if bases["gamma"] != "develop" || bases["alpha"] != "" {
+		t.Fatalf("bases = %v, want gamma develop and alpha empty", bases)
+	}
+}

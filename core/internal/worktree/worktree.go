@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
@@ -72,7 +73,7 @@ func (w *Worktreer) Create(ctx context.Context, repo, name, base string) (string
 	if !w.isGitRepo(ctx, repo) {
 		return "", nil
 	}
-	if base != "" && strings.HasPrefix(base, "-") {
+	if gitref.CheckBase(base) != nil {
 		return "", NewFailure(w.messages, clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, nil)
 	}
 	wtPath := w.Path(repo, name)

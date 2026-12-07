@@ -6249,7 +6249,7 @@
   {
     "id": "cli.help.cmd.session.changes",
     "description": "Aide de la commande session changes",
-    "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"
+    "other": "diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses"
   },
   {
     "id": "cli.help.param.session.changes.name",
@@ -6275,6 +6275,11 @@
     "id": "cli.session.changes.shape",
     "description": "Erreur : git a renvoyé une sortie que le lecteur de modifications ne comprend pas",
     "other": "git a renvoyé pour la session {{.Name}} une sortie que le lecteur de modifications ne comprend pas"
+  },
+  {
+    "id": "cli.session.changes.bad_base",
+    "description": "Erreur : la base enregistrée pour la session commence par un tiret et est refusée",
+    "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et les modifications ne sont pas lues"
   },
   {
     "id": "cli.session.changes.remote",

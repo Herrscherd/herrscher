@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -15,17 +16,25 @@ var errBackendStarted = errors.New("backend started")
 
 type fakeTokenReader struct {
 	limits []contracts.Limit
+	err    error
 	calls  int
 	seen   string
 }
 
-func (f *fakeTokenReader) read(_ context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+func (f *fakeTokenReader) read(_ context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 	f.calls++
 	f.seen = access.Getenv(claudeOAuthEnv)
 	if f.seen == "" {
-		return nil, contracts.ErrLimitsUnavailable
+		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
-	return f.limits, nil
+	if f.err != nil {
+		return contracts.LimitReport{}, f.err
+	}
+	return contracts.LimitReport{Limits: f.limits}, nil
+}
+
+func refusedByVendor() error {
+	return fmt.Errorf("%w: %w: 401 Unauthorized", contracts.ErrLimitsUnavailable, contracts.ErrLimitsUnauthorized)
 }
 
 func claudePlugin(reader contracts.LimitReader) contracts.Plugin {
@@ -91,8 +100,8 @@ func TestUnreadableTokenLimitsDoNotRefuse(t *testing.T) {
 	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
 		t.Fatal(err)
 	}
-	failing := func(context.Context, contracts.ProbeAccess) ([]contracts.Limit, error) {
-		return nil, contracts.ErrLimitsUnavailable
+	failing := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
+		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
 	if err := tokenRefusal(t, BackendRequest{Connection: "claude:work"}, claudePlugin(failing)); err != nil {
 		t.Fatalf("err = %v, want unavailable limits to start the session", err)
@@ -192,4 +201,152 @@ func TestBuildBackendStartsAToken(t *testing.T) {
 	if !errors.Is(err, errBackendStarted) {
 		t.Fatalf("err = %v, want the backend to start with quota left", err)
 	}
+}
+
+func TestExpiredTokenRefusesTheSessionWithItsRemedy(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	reader := &fakeTokenReader{err: refusedByVendor()}
+	err := tokenRefusal(t, BackendRequest{Connection: "claude:work"}, claudePlugin(reader.read))
+	if !errors.Is(err, errClaudeTokenRefused) {
+		t.Fatalf("err = %v, want the refused token", err)
+	}
+	text := err.Error()
+	for _, want := range []string{"claude:work", "claude setup-token", "herrscher connection add claude:work --token"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("err = %q, want %q in the remedy", text, want)
+		}
+	}
+	if strings.Contains(text, claudeTokenSentinel) {
+		t.Fatalf("err = %q, must not carry the token", text)
+	}
+}
+
+func TestRefusedTokenDoesNotStartTheBackend(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	reader := &fakeTokenReader{err: refusedByVendor()}
+	req := BackendRequest{
+		Vendor:     contracts.VendorClaude,
+		Connection: "claude:work",
+		Plugins:    []contracts.Plugin{claudePlugin(reader.read)},
+		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
+	}
+	_, _, err := buildBackend(t.Context(), newHostMessages(), req)
+	if !errors.Is(err, errClaudeTokenRefused) {
+		t.Fatalf("err = %v, want the refused token before the backend starts", err)
+	}
+	if errors.Is(err, errBackendStarted) {
+		t.Fatal("the backend started with a refused token")
+	}
+}
+
+func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	reader := &fakeTokenReader{err: refusedByVendor()}
+	req := BackendRequest{Connection: "claude:work", Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Second}}
+	plugin := claudePlugin(reader.read)
+	if err := req.claudeTokenRefusal(t.Context(), newHostMessages(), plugin); !errors.Is(err, errClaudeTokenRefused) {
+		t.Fatalf("err = %v, want the refused token", err)
+	}
+
+	const renewed = "herrscher-sentinel-claude-oauth-renewed"
+	if err := fx.tokens.store(t.Context(), "claude:work", renewed); err != nil {
+		t.Fatal(err)
+	}
+	reader.err = nil
+	reader.limits = []contracts.Limit{{UsedPercent: 20}}
+	if err := req.claudeTokenRefusal(t.Context(), newHostMessages(), plugin); err != nil {
+		t.Fatalf("err = %v, want the renewed token to start the session at once", err)
+	}
+	if reader.seen != renewed {
+		t.Fatalf("the limit read saw %q, want the renewed token", reader.seen)
+	}
+}
+
+func TestOtherLimitFailuresStartTheSession(t *testing.T) {
+	failures := map[string]error{
+		"network":      errors.New("dial tcp: connection refused"),
+		"server error": fmt.Errorf("%w: 500 Internal Server Error", contracts.ErrLimitsUnavailable),
+		"rate limited": fmt.Errorf("%w: 429 Too Many Requests", contracts.ErrLimitsUnavailable),
+		"forbidden":    fmt.Errorf("%w: %w: 403", contracts.ErrLimitsUnavailable, errors.New("usage endpoint refused the request")),
+	}
+	for name, failure := range failures {
+		t.Run(name, func(t *testing.T) {
+			fx := isolateTokenTest(t)
+			if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+				t.Fatal(err)
+			}
+			reader := &fakeTokenReader{err: failure}
+			if err := tokenRefusal(t, BackendRequest{Connection: "claude:work"}, claudePlugin(reader.read)); err != nil {
+				t.Fatalf("err = %v, want the session to start", err)
+			}
+		})
+	}
+}
+
+func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	const renewed = "herrscher-sentinel-claude-oauth-renewed"
+	release := make(chan struct{})
+	defer close(release)
+	started := make(chan string, 4)
+	reader := func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
+		token := access.Getenv(claudeOAuthEnv)
+		started <- token
+		if token == claudeTokenSentinel {
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+			return contracts.LimitReport{}, refusedByVendor()
+		}
+		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 20}}}, nil
+	}
+	req := BackendRequest{Connection: "claude:work", Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Minute}}
+	plugin := claudePlugin(reader)
+
+	slow := make(chan error, 1)
+	go func() { slow <- req.claudeTokenRefusal(t.Context(), newHostMessages(), plugin) }()
+	if got := nextLimitRead(t, started); got != claudeTokenSentinel {
+		t.Fatalf("the first read ran with %q, want the old token", got)
+	}
+
+	if err := fx.tokens.store(t.Context(), "claude:work", renewed); err != nil {
+		t.Fatal(err)
+	}
+	fresh := make(chan error, 1)
+	go func() { fresh <- req.claudeTokenRefusal(t.Context(), newHostMessages(), plugin) }()
+	select {
+	case err := <-fresh:
+		if err != nil {
+			t.Fatalf("err = %v, want the renewed token to start the session while the old read is in flight", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the start with the renewed token joined the stale read and waited for it")
+	}
+	if got := nextLimitRead(t, started); got != renewed {
+		t.Fatalf("the second read ran with %q, want the renewed token", got)
+	}
+}
+
+func nextLimitRead(t *testing.T, started <-chan string) string {
+	t.Helper()
+	select {
+	case token := <-started:
+		return token
+	case <-time.After(5 * time.Second):
+		t.Fatal("no limit read started")
+	}
+	return ""
 }

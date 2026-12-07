@@ -42,6 +42,119 @@ worktrees. Closing a session leaves its refs where they are, under an
 incarnation no other session gets. Only local sessions take checkpoints: a
 session on another [host](remote.md), or in a scratch directory, has none.
 
+## Reading a session's changes
+
+`herrscher session changes --name <session> --json` returns the diff of the
+session's worktree against its base. When the session is created, the base is
+recorded in the state file as `base`: the ref given with `--base`, or, without
+one, the branch `HEAD` was on when the worktree was made, or its commit when
+`HEAD` was detached. `baseSource` is then `recorded`. When the requested base
+is not applied, because the session's branch or worktree already existed or the
+directory is not a git repository, nothing is recorded and the create reply says
+so. A session with no recorded base, including one created before the base was
+recorded, falls back to the repository's default branch on each call,
+`origin/HEAD` when it is set, otherwise the local `main` or `master`, and
+`baseSource` is `inferred`. A base starting with a dash is refused, at creation
+and when reading, because git would read it as an option. The comparison starts
+at the merge base of `HEAD` and the base, and
+includes uncommitted and untracked files, ignored files excluded.
+
+The verb only reads. It writes nothing to the state file, sends no event and
+notifies nobody. The uncommitted part is computed against a temporary copy of
+the git index, so the worktree's own index is left as it is. No object, index or
+ref is written: uncommitted and untracked content is read from the working tree.
+
+The JSON document:
+
+```json
+{
+  "session": "alpha",
+  "base": "origin/main",
+  "baseSource": "inferred",
+  "mergeBase": "3f2a…",
+  "head": "9c1d…",
+  "files": [
+    {
+      "path": "core/new.go",
+      "oldPath": "core/old.go",
+      "status": "renamed",
+      "binary": false,
+      "added": 4,
+      "removed": 1,
+      "patch": "diff --git …",
+      "truncated": false
+    }
+  ],
+  "totals": { "files": 1, "added": 4, "removed": 1 },
+  "truncated": false
+}
+```
+
+`oldPath` appears only for renamed files. `status` is one of `added`,
+`modified`, `deleted` or `renamed`. A binary file has `binary: true`, zero line
+counts and no patch text. `patch` holds at most 64 KiB per file, and the patches
+of one answer together at most 512 KiB. A file whose patch was cut has
+`truncated: true`, and the top-level `truncated` is true when any file was cut.
+Line counts in `totals` and `added`/`removed` are never cut. A session on another
+host is refused, and so is a repository with no base branch, a recorded base
+starting with a dash, or a session with no directory yet.
+
+An untracked file is read only when it is no larger than 64 KiB and does not
+look binary. A larger untracked file is listed with `truncated: true`, `added: 0`
+and no patch, so its line count is not known and the answer is marked truncated.
+At most 1000 files are listed in one answer; past that the answer is truncated.
+Git runs without optional locks and without terminal prompts, and every diff
+ignores the user's colour, external diff and textconv settings, so the output
+does not depend on the caller's git configuration.
+
+A member can read a session's changes. A viewer and an agent cannot, because the
+patch text is the session's own work and not a status line.
+
+## Listing worktrees
+
+`herrscher worktree list --json` lists the worktrees herrscher manages for this
+instance. It is read-only and touches neither the state file nor any git ref.
+Each linked session's worktree appears with its session name, and each worktree
+left under `.herrscher-sessions/<instance>/` with no session appears as an orphan,
+with `"session": null`. A plain directory there that is not a worktree of the
+repository is skipped.
+
+```json
+{"worktrees": [
+  {"path": "/repo/.herrscher-sessions/ab12/alpha", "repo": "/repo",
+   "session": "alpha", "missing": false, "branch": "session/ab12/alpha",
+   "base": "main", "head": "9f1c...", "dirty": true, "merged": false},
+  {"path": "/repo/.herrscher-sessions/ab12/old", "repo": "/repo",
+   "session": null, "missing": false, "branch": "session/ab12/old",
+   "base": "main", "head": "4d2e...", "dirty": false, "merged": true}
+]}
+```
+
+`dirty` counts uncommitted and untracked changes. `merged` is true when the
+worktree's HEAD is reachable from its base branch, and `null` when no base branch
+can be resolved. A session whose worktree directory no longer exists is listed
+with `"missing": true` and empty `branch` and `head`. A linked worktree that git
+can no longer read is listed with `"broken": true` and no git fields. An orphan is
+a directory under `.herrscher-sessions/<instance>/` that git recognises as its own
+worktree root; any other stray directory is skipped. Orphans are only found in
+repositories that a session of this instance points to, and the disk size of a
+worktree is not reported.
+
+A viewer and a member can list worktrees and branches. An agent cannot.
+
+`herrscher worktree branches --project=<name> --json` lists the branches of one
+workspace project's repository, for the new-session dialog. It answers with
+`current` (the branch checked out at the repository root, empty when detached),
+`default` (the base branch as `origin/HEAD` or local `main` or `master` resolves
+it, empty when none does) and `checkedOut`, the sorted branches checked out in
+any worktree of that repository. The project name is validated as a single
+directory name and the repository must be the root of a git worktree inside the
+workspace, so no other path is read. The verb is read-only and writes nothing.
+
+```json
+{"project": "work", "current": "main", "default": "main",
+ "checkedOut": ["main", "session/ab12/alpha"]}
+```
 
 ## The state file
 
@@ -52,6 +165,10 @@ state, and the refusal names the file and says to delete it, then start
 `herrscher serve` again to create a new state. Nothing is converted and no copy
 is kept: the file is left as it is, and the worktrees and branches its sessions
 used stay in their repositories.
+
+The daemon writes the file only when its bytes change, in the order the changes
+were made, so an older state never replaces a newer one on disk. A change whose
+write fails is undone in memory as well, and the caller gets the error.
 
 ### The instance id
 

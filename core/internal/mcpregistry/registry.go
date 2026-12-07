@@ -11,6 +11,9 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
+	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -43,13 +46,22 @@ func readEnv(ctx context.Context, dir string, record state.MCPServer) (map[strin
 	return env, err
 }
 
-// Resolve returns the server of the record with its environment values read from the vault in dir.
-func Resolve(ctx context.Context, record state.MCPServer, dir string) (agent.MCPServer, error) {
-	env, err := readEnv(ctx, dir, record)
+// Resolve returns the server of the record with its environment and, for an OAuth server, its token renewed once on a 401.
+func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.MCPServer, error) {
+	return resolve(ctx, record, keeper, false)
+}
+
+// Renew is Resolve with the access token renewed first, for a caller that the server just refused.
+func Renew(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.MCPServer, error) {
+	return resolve(ctx, record, keeper, true)
+}
+
+func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, renew bool) (agent.MCPServer, error) {
+	env, err := readEnv(ctx, keeper.Dir, record)
 	if err != nil {
 		return agent.MCPServer{}, err
 	}
-	return agent.MCPServer{
+	server := agent.MCPServer{
 		Name:     record.Name,
 		Type:     record.Transport,
 		URL:      record.URL,
@@ -57,7 +69,63 @@ func Resolve(ctx context.Context, record state.MCPServer, dir string) (agent.MCP
 		Args:     record.Args,
 		Env:      env,
 		Disabled: record.Status == state.MCPDisabled,
-	}, nil
+		OAuth:    record.OAuth != nil,
+	}
+	if record.OAuth == nil || server.Disabled {
+		return server, nil
+	}
+	if urlErr := mcpauth.CheckServerURL(record.URL); urlErr != nil {
+		return agent.MCPServer{}, urlErr
+	}
+	if keeper.isHeldUnavailable(record.Name) {
+		return agent.MCPServer{}, oauthflow.ErrProviderUnavailable
+	}
+	bounded, cancel := context.WithTimeout(ctx, launchBudget)
+	defer cancel()
+	renewed, err := authorized(bounded, record, keeper, server, renew)
+	if err != nil && ctx.Err() == nil && bounded.Err() != nil && !NeedsSignIn(err) {
+		err = fmt.Errorf("%w: no answer within %s: %w", oauthflow.ErrProviderUnavailable, launchBudget, err)
+	}
+	switch {
+	case ProviderUnavailable(err):
+		keeper.holdUnavailable(record.Name)
+	case err == nil:
+		keeper.clearUnavailable(record.Name)
+	}
+	return renewed, err
+}
+
+func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, server agent.MCPServer, renew bool) (agent.MCPServer, error) {
+	token, err := accessToken(ctx, keeper, record, renew)
+	if err != nil {
+		return agent.MCPServer{}, err
+	}
+	withToken := bearer(server, token)
+	if renew || !refusedBy(ctx, keeper, withToken) {
+		return withToken, nil
+	}
+	token, err = accessToken(ctx, keeper, record, true)
+	if err != nil {
+		return agent.MCPServer{}, err
+	}
+	renewed := bearer(server, token)
+	if refusedBy(ctx, keeper, renewed) {
+		return agent.MCPServer{}, oauthflow.ErrNeedsSignIn
+	}
+	return renewed, nil
+}
+
+func bearer(server agent.MCPServer, token string) agent.MCPServer {
+	server.Headers = map[string]string{"Authorization": "Bearer " + token}
+	return server
+}
+
+func refusedBy(ctx context.Context, keeper *Keeper, server agent.MCPServer) bool {
+	if server.URL == "" {
+		return false
+	}
+	refused, err := mcpweight.Unauthorized(ctx, keeper.Client(), server)
+	return err == nil && refused
 }
 
 // Scope says which servers a session keeps: its agent's set, inherited from its parent when the agent has none, then its own cut.
@@ -67,15 +135,18 @@ type Scope struct {
 	Session string
 }
 
-// Servers returns every server of the registry, sorted by name, with its environment values read from the vault in dir.
-func Servers(ctx context.Context, store *state.State, dir string, scope Scope) ([]agent.MCPServer, error) {
+// Servers returns the usable servers of the registry sorted by name; an OAuth server that cannot sign in is marked and left out.
+func Servers(ctx context.Context, store *state.State, keeper *Keeper, scope Scope) ([]agent.MCPServer, error) {
 	records := store.SnapshotMCPServers()
 	kept := store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
 	servers := make([]agent.MCPServer, 0, len(records))
 	for idx := range records {
-		server, err := Resolve(ctx, records[idx], dir)
+		server, usable, err := usableServer(ctx, store, keeper, records[idx])
 		if err != nil {
 			return nil, err
+		}
+		if !usable {
+			continue
 		}
 		server.Unused = !slices.Contains(kept, server.Name)
 		servers = append(servers, server)
@@ -83,10 +154,28 @@ func Servers(ctx context.Context, store *state.State, dir string, scope Scope) (
 	return servers, nil
 }
 
+func usableServer(ctx context.Context, store *state.State, keeper *Keeper, record state.MCPServer) (agent.MCPServer, bool, error) {
+	server, err := Resolve(ctx, record, keeper)
+	switch {
+	case NeedsSignIn(err):
+		return agent.MCPServer{}, false, MarkSignInNeeded(store, record.Name)
+	case ProviderUnavailable(err):
+		return agent.MCPServer{}, false, markUnavailable(store, record.Name)
+	case err != nil:
+		return agent.MCPServer{}, false, err
+	}
+	if record.Cause == CauseOAuthUnavailable {
+		if err := markAvailable(store, record.Name); err != nil {
+			return agent.MCPServer{}, false, err
+		}
+	}
+	return server, true, nil
+}
+
 // Source returns the registry of store as the MCP source of a session with the given scope.
-func Source(ctx context.Context, store *state.State, dir string, scope Scope) agent.MCPSource {
+func Source(ctx context.Context, store *state.State, keeper *Keeper, scope Scope) agent.MCPSource {
 	return func() ([]agent.MCPServer, error) {
-		return Servers(ctx, store, dir, scope)
+		return Servers(ctx, store, keeper, scope)
 	}
 }
 
@@ -111,10 +200,11 @@ func ForgetServer(ctx context.Context, dir, server string) (int, error) {
 		return 0, &agent.InvalidMCPNameError{Name: server}
 	}
 	prefix := agent.VaultNameOfEnv(server, "")
+	slot := OAuthSlot(server)
 	removed := 0
 	err := vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
 		for _, info := range opened.List() {
-			if !strings.HasPrefix(info.Name, prefix) {
+			if !strings.HasPrefix(info.Name, prefix) && info.Name != slot {
 				continue
 			}
 			if err := opened.Remove(info.Name); err != nil {

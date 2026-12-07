@@ -197,7 +197,7 @@ func leadAccount(accounts []windowAccount) windowAccount {
 func accountSegment(entry windowAccount, now time.Time, text *renderer) [2]string {
 	pace := PaceOf(entry.limit, now)
 	head := termpaint.Paint(text.pal.Dim, accountMark) + accountName(entry.account, text) + " "
-	bar := sizedBar(entry.limit, pace, text.pal, cardBarWidth)
+	bar := sizedBar(entry.limit, pace, text.pal.Fill, text.pal, cardBarWidth)
 	top := head + bar + " " + resetLabel(entry.limit, now, text)
 	bottom := strings.Repeat(" ", termpaint.Width(head)) + termpaint.PadLeft(limitPercent(entry.limit, text), cardBarWidth)
 	return [2]string{top, bottom}

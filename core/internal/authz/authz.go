@@ -129,16 +129,12 @@ const (
 	ConnectorPropose
 )
 
-// Request is one invocation awaiting a verdict. Access is the resource and level
-// the verb declares, nil when the table holds no declaration. Granted lists the
-// levels the subject holds on that resource. Connector is the class of a
-// connector verb, the zero value for every other verb.
+// Request is one invocation awaiting a verdict, with the access its verb declares.
 type Request struct {
 	Principal   Principal
 	Path        []string
 	Contributed bool
 	Access      *contracts.Access
-	Granted     []contracts.Level
 	Connector   ConnectorClass
 	Subject     Subject
 	Person      string
@@ -184,14 +180,6 @@ type Refusal struct {
 	Needed     Role
 }
 
-// Unreached reports whether a role that runs a connector verb still lacks the declared level on its resource. Owner and operator hold every level, and a gateway verb carries no level grant: only its role rule decides.
-func Unreached(req Request, role Role) bool {
-	if req.Access == nil || req.Connector == NotConnector || role == RoleOwner || role == RoleOperator {
-		return false
-	}
-	return permits(role, strings.Join(req.Path, " "), req.Contributed, req.Connector) && !slices.Contains(req.Granted, req.Access.Level)
-}
-
 type definition struct {
 	allowAll bool
 	allow    []string
@@ -206,7 +194,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOperator:
 		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), plugins: true}, true
 	case RoleMember:
-		return definition{allow: append(viewerVerbs(), agentVerbs()...), deny: agentDenies()}, true
+		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies()}, true
 	case RoleViewer:
 		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
@@ -244,7 +232,7 @@ func agentDenies() []string {
 		sessionCreate,
 		"session close", "session archive", "session resume", "session interrupt",
 		"session switch", "session set-budget",
-	}, mcpWrites()...)
+	}, append(mcpWrites(), mcpHeader)...)
 }
 
 func viewerVerbs() []string {
@@ -259,12 +247,16 @@ func viewerVerbs() []string {
 		"memory search", "memory locate",
 		"session issue list", "session issue show",
 		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
-		"session pr status", "session pr checks", "session pr comments", "session get-mode",
+		"session pr status", "session pr show", "session pr checks", "session pr comments", "worktree list", "worktree branches", "session get-mode",
 	}
 }
 
+func memberVerbs() []string {
+	return []string{"session changes"}
+}
+
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, mcpWrites()...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (
@@ -275,6 +267,7 @@ const (
 	mcpEnable  = "mcp enable"
 	mcpDisable = "mcp disable"
 	mcpRule    = "mcp rule"
+	mcpHeader  = "mcp header"
 )
 
 func mcpWrites() []string {

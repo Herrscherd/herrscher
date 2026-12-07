@@ -12,8 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 // Handler holds the dependencies the session/service/agent commands act on.
@@ -32,6 +34,7 @@ type Handler struct {
 	agents           agentStore
 	botTokens        botTokens
 	st               *state.State
+	mcpKeeper        *mcpregistry.Keeper
 	messages         *clitext.Messages
 	defaultCmd       string
 	defaultGateways  []string
@@ -437,7 +440,7 @@ type coordinationReader interface {
 // which per-session participant journals live (participants/<name>.log). agents
 // owns the durable agent homes used to provision sessions.
 func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, up updater, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error)) *Handler {
-	return &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
+	return &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, mcpKeeper: mcpregistry.NewKeeper(vault.DefaultDir()), defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
 }
 
 // SetTerminalAdmin wires the terminal (TUI) channel admin used to route

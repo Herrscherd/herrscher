@@ -173,6 +173,14 @@ the same token and only for github.com:
   state, draft flag, mergeability and head commit. If the state cannot be stored,
   the status is still shown, with a notice that the state was not recorded; in
   `--json` the field `unrecorded` is then `true`.
+- `herrscher session pr show --name <session>` shows what the daemon already recorded
+  for the pull request of the session. It does not ask the forge, does not refresh
+  the state, does not publish any notice and does not write the session state. Without
+  a recorded pull request it says `no pull request recorded for session <name>`; in
+  `--json` it prints `{"recorded":false}`. With one, `--json` prints `recorded`, `number`,
+  `url`, `state`, `draft`, `merge`, `checks`, `headSha`, `revision` and `latestReview`, the
+  last values as the daemon stored them at the last refresh. Use `session pr status` to read
+  the forge again.
 - `herrscher session pr checks --name <session>` lists the check runs of its head
   commit, reading every page up to a fixed bound.
 - `herrscher session pr comments --name <session>` lists the review threads, the

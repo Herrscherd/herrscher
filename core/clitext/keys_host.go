@@ -149,7 +149,6 @@ const (
 	HostFaultPersonIDMissing        = "cli.host.fault.person_id_missing"
 	HostFaultPersonOperator         = "cli.host.fault.person_operator"
 	HostFaultApprovalPerson         = "cli.host.fault.approval_person"
-	HostFaultLevelUnheld            = "cli.host.fault.level_unheld"
 	HostFaultRefusalOtherSession    = "cli.host.fault.refusal_other_session"
 	HostFaultRefusalOtherPerson     = "cli.host.fault.refusal_other_person"
 	HostFaultRefusalNeedsRole       = "cli.host.fault.refusal_needs_role"
@@ -224,7 +223,6 @@ func hostKeys() map[Key][]string {
 		HostFaultPersonIDMissing:        nil,
 		HostFaultPersonOperator:         nil,
 		HostFaultApprovalPerson:         {ParamPerson},
-		HostFaultLevelUnheld:            {ParamVerb, ParamLevel, ParamResource},
 		HostFaultRefusalOtherSession:    {ParamVerb, ParamSession, ParamOwnSession},
 		HostFaultRefusalOtherPerson:     {ParamVerb, ParamSession, ParamOwner, ParamPrincipal, ParamPerson},
 		HostFaultRefusalNeedsRole:       {ParamVerb, ParamNeeded, ParamPrincipal, ParamHeld},

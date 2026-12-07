@@ -35,7 +35,7 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if flags.sub == worktreeSubMove {
 		return runWorktreeMove(ctx, cliMessages, flags)
 	}
-	if flags.sub != "materialize" && (flags.repo == "" || flags.name == "") {
+	if flags.sub != worktreeSubMaterialize && (flags.repo == "" || flags.name == "") {
 		return &worktreeFlagsError{Sub: flags.sub}
 	}
 	if namespacedWorktreeSub(flags.sub) && !instanceid.Validate(flags.instance) {
@@ -50,6 +50,7 @@ const (
 	worktreeSubPreExisting = "pre-existing"
 	worktreeSubRemove      = "remove"
 	worktreeSubMove        = "move"
+	worktreeSubMaterialize = "materialize"
 )
 
 func namespacedWorktreeSub(sub string) bool {
@@ -112,7 +113,7 @@ func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMess
 		return emitJSON(map[string]bool{"preExisting": worktrees.PreExisting(ctx, file.repo, file.name)})
 	case worktreeSubRemove:
 		return removeWorktree(ctx, worktrees, file)
-	case "materialize":
+	case worktreeSubMaterialize:
 		if file.mcp {
 			return provisionWorktreeMCP(ctx, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
 		}
@@ -126,11 +127,11 @@ func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMess
 }
 
 func createWorktree(ctx context.Context, wt *worktree.Worktreer, f worktreeFlags) error {
-	path, err := wt.Create(ctx, f.repo, f.name, f.base)
+	checkout, err := wt.Checkout(ctx, f.repo, f.name, f.base)
 	if err != nil {
 		return err
 	}
-	return emitJSON(map[string]string{"path": path})
+	return emitJSON(map[string]string{"path": checkout.Path, "base": checkout.Base})
 }
 
 func removeWorktree(ctx context.Context, wt *worktree.Worktreer, f worktreeFlags) error {

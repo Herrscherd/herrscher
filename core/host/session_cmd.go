@@ -43,6 +43,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		sessionSendVerb(sessions),
 		sessionPickVerb(cliMessages, lang, approvals, sessions),
 		sessionInfoVerb(store, partDir, sessions, models),
+		sessionChangesVerb(cliMessages, lang, store),
 		sessionOverviewVerb(overviewSource{st: store, partDir: partDir, sessions: sessions, approvals: approvals, tallies: newTallyCache(), seen: seen}),
 		sessionSeenVerb(seen),
 		sessionScrollbackVerb(partDir, lang),

@@ -54,6 +54,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionTokenVendor, clitext.HostFaultConnectionClaudeOnly},
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
 		{errClaudeTokenExhausted, clitext.HostFaultClaudeQuotaExhausted},
+		{errClaudeTokenRefused, clitext.HostFaultClaudeAccessRefused},
+		{errMCPSessionName, clitext.MCPErrSessionName},
 		{config.ErrKeysVaultName, "cli.host.fault.keys_vault_name"},
 		{keyproxy.ErrKeyVault, "cli.host.fault.key_vault"},
 		{vault.ErrUnknownVersion, "cli.host.fault.vault_unknown_version"},
@@ -115,6 +117,10 @@ func hostErrorKeys() []hostErrorKey {
 		{errApproveModeUsage, "cli.host.fault.approve_mode_usage"},
 		{errApproveRuleUsesRules, "cli.host.fault.approve_rule_uses_rules"},
 		{errApproveAskUnauthenticated, "cli.host.fault.approve_ask_unauthenticated"},
+		{errMCPHeaderUnauthenticated, "cli.host.fault.mcp_header_unauthenticated"},
+		{errMCPHeaderNotYours, "cli.host.fault.mcp_header_not_yours"},
+		{errMCPHeaderUnavailable, "cli.host.fault.mcp_header_unavailable"},
+		{errMCPHeaderNoDaemon, "cli.host.fault.mcp_header_no_daemon"},
 		{errSeedWithoutApprovalDesk, "cli.host.fault.seed_without_approval_desk"},
 		{errMemoryLocateUnsupported, "cli.host.fault.memory_locate_unsupported"},
 		{errMemoryForgetUnsupported, "cli.host.fault.memory_forget_unsupported"},
@@ -134,6 +140,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errSourceNotSet, "cli.host.fault.source_not_set"},
 		{errWorktreeSubcommand, "cli.host.fault.worktree_subcommand"},
 		{errWorktreeMaterializeRequired, "cli.host.fault.worktree_materialize_required"},
+		{errWorktreeSessionsRead, "cli.host.fault.worktree_sessions_read"},
+		{errWorktreeStat, "cli.host.fault.worktree_stat"},
 		{errSeedTimeout, "cli.host.fault.seed_timeout"},
 		{errSeedArchivedSession, "cli.host.fault.seed_archived_session"},
 		{errNoBackendPlugin, "cli.host.fault.no_backend_plugin"},
@@ -308,9 +316,6 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	}
 	if refusedText, ok := authzRefusalText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: refusedText, cause: err}
-	}
-	if levelText, ok := levelUnheldText(cliMessages, resolved, err); ok {
-		return localizedHostError{text: levelText, cause: err}
 	}
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}

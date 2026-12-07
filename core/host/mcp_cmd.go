@@ -15,7 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -39,7 +38,7 @@ type mcpWeightRequest struct {
 	asJSON bool
 }
 
-func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State) contracts.Cmd {
+func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) contracts.Cmd {
 	return contracts.New(nsMCP, verbWeight).
 		Help(clitext.CmdHelpToolWeight).
 		ValueParam(paramAgent, clitext.CmdParamToolWeightAgent, true).
@@ -47,16 +46,16 @@ func mcpWeightVerb(cliMessages *clitext.Messages, lang languageSource, agents ag
 		ValueParam(paramMCPRole, clitext.CmdParamToolWeightRole, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			req := mcpWeightRequest{agent: in.Get(paramAgent), role: in.Get(paramMCPRole), deep: in.Bool(paramMCPDeep), asJSON: in.JSON}
-			return cli.Data(mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, req))
+			return cli.Data(mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, keeper, req))
 		})
 }
 
-func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, req mcpWeightRequest) (string, error) {
+func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest) (string, error) {
 	found, ok := agents.Get(req.agent)
 	if !ok {
 		return "", &UnknownError{Kind: kindAgent, Name: req.agent}
 	}
-	found.MCPSource = mcpregistry.Source(ctx, store, vault.DefaultDir(), mcpregistry.Scope{Agent: req.agent})
+	found.MCPSource = mcpregistry.Source(ctx, store, keeper, mcpregistry.Scope{Agent: req.agent})
 	servers, selection, err := weightServers(found, req.role)
 	if err != nil {
 		return "", localizedMCPProfileError(cliMessages, lang, req.agent, err)

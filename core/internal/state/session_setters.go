@@ -44,20 +44,26 @@ func (s Session) MemoryRoots() (string, string) {
 // locking and persistence: a missing session, or a project already pinned to the
 // same value, is a no-op rather than a rewrite of state.json.
 func (s *State) SetProjectPinned(name, project string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for idx := range s.Sessions {
-		if s.Sessions[idx].Name != name {
-			continue
+	return s.commit(func() (func(), bool) {
+		idx, ok := s.sessionIndexLocked(name)
+		if !ok {
+			return nil, false
 		}
-		if s.Sessions[idx].MemoryProject == project && s.Sessions[idx].ProjectPinned {
-			return nil
+		sess := &s.Sessions[idx]
+		if sess.MemoryProject == project && sess.ProjectPinned {
+			return nil, false
 		}
-		s.Sessions[idx].MemoryProject = project
-		s.Sessions[idx].ProjectPinned = true
-		return s.saveLocked()
-	}
-	return nil
+		previousProject, previousPinned := sess.MemoryProject, sess.ProjectPinned
+		sess.MemoryProject, sess.ProjectPinned = project, true
+		return func() {
+			if idx, ok := s.sessionIndexLocked(name); ok {
+				sess := &s.Sessions[idx]
+				if sess.MemoryProject == project && sess.ProjectPinned {
+					sess.MemoryProject, sess.ProjectPinned = previousProject, previousPinned
+				}
+			}
+		}, true
+	})
 }
 
 // SetPausedReason records why a session halted on a budget cap ("" clears it,

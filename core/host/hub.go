@@ -355,6 +355,7 @@ func sessionInfos(st *state.State, partDir string, policy compactionPolicy, term
 			ContextWindow:      policy.limits.LimitFor(live.Vendor, terms(live).window),
 			Language:           knownSessionLanguage(live),
 			PullRequest:        sessionPullRequest(live),
+			Base:               live.Base,
 		})
 	}
 	return out

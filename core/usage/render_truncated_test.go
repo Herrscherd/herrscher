@@ -124,7 +124,7 @@ func assertNoReadableDataLine(t *testing.T, name string, render func() ([]string
 
 func TestLimitBarDrawsNoPaceMarkerWithoutAKnownReset(t *testing.T) {
 	limit := contracts.Limit{Window: contracts.LimitWeekly, UsedPercent: 30, Span: 7 * hoursPerDay * time.Hour}
-	if bar := limitBar(limit, PaceOf(limit, time.Now()), termpaint.Palette{}); strings.Contains(bar, markerCell) {
+	if bar := sizedBar(limit, PaceOf(limit, time.Now()), termpaint.Palette{}.Fill, termpaint.Palette{}, barWidth); strings.Contains(bar, markerCell) {
 		t.Errorf("bar = %q, want no pace marker without a reset time", bar)
 	}
 }

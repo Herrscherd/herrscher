@@ -29,11 +29,10 @@ func mcpTestRegistry(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, *s
 
 func mcpTestRegistryAt(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, *state.State, string) {
 	t.Helper()
-	useVaultState(t)
 	path := filepath.Join(t.TempDir(), "state.json")
 	store := state.NewState(path)
 	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil) {
+	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, testKeeper(t)) {
 		cmds[cmd.Path[1]] = cmd
 	}
 	return cmds, store, path
@@ -71,7 +70,7 @@ func docsEnv(t *testing.T, store *state.State) map[string]string {
 	if !ok {
 		t.Fatal(`server "docs" is not registered`)
 	}
-	server, err := mcpregistry.Resolve(context.Background(), record, vault.DefaultDir())
+	server, err := mcpregistry.Resolve(context.Background(), record, mcpregistry.NewKeeper(vault.DefaultDir()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +298,7 @@ func TestMCPRemoveKeepsTheVaultWhenTheRegistryCannotSave(t *testing.T) {
 		return os.WriteFile(name, data, perm)
 	})
 	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, fakeProbe("", true), nil, nil) {
+	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, fakeProbe("", true), nil, nil, testKeeper(t)) {
 		cmds[cmd.Path[1]] = cmd
 	}
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-bin", paramMCPEnv: `{"TOKEN":"` + knownMCPSecret + `"}`}); err != nil {
@@ -325,7 +324,7 @@ func TestMCPRemoveForgetsTheVaultEntries(t *testing.T) {
 	if len(store.SnapshotMCPServers()) != 0 {
 		t.Fatal("remove must drop the server from the registry")
 	}
-	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, vault.DefaultDir()); err == nil {
+	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
 		t.Fatal("remove must leave no value of the server in the vault")
 	}
 }
@@ -344,10 +343,10 @@ func TestMCPRemoveErasesTheVaultEntriesOfAServerTheRegistryNoLongerHolds(t *test
 	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err != nil {
 		t.Fatalf("remove of a server the registry no longer holds, with its vault entry left: %v", err)
 	}
-	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, vault.DefaultDir()); err == nil {
+	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
 		t.Fatal("remove must erase the vault entry of the server the registry no longer holds")
 	}
-	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "notes", EnvKeys: []string{"KEY"}}, vault.DefaultDir()); err != nil {
+	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "notes", EnvKeys: []string{"KEY"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err != nil {
 		t.Fatalf("remove of docs must keep the vault entry of notes: %v", err)
 	}
 }
@@ -378,7 +377,7 @@ func TestMCPRemoveRetriedAfterTheVaultFailedErasesTheEntries(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err != nil {
 		t.Fatalf("the retry of remove must succeed once it erases the entries: %v", err)
 	}
-	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, vault.DefaultDir()); err == nil {
+	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
 		t.Fatal("the retry must leave no vault entry of the server")
 	}
 }

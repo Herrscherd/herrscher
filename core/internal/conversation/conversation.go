@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -28,6 +29,7 @@ const (
 	fileMode             = 0o600
 	scannerInitialBuffer = 1 << 20
 	scannerMaxLine       = 64 << 20
+	tailWindow           = 64 << 10
 	uuidBytes            = 16
 	uuidVersionIndex     = 6
 	uuidVariantIndex     = 8
@@ -60,20 +62,57 @@ func Position(home, dir, token string) (string, error) {
 	if err := checkToken(token); err != nil {
 		return "", err
 	}
-	lines, err := readLines(home, dir, token)
+	last, err := lastMessageID(home, dir, token)
 	if err != nil {
 		return "", err
-	}
-	last := ""
-	for _, line := range lines {
-		if id := uuidOf(line); id != "" {
-			last = id
-		}
 	}
 	if last == "" {
 		return Start, nil
 	}
 	return last, nil
+}
+
+func lastMessageID(home, dir, token string) (string, error) {
+	file, err := openTranscript(home, transcriptName(dir, token))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%w: no transcript for %s", ErrUnsupported, token)
+	}
+	if err != nil {
+		return "", err
+	}
+	last, err := tailMessageID(file)
+	return last, errors.Join(err, file.Close())
+}
+
+func tailMessageID(file *os.File) (string, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+	for window := int64(tailWindow); ; window *= 2 {
+		start := max(info.Size()-window, 0)
+		messageID, err := messageIDFrom(file, start, info.Size())
+		if err != nil || messageID != "" || start == 0 {
+			return messageID, err
+		}
+	}
+}
+
+func messageIDFrom(file *os.File, start, size int64) (string, error) {
+	raw := make([]byte, size-start)
+	if _, err := file.ReadAt(raw, start); err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	lines := bytes.Split(raw, []byte{'\n'})
+	if start > 0 {
+		lines = lines[1:]
+	}
+	for index := len(lines) - 1; index >= 0; index-- {
+		if id := uuidOf(bytes.TrimSpace(lines[index])); id != "" {
+			return id, nil
+		}
+	}
+	return "", nil
 }
 
 // Fork copies the transcript of token in srcDir up to and including message
@@ -185,6 +224,15 @@ func readTranscript(home, name string) ([]byte, error) {
 	}
 	raw, readErr := root.ReadFile(name)
 	return raw, errors.Join(readErr, root.Close())
+}
+
+func openTranscript(home, name string) (*os.File, error) {
+	root, err := os.OpenRoot(projectsDir(home))
+	if err != nil {
+		return nil, err
+	}
+	file, openErr := root.Open(name)
+	return file, errors.Join(openErr, root.Close())
 }
 
 func splitLines(raw []byte) ([][]byte, error) {

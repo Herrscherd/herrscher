@@ -1,0 +1,14 @@
+package clitext
+
+// Notices of the session creation verb.
+const (
+	SessionCreateBaseIgnored       = "cli.session.create.base_ignored"
+	SessionCreateBaseIgnoredShared = "cli.session.create.base_ignored_shared"
+)
+
+func sessionCreateBaseKeys() map[Key][]string {
+	return map[Key][]string{
+		SessionCreateBaseIgnored:       {ParamRef},
+		SessionCreateBaseIgnoredShared: {ParamRef},
+	}
+}

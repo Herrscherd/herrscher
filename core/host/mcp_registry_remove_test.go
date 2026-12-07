@@ -24,7 +24,7 @@ func TestMCPRemoveRefusesANameThatReachesAnotherServersSecret(t *testing.T) {
 	if !ok {
 		t.Fatal("the refused remove dropped server a from the registry")
 	}
-	server, err := mcpregistry.Resolve(context.Background(), record, vault.DefaultDir())
+	server, err := mcpregistry.Resolve(context.Background(), record, mcpregistry.NewKeeper(vault.DefaultDir()))
 	if err != nil || server.Env["b.TOKEN"] != knownMCPSecret {
 		t.Fatalf("the secret of server a after the refused remove = %v, %v, want it kept", server.Env, err)
 	}

@@ -8,12 +8,13 @@ import (
 
 const (
 	// DefaultWait bounds how long a sign in waits for the operator to finish it in the browser.
-	DefaultWait    = 10 * time.Minute
-	refreshSkew    = 60 * time.Second
-	maxAnswerBytes = 64 << 10
-	requestTimeout = 30 * time.Second
-	revokeTimeout  = 10 * time.Second
-	answerDrain    = 2 * time.Second
+	DefaultWait     = 10 * time.Minute
+	refreshSkew     = 60 * time.Second
+	maxAnswerBytes  = 64 << 10
+	requestTimeout  = 30 * time.Second
+	revokeTimeout   = 10 * time.Second
+	defaultLifetime = time.Hour
+	answerDrain     = 2 * time.Second
 )
 
 // Pages are the texts of the page the browser gets after the provider's redirect.
@@ -45,6 +46,10 @@ var (
 	ErrNeedsSignIn = errors.New("this instance is marked to sign in again: remove it, then add it again")
 	// ErrTokensBusy reports a remove or a refresh that gave up waiting for a refresh of the same instance in flight: nothing was written.
 	ErrTokensBusy = errors.New("the tokens of this instance are being refreshed: try again once the refresh ends")
+	// ErrForbiddenAddress reports a call whose provider name resolved to an address the sign in may not reach.
+	ErrForbiddenAddress = errors.New("the provider name resolves to an address the sign in may not reach")
+	// ErrInsecureRedirect reports a provider that redirected the sign in to a target that is not https.
+	ErrInsecureRedirect = errors.New("the provider redirected the sign in to a target that is not https")
 	// ErrNoTokens reports an instance the host holds no token for.
 	ErrNoTokens = errors.New("the host holds no token for this instance: sign in again")
 )

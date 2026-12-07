@@ -265,6 +265,6 @@ func currentHash(home homeFS, rel string) (string, error) {
 
 func carriesEnvironment(selection MCPSelection) bool {
 	return slices.ContainsFunc(selection.Servers, func(server MCPServer) bool {
-		return len(server.Env) > 0
+		return len(server.Env) > 0 || len(server.Headers) > 0
 	})
 }

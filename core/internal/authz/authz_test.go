@@ -152,7 +152,7 @@ func TestHumanRefusalNamesTheRoleThatWouldRunIt(t *testing.T) {
 }
 
 func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "post"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}, Granted: []contracts.Level{contracts.LevelSend}}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "post"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}}
 	if ok, why := Decide(r, RoleAgent); !ok {
 		t.Fatalf("agent must reach the verbs its capabilities block promises: %+v", why)
 	}
@@ -800,7 +800,7 @@ func TestSessionsDoNotRunAnUndeclaredPluginVerbNorAskForIt(t *testing.T) {
 }
 
 func TestDeclaredPluginVerbKeepsTheRoleRule(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "read"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelRead}, Granted: []contracts.Level{contracts.LevelRead}}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "read"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelRead}}
 	if ok, why := Decide(r, RoleAgent); !ok {
 		t.Fatalf("agent refused a declared plugin verb: %+v", why)
 	}
@@ -828,60 +828,29 @@ func TestUndeclaredConcernsContributedVerbsOnly(t *testing.T) {
 	}
 }
 
-func TestAConnectorVerbNeedsItsLevelGrantedToTheSubject(t *testing.T) {
-	cases := []struct {
-		name    string
-		access  contracts.Access
-		granted []contracts.Level
-		runs    bool
+func TestSessionReadVerbsByRole(t *testing.T) {
+	principal := Principal{ID: "chat:1"}
+	tests := []struct {
+		path                  []string
+		viewer, member, agent bool
 	}{
-		{"connection read with read", contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelRead}, []contracts.Level{contracts.LevelRead}, true},
-		{"connection send with read only", contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelRead}, false},
-		{"connection send with send", contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelSend}, true},
-		{"folder read with read", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelRead}, []contracts.Level{contracts.LevelRead}, true},
-		{"folder write with read only", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelWrite}, []contracts.Level{contracts.LevelRead}, false},
-		{"folder write with write", contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelWrite}, []contracts.Level{contracts.LevelWrite}, true},
-		{"mailbox admin with send only", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelAdmin}, []contracts.Level{contracts.LevelSend}, false},
-		{"mailbox admin with admin", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelAdmin}, []contracts.Level{contracts.LevelAdmin}, true},
-		{"mailbox send with send", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}, []contracts.Level{contracts.LevelSend}, true},
-		{"mailbox read with nothing granted", contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelRead}, nil, false},
+		{[]string{"session", "pr", "show"}, true, true, false},
+		{[]string{"worktree", "list"}, true, true, false},
+		{[]string{"worktree", "branches"}, true, true, false},
+		{[]string{"session", "changes"}, false, true, false},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			r := Request{Principal: SessionPrincipal("revue"), Path: []string{"verb"}, Contributed: true, Access: &tc.access, Granted: tc.granted, Connector: ConnectorRead}
-			if reached := !Unreached(r, RoleAgent); reached != tc.runs {
-				t.Fatalf("level reached = %v, want %v", reached, tc.runs)
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.path, " "), func(t *testing.T) {
+			r := req(principal, tt.path...)
+			if ok, why := Decide(r, RoleViewer); ok != tt.viewer {
+				t.Fatalf("viewer = %v, want %v: %+v", ok, tt.viewer, why)
+			}
+			if ok, why := Decide(r, RoleMember); ok != tt.member {
+				t.Fatalf("member = %v, want %v: %+v", ok, tt.member, why)
+			}
+			if ok, why := Decide(r, RoleAgent); ok != tt.agent {
+				t.Fatalf("agent = %v, want %v: %+v", ok, tt.agent, why)
 			}
 		})
-	}
-}
-
-func TestAGatewayVerbCarriesNoLevelGrant(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "read"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelRead}}
-	if Unreached(r, RoleAgent) {
-		t.Fatal("a gateway verb is refused for a level: only its role rule decides")
-	}
-	if ok, why := Decide(r, RoleAgent); !ok {
-		t.Fatalf("agent refused a declared gateway verb: %+v", why)
-	}
-}
-
-func TestOwnerAndOperatorHoldEveryDeclaredLevel(t *testing.T) {
-	r := Request{Principal: Principal{ID: LocalPrincipal}, Path: []string{"drive", "write"}, Contributed: true, Connector: ConnectorRead, Access: &contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}}
-	for _, role := range []Role{RoleOwner, RoleOperator} {
-		if Unreached(r, role) {
-			t.Fatalf("%s is refused a level it holds by role", role)
-		}
-	}
-}
-
-func TestASendVerbNeedsTheSendLevelAndAWriteGrantDoesNotPassIt(t *testing.T) {
-	send := &contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}
-	req := Request{Principal: SessionPrincipal("s1"), Path: []string{"mail", "send"}, Contributed: true, Connector: ConnectorSend, Access: send}
-	if !Unreached(Request{Principal: req.Principal, Path: req.Path, Contributed: true, Connector: ConnectorSend, Access: send, Granted: []contracts.Level{contracts.LevelWrite}}, RoleAgent) {
-		t.Fatal("a send ran for an agent holding only a write grant")
-	}
-	if Unreached(Request{Principal: req.Principal, Path: req.Path, Contributed: true, Connector: ConnectorSend, Access: send, Granted: []contracts.Level{contracts.LevelSend}}, RoleAgent) {
-		t.Fatal("a send was refused for an agent holding the send grant")
 	}
 }

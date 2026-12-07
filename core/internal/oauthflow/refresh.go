@@ -36,15 +36,13 @@ func NewRefresher(store Store, client *http.Client) *Refresher {
 	return &Refresher{store: store, client: client, revokeLimit: revokeTimeout, slots: make(map[string]chan struct{})}
 }
 
-// AccessFor returns a valid access token for slot, refreshing it first when it
-// is stale, for an instance whose endpoint is endpoint, such as one whose client
-// ID the operator gave in a setting of the instance. A refusal that names its
-// reason (invalid_grant, invalid_client or unauthorized_client) drops the tokens
-// of that slot and returns ErrReconnect. A refusal that names no reason keeps the
-// tokens, marks the slot to sign in again and returns ErrUnnamedRefusal once; a
-// marked slot returns ErrNeedsSignIn without asking the provider again. Other
-// failures keep the tokens. The other slots are untouched.
+// AccessFor returns a valid access token for slot, refreshing it when it is stale.
 func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (string, error) {
+	return r.Renew(ctx, slot, endpoint, "", false)
+}
+
+// Renew is AccessFor with the RFC 8707 resource and force, which refreshes a fresh token after a 401.
+func (r *Refresher) Renew(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint, resource string, force bool) (string, error) {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {
 		return "", err
@@ -57,7 +55,7 @@ func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contrac
 	if tokens.NeedsSignIn {
 		return "", ErrNeedsSignIn
 	}
-	if tokens.Fresh(time.Now()) {
+	if !force && tokens.Fresh(time.Now()) {
 		return tokens.AccessToken, nil
 	}
 	if tokens.RefreshToken == "" {
@@ -66,12 +64,15 @@ func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contrac
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", tokens.RefreshToken)
+	if resource != "" {
+		form.Set("resource", resource)
+	}
 	refreshed, err := exchange(ctx, clientOf(r.client), endpoint, form, ErrReconnect, ErrUnnamedRefusal)
 	if errors.Is(err, ErrReconnect) {
 		return "", r.reconnect(ctx, slot)
 	}
 	if errors.Is(err, ErrUnnamedRefusal) {
-		return "", r.markNeedsSignIn(ctx, slot, tokens, err)
+		return "", r.markNeedsSignIn(ctx, slot, tokens)
 	}
 	if err != nil {
 		return "", err
@@ -83,6 +84,16 @@ func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contrac
 		return "", err
 	}
 	return refreshed.AccessToken, nil
+}
+
+// Replace stores tokens for slot once a refresh of that slot in flight has ended.
+func (r *Refresher) Replace(ctx context.Context, slot string, tokens Tokens) error {
+	release, err := r.lockSlot(ctx, slot)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return r.store.Save(ctx, slot, tokens)
 }
 
 // Forget drops the tokens of slot. It waits for a refresh of that slot in
@@ -123,12 +134,12 @@ func (r *Refresher) revokeStored(ctx context.Context, slot string, endpoint cont
 	return revoke(ctx, r.client, endpoint, tokens, r.revokeLimit)
 }
 
-func (r *Refresher) markNeedsSignIn(ctx context.Context, slot string, tokens Tokens, cause error) error {
+func (r *Refresher) markNeedsSignIn(ctx context.Context, slot string, tokens Tokens) error {
 	tokens.NeedsSignIn = true
 	if err := r.store.Save(context.WithoutCancel(ctx), slot, tokens); err != nil {
-		return errors.Join(cause, err)
+		return errors.Join(ErrUnnamedRefusal, ErrNeedsSignIn, err)
 	}
-	return cause
+	return errors.Join(ErrUnnamedRefusal, ErrNeedsSignIn)
 }
 
 func (r *Refresher) reconnect(ctx context.Context, slot string) error {

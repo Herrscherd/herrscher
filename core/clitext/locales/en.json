@@ -3838,6 +3838,26 @@
     "other": "approve ask refused: the caller does not hold this session's approval token"
   },
   {
+    "id": "cli.host.fault.mcp_header_unauthenticated",
+    "description": "Erreur d'un en-tête MCP refusé car l'appelant ne détient pas le jeton de la session",
+    "other": "mcp header refused: the caller does not hold this session's token"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_not_yours",
+    "description": "Erreur d'un en-tête MCP refusé car le serveur n'est pas connecté pour cette session",
+    "other": "mcp header refused: the server is not signed in for this session"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_unavailable",
+    "description": "Erreur d'un en-tête MCP indisponible car le fournisseur n'a pas répondu à temps",
+    "other": "mcp header unavailable: the provider did not answer in time"
+  },
+  {
+    "id": "cli.host.fault.mcp_header_no_daemon",
+    "description": "Erreur d'un en-tête MCP demandé sans démon joignable sur la socket de l'opérateur",
+    "other": "herrscher mcp header: no daemon answers on the operator socket"
+  },
+  {
     "id": "cli.host.fault.usage_empty_value",
     "description": "Error of a usage command whose option is empty",
     "other": "usage: an empty value is not accepted"
@@ -3911,6 +3931,16 @@
     "id": "cli.host.fault.source_not_set",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (source not set)",
     "other": "no source set; run /set source <path> first"
+  },
+  {
+    "id": "cli.host.fault.worktree_sessions_read",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
+    "other": "worktree: cannot read the sessions directory"
+  },
+  {
+    "id": "cli.host.fault.worktree_stat",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree stat)",
+    "other": "worktree: cannot inspect the worktree"
   },
   {
     "id": "cli.host.fault.worktree_subcommand",
@@ -4545,12 +4575,7 @@
   {
     "id": "cli.quota.col.account",
     "description": "COMPTE column header of the limits table",
-    "other": "ACCOUNT"
-  },
-  {
-    "id": "cli.quota.col.window",
-    "description": "WINDOW column header of the limits table",
-    "other": "WINDOW"
+    "other": "ACCOUNT / WINDOW"
   },
   {
     "id": "cli.quota.col.remaining",
@@ -4620,27 +4645,17 @@
   {
     "id": "cli.quota.reset.days",
     "description": "Reset delay in days and hours",
-    "other": "in {{.Days}} d {{.Hours}} h"
+    "other": "{{.Days}} d {{.Hours}} h"
   },
   {
     "id": "cli.quota.reset.hours",
     "description": "Reset delay in hours and minutes",
-    "other": "in {{.Hours}} h {{.Minutes}}"
+    "other": "{{.Hours}} h {{.Minutes}}"
   },
   {
     "id": "cli.quota.reset.minutes",
     "description": "Reset delay in minutes",
-    "other": "in {{.Minutes}} min"
-  },
-  {
-    "id": "cli.quota.pace.faster",
-    "description": "Pace delta when the usage runs ahead of the window",
-    "other": "↗ {{.Delta}} %"
-  },
-  {
-    "id": "cli.quota.pace.slower",
-    "description": "Pace delta when the usage runs behind the window",
-    "other": "↘ {{.Delta}} %"
+    "other": "{{.Minutes}} min"
   },
   {
     "id": "cli.quota.card.left",
@@ -4651,6 +4666,248 @@
     "id": "cli.quota.card.pace",
     "description": "Écart au rythme de la fenêtre, sous la part restante d'une carte de limites",
     "other": "◷ {{.Delta}} % vs pace"
+  },
+  {
+    "id": "cli.quota.banner.title",
+    "description": "Usage limits: cli.quota.banner.title",
+    "other": "herrscher usage"
+  },
+  {
+    "id": "cli.quota.banner.limits",
+    "description": "Usage limits: cli.quota.banner.limits",
+    "other": "limits"
+  },
+  {
+    "id": "cli.quota.banner.age",
+    "description": "Usage limits: cli.quota.banner.age",
+    "other": "read {{.Age}} ago"
+  },
+  {
+    "id": "cli.quota.banner.now",
+    "description": "Usage limits: cli.quota.banner.now",
+    "other": "read just now"
+  },
+  {
+    "id": "cli.quota.age.seconds",
+    "description": "Usage limits: cli.quota.age.seconds",
+    "one": "{{.Count}} s",
+    "other": "{{.Count}} s"
+  },
+  {
+    "id": "cli.quota.age.minutes",
+    "description": "Usage limits: cli.quota.age.minutes",
+    "one": "{{.Count}} min",
+    "other": "{{.Count}} min"
+  },
+  {
+    "id": "cli.quota.age.hours",
+    "description": "Usage limits: cli.quota.age.hours",
+    "one": "{{.Count}} h",
+    "other": "{{.Count}} h"
+  },
+  {
+    "id": "cli.quota.count.vendors",
+    "description": "Usage limits: cli.quota.count.vendors",
+    "one": "{{.Count}} provider",
+    "other": "{{.Count}} providers"
+  },
+  {
+    "id": "cli.quota.count.accounts",
+    "description": "Usage limits: cli.quota.count.accounts",
+    "one": "{{.Count}} account",
+    "other": "{{.Count}} accounts"
+  },
+  {
+    "id": "cli.quota.summary.ok",
+    "description": "Usage limits: cli.quota.summary.ok",
+    "one": "{{.Count}} ok",
+    "other": "{{.Count}} ok"
+  },
+  {
+    "id": "cli.quota.summary.watch",
+    "description": "Usage limits: cli.quota.summary.watch",
+    "one": "{{.Count}} to watch",
+    "other": "{{.Count}} to watch"
+  },
+  {
+    "id": "cli.quota.summary.exhausted",
+    "description": "Usage limits: cli.quota.summary.exhausted",
+    "one": "{{.Count}} exhausted",
+    "other": "{{.Count}} exhausted"
+  },
+  {
+    "id": "cli.quota.summary.idle",
+    "description": "Usage limits: cli.quota.summary.idle",
+    "one": "{{.Count}} unread",
+    "other": "{{.Count}} unread"
+  },
+  {
+    "id": "cli.quota.summary.failed",
+    "description": "Usage limits: cli.quota.summary.failed",
+    "one": "{{.Count}} failed",
+    "other": "{{.Count}} failed"
+  },
+  {
+    "id": "cli.quota.col.rhythm",
+    "description": "Usage limits: cli.quota.col.rhythm",
+    "other": "PACE"
+  },
+  {
+    "id": "cli.quota.window.tally",
+    "description": "Usage limits: cli.quota.window.tally",
+    "other": "7 d"
+  },
+  {
+    "id": "cli.quota.tally.volume",
+    "description": "Usage limits: cli.quota.tally.volume",
+    "other": "{{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.quota.tally.turns",
+    "description": "Usage limits: cli.quota.tally.turns",
+    "one": "{{.Count}} turn",
+    "other": "{{.Count}} turns"
+  },
+  {
+    "id": "cli.quota.tally.no_window",
+    "description": "Usage limits: cli.quota.tally.no_window",
+    "other": "no window"
+  },
+  {
+    "id": "cli.quota.tally.local",
+    "description": "Usage limits: cli.quota.tally.local",
+    "other": "counted locally"
+  },
+  {
+    "id": "cli.quota.read.failed",
+    "description": "Usage limits: cli.quota.read.failed",
+    "other": "read failed"
+  },
+  {
+    "id": "cli.quota.state.not_exposed",
+    "description": "Usage limits: cli.quota.state.not_exposed",
+    "other": "quota not exposed"
+  },
+  {
+    "id": "cli.quota.state.unavailable",
+    "description": "Usage limits: cli.quota.state.unavailable",
+    "other": "quota unavailable"
+  },
+  {
+    "id": "cli.quota.vendor.ok",
+    "description": "Usage limits: cli.quota.vendor.ok",
+    "other": "ok"
+  },
+  {
+    "id": "cli.quota.vendor.windows_exhausted",
+    "description": "Usage limits: cli.quota.vendor.windows_exhausted",
+    "one": "{{.Count}} window exhausted",
+    "other": "{{.Count}} windows exhausted"
+  },
+  {
+    "id": "cli.quota.rhythm.switch",
+    "description": "Usage limits: cli.quota.rhythm.switch",
+    "other": "switches to {{.Account}}"
+  },
+  {
+    "id": "cli.quota.rhythm.unused",
+    "description": "Usage limits: cli.quota.rhythm.unused",
+    "other": "not started"
+  },
+  {
+    "id": "cli.quota.rhythm.end",
+    "description": "Usage limits: cli.quota.rhythm.end",
+    "other": "▼ ends at {{.Time}}"
+  },
+  {
+    "id": "cli.quota.rhythm.end_day",
+    "description": "Usage limits: cli.quota.rhythm.end_day",
+    "other": "▼ ends {{.Day}} {{.Time}}"
+  },
+  {
+    "id": "cli.quota.rhythm.weekdays",
+    "description": "Usage limits: cli.quota.rhythm.weekdays",
+    "other": "Sun,Mon,Tue,Wed,Thu,Fri,Sat"
+  },
+  {
+    "id": "cli.quota.rhythm.wide",
+    "description": "Usage limits: cli.quota.rhythm.wide",
+    "other": "▲ wide"
+  },
+  {
+    "id": "cli.quota.rhythm.ahead",
+    "description": "Usage limits: cli.quota.rhythm.ahead",
+    "other": "▲ ahead by {{.Points}} pts"
+  },
+  {
+    "id": "cli.quota.rhythm.on_pace",
+    "description": "Usage limits: cli.quota.rhythm.on_pace",
+    "other": "on pace"
+  },
+  {
+    "id": "cli.quota.reset.label",
+    "description": "Usage limits: cli.quota.reset.label",
+    "other": "↻ {{.When}}"
+  },
+  {
+    "id": "cli.quota.reset.unknown_mark",
+    "description": "Usage limits: cli.quota.reset.unknown_mark",
+    "other": "?"
+  },
+  {
+    "id": "cli.quota.reset.imminent",
+    "description": "Usage limits: cli.quota.reset.imminent",
+    "other": "imminent"
+  },
+  {
+    "id": "cli.quota.in_duration",
+    "description": "Usage limits: cli.quota.in_duration",
+    "other": "in {{.When}}"
+  },
+  {
+    "id": "cli.quota.next.reset",
+    "description": "Usage limits: cli.quota.next.reset",
+    "other": "next reset: "
+  },
+  {
+    "id": "cli.quota.next.choice",
+    "description": "Usage limits: cli.quota.next.choice",
+    "other": "auto choice of the next turn: "
+  },
+  {
+    "id": "cli.quota.no_quota",
+    "description": "Usage limits: cli.quota.no_quota",
+    "other": "no quota"
+  },
+  {
+    "id": "cli.quota.legend.bar",
+    "description": "Usage limits: cli.quota.legend.bar",
+    "other": "bar = quota left"
+  },
+  {
+    "id": "cli.quota.legend.marker",
+    "description": "Usage limits: cli.quota.legend.marker",
+    "other": "= where you should be at a steady pace"
+  },
+  {
+    "id": "cli.quota.legend.good",
+    "description": "Usage limits: cli.quota.legend.good",
+    "other": ">50 %"
+  },
+  {
+    "id": "cli.quota.legend.watch",
+    "description": "Usage limits: cli.quota.legend.watch",
+    "other": "10 to 50 %"
+  },
+  {
+    "id": "cli.quota.legend.exhausted",
+    "description": "Usage limits: cli.quota.legend.exhausted",
+    "other": "under 10 %"
+  },
+  {
+    "id": "cli.quota.legend.idle",
+    "description": "Usage limits: cli.quota.legend.idle",
+    "other": "no reading"
   },
   {
     "id": "cli.spend.empty",
@@ -6195,6 +6452,96 @@
     "id": "cli.help.cmd.session.pr.open",
     "description": "Help of the command session pr open",
     "other": "open the pull request of a session's branch on GitHub and record its number"
+  },
+  {
+    "id": "cli.help.cmd.worktree.list",
+    "description": "Help of the command worktree list",
+    "other": "list the worktrees herrscher manages with their session, branch, base, head, uncommitted changes and merge state"
+  },
+  {
+    "id": "cli.help.cmd.worktree.branches",
+    "description": "Help of the command worktree branches",
+    "other": "list the branches of a workspace project's repository: the current one, the default one, and those checked out in worktrees"
+  },
+  {
+    "id": "cli.help.param.worktree.branches.project",
+    "description": "Help of the --project param of the command worktree branches",
+    "other": "workspace project name"
+  },
+  {
+    "id": "cli.worktree.branches.project",
+    "description": "Error: the project name is not valid, or no workspace is set",
+    "other": "project name {{.Name}} is not valid, or no workspace is set"
+  },
+  {
+    "id": "cli.worktree.branches.not_repo",
+    "description": "Error: the project is not a git repository of the workspace",
+    "other": "project {{.Name}} is not a git repository of the workspace"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.show",
+    "description": "Help of the command session pr show",
+    "other": "show the pull request the daemon recorded for the session, without asking the forge"
+  },
+  {
+    "id": "cli.session.pr.show",
+    "description": "Output of the command session pr show",
+    "other": "PR #{{.Number}}: {{.State}}, merge {{.Merge}}, {{.URL}}"
+  },
+  {
+    "id": "cli.session.pr.none_recorded",
+    "description": "Output of the command session pr show when nothing is recorded",
+    "other": "no pull request recorded for session {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.session.changes",
+    "description": "Help of the command session changes",
+    "other": "diff of a session's worktree against its base branch, the one recorded at creation or else the repository's default, uncommitted changes included"
+  },
+  {
+    "id": "cli.help.param.session.changes.name",
+    "description": "Help of the --name param of the command session changes",
+    "other": "session name"
+  },
+  {
+    "id": "cli.session.create.base_ignored_shared",
+    "description": "Notice: the base requested for a shared session is ignored",
+    "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"
+  },
+  {
+    "id": "cli.session.create.base_ignored",
+    "description": "Notice: the base requested for the session was not applied",
+    "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"
+  },
+  {
+    "id": "cli.session.changes.no_base",
+    "description": "Error: no base branch can be found for the session's repository",
+    "other": "session {{.Name}} has no base branch: the repository has neither origin/HEAD nor a local main or master"
+  },
+  {
+    "id": "cli.session.changes.no_dir",
+    "description": "Error: the session has no directory to read its changes from",
+    "other": "session {{.Name}} has no directory to read its changes from"
+  },
+  {
+    "id": "cli.session.changes.git",
+    "description": "Error: git could not read the session changes",
+    "other": "git could not read the changes of session {{.Name}}, the session directory may be missing or not a repository"
+  },
+  {
+    "id": "cli.session.changes.shape",
+    "description": "Error: git returned output the changes reader does not understand",
+    "other": "git returned output for session {{.Name}} that the changes reader does not understand"
+  },
+  {
+    "id": "cli.session.changes.bad_base",
+    "description": "Error: the base recorded for the session starts with a dash and is refused",
+    "other": "the base recorded for session {{.Name}} starts with a dash, it is refused and the changes are not read"
+  },
+  {
+    "id": "cli.session.changes.remote",
+    "description": "Error: the session runs on another machine",
+    "other": "session {{.Name}} runs on another machine, its changes cannot be read from here"
   },
   {
     "id": "cli.help.cmd.session.pr.status",
@@ -8330,6 +8677,16 @@
     "other": "the provider refused the refresh of this instance: sign in again"
   },
   {
+    "id": "cli.mcp.error.session_name",
+    "description": "Error of a session start whose name cannot name its MCP configuration file",
+    "other": "herrscher: the session name must be one path segment to name its MCP configuration file: rename the session"
+  },
+  {
+    "id": "cli.mcp.error.relay_args",
+    "description": "Error of a mcp relay started without the name of its OAuth server or its upstream URL",
+    "other": "herrscher mcp relay: name the OAuth MCP server and give its upstream URL"
+  },
+  {
     "id": "cli.host.fault.oauth_no_tokens",
     "description": "Error of a connector verb shown to the operator",
     "other": "the host holds no token for this instance: sign in again"
@@ -8685,6 +9042,11 @@
     "other": "start an MCP server again to probe it, and record its state and last journal line"
   },
   {
+    "id": "cli.help.cmd.mcp.connect",
+    "description": "Help of the command mcp connect",
+    "other": "sign an MCP server in through its OAuth authorization server, then probe it"
+  },
+  {
     "id": "cli.help.cmd.mcp.import",
     "description": "Help of the command mcp import",
     "other": "import the MCP servers of a Claude, Codex or Cursor config file"
@@ -8788,6 +9150,116 @@
     "id": "cli.mcp.status.failed",
     "description": "State of an MCP server whose last probe failed",
     "other": "failed"
+  },
+  {
+    "id": "cli.mcp.connect.link",
+    "description": "Reply of mcp connect while the sign in waits, Link is the authorization link",
+    "other": "open this link in a browser to sign in to the MCP server, then come back here: {{.Link}}"
+  },
+  {
+    "id": "cli.mcp.connect.page_success",
+    "description": "Page shown in the browser after a successful mcp connect",
+    "other": "Signed in. You can close this page and return to herrscher."
+  },
+  {
+    "id": "cli.mcp.connect.page_failure",
+    "description": "Page shown in the browser after a failed mcp connect",
+    "other": "The sign in did not complete. Return to herrscher and try again."
+  },
+  {
+    "id": "cli.mcp.error.connect_not_remote",
+    "description": "Refusal of mcp connect on a server that is not remote, Name is the name",
+    "other": "the MCP server {{.Name}} has no URL, so it cannot sign in"
+  },
+  {
+    "id": "cli.mcp.error.connect_insecure",
+    "description": "Refusal of mcp connect when an endpoint is not https",
+    "other": "the MCP server or its authorization server does not use https"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_metadata",
+    "description": "Refusal of mcp connect when the server publishes no protected resource metadata",
+    "other": "the MCP server publishes no protected resource metadata"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_auth_server",
+    "description": "Refusal of mcp connect when the server names no authorization server",
+    "other": "the MCP server names no authorization server"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_pkce",
+    "description": "Refusal of mcp connect when the authorization server lacks PKCE S256",
+    "other": "the authorization server does not support PKCE with S256"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_registration",
+    "description": "Refusal of mcp connect when the authorization server has no dynamic registration",
+    "other": "the authorization server offers no dynamic client registration"
+  },
+  {
+    "id": "cli.mcp.error.connect_confidential",
+    "description": "Refusal of mcp connect when the registration returns a client secret",
+    "other": "the authorization server gave a client secret to a dynamic client, which herrscher does not keep"
+  },
+  {
+    "id": "cli.mcp.error.connect_registration",
+    "description": "Refusal of mcp connect when the client registration is refused",
+    "other": "the authorization server refused the client registration"
+  },
+  {
+    "id": "cli.mcp.error.connect_unreachable",
+    "description": "Refusal of mcp connect when the server or its authorization server cannot be reached",
+    "other": "the MCP server or its authorization server could not be reached"
+  },
+  {
+    "id": "cli.mcp.error.connect_refused",
+    "description": "Refusal of mcp connect when the authorization server refuses the sign in",
+    "other": "the authorization server refused or cancelled the sign in"
+  },
+  {
+    "id": "cli.mcp.error.connect_failed",
+    "description": "Failure of mcp connect with no more precise reason",
+    "other": "the sign in to the MCP server failed"
+  },
+  {
+    "id": "cli.help.cmd.mcp.header",
+    "description": "Help of the command mcp header, the internal verb a claude session calls for its MCP headers",
+    "other": "print the HTTP headers of an OAuth MCP server for the session that asks, renewing its token when needed"
+  },
+  {
+    "id": "cli.help.param.mcp.header.renew",
+    "description": "Help of the renew parameter of mcp header",
+    "other": "true to renew the token before answering, when the server refused the one held"
+  },
+  {
+    "id": "cli.help.param.mcp.header.session",
+    "description": "Help of the session parameter of mcp header",
+    "other": "the session that asks for the headers"
+  },
+  {
+    "id": "cli.mcp.error.oauth_expired",
+    "description": "Reason an OAuth MCP server is not started, Name is the name",
+    "other": "the sign in of the MCP server {{.Name}} has expired, connect it again"
+  },
+  {
+    "id": "cli.mcp.error.connect_forbidden",
+    "description": "Reason a connect is refused: the MCP server names an address herrscher may not reach",
+    "other": "the MCP server names an address herrscher may not reach"
+  },
+  {
+    "id": "cli.mcp.error.connect_busy",
+    "description": "Reason a connect is refused: another sign in waits for the operator",
+    "other": "another sign in is waiting for you, finish it first"
+  },
+  {
+    "id": "cli.mcp.error.connect_loopback",
+    "description": "Reason a connect fails: the loopback address of the sign in could not be opened",
+    "other": "the local address of the sign in could not be opened, try again"
+  },
+  {
+    "id": "cli.mcp.error.oauth_unavailable",
+    "description": "Reason an OAuth MCP server is not started: its provider did not answer, Name is the name",
+    "other": "the sign in of the MCP server {{.Name}} could not be renewed because its provider did not answer, try again later"
   },
   {
     "id": "cli.mcp.error.exists",
@@ -9145,11 +9617,6 @@
     "other": "herrscher: `{{.Verb}}` is not something a session may run alone. It is put to the operator when the daemon can ask, the operator can grant this session the `steward` role, or run it for you."
   },
   {
-    "id": "cli.host.fault.level_unheld",
-    "description": "Error of a host command: a connector verb needs a level the instance does not grant to the caller; names the verb, the missing level and the resource",
-    "other": "herrscher: {{.Verb}} needs the level \"{{.Level}}\" on the {{.Resource}} resource, which the instance does not grant you: ask the operator for it"
-  },
-  {
     "id": "cli.host.fault.person_id_missing",
     "description": "Error of a host command: person add or link named no person",
     "other": "herrscher: name the person, for example `herrscher person add sam`"
@@ -9421,6 +9888,11 @@
     "other": "herrscher: the Claude token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"
   },
   {
+    "id": "cli.host.fault.claude_token_refused",
+    "description": "Error of a session start: Claude refused the token of its connection, which has expired or was revoked",
+    "other": "herrscher: Claude refused the token of this connection, which has expired or was revoked: recreate it with `claude setup-token`, then add it again with `herrscher connection add <connection> --token`"
+  },
+  {
     "id": "cli.host.fault.connection_managed",
     "description": "Error of a connection verb: the connection is computed from its source, and only its own verb removes it",
     "other": "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration"
@@ -9520,5 +9992,10 @@
     "id": "cli.help.param.connection.token",
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
     "other": "read the Claude token from a hidden prompt and store it in the vault, never on the command line"
+  },
+  {
+    "id": "cli.agent.self_bin_unnamed",
+    "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
+    "other": "approvals: this binary cannot name itself, so sessions materialize with no approval hook: {{.Err}}"
   }
 ]

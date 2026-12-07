@@ -29,36 +29,6 @@ func limitsSnapshot(now time.Time) Snapshot {
 	}
 }
 
-func TestLimitLinesPutsClaudeFirstAndAlignsTheColumns(t *testing.T) {
-	lines, err := LimitLines(limitsSnapshot(time.Now()), clitext.NewMessages(), i18n.French, termpaint.Palette{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(lines[0], "✳ CLAUDE") {
-		t.Fatalf("first vendor = %q, want Claude", lines[0])
-	}
-	percentColumns := make(map[int]bool)
-	for _, line := range lines[2:5] {
-		before, _, found := strings.Cut(line, " %")
-		if !found {
-			t.Fatalf("row %q has no percent", line)
-		}
-		percentColumns[termpaint.Width(before)] = true
-	}
-	if len(percentColumns) != 1 {
-		t.Errorf("the percent column is not aligned:\n%s", strings.Join(lines, "\n"))
-	}
-	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"0 %", "épuisé", "─", "─ non disponible", "◎ CODEX"} {
-		if !strings.Contains(joined, want) {
-			t.Errorf("limits miss %q:\n%s", want, joined)
-		}
-	}
-	if strings.Contains(joined, "0,0 %") {
-		t.Errorf("limits show a decimal percent:\n%s", joined)
-	}
-}
-
 func TestPaletteColorsTheRolesWithoutBreakingTheAlignment(t *testing.T) {
 	now := time.Now()
 	plain, err := LimitLines(limitsSnapshot(now), clitext.NewMessages(), i18n.French, termpaint.Palette{})
@@ -100,7 +70,7 @@ func TestCostLinesDrawsAShareBarPerModel(t *testing.T) {
 func TestLimitBarKeepsItsWidthWithTheMarkerAtEitherEnd(t *testing.T) {
 	limit := contracts.Limit{Window: contracts.LimitWeekly, UsedPercent: 50, Span: time.Hour, ResetsAt: time.Now()}
 	for _, elapsed := range []float64{0, 50, percentScale} {
-		bar := limitBar(limit, Pace{Elapsed: elapsed}, termpaint.Palette{})
+		bar := sizedBar(limit, Pace{Elapsed: elapsed}, termpaint.Palette{}.Fill, termpaint.Palette{}, barWidth)
 		if width := termpaint.Width(bar); width != barWidth {
 			t.Errorf("bar at %v %% elapsed is %d cells, want %d: %q", elapsed, width, barWidth, bar)
 		}

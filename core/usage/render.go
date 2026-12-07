@@ -2,7 +2,6 @@ package usage
 
 import (
 	"cmp"
-	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -31,17 +30,6 @@ const (
 	wholeFrom    = 100
 	monthsInYear = 12
 )
-
-func vendorOrder() []string {
-	return []string{"claude", "codex"}
-}
-
-func vendorGlyphs() map[string]string {
-	return map[string]string{
-		"claude": "✳",
-		"codex":  "◎",
-	}
-}
 
 func windowKeys() map[contracts.LimitWindow]clitext.Key {
 	return map[contracts.LimitWindow]clitext.Key{
@@ -83,24 +71,6 @@ func (r *renderer) dimRow(cells ...string) []string {
 	return painted
 }
 
-// LimitLines writes the limits of the accounts of the snapshot, one table per vendor, each
-// window of an account on a row with its bar, its reset and its pace.
-func LimitLines(snapshot Snapshot, messages *clitext.Messages, lang i18n.Language, pal termpaint.Palette) ([]string, error) {
-	text := &renderer{messages: messages, lang: lang, pal: pal}
-	if len(snapshot.Limits) == 0 {
-		return []string{termpaint.Paint(pal.Dim, text.text(clitext.QuotaEmpty, nil))}, text.err
-	}
-	var lines []string
-	for index, vendor := range vendorsOf(snapshot.Limits) {
-		if index > 0 {
-			lines = append(lines, "")
-		}
-		lines = append(lines, vendorHeader(snapshot.Limits, vendor, text))
-		lines = append(lines, vendorTable(snapshot, vendor, text)...)
-	}
-	return lines, text.err
-}
-
 func vendorsOf(limits []AccountLimits) []string {
 	var vendors []string
 	for index := range limits {
@@ -121,65 +91,11 @@ func vendorRank(vendor string) int {
 	return len(vendorOrder())
 }
 
-func vendorHeader(limits []AccountLimits, vendor string, text *renderer) string {
-	title := vendorGlyph(vendor) + " " + strings.ToUpper(vendor)
-	if vendorReady(limits, vendor) {
-		return termpaint.Paint(text.pal.Accent, title)
-	}
-	return termpaint.Paint(text.pal.Dim, title)
-}
-
 func vendorReady(limits []AccountLimits, vendor string) bool {
 	return slices.ContainsFunc(limits, func(account AccountLimits) bool {
 		return account.Vendor == vendor && account.Status == LimitsReady && len(account.Limits) > 0
 	})
 }
-
-func vendorGlyph(vendor string) string {
-	if glyph, ok := vendorGlyphs()[vendor]; ok {
-		return glyph
-	}
-	return "●"
-}
-
-func vendorTable(snapshot Snapshot, vendor string, text *renderer) []string {
-	rows := &termpaint.Table{Right: map[int]bool{limitPercentColumn: true}}
-	if vendorReady(snapshot.Limits, vendor) {
-		rows.Add(text.dimRow("  "+text.text(clitext.QuotaColAccount, nil), text.text(clitext.QuotaColWindow, nil), text.text(clitext.QuotaColRemaining, nil), "", text.text(clitext.QuotaColReset, nil))...)
-	}
-	for index := range snapshot.Limits {
-		account := snapshot.Limits[index]
-		if account.Vendor != vendor {
-			continue
-		}
-		addAccountRows(rows, account, snapshot.At, text)
-	}
-	return rows.Lines()
-}
-
-const limitPercentColumn = 3
-
-func addAccountRows(rows *termpaint.Table, account AccountLimits, now time.Time, text *renderer) {
-	name := accountName(account, text)
-	if account.Status == LimitsFailed {
-		rows.Add("  "+name, termpaint.Paint(text.pal.Bad, text.text(clitext.QuotaFailed, nil)))
-		return
-	}
-	if account.Status != LimitsReady || len(account.Limits) == 0 {
-		rows.Add("  "+name, termpaint.Paint(text.pal.Dim, unavailableCell+" "+text.text(clitext.QuotaUnavailable, nil)))
-		return
-	}
-	for index, limit := range account.Limits {
-		label := name
-		if index > 0 {
-			label = ""
-		}
-		pace := PaceOf(limit, now)
-		rows.Add("  "+label, windowLabel(limit, text), limitBar(limit, pace, text.pal), limitPercent(limit, text), resetLabel(limit, now, text)+paceLabel(limit, pace, text))
-	}
-}
-
-const unavailableCell = "─"
 
 func accountName(account AccountLimits, text *renderer) string {
 	name := termpaint.Escape(accountText(account.Account, text)).String()
@@ -201,7 +117,7 @@ func windowLabel(limit contracts.Limit, text *renderer) string {
 	if limit.Scope == "" {
 		return label
 	}
-	return text.text(clitext.QuotaWindowScoped, clitext.Params{clitext.ParamWindow: label, clitext.ParamScope: capitalize(limit.Scope)})
+	return text.text(clitext.QuotaWindowScoped, clitext.Params{clitext.ParamWindow: label, clitext.ParamScope: termpaint.Escape(capitalize(limit.Scope)).String()})
 }
 
 func capitalize(name string) string {
@@ -216,69 +132,6 @@ func limitPercent(limit contracts.Limit, text *renderer) string {
 		return termpaint.Paint(text.pal.Bad, label)
 	}
 	return termpaint.Paint(text.pal.Strong, label)
-}
-
-func limitBar(limit contracts.Limit, pace Pace, pal termpaint.Palette) string {
-	return sizedBar(limit, pace, pal, barWidth)
-}
-
-func sizedBar(limit contracts.Limit, pace Pace, pal termpaint.Palette, width int) string {
-	filled := int(math.Round(Remaining(limit) / percentScale * float64(width)))
-	marker := noMarker
-	if !limit.ResetsAt.IsZero() && limit.Span > 0 {
-		marker = int(math.Round(pace.Elapsed / percentScale * float64(width)))
-	}
-	var cells strings.Builder
-	run := func(count int, cell string, style termpaint.Style) {
-		cells.WriteString(termpaint.Paint(style, strings.Repeat(cell, max(count, 0))))
-	}
-	fillRun := func(from, until int) {
-		run(min(until, filled)-from, fillCell, pal.Fill)
-		run(until-max(from, filled), emptyCell, pal.Dim)
-	}
-	if marker < 0 || marker > width {
-		fillRun(0, width)
-		return cells.String()
-	}
-	marker = min(marker, width-1)
-	fillRun(0, marker)
-	cells.WriteString(termpaint.Paint(pal.Marker, markerCell))
-	fillRun(marker+1, width)
-	return cells.String()
-}
-
-func resetLabel(limit contracts.Limit, now time.Time, text *renderer) string {
-	if limit.ResetsAt.IsZero() {
-		return termpaint.Paint(text.pal.Dim, text.text(clitext.QuotaResetUnknown, nil))
-	}
-	left := ResetIn(limit, now)
-	switch {
-	case left == 0:
-		return text.text(clitext.QuotaResetNow, nil)
-	case left >= hoursPerDay*time.Hour:
-		days := int(left / (hoursPerDay * time.Hour))
-		hours := int(left % (hoursPerDay * time.Hour) / time.Hour)
-		return text.text(clitext.QuotaResetDays, clitext.Params{clitext.ParamDays: days, clitext.ParamHours: hours})
-	case left >= time.Hour:
-		hours := int(left / time.Hour)
-		minutes := int(left % time.Hour / time.Minute)
-		return text.text(clitext.QuotaResetHours, clitext.Params{clitext.ParamHours: hours, clitext.ParamMinutes: fmt.Sprintf("%02d", minutes)})
-	}
-	return text.text(clitext.QuotaResetMinutes, clitext.Params{clitext.ParamMinutes: int((left + time.Minute - 1) / time.Minute)})
-}
-
-func paceLabel(limit contracts.Limit, pace Pace, text *renderer) string {
-	if Remaining(limit) <= 0 {
-		return "  " + termpaint.Paint(text.pal.Bad, text.text(clitext.QuotaExhausted, nil))
-	}
-	if !pace.Shown {
-		return ""
-	}
-	delta := clitext.FormatNumber(text.lang, math.Abs(pace.Delta), 0)
-	if pace.Delta > 0 {
-		return "  " + termpaint.Paint(text.pal.Warn, text.text(clitext.QuotaPaceFaster, clitext.Params{clitext.ParamDelta: "+" + delta}))
-	}
-	return "  " + termpaint.Paint(text.pal.Good, text.text(clitext.QuotaPaceSlower, clitext.Params{clitext.ParamDelta: "-" + delta}))
 }
 
 // CostLines writes the total of the spend of the period, its daily sparkline in the zone

@@ -120,6 +120,7 @@ const (
 	// operator run it, and a session's call, a steward's included, is put to
 	// the operator.
 	ConnectorAsk
+	// ConnectorSend runs at once under the send grant, without per-call approval.
 	ConnectorSend
 	// ConnectorOperatorOnly is the operator's alone: an admin operation, an
 	// access grant, the journal's usage and its prune. It is never put to the

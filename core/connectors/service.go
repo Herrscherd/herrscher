@@ -232,6 +232,8 @@ func need(effect contracts.Effect) Access {
 		return AccessRead
 	case contracts.EffectSend:
 		return AccessSend
+	case contracts.EffectWrite, contracts.EffectAdmin:
+		return AccessWrite
 	}
 	return AccessWrite
 }

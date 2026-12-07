@@ -76,8 +76,12 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 		}),
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
-			Params: []contracts.OperationParam{account, calendarPath, field("title"), field("from"), field("to"), field("zone")},
+			Params:      []contracts.OperationParam{account, calendarPath, field("title"), field("from"), field("to"), field("zone")},
+			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
+			if deskSlotTaken(call) {
+				return contracts.OperationOutput{}, errDeskSlotTaken
+			}
 			title, _ := call.Value("title")
 			r.mu.Lock()
 			defer r.mu.Unlock()
@@ -92,6 +96,24 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 				return contracts.OperationOutput{}, nil
 			}),
 	)
+}
+
+var errDeskSlotTaken = errors.New("desk: the slot is taken by a scheduled run")
+
+func deskSlotTaken(call contracts.OperationCall) bool {
+	fromText, _ := call.Value("from")
+	toText, _ := call.Value("to")
+	from, errFrom := time.Parse(time.RFC3339, fromText)
+	to, errTo := time.Parse(time.RFC3339, toText)
+	if errFrom != nil || errTo != nil {
+		return true
+	}
+	for _, occupation := range call.Occupations {
+		if occupation.Start.Before(to) && occupation.Start.Add(time.Minute).After(from) {
+			return true
+		}
+	}
+	return false
 }
 
 func newDeskRig(t *testing.T) (driveRig, *memoryRemote) {
@@ -481,18 +503,6 @@ func TestAProposalIsRefusedOnceTheLedgerHoldsTheMaximum(t *testing.T) {
 	}
 }
 
-func TestScheduleRunsStopsAtTheRoomItIsGiven(t *testing.T) {
-	minutely := schedule.Schedule{Name: "minutely", Task: "revue", Every: "1m", CreatedAt: "2027-02-28T09:00:00Z"}
-	runs, more := scheduleRuns(minutely, utc(9, 0), utc(12, 0), 3)
-	if len(runs) != 3 || !more {
-		t.Fatalf("scheduleRuns with room 3 = %d runs, more %v, want 3 and more", len(runs), more)
-	}
-	runs, more = scheduleRuns(minutely, utc(9, 0), utc(9, 30), occupationLimit+1)
-	if len(runs) == 0 || more {
-		t.Fatalf("scheduleRuns over half an hour = %d runs, more %v, want runs and no more", len(runs), more)
-	}
-}
-
 func TestAnEventTitleCannotBreakItsLine(t *testing.T) {
 	rig, _ := newDeskRig(t)
 	id := proposeRevue(t, rig)
@@ -514,4 +524,48 @@ func TestProposalJSONCarriesItsOperation(t *testing.T) {
 
 func utc(hour, minute int) time.Time {
 	return time.Date(2027, 3, 1, hour, minute, 0, 0, time.UTC)
+}
+
+func TestOccupationsOfEverySchedulePlayIntoTheFirstHundreds(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	for _, sched := range []schedule.Schedule{
+		{Name: "minutely", Task: "revue", Every: "1m", CreatedAt: "2027-02-28T09:00:00Z"},
+		{Name: "hourly", Task: "revue", Every: "1h", CreatedAt: "2027-02-28T09:00:00Z"},
+	} {
+		if err := rig.store.PutSchedule(sched); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := rig.dispatch(t, deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-01T06:00:00Z", "--zone", "UTC"); err != nil {
+		t.Fatalf("desk events: %v", err)
+	}
+	occupations, capped := remote.occupations()
+	if !capped || len(occupations) != occupationLimit {
+		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, occupationLimit)
+	}
+	hourlyAtOne := utc(1, 0)
+	for _, occupation := range occupations {
+		if occupation.Title == "hourly" && occupation.Start.Equal(hourlyAtOne) {
+			return
+		}
+	}
+	t.Fatalf("the hourly run of 01:00 is missing from the first %d occupations: a schedule scanned after the first one must still play in the window", occupationLimit)
+}
+
+func TestKeepRefusesASlotAScheduledRunTakesAndWritesNothing(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	if err := rig.store.PutSchedule(schedule.Schedule{Name: "hourly", Task: "revue", Every: "1h", CreatedAt: "2027-02-28T08:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	id := proposeRevue(t, rig)
+	if _, err := operatorDispatch(t, rig, deskFamily, "keep", id); err == nil {
+		t.Fatal("keep on a slot a scheduled run takes was made, want a refusal")
+	}
+	if put, _ := remote.snapshot(); len(put) != 0 {
+		t.Fatalf("keep wrote to the provider on a taken slot: %v", put)
+	}
+	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
+	if err != nil || !strings.Contains(listed, id) {
+		t.Fatalf("desk proposals = %q, %v, want the refused proposal still waiting", listed, err)
+	}
 }

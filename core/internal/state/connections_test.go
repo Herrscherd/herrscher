@@ -189,6 +189,67 @@ func TestLivenessIsReadUnderTheStateLock(t *testing.T) {
 	}
 }
 
+func TestAttachMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("claude:sam", "claude", "sam", true); err != nil {
+		t.Fatal(err)
+	}
+	live := liveSet("claude:sam")
+	if got := s.DefaultConnection("sam", "claude", live); got != "claude:sam" {
+		t.Fatalf("sam's default = %q, want claude:sam", got)
+	}
+	if got := s.DefaultConnection(LocalPersonID, "claude", live); got != "" {
+		t.Fatalf("local default = %q, want none: an attached connection must not become the local default", got)
+	}
+}
+
+func TestAttachWithoutDefaultKeepsTheCurrentDefault(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("claude:max-2", "claude", LocalPersonID, false); err != nil {
+		t.Fatal(err)
+	}
+	live := liveSet("claude:max-1", "claude:max-2")
+	if got := s.DefaultConnection(LocalPersonID, "claude", live); got != "claude:max-1" {
+		t.Fatalf("default = %q, want claude:max-1 kept: attaching without --default must not move it", got)
+	}
+	for _, mark := range s.SnapshotConnectionMarks() {
+		if mark.ID == "claude:max-2" && mark.Default {
+			t.Fatal("claude:max-2 became the default although it was attached without --default")
+		}
+	}
+}
+
+func TestAttachWithDefaultDropsTheDefaultItReplaces(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("claude:max-2", "claude", LocalPersonID, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.DefaultConnection(LocalPersonID, "claude", liveSet("claude:max-1", "claude:max-2")); got != "claude:max-2" {
+		t.Fatalf("default = %q, want claude:max-2 after an attach with --default", got)
+	}
+	for _, mark := range s.SnapshotConnectionMarks() {
+		if mark.ID == "claude:max-1" && mark.Default {
+			t.Fatal("claude:max-1 keeps its default mark after claude:max-2 was attached as the default")
+		}
+	}
+}
+
+func TestAttachRefusesAnOwnerNoPersonHolds(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.AttachConnection("claude:work", "claude", "nobody", false); !errors.Is(err, ErrUnknownPerson) {
+		t.Fatalf("attach for an unknown owner gave %v, want ErrUnknownPerson", err)
+	}
+}
+
 func TestAddDeclaredRefusesAnOwnerNoPersonHolds(t *testing.T) {
 	s := newConnectionState(t)
 	if err := s.AddDeclaredConnection("claude:work", "claude", "nobody", false, computed()); !errors.Is(err, ErrUnknownPerson) {
@@ -237,5 +298,44 @@ func TestRemoveDeclaredRefusesAConnectionNotDeclared(t *testing.T) {
 	}
 	if err := s.RemoveDeclaredConnection("claude:max-1"); !errors.Is(err, ErrConnectionUnknown) {
 		t.Fatalf("remove of a computed connection gave %v, want ErrConnectionUnknown", err)
+	}
+}
+
+func TestAttachRefusesAConnectionADeclaredOneHolds(t *testing.T) {
+	s := newConnectionState(t)
+	addSam(t, s)
+	if err := s.AddDeclaredConnection("drive:box", "drive", "sam", true, computed()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("drive:box", "drive", LocalPersonID, false); !errors.Is(err, ErrConnectionExists) {
+		t.Fatalf("attach over a declared connection gave %v, want ErrConnectionExists", err)
+	}
+	mark := s.SnapshotConnectionMarks()[0]
+	if mark.Owner != "sam" || !mark.Default || !mark.Declared {
+		t.Fatalf("mark = %+v, want the declared owner sam and its default untouched", mark)
+	}
+}
+
+func addSam(t *testing.T, s *State) {
+	t.Helper()
+	if err := s.AddPerson(Person{ID: "sam", Name: "sam", Identities: []string{"sam"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckNewConnectionRefusesWhatAttachWouldRefuse(t *testing.T) {
+	s := newConnectionState(t)
+	addSam(t, s)
+	if err := s.AddDeclaredConnection("drive:box", "drive", "sam", false, computed()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CheckNewConnection("drive:box", LocalPersonID); !errors.Is(err, ErrConnectionExists) {
+		t.Fatalf("check over a declared connection gave %v, want ErrConnectionExists", err)
+	}
+	if err := s.CheckNewConnection("drive:pd", "nobody"); !errors.Is(err, ErrUnknownPerson) {
+		t.Fatalf("check for an unknown owner gave %v, want ErrUnknownPerson", err)
+	}
+	if err := s.CheckNewConnection("drive:pd", LocalPersonID); err != nil {
+		t.Fatalf("check for a free identifier gave %v, want nil", err)
 	}
 }

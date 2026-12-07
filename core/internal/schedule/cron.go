@@ -123,7 +123,11 @@ func cronBounds(body, part string, step, low, high int) (int, int, error) {
 }
 
 func (c cronSpec) matches(instant time.Time) bool {
-	if !c.minute[instant.Minute()] || !c.hour[instant.Hour()] || !c.month[int(instant.Month())] {
+	return c.minute[instant.Minute()] && c.hour[instant.Hour()] && c.dayMatches(instant)
+}
+
+func (c cronSpec) dayMatches(instant time.Time) bool {
+	if !c.month[int(instant.Month())] {
 		return false
 	}
 	dom, dow := c.dom[instant.Day()], c.dow[int(instant.Weekday())]

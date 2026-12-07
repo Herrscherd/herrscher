@@ -234,7 +234,7 @@ func connectOAuthInstance(t *testing.T, provider *fakeOAuthProvider, service Ser
 	t.Helper()
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
-	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{}); err != nil {
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{}, nil); err != nil {
 		t.Fatalf("ConnectOAuth: %v", err)
 	}
 }
@@ -269,7 +269,7 @@ func TestFailedSignInLeavesNoInstanceAndNoTokens(t *testing.T) {
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
 
-	err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{})
+	err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{}, nil)
 	if !errors.Is(err, oauthflow.ErrProviderRefused) {
 		t.Fatalf("ConnectOAuth = %v, want ErrProviderRefused", err)
 	}
@@ -420,7 +420,7 @@ func TestPluginCannotReplaceTheAccessToken(t *testing.T) {
 func TestConnectOAuthRefusesAKindThatRunsNoBrowserSignIn(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	_, service, _ := oauthService(t, provider)
-	err := service.ConnectOAuth(t.Context(), Instance{Name: testInstance, Kind: connectorstest.KindPlain}, func(string) {}, OAuthPages{})
+	err := service.ConnectOAuth(t.Context(), Instance{Name: testInstance, Kind: connectorstest.KindPlain}, func(string) {}, OAuthPages{}, nil)
 	if !errors.Is(err, ErrNotOAuthKind) {
 		t.Fatalf("ConnectOAuth = %v, want ErrNotOAuthKind", err)
 	}
@@ -500,7 +500,7 @@ func TestASecondConnectionToTheSameNameSaysItIsInProgressAndLeavesTheFirstTokens
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
 
-	err = service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{})
+	err = service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{}, nil)
 	if !errors.Is(err, ErrSignInNameBusy) {
 		t.Fatalf("second ConnectOAuth = %v, want ErrSignInNameBusy while the name is taken", err)
 	}
@@ -548,7 +548,7 @@ func TestTheReservationFileIsRemovedWhenASignInFails(t *testing.T) {
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
 
-	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{}); !errors.Is(err, oauthflow.ErrProviderRefused) {
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{}, nil); !errors.Is(err, oauthflow.ErrProviderRefused) {
 		t.Fatalf("ConnectOAuth = %v, want ErrProviderRefused", err)
 	}
 	if reservationExists(t, service) {
@@ -570,7 +570,7 @@ func TestTheFirstHoldersReservationFileSurvivesABusyNameAndIsRemovedAfterIt(t *t
 	var browser sync.WaitGroup
 	t.Cleanup(browser.Wait)
 
-	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{}); !errors.Is(err, ErrSignInNameBusy) {
+	if err := service.ConnectOAuth(t.Context(), oauthInstance(testInstance), browseTo(t, provider, &browser), OAuthPages{}, nil); !errors.Is(err, ErrSignInNameBusy) {
 		t.Fatalf("ConnectOAuth = %v, want ErrSignInNameBusy", err)
 	}
 	if !reservationExists(t, service) {
@@ -827,7 +827,7 @@ func TestConnectOAuthRefusesAMissingClientIDBeforeBrowsing(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	_, service, _ := oauthServiceWith(t, provider, clientIDSettingEndpoint(provider))
 	linked := false
-	err := service.ConnectOAuth(t.Context(), instanceWithClientID(testInstance, ""), func(string) { linked = true }, OAuthPages{})
+	err := service.ConnectOAuth(t.Context(), instanceWithClientID(testInstance, ""), func(string) { linked = true }, OAuthPages{}, nil)
 	if !errors.Is(err, ErrClientIDMissing) {
 		t.Fatalf("ConnectOAuth = %v, want ErrClientIDMissing", err)
 	}
@@ -850,7 +850,7 @@ func TestConnectOAuthSignsInWithTheClientIDOfTheInstance(t *testing.T) {
 		links = append(links, target)
 		open(target)
 	}
-	if err := service.ConnectOAuth(t.Context(), instanceWithClientID(testInstance, oauthClient), link, OAuthPages{}); err != nil {
+	if err := service.ConnectOAuth(t.Context(), instanceWithClientID(testInstance, oauthClient), link, OAuthPages{}, nil); err != nil {
 		t.Fatalf("ConnectOAuth: %v", err)
 	}
 	if len(links) != 1 {

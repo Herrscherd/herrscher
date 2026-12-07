@@ -67,6 +67,14 @@ type Fake struct {
 	limit         int
 	syncEvery     time.Duration
 	syncFn        func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
+	afterClaim    func()
+}
+
+// SetAfterClaim runs hook once, right after the claim of the next sign in.
+func (f *Fake) SetAfterClaim(hook func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.afterClaim = hook
 }
 
 // Listed is the meta of a listing: whether entries were left out.
@@ -326,6 +334,13 @@ func (f *Fake) signIn(ctx context.Context, run contracts.SignInRun) (map[string]
 	}
 	if err := run.Claim(); err != nil {
 		return nil, err
+	}
+	f.mu.Lock()
+	hook := f.afterClaim
+	f.afterClaim = nil
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
 	}
 	if err := os.MkdirAll(run.Config.Dir, dirMode); err != nil {
 		return nil, err

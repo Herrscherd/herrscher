@@ -104,6 +104,30 @@ func (s *State) AddDeclaredConnection(connID, connectionType, owner string, make
 	return s.saveLocked()
 }
 
+// CheckNewConnection reports whether an owner the daemon holds may take a connection identifier that no declared connection holds.
+func (s *State) CheckNewConnection(connID, owner string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.checkNewLocked(connID, owner)
+}
+
+// AttachConnection records the owner of a connection the daemon has just stored, and makes it the default of that owner and type when asked.
+func (s *State) AttachConnection(connID, connectionType, owner string, makeDefault bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.checkNewLocked(connID, owner); err != nil {
+		return err
+	}
+	idx := s.ensureMarkLocked(connID, connectionType)
+	if makeDefault {
+		s.clearDefaultLocked(owner, connectionType)
+	}
+	s.ConnectionMarks[idx].Owner = owner
+	s.ConnectionMarks[idx].Default = makeDefault
+	s.ConnectionMarks[idx].LastUsed = nil
+	return s.saveLocked()
+}
+
 // RemoveDeclaredConnection forgets a declared connection and its marks, unless a session is bound to it.
 func (s *State) RemoveDeclaredConnection(connID string) error {
 	s.mu.Lock()
@@ -161,6 +185,16 @@ func (s *State) liveLocked(computed func() (map[string]bool, error)) (map[string
 		}
 	}
 	return live, nil
+}
+
+func (s *State) checkNewLocked(connID, owner string) error {
+	if s.personIndexLocked(owner) < 0 {
+		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
+	}
+	if idx := s.markIndexLocked(connID); idx >= 0 && s.ConnectionMarks[idx].Declared {
+		return fmt.Errorf("%w: %q", ErrConnectionExists, connID)
+	}
+	return nil
 }
 
 func (s *State) connectionUserLocked(connID string) (string, bool) {

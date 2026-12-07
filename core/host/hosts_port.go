@@ -297,7 +297,7 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if _, captureErr := capture(ctx, run, "test", "-d", repo+"/.git"); captureErr == nil {
 		return nil
 	}
-	origin, err := originOf(ctx, filepath.Join(p.st.WorkspaceRoot(), project))
+	origin, err := originOf(ctx, filepath.Join(p.st.WorkspaceRoot(), filepath.Base(repo)))
 	if err != nil {
 		return wrapHost(p.messages, err, "hosts.clone", map[string]any{"Project": project, "Host": name})
 	}

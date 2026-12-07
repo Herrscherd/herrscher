@@ -28,11 +28,12 @@ type workspace struct {
 }
 
 type placement struct {
-	wt      Worktrees
-	repo    string
-	project string
-	space   workspace
-	mcp     agent.MCPSelection
+	wt       Worktrees
+	repo     string
+	project  string
+	repoName string
+	space    workspace
+	mcp      agent.MCPSelection
 }
 
 func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *createRequest) (placement, error) {
@@ -44,7 +45,11 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 	if err != nil {
 		return placement{}, err
 	}
-	repo := RepoFor(wtRoot, project)
+	repoName, err := h.resolveRepo(project, req.repo)
+	if err != nil {
+		return placement{}, err
+	}
+	repo := RepoFor(wtRoot, repoName)
 	if h.hs != nil {
 		if projectErr := h.hs.EnsureProject(ctx, req.hostName, project, repo); projectErr != nil {
 			return placement{}, projectErr
@@ -59,14 +64,14 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 		if provisionErr != nil {
 			return placement{}, provisionErr
 		}
-		return placement{wt: worktrees, repo: repo, project: project, space: space, mcp: selection}, nil
+		return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, space: space, mcp: selection}, nil
 	}
 	selection, err := h.provisionSessionMCP(ctx, req, space)
 	if err != nil {
 		h.rollbackWorkspace(ctx, worktrees, repo, req.name, space)
 		return placement{}, err
 	}
-	return placement{wt: worktrees, repo: repo, project: project, space: space, mcp: selection}, nil
+	return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, space: space, mcp: selection}, nil
 }
 
 func (h *Handler) rollbackPlacement(ctx context.Context, place placement, name string) {

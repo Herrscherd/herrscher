@@ -58,6 +58,7 @@ type Session struct {
 	Dir        string `json:"dir,omitempty"`
 	Base       string `json:"base,omitempty"`
 	Project    string `json:"project,omitempty"`
+	Repo       string `json:"repo,omitempty"`
 	Agent      string `json:"agent,omitempty"`
 	Person     string `json:"person,omitempty"`
 	Account    string `json:"account,omitempty"`
@@ -200,6 +201,7 @@ type State struct {
 	// this changes no write profile and inherits the existing mutex and atomic
 	// write. See hosts.go for the accessors.
 	Hosts           []Host              `json:"hosts,omitempty"`
+	Projects        []Project           `json:"projects,omitempty"`
 	MCPServers      []MCPServer         `json:"mcpServers,omitempty"`
 	MCPAgentUse     map[string][]string `json:"mcpAgentUse,omitempty"`
 	MCPDefaultUse   []string            `json:"mcpDefaultUse,omitempty"`
@@ -302,7 +304,8 @@ func readState(path string) (*State, bool, error) {
 	}
 	backfilled := fresh.ensureSessionIncarnationsLocked()
 	migrated := fresh.ensurePeopleLocked()
-	return fresh, backfilled || migrated, nil
+	projects := fresh.ensureProjectsLocked()
+	return fresh, backfilled || migrated || projects, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {

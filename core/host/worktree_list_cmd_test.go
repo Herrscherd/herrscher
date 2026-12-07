@@ -153,6 +153,11 @@ func TestWorktreeListLeavesStateUntouched(t *testing.T) {
 
 func TestWorktreeListSkipsStrayDirectoriesThatAreNotTheirOwnWorktree(t *testing.T) {
 	repo, st := worktreeListFixture(t)
+	linked := managedWorktree(t, repo, "linked")
+	orphan := managedWorktree(t, repo, "old")
+	if err := st.AddSession(state.Session{Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+		t.Fatal(err)
+	}
 	stray := filepath.Join(repo, ".herrscher-sessions", worktreeListInstance, "stray")
 	if err := os.MkdirAll(stray, 0o755); err != nil {
 		t.Fatal(err)
@@ -162,6 +167,7 @@ func TestWorktreeListSkipsStrayDirectoriesThatAreNotTheirOwnWorktree(t *testing.
 	}
 
 	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	worktreeAt(t, list, orphan)
 	for _, entry := range list {
 		if entry.Path == stray {
 			t.Fatalf("stray directory listed: %+v", entry)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,7 +22,7 @@ func Last(path string, limit int) []state.TranscriptEntry {
 		return state.ReadTranscript(path, 0)
 	}
 	var newest []state.TranscriptEntry
-	backward(path, func(entry state.TranscriptEntry) bool {
+	backward(path, math.MaxInt64, func(entry state.TranscriptEntry) bool {
 		newest = append(newest, entry)
 		return len(newest) < limit
 	})
@@ -29,9 +30,10 @@ func Last(path string, limit int) []state.TranscriptEntry {
 	return newest
 }
 
-func backward(path string, yield func(state.TranscriptEntry) bool) {
+func backward(path string, maxWindow int64, yield func(state.TranscriptEntry) bool) {
 	yielded := 0
-	for window := int64(initialWindowBytes); ; window *= 2 {
+	window := min(initialWindowBytes, maxWindow)
+	for {
 		entries, whole := tailEntries(path, window)
 		for idx := len(entries) - 1 - yielded; idx >= 0; idx-- {
 			if !yield(entries[idx]) {
@@ -39,9 +41,10 @@ func backward(path string, yield func(state.TranscriptEntry) bool) {
 			}
 		}
 		yielded = len(entries)
-		if whole {
+		if whole || window >= maxWindow {
 			return
 		}
+		window = min(window*2, maxWindow)
 	}
 }
 

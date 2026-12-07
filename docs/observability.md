@@ -376,6 +376,8 @@ shows it. A reader that ignores its context keeps the account's reading in progr
 it returns: no second reading with the same credential starts meanwhile, and its late
 reading replaces the failure shown.
 
+The session list reads the context of a session's last turn from its transcript, scanning back from the end of the file. The scan stops after the last 4 MiB of the transcript, so when no turn that reports its context lies in that span, the list shows no context for the session while its last activity time still shows.
+
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format
 reads every transcript of the retention again, once.

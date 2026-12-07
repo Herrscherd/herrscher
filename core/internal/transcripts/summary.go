@@ -16,10 +16,12 @@ type Summary struct {
 	ContextTokens int
 }
 
-// Summarize reads the newest entries of the transcript at path until it has both the last timestamp and the last context size.
+const summaryScanBytes = 4 << 20
+
+// Summarize reads the newest entries of the transcript at path, at most the last summaryScanBytes, until it has both the last timestamp and the last context size.
 func Summarize(path string) Summary {
 	var sum Summary
-	backward(path, func(entry state.TranscriptEntry) bool {
+	backward(path, summaryScanBytes, func(entry state.TranscriptEntry) bool {
 		if sum.LastTs == "" && entry.Ts != "" {
 			sum.LastTs = entry.Ts
 		}

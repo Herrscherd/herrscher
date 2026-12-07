@@ -53,3 +53,18 @@ func TestSessionWithoutBaseWritesNoBaseKey(t *testing.T) {
 		t.Fatalf("session without base loaded with base %q", sess.Base)
 	}
 }
+
+func TestSetMovedSessionKeepsRecordedBase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	st := NewState(path)
+	if err := st.AddSession(Session{Name: "alpha", ChannelID: "chan-alpha", Base: "feat"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetMovedSession("alpha", "remote-host", "/srv/work/alpha", "token"); err != nil {
+		t.Fatal(err)
+	}
+	sess, ok := st.FindSession("alpha")
+	if !ok || sess.Base != "feat" || sess.Host != "remote-host" {
+		t.Fatalf("move dropped the base or did not move: %+v", sess)
+	}
+}

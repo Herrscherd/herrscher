@@ -6257,6 +6257,11 @@
     "other": "nom de la session"
   },
   {
+    "id": "cli.session.create.base_ignored_shared",
+    "description": "Avis : la base demandée pour une session partagée est ignorée",
+    "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Avis : la base demandée pour la session n'a pas été appliquée",
     "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"

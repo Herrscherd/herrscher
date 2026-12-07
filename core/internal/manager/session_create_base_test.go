@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -102,5 +103,32 @@ func TestSessionCreateRecordsNoBaseOutsideGitRepo(t *testing.T) {
 	sess, ok := st.FindSession("beta")
 	if !ok || sess.Base != "" {
 		t.Fatalf("base recorded for a session with no worktree: %+v", sess)
+	}
+}
+
+func TestSessionCreateSharedSessionNamesTheSharedNotice(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "")
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := h.sessionCreateRun(context.Background(), args("name", "beta", "shared", "true", "base", "session/alpha"))
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	sess, ok := st.FindSession("beta")
+	if !ok || sess.Base != "" {
+		t.Fatalf("shared session recorded a base: %+v", sess)
+	}
+	if !strings.Contains(fmt.Sprint(res.Data()), `"session/alpha"`) {
+		t.Fatalf("reply does not name the ignored base: %v", res.Data())
+	}
+}
+
+func TestBaseIgnoredKeyFollowsSharedSession(t *testing.T) {
+	if got := baseIgnoredKey(true); got != clitext.SessionCreateBaseIgnoredShared {
+		t.Fatalf("shared key = %q, want %q", got, clitext.SessionCreateBaseIgnoredShared)
+	}
+	if got := baseIgnoredKey(false); got != clitext.SessionCreateBaseIgnored {
+		t.Fatalf("worktree key = %q, want %q", got, clitext.SessionCreateBaseIgnored)
 	}
 }

@@ -45,13 +45,10 @@ type supervisor interface {
 	RestartWithin(s state.Session, grace time.Duration) error
 }
 
-// Worktrees owns per-session git worktree lifecycle. Checkout returns the worktree
-// path and the base applied ("" + nil error means "fall back to shared", e.g. not a git repo). The
-// repo root is passed per call so one Worktreer serves every project.
+// Worktrees owns per-session git worktree lifecycle and reports the base applied.
 type Worktrees interface {
 	Checkout(ctx context.Context, repo, name, base string) (worktree.Checkout, error)
-	// PreExisting says whether Checkout would reuse a worktree rather than make
-	// one, which is what tells a rollback whether the worktree is its to remove.
+	// PreExisting reports whether Checkout would reuse a worktree, so a rollback removes only its own.
 	PreExisting(ctx context.Context, repo, name string) bool
 	Path(repo, name string) string
 	Branch(name string) string

@@ -76,8 +76,8 @@ a connector.
 | Command | What it does | Who runs it |
 |---------|--------------|-------------|
 | `connection list [--json]` | Lists the connections with their identifier, type, owner, default, last use and origin (`computed` or `declared`). | `owner`, `operator` |
-| `connection add <type[:name]> [--owner <person>] [--default]` | Declares a connection of a vendor type or of a connector family for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type, and drops the default it replaces. | `owner`, `operator` |
-| `connection remove <type:name>` | Deletes a declared connection, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
+| `connection add <type[:name]> [--owner <person>] [--default] [--token]` | Declares a connection of a vendor type or of a connector family for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type, and drops the default it replaces. `--token` reads a Claude OAuth token from the prompt and stores it in the vault (see [Claude tokens](#claude-tokens)). | `owner`, `operator` |
+| `connection remove <type:name>` | Deletes a declared connection and its token, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
 | `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
 
 A computed connection is created by the verb of its source:
@@ -155,6 +155,62 @@ While a session is bound to a declared connection, `connection remove` refuses
 that connection with `ErrConnectionInUse`. The remove verb of a connector does
 not check the bindings: removing a connector instance removes its connection from
 the list.
+
+## Claude tokens
+
+A `claude` connection can hold a long-lived OAuth token, so the machine runs
+Claude without signing in again. Create one with `claude setup-token`, then:
+
+    herrscher connection add claude:work --token
+
+The token is read from a prompt without echo. It is never an argument, never
+printed, never logged, and never written to a profile file or to the
+configuration. It is stored in the vault under `claude-oauth.<identifier>`, where
+the identifier is the part after the colon (`claude-oauth.work`). `--token` applies
+only to a `claude` connection and refuses an empty value.
+
+A session bound to a token connection receives `CLAUDE_CODE_OAUTH_TOKEN` in its
+process environment only. A session without a token connection keeps the local
+profile, as before. `connection remove` deletes the connection, then its token from
+the vault; a refused removal keeps both. If the token cannot be deleted, the
+connection stays removed, the token stays in the vault, and the error prints the
+`herrscher vault rm claude-oauth.<identifier>` command that deletes it: nothing is
+repaired automatically.
+
+Before a session starts on a token connection, the daemon reads the limits of the
+token, with the same reader as the usage display. The read runs with the token as
+the only Claude credential, never with the daemon's environment:
+
+- A token with no quota left in its current window refuses the start, with the
+  remedy `connection default <type:name>` to make another connection the default,
+  or waiting for the window to reset.
+- Any other outcome starts the session: limits that cannot be read, an expired
+  token included, never refuse it. An expired token is not reported as expired
+  today: its limits are unreadable, so the session starts and the vendor decides.
+- An explicit `--account` skips the token check: the profile is the one that runs.
+
+When the default Claude connection of the session's owner holds a stored token,
+the account fallback leaves a new session on it, even when its quota is spent. The
+spend of such a session is recorded under the label `connection:<type:name>`, not
+under a profile.
+
+Reading the limits of a token depends on the `herrscher-claude-backend` plugin
+reading `CLAUDE_CODE_OAUTH_TOKEN` before any profile, and herrscher pins the plugin
+to the commit that does so. Herrscher sends a token session only
+`CLAUDE_CODE_OAUTH_TOKEN`. The plugin then removes `ANTHROPIC_API_KEY`,
+`ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CONFIG_DIR` from the environment of the Claude
+CLI, so they are absent rather than empty, and no inherited credential or profile
+wins. A session without a token keeps those variables as the host gives them.
+
+For a token session the Claude CLI reads its configuration from `~/.claude`, the
+transcripts included: the daemon's `CLAUDE_CONFIG_DIR` is not passed to those
+sessions, so their history is not written to the profile directory.
+
+A session handed off to a session of the same vendor keeps the connection of its
+source, and the new session is bound to it before its first message.
+
+Not covered yet: balancing sessions across several token connections, and the
+usage display does not list token connections.
 
 ## What the verbs do not do
 

@@ -9,7 +9,7 @@ import (
 )
 
 func makeLayoutRoot() (string, error) {
-	return os.MkdirTemp("/tmp", "sv")
+	return os.MkdirTemp("", "sv")
 }
 
 func testLayout(t *testing.T) runtimedir.Layout {

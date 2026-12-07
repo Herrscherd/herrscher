@@ -110,5 +110,6 @@ type updater interface {
 
 type accountFallback interface {
 	Balance(ctx context.Context, vendor, planned string) usage.Choice
+	TokenConnection(ctx context.Context, person, vendor string) bool
 	Notify(ctx context.Context, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice)
 }

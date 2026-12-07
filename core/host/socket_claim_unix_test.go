@@ -19,7 +19,7 @@ import (
 
 func TestEnsureSocketFreeRefusesASocketAnotherDaemonServes(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	path := filepath.Join(t.TempDir(), "live.sock")
+	path := testSocketPath(t, "live.sock")
 	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestEnsureSocketFreeRefusesASocketAnotherDaemonServes(t *testing.T) {
 
 func TestEnsureSocketFreeLeavesADeadSocketInPlace(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	path := filepath.Join(t.TempDir(), "dead.sock")
+	path := testSocketPath(t, "dead.sock")
 	deadSocket(t, path)
 	if err := ensureSocketFree(context.Background(), newHostMessages(), layout, path); err != nil {
 		t.Fatalf("ensureSocketFree on a dead socket = %v, want nil", err)
@@ -136,7 +136,7 @@ func TestLockInstanceRefusesASecondDaemonOfTheSameInstance(t *testing.T) {
 
 func TestReleaseLeavesASocketANewerListenerBoundAtThePath(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	path := filepath.Join(t.TempDir(), "takeover.sock")
+	path := testSocketPath(t, "takeover.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	older, err := openSocket(ctx, newHostMessages(), layout, path)

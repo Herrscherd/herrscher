@@ -9,6 +9,7 @@ const (
 	CmdParamConnectionRef         = "cli.help.param.connection.ref"
 	CmdParamConnectionOwner       = "cli.help.param.connection.owner"
 	CmdParamConnectionDefault     = "cli.help.param.connection.default"
+	CmdParamConnectionOAuth       = "cli.help.param.connection.token"
 	HostConnectionAdded           = "cli.host.connection.added"
 	HostConnectionDefault         = "cli.host.connection.default"
 	HostConnectionRow             = "cli.host.connection.row"
@@ -18,6 +19,9 @@ const (
 	HostFaultConnectionRefMissing = "cli.host.fault.connection_ref_missing"
 	HostFaultConnectionManaged    = "cli.host.fault.connection_managed"
 	HostFaultConnectionType       = "cli.host.fault.connection_type"
+	HostFaultConnectionClaudeOnly = "cli.host.fault.connection_token_vendor"
+	HostFaultConnectionBlankInput = "cli.host.fault.connection_token_empty"
+	HostFaultClaudeQuotaExhausted = "cli.host.fault.claude_token_exhausted"
 	ParamType                     = "Type"
 	ParamDefault                  = "Default"
 	ParamLastUsed                 = "LastUsed"
@@ -32,6 +36,7 @@ func connectionKeys() map[Key][]string {
 		CmdParamConnectionRef:         nil,
 		CmdParamConnectionOwner:       nil,
 		CmdParamConnectionDefault:     nil,
+		CmdParamConnectionOAuth:       nil,
 		HostConnectionAdded:           {ParamID},
 		HostConnectionDefault:         {ParamID},
 		HostConnectionRow:             {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
@@ -41,5 +46,8 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionRefMissing: nil,
 		HostFaultConnectionManaged:    nil,
 		HostFaultConnectionType:       nil,
+		HostFaultConnectionClaudeOnly: nil,
+		HostFaultConnectionBlankInput: nil,
+		HostFaultClaudeQuotaExhausted: nil,
 	}
 }

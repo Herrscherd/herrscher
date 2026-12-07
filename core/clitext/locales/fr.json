@@ -9443,6 +9443,21 @@
     "other": "herrscher : nommez la connexion, `herrscher connection list` affiche les identifiants"
   },
   {
+    "id": "cli.host.fault.connection_token_vendor",
+    "description": "Erreur de connection add : --token est donné pour une connexion qui n’est pas une connexion claude",
+    "other": "herrscher : --token ne s’applique qu’à une connexion claude : retirez --token"
+  },
+  {
+    "id": "cli.host.fault.connection_token_empty",
+    "description": "Erreur de connection add : le jeton lu à l’invite est vide",
+    "other": "herrscher : le jeton est vide ; collez le jeton long affiché par `claude setup-token`"
+  },
+  {
+    "id": "cli.host.fault.claude_token_exhausted",
+    "description": "Erreur de démarrage de session : le jeton claude de sa connexion n’a plus de quota dans sa fenêtre en cours",
+    "other": "herrscher : le jeton claude de cette connexion n’a plus de quota dans sa fenêtre en cours : attendez la réinitialisation ou faites d’une autre connexion la connexion par défaut"
+  },
+  {
     "id": "cli.host.fault.connection_managed",
     "description": "Erreur d'un verbe de connexion : la connexion se calcule depuis sa source, seul son verbe la retire",
     "other": "herrscher : la connexion est tenue ailleurs : retirez un compte avec `herrscher account remove`, un connecteur avec le verbe remove de sa famille, ou une clé de fournisseur dans la configuration"
@@ -9537,5 +9552,10 @@
     "id": "cli.mcp.weight.total",
     "description": "Ligne de total de mcp weight",
     "other": "total : {{.Tools}} outils, {{.Bytes}} octets, {{.Tokens}} jetons"
+  },
+  {
+    "id": "cli.help.param.connection.token",
+    "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
+    "other": "lit le jeton Claude dans une saisie masquée et le range au coffre, jamais sur la ligne de commande"
   }
 ]

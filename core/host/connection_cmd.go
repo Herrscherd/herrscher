@@ -20,6 +20,8 @@ const (
 	connRefParam     = "ref"
 	connOwnerParam   = "owner"
 	connDefaultParam = "default"
+	connTokenParam   = "token"
+	connEntryParam   = "Entry"
 	connTimeLayout   = "2006-01-02 15:04"
 )
 
@@ -28,6 +30,8 @@ var (
 	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
 	errConnectionType          = errors.New("herrscher: a declared connection has a type that is neither a vendor nor a connector family")
+	errConnectionTokenVendor   = errors.New("herrscher: --token applies only to a claude connection: drop --token")
+	errConnectionTokenEmpty    = errors.New("herrscher: the token is empty; paste the long-lived token printed by `claude setup-token`")
 )
 
 type connectionRow struct {
@@ -40,10 +44,12 @@ type connectionRow struct {
 }
 
 func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) error {
+	secrets := consoleSecrets()
+	tokens := defaultClaudeTokens()
 	return addVerbs(reg,
 		connectionListVerb(messages, cliMessages, lang, store, catalog),
-		connectionAddVerb(messages, cliMessages, lang, store, catalog),
-		connectionRemoveVerb(messages, store, catalog),
+		connectionAddVerb(messages, cliMessages, lang, store, catalog, secrets, tokens),
+		connectionRemoveVerb(messages, store, catalog, tokens),
 		connectionDefaultVerb(messages, cliMessages, lang, store, catalog),
 	)
 }
@@ -107,18 +113,27 @@ func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *t
 	return lastUsed.Format(connTimeLayout)
 }
 
-func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
+func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, secrets secretSource, tokens claudeTokens) contracts.Cmd {
 	return contracts.New("connection", "add").
 		Help(clitext.CmdHelpConnectionAdd).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connOwnerParam, clitext.CmdParamConnectionOwner, false).
 		Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
+		Param(connTokenParam, clitext.CmdParamConnectionOAuth, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(addConnection(ctx, messages, cliMessages, lang(), store, catalog, in))
+			return cli.Data(addConnectionWithToken(ctx, messages, cliMessages, lang(), store, catalog, secrets, tokens, in))
 		})
 }
 
 func addConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+	connID, err := declareConnection(ctx, messages, store, catalog, input)
+	if err != nil {
+		return "", err
+	}
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
+}
+
+func declareConnection(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	ref, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
@@ -149,7 +164,68 @@ func addConnection(ctx context.Context, messages *hostMessages, cliMessages *cli
 	if err = store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), catalog.liveness(messages)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}
+	return connID, nil
+}
+
+func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens claudeTokens, input contracts.Input) (string, error) {
+	if !input.Bool(connTokenParam) {
+		return addConnection(ctx, messages, cliMessages, lang, store, catalog, input)
+	}
+	connID, err := declareConnection(ctx, messages, store, catalog, input)
+	if err != nil {
+		return "", err
+	}
+	connType, _, _ := strings.Cut(connID, ":")
+	token, err := readConnectionToken(cliMessages, lang, secrets, connType)
+	if err != nil {
+		return "", rollbackConnection(ctx, store, connID, err)
+	}
+	if err = storeConnectionToken(ctx, messages, store, tokens, connID, token); err != nil {
+		return "", rollbackConnection(ctx, store, connID, err)
+	}
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
+}
+
+func storeConnectionToken(ctx context.Context, messages *hostMessages, store *state.State, tokens claudeTokens, connID, token string) error {
+	unlock, err := lockConnectionIDs(ctx, store.Path())
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if !store.HasDeclaredConnection(connID) {
+		return connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+	}
+	if err = tokens.store(ctx, connID, token); err != nil {
+		return wrapHost(messages, err, "connection.token_store", map[string]any{nameParam: connID})
+	}
+	return nil
+}
+
+func readConnectionToken(cliMessages *clitext.Messages, lang i18n.Language, secrets secretSource, connType string) (string, error) {
+	if connType != contracts.VendorClaude {
+		return "", errConnectionTokenVendor
+	}
+	secret, err := secrets.read(cliMessages, lang)
+	if err != nil {
+		return "", err
+	}
+	token := strings.TrimSpace(secret)
+	if token == "" {
+		return "", errConnectionTokenEmpty
+	}
+	return token, nil
+}
+
+func rollbackConnection(ctx context.Context, store *state.State, connID string, cause error) error {
+	unlock, err := lockConnectionIDs(ctx, store.Path())
+	if err != nil {
+		return errors.Join(cause, err)
+	}
+	defer unlock()
+	if !store.HasDeclaredConnection(connID) {
+		return cause
+	}
+	return errors.Join(cause, store.RemoveDeclaredConnection(connID))
 }
 
 func declarableType(connType string, families []string) bool {
@@ -160,12 +236,12 @@ func declarableType(connType string, families []string) bool {
 	return slices.Contains(families, connType)
 }
 
-func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog) contracts.Cmd {
+func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens claudeTokens) contracts.Cmd {
 	return contracts.New("connection", "remove").
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return contracts.Result{}, removeConnection(messages, store, catalog, in)
+		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, removeConnectionWithToken(ctx, messages, store, catalog, tokens, in)
 		})
 }
 
@@ -182,6 +258,27 @@ func removeConnection(messages *hostMessages, store *state.State, catalog connec
 		return errConnectionManaged
 	}
 	return connectionStoreError(messages, store.RemoveDeclaredConnection(connID), connID)
+}
+
+func removeConnectionWithToken(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog, tokens claudeTokens, input contracts.Input) error {
+	connID, err := connectionIDOperand(input)
+	if err != nil {
+		return err
+	}
+	unlock, err := lockConnectionIDs(ctx, store.Path())
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if removeErr := removeConnection(messages, store, catalog, input); removeErr != nil {
+		return removeErr
+	}
+	if strings.HasPrefix(connID, contracts.VendorClaude+":") {
+		if err = tokens.forget(ctx, connID); err != nil {
+			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID, connEntryParam: claudeTokenVaultName(connID)})
+		}
+	}
+	return nil
 }
 
 func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {

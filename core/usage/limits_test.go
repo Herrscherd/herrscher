@@ -53,6 +53,28 @@ func TestLimitsCacheStatuses(t *testing.T) {
 	}
 }
 
+func TestRefusedReadingIsNotReusedWithinTheSameMinute(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{err: fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, contracts.ErrLimitsUnauthorized)}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+
+	first := cache.Read(context.Background(), target)[0]
+	if !first.Refused() {
+		t.Fatalf("first reading refused = false, want true: %+v", first)
+	}
+	reader.err = nil
+	reader.limits = []contracts.Limit{{UsedPercent: 10}}
+	now = testNow().Add(time.Second)
+	second := cache.Read(context.Background(), target)[0]
+	if reader.calls != 2 {
+		t.Fatalf("reads = %d, want the refused reading not reused", reader.calls)
+	}
+	if second.Refused() || second.Status != LimitsReady {
+		t.Fatalf("second reading = %+v, want the new token's limits", second)
+	}
+}
+
 func TestLimitsCacheReusesReadingWithinTTL(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}

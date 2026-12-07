@@ -245,11 +245,38 @@ func TestRefusedTokenDoesNotStartTheBackend(t *testing.T) {
 	}
 }
 
+func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	reader := &fakeTokenReader{err: refusedByVendor()}
+	req := BackendRequest{Connection: "claude:work", Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Second}}
+	plugin := claudePlugin(reader.read)
+	if err := req.claudeTokenRefusal(t.Context(), newHostMessages(), plugin); !errors.Is(err, errClaudeTokenRefused) {
+		t.Fatalf("err = %v, want the refused token", err)
+	}
+
+	const renewed = "herrscher-sentinel-claude-oauth-renewed"
+	if err := fx.tokens.store(t.Context(), "claude:work", renewed); err != nil {
+		t.Fatal(err)
+	}
+	reader.err = nil
+	reader.limits = []contracts.Limit{{UsedPercent: 20}}
+	if err := req.claudeTokenRefusal(t.Context(), newHostMessages(), plugin); err != nil {
+		t.Fatalf("err = %v, want the renewed token to start the session at once", err)
+	}
+	if reader.seen != renewed {
+		t.Fatalf("the limit read saw %q, want the renewed token", reader.seen)
+	}
+}
+
 func TestOtherLimitFailuresStartTheSession(t *testing.T) {
 	failures := map[string]error{
 		"network":      errors.New("dial tcp: connection refused"),
 		"server error": fmt.Errorf("%w: 500 Internal Server Error", contracts.ErrLimitsUnavailable),
 		"rate limited": fmt.Errorf("%w: 429 Too Many Requests", contracts.ErrLimitsUnavailable),
+		"forbidden":    fmt.Errorf("%w: %w: 403", contracts.ErrLimitsUnavailable, errors.New("usage endpoint refused the request")),
 	}
 	for name, failure := range failures {
 		t.Run(name, func(t *testing.T) {

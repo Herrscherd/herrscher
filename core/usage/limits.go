@@ -106,7 +106,10 @@ func (c *LimitsCache) timeout() time.Duration {
 }
 
 func (e AccountLimits) reusableFor() time.Duration {
-	if e.Status == LimitsFailed {
+	switch {
+	case e.refused:
+		return 0
+	case e.Status == LimitsFailed:
 		return LimitsFailureTTL
 	}
 	return LimitsTTL

@@ -248,10 +248,19 @@ func TestDiffRefusesRepositoryWithoutBase(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "a.txt"), "x\n")
 	runGit(t, dir, "add", "-A")
 	runGit(t, dir, "commit", "-q", "-m", "base")
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
 
 	_, err := Diff(t.Context(), dir, DefaultLimits())
 	if !errors.Is(err, ErrNoBase) {
 		t.Fatalf("err = %v, want ErrNoBase", err)
+	}
+	leftovers, err := os.ReadDir(tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(leftovers) != 0 {
+		t.Fatalf("refusal left %d scratch entries in TMPDIR", len(leftovers))
 	}
 }
 
@@ -343,8 +352,9 @@ func TestDiffIgnoresUserColorAndExternalDiffConfig(t *testing.T) {
 	runGit(t, dir, "config", "color.diff", "always")
 	runGit(t, dir, "config", "diff.external", "false")
 	runGit(t, dir, "config", "diff.a.textconv", "tr a-z A-Z")
-	writeFile(t, filepath.Join(dir, ".gitattributes"), "a.txt diff=a\n")
+	writeFile(t, filepath.Join(dir, ".gitattributes"), "a.txt diff=a\n*.bin diff=a\n")
 	writeFile(t, filepath.Join(dir, "a.txt"), "one\nchanged\n")
+	writeFile(t, filepath.Join(dir, "x.bin"), "raw\n")
 
 	changes, err := Diff(t.Context(), dir, DefaultLimits())
 	if err != nil {
@@ -356,6 +366,10 @@ func TestDiffIgnoresUserColorAndExternalDiffConfig(t *testing.T) {
 	}
 	if a.Added != 1 {
 		t.Fatalf("added = %d", a.Added)
+	}
+	bin := fileNamed(t, changes, "x.bin")
+	if !strings.Contains(bin.Patch, "+raw") || strings.Contains(bin.Patch, "+RAW") {
+		t.Fatalf("untracked textconv applied, patch = %q", bin.Patch)
 	}
 }
 
@@ -429,7 +443,7 @@ func TestDiffDoesNotOpenAnUntrackedFileBeyondTheFileBound(t *testing.T) {
 	}
 }
 
-func TestDiffSpawnsNoGitForAnUntrackedFileWithoutBudget(t *testing.T) {
+func TestDiffSpawnsNoNoIndexDiffForAnUntrackedFileWithoutBudget(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the git spy is a POSIX shell script")
 	}

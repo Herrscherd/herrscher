@@ -141,12 +141,12 @@ func (f *fileFold) advance(path string) (Tally, bool) {
 	if err != nil {
 		return f.fail(err)
 	}
-	defer closeLogged(root)
+	defer state.CloseLogged(root)
 	file, err := root.Open(filepath.Base(path))
 	if err != nil {
 		return f.fail(err)
 	}
-	defer closeLogged(file)
+	defer state.CloseLogged(file)
 	info, err := file.Stat()
 	if err != nil {
 		return f.fail(err)

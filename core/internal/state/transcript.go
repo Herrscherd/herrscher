@@ -84,11 +84,11 @@ func AppendTranscript(path string, entry TranscriptEntry) error {
 	}
 	payload, err := json.Marshal(entry)
 	if err != nil {
-		closeLogged(file)
+		CloseLogged(file)
 		return err
 	}
 	if _, err := file.Write(append(payload, '\n')); err != nil {
-		closeLogged(file)
+		CloseLogged(file)
 		return err
 	}
 	info, statErr := file.Stat()
@@ -143,7 +143,7 @@ func ReadTranscript(path string, limit int) []TranscriptEntry {
 	if err != nil {
 		return nil
 	}
-	defer closeLogged(file)
+	defer CloseLogged(file)
 	var out []TranscriptEntry
 	reader := bufio.NewReader(file)
 	for {
@@ -190,7 +190,7 @@ func transcriptTailLines(path string) [][]byte {
 	if err != nil {
 		return nil
 	}
-	defer closeLogged(file)
+	defer CloseLogged(file)
 	info, err := file.Stat()
 	if err != nil || info.Size() == 0 {
 		return nil

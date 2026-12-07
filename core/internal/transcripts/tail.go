@@ -53,7 +53,7 @@ func tailEntries(path string, window int64) ([]state.TranscriptEntry, bool) {
 	if err != nil {
 		return nil, true
 	}
-	defer closeLogged(file)
+	defer state.CloseLogged(file)
 	info, err := file.Stat()
 	if err != nil {
 		return nil, true

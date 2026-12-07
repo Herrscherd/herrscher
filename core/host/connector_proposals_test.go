@@ -34,11 +34,12 @@ type memoryEvent struct {
 }
 
 type memoryCalendar struct {
-	mu       sync.Mutex
-	created  []string
-	invites  int
-	events   []memoryEvent
-	syncedAt time.Time
+	mu        sync.Mutex
+	created   []string
+	invites   int
+	events    []memoryEvent
+	freeSpans []pluginFreeSlot
+	syncedAt  time.Time
 }
 
 func (c *memoryCalendar) snapshot() ([]string, int) {
@@ -51,6 +52,12 @@ func (c *memoryCalendar) occupy(event memoryEvent) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.events = append(c.events, event)
+}
+
+func (c *memoryCalendar) declareFree(spans ...pluginFreeSlot) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.freeSpans = spans
 }
 
 func (c *memoryCalendar) serveSnapshotFrom(at time.Time) {
@@ -72,6 +79,12 @@ func (c *memoryCalendar) eventsOutput() (contracts.OperationOutput, error) {
 	}
 	output.Meta = json.RawMessage(meta)
 	return output, nil
+}
+
+func (c *memoryCalendar) freeOutput() (contracts.OperationOutput, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return contracts.OperationOutput{Data: slices.Clone(c.freeSpans)}, nil
 }
 
 func utc(hour, minute int) time.Time {
@@ -112,6 +125,10 @@ func calendarOperations(store *memoryCalendar) *contracts.Connector {
 				defer calendar.mu.Unlock()
 				calendar.invites++
 				return contracts.OperationOutput{}, nil
+			}),
+		contracts.NewOperation(contracts.OperationSpec{Name: "free", Help: "calendar.op.free", Effect: contracts.EffectRead, Params: []contracts.OperationParam{account, field("from"), field("to"), field("zone"), field("minutes")}},
+			func(_ context.Context, calendar *memoryCalendar, _ contracts.OperationCall) (contracts.OperationOutput, error) {
+				return calendar.freeOutput()
 			}),
 	)
 }
@@ -476,6 +493,14 @@ func TestAWindowThatEndsBeforeItStartsIsRefusedAsReversed(t *testing.T) {
 	_, err := rig.dispatch(t, "calendar", "events", "work", "--from", "2027-03-02T00:00:00Z", "--to", "2027-03-01T00:00:00Z", "--zone", "UTC")
 	if err == nil || !strings.Contains(err.Error(), errConnectorWindowReversed.Error()) {
 		t.Fatalf("events on a reversed window: %v, want the reversed window refusal", err)
+	}
+}
+
+func TestAWindowLongerThanTheBoundIsRefusedBeforeAnyRunIsExpanded(t *testing.T) {
+	rig, _ := newCalendarRig(t)
+	_, err := rig.dispatch(t, "calendar", "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-04-03T00:00:00Z", "--zone", "UTC")
+	if err == nil || !strings.Contains(err.Error(), errConnectorWindowTooLong.Error()) {
+		t.Fatalf("events on a 33-day window: %v, want the window length refusal", err)
 	}
 }
 

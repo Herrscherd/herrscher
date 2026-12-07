@@ -26,6 +26,7 @@ const (
 	calendarSnapshotSource = "snapshot"
 	agendaLimit            = 200
 	scheduleScanLimit      = 1000
+	maxCalendarWindow      = 31 * 24 * time.Hour
 )
 
 var (
@@ -33,6 +34,7 @@ var (
 	errConnectorSlotUnchecked  = errors.New("the slot cannot be checked: give a from and a to in RFC 3339")
 	errConnectorWindowReversed = errors.New("the window ends before it starts: to comes after from")
 	errConnectorEventsRead     = errors.New("the events of the calendar cannot be read")
+	errConnectorWindowTooLong  = errors.New("the window is longer than 31 days: narrow it with from and to")
 )
 
 type agendaEvent struct {
@@ -108,6 +110,9 @@ func calendarWindow(values map[string]string) (calendarSpan, error) {
 	if until.Before(from) {
 		return calendarSpan{}, errConnectorWindowReversed
 	}
+	if until.Sub(from) > maxCalendarWindow {
+		return calendarSpan{}, errConnectorWindowTooLong
+	}
 	return calendarSpan{from: from, until: until}, nil
 }
 
@@ -137,7 +142,7 @@ func (v *connectorVerbs) agendaOf(ctx context.Context, spec contracts.OperationS
 		return contracts.Result{}, err
 	}
 	window, windowErr := calendarWindow(request.Values)
-	if errors.Is(windowErr, errConnectorWindowReversed) {
+	if errors.Is(windowErr, errConnectorWindowReversed) || errors.Is(windowErr, errConnectorWindowTooLong) {
 		return contracts.Result{}, windowErr
 	}
 	read, err := v.readAgenda(ctx, v.caller(ctx), request.Target, windowValues(request.Values))

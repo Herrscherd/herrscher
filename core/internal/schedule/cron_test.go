@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -63,5 +64,49 @@ func TestCronMatchesTheMinutesItDescribes(t *testing.T) {
 		if got := spec.matches(at(tc.when)); got != tc.want {
 			t.Errorf("parseCron(%q).matches(%s) = %v, want %v", tc.expr, tc.when, got, tc.want)
 		}
+	}
+}
+
+func TestNextFindsTheFirstMatchingMinute(t *testing.T) {
+	at := time.Date(2026, time.December, 7, 10, 0, 0, 0, time.UTC)
+	got, err := Next(Schedule{Cron: "30 14 * * *"}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2026, time.December, 7, 14, 30, 0, 0, time.UTC)
+	if !got.Equal(want) {
+		t.Fatalf("Next = %s, want %s", got, want)
+	}
+}
+
+func TestNextMovesToTheFollowingDayAfterTheLastWindow(t *testing.T) {
+	at := time.Date(2026, time.December, 7, 14, 30, 0, 0, time.UTC)
+	got, err := Next(Schedule{Cron: "30 14 * * *"}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2026, time.December, 8, 14, 30, 0, 0, time.UTC)
+	if !got.Equal(want) {
+		t.Fatalf("Next = %s, want %s", got, want)
+	}
+}
+
+func TestNextFindsARareDayInsideTheLookahead(t *testing.T) {
+	at := time.Date(2027, time.March, 1, 0, 0, 0, 0, time.UTC)
+	got, err := Next(Schedule{Cron: "0 9 29 2 *"}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2028, time.February, 29, 9, 0, 0, 0, time.UTC)
+	if !got.Equal(want) {
+		t.Fatalf("Next = %s, want %s", got, want)
+	}
+}
+
+func TestNextRefusesAnImpossibleCronWithoutScanningMinutes(t *testing.T) {
+	at := time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC)
+	_, err := Next(Schedule{Cron: "0 0 31 2 *"}, at)
+	if !errors.Is(err, errCronNoWindow) {
+		t.Fatalf("err = %v, want errCronNoWindow", err)
 	}
 }

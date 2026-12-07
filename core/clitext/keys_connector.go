@@ -55,6 +55,8 @@ const (
 	HostConnectorAgendaSnapshot             = "cli.host.connector.agenda_snapshot"
 	HostConnectorAgendaHidden               = "cli.host.connector.agenda_hidden"
 	HostConnectorAgendaHiddenAtLeast        = "cli.host.connector.agenda_hidden_at_least"
+	HostConnectorFreeSlot                   = "cli.host.connector.free_slot"
+	HostConnectorFreeEmpty                  = "cli.host.connector.free_empty"
 	HostConnectorAlreadyKept                = "cli.host.connector.already_kept"
 	HostFaultConnectorProposalMissing       = "cli.host.fault.connector_proposal_missing"
 	HostFaultConnectorProposalName          = "cli.host.fault.connector_proposal_name"
@@ -62,6 +64,10 @@ const (
 	HostFaultConnectorSlotTaken             = "cli.host.fault.connector_slot_taken"
 	HostFaultConnectorSlotUnchecked         = "cli.host.fault.connector_slot_unchecked"
 	HostFaultConnectorWindowReversed        = "cli.host.fault.connector_window_reversed"
+	HostFaultConnectorWindowTooLong         = "cli.host.fault.connector_window_too_long"
+	HostFaultFreeRead                       = "cli.host.fault.connector_free_read"
+	HostFaultMinutesInvalid                 = "cli.host.fault.connector_minutes_invalid"
+	HostFaultScheduleCapped                 = "cli.host.fault.connector_schedule_capped"
 	HostFaultConnectorProposalsRead         = "cli.host.fault.connector_proposals_read"
 	HostFaultConnectorProposalsWrite        = "cli.host.fault.connector_proposals_write"
 	HostFaultConnectorEventsRead            = "cli.host.fault.connector_events_read"
@@ -167,6 +173,8 @@ func connectorKeys() map[Key][]string {
 		HostConnectorAgendaSnapshot:                {ParamStart},
 		HostConnectorAgendaHidden:                  {ParamCount},
 		HostConnectorAgendaHiddenAtLeast:           {ParamCount},
+		HostConnectorFreeSlot:                      {ParamStart, ParamEnd, ParamMinutes},
+		HostConnectorFreeEmpty:                     nil,
 		HostConnectorAlreadyKept:                   {ParamID},
 		HostFaultConnectorProposalMissing:          nil,
 		HostFaultConnectorProposalName:             nil,
@@ -174,6 +182,10 @@ func connectorKeys() map[Key][]string {
 		HostFaultConnectorSlotTaken:                nil,
 		HostFaultConnectorSlotUnchecked:            nil,
 		HostFaultConnectorWindowReversed:           nil,
+		HostFaultConnectorWindowTooLong:            nil,
+		HostFaultFreeRead:                          nil,
+		HostFaultMinutesInvalid:                    nil,
+		HostFaultScheduleCapped:                    nil,
 		HostFaultConnectorProposalsRead:            nil,
 		HostFaultConnectorProposalsWrite:           nil,
 		HostFaultConnectorEventsRead:               nil,

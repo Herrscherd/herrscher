@@ -10009,5 +10009,10 @@
     "id": "cli.help.param.connection.token",
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
     "other": "read the Claude token from a hidden prompt and store it in the vault, never on the command line"
+  },
+  {
+    "id": "cli.agent.self_bin_unnamed",
+    "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
+    "other": "approvals: this binary cannot name itself, so sessions materialize with no approval hook: {{.Err}}"
   }
 ]

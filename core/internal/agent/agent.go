@@ -13,12 +13,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
@@ -155,12 +158,24 @@ func isApprovalHook(hook any) bool {
 // Warned and not repaired: there is nothing to fall back to, and refusing to
 // create the session would trade a weaker session for no session at all.
 func SelfBin() string {
-	bin, err := os.Executable()
+	return selfBin(os.Executable, os.Stderr, clitext.ClientLanguage)
+}
+
+func selfBin(executable func() (string, error), stderr io.Writer, language func() i18n.Language) string {
+	bin, err := executable()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "approvals: this binary cannot name itself, so sessions materialize with no approval hook: %v\n", err)
+		warnSelfBin(stderr, language(), err)
 		return ""
 	}
 	return bin
+}
+
+func warnSelfBin(stderr io.Writer, lang i18n.Language, cause error) {
+	text, err := clitext.Text(lang, clitext.AgentSelfBinUnnamed, clitext.Params{clitext.ParamErr: cause.Error()})
+	if err != nil {
+		text = err.Error()
+	}
+	fmt.Fprintln(stderr, text)
 }
 
 const localSettingsFile = "settings.local.json"

@@ -10009,5 +10009,10 @@
     "id": "cli.help.param.connection.token",
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
     "other": "lit le jeton Claude dans une saisie masquée et le range au coffre, jamais sur la ligne de commande"
+  },
+  {
+    "id": "cli.agent.self_bin_unnamed",
+    "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
+    "other": "approbations : ce binaire ne peut pas se nommer, les sessions se matérialisent donc sans crochet d'approbation : {{.Err}}"
   }
 ]

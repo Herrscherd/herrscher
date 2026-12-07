@@ -172,8 +172,8 @@ func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T)
 	if err != nil {
 		t.Fatalf("config file: %v", err)
 	}
-	if info.Mode().Perm() != mcpSessionMode {
-		t.Fatalf("config mode = %v, want %v", info.Mode().Perm(), os.FileMode(mcpSessionMode))
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("config mode = %v, want 0600", info.Mode().Perm())
 	}
 	endSession()
 	deadline := time.Now().Add(2 * time.Second)

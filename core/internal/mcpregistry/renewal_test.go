@@ -79,14 +79,14 @@ func TestAProviderThatRefusesWithoutAReasonAsksForASignInOnce(t *testing.T) {
 	}
 }
 
-func mcpProviderAccepting(t *testing.T, accepted, renewed string) (*httptest.Server, *atomic.Int32) {
+func mcpProviderAccepting(t *testing.T, accepted string) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
 	calls := new(atomic.Int32)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path == "/token" {
 			calls.Add(1)
 			writer.Header().Set("Content-Type", "application/json")
-			if _, err := writer.Write([]byte(`{"access_token":"` + renewed + `","refresh_token":"RT-renewed","expires_in":3600}`)); err != nil {
+			if _, err := writer.Write([]byte(`{"access_token":"AT-renewed","refresh_token":"RT-renewed","expires_in":3600}`)); err != nil {
 				t.Error(err)
 			}
 			return
@@ -109,7 +109,7 @@ func oauthRecordServedBy(provider *httptest.Server) state.MCPServer {
 
 func TestAFreshTokenTheServerRefusesIsRenewedOnce(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
-	provider, calls := mcpProviderAccepting(t, "AT-renewed", "AT-renewed")
+	provider, calls := mcpProviderAccepting(t, "AT-renewed")
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
@@ -129,7 +129,7 @@ func TestAFreshTokenTheServerRefusesIsRenewedOnce(t *testing.T) {
 
 func TestAServerRefusingTheRenewedTokenAsksForASignInWithoutRenewingAgain(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
-	provider, calls := mcpProviderAccepting(t, "AT-other", "AT-renewed")
+	provider, calls := mcpProviderAccepting(t, "AT-other")
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
@@ -144,9 +144,29 @@ func TestAServerRefusingTheRenewedTokenAsksForASignInWithoutRenewingAgain(t *tes
 	}
 }
 
+func TestThreeConsecutiveRefusalsRenewOncePerResolveAndNeverLoop(t *testing.T) {
+	keyring.MockInitWithError(errors.New("no secret service in this test"))
+	provider, calls := mcpProviderAccepting(t, "AT-other")
+	dir := t.TempDir()
+	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	keeper := NewKeeperWithClient(dir, providerClient(provider))
+	for attempt := 1; attempt <= 3; attempt++ {
+		_, err := Resolve(t.Context(), oauthRecordServedBy(provider), keeper)
+		if !errors.Is(err, oauthflow.ErrNeedsSignIn) {
+			t.Fatalf("resolve %d = %v, want ErrNeedsSignIn", attempt, err)
+		}
+		if got := calls.Load(); got != int32(attempt) {
+			t.Fatalf("after resolve %d: %d provider calls, want %d: one renewal per call", attempt, got, attempt)
+		}
+	}
+}
+
 func TestAServerWhoseRenewedTokenIsRefusedIsLeftOutAsSignInExpired(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
-	provider, _ := mcpProviderAccepting(t, "AT-other", "AT-renewed")
+	provider, _ := mcpProviderAccepting(t, "AT-other")
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {

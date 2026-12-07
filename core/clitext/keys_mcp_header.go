@@ -1,8 +1,9 @@
 package clitext
 
-// Keys of the MCP header verb, which the headers helper of a claude session runs.
 const (
-	CmdHelpMCPHeader         = "cli.help.cmd.mcp.header"
+	// CmdHelpMCPHeader is the help key of the MCP header verb.
+	CmdHelpMCPHeader = "cli.help.cmd.mcp.header"
+	// CmdParamMCPHeaderSession is the help key of the session parameter of the MCP header verb.
 	CmdParamMCPHeaderSession = "cli.help.param.mcp.header.session"
 )
 

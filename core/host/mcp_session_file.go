@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -19,7 +20,7 @@ const (
 )
 
 func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpregistry.Keeper, sess state.Session) (string, error) {
-	if sess.Vendor != contracts.VendorClaude || !filepath.IsLocal(sess.Name) {
+	if sess.Vendor != contracts.VendorClaude || !isSingleSegment(sess.Name) {
 		return "", nil
 	}
 	dir := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name)
@@ -34,13 +35,43 @@ func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpre
 	if err != nil || body == nil {
 		return "", err
 	}
-	if err := os.MkdirAll(dir, mcpSessionDirOK); err != nil {
-		return "", err
-	}
-	path := filepath.Join(dir, mcpSessionFile)
-	if err := os.WriteFile(path, body, mcpSessionMode); err != nil {
+	path, err := writeSessionConfig(dir, body)
+	if err != nil {
 		return "", err
 	}
 	context.AfterFunc(ctx, func() { logCleanup(os.RemoveAll(dir)) })
 	return path, nil
+}
+
+func isSingleSegment(name string) bool {
+	return name != "." && filepath.IsLocal(name) && filepath.Base(name) == name
+}
+
+func writeSessionConfig(dir string, body []byte) (string, error) {
+	if err := os.MkdirAll(dir, mcpSessionDirOK); err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(dir, ".mcp-*")
+	if err != nil {
+		return "", err
+	}
+	tmpPath := tmp.Name()
+	if err := fillPrivateFile(tmp, body); err != nil {
+		return "", errors.Join(err, os.Remove(tmpPath))
+	}
+	path := filepath.Join(dir, mcpSessionFile)
+	if err := os.Rename(tmpPath, path); err != nil {
+		return "", errors.Join(err, os.Remove(tmpPath))
+	}
+	return path, nil
+}
+
+func fillPrivateFile(file *os.File, body []byte) error {
+	if err := file.Chmod(mcpSessionMode); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	if _, err := file.Write(body); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	return file.Close()
 }

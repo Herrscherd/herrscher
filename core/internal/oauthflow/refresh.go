@@ -36,14 +36,7 @@ func NewRefresher(store Store, client *http.Client) *Refresher {
 	return &Refresher{store: store, client: client, revokeLimit: revokeTimeout, slots: make(map[string]chan struct{})}
 }
 
-// AccessFor returns a valid access token for slot, refreshing it first when it
-// is stale, for an instance whose endpoint is endpoint, such as one whose client
-// ID the operator gave in a setting of the instance. A refusal that names its
-// reason (invalid_grant, invalid_client or unauthorized_client) drops the tokens
-// of that slot and returns ErrReconnect. A refusal that names no reason keeps the
-// tokens, marks the slot to sign in again and returns ErrNeedsSignIn; a
-// marked slot returns ErrNeedsSignIn without asking the provider again. Other
-// failures keep the tokens. The other slots are untouched.
+// AccessFor returns a valid access token for slot, refreshing it when it is stale.
 func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (string, error) {
 	return r.Renew(ctx, slot, endpoint, "", false)
 }

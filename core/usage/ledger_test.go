@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/filelock"
 )
 
 func testNow() time.Time {
@@ -208,5 +211,39 @@ func TestLedgerAppendAddsNoLineBreakAfterATerminatedLine(t *testing.T) {
 	}
 	if want := seed + string(line) + "\n"; string(got) != want {
 		t.Fatalf("file = %q, want %q: no blank line between the records", got, want)
+	}
+}
+
+func TestLedgerAppendWaitsForTheDayLock(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	release, err := filelock.Acquire(context.Background(), filepath.Join(dir, fileName(testNow())+lockExt))
+	if err != nil {
+		t.Fatalf("lock: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- ledger.Append([]Record{{Time: testNow(), Session: "b", In: 2}}) }()
+	select {
+	case err := <-done:
+		t.Fatalf("Append returned %v while another holder had the day lock, want it to wait", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Fatalf("Append after release: %v", err)
+	}
+}
+
+func TestLedgerPruneRemovesTheLockOfAFilePastRetention(t *testing.T) {
+	dir := t.TempDir()
+	old := filepath.Join(dir, fileName(testNow().Add(-Retention-48*time.Hour)))
+	if err := os.WriteFile(old+lockExt, nil, fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := (Ledger{Dir: dir, Now: clock(testNow())}).Prune(); err != nil {
+		t.Fatalf("Prune: %v", err)
+	}
+	if _, err := os.Stat(old + lockExt); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("lock of a file past retention still there: %v", err)
 	}
 }

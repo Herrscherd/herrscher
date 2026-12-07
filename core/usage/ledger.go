@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
+	"github.com/Herrscherd/herrscher/core/internal/filelock"
 )
 
 // Retention is how long a daily ledger file is kept before it is pruned.
@@ -26,6 +28,7 @@ var ErrLedgerTruncated = errors.New("usage: a day of the ledger is too large, it
 const (
 	dayLayout     = time.DateOnly
 	fileExt       = ".jsonl"
+	lockExt       = ".lock"
 	maxLedgerFile = 64 << 20
 	maxLedgerLine = 64 << 10
 	dirMode       = 0o700
@@ -94,11 +97,20 @@ func writeDays(dir string, lines map[string][]byte) error {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
 	for _, name := range slices.Sorted(maps.Keys(lines)) {
-		if err := appendFile(root, name, lines[name]); err != nil {
+		if err := appendDay(dir, root, name, lines[name]); err != nil {
 			return errors.Join(err, root.Close())
 		}
 	}
 	return root.Close()
+}
+
+func appendDay(dir string, root *os.Root, name string, data []byte) error {
+	release, err := filelock.Acquire(context.Background(), filepath.Join(dir, name+lockExt))
+	if err != nil {
+		return fmt.Errorf("usage ledger: %w", err)
+	}
+	defer release()
+	return appendFile(root, name, data)
 }
 
 // Prune removes the daily files older than the retention.
@@ -112,7 +124,7 @@ func (l Ledger) Prune() error {
 	}
 	cutoff := truncDay(l.Now().Add(-Retention))
 	for _, entry := range entries {
-		at, ok := dayOf(entry.Name())
+		at, ok := dayOf(strings.TrimSuffix(entry.Name(), lockExt))
 		if !ok || !at.Before(cutoff) {
 			continue
 		}

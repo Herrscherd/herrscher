@@ -41,6 +41,7 @@ func showRegistry(t *testing.T, st *state.State, opener forgeOpener, notices *se
 }
 
 func refusingOpener(t *testing.T) forgeOpener {
+	t.Helper()
 	return func(context.Context, contracts.ForgeHost) (contracts.Forge, error) {
 		t.Error("session pr show must not open the forge")
 		return nil, errors.New("forge opened")
@@ -162,7 +163,7 @@ func TestPRShowWritesNoStateAndNotifiesNobody(t *testing.T) {
 		{verbPRShow, "--name", "beta", "--json"},
 		{verbPRShow, "--name", "beta"},
 	} {
-		if _, err := runPR(t, reg, argv...); err != nil {
+		if _, err = runPR(t, reg, argv...); err != nil {
 			t.Fatalf("show %v: %v", argv, err)
 		}
 	}

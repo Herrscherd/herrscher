@@ -45,10 +45,18 @@ session on another [host](remote.md), or in a scratch directory, has none.
 ## Reading a session's changes
 
 `herrscher session changes --name <session> --json` returns the diff of the
-session's worktree against its base. The base is the default branch of the
-repository: `origin/HEAD` when it is set, otherwise the local `main` or
-`master`. The state file does not record the base, so the verb resolves it on
-each call. The comparison starts at the merge base of `HEAD` and the base, and
+session's worktree against its base. When the session is created, the base is
+recorded in the state file as `base`: the ref given with `--base`, or, without
+one, the branch `HEAD` was on when the worktree was made, or its commit when
+`HEAD` was detached. `baseSource` is then `recorded`. When the requested base
+is not applied, because the session's branch or worktree already existed or the
+directory is not a git repository, nothing is recorded and the create reply says
+so. A session with no recorded base, including one created before the base was
+recorded, falls back to the repository's default branch on each call,
+`origin/HEAD` when it is set, otherwise the local `main` or `master`, and
+`baseSource` is `inferred`. A base starting with a dash is refused, at creation
+and when reading, because git would read it as an option. The comparison starts
+at the merge base of `HEAD` and the base, and
 includes uncommitted and untracked files, ignored files excluded.
 
 The verb only reads. It writes nothing to the state file, sends no event and
@@ -62,6 +70,7 @@ The JSON document:
 {
   "session": "alpha",
   "base": "origin/main",
+  "baseSource": "inferred",
   "mergeBase": "3f2a…",
   "head": "9c1d…",
   "files": [
@@ -87,8 +96,8 @@ counts and no patch text. `patch` holds at most 64 KiB per file, and the patches
 of one answer together at most 512 KiB. A file whose patch was cut has
 `truncated: true`, and the top-level `truncated` is true when any file was cut.
 Line counts in `totals` and `added`/`removed` are never cut. A session on another
-host is refused, and so is a repository with no base branch, or a session with
-no directory yet.
+host is refused, and so is a repository with no base branch, a recorded base
+starting with a dash, or a session with no directory yet.
 
 An untracked file is read only when it is no larger than 64 KiB and does not
 look binary. A larger untracked file is listed with `truncated: true`, `added: 0`

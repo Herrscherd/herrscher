@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -44,13 +45,9 @@ type supervisor interface {
 	RestartWithin(s state.Session, grace time.Duration) error
 }
 
-// Worktrees owns per-session git worktree lifecycle. Create returns the worktree
-// path ("" + nil error means "fall back to shared", e.g. not a git repo). The
-// repo root is passed per call so one Worktreer serves every project.
+// Worktrees owns per-session git worktree lifecycle and reports the base applied.
 type Worktrees interface {
-	Create(ctx context.Context, repo, name, base string) (path string, err error)
-	// PreExisting says whether Create would reuse a worktree rather than make
-	// one, which is what tells a rollback whether the worktree is its to remove.
+	Checkout(ctx context.Context, repo, name, base string) (worktree.Checkout, error)
 	PreExisting(ctx context.Context, repo, name string) bool
 	Path(repo, name string) string
 	Branch(name string) string

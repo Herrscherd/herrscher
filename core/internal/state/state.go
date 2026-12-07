@@ -55,6 +55,7 @@ type Session struct {
 	Worktree   string `json:"worktree,omitempty"`
 	Scratch    bool   `json:"scratch,omitempty"`
 	Dir        string `json:"dir,omitempty"`
+	Base       string `json:"base,omitempty"`
 	Project    string `json:"project,omitempty"`
 	Agent      string `json:"agent,omitempty"`
 	Person     string `json:"person,omitempty"`

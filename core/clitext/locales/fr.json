@@ -6476,12 +6476,22 @@
   {
     "id": "cli.help.cmd.session.changes",
     "description": "Aide de la commande session changes",
-    "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"
+    "other": "diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses"
   },
   {
     "id": "cli.help.param.session.changes.name",
     "description": "Aide du paramètre --name de la commande session changes",
     "other": "nom de la session"
+  },
+  {
+    "id": "cli.session.create.base_ignored_shared",
+    "description": "Avis : la base demandée pour une session partagée est ignorée",
+    "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
+  },
+  {
+    "id": "cli.session.create.base_ignored",
+    "description": "Avis : la base demandée pour la session n'a pas été appliquée",
+    "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"
   },
   {
     "id": "cli.session.changes.no_base",
@@ -6502,6 +6512,11 @@
     "id": "cli.session.changes.shape",
     "description": "Erreur : git a renvoyé une sortie que le lecteur de modifications ne comprend pas",
     "other": "git a renvoyé pour la session {{.Name}} une sortie que le lecteur de modifications ne comprend pas"
+  },
+  {
+    "id": "cli.session.changes.bad_base",
+    "description": "Erreur : la base enregistrée pour la session commence par un tiret et est refusée",
+    "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et les modifications ne sont pas lues"
   },
   {
     "id": "cli.session.changes.remote",

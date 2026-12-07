@@ -71,7 +71,7 @@ func TestDiffCountsCommittedAndUncommittedChanges(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "b.txt"), "fresh\nmore\n")
 	writeFile(t, filepath.Join(dir, "c.txt"), "untracked\n")
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits())
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestDiffReportsRenameAndDeletion(t *testing.T) {
 	runGit(t, dir, "rm", "-q", "gone.txt")
 	runGit(t, dir, "commit", "-q", "-m", "rename and delete")
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits())
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestDiffFlagsBinaryFilesWithoutLineCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits())
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestDiffTruncatesPerFileAndInTotal(t *testing.T) {
 	}
 
 	limits := Limits{FilePatchBytes: 100, TotalPatchBytes: 250, MaxFiles: defaultMaxFiles}
-	changes, err := Diff(t.Context(), dir, limits)
+	changes, err := Diff(t.Context(), dir, "", limits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestDiffLeavesCompleteFilesUntruncated(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "small.txt"), "tiny\n")
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits())
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestDiffIsReadOnlyForTheRealIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err = Diff(t.Context(), dir, DefaultLimits()); err != nil {
+	if _, err = Diff(t.Context(), dir, "", DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -234,7 +234,7 @@ func TestDiffPrefersOriginDefaultBranch(t *testing.T) {
 	runGit(t, clone, "checkout", "-q", "-b", "work")
 	writeFile(t, filepath.Join(clone, "a.txt"), "edited\n")
 
-	changes, err := Diff(t.Context(), clone, DefaultLimits())
+	changes, err := Diff(t.Context(), clone, "", DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestDiffRefusesRepositoryWithoutBase(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 
-	_, err := Diff(t.Context(), dir, DefaultLimits())
+	_, err := Diff(t.Context(), dir, "", DefaultLimits())
 	if !errors.Is(err, ErrNoBase) {
 		t.Fatalf("err = %v, want ErrNoBase", err)
 	}
@@ -266,7 +266,7 @@ func TestDiffRefusesRepositoryWithoutBase(t *testing.T) {
 }
 
 func TestDiffRefusesDirectoryOutsideRepository(t *testing.T) {
-	_, err := Diff(t.Context(), t.TempDir(), DefaultLimits())
+	_, err := Diff(t.Context(), t.TempDir(), "", DefaultLimits())
 	if !errors.Is(err, ErrGit) {
 		t.Fatalf("err = %v, want ErrGit", err)
 	}
@@ -313,7 +313,7 @@ func TestDiffWritesNothingToTheRepository(t *testing.T) {
 func assertDiffWritesNothing(t *testing.T, dir string) {
 	t.Helper()
 	before := repositorySnapshot(t, dir)
-	if _, err := Diff(t.Context(), dir, DefaultLimits()); err != nil {
+	if _, err := Diff(t.Context(), dir, "", DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
 	after := repositorySnapshot(t, dir)
@@ -358,7 +358,7 @@ func TestDiffIgnoresUserColorAndExternalDiffConfig(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "a.txt"), "one\nchanged\n")
 	writeFile(t, filepath.Join(dir, "x.bin"), "raw\n")
 
-	changes, err := Diff(t.Context(), dir, DefaultLimits())
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +384,7 @@ func TestDiffCapsTheFileCountAndMarksTruncation(t *testing.T) {
 		writeFile(t, filepath.Join(dir, name), "x\n")
 	}
 
-	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: 2})
+	changes, err := Diff(t.Context(), dir, "", Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +401,7 @@ func TestDiffCapAtExactCountIsNotTruncated(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "f1.txt"), "x\n")
 	writeFile(t, filepath.Join(dir, "f2.txt"), "x\n")
 
-	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: 2})
+	changes, err := Diff(t.Context(), dir, "", Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +415,7 @@ func TestDiffNeverReadsAnUntrackedFileBeyondTheFileBound(t *testing.T) {
 	huge := strings.Repeat("x", 4096)
 	writeFile(t, filepath.Join(dir, "huge.txt"), huge)
 
-	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: 1024, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: defaultMaxFiles})
+	changes, err := Diff(t.Context(), dir, "", Limits{FilePatchBytes: 1024, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: defaultMaxFiles})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestDiffDoesNotOpenAnUntrackedFileBeyondTheFileBound(t *testing.T) {
 	if err := os.Chmod(sealed, 0); err != nil {
 		t.Fatal(err)
 	}
-	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: 1024, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: defaultMaxFiles})
+	changes, err := Diff(t.Context(), dir, "", Limits{FilePatchBytes: 1024, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: defaultMaxFiles})
 	if err != nil {
 		t.Fatalf("Diff opened an untracked file beyond its bound: %v", err)
 	}
@@ -457,7 +457,7 @@ func TestDiffSpawnsNoNoIndexDiffForAnUntrackedFileWithoutBudget(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
 	logPath := installGitSpy(t)
 
-	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: 1, MaxFiles: 1000})
+	changes, err := Diff(t.Context(), dir, "", Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: 1, MaxFiles: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}

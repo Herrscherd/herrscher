@@ -6476,12 +6476,22 @@
   {
     "id": "cli.help.cmd.session.changes",
     "description": "Help of the command session changes",
-    "other": "diff of a session's worktree against its base branch, uncommitted changes included"
+    "other": "diff of a session's worktree against its base branch, the one recorded at creation or else the repository's default, uncommitted changes included"
   },
   {
     "id": "cli.help.param.session.changes.name",
     "description": "Help of the --name param of the command session changes",
     "other": "session name"
+  },
+  {
+    "id": "cli.session.create.base_ignored_shared",
+    "description": "Notice: the base requested for a shared session is ignored",
+    "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"
+  },
+  {
+    "id": "cli.session.create.base_ignored",
+    "description": "Notice: the base requested for the session was not applied",
+    "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"
   },
   {
     "id": "cli.session.changes.no_base",
@@ -6502,6 +6512,11 @@
     "id": "cli.session.changes.shape",
     "description": "Error: git returned output the changes reader does not understand",
     "other": "git returned output for session {{.Name}} that the changes reader does not understand"
+  },
+  {
+    "id": "cli.session.changes.bad_base",
+    "description": "Error: the base recorded for the session starts with a dash and is refused",
+    "other": "the base recorded for session {{.Name}} starts with a dash, it is refused and the changes are not read"
   },
   {
     "id": "cli.session.changes.remote",

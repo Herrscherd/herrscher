@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 )
 
 func TestPathAndBranch(t *testing.T) {
@@ -434,15 +435,19 @@ func TestCreateWithBaseBranchesOffIt(t *testing.T) {
 func TestCreateRejectsFlagLikeBase(t *testing.T) {
 	w := NewWorktreer(clitext.NewMessages(), "inst")
 	repo := initRepo(t)
-	path, err := w.Create(context.Background(), repo, "x", "--foo")
-	if err == nil {
-		t.Fatal("expected error for flag-like base, got nil")
+	path, err := w.Create(context.Background(), repo, "x", "--lock")
+	if !errors.Is(err, gitref.ErrLooksLikeFlag) {
+		t.Fatalf("err = %v, want ErrLooksLikeFlag", err)
 	}
 	if path != "" {
 		t.Fatalf("path = %q, want empty", path)
 	}
-	if _, err := os.Stat(w.Path(repo, "x")); !os.IsNotExist(err) {
-		t.Fatalf("worktree dir should not have been created, stat err = %v", err)
+	if _, statErr := os.Stat(w.Path(repo, "x")); !os.IsNotExist(statErr) {
+		t.Fatalf("worktree dir should not have been created, stat err = %v", statErr)
+	}
+	exists, err := w.BranchExistsAt(context.Background(), repo, w.Branch("x"))
+	if err != nil || exists {
+		t.Fatalf("branch should not have been created: exists=%v err=%v", exists, err)
 	}
 }
 

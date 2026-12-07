@@ -10,7 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
-func TestAnAgentReadsTheDriveInstanceItHoldsWithoutAQuestion(t *testing.T) {
+func TestAnAgentReadsADriveInstanceItHoldsWithoutAQuestion(t *testing.T) {
 	rig := newDriveRig(t, connectors.Instance{Name: "drive-a", Kind: connectorstest.KindLinked, Folders: []string{"A"}, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}})
 	rig.fake.Put(t, "drive-a", "A/notes.md", "dans A")
 
@@ -23,7 +23,7 @@ func TestAnAgentReadsTheDriveInstanceItHoldsWithoutAQuestion(t *testing.T) {
 	}
 }
 
-func TestAnAgentWithOnlyAReadGrantIsRefusedAWriteBeforeAnyQuestion(t *testing.T) {
+func TestAnAgentWithOnlyAReadGrantOnAnInstanceIsRefusedAWriteBeforeAnyQuestion(t *testing.T) {
 	rig := newDriveRig(t, connectors.Instance{Name: "drive-b", Kind: connectorstest.KindLinked, Folders: []string{"B"}, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}})
 	rig.fake.Put(t, "drive-b", "B/a.md", "x")
 	rig.writeSource(t, "y")
@@ -34,7 +34,7 @@ func TestAnAgentWithOnlyAReadGrantIsRefusedAWriteBeforeAnyQuestion(t *testing.T)
 	}
 }
 
-func TestAnAgentWithAWriteGrantWaitsForTheOperatorBeforeWriting(t *testing.T) {
+func TestAnAgentWithAWriteGrantOnAnInstanceWaitsForTheOperatorBeforeWriting(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "report")
 	argv := []string{"drive", "write", "gdrive", "Neublox/report.md", "--from", "out.md"}

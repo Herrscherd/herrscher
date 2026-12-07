@@ -99,6 +99,10 @@ An operation the table does not hold is decided the same way, so an undeclared
 read runs for a member under a read grant and is refused under none:
 `TestAnUndeclaredConnectorReadIsBoundedByTheInstanceGrant` proves it.
 
+A grant is set per instance, never per folder: every folder of an instance gets
+the same level for an agent, so a folder that needs another level is another
+instance. The drive tests in `drive_access_test.go` use one instance per grant.
+
 For a verb of a connector, the declared level is checked against the grant the
 subject holds on the instance (`connectors.Service.Reaches`): a read needs a read
 grant, a write needs a write grant, a send needs a send grant, and admin is the

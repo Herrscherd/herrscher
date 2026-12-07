@@ -375,11 +375,17 @@ func TestAWriteToAnotherFileIsAskedAgainAndARefusalSendsNothing(t *testing.T) {
 
 func (r driveRig) refusedWithoutAQuestion(t *testing.T, argv ...string) {
 	t.Helper()
-	if _, err := r.dispatch(t, argv...); err == nil {
-		t.Fatalf("%v ran, want a refusal", argv)
-	}
-	if pending := pendingApprovals(r.approvals); len(pending) != 0 {
-		t.Fatalf("%v asked the operator: %+v", argv, pending)
+	done := r.dispatchAsync(t, argv)
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatalf("%v ran, want a refusal", argv)
+		}
+	case <-time.After(5 * time.Second):
+		for _, pending := range pendingApprovals(r.approvals) {
+			settleApproval(r.approvals, pending.ID, approvalAnswer{scope: scopeDeny})
+		}
+		t.Fatalf("%v did not come back within 5s: the operator was asked", argv)
 	}
 }
 

@@ -8675,6 +8675,11 @@
     "other": "start an MCP server again to probe it, and record its state and last journal line"
   },
   {
+    "id": "cli.help.cmd.mcp.connect",
+    "description": "Help of the command mcp connect",
+    "other": "sign an MCP server in through its OAuth authorization server, then probe it"
+  },
+  {
     "id": "cli.help.cmd.mcp.import",
     "description": "Help of the command mcp import",
     "other": "import the MCP servers of a Claude, Codex or Cursor config file"
@@ -8778,6 +8783,81 @@
     "id": "cli.mcp.status.failed",
     "description": "State of an MCP server whose last probe failed",
     "other": "failed"
+  },
+  {
+    "id": "cli.mcp.connect.link",
+    "description": "Reply of mcp connect while the sign in waits, Link is the authorization link",
+    "other": "open this link in a browser to sign in to the MCP server, then come back here: {{.Link}}"
+  },
+  {
+    "id": "cli.mcp.connect.page_success",
+    "description": "Page shown in the browser after a successful mcp connect",
+    "other": "Signed in. You can close this page and return to herrscher."
+  },
+  {
+    "id": "cli.mcp.connect.page_failure",
+    "description": "Page shown in the browser after a failed mcp connect",
+    "other": "The sign in did not complete. Return to herrscher and try again."
+  },
+  {
+    "id": "cli.mcp.error.connect_not_remote",
+    "description": "Refusal of mcp connect on a server that is not remote, Name is the name",
+    "other": "the MCP server {{.Name}} has no URL, so it cannot sign in"
+  },
+  {
+    "id": "cli.mcp.error.connect_insecure",
+    "description": "Refusal of mcp connect when an endpoint is not https",
+    "other": "the MCP server or its authorization server does not use https"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_metadata",
+    "description": "Refusal of mcp connect when the server publishes no protected resource metadata",
+    "other": "the MCP server publishes no protected resource metadata"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_auth_server",
+    "description": "Refusal of mcp connect when the server names no authorization server",
+    "other": "the MCP server names no authorization server"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_pkce",
+    "description": "Refusal of mcp connect when the authorization server lacks PKCE S256",
+    "other": "the authorization server does not support PKCE with S256"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_registration",
+    "description": "Refusal of mcp connect when the authorization server has no dynamic registration",
+    "other": "the authorization server offers no dynamic client registration"
+  },
+  {
+    "id": "cli.mcp.error.connect_confidential",
+    "description": "Refusal of mcp connect when the registration returns a client secret",
+    "other": "the authorization server gave a client secret to a dynamic client, which herrscher does not keep"
+  },
+  {
+    "id": "cli.mcp.error.connect_registration",
+    "description": "Refusal of mcp connect when the client registration is refused",
+    "other": "the authorization server refused the client registration"
+  },
+  {
+    "id": "cli.mcp.error.connect_unreachable",
+    "description": "Refusal of mcp connect when the server or its authorization server cannot be reached",
+    "other": "the MCP server or its authorization server could not be reached"
+  },
+  {
+    "id": "cli.mcp.error.connect_refused",
+    "description": "Refusal of mcp connect when the authorization server refuses the sign in",
+    "other": "the authorization server refused or cancelled the sign in"
+  },
+  {
+    "id": "cli.mcp.error.connect_failed",
+    "description": "Failure of mcp connect with no more precise reason",
+    "other": "the sign in to the MCP server failed"
+  },
+  {
+    "id": "cli.mcp.error.oauth_expired",
+    "description": "Reason an OAuth MCP server is not started, Name is the name",
+    "other": "the sign in of the MCP server {{.Name}} has expired, connect it again"
   },
   {
     "id": "cli.mcp.error.exists",

@@ -322,7 +322,7 @@ func statusOf(t *testing.T, request *http.Request) int {
 
 func TestTheAuthorizationLinkCarriesNoSecretAndNoVerifier(t *testing.T) {
 	endpoint := contracts.OAuthEndpoint{AuthURL: "https://id.example/authorize", TokenURL: "https://id.example/token", ClientID: "client-test", PublicClientSecret: "client-secret-value", Scopes: []string{"a", "b"}}
-	link, err := authorizeURL(endpoint, "http://127.0.0.1:4000/callback", "state-value", "challenge-value")
+	link, err := authorizeURL(endpoint, "http://127.0.0.1:4000/callback", "state-value", "challenge-value", "")
 	if err != nil {
 		t.Fatalf("authorizeURL: %v", err)
 	}

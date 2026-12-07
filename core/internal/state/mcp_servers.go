@@ -73,6 +73,17 @@ type MCPServer struct {
 	Journal   string                 `json:"journal,omitempty"`
 	Weight    *MCPWeight             `json:"weight,omitempty"`
 	ToolRules map[string]MCPToolRule `json:"tool_rules,omitempty"`
+	OAuth     *MCPOAuth              `json:"oauth,omitempty"`
+	Owner     string                 `json:"owner,omitempty"`
+}
+
+// MCPOAuth is the sign in of an MCP server found by its protected resource metadata: the endpoints of its authorization server, the client registered for it and the resource the tokens are bound to. The tokens themselves live in the vault.
+type MCPOAuth struct {
+	AuthURL  string   `json:"auth_url"`
+	TokenURL string   `json:"token_url"`
+	ClientID string   `json:"client_id"`
+	Resource string   `json:"resource"`
+	Scopes   []string `json:"scopes,omitempty"`
 }
 
 // MCPWeight is the size of the tool definitions of an MCP server, as its last successful start measured them.

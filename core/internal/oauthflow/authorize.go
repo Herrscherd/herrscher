@@ -55,6 +55,7 @@ type Request struct {
 	Wait     time.Duration
 	Client   *http.Client
 	Gate     *Gate
+	Resource string
 }
 
 type answer struct {
@@ -94,6 +95,9 @@ func Authorize(ctx context.Context, req Request) (Tokens, error) {
 	form.Set("grant_type", "authorization_code")
 	form.Set("code", code)
 	form.Set("code_verifier", proof.verifier)
+	if req.Resource != "" {
+		form.Set("resource", req.Resource)
+	}
 	return exchange(ctx, clientOf(req.Client), req.Endpoint, form, ErrProviderRefused, ErrProviderRefused)
 }
 
@@ -142,7 +146,7 @@ func settleAnswer(ctx context.Context, got answer) {
 }
 
 func waitForCode(ctx context.Context, req Request, proof pkce, state, addr string, answers <-chan answer) (answer, error) {
-	authURL, err := authorizeURL(req.Endpoint, "http://"+addr+callbackPath, state, proof.challenge())
+	authURL, err := authorizeURL(req.Endpoint, "http://"+addr+callbackPath, state, proof.challenge(), req.Resource)
 	if err != nil {
 		return answer{}, err
 	}
@@ -224,7 +228,7 @@ func offer(answers chan<- answer, got answer) {
 	}
 }
 
-func authorizeURL(endpoint contracts.OAuthEndpoint, redirect, state, challenge string) (string, error) {
+func authorizeURL(endpoint contracts.OAuthEndpoint, redirect, state, challenge, resource string) (string, error) {
 	authURL, err := url.Parse(endpoint.AuthURL)
 	if err != nil {
 		return "", err
@@ -239,6 +243,9 @@ func authorizeURL(endpoint contracts.OAuthEndpoint, redirect, state, challenge s
 	query.Set("access_type", "offline")
 	if len(endpoint.Scopes) > 0 {
 		query.Set("scope", strings.Join(endpoint.Scopes, " "))
+	}
+	if resource != "" {
+		query.Set("resource", resource)
 	}
 	authURL.RawQuery = query.Encode()
 	return authURL.String(), nil

@@ -26,6 +26,7 @@ type MCPServer struct {
 	Command  string            `json:"command,omitempty"`
 	Args     []string          `json:"args,omitempty"`
 	Env      map[string]string `json:"env,omitempty"`
+	Headers  map[string]string `json:"headers,omitempty"`
 	Disabled bool              `json:"disabled,omitempty"`
 	Unused   bool              `json:"unused,omitempty"`
 }
@@ -135,6 +136,7 @@ type mcpServerEntry struct {
 	Command string            `json:"command,omitempty"`
 	Args    []string          `json:"args,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
 }
 
 // ParseMCPServers reads the servers of an mcp.json document sorted by name, refusing those the registry cannot keep.

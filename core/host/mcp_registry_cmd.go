@@ -92,6 +92,7 @@ func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store 
 		registry.toggleVerb(verbMCPEnable, clitext.CmdHelpMCPEnable, false),
 		registry.toggleVerb(verbMCPDisable, clitext.CmdHelpMCPDisable, true),
 		registry.ruleVerb(),
+		registry.connectVerb(),
 	}
 }
 

@@ -8675,6 +8675,11 @@
     "other": "relancer un serveur MCP pour le sonder, et noter son état et la dernière ligne de son journal"
   },
   {
+    "id": "cli.help.cmd.mcp.connect",
+    "description": "Aide de la commande mcp connect",
+    "other": "connecte un serveur MCP par son serveur d'autorisation OAuth, puis le sonde"
+  },
+  {
     "id": "cli.help.cmd.mcp.import",
     "description": "Help of the command mcp import",
     "other": "importer les serveurs MCP d'un fichier de configuration Claude, Codex ou Cursor"
@@ -8778,6 +8783,81 @@
     "id": "cli.mcp.status.failed",
     "description": "State of an MCP server whose last probe failed",
     "other": "en échec"
+  },
+  {
+    "id": "cli.mcp.connect.link",
+    "description": "Réponse de mcp connect pendant l'attente de la connexion, Link est le lien d'autorisation",
+    "other": "ouvre ce lien dans un navigateur pour te connecter au serveur MCP, puis reviens ici : {{.Link}}"
+  },
+  {
+    "id": "cli.mcp.connect.page_success",
+    "description": "Page affichée dans le navigateur après une connexion mcp réussie",
+    "other": "Connexion réussie. Tu peux fermer cette page et revenir à herrscher."
+  },
+  {
+    "id": "cli.mcp.connect.page_failure",
+    "description": "Page affichée dans le navigateur après une connexion mcp échouée",
+    "other": "La connexion n'a pas abouti. Reviens à herrscher et réessaie."
+  },
+  {
+    "id": "cli.mcp.error.connect_not_remote",
+    "description": "Refus de mcp connect sur un serveur qui n'est pas distant, Name est le nom",
+    "other": "le serveur MCP {{.Name}} n'a pas d'URL, il ne peut pas se connecter"
+  },
+  {
+    "id": "cli.mcp.error.connect_insecure",
+    "description": "Refus de mcp connect quand un point d'accès n'est pas en https",
+    "other": "le serveur MCP ou son serveur d'autorisation n'utilise pas https"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_metadata",
+    "description": "Refus de mcp connect quand le serveur ne publie pas de métadonnées de ressource protégée",
+    "other": "le serveur MCP ne publie aucune métadonnée de ressource protégée"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_auth_server",
+    "description": "Refus de mcp connect quand le serveur ne nomme aucun serveur d'autorisation",
+    "other": "le serveur MCP ne nomme aucun serveur d'autorisation"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_pkce",
+    "description": "Refus de mcp connect quand le serveur d'autorisation n'a pas PKCE S256",
+    "other": "le serveur d'autorisation ne gère pas PKCE avec S256"
+  },
+  {
+    "id": "cli.mcp.error.connect_no_registration",
+    "description": "Refus de mcp connect quand le serveur d'autorisation n'a pas d'enregistrement dynamique",
+    "other": "le serveur d'autorisation n'offre pas d'enregistrement dynamique de client"
+  },
+  {
+    "id": "cli.mcp.error.connect_confidential",
+    "description": "Refus de mcp connect quand l'enregistrement renvoie un secret client",
+    "other": "le serveur d'autorisation a donné un secret client à un client enregistré dynamiquement, que herrscher ne garde pas"
+  },
+  {
+    "id": "cli.mcp.error.connect_registration",
+    "description": "Refus de mcp connect quand l'enregistrement du client est refusé",
+    "other": "le serveur d'autorisation a refusé l'enregistrement du client"
+  },
+  {
+    "id": "cli.mcp.error.connect_unreachable",
+    "description": "Refus de mcp connect quand le serveur ou son serveur d'autorisation est injoignable",
+    "other": "le serveur MCP ou son serveur d'autorisation est injoignable"
+  },
+  {
+    "id": "cli.mcp.error.connect_refused",
+    "description": "Refus de mcp connect quand le serveur d'autorisation refuse la connexion",
+    "other": "le serveur d'autorisation a refusé ou annulé la connexion"
+  },
+  {
+    "id": "cli.mcp.error.connect_failed",
+    "description": "Échec de mcp connect sans raison plus précise",
+    "other": "la connexion au serveur MCP a échoué"
+  },
+  {
+    "id": "cli.mcp.error.oauth_expired",
+    "description": "Raison pour laquelle un serveur MCP OAuth n'est pas lancé, Name est le nom",
+    "other": "la connexion du serveur MCP {{.Name}} a expiré, reconnecte-le"
   },
   {
     "id": "cli.mcp.error.exists",

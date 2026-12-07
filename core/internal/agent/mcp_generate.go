@@ -81,6 +81,7 @@ func providerEntry(server MCPServer, typed bool) mcpServerEntry {
 		entry.Command, entry.Args = server.Command, server.Args
 	} else {
 		entry.URL = server.URL
+		entry.Headers = server.Headers
 	}
 	if typed {
 		entry.Type = server.Transport()

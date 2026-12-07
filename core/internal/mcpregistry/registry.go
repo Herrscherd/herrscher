@@ -49,7 +49,7 @@ func Resolve(ctx context.Context, record state.MCPServer, dir string) (agent.MCP
 	if err != nil {
 		return agent.MCPServer{}, err
 	}
-	return agent.MCPServer{
+	server := agent.MCPServer{
 		Name:     record.Name,
 		Type:     record.Transport,
 		URL:      record.URL,
@@ -57,7 +57,15 @@ func Resolve(ctx context.Context, record state.MCPServer, dir string) (agent.MCP
 		Args:     record.Args,
 		Env:      env,
 		Disabled: record.Status == state.MCPDisabled,
-	}, nil
+	}
+	if record.OAuth != nil && !server.Disabled {
+		token, err := accessToken(ctx, dir, record)
+		if err != nil {
+			return agent.MCPServer{}, err
+		}
+		server.Headers = map[string]string{"Authorization": "Bearer " + token}
+	}
+	return server, nil
 }
 
 // Scope says which servers a session keeps: its agent's set, inherited from its parent when the agent has none, then its own cut.
@@ -74,6 +82,12 @@ func Servers(ctx context.Context, store *state.State, dir string, scope Scope) (
 	servers := make([]agent.MCPServer, 0, len(records))
 	for idx := range records {
 		server, err := Resolve(ctx, records[idx], dir)
+		if needsSignIn(err) {
+			if markErr := markSignInNeeded(store, records[idx].Name); markErr != nil {
+				return nil, markErr
+			}
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -111,10 +125,11 @@ func ForgetServer(ctx context.Context, dir, server string) (int, error) {
 		return 0, &agent.InvalidMCPNameError{Name: server}
 	}
 	prefix := agent.VaultNameOfEnv(server, "")
+	slot := OAuthSlot(server)
 	removed := 0
 	err := vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
 		for _, info := range opened.List() {
-			if !strings.HasPrefix(info.Name, prefix) {
+			if !strings.HasPrefix(info.Name, prefix) && info.Name != slot {
 				continue
 			}
 			if err := opened.Remove(info.Name); err != nil {

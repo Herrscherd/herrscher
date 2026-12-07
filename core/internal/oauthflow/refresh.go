@@ -45,6 +45,13 @@ func NewRefresher(store Store, client *http.Client) *Refresher {
 // marked slot returns ErrNeedsSignIn without asking the provider again. Other
 // failures keep the tokens. The other slots are untouched.
 func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (string, error) {
+	return r.Renew(ctx, slot, endpoint, "", false)
+}
+
+// Renew is AccessFor with the resource the tokens are bound to, sent with the
+// refresh (RFC 8707) when set, and force, which refreshes even a fresh token,
+// for a call the server refused with 401.
+func (r *Refresher) Renew(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint, resource string, force bool) (string, error) {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {
 		return "", err
@@ -57,7 +64,7 @@ func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contrac
 	if tokens.NeedsSignIn {
 		return "", ErrNeedsSignIn
 	}
-	if tokens.Fresh(time.Now()) {
+	if !force && tokens.Fresh(time.Now()) {
 		return tokens.AccessToken, nil
 	}
 	if tokens.RefreshToken == "" {
@@ -66,6 +73,9 @@ func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contrac
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("refresh_token", tokens.RefreshToken)
+	if resource != "" {
+		form.Set("resource", resource)
+	}
 	refreshed, err := exchange(ctx, clientOf(r.client), endpoint, form, ErrReconnect, ErrUnnamedRefusal)
 	if errors.Is(err, ErrReconnect) {
 		return "", r.reconnect(ctx, slot)

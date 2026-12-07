@@ -84,12 +84,13 @@ func (s Service) Add(ctx context.Context, instance Instance, secrets map[string]
 		stored[key] = secret.Reveal()
 	}
 	if err := s.catalog.Add(ctx, instance, stored, soleSecret(kind)); err != nil {
-		return errors.Join(err, s.forgetKept(ctx, instance))
+		return errors.Join(err, s.ForgetKept(ctx, instance))
 	}
 	return nil
 }
 
-func (s Service) forgetKept(ctx context.Context, instance Instance) error {
+// ForgetKept forgets the connector's own files of instance when the catalogue does not record it, the files a sign in left behind when its add is refused.
+func (s Service) ForgetKept(ctx context.Context, instance Instance) error {
 	if _, err := s.catalog.Find(instance.Name); err == nil {
 		return nil
 	}

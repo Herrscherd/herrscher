@@ -1,0 +1,112 @@
+//go:build !windows
+
+package host
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	store, err := state.LoadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	fake := connectorstest.New(t, "drive")
+	service := ConnectorTerminalService(statePath, fake.Connector())
+	box := connectorNameOf(t, "box")
+	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
+
+	err = ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
+		declaring := func(write func() error) error {
+			if declareErr := store.AddDeclaredConnection("drive:box", "drive", "sam", false, noComputedConnections); declareErr != nil {
+				return declareErr
+			}
+			return commit(write)
+		}
+		return ConnectorTerminalSignIn(t.Context(), service, instance, contracts.SignInRun{}, declaring)
+	})
+	if !errors.Is(err, state.ErrConnectionExists) {
+		t.Fatalf("a terminal sign in refused by a declaration gave %v, want ErrConnectionExists", err)
+	}
+	if freeErr := service.Free(t.Context(), box); freeErr != nil {
+		t.Fatalf("the refused sign in left its files behind: %v", freeErr)
+	}
+	if _, findErr := service.Catalog().Find("box"); findErr == nil {
+		t.Fatal("the catalogue holds box after the refused sign in, want no instance")
+	}
+	assertDeclaredOwnedBy(t, store)
+}
+
+func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
+	provider := newOAuthProvider(t)
+	fake := connectorstest.New(t, "drive")
+	fake.UseOAuth(provider.endpoint())
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if _, err := state.LoadState(statePath); err != nil {
+		t.Fatal(err)
+	}
+	service := ConnectorTerminalService(statePath, fake.Connector()).WithTokenStore(newMemoryOAuthTokens()).WithOAuthClient(provider.server.Client())
+	box := connectorNameOf(t, "box")
+	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindOAuth}
+	client := provider.server.Client()
+	link := func(authURL string) {
+		go func() {
+			response, getErr := client.Get(authURL)
+			if getErr != nil {
+				t.Errorf("the browser could not reach the authorization link: %v", getErr)
+				return
+			}
+			if closeErr := response.Body.Close(); closeErr != nil {
+				t.Errorf("close: %v", closeErr)
+			}
+		}()
+	}
+
+	probed := false
+	err := ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
+		probing := func(write func() error) error {
+			return commit(func() error {
+				probed = true
+				if !connectionLockIsHeld(t, statePath) {
+					return errors.New("the connection lock was free while the terminal OAuth add recorded")
+				}
+				return write()
+			})
+		}
+		return ConnectorTerminalOAuth(t.Context(), service, instance, link, connectors.OAuthPages{}, probing)
+	})
+	if err != nil {
+		t.Fatalf("terminal OAuth add: %v", err)
+	}
+	if !probed {
+		t.Fatal("the terminal OAuth add recorded without going through its guard")
+	}
+	if _, findErr := service.Catalog().Find("box"); findErr != nil {
+		t.Fatalf("the terminal OAuth add did not record box: %v", findErr)
+	}
+}
+
+func connectionLockIsHeld(t *testing.T, statePath string) bool {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	unlock, err := lockConnectionIDs(ctx, statePath)
+	if err != nil {
+		return true
+	}
+	unlock()
+	return false
+}

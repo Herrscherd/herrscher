@@ -111,7 +111,9 @@ connection exists without the default, and the command prints the remedy
   recheck runs under the lock just before the write, so a declaration and an
   add of one identifier are serialized: one of them succeeds and the other is
   refused with `ErrConnectionExists`. A `connection add` waits only for that
-  short section of a terminal add, never for a prompt.
+  short section of a terminal add, never for a prompt. A terminal sign in whose
+  add is refused this way forgets the files its own sign in wrote, and leaves
+  the declared connection as it was.
 - `connection add` for a type that is neither a vendor (`claude`, `codex`,
   `grok`) nor a connector family is refused, and so is a name the profile rules
   reject.

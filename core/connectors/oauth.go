@@ -74,13 +74,9 @@ func (s Service) WithOAuthClient(client *http.Client) Service {
 // ConnectOAuth runs the browser sign in of instance's OAuth kind: link receives
 // the authorization URL the operator opens, and the tokens are kept in the
 // vault before the instance is recorded, so an instance never exists without
-// its tokens.
-func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(string), pages OAuthPages) error {
-	return s.ConnectOAuthGuarded(ctx, instance, link, pages, runUnguarded)
-}
-
-// ConnectOAuthGuarded is ConnectOAuth whose recording runs inside guard, once the browser sign in is done.
-func (s Service) ConnectOAuthGuarded(ctx context.Context, instance Instance, link func(string), pages OAuthPages, guard func(record func() error) error) error {
+// its tokens. guard, when not nil, runs that recording once the browser sign in
+// is done, and must call its record argument for the recording to happen.
+func (s Service) ConnectOAuth(ctx context.Context, instance Instance, link func(string), pages OAuthPages, guard func(record func() error) error) error {
 	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
 		return ErrNotOAuthKind
 	}
@@ -96,11 +92,11 @@ func (s Service) ConnectOAuthGuarded(ctx context.Context, instance Instance, lin
 	if err != nil {
 		return err
 	}
-	return guard(func() error { return s.recordOAuth(ctx, instance, name, tokens) })
-}
-
-func runUnguarded(record func() error) error {
-	return record()
+	record := func() error { return s.recordOAuth(ctx, instance, name, tokens) }
+	if guard == nil {
+		return record()
+	}
+	return guard(record)
 }
 
 func (s Service) recordOAuth(ctx context.Context, instance Instance, name contracts.ConnectorName, tokens oauthflow.Tokens) error {

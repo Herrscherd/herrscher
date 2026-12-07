@@ -279,11 +279,7 @@ func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.
 		Terminal: contracts.SignInTerminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
 		Text:     func(key string, params map[string]any) string { return translator.Text(clitext.Key(key), params) },
 	}
-	stored, err := service.SignIn(ctx, instance, run)
-	if err != nil {
-		return err
-	}
-	return commit(func() error { return service.Add(ctx, instance, stored) })
+	return host.ConnectorTerminalSignIn(ctx, service, instance, run, commit)
 }
 
 func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service connectors.Service, instance connectors.Instance, commit host.ConnectorTerminalWrite) error {
@@ -294,7 +290,7 @@ func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 		openBrowser(ctx, link)
 	}
 	pages := connectors.OAuthPages{Success: translator.Text(clitext.ConnectorOAuthPageSuccess, nil), Failure: translator.Text(clitext.ConnectorOAuthPageFailure, nil)}
-	err := service.ConnectOAuthGuarded(ctx, instance, show, pages, commit)
+	err := host.ConnectorTerminalOAuth(ctx, service, instance, show, pages, commit)
 	if key, known := host.OAuthSignInKey(err); known {
 		return renderError(messages, lang, err, key, nil)
 	}

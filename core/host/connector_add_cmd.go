@@ -396,7 +396,7 @@ func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, ins
 		note := v.pluginText(v.notices.languageOf(session))(clitext.ConnectorOAuthNote, nil)
 		text := v.pluginText(v.notices.languageOf(session))
 		pages := connectors.OAuthPages{Success: text(clitext.ConnectorOAuthPageSuccess, nil), Failure: text(clitext.ConnectorOAuthPageFailure, nil)}
-		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages)
+		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages, nil)
 	})
 }
 

@@ -211,15 +211,14 @@ func (q usageQuery) filter(records []usage.Record) []usage.Record {
 }
 
 func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot {
-	views, err := s.ledgerViews(query.rng)
-	ledger, week := views.ranged, views.week
-	if err != nil {
-		slog.Warn("usage ledger not read whole", "err", err)
+	views := s.ledgerViews(query.rng)
+	if views.rangedErr != nil {
+		slog.Warn("usage ledger not read whole", "err", views.rangedErr)
 	}
 	now := s.ledger.Now()
-	spend, notes := s.spend(ledger, query, now)
+	spend, notes := s.spend(views.ranged, query, now)
 	limits := s.limits.Read(ctx, s.targets(query))
-	usage.AttachTallies(limits, week)
+	tallied := usage.AttachTallies(limits, views.week)
 	return usage.Snapshot{
 		At:                 now,
 		Range:              query.rng,
@@ -228,7 +227,7 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 		Limits:             limits,
 		NextTurn:           s.nextTurn(limits),
 		Spend:              spend,
-		LedgerTruncated:    err != nil,
+		LedgerTruncated:    views.rangedErr != nil || (tallied && views.weekErr != nil),
 		TranscriptsPending: notes.pending,
 		Unreadable:         notes.unreadable,
 		PricesMissing:      !notes.priced,
@@ -236,21 +235,23 @@ func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot 
 }
 
 type ledgerViews struct {
-	ranged []usage.Record
-	week   []usage.Record
+	ranged    []usage.Record
+	week      []usage.Record
+	rangedErr error
+	weekErr   error
 }
 
-func (s *usageSource) ledgerViews(rng usage.Range) (ledgerViews, error) {
+func (s *usageSource) ledgerViews(rng usage.Range) ledgerViews {
 	if rng.Span() >= usage.Range7d.Span() {
 		records, err := s.ledger.Records(rng)
-		return ledgerViews{ranged: records, week: usage.RecordsSince(records, s.ledger.Now().Add(-usage.Range7d.Span()))}, err
+		return ledgerViews{ranged: records, week: usage.RecordsSince(records, s.ledger.Now().Add(-usage.Range7d.Span())), rangedErr: err, weekErr: err}
 	}
 	week, weekErr := s.ledger.Records(usage.Range7d)
-	if weekErr != nil {
-		slog.Warn("usage ledger of the week not read whole, the tallies may be short", "err", weekErr)
+	if weekErr == nil {
+		return ledgerViews{ranged: usage.RecordsSince(week, s.ledger.Now().Add(-rng.Span())), week: week}
 	}
 	ranged, err := s.ledger.Records(rng)
-	return ledgerViews{ranged: ranged, week: week}, err
+	return ledgerViews{ranged: ranged, week: week, rangedErr: err, weekErr: weekErr}
 }
 
 func (s *usageSource) nextTurn(limits []usage.AccountLimits) *usage.NextTurn {

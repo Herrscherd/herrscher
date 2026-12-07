@@ -6,15 +6,18 @@ type LocalTally struct {
 	Turns  int   `json:"turns"`
 }
 
-// AttachTallies fills the local tally of each account without readable limits from the week records.
-func AttachTallies(limits []AccountLimits, week []Record) {
+// AttachTallies fills the local tally of each account without readable limits from the week records and reports whether any account got one.
+func AttachTallies(limits []AccountLimits, week []Record) bool {
+	attached := false
 	for index := range limits {
 		if !countsLocally(limits[index]) {
 			continue
 		}
 		tally := tallyOf(week, limits[index].Vendor, limits[index].Account)
 		limits[index].Tally = &tally
+		attached = true
 	}
+	return attached
 }
 
 func countsLocally(account AccountLimits) bool {

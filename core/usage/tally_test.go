@@ -23,8 +23,9 @@ func TestAttachTalliesCountsOnlyTheAccountsWithoutReadableLimits(t *testing.T) {
 		{Vendor: "claude", In: 3},
 	}
 
-	AttachTallies(limits, week)
-
+	if !AttachTallies(limits, week) {
+		t.Error("AttachTallies = false, want true since two accounts count locally")
+	}
 	if limits[0].Tally != nil || limits[2].Tally != nil {
 		t.Fatalf("readable or failed accounts got a tally: %+v %+v", limits[0].Tally, limits[2].Tally)
 	}
@@ -33,6 +34,13 @@ func TestAttachTalliesCountsOnlyTheAccountsWithoutReadableLimits(t *testing.T) {
 	}
 	if got := limits[3].Tally; got == nil || *got != (LocalTally{Tokens: 7, Turns: 1}) {
 		t.Errorf("antigravity tally = %+v, want 7 tokens over 1 turn", got)
+	}
+}
+
+func TestAttachTalliesReportsNothingWhenEveryAccountReadsItsLimits(t *testing.T) {
+	limits := []AccountLimits{{Vendor: "claude", Status: LimitsReady, Limits: []contracts.Limit{{UsedPercent: 10}}}}
+	if AttachTallies(limits, []Record{{Vendor: "claude", In: 3}}) {
+		t.Error("AttachTallies = true, want false since no account counts locally")
 	}
 }
 

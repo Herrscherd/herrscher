@@ -146,9 +146,9 @@ func TestLedgerViewsReadTheWeekForAShorterRange(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &usageSource{ledger: ledger}
-	views, err := source.ledgerViews(usage.Range24h)
-	if err != nil {
-		t.Fatal(err)
+	views := source.ledgerViews(usage.Range24h)
+	if views.rangedErr != nil || views.weekErr != nil {
+		t.Fatal(views.rangedErr, views.weekErr)
 	}
 	if len(views.ranged) != 1 || views.ranged[0].Session != "new" {
 		t.Errorf("ranged = %+v, want the turn of the last day", views.ranged)
@@ -177,14 +177,17 @@ func TestLedgerViewsKeepAnUnreadableOlderDayOutOfAShorterRange(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &usageSource{ledger: ledger}
-	views, err := source.ledgerViews(usage.Range24h)
-	if err != nil {
-		t.Errorf("ledgerViews(24h) err = %v, want nil since the unreadable day is outside the range", err)
+	views := source.ledgerViews(usage.Range24h)
+	if views.rangedErr != nil {
+		t.Errorf("ledgerViews(24h) rangedErr = %v, want nil since the unreadable day is outside the range", views.rangedErr)
+	}
+	if views.weekErr == nil {
+		t.Error("ledgerViews(24h) weekErr = nil, want the unreadable day of the week reported")
 	}
 	if len(views.ranged) != 1 || len(views.week) != 1 {
 		t.Errorf("views = %+v, want the readable turn in both", views)
 	}
-	if _, err := source.ledgerViews(usage.Range7d); err == nil {
-		t.Error("ledgerViews(7d) err = nil, want the unreadable day reported")
+	if week := source.ledgerViews(usage.Range7d); week.rangedErr == nil || week.weekErr == nil {
+		t.Errorf("ledgerViews(7d) = %+v, want the unreadable day reported for both views", week)
 	}
 }

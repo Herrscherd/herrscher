@@ -402,8 +402,8 @@ func TestEventsHandTheHostOccupationsOfItsWindowAndNotThePausedSchedules(t *test
 	}
 	occupations, capped := remote.occupations()
 	want := []contracts.Occupation{
-		{Start: utc(9, 0).AddDate(0, 0, 0), Title: "nightly", Origin: contracts.OccupationOriginSchedule},
-		{Start: utc(9, 0).AddDate(0, 0, 1), Title: "nightly", Origin: contracts.OccupationOriginSchedule},
+		{Start: utc(9).AddDate(0, 0, 0), Title: "nightly", Origin: contracts.OccupationOriginSchedule},
+		{Start: utc(9).AddDate(0, 0, 1), Title: "nightly", Origin: contracts.OccupationOriginSchedule},
 	}
 	if capped || len(occupations) != len(want) {
 		t.Fatalf("occupations = %+v capped %v, want %+v", occupations, capped, want)
@@ -522,8 +522,8 @@ func TestProposalJSONCarriesItsOperation(t *testing.T) {
 	}
 }
 
-func utc(hour, minute int) time.Time {
-	return time.Date(2027, 3, 1, hour, minute, 0, 0, time.UTC)
+func utc(hour int) time.Time {
+	return time.Date(2027, 3, 1, hour, 0, 0, 0, time.UTC)
 }
 
 func TestOccupationsOfEverySchedulePlayIntoTheFirstHundreds(t *testing.T) {
@@ -543,7 +543,7 @@ func TestOccupationsOfEverySchedulePlayIntoTheFirstHundreds(t *testing.T) {
 	if !capped || len(occupations) != occupationLimit {
 		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, occupationLimit)
 	}
-	hourlyAtOne := utc(1, 0)
+	hourlyAtOne := utc(1)
 	for _, occupation := range occupations {
 		if occupation.Title == "hourly" && occupation.Start.Equal(hourlyAtOne) {
 			return
@@ -567,5 +567,25 @@ func TestKeepRefusesASlotAScheduledRunTakesAndWritesNothing(t *testing.T) {
 	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
 	if err != nil || !strings.Contains(listed, id) {
 		t.Fatalf("desk proposals = %q, %v, want the refused proposal still waiting", listed, err)
+	}
+}
+
+func TestOccupationsReadsNoMoreRunsThanItHandsOver(t *testing.T) {
+	rig, _ := newDeskRig(t)
+	const denseSchedules = 400
+	for index := range denseSchedules {
+		if err := rig.store.PutSchedule(schedule.Schedule{Name: "dense-" + strconv.Itoa(index), Task: "revue", Every: "1m", CreatedAt: "2027-02-28T09:00:00Z"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	verbs := &connectorVerbs{store: rig.store}
+	allocs := testing.AllocsPerRun(3, func() {
+		occupations, capped := verbs.occupationsIn(utc(0), utc(6))
+		if len(occupations) != occupationLimit || !capped {
+			t.Fatalf("occupations: %d handed, capped %v", len(occupations), capped)
+		}
+	})
+	if limit := float64(occupationLimit); allocs > limit {
+		t.Fatalf("occupationsIn allocated %.0f times for %d dense schedules, want at most %.0f: the merge must stop at the global limit, not read the limit per schedule", allocs, denseSchedules, limit)
 	}
 }

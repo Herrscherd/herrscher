@@ -1,7 +1,7 @@
 package host
 
 import (
-	"slices"
+	"container/heap"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -31,26 +31,61 @@ func (v *connectorVerbs) withOccupations(spec contracts.OperationSpec, request c
 }
 
 func (v *connectorVerbs) occupationsIn(from, until time.Time) ([]contracts.Occupation, bool) {
-	var occupations []contracts.Occupation
+	cursors := &runCursors{}
 	schedules := v.store.SnapshotSchedules()
 	for index := range schedules {
 		if schedules[index].Paused {
 			continue
 		}
-		occupations = append(occupations, scheduleRuns(schedules[index], from, until, occupationLimit+1)...)
+		if run, err := schedule.FirstFrom(schedules[index], from); err == nil && run.Before(until) {
+			*cursors = append(*cursors, runCursor{sched: schedules[index], index: index, next: run})
+		}
 	}
-	slices.SortStableFunc(occupations, func(a, b contracts.Occupation) int { return a.Start.Compare(b.Start) })
+	heap.Init(cursors)
+	var occupations []contracts.Occupation
+	for cursors.Len() > 0 && len(occupations) <= occupationLimit {
+		current := (*cursors)[0]
+		occupations = append(occupations, contracts.Occupation{Start: current.next, Title: current.sched.Name, Origin: contracts.OccupationOriginSchedule})
+		if run, err := schedule.Next(current.sched, current.next); err == nil && run.Before(until) {
+			(*cursors)[0].next = run
+			heap.Fix(cursors, 0)
+		} else {
+			heap.Pop(cursors)
+		}
+	}
 	if len(occupations) > occupationLimit {
 		return occupations[:occupationLimit], true
 	}
 	return occupations, false
 }
 
-func scheduleRuns(sched schedule.Schedule, from, until time.Time, room int) []contracts.Occupation {
-	run, err := schedule.FirstFrom(sched, from)
-	var occupations []contracts.Occupation
-	for ; err == nil && run.Before(until) && len(occupations) < room; run, err = schedule.Next(sched, run) {
-		occupations = append(occupations, contracts.Occupation{Start: run, Title: sched.Name, Origin: contracts.OccupationOriginSchedule})
+type runCursor struct {
+	sched schedule.Schedule
+	index int
+	next  time.Time
+}
+
+type runCursors []runCursor
+
+func (c *runCursors) Len() int { return len(*c) }
+
+func (c *runCursors) Less(left, right int) bool {
+	if !(*c)[left].next.Equal((*c)[right].next) {
+		return (*c)[left].next.Before((*c)[right].next)
 	}
-	return occupations
+	return (*c)[left].index < (*c)[right].index
+}
+
+func (c *runCursors) Swap(left, right int) { (*c)[left], (*c)[right] = (*c)[right], (*c)[left] }
+
+func (c *runCursors) Push(item any) {
+	if cursor, ok := item.(runCursor); ok {
+		*c = append(*c, cursor)
+	}
+}
+
+func (c *runCursors) Pop() any {
+	last := (*c)[len(*c)-1]
+	*c = (*c)[:len(*c)-1]
+	return last
 }

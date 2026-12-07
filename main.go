@@ -199,7 +199,7 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	case "plugin-host":
 		return runPluginHost(ctx, messages, hostMessages, args)
 	case "worktree":
-		return host.RunWorktree(ctx, messages, hostMessages, args)
+		return runWorktreeCommand(ctx, layout, messages, hostMessages, args)
 	case healthVerb:
 		return runHealth(ctx, layout, messages, hostMessages, args)
 	case usageVerb:
@@ -219,6 +219,13 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		return runConnector(ctx, layout, messages, hostMessages, connector, args)
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
+}
+
+func runWorktreeCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+	if len(args) > 0 && !host.IsWorktreeFacadeSub(args[0]) {
+		return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args)
+	}
+	return host.RunWorktree(ctx, messages, hostMessages, args)
 }
 
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {

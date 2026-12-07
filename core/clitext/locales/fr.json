@@ -6197,6 +6197,11 @@
     "other": "ouvrir la pull request de la branche d'une session sur GitHub et en noter le numéro"
   },
   {
+    "id": "cli.help.cmd.worktree.list",
+    "description": "Aide de la commande worktree list",
+    "other": "liste les worktrees gérés par herrscher, avec leur session, branche, base, tête, modifications non commitées et état de fusion"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Aide de la commande session changes",
     "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"

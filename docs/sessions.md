@@ -89,6 +89,32 @@ of one answer together at most 512 KiB. A file whose patch was cut has
 Line counts in `totals` and `added`/`removed` are never cut. A session on another
 host is refused, and so is a repository with no base branch.
 
+## Listing worktrees
+
+`herrscher worktree list --json` lists the worktrees herrscher manages for this
+instance. It is read-only and touches neither the state file nor any git ref.
+Each linked session's worktree appears with its session name, and each directory
+left under `.herrscher-sessions/<instance>/` with no session appears as an orphan,
+with `"session": null`.
+
+```json
+{"worktrees": [
+  {"path": "/repo/.herrscher-sessions/ab12/alpha", "repo": "/repo",
+   "session": "alpha", "missing": false, "branch": "session/ab12/alpha",
+   "base": "main", "head": "9f1c...", "dirty": true, "merged": false},
+  {"path": "/repo/.herrscher-sessions/ab12/old", "repo": "/repo",
+   "session": null, "missing": false, "branch": "session/ab12/old",
+   "base": "main", "head": "4d2e...", "dirty": false, "merged": true}
+]}
+```
+
+`dirty` counts uncommitted and untracked changes. `merged` is true when the
+worktree's HEAD is reachable from its base branch, and `null` when no base branch
+can be resolved. A session whose worktree directory no longer exists is listed
+with `"missing": true` and empty `branch` and `head`. Orphans are only found in
+repositories that a session of this instance points to, and the disk size of a
+worktree is not reported.
+
 ## The state file
 
 `state.json` carries a `format` number. This build reads and writes format 1

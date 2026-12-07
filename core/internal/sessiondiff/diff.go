@@ -87,7 +87,7 @@ func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, nil, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
-	base, err := resolveBase(ctx, dir)
+	base, err := ResolveBase(ctx, dir)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -123,7 +123,8 @@ func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 	return summarize(base, mergeBase, head, files), nil
 }
 
-func resolveBase(ctx context.Context, dir string) (string, error) {
+// ResolveBase returns the base branch of the repository at dir: origin's default branch, else main, else master.
+func ResolveBase(ctx context.Context, dir string) (string, error) {
 	if name, err := gitOutput(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil && name != "" {
 		return name, nil
 	}

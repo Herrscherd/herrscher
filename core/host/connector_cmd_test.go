@@ -355,21 +355,6 @@ func (r driveRig) refusedWithoutAQuestion(t *testing.T, argv ...string) {
 	}
 }
 
-func (r driveRig) refusalWithoutAQuestion(t *testing.T, argv ...string) error {
-	t.Helper()
-	done := r.dispatchAsync(t, argv)
-	select {
-	case err := <-done:
-		return err
-	case <-time.After(5 * time.Second):
-		for _, pending := range pendingApprovals(r.approvals) {
-			settleApproval(r.approvals, pending.ID, approvalAnswer{scope: scopeDeny})
-		}
-		t.Fatalf("%v did not come back within 5s: the operator was asked", argv)
-		return nil
-	}
-}
-
 func TestAWriteNamedTwiceIsRefusedBeforeAnyQuestion(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "x")

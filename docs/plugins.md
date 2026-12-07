@@ -103,12 +103,11 @@ A grant is set per instance, never per folder: every folder of an instance gets
 the same level for an agent, so a folder that needs another level is another
 instance. The drive tests in `drive_access_test.go` use one instance per grant.
 
-For a verb of a connector, the declared level is checked against the grant the
-subject holds on the instance (`connectors.Service.Reaches`): a read needs a read
+For a verb of a connector, `connectors.Service.Admit` checks the level the verb
+declares against the grant the agent holds on the instance: a read needs a read
 grant, a write needs a write grant, a send needs a send grant, and admin is the
-operator's alone. A missing level is refused with the level named. A grant is set
-per instance, so an agent that needs a read on one folder and a write on another
-needs one connector instance per folder.
+operator's alone. A missing level is refused with the level and the instance
+named, before any question reaches the operator.
 
 A subject that holds the send grant on an instance sends without asking per call, the
 steward included: the grant is the operator's consent to the sends of that instance.

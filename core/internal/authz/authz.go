@@ -129,9 +129,7 @@ const (
 	ConnectorPropose
 )
 
-// Request is one invocation awaiting a verdict. Access is the resource and level
-// the verb declares, nil when the table holds no declaration. Connector is the
-// class of a connector verb, the zero value for every other verb.
+// Request is one invocation awaiting a verdict, with the access its verb declares.
 type Request struct {
 	Principal   Principal
 	Path        []string

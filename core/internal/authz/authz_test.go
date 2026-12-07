@@ -772,3 +772,30 @@ func TestOnlyOwnerAndOperatorRunAnOAuthSignIn(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionReadVerbsByRole(t *testing.T) {
+	principal := Principal{ID: "chat:1"}
+	tests := []struct {
+		path                  []string
+		viewer, member, agent bool
+	}{
+		{[]string{"session", "pr", "show"}, true, true, false},
+		{[]string{"worktree", "list"}, true, true, false},
+		{[]string{"worktree", "branches"}, true, true, false},
+		{[]string{"session", "changes"}, false, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.path, " "), func(t *testing.T) {
+			r := req(principal, tt.path...)
+			if ok, why := Decide(r, RoleViewer); ok != tt.viewer {
+				t.Fatalf("viewer = %v, want %v: %s", ok, tt.viewer, why)
+			}
+			if ok, why := Decide(r, RoleMember); ok != tt.member {
+				t.Fatalf("member = %v, want %v: %s", ok, tt.member, why)
+			}
+			if ok, why := Decide(r, RoleAgent); ok != tt.agent {
+				t.Fatalf("agent = %v, want %v: %s", ok, tt.agent, why)
+			}
+		})
+	}
+}

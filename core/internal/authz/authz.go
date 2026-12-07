@@ -151,7 +151,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOperator:
 		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), plugins: true}, true
 	case RoleMember:
-		return definition{allow: append(viewerVerbs(), agentVerbs()...), deny: agentDenies()}, true
+		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies()}, true
 	case RoleViewer:
 		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
@@ -204,8 +204,12 @@ func viewerVerbs() []string {
 		"memory search", "memory locate",
 		"session issue list", "session issue show",
 		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
-		"session pr status", "session pr show", "session pr checks", "session pr comments", "session changes", "worktree list", "worktree branches", "session get-mode",
+		"session pr status", "session pr show", "session pr checks", "session pr comments", "worktree list", "worktree branches", "session get-mode",
 	}
+}
+
+func memberVerbs() []string {
+	return []string{"session changes"}
 }
 
 func neverForSessions() []string {

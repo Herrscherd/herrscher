@@ -178,10 +178,32 @@ func TestLimitsCacheStrictReadRereadsAfterAFailedBackgroundRead(t *testing.T) {
 	reader.err = errors.New("503 service unavailable")
 	cache.ReadRecent(context.Background(), target)
 	waitInflight(cache)
+	now = now.Add(LimitsFailureTTL)
 	reader.err = nil
 	reader.limits = []contracts.Limit{{UsedPercent: 20}}
 	if got := cache.Read(context.Background(), target)[0]; got.Status != LimitsReady || got.Limits[0].UsedPercent != 20 {
 		t.Fatalf("strict reading after a failed background read = %+v, want a real read", got)
+	}
+}
+
+func TestLimitsCacheStrictReadDoesNotAskAgainWithinTheFailureWindow(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+
+	cache.ReadRecent(context.Background(), target)
+	now = testNow().Add(2 * time.Minute)
+	reader.err = errors.New("503 service unavailable")
+	cache.ReadRecent(context.Background(), target)
+	waitInflight(cache)
+	now = now.Add(time.Second)
+	got := cache.Read(context.Background(), target)[0]
+	if got.Status != LimitsFailed {
+		t.Fatalf("strict reading one second after a failure = %+v, want the failure reused", got)
+	}
+	if reader.calls != 2 {
+		t.Fatalf("vendor calls = %d, want 2: the failure within LimitsFailureTTL is not asked again", reader.calls)
 	}
 }
 

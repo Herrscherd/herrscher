@@ -193,6 +193,33 @@ func TestRemoveRefusedForABoundConnectionKeepsItsToken(t *testing.T) {
 	}
 }
 
+func TestOrphanTokenWarnsTheOperatorWithTheRemovalCommand(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "claude:work", claudeTokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	blocker := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fx.tokens = claudeTokens{dir: blocker}
+	input := connectionInput(map[string]string{connRefParam: "claude:work"})
+	err := removeConnectionWithToken(t.Context(), newHostMessages(), fx.store, fx.catalog, fx.tokens, input)
+	var warning *hostWrapError
+	if !errors.As(err, &warning) {
+		t.Fatalf("err = %v, want the orphan token warning", err)
+	}
+	const command = "herrscher vault rm claude-oauth.work"
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		if text := warning.render(warning.messages, lang); !strings.Contains(text, command) {
+			t.Fatalf("%v warning = %q, want the exact removal command %q", lang, text, command)
+		}
+	}
+	if rows := connectionRowsOf(t, fx.catalog, fx.store); len(rows) != 0 {
+		t.Fatalf("rows = %+v, want the connection removed even though its token stays", rows)
+	}
+}
+
 func TestStoreFailureRollsTheDeclaredConnectionBack(t *testing.T) {
 	fx := isolateTokenTest(t)
 	blocker := filepath.Join(t.TempDir(), "not-a-dir")

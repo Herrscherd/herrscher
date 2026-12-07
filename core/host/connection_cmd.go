@@ -21,6 +21,7 @@ const (
 	connOwnerParam   = "owner"
 	connDefaultParam = "default"
 	connTokenParam   = "token"
+	connEntryParam   = "Entry"
 	connTimeLayout   = "2006-01-02 15:04"
 )
 
@@ -241,7 +242,7 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	}
 	if strings.HasPrefix(connID, contracts.VendorClaude+":") {
 		if err = tokens.forget(ctx, connID); err != nil {
-			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID})
+			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID, connEntryParam: claudeTokenVaultName(connID)})
 		}
 	}
 	return nil

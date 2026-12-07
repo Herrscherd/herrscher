@@ -1413,8 +1413,8 @@
   },
   {
     "id": "connection.token_forget",
-    "description": "connection remove deleted the connection but could not delete its token from the vault; Name is that identifier",
-    "other": "herrscher : {{.Name}} a été retirée, mais son jeton n’a pas pu être supprimé du coffre"
+    "description": "connection remove deleted the connection but could not delete its token from the vault; Name is that identifier, Entry is the vault entry holding the orphan token",
+    "other": "herrscher : {{.Name}} a été retirée, mais son jeton n’a pas pu être supprimé du coffre et y reste orphelin. Pour le supprimer, lance `herrscher vault rm {{.Entry}}`."
   },
   {
     "id": "account.claude_token",

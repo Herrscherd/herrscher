@@ -145,7 +145,10 @@ only to a `claude` connection and refuses an empty value.
 A session bound to a token connection receives `CLAUDE_CODE_OAUTH_TOKEN` in its
 process environment only. A session without a token connection keeps the local
 profile, as before. `connection remove` deletes the connection, then its token from
-the vault; a refused removal keeps both.
+the vault; a refused removal keeps both. If the token cannot be deleted, the
+connection stays removed, the token stays in the vault, and the error prints the
+`herrscher vault rm claude-oauth.<identifier>` command that deletes it: nothing is
+repaired automatically.
 
 Before a session starts on a token connection, the daemon reads the limits of the
 token, with the same reader as the usage display. The read runs with the token as
@@ -171,6 +174,10 @@ to the commit that does so. Herrscher sends a token session only
 `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CONFIG_DIR` from the environment of the Claude
 CLI, so they are absent rather than empty, and no inherited credential or profile
 wins. A session without a token keeps those variables as the host gives them.
+
+For a token session the Claude CLI reads its configuration from `~/.claude`, the
+transcripts included: the daemon's `CLAUDE_CONFIG_DIR` is not passed to those
+sessions, so their history is not written to the profile directory.
 
 A session handed off to a session of the same vendor keeps the connection of its
 source, and the new session is bound to it before its first message.

@@ -6197,6 +6197,26 @@
     "other": "ouvrir la pull request de la branche d'une session sur GitHub et en noter le numéro"
   },
   {
+    "id": "cli.help.cmd.session.changes",
+    "description": "Aide de la commande session changes",
+    "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"
+  },
+  {
+    "id": "cli.help.param.session.changes.name",
+    "description": "Aide du paramètre --name de la commande session changes",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.session.changes.no_base",
+    "description": "Erreur : aucune branche de base trouvée pour le dépôt de la session",
+    "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"
+  },
+  {
+    "id": "cli.session.changes.remote",
+    "description": "Erreur : la session tourne sur une autre machine",
+    "other": "la session {{.Name}} tourne sur une autre machine, ses modifications ne peuvent pas être lues d'ici"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "afficher la pull request enregistrée pour une session"

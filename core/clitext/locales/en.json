@@ -6197,6 +6197,26 @@
     "other": "open the pull request of a session's branch on GitHub and record its number"
   },
   {
+    "id": "cli.help.cmd.session.changes",
+    "description": "Help of the command session changes",
+    "other": "diff of a session's worktree against its base branch, uncommitted changes included"
+  },
+  {
+    "id": "cli.help.param.session.changes.name",
+    "description": "Help of the --name param of the command session changes",
+    "other": "session name"
+  },
+  {
+    "id": "cli.session.changes.no_base",
+    "description": "Error: no base branch can be found for the session's repository",
+    "other": "session {{.Name}} has no base branch: the repository has neither origin/HEAD nor a local main or master"
+  },
+  {
+    "id": "cli.session.changes.remote",
+    "description": "Error: the session runs on another machine",
+    "other": "session {{.Name}} runs on another machine, its changes cannot be read from here"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "show the pull request recorded for a session"

@@ -42,6 +42,52 @@ worktrees. Closing a session leaves its refs where they are, under an
 incarnation no other session gets. Only local sessions take checkpoints: a
 session on another [host](remote.md), or in a scratch directory, has none.
 
+## Reading a session's changes
+
+`herrscher session changes --name <session> --json` returns the diff of the
+session's worktree against its base. The base is the default branch of the
+repository: `origin/HEAD` when it is set, otherwise the local `main` or
+`master`. The state file does not record the base, so the verb resolves it on
+each call. The comparison starts at the merge base of `HEAD` and the base, and
+includes uncommitted and untracked files, ignored files excluded.
+
+The verb only reads. It writes nothing to the state file, sends no event and
+notifies nobody. The uncommitted part is computed against a temporary copy of
+the git index, so the worktree's own index is left as it is. Git still stores
+the new file contents as objects in the repository.
+
+The JSON document:
+
+```json
+{
+  "session": "alpha",
+  "base": "origin/main",
+  "mergeBase": "3f2a…",
+  "head": "9c1d…",
+  "files": [
+    {
+      "path": "core/new.go",
+      "oldPath": "core/old.go",
+      "status": "renamed",
+      "binary": false,
+      "added": 4,
+      "removed": 1,
+      "patch": "diff --git …",
+      "truncated": false
+    }
+  ],
+  "totals": { "files": 1, "added": 4, "removed": 1 },
+  "truncated": false
+}
+```
+
+`oldPath` appears only for renamed files. `status` is one of `added`,
+`modified`, `deleted` or `renamed`. A binary file has `binary: true`, zero line
+counts and no patch text. `patch` holds at most 64 KiB per file, and the patches
+of one answer together at most 512 KiB. A file whose patch was cut has
+`truncated: true`, and the top-level `truncated` is true when any file was cut.
+Line counts in `totals` and `added`/`removed` are never cut. A session on another
+host is refused, and so is a repository with no base branch.
 
 ## The state file
 

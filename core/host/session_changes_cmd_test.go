@@ -1,0 +1,136 @@
+package host
+
+import (
+	"encoding/json"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func changesFixtureRepo(t *testing.T) string {
+	t.Helper()
+	ctx := t.Context()
+	dir := filepath.Join(t.TempDir(), "work")
+	gitIn(ctx, t, t.TempDir(), "init", "-q", "-b", "main", dir)
+	commitFrame(t, dir, "v1\n")
+	gitIn(ctx, t, dir, "checkout", "-q", "-b", "feat")
+	commitFrame(t, dir, "v2\n")
+	writeFrame(t, dir, "v3\n")
+	return dir
+}
+
+func changesRegistry(t *testing.T, st *state.State) *cli.Registry {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addVerbs(reg, sessionChangesVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st)); err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+func runChanges(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
+	t.Helper()
+	res, err := reg.Dispatch(t.Context(), append([]string{nsSession, "changes"}, args...))
+	if err != nil {
+		return "", err
+	}
+	return cli.Plain(res, nil)
+}
+
+func sessionsSnapshot(t *testing.T, st *state.State) string {
+	t.Helper()
+	sess, ok := st.FindSession("alpha")
+	if !ok {
+		t.Fatal("session alpha missing")
+	}
+	b, err := json.Marshal(sess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestSessionChangesReportsCommittedAndUncommittedDiff(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	reg := changesRegistry(t, st)
+
+	out, err := runChanges(t, reg, "--name=alpha", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		Session   string `json:"session"`
+		Base      string `json:"base"`
+		MergeBase string `json:"mergeBase"`
+		Head      string `json:"head"`
+		Files     []struct {
+			Path   string `json:"path"`
+			Status string `json:"status"`
+			Added  int    `json:"added"`
+		} `json:"files"`
+		Totals struct {
+			Files int `json:"files"`
+			Added int `json:"added"`
+		} `json:"totals"`
+		Truncated bool `json:"truncated"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if view.Session != "alpha" || view.Base != "main" || view.MergeBase == "" || view.Head == "" {
+		t.Fatalf("view = %+v", view)
+	}
+	if len(view.Files) != 1 || view.Files[0].Path != "frame.go" || view.Files[0].Status != "modified" {
+		t.Fatalf("files = %+v", view.Files)
+	}
+	if view.Totals.Files != 1 || view.Totals.Added < 1 || view.Truncated {
+		t.Fatalf("totals = %+v truncated = %v", view.Totals, view.Truncated)
+	}
+}
+
+func TestSessionChangesLeavesStateUntouched(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	reg := changesRegistry(t, st)
+	before := sessionsSnapshot(t, st)
+
+	if _, err := runChanges(t, reg, "--name=alpha", "--json"); err != nil {
+		t.Fatal(err)
+	}
+
+	if after := sessionsSnapshot(t, st); after != before {
+		t.Fatalf("session changed:\nbefore %s\nafter  %s", before, after)
+	}
+}
+
+func TestSessionChangesRefusesUnknownSession(t *testing.T) {
+	st := prState(t, changesFixtureRepo(t), "")
+	reg := changesRegistry(t, st)
+
+	_, err := runChanges(t, reg, "--name=ghost", "--json")
+	var notFound *NotFoundError
+	if !errors.As(err, &notFound) {
+		t.Fatalf("err = %v, want NotFoundError", err)
+	}
+}
+
+func TestSessionChangesRefusesRemoteSession(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := prState(t, dir, "")
+	if err := st.AddSession(state.Session{Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}); err != nil {
+		t.Fatal(err)
+	}
+	reg := changesRegistry(t, st)
+
+	_, err := runChanges(t, reg, "--name=remote", "--json")
+	if err == nil || !strings.Contains(err.Error(), "another machine") {
+		t.Fatalf("err = %v, want refusal for a remote session", err)
+	}
+}

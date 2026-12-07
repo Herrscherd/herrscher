@@ -204,7 +204,7 @@ func viewerVerbs() []string {
 		"memory search", "memory locate",
 		"session issue list", "session issue show",
 		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
-		"session pr status", "session pr checks", "session pr comments", "session get-mode",
+		"session pr status", "session pr checks", "session pr comments", "session changes", "session get-mode",
 	}
 }
 

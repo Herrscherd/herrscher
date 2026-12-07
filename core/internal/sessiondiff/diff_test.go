@@ -3,6 +3,7 @@ package sessiondiff
 import (
 	"bytes"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -351,7 +352,8 @@ func TestDiffIgnoresUserColorAndExternalDiffConfig(t *testing.T) {
 	runGit(t, dir, "config", "color.ui", "always")
 	runGit(t, dir, "config", "color.diff", "always")
 	runGit(t, dir, "config", "diff.external", "false")
-	runGit(t, dir, "config", "diff.a.textconv", "tr a-z A-Z")
+	marker := filepath.Join(t.TempDir(), "textconv-ran")
+	runGit(t, dir, "config", "diff.a.textconv", "sh -c 'touch \""+marker+"\"; cat \"$1\"' -")
 	writeFile(t, filepath.Join(dir, ".gitattributes"), "a.txt diff=a\n*.bin diff=a\n")
 	writeFile(t, filepath.Join(dir, "a.txt"), "one\nchanged\n")
 	writeFile(t, filepath.Join(dir, "x.bin"), "raw\n")
@@ -359,6 +361,9 @@ func TestDiffIgnoresUserColorAndExternalDiffConfig(t *testing.T) {
 	changes, err := Diff(t.Context(), dir, DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, statErr := os.Stat(marker); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("the user's textconv filter ran (marker state: %v)", statErr)
 	}
 	a := fileNamed(t, changes, "a.txt")
 	if strings.Contains(a.Patch, "\x1b[") || !strings.Contains(a.Patch, "+changed") {

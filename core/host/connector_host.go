@@ -261,15 +261,7 @@ func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath str
 
 // ConnectorTerminalSignIn runs the interactive sign in of instance and records what it yields through commit, and when commit refuses, forgets the files the sign in left.
 func ConnectorTerminalSignIn(ctx context.Context, service connectors.Service, instance connectors.Instance, run contracts.SignInRun, commit ConnectorTerminalWrite) error {
-	stored, err := service.SignIn(ctx, instance, run)
-	if err != nil {
-		return err
-	}
-	recordErr := commit(func() error { return service.Add(ctx, instance, stored) })
-	if recordErr == nil {
-		return nil
-	}
-	return errors.Join(recordErr, service.ForgetKept(context.WithoutCancel(ctx), instance))
+	return service.SignInRecorded(ctx, instance, run, commit)
 }
 
 // ConnectorTerminalOAuth runs the browser sign in of instance and records its tokens and instance through commit, under the connection identifier lock.

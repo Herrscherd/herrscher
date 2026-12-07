@@ -28,3 +28,20 @@ func TestASignInOfANameTakenByAnotherSignInIsRefusedWhileTheFirstRuns(t *testing
 		t.Fatalf("a plain add of the name during the sign in = %v, want ErrSignInNameBusy", plain)
 	}
 }
+
+func TestASignInHoldsItsNameUntilItsRecordingEnds(t *testing.T) {
+	fake := connectorstest.New(t, testFamily)
+	service := NewService(Open(filepath.Join(t.TempDir(), "drives"), testFamily), fake.Connector())
+	instance := Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
+	var nested error
+	err := service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, func(write func() error) error {
+		_, nested = service.SignIn(t.Context(), instance, contracts.SignInRun{})
+		return write()
+	})
+	if err != nil {
+		t.Fatalf("SignInRecorded: %v", err)
+	}
+	if !errors.Is(nested, ErrSignInNameBusy) {
+		t.Fatalf("a sign in of the name during the recording = %v, want ErrSignInNameBusy", nested)
+	}
+}

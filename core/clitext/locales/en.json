@@ -9373,6 +9373,21 @@
     "other": "herrscher: name the connection, for example `herrscher connection list` shows the identifiers"
   },
   {
+    "id": "cli.host.fault.connection_token_vendor",
+    "description": "Error of connection add: --token is given for a connection that is not a claude connection",
+    "other": "herrscher: --token applies only to a claude connection: drop --token"
+  },
+  {
+    "id": "cli.host.fault.connection_token_empty",
+    "description": "Error of connection add: the token read from the prompt is empty",
+    "other": "herrscher: the token is empty; paste the long-lived token printed by `claude setup-token`"
+  },
+  {
+    "id": "cli.host.fault.claude_token_exhausted",
+    "description": "Error of a session start: the Claude token of its connection has no quota left in its current window",
+    "other": "herrscher: the Claude token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"
+  },
+  {
     "id": "cli.host.fault.connection_managed",
     "description": "Error of a connection verb: the connection is computed from its source, and only its own verb removes it",
     "other": "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration"
@@ -9467,5 +9482,10 @@
     "id": "cli.mcp.weight.total",
     "description": "Total line of mcp weight",
     "other": "total: {{.Tools}} tools, {{.Bytes}} bytes, {{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.help.param.connection.token",
+    "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
+    "other": "read the Claude token from a hidden prompt and store it in the vault, never on the command line"
   }
 ]

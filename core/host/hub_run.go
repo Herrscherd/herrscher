@@ -258,7 +258,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	wireGatewayHandler(deps.handler, gws)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
-	if fallback := accountFallbackFor(cfg, options.usage, gws); fallback != nil {
+	if fallback := accountFallbackFor(cfg, options.usage, gws, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}
 	keys, err := loadedKeys.Serve(ctx, log)
@@ -279,7 +279,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, instID, nil, func() string { return sourceVersionOf(ctx, store) })
 	runningHub.models = options.modelDiscovery(messages)
-	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, sessions)
+	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, options.usage.limits, sessions)
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
 	runningHub.selfRestarts = newSelfRestarts(store)
 	deps.notices.bind(func(session, key string, params map[string]any) {

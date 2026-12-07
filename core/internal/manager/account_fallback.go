@@ -23,6 +23,9 @@ func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hos
 		slog.Warn("account fallback skipped, vendor not resolved", "err", err)
 		return planned, nil
 	}
+	if h.fallback.TokenConnection(ctx, h.personOfCaller(ctx), vendor) {
+		return "", nil
+	}
 	choice := h.fallback.Balance(ctx, vendor, planned)
 	switch choice.Outcome {
 	case usage.ChoiceSwitched:

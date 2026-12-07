@@ -14,7 +14,7 @@ import (
 )
 
 func TestSubscribeDaemonEventsStreamsTaggedEvents(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "events.sock")
+	path := testSocketPath(t, "events.sock")
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func assertTaggedDaemonEvents(t *testing.T, got []DaemonEvent) {
 }
 
 func TestSubscribeDaemonEventsClosesWhenTheDaemonGoesAway(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "events.sock")
+	path := testSocketPath(t, "events.sock")
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +116,7 @@ func TestSubscribeDaemonEventsClosesWhenTheDaemonGoesAway(t *testing.T) {
 }
 
 func TestSubscribeDaemonEventsFailsWithoutADaemon(t *testing.T) {
-	_, err := subscribeAt(context.Background(), newHostMessages(), isolatedRuntimeDir(t), filepath.Join(t.TempDir(), "absent.sock"), nil)
+	_, err := subscribeAt(context.Background(), newHostMessages(), isolatedRuntimeDir(t), testSocketPath(t, "absent.sock"), nil)
 	if err == nil {
 		t.Fatal("expected an error when nothing is listening")
 	}

@@ -99,10 +99,7 @@ func newInstanceID() (string, error) {
 	return "e2e-" + hex.EncodeToString(suffix), nil
 }
 
-const (
-	runtimeRootEnv = "HERRSCHER_E2E_RUNTIME_ROOT"
-	tmpRoot        = "/tmp"
-)
+const runtimeRootEnv = "HERRSCHER_E2E_RUNTIME_ROOT"
 
 func runtimeDirs(root string) []string {
 	return []string{herrscherDir(root), filepath.Join(root, "herrscher-"+strconv.Itoa(os.Getuid()))}

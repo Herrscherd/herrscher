@@ -264,6 +264,12 @@ func envGetter(env map[string]string) func(string) string {
 	}
 }
 
+func closedEnvGetter(env map[string]string) func(string) string {
+	return func(name string) string {
+		return env[name]
+	}
+}
+
 func loginReport(ctx context.Context, run accounts.Runner, vendor string, account contracts.ProfileName, env map[string]string) contracts.ProbeReport {
 	loggedIn, err := accounts.Status(ctx, run, vendor, env)
 	switch {

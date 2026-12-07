@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -111,7 +110,7 @@ func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (f *fakeTailscaled) client(t *testing.T) tailscale.Client {
 	t.Helper()
-	socket := filepath.Join(t.TempDir(), "ts.sock")
+	socket := testSocketPath(t, "ts.sock")
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -168,7 +167,7 @@ func pairOverTailnet(t *testing.T, rig deviceRig) (DeviceCredentials, devices.De
 func TestTheTailnetRouteIsOffByDefault(t *testing.T) {
 	var cfg config.Config
 	fixture := newDeviceFixture(t)
-	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, tailscale.Client{Socket: filepath.Join(t.TempDir(), "absent.sock")})
+	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, tailscale.Client{Socket: testSocketPath(t, "absent.sock")})
 	if err != nil || len(listeners) != 0 {
 		t.Fatalf("got %d listeners, %v; want none and no look at tailscaled", len(listeners), err)
 	}
@@ -177,7 +176,7 @@ func TestTheTailnetRouteIsOffByDefault(t *testing.T) {
 func TestTheDaemonRefusesToStartWithoutTailscaled(t *testing.T) {
 	fixture := newDeviceFixture(t)
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
-	absent := tailscale.Client{Socket: filepath.Join(t.TempDir(), "absent.sock")}
+	absent := tailscale.Client{Socket: testSocketPath(t, "absent.sock")}
 	_, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, absent)
 	if !errors.Is(err, tailscale.ErrUnavailable) {
 		t.Fatalf("got %v, want ErrUnavailable", err)
@@ -185,7 +184,7 @@ func TestTheDaemonRefusesToStartWithoutTailscaled(t *testing.T) {
 }
 
 func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
-	socket := filepath.Join(t.TempDir(), "ts.sock")
+	socket := testSocketPath(t, "ts.sock")
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
 	if err != nil {
 		t.Fatal(err)

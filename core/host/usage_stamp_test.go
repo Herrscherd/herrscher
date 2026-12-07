@@ -18,7 +18,7 @@ func TestStampUsageTakesTheLiveAccountOfTheSession(t *testing.T) {
 	}
 	stored := state.Session{Name: "alpha", Vendor: contracts.VendorClaude, Account: "stale"}
 
-	stamped := stampUsage([]usage.Record{{Time: now.Add(-time.Hour), Session: "alpha", Model: "opus", Cost: 2}}, st, stored)
+	stamped := stampUsage([]usage.Record{{Time: now.Add(-time.Hour), Session: "alpha", Model: "opus", Cost: 2}}, st, stored, noTokenHeld)
 
 	if len(stamped) != 1 || stamped[0].Vendor != contracts.VendorClaude || stamped[0].Account != "pro" {
 		t.Fatalf("stamped = %+v, want the live vendor and account", stamped)
@@ -40,9 +40,43 @@ func TestStampUsageFallsBackToTheStoredSessionWhenNotLive(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	stored := state.Session{Name: "gone", Vendor: contracts.VendorCodex, Account: "perso"}
 
-	stamped := stampUsage([]usage.Record{{Session: "gone", Model: "gpt", Cost: 1}}, st, stored)
+	stamped := stampUsage([]usage.Record{{Session: "gone", Model: "gpt", Cost: 1}}, st, stored, noTokenHeld)
 
 	if stamped[0].Vendor != contracts.VendorCodex || stamped[0].Account != "perso" {
 		t.Errorf("stamped = %+v, want the stored vendor and account", stamped[0])
 	}
+}
+
+func TestStampUsageLabelsTokenSpendByItsConnection(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSession(state.Session{Name: "alpha", Vendor: contracts.VendorClaude, Connection: "claude:work"}); err != nil {
+		t.Fatal(err)
+	}
+	stored := state.Session{Name: "alpha", Vendor: contracts.VendorClaude, Connection: "claude:work"}
+
+	stamped := stampUsage([]usage.Record{{Session: "alpha", Model: "opus", Cost: 3}}, st, stored, func(connID string) bool {
+		return connID == "claude:work"
+	})
+
+	if stamped[0].Account != "connection:claude:work" {
+		t.Fatalf("account = %q, want the spend under its token connection", stamped[0].Account)
+	}
+}
+
+func TestStampUsageKeepsAConnectionWithoutAStoredTokenUnlabelled(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSession(state.Session{Name: "alpha", Vendor: contracts.VendorClaude, Connection: "claude:plain"}); err != nil {
+		t.Fatal(err)
+	}
+	stored := state.Session{Name: "alpha", Vendor: contracts.VendorClaude, Connection: "claude:plain"}
+
+	stamped := stampUsage([]usage.Record{{Session: "alpha", Model: "opus", Cost: 3}}, st, stored, noTokenHeld)
+
+	if stamped[0].Account != "" {
+		t.Fatalf("account = %q, want no label for a connection without a stored token", stamped[0].Account)
+	}
+}
+
+func noTokenHeld(string) bool {
+	return false
 }

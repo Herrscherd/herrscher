@@ -3,27 +3,26 @@
 package host
 
 import (
+	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
-const unixSocketPathLimit = 108
-
-func TestTheShortRootIsTmpWhateverTMPDIRIs(t *testing.T) {
-	if base := shortRootBase(func(string) bool { return true }, "/a/very/long/tmpdir"); base != shortRootPreferred {
-		t.Fatalf("shortRootBase with /tmp present = %q, want %q: TMPDIR must not be followed", base, shortRootPreferred)
+func TestTheShortRootIsUnderTMPDIR(t *testing.T) {
+	tmp, err := mkdirSocketFallback("hs-tmp-")
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestTheShortRootFallsBackOnlyWhenTmpIsMissing(t *testing.T) {
-	if base := shortRootBase(func(string) bool { return false }, "/fallback"); base != "/fallback" {
-		t.Fatalf("shortRootBase without /tmp = %q, want the fallback", base)
-	}
-}
-
-func TestTheCommandSocketRootDoesNotFollowALongTMPDIR(t *testing.T) {
-	t.Setenv("TMPDIR", "/"+strings.Repeat("long-tmpdir-", 40))
+	t.Cleanup(func() {
+		if removeErr := os.RemoveAll(tmp); removeErr != nil {
+			t.Error(removeErr)
+		}
+	})
+	t.Setenv("TMPDIR", tmp)
 	dir, err := makeShortRoot()
 	if err != nil {
 		t.Fatalf("makeShortRoot: %v", err)
@@ -33,8 +32,34 @@ func TestTheCommandSocketRootDoesNotFollowALongTMPDIR(t *testing.T) {
 			t.Error(removeErr)
 		}
 	})
-	const socketNameRoom = 60
-	if len(dir) > unixSocketPathLimit-socketNameRoom {
-		t.Fatalf("the socket root %q is %d bytes: a long TMPDIR must not reach the socket path", dir, len(dir))
+	if filepath.Dir(dir) != tmp {
+		t.Fatalf("the short root %q is not under TMPDIR %q", dir, tmp)
 	}
+}
+
+func TestTheShortRootHoldsASocketUnderALongTMPDIR(t *testing.T) {
+	base := t.TempDir()
+	long := filepath.Join(base, strings.Repeat("t", max(1, 100-len(base)-1)))
+	if err := os.MkdirAll(long, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", long)
+	dir, err := makeShortRoot()
+	if err != nil {
+		t.Fatalf("makeShortRoot: %v", err)
+	}
+	t.Cleanup(func() {
+		if removeErr := os.RemoveAll(dir); removeErr != nil {
+			t.Error(removeErr)
+		}
+	})
+	layout, err := runtimedir.At(dir)
+	if err != nil {
+		t.Fatalf("the short root %q under a %d byte TMPDIR is refused: %v", dir, len(long), err)
+	}
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", layout.Socket("herrscher-probe"))
+	if err != nil {
+		t.Fatalf("bind under a %d byte TMPDIR: %v", len(long), err)
+	}
+	t.Cleanup(func() { logCleanup(listener.Close()) })
 }

@@ -17,15 +17,20 @@ import (
 )
 
 type fakeAccountFallback struct {
-	reads    []usage.AccountLimits
-	balanced []string
-	notices  []contracts.Notice
-	gateways [][]string
+	reads        []usage.AccountLimits
+	balanced     []string
+	notices      []contracts.Notice
+	gateways     [][]string
+	tokenDefault bool
 }
 
 func (f *fakeAccountFallback) Balance(_ context.Context, _, planned string) usage.Choice {
 	f.balanced = append(f.balanced, planned)
 	return usage.ChooseAccount(planned, f.reads)
+}
+
+func (f *fakeAccountFallback) TokenConnection(context.Context, string, string) bool {
+	return f.tokenDefault
 }
 
 func (f *fakeAccountFallback) Notify(_ context.Context, _ state.HomeRef, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
@@ -84,6 +89,23 @@ func TestNewSessionStartsOnTheNextAccountWhenTheDefaultOneIsSpent(t *testing.T) 
 	}
 	if text := renderedNotice(t, fallback.notices[0]); !strings.Contains(text, "work") || !strings.Contains(text, "perso") {
 		t.Fatalf("rendered notice %q does not name both accounts", text)
+	}
+}
+
+func TestATokenDefaultConnectionKeepsTheSessionOffTheSpentProfile(t *testing.T) {
+	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
+	fallback.tokenDefault = true
+
+	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "claude")); err != nil {
+		t.Fatal(err)
+	}
+
+	sess, ok := st.FindSession("fresh")
+	if !ok || sess.Account != "" {
+		t.Fatalf("session account = %q (found %v), want none: the default token connection serves it", sess.Account, ok)
+	}
+	if len(fallback.balanced) != 0 || len(fallback.notices) != 0 {
+		t.Fatalf("balanced %v, notices %+v: the native profiles must not be balanced for a token session", fallback.balanced, fallback.notices)
 	}
 }
 

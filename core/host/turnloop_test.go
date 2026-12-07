@@ -577,7 +577,7 @@ func TestRunSessionReconnectsAfterCompletedTurn(t *testing.T) {
 	gotInput(t, c2, "q2")
 }
 
-func tmpSock(t *testing.T) string { t.Helper(); return filepath.Join(t.TempDir(), "h.sock") }
+func tmpSock(t *testing.T) string { t.Helper(); return testSocketPath(t, "h.sock") }
 
 func dialCtl(t *testing.T, sock string) *control.Conn {
 	t.Helper()

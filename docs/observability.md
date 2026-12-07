@@ -402,7 +402,7 @@ appended since, so a report reads the whole period from disk once, then only wha
 A day file that shrinks, or that keeps its size but gets a new modification time, is
 decoded again from the start; a rewrite that keeps both the size and the modification
 time is not detected: the records already decoded stay, and only the lines appended after the rewrite are read.
-A write that was interrupted can leave a last line without its newline: the reader skips it until it is complete, and the next write ends it with a newline first, so the line is skipped and the record written after it is read.
+A write that was interrupted can leave a last line without its newline: the reader skips that line, and the next write ends it with a newline first, so the record written after it is read.
 
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format

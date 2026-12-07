@@ -180,57 +180,7 @@ func ReadTranscriptTail(path string, limit int) []TranscriptEntry {
 	return out
 }
 
-// TranscriptSummary is what a session list needs from a transcript without
-// reading it: when it last moved, and how full the model's window was on the
-// last turn that reported usage.
-type TranscriptSummary struct {
-	LastTs        string
-	ContextTokens int
-}
-
 const transcriptTailBytes = 64 * 1024
-
-// ReadTranscriptSummary reads only the file's tail. When the newest entry is
-// larger than the tail window it falls back to a bounded full read (rare), so a
-// timestamp is never lost. Kept separate from ReadTranscript, whose callers need
-// the entries themselves.
-func ReadTranscriptSummary(path string) TranscriptSummary {
-	lines := transcriptTailLines(path)
-	var sum TranscriptSummary
-	for idx := len(lines) - 1; idx >= 0; idx-- {
-		var entry TranscriptEntry
-		if json.Unmarshal(lines[idx], &entry) != nil {
-			continue
-		}
-		if sum.LastTs == "" {
-			sum.LastTs = entry.Ts
-		}
-		if sum.ContextTokens == 0 {
-			sum.ContextTokens = contextTokens(entry)
-		}
-		if sum.LastTs != "" && sum.ContextTokens != 0 {
-			return sum
-		}
-	}
-	if sum.LastTs != "" {
-		return sum
-	}
-	if all := ReadTranscript(path, 1); len(all) > 0 {
-		sum.LastTs = all[len(all)-1].Ts
-		sum.ContextTokens = contextTokens(all[len(all)-1])
-	}
-	return sum
-}
-
-// ReadTranscriptLast returns the timestamp of the last recorded entry. Empty
-// only when the file is missing or empty.
-func ReadTranscriptLast(path string) string {
-	return ReadTranscriptSummary(path).LastTs
-}
-
-func contextTokens(e TranscriptEntry) int {
-	return e.CtxTokens
-}
 
 func transcriptTailLines(path string) [][]byte {
 	if path == "" {

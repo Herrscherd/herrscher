@@ -148,9 +148,9 @@ func Undeclared(req Request, role Role) bool {
 	return req.Contributed && req.Access == nil && role != RoleOwner && role != RoleNone
 }
 
-// Unreached reports whether a role that runs a verb still lacks the declared level on its resource. Owner and operator hold every level.
+// Unreached reports whether a role that runs a connector verb still lacks the declared level on its resource. Owner and operator hold every level, and a gateway verb carries no level grant: only its role rule decides.
 func Unreached(req Request, role Role) bool {
-	if req.Access == nil || role == RoleOwner || role == RoleOperator {
+	if req.Access == nil || req.Connector == NotConnector || role == RoleOwner || role == RoleOperator {
 		return false
 	}
 	return permits(role, strings.Join(req.Path, " "), req.Contributed, req.Connector) && !slices.Contains(req.Granted, req.Access.Level)
@@ -291,10 +291,6 @@ func Decide(req Request, role Role) (bool, string) {
 	}
 	if !permits(role, verb, req.Contributed, req.Connector) {
 		return false, refusal(req, role, verb)
-	}
-	if Unreached(req, role) {
-		return false, fmt.Sprintf("herrscher: %#q needs the level %#q on its %#q, which %s does not hold",
-			verb, req.Access.Level, req.Access.Resource, req.Principal.ID)
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, fmt.Sprintf(

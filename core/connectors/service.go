@@ -220,6 +220,9 @@ func needLevel(level contracts.Level) Access {
 	if level == contracts.LevelRead {
 		return AccessRead
 	}
+	if level == contracts.LevelSend {
+		return AccessSend
+	}
 	return AccessWrite
 }
 

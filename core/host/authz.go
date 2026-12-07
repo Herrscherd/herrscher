@@ -197,6 +197,18 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Subject:     h.subjectOf(principal, path, input),
 		Person:      personOf(h.st, principal),
 	}
+	return h.verdict(ctx, args, role, path, input, req)
+}
+
+func (h *hub) verdict(ctx context.Context, args []string, role authz.Role, path []string, input contracts.Input, req authz.Request) (admission, error) {
+	principal := req.Principal
+	if authz.Unreached(req, role) {
+		return admission{}, h.localized(&levelUnheldError{
+			verb:     strings.Join(path, " "),
+			level:    string(req.Access.Level),
+			resource: string(req.Access.Resource),
+		})
+	}
 	subject := h.callSubject(path, input, args)
 	shown := h.displaySubject(path, input, subject)
 	allowed, why := authz.Decide(req, role)
@@ -234,7 +246,7 @@ func (h *hub) grantedLevels(ctx context.Context, path []string, input contracts.
 	}
 	verbs, isConnector := h.connectors.of(path)
 	if !isConnector {
-		return declaredLevels(access), nil
+		return nil, nil
 	}
 	reached, err := verbs.reaches(ctx, path, input, access.Level)
 	if err != nil {

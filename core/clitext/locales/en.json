@@ -8031,7 +8031,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "set the access of an agent on an instance: none, read or write"
+    "other": "set the access of an agent on an instance: none, read, write or send"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8076,7 +8076,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read or write"
+    "other": "none, read, write or send"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8106,7 +8106,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "the access of every agent the instance does not name: none, read or write"
+    "other": "the access of every agent the instance does not name: none, read, write or send"
   },
   {
     "id": "cli.host.connector.none",
@@ -8199,7 +8199,7 @@
   {
     "id": "cli.connector.usage",
     "description": "Usage of herrscher <family> add",
-    "other": "usage: herrscher {{.Family}} add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n{{.Usage}}The other verbs run in the daemon: herrscher {{.Family}} list."
+    "other": "usage: herrscher {{.Family}} add <name> --kind {{.Kind}} [--folders A,B] [--agents none|read|write|send]\n{{.Usage}}The other verbs run in the daemon: herrscher {{.Family}} list."
   },
   {
     "id": "cli.connector.added",
@@ -9083,6 +9083,11 @@
     "id": "cli.host.fault.approval_person",
     "description": "Error of a host command: an answer to an approval addressed to a person, given by an identity or a device linked to another person, or by none",
     "other": "herrscher: this approval is addressed to {{.Person}}; only an owner, or an operator or device linked to {{.Person}}, may answer it"
+  },
+  {
+    "id": "cli.host.fault.level_unheld",
+    "description": "Error of a host command: a connector verb needs a level the instance does not grant to the caller; names the verb, the missing level and the resource",
+    "other": "herrscher: {{.Verb}} needs the level \"{{.Level}}\" on the {{.Resource}} resource, which the instance does not grant you: ask the operator for it"
   },
   {
     "id": "cli.host.fault.person_id_missing",

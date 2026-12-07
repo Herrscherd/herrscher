@@ -94,17 +94,15 @@ declares no resource or level. An undeclared verb of a connector is not refused 
 that rule: it follows its connector class, which a session's call passes through
 the effect of the operation before the operator is asked.
 
-A declared verb is checked against the level the subject holds on its resource,
-and the check decides in both cases:
+For a verb of a connector, the declared level is checked against the grant the
+subject holds on the instance (`connectors.Service.Reaches`): a read needs a read
+grant, a write needs a write grant, a send needs a send grant, and admin is the
+operator's alone. A missing level is refused with the level named. A grant is set
+per instance, so an agent that needs a read on one folder and a write on another
+needs one connector instance per folder.
 
-- For a verb of a connector, the level is the grant of the instance
-  (`connectors.Service.Reaches`): a read needs a read grant, a write or a send
-  needs a write grant, and admin is the operator's alone. A grant is set per
-  instance, so an agent that needs a read on one folder and a
-  write on another needs one connector instance per folder.
-- For a verb of a gateway, the declared level is granted by the declaration
-  itself. No grant store exists for gateways yet, so the level records what the
-  verb touches, and the declaration alone decides who runs it.
+For a verb of a gateway, the declared level is informative until a grant store
+exists for gateways: only the role rule decides who runs it.
 
 
 A new verb, one the table does not hold yet, is added to `herrscher-contracts`
@@ -122,7 +120,7 @@ everything else, the same way for every connector, with no change to the core:
 | a family, such as `drive` | the verbs `<family> <operation>` on the command line and the daemon, the operator's verbs `<family> list\|log\|grant\|remove\|add\|usage\|prune`, and a line in `herrscher health` |
 | its kinds, each with its sign in | `herrscher <family> add <name> --kind <kind>` in your terminal, which asks each secret without echo or reads it from `--<key>-env`, never from a flag, and stores it in the vault as `connector.<family>.<name>`; for a kind that signs in through a link, the add a session asks for, with the link posted to you alone |
 | each operation's effect: read, write or admin | a read runs under read access and gets a [self tool](self-tools.md); a write needs write access and is [asked](approvals.md) every time, of a steward and a bypass session too; an admin operation is yours alone and never asked on a session's behalf |
-| each parameter's role | the instance and the access the agent holds on it, none, read or write, granted by you alone; paths checked inside the folders the instance exposes before any question; local files opened in the session's worktree only, never through a link, a FIFO, `.git` or a file that steers the agent; the canonical subject of the question |
+| each parameter's role | the instance and the access the agent holds on it, none, read, write or send, granted by you alone; paths checked inside the folders the instance exposes before any question; local files opened in the session's worktree only, never through a link, a FIFO, `.git` or a file that steers the agent; the canonical subject of the question |
 | nothing more | the [journal](drives.md#the-journal) of every call, under the session's incarnation, written before the result is returned, within the quota of the session's delegation tree |
 
 herrscher never hands the plugin a verb, a session, an access, a question nor

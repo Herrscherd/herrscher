@@ -12,6 +12,7 @@ func TestReachesFollowsTheAccessOfEachInstance(t *testing.T) {
 	_, service := fakeService(t,
 		Instance{Name: "reader", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessRead}},
 		Instance{Name: "writer", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessWrite}},
+		Instance{Name: "sender", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessSend}},
 		Instance{Name: "hidden", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessNone}},
 	)
 	cases := []struct {
@@ -25,8 +26,12 @@ func TestReachesFollowsTheAccessOfEachInstance(t *testing.T) {
 		{"reader", contracts.LevelAdmin, false},
 		{"writer", contracts.LevelRead, true},
 		{"writer", contracts.LevelWrite, true},
-		{"writer", contracts.LevelSend, true},
+		{"writer", contracts.LevelSend, false},
 		{"writer", contracts.LevelAdmin, false},
+		{"sender", contracts.LevelRead, true},
+		{"sender", contracts.LevelWrite, true},
+		{"sender", contracts.LevelSend, true},
+		{"sender", contracts.LevelAdmin, false},
 		{"hidden", contracts.LevelRead, false},
 		{"missing", contracts.LevelRead, false},
 	}

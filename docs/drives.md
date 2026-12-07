@@ -2,7 +2,7 @@
 
 A session sees its worktree and its memory. A drive adds a folder of Google
 Drive, Dropbox, OneDrive, Proton Drive, an S3 bucket or Cloudflare R2, with an access set for
-each agent: none, read or write. The agent reaches it through its
+each agent: none, read, write or send. The agent reaches it through its
 [self tools](self-tools.md), and every write is put to you first.
 
 Drives are the `drive` family of [connectors](plugins.md#connectors). The
@@ -113,7 +113,7 @@ name of the rclone remote.
 ## A session asks for a drive
 
 A session cannot connect a drive by itself, but it can ask:
-`drive add <name> --kind <kind> [--folders A,B] [--agents none|read|write]`,
+`drive add <name> --kind <kind> [--folders A,B] [--agents none|read|write|send]`,
 through `herrscher_run` or `herrscher drive add` in its shell, which goes to the
 daemon instead of running locally. It takes no secret: besides the name, the
 kind, the folders and the default access, it takes only `--access-key`,
@@ -193,7 +193,7 @@ The access is a matter of sessions. You, in your terminal, and a human of the
 gateways, within what their [role](approvals.md#a-daemon-that-knows-who-is-calling)
 lets them run, act on every drive.
 
-`drive grant <drive> --agent <name> --access none|read|write` sets the access
+`drive grant <drive> --agent <name> --access none|read|write|send` sets the access
 of one agent, and `--agent '*'` the default. Only you grant it: a session is
 never let run `drive grant`, not even with your approval, not even as a
 steward, since it would grant itself rights. `drive list` shows each drive,

@@ -8031,7 +8031,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "régler l'accès d'un agent à une instance : none, read ou write"
+    "other": "régler l'accès d'un agent à une instance : none, read, write ou send"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8076,7 +8076,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read ou write"
+    "other": "none, read, write ou send"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8106,7 +8106,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read ou write"
+    "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read, write ou send"
   },
   {
     "id": "cli.host.connector.none",
@@ -8199,7 +8199,7 @@
   {
     "id": "cli.connector.usage",
     "description": "Usage of herrscher <family> add",
-    "other": "usage : herrscher {{.Family}} add <nom> --kind {{.Kind}} [--folders A,B] [--agents none|read|write]\n{{.Usage}}Les autres verbes passent par le démon : herrscher {{.Family}} list."
+    "other": "usage : herrscher {{.Family}} add <nom> --kind {{.Kind}} [--folders A,B] [--agents none|read|write|send]\n{{.Usage}}Les autres verbes passent par le démon : herrscher {{.Family}} list."
   },
   {
     "id": "cli.connector.added",
@@ -9083,6 +9083,11 @@
     "id": "cli.host.fault.approval_person",
     "description": "Erreur d'une commande de l'hôte : une réponse à une approbation adressée à une personne, donnée par une identité ou un appareil lié à une autre personne, ou par aucune",
     "other": "herrscher : cette approbation est adressée à {{.Person}} ; seul un propriétaire, ou un opérateur ou un appareil lié à {{.Person}}, peut y répondre"
+  },
+  {
+    "id": "cli.host.fault.level_unheld",
+    "description": "Erreur d'une commande de l'hôte : un verbe de connecteur demande un niveau que l'instance n'accorde pas à l'appelant ; nomme le verbe, le niveau manquant et la ressource",
+    "other": "herrscher : {{.Verb}} demande le niveau « {{.Level}} » sur la ressource {{.Resource}}, que l'instance ne vous accorde pas : demandez-le à l'opérateur"
   },
   {
     "id": "cli.host.fault.person_id_missing",

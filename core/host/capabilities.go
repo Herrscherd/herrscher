@@ -44,7 +44,6 @@ func agentVerbs(specs []cli.Spec, contributed func(family string) bool, class fu
 			Path:        spec.Path,
 			Contributed: isPlugin,
 			Access:      access,
-			Granted:     declaredLevels(access),
 			Connector:   connector,
 		}, authz.RoleAgent)
 		if ok {

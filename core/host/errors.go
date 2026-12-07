@@ -133,6 +133,16 @@ func (e *approvalPersonError) Error() string {
 	return "this approval is addressed to " + e.person + "; only an owner, or an operator or device linked to " + e.person + ", may answer it"
 }
 
+type levelUnheldError struct {
+	verb     string
+	level    string
+	resource string
+}
+
+func (e *levelUnheldError) Error() string {
+	return "herrscher: " + e.verb + " needs the level " + e.level + " on its " + e.resource + ", which the instance does not grant"
+}
+
 type accessDeniedError struct {
 	Reason string
 }

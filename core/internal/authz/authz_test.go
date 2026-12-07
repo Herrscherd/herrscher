@@ -828,7 +828,7 @@ func TestUndeclaredConcernsContributedVerbsOnly(t *testing.T) {
 	}
 }
 
-func TestAContributedVerbRunsOnlyAtTheLevelTheSubjectHolds(t *testing.T) {
+func TestAConnectorVerbNeedsItsLevelGrantedToTheSubject(t *testing.T) {
 	cases := []struct {
 		name    string
 		access  contracts.Access
@@ -848,23 +848,26 @@ func TestAContributedVerbRunsOnlyAtTheLevelTheSubjectHolds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r := Request{Principal: SessionPrincipal("revue"), Path: []string{"verb"}, Contributed: true, Access: &tc.access, Granted: tc.granted}
-			ok, why := Decide(r, RoleAgent)
-			if ok != tc.runs {
-				t.Fatalf("Decide = %v, want %v", ok, tc.runs)
-			}
-			if !ok && why == "" {
-				t.Fatal("a refusal carries no reason")
-			}
-			if Unreached(r, RoleAgent) == tc.runs {
-				t.Fatalf("Unreached = %v, want %v", Unreached(r, RoleAgent), !tc.runs)
+			r := Request{Principal: SessionPrincipal("revue"), Path: []string{"verb"}, Contributed: true, Access: &tc.access, Granted: tc.granted, Connector: ConnectorRead}
+			if reached := !Unreached(r, RoleAgent); reached != tc.runs {
+				t.Fatalf("level reached = %v, want %v", reached, tc.runs)
 			}
 		})
 	}
 }
 
+func TestAGatewayVerbCarriesNoLevelGrant(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "read"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelRead}}
+	if Unreached(r, RoleAgent) {
+		t.Fatal("a gateway verb is refused for a level: only its role rule decides")
+	}
+	if ok, why := Decide(r, RoleAgent); !ok {
+		t.Fatalf("agent refused a declared gateway verb: %s", why)
+	}
+}
+
 func TestOwnerAndOperatorHoldEveryDeclaredLevel(t *testing.T) {
-	r := Request{Principal: Principal{ID: LocalPrincipal}, Path: []string{"channel", "send"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}}
+	r := Request{Principal: Principal{ID: LocalPrincipal}, Path: []string{"drive", "write"}, Contributed: true, Connector: ConnectorRead, Access: &contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}}
 	for _, role := range []Role{RoleOwner, RoleOperator} {
 		if Unreached(r, role) {
 			t.Fatalf("%s is refused a level it holds by role", role)

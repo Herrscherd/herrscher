@@ -139,6 +139,8 @@ const (
 	ParamCategory   = "Category"
 	ParamOwner      = "Owner"
 	ParamPerson     = "Person"
+	ParamLevel      = "Level"
+	ParamResource   = "Resource"
 	ParamFailure    = "Failure"
 	ParamWait       = "Wait"
 	ParamModel      = "Model"

@@ -305,6 +305,9 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	if personText, ok := approvalPersonText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: personText, cause: err}
 	}
+	if levelText, ok := levelUnheldText(cliMessages, resolved, err); ok {
+		return localizedHostError{text: levelText, cause: err}
+	}
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}
 	}

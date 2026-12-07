@@ -48,6 +48,18 @@ func approvalPersonText(cliMessages *clitext.Messages, lang i18n.Language, err e
 	return renderText(cliMessages, lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: addressed.person}), true
 }
 
+func levelUnheldText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+	unheld, found := errors.AsType[*levelUnheldError](err)
+	if !found {
+		return "", false
+	}
+	return renderText(cliMessages, lang, clitext.HostFaultLevelUnheld, clitext.Params{
+		clitext.ParamVerb:     unheld.verb,
+		clitext.ParamLevel:    unheld.level,
+		clitext.ParamResource: unheld.resource,
+	}), true
+}
+
 func stateFormatText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	if incompatible, ok := errors.AsType[*state.IncompatibleFormatError](err); ok {
 		return renderText(cliMessages, lang, clitext.StateIncompatible, clitext.Params{clitext.ParamPath: incompatible.Path}), true

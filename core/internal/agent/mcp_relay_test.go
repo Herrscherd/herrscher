@@ -63,3 +63,18 @@ func TestClaudeKeepsOAuthServersOutOfItsFileAsBefore(t *testing.T) {
 		t.Fatalf("%s changed for an OAuth server:\n%s", claudeMCPFile, document)
 	}
 }
+
+func TestRelayIsOmittedWhenTheBinaryCannotNameItself(t *testing.T) {
+	for _, server := range relayServers(oauthRelayServers(), "") {
+		if server.Name == "linear" {
+			t.Fatalf("relayServers kept the relay entry %+v without a binary to run", server)
+		}
+	}
+	codex, err := Agent{Backend: backendCodex}.codexServers(oauthRelayServers(), "")
+	if err != nil {
+		t.Fatalf("codexServers: %v", err)
+	}
+	if len(codex) != 0 {
+		t.Fatalf("codexServers = %+v, want no entry without a binary to run", codex)
+	}
+}

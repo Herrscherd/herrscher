@@ -10,7 +10,9 @@ func relayServers(servers []MCPServer, herrscherBin string) []MCPServer {
 	relayed := make([]MCPServer, 0, len(servers))
 	for idx := range servers {
 		if servers[idx].OAuth && !servers[idx].Stdio() {
-			relayed = append(relayed, relayEntry(servers[idx], herrscherBin))
+			if herrscherBin != "" {
+				relayed = append(relayed, relayEntry(servers[idx], herrscherBin))
+			}
 			continue
 		}
 		relayed = append(relayed, servers[idx])

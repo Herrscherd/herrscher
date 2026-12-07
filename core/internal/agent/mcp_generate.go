@@ -121,7 +121,9 @@ func (a Agent) codexServers(servers []MCPServer, herrscherBin string) ([]MCPServ
 			continue
 		}
 		if servers[idx].OAuth {
-			stdio = append(stdio, relayEntry(servers[idx], herrscherBin))
+			if herrscherBin != "" {
+				stdio = append(stdio, relayEntry(servers[idx], herrscherBin))
+			}
 			continue
 		}
 		if a.Backend == backendCodex {

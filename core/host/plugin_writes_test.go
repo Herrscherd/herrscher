@@ -97,43 +97,41 @@ func TestAnUndeclaredPluginVerbIsRefusedToEveryRoleButTheOwner(t *testing.T) {
 	if err := rig.store.AddPerson(state.Person{ID: "alex", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	cases := []struct {
-		principal, role string
-		allowed         bool
-	}{
-		{principal: "chat:1", role: "member"},
-		{principal: "chat:1", role: "viewer"},
-		{principal: "chat:1", role: "operator"},
-		{principal: "chat:1", role: "owner", allowed: true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.role, func(t *testing.T) {
-			if _, err := rig.store.SetRole(tc.principal, tc.role, ""); err != nil {
-				t.Fatal(err)
-			}
-			ctx := contracts.WithPrincipal(context.Background(), tc.principal)
-			_, err := rig.hub.authorize(ctx, []string{"chat", "channel", "pin", "--text", "hi"})
-			if tc.allowed {
-				if err != nil {
-					t.Fatalf("owner was refused the undeclared verb: %v", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), "this verb declares no resource or level, so only the owner runs it: a plugin verb") {
+	for _, role := range []string{"member", "viewer", "operator"} {
+		t.Run(role, func(t *testing.T) {
+			err := authorizeUndeclaredPin(t, rig, "chat:1", role)
+			if err == nil || !strings.Contains(err.Error(), undeclaredPinReason) {
 				t.Fatalf("undeclared verb error = %v, want the reason it is refused", err)
 			}
 		})
 	}
+	t.Run("owner", func(t *testing.T) {
+		if err := authorizeUndeclaredPin(t, rig, "chat:1", "owner"); err != nil {
+			t.Fatalf("owner was refused the undeclared verb: %v", err)
+		}
+	})
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
 		t.Fatal(err)
 	}
 	err := <-rig.dispatchAsync(t, []string{"chat", "channel", "pin", "--text", "hi"})
-	if err == nil || !strings.Contains(err.Error(), "this verb declares no resource or level, so only the owner runs it: a plugin verb") {
+	if err == nil || !strings.Contains(err.Error(), undeclaredPinReason) {
 		t.Fatalf("a steward session ran the undeclared verb: err = %v", err)
 	}
 	if verbs.posts.Load() != 0 {
 		t.Fatalf("posts = %d, want the undeclared verb never run", verbs.posts.Load())
 	}
+}
+
+const undeclaredPinReason = "this verb declares no resource or level, so only the owner runs it: a plugin verb"
+
+func authorizeUndeclaredPin(t *testing.T, rig driveRig, principal, role string) error {
+	t.Helper()
+	if _, err := rig.store.SetRole(principal, role, ""); err != nil {
+		t.Fatal(err)
+	}
+	ctx := contracts.WithPrincipal(context.Background(), principal)
+	_, err := rig.hub.authorize(ctx, []string{"chat", "channel", "pin", "--text", "hi"})
+	return err
 }
 
 func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {

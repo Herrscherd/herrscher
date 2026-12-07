@@ -389,17 +389,19 @@ usage view answers at once with that reading, its `readAt` telling its age, and 
 the account again in the background, so a call never waits on the vendor while a recent
 reading exists. A failed or refused reading is never answered that way. A background
 reading that fails leaves the good reading it was refreshing in place, which keeps being
-answered for up to five minutes, while a refused reading replaces it. The account
-choice made when a session starts reads the limits again when its reading is older
-than a minute. The
-daemon reads every account once when it starts, so the first view does not wait either,
+answered for up to five minutes. The failure itself is kept for ten seconds: the usage
+view answers with the good reading meanwhile, and a strict read, such as the account
+choice made when a session starts, answers with the failure without asking the vendor
+again. A refused reading replaces the good one and is never reused. The account choice
+reads the limits again when its reading is older than a minute, unless a failure is less
+than ten seconds old. The daemon reads every account once when it starts, so the first view does not wait either,
 and the limits are read while the ledger is totaled rather than after.
 
 The daemon keeps the days of the usage ledger it has decoded and reads only the lines
 appended since, so a report reads the whole period from disk once, then only what is new.
 A day file that shrinks, or that keeps its size but gets a new modification time, is
 decoded again from the start; a rewrite that keeps both the size and the modification
-time is not seen until the file grows.
+time is not detected: the records already decoded stay, and only the lines appended after the rewrite are read.
 
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// DayCache keeps the records decoded from each daily ledger file and decodes only the bytes appended since; a file that shrinks, or that keeps its size and gets a new modification time, is decoded again from the start.
+// DayCache keeps the records of each daily ledger file and decodes only what is appended to it.
 type DayCache struct {
 	mu   sync.Mutex
 	days map[string]*cachedDay

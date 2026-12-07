@@ -123,7 +123,7 @@ func (l Ledger) Prune() error {
 	return nil
 }
 
-// Records reads the records of the period from the files of its days, skipping the lines that do not decode; a day that cannot be read whole is left out and reported in the error, and the returned records share their Compaction and ToolOutputs with the cache, so they must be treated as read-only.
+// Records returns the records of the period, read-only and shared with the cache.
 func (l Ledger) Records(rng Range) ([]Record, error) {
 	now := l.Now().UTC()
 	since := now.Add(-rng.Span())

@@ -95,6 +95,9 @@ declares no resource or level. The compiled-in connectors declare every
 operation: `TestEveryCompiledConnectorOperationIsDeclaredInTheAccessTable` in
 `plugins_access_test.go` fails on one that is missing. Then the connector class
 (read, write, send or admin) and the grant on the instance decide who runs it.
+An operation the table does not hold is decided the same way, so an undeclared
+read runs for a member under a read grant and is refused under none:
+`TestAnUndeclaredConnectorReadIsBoundedByTheInstanceGrant` proves it.
 
 For a verb of a connector, the declared level is checked against the grant the
 subject holds on the instance (`connectors.Service.Reaches`): a read needs a read

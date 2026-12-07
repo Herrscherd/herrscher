@@ -211,19 +211,17 @@ func (q usageQuery) filter(records []usage.Record) []usage.Record {
 }
 
 func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot {
-	ledger, err := s.ledger.Records(query.rng)
+	read := query.rng
+	if read.Span() < usage.Range7d.Span() {
+		read = usage.Range7d
+	}
+	records, err := s.ledger.Records(read)
 	if err != nil {
 		slog.Warn("usage ledger not read whole", "err", err)
 	}
-	week := ledger
-	if query.rng != usage.Range7d {
-		var weekErr error
-		week, weekErr = s.ledger.Records(usage.Range7d)
-		if weekErr != nil {
-			slog.Warn("usage ledger of the week not read whole", "err", weekErr)
-		}
-	}
 	now := s.ledger.Now()
+	ledger := usage.RecordsSince(records, now.Add(-query.rng.Span()))
+	week := usage.RecordsSince(records, now.Add(-usage.Range7d.Span()))
 	spend, notes := s.spend(ledger, query, now)
 	limits := s.limits.Read(ctx, s.targets(query))
 	usage.AttachTallies(limits, week)

@@ -141,6 +141,13 @@ func (l Ledger) Records(rng Range) ([]Record, error) {
 	return out, errors.Join(readErr, root.Close())
 }
 
+// RecordsSince keeps the records written at since or later.
+func RecordsSince(records []Record, since time.Time) []Record {
+	return slices.DeleteFunc(slices.Clone(records), func(record Record) bool {
+		return record.Time.Before(since)
+	})
+}
+
 func readDays(root *os.Root, since, now time.Time) ([]Record, error) {
 	var out []Record
 	var unreadable error

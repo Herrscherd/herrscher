@@ -9,8 +9,11 @@ type NextTurn struct {
 	Outcome ChoiceOutcome `json:"outcome"`
 }
 
-// NextTurnOf picks the account a new session of the vendor starts on, the default account first.
+// NextTurnOf picks the account a new session of the vendor starts on, the default account first, and nothing without a vendor.
 func NextTurnOf(limits []AccountLimits, vendor string) *NextTurn {
+	if vendor == "" {
+		return nil
+	}
 	reads := vendorReads(limits, vendor)
 	choice := ChooseAccount("", reads)
 	name := choice.From

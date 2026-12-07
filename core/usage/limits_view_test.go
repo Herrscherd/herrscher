@@ -202,3 +202,14 @@ func TestLimitLinesFooterKeepsOnlyTheLegendWithoutAnyReset(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanChipWritesControlsAsEscapes(t *testing.T) {
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	lines := viewLines(t, Snapshot{At: now, Limits: []AccountLimits{
+		{Vendor: "codex", Plan: "Pro\x1b]0;title\a", Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{{Window: contracts.LimitWeekly, UsedPercent: 10}}},
+	}})
+	vendor := rowContaining(t, lines, "CODEX")
+	if strings.ContainsAny(vendor, "\x1b\a") {
+		t.Fatalf("plan chip kept raw controls: %q", vendor)
+	}
+}

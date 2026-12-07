@@ -1,7 +1,5 @@
 package usage
 
-import "slices"
-
 // LocalTally is what the ledger counts for an account without readable limits over the last week.
 type LocalTally struct {
 	Tokens int64 `json:"tokens"`
@@ -46,14 +44,5 @@ func vendorReads(limits []AccountLimits, vendor string) []AccountLimits {
 			reads = append(reads, limits[index])
 		}
 	}
-	slices.SortStableFunc(reads, func(left, right AccountLimits) int {
-		switch {
-		case left.Default == right.Default:
-			return 0
-		case left.Default:
-			return -1
-		}
-		return 1
-	})
 	return reads
 }

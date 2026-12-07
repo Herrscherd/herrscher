@@ -277,7 +277,8 @@ and the default is the limits of each account:
   the rhythm: unused, on pace, ahead, or the projected end of the window when the usage
   runs ahead of the clock. An account with no readable window shows the tokens and turns
   it spent over the last seven days, counted from the ledger whatever the range. The
-  footer names the next reset and the account a new session starts on.
+  footer names the next reset and, when a default model is set, the account a new
+  session of its vendor starts on.
 - `cost`: the spend of the period, by account, by model and by session.
 - `tokens`: the tokens in and out of the period, by model and by session.
 - `compaction`: each compaction stage, with its runs and how they ended (done,

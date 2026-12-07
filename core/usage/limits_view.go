@@ -349,7 +349,7 @@ func classCounts(limits []AccountLimits) map[rowClass]int {
 func vendorLine(snapshot Snapshot, vendor string, text *renderer) string {
 	line := termpaint.Paint(text.vendorStyle(vendor, false), vendorGlyph(vendor)) + " " + termpaint.Paint(text.vendorStyle(vendor, true), strings.ToUpper(vendor))
 	if chip := planChip(snapshot.Limits, vendor); chip != "" {
-		line += stateGap + termpaint.Tag(text.pal.Chip, chip)
+		line += stateGap + termpaint.Tag(text.pal.Chip, termpaint.Escape(chip).String())
 	}
 	return line + stateGap + vendorState(snapshot.Limits, vendor, text)
 }

@@ -76,3 +76,21 @@ func TestNextTurnOfStartsOnTheDefaultAccountOrSwitches(t *testing.T) {
 		})
 	}
 }
+
+func TestNextTurnOfNamesNothingWithoutAVendor(t *testing.T) {
+	if next := NextTurnOf([]AccountLimits{{Vendor: "claude", Default: true, Status: LimitsReady}}, ""); next != nil {
+		t.Fatalf("next turn without a vendor = %+v, want nil", next)
+	}
+}
+
+func TestRecordsSinceKeepsTheRecordsFromTheCutOn(t *testing.T) {
+	cut := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	records := []Record{{Time: cut.Add(-time.Second), In: 1}, {Time: cut, In: 2}, {Time: cut.Add(time.Hour), In: 3}}
+	kept := RecordsSince(records, cut)
+	if len(kept) != 2 || kept[0].In != 2 || kept[1].In != 3 {
+		t.Fatalf("records since the cut = %+v, want the last two", kept)
+	}
+	if len(records) != 3 {
+		t.Fatalf("RecordsSince changed its input: %+v", records)
+	}
+}

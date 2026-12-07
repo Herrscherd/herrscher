@@ -67,6 +67,23 @@ func TestWorktreeBranchesListsCurrentDefaultAndCheckedOut(t *testing.T) {
 	}
 }
 
+func TestWorktreeBranchesEmitsAnEmptyCheckedOutArrayNotNull(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	gitIn(t.Context(), t, filepath.Join(workspace, "work"), "checkout", "-q", "--detach")
+
+	out, err := runBranches(t, branchesRegistry(t, st), "--project=work", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &raw); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if got := string(raw["checkedOut"]); got != "[]" {
+		t.Fatalf("checkedOut = %s, want []", got)
+	}
+}
+
 func TestWorktreeBranchesRefusesPathsAndInvalidNames(t *testing.T) {
 	_, st := branchesFixture(t)
 	reg := branchesRegistry(t, st)

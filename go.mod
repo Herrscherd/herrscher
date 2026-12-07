@@ -7,15 +7,15 @@ toolchain go1.27.4
 require (
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
-	github.com/Herrscherd/herrscher-antigravity-backend v0.1.1
+	github.com/Herrscherd/herrscher-antigravity-backend v0.2.1
 	github.com/Herrscherd/herrscher-calendar v0.3.0
-	github.com/Herrscherd/herrscher-claude-backend v0.23.0
-	github.com/Herrscherd/herrscher-codex-backend v0.11.1
-	github.com/Herrscherd/herrscher-contracts v0.66.0
+	github.com/Herrscherd/herrscher-claude-backend v0.24.2
+	github.com/Herrscherd/herrscher-codex-backend v0.12.2
+	github.com/Herrscherd/herrscher-contracts v0.66.2
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.0
 	github.com/Herrscherd/herrscher-github-forge v0.7.0
-	github.com/Herrscherd/herrscher-grok-backend v0.1.1
+	github.com/Herrscherd/herrscher-grok-backend v0.2.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
 	github.com/Herrscherd/herrscher-mail v0.2.0
@@ -66,7 +66,7 @@ require (
 	github.com/aymanbagabas/go-udiff v0.4.2 // indirect
 	github.com/aymerick/douceur v0.2.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
-	github.com/buger/jsonparser v1.1.1 // indirect
+	github.com/buger/jsonparser v1.1.2 // indirect
 	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/charmbracelet/colorprofile v0.4.3 // indirect

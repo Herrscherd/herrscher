@@ -18,6 +18,7 @@ type fakeServer struct {
 }
 
 func newFakeServer(t *testing.T, methods []string, registration bool) *fakeServer {
+	t.Helper()
 	fake := &fakeServer{t: t, methods: methods}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", func(w http.ResponseWriter, _ *http.Request) {

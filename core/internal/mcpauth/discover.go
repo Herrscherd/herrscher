@@ -143,7 +143,7 @@ func fetchServer(ctx context.Context, client *http.Client, authServer string) (s
 	return serverDocument{}, ErrNoAuthMetadata
 }
 
-func getJSON(ctx context.Context, client *http.Client, target string, out any) (found bool, err error) {
+func getJSON(ctx context.Context, client *http.Client, target string, out any) (bool, error) {
 	if !secure(target) {
 		return false, ErrInsecureEndpoint
 	}
@@ -156,18 +156,22 @@ func getJSON(ctx context.Context, client *http.Client, target string, out any) (
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrDiscoveryFailed, err)
 	}
-	defer func() { err = errors.Join(err, response.Body.Close()) }()
+	found, err := readJSON(response, out)
+	return found, errors.Join(err, response.Body.Close())
+}
+
+func readJSON(response *http.Response, out any) (bool, error) {
 	if response.StatusCode != http.StatusOK {
 		return false, nil
 	}
-	if decodeErr := json.NewDecoder(io.LimitReader(response.Body, maxBodyBytes)).Decode(out); decodeErr != nil {
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxBodyBytes)).Decode(out); err != nil {
 		return false, nil
 	}
 	return true, nil
 }
 
 // Register registers herrscher as a public client with the authorization server and returns its client identifier.
-func Register(ctx context.Context, client *http.Client, meta Metadata) (clientID string, err error) {
+func Register(ctx context.Context, client *http.Client, meta Metadata) (string, error) {
 	if meta.RegistrationURL == "" {
 		return "", ErrNoRegistration
 	}
@@ -191,7 +195,11 @@ func Register(ctx context.Context, client *http.Client, meta Metadata) (clientID
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrDiscoveryFailed, err)
 	}
-	defer func() { err = errors.Join(err, response.Body.Close()) }()
+	clientID, err := readRegistration(response)
+	return clientID, errors.Join(err, response.Body.Close())
+}
+
+func readRegistration(response *http.Response) (string, error) {
 	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusCreated {
 		return "", fmt.Errorf("%w: status %d", ErrRegistrationRefused, response.StatusCode)
 	}

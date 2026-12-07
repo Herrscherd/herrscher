@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zalando/go-keyring"
+
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/zalando/go-keyring"
 )
 
 func oauthRecord(name string) state.MCPServer {

@@ -16,6 +16,7 @@ import (
 
 type mailRig struct {
 	driveRig
+
 	mail *connectorstest.Mail
 }
 

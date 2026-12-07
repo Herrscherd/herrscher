@@ -2,12 +2,13 @@
 package sessiondiff
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -36,20 +37,25 @@ var ErrGit = errors.New("git command failed")
 // ErrDiffShape reports that git output does not line up file by file.
 var ErrDiffShape = errors.New("unexpected git diff output")
 
-// Limits bounds the patch text returned by Diff.
+// Limits bounds the patch text and the file count returned by Diff.
 type Limits struct {
 	FilePatchBytes  int
 	TotalPatchBytes int
+	MaxFiles        int
 }
 
 const (
 	defaultFilePatchBytes  = 64 << 10
 	defaultTotalPatchBytes = 512 << 10
+	defaultMaxFiles        = 1000
+	binarySniffBytes       = 8000
+	numstatFields          = 3
+	gitDifferencesExit     = 1
 )
 
-// DefaultLimits is the patch budget used by the session verbs.
+// DefaultLimits is the budget used by the session verbs.
 func DefaultLimits() Limits {
-	return Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes}
+	return Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: defaultMaxFiles}
 }
 
 // Changes is the diff of a worktree against the merge base with its base branch.
@@ -89,17 +95,14 @@ type fileStat struct {
 	removed int
 }
 
-// Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and the repository's base branch.
-func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
-	scratch, err := os.MkdirTemp("", "herrscher-changes-")
-	if err != nil {
-		return Changes{}, fmt.Errorf("create scratch dir: %w", err)
-	}
-	changes, err := diffInScratch(ctx, dir, scratch, limits)
-	return changes, errors.Join(err, os.RemoveAll(scratch))
+type statusRecord struct {
+	status  Status
+	path    string
+	oldPath string
 }
 
-func diffInScratch(ctx context.Context, dir, scratch string, limits Limits) (Changes, error) {
+// Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and the repository's base branch. It writes nothing into the repository.
+func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, nil, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
@@ -115,28 +118,26 @@ func diffInScratch(ctx context.Context, dir, scratch string, limits Limits) (Cha
 	if err != nil {
 		return Changes{}, err
 	}
-	index := filepath.Join(scratch, "index")
-	err = stageWorkingIndex(ctx, dir, index)
+	tracked, trackedCapped, err := readTracked(ctx, dir, mergeBase, limits.MaxFiles)
 	if err != nil {
 		return Changes{}, err
 	}
-	env := []string{"GIT_INDEX_FILE=" + index}
-	stats, err := readNumstat(ctx, dir, env, mergeBase)
+	paths, untrackedCapped, err := listUntracked(ctx, dir, max(0, limits.MaxFiles-len(tracked)))
 	if err != nil {
 		return Changes{}, err
 	}
-	statuses, err := readStatuses(ctx, dir, env, mergeBase)
+	budget := newPatchBudget(limits)
+	err = readTrackedPatches(ctx, dir, mergeBase, tracked, budget)
 	if err != nil {
 		return Changes{}, err
 	}
-	files, err := joinFiles(stats, statuses)
+	untracked, err := untrackedFiles(ctx, dir, paths, budget)
 	if err != nil {
 		return Changes{}, err
 	}
-	if err := readPatches(ctx, dir, env, mergeBase, files, limits); err != nil {
-		return Changes{}, err
-	}
-	return summarize(base, mergeBase, head, files), nil
+	changes := summarize(base, mergeBase, head, append(tracked, untracked...))
+	changes.Truncated = changes.Truncated || trackedCapped || untrackedCapped
+	return changes, nil
 }
 
 // ResolveBase returns the base branch of the repository at dir: origin's default branch, else main, else master.
@@ -152,75 +153,68 @@ func ResolveBase(ctx context.Context, dir string) (string, error) {
 	return "", ErrNoBase
 }
 
-func stageWorkingIndex(ctx context.Context, dir, index string) error {
-	if err := copyIndex(ctx, dir, index); err != nil {
-		return err
-	}
-	_, err := gitOutput(ctx, dir, []string{"GIT_INDEX_FILE=" + index}, "add", "--all", "--", ".")
-	return err
+func trackedDiffArgs(mergeBase string, extra ...string) []string {
+	args := []string{"diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv"}
+	args = append(args, extra...)
+	return append(args, mergeBase)
 }
 
-func copyIndex(ctx context.Context, dir, target string) error {
-	path, err := gitOutput(ctx, dir, nil, "rev-parse", "--git-path", "index")
+func readTracked(ctx context.Context, dir, mergeBase string, maxFiles int) ([]File, bool, error) {
+	stats, capped, err := readNumstat(ctx, dir, mergeBase, maxFiles)
 	if err != nil {
-		return err
+		return nil, false, err
 	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(dir, path)
-	}
-	content, err := os.ReadFile(filepath.Clean(path))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+	statuses, _, err := readStatuses(ctx, dir, mergeBase, maxFiles)
 	if err != nil {
-		return fmt.Errorf("read index: %w", err)
+		return nil, false, err
 	}
-	if err := os.WriteFile(target, content, indexFileMode); err != nil {
-		return fmt.Errorf("write temporary index: %w", err)
-	}
-	return nil
+	files, err := joinFiles(stats, statuses)
+	return files, capped, err
 }
 
-func readNumstat(ctx context.Context, dir string, env []string, mergeBase string) ([]fileStat, error) {
-	out, err := gitRaw(ctx, dir, env, "diff", "--cached", "-M", "--numstat", "-z", mergeBase)
+func readNumstat(ctx context.Context, dir, mergeBase string, maxFiles int) ([]fileStat, bool, error) {
+	stream, err := startStream(ctx, dir, trackedDiffArgs(mergeBase, "--numstat", "-z")...)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return parseNumstat(out)
+	scanner := newNULScanner(stream.out)
+	stats, capped, err := collectRecords(scanner, maxFiles, parseNumstatRecord)
+	err = stream.finish(capped || err != nil, err)
+	return stats, capped, err
 }
 
-const numstatFields = 3
-
-const indexFileMode = 0o600
-
-func parseNumstat(out string) ([]fileStat, error) {
-	tokens := strings.Split(out, "\x00")
-	var stats []fileStat
-	for idx := 0; idx < len(tokens); idx++ {
-		token := tokens[idx]
-		if token == "" {
-			continue
-		}
-		fields := strings.SplitN(token, "\t", numstatFields)
-		if len(fields) != numstatFields {
-			return nil, fmt.Errorf("%w: numstat record %q", ErrDiffShape, token)
-		}
-		stat := fileStat{binary: fields[0] == "-"}
-		stat.added = countField(fields[0])
-		stat.removed = countField(fields[1])
-		if fields[2] != "" {
-			stat.path = fields[2]
-		} else {
-			if idx+2 >= len(tokens) {
-				return nil, fmt.Errorf("%w: truncated rename record", ErrDiffShape)
-			}
-			stat.oldPath = tokens[idx+1]
-			stat.path = tokens[idx+2]
-			idx += 2
-		}
-		stats = append(stats, stat)
+func readStatuses(ctx context.Context, dir, mergeBase string, maxFiles int) ([]statusRecord, bool, error) {
+	stream, err := startStream(ctx, dir, trackedDiffArgs(mergeBase, "--name-status", "-z")...)
+	if err != nil {
+		return nil, false, err
 	}
-	return stats, nil
+	scanner := newNULScanner(stream.out)
+	records, capped, err := collectRecords(scanner, maxFiles, parseStatusRecord)
+	err = stream.finish(capped || err != nil, err)
+	return records, capped, err
+}
+
+func parseNumstatRecord(token string, scanner *bufio.Scanner) (fileStat, error) {
+	fields := strings.SplitN(token, "\t", numstatFields)
+	if len(fields) != numstatFields {
+		return fileStat{}, fmt.Errorf("%w: numstat record %q", ErrDiffShape, token)
+	}
+	stat := fileStat{
+		binary:  fields[0] == "-",
+		added:   countField(fields[0]),
+		removed: countField(fields[1]),
+		path:    fields[2],
+	}
+	if fields[2] != "" {
+		return stat, nil
+	}
+	oldPath, okOld := nextToken(scanner)
+	newPath, okNew := nextToken(scanner)
+	if !okOld || !okNew {
+		return fileStat{}, fmt.Errorf("%w: truncated rename record", ErrDiffShape)
+	}
+	stat.oldPath, stat.path = oldPath, newPath
+	return stat, nil
 }
 
 func countField(field string) int {
@@ -231,52 +225,31 @@ func countField(field string) int {
 	return count
 }
 
-type statusRecord struct {
-	status  Status
-	path    string
-	oldPath string
-}
-
-func readStatuses(ctx context.Context, dir string, env []string, mergeBase string) ([]statusRecord, error) {
-	out, err := gitRaw(ctx, dir, env, "diff", "--cached", "-M", "--name-status", "-z", mergeBase)
-	if err != nil {
-		return nil, err
-	}
-	return parseNameStatus(out)
-}
-
-func parseNameStatus(out string) ([]statusRecord, error) {
-	tokens := strings.Split(out, "\x00")
-	var records []statusRecord
-	for idx := 0; idx < len(tokens); idx++ {
-		code := tokens[idx]
-		if code == "" {
-			continue
+func parseStatusRecord(code string, scanner *bufio.Scanner) (statusRecord, error) {
+	if code[0] == 'R' || code[0] == 'C' {
+		oldPath, okOld := nextToken(scanner)
+		newPath, okNew := nextToken(scanner)
+		if !okOld || !okNew {
+			return statusRecord{}, fmt.Errorf("%w: truncated rename status", ErrDiffShape)
 		}
-		switch code[0] {
-		case 'R', 'C':
-			if idx+2 >= len(tokens) {
-				return nil, fmt.Errorf("%w: truncated rename status", ErrDiffShape)
-			}
-			records = append(records, statusRecord{status: StatusRenamed, oldPath: tokens[idx+1], path: tokens[idx+2]})
-			idx += 2
-		case 'A':
-			records = append(records, statusRecord{status: StatusAdded, path: nextToken(tokens, &idx)})
-		case 'D':
-			records = append(records, statusRecord{status: StatusDeleted, path: nextToken(tokens, &idx)})
-		default:
-			records = append(records, statusRecord{status: StatusModified, path: nextToken(tokens, &idx)})
-		}
+		return statusRecord{status: StatusRenamed, oldPath: oldPath, path: newPath}, nil
 	}
-	return records, nil
+	path, ok := nextToken(scanner)
+	if !ok {
+		return statusRecord{}, fmt.Errorf("%w: missing path for status %q", ErrDiffShape, code)
+	}
+	return statusRecord{status: statusOf(code[0]), path: path}, nil
 }
 
-func nextToken(tokens []string, idx *int) string {
-	*idx++
-	if *idx >= len(tokens) {
-		return ""
+func statusOf(code byte) Status {
+	switch code {
+	case 'A':
+		return StatusAdded
+	case 'D':
+		return StatusDeleted
+	default:
+		return StatusModified
 	}
-	return tokens[*idx]
 }
 
 func joinFiles(stats []fileStat, statuses []statusRecord) ([]File, error) {
@@ -301,6 +274,95 @@ func joinFiles(stats []fileStat, statuses []statusRecord) ([]File, error) {
 	return files, nil
 }
 
+func listUntracked(ctx context.Context, dir string, room int) ([]string, bool, error) {
+	stream, err := startStream(ctx, dir, "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, false, err
+	}
+	scanner := newNULScanner(stream.out)
+	paths, capped, err := collectRecords(scanner, room, parsePathRecord)
+	err = stream.finish(capped || err != nil, err)
+	return paths, capped, err
+}
+
+func parsePathRecord(token string, _ *bufio.Scanner) (string, error) {
+	return token, nil
+}
+
+func untrackedFiles(ctx context.Context, dir string, paths []string, budget *patchBudget) ([]File, error) {
+	files := make([]File, 0, len(paths))
+	for _, path := range paths {
+		file, err := untrackedFile(ctx, dir, path, budget)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, file)
+	}
+	return files, nil
+}
+
+func untrackedFile(ctx context.Context, dir, path string, budget *patchBudget) (File, error) {
+	file := File{Path: path, Status: StatusAdded}
+	full := filepath.Join(dir, path)
+	info, err := os.Lstat(full)
+	if err != nil {
+		return File{}, fmt.Errorf("stat untracked file: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return file, nil
+	}
+	bound := budget.limits.FilePatchBytes
+	if info.Size() > int64(bound) {
+		file.Truncated = true
+		return file, nil
+	}
+	content, err := readBounded(full, bound)
+	if err != nil {
+		return File{}, fmt.Errorf("read untracked file: %w", err)
+	}
+	if len(content) > bound {
+		file.Truncated = true
+		return file, nil
+	}
+	if isBinary(content) {
+		file.Binary = true
+		return file, nil
+	}
+	file.Added = countLines(content)
+	patch, err := untrackedPatch(ctx, dir, path)
+	if err != nil {
+		return File{}, err
+	}
+	budget.assign(&file, patch)
+	return file, nil
+}
+
+func readBounded(path string, bound int) ([]byte, error) {
+	handle, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	content, readErr := io.ReadAll(io.LimitReader(handle, int64(bound)+1))
+	closeErr := handle.Close()
+	return content, errors.Join(readErr, closeErr)
+}
+
+func isBinary(content []byte) bool {
+	return bytes.IndexByte(content[:min(len(content), binarySniffBytes)], 0) >= 0
+}
+
+func countLines(content []byte) int {
+	lines := bytes.Count(content, []byte("\n"))
+	if len(content) > 0 && content[len(content)-1] != '\n' {
+		lines++
+	}
+	return lines
+}
+
+func untrackedPatch(ctx context.Context, dir, path string) (string, error) {
+	return gitRawAllowing(ctx, dir, nil, gitDifferencesExit, "diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv", "--", os.DevNull, path)
+}
+
 func summarize(base, mergeBase, head string, files []File) Changes {
 	changes := Changes{Base: base, MergeBase: mergeBase, Head: head, Files: files}
 	changes.Totals.Files = len(files)
@@ -312,26 +374,4 @@ func summarize(base, mergeBase, head string, files []File) Changes {
 		}
 	}
 	return changes
-}
-
-func gitOutput(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	out, err := gitRaw(ctx, dir, env, args...)
-	return strings.TrimSpace(out), err
-}
-
-func gitRaw(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	cmd := gitCommand(ctx, dir, env, args...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("%w: git %s: %s", ErrGit, args[0], strings.TrimSpace(stderr.String()))
-	}
-	return string(out), nil
-}
-
-func gitCommand(ctx context.Context, dir string, env []string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0"), env...)
-	return cmd
 }

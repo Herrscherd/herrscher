@@ -146,11 +146,16 @@ func TestDiffFlagsBinaryFilesWithoutLineCounts(t *testing.T) {
 func TestDiffTruncatesPerFileAndInTotal(t *testing.T) {
 	dir := newRepo(t)
 	long := strings.Repeat("line of text\n", 40)
-	writeFile(t, filepath.Join(dir, "one.txt"), long)
-	writeFile(t, filepath.Join(dir, "two.txt"), long)
-	writeFile(t, filepath.Join(dir, "three.txt"), long)
+	for _, name := range []string{"one.txt", "two.txt", "three.txt"} {
+		writeFile(t, filepath.Join(dir, name), "seed\n")
+	}
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "seed")
+	for _, name := range []string{"one.txt", "two.txt", "three.txt"} {
+		writeFile(t, filepath.Join(dir, name), "seed\n"+long)
+	}
 
-	limits := Limits{FilePatchBytes: 100, TotalPatchBytes: 250}
+	limits := Limits{FilePatchBytes: 100, TotalPatchBytes: 250, MaxFiles: defaultMaxFiles}
 	changes, err := Diff(t.Context(), dir, limits)
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +176,7 @@ func TestDiffTruncatesPerFileAndInTotal(t *testing.T) {
 	if used > limits.TotalPatchBytes {
 		t.Fatalf("patches use %d bytes over total limit %d", used, limits.TotalPatchBytes)
 	}
-	if changes.Totals.Added != 120 {
+	if changes.Totals.Added != 123 {
 		t.Fatalf("totals must count every line even when patches are cut, got %+v", changes.Totals)
 	}
 }
@@ -253,12 +258,130 @@ func TestDiffRefusesDirectoryOutsideRepository(t *testing.T) {
 	}
 }
 
-func TestParseNumstatReadsRenameRecords(t *testing.T) {
-	stats, err := parseNumstat("1\t2\t\x00old.txt\x00new.txt\x003\t0\tplain.txt\x00")
-	if err != nil {
-		t.Fatal(err)
+func TestNumstatReadsRenameRecords(t *testing.T) {
+	scanner := newNULScanner(strings.NewReader("1\t2\t\x00old.txt\x00new.txt\x003\t0\tplain.txt\x00"))
+	stats, capped, err := collectRecords(scanner, defaultMaxFiles, parseNumstatRecord)
+	if err != nil || capped {
+		t.Fatalf("err = %v, capped = %v", err, capped)
 	}
 	if len(stats) != 2 || stats[0].oldPath != "old.txt" || stats[0].path != "new.txt" || stats[1].path != "plain.txt" {
 		t.Fatalf("stats = %+v", stats)
+	}
+}
+
+func TestDiffWritesNothingToTheRepository(t *testing.T) {
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
+	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
+	runGit(t, dir, "add", "new.txt")
+	writeFile(t, filepath.Join(dir, "staged-then-edited.txt"), "one\n")
+	runGit(t, dir, "add", "staged-then-edited.txt")
+	writeFile(t, filepath.Join(dir, "staged-then-edited.txt"), "two\n")
+	writeFile(t, filepath.Join(dir, "untracked.txt"), "untracked\n")
+	before := repositorySnapshot(t, dir)
+
+	if _, err := Diff(t.Context(), dir, DefaultLimits()); err != nil {
+		t.Fatal(err)
+	}
+
+	after := repositorySnapshot(t, dir)
+	if before != after {
+		t.Fatalf("repository changed:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
+func repositorySnapshot(t *testing.T, dir string) string {
+	t.Helper()
+	indexBytes, err := os.ReadFile(filepath.Join(dir, ".git", "index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var objects []string
+	walkErr := filepath.WalkDir(filepath.Join(dir, ".git", "objects"), func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		objects = append(objects, path)
+		return nil
+	})
+	if walkErr != nil {
+		t.Fatal(walkErr)
+	}
+	return strings.Join([]string{
+		"index:" + string(indexBytes),
+		"objects:" + strings.Join(objects, "\n"),
+		"refs:" + runGit(t, dir, "for-each-ref", "--format=%(refname) %(objectname)"),
+		"head:" + runGit(t, dir, "rev-parse", "HEAD"),
+	}, "\n--\n")
+}
+
+func TestDiffIgnoresUserColorAndExternalDiffConfig(t *testing.T) {
+	dir := newRepo(t)
+	runGit(t, dir, "config", "color.ui", "always")
+	runGit(t, dir, "config", "color.diff", "always")
+	runGit(t, dir, "config", "diff.external", "false")
+	runGit(t, dir, "config", "diff.a.textconv", "false")
+	writeFile(t, filepath.Join(dir, "a.txt"), "one\nchanged\n")
+
+	changes, err := Diff(t.Context(), dir, DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := fileNamed(t, changes, "a.txt")
+	if strings.Contains(a.Patch, "\x1b[") || !strings.Contains(a.Patch, "+changed") {
+		t.Fatalf("patch = %q", a.Patch)
+	}
+	if a.Added != 1 {
+		t.Fatalf("added = %d", a.Added)
+	}
+}
+
+func TestDiffCapsTheFileCountAndMarksTruncation(t *testing.T) {
+	dir := newRepo(t)
+	for _, name := range []string{"f1.txt", "f2.txt", "f3.txt"} {
+		writeFile(t, filepath.Join(dir, name), "x\n")
+	}
+
+	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes.Files) != 2 || !changes.Truncated {
+		t.Fatalf("files = %d, truncated = %v", len(changes.Files), changes.Truncated)
+	}
+	if changes.Totals.Files != 2 {
+		t.Fatalf("totals = %+v", changes.Totals)
+	}
+}
+
+func TestDiffCapAtExactCountIsNotTruncated(t *testing.T) {
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, "f1.txt"), "x\n")
+	writeFile(t, filepath.Join(dir, "f2.txt"), "x\n")
+
+	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: defaultFilePatchBytes, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes.Files) != 2 || changes.Truncated {
+		t.Fatalf("files = %d, truncated = %v", len(changes.Files), changes.Truncated)
+	}
+}
+
+func TestDiffNeverReadsAnUntrackedFileBeyondTheFileBound(t *testing.T) {
+	dir := newRepo(t)
+	huge := strings.Repeat("x", 4096)
+	writeFile(t, filepath.Join(dir, "huge.txt"), huge)
+
+	changes, err := Diff(t.Context(), dir, Limits{FilePatchBytes: 1024, TotalPatchBytes: defaultTotalPatchBytes, MaxFiles: defaultMaxFiles})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := fileNamed(t, changes, "huge.txt")
+	if !file.Truncated || file.Patch != "" || file.Added != 0 {
+		t.Fatalf("huge = %+v", file)
+	}
+	if !changes.Truncated {
+		t.Fatal("top level not truncated")
 	}
 }

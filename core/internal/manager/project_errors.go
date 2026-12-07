@@ -66,8 +66,8 @@ func (e *RepoNotInProjectError) Error() string {
 	return fmt.Sprintf("repository %q is not in project %q", e.Repo, e.Project)
 }
 
-func (e *RepoNotInProjectError) Unwrap() error {
-	return ErrRepoNotInProject
+func (e *RepoNotInProjectError) Unwrap() []error {
+	return []error{ErrRepoNotInProject, state.ErrRepoNotInProject}
 }
 
 // Notice returns the shared notice naming the repository and its project.

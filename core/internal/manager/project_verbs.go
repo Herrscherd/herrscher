@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -78,7 +79,13 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	if err := h.checkProjectOn(sess.Host, project); err != nil {
 		return contracts.Result{}, err
 	}
-	if err := h.persisted(func() error { return h.st.SetSessionProject(name, project, repo) }); err != nil {
+	err := h.persisted(func() error { return h.st.SetSessionProject(name, project, repo) })
+	switch {
+	case errors.Is(err, state.ErrRepoNotInProject):
+		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
+	case errors.Is(err, state.ErrNoProject):
+		return contracts.Result{}, &ProjectNotFoundError{Name: project}
+	case err != nil:
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
 	return contracts.DataResult(h.text(clitext.SessionProjectSet, clitext.Params{clitext.ParamName: name, clitext.ParamProject: project})), nil

@@ -47,7 +47,9 @@ func TestLoadStateBackfillsOneProjectPerSessionProject(t *testing.T) {
 
 func TestLoadStateMigrationIsIdempotent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, NewState(path).AddSession(Session{Name: "lead", Project: "neublox", ChannelID: "1"}))
+	seeded := NewState(path)
+	seeded.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
+	must(t, seeded.AddSession(Session{Name: "lead", Project: "neublox", Person: LocalPersonID, ChannelID: "1"}))
 	unmigrated := mustRead(t, path)
 
 	if _, err := LoadState(path); err != nil {
@@ -150,6 +152,7 @@ func TestEnsureMonoProjectAddsOnlyWhenAbsent(t *testing.T) {
 func TestSetSessionProjectMovesOnlyTheProjectAndRepo(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
+	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api"}}))
 	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", Worktree: "/wt/api/lead", Dir: "/wt/api/lead", ChannelID: "1"}))
 	must(t, s.SetSessionProject("lead", "platform", "api"))
 
@@ -161,6 +164,29 @@ func TestSetSessionProjectMovesOnlyTheProjectAndRepo(t *testing.T) {
 	}
 	if sess.Worktree != "/wt/api/lead" || sess.Dir != "/wt/api/lead" {
 		t.Fatalf("worktree=%q dir=%q, must stay where they were", sess.Worktree, sess.Dir)
+	}
+}
+
+func TestSetSessionProjectRefusesARepoRemovedFromTheProject(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api", "web"}}))
+	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}))
+	must(t, s.RemoveProjectRepo("platform", "web"))
+
+	if err := s.SetSessionProject("lead", "platform", "web"); !errors.Is(err, ErrRepoNotInProject) {
+		t.Fatalf("err = %v, want ErrRepoNotInProject", err)
+	}
+	if sess, _ := s.FindSession("lead"); sess.Project != "neublox" || sess.Repo != "neublox" {
+		t.Fatalf("project=%q repo=%q after a refused move, want neublox and neublox", sess.Project, sess.Repo)
+	}
+}
+
+func TestSetSessionProjectRefusesAnUnknownProject(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}))
+
+	if err := s.SetSessionProject("lead", "ghost", "api"); !errors.Is(err, ErrNoProject) {
+		t.Fatalf("err = %v, want ErrNoProject", err)
 	}
 }
 
@@ -207,6 +233,7 @@ func TestProjectMutationsRollBackWhenTheWriteFails(t *testing.T) {
 
 func TestSetSessionProjectRollsBackWhenTheWriteFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api"}}))
 	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}))
 	s.write = failEveryWrite
 

@@ -15,6 +15,8 @@ var (
 	ErrRepoListed = errors.New("the repository is already in the project")
 	// ErrRepoNotListed reports a removal of a repository the project does not hold.
 	ErrRepoNotListed = errors.New("the repository is not in the project")
+	// ErrRepoNotInProject reports a session move to a repository the target project does not hold.
+	ErrRepoNotInProject = errors.New("the repository is not in the project")
 )
 
 // Project is a named group of repository directories under the workspace root.
@@ -108,6 +110,13 @@ func (s *State) SetSessionProject(name, project, repo string) error {
 	idx, ok := s.sessionIndexLocked(name)
 	if !ok {
 		return fmt.Errorf("%w: %q", errNoSession, name)
+	}
+	pidx, ok := s.projectIndexLocked(project)
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrNoProject, project)
+	}
+	if !slices.Contains(s.Projects[pidx].Repos, repo) {
+		return fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, repo, project)
 	}
 	previous := s.Sessions[idx]
 	next := previous

@@ -169,3 +169,26 @@ func TestSessionBudgetGate_UncappedSessionLeavesTheSharedFoldUntouched(t *testin
 		t.Fatalf("Tally after an uncapped Check = %v, want 6: the gate folded the transcript it had no cap to check", got)
 	}
 }
+
+func TestSessionBudgetGate_CheckReadsNoCohortMemberWithoutACohortCap(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	st.Sessions = []state.Session{{Name: "lead", CostCap: 5}, {Name: "kid", Parent: "lead"}}
+	path := state.TranscriptPath(h.PartDir(), "kid")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const before = `{"ts":"2026-08-04T00:00:00Z","role":"assistant","text":"done","cost":1}` + "\n"
+	const after = `{"ts":"2026-08-04T00:00:00Z","role":"assistant","text":"done","cost":6}` + "\n"
+	if err := os.WriteFile(path, []byte(before), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	h.BudgetGate().Check("lead")
+	if err := os.WriteFile(path, []byte(after), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := h.Transcripts().Tally(path).Cost; got != 6 {
+		t.Fatalf("Tally after a Check with no cohort cap = %v, want 6: the gate read a cohort member it had no cohort cap to weigh", got)
+	}
+}

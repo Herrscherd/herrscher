@@ -11,7 +11,7 @@ import (
 )
 
 func shortSocketRoot() (string, error) {
-	return os.MkdirTemp("/tmp", "rsc")
+	return os.MkdirTemp("", "rsc")
 }
 
 func TestRemoteSocketCleanupRemovesOnlyTheNamedSocket(t *testing.T) {

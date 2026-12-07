@@ -10,7 +10,7 @@ import (
 )
 
 func makeShortRoot() (string, error) {
-	return os.MkdirTemp("/tmp", "rt")
+	return os.MkdirTemp("", "rt")
 }
 
 func shortRoot(t *testing.T) string {

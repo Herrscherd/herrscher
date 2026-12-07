@@ -38,7 +38,7 @@ func TestControlPathFailsWhenThePrivateDirectoryIsUnsafe(t *testing.T) {
 }
 
 func makeShortRoot() (string, error) {
-	return os.MkdirTemp("/tmp", "rn")
+	return os.MkdirTemp("", "rn")
 }
 
 func shortLayout(t *testing.T) runtimedir.Layout {

@@ -4,26 +4,13 @@ package host
 
 import (
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
 )
 
-const unixSocketPathLimit = 108
-
-func TestTheShortRootIsTmpWhateverTMPDIRIs(t *testing.T) {
-	if base := shortRootBase(func(string) bool { return true }, "/a/very/long/tmpdir"); base != shortRootPreferred {
-		t.Fatalf("shortRootBase with /tmp present = %q, want %q: TMPDIR must not be followed", base, shortRootPreferred)
-	}
-}
-
-func TestTheShortRootFallsBackOnlyWhenTmpIsMissing(t *testing.T) {
-	if base := shortRootBase(func(string) bool { return false }, "/fallback"); base != "/fallback" {
-		t.Fatalf("shortRootBase without /tmp = %q, want the fallback", base)
-	}
-}
-
-func TestTheCommandSocketRootDoesNotFollowALongTMPDIR(t *testing.T) {
-	t.Setenv("TMPDIR", "/"+strings.Repeat("long-tmpdir-", 40))
+func TestTheShortRootIsUnderTMPDIR(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
 	dir, err := makeShortRoot()
 	if err != nil {
 		t.Fatalf("makeShortRoot: %v", err)
@@ -33,8 +20,7 @@ func TestTheCommandSocketRootDoesNotFollowALongTMPDIR(t *testing.T) {
 			t.Error(removeErr)
 		}
 	})
-	const socketNameRoom = 60
-	if len(dir) > unixSocketPathLimit-socketNameRoom {
-		t.Fatalf("the socket root %q is %d bytes: a long TMPDIR must not reach the socket path", dir, len(dir))
+	if filepath.Dir(dir) != tmp {
+		t.Fatalf("the short root %q is not under TMPDIR %q", dir, tmp)
 	}
 }

@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 )
 
 // Status is the change kind of one file in a diff.
@@ -102,8 +104,8 @@ type statusRecord struct {
 	oldPath string
 }
 
-// Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and the repository's base branch. It writes nothing into the repository.
-func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
+// Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and base, or with the repository's base branch when base is empty. It writes nothing into the repository.
+func Diff(ctx context.Context, dir, base string, limits Limits) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
@@ -111,12 +113,12 @@ func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
 	if err != nil {
 		return Changes{}, err
 	}
-	changes, err := diffFromIsolatedIndex(ctx, dir, limits, indexEnv)
+	changes, err := diffFromIsolatedIndex(ctx, dir, base, limits, indexEnv)
 	return changes, errors.Join(err, releaseIndex())
 }
 
-func diffFromIsolatedIndex(ctx context.Context, dir string, limits Limits, indexEnv []string) (Changes, error) {
-	base, err := ResolveBase(ctx, dir)
+func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Limits, indexEnv []string) (Changes, error) {
+	base, err := resolveBase(ctx, dir, requested)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -161,6 +163,16 @@ func ResolveBase(ctx context.Context, dir string) (string, error) {
 		}
 	}
 	return "", ErrNoBase
+}
+
+func resolveBase(ctx context.Context, dir, requested string) (string, error) {
+	if requested == "" {
+		return ResolveBase(ctx, dir)
+	}
+	if err := gitref.CheckBase(requested); err != nil {
+		return "", err
+	}
+	return requested, nil
 }
 
 func trackedDiffArgs(mergeBase string, extra ...string) []string {

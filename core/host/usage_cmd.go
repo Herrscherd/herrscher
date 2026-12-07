@@ -88,13 +88,29 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 }
 
 type usageSource struct {
-	ledger      usage.Ledger
-	limits      *usage.LimitsCache
-	accounts    accounts.Store
-	transcripts *usage.TranscriptIndex
-	prices      *usage.PriceSource
-	mu          sync.Mutex
-	reported    map[string]bool
+	ledger        usage.Ledger
+	limits        *usage.LimitsCache
+	accounts      accounts.Store
+	transcripts   *usage.TranscriptIndex
+	prices        *usage.PriceSource
+	mu            sync.Mutex
+	reported      map[string]bool
+	defaultVendor func() string
+}
+
+func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string {
+	return func() string {
+		modelID := envx.Getenv(EnvDefaultModel)
+		if modelID == "" {
+			return ""
+		}
+		vendor, err := launchVendor(models, "", modelID, defaultCmd)
+		if err != nil {
+			slog.Warn("usage: default model vendor not resolved", "err", err)
+			return ""
+		}
+		return vendor
+	}
 }
 
 func newUsageSource(messages *hostMessages, partDir string) *usageSource {
@@ -195,24 +211,57 @@ func (q usageQuery) filter(records []usage.Record) []usage.Record {
 }
 
 func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot {
-	ledger, err := s.ledger.Records(query.rng)
-	if err != nil {
-		slog.Warn("usage ledger not read whole", "err", err)
+	views := s.ledgerViews(query.rng)
+	if views.rangedErr != nil {
+		slog.Warn("usage ledger not read whole", "err", views.rangedErr)
 	}
 	now := s.ledger.Now()
-	spend, notes := s.spend(ledger, query, now)
+	spend, notes := s.spend(views.ranged, query, now)
+	limits := s.limits.Read(ctx, s.targets(query))
+	tallied := usage.AttachTallies(limits, views.week)
+	if tallied && views.weekErr != nil {
+		slog.Warn("usage ledger of the week not read whole, the local tallies are short", "err", views.weekErr)
+	}
 	return usage.Snapshot{
 		At:                 now,
 		Range:              query.rng,
 		Account:            query.account,
 		Vendor:             query.vendor,
-		Limits:             s.limits.Read(ctx, s.targets(query)),
+		Limits:             limits,
+		NextTurn:           s.nextTurn(limits),
 		Spend:              spend,
-		LedgerTruncated:    err != nil,
+		LedgerTruncated:    views.rangedErr != nil || (tallied && views.weekErr != nil),
 		TranscriptsPending: notes.pending,
 		Unreadable:         notes.unreadable,
 		PricesMissing:      !notes.priced,
 	}
+}
+
+type ledgerViews struct {
+	ranged    []usage.Record
+	week      []usage.Record
+	rangedErr error
+	weekErr   error
+}
+
+func (s *usageSource) ledgerViews(rng usage.Range) ledgerViews {
+	if rng.Span() >= usage.Range7d.Span() {
+		records, err := s.ledger.Records(rng)
+		return ledgerViews{ranged: records, week: usage.RecordsSince(records, s.ledger.Now().Add(-usage.Range7d.Span())), rangedErr: err, weekErr: err}
+	}
+	week, weekErr := s.ledger.Records(usage.Range7d)
+	if weekErr == nil {
+		return ledgerViews{ranged: usage.RecordsSince(week, s.ledger.Now().Add(-rng.Span())), week: week}
+	}
+	ranged, err := s.ledger.Records(rng)
+	return ledgerViews{ranged: ranged, week: week, rangedErr: err, weekErr: weekErr}
+}
+
+func (s *usageSource) nextTurn(limits []usage.AccountLimits) *usage.NextTurn {
+	if s.defaultVendor == nil {
+		return nil
+	}
+	return usage.NextTurnOf(limits, s.defaultVendor())
 }
 
 func (s *usageSource) spend(ledger []usage.Record, query usageQuery, now time.Time) (usage.Spend, transcriptState) {
@@ -317,10 +366,10 @@ func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefau
 }
 
 func limitReader(settings []contracts.Setting, read contracts.LimitReader, getenv func(string) string) contracts.LimitReader {
-	return func(ctx context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+	return func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		cfg, err := contracts.Resolve(settings, getenv)
 		if err != nil {
-			return nil, err
+			return contracts.LimitReport{}, err
 		}
 		access.Config = cfg
 		return read(ctx, access)

@@ -4575,12 +4575,7 @@
   {
     "id": "cli.quota.col.account",
     "description": "COMPTE column header of the limits table",
-    "other": "COMPTE"
-  },
-  {
-    "id": "cli.quota.col.window",
-    "description": "WINDOW column header of the limits table",
-    "other": "FENÊTRE"
+    "other": "COMPTE / FENÊTRE"
   },
   {
     "id": "cli.quota.col.remaining",
@@ -4640,7 +4635,7 @@
   {
     "id": "cli.quota.reset.now",
     "description": "Reset delay of a limits window already reset",
-    "other": "imminent"
+    "other": "maintenant"
   },
   {
     "id": "cli.quota.reset.unknown",
@@ -4650,27 +4645,17 @@
   {
     "id": "cli.quota.reset.days",
     "description": "Reset delay in days and hours",
-    "other": "dans {{.Days}} j {{.Hours}} h"
+    "other": "{{.Days}} j {{.Hours}} h"
   },
   {
     "id": "cli.quota.reset.hours",
     "description": "Reset delay in hours and minutes",
-    "other": "dans {{.Hours}} h {{.Minutes}}"
+    "other": "{{.Hours}} h {{.Minutes}}"
   },
   {
     "id": "cli.quota.reset.minutes",
     "description": "Reset delay in minutes",
-    "other": "dans {{.Minutes}} min"
-  },
-  {
-    "id": "cli.quota.pace.faster",
-    "description": "Pace delta when the usage runs ahead of the window",
-    "other": "↗ {{.Delta}} %"
-  },
-  {
-    "id": "cli.quota.pace.slower",
-    "description": "Pace delta when the usage runs behind the window",
-    "other": "↘ {{.Delta}} %"
+    "other": "{{.Minutes}} min"
   },
   {
     "id": "cli.quota.card.left",
@@ -4681,6 +4666,248 @@
     "id": "cli.quota.card.pace",
     "description": "Écart au rythme de la fenêtre, sous la part restante d'une carte de limites",
     "other": "◷ {{.Delta}} % vs rythme"
+  },
+  {
+    "id": "cli.quota.banner.title",
+    "description": "Usage limits: cli.quota.banner.title",
+    "other": "herrscher usage"
+  },
+  {
+    "id": "cli.quota.banner.limits",
+    "description": "Usage limits: cli.quota.banner.limits",
+    "other": "limites"
+  },
+  {
+    "id": "cli.quota.banner.age",
+    "description": "Usage limits: cli.quota.banner.age",
+    "other": "lu il y a {{.Age}}"
+  },
+  {
+    "id": "cli.quota.banner.now",
+    "description": "Usage limits: cli.quota.banner.now",
+    "other": "lu à l'instant"
+  },
+  {
+    "id": "cli.quota.age.seconds",
+    "description": "Usage limits: cli.quota.age.seconds",
+    "one": "{{.Count}} s",
+    "other": "{{.Count}} s"
+  },
+  {
+    "id": "cli.quota.age.minutes",
+    "description": "Usage limits: cli.quota.age.minutes",
+    "one": "{{.Count}} min",
+    "other": "{{.Count}} min"
+  },
+  {
+    "id": "cli.quota.age.hours",
+    "description": "Usage limits: cli.quota.age.hours",
+    "one": "{{.Count}} h",
+    "other": "{{.Count}} h"
+  },
+  {
+    "id": "cli.quota.count.vendors",
+    "description": "Usage limits: cli.quota.count.vendors",
+    "one": "{{.Count}} fournisseur",
+    "other": "{{.Count}} fournisseurs"
+  },
+  {
+    "id": "cli.quota.count.accounts",
+    "description": "Usage limits: cli.quota.count.accounts",
+    "one": "{{.Count}} compte",
+    "other": "{{.Count}} comptes"
+  },
+  {
+    "id": "cli.quota.summary.ok",
+    "description": "Usage limits: cli.quota.summary.ok",
+    "one": "{{.Count}} ok",
+    "other": "{{.Count}} ok"
+  },
+  {
+    "id": "cli.quota.summary.watch",
+    "description": "Usage limits: cli.quota.summary.watch",
+    "one": "{{.Count}} à surveiller",
+    "other": "{{.Count}} à surveiller"
+  },
+  {
+    "id": "cli.quota.summary.exhausted",
+    "description": "Usage limits: cli.quota.summary.exhausted",
+    "one": "{{.Count}} épuisé",
+    "other": "{{.Count}} épuisé"
+  },
+  {
+    "id": "cli.quota.summary.idle",
+    "description": "Usage limits: cli.quota.summary.idle",
+    "one": "{{.Count}} sans lecture",
+    "other": "{{.Count}} sans lecture"
+  },
+  {
+    "id": "cli.quota.summary.failed",
+    "description": "Usage limits: cli.quota.summary.failed",
+    "one": "{{.Count}} en échec",
+    "other": "{{.Count}} en échec"
+  },
+  {
+    "id": "cli.quota.col.rhythm",
+    "description": "Usage limits: cli.quota.col.rhythm",
+    "other": "RYTHME"
+  },
+  {
+    "id": "cli.quota.window.tally",
+    "description": "Usage limits: cli.quota.window.tally",
+    "other": "7 j"
+  },
+  {
+    "id": "cli.quota.tally.volume",
+    "description": "Usage limits: cli.quota.tally.volume",
+    "other": "{{.Tokens}} tokens"
+  },
+  {
+    "id": "cli.quota.tally.turns",
+    "description": "Usage limits: cli.quota.tally.turns",
+    "one": "{{.Count}} tour",
+    "other": "{{.Count}} tours"
+  },
+  {
+    "id": "cli.quota.tally.no_window",
+    "description": "Usage limits: cli.quota.tally.no_window",
+    "other": "sans fenêtre"
+  },
+  {
+    "id": "cli.quota.tally.local",
+    "description": "Usage limits: cli.quota.tally.local",
+    "other": "compté localement"
+  },
+  {
+    "id": "cli.quota.read.failed",
+    "description": "Usage limits: cli.quota.read.failed",
+    "other": "lecture échouée"
+  },
+  {
+    "id": "cli.quota.state.not_exposed",
+    "description": "Usage limits: cli.quota.state.not_exposed",
+    "other": "quota non exposé"
+  },
+  {
+    "id": "cli.quota.state.unavailable",
+    "description": "Usage limits: cli.quota.state.unavailable",
+    "other": "quota indisponible"
+  },
+  {
+    "id": "cli.quota.vendor.ok",
+    "description": "Usage limits: cli.quota.vendor.ok",
+    "other": "ok"
+  },
+  {
+    "id": "cli.quota.vendor.windows_exhausted",
+    "description": "Usage limits: cli.quota.vendor.windows_exhausted",
+    "one": "{{.Count}} fenêtre épuisée",
+    "other": "{{.Count}} fenêtres épuisées"
+  },
+  {
+    "id": "cli.quota.rhythm.switch",
+    "description": "Usage limits: cli.quota.rhythm.switch",
+    "other": "bascule sur {{.Account}}"
+  },
+  {
+    "id": "cli.quota.rhythm.unused",
+    "description": "Usage limits: cli.quota.rhythm.unused",
+    "other": "pas entamé"
+  },
+  {
+    "id": "cli.quota.rhythm.end",
+    "description": "Usage limits: cli.quota.rhythm.end",
+    "other": "▼ fin vers {{.Time}}"
+  },
+  {
+    "id": "cli.quota.rhythm.end_day",
+    "description": "Usage limits: cli.quota.rhythm.end_day",
+    "other": "▼ fin vers {{.Day}} {{.Time}}"
+  },
+  {
+    "id": "cli.quota.rhythm.weekdays",
+    "description": "Usage limits: cli.quota.rhythm.weekdays",
+    "other": "dim.,lun.,mar.,mer.,jeu.,ven.,sam."
+  },
+  {
+    "id": "cli.quota.rhythm.wide",
+    "description": "Usage limits: cli.quota.rhythm.wide",
+    "other": "▲ large"
+  },
+  {
+    "id": "cli.quota.rhythm.ahead",
+    "description": "Usage limits: cli.quota.rhythm.ahead",
+    "other": "▲ en avance de {{.Points}} pts"
+  },
+  {
+    "id": "cli.quota.rhythm.on_pace",
+    "description": "Usage limits: cli.quota.rhythm.on_pace",
+    "other": "au rythme"
+  },
+  {
+    "id": "cli.quota.reset.label",
+    "description": "Usage limits: cli.quota.reset.label",
+    "other": "↻ {{.When}}"
+  },
+  {
+    "id": "cli.quota.reset.unknown_mark",
+    "description": "Usage limits: cli.quota.reset.unknown_mark",
+    "other": "?"
+  },
+  {
+    "id": "cli.quota.reset.imminent",
+    "description": "Usage limits: cli.quota.reset.imminent",
+    "other": "imminent"
+  },
+  {
+    "id": "cli.quota.in_duration",
+    "description": "Usage limits: cli.quota.in_duration",
+    "other": "dans {{.When}}"
+  },
+  {
+    "id": "cli.quota.next.reset",
+    "description": "Usage limits: cli.quota.next.reset",
+    "other": "prochaine reprise : "
+  },
+  {
+    "id": "cli.quota.next.choice",
+    "description": "Usage limits: cli.quota.next.choice",
+    "other": "choix auto du prochain tour : "
+  },
+  {
+    "id": "cli.quota.no_quota",
+    "description": "Usage limits: cli.quota.no_quota",
+    "other": "sans quota"
+  },
+  {
+    "id": "cli.quota.legend.bar",
+    "description": "Usage limits: cli.quota.legend.bar",
+    "other": "barre = quota restant"
+  },
+  {
+    "id": "cli.quota.legend.marker",
+    "description": "Usage limits: cli.quota.legend.marker",
+    "other": "= où tu devrais être au rythme régulier"
+  },
+  {
+    "id": "cli.quota.legend.good",
+    "description": "Usage limits: cli.quota.legend.good",
+    "other": ">50 %"
+  },
+  {
+    "id": "cli.quota.legend.watch",
+    "description": "Usage limits: cli.quota.legend.watch",
+    "other": "10 à 50 %"
+  },
+  {
+    "id": "cli.quota.legend.exhausted",
+    "description": "Usage limits: cli.quota.legend.exhausted",
+    "other": "moins de 10 %"
+  },
+  {
+    "id": "cli.quota.legend.idle",
+    "description": "Usage limits: cli.quota.legend.idle",
+    "other": "pas de lecture"
   },
   {
     "id": "cli.spend.empty",
@@ -6269,12 +6496,22 @@
   {
     "id": "cli.help.cmd.session.changes",
     "description": "Aide de la commande session changes",
-    "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"
+    "other": "diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses"
   },
   {
     "id": "cli.help.param.session.changes.name",
     "description": "Aide du paramètre --name de la commande session changes",
     "other": "nom de la session"
+  },
+  {
+    "id": "cli.session.create.base_ignored_shared",
+    "description": "Avis : la base demandée pour une session partagée est ignorée",
+    "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
+  },
+  {
+    "id": "cli.session.create.base_ignored",
+    "description": "Avis : la base demandée pour la session n'a pas été appliquée",
+    "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"
   },
   {
     "id": "cli.session.changes.no_base",
@@ -6295,6 +6532,11 @@
     "id": "cli.session.changes.shape",
     "description": "Erreur : git a renvoyé une sortie que le lecteur de modifications ne comprend pas",
     "other": "git a renvoyé pour la session {{.Name}} une sortie que le lecteur de modifications ne comprend pas"
+  },
+  {
+    "id": "cli.session.changes.bad_base",
+    "description": "Erreur : la base enregistrée pour la session commence par un tiret et est refusée",
+    "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et les modifications ne sont pas lues"
   },
   {
     "id": "cli.session.changes.remote",
@@ -9363,11 +9605,6 @@
     "id": "cli.host.fault.refusal_session_alone",
     "description": "Erreur d'une commande de l'hôte : une session demande un verbe qu'elle ne peut pas lancer seule ; nomme le verbe et les voies qui restent ouvertes",
     "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer seule. Elle est soumise à l'opérateur quand le démon peut demander, l'opérateur peut accorder à cette session le rôle `steward`, ou la lancer pour vous."
-  },
-  {
-    "id": "cli.host.fault.level_unheld",
-    "description": "Erreur d'une commande de l'hôte : un verbe de connecteur demande un niveau que l'instance n'accorde pas à l'appelant ; nomme le verbe, le niveau manquant et la ressource",
-    "other": "herrscher : {{.Verb}} demande le niveau « {{.Level}} » sur la ressource {{.Resource}}, que l'instance ne vous accorde pas : demandez-le à l'opérateur"
   },
   {
     "id": "cli.host.fault.person_id_missing",

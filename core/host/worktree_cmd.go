@@ -127,11 +127,11 @@ func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMess
 }
 
 func createWorktree(ctx context.Context, wt *worktree.Worktreer, f worktreeFlags) error {
-	path, err := wt.Create(ctx, f.repo, f.name, f.base)
+	checkout, err := wt.Checkout(ctx, f.repo, f.name, f.base)
 	if err != nil {
 		return err
 	}
-	return emitJSON(map[string]string{"path": path})
+	return emitJSON(map[string]string{"path": checkout.Path, "base": checkout.Base})
 }
 
 func removeWorktree(ctx context.Context, wt *worktree.Worktreer, f worktreeFlags) error {

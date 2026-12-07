@@ -218,16 +218,6 @@ func (a *admission) sink() (contracts.OperationParam, bool) {
 
 func (a *admission) changes() bool { return a.spec.Effect != contracts.EffectRead }
 
-func needLevel(level contracts.Level) Access {
-	if level == contracts.LevelRead {
-		return AccessRead
-	}
-	if level == contracts.LevelSend {
-		return AccessSend
-	}
-	return AccessWrite
-}
-
 func need(effect contracts.Effect) (Access, bool) {
 	levels := map[contracts.Effect]Access{
 		contracts.EffectRead:  AccessRead,
@@ -302,18 +292,6 @@ func (s Service) admit(caller Caller, request Request) (admission, error) {
 		return admission{}, err
 	}
 	return admitted, s.admitLocal(caller, spec, request)
-}
-
-// Reaches reports whether the caller holds on the named instance the access a declared level needs. The admin level is the operator's alone.
-func (s Service) Reaches(caller Caller, name string, level contracts.Level) bool {
-	if caller.isOperator() {
-		return true
-	}
-	if level == contracts.LevelAdmin {
-		return false
-	}
-	instance, err := s.catalog.Find(name)
-	return err == nil && instance.AccessOf(caller.Agent).Allows(needLevel(level))
 }
 
 func (s Service) admitCaller(caller Caller, name string, effect contracts.Effect) (Instance, error) {

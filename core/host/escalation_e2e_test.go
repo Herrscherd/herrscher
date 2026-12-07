@@ -113,6 +113,21 @@ func (r escalationRig) dispatchAsync(t *testing.T, argv []string) <-chan error {
 	return done
 }
 
+func (r escalationRig) refusalWithoutAQuestion(t *testing.T, argv ...string) error {
+	t.Helper()
+	done := r.dispatchAsync(t, argv)
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(5 * time.Second):
+		for _, pending := range pendingApprovals(r.approvals) {
+			settleApproval(r.approvals, pending.ID, approvalAnswer{scope: scopeDeny})
+		}
+		t.Fatalf("%v did not come back within 5s: the operator was asked", argv)
+		return nil
+	}
+}
+
 func (r escalationRig) dispatch(t *testing.T, argv ...string) (string, error) {
 	t.Helper()
 	out, _, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), r.socket, argv)
@@ -219,7 +234,7 @@ func TestAnAllowedVerbIsAnnouncedToTheSession(t *testing.T) {
 
 func TestASecretIsRefusedBeforeTheOperatorIsAskedAndHiddenOnRead(t *testing.T) {
 	rig := newEscalationRig(t)
-	if _, err := rig.dispatch(t, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "leaked"); err == nil || !strings.Contains(err.Error(), "never writes a secret") {
+	if err := rig.refusalWithoutAQuestion(t, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "leaked"); err == nil || !strings.Contains(err.Error(), "never writes a secret") {
 		t.Fatalf("setting a secret from a session: %v, want the refusal", err)
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
@@ -326,13 +341,13 @@ func TestASessionListsItsOwnRulesWithoutAQuestionOrANotice(t *testing.T) {
 	if !strings.Contains(out, "Read(*)") || strings.Contains(out, "Bash(*)") {
 		t.Fatalf("listing = %q, want s1's rule and nothing of s2", out)
 	}
-	if _, err := rig.dispatch(t, "approve", "rules", "--session", "s2"); err == nil {
+	if err := rig.refusalWithoutAQuestion(t, "approve", "rules", "--session", "s2"); err == nil {
 		t.Fatal("s1 listed the rules of s2, outside its subtree")
 	}
-	if _, err := rig.dispatch(t, "approve", "rules", "s2"); err == nil {
+	if err := rig.refusalWithoutAQuestion(t, "approve", "rules", "s2"); err == nil {
 		t.Fatal("s1 listed the rules of s2 named as an argument, outside its subtree")
 	}
-	if _, err := rig.dispatch(t, "approve", "rule"); err == nil || !strings.Contains(err.Error(), "approve rules") {
+	if err := rig.refusalWithoutAQuestion(t, "approve", "rule"); err == nil || !strings.Contains(err.Error(), "approve rules") {
 		t.Fatalf("bare approve rule = %v, want a refusal naming approve rules before any question", err)
 	}
 	if pending, notices := pendingApprovals(rig.approvals), rig.events.all(); len(pending) != 0 || len(notices) != 0 {
@@ -342,7 +357,7 @@ func TestASessionListsItsOwnRulesWithoutAQuestionOrANotice(t *testing.T) {
 
 func TestASessionNeverUnsetsASecret(t *testing.T) {
 	rig := newEscalationRig(t)
-	if _, err := rig.dispatch(t, "env", "unset", "--key", "GATEWAY_BOT_TOKEN"); err == nil {
+	if err := rig.refusalWithoutAQuestion(t, "env", "unset", "--key", "GATEWAY_BOT_TOKEN"); err == nil {
 		t.Fatal("a session unset a secret")
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {

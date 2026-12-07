@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 type sentMsg struct{ channelID, content string }
@@ -111,6 +112,9 @@ type fakeWT struct {
 	path         string
 	removeErr    error
 	createdBase  string
+	headBase     string
+	unapplied    bool
+	notGit       bool
 	preExisting  bool
 	scratched    []string
 	scratchErr   error
@@ -118,11 +122,21 @@ type fakeWT struct {
 	scratchBase  string
 }
 
-func (f *fakeWT) Create(_ context.Context, repo, name, base string) (string, error) {
+func (f *fakeWT) Checkout(_ context.Context, repo, name, base string) (worktree.Checkout, error) {
 	f.createdRepos = append(f.createdRepos, repo)
 	f.created = append(f.created, name)
 	f.createdBase = base
-	return f.path, nil
+	if f.notGit {
+		return worktree.Checkout{}, nil
+	}
+	applied := base
+	if base == "" {
+		applied = f.headBase
+	}
+	if f.unapplied {
+		applied = ""
+	}
+	return worktree.Checkout{Path: f.path, Base: applied}, nil
 }
 
 func (f *fakeWT) Path(repo, name string) string {

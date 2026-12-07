@@ -175,10 +175,11 @@ func createE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, 
 	if wt.PreExisting(ctx, repo, "demo") {
 		t.Fatal("nothing has been created yet")
 	}
-	path, err := wt.Create(ctx, repo, "demo", "")
+	checkout, err := wt.Checkout(ctx, repo, "demo", "")
 	if err != nil {
 		t.Fatalf("remote worktree create: %v", err)
 	}
+	path := checkout.Path
 	if path == "" {
 		t.Fatal("a cloned repo must yield a worktree, not the shared fallback")
 	}

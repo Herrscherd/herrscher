@@ -188,16 +188,11 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	}
 	contributed := h.isContributedCommand(args)
 	access := declaredAccess(path, contributed)
-	granted, err := h.grantedLevels(ctx, path, input, access)
-	if err != nil {
-		return admission{}, h.localized(err)
-	}
 	req := authz.Request{
 		Principal:   principal,
 		Path:        path,
 		Contributed: contributed,
 		Access:      access,
-		Granted:     granted,
 		Connector:   h.verbClass(path),
 		Subject:     h.subjectOf(principal, path, input),
 		Person:      personOf(h.st, principal),
@@ -207,13 +202,6 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 
 func (h *hub) verdict(ctx context.Context, args []string, role authz.Role, path []string, input contracts.Input, req authz.Request) (admission, error) {
 	principal := req.Principal
-	if authz.Unreached(req, role) {
-		return admission{}, h.localized(&levelUnheldError{
-			verb:     strings.Join(path, " "),
-			level:    string(req.Access.Level),
-			resource: string(req.Access.Resource),
-		})
-	}
 	subject := h.callSubject(path, input, args)
 	shown := h.displaySubject(path, input, subject)
 	allowed, why := authz.Decide(req, role)
@@ -243,31 +231,6 @@ func declaredAccess(path []string, contributed bool) *contracts.Access {
 		return nil
 	}
 	return &access
-}
-
-func (h *hub) grantedLevels(ctx context.Context, path []string, input contracts.Input, access *contracts.Access) ([]contracts.Level, error) {
-	if access == nil {
-		return nil, nil
-	}
-	verbs, isConnector := h.connectors.of(path)
-	if !isConnector {
-		return nil, nil
-	}
-	reached, err := verbs.reaches(ctx, path, input, access.Level)
-	if err != nil {
-		return nil, err
-	}
-	if !reached {
-		return nil, nil
-	}
-	return declaredLevels(access), nil
-}
-
-func declaredLevels(access *contracts.Access) []contracts.Level {
-	if access == nil {
-		return nil
-	}
-	return []contracts.Level{access.Level}
 }
 
 func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool, class authz.ConnectorClass) (admission, error) {

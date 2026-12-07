@@ -43,14 +43,15 @@ func ChooseAccount(planned string, reads []AccountLimits) Choice {
 		return Choice{Outcome: ChoiceKept, From: spent.Name()}
 	}
 	allSpent := true
-	for index, candidate := range reads {
+	for index := range reads {
+		candidate := &reads[index]
 		if index == own || candidate.Vendor != spent.Vendor {
 			continue
 		}
-		if hasQuota(candidate) {
+		if hasQuota(*candidate) {
 			return Choice{Outcome: ChoiceSwitched, From: spent.Name(), To: candidate.Name()}
 		}
-		if !exhausted(candidate) {
+		if !exhausted(*candidate) {
 			allSpent = false
 		}
 	}

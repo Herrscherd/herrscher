@@ -242,7 +242,7 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := rig.dispatch(t, "drive", "write", "gdrive", "a.md", "--from", "out.md"); err == nil || !strings.Contains(err.Error(), "write") {
+	if err := rig.refusalWithoutAQuestion(t, "drive", "write", "gdrive", "a.md", "--from", "out.md"); !strings.Contains(err.Error(), "write") {
 		t.Fatalf("a write without write access: err = %v, want a refusal", err)
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
@@ -257,37 +257,6 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 	}
 }
 
-func TestAConnectorVerbIsNotGrantedItsLevelWhenTheInstanceGrantFallsShort(t *testing.T) {
-	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessNone}, Default: connectors.AccessNone})
-	ctx := withSessionPrincipal(t.Context(), "s1")
-	path := []string{"drive", "read"}
-	input := contracts.Input{Rest: []string{"gdrive", "a.md"}}
-	access, ok := contracts.AccessOf("drive read")
-	if !ok {
-		t.Fatal("drive read is not declared")
-	}
-	levels, err := rig.hub.grantedLevels(ctx, path, input, &access)
-	if err != nil || levels != nil {
-		t.Fatalf("grantedLevels with no grant on the instance = %v, %v, want nothing granted", levels, err)
-	}
-}
-
-func TestAConnectorVerbNeedsTheLevelItDeclaresNotOnlyAReadGrant(t *testing.T) {
-	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}, Default: connectors.AccessNone})
-	ctx := withSessionPrincipal(t.Context(), "s1")
-	input := contracts.Input{Rest: []string{"gdrive", "a.md"}}
-	read, _ := contracts.AccessOf("drive read")
-	write, _ := contracts.AccessOf("drive write")
-	levels, err := rig.hub.grantedLevels(ctx, []string{"drive", "read"}, input, &read)
-	if err != nil || len(levels) != 1 || levels[0] != contracts.LevelRead {
-		t.Fatalf("drive read under a read grant = %v, %v, want the read level", levels, err)
-	}
-	levels, err = rig.hub.grantedLevels(ctx, []string{"drive", "write"}, input, &write)
-	if err != nil || levels != nil {
-		t.Fatalf("drive write under a read grant = %v, %v, want nothing granted", levels, err)
-	}
-}
-
 func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	device := authz.DevicePrefix + "phone"
@@ -298,12 +267,18 @@ func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := withDevicePrincipal(t.Context(), authz.Principal{ID: device})
-	_, err := rig.hub.authorize(ctx, []string{"drive", "read"})
-	if err == nil || strings.TrimSpace(err.Error()) == "" {
-		t.Fatalf("authorize without an instance name = %v, want the reason it is refused", err)
+	path := []string{"drive", "read"}
+	verbs, isConnector := rig.hub.connectors.of(path)
+	if !isConnector {
+		t.Fatal("drive read is not a connector verb")
 	}
-	if !strings.Contains(err.Error(), "name an instance") {
-		t.Fatalf("authorize without an instance name = %q, want the instance reason", err.Error())
+	spec, ok := verbs.operationOf(path)
+	if !ok {
+		t.Fatal("drive read declares no operation")
+	}
+	_, err := verbs.runOperation(ctx, spec, contracts.Input{})
+	if err == nil || !strings.Contains(err.Error(), "name an instance") {
+		t.Fatalf("drive read without an instance name = %v, want the instance reason", err)
 	}
 }
 
@@ -375,11 +350,8 @@ func TestAWriteToAnotherFileIsAskedAgainAndARefusalSendsNothing(t *testing.T) {
 
 func (r driveRig) refusedWithoutAQuestion(t *testing.T, argv ...string) {
 	t.Helper()
-	if _, err := r.dispatch(t, argv...); err == nil {
+	if err := r.refusalWithoutAQuestion(t, argv...); err == nil {
 		t.Fatalf("%v ran, want a refusal", argv)
-	}
-	if pending := pendingApprovals(r.approvals); len(pending) != 0 {
-		t.Fatalf("%v asked the operator: %+v", argv, pending)
 	}
 }
 

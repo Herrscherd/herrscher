@@ -62,20 +62,20 @@ func TestDayCacheKeepsDecodedRecordsWhenTheirPrefixIsRewrittenAtTheSameSize(t *t
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
-	if err := os.WriteFile(path, []byte(line("z")), fileMode); err != nil {
+	if err = os.WriteFile(path, []byte(line("z")), fileMode); err != nil {
 		t.Fatalf("rewrite: %v", err)
 	}
-	if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+	if err = os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
 		t.Fatalf("chtimes: %v", err)
 	}
 	appended, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, fileMode)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if _, err := appended.WriteString(line("c")); err != nil {
+	if _, err = appended.WriteString(line("c")); err != nil {
 		t.Fatalf("append: %v", err)
 	}
-	if err := appended.Close(); err != nil {
+	if err = appended.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
 	got, err := ledger.Records(Range24h)

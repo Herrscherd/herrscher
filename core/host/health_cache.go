@@ -95,10 +95,10 @@ func (e *probeEntry) reused(now time.Time, deep bool) (contracts.ProbeReport, he
 	return e.report, e.facts, true
 }
 
-func (e *probeEntry) store(at time.Time, report contracts.ProbeReport, facts health.Facts) {
+func (e *probeEntry) store(readAt time.Time, report contracts.ProbeReport, facts health.Facts) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.at, e.report, e.facts, e.filled = at, report, facts, true
+	e.at, e.report, e.facts, e.filled = readAt, report, facts, true
 }
 
 func (e *probeEntry) fresh(now time.Time) bool {

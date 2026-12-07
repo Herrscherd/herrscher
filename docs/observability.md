@@ -404,6 +404,12 @@ decoded again from the start; a rewrite that keeps both the size and the modific
 time is not detected: the records already decoded stay, and only the lines appended after the rewrite are read.
 A write that was interrupted can leave a last line without its newline: the reader skips that line, and the next write ends it with a newline first, so the record written after it is read.
 
+Appends to a day file are serialized by a lock per day, kept in a file named `<day>.jsonl.lock`
+beside the day file and removed with it when the day is pruned. The lock is taken before the
+last byte is checked and held until the day file is written and closed, with no timeout. On a
+platform without a file lock, such as js/wasm, an append fails with an error: no fallback
+without a lock is offered.
+
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format
 reads every transcript of the retention again, once.

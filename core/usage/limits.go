@@ -9,12 +9,10 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// LimitsTTL is how long the limits of an account are reused before the vendor is asked
-// again.
+// LimitsTTL is how long the limits of an account are reused before the vendor is asked again.
 const LimitsTTL = time.Minute
 
-// LimitsStaleTTL is how long a reading past LimitsTTL is still answered at once while a
-// fresh one is read in the background.
+// LimitsStaleTTL is how long a reading past LimitsTTL is still answered at once while a fresh one is read in the background.
 const LimitsStaleTTL = 5 * time.Minute
 
 // LimitsFailureTTL is how long a failed reading is reused, shorter than LimitsTTL.
@@ -126,14 +124,12 @@ func (e AccountLimits) servesStale() bool {
 	return !e.refused && e.Status != LimitsFailed
 }
 
-// Read returns the limits of every target, in the order of the targets. Targets are
-// read concurrently, and a reading still fresh is returned without asking the vendor.
+// Read returns the limits of every target in the order of the targets, read concurrently, and returns a reading still fresh without asking the vendor.
 func (c *LimitsCache) Read(ctx context.Context, targets []Target) []AccountLimits {
 	return c.readAll(ctx, targets, false)
 }
 
-// ReadRecent is Read, except that a good reading past LimitsTTL but within
-// LimitsStaleTTL is returned at once while the account is read again in the background.
+// ReadRecent is Read, except that a good reading past LimitsTTL but within LimitsStaleTTL is returned at once while the account is read again in the background.
 func (c *LimitsCache) ReadRecent(ctx context.Context, targets []Target) []AccountLimits {
 	return c.readAll(ctx, targets, true)
 }

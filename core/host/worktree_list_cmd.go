@@ -27,6 +27,7 @@ type worktreeEntry struct {
 	Repo    string  `json:"repo"`
 	Session *string `json:"session"`
 	Missing bool    `json:"missing"`
+	Broken  bool    `json:"broken"`
 	Branch  string  `json:"branch"`
 	Base    string  `json:"base"`
 	Head    string  `json:"head"`
@@ -122,25 +123,66 @@ func orphanWorktrees(repo, instanceID string, linked map[string]bool) ([]worktre
 func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candidates []worktreeCandidate) ([]worktreeEntry, error) {
 	entries := make([]worktreeEntry, 0, len(candidates))
 	for _, candidate := range candidates {
-		entry, err := describeWorktree(ctx, worktrees, candidate)
+		entry, listed, err := describeWorktree(ctx, worktrees, candidate)
 		if err != nil {
 			return nil, err
 		}
-		entries = append(entries, entry)
+		if listed {
+			entries = append(entries, entry)
+		}
 	}
 	return entries, nil
 }
 
-func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, candidate worktreeCandidate) (worktreeEntry, error) {
-	entry := worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session}
+func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, candidate worktreeCandidate) (worktreeEntry, bool, error) {
 	_, err := os.Stat(candidate.path)
 	if errors.Is(err, fs.ErrNotExist) {
-		entry.Missing = true
-		return entry, nil
+		return worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session, Missing: true}, true, nil
 	}
 	if err != nil {
-		return entry, fmt.Errorf("%w: %w", errWorktreeStat, err)
+		return worktreeEntry{}, false, fmt.Errorf("%w: %w", errWorktreeStat, err)
 	}
+	own, err := isOwnToplevel(ctx, candidate.path)
+	if err != nil {
+		return worktreeEntry{}, false, err
+	}
+	if !own {
+		if candidate.session == nil {
+			return worktreeEntry{}, false, nil
+		}
+		return brokenEntry(candidate), true, nil
+	}
+	entry, err := fillWorktree(ctx, worktrees, candidate)
+	if err == nil {
+		return entry, true, nil
+	}
+	if ctx.Err() != nil {
+		return worktreeEntry{}, false, ctx.Err()
+	}
+	return brokenEntry(candidate), true, nil
+}
+
+func isOwnToplevel(ctx context.Context, path string) (bool, error) {
+	top, err := sessiondiff.Toplevel(ctx, path)
+	if err != nil {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		return false, nil
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false, nil
+	}
+	return filepath.Clean(top) == filepath.Clean(resolved), nil
+}
+
+func brokenEntry(candidate worktreeCandidate) worktreeEntry {
+	return worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session, Broken: true}
+}
+
+func fillWorktree(ctx context.Context, worktrees *worktree.Worktreer, candidate worktreeCandidate) (worktreeEntry, error) {
+	entry := worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session}
 	branch, err := sessiondiff.Branch(ctx, candidate.path)
 	if err != nil {
 		return entry, err

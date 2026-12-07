@@ -2,6 +2,7 @@ package host
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -18,6 +19,7 @@ type listedWorktree struct {
 	Repo    string  `json:"repo"`
 	Session *string `json:"session"`
 	Missing bool    `json:"missing"`
+	Broken  bool    `json:"broken"`
 	Branch  string  `json:"branch"`
 	Base    string  `json:"base"`
 	Head    string  `json:"head"`
@@ -146,5 +148,47 @@ func TestWorktreeListLeavesStateUntouched(t *testing.T) {
 
 	if after := allSessionsJSON(t, st); after != before {
 		t.Fatalf("sessions changed:\nbefore %s\nafter  %s", before, after)
+	}
+}
+
+func TestWorktreeListSkipsStrayDirectoriesThatAreNotTheirOwnWorktree(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	stray := filepath.Join(repo, ".herrscher-sessions", worktreeListInstance, "stray")
+	if err := os.MkdirAll(stray, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stray, "note.txt"), []byte("not a worktree\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	for _, entry := range list {
+		if entry.Path == stray {
+			t.Fatalf("stray directory listed: %+v", entry)
+		}
+	}
+}
+
+func TestWorktreeListMarksLinkedWorktreeWhoseGitStateIsBrokenWithoutFailing(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	linked := managedWorktree(t, repo, "linked")
+	healthy := managedWorktree(t, repo, "healthy")
+	if err := os.Remove(filepath.Join(linked, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "healthy", ChannelID: "chan-healthy", Worktree: healthy}); err != nil {
+		t.Fatal(err)
+	}
+
+	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	broken := worktreeAt(t, list, linked)
+	if !broken.Broken || broken.Branch != "" || broken.Merged != nil {
+		t.Fatalf("broken linked = %+v", broken)
+	}
+	if got := worktreeAt(t, list, healthy); got.Broken || got.Branch != "session/ab12/healthy" {
+		t.Fatalf("healthy = %+v", got)
 	}
 }

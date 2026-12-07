@@ -218,16 +218,6 @@ func (a *admission) sink() (contracts.OperationParam, bool) {
 
 func (a *admission) changes() bool { return a.spec.Effect != contracts.EffectRead }
 
-func needLevel(level contracts.Level) Access {
-	if level == contracts.LevelRead {
-		return AccessRead
-	}
-	if level == contracts.LevelSend {
-		return AccessSend
-	}
-	return AccessWrite
-}
-
 func need(effect contracts.Effect) (Access, bool) {
 	levels := map[contracts.Effect]Access{
 		contracts.EffectRead:  AccessRead,

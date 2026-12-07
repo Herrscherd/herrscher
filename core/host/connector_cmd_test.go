@@ -350,7 +350,7 @@ func TestAWriteToAnotherFileIsAskedAgainAndARefusalSendsNothing(t *testing.T) {
 
 func (r driveRig) refusedWithoutAQuestion(t *testing.T, argv ...string) {
 	t.Helper()
-	r.refusalWithoutAQuestion(t, argv...)
+	_ = r.refusalWithoutAQuestion(t, argv...)
 }
 
 func (r driveRig) refusalWithoutAQuestion(t *testing.T, argv ...string) error {

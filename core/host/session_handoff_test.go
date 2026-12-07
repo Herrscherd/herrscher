@@ -645,6 +645,34 @@ func sessionConnectionOf(t *testing.T, store *state.State, name string) string {
 	return session.Connection
 }
 
+func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
+	store := connectionTestState(t)
+	if err := store.AddSession(state.Session{Name: "alpha", ChannelID: "c1", Vendor: contracts.VendorClaude, Connection: "claude:work"}); err != nil {
+		t.Fatal(err)
+	}
+	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	create := contracts.New(nsSession, "create").Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+		name := in.Get(paramName)
+		if err := store.AddSession(state.Session{Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}); err != nil {
+			return contracts.Result{}, err
+		}
+		sessions.register(name, &sessionDriver{name: name, messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: make(chan queued, 4)})
+		return cli.Data("created", nil)
+	})
+	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }
+	cmd, err := sessionHandoffCmd(clitext.NewMessages(), fixedLanguage(i18n.English), []contracts.Cmd{create}, store, sessions, brief, func(contracts.Input) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": contracts.VendorClaude}
+	if _, err := cli.Plain(cmd.Run(withLocalPrincipal(context.Background()), contracts.Input{Args: args})); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionConnectionOf(t, store, "beta"); got != "claude:work" {
+		t.Fatalf("connection = %q, want the source connection kept by the production wiring", got)
+	}
+}
+
 func TestInheritedConnectionNeedsTheSameVendor(t *testing.T) {
 	cases := []struct {
 		name     string

@@ -204,13 +204,14 @@ func limitsEntry(target Target, readAt time.Time, report contracts.LimitReport, 
 	return entry
 }
 
-func (c *LimitsCache) cached(key limitsKey) (reading, failure AccountLimits) {
+func (c *LimitsCache) cached(key limitsKey) (AccountLimits, AccountLimits) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.cachedLocked(key)
 }
 
-func (c *LimitsCache) cachedLocked(key limitsKey) (reading, failure AccountLimits) {
+func (c *LimitsCache) cachedLocked(key limitsKey) (AccountLimits, AccountLimits) {
+	var reading, failure AccountLimits
 	if known, ok := c.entries[key.AccountKey]; ok && known.credential == key.credential {
 		reading = known
 	}
@@ -236,7 +237,7 @@ func (c *LimitsCache) store(key limitsKey, entry AccountLimits) {
 	}
 	known, hasReading := c.entries[key.AccountKey]
 	switch {
-	case entry.Status != LimitsFailed:
+	case !entry.refused && entry.Status != LimitsFailed:
 		c.entries[key.AccountKey] = entry
 		delete(c.failures, key.AccountKey)
 	case entry.refused || (hasReading && known.credential != key.credential):

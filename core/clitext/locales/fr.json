@@ -6202,6 +6202,26 @@
     "other": "liste les worktrees gérés par herrscher, avec leur session, branche, base, tête, modifications non commitées et état de fusion"
   },
   {
+    "id": "cli.help.cmd.worktree.branches",
+    "description": "Aide de la commande worktree branches",
+    "other": "liste les branches du dépôt d'un projet de l'espace de travail : la courante, celle par défaut et celles prises par un worktree"
+  },
+  {
+    "id": "cli.help.param.worktree.branches.project",
+    "description": "Aide du paramètre --project de la commande worktree branches",
+    "other": "nom du projet de l'espace de travail"
+  },
+  {
+    "id": "cli.worktree.branches.project",
+    "description": "Erreur : le nom de projet n'est pas valide, ou aucun espace de travail n'est défini",
+    "other": "le nom de projet {{.Name}} n'est pas valide, ou aucun espace de travail n'est défini"
+  },
+  {
+    "id": "cli.worktree.branches.not_repo",
+    "description": "Erreur : le projet n'est pas un dépôt git de l'espace de travail",
+    "other": "le projet {{.Name}} n'est pas un dépôt git de l'espace de travail"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Aide de la commande session changes",
     "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"

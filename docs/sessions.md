@@ -115,6 +115,20 @@ with `"missing": true` and empty `branch` and `head`. Orphans are only found in
 repositories that a session of this instance points to, and the disk size of a
 worktree is not reported.
 
+`herrscher worktree branches --project=<name> --json` lists the branches of one
+workspace project's repository, for the new-session dialog. It answers with
+`current` (the branch checked out at the repository root, empty when detached),
+`default` (the base branch as `origin/HEAD` or local `main` or `master` resolves
+it, empty when none does) and `checkedOut`, the sorted branches checked out in
+any worktree of that repository. The project name is validated as a single
+directory name and the repository must be the root of a git worktree inside the
+workspace, so no other path is read. The verb is read-only and writes nothing.
+
+```json
+{"project": "work", "current": "main", "default": "main",
+ "checkedOut": ["main", "session/ab12/alpha"]}
+```
+
 ## The state file
 
 `state.json` carries a `format` number. This build reads and writes format 1

@@ -83,7 +83,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, options.Warnings); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addVerbs(reg, worktreeListVerb(hostState, worktrees, instID)); err != nil {
+	if err := addVerbs(reg, worktreeBranchesVerb(sessions.cliMessages, options.languageSource(), hostState), worktreeListVerb(hostState, worktrees, instID)); err != nil {
 		return nil, hostDeps{}, err
 	}
 	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, hdl.Commands(), hostState, sessions, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings), hdl.PreflightAccount)

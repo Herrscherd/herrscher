@@ -6202,6 +6202,26 @@
     "other": "list the worktrees herrscher manages with their session, branch, base, head, uncommitted changes and merge state"
   },
   {
+    "id": "cli.help.cmd.worktree.branches",
+    "description": "Help of the command worktree branches",
+    "other": "list the branches of a workspace project's repository: the current one, the default one, and those checked out in worktrees"
+  },
+  {
+    "id": "cli.help.param.worktree.branches.project",
+    "description": "Help of the --project param of the command worktree branches",
+    "other": "workspace project name"
+  },
+  {
+    "id": "cli.worktree.branches.project",
+    "description": "Error: the project name is not valid, or no workspace is set",
+    "other": "project name {{.Name}} is not valid, or no workspace is set"
+  },
+  {
+    "id": "cli.worktree.branches.not_repo",
+    "description": "Error: the project is not a git repository of the workspace",
+    "other": "project {{.Name}} is not a git repository of the workspace"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Help of the command session changes",
     "other": "diff of a session's worktree against its base branch, uncommitted changes included"

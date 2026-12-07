@@ -149,7 +149,9 @@ minute, and a failed connection is probed again on the next tick; a one-off
 The backend, gateway, memory, compaction and connector probes keep their answer in
 the daemon: a healthy answer is reused for thirty seconds, any other for five, and
 callers asking while a probe runs share it, so a login command or a plugin probe is
-not started again on every call. `--deep` always probes and refreshes what is kept.
+not started again on every call. A caller whose own limit ends while a probe runs
+stops waiting at once and reports that probe as timed out, even when the probe is a
+deep one that is still running. `--deep` always probes and refreshes what is kept.
 The rtk version is measured at most every five minutes.
 
 The exit code tells a script the outcome: `0` when nothing is degraded or down,
@@ -385,13 +387,19 @@ reading replaces the failure shown.
 A good reading is reused for a minute. Past that minute and for up to five minutes, the
 usage view answers at once with that reading, its `readAt` telling its age, and reads
 the account again in the background, so a call never waits on the vendor while a recent
-reading exists. A failed or refused reading is never answered that way, and the account
-choice made when a session starts still waits for a reading less than a minute old. The
+reading exists. A failed or refused reading is never answered that way. A background
+reading that fails leaves the good reading it was refreshing in place, which keeps being
+answered for up to five minutes, while a refused reading replaces it. The account
+choice made when a session starts reads the limits again when its reading is older
+than a minute. The
 daemon reads every account once when it starts, so the first view does not wait either,
 and the limits are read while the ledger is totaled rather than after.
 
 The daemon keeps the days of the usage ledger it has decoded and reads only the lines
 appended since, so a report reads the whole period from disk once, then only what is new.
+A day file that shrinks, or that keeps its size but gets a new modification time, is
+decoded again from the start; a rewrite that keeps both the size and the modification
+time is not seen until the file grows.
 
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format

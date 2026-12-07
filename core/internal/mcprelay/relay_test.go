@@ -313,6 +313,33 @@ func TestRelayKeepsAnAnswerWhoseStreamStaysOpen(t *testing.T) {
 	}
 }
 
+func TestRelayClosesTheStreamOnceItsAnswerIsRead(t *testing.T) {
+	closed := make(chan struct{})
+	release := make(chan struct{})
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeBody(t, w, "data: {\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"open\":true}}\n\n")
+		flush(t, w)
+		select {
+		case <-r.Context().Done():
+			close(closed)
+		case <-release:
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	t.Cleanup(func() { close(release) })
+	cfg := Config{URL: upstream.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})}
+	lines := runGuarded(t, listLine+"\n", cfg)
+	if len(lines) != 1 || !strings.Contains(lines[0], `"open":true`) {
+		t.Fatalf("replies = %q, want the answer read from the open stream", lines)
+	}
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the relay kept the stream open after its answer: the response body was not closed")
+	}
+}
+
 func TestRelayRejectsAnUnparsableLineWithoutStopping(t *testing.T) {
 	upstream := newFakeUpstream(t)
 	lines := run(t, "{not json\n"+listLine+"\n", Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})

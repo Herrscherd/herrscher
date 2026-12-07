@@ -21,8 +21,8 @@ func writeCodexMCPServer(out *strings.Builder, server MCPServer, worktree string
 	table := "[mcp_servers." + tomlKey(server.Name) + "]\n"
 	out.WriteString(table)
 	out.WriteString("command = " + substituteWorktree(server.Command, worktree) + "\n")
-	if len(server.ForwardEnv) > 0 {
-		out.WriteString("env_vars = [" + tomlStrings(server.ForwardEnv) + "]\n")
+	if server.Relayed {
+		out.WriteString("env_vars = [" + tomlStrings(relayForwardedEnv()) + "]\n")
 	}
 	if len(server.Args) > 0 {
 		out.WriteString("args = [")

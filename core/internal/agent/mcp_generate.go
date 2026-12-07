@@ -94,7 +94,7 @@ func (a Agent) providerFiles(selection MCPSelection, worktreePath string) ([]pro
 	if err != nil {
 		return nil, fmt.Errorf("render %s: %w", claudeMCPFile, err)
 	}
-	cursor, err := renderProviderDocument(relayServers(selection.Servers, SelfBin(), nil), false)
+	cursor, err := renderProviderDocument(relayServers(selection.Servers, SelfBin()), false)
 	if err != nil {
 		return nil, fmt.Errorf("render %s: %w", cursorMCPFile, err)
 	}
@@ -121,7 +121,7 @@ func (a Agent) codexServers(servers []MCPServer, herrscherBin string) ([]MCPServ
 			continue
 		}
 		if servers[idx].OAuth {
-			stdio = append(stdio, relayEntry(servers[idx], herrscherBin, relayForwardedEnv()))
+			stdio = append(stdio, relayEntry(servers[idx], herrscherBin))
 			continue
 		}
 		if a.Backend == backendCodex {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -226,7 +227,7 @@ func TestAnOperationThatIsNotProposableHasNoProposeVerb(t *testing.T) {
 
 func TestAProposalWhoseOperationIsNoLongerProposableIsNotKept(t *testing.T) {
 	rig, remote := newDeskRig(t)
-	if err := newProposalLedger(rig.catalog.Dir()).add(proposal{ID: "stale", Operation: "events", Target: "work", Created: "2027-03-01T00:00:00Z"}); err != nil {
+	if err := newProposalLedger(rig.catalog.Dir()).add(proposal{ID: "stale", Operation: "events", Target: "work", Created: "2027-03-01T00:00:00Z"}, maxWaitingProposals); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := operatorDispatch(t, rig, deskFamily, "keep", "stale"); !errors.Is(err, errConnectorProposalOperation) {
@@ -433,6 +434,62 @@ func TestAProposalKeptOnAnExistingEventIsStillRunAsTheOperatorAsks(t *testing.T)
 	}
 	if put, _ := remote.snapshot(); !slices.Equal(put, []string{"Revue"}) {
 		t.Fatalf("keep put %v, want the event Revue once", put)
+	}
+}
+
+func TestAProposalTheSessionMayNotMakeIsRefusedWithoutAQuestion(t *testing.T) {
+	remote := &memoryRemote{}
+	rig := newConnectorRig(t, deskOperations(remote), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessRead})
+	for _, instance := range []string{"work", "nowhere"} {
+		argv := slices.Concat([]string{deskFamily, "propose-put", instance}, revueWindow())
+		select {
+		case err := <-rig.dispatchAsync(t, argv):
+			if err == nil {
+				t.Fatalf("propose-put %s was made, want a refusal", instance)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("propose-put %s waited for an answer: the refusal must come before any question", instance)
+		}
+	}
+	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
+		t.Fatalf("a refused proposal asked the operator: %+v", pending)
+	}
+	if put, invites := remote.snapshot(); len(put) != 0 || invites != 0 {
+		t.Fatalf("a refused proposal reached the remote: put %v, invites %d", put, invites)
+	}
+	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
+	if err != nil || proposalIDPattern.MatchString(listed) {
+		t.Fatalf("desk proposals = %q, %v, want no proposal waiting", listed, err)
+	}
+}
+
+func TestAProposalIsRefusedOnceTheLedgerHoldsTheMaximum(t *testing.T) {
+	rig, _ := newDeskRig(t)
+	argv := slices.Concat([]string{deskFamily, "propose-put", "work"}, revueWindow())
+	for range maxWaitingProposals {
+		if _, err := rig.dispatch(t, argv...); err != nil {
+			t.Fatalf("propose %d: %v", maxWaitingProposals, err)
+		}
+	}
+	_, err := rig.dispatch(t, argv...)
+	if err == nil || !strings.Contains(err.Error(), strconv.Itoa(maxWaitingProposals)) {
+		t.Fatalf("propose beyond the maximum: err = %v, want a refusal naming %d", err, maxWaitingProposals)
+	}
+	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
+	if err != nil || len(proposalIDPattern.FindAllString(listed, -1)) != maxWaitingProposals {
+		t.Fatalf("desk proposals hold %d, want %d", len(proposalIDPattern.FindAllString(listed, -1)), maxWaitingProposals)
+	}
+}
+
+func TestScheduleRunsStopsAtTheRoomItIsGiven(t *testing.T) {
+	minutely := schedule.Schedule{Name: "minutely", Task: "revue", Every: "1m", CreatedAt: "2027-02-28T09:00:00Z"}
+	runs, more := scheduleRuns(minutely, utc(9, 0), utc(12, 0), 3)
+	if len(runs) != 3 || !more {
+		t.Fatalf("scheduleRuns with room 3 = %d runs, more %v, want 3 and more", len(runs), more)
+	}
+	runs, more = scheduleRuns(minutely, utc(9, 0), utc(9, 30), occupationLimit+1)
+	if len(runs) == 0 || more {
+		t.Fatalf("scheduleRuns over half an hour = %d runs, more %v, want runs and no more", len(runs), more)
 	}
 }
 

@@ -53,6 +53,7 @@ const (
 	HostFaultConnectorProposalBusy          = "cli.host.fault.connector_proposal_busy"
 	HostFaultConnectorProposalsRead         = "cli.host.fault.connector_proposals_read"
 	HostFaultConnectorProposalsWrite        = "cli.host.fault.connector_proposals_write"
+	HostFaultConnectorProposalsFull         = "cli.host.fault.connector_proposals_full"
 	HostFaultConnectorCreateFromSession     = "cli.host.fault.connector_create_from_session"
 	ConnectorUsage                          = "cli.connector.usage"
 	ConnectorAdded                          = "cli.connector.added"
@@ -154,6 +155,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultConnectorProposalBusy:             nil,
 		HostFaultConnectorProposalsRead:            nil,
 		HostFaultConnectorProposalsWrite:           nil,
+		HostFaultConnectorProposalsFull:            {ParamCount},
 		HostFaultConnectorCreateFromSession:        {ParamOperation},
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},

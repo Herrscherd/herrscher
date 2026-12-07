@@ -9333,6 +9333,7 @@
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la proposition est en cours de décision", "other": "la proposition est en cours de décision : réessayez quand elle sera traitée"},
   {"id": "cli.host.fault.connector_proposals_read", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être lues", "other": "les propositions en attente ne peuvent pas être lues dans leur registre"},
   {"id": "cli.host.fault.connector_proposals_write", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être écrites", "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"},
+  {"id": "cli.host.fault.connector_proposals_full", "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente", "other": "la famille tient déjà {{.Count}} propositions en attente : gardez ou ignorez-en une avant d'en proposer une autre"},
   {"id": "cli.host.fault.connector_create_from_session", "description": "Refus montré à une session qui lance directement une opération que le connecteur ne fait que proposer", "other": "une session n'exécute jamais {{.Operation}} directement : lancez propose-{{.Operation}}, et l'opérateur garde la proposition"},
   {
     "id": "cli.help.cmd.connection.list",

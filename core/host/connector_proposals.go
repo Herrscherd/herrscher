@@ -28,6 +28,7 @@ const (
 	verbIgnore             = "ignore"
 	paramConnectorProposal = "proposal"
 	proposalsFile          = "proposals.json"
+	maxWaitingProposals    = 100
 )
 
 var (
@@ -38,6 +39,20 @@ var (
 	errConnectorProposalsRead     = errors.New("the waiting proposals cannot be read from their ledger")
 	errConnectorProposalsWrite    = errors.New("the waiting proposals cannot be written to their ledger")
 )
+
+type proposalsFullError struct {
+	Limit int
+}
+
+func (e *proposalsFullError) Error() string {
+	return fmt.Sprintf("the family already holds %d waiting proposals", e.Limit)
+}
+
+func (e *proposalsFullError) MessageKey() string { return clitext.HostFaultConnectorProposalsFull }
+
+func (e *proposalsFullError) MessageParams() map[string]any {
+	return map[string]any{clitext.ParamCount: e.Limit}
+}
 
 type proposal struct {
 	ID        string            `json:"id"`
@@ -75,12 +90,15 @@ func newProposalLedger(dir string) *proposalLedger {
 	return &proposalLedger{path: filepath.Join(dir, proposalsFile)}
 }
 
-func (l *proposalLedger) add(item proposal) error {
+func (l *proposalLedger) add(item proposal, limit int) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	items, err := l.load()
 	if err != nil {
 		return err
+	}
+	if len(items) >= limit {
+		return &proposalsFullError{Limit: limit}
 	}
 	return l.save(append(items, item))
 }
@@ -187,17 +205,21 @@ func (v *connectorVerbs) propose(ctx context.Context, spec contracts.OperationSp
 	if len(request.Local) > 0 {
 		return contracts.Result{}, errConnectorLocalForbidden
 	}
+	caller := v.caller(ctx)
+	if err := v.service.Admit(ctx, caller, request); err != nil {
+		return contracts.Result{}, v.localizedFailure(ctx, err)
+	}
 	item := proposal{
 		ID:        newRecordToken(),
 		Operation: spec.Name,
-		Proposer:  v.caller(ctx).Session,
+		Proposer:  caller.Session,
 		Created:   time.Now().UTC().Format(time.RFC3339),
 		Target:    request.Target,
 		Paths:     request.Paths,
 		Values:    request.Values,
 	}
-	if err := v.pending.add(item); err != nil {
-		return contracts.Result{}, err
+	if err := v.pending.add(item, maxWaitingProposals); err != nil {
+		return contracts.Result{}, v.localizedFailure(ctx, err)
 	}
 	return contracts.DataResult(v.text(ctx, clitext.HostConnectorProposed, clitext.Params{clitext.ParamID: item.ID, clitext.ParamInstance: request.Target})), nil
 }

@@ -18,7 +18,6 @@ with them, for instance to show an agenda or to refuse a slot that a run takes.
 
 - At most 200 occupations are handed over. When more exist, the call says so
   (`OccupationsCapped`), and the plugin decides what to do with a partial list.
-- Each schedule is scanned for at most 1000 runs in the window.
 - The host hands no occupation when the window cannot be read (a `from` or a `to`
   that is not RFC 3339), comes before its start, or lasts more than 31 days. The
   plugin validates the window itself and refuses it.
@@ -32,6 +31,13 @@ operation declared `Proposable` gets, for sessions, the verb `propose-<op>`. For
 the calendar, `calendar propose-create` keeps the parameters of the event and
 writes nothing to the calendar. It asks you nothing, and the proposal waits in
 the family's ledger until you decide.
+
+Before it writes the proposal, herrscher checks what the operation would check
+at its call: the target exists, the session has the access the operation
+declares, and the required values are present. A proposal that fails one of
+these is refused at once, with the same message the operation would give, and
+nothing is asked. The ledger holds at most 100 waiting proposals: beyond that,
+`propose` is refused and names the count, and you keep or ignore one first.
 
 The ledger is `proposals.json` in the family directory, written with mode `0600`
 in a directory of mode `0700`. Each proposal carries its identifier, its

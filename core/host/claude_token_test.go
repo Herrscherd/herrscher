@@ -150,7 +150,7 @@ func TestTokenEnvOverridesInheritedClaudeAuthVariables(t *testing.T) {
 	base := []string{
 		"PATH=/usr/bin",
 		contracts.EnvAnthropicAPIKey + "=inherited-api-key",
-		claudeAuthTokenEnv + "=inherited-auth-token",
+		anthropicAuthEnv + "=inherited-auth-token",
 		contracts.EnvClaudeConfigDir + "=/inherited/profile",
 	}
 	merged := contracts.MergeEnv(base, claudeTokenEnv(claudeTokenSentinel))
@@ -162,7 +162,7 @@ func TestTokenEnvOverridesInheritedClaudeAuthVariables(t *testing.T) {
 	if values[claudeOAuthEnv] != claudeTokenSentinel {
 		t.Fatalf("%s = %q, want the stored token", claudeOAuthEnv, values[claudeOAuthEnv])
 	}
-	for _, name := range []string{contracts.EnvAnthropicAPIKey, claudeAuthTokenEnv, contracts.EnvClaudeConfigDir} {
+	for _, name := range []string{contracts.EnvAnthropicAPIKey, anthropicAuthEnv, contracts.EnvClaudeConfigDir} {
 		if values[name] != "" {
 			t.Fatalf("%s = %q, want the inherited value cleared", name, values[name])
 		}

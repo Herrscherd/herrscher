@@ -144,12 +144,12 @@ func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, manag
 
 func keepSourceConnection(store *state.State) func(source, target string) error {
 	return func(source, target string) error {
-		from, _ := store.FindSession(source)
-		to, found := store.FindSession(target)
+		fromSession, _ := store.FindSession(source)
+		targetSession, found := store.FindSession(target)
 		if !found {
 			return &NotFoundError{Kind: kindSession, Name: target}
 		}
-		connID := inheritedConnection(from, to)
+		connID := inheritedConnection(fromSession, targetSession)
 		if connID == "" {
 			return nil
 		}

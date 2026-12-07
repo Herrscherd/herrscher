@@ -58,9 +58,9 @@ func BuildBackendFor(ctx context.Context, owner *Messages, req BackendRequest) (
 	return buildBackendFor(ctx, owner.owner, req)
 }
 
-func (r BackendRequest) backendPlugins() []contracts.Plugin {
-	if r.Plugins != nil {
-		return r.Plugins
+func (req BackendRequest) backendPlugins() []contracts.Plugin {
+	if req.Plugins != nil {
+		return req.Plugins
 	}
 	return contracts.Default.Backends()
 }

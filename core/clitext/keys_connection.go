@@ -21,7 +21,7 @@ const (
 	HostFaultConnectionType       = "cli.host.fault.connection_type"
 	HostFaultConnectionClaudeOnly = "cli.host.fault.connection_token_vendor"
 	HostFaultConnectionBlankInput = "cli.host.fault.connection_token_empty"
-	HostFaultClaudeTokenExhausted = "cli.host.fault.claude_token_exhausted"
+	HostFaultClaudeQuotaExhausted = "cli.host.fault.claude_token_exhausted"
 	ParamType                     = "Type"
 	ParamDefault                  = "Default"
 	ParamLastUsed                 = "LastUsed"
@@ -48,6 +48,6 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionType:       nil,
 		HostFaultConnectionClaudeOnly: nil,
 		HostFaultConnectionBlankInput: nil,
-		HostFaultClaudeTokenExhausted: nil,
+		HostFaultClaudeQuotaExhausted: nil,
 	}
 }

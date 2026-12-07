@@ -16,7 +16,7 @@ import (
 
 const (
 	claudeOAuthEnv        = "CLAUDE_CODE_OAUTH_TOKEN"
-	claudeAuthTokenEnv    = "ANTHROPIC_AUTH_TOKEN"
+	anthropicAuthEnv      = "ANTHROPIC_AUTH_TOKEN"
 	claudeTokenVaultKind  = "secret"
 	claudeVaultNamePrefix = "claude-oauth."
 )
@@ -87,7 +87,7 @@ func claudeTokenEnv(token string) map[string]string {
 	return map[string]string{
 		claudeOAuthEnv:               token,
 		contracts.EnvAnthropicAPIKey: "",
-		claudeAuthTokenEnv:           "",
+		anthropicAuthEnv:             "",
 		contracts.EnvClaudeConfigDir: "",
 	}
 }
@@ -111,29 +111,29 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	return claudeTokenEnv(token), true, nil
 }
 
-func (r BackendRequest) claudeTokenRefusal(ctx context.Context, messages *hostMessages, plugin contracts.Plugin) error {
-	if plugin.Manifest.Kind != contracts.VendorClaude || plugin.Limits == nil || r.Account != "" || r.Connection == "" {
+func (req BackendRequest) claudeTokenRefusal(ctx context.Context, messages *hostMessages, plugin contracts.Plugin) error {
+	if plugin.Manifest.Kind != contracts.VendorClaude || plugin.Limits == nil || req.Account != "" || req.Connection == "" {
 		return nil
 	}
-	token, found, err := defaultClaudeTokens().load(ctx, r.Connection)
+	token, found, err := defaultClaudeTokens().load(ctx, req.Connection)
 	if err != nil {
 		return wrapHost(messages, err, "account.claude_token", nil)
 	}
 	if !found {
 		return nil
 	}
-	profile := contracts.ProfileName(claudeTokenVaultName(r.Connection))
+	profile := contracts.ProfileName(claudeTokenVaultName(req.Connection))
 	target := limitTarget(plugin, profile, false, closedEnvGetter(claudeTokenEnv(token)))
-	entry := r.limitsCache().Read(ctx, []usage.Target{target})[0]
+	entry := req.limitsCache().Read(ctx, []usage.Target{target})[0]
 	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
 		return nil
 	}
-	return wrapHost(messages, errClaudeTokenExhausted, "account.claude_token_exhausted", map[string]any{nameParam: r.Connection})
+	return wrapHost(messages, errClaudeTokenExhausted, "account.claude_token_exhausted", map[string]any{nameParam: req.Connection})
 }
 
-func (r BackendRequest) limitsCache() *usage.LimitsCache {
-	if r.Limits != nil {
-		return r.Limits
+func (req BackendRequest) limitsCache() *usage.LimitsCache {
+	if req.Limits != nil {
+		return req.Limits
 	}
 	return newLimitsCache()
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -119,8 +120,9 @@ func TestSessionCreateSharedSessionNamesTheSharedNotice(t *testing.T) {
 	if !ok || sess.Base != "" {
 		t.Fatalf("shared session recorded a base: %+v", sess)
 	}
-	if !strings.Contains(fmt.Sprint(res.Data()), `"session/alpha"`) {
-		t.Fatalf("reply does not name the ignored base: %v", res.Data())
+	notice := h.textIn(h.noticeLanguage(""), clitext.SessionCreateBaseIgnoredShared, clitext.Params{clitext.ParamRef: strconv.Quote("session/alpha")})
+	if !strings.Contains(fmt.Sprint(res.Data()), notice) {
+		t.Fatalf("reply does not carry the shared-session notice %q: %v", notice, res.Data())
 	}
 }
 

@@ -45,6 +45,45 @@ func TestDayCacheRereadsAFileRewrittenShorter(t *testing.T) {
 	}
 }
 
+func TestDayCacheKeepsDecodedRecordsWhenTheirPrefixIsRewrittenAtTheSameSize(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	path := filepath.Join(dir, fileName(testNow()))
+	line := func(session string) string {
+		return `{"time":"2026-11-08T11:00:00Z","session":"` + session + `"}` + "\n"
+	}
+	if err := os.WriteFile(path, []byte(line("a")), fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if _, err := ledger.Records(Range24h); err != nil {
+		t.Fatalf("first read: %v", err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(line("z")), fileMode); err != nil {
+		t.Fatalf("rewrite: %v", err)
+	}
+	if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatalf("chtimes: %v", err)
+	}
+	appended, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, fileMode)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if _, err := appended.WriteString(line("c")); err != nil {
+		t.Fatalf("append: %v", err)
+	}
+	if err := appended.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	got, err := ledger.Records(Range24h)
+	if err != nil || len(got) != 2 || got[0].Session != "a" || got[1].Session != "c" {
+		t.Fatalf("Records = %+v, %v; want the decoded a then the appended c, not the rewritten prefix", got, err)
+	}
+}
+
 func TestDayCacheKeepsAnUnterminatedLineForLater(t *testing.T) {
 	dir := t.TempDir()
 	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}

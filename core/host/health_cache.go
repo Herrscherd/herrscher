@@ -23,6 +23,7 @@ type probeCache struct {
 }
 
 type probeEntry struct {
+	slot   chan struct{}
 	mu     sync.Mutex
 	at     time.Time
 	report contracts.ProbeReport
@@ -42,7 +43,7 @@ func (c *probeCache) entry(key string) *probeEntry {
 	}
 	entry, ok := c.entries[key]
 	if !ok {
-		entry = &probeEntry{}
+		entry = &probeEntry{slot: make(chan struct{}, 1)}
 		c.entries[key] = entry
 	}
 	return entry
@@ -65,17 +66,39 @@ func probeKey(check health.Check) string {
 func (c *probeCache) memo(key string, run runFunc) runFunc {
 	return func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Facts) {
 		entry := c.entry(key)
-		entry.mu.Lock()
-		defer entry.mu.Unlock()
-		if !deep && entry.fresh(c.now()) {
-			return entry.report, entry.facts
+		if report, facts, ok := entry.reused(c.now(), deep); ok {
+			return report, facts
+		}
+		select {
+		case entry.slot <- struct{}{}:
+		case <-ctx.Done():
+			return contracts.ProbeReport{}, health.Facts{}
+		}
+		defer func() { <-entry.slot }()
+		if report, facts, ok := entry.reused(c.now(), deep); ok {
+			return report, facts
 		}
 		report, facts := run(ctx, deep)
 		if ctx.Err() == nil {
-			entry.at, entry.report, entry.facts, entry.filled = c.now(), report, facts, true
+			entry.store(c.now(), report, facts)
 		}
 		return report, facts
 	}
+}
+
+func (e *probeEntry) reused(now time.Time, deep bool) (contracts.ProbeReport, health.Facts, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if deep || !e.fresh(now) {
+		return contracts.ProbeReport{}, health.Facts{}, false
+	}
+	return e.report, e.facts, true
+}
+
+func (e *probeEntry) store(at time.Time, report contracts.ProbeReport, facts health.Facts) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.at, e.report, e.facts, e.filled = at, report, facts, true
 }
 
 func (e *probeEntry) fresh(now time.Time) bool {

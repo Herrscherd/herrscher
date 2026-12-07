@@ -173,7 +173,7 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 	partDir := t.TempDir()
 	h := hubWarningInto(t, st, partDir, warnings)
 	h.openTurnMark("main", "turn-1")
-	h.markTurnFinished("main", "turn-1")
+	h.markTurnFinished("main", "turn-1", "")
 	statesavestest.Block(t, path)
 	h.clearTurnMark("main", "turn-1")
 	awaitSinkQuiet(t, h.sink)

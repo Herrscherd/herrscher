@@ -59,7 +59,7 @@ type sessionSink struct {
 	Checkpoint   func(turnID, text string)
 	Usage        func([]usage.Record)
 	TurnOpened   func(turnID string)
-	TurnFinished func(turnID string)
+	TurnFinished func(turnID, token string)
 	TurnSettled  func(turnID string)
 }
 

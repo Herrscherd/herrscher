@@ -9,9 +9,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// LimitsTTL is how long the limits of an account are reused before the vendor is asked
-// again.
+// LimitsTTL is how long the limits of an account are reused before the vendor is asked again.
 const LimitsTTL = time.Minute
+
+// LimitsStaleTTL is how long a good reading past LimitsTTL is still served while a fresh one loads.
+const LimitsStaleTTL = 5 * time.Minute
 
 // LimitsFailureTTL is how long a failed reading is reused, shorter than LimitsTTL.
 const LimitsFailureTTL = 10 * time.Second
@@ -80,12 +82,13 @@ func (e AccountLimits) Refused() bool {
 	return e.refused
 }
 
-// LimitsCache reads each account once per LimitsTTL (LimitsFailureTTL after a failure), shares a reading in flight per credential, and never reuses a refused reading.
+// LimitsCache reuses each account's limits for LimitsTTL and never reuses a refused reading.
 type LimitsCache struct {
 	Now      func() time.Time
 	Timeout  time.Duration
 	mu       sync.Mutex
 	entries  map[AccountKey]AccountLimits
+	failures map[AccountKey]AccountLimits
 	inflight map[limitsKey]*pendingRead
 }
 
@@ -118,30 +121,47 @@ func (e AccountLimits) reusableFor() time.Duration {
 	return LimitsTTL
 }
 
-// Read returns the limits of every target, in the order of the targets. Targets are
-// read concurrently, and a reading still fresh is returned without asking the vendor.
+// Read returns the limits of each target in order, reusing the readings still fresh.
 func (c *LimitsCache) Read(ctx context.Context, targets []Target) []AccountLimits {
+	return c.readAll(ctx, targets, false)
+}
+
+// ReadRecent is Read, but serves a stale good reading while it refreshes in the background.
+func (c *LimitsCache) ReadRecent(ctx context.Context, targets []Target) []AccountLimits {
+	return c.readAll(ctx, targets, true)
+}
+
+func (c *LimitsCache) readAll(ctx context.Context, targets []Target, staleAllowed bool) []AccountLimits {
 	results := make([]AccountLimits, len(targets))
 	var wg sync.WaitGroup
 	for index := range targets {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			results[index] = c.readOne(ctx, targets[index])
-		}()
+		wg.Go(func() {
+			results[index] = c.readOne(ctx, targets[index], staleAllowed)
+		})
 	}
 	wg.Wait()
 	return results
 }
 
-func (c *LimitsCache) readOne(ctx context.Context, target Target) AccountLimits {
+func (c *LimitsCache) readOne(ctx context.Context, target Target, staleAllowed bool) AccountLimits {
 	key := limitsKey{AccountKey: AccountKey{Vendor: target.Vendor, Account: string(target.Account)}, credential: target.Credential}
 	now := c.Now()
-	c.mu.Lock()
-	cached, ok := c.entries[key.AccountKey]
-	c.mu.Unlock()
-	if ok && cached.credential == key.credential && now.Sub(cached.ReadAt) < cached.reusableFor() {
-		return cached
+	reading, failure := c.cached(key)
+	if failureIsFresh(reading, failure, now) {
+		if staleAllowed && reading.isStaleServable(now) {
+			return reading
+		}
+		return failure
+	}
+	if !reading.ReadAt.IsZero() {
+		age := now.Sub(reading.ReadAt)
+		if age < LimitsTTL {
+			return reading
+		}
+		if staleAllowed && age < LimitsStaleTTL {
+			c.start(ctx, key, target)
+			return reading
+		}
 	}
 	readCtx, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()
@@ -152,6 +172,17 @@ func (c *LimitsCache) readOne(ctx context.Context, target Target) AccountLimits 
 	entry := limitsEntry(target, now, report, err)
 	c.store(key, entry)
 	return entry
+}
+
+func failureIsFresh(reading, failure AccountLimits, now time.Time) bool {
+	if failure.ReadAt.IsZero() || !failure.ReadAt.After(reading.ReadAt) {
+		return false
+	}
+	return now.Sub(failure.ReadAt) < failure.reusableFor()
+}
+
+func (e AccountLimits) isStaleServable(now time.Time) bool {
+	return !e.ReadAt.IsZero() && now.Sub(e.ReadAt) < LimitsStaleTTL
 }
 
 func limitsEntry(target Target, readAt time.Time, report contracts.LimitReport, err error) AccountLimits {
@@ -176,17 +207,48 @@ func limitsEntry(target Target, readAt time.Time, report contracts.LimitReport, 
 	return entry
 }
 
+func (c *LimitsCache) cached(key limitsKey) (AccountLimits, AccountLimits) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cachedLocked(key)
+}
+
+func (c *LimitsCache) cachedLocked(key limitsKey) (AccountLimits, AccountLimits) {
+	var reading, failure AccountLimits
+	if known, ok := c.entries[key.AccountKey]; ok && known.credential == key.credential {
+		reading = known
+	}
+	if known, ok := c.failures[key.AccountKey]; ok && known.credential == key.credential {
+		failure = known
+	}
+	return reading, failure
+}
+
 func (c *LimitsCache) store(key limitsKey, entry AccountLimits) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries == nil {
 		c.entries = make(map[AccountKey]AccountLimits)
 	}
+	if c.failures == nil {
+		c.failures = make(map[AccountKey]AccountLimits)
+	}
 	entry.credential = key.credential
-	if known, ok := c.entries[key.AccountKey]; ok && known.ReadAt.After(entry.ReadAt) {
+	reading, failure := c.cachedLocked(key)
+	if reading.ReadAt.After(entry.ReadAt) || failure.ReadAt.After(entry.ReadAt) {
 		return
 	}
-	c.entries[key.AccountKey] = entry
+	known, hasReading := c.entries[key.AccountKey]
+	switch {
+	case !entry.refused && entry.Status != LimitsFailed:
+		c.entries[key.AccountKey] = entry
+		delete(c.failures, key.AccountKey)
+	case entry.refused || (hasReading && known.credential != key.credential):
+		delete(c.entries, key.AccountKey)
+		c.failures[key.AccountKey] = entry
+	default:
+		c.failures[key.AccountKey] = entry
+	}
 }
 
 func (c *LimitsCache) readWithin(ctx context.Context, key limitsKey, target Target) (contracts.LimitReport, error) {

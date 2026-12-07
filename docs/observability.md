@@ -146,6 +146,14 @@ minutes, not every fifteen seconds. A failed repo access check is retried every
 minute, and a failed connection is probed again on the next tick; a one-off
 `herrscher health` always asks the forge.
 
+The backend, gateway, memory, compaction and connector probes keep their answer in
+the daemon: a healthy answer is reused for thirty seconds, any other for five, and
+callers asking while a probe runs share it, so a login command or a plugin probe is
+not started again on every call. A caller whose own limit ends while a probe runs
+stops waiting at once and reports that probe as timed out, even when the probe is a
+deep one that is still running. `--deep` always probes and refreshes what is kept.
+The rtk version is measured at most every five minutes.
+
 The exit code tells a script the outcome: `0` when nothing is degraded or down,
 `2` when the worst state is degraded, and `1` when something is down or the
 daemon cannot be reached. An unreachable daemon is reported on stderr with the
@@ -375,6 +383,25 @@ a reading that ends before it is kept even when its callers gave up, so the next
 shows it. A reader that ignores its context keeps the account's reading in progress until
 it returns: no second reading with the same credential starts meanwhile, and its late
 reading replaces the failure shown.
+
+A good reading is reused for a minute. Past that minute and for up to five minutes, the
+usage view answers at once with that reading, its `readAt` telling its age, and reads
+the account again in the background, so a call never waits on the vendor while a recent
+reading exists. A failed or refused reading is never answered that way. A background
+reading that fails leaves the good reading it was refreshing in place, which keeps being
+answered for up to five minutes. The failure itself is kept for ten seconds: the usage
+view answers with the good reading meanwhile, and a strict read, such as the account
+choice made when a session starts, answers with the failure without asking the vendor
+again. A refused reading replaces the good one and is never reused. The account choice
+reads the limits again when its reading is older than a minute, unless a failure is less
+than ten seconds old. The daemon reads every account once when it starts, so the first view does not wait either,
+and the limits are read while the ledger is totaled rather than after.
+
+The daemon keeps the days of the usage ledger it has decoded and reads only the lines
+appended since, so a report reads the whole period from disk once, then only what is new.
+A day file that shrinks, or that keeps its size but gets a new modification time, is
+decoded again from the start; a rewrite that keeps both the size and the modification
+time is not detected: the records already decoded stay, and only the lines appended after the rewrite are read.
 
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format

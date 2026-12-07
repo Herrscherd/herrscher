@@ -19,10 +19,10 @@ func (h *hub) openTurnMark(session, turnID string) {
 	}
 }
 
-func (h *hub) markTurnFinished(session, turnID string) {
+func (h *hub) markTurnFinished(session, turnID, token string) {
 	end := h.persists.begin()
 	defer end()
-	if err := h.st.SetFinishedTurn(session, turnID); err != nil {
+	if err := h.st.SetFinishedTurnAndResumeToken(session, turnID, token); err != nil {
 		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), "warn.session_turn_mark_set", map[string]any{nameParam: session, detailParam: err})
 	}
 }

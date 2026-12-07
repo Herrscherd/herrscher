@@ -8682,6 +8682,11 @@
     "other": "herrscher: the session name must be one path segment to name its MCP configuration file: rename the session"
   },
   {
+    "id": "cli.mcp.error.relay_args",
+    "description": "Error of a mcp relay started without the name of its OAuth server or its upstream URL",
+    "other": "herrscher mcp relay: name the OAuth MCP server and give its upstream URL"
+  },
+  {
     "id": "cli.host.fault.oauth_no_tokens",
     "description": "Error of a connector verb shown to the operator",
     "other": "the host holds no token for this instance: sign in again"
@@ -9220,6 +9225,11 @@
     "id": "cli.help.cmd.mcp.header",
     "description": "Help of the command mcp header, the internal verb a claude session calls for its MCP headers",
     "other": "print the HTTP headers of an OAuth MCP server for the session that asks, renewing its token when needed"
+  },
+  {
+    "id": "cli.help.param.mcp.header.renew",
+    "description": "Help of the renew parameter of mcp header",
+    "other": "true to renew the token before answering, when the server refused the one held"
   },
   {
     "id": "cli.help.param.mcp.header.session",
@@ -10019,5 +10029,10 @@
   {"id": "cli.project.repo_removed", "description": "Output of project repo-remove", "other": "repository {{.Repo}} removed from project {{.Name}}"},
   {"id": "cli.project.repo_already", "description": "Error when the repository already belongs to the project", "other": "repository {{.Repo}} is already in project {{.Project}}"},
   {"id": "cli.project.no_repo", "description": "Error when a session targets a project that holds no repository yet", "other": "project {{.Project}} has no repository: add one with project repo-add"},
-  {"id": "cli.session.project_set", "description": "Output of session set-project", "other": "session {{.Name}} now belongs to project {{.Project}}"}
+  {"id": "cli.session.project_set", "description": "Output of session set-project", "other": "session {{.Name}} now belongs to project {{.Project}}"},
+  {
+    "id": "cli.agent.self_bin_unnamed",
+    "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
+    "other": "approvals: this binary cannot name itself, so sessions materialize with no approval hook: {{.Err}}"
+  }
 ]

@@ -24,12 +24,11 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 		cacheWrite:    event.CacheCreate,
 	}, d.modelNow().rates)
 	if event.Outcome != contracts.TurnInterrupted && d.sink.TurnFinished != nil {
-		d.sink.TurnFinished(d.currentTurnID())
-	}
-	shown := d.deliverReply(ctx, event, files)
-	if d.sink.Resume != nil && event.Resume != "" {
+		d.sink.TurnFinished(d.currentTurnID(), event.Resume)
+	} else if d.sink.Resume != nil && event.Resume != "" {
 		d.sink.Resume(event.Resume)
 	}
+	shown := d.deliverReply(ctx, event, files)
 	if d.sink.Project != nil && event.Project != "" {
 		d.sink.Project(event.Project)
 	}

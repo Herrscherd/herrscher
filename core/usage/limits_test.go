@@ -127,6 +127,112 @@ func TestLimitsCacheReusesReadingWithinTTL(t *testing.T) {
 	}
 }
 
+func TestLimitsCacheAnswersARecentReadingWhileItRefreshes(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+
+	cache.ReadRecent(context.Background(), target)
+	now = testNow().Add(LimitsTTL)
+	reader.limits = []contracts.Limit{{UsedPercent: 20}}
+	stale := cache.ReadRecent(context.Background(), target)[0]
+	if stale.Limits[0].UsedPercent != 10 {
+		t.Fatalf("reading past TTL = %v, want the stale reading answered at once", stale.Limits)
+	}
+	waitInflight(cache)
+	if reader.calls != 2 {
+		t.Fatalf("reads after TTL = %d, want 2", reader.calls)
+	}
+	if fresh := cache.ReadRecent(context.Background(), target)[0]; fresh.Limits[0].UsedPercent != 20 {
+		t.Fatalf("reading after the refresh = %v, want the new one", fresh.Limits)
+	}
+}
+
+func TestLimitsCacheKeepsAReadyReadingWhenItsBackgroundReadFails(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+
+	cache.ReadRecent(context.Background(), target)
+	now = testNow().Add(LimitsTTL)
+	reader.err = errors.New("503 service unavailable")
+	cache.ReadRecent(context.Background(), target)
+	waitInflight(cache)
+	got := cache.ReadRecent(context.Background(), target)[0]
+	waitInflight(cache)
+	if got.Status != LimitsReady || got.Limits[0].UsedPercent != 10 {
+		t.Fatalf("reading after a failed background read = %+v, want the ready reading kept", got)
+	}
+}
+
+func TestLimitsCacheStrictReadRereadsAfterAFailedBackgroundRead(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+
+	cache.ReadRecent(context.Background(), target)
+	now = testNow().Add(LimitsTTL)
+	reader.err = errors.New("503 service unavailable")
+	cache.ReadRecent(context.Background(), target)
+	waitInflight(cache)
+	now = now.Add(LimitsFailureTTL)
+	reader.err = nil
+	reader.limits = []contracts.Limit{{UsedPercent: 20}}
+	if got := cache.Read(context.Background(), target)[0]; got.Status != LimitsReady || got.Limits[0].UsedPercent != 20 {
+		t.Fatalf("strict reading after a failed background read = %+v, want a real read", got)
+	}
+}
+
+func TestLimitsCacheStrictReadDoesNotAskAgainWithinTheFailureWindow(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+
+	cache.ReadRecent(context.Background(), target)
+	now = testNow().Add(2 * time.Minute)
+	reader.err = errors.New("503 service unavailable")
+	cache.ReadRecent(context.Background(), target)
+	waitInflight(cache)
+	now = now.Add(time.Second)
+	got := cache.Read(context.Background(), target)[0]
+	if got.Status != LimitsFailed {
+		t.Fatalf("strict reading one second after a failure = %+v, want the failure reused", got)
+	}
+	if reader.calls != 2 {
+		t.Fatalf("vendor calls = %d, want 2: the failure within LimitsFailureTTL is not asked again", reader.calls)
+	}
+}
+
+func TestLimitsCacheBlocksPastTheStaleWindow(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Read: reader.read}}
+
+	cache.ReadRecent(context.Background(), target)
+	now = testNow().Add(LimitsStaleTTL)
+	reader.limits = []contracts.Limit{{UsedPercent: 30}}
+	if got := cache.ReadRecent(context.Background(), target)[0]; got.Limits[0].UsedPercent != 30 {
+		t.Fatalf("reading past the stale window = %v, want a fresh reading", got.Limits)
+	}
+}
+
+func waitInflight(cache *LimitsCache) {
+	cache.mu.Lock()
+	pending := make([]*pendingRead, 0, len(cache.inflight))
+	for _, read := range cache.inflight {
+		pending = append(pending, read)
+	}
+	cache.mu.Unlock()
+	for _, read := range pending {
+		<-read.done
+	}
+}
+
 func TestLimitsCacheKeepsTargetOrder(t *testing.T) {
 	cache := &LimitsCache{Now: clock(testNow())}
 	targets := []Target{

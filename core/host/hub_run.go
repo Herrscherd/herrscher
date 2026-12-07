@@ -271,7 +271,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.selfTools = selfTools
 	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
 	inputs.connectors = deps.connectors
-	inputs.rtk = measuredRTK
+	inputs.rtk = reusedFor(rtkReuse, time.Now, measuredRTK)
+	inputs.ledger = options.usage.ledger
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx))

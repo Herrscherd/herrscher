@@ -118,3 +118,56 @@ func TestForkRefusesATokenThatEscapesTheProjectsDirectory(t *testing.T) {
 		t.Fatalf("Fork with an escaping new token err = %v, want ErrInvalidToken", err)
 	}
 }
+
+func TestPositionFindsTheLastMessageBeyondTheTailWindow(t *testing.T) {
+	home, dir := t.TempDir(), "/work/tree"
+	filler := `{"type":"attachment","pad":"` + strings.Repeat("x", 4096) + `"}`
+	var lines []string
+	lines = append(lines, `{"uuid":"early","sessionId":"tok"}`)
+	for range 100 {
+		lines = append(lines, filler)
+	}
+	lines = append(lines, `{"uuid":"late","sessionId":"tok"}`)
+	for range 30 {
+		lines = append(lines, filler)
+	}
+	lines = append(lines, "", "   ")
+	writeLines(t, home, dir, "tok", lines...)
+
+	got, err := Position(home, dir, "tok")
+	if err != nil || got != "late" {
+		t.Fatalf("Position = %q, %v; want late", got, err)
+	}
+}
+
+func TestPositionIgnoresATrailingLineCutMidWrite(t *testing.T) {
+	home, dir := t.TempDir(), "/work/tree"
+	path := transcriptOf(t, home, dir, "tok")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := "{\"uuid\":\"a\",\"sessionId\":\"tok\"}\n{\"uuid\":\"b\",\"sessionId\":\"tok\"}\n{\"uuid\":\"c\",\"sess"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Position(home, dir, "tok")
+	if err != nil || got != "b" {
+		t.Fatalf("Position = %q, %v; want b", got, err)
+	}
+}
+
+func TestPositionOfALongTranscriptWithoutMessagesIsTheStart(t *testing.T) {
+	home, dir := t.TempDir(), "/work/tree"
+	filler := `{"type":"attachment","pad":"` + strings.Repeat("x", 4096) + `"}`
+	lines := make([]string, 100)
+	for index := range lines {
+		lines[index] = filler
+	}
+	writeLines(t, home, dir, "tok", lines...)
+
+	got, err := Position(home, dir, "tok")
+	if err != nil || got != Start {
+		t.Fatalf("Position = %q, %v; want start", got, err)
+	}
+}

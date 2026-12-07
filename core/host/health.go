@@ -39,6 +39,7 @@ type healthInputs struct {
 	rtk           func() health.RTK
 	connectors    *connectorHost
 	configIgnored []health.ConfigValue
+	probes        *probeCache
 
 	selfToolsAnswer func(ctx context.Context, socket string) (int, error)
 }
@@ -72,15 +73,15 @@ func healthProbes(inputs healthInputs) []health.Probe {
 	probes := []health.Probe{daemonProbe(inputs.daemon)}
 	probes = append(probes, configProbes(inputs)...)
 	probes = append(probes, keyProbes(inputs)...)
-	probes = append(probes, gatewayProbes(inputs)...)
-	probes = append(probes, backendProbes(inputs)...)
-	probes = append(probes, memoryProbes(inputs.memory)...)
+	probes = append(probes, inputs.probes.memoAll(gatewayProbes(inputs))...)
+	probes = append(probes, inputs.probes.memoAll(backendProbes(inputs))...)
+	probes = append(probes, inputs.probes.memoAll(memoryProbes(inputs.memory))...)
 	probes = append(probes, forgeProbes(inputs)...)
 	probes = append(probes, selfToolsProbes(inputs)...)
 	probes = append(probes, rtkProbes(inputs)...)
-	probes = append(probes, inputs.connectors.probes()...)
+	probes = append(probes, inputs.probes.memoAll(inputs.connectors.probes())...)
 	history := lastCompactions(inputs.ledger)
-	return append(probes, compactionProbes(inputs.compaction.names, history, compactionKey)...)
+	return append(probes, inputs.probes.memoAll(compactionProbes(inputs.compaction.names, history, compactionKey))...)
 }
 
 func rtkProbes(inputs healthInputs) []health.Probe {
@@ -521,6 +522,7 @@ func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceI
 		now:        time.Now,
 		forge:      forge,
 		forgeCache: newForgeCache(time.Now),
+		probes:     newProbeCache(time.Now),
 	}
 }
 

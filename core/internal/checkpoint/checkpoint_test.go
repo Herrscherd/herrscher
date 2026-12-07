@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func initRepo(t *testing.T) string {
@@ -230,5 +231,52 @@ func TestRestoreNeverWritesOutsideTheWorktreeThroughASymlinkedDir(t *testing.T) 
 	}
 	if len(entries) != 0 {
 		t.Fatalf("restore wrote outside the worktree through a symlink: %v", entries)
+	}
+}
+
+func TestCheckpointOfOneWorktreeDoesNotWaitForAnother(t *testing.T) {
+	var store Store
+	busy, idle := initRepo(t), initRepo(t)
+	release := store.lockDir(busy)
+	defer release()
+	done := make(chan error, 1)
+	go func() {
+		_, err := store.Take(t.Context(), idle, "alpha", Meta{Turn: "t1", Text: "message"})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a checkpoint waited for the lock of another worktree")
+	}
+}
+
+func TestSymlinkedWorktreePathWaitsOnTheSameLock(t *testing.T) {
+	var store Store
+	dir := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	unlock := store.lockDir(dir)
+	acquired := make(chan struct{})
+	go func() {
+		store.lockDir(link)()
+		close(acquired)
+	}()
+
+	select {
+	case <-acquired:
+		t.Fatal("a symlink to the worktree took a different lock than the worktree")
+	case <-time.After(100 * time.Millisecond):
+	}
+	unlock()
+	select {
+	case <-acquired:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the symlink never acquired the lock after the worktree released it")
 	}
 }

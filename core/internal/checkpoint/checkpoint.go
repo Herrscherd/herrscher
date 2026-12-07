@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,7 +39,8 @@ const (
 	binaryCount         = "-"
 	deletedStatus       = "D"
 	indexFileName       = "index"
-	tempDirPattern      = "herrscher-checkpoint-"
+	tempIndexPattern    = "herrscher-checkpoint-index-*"
+	privateIndexMode    = 0o600
 )
 
 var (
@@ -52,11 +54,13 @@ var (
 	ErrOutsideWorktree = errors.New("path outside worktree")
 )
 
-// Store serializes the git operations of one process, so that two checkpoints
-// under one key cannot take the same number. Its zero value is ready to use, and
-// a Store must not be copied after its first use.
+// Store serializes the git operations of each worktree of one process, so that
+// two checkpoints under one key cannot take the same number and worktrees never
+// wait for each other. Its zero value is ready to use, and a Store must not be
+// copied after its first use.
 type Store struct {
-	mu sync.Mutex
+	mu   sync.Mutex
+	dirs map[string]*sync.Mutex
 }
 
 // Meta describes the user message a checkpoint is taken before.
@@ -89,8 +93,8 @@ func (s *Store) Take(ctx context.Context, dir, key string, meta Meta) (Entry, er
 	if err := validKey(key); err != nil {
 		return Entry{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	entries, err := listLocked(ctx, dir, key)
 	if err != nil {
 		return Entry{}, err
@@ -113,8 +117,8 @@ func (s *Store) List(ctx context.Context, dir, key string) ([]Entry, error) {
 	if err := validKey(key); err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	return listLocked(ctx, dir, key)
 }
 
@@ -135,8 +139,8 @@ func (s *Store) Get(ctx context.Context, dir, key string, index int) (Entry, err
 
 // Current returns the tree of dir as it is now, without recording it.
 func (s *Store) Current(ctx context.Context, dir string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	return snapshotTree(ctx, dir)
 }
 
@@ -157,8 +161,8 @@ func (s *Store) Restore(ctx context.Context, dir, key string, index int) (Entry,
 	if err != nil {
 		return Entry{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	if err := restoreLocked(ctx, dir, undoRef(key), target.Commit); err != nil {
 		return Entry{}, err
 	}
@@ -171,8 +175,8 @@ func (s *Store) Undo(ctx context.Context, dir, key string) error {
 	if err := validKey(key); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	ref := undoRef(key)
 	previous, err := resolveRef(ctx, dir, ref)
 	if err != nil {
@@ -189,8 +193,8 @@ func (s *Store) HasUndo(ctx context.Context, dir, key string) bool {
 	if validKey(key) != nil {
 		return false
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	ref, err := resolveRef(ctx, dir, undoRef(key))
 	return err == nil && ref != ""
 }
@@ -198,8 +202,8 @@ func (s *Store) HasUndo(ctx context.Context, dir, key string) bool {
 // Materialize applies commit to the worktree of dir, replacing its files the
 // same way [Store.Restore] does, without recording a checkpoint for it.
 func (s *Store) Materialize(ctx context.Context, dir, commit string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock := s.lockDir(dir)
+	defer unlock()
 	fromTree, err := snapshotTree(ctx, dir)
 	if err != nil {
 		return err
@@ -257,7 +261,7 @@ func applyTree(ctx context.Context, dir, fromTree, toTree string) error {
 	if len(written) == 0 {
 		return nil
 	}
-	return withTempIndex(func(index string) error {
+	return withTempIndex(ctx, dir, func(index string) error {
 		env := indexEnv(index)
 		if _, err := git(ctx, dir, env, nil, "read-tree", toTree); err != nil {
 			return err
@@ -278,8 +282,11 @@ func snapshotLocked(ctx context.Context, dir, message string) (string, error) {
 
 func snapshotTree(ctx context.Context, dir string) (string, error) {
 	var tree string
-	err := withTempIndex(func(index string) error {
+	err := withTempIndex(ctx, dir, func(index string) error {
 		env := indexEnv(index)
+		if err := dropIgnoredTracked(ctx, dir, env); err != nil {
+			return err
+		}
 		if _, err := git(ctx, dir, env, nil, "add", "-A"); err != nil {
 			return err
 		}
@@ -369,12 +376,87 @@ func git(ctx context.Context, dir string, env []string, stdin io.Reader, args ..
 	return stdout.Bytes(), nil
 }
 
-func withTempIndex(run func(index string) error) error {
-	dir, err := os.MkdirTemp("", tempDirPattern)
+func withTempIndex(ctx context.Context, dir string, run func(index string) error) error {
+	live, err := liveIndexPath(ctx, dir)
 	if err != nil {
 		return err
 	}
-	return errors.Join(run(filepath.Join(dir, indexFileName)), os.RemoveAll(dir))
+	index, err := stagingIndex(live)
+	if err != nil {
+		return err
+	}
+	return errors.Join(run(index), removeIfExists(index))
+}
+
+func liveIndexPath(ctx context.Context, dir string) (string, error) {
+	out, err := git(ctx, dir, nil, nil, "rev-parse", "--path-format=absolute", "--git-path", indexFileName)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func stagingIndex(live string) (string, error) {
+	staging, err := os.CreateTemp(filepath.Dir(live), tempIndexPattern)
+	if err != nil {
+		return "", err
+	}
+	index := staging.Name()
+	if err = staging.Close(); err != nil {
+		return "", errors.Join(err, removeIfExists(index))
+	}
+	err = copyIndex(live, index)
+	if errors.Is(err, fs.ErrNotExist) {
+		return index, removeIfExists(index)
+	}
+	if err != nil {
+		return "", errors.Join(err, removeIfExists(index))
+	}
+	return index, nil
+}
+
+func copyIndex(live, dst string) (err error) {
+	gitDir, err := os.OpenRoot(filepath.Dir(live))
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, gitDir.Close()) }()
+	raw, err := gitDir.ReadFile(filepath.Base(live))
+	if err != nil {
+		return err
+	}
+	return gitDir.WriteFile(filepath.Base(dst), raw, privateIndexMode)
+}
+
+func removeIfExists(name string) error {
+	if err := os.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+func dropIgnoredTracked(ctx context.Context, dir string, env []string) error {
+	ignored, err := git(ctx, dir, env, nil, "ls-files", "-z", "-i", "-c", "--exclude-standard")
+	if err != nil || len(ignored) == 0 {
+		return err
+	}
+	_, err = git(ctx, dir, env, bytes.NewReader(ignored), "update-index", "--force-remove", "-z", "--stdin")
+	return err
+}
+
+func (s *Store) lockDir(dir string) func() {
+	s.mu.Lock()
+	if s.dirs == nil {
+		s.dirs = make(map[string]*sync.Mutex)
+	}
+	lock, ok := s.dirs[filepath.Clean(dir)]
+	if !ok {
+		lock = new(sync.Mutex)
+		s.dirs[filepath.Clean(dir)] = lock
+	}
+	s.mu.Unlock()
+	lock.Lock()
+	return lock.Unlock
 }
 
 func removeInside(dir, rel string) error {

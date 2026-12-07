@@ -22,34 +22,36 @@ import (
 
 const (
 	verbPropose            = "propose"
+	proposeVerbPrefix      = "propose-"
 	verbProposals          = "proposals"
 	verbKeep               = "keep"
 	verbIgnore             = "ignore"
-	createOperation        = "create"
 	paramConnectorProposal = "proposal"
 	proposalsFile          = "proposals.json"
 )
 
 var (
-	errConnectorProposalName    = errors.New("name a proposal (see the proposals verb of its family)")
-	errConnectorProposalMissing = errors.New("no proposal of that identifier is waiting")
-	errConnectorProposalBusy    = errors.New("the proposal is being decided: try again once it is done")
-	errConnectorProposalsRead   = errors.New("the waiting proposals cannot be read from their ledger")
-	errConnectorProposalsWrite  = errors.New("the waiting proposals cannot be written to their ledger")
+	errConnectorProposalName      = errors.New("name a proposal (see the proposals verb of its family)")
+	errConnectorProposalMissing   = errors.New("no proposal of that identifier is waiting")
+	errConnectorProposalOperation = errors.New("the proposal names an operation this connector does not propose")
+	errConnectorProposalBusy      = errors.New("the proposal is being decided: try again once it is done")
+	errConnectorProposalsRead     = errors.New("the waiting proposals cannot be read from their ledger")
+	errConnectorProposalsWrite    = errors.New("the waiting proposals cannot be written to their ledger")
 )
 
 type proposal struct {
-	ID       string            `json:"id"`
-	Proposer string            `json:"proposer,omitempty"`
-	Created  string            `json:"created"`
-	Target   string            `json:"target"`
-	Paths    map[string]string `json:"paths,omitempty"`
-	Values   map[string]string `json:"values,omitempty"`
+	ID        string            `json:"id"`
+	Operation string            `json:"operation"`
+	Proposer  string            `json:"proposer,omitempty"`
+	Created   string            `json:"created"`
+	Target    string            `json:"target"`
+	Paths     map[string]string `json:"paths,omitempty"`
+	Values    map[string]string `json:"values,omitempty"`
 }
 
 func (p proposal) request() connectors.Request {
 	return connectors.Request{
-		Operation: createOperation,
+		Operation: p.Operation,
 		Target:    p.Target,
 		Paths:     nonNilValues(p.Paths),
 		Values:    nonNilValues(p.Values),
@@ -147,29 +149,30 @@ func (l *proposalLedger) save(items []proposal) error {
 	return nil
 }
 
-func (v *connectorVerbs) proposable() (contracts.OperationSpec, bool) {
-	if !v.connector().Declares(contracts.CapabilityPropose) {
+func (v *connectorVerbs) proposable() bool {
+	return slices.ContainsFunc(v.connector().Operations(), func(spec contracts.OperationSpec) bool { return spec.Proposable })
+}
+
+func (v *connectorVerbs) proposedOperation(path []string) (contracts.OperationSpec, bool) {
+	if len(path) != familyVerbWords || path[0] != v.family || !strings.HasPrefix(path[1], proposeVerbPrefix) {
 		return contracts.OperationSpec{}, false
 	}
-	spec, ok := v.connector().Operation(createOperation)
-	return spec, ok && spec.Effect == contracts.EffectWrite
+	spec, ok := v.connector().Operation(strings.TrimPrefix(path[1], proposeVerbPrefix))
+	return spec, ok && spec.Proposable
 }
 
 func (v *connectorVerbs) proposeCommand(spec contracts.OperationSpec) contracts.Cmd {
-	return v.paramsBuilder(verbPropose, clitext.CmdHelpConnectorPropose, spec).Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return v.paramsBuilder(proposeVerbPrefix+spec.Name, clitext.CmdHelpConnectorPropose, spec).Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return v.propose(ctx, spec, input)
 	})
 }
 
-func (v *connectorVerbs) proposalCommands(spec contracts.OperationSpec) []contracts.Cmd {
+func (v *connectorVerbs) proposalCommands() []contracts.Cmd {
 	return []contracts.Cmd{
-		v.proposeCommand(spec),
 		contracts.New(v.family, verbProposals).Help(clitext.CmdHelpConnectorProposals).Reads().Do(v.listProposals),
 		contracts.New(v.family, verbKeep).Help(clitext.CmdHelpConnectorKeep).
 			ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false).
-			Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-				return v.keep(ctx, spec, input)
-			}),
+			Do(v.keep),
 		contracts.New(v.family, verbIgnore).Help(clitext.CmdHelpConnectorIgnore).
 			ValueParam(paramConnectorProposal, clitext.CmdParamConnectorProposal, false).
 			Do(v.ignore),
@@ -184,16 +187,14 @@ func (v *connectorVerbs) propose(ctx context.Context, spec contracts.OperationSp
 	if len(request.Local) > 0 {
 		return contracts.Result{}, errConnectorLocalForbidden
 	}
-	if err := v.checkSlot(ctx, v.caller(ctx), request); err != nil {
-		return contracts.Result{}, err
-	}
 	item := proposal{
-		ID:       newRecordToken(),
-		Proposer: v.caller(ctx).Session,
-		Created:  time.Now().UTC().Format(time.RFC3339),
-		Target:   request.Target,
-		Paths:    request.Paths,
-		Values:   request.Values,
+		ID:        newRecordToken(),
+		Operation: spec.Name,
+		Proposer:  v.caller(ctx).Session,
+		Created:   time.Now().UTC().Format(time.RFC3339),
+		Target:    request.Target,
+		Paths:     request.Paths,
+		Values:    request.Values,
 	}
 	if err := v.pending.add(item); err != nil {
 		return contracts.Result{}, err
@@ -201,7 +202,7 @@ func (v *connectorVerbs) propose(ctx context.Context, spec contracts.OperationSp
 	return contracts.DataResult(v.text(ctx, clitext.HostConnectorProposed, clitext.Params{clitext.ParamID: item.ID, clitext.ParamInstance: request.Target})), nil
 }
 
-func (v *connectorVerbs) keep(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {
+func (v *connectorVerbs) keep(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	identifier, err := v.proposalID(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -211,22 +212,12 @@ func (v *connectorVerbs) keep(ctx context.Context, spec contracts.OperationSpec,
 		return contracts.Result{}, err
 	}
 	defer v.release(identifier)
-	request := item.request()
-	caller := v.caller(ctx)
-	kept, err := v.keptAlready(ctx, caller, request)
-	if err != nil {
-		return contracts.Result{}, err
+	spec, ok := v.connector().Operation(item.Operation)
+	if !ok || !spec.Proposable {
+		return contracts.Result{}, errConnectorProposalOperation
 	}
-	if kept {
-		if _, err = v.pending.remove(identifier); err != nil {
-			return contracts.Result{}, err
-		}
-		return contracts.DataResult(v.text(ctx, clitext.HostConnectorAlreadyKept, clitext.Params{clitext.ParamID: identifier})), nil
-	}
-	if slotErr := v.checkSlot(ctx, caller, request); slotErr != nil {
-		return contracts.Result{}, slotErr
-	}
-	result, err := v.execute(ctx, spec, request, caller, input)
+	request := v.withOccupations(spec, item.request())
+	result, err := v.execute(ctx, spec, request, v.caller(ctx), input)
 	if err != nil {
 		return result, err
 	}
@@ -318,7 +309,7 @@ func proposalLine(item proposal) string {
 	if who == "" {
 		who = "operator"
 	}
-	return fmt.Sprintf("%s  %s  %s  %s", item.ID, terminalText(who), terminalText(item.Target), proposalArgs(item))
+	return fmt.Sprintf("%s  %s  %s  %s  %s", item.ID, terminalText(item.Operation), terminalText(who), terminalText(item.Target), proposalArgs(item))
 }
 
 func proposalArgs(item proposal) string {

@@ -172,11 +172,13 @@ func (s Service) Visible(ctx context.Context, caller Caller) ([]Listing, error) 
 // the values by parameter name, and the local files by the name of the
 // source or sink parameter that names them.
 type Request struct {
-	Operation string
-	Target    string
-	Paths     map[string]string
-	Values    map[string]string
-	Local     map[string]string
+	Operation         string
+	Target            string
+	Paths             map[string]string
+	Values            map[string]string
+	Local             map[string]string
+	Occupations       []contracts.Occupation
+	OccupationsCapped bool
 }
 
 // Result is what an operation gave back: its JSON data, the text of a stream
@@ -465,7 +467,7 @@ func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contrac
 }
 
 func (s Service) runCall(ctx context.Context, caller Caller, admitted admission, request Request, result Result) (Result, error) {
-	call := contracts.OperationCall{Target: admitted.target, Paths: admitted.paths, Values: declaredValues(admitted.spec, request), MaxBytes: admitted.spec.MaxBytes}
+	call := operationCall(admitted, request)
 	if admitted.spec.Stream {
 		call.MaxBytes = min(InlineBytes, admitted.spec.MaxBytes)
 	}
@@ -516,6 +518,17 @@ func encoded(value any) json.RawMessage {
 		return nil
 	}
 	return raw
+}
+
+func operationCall(admitted admission, request Request) contracts.OperationCall {
+	return contracts.OperationCall{
+		Target:            admitted.target,
+		Paths:             admitted.paths,
+		Values:            declaredValues(admitted.spec, request),
+		MaxBytes:          admitted.spec.MaxBytes,
+		Occupations:       request.Occupations,
+		OccupationsCapped: request.OccupationsCapped,
+	}
 }
 
 func declaredValues(spec contracts.OperationSpec, request Request) map[string]string {
@@ -610,8 +623,7 @@ func (s Service) streamInto(ctx context.Context, admitted admission, request Req
 		return 0, err
 	}
 	defer closeInstance(instance)
-	call := contracts.OperationCall{Target: admitted.target, Paths: admitted.paths, Values: declaredValues(admitted.spec, request), MaxBytes: admitted.spec.MaxBytes}
-	output, err := instance.Run(ctx, admitted.spec.Name, call)
+	output, err := instance.Run(ctx, admitted.spec.Name, operationCall(admitted, request))
 	if err != nil {
 		return 0, err
 	}

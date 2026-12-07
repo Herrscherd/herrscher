@@ -173,9 +173,12 @@ func (v *connectorVerbs) commands() []contracts.Cmd {
 	}
 	for _, spec := range v.connector().Operations() {
 		commands = append(commands, v.operationCommand(spec))
+		if spec.Proposable {
+			commands = append(commands, v.proposeCommand(spec))
+		}
 	}
-	if spec, ok := v.proposable(); ok {
-		commands = append(commands, v.proposalCommands(spec)...)
+	if v.proposable() {
+		commands = append(commands, v.proposalCommands()...)
 	}
 	return commands
 }
@@ -213,9 +216,11 @@ func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
 	switch path[1] {
 	case verbList, verbLog, verbGrant, verbRemove, verbAdd, verbUsage, verbPrune:
 		return path[1], true
-	case verbPropose, verbProposals, verbKeep, verbIgnore:
-		_, proposable := v.proposable()
-		return path[1], proposable
+	case verbProposals, verbKeep, verbIgnore:
+		return path[1], v.proposable()
+	}
+	if _, proposed := v.proposedOperation(path); proposed {
+		return verbPropose, true
 	}
 	return "", false
 }
@@ -227,7 +232,7 @@ func (v *connectorVerbs) class(path []string) authz.ConnectorClass {
 			return authz.ConnectorRead
 		case contracts.EffectWrite:
 			return authz.ConnectorAsk
-		case contracts.EffectAdmin:
+		case contracts.EffectAdmin, contracts.EffectSend:
 			return authz.ConnectorOperatorOnly
 		}
 	}
@@ -394,18 +399,11 @@ func (v *connectorVerbs) pluginText(lang i18n.Language) func(key string, params 
 }
 
 func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.OperationSpec, input contracts.Input) (contracts.Result, error) {
-	if v.connector().Declares(contracts.CapabilityAgenda) {
-		switch spec.Name {
-		case contracts.AgendaOperation:
-			return v.agendaOf(ctx, spec, input)
-		case contracts.FreeOperation:
-			return v.freeOf(ctx, spec, input)
-		}
-	}
 	request, err := v.request(spec, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	request = v.withOccupations(spec, request)
 	caller := v.caller(ctx)
 	if len(request.Local) > 0 {
 		if caller, err = v.localCaller(ctx); err != nil {
@@ -696,8 +694,8 @@ func (v *connectorVerbs) guard(ctx context.Context, session string, path []strin
 	if !ok {
 		return nil
 	}
-	if _, proposable := v.proposable(); proposable && spec.Name == createOperation {
-		return &accessDeniedError{Reason: v.text(ctx, clitext.HostFaultConnectorCreateFromSession, nil)}
+	if spec.Proposable {
+		return &accessDeniedError{Reason: v.text(ctx, clitext.HostFaultConnectorCreateFromSession, clitext.Params{clitext.ParamOperation: spec.Name})}
 	}
 	request, err := v.request(spec, input)
 	if err != nil {

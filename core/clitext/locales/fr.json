@@ -6222,6 +6222,21 @@
     "other": "le projet {{.Name}} n'est pas un dépôt git de l'espace de travail"
   },
   {
+    "id": "cli.help.cmd.session.pr.show",
+    "description": "Aide de la commande session pr show",
+    "other": "affiche la PR enregistrée par le daemon pour la session, sans interroger la forge"
+  },
+  {
+    "id": "cli.session.pr.show",
+    "description": "Sortie de la commande session pr show",
+    "other": "PR #{{.Number}} : {{.State}}, fusion {{.Merge}}, {{.URL}}"
+  },
+  {
+    "id": "cli.session.pr.none_recorded",
+    "description": "Sortie de la commande session pr show quand rien n'est enregistré",
+    "other": "aucune PR enregistrée pour la session {{.Name}}"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Aide de la commande session changes",
     "other": "diff du worktree d'une session par rapport à sa branche de base, modifications non commitées incluses"

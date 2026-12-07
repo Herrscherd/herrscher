@@ -6222,6 +6222,21 @@
     "other": "project {{.Name}} is not a git repository of the workspace"
   },
   {
+    "id": "cli.help.cmd.session.pr.show",
+    "description": "Help of the command session pr show",
+    "other": "show the pull request the daemon recorded for the session, without asking the forge"
+  },
+  {
+    "id": "cli.session.pr.show",
+    "description": "Output of the command session pr show",
+    "other": "PR #{{.Number}}: {{.State}}, merge {{.Merge}}, {{.URL}}"
+  },
+  {
+    "id": "cli.session.pr.none_recorded",
+    "description": "Output of the command session pr show when nothing is recorded",
+    "other": "no pull request recorded for session {{.Name}}"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Help of the command session changes",
     "other": "diff of a session's worktree against its base branch, uncommitted changes included"

@@ -15,20 +15,22 @@ import (
 )
 
 const (
-	maxMessageBytes = 16 << 20
-	scanBufferBytes = 64 << 10
-	sessionHeader   = "Mcp-Session-Id"
-	acceptHeader    = "application/json, text/event-stream"
-	streamType      = "text/event-stream"
-	codeInternal    = -32603
-	codeUnparsable  = -32700
-	dataPrefix      = "data:"
+	maxMessageBytes    = 16 << 20
+	scanBufferBytes    = 64 << 10
+	sessionHeader      = "Mcp-Session-Id"
+	acceptHeader       = "application/json, text/event-stream"
+	streamType         = "text/event-stream"
+	codeInternal       = -32603
+	codeUnparsable     = -32700
+	codeInvalidRequest = -32600
+	dataPrefix         = "data:"
 )
 
 var (
 	errStatus       = errors.New("the MCP server answered with an HTTP error")
 	errUnauthorized = errors.New("the MCP server refused the token even after renewal")
 	errStalled      = errors.New("the MCP server stopped answering")
+	errTooLarge     = fmt.Errorf("the request is larger than %d bytes", maxMessageBytes)
 )
 
 const defaultStall = 2 * time.Minute
@@ -61,21 +63,49 @@ func Serve(ctx context.Context, requests io.Reader, out io.Writer, cfg Config) e
 	if cfg.Client == nil {
 		cfg.Client = http.DefaultClient
 	}
-	scanner := bufio.NewScanner(requests)
-	scanner.Buffer(make([]byte, 0, scanBufferBytes), maxMessageBytes)
+	reader := bufio.NewReaderSize(requests, scanBufferBytes)
 	relayer := &relay{cfg: cfg}
-	for scanner.Scan() {
-		line := bytes.TrimSpace(scanner.Bytes())
-		if len(line) == 0 {
-			continue
+	for {
+		line, tooLong, err := readLine(reader)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
 		}
-		for _, reply := range relayer.handle(ctx, line) {
-			if _, err := out.Write(append(reply, '\n')); err != nil {
-				return err
+		for _, reply := range relayer.dispatch(ctx, line, tooLong) {
+			if _, writeErr := out.Write(append(reply, '\n')); writeErr != nil {
+				return writeErr
 			}
 		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
 	}
-	return scanner.Err()
+}
+
+func readLine(reader *bufio.Reader) (line []byte, tooLong bool, err error) {
+	for {
+		chunk, readErr := reader.ReadSlice('\n')
+		if !tooLong {
+			line = append(line, chunk...)
+			tooLong = len(line) > maxMessageBytes
+		}
+		if !errors.Is(readErr, bufio.ErrBufferFull) {
+			if tooLong {
+				return nil, true, readErr
+			}
+			return line, false, readErr
+		}
+	}
+}
+
+func (relayer *relay) dispatch(ctx context.Context, line []byte, tooLong bool) [][]byte {
+	if tooLong {
+		return [][]byte{errorReply(nil, codeInvalidRequest, errTooLarge)}
+	}
+	trimmed := bytes.TrimSpace(line)
+	if len(trimmed) == 0 {
+		return nil
+	}
+	return relayer.handle(ctx, trimmed)
 }
 
 func (relayer *relay) handle(ctx context.Context, line []byte) [][]byte {

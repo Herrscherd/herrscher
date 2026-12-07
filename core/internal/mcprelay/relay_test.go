@@ -209,3 +209,15 @@ func TestRelayRejectsAnUnparsableLineWithoutStopping(t *testing.T) {
 		t.Fatalf("replies = %q, want a parse error then the answer to the next request", lines)
 	}
 }
+
+func TestRelayAnswersAnOversizedRequestAndServesTheNext(t *testing.T) {
+	upstream := newFakeUpstream(t)
+	oversized := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"pad":"` + strings.Repeat("x", maxMessageBytes) + `"}}`
+	lines := run(t, oversized+"\n"+listLine+"\n", Config{URL: upstream.server.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})
+	if len(lines) != 2 || !strings.Contains(lines[0], `"code":-32600`) || !strings.Contains(lines[1], `"id":2`) || !strings.Contains(lines[1], `"result"`) {
+		t.Fatalf("replies = %d lines, want an error for the oversized request then the answer to the next one", len(lines))
+	}
+	if upstream.hits.Load() != 1 {
+		t.Fatalf("upstream hits = %d, want only the next request forwarded", upstream.hits.Load())
+	}
+}

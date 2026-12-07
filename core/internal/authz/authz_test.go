@@ -604,6 +604,11 @@ func TestAConnectorVerbIsGatedByItsClassAlone(t *testing.T) {
 		{RoleSteward, session, ConnectorOperatorOnly, false, false},
 		{RoleAgent, session, ConnectorPropose, true, false},
 		{RoleSteward, session, ConnectorPropose, true, false},
+		{RoleAgent, session, ConnectorSend, true, false},
+		{RoleSteward, session, ConnectorSend, true, false},
+		{RoleViewer, human, ConnectorSend, false, false},
+		{RoleMember, human, ConnectorSend, false, false},
+		{RoleOperator, human, ConnectorSend, true, false},
 		{RoleViewer, human, ConnectorRead, true, false},
 		{RoleViewer, human, ConnectorAsk, false, false},
 		{RoleViewer, human, ConnectorPropose, false, false},
@@ -872,5 +877,16 @@ func TestOwnerAndOperatorHoldEveryDeclaredLevel(t *testing.T) {
 		if Unreached(r, role) {
 			t.Fatalf("%s is refused a level it holds by role", role)
 		}
+	}
+}
+
+func TestASendVerbNeedsTheSendLevelAndAWriteGrantDoesNotPassIt(t *testing.T) {
+	send := &contracts.Access{Resource: contracts.ResourceMailbox, Level: contracts.LevelSend}
+	req := Request{Principal: SessionPrincipal("s1"), Path: []string{"mail", "send"}, Contributed: true, Connector: ConnectorSend, Access: send}
+	if !Unreached(Request{Principal: req.Principal, Path: req.Path, Contributed: true, Connector: ConnectorSend, Access: send, Granted: []contracts.Level{contracts.LevelWrite}}, RoleAgent) {
+		t.Fatal("a send ran for an agent holding only a write grant")
+	}
+	if Unreached(Request{Principal: req.Principal, Path: req.Path, Contributed: true, Connector: ConnectorSend, Access: send, Granted: []contracts.Level{contracts.LevelSend}}, RoleAgent) {
+		t.Fatal("a send was refused for an agent holding the send grant")
 	}
 }

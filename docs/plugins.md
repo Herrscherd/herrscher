@@ -76,7 +76,8 @@ reaches and the level it asks for:
 | folder     | read  | `drive ls`, `drive read`                                     |
 | folder     | write | `drive write`                                                |
 | mailbox    | read  | `mail ls`, `mail labels`, `mail read`                        |
-| mailbox    | admin | `mail draft`, `mail send`                                    |
+| mailbox    | write | `mail draft`                                                 |
+| mailbox    | send  | `mail send`                                                  |
 | connection | read  | `calendar calendars`, `calendar events`, `calendar free`, `channel read` |
 | connection | write | `calendar create`, `message delete`, `message edit`, `message react`, `message unreact` |
 | connection | send  | `channel post`, `message reply`                              |
@@ -119,7 +120,7 @@ everything else, the same way for every connector, with no change to the core:
 |---|---|
 | a family, such as `drive` | the verbs `<family> <operation>` on the command line and the daemon, the operator's verbs `<family> list\|log\|grant\|remove\|add\|usage\|prune`, and a line in `herrscher health` |
 | its kinds, each with its sign in | `herrscher <family> add <name> --kind <kind>` in your terminal, which asks each secret without echo or reads it from `--<key>-env`, never from a flag, and stores it in the vault as `connector.<family>.<name>`; for a kind that signs in through a link, the add a session asks for, with the link posted to you alone |
-| each operation's effect: read, write or admin | a read runs under read access and gets a [self tool](self-tools.md); a write needs write access and is [asked](approvals.md) every time, of a steward and a bypass session too; an admin operation is yours alone and never asked on a session's behalf |
+| each operation's effect: read, write, send or admin | a read runs under read access and gets a [self tool](self-tools.md); a write needs write access and is [asked](approvals.md) every time, of a steward and a bypass session too; a send needs send access and runs at once under it, with no question per call, the grant being the approval; an admin operation is yours alone and never asked on a session's behalf |
 | each parameter's role | the instance and the access the agent holds on it, none, read, write or send, granted by you alone; paths checked inside the folders the instance exposes before any question; local files opened in the session's worktree only, never through a link, a FIFO, `.git` or a file that steers the agent; the canonical subject of the question |
 | nothing more | the [journal](drives.md#the-journal) of every call, under the session's incarnation, written before the result is returned, within the quota of the session's delegation tree |
 

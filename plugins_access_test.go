@@ -12,8 +12,10 @@ func effectOfLevel(level contracts.Level) contracts.Effect {
 	switch level {
 	case contracts.LevelRead:
 		return contracts.EffectRead
-	case contracts.LevelWrite, contracts.LevelSend:
+	case contracts.LevelWrite:
 		return contracts.EffectWrite
+	case contracts.LevelSend:
+		return contracts.EffectSend
 	case contracts.LevelAdmin:
 		return contracts.EffectAdmin
 	}

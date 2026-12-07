@@ -120,6 +120,7 @@ const (
 	// operator run it, and a session's call, a steward's included, is put to
 	// the operator.
 	ConnectorAsk
+	ConnectorSend
 	// ConnectorOperatorOnly is the operator's alone: an admin operation, an
 	// access grant, the journal's usage and its prune. It is never put to the
 	// operator on a session's behalf.
@@ -337,7 +338,7 @@ func connectorPermits(role Role, class ConnectorClass) bool {
 	case RoleOwner, RoleOperator:
 		return true
 	case RoleAgent, RoleSteward:
-		return class == ConnectorRead || class == ConnectorPropose
+		return class == ConnectorRead || class == ConnectorPropose || class == ConnectorSend
 	case RoleViewer, RoleMember:
 		return class == ConnectorRead
 	case RoleNone:

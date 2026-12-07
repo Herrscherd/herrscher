@@ -121,6 +121,9 @@ func (f *Fake) Connector() *contracts.Connector {
 			Name: "count", Help: "fake.op.count", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target},
 		}, f.count),
 		contracts.NewOperation(contracts.OperationSpec{
+			Name: "send", Help: "fake.op.send", Effect: contracts.EffectSend, Params: []contracts.OperationParam{target},
+		}, f.send),
+		contracts.NewOperation(contracts.OperationSpec{
 			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
 	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod()})
@@ -307,6 +310,11 @@ func (f *Fake) count(_ context.Context, drive *instance, call contracts.Operatio
 		return contracts.OperationOutput{}, err
 	}
 	return contracts.OperationOutput{Data: len(found)}, nil
+}
+
+func (f *Fake) send(_ context.Context, _ *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+	f.record("send", call)
+	return contracts.OperationOutput{}, nil
 }
 
 func (f *Fake) purge(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {

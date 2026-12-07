@@ -227,8 +227,11 @@ func needLevel(level contracts.Level) Access {
 }
 
 func need(effect contracts.Effect) Access {
-	if effect == contracts.EffectRead {
+	switch effect {
+	case contracts.EffectRead:
 		return AccessRead
+	case contracts.EffectSend:
+		return AccessSend
 	}
 	return AccessWrite
 }

@@ -227,6 +227,8 @@ func (v *connectorVerbs) class(path []string) authz.ConnectorClass {
 			return authz.ConnectorRead
 		case contracts.EffectWrite:
 			return authz.ConnectorAsk
+		case contracts.EffectSend:
+			return authz.ConnectorSend
 		case contracts.EffectAdmin:
 			return authz.ConnectorOperatorOnly
 		}

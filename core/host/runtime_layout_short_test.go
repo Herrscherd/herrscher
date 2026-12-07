@@ -13,7 +13,7 @@ import (
 )
 
 func TestTheShortRootIsUnderTMPDIR(t *testing.T) {
-	tmp, err := os.MkdirTemp(socketFallbackRoot, "hs-tmp-")
+	tmp, err := mkdirSocketFallback("hs-tmp-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,9 +57,9 @@ func TestTheShortRootHoldsASocketUnderALongTMPDIR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the short root %q under a %d byte TMPDIR is refused: %v", dir, len(long), err)
 	}
-	listener, err := net.Listen("unix", layout.Socket("herrscher-probe"))
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", layout.Socket("herrscher-probe"))
 	if err != nil {
 		t.Fatalf("bind under a %d byte TMPDIR: %v", len(long), err)
 	}
-	t.Cleanup(func() { _ = listener.Close() })
+	t.Cleanup(func() { logCleanup(listener.Close()) })
 }

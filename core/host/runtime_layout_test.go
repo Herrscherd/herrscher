@@ -10,6 +10,10 @@ import (
 
 const socketFallbackRoot = "/tmp"
 
+func mkdirSocketFallback(pattern string) (string, error) {
+	return os.MkdirTemp(socketFallbackRoot, pattern)
+}
+
 func makeShortRoot() (string, error) {
 	dir, err := os.MkdirTemp("", "hs-rt-")
 	if err != nil {
@@ -18,10 +22,10 @@ func makeShortRoot() (string, error) {
 	if _, fitErr := runtimedir.At(dir); fitErr == nil {
 		return dir, nil
 	}
-	if err = os.Remove(dir); err != nil {
-		return "", err
+	if removeErr := os.Remove(dir); removeErr != nil {
+		return "", removeErr
 	}
-	return os.MkdirTemp(socketFallbackRoot, "hs-rt-")
+	return mkdirSocketFallback("hs-rt-")
 }
 
 func testSocketPath(t *testing.T, name string) string {

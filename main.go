@@ -222,10 +222,14 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 }
 
 func runWorktreeCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	if len(args) > 0 && !host.IsWorktreeFacadeSub(args[0]) {
+	if !worktreeRoutesToFacade(args) {
 		return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args)
 	}
 	return host.RunWorktree(ctx, messages, hostMessages, args)
+}
+
+func worktreeRoutesToFacade(args []string) bool {
+	return len(args) > 0 && host.IsWorktreeFacadeSub(args[0])
 }
 
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {

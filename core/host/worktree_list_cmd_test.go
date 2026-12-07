@@ -3,7 +3,9 @@ package host
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -197,4 +199,43 @@ func TestWorktreeListMarksLinkedWorktreeWhoseGitStateIsBrokenWithoutFailing(t *t
 	if got := worktreeAt(t, list, healthy); got.Broken || got.Branch != "session/ab12/healthy" {
 		t.Fatalf("healthy = %+v", got)
 	}
+}
+
+func TestWorktreeListResolvesTheBaseOncePerRepository(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	linked := managedWorktree(t, repo, "one")
+	managedWorktree(t, repo, "two")
+	managedWorktree(t, repo, "three")
+	if err := st.AddSession(state.Session{Name: "one", ChannelID: "chan-one", Worktree: linked}); err != nil {
+		t.Fatal(err)
+	}
+	calls := recordGitCalls(t)
+
+	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	if len(list) != 3 {
+		t.Fatalf("listed %d worktrees, want 3", len(list))
+	}
+	logged, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(logged), "refs/remotes/origin/HEAD"); n != 1 {
+		t.Fatalf("base resolved %d times for one repository, want 1", n)
+	}
+}
+
+func recordGitCalls(t *testing.T) string {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := filepath.Join(t.TempDir(), "calls")
+	bin := t.TempDir()
+	script := "#!/bin/sh\necho \"$@\" >> " + calls + "\nexec " + realGit + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return calls
 }

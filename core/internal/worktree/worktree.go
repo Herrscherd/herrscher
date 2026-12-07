@@ -61,41 +61,68 @@ func branchFor(instanceID, name string) string {
 
 const branchPrefix = "session/"
 
+// Checkout is a session's worktree and the ref its branch starts from, empty when none was applied.
+type Checkout struct {
+	Path string
+	Base string
+}
+
 // Create adds a worktree on branch session/<name> inside repo. When base is
 // non-empty, the new branch starts at that ref (e.g. "session/<A>") so the
 // worktree continues that tip without a merge; empty base keeps the default
 // (branch from HEAD). Returns ("", nil) when repo is not a git repo (caller
 // falls back to a shared session).
 func (w *Worktreer) Create(ctx context.Context, repo, name, base string) (string, error) {
+	checkout, err := w.Checkout(ctx, repo, name, base)
+	return checkout.Path, err
+}
+
+// Checkout creates the session's worktree like Create and reports the ref its branch starts from. The ref is empty when the branch or the worktree preexisted, so the requested base was not applied.
+func (w *Worktreer) Checkout(ctx context.Context, repo, name, base string) (Checkout, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return Checkout{}, err
 	}
 	if !w.isGitRepo(ctx, repo) {
-		return "", nil
+		return Checkout{}, nil
 	}
-	if gitref.CheckBase(base) != nil {
-		return "", NewFailure(w.messages, clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, nil)
+	if err := gitref.CheckBase(base); err != nil {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
 	}
 	wtPath := w.Path(repo, name)
 	branch := w.Branch(name)
 	switch reusable, err := w.reusable(ctx, repo, wtPath, branch); {
 	case err != nil:
-		return "", err
+		return Checkout{}, err
 	case reusable:
-		return wtPath, nil
+		return Checkout{Path: wtPath}, nil
 	}
 	args := []string{"-C", repo, subWorktree, "add", wtPath, branch}
+	applied := ""
 	if exists, err := w.BranchExistsAt(ctx, repo, branch); err != nil || !exists {
 		args = []string{"-C", repo, subWorktree, "add", wtPath, "-b", branch}
+		applied = base
 		if base != "" {
 			args = append(args, base)
+		} else {
+			applied = w.headBase(ctx, repo)
 		}
 	}
 	out, err := exec.CommandContext(ctx, "git", args...).CombinedOutput()
 	if err != nil {
-		return "", NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
 	}
-	return wtPath, nil
+	return Checkout{Path: wtPath, Base: applied}, nil
+}
+
+func (w *Worktreer) headBase(ctx context.Context, repo string) string {
+	if out, err := exec.CommandContext(ctx, "git", "-C", repo, "symbolic-ref", "--quiet", "--short", "HEAD").Output(); err == nil {
+		return strings.TrimSpace(string(out))
+	}
+	out, err := exec.CommandContext(ctx, "git", "-C", repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 // PreExisting reports whether a worktree for this session is already on disk, so

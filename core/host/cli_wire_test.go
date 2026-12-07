@@ -16,14 +16,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 var errStopAfterGuard = errors.New("stopped after the account guard")
 
 type stoppingWorktrees struct{}
 
-func (stoppingWorktrees) Create(context.Context, string, string, string) (string, error) {
-	return "", errStopAfterGuard
+func (stoppingWorktrees) Checkout(context.Context, string, string, string) (worktree.Checkout, error) {
+	return worktree.Checkout{}, errStopAfterGuard
 }
 
 func (stoppingWorktrees) PreExisting(context.Context, string, string) bool { return false }

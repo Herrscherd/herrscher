@@ -51,17 +51,24 @@ func (r *Remote) Branch(name string) string { return branchFor(r.instanceID, nam
 
 // Create creates a worktree for repo on the remote host and returns its path.
 func (r *Remote) Create(ctx context.Context, repo, name, base string) (string, error) {
+	checkout, err := r.Checkout(ctx, repo, name, base)
+	return checkout.Path, err
+}
+
+// Checkout creates a worktree for repo on the remote host and reports the base its branch starts from.
+func (r *Remote) Checkout(ctx context.Context, repo, name, base string) (Checkout, error) {
 	argv := []string{subWorktree, "create", flagRepo, repo, flagName, name, flagInstance, r.instanceID}
 	if base != "" {
 		argv = append(argv, "--base", base)
 	}
 	var out struct {
 		Path string `json:"path"`
+		Base string `json:"base"`
 	}
 	if err := r.call(ctx, argv, &out); err != nil {
-		return "", err
+		return Checkout{}, err
 	}
-	return out.Path, nil
+	return Checkout{Path: out.Path, Base: out.Base}, nil
 }
 
 // Path returns the worktree directory Create makes for name inside repo on the

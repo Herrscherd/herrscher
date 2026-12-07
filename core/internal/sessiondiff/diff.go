@@ -104,13 +104,8 @@ type statusRecord struct {
 	oldPath string
 }
 
-// Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and the repository's base branch. It writes nothing into the repository.
-func Diff(ctx context.Context, dir string, limits Limits) (Changes, error) {
-	return DiffAgainst(ctx, dir, "", limits)
-}
-
-// DiffAgainst is Diff against the given base ref, or against the repository's base branch when requested is empty.
-func DiffAgainst(ctx context.Context, dir, requested string, limits Limits) (Changes, error) {
+// Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and base, or with the repository's base branch when base is empty. It writes nothing into the repository.
+func Diff(ctx context.Context, dir, base string, limits Limits) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
@@ -118,7 +113,7 @@ func DiffAgainst(ctx context.Context, dir, requested string, limits Limits) (Cha
 	if err != nil {
 		return Changes{}, err
 	}
-	changes, err := diffFromIsolatedIndex(ctx, dir, requested, limits, indexEnv)
+	changes, err := diffFromIsolatedIndex(ctx, dir, base, limits, indexEnv)
 	return changes, errors.Join(err, releaseIndex())
 }
 

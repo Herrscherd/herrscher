@@ -6257,6 +6257,11 @@
     "other": "session name"
   },
   {
+    "id": "cli.session.create.base_ignored",
+    "description": "Notice: the base requested for the session was not applied",
+    "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"
+  },
+  {
     "id": "cli.session.changes.no_base",
     "description": "Error: no base branch can be found for the session's repository",
     "other": "session {{.Name}} has no base branch: the repository has neither origin/HEAD nor a local main or master"

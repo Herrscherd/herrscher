@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -70,7 +71,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
-	banner := h.sessionBanner(h.noticeLanguage(req.lang), place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared) + h.mcpProfileLine(h.noticeLanguage(req.lang), place.mcp)
+	banner := h.sessionBanner(h.noticeLanguage(req.lang), place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared) + h.mcpProfileLine(h.noticeLanguage(req.lang), place.mcp) + h.baseIgnoredLine(h.noticeLanguage(req.lang), req.base, place.space.base)
 	if req.admin != nil {
 		h.warnIfFailed(req.admin.Send(ctx, sess.ChannelID, banner), "send banner for "+req.name)
 	} else {
@@ -204,7 +205,7 @@ func newSessionRecord(req createRequest, space workspace, project, runDir string
 	runtime, options := req.runtime, req.options
 	return state.Session{
 		Name: req.name, Cmd: runtime.cmd, Backend: runtime.backend, Vendor: runtime.vendor, ModelID: runtime.model,
-		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: req.base, Project: project, Agent: runtime.agent,
+		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: space.base, Project: project, Agent: runtime.agent,
 		MemoryProject: options.memProject, MemoryAgent: options.memAgent, ProjectPinned: options.projectPinned,
 		Parent: options.parent, Gateways: options.gateways, Extractor: options.extractor, Journal: options.journal,
 		ConsolidateEvery: options.consolidateEvery, CostCap: options.caps.cost, TokenCap: options.caps.tokens,
@@ -218,4 +219,11 @@ func (h *Handler) checkCreateBase(base string) error {
 		return localize(h.messages, h.currentLanguage(), err.Error(), clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
 	}
 	return nil
+}
+
+func (h *Handler) baseIgnoredLine(lang i18n.Language, requested, applied string) string {
+	if requested == "" || requested == applied {
+		return ""
+	}
+	return "\n" + h.textIn(lang, clitext.SessionCreateBaseIgnored, clitext.Params{clitext.ParamRef: strconv.Quote(requested)})
 }

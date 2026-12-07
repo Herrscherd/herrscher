@@ -43,7 +43,7 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			if dir == "" {
 				return contracts.Result{}, messages.Failure(language, errSessionChangesNoDir, errSessionChangesNoDir.key, params)
 			}
-			changes, err := sessiondiff.DiffAgainst(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
+			changes, err := sessiondiff.Diff(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
 			if err != nil {
 				return contracts.Result{}, sessionChangesFailure(messages, language, params, err)
 			}

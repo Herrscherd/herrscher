@@ -3,6 +3,8 @@ package manager
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
@@ -51,5 +53,54 @@ func TestSessionCreateRefusesBaseLikeFlagBeforeAnyWork(t *testing.T) {
 	}
 	if _, ok := st.FindSession("gamma"); ok {
 		t.Fatal("refused base still persisted a session")
+	}
+}
+
+func TestSessionCreateRecordsHeadBaseWhenNoBaseGiven(t *testing.T) {
+	h, _, _, wt, _, st := newTestHandler(t, "")
+	wt.headBase = "develop"
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "beta")); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	sess, ok := st.FindSession("beta")
+	if !ok || sess.Base != "develop" {
+		t.Fatalf("head branch not recorded as base: %+v", sess)
+	}
+}
+
+func TestSessionCreateDoesNotRecordUnappliedBaseAndSaysSo(t *testing.T) {
+	h, _, _, wt, _, st := newTestHandler(t, "")
+	wt.unapplied = true
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := h.sessionCreateRun(context.Background(), args("name", "beta", "base", "session/alpha"))
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	sess, ok := st.FindSession("beta")
+	if !ok || sess.Base != "" {
+		t.Fatalf("unapplied base recorded: %+v", sess)
+	}
+	if !strings.Contains(fmt.Sprint(res.Data()), `"session/alpha"`) {
+		t.Fatalf("reply does not name the base that was not applied: %v", res.Data())
+	}
+}
+
+func TestSessionCreateRecordsNoBaseOutsideGitRepo(t *testing.T) {
+	h, _, _, wt, _, st := newTestHandler(t, "")
+	wt.notGit = true
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "beta", "base", "session/alpha")); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	sess, ok := st.FindSession("beta")
+	if !ok || sess.Base != "" {
+		t.Fatalf("base recorded for a session with no worktree: %+v", sess)
 	}
 }

@@ -1,0 +1,55 @@
+package state
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSessionBaseSurvivesReload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	st := NewState(path)
+	if err := st.AddSession(Session{Name: "alpha", ChannelID: "chan-alpha", Base: "feat"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, ok := loaded.FindSession("alpha")
+	if !ok || sess.Base != "feat" {
+		t.Fatalf("base lost on reload: %+v", sess)
+	}
+}
+
+func TestSessionWithoutBaseWritesNoBaseKey(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	st := NewState(path)
+	if err := st.AddSession(Session{Name: "old", ChannelID: "chan-old"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"base":`) {
+		t.Fatalf("state written without a base still carries a base key: %s", raw)
+	}
+	loaded, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, ok := loaded.FindSession("old")
+	if !ok || sess.Base != "" {
+		t.Fatalf("session without base loaded with base %q", sess.Base)
+	}
+}

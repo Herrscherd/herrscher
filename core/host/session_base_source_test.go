@@ -2,9 +2,10 @@ package host
 
 import (
 	"encoding/json"
-	"strings"
+	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -67,7 +68,7 @@ func TestSessionChangesRefusesRecordedBaseLikeFlag(t *testing.T) {
 	reg := changesRegistry(t, st)
 
 	_, err := runChanges(t, reg, "--name=delta", "--json")
-	if err == nil || !strings.Contains(err.Error(), "starts with a dash") {
+	if !errors.Is(err, gitref.ErrLooksLikeFlag) {
 		t.Fatalf("err = %v, want refusal for a base starting with a dash", err)
 	}
 }

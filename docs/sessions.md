@@ -45,14 +45,18 @@ session on another [host](remote.md), or in a scratch directory, has none.
 ## Reading a session's changes
 
 `herrscher session changes --name <session> --json` returns the diff of the
-session's worktree against its base. A session created with `--base <ref>`
-records that ref in the state file as `base`, and the verb compares against it:
-`baseSource` is then `recorded`. A session created without one, or created
-before the base was recorded, has no recorded base: the verb resolves the
-repository's default branch on each call, `origin/HEAD` when it is set,
-otherwise the local `main` or `master`, and `baseSource` is `inferred`. A base
-starting with a dash is refused, at creation and when reading, because git would
-read it as an option. The comparison starts at the merge base of `HEAD` and the base, and
+session's worktree against its base. When the session is created, the base is
+recorded in the state file as `base`: the ref given with `--base`, or, without
+one, the branch `HEAD` was on when the worktree was made, or its commit when
+`HEAD` was detached. `baseSource` is then `recorded`. When the requested base
+is not applied, because the session's branch or worktree already existed or the
+directory is not a git repository, nothing is recorded and the create reply says
+so. A session with no recorded base, including one created before the base was
+recorded, falls back to the repository's default branch on each call,
+`origin/HEAD` when it is set, otherwise the local `main` or `master`, and
+`baseSource` is `inferred`. A base starting with a dash is refused, at creation
+and when reading, because git would read it as an option. The comparison starts
+at the merge base of `HEAD` and the base, and
 includes uncommitted and untracked files, ignored files excluded.
 
 The verb only reads. It writes nothing to the state file, sends no event and

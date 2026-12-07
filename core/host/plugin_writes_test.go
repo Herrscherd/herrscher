@@ -84,6 +84,27 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 	}
 }
 
+func TestAnUndeclaredPluginVerbIsRefusedWithItsReason(t *testing.T) {
+	rig, verbs := newPluginWritesRig(t, pluginWritesAllow)
+	comment := contracts.New("chat", "channel", "pin").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		verbs.posts.Add(1)
+		return contracts.DataResult("commented"), nil
+	})
+	if err := addVerbs(rig.hub.reg, comment); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
+		t.Fatal(err)
+	}
+	err := <-rig.dispatchAsync(t, []string{"chat", "channel", "pin", "--text", "hi"})
+	if err == nil || !strings.Contains(err.Error(), "this verb declares no resource or level, so only the owner runs it: a plugin verb") {
+		t.Fatalf("undeclared verb error = %v, want the reason it is refused", err)
+	}
+	if verbs.posts.Load() != 0 {
+		t.Fatalf("posts = %d, want the undeclared verb never run", verbs.posts.Load())
+	}
+}
+
 func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
 	rig, verbs := newPluginWritesRig(t, pluginWritesAsk)
 	if err := rig.store.AddApprovalRule("allow Herrscher(chat channel post *)"); err != nil {

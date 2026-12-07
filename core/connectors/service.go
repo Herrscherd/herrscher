@@ -40,6 +40,8 @@ var (
 	ErrPathRequired = errors.New("name a path inside the instance")
 	// ErrOperatorOnly reports an admin operation a session asked for: only the operator runs it.
 	ErrOperatorOnly = errors.New("only the operator runs this operation, never a session, not even with the operator's approval")
+	// ErrUnknownEffect reports an operation whose effect the host has no access level for, so no grant can reach it.
+	ErrUnknownEffect = errors.New("the connector declares an effect the host does not know, so no grant reaches it")
 	// ErrUndeclaredSecret reports a sign in that returned a secret its kind does not store.
 	ErrUndeclaredSecret = errors.New("the sign in returned a secret its kind does not declare")
 )
@@ -218,11 +220,25 @@ func (a *admission) sink() (contracts.OperationParam, bool) {
 
 func (a *admission) changes() bool { return a.spec.Effect != contracts.EffectRead }
 
-func need(effect contracts.Effect) Access {
-	if effect == contracts.EffectRead {
+func needLevel(level contracts.Level) Access {
+	if level == contracts.LevelRead {
 		return AccessRead
 	}
+	if level == contracts.LevelSend {
+		return AccessSend
+	}
 	return AccessWrite
+}
+
+func need(effect contracts.Effect) (Access, bool) {
+	levels := map[contracts.Effect]Access{
+		contracts.EffectRead:  AccessRead,
+		contracts.EffectWrite: AccessWrite,
+		contracts.EffectSend:  AccessSend,
+		contracts.EffectAdmin: AccessNone,
+	}
+	access := levels[effect]
+	return access, access != AccessNone
 }
 
 // Admit checks everything that does not need the connector: the operation,
@@ -290,6 +306,18 @@ func (s Service) admit(caller Caller, request Request) (admission, error) {
 	return admitted, s.admitLocal(caller, spec, request)
 }
 
+// Reaches reports whether the caller holds on the named instance the access a declared level needs. The admin level is the operator's alone.
+func (s Service) Reaches(caller Caller, name string, level contracts.Level) bool {
+	if caller.isOperator() {
+		return true
+	}
+	if level == contracts.LevelAdmin {
+		return false
+	}
+	instance, err := s.catalog.Find(name)
+	return err == nil && instance.AccessOf(caller.Agent).Allows(needLevel(level))
+}
+
 func (s Service) admitCaller(caller Caller, name string, effect contracts.Effect) (Instance, error) {
 	if !caller.isOperator() && caller.Incarnation == "" {
 		return Instance{}, ErrNoIncarnation
@@ -301,8 +329,12 @@ func (s Service) admitCaller(caller Caller, name string, effect contracts.Effect
 	if err != nil || caller.isOperator() {
 		return instance, err
 	}
-	if held := instance.AccessOf(caller.Agent); !held.Allows(need(effect)) {
-		return Instance{}, &AccessDeniedError{Family: s.catalog.family, Instance: name, Agent: caller.Agent, Need: need(effect), Held: held}
+	access, grantable := need(effect)
+	if !grantable {
+		return Instance{}, ErrUnknownEffect
+	}
+	if held := instance.AccessOf(caller.Agent); !held.Allows(access) {
+		return Instance{}, &AccessDeniedError{Family: s.catalog.family, Instance: name, Agent: caller.Agent, Need: access, Held: held}
 	}
 	return instance, nil
 }

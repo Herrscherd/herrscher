@@ -65,6 +65,55 @@ What a plugin hands over is decided at startup rather than at compile time. A
 factory that looks at the machine and finds the tool its playbook describes is
 not installed returns nothing, and the daemon says which plugin declined and why.
 
+## Declaring the resource and the level of a verb
+
+A contributed verb says what it touches through its name. The table in
+`herrscher-contracts` (`AccessOf`) maps each declared verb to the resource it
+reaches and the level it asks for:
+
+| Resource   | Level | Verbs                                                        |
+|------------|-------|--------------------------------------------------------------|
+| folder     | read  | `drive ls`, `drive read`                                     |
+| folder     | write | `drive write`                                                |
+| mailbox    | read  | `mail ls`, `mail labels`, `mail read`                        |
+| mailbox    | write | `mail draft`                                                 |
+| mailbox    | send  | `mail send`                                                  |
+| connection | read  | `calendar calendars`, `calendar events`, `calendar free`, `channel read` |
+| connection | write | `calendar create`, `message delete`, `message edit`, `message react`, `message unreact` |
+| connection | send  | `channel post`, `message reply`                              |
+| connection | admin | `calendar invite`                                            |
+
+The level `admin` is the operator's alone: a session never runs it, whatever its
+role, as the connector effect `admin` says. A declared level always matches the
+effect of its connector operation, and a test in the root package fails when they
+differ.
+
+A verb outside this table is undeclared. An undeclared verb of a gateway runs for
+the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
+it, and a session cannot put it to the operator either. The refusal says the verb
+declares no resource or level. An undeclared verb of a connector is not refused by
+that rule: it follows its connector class, which a session's call passes through
+the effect of the operation before the operator is asked.
+
+For a verb of a connector, the declared level is checked against the grant the
+subject holds on the instance (`connectors.Service.Reaches`): a read needs a read
+grant, a write needs a write grant, a send needs a send grant, and admin is the
+operator's alone. A missing level is refused with the level named. A grant is set
+per instance, so an agent that needs a read on one folder and a write on another
+needs one connector instance per folder.
+
+A subject that holds the send grant on an instance sends without asking per call, the
+steward included: the grant is the operator's consent to the sends of that instance.
+A write grant never passes a send, and only the operator runs an admin verb.
+
+For a verb of a gateway, the declared level is informative until a grant store
+exists for gateways: only the role rule decides who runs it.
+
+
+A new verb, one the table does not hold yet, is added to `herrscher-contracts`
+first, with its resource and level, and a test that fails until it is there. Until
+then the daemon refuses it to every role but the owner.
+
 ## Connectors
 
 A connector plugin brings an external capability an agent reads from or acts
@@ -75,10 +124,10 @@ everything else, the same way for every connector, with no change to the core:
 |---|---|
 | a family, such as `drive` | the verbs `<family> <operation>` on the command line and the daemon, the operator's verbs `<family> list\|log\|grant\|remove\|add\|usage\|prune`, and a line in `herrscher health` |
 | its kinds, each with its sign in | `herrscher <family> add <name> --kind <kind>` in your terminal, which asks each secret without echo or reads it from `--<key>-env`, never from a flag, and stores it in the vault as `connector.<family>.<name>`; for a kind that signs in through a link, the add a session asks for, with the link posted to you alone |
-| each operation's effect: read, write or admin | a read runs under read access and gets a [self tool](self-tools.md); a write needs write access and is [asked](approvals.md) every time, of a steward and a bypass session too; an admin operation is yours alone and never asked on a session's behalf |
+| each operation's effect: read, write, send or admin | a read runs under read access and gets a [self tool](self-tools.md); a write needs write access and is [asked](approvals.md) every time, of a steward and a bypass session too; a send needs send access and runs at once under it, with no question per call, the grant being the approval; an admin operation is yours alone and never asked on a session's behalf |
 | an operation declared `Proposable` | for a session, the verb `propose-<op>`, which writes nothing and asks nothing: the proposal waits in the family's ledger, and you decide with `proposals`, `keep` and `ignore`, which are yours alone |
 | an operation with an occupation window (its `from` and `to` parameters) | the occupations of that window with the call, the active scheduled runs of herrscher, so the plugin can check a slot against them; an invalid or oversized window receives none |
-| each parameter's role | the instance and the access the agent holds on it, none, read or write, granted by you alone; paths checked inside the folders the instance exposes before any question; local files opened in the session's worktree only, never through a link, a FIFO, `.git` or a file that steers the agent; the canonical subject of the question |
+| each parameter's role | the instance and the access the agent holds on it, none, read, write or send, granted by you alone; paths checked inside the folders the instance exposes before any question; local files opened in the session's worktree only, never through a link, a FIFO, `.git` or a file that steers the agent; the canonical subject of the question |
 | nothing more | the [journal](drives.md#the-journal) of every call, under the session's incarnation, written before the result is returned, within the quota of the session's delegation tree |
 
 herrscher never hands the plugin a verb, a session, an access, a question nor

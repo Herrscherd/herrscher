@@ -232,7 +232,9 @@ func (v *connectorVerbs) class(path []string) authz.ConnectorClass {
 			return authz.ConnectorRead
 		case contracts.EffectWrite:
 			return authz.ConnectorAsk
-		case contracts.EffectAdmin, contracts.EffectSend:
+		case contracts.EffectSend:
+			return authz.ConnectorSend
+		case contracts.EffectAdmin:
 			return authz.ConnectorOperatorOnly
 		}
 	}
@@ -355,6 +357,18 @@ func (v *connectorVerbs) instanceOf(input contracts.Input) (string, error) {
 
 func (v *connectorVerbs) caller(ctx context.Context) connectors.Caller {
 	return connectorCallerOf(v.store, principalOf(ctx))
+}
+
+func (v *connectorVerbs) reaches(ctx context.Context, path []string, input contracts.Input, level contracts.Level) (bool, error) {
+	spec, ok := v.operationOf(path)
+	if !ok {
+		return false, nil
+	}
+	request, err := v.request(spec, input)
+	if err != nil {
+		return false, err
+	}
+	return v.service.Reaches(v.caller(ctx), request.Target, level), nil
 }
 
 func connectorCallerOf(store *state.State, principal authz.Principal) connectors.Caller {

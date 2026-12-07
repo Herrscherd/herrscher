@@ -10,9 +10,7 @@ func (s *State) SetFinishedTurn(name, turnID string) error {
 	return s.setSessionField(name, func(sess *Session) *string { return &sess.FinishedTurn }, turnID)
 }
 
-// SetFinishedTurnAndResumeToken records that the turn was completed and keeps the resume token it produced, in one
-// save written before the reply, so a restart neither announces the turn as interrupted nor loses its conversation.
-// An empty token leaves the stored one as it is.
+// SetFinishedTurnAndResumeToken stores the finished turn and its resume token in one save.
 func (s *State) SetFinishedTurnAndResumeToken(name, turnID, token string) error {
 	return s.commit(func() (func(), bool) {
 		idx, ok := s.sessionIndexLocked(name)

@@ -156,26 +156,27 @@ func (s Session) BoundGateways() []string {
 
 // State is the daemon's persisted configuration. All access is mutex-guarded.
 type State struct {
-	mu             sync.Mutex                                             `json:"-"`
-	path           string                                                 `json:"-"`
-	write          func(name string, data []byte, perm os.FileMode) error `json:"-"`
-	gen            uint64                                                 `json:"-"`
-	snapshotMu     sync.Mutex                                             `json:"-"`
-	snapshot       []byte                                                 `json:"-"`
-	snapshotGen    uint64                                                 `json:"-"`
-	writeMu        sync.Mutex                                             `json:"-"`
-	lastWritten    []byte                                                 `json:"-"`
-	flushedGen     uint64                                                 `json:"-"`
-	flushedErr     error                                                  `json:"-"`
-	openingPR      map[string]bool                                        `json:"-"`
-	Format         int                                                    `json:"format"`
-	hostSlots      map[string]int                                         `json:"-"`
-	sessionGone    []func(name string)                                    `json:"-"`
-	sessionRenamed []func(oldName, newName string)                        `json:"-"`
-	Home           HomeRef                                                `json:"home"`
-	Workspace      string                                                 `json:"workspace,omitempty"`
-	Source         string                                                 `json:"source,omitempty"`
-	OperatorLang   string                                                 `json:"operator_lang,omitempty"`
+	mu              sync.Mutex                                             `json:"-"`
+	path            string                                                 `json:"-"`
+	write           func(name string, data []byte, perm os.FileMode) error `json:"-"`
+	gen             uint64                                                 `json:"-"`
+	snapshotMu      sync.Mutex                                             `json:"-"`
+	snapshot        []byte                                                 `json:"-"`
+	snapshotGen     uint64                                                 `json:"-"`
+	writeMu         sync.Mutex                                             `json:"-"`
+	lastWritten     []byte                                                 `json:"-"`
+	lastWrittenInfo os.FileInfo                                            `json:"-"`
+	flushedGen      uint64                                                 `json:"-"`
+	flushedErr      error                                                  `json:"-"`
+	openingPR       map[string]bool                                        `json:"-"`
+	Format          int                                                    `json:"format"`
+	hostSlots       map[string]int                                         `json:"-"`
+	sessionGone     []func(name string)                                    `json:"-"`
+	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
+	Home            HomeRef                                                `json:"home"`
+	Workspace       string                                                 `json:"workspace,omitempty"`
+	Source          string                                                 `json:"source,omitempty"`
+	OperatorLang    string                                                 `json:"operator_lang,omitempty"`
 	// Approvals is the daemon-wide rule set, stored rendered ("ask Bash(git
 	// push*)") rather than structured: it is what the operator typed, it reads
 	// back out of the file, and parsing is already the check that runs before a
@@ -385,18 +386,16 @@ func (s *State) commit(change func() (undo func(), changed bool)) error {
 	if err == nil {
 		return nil
 	}
-	return errors.Join(err, s.revert(undo))
+	s.revert(undo)
+	return err
 }
 
-func (s *State) revert(undo func()) error {
+func (s *State) revert(undo func()) bool {
 	s.mu.Lock()
 	undo()
 	gen, err := s.stageLocked()
 	s.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	return s.flush(gen)
+	return err == nil && s.flush(gen) == nil
 }
 
 func (s *State) stageLocked() (uint64, error) {
@@ -427,17 +426,31 @@ func (s *State) flush(gen uint64) error {
 }
 
 func (s *State) writeSnapshot(buf []byte) error {
-	if s.lastWritten != nil && bytes.Equal(buf, s.lastWritten) {
+	if s.sameAsDisk(buf) {
 		return nil
 	}
+	s.lastWritten, s.lastWrittenInfo = nil, nil
 	if err := os.MkdirAll(filepath.Dir(s.path), privateDirMode); err != nil {
 		return err
 	}
 	if err := s.writeFile(s.path, buf, privateFileMode); err != nil {
 		return err
 	}
-	s.lastWritten = buf
+	info, err := os.Stat(s.path)
+	if err != nil {
+		return err
+	}
+	s.lastWritten, s.lastWrittenInfo = buf, info
 	return nil
+}
+
+func (s *State) sameAsDisk(buf []byte) bool {
+	if s.lastWritten == nil || !bytes.Equal(buf, s.lastWritten) {
+		return false
+	}
+	info, err := os.Stat(s.path)
+	return err == nil && os.SameFile(info, s.lastWrittenInfo) &&
+		info.Size() == s.lastWrittenInfo.Size() && info.ModTime().Equal(s.lastWrittenInfo.ModTime())
 }
 
 func (s *State) writeFile(name string, data []byte, perm os.FileMode) error {

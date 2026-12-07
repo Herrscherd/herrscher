@@ -135,3 +135,66 @@ func TestFinishedTurnAndResumeTokenAreStoredInOneSave(t *testing.T) {
 		t.Fatalf("file = finished %q, token %q, want turn-1 and new", got.FinishedTurn, got.ResumeToken)
 	}
 }
+
+func TestSaveWritesTheBytesAgainAfterAFailedWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewState(path)
+	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old"}))
+	var calls int
+	s.write = func(name string, data []byte, perm os.FileMode) error {
+		calls++
+		if calls == 1 {
+			return errInjectedSave
+		}
+		return atomicfile.Write(name, data, perm)
+	}
+
+	if err := s.SetResumeToken("main", "new"); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetResumeToken error = %v, want the save failure", err)
+	}
+	if calls != 2 {
+		t.Fatalf("writes = %d, want the reverted state written again after the failure", calls)
+	}
+}
+
+func TestSaveRewritesAFileRemovedOutsideTheProcess(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewState(path)
+	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, os.Remove(path))
+
+	must(t, s.Save())
+
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("state file after Save of an unchanged state: %v, want it rewritten", err)
+	}
+}
+
+func TestFailedWriteDoesNotOverwriteAConcurrentNewerValue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewState(path)
+	must(t, s.AddSession(Session{Name: "main", ResumeToken: "old"}))
+	var calls int
+	s.write = func(name string, data []byte, perm os.FileMode) error {
+		calls++
+		if calls == 1 {
+			s.mu.Lock()
+			s.Sessions[0].ResumeToken = "newer"
+			s.mu.Unlock()
+			return errInjectedSave
+		}
+		return atomicfile.Write(name, data, perm)
+	}
+
+	if err := s.SetResumeToken("main", "first"); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetResumeToken error = %v, want the save failure", err)
+	}
+	if got, _ := s.FindSession("main"); got.ResumeToken != "newer" {
+		t.Fatalf("memory token = %q after a failed write, want the concurrent newer value", got.ResumeToken)
+	}
+	reloaded, err := LoadState(path)
+	must(t, err)
+	if got, _ := reloaded.FindSession("main"); got.ResumeToken != "newer" {
+		t.Fatalf("disk token = %q, want the concurrent newer value", got.ResumeToken)
+	}
+}

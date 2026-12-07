@@ -54,15 +54,6 @@ type BudgetCheck struct {
 // BudgetGate returns the budget gate of this handler's sessions.
 func (h *Handler) BudgetGate() *SessionBudgetGate { return &SessionBudgetGate{h: h} }
 
-func (g *SessionBudgetGate) usageFor(s state.Session) sessionUsage {
-	entries := state.ReadTranscript(state.TranscriptPath(g.h.partDir, s.Name), 0)
-	aggregated := aggregateUsage(entries).usage
-	if aggregated == nil {
-		return sessionUsage{}
-	}
-	return sessionUsage{cost: aggregated.Cost, tokens: nonNegativeCount(aggregated.TokensIn + aggregated.TokensOut)}
-}
-
 // Check answers both budget questions from one transcript fold: the reason the
 // session must pause ("" = it may run), and, for the turn about to start, how
 // many tokens it may spend before a token cap trips, with capped false when no
@@ -77,14 +68,18 @@ func (g *SessionBudgetGate) usageFor(s state.Session) sessionUsage {
 func (g *SessionBudgetGate) Check(session string) BudgetCheck {
 	handler := g.h
 	sess, ok := handler.st.FindSession(session)
-	if !ok {
+	if !ok || !anyCapSet(sess) {
 		return BudgetCheck{}
 	}
-	own := g.usageFor(sess)
+	own := handler.usageOf(sess)
 	spentCost, stk := own.cost, own.tokens
-	cohort := cohortTotals(sess, handler.st.SnapshotSessions(), g.usageFor)
-	cc, ctk := cohort.cost, cohort.tokens
-	reason := budgetReason(spentCost, stk, sess.CostCap, sess.TokenCap, cc, ctk, sess.CohortCostCap, sess.CohortTokenCap)
+	var cohortCost float64
+	var cohortTokens uint64
+	if sess.CohortCostCap > 0 || sess.CohortTokenCap > 0 {
+		cohort := cohortTotals(sess, handler.st.SnapshotSessions(), handler.usageOf)
+		cohortCost, cohortTokens = cohort.cost, cohort.tokens
+	}
+	reason := budgetReason(spentCost, stk, sess.CostCap, sess.TokenCap, cohortCost, cohortTokens, sess.CohortCostCap, sess.CohortTokenCap)
 	if reason != "" {
 		handler.warnIfFailed(handler.st.SetPausedReason(session, reason), "pause "+session)
 	}
@@ -94,7 +89,7 @@ func (g *SessionBudgetGate) Check(session string) BudgetCheck {
 		headroom, capped = min(headroom, remaining(sess.TokenCap, stk)), true
 	}
 	if sess.CohortTokenCap > 0 {
-		headroom, capped = min(headroom, remaining(sess.CohortTokenCap, ctk)), true
+		headroom, capped = min(headroom, remaining(sess.CohortTokenCap, cohortTokens)), true
 	}
 	if !capped {
 		headroom = 0
@@ -138,4 +133,8 @@ func nonNegativeCount(count int) uint64 {
 		return 0
 	}
 	return uint64(count)
+}
+
+func anyCapSet(sess state.Session) bool {
+	return sess.CostCap > 0 || sess.TokenCap > 0 || sess.CohortCostCap > 0 || sess.CohortTokenCap > 0
 }

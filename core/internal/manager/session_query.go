@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 type sessionJSON struct {
@@ -190,7 +191,7 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 		}
 		return contracts.DataResult(h.text(clitext.SessionLogEmpty, nil)), nil
 	}
-	entries := state.ReadTranscript(state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
+	entries := transcripts.Last(state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
 	if input.JSON {
 		if entries == nil {
 			entries = []state.TranscriptEntry{}

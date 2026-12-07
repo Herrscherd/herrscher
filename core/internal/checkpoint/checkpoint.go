@@ -52,10 +52,7 @@ var (
 	ErrOutsideWorktree = errors.New("path outside worktree")
 )
 
-// Store serializes the git operations of each worktree of one process, so that
-// two checkpoints under one key cannot take the same number and worktrees never
-// wait for each other. Its zero value is ready to use, and a Store must not be
-// copied after its first use.
+// Store serializes the git operations of each worktree, so two checkpoints under one key never share a number.
 type Store struct {
 	mu   sync.Mutex
 	dirs map[string]*sync.Mutex

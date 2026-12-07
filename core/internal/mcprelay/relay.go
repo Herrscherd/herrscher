@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -27,13 +28,19 @@ const (
 )
 
 var (
-	errStatus       = errors.New("the MCP server answered with an HTTP error")
-	errUnauthorized = errors.New("the MCP server refused the token even after renewal")
-	errStalled      = errors.New("the MCP server stopped answering")
-	errTooLarge     = fmt.Errorf("the request is larger than %d bytes", maxMessageBytes)
+	errStatus           = errors.New("the MCP server answered with an HTTP error")
+	errUnauthorized     = errors.New("the MCP server refused the token even after renewal")
+	errStalled          = errors.New("the MCP server stopped answering")
+	errTooLarge         = fmt.Errorf("the request is larger than %d bytes", maxMessageBytes)
+	errInsecureRedirect = errors.New("the MCP server redirected the token to a non-https address")
+	errTooManyRedirects = errors.New("the MCP server redirected too many times")
 )
 
-const defaultStall = 2 * time.Minute
+const (
+	defaultStall = 2 * time.Minute
+	dialBudget   = 30 * time.Second
+	maxRedirects = 5
+)
 
 // HeaderSource returns the headers that authorize one request, renewing the token first when renew is set.
 type HeaderSource func(ctx context.Context, renew bool) (map[string]string, error)
@@ -61,7 +68,7 @@ type relay struct {
 // Serve reads one JSON-RPC message per line from in and writes the upstream replies to out, one per line.
 func Serve(ctx context.Context, requests io.Reader, out io.Writer, cfg Config) error {
 	if cfg.Client == nil {
-		cfg.Client = http.DefaultClient
+		cfg.Client = NewClient()
 	}
 	reader := bufio.NewReaderSize(requests, scanBufferBytes)
 	relayer := &relay{cfg: cfg}
@@ -79,6 +86,28 @@ func Serve(ctx context.Context, requests io.Reader, out io.Writer, cfg Config) e
 			return nil
 		}
 	}
+}
+
+// NewClient returns the HTTP client of a relay, which ignores the proxy of the environment and follows redirects to https only.
+func NewClient() *http.Client {
+	dialer := &net.Dialer{Timeout: dialBudget}
+	return &http.Client{
+		Transport: &http.Transport{
+			DialContext:         dialer.DialContext,
+			TLSHandshakeTimeout: dialBudget,
+		},
+		CheckRedirect: refuseInsecureRedirect,
+	}
+}
+
+func refuseInsecureRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return errTooManyRedirects
+	}
+	if req.URL.Scheme != "https" {
+		return errInsecureRedirect
+	}
+	return nil
 }
 
 func readLine(reader *bufio.Reader) (line []byte, tooLong bool, err error) {

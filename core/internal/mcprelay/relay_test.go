@@ -221,3 +221,28 @@ func TestRelayAnswersAnOversizedRequestAndServesTheNext(t *testing.T) {
 		t.Fatalf("upstream hits = %d, want only the next request forwarded", upstream.hits.Load())
 	}
 }
+
+func TestRelayClientNeverUsesAProxyFromTheEnvironment(t *testing.T) {
+	transport, ok := NewClient().Transport.(*http.Transport)
+	if !ok {
+		t.Fatal("the relay client has no HTTP transport")
+	}
+	if transport.Proxy != nil {
+		t.Fatal("the relay client reads a proxy from the environment, the token would pass through it")
+	}
+}
+
+func TestRelayRefusesARedirectToAPlainHTTPAddress(t *testing.T) {
+	elsewhere := newFakeUpstream(t)
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elsewhere.server.URL, http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(redirector.Close)
+	lines := run(t, listLine+"\n", Config{URL: redirector.URL, Headers: headersFixed(map[string]string{"Authorization": goodAuth})})
+	if len(lines) != 1 || !strings.Contains(lines[0], `"id":2`) || !strings.Contains(lines[0], `"code":-32603`) {
+		t.Fatalf("replies = %q, want an error reply for the refused redirect", lines)
+	}
+	if elsewhere.hits.Load() != 0 {
+		t.Fatalf("the redirect target received %d requests, want none", elsewhere.hits.Load())
+	}
+}

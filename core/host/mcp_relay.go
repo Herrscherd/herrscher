@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"io"
-	"net/http"
 
 	"github.com/Herrscherd/herrscher/core/internal/mcprelay"
 )
@@ -13,5 +12,5 @@ func RunMCPRelay(ctx context.Context, layout RuntimeLayout, owner *Messages, req
 	headers := func(ctx context.Context, renew bool) (map[string]string, error) {
 		return FetchMCPHeaders(ctx, layout, owner, name, renew)
 	}
-	return mcprelay.Serve(ctx, requests, out, mcprelay.Config{URL: upstream, Client: http.DefaultClient, Headers: headers})
+	return mcprelay.Serve(ctx, requests, out, mcprelay.Config{URL: upstream, Client: mcprelay.NewClient(), Headers: headers})
 }

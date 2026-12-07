@@ -1,6 +1,8 @@
 package transcripts
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -39,6 +41,9 @@ type cachedSummary struct {
 func (c *Cache) Summary(path string) Summary {
 	info, err := os.Stat(filepath.Clean(path))
 	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			c.Forget(path)
+		}
 		return Summary{}
 	}
 	c.mu.Lock()

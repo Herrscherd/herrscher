@@ -3,6 +3,7 @@ package transcripts
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
@@ -83,5 +84,44 @@ func TestTallyOfAMissingTranscriptIsEmptyAndForgetsARemovedOne(t *testing.T) {
 	writeFile(t, path, `{"ts":"t5","role":"user","text":"new life"}`+"\n")
 	if got := cache.Tally(path); got.Entries != 1 || got.LastUser != "new life" {
 		t.Fatalf("recreated transcript tally = %+v", got)
+	}
+}
+
+func TestTallyClipsTheLastTextAndUserToTextMax(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	long := strings.Repeat("é", TextMax+60)
+	writeFile(t, path, `{"ts":"t1","role":"user","text":"`+long+`"}`+"\n"+
+		`{"ts":"t2","role":"assistant","text":"`+long+`","cost":1}`+"\n")
+	cache := NewCache()
+	got := cache.Tally(path)
+	want := strings.Repeat("é", TextMax)
+	if got.LastUser != want || got.LastText != want {
+		t.Fatalf("LastUser has %d runes, LastText %d, want %d each", len([]rune(got.LastUser)), len([]rune(got.LastText)), TextMax)
+	}
+}
+
+func TestTallyDropsTheEntryOfATranscriptThatIsGone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	writeFile(t, path, `{"ts":"t1","role":"assistant","text":"a","cost":1}`+"\n")
+	cache := NewCache()
+	cache.Tally(path)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	cache.Tally(path)
+	if n := len(cache.files); n != 0 {
+		t.Fatalf("cache still holds %d folds for a transcript that is gone", n)
+	}
+}
+
+func TestForgetDropsTheFoldAndTheSummaryOfATranscript(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	writeFile(t, path, `{"ts":"t1","role":"assistant","text":"a","cost":1}`+"\n")
+	cache := NewCache()
+	cache.Tally(path)
+	cache.Summary(path)
+	cache.Forget(path)
+	if n := len(cache.files) + len(cache.summaries); n != 0 {
+		t.Fatalf("cache still holds %d entries after Forget", n)
 	}
 }

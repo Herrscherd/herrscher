@@ -11,7 +11,6 @@ const (
 	overviewArchived = "archived"
 	overviewIdle     = "idle"
 	overviewReview   = "review"
-	overviewTextMax  = 240
 )
 
 // SessionOverview is one row of the sessions board: a session's state, what it
@@ -40,14 +39,6 @@ func classifySession(waiting, working, archived, review bool) string {
 	default:
 		return overviewIdle
 	}
-}
-
-func clipOverviewText(text string) string {
-	runes := []rune(text)
-	if len(runes) > overviewTextMax {
-		return string(runes[:overviewTextMax])
-	}
-	return text
 }
 
 type overviewSource struct {
@@ -79,7 +70,7 @@ func (src overviewSource) overviews() []SessionOverview {
 			Cost:       tally.Cost,
 			LastTs:     tally.LastTs,
 			LastDoneTs: tally.LastDone,
-			LastText:   clipOverviewText(tally.LastText),
+			LastText:   tally.LastText,
 		})
 	}
 	return out

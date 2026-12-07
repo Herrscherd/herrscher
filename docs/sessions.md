@@ -87,7 +87,19 @@ counts and no patch text. `patch` holds at most 64 KiB per file, and the patches
 of one answer together at most 512 KiB. A file whose patch was cut has
 `truncated: true`, and the top-level `truncated` is true when any file was cut.
 Line counts in `totals` and `added`/`removed` are never cut. A session on another
-host is refused, and so is a repository with no base branch.
+host is refused, and so is a repository with no base branch, or a session with
+no directory yet.
+
+An untracked file is read only when it is no larger than 64 KiB and does not
+look binary. A larger untracked file is listed with `truncated: true`, `added: 0`
+and no patch, so its line count is not known and the answer is marked truncated.
+At most 1000 files are listed in one answer; past that the answer is truncated.
+Git runs without optional locks and without terminal prompts, and every diff
+ignores the user's colour, external diff and textconv settings, so the output
+does not depend on the caller's git configuration.
+
+A member can read a session's changes. A viewer and an agent cannot, because the
+patch text is the session's own work and not a status line.
 
 ## Listing worktrees
 
@@ -111,9 +123,14 @@ with `"session": null`.
 `dirty` counts uncommitted and untracked changes. `merged` is true when the
 worktree's HEAD is reachable from its base branch, and `null` when no base branch
 can be resolved. A session whose worktree directory no longer exists is listed
-with `"missing": true` and empty `branch` and `head`. Orphans are only found in
+with `"missing": true` and empty `branch` and `head`. A linked worktree that git
+can no longer read is listed with `"broken": true` and no git fields. An orphan is
+a directory under `.herrscher-sessions/<instance>/` that git recognises as its own
+worktree root; any other stray directory is skipped. Orphans are only found in
 repositories that a session of this instance points to, and the disk size of a
 worktree is not reported.
+
+A viewer and a member can list worktrees and branches. An agent cannot.
 
 `herrscher worktree branches --project=<name> --json` lists the branches of one
 workspace project's repository, for the new-session dialog. It answers with

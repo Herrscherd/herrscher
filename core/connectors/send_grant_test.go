@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -33,5 +34,19 @@ func TestASessionNeverRunsAnAdminOperationEvenWithSendGrant(t *testing.T) {
 	request := Request{Operation: "purge", Target: "sender", Paths: map[string]string{"path": "Dossier"}}
 	if _, err := service.Run(t.Context(), caller, request); !errors.Is(err, ErrOperatorOnly) {
 		t.Fatalf("an admin operation for a session: Run = %v, want ErrOperatorOnly", err)
+	}
+}
+
+func TestAWriteGrantNeverRunsAnAdminOperation(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	_, service := fakeService(t,
+		Instance{Name: "writer", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessWrite}},
+	)
+	request := Request{Operation: "purge", Target: "writer", Paths: map[string]string{"path": "Dossier"}}
+	if _, err := service.Run(t.Context(), caller, request); !errors.Is(err, ErrOperatorOnly) {
+		t.Fatalf("an admin operation under a write grant: Run = %v, want ErrOperatorOnly", err)
+	}
+	if _, grantable := need(contracts.EffectAdmin); grantable {
+		t.Fatal("the admin effect has an access level a grant can give")
 	}
 }

@@ -2,306 +2,320 @@ package clitext
 
 // Keys of the replies that host commands return to the operator.
 const (
-	HostHomeSet                 = "cli.host.home.set"
-	HostSourceSet               = "cli.host.source.set"
-	HostLangSet                 = "cli.host.lang.set"
-	HostLangReset               = "cli.host.lang.reset"
-	HostSessionLangSet          = "cli.host.session.lang.set"
-	HostSessionLangReset        = "cli.host.session.lang.reset"
-	HostAgentCreated            = "cli.host.agent.created"
-	HostAgentListEmpty          = "cli.host.agent.list_empty"
-	HostAgentSoulUpdated        = "cli.host.agent.soul_updated"
-	HostAgentReplySet           = "cli.host.agent.reply_set"
-	HostAgentShowReply          = "cli.host.agent.show_reply"
-	HostAgentShowChannels       = "cli.host.agent.show_channels"
-	HostAgentShowNoChannels     = "cli.host.agent.show_no_channels"
-	HostAgentShowBot            = "cli.host.agent.show_bot"
-	HostAgentBotSet             = "cli.host.agent.bot_set"
-	HostAgentBotNotSet          = "cli.host.agent.bot_not_set"
-	HostAgentShowSwitch         = "cli.host.agent.show_switch"
-	HostAgentSwitchInherit      = "cli.host.agent.switch_inherit"
-	HostAgentSwitchInvalid      = "cli.host.agent.switch_invalid"
-	HostAgentSwitchOn           = "cli.host.agent.switch_on"
-	HostAgentSwitchOff          = "cli.host.agent.switch_off"
-	HostErrUnknownReplyRule     = "cli.host.err.unknown_reply_rule"
-	HostErrBadChannel           = "cli.host.err.bad_channel"
-	HostErrReadVoice            = "cli.host.err.read_voice"
-	HostErrSetVoice             = "cli.host.err.set_voice"
-	HostServiceRestarting       = "cli.host.service.restarting"
-	HostServiceRebuilt          = "cli.host.service.rebuilt"
-	HostSessionStartedPost      = "cli.host.session.started_post"
-	HostCheckpointNone          = "cli.host.checkpoint.none"
-	HostCheckpointUndone        = "cli.host.checkpoint.undone"
-	HostMemoryRestored          = "cli.host.memory.restored"
-	HostMemoryUnlinked          = "cli.host.memory.unlinked"
-	HostScheduleNone            = "cli.host.schedule.none"
-	HostScheduleRemoved         = "cli.host.schedule.removed"
-	HostScheduleFired           = "cli.host.schedule.fired"
-	HostSchedulePaused          = "cli.host.schedule.paused"
-	HostScheduleResumed         = "cli.host.schedule.resumed"
-	HostApproveNone             = "cli.host.approve.none"
-	HostApproveAllowed          = "cli.host.approve.allowed"
-	HostApproveDenied           = "cli.host.approve.denied"
-	HostApproveRuleRemoved      = "cli.host.approve.rule_removed"
-	HostApproveRuleAdded        = "cli.host.approve.rule_added"
-	HostApproveRuleNone         = "cli.host.approve.rule_none"
-	HostModelsNone              = "cli.host.models.none"
-	HostModelsHidden            = "cli.host.models.hidden"
-	HostModelsRefreshNone       = "cli.host.models.refresh_none"
-	HostModelsDiscovered        = "cli.host.models.discovered"
-	HostModelsDiscoveryKept     = "cli.host.models.discovery_kept"
-	HostRoleNone                = "cli.host.role.none"
-	HostRoleFirstGrant          = "cli.host.role.first_grant"
-	HostRoleGrantable           = "cli.host.role.grantable"
-	HostRoleAgentNote           = "cli.host.role.agent_note"
-	HostRoleGranted             = "cli.host.role.granted"
-	HostRoleRevokedLast         = "cli.host.role.revoked_last"
-	HostRoleRevoked             = "cli.host.role.revoked"
-	HostRoleHolds               = "cli.host.role.holds"
-	HostModelsDiscoveryStatic   = "cli.host.models.discovery_static"
-	HostMemoryForgotten         = "cli.host.memory.forgotten"
-	HostMemoryRecorded          = "cli.host.memory.recorded"
-	HostMemorySkillsNone        = "cli.host.memory.skills_none"
-	HostMemorySkillLastUsed     = "cli.host.memory.skill_last_used"
-	HostMemorySkillRevoked      = "cli.host.memory.skill_revoked"
-	HostMemorySkillApproved     = "cli.host.memory.skill_approved"
-	HostMemorySearchNone        = "cli.host.memory.search_none"
-	HostApproveModeSet          = "cli.host.approve.mode_set"
-	HostApproveSmartNoBackend   = "cli.host.approve.smart_no_backend"
-	HostCheckpointRewound       = "cli.host.checkpoint.rewound"
-	HostScheduleEvery           = "cli.host.schedule.every"
-	HostScheduleCron            = "cli.host.schedule.cron"
-	HostHandoffSession          = "cli.host.handoff.session"
-	HostHandoffSessionNamed     = "cli.host.handoff.session_named"
-	HostHandoffVendorDefault    = "cli.host.handoff.vendor_default"
-	HostHandoffPointer          = "cli.host.handoff.pointer"
-	HostHandoffReport           = "cli.host.handoff.report"
-	HostErrMissingChannel       = "cli.host.err.missing_channel"
-	HostErrNoChannelAdmin       = "cli.host.err.no_channel_admin"
-	HostErrMissingName          = "cli.host.err.missing_name"
-	HostErrMissingPath          = "cli.host.err.missing_path"
-	HostErrUnsupportedLang      = "cli.host.err.unsupported_lang"
-	HostErrSessionLimit         = "cli.host.err.session_limit"
-	HostFaultUnsupportedLang    = "cli.host.fault.unsupported_lang"
-	HostServiceRestartFailed    = "cli.host.service.restart_failed"
-	HostServiceUpdateFailed     = "cli.host.service.update_failed"
-	HostServiceRebuildFailed    = "cli.host.service.rebuilt_restart_failed"
-	HostSessionBudgetPersist    = "cli.host.session.budget_persist"
-	HostErrMissingSoul          = "cli.host.err.missing_soul"
-	HostErrMissingTo            = "cli.host.err.missing_to"
-	HostErrConflictingChannel   = "cli.host.err.conflicting_channel"
-	HostErrConflictingPlacement = "cli.host.err.conflicting_placement"
-	HostErrCloneUnsupported     = "cli.host.err.clone_unsupported"
-	HostErrCloneFailed          = "cli.host.err.clone_failed"
-	HostErrForgeNotConnected    = "cli.host.err.forge_not_connected"
-	HostErrRepoSpec             = "cli.host.err.repo_spec"
-	HostErrConfigCount          = "cli.host.err.config_count"
-	HostErrNoHostRegistered     = "cli.host.err.no_host"
-	HostErrAccountVendor        = "cli.host.err.account_vendor"
-	HostErrAccountRemote        = "cli.host.err.account_remote"
-	HostErrAccountHost          = "cli.host.err.account_host"
-	HostScheduleScheduled       = "cli.host.schedule.scheduled"
-	HostScheduleNoSession       = "cli.host.schedule.no_session"
-	HostScheduleLastRun         = "cli.host.schedule.last_run"
-	HostScheduleNextRun         = "cli.host.schedule.next_run"
-	HostScheduleNever           = "cli.host.schedule.never"
-	HostScheduleDue             = "cli.host.schedule.due"
-	HostScheduleUnknown         = "cli.host.schedule.unknown"
-	HostScheduleLive            = "cli.host.schedule.live"
-	HostScheduleStatusPaused    = "cli.host.schedule.status_paused"
-	HostErrWorktree             = "cli.host.err.worktree"
-	HostErrWorkspaceTaken       = "cli.host.err.workspace_taken"
-	HostErrWorkspaceShared      = "cli.host.err.workspace_shared"
-	HostErrProvisionAgent       = "cli.host.err.provision_agent"
-	HostErrProvisionSession     = "cli.host.err.provision_session"
-	HostErrMCPProfileServer     = "cli.host.err.mcp_profile_server"
-	HostErrMCPProfileRole       = "cli.host.err.mcp_profile_role"
-	HostErrMCPProfileNull       = "cli.host.err.mcp_profile_null"
-	HostErrMCPProfileEmpty      = "cli.host.err.mcp_profile_empty"
-	HostErrPayloadSyntax        = "cli.host.err.payload_syntax"
-	HostErrPayloadType          = "cli.host.err.payload_type"
-	HostErrPayloadOther         = "cli.host.err.payload_other"
-	HostErrPayloadRead          = "cli.host.err.payload_read"
-	HostErrMCPRole              = "cli.host.err.mcp_role"
-	HostErrMaterializeSymlink   = "cli.host.err.materialize_symlink"
-	HostErrMCPTracked           = "cli.host.err.mcp_tracked"
-	HostErrMCPHandEdited        = "cli.host.err.mcp_hand_edited"
-	HostErrMCPForeign           = "cli.host.err.mcp_foreign"
-	HostErrMCPFootprint         = "cli.host.err.mcp_footprint"
-	HostErrMCPSettingsFormat    = "cli.host.err.mcp_settings_format"
-	HostErrMCPSettingsKey       = "cli.host.err.mcp_settings_key"
-	HostErrMCPSettingsDrift     = "cli.host.err.mcp_settings_drift"
-	HostErrMCPBusy              = "cli.host.err.mcp_busy"
-	HostErrFileInUse            = "cli.host.err.file_in_use"
-	HostErrMCPTransport         = "cli.host.err.mcp_transport"
-	HostErrAgentMCPRemoved      = "cli.host.err.agent_mcp_removed"
-	HostErrCreateChannel        = "cli.host.err.create_channel"
-	HostErrCreateForumPost      = "cli.host.err.create_forum_post"
-	HostErrPersist              = "cli.host.err.persist"
-	HostErrInspectChannel       = "cli.host.err.inspect_channel"
-	HostErrReadSoul             = "cli.host.err.read_soul"
-	HostErrAccountOfAgent       = "cli.host.err.account_of_agent"
-	HostAgentListHeader         = "cli.host.agent.list_header"
-	HostPersonAdded             = "cli.host.person.added"
-	HostFaultIdentityUnlinked   = "cli.host.fault.identity_unlinked"
-	HostFaultPersonIDMissing    = "cli.host.fault.person_id_missing"
-	HostFaultPersonOperator     = "cli.host.fault.person_operator"
-	HostFaultApprovalPerson     = "cli.host.fault.approval_person"
-	HostFaultLevelUnheld        = "cli.host.fault.level_unheld"
-	HostFaultPersonIDInvalid    = "cli.host.fault.person_id_invalid"
-	HostFaultPersonIdentityBad  = "cli.host.fault.person_identity_invalid"
-	HostPersonLinked            = "cli.host.person.linked"
+	HostHomeSet                     = "cli.host.home.set"
+	HostSourceSet                   = "cli.host.source.set"
+	HostLangSet                     = "cli.host.lang.set"
+	HostLangReset                   = "cli.host.lang.reset"
+	HostSessionLangSet              = "cli.host.session.lang.set"
+	HostSessionLangReset            = "cli.host.session.lang.reset"
+	HostAgentCreated                = "cli.host.agent.created"
+	HostAgentListEmpty              = "cli.host.agent.list_empty"
+	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
+	HostAgentReplySet               = "cli.host.agent.reply_set"
+	HostAgentShowReply              = "cli.host.agent.show_reply"
+	HostAgentShowChannels           = "cli.host.agent.show_channels"
+	HostAgentShowNoChannels         = "cli.host.agent.show_no_channels"
+	HostAgentShowBot                = "cli.host.agent.show_bot"
+	HostAgentBotSet                 = "cli.host.agent.bot_set"
+	HostAgentBotNotSet              = "cli.host.agent.bot_not_set"
+	HostAgentShowSwitch             = "cli.host.agent.show_switch"
+	HostAgentSwitchInherit          = "cli.host.agent.switch_inherit"
+	HostAgentSwitchInvalid          = "cli.host.agent.switch_invalid"
+	HostAgentSwitchOn               = "cli.host.agent.switch_on"
+	HostAgentSwitchOff              = "cli.host.agent.switch_off"
+	HostErrUnknownReplyRule         = "cli.host.err.unknown_reply_rule"
+	HostErrBadChannel               = "cli.host.err.bad_channel"
+	HostErrReadVoice                = "cli.host.err.read_voice"
+	HostErrSetVoice                 = "cli.host.err.set_voice"
+	HostServiceRestarting           = "cli.host.service.restarting"
+	HostServiceRebuilt              = "cli.host.service.rebuilt"
+	HostSessionStartedPost          = "cli.host.session.started_post"
+	HostCheckpointNone              = "cli.host.checkpoint.none"
+	HostCheckpointUndone            = "cli.host.checkpoint.undone"
+	HostMemoryRestored              = "cli.host.memory.restored"
+	HostMemoryUnlinked              = "cli.host.memory.unlinked"
+	HostScheduleNone                = "cli.host.schedule.none"
+	HostScheduleRemoved             = "cli.host.schedule.removed"
+	HostScheduleFired               = "cli.host.schedule.fired"
+	HostSchedulePaused              = "cli.host.schedule.paused"
+	HostScheduleResumed             = "cli.host.schedule.resumed"
+	HostApproveNone                 = "cli.host.approve.none"
+	HostApproveAllowed              = "cli.host.approve.allowed"
+	HostApproveDenied               = "cli.host.approve.denied"
+	HostApproveRuleRemoved          = "cli.host.approve.rule_removed"
+	HostApproveRuleAdded            = "cli.host.approve.rule_added"
+	HostApproveRuleNone             = "cli.host.approve.rule_none"
+	HostModelsNone                  = "cli.host.models.none"
+	HostModelsHidden                = "cli.host.models.hidden"
+	HostModelsRefreshNone           = "cli.host.models.refresh_none"
+	HostModelsDiscovered            = "cli.host.models.discovered"
+	HostModelsDiscoveryKept         = "cli.host.models.discovery_kept"
+	HostRoleNone                    = "cli.host.role.none"
+	HostRoleFirstGrant              = "cli.host.role.first_grant"
+	HostRoleGrantable               = "cli.host.role.grantable"
+	HostRoleAgentNote               = "cli.host.role.agent_note"
+	HostRoleGranted                 = "cli.host.role.granted"
+	HostRoleRevokedLast             = "cli.host.role.revoked_last"
+	HostRoleRevoked                 = "cli.host.role.revoked"
+	HostRoleHolds                   = "cli.host.role.holds"
+	HostModelsDiscoveryStatic       = "cli.host.models.discovery_static"
+	HostMemoryForgotten             = "cli.host.memory.forgotten"
+	HostMemoryRecorded              = "cli.host.memory.recorded"
+	HostMemorySkillsNone            = "cli.host.memory.skills_none"
+	HostMemorySkillLastUsed         = "cli.host.memory.skill_last_used"
+	HostMemorySkillRevoked          = "cli.host.memory.skill_revoked"
+	HostMemorySkillApproved         = "cli.host.memory.skill_approved"
+	HostMemorySearchNone            = "cli.host.memory.search_none"
+	HostApproveModeSet              = "cli.host.approve.mode_set"
+	HostApproveSmartNoBackend       = "cli.host.approve.smart_no_backend"
+	HostCheckpointRewound           = "cli.host.checkpoint.rewound"
+	HostScheduleEvery               = "cli.host.schedule.every"
+	HostScheduleCron                = "cli.host.schedule.cron"
+	HostHandoffSession              = "cli.host.handoff.session"
+	HostHandoffSessionNamed         = "cli.host.handoff.session_named"
+	HostHandoffVendorDefault        = "cli.host.handoff.vendor_default"
+	HostHandoffPointer              = "cli.host.handoff.pointer"
+	HostHandoffReport               = "cli.host.handoff.report"
+	HostErrMissingChannel           = "cli.host.err.missing_channel"
+	HostErrNoChannelAdmin           = "cli.host.err.no_channel_admin"
+	HostErrMissingName              = "cli.host.err.missing_name"
+	HostErrMissingPath              = "cli.host.err.missing_path"
+	HostErrUnsupportedLang          = "cli.host.err.unsupported_lang"
+	HostErrSessionLimit             = "cli.host.err.session_limit"
+	HostFaultUnsupportedLang        = "cli.host.fault.unsupported_lang"
+	HostServiceRestartFailed        = "cli.host.service.restart_failed"
+	HostServiceUpdateFailed         = "cli.host.service.update_failed"
+	HostServiceRebuildFailed        = "cli.host.service.rebuilt_restart_failed"
+	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
+	HostErrMissingSoul              = "cli.host.err.missing_soul"
+	HostErrMissingTo                = "cli.host.err.missing_to"
+	HostErrConflictingChannel       = "cli.host.err.conflicting_channel"
+	HostErrConflictingPlacement     = "cli.host.err.conflicting_placement"
+	HostErrCloneUnsupported         = "cli.host.err.clone_unsupported"
+	HostErrCloneFailed              = "cli.host.err.clone_failed"
+	HostErrForgeNotConnected        = "cli.host.err.forge_not_connected"
+	HostErrRepoSpec                 = "cli.host.err.repo_spec"
+	HostErrConfigCount              = "cli.host.err.config_count"
+	HostErrNoHostRegistered         = "cli.host.err.no_host"
+	HostErrAccountVendor            = "cli.host.err.account_vendor"
+	HostErrAccountRemote            = "cli.host.err.account_remote"
+	HostErrAccountHost              = "cli.host.err.account_host"
+	HostScheduleScheduled           = "cli.host.schedule.scheduled"
+	HostScheduleNoSession           = "cli.host.schedule.no_session"
+	HostScheduleLastRun             = "cli.host.schedule.last_run"
+	HostScheduleNextRun             = "cli.host.schedule.next_run"
+	HostScheduleNever               = "cli.host.schedule.never"
+	HostScheduleDue                 = "cli.host.schedule.due"
+	HostScheduleUnknown             = "cli.host.schedule.unknown"
+	HostScheduleLive                = "cli.host.schedule.live"
+	HostScheduleStatusPaused        = "cli.host.schedule.status_paused"
+	HostErrWorktree                 = "cli.host.err.worktree"
+	HostErrWorkspaceTaken           = "cli.host.err.workspace_taken"
+	HostErrWorkspaceShared          = "cli.host.err.workspace_shared"
+	HostErrProvisionAgent           = "cli.host.err.provision_agent"
+	HostErrProvisionSession         = "cli.host.err.provision_session"
+	HostErrMCPProfileServer         = "cli.host.err.mcp_profile_server"
+	HostErrMCPProfileRole           = "cli.host.err.mcp_profile_role"
+	HostErrMCPProfileNull           = "cli.host.err.mcp_profile_null"
+	HostErrMCPProfileEmpty          = "cli.host.err.mcp_profile_empty"
+	HostErrPayloadSyntax            = "cli.host.err.payload_syntax"
+	HostErrPayloadType              = "cli.host.err.payload_type"
+	HostErrPayloadOther             = "cli.host.err.payload_other"
+	HostErrPayloadRead              = "cli.host.err.payload_read"
+	HostErrMCPRole                  = "cli.host.err.mcp_role"
+	HostErrMaterializeSymlink       = "cli.host.err.materialize_symlink"
+	HostErrMCPTracked               = "cli.host.err.mcp_tracked"
+	HostErrMCPHandEdited            = "cli.host.err.mcp_hand_edited"
+	HostErrMCPForeign               = "cli.host.err.mcp_foreign"
+	HostErrMCPFootprint             = "cli.host.err.mcp_footprint"
+	HostErrMCPSettingsFormat        = "cli.host.err.mcp_settings_format"
+	HostErrMCPSettingsKey           = "cli.host.err.mcp_settings_key"
+	HostErrMCPSettingsDrift         = "cli.host.err.mcp_settings_drift"
+	HostErrMCPBusy                  = "cli.host.err.mcp_busy"
+	HostErrFileInUse                = "cli.host.err.file_in_use"
+	HostErrMCPTransport             = "cli.host.err.mcp_transport"
+	HostErrAgentMCPRemoved          = "cli.host.err.agent_mcp_removed"
+	HostErrCreateChannel            = "cli.host.err.create_channel"
+	HostErrCreateForumPost          = "cli.host.err.create_forum_post"
+	HostErrPersist                  = "cli.host.err.persist"
+	HostErrInspectChannel           = "cli.host.err.inspect_channel"
+	HostErrReadSoul                 = "cli.host.err.read_soul"
+	HostErrAccountOfAgent           = "cli.host.err.account_of_agent"
+	HostAgentListHeader             = "cli.host.agent.list_header"
+	HostPersonAdded                 = "cli.host.person.added"
+	HostFaultIdentityUnlinked       = "cli.host.fault.identity_unlinked"
+	HostFaultPersonIDMissing        = "cli.host.fault.person_id_missing"
+	HostFaultPersonOperator         = "cli.host.fault.person_operator"
+	HostFaultApprovalPerson         = "cli.host.fault.approval_person"
+	HostFaultLevelUnheld            = "cli.host.fault.level_unheld"
+	HostFaultRefusalOtherSession    = "cli.host.fault.refusal_other_session"
+	HostFaultRefusalOtherPerson     = "cli.host.fault.refusal_other_person"
+	HostFaultRefusalNeedsRole       = "cli.host.fault.refusal_needs_role"
+	HostFaultRefusalNoRole          = "cli.host.fault.refusal_no_role"
+	HostFaultRefusalNeverForSession = "cli.host.fault.refusal_never_for_session"
+	HostFaultRefusalSessionCreate   = "cli.host.fault.refusal_session_create"
+	HostFaultRefusalSessionAlone    = "cli.host.fault.refusal_session_alone"
+	HostFaultPersonIDInvalid        = "cli.host.fault.person_id_invalid"
+	HostFaultPersonIdentityBad      = "cli.host.fault.person_identity_invalid"
+	HostPersonLinked                = "cli.host.person.linked"
 )
 
 func hostKeys() map[Key][]string {
 	return map[Key][]string{
-		HostHomeSet:                 {ParamChannel, ParamKind},
-		HostSourceSet:               {ParamPath},
-		HostLangSet:                 {ParamLang},
-		HostLangReset:               {ParamLang},
-		HostSessionLangSet:          {ParamName, ParamLang},
-		HostSessionLangReset:        {ParamName, ParamLang},
-		HostErrUnsupportedLang:      {ParamLang},
-		HostErrSessionLimit:         {ParamCount},
-		HostServiceRestartFailed:    {ParamErr},
-		HostServiceUpdateFailed:     {ParamErr},
-		HostServiceRebuildFailed:    {ParamVersion, ParamErr},
-		HostSessionBudgetPersist:    {ParamName, ParamErr},
-		HostAgentCreated:            {ParamName, ParamHome},
-		HostAgentListEmpty:          nil,
-		HostAgentSoulUpdated:        {ParamName},
-		HostAgentReplySet:           {ParamName, ParamRule},
-		HostAgentShowReply:          {ParamRule},
-		HostAgentShowChannels:       {ParamChannels},
-		HostAgentShowNoChannels:     nil,
-		HostAgentShowBot:            {ParamKind, ParamState},
-		HostAgentBotSet:             nil,
-		HostAgentBotNotSet:          nil,
-		HostAgentShowSwitch:         {ParamName, ParamState},
-		HostAgentSwitchInherit:      nil,
-		HostAgentSwitchInvalid:      {ParamValue},
-		HostAgentSwitchOn:           nil,
-		HostAgentSwitchOff:          nil,
-		HostErrUnknownReplyRule:     nil,
-		HostErrBadChannel:           {ParamChannel},
-		HostErrReadVoice:            {ParamErr},
-		HostErrSetVoice:             {ParamErr},
-		HostServiceRestarting:       nil,
-		HostServiceRebuilt:          {ParamVersion},
-		HostSessionStartedPost:      {ParamName},
-		HostCheckpointNone:          nil,
-		HostCheckpointUndone:        {ParamName},
-		HostMemoryRestored:          {ParamKey},
-		HostMemoryUnlinked:          {ParamFrom, ParamTo},
-		HostScheduleNone:            nil,
-		HostScheduleRemoved:         {ParamName},
-		HostScheduleFired:           {ParamName},
-		HostSchedulePaused:          {ParamName},
-		HostScheduleResumed:         {ParamName},
-		HostApproveNone:             nil,
-		HostApproveAllowed:          {ParamID},
-		HostApproveDenied:           {ParamID},
-		HostApproveRuleRemoved:      {ParamRule},
-		HostApproveRuleAdded:        {ParamRule},
-		HostApproveRuleNone:         nil,
-		HostModelsNone:              nil,
-		HostModelsHidden:            nil,
-		HostModelsRefreshNone:       nil,
-		HostModelsDiscovered:        {ParamCount},
-		HostModelsDiscoveryKept:     {ParamErr},
-		HostRoleNone:                nil,
-		HostPersonAdded:             {ParamID},
-		HostFaultIdentityUnlinked:   nil,
-		HostFaultPersonIDMissing:    nil,
-		HostFaultPersonOperator:     nil,
-		HostFaultApprovalPerson:     {ParamPerson},
-		HostFaultLevelUnheld:        {ParamVerb, ParamLevel, ParamResource},
-		HostFaultPersonIDInvalid:    nil,
-		HostFaultPersonIdentityBad:  nil,
-		HostPersonLinked:            {ParamID, ParamIdentities},
-		HostRoleFirstGrant:          nil,
-		HostRoleGrantable:           {ParamRoles},
-		HostRoleAgentNote:           nil,
-		HostRoleGranted:             {ParamPrincipal, ParamRole},
-		HostRoleRevokedLast:         {ParamPrincipal},
-		HostRoleRevoked:             {ParamPrincipal},
-		HostRoleHolds:               {ParamPrincipal, ParamRole},
-		HostModelsDiscoveryStatic:   {ParamErr},
-		HostMemoryForgotten:         {ParamKey},
-		HostMemoryRecorded:          {ParamKey},
-		HostMemorySkillsNone:        nil,
-		HostMemorySkillLastUsed:     {ParamWhen},
-		HostMemorySkillRevoked:      {ParamKey},
-		HostMemorySkillApproved:     {ParamKey},
-		HostMemorySearchNone:        nil,
-		HostApproveModeSet:          {ParamName, ParamMode},
-		HostApproveSmartNoBackend:   {ParamName, ParamMode},
-		HostCheckpointRewound:       {ParamName, ParamPosition, ParamWhat},
-		HostScheduleEvery:           {ParamEvery},
-		HostScheduleCron:            {ParamCron},
-		HostHandoffSession:          nil,
-		HostHandoffSessionNamed:     {ParamName},
-		HostHandoffVendorDefault:    nil,
-		HostHandoffPointer:          {ParamWhere, ParamTo},
-		HostHandoffReport:           {ParamTarget, ParamSource, ParamAccount, ParamReply, ParamBrief},
-		HostErrMissingChannel:       nil,
-		HostErrNoChannelAdmin:       nil,
-		HostErrMissingName:          nil,
-		HostErrMissingPath:          nil,
-		HostErrMissingSoul:          nil,
-		HostErrMissingTo:            nil,
-		HostErrConflictingChannel:   nil,
-		HostErrConflictingPlacement: nil,
-		HostErrCloneUnsupported:     {ParamHost},
-		HostErrCloneFailed:          {ParamErr},
-		HostErrForgeNotConnected:    nil,
-		HostErrRepoSpec:             nil,
-		HostErrConfigCount:          nil,
-		HostErrNoHostRegistered:     {ParamHost},
-		HostErrAccountVendor:        {ParamAccount},
-		HostErrAccountRemote:        {ParamAccount},
-		HostErrAccountHost:          {ParamAccount, ParamHost},
-		HostScheduleScheduled:       {ParamName, ParamCadence},
-		HostScheduleNoSession:       {ParamName},
-		HostScheduleLastRun:         {ParamWhen},
-		HostScheduleNextRun:         {ParamWhen},
-		HostScheduleNever:           nil,
-		HostScheduleDue:             nil,
-		HostScheduleUnknown:         nil,
-		HostScheduleLive:            nil,
-		HostScheduleStatusPaused:    nil,
-		HostErrWorktree:             {ParamErr},
-		HostErrWorkspaceTaken:       {ParamName, ParamOwner, ParamPath},
-		HostErrWorkspaceShared:      {ParamName, ParamOwner, ParamPath, ParamFrom, ParamFile},
-		HostErrProvisionAgent:       {ParamAgent, ParamErr},
-		HostErrProvisionSession:     {ParamSession, ParamErr},
-		HostErrMCPProfileServer:     {ParamAgent, ParamRole, ParamServer},
-		HostErrMCPProfileRole:       {ParamAgent, ParamRole, ParamAccepted},
-		HostErrMCPProfileNull:       {ParamAgent, ParamRole},
-		HostErrMCPProfileEmpty:      {ParamAgent, ParamRole},
-		HostErrPayloadSyntax:        {ParamOffset},
-		HostErrPayloadType:          {ParamOffset},
-		HostErrPayloadOther:         nil,
-		HostErrPayloadRead:          nil,
-		HostErrMaterializeSymlink:   {ParamPath},
-		HostErrMCPTracked:           {ParamPath},
-		HostErrMCPHandEdited:        {ParamPath},
-		HostErrMCPForeign:           {ParamPath},
-		HostErrMCPFootprint:         {ParamPath},
-		HostErrMCPSettingsFormat:    {ParamPath},
-		HostErrMCPSettingsKey:       {ParamPath, ParamKey},
-		HostErrMCPSettingsDrift:     {ParamPath, ParamKey},
-		HostErrMCPBusy:              nil,
-		HostErrFileInUse:            {ParamPath},
-		HostErrMCPTransport:         {ParamServer, ParamTransport, ParamProvider},
-		HostErrAgentMCPRemoved:      nil,
-		HostErrMCPRole:              {ParamRole, ParamAccepted},
-		HostErrCreateChannel:        {ParamErr},
-		HostErrCreateForumPost:      {ParamErr},
-		HostErrPersist:              {ParamErr},
-		HostErrInspectChannel:       {ParamErr},
-		HostErrReadSoul:             {ParamErr},
-		HostErrAccountOfAgent:       {ParamAgent, ParamErr},
-		HostAgentListHeader:         nil,
+		HostHomeSet:                     {ParamChannel, ParamKind},
+		HostSourceSet:                   {ParamPath},
+		HostLangSet:                     {ParamLang},
+		HostLangReset:                   {ParamLang},
+		HostSessionLangSet:              {ParamName, ParamLang},
+		HostSessionLangReset:            {ParamName, ParamLang},
+		HostErrUnsupportedLang:          {ParamLang},
+		HostErrSessionLimit:             {ParamCount},
+		HostServiceRestartFailed:        {ParamErr},
+		HostServiceUpdateFailed:         {ParamErr},
+		HostServiceRebuildFailed:        {ParamVersion, ParamErr},
+		HostSessionBudgetPersist:        {ParamName, ParamErr},
+		HostAgentCreated:                {ParamName, ParamHome},
+		HostAgentListEmpty:              nil,
+		HostAgentSoulUpdated:            {ParamName},
+		HostAgentReplySet:               {ParamName, ParamRule},
+		HostAgentShowReply:              {ParamRule},
+		HostAgentShowChannels:           {ParamChannels},
+		HostAgentShowNoChannels:         nil,
+		HostAgentShowBot:                {ParamKind, ParamState},
+		HostAgentBotSet:                 nil,
+		HostAgentBotNotSet:              nil,
+		HostAgentShowSwitch:             {ParamName, ParamState},
+		HostAgentSwitchInherit:          nil,
+		HostAgentSwitchInvalid:          {ParamValue},
+		HostAgentSwitchOn:               nil,
+		HostAgentSwitchOff:              nil,
+		HostErrUnknownReplyRule:         nil,
+		HostErrBadChannel:               {ParamChannel},
+		HostErrReadVoice:                {ParamErr},
+		HostErrSetVoice:                 {ParamErr},
+		HostServiceRestarting:           nil,
+		HostServiceRebuilt:              {ParamVersion},
+		HostSessionStartedPost:          {ParamName},
+		HostCheckpointNone:              nil,
+		HostCheckpointUndone:            {ParamName},
+		HostMemoryRestored:              {ParamKey},
+		HostMemoryUnlinked:              {ParamFrom, ParamTo},
+		HostScheduleNone:                nil,
+		HostScheduleRemoved:             {ParamName},
+		HostScheduleFired:               {ParamName},
+		HostSchedulePaused:              {ParamName},
+		HostScheduleResumed:             {ParamName},
+		HostApproveNone:                 nil,
+		HostApproveAllowed:              {ParamID},
+		HostApproveDenied:               {ParamID},
+		HostApproveRuleRemoved:          {ParamRule},
+		HostApproveRuleAdded:            {ParamRule},
+		HostApproveRuleNone:             nil,
+		HostModelsNone:                  nil,
+		HostModelsHidden:                nil,
+		HostModelsRefreshNone:           nil,
+		HostModelsDiscovered:            {ParamCount},
+		HostModelsDiscoveryKept:         {ParamErr},
+		HostRoleNone:                    nil,
+		HostPersonAdded:                 {ParamID},
+		HostFaultIdentityUnlinked:       nil,
+		HostFaultPersonIDMissing:        nil,
+		HostFaultPersonOperator:         nil,
+		HostFaultApprovalPerson:         {ParamPerson},
+		HostFaultLevelUnheld:            {ParamVerb, ParamLevel, ParamResource},
+		HostFaultRefusalOtherSession:    {ParamVerb, ParamSession, ParamOwnSession},
+		HostFaultRefusalOtherPerson:     {ParamVerb, ParamSession, ParamOwner, ParamPrincipal, ParamPerson},
+		HostFaultRefusalNeedsRole:       {ParamVerb, ParamNeeded, ParamPrincipal, ParamHeld},
+		HostFaultRefusalNoRole:          {ParamVerb},
+		HostFaultRefusalNeverForSession: {ParamVerb},
+		HostFaultRefusalSessionCreate:   {ParamVerb},
+		HostFaultRefusalSessionAlone:    {ParamVerb},
+		HostFaultPersonIDInvalid:        nil,
+		HostFaultPersonIdentityBad:      nil,
+		HostPersonLinked:                {ParamID, ParamIdentities},
+		HostRoleFirstGrant:              nil,
+		HostRoleGrantable:               {ParamRoles},
+		HostRoleAgentNote:               nil,
+		HostRoleGranted:                 {ParamPrincipal, ParamRole},
+		HostRoleRevokedLast:             {ParamPrincipal},
+		HostRoleRevoked:                 {ParamPrincipal},
+		HostRoleHolds:                   {ParamPrincipal, ParamRole},
+		HostModelsDiscoveryStatic:       {ParamErr},
+		HostMemoryForgotten:             {ParamKey},
+		HostMemoryRecorded:              {ParamKey},
+		HostMemorySkillsNone:            nil,
+		HostMemorySkillLastUsed:         {ParamWhen},
+		HostMemorySkillRevoked:          {ParamKey},
+		HostMemorySkillApproved:         {ParamKey},
+		HostMemorySearchNone:            nil,
+		HostApproveModeSet:              {ParamName, ParamMode},
+		HostApproveSmartNoBackend:       {ParamName, ParamMode},
+		HostCheckpointRewound:           {ParamName, ParamPosition, ParamWhat},
+		HostScheduleEvery:               {ParamEvery},
+		HostScheduleCron:                {ParamCron},
+		HostHandoffSession:              nil,
+		HostHandoffSessionNamed:         {ParamName},
+		HostHandoffVendorDefault:        nil,
+		HostHandoffPointer:              {ParamWhere, ParamTo},
+		HostHandoffReport:               {ParamTarget, ParamSource, ParamAccount, ParamReply, ParamBrief},
+		HostErrMissingChannel:           nil,
+		HostErrNoChannelAdmin:           nil,
+		HostErrMissingName:              nil,
+		HostErrMissingPath:              nil,
+		HostErrMissingSoul:              nil,
+		HostErrMissingTo:                nil,
+		HostErrConflictingChannel:       nil,
+		HostErrConflictingPlacement:     nil,
+		HostErrCloneUnsupported:         {ParamHost},
+		HostErrCloneFailed:              {ParamErr},
+		HostErrForgeNotConnected:        nil,
+		HostErrRepoSpec:                 nil,
+		HostErrConfigCount:              nil,
+		HostErrNoHostRegistered:         {ParamHost},
+		HostErrAccountVendor:            {ParamAccount},
+		HostErrAccountRemote:            {ParamAccount},
+		HostErrAccountHost:              {ParamAccount, ParamHost},
+		HostScheduleScheduled:           {ParamName, ParamCadence},
+		HostScheduleNoSession:           {ParamName},
+		HostScheduleLastRun:             {ParamWhen},
+		HostScheduleNextRun:             {ParamWhen},
+		HostScheduleNever:               nil,
+		HostScheduleDue:                 nil,
+		HostScheduleUnknown:             nil,
+		HostScheduleLive:                nil,
+		HostScheduleStatusPaused:        nil,
+		HostErrWorktree:                 {ParamErr},
+		HostErrWorkspaceTaken:           {ParamName, ParamOwner, ParamPath},
+		HostErrWorkspaceShared:          {ParamName, ParamOwner, ParamPath, ParamFrom, ParamFile},
+		HostErrProvisionAgent:           {ParamAgent, ParamErr},
+		HostErrProvisionSession:         {ParamSession, ParamErr},
+		HostErrMCPProfileServer:         {ParamAgent, ParamRole, ParamServer},
+		HostErrMCPProfileRole:           {ParamAgent, ParamRole, ParamAccepted},
+		HostErrMCPProfileNull:           {ParamAgent, ParamRole},
+		HostErrMCPProfileEmpty:          {ParamAgent, ParamRole},
+		HostErrPayloadSyntax:            {ParamOffset},
+		HostErrPayloadType:              {ParamOffset},
+		HostErrPayloadOther:             nil,
+		HostErrPayloadRead:              nil,
+		HostErrMaterializeSymlink:       {ParamPath},
+		HostErrMCPTracked:               {ParamPath},
+		HostErrMCPHandEdited:            {ParamPath},
+		HostErrMCPForeign:               {ParamPath},
+		HostErrMCPFootprint:             {ParamPath},
+		HostErrMCPSettingsFormat:        {ParamPath},
+		HostErrMCPSettingsKey:           {ParamPath, ParamKey},
+		HostErrMCPSettingsDrift:         {ParamPath, ParamKey},
+		HostErrMCPBusy:                  nil,
+		HostErrFileInUse:                {ParamPath},
+		HostErrMCPTransport:             {ParamServer, ParamTransport, ParamProvider},
+		HostErrAgentMCPRemoved:          nil,
+		HostErrMCPRole:                  {ParamRole, ParamAccepted},
+		HostErrCreateChannel:            {ParamErr},
+		HostErrCreateForumPost:          {ParamErr},
+		HostErrPersist:                  {ParamErr},
+		HostErrInspectChannel:           {ParamErr},
+		HostErrReadSoul:                 {ParamErr},
+		HostErrAccountOfAgent:           {ParamAgent, ParamErr},
+		HostAgentListHeader:             nil,
 	}
 }

@@ -226,16 +226,15 @@ func needLevel(level contracts.Level) Access {
 	return AccessWrite
 }
 
-func need(effect contracts.Effect) Access {
-	switch effect {
-	case contracts.EffectRead:
-		return AccessRead
-	case contracts.EffectSend:
-		return AccessSend
-	case contracts.EffectWrite, contracts.EffectAdmin:
-		return AccessWrite
+func need(effect contracts.Effect) (Access, bool) {
+	levels := map[contracts.Effect]Access{
+		contracts.EffectRead:  AccessRead,
+		contracts.EffectWrite: AccessWrite,
+		contracts.EffectSend:  AccessSend,
+		contracts.EffectAdmin: AccessNone,
 	}
-	return AccessWrite
+	access := levels[effect]
+	return access, access != AccessNone
 }
 
 // Admit checks everything that does not need the connector: the operation,
@@ -326,8 +325,12 @@ func (s Service) admitCaller(caller Caller, name string, effect contracts.Effect
 	if err != nil || caller.isOperator() {
 		return instance, err
 	}
-	if held := instance.AccessOf(caller.Agent); !held.Allows(need(effect)) {
-		return Instance{}, &AccessDeniedError{Family: s.catalog.family, Instance: name, Agent: caller.Agent, Need: need(effect), Held: held}
+	access, grantable := need(effect)
+	if !grantable {
+		return Instance{}, ErrOperatorOnly
+	}
+	if held := instance.AccessOf(caller.Agent); !held.Allows(access) {
+		return Instance{}, &AccessDeniedError{Family: s.catalog.family, Instance: name, Agent: caller.Agent, Need: access, Held: held}
 	}
 	return instance, nil
 }

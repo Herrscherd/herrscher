@@ -102,6 +102,10 @@ operator's alone. A missing level is refused with the level named. A grant is se
 per instance, so an agent that needs a read on one folder and a write on another
 needs one connector instance per folder.
 
+A subject that holds the send grant on an instance sends without asking per call, the
+steward included: the grant is the operator's consent to the sends of that instance.
+A write grant never passes a send, and only the operator runs an admin verb.
+
 For a verb of a gateway, the declared level is informative until a grant store
 exists for gateways: only the role rule decides who runs it.
 

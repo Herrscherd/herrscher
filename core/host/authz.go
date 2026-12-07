@@ -217,7 +217,7 @@ func (h *hub) verdict(ctx context.Context, args []string, role authz.Role, path 
 		return admission{}, h.localized(errVerbUndeclared)
 	}
 	if !allowed && !escalable {
-		return admission{}, &accessDeniedError{Reason: why}
+		return admission{}, h.localized(&accessDeniedError{Refusal: why})
 	}
 	if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
 		return admission{}, err

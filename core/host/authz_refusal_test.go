@@ -1,0 +1,66 @@
+package host
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+)
+
+func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
+	cases := []struct {
+		name    string
+		refusal authz.Refusal
+		want    string
+	}{
+		{
+			name:    "other session",
+			refusal: authz.Refusal{Kind: authz.RefusalOtherSession, Verb: "approve rule", Session: "revue", OwnSession: "sien"},
+			want:    "herrscher : `approve rule` désigne la session « revue », et vous êtes la session « sien ». Une session n'atteint qu'elle-même et les sessions qu'elle a déléguées, rien d'autre.",
+		},
+		{
+			name:    "other person",
+			refusal: authz.Refusal{Kind: authz.RefusalOtherPerson, Verb: "session send", Session: "revue", Owner: "sam", Principal: "chat:1", Person: "alex"},
+			want:    "herrscher : `session send` désigne la session « revue », qui appartient à « sam », et chat:1 agit pour « alex ».",
+		},
+		{
+			name:    "needs role",
+			refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Verb: "approve allow", Principal: "chat:1", Held: authz.RoleViewer, Needed: authz.RoleOperator},
+			want:    "herrscher : `approve allow` demande le rôle `operator`, et chat:1 a le rôle `viewer`.",
+		},
+		{
+			name:    "no role",
+			refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "x y"},
+			want:    "herrscher : aucun rôle ne peut lancer `x y`.",
+		},
+		{
+			name:    "never for a session",
+			refusal: authz.Refusal{Kind: authz.RefusalNeverForSession, Verb: "role grant"},
+			want:    "herrscher : `role grant` ne se lance jamais pour une session, même avec l'accord de l'opérateur : elle accorde des droits ou répond à une approbation.",
+		},
+		{
+			name:    "session create",
+			refusal: authz.Refusal{Kind: authz.RefusalSessionCreate, Verb: "session create"},
+			want:    "herrscher : `session create` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent>` et la tâche : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous.",
+		},
+		{
+			name:    "session alone",
+			refusal: authz.Refusal{Kind: authz.RefusalSessionAlone, Verb: "approve rule"},
+			want:    "herrscher : `approve rule` n'est pas une action qu'une session peut lancer seule. Elle est soumise à l'opérateur quand le démon peut demander, l'opérateur peut accorder à cette session le rôle `steward`, ou la lancer pour vous.",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := &accessDeniedError{Refusal: tc.refusal}
+			french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
+			if french.Error() != tc.want {
+				t.Fatalf("french = %q, want %q", french.Error(), tc.want)
+			}
+			if _, typed := errors.AsType[*accessDeniedError](french); !typed {
+				t.Fatal("the localized refusal lost its access denied type, which the audit reads")
+			}
+		})
+	}
+}

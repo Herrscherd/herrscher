@@ -144,11 +144,15 @@ func (e *levelUnheldError) Error() string {
 }
 
 type accessDeniedError struct {
-	Reason string
+	Reason  string
+	Refusal authz.Refusal
 }
 
 func (e *accessDeniedError) Error() string {
-	return e.Reason
+	if e.Reason != "" {
+		return e.Reason
+	}
+	return "herrscher: `" + e.Refusal.Verb + "` is refused"
 }
 
 type modelNotRedirectableError struct {

@@ -9085,6 +9085,41 @@
     "other": "herrscher : cette approbation est adressée à {{.Person}} ; seul un propriétaire, ou un opérateur ou un appareil lié à {{.Person}}, peut y répondre"
   },
   {
+    "id": "cli.host.fault.refusal_other_session",
+    "description": "Erreur d'une commande de l'hôte : une session demande une action sur une autre session que la sienne ou que celles qu'elle a déléguées ; nomme le verbe et les deux sessions",
+    "other": "herrscher : `{{.Verb}}` désigne la session « {{.Session}} », et vous êtes la session « {{.OwnSession}} ». Une session n'atteint qu'elle-même et les sessions qu'elle a déléguées, rien d'autre."
+  },
+  {
+    "id": "cli.host.fault.refusal_other_person",
+    "description": "Erreur d'une commande de l'hôte : une identité agit sur une session qui appartient à une autre personne ; nomme le verbe, la session, son propriétaire, l'identité et la personne pour laquelle elle agit",
+    "other": "herrscher : `{{.Verb}}` désigne la session « {{.Session}} », qui appartient à « {{.Owner}} », et {{.Principal}} agit pour « {{.Person}} »."
+  },
+  {
+    "id": "cli.host.fault.refusal_needs_role",
+    "description": "Erreur d'une commande de l'hôte : l'appelant n'a pas le rôle qui lance un verbe ; nomme le verbe, le rôle qui le lance, l'identité et le rôle qu'elle détient",
+    "other": "herrscher : `{{.Verb}}` demande le rôle `{{.Needed}}`, et {{.Principal}} a le rôle `{{.Held}}`."
+  },
+  {
+    "id": "cli.host.fault.refusal_no_role",
+    "description": "Erreur d'une commande de l'hôte : aucun rôle ne peut lancer le verbe ; nomme le verbe",
+    "other": "herrscher : aucun rôle ne peut lancer `{{.Verb}}`."
+  },
+  {
+    "id": "cli.host.fault.refusal_never_for_session",
+    "description": "Erreur d'une commande de l'hôte : une session demande un verbe qui ne se lance jamais pour une session, même avec l'accord de l'opérateur ; nomme le verbe",
+    "other": "herrscher : `{{.Verb}}` ne se lance jamais pour une session, même avec l'accord de l'opérateur : elle accorde des droits ou répond à une approbation."
+  },
+  {
+    "id": "cli.host.fault.refusal_session_create",
+    "description": "Erreur d'une commande de l'hôte : une session demande à ouvrir une session, qu'elle doit déléguer ; nomme le verbe et indique au modèle comment déléguer",
+    "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent>` et la tâche : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous."
+  },
+  {
+    "id": "cli.host.fault.refusal_session_alone",
+    "description": "Erreur d'une commande de l'hôte : une session demande un verbe qu'elle ne peut pas lancer seule ; nomme le verbe et les voies qui restent ouvertes",
+    "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer seule. Elle est soumise à l'opérateur quand le démon peut demander, l'opérateur peut accorder à cette session le rôle `steward`, ou la lancer pour vous."
+  },
+  {
     "id": "cli.host.fault.level_unheld",
     "description": "Erreur d'une commande de l'hôte : un verbe de connecteur demande un niveau que l'instance n'accorde pas à l'appelant ; nomme le verbe, le niveau manquant et la ressource",
     "other": "herrscher : {{.Verb}} demande le niveau « {{.Level}} » sur la ressource {{.Resource}}, que l'instance ne vous accorde pas : demandez-le à l'opérateur"

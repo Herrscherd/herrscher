@@ -387,7 +387,7 @@ func (s *State) commit(change func() (undo func(), changed bool)) error {
 		return nil
 	}
 	if revertErr := s.revert(undo); revertErr != nil {
-		return fmt.Errorf("%w; the change could not be undone in memory: %w", err, revertErr)
+		return fmt.Errorf("%w; the change was undone in memory but the undo could not be saved: %w", err, revertErr)
 	}
 	return err
 }

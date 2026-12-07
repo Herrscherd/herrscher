@@ -16,11 +16,12 @@ func soonEvent(id string, ahead time.Duration) memoryEvent {
 	return memoryEvent{Calendar: "primary", ID: id, Title: "Revue", Start: start, End: start.Add(time.Hour)}
 }
 
-func scheduleNamed(t *testing.T, rig driveRig, name string) (schedule.Schedule, bool) {
+func preparedSchedule(t *testing.T, rig driveRig) (schedule.Schedule, bool) {
 	t.Helper()
-	for _, sched := range rig.store.SnapshotSchedules() {
-		if sched.Name == name {
-			return sched, true
+	rows := rig.store.SnapshotSchedules()
+	for idx := range rows {
+		if rows[idx].Name == "prepare-e9" {
+			return rows[idx], true
 		}
 	}
 	return schedule.Schedule{}, false
@@ -37,7 +38,7 @@ func TestPrepareSchedulesTheMeetingOneLeadBeforeItStarts(t *testing.T) {
 	if !strings.Contains(out, "prepare-e9") {
 		t.Fatalf("calendar prepare = %q, want the name of the scheduled preparation", out)
 	}
-	sched, ok := scheduleNamed(t, rig, "prepare-e9")
+	sched, ok := preparedSchedule(t, rig)
 	if !ok {
 		t.Fatal("calendar prepare stored no schedule named prepare-e9")
 	}
@@ -56,7 +57,7 @@ func TestPrepareHonoursTheLeadAsked(t *testing.T) {
 	if _, err := operatorDispatch(t, rig, "calendar", "prepare", "work", "--event", "e9", "--session", "s1", "--lead", "1h"); err != nil {
 		t.Fatalf("calendar prepare --lead 1h: %v", err)
 	}
-	sched, ok := scheduleNamed(t, rig, "prepare-e9")
+	sched, ok := preparedSchedule(t, rig)
 	if !ok || sched.At != event.Start.Add(-time.Hour).Format(time.RFC3339) {
 		t.Fatalf("prepare-e9 = %+v, want it one hour before the event", sched)
 	}
@@ -99,7 +100,7 @@ func TestPrepareRefusesAnUnknownSession(t *testing.T) {
 	if !errors.As(err, &missing) {
 		t.Fatalf("calendar prepare into an unknown session: %v, want a not found refusal", err)
 	}
-	if _, ok := scheduleNamed(t, rig, "prepare-e9"); ok {
+	if _, ok := preparedSchedule(t, rig); ok {
 		t.Fatal("a preparation for an unknown session was stored")
 	}
 }
@@ -121,7 +122,7 @@ func TestPrepareIsRefusedFromASession(t *testing.T) {
 	rig, store := newCalendarRig(t)
 	store.occupy(soonEvent("e9", 3*time.Hour))
 	rig.refusedWithoutAQuestion(t, "calendar", "prepare", "work", "--event", "e9", "--session", "s1")
-	if _, ok := scheduleNamed(t, rig, "prepare-e9"); ok {
+	if _, ok := preparedSchedule(t, rig); ok {
 		t.Fatal("a session scheduled a preparation")
 	}
 }

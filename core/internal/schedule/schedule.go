@@ -63,6 +63,13 @@ func Validate(sched Schedule, now time.Time) error {
 	if strings.TrimSpace(sched.Task) == "" {
 		return fmt.Errorf("%w: needs a task", errInvalidSchedule)
 	}
+	if err := checkTarget(sched); err != nil {
+		return err
+	}
+	return checkCadence(sched, now)
+}
+
+func checkTarget(sched Schedule) error {
 	switch {
 	case sched.Session == "" && sched.Agent == "":
 		return fmt.Errorf("%w: needs a target: --session or --agent", errInvalidSchedule)
@@ -72,6 +79,10 @@ func Validate(sched Schedule, now time.Time) error {
 	if sched.Project != "" && sched.Agent == "" {
 		return fmt.Errorf("%w: --project only means something with --agent, which opens the session", errInvalidSchedule)
 	}
+	return nil
+}
+
+func checkCadence(sched Schedule, now time.Time) error {
 	switch cadences(sched) {
 	case 0:
 		return fmt.Errorf("%w: needs a cadence: --every, --cron or --at", errInvalidSchedule)
@@ -83,14 +94,7 @@ func Validate(sched Schedule, now time.Time) error {
 		return err
 	}
 	if sched.At != "" {
-		at, err := oneShot(sched)
-		if err != nil {
-			return err
-		}
-		if !at.After(now) {
-			return fmt.Errorf("%w: --at %q is already past", errInvalidSchedule, sched.At)
-		}
-		return nil
+		return checkInstant(sched, now)
 	}
 	if sched.Every != "" {
 		_, err := period(sched)
@@ -103,22 +107,33 @@ func Validate(sched Schedule, now time.Time) error {
 	return err
 }
 
+func checkInstant(sched Schedule, now time.Time) error {
+	instant, err := oneShot(sched)
+	if err != nil {
+		return err
+	}
+	if !instant.After(now) {
+		return fmt.Errorf("%w: --at %q is already past", errInvalidSchedule, sched.At)
+	}
+	return nil
+}
+
 func cadences(sched Schedule) int {
-	n := 0
+	count := 0
 	for _, set := range []bool{sched.Every != "", sched.Cron != "", sched.At != ""} {
 		if set {
-			n++
+			count++
 		}
 	}
-	return n
+	return count
 }
 
 func oneShot(sched Schedule) (time.Time, error) {
-	at, err := time.Parse(time.RFC3339, sched.At)
+	instant, err := time.Parse(time.RFC3339, sched.At)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("--at %q: %w", sched.At, err)
 	}
-	return at, nil
+	return instant, nil
 }
 
 func period(sched Schedule) (time.Duration, error) {
@@ -161,14 +176,14 @@ func anchor(s Schedule) (time.Time, bool) {
 // Next rend la premiere fenetre strictement apres `after`.
 func Next(sched Schedule, after time.Time) (time.Time, error) {
 	if sched.At != "" {
-		at, err := oneShot(sched)
+		instant, err := oneShot(sched)
 		if err != nil {
 			return time.Time{}, err
 		}
-		if !at.After(after) {
+		if !instant.After(after) {
 			return time.Time{}, errOneShotSpent
 		}
-		return at, nil
+		return instant, nil
 	}
 	if sched.Every != "" {
 		span, err := period(sched)
@@ -301,11 +316,11 @@ func lastWindow(sched Schedule, now time.Time, grace time.Duration) (time.Time, 
 		return time.Time{}, false
 	}
 	if sched.At != "" {
-		at, err := oneShot(sched)
-		if err != nil || now.Before(at) || !at.After(anchorAt) {
+		instant, err := oneShot(sched)
+		if err != nil || now.Before(instant) || !instant.After(anchorAt) {
 			return time.Time{}, false
 		}
-		return at, true
+		return instant, true
 	}
 	if sched.Every != "" {
 		span, err := period(sched)

@@ -35,7 +35,6 @@ func scheduleAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang
 		Param("project", clitext.CmdParamScheduleAddProject, false).
 		Param("every", clitext.CmdParamScheduleAddEvery, false).
 		Param("cron", clitext.CmdParamScheduleAddCron, false).
-		Param("at", clitext.CmdParamScheduleAddAt, false).
 		Param("task", clitext.CmdParamScheduleAddTask, true).
 		Param("grace", clitext.CmdParamScheduleAddGrace, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -64,7 +63,6 @@ func addSchedule(cliMessages *clitext.Messages, lang i18n.Language, store *state
 		Task:      input.Get("task"),
 		Every:     strings.TrimSpace(input.Get("every")),
 		Cron:      strings.TrimSpace(input.Get("cron")),
-		At:        strings.TrimSpace(input.Get("at")),
 		Grace:     strings.TrimSpace(input.Get("grace")),
 		CreatedAt: now.UTC().Format(time.RFC3339),
 	}
@@ -245,9 +243,6 @@ func cadenceOf(cliMessages *clitext.Messages, lang i18n.Language, definition sch
 	text := replyText(cliMessages, lang)
 	if definition.Every != "" {
 		return text.Text(clitext.HostScheduleEvery, clitext.Params{clitext.ParamEvery: definition.Every})
-	}
-	if definition.At != "" {
-		return text.Text(clitext.HostScheduleAt, clitext.Params{clitext.ParamAt: definition.At})
 	}
 	return text.Text(clitext.HostScheduleCron, clitext.Params{clitext.ParamCron: definition.Cron})
 }

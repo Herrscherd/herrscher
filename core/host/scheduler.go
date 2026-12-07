@@ -20,7 +20,6 @@ const (
 type scheduleStore interface {
 	SnapshotSchedules() []schedule.Schedule
 	StampScheduleRun(name, at string) error
-	RemoveSchedule(name string) (bool, error)
 }
 
 type scheduleCreator interface {
@@ -224,27 +223,7 @@ func stampFor(sc schedule.Schedule, now time.Time) time.Time {
 func (s *scheduler) realign(definition schedule.Schedule, now time.Time) {
 	slog.Warn("schedule: window passed longer ago than its grace, skipped",
 		keySchedule, definition.Name, "grace", definition.Grace)
-	s.settle(definition, now)
-}
-
-func (s *scheduler) retireOneShot(definition schedule.Schedule) bool {
-	removed, err := s.store.RemoveSchedule(definition.Name)
-	if err != nil {
-		slog.Warn("schedule: could not retire the one-shot, it is not delivered", keySchedule, definition.Name, "err", err)
-		return false
-	}
-	if !removed {
-		slog.Warn("schedule: the one-shot is already retired, it is not delivered", keySchedule, definition.Name)
-	}
-	return removed
-}
-
-func (s *scheduler) settle(definition schedule.Schedule, when time.Time) {
-	if definition.At != "" {
-		s.retireOneShot(definition)
-		return
-	}
-	if err := s.store.StampScheduleRun(definition.Name, when.UTC().Format(time.RFC3339)); err != nil {
+	if err := s.store.StampScheduleRun(definition.Name, now.UTC().Format(time.RFC3339)); err != nil {
 		slog.Warn("schedule: could not restart the cadence", keySchedule, definition.Name, "err", err)
 	}
 }
@@ -254,7 +233,7 @@ func (s *scheduler) catchUp(ctx context.Context) {
 	schedules := s.store.SnapshotSchedules()
 	for idx := range schedules {
 		definition := schedules[idx]
-		if _, err := schedule.NextWindow(definition); err != nil {
+		if _, err := schedule.Next(definition, now); err != nil {
 			slog.Warn("schedule: unusable cadence, it will never fire", keySchedule, definition.Name, "err", err)
 			continue
 		}
@@ -309,8 +288,8 @@ func (s *scheduler) launch(ctx context.Context, definition schedule.Schedule, pr
 		if !s.fire(fctx, definition, prefix) {
 			return
 		}
-		if definition.At == "" {
-			s.settle(definition, when)
+		if err := s.store.StampScheduleRun(definition.Name, when.UTC().Format(time.RFC3339)); err != nil {
+			slog.Warn("schedule: could not record the run", keySchedule, definition.Name, "err", err)
 		}
 	}()
 }
@@ -318,9 +297,6 @@ func (s *scheduler) launch(ctx context.Context, definition schedule.Schedule, pr
 func (s *scheduler) fire(ctx context.Context, definition schedule.Schedule, prefix string) bool {
 	name, ok := s.target(ctx, definition)
 	if !ok {
-		return false
-	}
-	if definition.At != "" && !s.retireOneShot(definition) {
 		return false
 	}
 	if !s.seed(name, prefix+definition.Task) {

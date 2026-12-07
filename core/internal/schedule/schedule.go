@@ -11,7 +11,6 @@ var (
 	errInvalidSchedule = errors.New("invalid schedule")
 	errNoAnchor        = errors.New("schedule has no anchor to count from")
 	errCronNoWindow    = errors.New("cron has no window")
-	errOneShotSpent    = errors.New("one-shot schedule has no window left")
 )
 
 // DefaultGrace est le retard maximum qu'une fenetre ratee peut avoir et etre
@@ -35,7 +34,6 @@ type Schedule struct {
 	Task    string `json:"task"`
 	Every   string `json:"every,omitempty"`
 	Cron    string `json:"cron,omitempty"`
-	At      string `json:"at,omitempty"`
 	Grace   string `json:"grace,omitempty"`
 	Paused  bool   `json:"paused,omitempty"`
 	// LastRun est le point d'ou la prochaine fenetre se compte, en RFC3339 : le
@@ -63,13 +61,6 @@ func Validate(sched Schedule, now time.Time) error {
 	if strings.TrimSpace(sched.Task) == "" {
 		return fmt.Errorf("%w: needs a task", errInvalidSchedule)
 	}
-	if err := checkTarget(sched); err != nil {
-		return err
-	}
-	return checkCadence(sched, now)
-}
-
-func checkTarget(sched Schedule) error {
 	switch {
 	case sched.Session == "" && sched.Agent == "":
 		return fmt.Errorf("%w: needs a target: --session or --agent", errInvalidSchedule)
@@ -79,22 +70,14 @@ func checkTarget(sched Schedule) error {
 	if sched.Project != "" && sched.Agent == "" {
 		return fmt.Errorf("%w: --project only means something with --agent, which opens the session", errInvalidSchedule)
 	}
-	return nil
-}
-
-func checkCadence(sched Schedule, now time.Time) error {
-	switch cadences(sched) {
-	case 0:
-		return fmt.Errorf("%w: needs a cadence: --every, --cron or --at", errInvalidSchedule)
-	case 1:
-	default:
-		return fmt.Errorf("%w: takes one cadence: --every, --cron or --at, not several", errInvalidSchedule)
+	switch {
+	case sched.Every == "" && sched.Cron == "":
+		return fmt.Errorf("%w: needs a cadence: --every or --cron", errInvalidSchedule)
+	case sched.Every != "" && sched.Cron != "":
+		return fmt.Errorf("%w: takes one cadence: --every or --cron, not both", errInvalidSchedule)
 	}
 	if _, err := graceOf(sched); err != nil {
 		return err
-	}
-	if sched.At != "" {
-		return checkInstant(sched, now)
 	}
 	if sched.Every != "" {
 		_, err := period(sched)
@@ -105,35 +88,6 @@ func checkCadence(sched Schedule, now time.Time) error {
 	}
 	_, err := Next(sched, now)
 	return err
-}
-
-func checkInstant(sched Schedule, now time.Time) error {
-	instant, err := oneShot(sched)
-	if err != nil {
-		return err
-	}
-	if !instant.After(now) {
-		return fmt.Errorf("%w: --at %q is already past", errInvalidSchedule, sched.At)
-	}
-	return nil
-}
-
-func cadences(sched Schedule) int {
-	count := 0
-	for _, set := range []bool{sched.Every != "", sched.Cron != "", sched.At != ""} {
-		if set {
-			count++
-		}
-	}
-	return count
-}
-
-func oneShot(sched Schedule) (time.Time, error) {
-	instant, err := time.Parse(time.RFC3339, sched.At)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("--at %q: %w", sched.At, err)
-	}
-	return instant, nil
 }
 
 func period(sched Schedule) (time.Duration, error) {
@@ -175,16 +129,6 @@ func anchor(s Schedule) (time.Time, bool) {
 
 // Next rend la premiere fenetre strictement apres `after`.
 func Next(sched Schedule, after time.Time) (time.Time, error) {
-	if sched.At != "" {
-		instant, err := oneShot(sched)
-		if err != nil {
-			return time.Time{}, err
-		}
-		if !instant.After(after) {
-			return time.Time{}, errOneShotSpent
-		}
-		return instant, nil
-	}
 	if sched.Every != "" {
 		span, err := period(sched)
 		if err != nil {
@@ -206,29 +150,6 @@ func Next(sched Schedule, after time.Time) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("%w: %q within %s", errCronNoWindow, sched.Cron, maxCronLookahead)
 }
 
-func startOfDay(instant time.Time) time.Time {
-	return time.Date(instant.Year(), instant.Month(), instant.Day(), 0, 0, 0, 0, instant.Location())
-}
-
-func (c cronSpec) firstInDay(day, from, deadline time.Time) (time.Time, bool) {
-	if !c.dayMatches(day) {
-		return time.Time{}, false
-	}
-	for hour := range c.hour {
-		for minute := range c.minute {
-			if !c.hour[hour] || !c.minute[minute] {
-				continue
-			}
-			candidate := time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, day.Location())
-			if candidate.Before(from) || !candidate.Before(deadline) || !c.matches(candidate) {
-				continue
-			}
-			return candidate, true
-		}
-	}
-	return time.Time{}, false
-}
-
 // NextWindow rend la prochaine fenetre a venir, comptee depuis l'ancre et non
 // depuis l'instant ou la question est posee. La difference se voit sur --every :
 // un horaire de 24h ancre a 9h ouvre sa prochaine fenetre demain a 9h, et non
@@ -247,9 +168,6 @@ func NextWindow(sched Schedule) (time.Time, error) {
 
 // FirstFrom rend la premiere fenetre qui tombe a `from` ou apres, comptee depuis l'ancre comme NextWindow.
 func FirstFrom(sched Schedule, from time.Time) (time.Time, error) {
-	if sched.At != "" {
-		return Next(sched, from.Add(-time.Nanosecond))
-	}
 	if sched.Cron != "" {
 		return Next(sched, from.Add(-time.Nanosecond))
 	}
@@ -338,13 +256,6 @@ func lastWindow(sched Schedule, now time.Time, grace time.Duration) (time.Time, 
 	if !ok {
 		return time.Time{}, false
 	}
-	if sched.At != "" {
-		instant, err := oneShot(sched)
-		if err != nil || now.Before(instant) || !instant.After(anchorAt) {
-			return time.Time{}, false
-		}
-		return instant, true
-	}
 	if sched.Every != "" {
 		span, err := period(sched)
 		if err != nil {
@@ -365,6 +276,29 @@ func lastWindow(sched Schedule, now time.Time, grace time.Duration) (time.Time, 
 	for ; !truncated.Before(floor); truncated = truncated.Add(-time.Minute) {
 		if spec.matches(truncated) && truncated.After(anchorAt) {
 			return truncated, true
+		}
+	}
+	return time.Time{}, false
+}
+
+func startOfDay(instant time.Time) time.Time {
+	return time.Date(instant.Year(), instant.Month(), instant.Day(), 0, 0, 0, 0, instant.Location())
+}
+
+func (c cronSpec) firstInDay(day, from, deadline time.Time) (time.Time, bool) {
+	if !c.dayMatches(day) {
+		return time.Time{}, false
+	}
+	for hour := range c.hour {
+		for minute := range c.minute {
+			if !c.hour[hour] || !c.minute[minute] {
+				continue
+			}
+			candidate := time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, day.Location())
+			if candidate.Before(from) || !candidate.Before(deadline) || !c.matches(candidate) {
+				continue
+			}
+			return candidate, true
 		}
 	}
 	return time.Time{}, false

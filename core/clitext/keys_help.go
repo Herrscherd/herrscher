@@ -142,7 +142,6 @@ const (
 	CmdParamScheduleAddAgent              = "cli.help.param.schedule.add.agent"
 	CmdParamScheduleAddCron               = "cli.help.param.schedule.add.cron"
 	CmdParamScheduleAddEvery              = "cli.help.param.schedule.add.every"
-	CmdParamScheduleAddAt                 = "cli.help.param.schedule.add.at"
 	CmdParamScheduleAddGrace              = "cli.help.param.schedule.add.grace"
 	CmdParamScheduleAddName               = "cli.help.param.schedule.add.name"
 	CmdParamScheduleAddProject            = "cli.help.param.schedule.add.project"
@@ -402,7 +401,6 @@ func helpKeys() map[Key][]string {
 		CmdParamScheduleAddAgent:              nil,
 		CmdParamScheduleAddCron:               nil,
 		CmdParamScheduleAddEvery:              nil,
-		CmdParamScheduleAddAt:                 nil,
 		CmdParamScheduleAddGrace:              nil,
 		CmdParamScheduleAddName:               nil,
 		CmdParamScheduleAddProject:            nil,

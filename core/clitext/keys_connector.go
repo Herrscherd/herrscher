@@ -14,7 +14,6 @@ const (
 	CmdHelpConnectorProposals               = "cli.help.cmd.connector.proposals"
 	CmdHelpConnectorKeep                    = "cli.help.cmd.connector.keep"
 	CmdHelpConnectorIgnore                  = "cli.help.cmd.connector.ignore"
-	CmdHelpConnectorPrepare                 = "cli.help.cmd.connector.prepare"
 	CmdParamConnectorProposal               = "cli.help.param.connector.proposal"
 	CmdParamConnectorPruneSession           = "cli.help.param.connector.prune_session"
 	CmdParamConnectorPruneGone              = "cli.help.param.connector.prune_gone"
@@ -23,9 +22,6 @@ const (
 	CmdParamConnectorAccess                 = "cli.help.param.connector.access"
 	CmdParamConnectorSession                = "cli.help.param.connector.session"
 	CmdParamConnectorLimit                  = "cli.help.param.connector.limit"
-	CmdParamConnectorEvent                  = "cli.help.param.connector.event"
-	CmdParamConnectorLead                   = "cli.help.param.connector.lead"
-	CmdParamConnectorPrepareSession         = "cli.help.param.connector.prepare_session"
 	CmdParamConnectorNew                    = "cli.help.param.connector.new"
 	CmdParamConnectorKind                   = "cli.help.param.connector.kind"
 	CmdParamConnectorFolders                = "cli.help.param.connector.folders"
@@ -60,8 +56,6 @@ const (
 	HostConnectorAgendaHiddenAtLeast        = "cli.host.connector.agenda_hidden_at_least"
 	HostConnectorFreeSlot                   = "cli.host.connector.free_slot"
 	HostConnectorFreeEmpty                  = "cli.host.connector.free_empty"
-	HostConnectorPrepared                   = "cli.host.connector.prepared"
-	HostConnectorPrepareTask                = "cli.host.connector.prepare_task"
 	HostConnectorAlreadyKept                = "cli.host.connector.already_kept"
 	HostFaultConnectorProposalMissing       = "cli.host.fault.connector_proposal_missing"
 	HostFaultConnectorProposalName          = "cli.host.fault.connector_proposal_name"
@@ -73,11 +67,6 @@ const (
 	HostFaultFreeRead                       = "cli.host.fault.connector_free_read"
 	HostFaultMinutesInvalid                 = "cli.host.fault.connector_minutes_invalid"
 	HostFaultScheduleCapped                 = "cli.host.fault.connector_schedule_capped"
-	HostFaultEventMissing                   = "cli.host.fault.connector_event_missing"
-	HostFaultEventNotFound                  = "cli.host.fault.connector_event_not_found"
-	HostFaultLeadInvalid                    = "cli.host.fault.connector_lead_invalid"
-	HostFaultPrepareSession                 = "cli.host.fault.connector_prepare_session"
-	HostFaultPreparePast                    = "cli.host.fault.connector_prepare_past"
 	HostFaultConnectorProposalsRead         = "cli.host.fault.connector_proposals_read"
 	HostFaultConnectorProposalsWrite        = "cli.host.fault.connector_proposals_write"
 	HostFaultConnectorEventsRead            = "cli.host.fault.connector_events_read"
@@ -141,7 +130,6 @@ func connectorKeys() map[Key][]string {
 		CmdHelpConnectorProposals:                  nil,
 		CmdHelpConnectorKeep:                       nil,
 		CmdHelpConnectorIgnore:                     nil,
-		CmdHelpConnectorPrepare:                    nil,
 		CmdParamConnectorProposal:                  nil,
 		CmdParamConnectorPruneSession:              nil,
 		CmdParamConnectorPruneGone:                 nil,
@@ -150,9 +138,6 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorAccess:                    nil,
 		CmdParamConnectorSession:                   nil,
 		CmdParamConnectorLimit:                     nil,
-		CmdParamConnectorEvent:                     nil,
-		CmdParamConnectorLead:                      nil,
-		CmdParamConnectorPrepareSession:            nil,
 		CmdParamConnectorNew:                       nil,
 		CmdParamConnectorKind:                      nil,
 		CmdParamConnectorFolders:                   nil,
@@ -187,8 +172,6 @@ func connectorKeys() map[Key][]string {
 		HostConnectorAgendaHiddenAtLeast:           {ParamCount},
 		HostConnectorFreeSlot:                      {ParamStart, ParamEnd, ParamMinutes},
 		HostConnectorFreeEmpty:                     nil,
-		HostConnectorPrepared:                      {ParamName, ParamWhen, ParamSession},
-		HostConnectorPrepareTask:                   {ParamTitle, ParamStart},
 		HostConnectorAlreadyKept:                   {ParamID},
 		HostFaultConnectorProposalMissing:          nil,
 		HostFaultConnectorProposalName:             nil,
@@ -200,11 +183,6 @@ func connectorKeys() map[Key][]string {
 		HostFaultFreeRead:                          nil,
 		HostFaultMinutesInvalid:                    nil,
 		HostFaultScheduleCapped:                    nil,
-		HostFaultEventMissing:                      nil,
-		HostFaultEventNotFound:                     nil,
-		HostFaultLeadInvalid:                       nil,
-		HostFaultPrepareSession:                    nil,
-		HostFaultPreparePast:                       nil,
 		HostFaultConnectorProposalsRead:            nil,
 		HostFaultConnectorProposalsWrite:           nil,
 		HostFaultConnectorEventsRead:               nil,

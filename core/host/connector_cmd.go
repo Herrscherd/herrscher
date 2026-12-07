@@ -177,9 +177,6 @@ func (v *connectorVerbs) commands() []contracts.Cmd {
 	if spec, ok := v.proposable(); ok {
 		commands = append(commands, v.proposalCommands(spec)...)
 	}
-	if v.preparable() {
-		commands = append(commands, v.prepareCommand())
-	}
 	return commands
 }
 
@@ -219,8 +216,6 @@ func (v *connectorVerbs) hostVerb(path []string) (string, bool) {
 	case verbPropose, verbProposals, verbKeep, verbIgnore:
 		_, proposable := v.proposable()
 		return path[1], proposable
-	case verbPrepare:
-		return path[1], v.preparable()
 	}
 	return "", false
 }

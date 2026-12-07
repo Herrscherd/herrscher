@@ -18,7 +18,6 @@ that declares no `agenda` capability has its `events` read run as any other.
 | `calendar events <account>` | a session, and you | Reads the agenda of a window: the events of the calendar, and the scheduled runs of herrscher as events of their own. |
 | `calendar calendars <account>` | a session, and you | Lists the calendars of the account. |
 | `calendar free <account> --from … --to … --minutes N` | a session, and you | Lists the free slots of a window that last at least `N` minutes. Writes nothing. |
-| `calendar prepare <account> --event <id> --session <name> [--lead 30m]` | you only | Schedules a one-shot run in the session, `--lead` before the event starts. |
 | `calendar propose <account> …` | a session, and you | Checks the slot against the calendar, then keeps a proposal in the family's own ledger. Nothing is written to the calendar. |
 | `calendar proposals` | you only | Lists the waiting proposals of the family. |
 | `calendar keep <id>` | you only | Checks the slot again, creates the proposed event on the calendar without invitees, and removes the proposal. |
@@ -96,34 +95,6 @@ operations of the calendar.
 `--json` returns a list of slots, each with `start`, `end` (RFC 3339) and
 `minutes`.
 
-## Meeting preparation
-
-`calendar prepare` schedules a one-shot run in a session, at the start of an
-event minus the lead (30 minutes by default). The schedule is named
-`prepare-<event id>` and targets the session given with `--session`. Before the
-run is delivered, its schedule is retired: if the retirement fails, nothing is
-delivered, so the run reaches the session at most once. A manual `schedule run`
-of a one-shot consumes it the same way. When the run is missed by more than its
-grace it is not delivered late, and a second `prepare` for the same event is
-refused because the name is taken.
-
-The title of the event reaches the session between `<event-title>` tags, as
-untrusted calendar data: angle brackets are replaced by square brackets and
-whitespace is collapsed, so the title cannot close the tag or break the task.
-
-The reply names the session and says that its turn runs at that time on its own
-cost cap and shows in `usage`. The preparation gathers nothing yet: the calendar
-plugin exposes no event description and no state links an event to a session,
-so the session is asked to brief what it already knows about the meeting.
-
-The event is looked up among the events that start in the next 30 days. A
-preparation that would fall before now is refused, and so is an unknown
-session. Only you can schedule a preparation: a session that runs it is refused
-without a question being asked. The command writes nothing to the calendar.
-
-The preparation targets the session you name, not the frozen connections of the
-agent that created it (see [What is not done yet](#what-is-not-done-yet)).
-
 ## Scheduled runs in `calendar events`
 
 `calendar events` merges two sources into one agenda, sorted by start:
@@ -161,12 +132,3 @@ schedule, which is listed above as a scheduled run.
 ## What is not done yet
 
 - Reminders and planned sessions have no source to read (see above).
-- The meeting preparation gathers no linked points, mails or sessions. The
-  calendar plugin exposes no event description, no state links an event to a
-  session, and the mail family offers no search. Gathering the mails by subject
-  at run time, through the connections frozen at creation, is the remaining work.
-- The meeting preparation targets the session named with `--session`. The
-  decision that binds the preparation to the frozen connections of the agent
-  that created the event (D4) is not implemented: the host does not read the
-  agent catalog from the connector host, so the preparation carries no
-  connections of its own.

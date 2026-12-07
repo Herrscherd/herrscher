@@ -270,7 +270,14 @@ through the same recorder as the daemon. When a daemon is up, the one-shot is
 forwarded to it and recorded once, by the daemon. A view is named after the command,
 and the default is the limits of each account:
 
-- `limits`: the quota windows of each account.
+- `limits`: the quota windows of each account, under a block per vendor with its plan
+  and its state. Each window shows its class (ready above half left, watched from 10 to
+  50 percent left, spent below 10 percent, unread), a bar of the quota left with a marker
+  where the usage should be at a regular pace, the share left, the time to the reset and
+  the rhythm: unused, on pace, ahead, or the projected end of the window when the usage
+  runs ahead of the clock. An account with no readable window shows the tokens and turns
+  it spent over the last seven days, counted from the ledger whatever the range. The
+  footer names the next reset and the account a new session starts on.
 - `cost`: the spend of the period, by account, by model and by session.
 - `tokens`: the tokens in and out of the period, by model and by session.
 - `compaction`: each compaction stage, with its runs and how they ended (done,

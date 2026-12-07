@@ -241,13 +241,16 @@ type ledgerViews struct {
 }
 
 func (s *usageSource) ledgerViews(rng usage.Range) (ledgerViews, error) {
-	read := rng
-	if read.Span() < usage.Range7d.Span() {
-		read = usage.Range7d
+	if rng.Span() >= usage.Range7d.Span() {
+		records, err := s.ledger.Records(rng)
+		return ledgerViews{ranged: records, week: usage.RecordsSince(records, s.ledger.Now().Add(-usage.Range7d.Span()))}, err
 	}
-	records, err := s.ledger.Records(read)
-	now := s.ledger.Now()
-	return ledgerViews{ranged: usage.RecordsSince(records, now.Add(-rng.Span())), week: usage.RecordsSince(records, now.Add(-usage.Range7d.Span()))}, err
+	week, weekErr := s.ledger.Records(usage.Range7d)
+	if weekErr != nil {
+		slog.Warn("usage ledger of the week not read whole, the tallies may be short", "err", weekErr)
+	}
+	ranged, err := s.ledger.Records(rng)
+	return ledgerViews{ranged: ranged, week: week}, err
 }
 
 func (s *usageSource) nextTurn(limits []usage.AccountLimits) *usage.NextTurn {

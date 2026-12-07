@@ -157,3 +157,34 @@ func TestLedgerViewsReadTheWeekForAShorterRange(t *testing.T) {
 		t.Errorf("week = %+v, want both turns of the week", views.week)
 	}
 }
+
+func TestLedgerViewsKeepAnUnreadableOlderDayOutOfAShorterRange(t *testing.T) {
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	ledger := usage.Ledger{Dir: dir, Now: func() time.Time { return now }}
+	if err := ledger.Append([]usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
+		t.Fatal(err)
+	}
+	days, err := os.ReadDir(dir)
+	if err != nil || len(days) != 2 {
+		t.Fatalf("ledger days = %v, %v, want two", days, err)
+	}
+	oldDay := filepath.Join(dir, days[0].Name())
+	if err = os.Remove(oldDay); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(oldDay, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	source := &usageSource{ledger: ledger}
+	views, err := source.ledgerViews(usage.Range24h)
+	if err != nil {
+		t.Errorf("ledgerViews(24h) err = %v, want nil since the unreadable day is outside the range", err)
+	}
+	if len(views.ranged) != 1 || len(views.week) != 1 {
+		t.Errorf("views = %+v, want the readable turn in both", views)
+	}
+	if _, err := source.ledgerViews(usage.Range7d); err == nil {
+		t.Error("ledgerViews(7d) err = nil, want the unreadable day reported")
+	}
+}

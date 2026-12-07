@@ -53,8 +53,8 @@ includes uncommitted and untracked files, ignored files excluded.
 
 The verb only reads. It writes nothing to the state file, sends no event and
 notifies nobody. The uncommitted part is computed against a temporary copy of
-the git index, so the worktree's own index is left as it is. Git still stores
-the new file contents as objects in the repository.
+the git index, so the worktree's own index is left as it is. No object, index or
+ref is written: uncommitted and untracked content is read from the working tree.
 
 The JSON document:
 
@@ -105,9 +105,10 @@ patch text is the session's own work and not a status line.
 
 `herrscher worktree list --json` lists the worktrees herrscher manages for this
 instance. It is read-only and touches neither the state file nor any git ref.
-Each linked session's worktree appears with its session name, and each directory
+Each linked session's worktree appears with its session name, and each worktree
 left under `.herrscher-sessions/<instance>/` with no session appears as an orphan,
-with `"session": null`.
+with `"session": null`. A plain directory there that is not a worktree of the
+repository is skipped.
 
 ```json
 {"worktrees": [

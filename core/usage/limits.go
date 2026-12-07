@@ -84,7 +84,7 @@ func (e AccountLimits) Refused() bool {
 	return e.refused
 }
 
-// LimitsCache reads each account once per LimitsTTL (LimitsFailureTTL after a failure), shares a reading in flight per credential, and never reuses a refused reading. A good reading past LimitsTTL is answered for up to LimitsStaleTTL while the next one is read in the background.
+// LimitsCache reads each account once per LimitsTTL (LimitsFailureTTL after a failure), shares a reading in flight per credential, and never reuses a refused reading.
 type LimitsCache struct {
 	Now      func() time.Time
 	Timeout  time.Duration
@@ -129,20 +129,28 @@ func (e AccountLimits) servesStale() bool {
 // Read returns the limits of every target, in the order of the targets. Targets are
 // read concurrently, and a reading still fresh is returned without asking the vendor.
 func (c *LimitsCache) Read(ctx context.Context, targets []Target) []AccountLimits {
+	return c.readAll(ctx, targets, false)
+}
+
+// ReadRecent is Read, except that a good reading past LimitsTTL but within
+// LimitsStaleTTL is returned at once while the account is read again in the background.
+func (c *LimitsCache) ReadRecent(ctx context.Context, targets []Target) []AccountLimits {
+	return c.readAll(ctx, targets, true)
+}
+
+func (c *LimitsCache) readAll(ctx context.Context, targets []Target, staleAllowed bool) []AccountLimits {
 	results := make([]AccountLimits, len(targets))
 	var wg sync.WaitGroup
 	for index := range targets {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			results[index] = c.readOne(ctx, targets[index])
-		}()
+		wg.Go(func() {
+			results[index] = c.readOne(ctx, targets[index], staleAllowed)
+		})
 	}
 	wg.Wait()
 	return results
 }
 
-func (c *LimitsCache) readOne(ctx context.Context, target Target) AccountLimits {
+func (c *LimitsCache) readOne(ctx context.Context, target Target, staleAllowed bool) AccountLimits {
 	key := limitsKey{AccountKey: AccountKey{Vendor: target.Vendor, Account: string(target.Account)}, credential: target.Credential}
 	now := c.Now()
 	c.mu.Lock()
@@ -153,7 +161,7 @@ func (c *LimitsCache) readOne(ctx context.Context, target Target) AccountLimits 
 		if age < cached.reusableFor() {
 			return cached
 		}
-		if cached.servesStale() && age < LimitsStaleTTL {
+		if staleAllowed && cached.servesStale() && age < LimitsStaleTTL {
 			c.start(ctx, key, target)
 			return cached
 		}

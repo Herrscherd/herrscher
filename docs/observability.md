@@ -383,10 +383,12 @@ it returns: no second reading with the same credential starts meanwhile, and its
 reading replaces the failure shown.
 
 A good reading is reused for a minute. Past that minute and for up to five minutes, the
-view answers at once with that reading, its `readAt` telling its age, and reads the
-account again in the background, so a call never waits on the vendor while a recent
-reading exists. A failed or refused reading is never answered that way. The daemon reads
-every account once when it starts, so the first view does not wait either.
+usage view answers at once with that reading, its `readAt` telling its age, and reads
+the account again in the background, so a call never waits on the vendor while a recent
+reading exists. A failed or refused reading is never answered that way, and the account
+choice made when a session starts still waits for a reading less than a minute old. The
+daemon reads every account once when it starts, so the first view does not wait either,
+and the limits are read while the ledger is totaled rather than after.
 
 The daemon keeps the days of the usage ledger it has decoded and reads only the lines
 appended since, so a report reads the whole period from disk once, then only what is new.

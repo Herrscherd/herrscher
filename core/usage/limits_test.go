@@ -121,8 +121,22 @@ func TestLimitsCacheReusesReadingWithinTTL(t *testing.T) {
 		t.Fatalf("reads within TTL = %d, want 1", reader.calls)
 	}
 	now = testNow().Add(LimitsTTL)
+	cache.Read(context.Background(), target)
+	if reader.calls != 2 {
+		t.Fatalf("reads after TTL = %d, want 2", reader.calls)
+	}
+}
+
+func TestLimitsCacheAnswersARecentReadingWhileItRefreshes(t *testing.T) {
+	now := testNow()
+	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
+	cache := &LimitsCache{Now: func() time.Time { return now }}
+	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+
+	cache.ReadRecent(context.Background(), target)
+	now = testNow().Add(LimitsTTL)
 	reader.limits = []contracts.Limit{{UsedPercent: 20}}
-	stale := cache.Read(context.Background(), target)[0]
+	stale := cache.ReadRecent(context.Background(), target)[0]
 	if stale.Limits[0].UsedPercent != 10 {
 		t.Fatalf("reading past TTL = %v, want the stale reading answered at once", stale.Limits)
 	}
@@ -130,7 +144,7 @@ func TestLimitsCacheReusesReadingWithinTTL(t *testing.T) {
 	if reader.calls != 2 {
 		t.Fatalf("reads after TTL = %d, want 2", reader.calls)
 	}
-	if fresh := cache.Read(context.Background(), target)[0]; fresh.Limits[0].UsedPercent != 20 {
+	if fresh := cache.ReadRecent(context.Background(), target)[0]; fresh.Limits[0].UsedPercent != 20 {
 		t.Fatalf("reading after the refresh = %v, want the new one", fresh.Limits)
 	}
 }
@@ -141,10 +155,10 @@ func TestLimitsCacheBlocksPastTheStaleWindow(t *testing.T) {
 	cache := &LimitsCache{Now: func() time.Time { return now }}
 	target := []Target{{Vendor: "claude", Read: reader.read}}
 
-	cache.Read(context.Background(), target)
+	cache.ReadRecent(context.Background(), target)
 	now = testNow().Add(LimitsStaleTTL)
 	reader.limits = []contracts.Limit{{UsedPercent: 30}}
-	if got := cache.Read(context.Background(), target)[0]; got.Limits[0].UsedPercent != 30 {
+	if got := cache.ReadRecent(context.Background(), target)[0]; got.Limits[0].UsedPercent != 30 {
 		t.Fatalf("reading past the stale window = %v, want a fresh reading", got.Limits)
 	}
 }

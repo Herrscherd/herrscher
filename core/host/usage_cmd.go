@@ -216,13 +216,15 @@ func (q usageQuery) filter(records []usage.Record) []usage.Record {
 }
 
 func (s *usageSource) run(ctx context.Context, query usageQuery) usage.Snapshot {
+	read := make(chan []usage.AccountLimits, 1)
+	go func() { read <- s.limits.ReadRecent(ctx, s.targets(query)) }()
 	views := s.ledgerViews(query.rng)
 	if views.rangedErr != nil {
 		slog.Warn("usage ledger not read whole", "err", views.rangedErr)
 	}
 	now := s.ledger.Now()
 	spend, notes := s.spend(views.ranged, query, now)
-	limits := s.limits.Read(ctx, s.targets(query))
+	limits := <-read
 	tallied := usage.AttachTallies(limits, views.week)
 	if tallied && views.weekErr != nil {
 		slog.Warn("usage ledger of the week not read whole, the local tallies are short", "err", views.weekErr)

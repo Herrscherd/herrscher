@@ -108,7 +108,7 @@ Each line states its origin, so a scheduled run is never mistaken for an event
 of the calendar. The listing writes nothing to the calendar and never creates an
 event for a run.
 
-The agenda shows at most 200 entries. When the window holds more, the listing
+The window of `calendar events` cannot be longer than 31 days: a longer one is refused, and `--from` and `--to` narrow it. The agenda shows at most 200 entries. When the window holds more, the listing
 ends with the number of hidden entries. Each schedule is scanned for at most
 1000 runs in the window; when that scan stops early, the hidden count is
 reported as a minimum (`at least`), since more runs may exist beyond it.

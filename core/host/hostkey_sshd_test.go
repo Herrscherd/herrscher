@@ -2,7 +2,6 @@ package host
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -326,22 +325,6 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	}
 	if errors.Is(err, errHostUnreachable) {
 		t.Fatalf("a changed binary is not an unreachable host, it must not be waited for: %v", err)
-	}
-}
-
-func noMultiplexingLayout() RuntimeLayout {
-	return RuntimeLayout{}
-}
-
-func exitControlMaster(t *testing.T, layout RuntimeLayout, target string) {
-	t.Helper()
-	path, err := runner.ControlPathFor(layout, target)
-	if err != nil {
-		t.Log(err)
-		return
-	}
-	if out, err := exec.CommandContext(context.Background(), "ssh", "-O", "exit", "-o", "ControlPath="+path, "--", target).CombinedOutput(); err != nil {
-		t.Logf("ssh -O exit: %v: %s", err, out)
 	}
 }
 

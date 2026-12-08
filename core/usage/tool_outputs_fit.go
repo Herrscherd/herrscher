@@ -2,26 +2,50 @@ package usage
 
 import (
 	"cmp"
+	"encoding/json"
 	"slices"
-	"sort"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 )
 
-// FitToolOutputs keeps the heaviest tools of one turn, by tokens, as many as the record still fits one ledger line with, and returns them in the order they ran.
+const toolOutputsFrame = len(`,"toolOutputs":[`)
+
+// FitToolOutputs keeps the heaviest tools of one turn, by tokens, each one that the record still fits one ledger line with, and returns them in the order they ran.
 func FitToolOutputs(record Record, outputs []contextwindow.ToolOutput) []contextwindow.ToolOutput {
-	ranked := slices.Clone(outputs)
-	slices.SortStableFunc(ranked, func(left, right contextwindow.ToolOutput) int {
-		return cmp.Compare(right.Tokens, left.Tokens)
-	})
-	fits := func(count int) bool {
-		record.ToolOutputs = ranked[:count]
-		_, err := encodeLine(record)
-		return err == nil
+	record.ToolOutputs = nil
+	base, err := encodeLine(record)
+	if err != nil {
+		return nil
 	}
-	kept := max(sort.Search(len(ranked)+1, func(count int) bool { return !fits(count) })-1, 0)
-	fitting := ranked[:kept]
-	return slices.DeleteFunc(slices.Clone(outputs), func(output contextwindow.ToolOutput) bool {
-		return !slices.Contains(fitting, output)
+	order := make([]int, len(outputs))
+	for index := range order {
+		order[index] = index
+	}
+	slices.SortStableFunc(order, func(left, right int) int {
+		return cmp.Compare(outputs[right].Tokens, outputs[left].Tokens)
 	})
+	kept := make([]bool, len(outputs))
+	used := 0
+	for _, index := range order {
+		size, err := json.Marshal(outputs[index])
+		if err != nil {
+			continue
+		}
+		cost := len(size) + 1
+		if used == 0 {
+			cost += toolOutputsFrame
+		}
+		if len(base)+used+cost > maxLedgerLine-1 {
+			continue
+		}
+		used += cost
+		kept[index] = true
+	}
+	fitting := make([]contextwindow.ToolOutput, 0, len(outputs))
+	for index := range outputs {
+		if kept[index] {
+			fitting = append(fitting, outputs[index])
+		}
+	}
+	return fitting
 }

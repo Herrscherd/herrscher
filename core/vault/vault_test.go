@@ -429,37 +429,57 @@ func TestEditSweepsStagingResiduesAndKeepsRotationBackups(t *testing.T) {
 	if err := v.Rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	kept := []string{fileName, keyFileName, fileName + backupSuffix, keyFileName + backupSuffix}
+	backups := []string{fileName + backupSuffix, keyFileName + backupSuffix}
+	kept := append([]string{fileName, keyFileName}, backups...)
 	orphans := []string{".vault.json.4001", ".vault.json.bak.4002", ".vault.key.4003", ".vault.key.bak.4004", ".vault.key.new.4005"}
-	old := time.Now().Add(-time.Hour)
-	for _, name := range orphans {
-		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, []byte("residue"), fileMode); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chtimes(path, old, old); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, name := range []string{fileName + backupSuffix, keyFileName + backupSuffix} {
-		path := filepath.Join(dir, name)
-		if err := os.Chtimes(path, old, old); err != nil {
-			t.Fatal(err)
-		}
-	}
 	const live = ".vault.json.4006"
-	if err := os.WriteFile(filepath.Join(dir, live), []byte("writer in progress"), fileMode); err != nil {
-		t.Fatal(err)
-	}
+	placeAgedResidues(t, dir, orphans)
+	ageFiles(t, dir, backups)
+	placeFile(t, dir, live, "writer in progress")
 	if err := Edit(t.Context(), dir, true, func(*Vault) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range orphans {
+	assertAbsent(t, dir, orphans)
+	assertPresent(t, dir, append(kept, live))
+}
+
+func placeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), fileMode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func ageFiles(t *testing.T, dir string, names []string) {
+	t.Helper()
+	old := time.Now().Add(-time.Hour)
+	for _, name := range names {
+		if err := os.Chtimes(filepath.Join(dir, name), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func placeAgedResidues(t *testing.T, dir string, names []string) {
+	t.Helper()
+	for _, name := range names {
+		placeFile(t, dir, name, "residue")
+	}
+	ageFiles(t, dir, names)
+}
+
+func assertAbsent(t *testing.T, dir string, names []string) {
+	t.Helper()
+	for _, name := range names {
 		if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("staging residue %s survived the sweep: %v", name, err)
 		}
 	}
-	for _, name := range append(kept, live) {
+}
+
+func assertPresent(t *testing.T, dir string, names []string) {
+	t.Helper()
+	for _, name := range names {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Fatalf("sweep removed %s, which a write or a rotation keeps: %v", name, err)
 		}

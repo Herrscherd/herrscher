@@ -151,3 +151,80 @@ func TestARefusalCarriesNoSecret(t *testing.T) {
 		t.Fatalf("err = %v, want a refusal that carries no secret", err)
 	}
 }
+
+func hostedConnection(name string, host string, repos []string, agents map[string]Access) Instance {
+	instance := keyedConnection(name, repos, agents)
+	if host != "" {
+		instance.Settings = map[string]string{settingHost: host}
+	}
+	return instance
+}
+
+func TestARepositoryOnAnotherHostIsRefusedWithoutAnyToken(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	refused := []string{
+		"gitlab.example.org/herrscherd/herrscher",
+		"api.github.com/herrscherd/herrscher",
+		"github.com.evil.example/herrscherd/herrscher",
+		"evilgithub.com/herrscherd/herrscher",
+		"github.com:8443/herrscherd/herrscher",
+		"g1thub.com/herrscherd/herrscher",
+		"githubb.com/herrscherd/herrscher",
+	}
+	for _, raw := range refused {
+		t.Run(raw, func(t *testing.T) {
+			service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+				hostedConnection("forge", "", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessWrite}))
+			repo, err := contracts.ParseRepoRef(raw)
+			if err != nil {
+				return
+			}
+			creds, err := service.ForgeCredentials(t.Context(), caller, repo, contracts.EffectWrite)
+			if !errors.Is(err, ErrRepositoryRefused) {
+				t.Fatalf("err = %v, want ErrRepositoryRefused for another host", err)
+			}
+			if creds != nil {
+				t.Fatalf("credentials returned for another host: %v", creds)
+			}
+		})
+	}
+}
+
+func TestANonAsciiHomographOfTheHostNeverReachesTheConnection(t *testing.T) {
+	if _, err := contracts.ParseRepoRef("gіthub.com/herrscherd/herrscher"); !errors.Is(err, contracts.ErrInvalidRepoRef) {
+		t.Fatalf("ParseRepoRef(cyrillic i) err = %v, want ErrInvalidRepoRef", err)
+	}
+}
+
+func TestTheSameHostWrittenInAnotherCaseIsTheSameConnection(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+		hostedConnection("forge", "", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "GitHub.com/herrscherd/herrscher"), contracts.EffectRead)
+	if err != nil {
+		t.Fatalf("ForgeCredentials: %v", err)
+	}
+	if _, err := creds.Token(t.Context(), githubHost(t)); err != nil {
+		t.Fatalf("Token: %v", err)
+	}
+}
+
+func TestAConnectionOnAnEnterpriseHostServesOnlyThatHost(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+		hostedConnection("forge", "forge.example.com:8443", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
+	if _, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
+		t.Fatalf("github.com repository on an Enterprise connection: err = %v, want ErrRepositoryRefused", err)
+	}
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.com:8443/herrscherd/herrscher"), contracts.EffectRead)
+	if err != nil {
+		t.Fatalf("ForgeCredentials on the Enterprise host: %v", err)
+	}
+	host, err := contracts.ParseForgeHost("forge.example.com:8443")
+	if err != nil {
+		t.Fatalf("ParseForgeHost: %v", err)
+	}
+	if _, err := creds.Token(t.Context(), host); err != nil {
+		t.Fatalf("Token on the Enterprise host: %v", err)
+	}
+}

@@ -4,7 +4,10 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 )
+
+const settingHost = "host"
 
 type boundForgeCredentials struct {
 	host    contracts.ForgeHost
@@ -12,21 +15,33 @@ type boundForgeCredentials struct {
 	secrets instanceSecrets
 }
 
-// ForgeCredentials returns the token of the connection that covers repo at the effect asked, or refuses.
 func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
 	instance, err := s.AdmitRepository(ctx, caller, repo.Namespace()+"/"+repo.Name(), effect)
 	if err != nil {
 		return nil, err
+	}
+	host, err := connectionHost(instance)
+	if err != nil || host != repo.Host() {
+		s.record(ctx, caller, withPaths(Entry{Op: opRepository, Outcome: OutcomeRefused, Reason: "host"}, []string{repo.Host().String() + "/" + repo.Namespace() + "/" + repo.Name()}))
+		return nil, ErrRepositoryRefused
 	}
 	key := soleSecret(s.kindOf(instance.Kind))
 	if key == "" {
 		return nil, contracts.ErrForgeNotConnected
 	}
 	return boundForgeCredentials{
-		host:    repo.Host(),
+		host:    host,
 		key:     key,
 		secrets: instanceSecrets{catalog: s.catalog, name: instance.Name, sole: key},
 	}, nil
+}
+
+func connectionHost(instance Instance) (contracts.ForgeHost, error) {
+	text, ok := instance.Settings[settingHost]
+	if !ok || text == "" {
+		text = forgeport.GitHubHost
+	}
+	return contracts.ParseForgeHost(text)
 }
 
 func (c boundForgeCredentials) Token(ctx context.Context, host contracts.ForgeHost) (contracts.ForgeToken, error) {

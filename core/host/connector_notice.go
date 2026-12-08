@@ -48,6 +48,20 @@ func (r *retainedWithdrawals) release(key noticeKey) {
 	delete(r.byKey, key)
 }
 
+func (r *retainedWithdrawals) dropInstance(ctx context.Context, instance string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for key, withdraw := range r.byKey {
+		if key.instance != instance {
+			continue
+		}
+		if !withdraw(ctx) {
+			slog.Warn("a message of a reminder of a removed instance is still visible: it stays in the ledger for the next start", "instance", instance, "notice", key.id)
+		}
+		delete(r.byKey, key)
+	}
+}
+
 func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notices *noticeSlot, sessions func() []string) {
 	if c == nil {
 		return
@@ -87,7 +101,7 @@ func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot,
 		return false, nil
 	}
 	text := v.pluginText(notices.languageOf(session))(notice.Key, notice.Params)
-	withdraw, posted, err := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, nil)
+	withdraw, posted, err := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, v.ledger.visibleOnly())
 	if posted {
 		return true, err
 	}

@@ -62,14 +62,36 @@ func recordOf(post operatorPost) operatorPostRecord {
 }
 
 type operatorPostLedger struct {
-	mu     sync.Mutex
-	path   string
-	warned sync.Once
-	write  func(path string, raw []byte, mode os.FileMode) error
+	mu      *sync.Mutex
+	path    string
+	warned  sync.Once
+	write   func(path string, raw []byte, mode os.FileMode) error
+	visible bool
 }
 
 func newOperatorPostLedger(dir string) *operatorPostLedger {
-	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile), write: atomicfile.Write}
+	return &operatorPostLedger{mu: &sync.Mutex{}, path: filepath.Join(dir, connectors.OperatorPostsFile), write: atomicfile.Write}
+}
+
+func (l *operatorPostLedger) visibleOnly() *operatorPostLedger {
+	if l == nil {
+		return nil
+	}
+	return &operatorPostLedger{mu: l.mu, path: l.path, write: l.write, visible: true}
+}
+
+func (l *operatorPostLedger) keepVisible(posts []operatorPost) error {
+	if l == nil || !l.visible || len(posts) == 0 {
+		return nil
+	}
+	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		for _, post := range posts {
+			if !slices.ContainsFunc(records, func(record operatorPostRecord) bool { return record.Token == post.token }) {
+				records = append(records, recordOf(post))
+			}
+		}
+		return records
+	})
 }
 
 func (l *operatorPostLedger) reserve(pending []operatorPostRecord) ([]operatorPostRecord, error) {
@@ -78,7 +100,7 @@ func (l *operatorPostLedger) reserve(pending []operatorPostRecord) ([]operatorPo
 		mark.Token = newRecordToken()
 		reserved = append(reserved, mark)
 	}
-	if l == nil || len(reserved) == 0 {
+	if l == nil || l.visible || len(reserved) == 0 {
 		return reserved, nil
 	}
 	if err := l.change(func(records []operatorPostRecord) []operatorPostRecord {
@@ -90,7 +112,7 @@ func (l *operatorPostLedger) reserve(pending []operatorPostRecord) ([]operatorPo
 }
 
 func (l *operatorPostLedger) settle(reserved []operatorPostRecord, posts []operatorPost) error {
-	if l == nil {
+	if l == nil || l.visible {
 		return nil
 	}
 	return l.change(func(records []operatorPostRecord) []operatorPostRecord {

@@ -206,6 +206,9 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		if len(remaining) == 0 {
 			return true
 		}
+		if err := ledger.keepVisible(remaining); err != nil {
+			slog.Warn("the posts for the operator that stay visible were not recorded", "err", err)
+		}
 		if err := ledger.disarm(remaining); err != nil {
 			slog.Warn("the abandon of the posts for the operator left by a resumed wait was not cleared", "err", err)
 		}

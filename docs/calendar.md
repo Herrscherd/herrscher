@@ -99,17 +99,30 @@ left, so the notice is returned again at the next period. If that withdrawal
 fails, the host keeps it pending: before any new post of that notice it retries
 the withdrawal, and the notice is posted again only once the withdrawal has
 succeeded. Until then the notice is not posted and the failure is logged, so at
-most one message stays visible per notice. A reminder never enters the withdrawal ledger that the host uses to withdraw the
-messages of a turn or a sign in: a reminder that landed stays in the operator's
-chat on abandon and at the next start. Removing an instance drops the
-identifiers kept for it.
+most one message stays visible per notice.
+
+A reminder that landed never enters the withdrawal ledger that the host uses
+for the messages of a turn or a sign in: it stays in the operator's chat on
+abandon and at the next start. A message whose withdrawal failed is the only
+kind of reminder message the ledger records, and only while it stays visible.
+At the next start the host tries to withdraw it again. If the gateway accepts,
+the message is removed and its ledger entry is erased. If the gateway refuses
+again, the entry stays for the following start, up to five starts, then it is
+dropped and logged for a check by hand.
+
+Removing an instance retries its pending withdrawals once and forgets their
+identifiers. A withdrawal refused at that point is still recorded in the ledger
+as above. A notice that the connector stops returning without its instance
+being removed keeps its identifier in memory until the restart: the host has no
+list of the notices a period returns, so it cannot tell that the notice is gone.
 
 A restart of the daemon forgets the identifiers kept in memory. The one case
 that repeats a notice is then a post that landed while its acknowledgement was
 lost: the connector returns it again after the restart and it is posted once
-more. A withdrawal still pending at the restart is forgotten with the
-identifiers: the notice is then posted again, and the message that the failed
-withdrawal left may stay beside the new one.
+more. A withdrawal refused in the session is retried at the restart from the
+ledger. If the gateway refuses it again at that restart, the notice is posted
+again with the message of the refused withdrawal still visible beside the new
+one.
 
 The calendar uses this for reminders: `calendar remind` keeps a reminder in the
 family directory, `calendar reminders` lists the pending ones with the fired

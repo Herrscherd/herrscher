@@ -682,6 +682,7 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 		}
 		return contracts.Result{}, err
 	}
+	v.retained.dropInstance(ctx, instance)
 	var key clitext.Key = clitext.HostConnectorRemoved
 	if outcome == connectors.RevocationNotConfirmed {
 		key = clitext.HostConnectorRemovedUnconfirmed

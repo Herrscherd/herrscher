@@ -41,7 +41,10 @@ type operatorPostRecord struct {
 	Message      string        `json:"message"`
 	Token        string        `json:"token"`
 	Abandon      abandonedWait `json:"abandon,omitzero"`
+	Attempts     int           `json:"attempts,omitempty"`
 }
+
+const maxLeftAttempts = 5
 
 func newRecordToken() string {
 	return rand.Text()
@@ -213,7 +216,7 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 		slog.Warn("the posts for the operator left by the previous run were not read", "path", l.path, "err", err)
 		return err
 	}
-	var settled []string
+	var settled, refused []string
 	abandoned := make(map[abandonKey]bool)
 	for _, record := range records {
 		if record.Message == "" {
@@ -223,12 +226,37 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 		}
 		if leftSettled(ctx, gateways, record, abandoned) {
 			settled = append(settled, record.Token)
+		} else {
+			refused = append(refused, record.Token)
 		}
 	}
 	if err := l.forgetTokens(settled); err != nil {
 		slog.Warn("the posts for the operator left by the previous run were not cleared from the ledger", "path", l.path, "err", err)
 	}
+	if err := l.recordRefusals(refused); err != nil {
+		slog.Warn("the refused withdrawals of the posts for the operator were not counted in the ledger", "path", l.path, "err", err)
+	}
 	return nil
+}
+
+func (l *operatorPostLedger) recordRefusals(tokens []string) error {
+	if len(tokens) == 0 {
+		return nil
+	}
+	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		kept := make([]operatorPostRecord, 0, len(records))
+		for _, record := range records {
+			if slices.Contains(tokens, record.Token) {
+				record.Attempts++
+				if record.Attempts >= maxLeftAttempts {
+					slog.Warn("a post for the operator was dropped from the ledger after its withdrawal was refused at every restart: withdraw it by hand", "gateway", record.Gateway, "conversation", record.Conversation, "message", record.Message, "attempts", record.Attempts)
+					continue
+				}
+			}
+			kept = append(kept, record)
+		}
+		return kept
+	})
 }
 
 func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord, abandoned map[abandonKey]bool) bool {

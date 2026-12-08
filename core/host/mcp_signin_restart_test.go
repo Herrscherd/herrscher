@@ -151,3 +151,50 @@ func TestAFailedWithdrawalOfAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.
 		t.Fatalf("a resumed wait was abandoned after the restart %d times, want 0: %v", got, operator.received())
 	}
 }
+
+func TestAWithdrawalRefusedAtEveryRestartLeavesTheLedgerBounded(t *testing.T) {
+	dir := t.TempDir()
+	if err := newOperatorPostLedger(dir).save([]operatorPostRecord{
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-stuck"},
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	operator := &operatorGateway{withdrawFails: 1 << 20}
+
+	for range maxLeftAttempts + 1 {
+		if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+			t.Fatalf("withdrawLeft: %v", err)
+		}
+	}
+
+	left, err := newOperatorPostLedger(dir).load()
+	if err != nil || len(left) != 0 {
+		t.Fatalf("ledger = %+v, err %v, want the record purged after %d refused withdrawals", left, err, maxLeftAttempts)
+	}
+}
+
+func TestAWithdrawalRefusedOnceIsRetriedAtTheNextRestart(t *testing.T) {
+	dir := t.TempDir()
+	if err := newOperatorPostLedger(dir).save([]operatorPostRecord{
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-once"},
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	operator := &operatorGateway{withdrawFails: 2}
+
+	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+		t.Fatalf("first withdrawLeft: %v", err)
+	}
+	left, err := newOperatorPostLedger(dir).load()
+	if err != nil || len(left) != 1 {
+		t.Fatalf("ledger = %+v, err %v, want the refused record kept for the next restart", left, err)
+	}
+
+	operator.withdrawFails = 0
+	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+		t.Fatalf("second withdrawLeft: %v", err)
+	}
+	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
+		t.Fatalf("ledger = %+v, err %v, want nothing left after the withdrawal", left, err)
+	}
+}

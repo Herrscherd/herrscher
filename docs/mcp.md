@@ -107,6 +107,30 @@ A held turn ends without running in three cases: the wait passes ten minutes, th
 
 The gateways receive the abandoned event. The wait, the expiry and the token ceiling travel on the event bus as notice codes with their parameters (`turn.mcp_signin_required`, `turn.mcp_signin_expired`, `turn.token_ceiling`), and the terminal TUI renders them in its language. The gateway `Post` still takes text, so the host renders the same notices in the conversation's language and posts that text. A refusal by the server in the middle of a turn, after the turn started, is reported as the server's own error; a refusal met by `mcp header` or by the relay marks the server `oauth_expired`, so the next turn waits.
 
+## Lazy loading of heavy servers
+
+Herrscher does not defer the loading of tool definitions itself. A session receives the definitions its provider loads, and the providers already have their own switches for that. Herrscher writes each enabled server into the provider file and sets none of those switches.
+
+### What each provider does
+
+- Claude Code: tool search is on by default. When it is active, the definitions of MCP tools are kept out of the context, and the model finds a tool through the provider's tool-search tool. Five of the most relevant tools are loaded by default. The variable `ENABLE_TOOL_SEARCH` changes this: unset or `true` defers the definitions; `auto` loads them upfront while their total stays under 10% of the context window (`auto:N` sets another percentage); `false` loads every definition on every turn. Claude Code also accepts an `alwaysLoad` setting per server to exempt it from deferral. Herrscher writes no `alwaysLoad`, so every server it generates is deferred under the default.
+- Codex: the configuration reference documents `features.mcp_lazy_stdio_startup`, which defaults to `true`. With it, a stdio server that has a cached tool list is started at its first tool call instead of at the start of the thread; `false` starts the servers with the thread. `omit_tools_from` omits the tools of a server from the `direct`, `deferred` (tool search) or `code_mode` surfaces. The page does not describe how the `deferred` surface loads a schema. `tool_input_schema_max_bytes` compacts an input schema larger than 5,000 bytes by default; it does not defer it. The lazy startup applies to stdio servers only, so the relay of an OAuth server, which is a stdio server too, is started the same way.
+
+### What herrscher already does
+
+- Weight, per server and per agent. `herrscher mcp weight --agent <agent>` reports, for each server of the agent's set, its tool count, the raw size of its tool definitions in bytes and an estimated token count (four bytes per token). Without `--deep` no process starts and the servers are only listed. With `--deep`, each stdio server is started once to ask for its tools; HTTP and SSE servers are listed as not measured. `--role <role>` measures only the servers that role keeps. `mcp list` shows the weight of each server and the totals of each agent's set and of the default set, and `restart` keeps the weight of the server it measures in the registry. The estimate is the weight of what the server advertises, not what reaches the model's context.
+- Activation per agent. An agent keeps only the servers of its set: `enable <server> --agent <agent>` adds one and `disable <server> --agent <agent>` removes one. Sessions without agent keep the default set, changed with `--default`.
+- Cut for one session. `disable <server> --session <session>` removes a server from one session and leaves the agent's set as it is. See [Activation](#activation).
+- Role profiles. An agent home may hold a `mcp-profiles.json` that names, for a role, the servers its sessions keep. The only assignable role is `worker`. A session whose role drops a server is told so in its instructions.
+
+### What the operator does to lighten a session
+
+1. Measure before changing anything: `herrscher mcp weight --agent <agent> --deep`, then `herrscher mcp list` for the totals of each set.
+2. Take out the servers the agent does not use: `herrscher mcp disable <server> --agent <agent>`. For one session only, use `--session <session>`.
+3. For the workers of an agent, list in `mcp-profiles.json` the only servers a worker needs, then check the result with `herrscher mcp weight --agent <agent> --role worker`.
+4. Keep the provider's own deferral on. Do not set `ENABLE_TOOL_SEARCH=false` for Claude Code, since it loads every definition on every turn. Herrscher does not set that variable.
+5. Codex's loading switches have no field in the registry, so herrscher leaves them at the provider's default. Changing them means editing the file that herrscher generates, which it refuses to overwrite once it has been edited by hand (see [Provider configuration](#provider-configuration)).
+
 ## Not in this release
 
 The following belong to the next changes under #406:

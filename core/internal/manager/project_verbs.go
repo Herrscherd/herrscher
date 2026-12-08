@@ -133,10 +133,10 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 	if _, exists := h.st.FindProject(name); exists {
 		return contracts.Result{}, &ProjectExistsError{Name: name}
 	}
-	if err := h.persisted(func() error { return h.st.AddProject(state.Project{Name: name, Repos: []string{}}) }); err != nil {
+	created := state.Project{Name: name, Repos: []string{}}
+	if err := h.persisted(func() error { return h.st.AddProject(created) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
-	created := state.Project{Name: name, Repos: []string{}}
 	return h.projectReply(input, created, h.text(clitext.ProjectCreated, clitext.Params{clitext.ParamName: name}))
 }
 

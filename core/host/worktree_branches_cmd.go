@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -50,6 +51,9 @@ func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store
 			if refusal.key != "" {
 				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
 			}
+			if err := repoOfProject(store, project, repo); err != nil {
+				return contracts.Result{}, err
+			}
 			view, err := readWorktreeBranches(ctx, project, repoName(project, repo), dir)
 			if err != nil {
 				return contracts.Result{}, err
@@ -57,6 +61,17 @@ func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
 		})
+}
+
+func repoOfProject(store *state.State, project, repo string) error {
+	if repo == "" {
+		return nil
+	}
+	known, ok := store.FindProject(project)
+	if !ok || slices.Contains(known.Repos, repo) {
+		return nil
+	}
+	return &manager.RepoNotInProjectError{Repo: repo, Project: project}
 }
 
 func repoName(project, repo string) string {

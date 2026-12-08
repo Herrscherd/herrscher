@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -75,6 +77,9 @@ func TestWorktreeBranchesUsesTheRepoGiven(t *testing.T) {
 	other := filepath.Join(workspace, "other")
 	gitIn(t.Context(), t, workspace, "init", "-q", "-b", "feature", other)
 	commitFrame(t, other, "v2\n")
+	if err := st.AddProject(state.Project{Name: "work", Repos: []string{"work", "other"}}); err != nil {
+		t.Fatal(err)
+	}
 
 	out, err := runBranches(t, branchesRegistry(t, st), "--project=work", "--repo=other", "--json")
 	if err != nil {
@@ -108,6 +113,46 @@ func TestWorktreeBranchesRefusesAFolderInsideAnotherRepository(t *testing.T) {
 
 	if out, err := runBranches(t, branchesRegistry(t, st), "--project=inner", "--json"); err == nil {
 		t.Fatalf("a folder inside another repository accepted as a workspace repository: %s", out)
+	}
+}
+
+func TestWorktreeBranchesRefusesARepoOutsideTheProject(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	other := filepath.Join(workspace, "other")
+	gitIn(t.Context(), t, workspace, "init", "-q", "-b", "feature", other)
+	commitFrame(t, other, "v2\n")
+	if err := st.AddProject(state.Project{Name: "work", Repos: []string{"work"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := runBranches(t, branchesRegistry(t, st), "--project=work", "--repo=other", "--json")
+	if !errors.Is(err, manager.ErrRepoNotInProject) {
+		t.Fatalf("err = %v, want the repository refused as outside the project", err)
+	}
+}
+
+func TestWorktreeBranchesRefusesARepoOutsideTheWorktreeRoot(t *testing.T) {
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	gitIn(t.Context(), t, base, "init", "-q", "-b", "main", outside)
+	commitFrame(t, outside, "v1\n")
+	workspace := filepath.Join(base, "ws")
+	if err := os.MkdirAll(workspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetWorkspace(workspace); err != nil {
+		t.Fatal(err)
+	}
+	reg := branchesRegistry(t, st)
+
+	for _, repo := range []string{"../outside", outside} {
+		if out, err := runBranches(t, reg, "--project=work", "--repo="+repo, "--json"); err == nil {
+			t.Fatalf("repo %q outside the workspace root accepted: %s", repo, out)
+		}
 	}
 }
 

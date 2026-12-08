@@ -14,11 +14,46 @@ func Environ() []string {
 	return slices.DeleteFunc(os.Environ(), steersGit)
 }
 
-// Command returns git run with args, bound to ctx, under Environ.
+// Command returns git run with args, bound to ctx, under Environ and with the repository settings that run commands switched off.
 func Command(ctx context.Context, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := exec.CommandContext(ctx, "git", harden(args)...)
 	cmd.Env = Environ()
 	return cmd
+}
+
+func harden(args []string) []string {
+	verb := verbAt(args)
+	hardened := append([]string{"-c", "core.fsmonitor=false"}, args[:verb]...)
+	if verb == len(args) {
+		return hardened
+	}
+	hardened = append(hardened, args[verb])
+	if isDiffVerb(args[verb]) {
+		hardened = append(hardened, "--no-ext-diff", "--no-textconv")
+	}
+	return append(hardened, args[verb+1:]...)
+}
+
+func isDiffVerb(verb string) bool {
+	switch verb {
+	case "diff", "show", "log":
+		return true
+	}
+	return false
+}
+
+func verbAt(args []string) int {
+	for position := 0; position < len(args); position++ {
+		arg := args[position]
+		switch {
+		case arg == "-C" || arg == "-c":
+			position++
+		case strings.HasPrefix(arg, "-"):
+		default:
+			return position
+		}
+	}
+	return len(args)
 }
 
 func steersGit(entry string) bool {

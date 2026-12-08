@@ -360,7 +360,7 @@ func (r gitRepo) loadDiff(ctx context.Context, scope diffScope, turnStart string
 	if err != nil {
 		return report, err
 	}
-	patch, err := r.git(ctx, "diff", diffPatchFlags, "--no-color", "--no-ext-diff", "-U3", "--src-prefix=a/", "--dst-prefix=b/", from, now)
+	patch, err := r.git(ctx, "diff", diffPatchFlags, "--no-color", "-U3", "--src-prefix=a/", "--dst-prefix=b/", from, now)
 	if err != nil {
 		return report, err
 	}

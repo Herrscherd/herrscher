@@ -176,7 +176,7 @@ func resolveBase(ctx context.Context, dir, requested string) (string, error) {
 }
 
 func trackedDiffArgs(mergeBase string, extra ...string) []string {
-	args := []string{"diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv"}
+	args := []string{"diff", "-M", "--no-color"}
 	args = append(args, extra...)
 	return append(args, mergeBase)
 }
@@ -386,7 +386,7 @@ func countLines(content []byte) int {
 }
 
 func untrackedPatch(ctx context.Context, dir, path string) (string, error) {
-	return gitRawAllowing(ctx, dir, gitDifferencesExit, "diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv", "--", os.DevNull, path)
+	return gitRawAllowing(ctx, dir, gitDifferencesExit, "diff", "--no-index", "--no-color", "--", os.DevNull, path)
 }
 
 func summarize(base, mergeBase, head string, files []File) Changes {

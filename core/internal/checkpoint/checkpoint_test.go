@@ -403,7 +403,7 @@ func TestCachedChangesCannotBeAlteredThroughACallersResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Changes(ctx, dir, first.Commit, second.Commit); err != nil {
+	if _, err = store.Changes(ctx, dir, first.Commit, second.Commit); err != nil {
 		t.Fatal(err)
 	}
 	cached, err := store.Changes(ctx, dir, first.Commit, second.Commit)

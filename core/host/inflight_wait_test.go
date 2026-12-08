@@ -239,7 +239,7 @@ func blockedWriterCases() []blockedWriterCase {
 }
 
 const (
-	blockedGrace      = 300 * time.Millisecond
+	blockedGrace      = 100 * time.Millisecond
 	blockedStopMargin = 250 * time.Millisecond
 	stuckStartupName  = "stuck"
 )

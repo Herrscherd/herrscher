@@ -9,7 +9,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const lockWaitGrace = 1200 * time.Millisecond
+const (
+	lockWaitGrace = 1000 * time.Millisecond
+	liveExitHold  = 150 * time.Millisecond
+)
 
 func TestRetirementWaitingForTheLockKeepsItsGrace(t *testing.T) {
 	cases := map[string]func(t *testing.T, h *hub) (op func(), joined func() <-chan struct{}){
@@ -30,7 +33,7 @@ func TestRetirementWaitingForTheLockKeepsItsGrace(t *testing.T) {
 				defer close(finished)
 				op()
 			}()
-			time.Sleep(lockWaitGrace + 300*time.Millisecond)
+			time.Sleep(lockWaitGrace + 150*time.Millisecond)
 			h.lifecycle.Unlock()
 			<-finished
 
@@ -51,7 +54,7 @@ func fakeLiveSession(h *hub, name string) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		<-exit
-		time.Sleep(sessionExitHold)
+		time.Sleep(liveExitHold)
 		close(done)
 	}()
 	h.live[name] = liveSession{cancel: sync.OnceFunc(func() { close(exit) }), done: done, release: func() {}}

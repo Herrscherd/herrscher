@@ -1,7 +1,9 @@
 package state
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,7 +50,7 @@ func TestSetHomeRollsBackWhenTheWriteFails(t *testing.T) {
 	must(t, s.SetHome(HomeRef{ID: "home", Type: "chat"}))
 	s.write = failEveryWrite
 
-	if err := s.SetHome(HomeRef{ID: "other", Type: "chat"}); !errors.Is(err, errInjectedSave) {
+	if err := s.SetHome(HomeRef{ID: "other", Type: "thread"}); !errors.Is(err, errInjectedSave) {
 		t.Fatalf("SetHome = %v, want the save failure", err)
 	}
 	if want := (HomeRef{ID: "home", Type: "chat"}); s.Home != want {
@@ -221,6 +223,10 @@ func TestSetSessionLanguageRollsBackWhenTheWriteFails(t *testing.T) {
 }
 
 func TestSaveKeepsTheNewStateWhenTheWriteSucceedsButTheCheckAfterItFails(t *testing.T) {
+	var logs bytes.Buffer
+	previousLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")
 	s := NewState(path)
@@ -234,7 +240,13 @@ func TestSaveKeepsTheNewStateWhenTheWriteSucceedsButTheCheckAfterItFails(t *test
 		if err := atomicfile.Write(name, data, perm); err != nil {
 			return err
 		}
-		return os.Chmod(dir, 0o600)
+		if err := os.Chmod(dir, 0o600); err != nil {
+			return err
+		}
+		if _, err := os.Stat(name); err == nil {
+			t.Fatal("the check after the write must fail here, or the test proves nothing")
+		}
+		return nil
 	}
 
 	if err := s.SetHome(HomeRef{ID: "other", Type: "chat"}); err != nil {
@@ -248,5 +260,8 @@ func TestSaveKeepsTheNewStateWhenTheWriteSucceedsButTheCheckAfterItFails(t *test
 	must(t, err)
 	if !strings.Contains(string(raw), `"other"`) {
 		t.Fatalf("state on disk = %s, want the new home", raw)
+	}
+	if !strings.Contains(logs.String(), "could not be checked") {
+		t.Fatalf("logs = %q, want a warning that the snapshot could not be checked", logs.String())
 	}
 }

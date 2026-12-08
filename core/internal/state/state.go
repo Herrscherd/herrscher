@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -454,9 +455,12 @@ func (s *State) writeSnapshot(buf []byte) error {
 	if err := s.writeFile(s.path, buf, privateFileMode); err != nil {
 		return err
 	}
-	if info, err := os.Stat(s.path); err == nil {
-		s.lastWritten, s.lastWrittenInfo = buf, info
+	info, err := os.Stat(s.path)
+	if err != nil {
+		slog.Warn("state: snapshot written but could not be checked, the next save rewrites it", "path", s.path, "err", err)
+		return nil
 	}
+	s.lastWritten, s.lastWrittenInfo = buf, info
 	return nil
 }
 

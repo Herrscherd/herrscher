@@ -896,6 +896,61 @@ func TestAStalledKeyringCallEndsWhenItsContextEnds(t *testing.T) {
 	}
 }
 
+func TestAWaiterWhoseContextEndsLeavesNoTokenBehind(t *testing.T) {
+	ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
+	t.Cleanup(ring.unblock)
+	gate := &ringGate{backend: ring, wait: time.Minute}
+	holder := make(chan error, 1)
+	go func() {
+		_, err := gate.get(context.Background(), "vault-test")
+		holder <- err
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for ring.gets.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the holder never reached the keyring")
+		}
+		runtime.Gosched()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	waiter := make(chan error, 1)
+	go func() {
+		_, err := gate.get(ctx, "vault-test")
+		waiter <- err
+	}()
+	select {
+	case err := <-waiter:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("waiter: %v, want context.DeadlineExceeded", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("waiter still queued after its context ended")
+	}
+	ring.unblock()
+	select {
+	case err := <-holder:
+		if !errors.Is(err, keyring.ErrNotFound) {
+			t.Fatalf("holder: %v, want keyring.ErrNotFound", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the holder never gave the keyring back")
+	}
+	after := make(chan error, 1)
+	go func() {
+		_, err := gate.get(context.Background(), "vault-test")
+		after <- err
+	}()
+	select {
+	case err := <-after:
+		if !errors.Is(err, keyring.ErrNotFound) {
+			t.Fatalf("get after the waiter ended: %v, want keyring.ErrNotFound", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a token was left behind by the waiter whose context ended: the next reader waits")
+	}
+}
+
 type fixedRing struct {
 	account string
 	secret  string

@@ -69,7 +69,6 @@ type Ledger struct {
 	Dir  string
 	Now  func() time.Time
 	Days *DayCache
-	// Log is required: a day that cannot be read is reported through it.
 	Log *slog.Logger
 }
 
